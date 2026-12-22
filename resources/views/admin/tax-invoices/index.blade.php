@@ -4,7 +4,7 @@
 
 {{-- แอดมิน: รายการคำขอใบกำกับภาษีของร้านที่จด VAT (2026-12-19) — ตัวแปร $requests, $status, $pendingCount --}}
 @section('content')
-<div class="max-w-6xl mx-auto px-4 py-6 space-y-5">
+<div class="space-y-5">
     <div>
         <h1 class="text-2xl font-bold text-gray-900 dark:text-white">🧾 คำขอใบกำกับภาษี</h1>
         <p class="text-sm text-gray-600 dark:text-gray-400">VAT ที่แพลตฟอร์มชำระแทนร้าน — 1 รายการ VAT ผูกได้กับคำขอเดียว (กันเคลมซ้ำ)</p>
@@ -43,6 +43,6 @@
             </tbody>
         </table>
     </div>
-    <div>{{ $requests->links() }}</div>
+    <div>{{ $requests->links('components.royal.pagination') }}</div>
 </div>
 @endsection

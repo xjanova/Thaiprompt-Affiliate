@@ -7,6 +7,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'สร้างยศใหม่')
 
 @push('styles')

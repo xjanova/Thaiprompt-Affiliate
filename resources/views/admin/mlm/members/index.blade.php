@@ -146,7 +146,7 @@
 
             {{-- pagination --}}
             @if($members->hasPages())
-                <div class="tp-num" style="display:flex; justify-content:center;">{{ $members->withQueryString()->links() }}</div>
+                <div class="tp-num" style="display:flex; justify-content:center;">{{ $members->withQueryString()->links('components.royal.pagination') }}</div>
             @endif
         </div>
 
@@ -169,7 +169,7 @@
                 <a :href="sel.showUrl" class="tp-btn tp-btn-primary tp-btn-sm"><i class="fas fa-id-card"></i> จัดการ</a>
                 <a :href="sel.treeUrl" class="tp-btn tp-btn-sm"><i class="fas fa-sitemap"></i> ผังสายงาน</a>
                 <button type="button" @click="toggleStatus()" class="tp-btn tp-btn-sm"
-                        :style="sel.status === 'active' ? 'color:#d9534f;' : 'color:#5aa07e;'">
+                        :style="sel.status === 'active' ? 'color:var(--tr-danger);' : 'color:var(--tr-success);'">
                     <i class="fas" :class="sel.status === 'active' ? 'fa-ban' : 'fa-circle-check'"></i>
                     <span x-text="sel.status === 'active' ? 'ระงับ' : 'เปิดใช้งาน'"></span>
                 </button>

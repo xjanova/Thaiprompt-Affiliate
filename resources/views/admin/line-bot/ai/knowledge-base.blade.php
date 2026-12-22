@@ -3,52 +3,52 @@
 @section('title', 'Knowledge Base Management')
 
 @section('content')
-<div class="container-fluid px-4 py-6" x-data="{
+<div class="container-fluid" x-data="{
     sourceType: 'text',
     showAddModal: false
 }">
     <!-- Header -->
     <div class="mb-6">
         <div class="flex items-center gap-3 mb-2">
-            <a href="{{ route('admin.line-bot.ai.index') }}" class="text-gray-600 dark:text-gray-400 hover:text-gray-900">
+            <a href="{{ route('admin.line-bot.ai.index') }}" class="text-tr-muted hover:text-tr-ink">
                 <i class="fas fa-arrow-left"></i>
             </a>
             <div class="flex-1">
-                <h1 class="text-2xl font-bold text-gray-900">Knowledge Base Management</h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
-                    For: <span class="font-semibold text-indigo-600">{{ $aiSetting->name }}</span>
+                <h1 class="text-2xl font-bold text-tr-ink">Knowledge Base Management</h1>
+                <p class="text-sm text-tr-muted">
+                    For: <span class="font-semibold text-tr-info">{{ $aiSetting->name }}</span>
                 </p>
             </div>
             <button @click="showAddModal = true"
-                    class="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:from-indigo-700 hover:to-purple-700 transition shadow-lg">
+                    class="px-6 py-3 rounded-xl transition bg-tr-primary text-tr-on-primary">
                 <i class="fas fa-plus mr-2"></i>Add Knowledge Base
             </button>
         </div>
     </div>
 
     @if(session('success'))
-        <div class="mb-6 p-4 rounded-xl bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 animate-fade-in">
+        <div class="mb-6 p-4 rounded-xl border border-tr-success animate-fade-in bg-tr-success-soft">
             <div class="flex items-center">
-                <div class="w-10 h-10 rounded-full bg-green-500 flex items-center justify-center mr-3">
-                    <i class="fas fa-check text-white"></i>
+                <div class="w-10 h-10 rounded-full flex items-center justify-center mr-3 bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
+                    <i class="fas fa-check text-tr-gold-ink"></i>
                 </div>
                 <div class="flex-1">
-                    <p class="font-semibold text-green-900">Success!</p>
-                    <p class="text-sm text-green-700">{{ session('success') }}</p>
+                    <p class="font-semibold text-tr-success">Success!</p>
+                    <p class="text-sm text-tr-success">{{ session('success') }}</p>
                 </div>
             </div>
         </div>
     @endif
 
     <!-- Info Banner -->
-    <div class="mb-6 p-6 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl">
+    <div class="mb-6 p-6 border border-tr-info rounded-xl bg-tr-info-soft">
         <div class="flex items-start gap-4">
-            <div class="w-12 h-12 rounded-xl bg-blue-500 flex items-center justify-center flex-shrink-0">
-                <i class="fas fa-info-circle text-white text-xl"></i>
+            <div class="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
+                <i class="fas fa-info-circle text-tr-gold-ink text-xl"></i>
             </div>
             <div>
-                <h3 class="font-bold text-blue-900 mb-2">What is Knowledge Base?</h3>
-                <p class="text-sm text-blue-800">
+                <h3 class="font-bold text-tr-info mb-2">What is Knowledge Base?</h3>
+                <p class="text-sm text-tr-info">
                     Knowledge bases provide context and information to your AI. The AI will use this information to answer questions more accurately. You can add data from URLs, internal pages, uploaded files, or manual text input.
                 </p>
             </div>
@@ -58,24 +58,19 @@
     <!-- Knowledge Base List -->
     <div class="grid grid-cols-1 gap-4">
         @forelse($knowledgeBases as $kb)
-            <div class="glass-fusion rounded-2xl shadow-lg border border-gray-100 overflow-hidden hover:shadow-xl transition border border-white/20 dark:border-white/10">
+            <div class="overflow-hidden transition tr-card">
                 <div class="p-6">
                     <div class="flex items-start gap-4">
                         <!-- Icon -->
-                        <div class="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0
-                            @if($kb->type === 'url') bg-blue-100
-                            @elseif($kb->type === 'internal') bg-green-100
-                            @elseif($kb->type === 'file') bg-purple-100
-                            @else bg-yellow-100
-                            @endif">
+                        <div class="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 @if($kb->type === 'url') bg-tr-info-soft @elseif($kb->type === 'internal') bg-tr-success-soft @elseif($kb->type === 'file') bg-tr-raised @else bg-tr-warning-soft @endif">
                             @if($kb->type === 'url')
-                                <i class="fas fa-link text-blue-600 text-xl"></i>
+                                <i class="fas fa-link text-tr-info text-xl"></i>
                             @elseif($kb->type === 'internal')
-                                <i class="fas fa-home text-green-600 text-xl"></i>
+                                <i class="fas fa-home text-tr-success text-xl"></i>
                             @elseif($kb->type === 'file')
-                                <i class="fas fa-file text-purple-600 text-xl"></i>
+                                <i class="fas fa-file text-tr-gold-ink text-xl"></i>
                             @else
-                                <i class="fas fa-keyboard text-yellow-600 text-xl"></i>
+                                <i class="fas fa-keyboard text-tr-warning text-xl"></i>
                             @endif
                         </div>
 
@@ -84,43 +79,38 @@
                             <div class="flex items-start justify-between mb-2">
                                 <div class="flex-1">
                                     <div class="flex items-center gap-2 mb-1">
-                                        <span class="px-3 py-1 rounded-full text-xs font-bold
-                                            @if($kb->type === 'url') bg-blue-100 text-blue-800
-                                            @elseif($kb->type === 'internal') bg-green-100 text-green-800
-                                            @elseif($kb->type === 'file') bg-purple-100 text-purple-800
-                                            @else bg-yellow-100 text-yellow-800
-                                            @endif">
+                                        <span class="px-3 py-1 rounded-full text-xs font-bold @if($kb->type === 'url') text-tr-info bg-tr-info-soft @elseif($kb->type === 'internal') text-tr-success bg-tr-success-soft @elseif($kb->type === 'file') text-tr-gold-ink bg-tr-raised @else text-tr-warning bg-tr-warning-soft @endif">
                                             {{ strtoupper($kb->type) }}
                                         </span>
-                                        <span class="px-3 py-1 bg-gray-100/50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 rounded-full text-xs font-bold">
+                                        <span class="px-3 py-1 text-tr-ink rounded-full text-xs font-bold bg-tr-sunken">
                                             Priority: {{ $kb->priority }}
                                         </span>
                                         @if($kb->is_enabled)
-                                            <span class="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-bold">
+                                            <span class="px-3 py-1 text-tr-success rounded-full text-xs font-bold bg-tr-success-soft">
                                                 <i class="fas fa-check-circle mr-1"></i>Enabled
                                             </span>
                                         @else
-                                            <span class="px-3 py-1 bg-gray-100/50 dark:bg-gray-800/50 text-gray-600 dark:text-gray-400 rounded-full text-xs font-bold">
+                                            <span class="px-3 py-1 text-tr-muted rounded-full text-xs font-bold bg-tr-sunken">
                                                 <i class="fas fa-pause-circle mr-1"></i>Disabled
                                             </span>
                                         @endif
                                     </div>
 
                                     @if($kb->type === 'url' || $kb->type === 'internal')
-                                        <p class="text-sm text-gray-900 font-semibold mb-1">{{ $kb->source }}</p>
+                                        <p class="text-sm text-tr-ink font-semibold mb-1">{{ $kb->source }}</p>
                                     @elseif($kb->type === 'file')
-                                        <p class="text-sm text-gray-900 font-semibold mb-1">
+                                        <p class="text-sm text-tr-ink font-semibold mb-1">
                                             <i class="fas fa-file-alt mr-1"></i>{{ basename($kb->file_path) }}
                                         </p>
                                     @else
-                                        <p class="text-sm text-gray-900 font-semibold mb-1">Manual Text Entry</p>
+                                        <p class="text-sm text-tr-ink font-semibold mb-1">Manual Text Entry</p>
                                     @endif
 
                                     @if($kb->content)
-                                        <p class="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">{{ Str::limit($kb->content, 200) }}</p>
+                                        <p class="text-sm text-tr-muted line-clamp-2">{{ Str::limit($kb->content, 200) }}</p>
                                     @endif
 
-                                    <div class="mt-2 flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
+                                    <div class="mt-2 flex items-center gap-4 text-xs text-tr-muted">
                                         <span><i class="fas fa-clock mr-1"></i>{{ $kb->created_at->diffForHumans() }}</span>
                                         @if($kb->last_synced_at)
                                             <span><i class="fas fa-sync-alt mr-1"></i>Synced {{ $kb->last_synced_at->diffForHumans() }}</span>
@@ -133,7 +123,7 @@
                                     @if($kb->type === 'url' || $kb->type === 'internal')
                                         <form method="POST" action="{{ route('admin.line-bot.ai.knowledge.sync', [$aiSetting->id, $kb->id]) }}" class="inline">
                                             @csrf
-                                            <button type="submit" class="px-3 py-2 bg-blue-100 text-blue-700 rounded-xl hover:bg-blue-200 transition text-sm">
+                                            <button type="submit" class="px-3 py-2 text-tr-info rounded-xl hover:bg-tr-info-soft transition text-sm bg-tr-info-soft">
                                                 <i class="fas fa-sync-alt"></i>
                                             </button>
                                         </form>
@@ -142,7 +132,7 @@
                                           onsubmit="return confirm('Are you sure you want to delete this knowledge base?')" class="inline">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="px-3 py-2 bg-red-100 text-red-700 rounded-xl hover:bg-red-200 transition text-sm">
+                                        <button type="submit" class="px-3 py-2 text-tr-danger rounded-xl hover:bg-tr-danger-soft transition text-sm bg-tr-danger-soft">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </form>
@@ -153,14 +143,14 @@
                 </div>
             </div>
         @empty
-            <div class="glass-fusion rounded-2xl shadow-lg border border-gray-100 p-12 text-center border border-white/20 dark:border-white/10">
-                <div class="w-24 h-24 rounded-full bg-indigo-100 flex items-center justify-center mx-auto mb-6">
-                    <i class="fas fa-book text-indigo-500 text-4xl"></i>
+            <div class="p-12 text-center tr-card">
+                <div class="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6 bg-tr-info-soft">
+                    <i class="fas fa-book text-tr-info text-4xl"></i>
                 </div>
-                <h3 class="text-2xl font-bold text-gray-900 mb-2">No Knowledge Bases Yet</h3>
-                <p class="text-gray-600 dark:text-gray-400 mb-6">Add your first knowledge base to enhance AI responses</p>
+                <h3 class="text-2xl font-bold text-tr-ink mb-2">No Knowledge Bases Yet</h3>
+                <p class="text-tr-muted mb-6">Add your first knowledge base to enhance AI responses</p>
                 <button @click="showAddModal = true"
-                        class="inline-block px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:from-indigo-700 hover:to-purple-700 transition shadow-lg">
+                        class="inline-block px-6 py-3 rounded-xl transition bg-tr-primary text-tr-on-primary">
                     <i class="fas fa-plus mr-2"></i>Add Knowledge Base
                 </button>
             </div>
@@ -172,9 +162,9 @@
 <div x-show="showAddModal"
      x-cloak
      @click.self="showAddModal = false"
-     class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="glass-fusion rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden transform transition-all border border-white/20 dark:border-white/10">
-        <div class="bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-4">
+     class="bg-black/50 fixed inset-0 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="max-w-3xl w-full overflow-hidden transform transition-all tr-card">
+        <div class="px-6 py-4 bg-tr-navy">
             <div class="flex items-center justify-between">
                 <h3 class="text-xl font-bold text-white flex items-center">
                     <i class="fas fa-plus-circle mr-2"></i>Add Knowledge Base
@@ -191,31 +181,31 @@
 
             <!-- Source Type Selection -->
             <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
-                    <i class="fas fa-layer-group text-indigo-500 mr-1"></i> Source Type
+                <label class="block text-sm font-semibold text-tr-ink mb-3">
+                    <i class="fas fa-layer-group text-tr-info mr-1"></i> Source Type
                 </label>
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <button type="button" @click="sourceType = 'url'"
-                            :class="sourceType === 'url' ? 'bg-blue-500 text-white' : 'bg-gray-100/50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300'"
-                            class="p-4 rounded-xl transition hover:shadow-lg">
+                            :class="sourceType === 'url' ? 'text-white bg-tr-info-fill' : 'text-tr-ink bg-tr-sunken'"
+                            class="p-4 rounded-xl transition">
                         <i class="fas fa-link text-2xl mb-2"></i>
                         <p class="text-sm font-semibold">URL</p>
                     </button>
                     <button type="button" @click="sourceType = 'internal'"
-                            :class="sourceType === 'internal' ? 'bg-green-500 text-white' : 'bg-gray-100/50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300'"
-                            class="p-4 rounded-xl transition hover:shadow-lg">
+                            :class="sourceType === 'internal' ? 'text-white bg-tr-success-fill' : 'text-tr-ink bg-tr-sunken'"
+                            class="p-4 rounded-xl transition">
                         <i class="fas fa-home text-2xl mb-2"></i>
                         <p class="text-sm font-semibold">Internal</p>
                     </button>
                     <button type="button" @click="sourceType = 'file'"
-                            :class="sourceType === 'file' ? 'bg-purple-500 text-white' : 'bg-gray-100/50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300'"
-                            class="p-4 rounded-xl transition hover:shadow-lg">
+                            :class="sourceType === 'file' ? 'text-white bg-tr-navy' : 'text-tr-ink bg-tr-sunken'"
+                            class="p-4 rounded-xl transition">
                         <i class="fas fa-file text-2xl mb-2"></i>
                         <p class="text-sm font-semibold">File</p>
                     </button>
                     <button type="button" @click="sourceType = 'text'"
-                            :class="sourceType === 'text' ? 'bg-yellow-500 text-white' : 'bg-gray-100/50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300'"
-                            class="p-4 rounded-xl transition hover:shadow-lg">
+                            :class="sourceType === 'text' ? 'text-white bg-tr-warning-fill' : 'text-tr-ink bg-tr-sunken'"
+                            class="p-4 rounded-xl transition">
                         <i class="fas fa-keyboard text-2xl mb-2"></i>
                         <p class="text-sm font-semibold">Text</p>
                     </button>
@@ -225,62 +215,62 @@
 
             <!-- URL Source -->
             <div x-show="sourceType === 'url'" x-cloak>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    <i class="fas fa-link text-blue-500 mr-1"></i> URL
+                <label class="block text-sm font-semibold text-tr-ink mb-2">
+                    <i class="fas fa-link text-tr-info mr-1"></i> URL
                 </label>
                 <input type="url" name="url"
-                    class="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                    class="w-full px-4 py-3 border border-tr-field rounded-xl focus:ring-2 focus:ring-tr-gold-line focus:border-tr-gold-line transition-all"
                     placeholder="https://example.com/documentation">
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">The content will be fetched and indexed automatically</p>
+                <p class="text-xs text-tr-muted mt-1">The content will be fetched and indexed automatically</p>
             </div>
 
             <!-- Internal Source -->
             <div x-show="sourceType === 'internal'" x-cloak>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    <i class="fas fa-home text-green-500 mr-1"></i> Internal Path
+                <label class="block text-sm font-semibold text-tr-ink mb-2">
+                    <i class="fas fa-home text-tr-success mr-1"></i> Internal Path
                 </label>
                 <input type="text" name="internal"
-                    class="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all"
+                    class="w-full px-4 py-3 border border-tr-field rounded-xl focus:ring-2 focus:ring-tr-gold-line focus:border-tr-gold-line transition-all"
                     placeholder="/about-us, /faq, /products">
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Relative path to page on your website</p>
+                <p class="text-xs text-tr-muted mt-1">Relative path to page on your website</p>
             </div>
 
             <!-- File Upload -->
             <div x-show="sourceType === 'file'" x-cloak>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    <i class="fas fa-upload text-purple-500 mr-1"></i> Upload File
+                <label class="block text-sm font-semibold text-tr-ink mb-2">
+                    <i class="fas fa-upload text-tr-gold-ink mr-1"></i> Upload File
                 </label>
                 <input type="file" name="file" accept=".pdf,.txt,.docx,.csv"
-                    class="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-all">
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Supported: PDF, TXT, DOCX, CSV (Max: 10MB)</p>
+                    class="w-full px-4 py-3 border border-tr-field rounded-xl focus:ring-2 focus:ring-tr-gold-line focus:border-tr-gold-line transition-all">
+                <p class="text-xs text-tr-muted mt-1">Supported: PDF, TXT, DOCX, CSV (Max: 10MB)</p>
             </div>
 
             <!-- Text Input -->
             <div x-show="sourceType === 'text'" x-cloak>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    <i class="fas fa-keyboard text-yellow-500 mr-1"></i> Text Content
+                <label class="block text-sm font-semibold text-tr-ink mb-2">
+                    <i class="fas fa-keyboard text-tr-warning mr-1"></i> Text Content
                 </label>
                 <textarea name="text" rows="8"
-                    class="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500 transition-all"
+                    class="w-full px-4 py-3 border border-tr-field rounded-xl focus:ring-2 focus:ring-tr-gold-line focus:border-tr-gold-line transition-all"
                     placeholder="Enter your knowledge base content here..."></textarea>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Manually enter the information you want the AI to know</p>
+                <p class="text-xs text-tr-muted mt-1">Manually enter the information you want the AI to know</p>
             </div>
 
             <!-- Priority -->
             <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    <i class="fas fa-sort-amount-up text-indigo-500 mr-1"></i> Priority (1-10)
+                <label class="block text-sm font-semibold text-tr-ink mb-2">
+                    <i class="fas fa-sort-amount-up text-tr-info mr-1"></i> Priority (1-10)
                 </label>
                 <input type="number" name="priority" value="5" min="1" max="10"
-                    class="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Higher priority sources are used first (1 = lowest, 10 = highest)</p>
+                    class="w-full px-4 py-3 border border-tr-field rounded-xl focus:ring-2 focus:ring-tr-gold-line focus:border-tr-gold-line transition-all">
+                <p class="text-xs text-tr-muted mt-1">Higher priority sources are used first (1 = lowest, 10 = highest)</p>
             </div>
 
             <!-- Enable -->
             <div class="flex items-center gap-3">
                 <input type="checkbox" name="is_enabled" value="1" checked id="kb-enabled"
-                    class="w-5 h-5 text-indigo-600 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500">
-                <label for="kb-enabled" class="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                    class="w-5 h-5 text-tr-info border-tr-field rounded focus:ring-tr-gold-line">
+                <label for="kb-enabled" class="text-sm font-semibold text-tr-ink">
                     Enable this knowledge base immediately
                 </label>
             </div>
@@ -288,11 +278,11 @@
             <!-- Submit -->
             <div class="flex gap-3 pt-4">
                 <button type="button" @click="showAddModal = false"
-                        class="flex-1 px-4 py-3 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-300 transition font-semibold">
+                        class="flex-1 px-4 py-3 text-tr-ink rounded-xl hover:bg-tr-sunken transition font-semibold bg-tr-sunken">
                     Cancel
                 </button>
                 <button type="submit"
-                        class="flex-1 px-4 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-xl hover:from-indigo-600 hover:to-purple-700 transition shadow-lg font-semibold">
+                        class="flex-1 px-4 py-3 rounded-xl transition font-semibold bg-tr-primary text-tr-on-primary">
                     <i class="fas fa-plus mr-2"></i>Add Knowledge Base
                 </button>
             </div>

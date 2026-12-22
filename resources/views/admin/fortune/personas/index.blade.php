@@ -72,7 +72,7 @@
         {{-- เกิดใหม่วันนี้ --}}
         <div class="tp-card" style="padding:18px;">
             <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:44px; height:44px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:#5aa07e;">
+                <div class="tp-tile" style="width:44px; height:44px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:var(--tr-success-fill);">
                     <i class="fas fa-seedling"></i>
                 </div>
                 <div>
@@ -84,7 +84,7 @@
         {{-- Active 7 วัน --}}
         <div class="tp-card" style="padding:18px;">
             <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:44px; height:44px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:#5689b8;">
+                <div class="tp-tile" style="width:44px; height:44px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:var(--tr-info-fill);">
                     <i class="fas fa-bolt"></i>
                 </div>
                 <div>
@@ -96,7 +96,7 @@
         {{-- เฉลี่ย observations --}}
         <div class="tp-card" style="padding:18px;">
             <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:44px; height:44px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:#b79ae8;">
+                <div class="tp-tile" style="width:44px; height:44px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:var(--tr-violet-fill);">
                     <i class="fas fa-comments"></i>
                 </div>
                 <div>
@@ -381,7 +381,7 @@
         {{-- ===== Pagination ===== --}}
         @if($personas->hasPages())
             <div>
-                {{ $personas->links() }}
+                {{ $personas->links('components.royal.pagination') }}
             </div>
         @endif
     @endif

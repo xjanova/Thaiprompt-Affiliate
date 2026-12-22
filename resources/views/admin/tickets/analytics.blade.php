@@ -93,7 +93,7 @@
         {{-- SLA พร้อมแถบสัดส่วน --}}
         <div class="tp-card" style="padding:18px;">
             <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
-                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:#e0a52e;">
+                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:var(--tr-warning-fill);">
                     <i class="fas fa-shield-halved"></i>
                 </div>
                 <div>
@@ -102,7 +102,7 @@
                 </div>
             </div>
             <div class="tp-well" style="height:7px; border-radius:99px; overflow:hidden; padding:0;">
-                <div style="height:100%; width:{{ max(0, min(100, $slaCompliance)) }}%; background:#e0a52e; border-radius:99px;"></div>
+                <div style="height:100%; width:{{ max(0, min(100, $slaCompliance)) }}%; background:var(--tr-warning-fill); border-radius:99px;"></div>
             </div>
         </div>
     </div>
@@ -175,7 +175,7 @@
             @php $performance = round(($agent->resolved_count / $maxResolved) * 100); @endphp
             <div style="display:flex; align-items:center; gap:13px; padding:12px 0;{{ $index > 0 ? ' box-shadow:var(--inset-sm);' : '' }}">
                 {{-- อันดับ --}}
-                <span class="tp-tile" style="width:34px; height:34px; border-radius:50%; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0;{{ $index === 0 ? '' : ' background:#9a8f7c;' }}">
+                <span class="tp-tile" style="width:34px; height:34px; border-radius:50%; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0;{{ $index === 0 ? '' : ' background:var(--tr-muted);' }}">
                     {{ $index + 1 }}
                 </span>
 
@@ -188,7 +188,7 @@
                         {{ $agent->assignedTo->email ?? '' }}
                     </div>
                     <div class="tp-well" style="height:6px; border-radius:99px; overflow:hidden; padding:0; margin-top:7px;">
-                        <div style="height:100%; width:{{ $performance }}%; background:#b79ae8; border-radius:99px;"></div>
+                        <div style="height:100%; width:{{ $performance }}%; background:var(--tr-violet-fill); border-radius:99px;"></div>
                     </div>
                 </div>
 

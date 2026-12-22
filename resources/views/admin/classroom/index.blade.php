@@ -75,7 +75,7 @@
                         </div>
                         <div class="tp-inset-sm" style="padding:10px 12px; border-radius:14px;">
                             <div class="tp-muted" style="font-size:.72rem;">ข้อสอบที่เปิด (สุ่ม {{ $course->question_count }})</div>
-                            <div class="ac-kpi-v" @if($short) style="color:#c05621;" @endif>{{ $course->active_questions_count }}</div>
+                            <div class="ac-kpi-v" @if($short) style="color:var(--tr-warning);" @endif>{{ $course->active_questions_count }}</div>
                         </div>
                         <div class="tp-inset-sm" style="padding:10px 12px; border-radius:14px;">
                             <div class="tp-muted" style="font-size:.72rem;">ผ่านการอบรม</div>

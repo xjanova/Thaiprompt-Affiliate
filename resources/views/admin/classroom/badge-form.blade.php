@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $badge->exists ? 'แก้ไขตราสัญลักษณ์' : 'เพิ่มตราสัญลักษณ์')
 
 @push('styles')
@@ -20,7 +22,7 @@
     $action = $badge->exists ? route('admin.classroom.badges.update', $badge) : route('admin.classroom.badges.store');
     $colorLabels = ['amber' => 'เหลืองอำพัน', 'teal' => 'เขียวน้ำทะเล', 'violet' => 'ม่วง', 'rose' => 'ชมพูแดง', 'sky' => 'ฟ้า', 'emerald' => 'เขียวมรกต'];
 @endphp
-<div class="ac-scope" style="max-width:860px;">
+<div class="ac-scope" style="">
     <div class="ac-row ac-between">
         <div style="flex:1; min-width:240px;">
             <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · ตราสัญลักษณ์</div>

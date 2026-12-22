@@ -97,7 +97,7 @@
                             {{-- มีประโยชน์ --}}
                             <td style="padding:14px 16px; white-space:nowrap;">
                                 @if($article->helpful_count > 0)
-                                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#a87d1e;">
+                                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning);">
                                         <i class="fas fa-thumbs-up"></i> {{ number_format($article->helpful_count) }}
                                     </span>
                                 @else
@@ -110,7 +110,7 @@
                                     @csrf
                                     @if($article->is_public)
                                         <button type="submit" class="tp-pill" title="กดเพื่อเปลี่ยนเป็นส่วนตัว"
-                                                style="background:rgba(90,160,126,.18); color:#3f7a5c; border:none; cursor:pointer; font:inherit;">
+                                                style="background:rgba(90,160,126,.18); color:var(--tr-success); border:none; cursor:pointer; font:inherit;">
                                             <i class="fas fa-globe"></i> สาธารณะ
                                         </button>
                                     @else
@@ -136,7 +136,7 @@
                                           onsubmit="return confirm('ลบบทความ &quot;{{ Str::limit($article->title, 40) }}&quot; ใช่หรือไม่?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:#d9534f;">
+                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </form>
@@ -161,7 +161,7 @@
 
     {{-- ===== Pagination ===== --}}
     @if($articles->hasPages())
-        <div>{{ $articles->appends(request()->query())->links() }}</div>
+        <div>{{ $articles->appends(request()->query())->links('components.royal.pagination') }}</div>
     @endif
 
 </div>

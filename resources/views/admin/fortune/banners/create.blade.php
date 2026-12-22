@@ -1,6 +1,8 @@
 {{-- หน้าอัพโหลดแบนเนอร์ DM — ธีม V4 "นวลทองคำ" (Nuan Gold Clay) --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'อัพโหลดแบนเนอร์ใหม่')
 
 @section('content')
@@ -36,8 +38,8 @@
 
     {{-- ===== แจ้งเตือน validation รวม (ถ้ามี) ===== --}}
     @if($errors->any())
-    <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
-        <div style="display:flex; align-items:flex-start; gap:10px; color:#d9534f; font-weight:700;">
+    <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
+        <div style="display:flex; align-items:flex-start; gap:10px; color:var(--tr-danger); font-weight:700;">
             <i class="fas fa-triangle-exclamation" style="margin-top:3px;"></i>
             <div>
                 <div style="margin-bottom:6px;">กรอกข้อมูลไม่ครบหรือไม่ถูกต้อง กรุณาตรวจสอบรายการด้านล่าง</div>
@@ -73,7 +75,7 @@
                     {{-- ชื่อแบนเนอร์ (required) --}}
                     <div>
                         <label for="fb-name" style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                            ชื่อแบนเนอร์ <span style="color:#d9534f;">*</span>
+                            ชื่อแบนเนอร์ <span style="color:var(--tr-danger);">*</span>
                         </label>
                         <div class="tp-well tp-input">
                             <input type="text" id="fb-name" name="name" required maxlength="100"
@@ -83,7 +85,7 @@
                                    style="width:100%; background:transparent; border:none; outline:none; color:var(--ink); font-size:14px;">
                         </div>
                         @error('name')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -101,7 +103,7 @@
                                       style="width:100%; background:transparent; border:none; outline:none; resize:vertical; color:var(--ink); font-size:14px; line-height:1.6;">{{ old('description') }}</textarea>
                         </div>
                         @error('description')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -120,7 +122,7 @@
                 {{-- กล่องเลือกไฟล์ (dropzone-style) — คง <input type=file> เดิม 100% --}}
                 <div>
                     <label for="fb-image" style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                        ไฟล์รูป <span style="color:#d9534f;">*</span>
+                        ไฟล์รูป <span style="color:var(--tr-danger);">*</span>
                     </label>
 
                     {{-- พื้นที่ dropzone — คลิกทั้งกล่องเพื่อเปิด file picker --}}
@@ -146,7 +148,7 @@
                     </label>
 
                     @error('image')
-                    <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                    <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                         <i class="fas fa-circle-exclamation"></i> {{ $message }}
                     </p>
                     @enderror
@@ -174,7 +176,7 @@
                         </div>
                         <p class="tp-muted" style="margin-top:6px; font-size:11.5px;">เลขน้อย = มาก่อน</p>
                         @error('sort_order')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -196,7 +198,7 @@
                                   x-text="form.is_active ? 'Active' : 'Off'"></span>
                         </label>
                         @error('is_active')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror

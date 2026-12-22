@@ -1,14 +1,14 @@
 @extends('layouts.admin-v3')
 @section('title', 'Quotations')
 @section('content')
-<div class="container mx-auto px-4 py-8">
-    <div class="bg-gradient-to-r from-yellow-600 to-yellow-800 rounded-lg shadow-lg p-6 mb-6">
+<div class="">
+    <div class="rounded-lg p-6 mb-6 bg-tr-navy">
         <div class="flex items-center justify-between">
-            <div><h1 class="text-3xl font-bold text-white">Quotations</h1><p class="text-yellow-100 mt-1">Manage customer quotations</p></div>
+            <div><h1 class="text-2xl font-bold text-white">Quotations</h1><p class="text-white/85 mt-1">Manage customer quotations</p></div>
             
         </div>
     </div>
-    <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6"><p class="text-sm text-yellow-700"><strong>Under Development:</strong> Quotation management system.</p></div>
-    <div class="bg-white rounded-lg shadow"><table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Quote #</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Customer</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Amount</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th></tr></thead><tbody class="bg-white"><tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">No quotations found</td></tr></tbody></table></div>
+    <div class="border-l-4 border-tr-warning p-4 mb-6 bg-tr-warning-soft"><p class="text-sm text-tr-warning"><strong>Under Development:</strong> Quotation management system.</p></div>
+    <div class="rounded-lg shadow bg-tr-surface"><table class="min-w-full divide-y divide-tr-line"><thead class="bg-tr-sunken"><tr><th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">Quote #</th><th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">Customer</th><th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">Amount</th><th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">Status</th><th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">Actions</th></tr></thead><tbody class="bg-tr-surface"><tr><td colspan="5" class="px-6 py-8 text-center text-tr-muted">No quotations found</td></tr></tbody></table></div>
 </div>
 @endsection

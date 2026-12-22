@@ -42,7 +42,7 @@
         </div>
         <div class="tp-card tp-raise" style="padding:18px;">
             <div style="display:flex;align-items:center;gap:12px;">
-                <div class="tp-tile" style="color:#5689b8;"><i class="fas fa-house-chimney-window"></i></div>
+                <div class="tp-tile" style="color:var(--tr-info);"><i class="fas fa-house-chimney-window"></i></div>
                 <div>
                     <div class="tp-num" style="font-size:24px;font-weight:800;">{{ count($houses) }}</div>
                     <div class="tp-muted" style="font-size:12px;">ภพ (เรือนชะตา)</div>
@@ -51,7 +51,7 @@
         </div>
         <div class="tp-card tp-raise" style="padding:18px;">
             <div style="display:flex;align-items:center;gap:12px;">
-                <div class="tp-tile" style="color:#d6824a;"><i class="fas fa-shield-halved"></i></div>
+                <div class="tp-tile" style="color:var(--tr-warning);"><i class="fas fa-shield-halved"></i></div>
                 <div>
                     <div class="tp-num" style="font-size:24px;font-weight:800;">{{ count($chaochana) }}</div>
                     <div class="tp-muted" style="font-size:12px;">วันเจ้าชนะ</div>
@@ -105,7 +105,7 @@
     {{-- ภพ 12 ภพ (เรือนชะตา) --}}
     <div class="tp-card" style="padding:22px;">
         <div class="tp-section-h" style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
-            <i class="fas fa-house-chimney-window" style="color:#5689b8;"></i>
+            <i class="fas fa-house-chimney-window" style="color:var(--tr-info);"></i>
             <span>ภพ 12 ภพ (เรือนชะตา)</span>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
@@ -126,7 +126,7 @@
     {{-- ตารางเจ้าชนะ (ดาวมิตร / ดาวศัตรู) --}}
     <div class="tp-card" style="padding:22px;">
         <div class="tp-section-h" style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
-            <i class="fas fa-shield-halved" style="color:#d6824a;"></i>
+            <i class="fas fa-shield-halved" style="color:var(--tr-warning);"></i>
             <span>ตารางเจ้าชนะ (ดาวมิตร / ดาวศัตรู)</span>
         </div>
         <div style="overflow-x:auto;">
@@ -171,7 +171,7 @@
                                     @foreach(($data['friends'] ?? []) as $friend)
                                         @php $fp = $planets[$friend] ?? null; @endphp
                                         @if($fp)
-                                            <span class="tp-pill" style="background:rgba(90,160,126,.14);color:#5aa07e;border:0;display:inline-flex;align-items:center;gap:4px;">
+                                            <span class="tp-pill" style="background:rgba(90,160,126,.14);color:var(--tr-success);border:0;display:inline-flex;align-items:center;gap:4px;">
                                                 <span style="color: {{ $fp['color'] }};">{{ $fp['symbol'] }}</span>
                                                 {{ $fp['name'] }}
                                             </span>
@@ -184,7 +184,7 @@
                                     @foreach(($data['enemies'] ?? []) as $enemy)
                                         @php $ep = $planets[$enemy] ?? null; @endphp
                                         @if($ep)
-                                            <span class="tp-pill" style="background:rgba(217,83,79,.14);color:#d9534f;border:0;display:inline-flex;align-items:center;gap:4px;">
+                                            <span class="tp-pill" style="background:rgba(217,83,79,.14);color:var(--tr-danger);border:0;display:inline-flex;align-items:center;gap:4px;">
                                                 <span style="color: {{ $ep['color'] }};">{{ $ep['symbol'] }}</span>
                                                 {{ $ep['name'] }}
                                             </span>
@@ -244,15 +244,15 @@
                             สีมงคล: <span x-text="testResult?.lucky_color" style="font-weight:600;color:var(--ink);"></span>
                         </p>
                         <div style="font-size:14px;color:var(--ink2);">
-                            <i class="fas fa-circle-check" style="color:#5aa07e;"></i> ดาวมิตร:
+                            <i class="fas fa-circle-check" style="color:var(--tr-success);"></i> ดาวมิตร:
                             <template x-for="f in (testResult?.friends || [])" :key="f">
-                                <span class="tp-pill" style="background:rgba(90,160,126,.14);color:#5aa07e;border:0;margin:2px 2px 0 0;" x-text="f"></span>
+                                <span class="tp-pill" style="background:rgba(90,160,126,.14);color:var(--tr-success);border:0;margin:2px 2px 0 0;" x-text="f"></span>
                             </template>
                         </div>
                         <div style="font-size:14px;color:var(--ink2);">
-                            <i class="fas fa-circle-xmark" style="color:#d9534f;"></i> ดาวศัตรู:
+                            <i class="fas fa-circle-xmark" style="color:var(--tr-danger);"></i> ดาวศัตรู:
                             <template x-for="e in (testResult?.enemies || [])" :key="e">
-                                <span class="tp-pill" style="background:rgba(217,83,79,.14);color:#d9534f;border:0;margin:2px 2px 0 0;" x-text="e"></span>
+                                <span class="tp-pill" style="background:rgba(217,83,79,.14);color:var(--tr-danger);border:0;margin:2px 2px 0 0;" x-text="e"></span>
                             </template>
                         </div>
 
@@ -294,7 +294,7 @@
         {{-- พรีวิว Birth Chart --}}
         <div class="tp-card" style="padding:22px;">
             <div class="tp-section-h" style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
-                <i class="fas fa-image" style="color:#5689b8;"></i>
+                <i class="fas fa-image" style="color:var(--tr-info);"></i>
                 <span>พรีวิว Birth Chart</span>
             </div>
             <div style="display:flex;flex-direction:column;gap:14px;">
@@ -341,7 +341,7 @@
                 </div>
 
                 {{-- ข้อความข้อผิดพลาด --}}
-                <div x-show="chartError" x-transition class="tp-inset" style="padding:14px;color:#d9534f;font-size:14px;display:none;">
+                <div x-show="chartError" x-transition class="tp-inset" style="padding:14px;color:var(--tr-danger);font-size:14px;display:none;">
                     <i class="fas fa-triangle-exclamation"></i> <span x-text="chartError"></span>
                 </div>
             </div>

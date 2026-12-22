@@ -1,6 +1,8 @@
 {{-- หน้าฟอร์มแคมเปญการตลาดดูดวง (create + edit ร่วม) — ธีม V4 "นวลทองคำ" (Nuan Gold Clay) --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle)
 
 @section('content')
@@ -36,8 +38,8 @@
 
     {{-- ===== แจ้งเตือน validation รวม (ถ้ามี) ===== --}}
     @if($errors->any())
-    <div class="tp-card tp-inset" style="padding:16px 18px; border-left:4px solid #d9534f;">
-        <div style="display:flex; align-items:center; gap:10px; color:#d9534f; font-weight:700; margin-bottom:8px;">
+    <div class="tp-card tp-inset" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
+        <div style="display:flex; align-items:center; gap:10px; color:var(--tr-danger); font-weight:700; margin-bottom:8px;">
             <i class="fas fa-triangle-exclamation"></i>
             <span>กรุณาตรวจสอบข้อมูล</span>
         </div>
@@ -74,7 +76,7 @@
                         {{-- ชื่อแคมเปญ (required) --}}
                         <div>
                             <label for="mk-name" style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                                ชื่อแคมเปญ <span style="color:#d9534f;">*</span>
+                                ชื่อแคมเปญ <span style="color:var(--tr-danger);">*</span>
                             </label>
                             <div class="tp-well tp-input">
                                 <input type="text" id="mk-name" name="name" required
@@ -83,7 +85,7 @@
                                        style="width:100%; background:transparent; border:none; outline:none; color:var(--ink); font-size:14px;">
                             </div>
                             @error('name')
-                            <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                            <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                                 <i class="fas fa-circle-exclamation"></i> {{ $message }}
                             </p>
                             @enderror
@@ -101,7 +103,7 @@
                                        style="width:100%; background:transparent; border:none; outline:none; color:var(--ink); font-size:14px;">
                             </div>
                             @error('topic')
-                            <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                            <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                                 <i class="fas fa-circle-exclamation"></i> {{ $message }}
                             </p>
                             @enderror
@@ -118,7 +120,7 @@
                                           style="width:100%; background:transparent; border:none; outline:none; resize:vertical; color:var(--ink); font-size:14px; line-height:1.6;">{{ old('description', $campaign?->description) }}</textarea>
                             </div>
                             @error('description')
-                            <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                            <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                                 <i class="fas fa-circle-exclamation"></i> {{ $message }}
                             </p>
                             @enderror
@@ -160,7 +162,7 @@
                                           style="width:100%; background:transparent; border:none; outline:none; resize:vertical; color:var(--ink); font-size:14px; line-height:1.6;">{{ old('ai_prompt', $campaign?->ai_prompt) }}</textarea>
                             </div>
                             @error('ai_prompt')
-                            <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                            <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                                 <i class="fas fa-circle-exclamation"></i> {{ $message }}
                             </p>
                             @enderror
@@ -187,8 +189,8 @@
 
                         {{-- ข้อความ AI ที่บันทึกไว้ (เฉพาะตอน edit) --}}
                         @if($campaign?->ai_generated_message)
-                        <div class="tp-inset" style="border-radius:14px; padding:16px 18px; border-left:4px solid #5aa07e;">
-                            <div style="font-size:11.5px; font-weight:700; color:#5aa07e; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+                        <div class="tp-inset" style="border-radius:14px; padding:16px 18px; border-left:4px solid var(--tr-success);">
+                            <div style="font-size:11.5px; font-weight:700; color:var(--tr-success); margin-bottom:8px; display:flex; align-items:center; gap:6px;">
                                 <i class="fas fa-circle-check"></i> ข้อความ AI ที่สร้างไว้:
                             </div>
                             <div style="font-size:13.5px; color:var(--ink); line-height:1.7; white-space:pre-wrap;">{{ $campaign->ai_generated_message }}</div>
@@ -199,7 +201,7 @@
                     {{-- ----- โหมดเขียนเอง ----- --}}
                     <div x-show="!useAI" x-cloak>
                         <label for="mk-message" style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                            ข้อความที่ต้องการส่ง <span style="color:#d9534f;">*</span>
+                            ข้อความที่ต้องการส่ง <span style="color:var(--tr-danger);">*</span>
                         </label>
                         <div class="tp-well tp-input">
                             <textarea id="mk-message" name="message_template" rows="6"
@@ -207,7 +209,7 @@
                                       style="width:100%; background:transparent; border:none; outline:none; resize:vertical; color:var(--ink); font-size:14px; line-height:1.7;">{{ old('message_template', $campaign?->message_template) }}</textarea>
                         </div>
                         @error('message_template')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -243,7 +245,7 @@
                                 </select>
                             </div>
                             @error('target_audience')
-                            <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                            <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                                 <i class="fas fa-circle-exclamation"></i> {{ $message }}
                             </p>
                             @enderror
@@ -265,7 +267,7 @@
                                 </select>
                             </div>
                             @error('target_platform')
-                            <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                            <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                                 <i class="fas fa-circle-exclamation"></i> {{ $message }}
                             </p>
                             @enderror
@@ -284,7 +286,7 @@
                             </div>
                             <p class="tp-muted" style="margin-top:6px; font-size:11.5px;">ปล่อยว่าง = ส่งทุกคนในกลุ่ม</p>
                             @error('target_limit')
-                            <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                            <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                                 <i class="fas fa-circle-exclamation"></i> {{ $message }}
                             </p>
                             @enderror
@@ -316,7 +318,7 @@
                                 </select>
                             </div>
                             @error('schedule_type')
-                            <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                            <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                                 <i class="fas fa-circle-exclamation"></i> {{ $message }}
                             </p>
                             @enderror
@@ -333,7 +335,7 @@
                                        style="width:100%; background:transparent; border:none; outline:none; color:var(--ink); font-size:14px;">
                             </div>
                             @error('scheduled_at')
-                            <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                            <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                                 <i class="fas fa-circle-exclamation"></i> {{ $message }}
                             </p>
                             @enderror
@@ -342,11 +344,11 @@
                         {{-- คำอธิบายโหมดวน --}}
                         <div x-show="scheduleType !== 'once'" x-cloak class="tp-inset-sm" style="border-radius:12px; padding:13px 15px;">
                             <p x-show="scheduleType === 'daily'" style="font-size:12px; color:var(--ink2); line-height:1.7; margin:0;">
-                                <i class="fas fa-rotate" style="color:#5689b8;"></i>
+                                <i class="fas fa-rotate" style="color:var(--tr-info);"></i>
                                 จะส่งทุกวันตามเวลาที่ตั้ง และ AI จะสร้างข้อความใหม่ทุกครั้ง (อ้างอิงดวงประจำวัน)
                             </p>
                             <p x-show="scheduleType === 'weekly'" style="font-size:12px; color:var(--ink2); line-height:1.7; margin:0;">
-                                <i class="fas fa-rotate" style="color:#5689b8;"></i>
+                                <i class="fas fa-rotate" style="color:var(--tr-info);"></i>
                                 จะส่งทุกสัปดาห์ตามเวลาที่ตั้ง และ AI จะสร้างข้อความใหม่ทุกครั้ง
                             </p>
                         </div>

@@ -3,28 +3,28 @@
 @section('title', 'เชื่อมต่อ Admin Mobile App')
 
 @section('content')
-<div class="container mx-auto px-4 py-8" x-data="adminMobilePair()" x-init="init()">
+<div class="" x-data="adminMobilePair()" x-init="init()">
 
     {{-- Header --}}
     <div class="mb-8 text-center">
-        <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
+        <h1 class="text-2xl font-bold text-tr-ink">
             🔗 เชื่อมต่อ Admin Mobile App
         </h1>
-        <p class="mt-2 text-gray-600 dark:text-gray-400">
+        <p class="mt-2 text-tr-muted">
             สแกน QR code นี้ด้วย Thaiprompt Admin App บนมือถือเพื่อจับคู่อุปกรณ์
         </p>
     </div>
 
     {{-- Card --}}
     <div class="max-w-md mx-auto">
-        <div class="bg-gradient-to-br from-purple-600 via-pink-600 to-orange-500 p-1 rounded-3xl shadow-2xl shadow-purple-500/40">
-            <div class="bg-white dark:bg-gray-900 rounded-3xl p-8">
+        <div class="p-1 rounded-xl bg-tr-navy">
+            <div class="rounded-xl p-8 bg-tr-surface">
 
                 {{-- State: Loading --}}
                 <template x-if="loading">
                     <div class="flex flex-col items-center justify-center py-16">
-                        <div class="animate-spin h-12 w-12 border-4 border-purple-500 border-t-transparent rounded-full"></div>
-                        <p class="mt-4 text-gray-600 dark:text-gray-300">กำลังสร้างรหัสจับคู่...</p>
+                        <div class="animate-spin h-12 w-12 border-4 border-tr-gold-line border-t-transparent rounded-full"></div>
+                        <p class="mt-4 text-tr-muted">กำลังสร้างรหัสจับคู่...</p>
                     </div>
                 </template>
 
@@ -32,40 +32,40 @@
                 <template x-if="!loading && status === 'pending' && qrPayload">
                     <div class="flex flex-col items-center">
                         {{-- QR --}}
-                        <div class="bg-white p-4 rounded-2xl shadow-inner border border-gray-200">
+                        <div class="p-4 rounded-xl border border-tr-border bg-tr-surface">
                             <div id="qrcode"></div>
                         </div>
 
                         {{-- Pair code (manual entry fallback) --}}
                         <div class="mt-6 text-center">
-                            <p class="text-xs uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-2">
+                            <p class="text-xs uppercase tracking-widest text-tr-muted mb-2">
                                 หรือกรอกรหัสด้วยมือ
                             </p>
-                            <div class="font-mono tracking-[0.5em] text-3xl font-extrabold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/20 px-6 py-3 rounded-xl">
+                            <div class="font-mono tracking-[0.5em] text-3xl font-bold text-tr-gold-ink px-6 py-3 rounded-xl bg-tr-raised">
                                 <span x-text="pairCode"></span>
                             </div>
                         </div>
 
                         {{-- Countdown + status --}}
-                        <div class="mt-6 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                            <span class="inline-block w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></span>
+                        <div class="mt-6 flex items-center gap-2 text-sm text-tr-muted">
+                            <span class="inline-block w-2 h-2 rounded-full animate-pulse bg-tr-warning-fill"></span>
                             <span>กำลังรอแอปจับคู่ ·</span>
                             <span>หมดอายุใน <span x-text="countdown"></span> วินาที</span>
                         </div>
 
                         {{-- Admin email --}}
-                        <div class="mt-2 text-xs text-gray-400">
+                        <div class="mt-2 text-xs text-tr-muted">
                             จะจับคู่กับ: <strong x-text="adminEmail"></strong>
                         </div>
 
                         @if(auth()->user()?->twoFactorSettings?->enabled)
-                            <div class="mt-3 px-3 py-2 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 rounded-lg text-xs">
+                            <div class="mt-3 px-3 py-2 text-tr-warning rounded-lg text-xs bg-tr-warning-soft">
                                 ⚠️ ต้องใส่รหัส 2FA ของคุณในแอปก่อนจับคู่สำเร็จ
                             </div>
                         @endif
 
                         {{-- Cancel button --}}
-                        <button @click="cancel()" class="mt-6 px-6 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-red-600 transition">
+                        <button @click="cancel()" class="mt-6 px-6 py-2 text-sm text-tr-muted hover:text-tr-danger transition">
                             ยกเลิก
                         </button>
                     </div>
@@ -74,14 +74,14 @@
                 {{-- State: Claimed (app paired successfully) --}}
                 <template x-if="status === 'claimed'">
                     <div class="flex flex-col items-center py-12 text-center">
-                        <div class="w-20 h-20 rounded-full bg-gradient-to-br from-green-400 to-green-600 grid place-items-center text-white text-4xl mb-4">
+                        <div class="w-20 h-20 rounded-full grid place-items-center text-tr-gold-ink text-4xl mb-4 bg-tr-raised border border-tr-gold-line">
                             ✓
                         </div>
-                        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">จับคู่สำเร็จ!</h2>
-                        <p class="mt-2 text-gray-600 dark:text-gray-400">
+                        <h2 class="text-2xl font-bold text-tr-ink">จับคู่สำเร็จ!</h2>
+                        <p class="mt-2 text-tr-muted">
                             อุปกรณ์: <strong x-text="claimedDevice"></strong>
                         </p>
-                        <button @click="generate()" class="mt-6 px-6 py-2 bg-purple-600 text-white rounded-xl hover:bg-purple-700">
+                        <button @click="generate()" class="mt-6 px-6 py-2 rounded-xl hover:bg-tr-primary-hover bg-tr-primary text-tr-on-primary">
                             จับคู่อุปกรณ์อื่น
                         </button>
                     </div>
@@ -91,11 +91,11 @@
                 <template x-if="status === 'expired'">
                     <div class="flex flex-col items-center py-12 text-center">
                         <div class="text-5xl mb-4">⏱️</div>
-                        <h2 class="text-xl font-bold text-gray-900 dark:text-white">รหัสหมดอายุ</h2>
-                        <p class="mt-2 text-gray-600 dark:text-gray-400 text-sm">
+                        <h2 class="text-xl font-bold text-tr-ink">รหัสหมดอายุ</h2>
+                        <p class="mt-2 text-tr-muted text-sm">
                             กรุณาสร้างรหัสใหม่
                         </p>
-                        <button @click="generate()" class="mt-6 px-6 py-2 bg-purple-600 text-white rounded-xl hover:bg-purple-700">
+                        <button @click="generate()" class="mt-6 px-6 py-2 rounded-xl hover:bg-tr-primary-hover bg-tr-primary text-tr-on-primary">
                             สร้างรหัสใหม่
                         </button>
                     </div>
@@ -104,8 +104,8 @@
                 {{-- Error --}}
                 <template x-if="error">
                     <div class="text-center py-8">
-                        <div class="text-red-500 mb-2">❌ <span x-text="error"></span></div>
-                        <button @click="generate()" class="mt-4 text-purple-600 hover:underline text-sm">
+                        <div class="text-tr-danger mb-2">❌ <span x-text="error"></span></div>
+                        <button @click="generate()" class="mt-4 text-tr-gold-ink hover:underline text-sm">
                             ลองใหม่
                         </button>
                     </div>
@@ -115,7 +115,7 @@
         </div>
 
         {{-- Help text --}}
-        <div class="mt-8 text-center text-sm text-gray-500 dark:text-gray-400 space-y-2">
+        <div class="mt-8 text-center text-sm text-tr-muted space-y-2">
             <p><strong>ขั้นตอน:</strong></p>
             <ol class="text-left list-decimal list-inside max-w-sm mx-auto space-y-1">
                 <li>เปิด Thaiprompt Admin App บนมือถือ</li>
@@ -134,42 +134,42 @@
          @admin-pair-claimed.window="load()">
         <div class="flex items-center justify-between gap-3 mb-4">
             <div>
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white">📱 เครื่องที่จับคู่แล้ว</h2>
-                <p class="text-sm text-gray-500 dark:text-gray-400" x-show="!loading && !error">
+                <h2 class="text-xl font-bold text-tr-ink">📱 เครื่องที่จับคู่แล้ว</h2>
+                <p class="text-sm text-tr-muted" x-show="!loading && !error">
                     <span x-text="total"></span> เครื่อง · แอดมิน <span x-text="admins"></span> คน
                 </p>
             </div>
             <button @click="load()" :disabled="loading"
-                    class="px-4 py-2 text-sm rounded-xl bg-white/70 dark:bg-gray-800/70 backdrop-blur border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-white dark:hover:bg-gray-800 disabled:opacity-50 transition">
+                    class="px-4 py-2 text-sm rounded-xl border border-tr-border text-tr-ink hover:bg-tr-sunken disabled:opacity-50 transition bg-tr-surface">
                 <i class="fas fa-sync-alt" :class="loading && 'animate-spin'"></i> รีเฟรช
             </button>
         </div>
 
         <template x-if="error">
-            <div class="p-4 rounded-2xl bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 text-sm" x-text="error"></div>
+            <div class="p-4 rounded-xl text-tr-danger text-sm bg-tr-danger-soft" x-text="error"></div>
         </template>
 
         <template x-if="!loading && !error && devices.length === 0">
-            <div class="p-8 rounded-2xl bg-white/70 dark:bg-gray-800/70 backdrop-blur border border-gray-200 dark:border-gray-700 text-center text-gray-500 dark:text-gray-400">
+            <div class="p-8 rounded-xl border border-tr-border text-center text-tr-muted bg-tr-surface">
                 ยังไม่มีเครื่องที่จับคู่แอปแอดมิน
             </div>
         </template>
 
         <div class="space-y-3">
             <template x-for="d in devices" :key="d.id">
-                <div class="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-2xl bg-white/80 dark:bg-gray-800/80 backdrop-blur border border-gray-200 dark:border-gray-700 shadow-sm">
-                    <div class="w-11 h-11 shrink-0 rounded-xl grid place-items-center text-white bg-gradient-to-br from-purple-500 to-pink-500">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl border border-tr-border shadow-sm bg-tr-surface">
+                    <div class="w-11 h-11 shrink-0 rounded-xl grid place-items-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line">
                         <i class="fas fa-mobile-alt"></i>
                     </div>
                     <div class="flex-1 min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-semibold text-gray-900 dark:text-white truncate" x-text="d.device_name"></span>
-                            <span x-show="d.is_me" class="px-2 py-0.5 text-xs rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300">เครื่องของฉัน</span>
+                            <span class="font-semibold text-tr-ink truncate" x-text="d.device_name"></span>
+                            <span x-show="d.is_me" class="px-2 py-0.5 text-xs rounded-full text-tr-gold-ink bg-tr-raised">เครื่องของฉัน</span>
                             <span class="px-2 py-0.5 text-xs rounded-full"
-                                  :class="d.push_enabled ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'"
+                                  :class="d.push_enabled ? 'text-tr-success bg-tr-success-soft' : 'text-tr-muted bg-tr-sunken'"
                                   x-text="d.push_enabled ? '🔔 รับแจ้งเตือน' : '🔕 ยังไม่รับแจ้งเตือน'"></span>
                         </div>
-                        <div class="mt-1 text-xs text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-3 gap-y-1">
+                        <div class="mt-1 text-xs text-tr-muted flex flex-wrap gap-x-3 gap-y-1">
                             <span>👤 <span x-text="d.admin.name"></span></span>
                             <span x-text="d.method === 'qr' ? 'จับคู่ด้วย QR' : 'ล็อกอินด้วยรหัสผ่าน'"></span>
                             <span>ใช้ล่าสุด <span x-text="formatTime(d.last_used_at)"></span></span>
@@ -177,7 +177,7 @@
                         </div>
                     </div>
                     <button x-show="d.can_revoke" @click="revoke(d)" :disabled="busyId === d.id"
-                            class="w-full sm:w-auto px-4 py-2 text-sm rounded-xl border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50 transition">
+                            class="w-full sm:w-auto px-4 py-2 text-sm rounded-xl border border-tr-danger text-tr-danger hover:bg-tr-danger-soft disabled:opacity-50 transition">
                         <span x-text="busyId === d.id ? 'กำลังถอด...' : 'ถอดเครื่อง'"></span>
                     </button>
                 </div>

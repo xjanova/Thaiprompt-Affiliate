@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'กติกาก่อนจองคิว')
 
 @section('content')
@@ -39,9 +41,9 @@
          layout admin-v4 โชว์เฉพาะ session flash แบบ toast แต่ไม่ render $errors
          → ใส่ block นี้กันผู้ใช้กรอกผิด (เช่น ข้อความยาวเกิน 5000) แล้ว submit เงียบ --}}
     @if($errors->any())
-        <div class="tp-card" style="border-left:4px solid #d9534f;">
-            <div class="tp-section-h" style="margin-bottom:8px; color:#d9534f;">
-                <i class="fas fa-triangle-exclamation" style="color:#d9534f;"></i> กรอกข้อมูลไม่ถูกต้อง
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger);">
+            <div class="tp-section-h" style="margin-bottom:8px; color:var(--tr-danger);">
+                <i class="fas fa-triangle-exclamation" style="color:var(--tr-danger);"></i> กรอกข้อมูลไม่ถูกต้อง
             </div>
             <ul style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--ink2); line-height:1.55;">
                 @foreach($errors->all() as $error)
@@ -75,17 +77,17 @@
         </div>
         {{-- เปิดใช้งาน --}}
         <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:#5aa07e;"><i class="fas fa-circle-check"></i></div>
+            <div class="tp-tile" style="color:var(--tr-success);"><i class="fas fa-circle-check"></i></div>
             <div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1; color:#5aa07e;">{{ $activeCount }}</div>
+                <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1; color:var(--tr-success);">{{ $activeCount }}</div>
                 <div class="tp-muted" style="font-size:12px; margin-top:4px;">เปิดใช้งาน</div>
             </div>
         </div>
         {{-- ส่งไปแล้ว --}}
         <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:#5689b8;"><i class="fas fa-paper-plane"></i></div>
+            <div class="tp-tile" style="color:var(--tr-info);"><i class="fas fa-paper-plane"></i></div>
             <div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1; color:#5689b8;">{{ number_format($totalSent) }}</div>
+                <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1; color:var(--tr-info);">{{ number_format($totalSent) }}</div>
                 <div class="tp-muted" style="font-size:12px; margin-top:4px;">ส่งไปแล้ว (ครั้ง)</div>
             </div>
         </div>
@@ -265,7 +267,7 @@
                                       onsubmit="return confirm('ลบรูปนี้?');">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="tp-icon-btn" style="color:#d9534f;" title="ลบรูป">
+                                    <button type="submit" class="tp-icon-btn" style="color:var(--tr-danger);" title="ลบรูป">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </form>

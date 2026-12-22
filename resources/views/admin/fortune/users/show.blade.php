@@ -20,11 +20,11 @@
             <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                 {{ $userInfo['facebook_user_name'] }}
                 @if($userInfo['platform'] === 'line')
-                    <span class="tp-pill" style="color:#fff; background:#5aa07e; font-size:11px;">🟢 LINE</span>
+                    <span class="tp-pill" style="color:#fff; background:var(--tr-success-fill); font-size:11px;">🟢 LINE</span>
                 @elseif($userInfo['platform'] === 'telegram')
-                    <span class="tp-pill" style="color:#fff; background:#4a9fd0; font-size:11px;">✈️ Telegram</span>
+                    <span class="tp-pill" style="color:#fff; background:var(--tr-info-fill); font-size:11px;">✈️ Telegram</span>
                 @else
-                    <span class="tp-pill" style="color:#fff; background:#5689b8; font-size:11px;">📘 Facebook</span>
+                    <span class="tp-pill" style="color:#fff; background:var(--tr-info-fill); font-size:11px;">📘 Facebook</span>
                 @endif
             </h1>
             <div class="tp-num" style="margin-top:6px; font-size:12px; color:var(--ink2); word-break:break-all;">
@@ -45,7 +45,7 @@
                 <input type="hidden" name="platform" value="{{ $userInfo['platform'] }}">
                 <input type="hidden" name="facebook_user_name" value="{{ $userInfo['facebook_user_name'] }}">
                 <input type="hidden" name="amount" value="5">
-                <button type="submit" class="tp-btn tp-btn-sm" style="color:#fff; background:#5aa07e; border:0;">
+                <button type="submit" class="tp-btn tp-btn-sm" style="color:#fff; background:var(--tr-success-fill); border:0;">
                     <i class="fas fa-gift"></i> +5 เครดิต
                 </button>
             </form>
@@ -88,7 +88,7 @@
             <div style="flex:1; min-width:200px;">
                 <div style="font-size:11px; color:var(--ink2); font-weight:600;">เครดิตพิเศษ</div>
                 @if($credit->isCurrentlyUnlimited())
-                    <div class="tp-num" style="font-size:15px; font-weight:800; color:#b79ae8; margin-top:3px;">
+                    <div class="tp-num" style="font-size:15px; font-weight:800; color:var(--tr-violet); margin-top:3px;">
                         🌟 ดูฟรีไม่จำกัด
                     </div>
                 @else
@@ -162,7 +162,7 @@
                                     {{ $reading->reading_type === 'deep' ? 'ดูดวงละเอียด' : 'ดูดวงพื้นฐาน' }}
                                 </span>
                                 @if($reading->is_paid)
-                                    <span class="tp-pill" style="color:#fff; background:#5aa07e; font-size:10.5px;">
+                                    <span class="tp-pill" style="color:#fff; background:var(--tr-success-fill); font-size:10.5px;">
                                         ฿{{ number_format($reading->amount_paid, 0) }}
                                     </span>
                                 @endif
@@ -229,7 +229,7 @@
     {{-- ===== Pagination ===== --}}
     @if($readings->hasPages())
         <div style="margin-top:4px;">
-            {{ $readings->links() }}
+            {{ $readings->links('components.royal.pagination') }}
         </div>
     @endif
 </div>

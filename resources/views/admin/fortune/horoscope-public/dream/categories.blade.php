@@ -50,18 +50,18 @@
         </div>
         <div class="tp-card tp-raise">
             <div class="tp-muted" style="font-size:12px; font-weight:600;">เปิดใช้งาน</div>
-            <div class="tp-num" style="font-size:26px; font-weight:800; margin-top:6px; color:#5aa07e;">{{ number_format($activeCats) }}</div>
-            <div style="margin-top:8px;"><span class="tp-pill tp-pill-soft" style="color:#5aa07e;"><i class="fas fa-circle-check"></i> ในหน้านี้</span></div>
+            <div class="tp-num" style="font-size:26px; font-weight:800; margin-top:6px; color:var(--tr-success);">{{ number_format($activeCats) }}</div>
+            <div style="margin-top:8px;"><span class="tp-pill tp-pill-soft" style="color:var(--tr-success);"><i class="fas fa-circle-check"></i> ในหน้านี้</span></div>
         </div>
         <div class="tp-card tp-raise">
             <div class="tp-muted" style="font-size:12px; font-weight:600;">ปิดใช้งาน</div>
-            <div class="tp-num" style="font-size:26px; font-weight:800; margin-top:6px; color:#9a8f7c;">{{ number_format($inactiveCats) }}</div>
-            <div style="margin-top:8px;"><span class="tp-pill tp-pill-soft" style="color:#9a8f7c;"><i class="fas fa-circle-pause"></i> ในหน้านี้</span></div>
+            <div class="tp-num" style="font-size:26px; font-weight:800; margin-top:6px; color:var(--tr-muted);">{{ number_format($inactiveCats) }}</div>
+            <div style="margin-top:8px;"><span class="tp-pill tp-pill-soft" style="color:var(--tr-muted);"><i class="fas fa-circle-pause"></i> ในหน้านี้</span></div>
         </div>
         <div class="tp-card tp-raise">
             <div class="tp-muted" style="font-size:12px; font-weight:600;">สัญลักษณ์ (ในหน้านี้)</div>
             <div class="tp-num" style="font-size:26px; font-weight:800; margin-top:6px;">{{ number_format($sumActiveSymbols) }}<span class="tp-muted" style="font-size:15px; font-weight:600;"> / {{ number_format($sumSymbols) }}</span></div>
-            <div style="margin-top:8px;"><span class="tp-pill tp-pill-soft" style="color:#5689b8;"><i class="fas fa-star"></i> เปิด / ทั้งหมด</span></div>
+            <div style="margin-top:8px;"><span class="tp-pill tp-pill-soft" style="color:var(--tr-info);"><i class="fas fa-star"></i> เปิด / ทั้งหมด</span></div>
         </div>
     </div>
 
@@ -151,9 +151,9 @@
                             {{-- สถานะ --}}
                             <td style="padding:14px 12px; text-align:center;">
                                 @if($category->is_active)
-                                    <span class="tp-pill tp-pill-soft" style="color:#5aa07e;"><i class="fas fa-circle-check"></i> เปิด</span>
+                                    <span class="tp-pill tp-pill-soft" style="color:var(--tr-success);"><i class="fas fa-circle-check"></i> เปิด</span>
                                 @else
-                                    <span class="tp-pill tp-pill-soft" style="color:#9a8f7c;"><i class="fas fa-circle-pause"></i> ปิด</span>
+                                    <span class="tp-pill tp-pill-soft" style="color:var(--tr-muted);"><i class="fas fa-circle-pause"></i> ปิด</span>
                                 @endif
                             </td>
 
@@ -169,7 +169,7 @@
                                           @submit="if (!confirm('ลบหมวดหมู่ «{{ $category->name_th }}»?')) $event.preventDefault();">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-icon-btn" title="ลบ" style="color:#d9534f;">
+                                        <button type="submit" class="tp-icon-btn" title="ลบ" style="color:var(--tr-danger);">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </form>
@@ -197,7 +197,7 @@
     {{-- ===== Pagination ===== --}}
     @if($categories->hasPages())
         <div class="tp-card" style="padding:12px 18px;">
-            {{ $categories->links() }}
+            {{ $categories->links('components.royal.pagination') }}
         </div>
     @endif
 

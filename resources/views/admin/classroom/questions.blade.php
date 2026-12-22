@@ -90,13 +90,13 @@
                 <ol style="margin:0; padding-left:20px; font-size:.86rem; color:var(--ink); line-height:1.7;">
                     @foreach($question->choiceList() as $ci => $choice)
                         @php $isRight = in_array($ci, $rightIndexes, true); @endphp
-                        <li @if($isRight) style="font-weight:800; color:#2f855a;" @endif>
+                        <li @if($isRight) style="font-weight:800; color:var(--tr-success);" @endif>
                             {{ $choice }} @if($isRight) <i class="fas fa-circle-check" aria-label="คำตอบที่ถูก"></i> @endif
                         </li>
                     @endforeach
                 </ol>
                 @unless($question->isUsable())
-                    <div class="tp-muted" style="font-size:.78rem; color:#c05621;">⚠️ ข้อนี้ยังใช้ไม่ได้ (ตัวเลือกไม่พอหรือไม่มีคำตอบที่ถูก) — ระบบจะข้ามข้อนี้</div>
+                    <div class="tp-muted" style="font-size:.78rem; color:var(--tr-warning);">⚠️ ข้อนี้ยังใช้ไม่ได้ (ตัวเลือกไม่พอหรือไม่มีคำตอบที่ถูก) — ระบบจะข้ามข้อนี้</div>
                 @endunless
                 @if($question->explanation)
                     <div class="tp-muted" style="font-size:.8rem;"><i class="fas fa-lightbulb"></i> {{ $question->explanation }}</div>
@@ -124,7 +124,7 @@
     </div>
 
     @if($questions->hasPages())
-        <div>{{ $questions->links() }}</div>
+        <div>{{ $questions->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

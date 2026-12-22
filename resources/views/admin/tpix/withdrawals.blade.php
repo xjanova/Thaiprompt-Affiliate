@@ -20,7 +20,7 @@
         'confirming' => ['#2b6cb0', 'กำลังส่ง'],
     ];
 @endphp
-<div style="max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:18px;">
+<div style="display:flex;flex-direction:column;gap:18px;">
 
     <div>
         <div class="tp-muted" style="font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;">หลังบ้าน · การเงิน</div>
@@ -28,7 +28,7 @@
     </div>
 
     {{-- ── วิธีใช้: ต้องเห็นก่อนกดทุกครั้ง ── --}}
-    <div class="tp-card" style="border-left:4px solid #b7791f;">
+    <div class="tp-card" style="border-left:4px solid var(--tr-warning);">
         <div style="font-weight:800;color:var(--ink);margin-bottom:4px;">หน้านี้ไม่ได้ส่งเหรียญให้</div>
         <div class="tp-muted" style="font-size:.86rem;line-height:1.6;">
             โอนเหรียญจากกระเป๋าของระบบเองก่อน แล้วค่อยกรอก tx hash ที่นี่
@@ -105,7 +105,7 @@
             <div class="tp-card tp-muted" style="text-align:center;padding:32px;">ไม่มีรายการรอดำเนินการ</div>
         @endforelse
 
-        <div>{{ $pending->links() }}</div>
+        <div>{{ $pending->links('components.royal.pagination') }}</div>
     </div>
 
     {{-- ── ประวัติ ── --}}
@@ -136,7 +136,7 @@
             <div class="tp-card tp-muted" style="text-align:center;padding:32px;">ยังไม่มีประวัติ</div>
         @endforelse
 
-        <div>{{ $history->links() }}</div>
+        <div>{{ $history->links('components.royal.pagination') }}</div>
     </div>
 </div>
 @endsection

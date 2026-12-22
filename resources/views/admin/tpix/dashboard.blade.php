@@ -5,13 +5,13 @@
 @section('content')
 <div class="space-y-6">
     {{-- Header --}}
-    <div class="rounded-2xl shadow-2xl p-8 text-white relative overflow-hidden" style="background: var(--arrow-x-primary-gradient)">
-        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-40 h-40 glass-fusion opacity-10 rounded-full"></div>
-        <div class="absolute bottom-0 left-0 -mb-4 -ml-4 w-32 h-32 glass-fusion opacity-10 rounded-full"></div>
+    <div class="rounded-xl p-8 text-tr-ink relative overflow-hidden" style="background: var(--arrow-x-primary-gradient)">
+        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-40 h-40 opacity-10 rounded-full tr-card"></div>
+        <div class="absolute bottom-0 left-0 -mb-4 -ml-4 w-32 h-32 opacity-10 rounded-full tr-card"></div>
         <div class="relative z-10">
             <div class="flex items-center justify-between">
                 <div>
-                    <h1 class="text-3xl font-bold mb-2 flex items-center gap-3">
+                    <h1 class="text-2xl font-bold mb-2 flex items-center gap-3">
                         <span class="text-5xl">⛓️</span>
                         <span>TPIX Blockchain Dashboard</span>
                     </h1>
@@ -28,8 +28,8 @@
     {{-- Network Quick Stats --}}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
         {{-- Total Supply --}}
-        <div class="relative overflow-hidden rounded-xl shadow-lg p-5 text-white" style="background: var(--arrow-x-primary-gradient)">
-            <div class="absolute top-0 right-0 -mt-2 -mr-2 w-20 h-20 glass-fusion opacity-10 rounded-full"></div>
+        <div class="relative overflow-hidden rounded-xl p-5 text-tr-ink" style="background: var(--arrow-x-primary-gradient)">
+            <div class="absolute top-0 right-0 -mt-2 -mr-2 w-20 h-20 opacity-10 rounded-full tr-card"></div>
             <div class="relative z-10">
                 <div class="text-3xl mb-2">💎</div>
                 <p class="text-xs opacity-70 mb-1">Total Supply</p>
@@ -39,46 +39,46 @@
         </div>
 
         {{-- Circulating Supply --}}
-        <div class="relative overflow-hidden rounded-xl shadow-lg p-5 text-white border border-white/20 dark:border-white/10" style="background: var(--arrow-x-accent-gradient)">
-            <div class="absolute top-0 right-0 -mt-2 -mr-2 w-20 h-20 glass-fusion opacity-10 rounded-full"></div>
+        <div class="relative overflow-hidden rounded-xl p-5 text-tr-ink border border-tr-border" style="background: var(--arrow-x-accent-gradient)">
+            <div class="absolute top-0 right-0 -mt-2 -mr-2 w-20 h-20 opacity-10 rounded-full tr-card"></div>
             <div class="relative z-10">
                 <div class="text-3xl mb-2">🔄</div>
-                <p class="text-xs text-purple-100 mb-1">Circulating</p>
+                <p class="text-xs text-white/85 mb-1">Circulating</p>
                 <p class="text-2xl font-bold">{{ number_format($stats['circulating_supply']) }}</p>
-                <p class="text-xs text-purple-200 mt-1">TPIX</p>
+                <p class="text-xs text-white/85 mt-1">TPIX</p>
             </div>
         </div>
 
         {{-- Total Wallets --}}
-        <div class="relative overflow-hidden bg-gradient-to-br from-cyan-500 to-cyan-600 rounded-xl shadow-lg p-5 text-white border border-white/20 dark:border-white/10">
-            <div class="absolute top-0 right-0 -mt-2 -mr-2 w-20 h-20 glass-fusion opacity-10 rounded-full"></div>
+        <div class="relative overflow-hidden rounded-xl p-5 text-white border border-white/20 bg-tr-navy">
+            <div class="absolute top-0 right-0 -mt-2 -mr-2 w-20 h-20 opacity-10 rounded-full tr-card"></div>
             <div class="relative z-10">
                 <div class="text-3xl mb-2">👛</div>
-                <p class="text-xs text-cyan-100 mb-1">Total Wallets</p>
+                <p class="text-xs text-white/85 mb-1">Total Wallets</p>
                 <p class="text-2xl font-bold">{{ number_format($stats['total_wallets']) }}</p>
-                <p class="text-xs text-cyan-200 mt-1">{{ number_format($stats['active_wallets']) }} ใช้งาน</p>
+                <p class="text-xs text-white/85 mt-1">{{ number_format($stats['active_wallets']) }} ใช้งาน</p>
             </div>
         </div>
 
         {{-- 24h Transactions --}}
-        <div class="relative overflow-hidden rounded-xl shadow-lg p-5 text-white border border-white/20 dark:border-white/10" style="background: var(--arrow-x-success-gradient)">
-            <div class="absolute top-0 right-0 -mt-2 -mr-2 w-20 h-20 glass-fusion opacity-10 rounded-full"></div>
+        <div class="relative overflow-hidden rounded-xl p-5 text-tr-ink border border-tr-border" style="background: var(--arrow-x-success-gradient)">
+            <div class="absolute top-0 right-0 -mt-2 -mr-2 w-20 h-20 opacity-10 rounded-full tr-card"></div>
             <div class="relative z-10">
                 <div class="text-3xl mb-2">📊</div>
-                <p class="text-xs text-green-100 mb-1">24h Transactions</p>
+                <p class="text-xs text-white/85 mb-1">24h Transactions</p>
                 <p class="text-2xl font-bold">{{ number_format($stats['transactions_24h']) }}</p>
-                <p class="text-xs text-green-200 mt-1">รายการ</p>
+                <p class="text-xs text-white/85 mt-1">รายการ</p>
             </div>
         </div>
 
         {{-- 24h Volume --}}
-        <div class="relative overflow-hidden bg-gradient-to-br from-yellow-500 to-orange-600 rounded-xl shadow-lg p-5 text-white border border-white/20 dark:border-white/10">
-            <div class="absolute top-0 right-0 -mt-2 -mr-2 w-20 h-20 glass-fusion opacity-10 rounded-full"></div>
+        <div class="relative overflow-hidden rounded-xl p-5 text-white border border-white/20 bg-tr-navy">
+            <div class="absolute top-0 right-0 -mt-2 -mr-2 w-20 h-20 opacity-10 rounded-full tr-card"></div>
             <div class="relative z-10">
                 <div class="text-3xl mb-2">💰</div>
-                <p class="text-xs text-yellow-100 mb-1">24h Volume</p>
+                <p class="text-xs text-white/85 mb-1">24h Volume</p>
                 <p class="text-2xl font-bold">{{ number_format($stats['volume_24h'], 2) }}</p>
-                <p class="text-xs text-yellow-200 mt-1">TPIX</p>
+                <p class="text-xs text-white/85 mt-1">TPIX</p>
             </div>
         </div>
     </div>
@@ -86,9 +86,9 @@
     {{-- Main Stats Cards --}}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {{-- Total Balance --}}
-        <a href="{{ route('admin.tpix.wallets') }}" class="relative overflow-hidden bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl shadow-xl p-6 text-white transform hover:scale-105 transition duration-300 block cursor-pointer border border-white/20 dark:border-white/10">
+        <a href="{{ route('admin.tpix.wallets') }}" class="relative overflow-hidden rounded-xl p-6 transform transition duration-300 block cursor-pointer border border-white/20 bg-tr-primary text-tr-on-primary">
             <div class="absolute top-0 right-0 -mt-4 -mr-4">
-                <div class="w-24 h-24 glass-fusion opacity-10 rounded-full"></div>
+                <div class="w-24 h-24 opacity-10 rounded-full tr-card"></div>
             </div>
             <div class="relative z-10">
                 <div class="flex items-center justify-between mb-4">
@@ -101,15 +101,15 @@
         </a>
 
         {{-- Pending Deposits --}}
-        <a href="{{ route('admin.tpix.transactions', ['type' => 'deposit', 'status' => 'pending']) }}" class="relative overflow-hidden bg-gradient-to-br from-green-500 to-green-600 rounded-2xl shadow-xl p-6 text-white transform hover:scale-105 transition duration-300 block cursor-pointer border border-white/20 dark:border-white/10">
+        <a href="{{ route('admin.tpix.transactions', ['type' => 'deposit', 'status' => 'pending']) }}" class="relative overflow-hidden rounded-xl p-6 text-white transform transition duration-300 block cursor-pointer border border-white/20 bg-tr-success-fill">
             <div class="absolute top-0 right-0 -mt-4 -mr-4">
-                <div class="w-24 h-24 glass-fusion opacity-10 rounded-full"></div>
+                <div class="w-24 h-24 opacity-10 rounded-full tr-card"></div>
             </div>
             <div class="relative z-10">
                 <div class="flex items-center justify-between mb-4">
                     <div class="text-5xl">📥</div>
                     @if($stats['deposits_pending'] > 0)
-                    <span class="px-2 py-1 glass-fusion bg-opacity-20 rounded-xl text-xs font-semibold animate-pulse">
+                    <span class="px-2 py-1 bg-opacity-20 text-xs font-semibold animate-pulse tr-card">
                         รอดำเนินการ
                     </span>
                     @endif
@@ -121,15 +121,15 @@
         </a>
 
         {{-- Pending Withdrawals --}}
-        <a href="{{ route('admin.tpix.transactions', ['type' => 'withdrawal', 'status' => 'pending']) }}" class="relative overflow-hidden rounded-2xl shadow-xl p-6 text-white transform hover:scale-105 transition duration-300 block cursor-pointer border border-white/20 dark:border-white/10" style="background: var(--arrow-x-warning-gradient)">
+        <a href="{{ route('admin.tpix.transactions', ['type' => 'withdrawal', 'status' => 'pending']) }}" class="relative overflow-hidden rounded-xl p-6 text-tr-ink transform transition duration-300 block cursor-pointer border border-tr-border" style="background: var(--arrow-x-warning-gradient)">
             <div class="absolute top-0 right-0 -mt-4 -mr-4">
-                <div class="w-24 h-24 glass-fusion opacity-10 rounded-full"></div>
+                <div class="w-24 h-24 opacity-10 rounded-full tr-card"></div>
             </div>
             <div class="relative z-10">
                 <div class="flex items-center justify-between mb-4">
                     <div class="text-5xl">📤</div>
                     @if($stats['withdrawals_pending'] > 0)
-                    <span class="px-2 py-1 glass-fusion bg-opacity-20 rounded-xl text-xs font-semibold animate-pulse">
+                    <span class="px-2 py-1 bg-opacity-20 text-xs font-semibold animate-pulse tr-card">
                         ต้องตรวจสอบ
                     </span>
                     @endif
@@ -141,14 +141,14 @@
         </a>
 
         {{-- Network Status --}}
-        <a href="{{ route('admin.tpix.network-status') }}" class="relative overflow-hidden bg-gradient-to-br from-pink-500 to-purple-600 rounded-2xl shadow-xl p-6 text-white transform hover:scale-105 transition duration-300 block cursor-pointer border border-white/20 dark:border-white/10">
+        <a href="{{ route('admin.tpix.network-status') }}" class="relative overflow-hidden rounded-xl p-6 transform transition duration-300 block cursor-pointer border border-white/20 bg-tr-primary text-tr-on-primary">
             <div class="absolute top-0 right-0 -mt-4 -mr-4">
-                <div class="w-24 h-24 glass-fusion opacity-10 rounded-full"></div>
+                <div class="w-24 h-24 opacity-10 rounded-full tr-card"></div>
             </div>
             <div class="relative z-10">
                 <div class="flex items-center justify-between mb-4">
                     <div class="text-5xl">🌐</div>
-                    <span class="px-2 py-1 bg-green-500 bg-opacity-80 rounded-xl text-xs font-semibold">
+                    <span class="px-2 py-1 bg-opacity-80 rounded-xl text-xs font-semibold bg-tr-success-fill">
                         ● Online
                     </span>
                 </div>
@@ -162,8 +162,8 @@
     {{-- Charts and Lists --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {{-- Volume Chart --}}
-        <div class="glass-fusion dark:bg-slate-800 rounded-2xl shadow-xl p-6 hover:scale-105 transition-transform border border-white/20 dark:border-white/10">
-            <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-2">
+        <div class="p-6 transition-transform tr-card">
+            <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-2">
                 <span>📈</span>
                 <span>ปริมาณการทำธุรกรรม (30 วันล่าสุด)</span>
             </h2>
@@ -173,44 +173,44 @@
         </div>
 
         {{-- Top Wallets --}}
-        <div class="glass-fusion dark:bg-slate-800 rounded-2xl shadow-xl p-6 hover:scale-105 transition-transform border border-white/20 dark:border-white/10">
+        <div class="p-6 transition-transform tr-card">
             <div class="flex items-center justify-between mb-6">
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <h2 class="text-2xl font-bold text-tr-ink flex items-center gap-2">
                     <span>🏆</span>
                     <span>Top 10 Wallets</span>
                 </h2>
-                <a href="{{ route('admin.tpix.wallets', ['sort' => 'balance', 'order' => 'desc']) }}" class="text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-medium">
+                <a href="{{ route('admin.tpix.wallets', ['sort' => 'balance', 'order' => 'desc']) }}" class="text-sm text-tr-info hover:text-tr-info font-medium">
                     ดูทั้งหมด →
                 </a>
             </div>
 
             <div class="space-y-3">
                 @forelse($topWallets as $index => $wallet)
-                <div class="flex items-center justify-between p-3 bg-gray-100/50 dark:bg-slate-700 rounded-xl hover:bg-gray-200/50 dark:hover:bg-slate-600 transition">
+                <div class="flex items-center justify-between p-3 rounded-xl hover:bg-tr-sunken transition bg-tr-sunken">
                     <div class="flex items-center gap-3">
-                        <div class="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white font-bold text-sm">
+                        <div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-tr-gold-ink font-bold text-sm bg-tr-raised border border-tr-gold-line">
                             #{{ $index + 1 }}
                         </div>
                         <div>
-                            <div class="text-sm font-semibold text-gray-900 dark:text-white">
+                            <div class="text-sm font-semibold text-tr-ink">
                                 {{ $wallet->user->name ?? 'Unknown' }}
                             </div>
-                            <div class="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                            <div class="text-xs text-tr-muted font-mono">
                                 {{ Str::limit($wallet->address, 20) }}
                             </div>
                         </div>
                     </div>
                     <div class="text-right">
-                        <div class="text-sm font-bold text-gray-900 dark:text-white">
+                        <div class="text-sm font-bold text-tr-ink">
                             {{ number_format($wallet->balance, 2) }}
                         </div>
-                        <div class="text-xs text-gray-500 dark:text-gray-400">
+                        <div class="text-xs text-tr-muted">
                             TPIX
                         </div>
                     </div>
                 </div>
                 @empty
-                <div class="text-center py-8 text-gray-500 dark:text-gray-400">
+                <div class="text-center py-8 text-tr-muted">
                     ไม่มีข้อมูล Wallets
                 </div>
                 @endforelse
@@ -219,41 +219,41 @@
     </div>
 
     {{-- Recent Transactions --}}
-    <div class="glass-fusion dark:bg-slate-800 rounded-2xl shadow-xl p-6 hover:scale-105 transition-transform border border-white/20 dark:border-white/10">
+    <div class="p-6 transition-transform tr-card">
         <div class="flex items-center justify-between mb-6">
-            <h2 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+            <h2 class="text-2xl font-bold text-tr-ink flex items-center gap-2">
                 <span>⚡</span>
                 <span>ธุรกรรมล่าสุด</span>
             </h2>
-            <a href="{{ route('admin.tpix.transactions') }}" class="text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-medium">
+            <a href="{{ route('admin.tpix.transactions') }}" class="text-sm text-tr-info hover:text-tr-info font-medium">
                 ดูทั้งหมด →
             </a>
         </div>
 
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-slate-700">
-                <thead class="bg-gray-100/50 dark:bg-slate-700">
+            <table class="min-w-full divide-y divide-tr-line">
+                <thead class="bg-tr-sunken">
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             ประเภท
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             ผู้ใช้
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             จำนวน
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             สถานะ
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             เวลา
                         </th>
                     </tr>
                 </thead>
-                <tbody class="glass-fusion dark:bg-slate-800 divide-y divide-gray-200 dark:divide-slate-700">
+                <tbody class="divide-y divide-tr-line tr-card">
                     @forelse($recentTransactions as $tx)
-                    <tr class="hover:bg-gray-100/50 dark:hover:bg-slate-700 transition">
+                    <tr class="hover:bg-tr-sunken transition">
                         <td class="px-6 py-4 whitespace-nowrap">
                             @php
                                 $typeIcons = [
@@ -264,11 +264,11 @@
                                     'stake' => '🔒',
                                 ];
                                 $typeColors = [
-                                    'deposit' => 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200',
-                                    'withdrawal' => 'bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200',
-                                    'transfer' => 'bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200',
-                                    'swap' => 'bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200',
-                                    'stake' => 'bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200',
+                                    'deposit' => 'text-tr-success bg-tr-success-soft',
+                                    'withdrawal' => 'text-tr-danger bg-tr-danger-soft',
+                                    'transfer' => 'text-tr-info bg-tr-info-soft',
+                                    'swap' => 'text-tr-gold-ink bg-tr-raised',
+                                    'stake' => 'text-tr-warning bg-tr-warning-soft',
                                 ];
                             @endphp
                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium {{ $typeColors[$tx->type] ?? $typeColors['transfer'] }}">
@@ -277,37 +277,37 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm font-medium text-gray-900 dark:text-white">
+                            <div class="text-sm font-medium text-tr-ink">
                                 {{ $tx->user->name ?? 'Unknown' }}
                             </div>
-                            <div class="text-xs text-gray-500 dark:text-gray-400">
+                            <div class="text-xs text-tr-muted">
                                 {{ $tx->user->email ?? '-' }}
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm font-bold text-gray-900 dark:text-white">
+                            <div class="text-sm font-bold text-tr-ink">
                                 {{ number_format($tx->amount, 4) }} TPIX
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             @php
                                 $statusColors = [
-                                    'pending' => 'bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200',
-                                    'confirmed' => 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200',
-                                    'failed' => 'bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200',
+                                    'pending' => 'text-tr-warning bg-tr-warning-soft',
+                                    'confirmed' => 'text-tr-success bg-tr-success-soft',
+                                    'failed' => 'text-tr-danger bg-tr-danger-soft',
                                 ];
                             @endphp
                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statusColors[$tx->status] ?? $statusColors['pending'] }}">
                                 {{ ucfirst($tx->status) }}
                             </span>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-tr-muted">
                             {{ $tx->created_at->diffForHumans() }}
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="5" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                        <td colspan="5" class="px-6 py-12 text-center text-tr-muted">
                             ไม่มีธุรกรรมล่าสุด
                         </td>
                     </tr>

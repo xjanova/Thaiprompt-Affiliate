@@ -6,18 +6,18 @@
 <div class="space-y-6">
     {{-- Back Link --}}
     <div>
-        <a href="{{ route('admin.users.index') }}" class="inline-flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 dark:bg-white/5 dark:hover:bg-white/10 backdrop-blur-sm rounded-lg transition-all text-white">
+        <a href="{{ route('admin.users.index') }}" class="inline-flex items-center gap-2 px-4 py-2 hover:bg-tr-sunken rounded-lg transition-all text-tr-ink bg-tr-sunken">
             <i class="fas fa-arrow-left"></i>
             กลับไปรายการผู้ใช้
         </a>
     </div>
 
     {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden bg-gradient-to-r from-purple-600 via-pink-600 to-red-600 dark:from-purple-800 dark:via-pink-800 dark:to-red-800 rounded-2xl shadow-2xl p-8">
+    <div class="relative overflow-hidden rounded-xl p-8 bg-tr-navy">
         {{-- Animated Background Orbs --}}
         <div class="absolute inset-0 opacity-10">
-            <div class="absolute top-0 right-0 w-96 h-96 bg-white rounded-full blur-3xl animate-pulse"></div>
-            <div class="absolute bottom-0 left-0 w-96 h-96 bg-white rounded-full blur-3xl animate-pulse" style="animation-delay: 0.5s"></div>
+            <div class="absolute top-0 right-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface"></div>
+            <div class="absolute bottom-0 left-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface" style="animation-delay: 0.5s"></div>
         </div>
 
         {{-- Floating Icons --}}
@@ -39,10 +39,10 @@
                     <div class="relative">
                         <img src="{{ $user->profile_picture_url }}"
                              alt="{{ $user->name }}"
-                             class="h-24 w-24 rounded-2xl object-cover ring-4 ring-white/30 shadow-2xl"
+                             class="h-24 w-24 rounded-xl object-cover ring-4 ring-tr-border"
                              onerror="this.onerror=null; this.outerHTML='<div class=\'h-24 w-24 rounded-2xl flex items-center justify-center text-4xl font-bold ring-4 ring-white/30 shadow-2xl\' style=\'background: rgba(255,255,255,0.2); color: white;\'>{{ strtoupper(substr($user->name, 0, 1)) }}</div>';">
                         @if($user->email_verified_at)
-                            <div class="absolute -bottom-2 -right-2 bg-green-500 text-white rounded-full p-2 shadow-lg">
+                            <div class="absolute -bottom-2 -right-2 text-white rounded-full p-2 bg-tr-success-fill">
                                 <i class="fas fa-check text-xs"></i>
                             </div>
                         @endif
@@ -50,25 +50,25 @@
 
                     {{-- User Info --}}
                     <div>
-                        <h1 class="text-4xl font-bold text-white drop-shadow-lg mb-2">{{ $user->name }}</h1>
-                        <p class="text-purple-100 text-lg mb-3">{{ $user->email }}</p>
+                        <h1 class="text-2xl font-bold text-white drop-shadow-lg mb-2">{{ $user->name }}</h1>
+                        <p class="text-white/85 text-lg mb-3">{{ $user->email }}</p>
 
                         {{-- Role Badges --}}
                         <div class="flex flex-wrap gap-2">
                             @if($user->is_super_admin)
-                                <span class="px-3 py-1 text-xs font-semibold rounded-full bg-yellow-400/20 text-yellow-100 border border-yellow-300/30">
+                                <span class="px-3 py-1 text-xs font-semibold rounded-full text-tr-warning border border-tr-warning bg-tr-warning-soft">
                                     🔐 Super Admin
                                 </span>
                             @endif
-                            <span class="px-3 py-1 text-xs font-semibold rounded-full bg-white/20 text-white border border-white/30">
+                            <span class="px-3 py-1 text-xs font-semibold rounded-full text-white border border-white/30 bg-white/15">
                                 {{ ucfirst($user->role ?? 'user') }}
                             </span>
                             @if($user->email_verified_at)
-                                <span class="px-3 py-1 text-xs font-semibold rounded-full bg-green-400/20 text-green-100 border border-green-300/30">
+                                <span class="px-3 py-1 text-xs font-semibold rounded-full text-tr-success border border-tr-success bg-tr-success-soft">
                                     ✓ Verified
                                 </span>
                             @else
-                                <span class="px-3 py-1 text-xs font-semibold rounded-full bg-orange-400/20 text-orange-100 border border-orange-300/30">
+                                <span class="px-3 py-1 text-xs font-semibold rounded-full text-tr-warning border border-tr-warning bg-tr-warning-soft">
                                     ⚠ Not Verified
                                 </span>
                             @endif
@@ -83,14 +83,14 @@
                     @endphp
                     @if($mlmMember)
                         <a href="{{ route('admin.mlm.members.show', $mlmMember) }}"
-                           class="glass-fusion hover:bg-white/30 text-white px-6 py-3 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all duration-300 shadow-lg border border-white/30 group">
-                            <i class="fas fa-network-wired group-hover:scale-110 transition-transform"></i>
+                           class="hover:bg-tr-sunken text-tr-ink px-6 py-3 text-sm font-semibold flex items-center gap-2 transition-all duration-300 group tr-card">
+                            <i class="fas fa-network-wired transition-transform"></i>
                             ดูข้อมูลสมาชิกสายงาน
                         </a>
                     @endif
                     <a href="{{ route('admin.users.edit', $user) }}"
-                       class="bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white px-6 py-3 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all duration-300 shadow-lg border border-white/30 group">
-                        <i class="fas fa-edit group-hover:rotate-12 transition-transform duration-300"></i>
+                       class="hover:bg-white/20 text-white px-6 py-3 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all duration-300 border border-white/30 group bg-white/15">
+                        <i class="fas fa-edit transition-transform duration-300"></i>
                         แก้ไขข้อมูล
                     </a>
                 </div>
@@ -101,21 +101,21 @@
 <!-- Details Grid -->
 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
     <!-- User Information -->
-    <div class="bg-white/85 dark:bg-white/15 backdrop-blur-xl border border-black/5 dark:border-white/30 rounded-2xl shadow-xl p-6">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">ข้อมูลผู้ใช้</h3>
+    <div class="border border-tr-border rounded-xl p-6 bg-tr-surface">
+        <h3 class="text-lg font-semibold text-tr-ink mb-4">ข้อมูลผู้ใช้</h3>
         <dl class="space-y-3">
             <div>
-                <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">ชื่อ</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->name }}</dd>
+                <dt class="text-sm font-medium text-tr-muted">ชื่อ</dt>
+                <dd class="mt-1 text-sm text-tr-ink">{{ $user->name }}</dd>
             </div>
 
             <div>
-                <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">อีเมล</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->email }}</dd>
+                <dt class="text-sm font-medium text-tr-muted">อีเมล</dt>
+                <dd class="mt-1 text-sm text-tr-ink">{{ $user->email }}</dd>
             </div>
 
             <div>
-                <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">Role</dt>
+                <dt class="text-sm font-medium text-tr-muted">Role</dt>
                 <dd class="mt-1">
                     <span class="px-2 py-1 text-xs font-medium rounded"
                           style="@if($user->role === 'admin')background-color: color-mix(in srgb, var(--arrow-x-primary) 15%, transparent); color: var(--arrow-x-primary)@elseif($user->role === 'super_admin')background-color: color-mix(in srgb, var(--arrow-x-warning) 15%, transparent); color: var(--arrow-x-warning)@elsebackground-color: color-mix(in srgb, var(--arrow-x-surface) 15%, transparent); color: var(--arrow-x-text-secondary)@endif">
@@ -125,7 +125,7 @@
             </div>
 
             <div>
-                <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">ธีมเมนู</dt>
+                <dt class="text-sm font-medium text-tr-muted">ธีมเมนู</dt>
                 <dd class="mt-1">
                     @php
                         $userTheme = $user->menu_theme_preference ?? 'millennium';
@@ -151,19 +151,19 @@
             </div>
 
             <div>
-                <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">สมัครเมื่อ</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->created_at->format('d/m/Y H:i') }}</dd>
+                <dt class="text-sm font-medium text-tr-muted">สมัครเมื่อ</dt>
+                <dd class="mt-1 text-sm text-tr-ink">{{ $user->created_at->format('d/m/Y H:i') }}</dd>
             </div>
 
             <div>
-                <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">อัพเดทล่าสุด</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->updated_at->format('d/m/Y H:i') }}</dd>
+                <dt class="text-sm font-medium text-tr-muted">อัพเดทล่าสุด</dt>
+                <dd class="mt-1 text-sm text-tr-ink">{{ $user->updated_at->format('d/m/Y H:i') }}</dd>
             </div>
 
             @if($user->email_verified_at)
                 <div>
-                    <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">ยืนยันอีเมลเมื่อ</dt>
-                    <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $user->email_verified_at->format('d/m/Y H:i') }}</dd>
+                    <dt class="text-sm font-medium text-tr-muted">ยืนยันอีเมลเมื่อ</dt>
+                    <dd class="mt-1 text-sm text-tr-ink">{{ $user->email_verified_at->format('d/m/Y H:i') }}</dd>
                 </div>
             @endif
         </dl>
@@ -174,37 +174,37 @@
         $mlmMember = $user->mlmMembers()->first();
     @endphp
     @if($mlmMember)
-        <div class="bg-white/85 dark:bg-white/15 backdrop-blur-xl border border-black/5 dark:border-white/30 rounded-2xl shadow-xl p-6">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">ข้อมูลสมาชิกสายงาน</h3>
+        <div class="border border-tr-border rounded-xl p-6 bg-tr-surface">
+            <h3 class="text-lg font-semibold text-tr-ink mb-4">ข้อมูลสมาชิกสายงาน</h3>
             <dl class="space-y-3">
                 <div>
-                    <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">รหัสสมาชิก</dt>
+                    <dt class="text-sm font-medium text-tr-muted">รหัสสมาชิก</dt>
                     <dd class="mt-1">
-                        <code class="px-2 py-1 bg-white/60 dark:bg-white/10 border border-gray-200 dark:border-white/20 rounded text-sm font-mono text-gray-900 dark:text-white">
+                        <code class="px-2 py-1 border border-tr-border rounded text-sm font-mono text-tr-ink bg-tr-sunken">
                             {{ $mlmMember->member_code }}
                         </code>
                     </dd>
                 </div>
 
                 <div>
-                    <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">Unilevel Level</dt>
-                    <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ $mlmMember->unilevel_level }}</dd>
+                    <dt class="text-sm font-medium text-tr-muted">Unilevel Level</dt>
+                    <dd class="mt-1 text-sm text-tr-ink">{{ $mlmMember->unilevel_level }}</dd>
                 </div>
 
                 <div>
-                    <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">Total PV</dt>
-                    <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ number_format($mlmMember->total_pv, 2) }}</dd>
+                    <dt class="text-sm font-medium text-tr-muted">Total PV</dt>
+                    <dd class="mt-1 text-sm text-tr-ink">{{ number_format($mlmMember->total_pv, 2) }}</dd>
                 </div>
 
                 <div>
-                    <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">Team PV</dt>
+                    <dt class="text-sm font-medium text-tr-muted">Team PV</dt>
                     <dd class="mt-1 text-lg font-bold" style="color: var(--arrow-x-success)">
                         {{ number_format($mlmMember->total_team_pv, 2) }}
                     </dd>
                 </div>
 
                 <div>
-                    <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">สถานะ</dt>
+                    <dt class="text-sm font-medium text-tr-muted">สถานะ</dt>
                     <dd class="mt-1">
                         <span class="px-2 py-1 text-xs font-semibold rounded-full"
                               style="@if($mlmMember->is_qualified)background-color: color-mix(in srgb, var(--arrow-x-success) 15%, transparent); color: var(--arrow-x-success)@elsebackground-color: color-mix(in srgb, var(--arrow-x-surface) 15%, transparent); color: var(--arrow-x-text-secondary)@endif">
@@ -213,7 +213,7 @@
                     </dd>
                 </div>
 
-                <div class="pt-4 border-t border-gray-200 dark:border-white/10">
+                <div class="pt-4 border-t border-tr-border">
                     <a href="{{ route('admin.mlm.members.show', $mlmMember) }}"
                        class="text-sm font-medium hover:opacity-80 transition-opacity"
                        style="color: var(--arrow-x-primary)">
@@ -223,9 +223,9 @@
             </dl>
         </div>
     @else
-        <div class="bg-white/85 dark:bg-white/15 backdrop-blur-xl border border-black/5 dark:border-white/30 rounded-2xl shadow-xl p-6">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">ข้อมูลสมาชิกสายงาน</h3>
-            <div class="text-center py-8 text-gray-500 dark:text-gray-400">
+        <div class="border border-tr-border rounded-xl p-6 bg-tr-surface">
+            <h3 class="text-lg font-semibold text-tr-ink mb-4">ข้อมูลสมาชิกสายงาน</h3>
+            <div class="text-center py-8 text-tr-muted">
                 <p>ผู้ใช้นี้ยังไม่ได้เป็นสมาชิกสายงาน</p>
             </div>
         </div>
@@ -234,30 +234,30 @@
 
 <!-- MLM Commission History -->
 @if($user->mlmCommissions && $user->mlmCommissions->count() > 0)
-<div class="bg-white/85 dark:bg-white/15 backdrop-blur-xl border border-black/5 dark:border-white/30 rounded-2xl shadow-xl p-6 mb-6">
-    <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">ประวัติคอมมิชชั่น</h3>
+<div class="border border-tr-border rounded-xl p-6 mb-6 bg-tr-surface">
+    <h3 class="text-lg font-semibold text-tr-ink mb-4">ประวัติคอมมิชชั่น</h3>
 
     <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-white/10">
-            <thead class="bg-gray-50/50 dark:bg-white/5">
+        <table class="min-w-full divide-y divide-tr-line">
+            <thead class="bg-tr-sunken">
                 <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">วันที่</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">ยอดขาย</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">เปอร์เซ็นต์</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">คอมมิชชั่น</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">สถานะ</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">วันที่</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">ยอดขาย</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">เปอร์เซ็นต์</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">คอมมิชชั่น</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">สถานะ</th>
                 </tr>
             </thead>
-            <tbody class="bg-white/50 dark:bg-transparent divide-y divide-gray-200 dark:divide-white/10">
+            <tbody class="dark:bg-transparent divide-y divide-tr-line bg-tr-sunken">
                 @foreach($user->mlmCommissions->take(10) as $commission)
-                    <tr class="hover:bg-white/60 dark:hover:bg-white/5 transition-all duration-200">
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                    <tr class="hover:bg-tr-sunken transition-all duration-200">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-tr-ink">
                             {{ $commission->created_at->format('d/m/Y') }}
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-tr-ink">
                             {{ number_format($commission->sales_amount ?? 0, 2) }}฿
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-tr-ink">
                             {{ $commission->type }}
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold" style="color: var(--arrow-x-success)">
@@ -276,7 +276,7 @@
     </div>
 
     @if($user->mlmCommissions->count() > 10)
-        <p class="mt-4 text-sm text-gray-600 dark:text-gray-400 text-center">
+        <p class="mt-4 text-sm text-tr-muted text-center">
             แสดง 10 รายการล่าสุด จากทั้งหมด {{ $user->mlmCommissions->count() }} รายการ
         </p>
     @endif
@@ -285,7 +285,7 @@
 
 {{-- Activity Summary - Beautiful Gradient Cards --}}
     <div>
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+        <h2 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-2">
             <i class="fas fa-chart-bar" style="color: var(--arrow-x-primary-start)"></i>
             สถิติกิจกรรม
         </h2>
@@ -296,7 +296,7 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {{-- Account Status --}}
-            <div class="group relative overflow-hidden rounded-2xl shadow-xl p-6 transform hover:scale-105 transition-all duration-300 cursor-pointer bg-gradient-to-br from-blue-500 to-indigo-600 dark:from-blue-600 dark:to-indigo-800">
+            <div class="group relative overflow-hidden rounded-xl p-6 transform transition-all duration-300 cursor-pointer bg-tr-navy">
                 {{-- Background Icon --}}
                 <div class="absolute -right-8 -top-8 opacity-10">
                     <i class="fas fa-user-check text-9xl text-white"></i>
@@ -306,19 +306,19 @@
                 <div class="relative z-10">
                     <div class="flex items-center justify-between mb-3">
                         <span class="text-5xl">{{ $user->email_verified_at ? '✅' : '⏳' }}</span>
-                        <span class="px-2 py-1 bg-white/20 rounded-lg text-xs font-semibold text-white">
+                        <span class="px-2 py-1 rounded-lg text-xs font-semibold text-white bg-white/15">
                             Status
                         </span>
                     </div>
-                    <p class="text-blue-100 text-sm mb-1">สถานะบัญชี</p>
+                    <p class="text-white/85 text-sm mb-1">สถานะบัญชี</p>
                     <p class="text-3xl font-bold text-white">{{ $user->email_verified_at ? 'Active' : 'Pending' }}</p>
-                    <p class="text-xs text-blue-100 mt-2">Account Status</p>
+                    <p class="text-xs text-white/85 mt-2">Account Status</p>
                 </div>
             </div>
 
             @if($mlmMemberSummary)
                 {{-- Total PV --}}
-                <div class="group relative overflow-hidden rounded-2xl shadow-xl p-6 transform hover:scale-105 transition-all duration-300 cursor-pointer bg-gradient-to-br from-purple-500 to-pink-600 dark:from-purple-600 dark:to-pink-800">
+                <div class="group relative overflow-hidden rounded-xl p-6 transform transition-all duration-300 cursor-pointer bg-tr-navy">
                     {{-- Background Icon --}}
                     <div class="absolute -right-8 -top-8 opacity-10">
                         <i class="fas fa-star text-9xl text-white"></i>
@@ -328,18 +328,18 @@
                     <div class="relative z-10">
                         <div class="flex items-center justify-between mb-3">
                             <span class="text-5xl">⭐</span>
-                            <span class="px-2 py-1 bg-white/20 rounded-lg text-xs font-semibold text-white">
+                            <span class="px-2 py-1 rounded-lg text-xs font-semibold text-white bg-white/15">
                                 PV
                             </span>
                         </div>
-                        <p class="text-purple-100 text-sm mb-1">Total PV</p>
+                        <p class="text-white/85 text-sm mb-1">Total PV</p>
                         <p class="text-3xl font-bold text-white">{{ number_format($mlmMemberSummary->total_pv, 2) }}</p>
-                        <p class="text-xs text-purple-100 mt-2">Personal Volume</p>
+                        <p class="text-xs text-white/85 mt-2">Personal Volume</p>
                     </div>
                 </div>
 
                 {{-- Team PV --}}
-                <div class="group relative overflow-hidden rounded-2xl shadow-xl p-6 transform hover:scale-105 transition-all duration-300 cursor-pointer bg-gradient-to-br from-green-500 to-emerald-700 dark:from-green-600 dark:to-emerald-900">
+                <div class="group relative overflow-hidden rounded-xl p-6 transform transition-all duration-300 cursor-pointer bg-tr-navy">
                     {{-- Background Icon --}}
                     <div class="absolute -right-8 -top-8 opacity-10">
                         <i class="fas fa-users text-9xl text-white"></i>
@@ -349,26 +349,26 @@
                     <div class="relative z-10">
                         <div class="flex items-center justify-between mb-3">
                             <span class="text-5xl">👥</span>
-                            <span class="px-2 py-1 bg-white/20 rounded-lg text-xs font-semibold text-white">
+                            <span class="px-2 py-1 rounded-lg text-xs font-semibold text-white bg-white/15">
                                 Team
                             </span>
                         </div>
-                        <p class="text-green-100 text-sm mb-1">Team PV</p>
+                        <p class="text-white/85 text-sm mb-1">Team PV</p>
                         <p class="text-3xl font-bold text-white">{{ number_format($mlmMemberSummary->total_team_pv, 2) }}</p>
-                        <p class="text-xs text-green-100 mt-2">Team Volume</p>
+                        <p class="text-xs text-white/85 mt-2">Team Volume</p>
                     </div>
                 </div>
             @else
                 {{-- Placeholder for non-MLM users --}}
-                <div class="group relative overflow-hidden rounded-2xl shadow-xl p-6 bg-gray-400 dark:bg-gray-600">
-                    <div class="text-center text-white/80">
+                <div class="group relative overflow-hidden rounded-xl p-6 bg-tr-border">
+                    <div class="text-center text-tr-muted">
                         <i class="fas fa-ban text-4xl mb-2"></i>
                         <p class="text-sm">ไม่ได้เป็นสมาชิกสายงาน</p>
                     </div>
                 </div>
 
-                <div class="group relative overflow-hidden rounded-2xl shadow-xl p-6 bg-gray-400 dark:bg-gray-600">
-                    <div class="text-center text-white/80">
+                <div class="group relative overflow-hidden rounded-xl p-6 bg-tr-border">
+                    <div class="text-center text-tr-muted">
                         <i class="fas fa-ban text-4xl mb-2"></i>
                         <p class="text-sm">ไม่ได้เป็นสมาชิกสายงาน</p>
                     </div>
@@ -376,7 +376,7 @@
             @endif
 
             {{-- MLM Commissions Count --}}
-            <div class="group relative overflow-hidden rounded-2xl shadow-xl p-6 transform hover:scale-105 transition-all duration-300 cursor-pointer bg-gradient-to-br from-orange-500 to-red-600 dark:from-orange-600 dark:to-red-800">
+            <div class="group relative overflow-hidden rounded-xl p-6 transform transition-all duration-300 cursor-pointer bg-tr-navy">
                 {{-- Background Icon --}}
                 <div class="absolute -right-8 -top-8 opacity-10">
                     <i class="fas fa-money-bill-wave text-9xl text-white"></i>
@@ -386,13 +386,13 @@
                 <div class="relative z-10">
                     <div class="flex items-center justify-between mb-3">
                         <span class="text-5xl">💰</span>
-                        <span class="px-2 py-1 bg-white/20 rounded-lg text-xs font-semibold text-white">
+                        <span class="px-2 py-1 rounded-lg text-xs font-semibold text-white bg-white/15">
                             Total
                         </span>
                     </div>
-                    <p class="text-orange-100 text-sm mb-1">คอมมิชชั่นสายงาน</p>
+                    <p class="text-white/85 text-sm mb-1">คอมมิชชั่นสายงาน</p>
                     <p class="text-3xl font-bold text-white">{{ $user->mlmCommissions->count() ?? 0 }}</p>
-                    <p class="text-xs text-orange-100 mt-2">Commission Records</p>
+                    <p class="text-xs text-white/85 mt-2">Commission Records</p>
                 </div>
             </div>
         </div>

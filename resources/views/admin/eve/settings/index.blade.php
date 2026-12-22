@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle ?? 'ตั้งค่าน้อง Eve')
 
 @section('content')
@@ -27,7 +29,7 @@
 
     {{-- isset() กันไว้ — render นอก web middleware (เช่น render-test ใน tinker) จะไม่มี $errors --}}
     @if (isset($errors) && $errors->any())
-        <div class="tp-card" style="padding:12px 16px;border-left:4px solid #c0392b;">
+        <div class="tp-card" style="padding:12px 16px;border-left:4px solid var(--tr-danger);">
             ❌ {{ $errors->first() }}
         </div>
     @endif
@@ -128,7 +130,7 @@
                 </div>
                 <template x-if="testResult">
                     <div style="margin-top:10px;font-size:.85rem;line-height:1.7;">
-                        <div :style="testResult.success ? 'color:#2e8b57' : 'color:#c0392b'" x-text="testResult.reply"></div>
+                        <div :style="testResult.success ? 'color:#2e8b57' : 'color:var(--tr-danger)'" x-text="testResult.reply"></div>
                         <div class="tp-muted" style="font-size:.75rem;margin-top:4px;"
                              x-text="'ใช้ ' + testResult.provider + ' / ' + testResult.model + ' · ' + testResult.ms + 'ms'"></div>
                     </div>

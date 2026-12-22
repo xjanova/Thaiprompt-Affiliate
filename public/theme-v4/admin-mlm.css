@@ -1,10 +1,10 @@
 /*
  * หน้าระบบสายงาน (MLM) ฝั่งแอดมิน — ธีม V4 นวลทองคำ
- * คลาส mld-* ใช้ตัวแปรธีม (--ink/--ink2/--surf/--accent*/--raise/--inset*) จึงรองรับโหมดมืดอัตโนมัติ
+ * คลาส mld-* ใช้ตัวแปรธีม (--ink, --ink2, --surf, --accent1, --raise, --inset) จึงรองรับโหมดมืดอัตโนมัติ
  * ใช้ร่วมกัน: แดชบอร์ดสายงาน · ผังผู้บริหาร · รายละเอียดสมาชิก · เพิ่มสมาชิก · ผังรายคน
  * โหลดผ่าน @include('admin.mlm.partials.styles') (ต่อท้าย ?v=filemtime กันแคชเก่า)
  */
-.mld { --mld-pv:#2f9b6c; --mld-mg:#7b5bd6; --mld-ok:#4f9e7e; --mld-warn:#d99a2b; --mld-bad:#d9534f;
+.mld { --mld-pv:var(--tr-success-fill,#2f9b6c); --mld-mg:var(--tr-violet-fill,#7b5bd6); --mld-ok:var(--tr-success,#4f9e7e); --mld-warn:var(--tr-warning,#d99a2b); --mld-bad:var(--tr-danger,#d9534f);
        display:flex; flex-direction:column; gap:20px; }
 .mld-head { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px; }
 .mld-crumb { font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px; }
@@ -32,8 +32,8 @@
 .mld-check__txt b { display:block; font-size:13px; }
 .mld-check__txt span { display:block; font-size:11.5px; color:var(--ink2); line-height:1.5; margin-top:2px; }
 .mld-check__go { flex:none; align-self:center; font-size:11.5px; font-weight:700; color:var(--deep1); text-decoration:none; padding:6px 4px; }
-.mld-pill-warn { color:#fff; background:var(--mld-warn); }
-.mld-pill-ok { color:#fff; background:var(--mld-ok); }
+.mld-pill-warn { color:#fff; background:var(--tr-warning-fill,var(--mld-warn)); }
+.mld-pill-ok { color:#fff; background:var(--tr-success-fill,var(--mld-ok)); }
 
 /* ระดับสมาชิก */
 .mld-tiers { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; }

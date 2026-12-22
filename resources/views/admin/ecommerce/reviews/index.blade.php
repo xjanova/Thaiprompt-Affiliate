@@ -124,7 +124,7 @@
     </div>
 
     @if($reviews->hasPages())
-        <div>{{ $reviews->links() }}</div>
+        <div>{{ $reviews->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

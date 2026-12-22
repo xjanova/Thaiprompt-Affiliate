@@ -3,21 +3,21 @@
 @section('title', 'NFC Writer - เขียนข้อมูลลงบัตร')
 
 @section('content')
-<div class="container mx-auto px-4 py-6" x-data="nfcWriter()">
+<div class="" x-data="nfcWriter()">
     {{-- Header --}}
     <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <i class="fas fa-edit text-blue-500"></i>
+            <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-2">
+                <i class="fas fa-edit text-tr-info"></i>
                 NFC Writer - เขียนข้อมูลลงบัตร
             </h1>
-            <p class="text-gray-600 dark:text-gray-400 mt-1">
+            <p class="text-tr-muted mt-1">
                 เลือกประเภทข้อมูลและเขียนลงบัตร NFC
             </p>
         </div>
         <div class="mt-4 md:mt-0">
             <a href="{{ route('admin.nfc-cards.index') }}"
-               class="inline-flex items-center px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition">
+               class="inline-flex items-center px-4 py-2 hover:bg-tr-sunken rounded-lg transition bg-tr-surface border border-tr-border text-tr-ink">
                 <i class="fas fa-arrow-left mr-2"></i>
                 กลับ
             </a>
@@ -26,7 +26,7 @@
 
     {{-- Web NFC Support Check --}}
     <template x-if="!isNfcSupported">
-        <div class="bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 px-6 py-4 rounded-lg mb-6">
+        <div class="border border-tr-danger text-tr-danger px-6 py-4 rounded-lg mb-6 bg-tr-danger-soft">
             <div class="flex items-center gap-3">
                 <i class="fas fa-exclamation-triangle text-2xl"></i>
                 <div>
@@ -42,10 +42,10 @@
         <div class="lg:col-span-2 space-y-6">
 
             {{-- Step 1: เลือกประเภทข้อมูล --}}
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
-                <div class="bg-gradient-to-r from-blue-500 to-blue-600 px-6 py-4">
+            <div class="rounded-xl overflow-hidden bg-tr-surface">
+                <div class="px-6 py-4 bg-tr-navy">
                     <h2 class="text-lg font-semibold text-white flex items-center gap-2">
-                        <span class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-sm">1</span>
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center text-sm bg-white/15">1</span>
                         เลือกประเภทข้อมูล
                     </h2>
                 </div>
@@ -55,15 +55,15 @@
                         <button type="button"
                                 @click="selectTemplate('{{ $key }}')"
                                 :class="{
-                                    'ring-2 ring-blue-500 bg-blue-50 dark:bg-blue-900/30': selectedTemplate === '{{ $key }}',
-                                    'hover:bg-gray-50 dark:hover:bg-gray-700': selectedTemplate !== '{{ $key }}'
+                                    'ring-2 ring-tr-gold-line bg-tr-info-soft': selectedTemplate === '{{ $key }}',
+                                    'hover:bg-tr-sunken': selectedTemplate !== '{{ $key }}'
                                 }"
-                                class="p-4 rounded-xl border border-gray-200 dark:border-gray-700 transition-all text-center group">
-                            <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-{{ $template['color'] }}-100 dark:bg-{{ $template['color'] }}-900/30 flex items-center justify-center">
-                                <i class="fas {{ $template['icon'] }} text-{{ $template['color'] }}-500 text-xl"></i>
+                                class="p-4 rounded-xl border border-tr-border transition-all text-center group">
+                            <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-{{ $template['color'] }}-100  dark:bg-{{ $template['color'] }}-900/30 flex items-center justify-center">
+                                <i class="fas {{ $template['icon'] }}  text-{{ $template['color'] }}-500 text-xl"></i>
                             </div>
-                            <h3 class="font-medium text-gray-900 dark:text-white text-sm">{{ $template['name'] }}</h3>
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ $template['name_en'] }}</p>
+                            <h3 class="font-medium text-tr-ink text-sm">{{ $template['name'] }}</h3>
+                            <p class="text-xs text-tr-muted mt-1">{{ $template['name_en'] }}</p>
                         </button>
                         @endforeach
                     </div>
@@ -71,35 +71,35 @@
             </div>
 
             {{-- Step 2: กรอกข้อมูล --}}
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden" x-show="selectedTemplate" x-transition>
-                <div class="bg-gradient-to-r from-purple-500 to-purple-600 px-6 py-4">
+            <div class="rounded-xl overflow-hidden bg-tr-surface" x-show="selectedTemplate" x-transition>
+                <div class="px-6 py-4 bg-tr-navy">
                     <h2 class="text-lg font-semibold text-white flex items-center gap-2">
-                        <span class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-sm">2</span>
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center text-sm bg-white/15">2</span>
                         กรอกข้อมูล
-                        <span class="ml-2 text-purple-200" x-text="templates[selectedTemplate]?.name || ''"></span>
+                        <span class="ml-2 text-white/85" x-text="templates[selectedTemplate]?.name || ''"></span>
                     </h2>
                 </div>
                 <div class="p-6">
                     {{-- Dynamic Form Fields --}}
                     @foreach(config('nfc-templates.templates') as $key => $template)
                     <div x-show="selectedTemplate === '{{ $key }}'" class="space-y-4">
-                        <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                        <p class="text-sm text-tr-muted mb-4">
                             <i class="fas fa-info-circle mr-1"></i>
                             {{ $template['description'] }}
                         </p>
 
                         @foreach($template['fields'] as $fieldKey => $field)
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            <label class="block text-sm font-medium text-tr-ink mb-2">
                                 {{ $field['label'] }}
                                 @if($field['required'] ?? false)
-                                <span class="text-red-500">*</span>
+                                <span class="text-tr-danger">*</span>
                                 @endif
                             </label>
 
                             @if(($field['type'] ?? 'text') === 'select')
                                 <select x-model="formData.{{ $fieldKey }}"
-                                        class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                        class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-surface">
                                     <option value="">-- เลือก --</option>
                                     @foreach($field['options'] ?? [] as $optValue => $optLabel)
                                     <option value="{{ $optValue }}">{{ $optLabel }}</option>
@@ -109,19 +109,19 @@
                                 <textarea x-model="formData.{{ $fieldKey }}"
                                           rows="3"
                                           placeholder="{{ $field['placeholder'] ?? '' }}"
-                                          class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"></textarea>
+                                          class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-surface"></textarea>
                             @elseif(($field['type'] ?? 'text') === 'checkbox')
                                 <label class="inline-flex items-center">
                                     <input type="checkbox"
                                            x-model="formData.{{ $fieldKey }}"
-                                           class="w-5 h-5 rounded border-gray-300 dark:border-gray-600 text-blue-500 focus:ring-blue-500">
-                                    <span class="ml-2 text-gray-700 dark:text-gray-300">{{ $field['label'] }}</span>
+                                           class="w-5 h-5 rounded border-tr-field text-tr-info focus:ring-tr-gold-line">
+                                    <span class="ml-2 text-tr-ink">{{ $field['label'] }}</span>
                                 </label>
                             @else
                                 <input type="{{ $field['type'] ?? 'text' }}"
                                        x-model="formData.{{ $fieldKey }}"
                                        placeholder="{{ $field['placeholder'] ?? '' }}"
-                                       class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                       class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-surface">
                             @endif
                         </div>
                         @endforeach
@@ -131,10 +131,10 @@
             </div>
 
             {{-- Step 3: อ่านและเขียน NFC --}}
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden" x-show="selectedTemplate" x-transition>
-                <div class="bg-gradient-to-r from-green-500 to-green-600 px-6 py-4">
+            <div class="rounded-xl overflow-hidden bg-tr-surface" x-show="selectedTemplate" x-transition>
+                <div class="px-6 py-4 bg-tr-navy">
                     <h2 class="text-lg font-semibold text-white flex items-center gap-2">
-                        <span class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-sm">3</span>
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center text-sm bg-white/15">3</span>
                         อ่านและเขียน NFC
                     </h2>
                 </div>
@@ -144,15 +144,15 @@
                         <div class="text-center">
                             {{-- NFC Animation --}}
                             <div class="relative w-32 h-32 mx-auto mb-4">
-                                <div class="absolute inset-0 rounded-full border-4 border-gray-200 dark:border-gray-700"></div>
+                                <div class="absolute inset-0 rounded-full border-4 border-tr-border"></div>
                                 <div x-show="isScanning"
-                                     class="absolute inset-0 rounded-full border-4 border-blue-500 animate-ping"></div>
+                                     class="absolute inset-0 rounded-full border-4 border-tr-info"></div>
                                 <div class="absolute inset-0 flex items-center justify-center">
                                     <i class="fas fa-wifi text-4xl"
                                        :class="{
-                                           'text-gray-400': !isScanning && !nfcUid,
-                                           'text-blue-500 animate-pulse': isScanning,
-                                           'text-green-500': nfcUid && !isScanning
+                                           'text-tr-muted': !isScanning && !nfcUid,
+                                           'text-tr-info animate-pulse': isScanning,
+                                           'text-tr-success': nfcUid && !isScanning
                                        }"></i>
                                 </div>
                             </div>
@@ -160,9 +160,9 @@
                             {{-- Status Text --}}
                             <p class="text-lg font-medium"
                                :class="{
-                                   'text-gray-600 dark:text-gray-400': !isScanning && !nfcUid,
-                                   'text-blue-600 dark:text-blue-400': isScanning,
-                                   'text-green-600 dark:text-green-400': nfcUid && !isScanning
+                                   'text-tr-muted': !isScanning && !nfcUid,
+                                   'text-tr-info': isScanning,
+                                   'text-tr-success': nfcUid && !isScanning
                                }">
                                 <span x-show="!isScanning && !nfcUid">พร้อมสแกน</span>
                                 <span x-show="isScanning">กำลังรอบัตร NFC...</span>
@@ -171,9 +171,9 @@
 
                             {{-- NFC UID --}}
                             <template x-if="nfcUid">
-                                <div class="mt-2 px-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg inline-block">
-                                    <span class="text-sm text-gray-600 dark:text-gray-400">UID:</span>
-                                    <span class="font-mono font-bold text-gray-900 dark:text-white" x-text="nfcUid"></span>
+                                <div class="mt-2 px-4 py-2 rounded-lg inline-block bg-tr-sunken">
+                                    <span class="text-sm text-tr-muted">UID:</span>
+                                    <span class="font-mono font-bold text-tr-ink" x-text="nfcUid"></span>
                                 </div>
                             </template>
                         </div>
@@ -185,7 +185,7 @@
                         <button type="button"
                                 @click="startReading()"
                                 :disabled="isScanning || isWriting"
-                                class="px-6 py-3 bg-blue-500 hover:bg-blue-600 disabled:bg-gray-400 text-white rounded-lg font-medium transition flex items-center justify-center gap-2">
+                                class="px-6 py-3 hover:bg-tr-primary-hover rounded-lg font-medium transition flex items-center justify-center gap-2 bg-tr-primary text-tr-on-primary">
                             <i class="fas" :class="isScanning ? 'fa-spinner fa-spin' : 'fa-broadcast-tower'"></i>
                             <span x-text="isScanning ? 'กำลังสแกน...' : 'อ่านบัตร NFC'"></span>
                         </button>
@@ -194,7 +194,7 @@
                         <button type="button"
                                 @click="writeToNfc()"
                                 :disabled="!nfcUid || isWriting || !isFormValid()"
-                                class="px-6 py-3 bg-green-500 hover:bg-green-600 disabled:bg-gray-400 text-white rounded-lg font-medium transition flex items-center justify-center gap-2">
+                                class="px-6 py-3 hover:opacity-90 text-white rounded-lg font-medium transition flex items-center justify-center gap-2 bg-tr-success-fill">
                             <i class="fas" :class="isWriting ? 'fa-spinner fa-spin' : 'fa-save'"></i>
                             <span x-text="isWriting ? 'กำลังเขียน...' : 'เขียนลงบัตร'"></span>
                         </button>
@@ -203,7 +203,7 @@
                         <button type="button"
                                 x-show="isScanning"
                                 @click="stopReading()"
-                                class="px-6 py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg font-medium transition flex items-center justify-center gap-2">
+                                class="px-6 py-3 hover:opacity-90 text-white rounded-lg font-medium transition flex items-center justify-center gap-2 bg-tr-danger-fill">
                             <i class="fas fa-stop"></i>
                             หยุดสแกน
                         </button>
@@ -215,8 +215,8 @@
         {{-- Right Column: Preview & Status --}}
         <div class="space-y-6">
             {{-- Preview Card --}}
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden sticky top-6">
-                <div class="bg-gradient-to-r from-indigo-500 to-indigo-600 px-6 py-4">
+            <div class="rounded-xl overflow-hidden sticky top-6 bg-tr-surface">
+                <div class="px-6 py-4 bg-tr-navy">
                     <h2 class="text-lg font-semibold text-white flex items-center gap-2">
                         <i class="fas fa-eye"></i>
                         ตัวอย่างข้อมูล
@@ -224,7 +224,7 @@
                 </div>
                 <div class="p-6">
                     <template x-if="!selectedTemplate">
-                        <div class="text-center text-gray-500 dark:text-gray-400 py-8">
+                        <div class="text-center text-tr-muted py-8">
                             <i class="fas fa-hand-pointer text-4xl mb-3 opacity-50"></i>
                             <p>เลือกประเภทข้อมูลเพื่อดูตัวอย่าง</p>
                         </div>
@@ -234,49 +234,49 @@
                         <div class="space-y-3">
                             {{-- Template Icon --}}
                             <div class="text-center mb-4">
-                                <div class="w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center">
-                                    <i class="fas text-white text-2xl" :class="templates[selectedTemplate]?.icon"></i>
+                                <div class="w-16 h-16 mx-auto rounded-full flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
+                                    <i class="fas text-tr-gold-ink text-2xl" :class="templates[selectedTemplate]?.icon"></i>
                                 </div>
-                                <h3 class="mt-2 font-bold text-gray-900 dark:text-white" x-text="templates[selectedTemplate]?.name"></h3>
+                                <h3 class="mt-2 font-bold text-tr-ink" x-text="templates[selectedTemplate]?.name"></h3>
                             </div>
 
                             {{-- NDEF Records Preview --}}
-                            <div class="border-t border-gray-200 dark:border-gray-700 pt-4">
-                                <h4 class="text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
+                            <div class="border-t border-tr-border pt-4">
+                                <h4 class="text-sm font-medium text-tr-muted mb-2">
                                     <i class="fas fa-list mr-1"></i>
                                     NDEF Records ที่จะเขียน:
                                 </h4>
                                 <div class="space-y-2 max-h-64 overflow-y-auto">
                                     <template x-for="(record, index) in previewRecords" :key="index">
-                                        <div class="px-3 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm">
+                                        <div class="px-3 py-2 rounded-lg text-sm bg-tr-sunken">
                                             <span class="inline-block px-2 py-0.5 text-xs rounded mr-2"
                                                   :class="{
-                                                      'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300': record.type === 'text',
-                                                      'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300': record.type === 'url'
+                                                      'text-tr-info bg-tr-info-soft': record.type === 'text',
+                                                      'text-tr-success bg-tr-success-soft': record.type === 'url'
                                                   }"
                                                   x-text="record.type.toUpperCase()"></span>
-                                            <span class="text-gray-700 dark:text-gray-300 break-all" x-text="record.data"></span>
+                                            <span class="text-tr-ink break-all" x-text="record.data"></span>
                                         </div>
                                     </template>
                                     <template x-if="previewRecords.length === 0">
-                                        <p class="text-gray-500 dark:text-gray-400 text-sm italic">กรอกข้อมูลเพื่อดูตัวอย่าง</p>
+                                        <p class="text-tr-muted text-sm italic">กรอกข้อมูลเพื่อดูตัวอย่าง</p>
                                     </template>
                                 </div>
                             </div>
 
                             {{-- Estimated Size --}}
-                            <div class="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
+                            <div class="border-t border-tr-border pt-4 mt-4">
                                 <div class="flex justify-between text-sm">
-                                    <span class="text-gray-600 dark:text-gray-400">ขนาดโดยประมาณ:</span>
+                                    <span class="text-tr-muted">ขนาดโดยประมาณ:</span>
                                     <span class="font-medium"
-                                          :class="estimatedSize > 144 ? 'text-orange-500' : 'text-green-500'"
+                                          :class="estimatedSize > 144 ? 'text-tr-warning' : 'text-tr-success'"
                                           x-text="estimatedSize + ' bytes'"></span>
                                 </div>
-                                <div class="mt-2 h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-                                    <div class="h-full bg-gradient-to-r from-green-500 to-blue-500 transition-all"
+                                <div class="mt-2 h-2 rounded-full overflow-hidden bg-tr-sunken">
+                                    <div class="h-full transition-all bg-tr-navy"
                                          :style="'width: ' + Math.min(100, (estimatedSize / 144) * 100) + '%'"></div>
                                 </div>
-                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                <p class="text-xs text-tr-muted mt-1">
                                     NTAG213: 144 bytes | NTAG215: 504 bytes | NTAG216: 888 bytes
                                 </p>
                             </div>
@@ -286,8 +286,8 @@
             </div>
 
             {{-- Write History --}}
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
-                <div class="bg-gradient-to-r from-gray-600 to-gray-700 px-6 py-4">
+            <div class="rounded-xl overflow-hidden bg-tr-surface">
+                <div class="px-6 py-4 bg-tr-navy">
                     <h2 class="text-lg font-semibold text-white flex items-center gap-2">
                         <i class="fas fa-history"></i>
                         ประวัติการเขียน
@@ -295,23 +295,23 @@
                 </div>
                 <div class="p-6">
                     <template x-if="writeHistory.length === 0">
-                        <p class="text-center text-gray-500 dark:text-gray-400 py-4">
+                        <p class="text-center text-tr-muted py-4">
                             ยังไม่มีประวัติการเขียน
                         </p>
                     </template>
                     <div class="space-y-3 max-h-64 overflow-y-auto">
                         <template x-for="(item, index) in writeHistory" :key="index">
-                            <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                            <div class="flex items-center gap-3 p-3 rounded-lg bg-tr-sunken">
                                 <div class="w-10 h-10 rounded-full flex items-center justify-center"
-                                     :class="item.success ? 'bg-green-100 dark:bg-green-900/30' : 'bg-red-100 dark:bg-red-900/30'">
+                                     :class="item.success ? 'bg-tr-success-soft' : 'bg-tr-danger-soft'">
                                     <i class="fas"
-                                       :class="item.success ? 'fa-check text-green-500' : 'fa-times text-red-500'"></i>
+                                       :class="item.success ? 'fa-check text-tr-success' : 'fa-times text-tr-danger'"></i>
                                 </div>
                                 <div class="flex-1 min-w-0">
-                                    <p class="font-medium text-gray-900 dark:text-white text-sm" x-text="item.template"></p>
-                                    <p class="text-xs text-gray-500 dark:text-gray-400" x-text="item.uid"></p>
+                                    <p class="font-medium text-tr-ink text-sm" x-text="item.template"></p>
+                                    <p class="text-xs text-tr-muted" x-text="item.uid"></p>
                                 </div>
-                                <span class="text-xs text-gray-400" x-text="item.time"></span>
+                                <span class="text-xs text-tr-muted" x-text="item.time"></span>
                             </div>
                         </template>
                     </div>
@@ -329,11 +329,11 @@
          x-transition:leave-start="opacity-100"
          x-transition:leave-end="opacity-0"
          class="fixed bottom-6 right-6 z-50">
-        <div class="px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3"
+        <div class="px-6 py-4 rounded-xl flex items-center gap-3"
              :class="{
-                 'bg-green-500 text-white': toast.type === 'success',
-                 'bg-red-500 text-white': toast.type === 'error',
-                 'bg-blue-500 text-white': toast.type === 'info'
+                 'text-white bg-tr-success-fill': toast.type === 'success',
+                 'text-white bg-tr-danger-fill': toast.type === 'error',
+                 'text-white bg-tr-info-fill': toast.type === 'info'
              }">
             <i class="fas text-xl"
                :class="{

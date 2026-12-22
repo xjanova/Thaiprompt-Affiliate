@@ -48,21 +48,21 @@
                         <div class="tp-tile tp-inset-sm" style="padding:14px;">
                             <div class="tp-muted" style="font-size:11px; font-weight:700; letter-spacing:.4px; text-transform:uppercase;">สถานะ</div>
                             <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
-                                <span style="width:9px; height:9px; border-radius:50%; background:#5aa07e; box-shadow:0 0 0 3px rgba(90,160,126,.18);"></span>
-                                <span class="tp-num" style="font-size:18px; font-weight:800; color:#5aa07e;">Active</span>
+                                <span style="width:9px; height:9px; border-radius:50%; background:var(--tr-success-fill); box-shadow:0 0 0 3px rgba(90,160,126,.18);"></span>
+                                <span class="tp-num" style="font-size:18px; font-weight:800; color:var(--tr-success);">Active</span>
                             </div>
                         </div>
 
                         {{-- Rich Menu ID (ม่วง) --}}
                         <div class="tp-tile tp-inset-sm" style="padding:14px;">
                             <div class="tp-muted" style="font-size:11px; font-weight:700; letter-spacing:.4px; text-transform:uppercase;">Rich Menu ID</div>
-                            <div class="tp-num" style="font-size:13px; font-family:ui-monospace,monospace; color:#b79ae8; margin-top:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $activeMenu->rich_menu_id }}">{{ $activeMenu->rich_menu_id }}</div>
+                            <div class="tp-num" style="font-size:13px; font-family:ui-monospace,monospace; color:var(--tr-violet); margin-top:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $activeMenu->rich_menu_id }}">{{ $activeMenu->rich_menu_id }}</div>
                         </div>
 
                         {{-- Deploy เมื่อ (ฟ้า) --}}
                         <div class="tp-tile tp-inset-sm" style="padding:14px;">
                             <div class="tp-muted" style="font-size:11px; font-weight:700; letter-spacing:.4px; text-transform:uppercase;">Deploy เมื่อ</div>
-                            <div class="tp-num" style="font-size:14px; font-weight:800; color:#5689b8; margin-top:6px;">{{ $activeMenu->created_at->diffForHumans() }}</div>
+                            <div class="tp-num" style="font-size:14px; font-weight:800; color:var(--tr-info); margin-top:6px;">{{ $activeMenu->created_at->diffForHumans() }}</div>
                         </div>
 
                         {{-- Deploy โดย (กลาง) --}}
@@ -109,7 +109,7 @@
                     <i class="fas fa-spinner fa-spin"></i>
                 </template>
                 <template x-if="!previewLoading">
-                    <i class="fas fa-image" style="color:#b79ae8;"></i>
+                    <i class="fas fa-image" style="color:var(--tr-violet);"></i>
                 </template>
                 <span>Preview ภาพ</span>
             </button>
@@ -134,7 +134,7 @@
                     <i class="fas fa-spinner fa-spin"></i>
                 </template>
                 <template x-if="!reSetLoading">
-                    <i class="fas fa-rotate" style="color:#d6824a;"></i>
+                    <i class="fas fa-rotate" style="color:var(--tr-warning);"></i>
                 </template>
                 <span>Re-set Default</span>
             </button>
@@ -148,7 +148,7 @@
                     <i class="fas fa-spinner fa-spin"></i>
                 </template>
                 <template x-if="!checkLoading">
-                    <i class="fas fa-circle-check" style="color:#5689b8;"></i>
+                    <i class="fas fa-circle-check" style="color:var(--tr-info);"></i>
                 </template>
                 <span>เช็คสถานะบน LINE</span>
             </button>
@@ -157,11 +157,11 @@
 
         {{-- คำอธิบายปุ่ม --}}
         <div class="tp-well" style="margin-top:16px; padding:14px 16px; display:flex; flex-direction:column; gap:6px;">
-            <div style="font-size:13px; color:var(--ink2);"><i class="fas fa-image" style="color:#b79ae8; width:18px;"></i> <strong style="color:var(--ink);">Preview</strong> — สร้างภาพดูตัวอย่าง (ไม่ deploy)</div>
+            <div style="font-size:13px; color:var(--ink2);"><i class="fas fa-image" style="color:var(--tr-violet); width:18px;"></i> <strong style="color:var(--ink);">Preview</strong> — สร้างภาพดูตัวอย่าง (ไม่ deploy)</div>
             <div style="font-size:13px; color:var(--ink2);"><i class="fas fa-rocket" style="color:var(--accent1); width:18px;"></i> <strong style="color:var(--ink);">Deploy</strong> — สร้างใหม่ทั้งหมดแล้ว deploy ไป LINE</div>
-            <div style="font-size:13px; color:var(--ink2);"><i class="fas fa-rotate" style="color:#d6824a; width:18px;"></i> <strong style="color:var(--ink);">Re-set Default</strong> — ใช้เมื่อ Rich Menu ไม่ขึ้น ส่งคำสั่ง set default อีกครั้ง (ไม่สร้างภาพใหม่)</div>
+            <div style="font-size:13px; color:var(--ink2);"><i class="fas fa-rotate" style="color:var(--tr-warning); width:18px;"></i> <strong style="color:var(--ink);">Re-set Default</strong> — ใช้เมื่อ Rich Menu ไม่ขึ้น ส่งคำสั่ง set default อีกครั้ง (ไม่สร้างภาพใหม่)</div>
             @if(Route::has('admin.fortune.rich-menu.check-line-status'))
-            <div style="font-size:13px; color:var(--ink2);"><i class="fas fa-circle-check" style="color:#5689b8; width:18px;"></i> <strong style="color:var(--ink);">เช็คสถานะบน LINE</strong> — ตรวจว่า default Rich Menu บน LINE ตรงกับ DB หรือไม่</div>
+            <div style="font-size:13px; color:var(--ink2);"><i class="fas fa-circle-check" style="color:var(--tr-info); width:18px;"></i> <strong style="color:var(--ink);">เช็คสถานะบน LINE</strong> — ตรวจว่า default Rich Menu บน LINE ตรงกับ DB หรือไม่</div>
             @endif
         </div>
 
@@ -176,13 +176,13 @@
         {{-- ผลลัพธ์: สำเร็จ --}}
         <div x-show="successMessage" x-cloak
              style="margin-top:16px; padding:13px 16px; border-radius:12px; background:rgba(90,160,126,.12); border:1px solid rgba(90,160,126,.35);">
-            <p style="margin:0; color:#5aa07e; font-weight:700; font-size:14px;"><i class="fas fa-circle-check"></i> <span x-text="successMessage"></span></p>
+            <p style="margin:0; color:var(--tr-success); font-weight:700; font-size:14px;"><i class="fas fa-circle-check"></i> <span x-text="successMessage"></span></p>
         </div>
 
         {{-- ผลลัพธ์: ผิดพลาด --}}
         <div x-show="errorMessage" x-cloak
              style="margin-top:16px; padding:13px 16px; border-radius:12px; background:rgba(217,83,79,.12); border:1px solid rgba(217,83,79,.35);">
-            <p style="margin:0; color:#d9534f; font-weight:700; font-size:14px;"><i class="fas fa-circle-exclamation"></i> <span x-text="errorMessage"></span></p>
+            <p style="margin:0; color:var(--tr-danger); font-weight:700; font-size:14px;"><i class="fas fa-circle-exclamation"></i> <span x-text="errorMessage"></span></p>
         </div>
 
         {{-- ผลลัพธ์เช็คสถานะ LINE --}}
@@ -192,7 +192,7 @@
                 <div class="tp-inset-sm" style="padding:11px 13px; border-radius:10px;">
                     <div class="tp-muted" style="font-size:11px; font-weight:700; text-transform:uppercase;">ความตรงกัน DB ↔ LINE</div>
                     <div style="margin-top:5px; font-weight:800; font-size:14px;"
-                         :style="lineStatus && lineStatus.is_matched ? 'color:#5aa07e;' : 'color:#d9534f;'">
+                         :style="lineStatus && lineStatus.is_matched ? 'color:var(--tr-success);' : 'color:var(--tr-danger);'">
                         <span x-text="lineStatus && lineStatus.is_matched ? '✓ ตรงกัน' : '✗ ไม่ตรงกัน'"></span>
                     </div>
                 </div>
@@ -208,7 +208,7 @@
                 </div>
                 <div class="tp-inset-sm" style="padding:11px 13px; border-radius:10px;">
                     <div class="tp-muted" style="font-size:11px; font-weight:700; text-transform:uppercase;">Rich Menu ทั้งหมดบน LINE</div>
-                    <div class="tp-num" style="margin-top:5px; font-weight:800; font-size:16px; color:#5689b8;"
+                    <div class="tp-num" style="margin-top:5px; font-weight:800; font-size:16px; color:var(--tr-info);"
                          x-text="(lineStatus && lineStatus.total_rich_menus_on_line) || 0"></div>
                 </div>
             </div>
@@ -240,7 +240,7 @@
                         </td>
                         <td style="padding:13px 18px; border-bottom:1px solid var(--sd); text-align:center;">
                             @if($menu->is_active)
-                                <span class="tp-pill" style="background:rgba(90,160,126,.15); color:#5aa07e; font-weight:700;">Active</span>
+                                <span class="tp-pill" style="background:rgba(90,160,126,.15); color:var(--tr-success); font-weight:700;">Active</span>
                             @else
                                 <span class="tp-pill tp-pill-soft" style="color:var(--ink2);">Inactive</span>
                             @endif

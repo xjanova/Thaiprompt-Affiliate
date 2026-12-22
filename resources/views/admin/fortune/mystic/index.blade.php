@@ -1,6 +1,8 @@
 {{-- คอนเทนต์สายมูอัตโนมัติ — ธีม V4 "นวลทองคำ" --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle)
 
 @section('content')
@@ -38,8 +40,8 @@
         </div>
         <div class="tp-card tp-raise" style="padding:18px;">
             <div class="tp-muted" style="font-size:12px;">โพสสำเร็จวันนี้</div>
-            <div class="tp-num" style="font-size:28px;margin-top:6px;color:#5aa07e;">{{ $stats['posted_today'] }}</div>
-            <div class="tp-spark" style="margin-top:8px;color:#5aa07e;font-size:12px;">
+            <div class="tp-num" style="font-size:28px;margin-top:6px;color:var(--tr-success);">{{ $stats['posted_today'] }}</div>
+            <div class="tp-spark" style="margin-top:8px;color:var(--tr-success);font-size:12px;">
                 <i class="fas fa-circle-check"></i> ส่งขึ้น FB เรียบร้อย
             </div>
         </div>
@@ -53,7 +55,7 @@
         </div>
         <div class="tp-card tp-raise" style="padding:18px;">
             <div class="tp-muted" style="font-size:12px;">หมวดที่เปิดใช้งาน</div>
-            <div class="tp-num" style="font-size:28px;margin-top:6px;color:#b79ae8;">{{ $stats['enabled_topics'] }}<span class="tp-muted" style="font-size:18px;">/{{ $topics->count() }}</span></div>
+            <div class="tp-num" style="font-size:28px;margin-top:6px;color:var(--tr-violet);">{{ $stats['enabled_topics'] }}<span class="tp-muted" style="font-size:18px;">/{{ $topics->count() }}</span></div>
             <div class="tp-spark" style="margin-top:8px;color:var(--ink2);font-size:12px;">
                 <i class="fas fa-book-open"></i> หมุนเวียนสุ่มหัวข้อ
             </div>
@@ -62,8 +64,8 @@
 
     {{-- ──────────── Validation Errors ──────────── --}}
     @if($errors->any())
-        <div class="tp-card" style="padding:16px 18px;border-left:4px solid #d9534f;">
-            <div style="display:flex;align-items:center;gap:8px;color:#d9534f;font-weight:600;margin-bottom:8px;">
+        <div class="tp-card" style="padding:16px 18px;border-left:4px solid var(--tr-danger);">
+            <div style="display:flex;align-items:center;gap:8px;color:var(--tr-danger);font-weight:600;margin-bottom:8px;">
                 <i class="fas fa-circle-exclamation"></i> พบข้อผิดพลาด
             </div>
             <ul style="margin:0;padding-left:20px;color:var(--ink2);font-size:13px;">
@@ -96,7 +98,7 @@
                     <span style="font-weight:600;color:var(--ink);">📅 ระบบดวงรายวันเกิด (เดิม) — ตี 1-7 โมงเช้า</span>
                     <p class="tp-muted" style="font-size:12px;margin:4px 0 0;">
                         โพสดวงประจำวันสำหรับคนเกิดวันจันทร์-อาทิตย์ (รายชั่วโมง 01:00-07:00)
-                        <strong style="color:#d6824a;">— ปิดเป็น default หลัง deploy v3</strong>
+                        <strong style="color:var(--tr-warning);">— ปิดเป็น default หลัง deploy v3</strong>
                     </p>
                 </div>
             </label>
@@ -139,7 +141,7 @@
                         <button type="button"
                                 @click="slots.splice(idx, 1)"
                                 class="tp-icon-btn"
-                                style="color:#d9534f;"
+                                style="color:var(--tr-danger);"
                                 title="ลบ slot">
                             <i class="fas fa-trash-can"></i>
                         </button>
@@ -219,7 +221,7 @@
                     <label style="display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:8px;gap:8px;">
                         <span>🥇 Tavily API Key <span class="tp-muted" style="font-size:11px;font-weight:400;">(แนะนำ — 1000 free/เดือน)</span></span>
                         @if(!empty($settings->tavily_api_key))
-                            <span class="tp-pill" style="color:#5aa07e;border-color:#5aa07e;font-size:11px;">
+                            <span class="tp-pill" style="color:var(--tr-success);border-color:var(--tr-success);font-size:11px;">
                                 <i class="fas fa-check"></i> บันทึกแล้ว ({{ strlen($settings->tavily_api_key) }} ตัวอักษร)
                             </span>
                         @endif
@@ -231,7 +233,7 @@
                                style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;">
                     </div>
                     @if(!empty($settings->tavily_api_key))
-                        <p style="font-size:11px;color:#5aa07e;margin:6px 0 0;">
+                        <p style="font-size:11px;color:var(--tr-success);margin:6px 0 0;">
                             🔒 Key ถูกบันทึกในฐานข้อมูลแล้ว — ช่อง input ว่างเป็นเรื่องปกติ (browser ไม่แสดง password ที่บันทึกไว้)
                         </p>
                     @endif
@@ -241,7 +243,7 @@
                     <label style="display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:8px;gap:8px;">
                         <span>🥈 Brave Search API Key <span class="tp-muted" style="font-size:11px;font-weight:400;">(fallback — 2000 free/เดือน)</span></span>
                         @if(!empty($settings->brave_search_api_key))
-                            <span class="tp-pill" style="color:#5aa07e;border-color:#5aa07e;font-size:11px;">
+                            <span class="tp-pill" style="color:var(--tr-success);border-color:var(--tr-success);font-size:11px;">
                                 <i class="fas fa-check"></i> บันทึกแล้ว ({{ strlen($settings->brave_search_api_key) }} ตัวอักษร)
                             </span>
                         @endif
@@ -254,7 +256,7 @@
                     </div>
                 </div>
 
-                <div class="tp-inset-sm" style="padding:14px 16px;border-radius:12px;border-left:4px solid #5689b8;font-size:13px;color:var(--ink2);">
+                <div class="tp-inset-sm" style="padding:14px 16px;border-radius:12px;border-left:4px solid var(--tr-info);font-size:13px;color:var(--ink2);">
                     💡 <strong style="color:var(--ink);">ฟรีเกือบทั้งระบบ:</strong> 2 โพส/วัน × 30 วัน = 60 search/เดือน → Tavily ฟรี 1000 หรือ Brave ฟรี 2000 ใช้ไม่หมดแน่นอน หากไม่กรอกคีย์ใดๆ ระบบจะใช้ DuckDuckGo HTML scraping (ฟรีไม่จำกัด)
                 </div>
             </div>
@@ -269,9 +271,9 @@
     </form>
 
     {{-- ──────────── Manual Publish ──────────── --}}
-    <div class="tp-card" style="padding:22px;border-left:4px solid #e0a52e;">
+    <div class="tp-card" style="padding:22px;border-left:4px solid var(--tr-warning);">
         <div class="tp-section-h" style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-            <i class="fas fa-bolt" style="color:#e0a52e;"></i>
+            <i class="fas fa-bolt" style="color:var(--tr-warning);"></i>
             <span style="font-weight:700;font-size:16px;">โพสทันที (ทดสอบ)</span>
         </div>
         <p class="tp-muted" style="font-size:13px;margin:0 0 16px;">
@@ -294,11 +296,11 @@
             <label class="tp-inset-sm" style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:9px 14px;border-radius:10px;">
                 <input type="hidden" name="force" value="0">
                 <input type="checkbox" name="force" value="1"
-                       style="width:16px;height:16px;accent-color:#e0a52e;cursor:pointer;">
+                       style="width:16px;height:16px;accent-color:var(--tr-warning);cursor:pointer;">
                 <span style="font-size:13px;color:var(--ink2);">--force (ลบของเก่าก่อน)</span>
             </label>
 
-            <button type="submit" class="tp-btn tp-btn-sm" style="background:#e0a52e;color:#fff;border-color:#e0a52e;">
+            <button type="submit" class="tp-btn tp-btn-sm" style="background:var(--tr-warning-fill);color:#fff;border-color:var(--tr-warning);">
                 <i class="fas fa-bolt"></i> โพสทันที
             </button>
         </form>
@@ -464,16 +466,16 @@
                                 <td style="padding:10px 12px;color:var(--ink2);font-size:12px;">{{ $post->search_provider ?? '—' }}</td>
                                 <td style="padding:10px 12px;">
                                     @if($post->status === 'posted')
-                                        <span class="tp-pill" style="color:#5aa07e;border-color:#5aa07e;font-size:11px;"><i class="fas fa-circle-check"></i> posted</span>
+                                        <span class="tp-pill" style="color:var(--tr-success);border-color:var(--tr-success);font-size:11px;"><i class="fas fa-circle-check"></i> posted</span>
                                     @elseif($post->status === 'failed')
-                                        <span class="tp-pill" style="color:#d9534f;border-color:#d9534f;font-size:11px;" title="{{ $post->error_message }}"><i class="fas fa-circle-xmark"></i> failed</span>
+                                        <span class="tp-pill" style="color:var(--tr-danger);border-color:var(--tr-danger);font-size:11px;" title="{{ $post->error_message }}"><i class="fas fa-circle-xmark"></i> failed</span>
                                     @else
                                         <span class="tp-pill tp-pill-soft" style="font-size:11px;">{{ $post->status }}</span>
                                     @endif
                                 </td>
                                 <td style="padding:10px 12px;text-align:right;white-space:nowrap;">
                                     @if($post->fb_post_url)
-                                        <a href="{{ $post->fb_post_url }}" target="_blank" style="color:#5689b8;text-decoration:none;font-size:12px;">FB <i class="fas fa-arrow-up-right-from-square" style="font-size:10px;"></i></a>
+                                        <a href="{{ $post->fb_post_url }}" target="_blank" style="color:var(--tr-info);text-decoration:none;font-size:12px;">FB <i class="fas fa-arrow-up-right-from-square" style="font-size:10px;"></i></a>
                                     @endif
                                     <button type="button" @click="viewPost({{ $post->id }})" class="tp-btn tp-btn-sm" style="margin-left:8px;padding:4px 12px;font-size:12px;">
                                         <i class="fas fa-eye"></i> ดู
@@ -516,12 +518,12 @@
                         <ul style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;">
                             <template x-for="src in currentPost.sources" :key="src.url">
                                 <li style="font-size:12px;">
-                                    <a :href="src.url" target="_blank" style="color:#5689b8;" x-text="src.title || src.url"></a>
+                                    <a :href="src.url" target="_blank" style="color:var(--tr-info);" x-text="src.title || src.url"></a>
                                 </li>
                             </template>
                         </ul>
                     </div>
-                    <div x-show="currentPost.error_message" class="tp-inset-sm" style="padding:10px 12px;border-radius:10px;border-left:4px solid #d9534f;color:#d9534f;font-size:12px;">
+                    <div x-show="currentPost.error_message" class="tp-inset-sm" style="padding:10px 12px;border-radius:10px;border-left:4px solid var(--tr-danger);color:var(--tr-danger);font-size:12px;">
                         <strong>Error:</strong> <span x-text="currentPost.error_message"></span>
                     </div>
                 </div>

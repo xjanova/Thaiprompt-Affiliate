@@ -60,7 +60,7 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
 
     // จัดการหมวดหมู่สินค้า
-    Route::resource('software-categories', App\Http\Controllers\Admin\SoftwareCategoryController::class);
+    Route::resource('software-categories', App\Http\Controllers\Admin\SoftwareCategoryController::class)->except(['show']);
 
     // จัดการสินค้าซอฟต์แวร์
     Route::resource('software-products', App\Http\Controllers\Admin\SoftwareProductManagementController::class);

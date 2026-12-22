@@ -8,24 +8,24 @@
     <div class="style="background: var(--arrow-x-success-gradient)" rounded-xl shadow-2xl p-6 text-white">
         <div class="flex items-center justify-between">
             <div class="flex items-center gap-4">
-                <div class="w-14 h-14 glass-fusion rounded-xl flex items-center justify-center backdrop-blur-sm" border border-white/20 dark:border-white/10 border border-white/20 dark:border-white/10>
+                <div class="w-14 h-14 flex items-center justify-center tr-card" border border-white/20 dark:border-white/10 border border-white/20 dark:border-white/10>
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
                     </svg>
                 </div>
                 <div>
                     <h1 class="text-2xl font-bold">Performance Analytics</h1>
-                    <p class="text-green-100 text-sm">Monitor application performance and optimization metrics</p>
+                    <p class="text-tr-success text-sm">Monitor application performance and optimization metrics</p>
                 </div>
             </div>
             <div class="flex items-center gap-3">
-                <select id="hoursFilter" class="px-4 py-2 glass-fusion text-green-600 rounded-xl font-semibold">
+                <select id="hoursFilter" class="px-4 py-2 text-tr-success font-semibold tr-card">
                     <option value="1">Last Hour</option>
                     <option value="6">Last 6 Hours</option>
                     <option value="24" selected>Last 24 Hours</option>
                     <option value="168">Last 7 Days</option>
                 </select>
-                <a href="{{ route('admin.dashboard') }}" class="px-4 py-2 glass-fusion text-green-600 rounded-xl hover:bg-green-50 transition font-semibold">
+                <a href="{{ route('admin.dashboard') }}" class="px-4 py-2 text-tr-success hover:bg-tr-success-soft transition font-semibold tr-card">
                     Back
                 </a>
             </div>
@@ -33,75 +33,75 @@
     </div>
 
     <!-- Loading State -->
-    <div id="loadingState" class="glass-fusion rounded-xl shadow-lg p-8 text-center" border border-white/20 dark:border-white/10 border border-white/20 dark:border-white/10>
-        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-green-600"></div>
-        <p class="mt-4 text-gray-600 dark:text-gray-400 dark:text-gray-400">Loading performance data...</p>
+    <div id="loadingState" class="p-8 text-center tr-card" border border-white/20 dark:border-white/10 border border-white/20 dark:border-white/10>
+        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-tr-success"></div>
+        <p class="mt-4 text-tr-muted">Loading performance data...</p>
     </div>
 
     <!-- Content -->
     <div id="contentArea" class="hidden space-y-6">
         <!-- Performance Metrics -->
         <div class="grid md:grid-cols-4 gap-4">
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10 hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10 hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 dark:text-gray-400 text-sm">Avg Response Time</span>
-                    <span class="text-blue-600 text-2xl">⚡</span>
+                    <span class="text-tr-muted text-sm">Avg Response Time</span>
+                    <span class="text-tr-info text-2xl">⚡</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="avgResponse">-</span>ms</div>
+                <div class="text-3xl font-bold text-tr-ink"><span id="avgResponse">-</span>ms</div>
                 <div class="mt-2">
-                    <div class="w-full bg-gray-200 dark:bg-gray-700 dark:bg-gray-700 rounded-full h-1.5">
-                        <div id="responseBar" class="bg-blue-600 h-1.5 rounded-full transition-all" style="width: 0%"></div>
+                    <div class="w-full rounded-full h-1.5 bg-tr-sunken">
+                        <div id="responseBar" class="h-1.5 rounded-full transition-all bg-tr-info-fill" style="width: 0%"></div>
                     </div>
                 </div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10 hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10 hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 dark:text-gray-400 text-sm">CPU Usage</span>
-                    <span class="text-purple-600 text-2xl">💻</span>
+                    <span class="text-tr-muted text-sm">CPU Usage</span>
+                    <span class="text-tr-gold-ink text-2xl">💻</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="cpuUsage">-</span>%</div>
+                <div class="text-3xl font-bold text-tr-ink"><span id="cpuUsage">-</span>%</div>
                 <div class="mt-2">
-                    <div class="w-full bg-gray-200 dark:bg-gray-700 dark:bg-gray-700 rounded-full h-1.5">
-                        <div id="cpuBar" class="bg-purple-600 h-1.5 rounded-full transition-all" style="width: 0%"></div>
+                    <div class="w-full rounded-full h-1.5 bg-tr-sunken">
+                        <div id="cpuBar" class="h-1.5 rounded-full transition-all bg-tr-navy" style="width: 0%"></div>
                     </div>
                 </div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10 hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10 hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 dark:text-gray-400 text-sm">Memory Usage</span>
-                    <span class="text-orange-600 text-2xl">💾</span>
+                    <span class="text-tr-muted text-sm">Memory Usage</span>
+                    <span class="text-tr-warning text-2xl">💾</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="memoryUsage">-</span>%</div>
+                <div class="text-3xl font-bold text-tr-ink"><span id="memoryUsage">-</span>%</div>
                 <div class="mt-2">
-                    <div class="w-full bg-gray-200 dark:bg-gray-700 dark:bg-gray-700 rounded-full h-1.5">
-                        <div id="memoryBar" class="bg-orange-600 h-1.5 rounded-full transition-all" style="width: 0%"></div>
+                    <div class="w-full rounded-full h-1.5 bg-tr-sunken">
+                        <div id="memoryBar" class="h-1.5 rounded-full transition-all bg-tr-warning-fill" style="width: 0%"></div>
                     </div>
                 </div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10 hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10 hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 dark:text-gray-400 text-sm">Throughput</span>
-                    <span class="text-green-600 text-2xl">📈</span>
+                    <span class="text-tr-muted text-sm">Throughput</span>
+                    <span class="text-tr-success text-2xl">📈</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="throughput">-</span>/s</div>
-                <div class="mt-2 text-xs text-gray-500 dark:text-gray-400 dark:text-gray-400">Requests per second</div>
+                <div class="text-3xl font-bold text-tr-ink"><span id="throughput">-</span>/s</div>
+                <div class="mt-2 text-xs text-tr-muted">Requests per second</div>
             </div>
         </div>
 
         <!-- Charts Row 1 -->
         <div class="grid md:grid-cols-2 gap-6">
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10 hover:scale-105 transition-transform">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Response Time Trend</h3>
+            <div class="p-6 transition-transform tr-card">
+                <h3 class="text-lg font-bold text-tr-ink mb-4">Response Time Trend</h3>
                 <div class="h-64">
                     <canvas id="responseChart"></canvas>
                 </div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10 hover:scale-105 transition-transform">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">CPU & Memory Usage</h3>
+            <div class="p-6 transition-transform tr-card">
+                <h3 class="text-lg font-bold text-tr-ink mb-4">CPU & Memory Usage</h3>
                 <div class="h-64">
                     <canvas id="resourceChart"></canvas>
                 </div>
@@ -110,15 +110,15 @@
 
         <!-- Charts Row 2 -->
         <div class="grid md:grid-cols-2 gap-6">
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10 hover:scale-105 transition-transform">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Request Rate</h3>
+            <div class="p-6 transition-transform tr-card">
+                <h3 class="text-lg font-bold text-tr-ink mb-4">Request Rate</h3>
                 <div class="h-64">
                     <canvas id="throughputChart"></canvas>
                 </div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10 hover:scale-105 transition-transform">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Error Rate</h3>
+            <div class="p-6 transition-transform tr-card">
+                <h3 class="text-lg font-bold text-tr-ink mb-4">Error Rate</h3>
                 <div class="h-64">
                     <canvas id="errorChart"></canvas>
                 </div>
@@ -126,8 +126,8 @@
         </div>
 
         <!-- Performance Details -->
-        <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10 hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Performance Breakdown</h3>
+        <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10 hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <h3 class="text-lg font-bold text-tr-ink mb-4">Performance Breakdown</h3>
             <div class="grid md:grid-cols-3 gap-4" id="performanceDetails">
                 <!-- Will be populated dynamically -->
             </div>
@@ -135,13 +135,13 @@
     </div>
 
     <!-- Error State -->
-    <div id="errorState" class="hidden bg-red-50 border border-red-200 rounded-xl p-6 text-center">
-        <svg class="w-12 h-12 text-red-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div id="errorState" class="hidden border border-tr-danger rounded-xl p-6 text-center bg-tr-danger-soft">
+        <svg class="w-12 h-12 text-tr-danger mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
         </svg>
-        <h3 class="text-lg font-bold text-red-800 mb-2">Failed to Load Data</h3>
-        <p class="text-red-600 mb-4">Unable to fetch performance analytics.</p>
-        <button onclick="loadData()" class="px-6 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700">Retry</button>
+        <h3 class="text-lg font-bold text-tr-danger mb-2">Failed to Load Data</h3>
+        <p class="text-tr-danger mb-4">Unable to fetch performance analytics.</p>
+        <button onclick="loadData()" class="px-6 py-2 text-white rounded-xl hover:opacity-90 bg-tr-danger-fill">Retry</button>
     </div>
 </div>
 
@@ -292,9 +292,9 @@ function updateDetails(data) {
     const details = data.details || {};
 
     container.innerHTML = Object.entries(details).map(([key, value]) => `
-        <div class="bg-gray-100/50 dark:bg-gray-800/50/50 dark:bg-gray-800/50/50 dark:bg-gray-800/50 rounded-xl p-4">
-            <div class="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-400">${key.replace(/_/g, ' ').toUpperCase()}</div>
-            <div class="text-2xl font-bold text-gray-900 dark:text-white mt-1">${value}</div>
+        <div class="dark:bg-gray-800/50/50 rounded-xl p-4 bg-tr-sunken">
+            <div class="text-sm text-tr-muted">${key.replace(/_/g, ' ').toUpperCase()}</div>
+            <div class="text-2xl font-bold text-tr-ink mt-1">${value}</div>
         </div>
     `).join('');
 }

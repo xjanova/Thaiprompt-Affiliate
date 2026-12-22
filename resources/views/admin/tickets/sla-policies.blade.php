@@ -109,20 +109,20 @@
                             </td>
                             {{-- ตอบกลับแรก --}}
                             <td style="padding:14px 16px; white-space:nowrap; font-size:13.5px;">
-                                <i class="fas fa-hourglass-start" style="color:#5689b8; margin-right:6px;"></i>
+                                <i class="fas fa-hourglass-start" style="color:var(--tr-info); margin-right:6px;"></i>
                                 <strong style="color:var(--ink);">{{ number_format($policy->first_response_time) }}</strong>
                                 <span style="color:var(--ink2); font-size:12px;"> นาที</span>
                             </td>
                             {{-- ปิดงาน --}}
                             <td style="padding:14px 16px; white-space:nowrap; font-size:13.5px;">
-                                <i class="fas fa-hourglass-end" style="color:#5aa07e; margin-right:6px;"></i>
+                                <i class="fas fa-hourglass-end" style="color:var(--tr-success); margin-right:6px;"></i>
                                 <strong style="color:var(--ink);">{{ number_format($policy->resolution_time) }}</strong>
                                 <span style="color:var(--ink2); font-size:12px;"> นาที</span>
                             </td>
                             {{-- เวลาทำการ --}}
                             <td style="padding:14px 16px; white-space:nowrap;">
                                 @if($policy->business_hours_only)
-                                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#a87d1e;"><i class="fas fa-business-time"></i> เฉพาะเวลาทำการ</span>
+                                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning);"><i class="fas fa-business-time"></i> เฉพาะเวลาทำการ</span>
                                 @else
                                     <span class="tp-pill tp-pill-soft">ตลอด 24 ชม.</span>
                                 @endif
@@ -130,7 +130,7 @@
                             {{-- สถานะ --}}
                             <td style="padding:14px 16px; white-space:nowrap;">
                                 @if($policy->is_active ?? true)
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c;">● เปิดใช้งาน</span>
+                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">● เปิดใช้งาน</span>
                                 @else
                                     <span class="tp-pill" style="background:color-mix(in srgb, var(--ink2) 18%, transparent); color:var(--ink2);">● ปิดใช้งาน</span>
                                 @endif
@@ -145,7 +145,7 @@
                                           onsubmit="return confirm('ลบนโยบาย &quot;{{ $policy->name }}&quot; ใช่หรือไม่?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:#d9534f;">
+                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </form>
@@ -191,7 +191,7 @@
                     <div style="padding:20px; display:flex; flex-direction:column; gap:16px;">
                         <div>
                             <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                ชื่อนโยบาย <span style="color:#d9534f;">*</span>
+                                ชื่อนโยบาย <span style="color:var(--tr-danger);">*</span>
                             </label>
                             <div class="tp-well tp-input" style="padding:0;">
                                 <input type="text" name="name" x-model="form.name" required
@@ -238,7 +238,7 @@
                         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;">
                             <div>
                                 <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                    <i class="fas fa-hourglass-start"></i> เวลาตอบกลับแรก (นาที) <span style="color:#d9534f;">*</span>
+                                    <i class="fas fa-hourglass-start"></i> เวลาตอบกลับแรก (นาที) <span style="color:var(--tr-danger);">*</span>
                                 </label>
                                 <div class="tp-well tp-input" style="padding:0;">
                                     <input type="number" name="first_response_time" x-model="form.first_response_time" min="1" required
@@ -248,7 +248,7 @@
 
                             <div>
                                 <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                    <i class="fas fa-hourglass-end"></i> เวลาปิดงาน (นาที) <span style="color:#d9534f;">*</span>
+                                    <i class="fas fa-hourglass-end"></i> เวลาปิดงาน (นาที) <span style="color:var(--tr-danger);">*</span>
                                 </label>
                                 <div class="tp-well tp-input" style="padding:0;">
                                     <input type="number" name="resolution_time" x-model="form.resolution_time" min="1" required
@@ -259,9 +259,9 @@
 
                         <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer;">
                             <input type="checkbox" name="business_hours_only" value="1" x-model="form.business_hours_only"
-                                   style="accent-color:#e0a52e; width:16px; height:16px; cursor:pointer;">
+                                   style="accent-color:var(--tr-warning); width:16px; height:16px; cursor:pointer;">
                             <span style="font-size:13px; font-weight:600; color:var(--ink);">
-                                <i class="fas fa-business-time" style="color:#e0a52e; margin-right:5px;"></i>นับเฉพาะเวลาทำการเท่านั้น
+                                <i class="fas fa-business-time" style="color:var(--tr-warning); margin-right:5px;"></i>นับเฉพาะเวลาทำการเท่านั้น
                             </span>
                         </label>
                     </div>

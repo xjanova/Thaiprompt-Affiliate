@@ -46,7 +46,7 @@
     {{-- ==================== KPI — ดวงรายวัน ==================== --}}
     <div>
         <div class="tp-section-h" style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-            <i class="fas fa-sun" style="color:#e0a52e;"></i> ดวงรายวัน
+            <i class="fas fa-sun" style="color:var(--tr-warning);"></i> ดวงรายวัน
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:14px;">
             {{-- Predictions ทั้งหมด --}}
@@ -63,7 +63,7 @@
             <div class="tp-card tp-raise">
                 <div style="display:flex; align-items:center; justify-content:space-between;">
                     <span class="tp-muted" style="font-size:12.5px;">สร้างวันนี้</span>
-                    <i class="fas fa-calendar-day" style="color:#5689b8; font-size:18px;"></i>
+                    <i class="fas fa-calendar-day" style="color:var(--tr-info); font-size:18px;"></i>
                 </div>
                 <div class="tp-num" style="font-size:28px; font-weight:800; color:var(--ink); margin-top:8px;">
                     {{ number_format($dailyStats['generated_today']) }}
@@ -73,7 +73,7 @@
             <div class="tp-card tp-raise">
                 <div style="display:flex; align-items:center; justify-content:space-between;">
                     <span class="tp-muted" style="font-size:12.5px;">Views รวม</span>
-                    <i class="fas fa-eye" style="color:#5aa07e; font-size:18px;"></i>
+                    <i class="fas fa-eye" style="color:var(--tr-success); font-size:18px;"></i>
                 </div>
                 <div class="tp-num" style="font-size:28px; font-weight:800; color:var(--ink); margin-top:8px;">
                     {{ number_format($dailyStats['total_views']) }}
@@ -83,7 +83,7 @@
             <div class="tp-card tp-raise">
                 <div style="display:flex; align-items:center; justify-content:space-between;">
                     <span class="tp-muted" style="font-size:12.5px;">ดวงวันนี้ (วันเกิด)</span>
-                    <i class="fas fa-circle-check" style="color:#5aa07e; font-size:18px;"></i>
+                    <i class="fas fa-circle-check" style="color:var(--tr-success); font-size:18px;"></i>
                 </div>
                 <div class="tp-num" style="font-size:28px; font-weight:800; color:var(--ink); margin-top:8px;">
                     {{ $dailyStats['generated_today'] }}<span class="tp-muted" style="font-size:16px; font-weight:600;">/{{ $dailyStats['expected_today'] }}</span>
@@ -95,7 +95,7 @@
     {{-- ==================== KPI — ทำนายฝัน ==================== --}}
     <div>
         <div class="tp-section-h" style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-            <i class="fas fa-moon" style="color:#b79ae8;"></i> ทำนายฝัน
+            <i class="fas fa-moon" style="color:var(--tr-violet);"></i> ทำนายฝัน
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px,1fr)); gap:14px;">
             <div class="tp-card">
@@ -124,7 +124,7 @@
     {{-- ==================== KPI — เลขศาสตร์ ==================== --}}
     <div>
         <div class="tp-section-h" style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-            <i class="fas fa-hashtag" style="color:#d6824a;"></i> เลขศาสตร์
+            <i class="fas fa-hashtag" style="color:var(--tr-warning);"></i> เลขศาสตร์
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px,1fr)); gap:14px;">
             <div class="tp-card">
@@ -164,13 +164,13 @@
         {{-- Legend --}}
         <div style="display:flex; flex-wrap:wrap; gap:14px; margin-bottom:12px;">
             <span style="display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--ink2);">
-                <i style="width:11px; height:11px; border-radius:3px; background:#b79ae8;"></i> 💭 ทำนายฝัน
+                <i style="width:11px; height:11px; border-radius:3px; background:var(--tr-violet-fill);"></i> 💭 ทำนายฝัน
             </span>
             <span style="display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--ink2);">
-                <i style="width:11px; height:11px; border-radius:3px; background:#d6824a;"></i> 🔢 เลขศาสตร์
+                <i style="width:11px; height:11px; border-radius:3px; background:var(--tr-warning-fill);"></i> 🔢 เลขศาสตร์
             </span>
             <span style="display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--ink2);">
-                <i style="width:11px; height:11px; border-radius:3px; background:#5689b8;"></i> ⭐ ดวงรายวัน (views)
+                <i style="width:11px; height:11px; border-radius:3px; background:var(--tr-info-fill);"></i> ⭐ ดวงรายวัน (views)
             </span>
         </div>
 
@@ -204,14 +204,14 @@
         {{-- สัญลักษณ์ฝันยอดนิยม --}}
         <div class="tp-card">
             <div class="tp-section-h" style="display:flex; align-items:center; gap:8px; margin-bottom:14px;">
-                <i class="fas fa-moon" style="color:#b79ae8;"></i> สัญลักษณ์ฝันยอดนิยม
+                <i class="fas fa-moon" style="color:var(--tr-violet);"></i> สัญลักษณ์ฝันยอดนิยม
             </div>
             @if($topDreamSymbols->isNotEmpty())
                 <div style="display:flex; flex-direction:column; gap:12px;">
                     @foreach($topDreamSymbols as $idx => $symbol)
                         @php $spct = ($symbol->search_count / $maxSymbolCount) * 100; @endphp
                         <div style="display:flex; align-items:center; gap:12px;">
-                            <span class="tp-num" style="font-size:13px; font-weight:800; color:#b79ae8; width:20px; text-align:center;">{{ $idx + 1 }}</span>
+                            <span class="tp-num" style="font-size:13px; font-weight:800; color:var(--tr-violet); width:20px; text-align:center;">{{ $idx + 1 }}</span>
                             <span style="font-size:19px;">{{ $symbol->category?->icon ?? '💭' }}</span>
                             <div style="flex:1; min-width:0;">
                                 <div style="font-size:13.5px; font-weight:600; color:var(--ink); margin-bottom:5px;">
@@ -237,7 +237,7 @@
         @if($numerologyTypes->isNotEmpty())
         <div class="tp-card">
             <div class="tp-section-h" style="display:flex; align-items:center; gap:8px; margin-bottom:14px;">
-                <i class="fas fa-hashtag" style="color:#d6824a;"></i> ประเภทเลขศาสตร์
+                <i class="fas fa-hashtag" style="color:var(--tr-warning);"></i> ประเภทเลขศาสตร์
             </div>
             <div style="display:flex; flex-direction:column; gap:12px;">
                 @foreach($numerologyTypes as $type)

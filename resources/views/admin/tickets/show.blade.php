@@ -56,9 +56,9 @@
         <div style="display:flex; flex-direction:column; gap:16px; grid-column:span 2; min-width:0;">
 
             {{-- ข้อความต้นเรื่อง --}}
-            <div class="tp-card" style="padding:20px; border-left:4px solid #5689b8;">
+            <div class="tp-card" style="padding:20px; border-left:4px solid var(--tr-info);">
                 <div style="display:flex; align-items:flex-start; gap:14px;">
-                    <span class="tp-tile" style="width:48px; height:48px; border-radius:50%; font-size:19px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:#5689b8;">
+                    <span class="tp-tile" style="width:48px; height:48px; border-radius:50%; font-size:19px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--tr-info-fill);">
                         {{ mb_strtoupper(mb_substr($ticket->user?->name ?: '?', 0, 1)) }}
                     </span>
                     <div style="flex:1; min-width:0;">
@@ -88,7 +88,7 @@
                 <div class="tp-card" style="padding:20px; border-left:4px solid {{ $accent }};">
                     @if($reply->is_internal_note)
                         <div style="margin-bottom:12px;">
-                            <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#a87d1e; font-weight:700;">
+                            <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning); font-weight:700;">
                                 <i class="fa-solid fa-lock"></i> บันทึกภายใน (เฉพาะพนักงาน)
                             </span>
                         </div>
@@ -104,11 +104,11 @@
                                     <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                                         <span style="font-size:15px; font-weight:800; color:var(--ink);">{{ $reply->user?->name ?: 'ไม่ระบุชื่อ' }}</span>
                                         @if($isStaff)
-                                            <span class="tp-pill" style="background:rgba(183,154,232,.18); color:#7a5db8; font-weight:700;">
+                                            <span class="tp-pill" style="background:rgba(183,154,232,.18); color:var(--tr-violet); font-weight:700;">
                                                 <i class="fa-solid fa-shield-halved"></i> พนักงาน
                                             </span>
                                         @else
-                                            <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c; font-weight:700;">
+                                            <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success); font-weight:700;">
                                                 <i class="fa-solid fa-user"></i> ลูกค้า
                                             </span>
                                         @endif
@@ -146,8 +146,8 @@
 
                         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
                             <label class="tp-well" style="display:flex; align-items:center; gap:9px; padding:9px 14px; cursor:pointer;">
-                                <input type="checkbox" name="is_internal_note" value="1" style="accent-color:#e0a52e; width:15px; height:15px; cursor:pointer;">
-                                <span style="font-size:12.5px; font-weight:600; color:#a87d1e;">
+                                <input type="checkbox" name="is_internal_note" value="1" style="accent-color:var(--tr-warning); width:15px; height:15px; cursor:pointer;">
+                                <span style="font-size:12.5px; font-weight:600; color:var(--tr-warning);">
                                     <i class="fa-solid fa-lock"></i> บันทึกภายใน (เฉพาะพนักงานเห็น)
                                 </span>
                             </label>
@@ -278,7 +278,7 @@
                 <div class="tp-section-h" style="margin-bottom:16px;"><i class="fa-solid fa-user"></i> ข้อมูลผู้ใช้</div>
 
                 <div style="display:flex; align-items:center; gap:14px; margin-bottom:16px;">
-                    <span class="tp-tile" style="width:54px; height:54px; border-radius:50%; font-size:21px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:#5689b8;">
+                    <span class="tp-tile" style="width:54px; height:54px; border-radius:50%; font-size:21px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--tr-info-fill);">
                         {{ mb_strtoupper(mb_substr($ticket->user?->name ?: '?', 0, 1)) }}
                     </span>
                     <div style="min-width:0;">
@@ -296,14 +296,14 @@
             </div>
 
             {{-- การดำเนินการ --}}
-            <div class="tp-card" style="padding:20px; border-left:4px solid #d9534f;">
+            <div class="tp-card" style="padding:20px; border-left:4px solid var(--tr-danger);">
                 <div class="tp-section-h" style="margin-bottom:14px;"><i class="fa-solid fa-bolt"></i> การดำเนินการ</div>
                 <form method="POST" action="{{ route('admin.tickets.destroy', $ticket->id) }}"
                       onsubmit="return confirm('คุณแน่ใจหรือไม่ว่าต้องการลบ Ticket นี้?')">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="tp-btn"
-                            style="width:100%; justify-content:center; background:#d9534f; color:#fff; border-color:#d9534f; font-weight:700;">
+                            style="width:100%; justify-content:center; background:var(--tr-danger-fill); color:#fff; border-color:var(--tr-danger); font-weight:700;">
                         <i class="fa-solid fa-trash"></i> ลบ Ticket
                     </button>
                 </form>

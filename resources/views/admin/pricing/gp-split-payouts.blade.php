@@ -136,7 +136,7 @@
                 </tbody>
             </table>
         </div>
-        <div style="margin-top:12px;">{{ $payouts->links() }}</div>
+        <div style="margin-top:12px;">{{ $payouts->links('components.royal.pagination') }}</div>
     </div>
 </div>
 @endsection

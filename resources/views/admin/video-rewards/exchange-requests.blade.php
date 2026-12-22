@@ -3,16 +3,16 @@
 @section('title', 'จัดการคำขอแลกเหรียญ')
 
 @section('content')
-<div class="container-fluid px-4 py-6">
+<div class="container-fluid">
     <!-- Header -->
     <div class="mb-6">
         <div class="flex items-center justify-between">
             <div>
                 <a href="{{ route('admin.video-rewards.dashboard') }}"
-                   class="text-blue-600 hover:text-blue-700 dark:text-blue-400 mb-2 inline-block">
+                   class="text-tr-info hover:text-tr-info mb-2 inline-block">
                     ← กลับไป Dashboard
                 </a>
-                <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-bold text-tr-ink">
                     💰 จัดการคำขอแลกเหรียญ
                 </h1>
             </div>
@@ -20,14 +20,14 @@
     </div>
 
     <!-- Filters -->
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg p-6 mb-6">
+    <div class="rounded-xl p-6 mb-6 bg-tr-surface">
         <div class="flex flex-wrap gap-4">
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label class="block text-sm font-medium text-tr-ink mb-2">
                     สถานะ
                 </label>
                 <select id="status-filter"
-                        class="px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white">
+                        class="px-4 py-2 border border-tr-field rounded-lg text-tr-ink bg-tr-surface">
                     <option value="pending">รออนุมัติ</option>
                     <option value="approved">อนุมัติแล้ว</option>
                     <option value="rejected">ปฏิเสธ</option>
@@ -39,7 +39,7 @@
 
             <div class="flex items-end">
                 <button onclick="loadExchangeRequests()"
-                        class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                        class="px-6 py-2 rounded-lg hover:bg-tr-primary-hover transition bg-tr-primary text-tr-on-primary">
                     <i class="fas fa-sync-alt mr-2"></i>รีเฟรช
                 </button>
             </div>
@@ -47,40 +47,40 @@
     </div>
 
     <!-- Requests List -->
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg overflow-hidden">
+    <div class="rounded-xl overflow-hidden bg-tr-surface">
         <div class="overflow-x-auto">
             <table class="w-full">
-                <thead class="bg-gray-50 dark:bg-slate-700">
+                <thead class="bg-tr-sunken">
                     <tr>
-                        <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <th class="px-6 py-4 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             ผู้ใช้
                         </th>
-                        <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <th class="px-6 py-4 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             เหรียญ
                         </th>
-                        <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <th class="px-6 py-4 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             เงิน (THB)
                         </th>
-                        <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <th class="px-6 py-4 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             อัตราแลก
                         </th>
-                        <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <th class="px-6 py-4 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             วันที่
                         </th>
-                        <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <th class="px-6 py-4 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             สถานะ
                         </th>
-                        <th class="px-6 py-4 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <th class="px-6 py-4 text-right text-xs font-medium text-tr-muted uppercase tracking-wider">
                             การกระทำ
                         </th>
                     </tr>
                 </thead>
-                <tbody id="requests-tbody" class="divide-y divide-gray-200 dark:divide-slate-700">
+                <tbody id="requests-tbody" class="divide-y divide-tr-line">
                     <!-- Loading state -->
                     <tr>
                         <td colspan="7" class="px-6 py-12 text-center">
-                            <i class="fas fa-spinner fa-spin text-3xl text-gray-400 mb-3"></i>
-                            <p class="text-gray-500">กำลังโหลดข้อมูล...</p>
+                            <i class="fas fa-spinner fa-spin text-3xl text-tr-muted mb-3"></i>
+                            <p class="text-tr-muted">กำลังโหลดข้อมูล...</p>
                         </td>
                     </tr>
                 </tbody>
@@ -88,51 +88,51 @@
         </div>
 
         <!-- Pagination -->
-        <div id="pagination" class="px-6 py-4 border-t border-gray-200 dark:border-slate-700">
+        <div id="pagination" class="px-6 py-4 border-t border-tr-border">
             <!-- Will be populated by JavaScript -->
         </div>
     </div>
 </div>
 
 <!-- Approve Modal -->
-<div id="approve-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
-        <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-4">
+<div id="approve-modal" class="hidden fixed inset-0 bg-opacity-50 z-50 flex items-center justify-center p-4 bg-tr-navy">
+    <div class="rounded-xl max-w-md w-full p-6 bg-tr-surface">
+        <h3 class="text-xl font-bold text-tr-ink mb-4">
             ✅ อนุมัติคำขอแลกเหรียญ
         </h3>
 
         <div class="mb-6">
-            <p class="text-gray-600 dark:text-gray-400 mb-4">
+            <p class="text-tr-muted mb-4">
                 คุณต้องการอนุมัติคำขอแลกเหรียญนี้หรือไม่?
             </p>
 
-            <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 mb-4">
+            <div class="rounded-lg p-4 mb-4 bg-tr-info-soft">
                 <div class="flex justify-between mb-2">
-                    <span class="text-gray-700 dark:text-gray-300">เหรียญ:</span>
+                    <span class="text-tr-ink">เหรียญ:</span>
                     <span class="font-bold" id="approve-coins">-</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-gray-700 dark:text-gray-300">เงิน:</span>
+                    <span class="text-tr-ink">เงิน:</span>
                     <span class="font-bold" id="approve-money">-</span>
                 </div>
             </div>
 
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label class="block text-sm font-medium text-tr-ink mb-2">
                 หมายเหตุ (ถ้ามี)
             </label>
             <textarea id="approve-note"
                       rows="3"
-                      class="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white"
+                      class="w-full px-4 py-2 border border-tr-field rounded-lg text-tr-ink bg-tr-surface"
                       placeholder="เช่น: อนุมัติตามเงื่อนไข"></textarea>
         </div>
 
         <div class="flex gap-3">
             <button onclick="closeApproveModal()"
-                    class="flex-1 px-4 py-2 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700 transition">
+                    class="flex-1 px-4 py-2 border border-tr-border text-tr-ink rounded-lg hover:bg-tr-sunken transition">
                 ยกเลิก
             </button>
             <button onclick="confirmApprove()"
-                    class="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+                    class="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition bg-tr-success-fill">
                 <i class="fas fa-check mr-2"></i>อนุมัติ
             </button>
         </div>
@@ -140,35 +140,35 @@
 </div>
 
 <!-- Reject Modal -->
-<div id="reject-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
-        <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-4">
+<div id="reject-modal" class="hidden fixed inset-0 bg-opacity-50 z-50 flex items-center justify-center p-4 bg-tr-navy">
+    <div class="rounded-xl max-w-md w-full p-6 bg-tr-surface">
+        <h3 class="text-xl font-bold text-tr-ink mb-4">
             ❌ ปฏิเสธคำขอแลกเหรียญ
         </h3>
 
         <div class="mb-6">
-            <p class="text-gray-600 dark:text-gray-400 mb-4">
+            <p class="text-tr-muted mb-4">
                 กรุณาระบุเหตุผลในการปฏิเสธ
             </p>
 
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                เหตุผล <span class="text-red-500">*</span>
+            <label class="block text-sm font-medium text-tr-ink mb-2">
+                เหตุผล <span class="text-tr-danger">*</span>
             </label>
             <textarea id="reject-note"
                       rows="4"
                       required
-                      class="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white"
+                      class="w-full px-4 py-2 border border-tr-field rounded-lg text-tr-ink bg-tr-surface"
                       placeholder="เช่น: ข้อมูลไม่ครบถ้วน, ไม่ผ่านเงื่อนไข"></textarea>
-            <p class="text-sm text-gray-500 mt-1">เหรียญจะถูกคืนให้ผู้ใช้โดยอัตโนมัติ</p>
+            <p class="text-sm text-tr-muted mt-1">เหรียญจะถูกคืนให้ผู้ใช้โดยอัตโนมัติ</p>
         </div>
 
         <div class="flex gap-3">
             <button onclick="closeRejectModal()"
-                    class="flex-1 px-4 py-2 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700 transition">
+                    class="flex-1 px-4 py-2 border border-tr-border text-tr-ink rounded-lg hover:bg-tr-sunken transition">
                 ยกเลิก
             </button>
             <button onclick="confirmReject()"
-                    class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
+                    class="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition bg-tr-danger-fill">
                 <i class="fas fa-times mr-2"></i>ปฏิเสธ
             </button>
         </div>
@@ -193,8 +193,8 @@ async function loadExchangeRequests() {
     tbody.innerHTML = `
         <tr>
             <td colspan="7" class="px-6 py-12 text-center">
-                <i class="fas fa-spinner fa-spin text-3xl text-gray-400 mb-3"></i>
-                <p class="text-gray-500">กำลังโหลดข้อมูล...</p>
+                <i class="fas fa-spinner fa-spin text-3xl text-tr-muted mb-3"></i>
+                <p class="text-tr-muted">กำลังโหลดข้อมูล...</p>
             </td>
         </tr>
     `;
@@ -216,7 +216,7 @@ async function loadExchangeRequests() {
         console.error('Error:', error);
         tbody.innerHTML = `
             <tr>
-                <td colspan="7" class="px-6 py-12 text-center text-red-500">
+                <td colspan="7" class="px-6 py-12 text-center text-tr-danger">
                     <i class="fas fa-exclamation-triangle text-3xl mb-3"></i>
                     <p>เกิดข้อผิดพลาดในการโหลดข้อมูล</p>
                 </td>
@@ -231,7 +231,7 @@ function displayRequests(requests) {
     if (!requests || requests.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="7" class="px-6 py-12 text-center text-gray-500">
+                <td colspan="7" class="px-6 py-12 text-center text-tr-muted">
                     <i class="fas fa-inbox text-4xl mb-3"></i>
                     <p>ไม่พบคำขอแลกเหรียญ</p>
                 </td>
@@ -241,17 +241,17 @@ function displayRequests(requests) {
     }
 
     tbody.innerHTML = requests.map(request => `
-        <tr class="hover:bg-gray-50 dark:hover:bg-slate-700 transition">
+        <tr class="hover:bg-tr-sunken transition">
             <td class="px-6 py-4">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white font-bold">
+                    <div class="w-10 h-10 rounded-full flex items-center justify-center text-tr-gold-ink font-bold bg-tr-raised border border-tr-gold-line">
                         ${request.user?.name?.charAt(0).toUpperCase() || 'U'}
                     </div>
                     <div>
-                        <div class="font-medium text-gray-900 dark:text-white">
+                        <div class="font-medium text-tr-ink">
                             ${request.user?.name || 'Unknown'}
                         </div>
-                        <div class="text-sm text-gray-500">
+                        <div class="text-sm text-tr-muted">
                             ${request.user?.email || '-'}
                         </div>
                     </div>
@@ -259,24 +259,24 @@ function displayRequests(requests) {
             </td>
             <td class="px-6 py-4">
                 <div class="flex items-center gap-2">
-                    <i class="fas fa-coins text-amber-500"></i>
-                    <span class="font-bold text-gray-900 dark:text-white">
+                    <i class="fas fa-coins text-tr-warning"></i>
+                    <span class="font-bold text-tr-ink">
                         ${formatNumber(request.coins_amount)}
                     </span>
                 </div>
             </td>
             <td class="px-6 py-4">
                 <div class="flex items-center gap-2">
-                    <i class="fas fa-money-bill-wave text-green-500"></i>
-                    <span class="font-bold text-gray-900 dark:text-white">
+                    <i class="fas fa-money-bill-wave text-tr-success"></i>
+                    <span class="font-bold text-tr-ink">
                         ฿${formatNumber(request.money_amount)}
                     </span>
                 </div>
             </td>
-            <td class="px-6 py-4 text-gray-700 dark:text-gray-300">
+            <td class="px-6 py-4 text-tr-ink">
                 ${request.exchange_rate}
             </td>
-            <td class="px-6 py-4 text-gray-700 dark:text-gray-300 text-sm">
+            <td class="px-6 py-4 text-tr-ink text-sm">
                 ${formatDate(request.created_at)}
             </td>
             <td class="px-6 py-4">
@@ -291,10 +291,10 @@ function displayRequests(requests) {
 
 function getStatusBadge(status) {
     const badges = {
-        pending: '<span class="px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">รออนุมัติ</span>',
-        approved: '<span class="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">อนุมัติแล้ว</span>',
-        rejected: '<span class="px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">ปฏิเสธ</span>',
-        completed: '<span class="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">เสร็จสิ้น</span>',
+        pending: '<span class="px-3 py-1 rounded-full text-xs font-medium text-tr-warning bg-tr-warning-soft">รออนุมัติ</span>',
+        approved: '<span class="px-3 py-1 rounded-full text-xs font-medium text-tr-info bg-tr-info-soft">อนุมัติแล้ว</span>',
+        rejected: '<span class="px-3 py-1 rounded-full text-xs font-medium text-tr-danger bg-tr-danger-soft">ปฏิเสธ</span>',
+        completed: '<span class="px-3 py-1 rounded-full text-xs font-medium text-tr-success bg-tr-success-soft">เสร็จสิ้น</span>',
     };
     return badges[status] || status;
 }
@@ -304,17 +304,17 @@ function getActionButtons(request) {
         return `
             <div class="flex gap-2 justify-end">
                 <button onclick="openApproveModal(${request.id}, ${request.coins_amount}, ${request.money_amount})"
-                        class="px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition text-sm">
+                        class="px-3 py-1.5 text-white rounded-lg hover:opacity-90 transition text-sm bg-tr-success-fill">
                     <i class="fas fa-check"></i>
                 </button>
                 <button onclick="openRejectModal(${request.id})"
-                        class="px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition text-sm">
+                        class="px-3 py-1.5 text-white rounded-lg hover:opacity-90 transition text-sm bg-tr-danger-fill">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
         `;
     }
-    return '<span class="text-gray-400 text-sm">-</span>';
+    return '<span class="text-tr-muted text-sm">-</span>';
 }
 
 function openApproveModal(requestId, coins, money) {

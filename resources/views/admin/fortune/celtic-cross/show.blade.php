@@ -61,7 +61,7 @@
                     @endphp
                     <div x-data="{ open: false, minutes: 30, mode: 'add', notify: true, custom: false }" style="display:inline-block;">
                         <button @click="open = true" type="button" class="tp-btn tp-btn-sm"
-                                style="color:#5689b8;">
+                                style="color:var(--tr-info);">
                             <i class="fas fa-clock"></i> เพิ่มเวลา
                             @if ($_proLive)
                                 <span style="margin-left:2px; font-size:11px; opacity:.75;">(เหลือ {{ $_proRemainingMin }}m)</span>
@@ -77,14 +77,14 @@
                              @keydown.escape.window="open = false">
                             <div class="tp-card" style="max-width:440px; width:100%; padding:24px;">
                                 <h3 class="tp-section-h" style="font-size:17px; font-weight:800; margin:0 0 8px;">
-                                    <i class="fas fa-clock" style="color:#5689b8;"></i> เพิ่มเวลาคุยกับแม่หมอ
+                                    <i class="fas fa-clock" style="color:var(--tr-info);"></i> เพิ่มเวลาคุยกับแม่หมอ
                                 </h3>
 
                                 {{-- สถานะ session ปัจจุบัน --}}
                                 <div class="tp-inset" style="padding:12px; border-radius:12px; margin-bottom:16px;
                                     @if ($_proLive) box-shadow:inset 0 0 0 1px #5aa07e; @endif">
                                     @if ($_proLive)
-                                        <p style="font-size:13px; color:#5aa07e; margin:0; line-height:1.5;">
+                                        <p style="font-size:13px; color:var(--tr-success); margin:0; line-height:1.5;">
                                             🟢 <strong>Session กำลังใช้งาน</strong> — เหลือ <strong>{{ $_proRemainingMin }} นาที</strong>
                                             <br><span style="font-size:11px; opacity:.75; color:var(--ink2);">window {{ $_proWindowMin }}m | started {{ \Carbon\Carbon::parse($_proStartedAt)->format('H:i:s') }}</span>
                                         </p>
@@ -107,7 +107,7 @@
                                         @foreach ([10, 30, 60, 120] as $preset)
                                             <button type="button" @click="minutes = {{ $preset }}; custom = false"
                                                     class="tp-btn tp-btn-sm"
-                                                    :style="!custom && minutes === {{ $preset }} ? 'background:linear-gradient(135deg,var(--accent1),var(--accent2)); color:#fff;' : ''"
+                                                    :style="!custom && minutes === {{ $preset }} ? 'background:var(--tr-gold); color:#fff;' : ''"
                                                     style="justify-content:center;">
                                                 +{{ $preset }}m
                                             </button>
@@ -149,7 +149,7 @@
                                         </div>
                                     @else
                                         <input type="hidden" name="mode" value="add">
-                                        <div class="tp-inset-sm" style="margin-bottom:16px; padding:9px; border-radius:10px; font-size:12px; color:#5689b8;">
+                                        <div class="tp-inset-sm" style="margin-bottom:16px; padding:9px; border-radius:10px; font-size:12px; color:var(--tr-info);">
                                             🔄 จะ <strong>เปิด Pro Session ใหม่</strong> ให้ลูกค้าคุยกับแม่หมอ <span x-text="minutes"></span> นาที
                                         </div>
                                     @endif
@@ -183,7 +183,7 @@
                           style="display:inline;">
                         @csrf
                         <input type="hidden" name="notify" value="1">
-                        <button type="submit" class="tp-btn tp-btn-sm" style="color:#5aa07e;">
+                        <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tr-success);">
                             <i class="fas fa-rotate"></i> คืนสถานะกำลังดู + แจ้งลูกค้า
                         </button>
                     </form>
@@ -195,14 +195,14 @@
                       style="display:inline;">
                     @csrf
                     <input type="hidden" name="notify" value="1">
-                    <button type="submit" class="tp-btn tp-btn-sm" style="color:#e0a52e;">
+                    <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tr-warning);">
                         <i class="fas fa-rotate"></i> Reset + แจ้งลูกค้า
                     </button>
                 </form>
             @else
                 {{-- 🚀 (2026-05-08) Force Approve — โอนยอดไม่ตรง → admin มาร์คจ่าย + push เริ่มเปิดไพ่ --}}
                 <div x-data="{ open: false, amount: '{{ $reading->amount_paid ?? 99 }}' }" style="display:inline-block;">
-                    <button @click="open = true" type="button" class="tp-btn tp-btn-sm" style="color:#5aa07e;">
+                    <button @click="open = true" type="button" class="tp-btn tp-btn-sm" style="color:var(--tr-success);">
                         <i class="fas fa-rocket"></i> Force Approve (โอนไม่ตรงยอด)
                     </button>
 
@@ -212,7 +212,7 @@
                          @click.self="open = false">
                         <div class="tp-card" style="max-width:440px; width:100%; padding:24px;">
                             <h3 class="tp-section-h" style="font-size:17px; font-weight:800; margin:0 0 8px;">
-                                <i class="fas fa-rocket" style="color:#5aa07e;"></i> Force Approve บิล {{ $reading->bill_reference ?? '#' . $reading->id }}
+                                <i class="fas fa-rocket" style="color:var(--tr-success);"></i> Force Approve บิล {{ $reading->bill_reference ?? '#' . $reading->id }}
                             </h3>
                             <p class="tp-muted" style="font-size:13px; margin:0 0 16px; line-height:1.55;">
                                 ใช้กรณีลูกค้าโอนยอดไม่ตรง (เช่น 99 แทน 99.37) → SMS app จับคู่ไม่ได้<br>
@@ -255,7 +255,7 @@
                           style="display:inline;">
                         @csrf
                         <input type="hidden" name="notify" value="1">
-                        <button type="submit" class="tp-btn tp-btn-sm" style="color:#d9534f;">
+                        <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tr-danger);">
                             <i class="fas fa-trash"></i> ยกเลิกบิล + แจ้งลูกค้า
                         </button>
                     </form>
@@ -284,14 +284,14 @@
             <div style="font-size:12px; color:var(--ink2);">ค่าครู (รับจริง)</div>
             @if ($reading->is_paid)
                 @php $recv = $reading->amount_received; $billed = $reading->amount_paid; @endphp
-                <div class="tp-num" style="font-size:18px; font-weight:800; margin-top:4px; color:#5aa07e;">
+                <div class="tp-num" style="font-size:18px; font-weight:800; margin-top:4px; color:var(--tr-success);">
                     ฿{{ number_format((float) ($recv ?? $billed), 2) }} ✓
                 </div>
                 @if ($recv !== null && abs((float) $recv - (float) $billed) >= 0.01)
                     <div style="font-size:10px; color:var(--ink2); margin-top:2px;">
                         ตั้งบิล ฿{{ number_format((float) $billed, 2) }}
                         @if ((float) $recv > (float) $billed)
-                            <span style="color:#e0a52e;">(เกิน ฿{{ number_format((float) $recv - (float) $billed, 2) }})</span>
+                            <span style="color:var(--tr-warning);">(เกิน ฿{{ number_format((float) $recv - (float) $billed, 2) }})</span>
                         @endif
                     </div>
                 @endif
@@ -340,7 +340,7 @@
                 <div style="text-align:right; font-size:12px; color:var(--ink2); display:flex; flex-direction:column; gap:4px;">
                     <div>📝 ถามมาแล้ว <strong style="color:var(--accent1);">{{ $totalQuestionsAsked }}</strong> ครั้ง</div>
                     @if (! $customerCanStillAsk)
-                        <div style="color:#e0a52e; font-weight:700;">⚠️ ลูกค้าใช้ quota หมด/เลยเวลา (admin ใช้ได้)</div>
+                        <div style="color:var(--tr-warning); font-weight:700;">⚠️ ลูกค้าใช้ quota หมด/เลยเวลา (admin ใช้ได้)</div>
                     @endif
                     <a href="{{ $debugToolsUrl }}" target="_blank" style="color:var(--accent1); text-decoration:none;">🐛 เปิด Debug Tools →</a>
                 </div>
@@ -360,9 +360,9 @@
 
             @if ($bmGateOn)
                 {{-- 🪬 (2026-06-24) โหมดดูคุณไสย์ — เปิด = AI ตอบเทเรื่องของ/มนต์ดำ 100% ทั้งรอบ (ติดถาวรจนปิด) --}}
-                <label class="tp-inset" style="display:flex; align-items:flex-start; gap:11px; padding:13px 15px; border-radius:12px; cursor:pointer; margin-top:14px; border-left:4px solid #9b59b6;">
+                <label class="tp-inset" style="display:flex; align-items:flex-start; gap:11px; padding:13px 15px; border-radius:12px; cursor:pointer; margin-top:14px; border-left:4px solid var(--tr-violet);">
                     <input type="checkbox" x-model="blackMagicMode"
-                           style="width:18px; height:18px; margin-top:2px; accent-color:#9b59b6; cursor:pointer;">
+                           style="width:18px; height:18px; margin-top:2px; accent-color:var(--tr-violet); cursor:pointer;">
                     <div style="flex:1;">
                         <div style="font-weight:700; color:var(--ink); font-size:14px;">🪬 โหมดดูคุณไสย์ / มนต์ดำ</div>
                         <div style="font-size:12px; color:var(--ink2); margin-top:3px;">
@@ -384,7 +384,7 @@
                 </button>
             </div>
 
-            <p style="font-size:12px; color:#5aa07e; margin:14px 0 0; display:flex; align-items:flex-start; gap:6px; line-height:1.5;">
+            <p style="font-size:12px; color:var(--tr-success); margin:14px 0 0; display:flex; align-items:flex-start; gap:6px; line-height:1.5;">
                 <span>✨</span>
                 <span>Admin proxy — <strong>ไม่ตัดโควต้าลูกค้า</strong> + AI ใช้บริบทไพ่ 10 ใบ + sync call (admin รอ 30-60s แต่เห็นผลทันที)</span>
             </p>
@@ -396,21 +396,21 @@
                      style="padding:16px; border-radius:12px;">
                     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
                         <strong style="font-size:13px;">
-                            <span x-show="result?.success" style="color:#5aa07e;">✅ AI ทำนายสำเร็จ</span>
-                            <span x-show="result?.success === false" style="color:#d9534f;">❌ ล้มเหลว</span>
+                            <span x-show="result?.success" style="color:var(--tr-success);">✅ AI ทำนายสำเร็จ</span>
+                            <span x-show="result?.success === false" style="color:var(--tr-danger);">❌ ล้มเหลว</span>
                         </strong>
                         <div style="font-size:11px; color:var(--ink2); display:flex; flex-wrap:wrap; gap:12px;">
                             <span x-show="result?.sequence">Q<span x-text="result?.sequence"></span></span>
                             <span x-show="result?.ai_provider"><span x-text="result?.ai_provider"></span> / <span x-text="result?.ai_model"></span></span>
                             <span x-show="result?.tokens_used"><span x-text="result?.tokens_used"></span> tokens</span>
                             <span x-show="result?.elapsed_ms"><span x-text="result?.elapsed_ms"></span>ms</span>
-                            <span :style="result?.pushed ? 'color:#5aa07e;' : 'color:#d9534f;'">
+                            <span :style="result?.pushed ? 'color:var(--tr-success);' : 'color:var(--tr-danger);'">
                                 <span x-text="result?.pushed ? '📤 push ✓' : '📤 push ✗'"></span>
                             </span>
                         </div>
                     </div>
 
-                    <div x-show="result?.message" style="font-size:13px; color:#d9534f; margin-bottom:8px;">
+                    <div x-show="result?.message" style="font-size:13px; color:var(--tr-danger); margin-bottom:8px;">
                         <strong>Error:</strong> <span x-text="result?.message"></span>
                     </div>
 
@@ -498,7 +498,7 @@
                         @if ($q->response)
                             <pre class="tp-well" style="font-size:13px; color:var(--ink); white-space:pre-wrap; font-family:inherit; padding:12px; border-radius:10px; margin:8px 0 0;">{{ $q->response }}</pre>
                         @else
-                            <p style="font-size:11px; color:#d9534f; font-style:italic; margin:0;">ยังไม่มีคำตอบ (อาจ AI ล้มเหลว)</p>
+                            <p style="font-size:11px; color:var(--tr-danger); font-style:italic; margin:0;">ยังไม่มีคำตอบ (อาจ AI ล้มเหลว)</p>
                         @endif
 
                         @if ($q->ai_provider)

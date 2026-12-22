@@ -168,7 +168,7 @@
 @endpush
 
 @section('content')
-<div class="container-fluid py-4" x-data="botCreator()">
+<div class="container-fluid" x-data="botCreator()">
 
     <!-- Page Header -->
     <div class="page-header">
@@ -179,7 +179,7 @@
                 </h2>
                 <p class="opacity-90">กำหนดค่าและปรับแต่ง AI Bot ของคุณ</p>
             </div>
-            <a href="{{ route('admin.ai-bots.index') }}" class="glass-fusion bg-opacity-20 hover:bg-opacity-30 text-white px-4 py-2 rounded-xl transition-all">
+            <a href="{{ route('admin.ai-bots.index') }}" class="bg-opacity-20 hover:bg-opacity-30 text-tr-ink px-4 py-2 transition-all tr-card">
                 <i class="fas fa-arrow-left mr-2"></i>กลับ
             </a>
         </div>
@@ -198,14 +198,14 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="form-label">ชื่อ Bot (Internal) <span class="text-red-500">*</span></label>
+                        <label class="form-label">ชื่อ Bot (Internal) <span class="text-tr-danger">*</span></label>
                         <input type="text" name="name" class="form-input" required
                                placeholder="my-chatbot" value="{{ old('name') }}">
                         <p class="form-help">ชื่อที่ใช้ภายในระบบ (ภาษาอังกฤษ, ไม่มีช่องว่าง)</p>
                     </div>
 
                     <div>
-                        <label class="form-label">ชื่อแสดง <span class="text-red-500">*</span></label>
+                        <label class="form-label">ชื่อแสดง <span class="text-tr-danger">*</span></label>
                         <input type="text" name="display_name" class="form-input" required
                                placeholder="แชทบอทของฉัน" value="{{ old('display_name') }}">
                         <p class="form-help">ชื่อที่แสดงให้ผู้ใช้เห็น</p>
@@ -231,7 +231,7 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="form-label">AI Provider <span class="text-red-500">*</span></label>
+                        <label class="form-label">AI Provider <span class="text-tr-danger">*</span></label>
                         <select name="provider_id" class="form-select" required onchange="loadModels(this.value)" id="provider_select">
                             <option value="">-- เลือก Provider --</option>
                             @foreach($providers as $provider)
@@ -243,7 +243,7 @@
                     </div>
 
                     <div>
-                        <label class="form-label">AI Model <span class="text-red-500">*</span></label>
+                        <label class="form-label">AI Model <span class="text-tr-danger">*</span></label>
                         <select name="model_id" class="form-select" required id="model_select">
                             <option value="">-- เลือก Model --</option>
                         </select>
@@ -306,7 +306,7 @@
                 <!-- Advanced Options (Collapsible) -->
                 <div class="mt-6">
                     <button type="button" @click="showAdvanced = !showAdvanced"
-                            class="text-purple-600 hover:text-purple-700 font-semibold text-sm">
+                            class="text-tr-gold-ink hover:text-tr-gold-ink font-semibold text-sm">
                         <i class="fas" :class="showAdvanced ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
                         <span x-text="showAdvanced ? 'ซ่อนตัวเลือกเพิ่มเติม' : 'แสดงตัวเลือกเพิ่มเติม'"></span>
                     </button>

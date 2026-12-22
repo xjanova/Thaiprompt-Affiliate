@@ -2,12 +2,13 @@
  |----------------------------------------------------------------------------
  | Admin Layout — แนว C "Thai Prompt Signature" (กรมท่า + ทอง)
  |----------------------------------------------------------------------------
- | ใช้กับแดชบอร์ดและหมวดการเงิน/กระเป๋าเงิน — หน้าอื่นยังใช้ admin-v3 / admin-v4 ได้ตามเดิม
+ | โครงเดียวของหลังบ้านทุกหน้า — layouts/admin-v3 และ admin-v4 เป็นตัวห่อของไฟล์นี้
  |
  | - เมนู (config/menus.php), ปักหมุด, แถบบน, โหมดมืด = คอมโพเนนต์ theme-v4 ตัวเดิม
  |   แต่งสีผ่านตัวแปรใน resources/css/admin-royal.css
  | - ข้อความ flash (success/error/warning/info) และ validation error แสดงที่นี่ที่เดียว
  |   หน้าลูกไม่ต้องเขียนซ้ำ · หน้าที่ต้องการวาง error เองใช้ @section('own-errors', '1')
+ |   หน้าชุดเดิม (ผ่าน layouts/admin-v4) ใช้ @section('flash', 'toast') เพราะหลายหน้าแสดง flash ในหน้าเองอยู่แล้ว
  | - ฟอร์มที่ต้องยืนยันก่อนส่ง: ใส่ data-confirm="ข้อความ" ที่ <form> (ดู components/royal/confirm)
  |
  | การใช้งาน:  @extends('layouts.admin-royal')  →  @section('content') ... @endsection
@@ -33,7 +34,7 @@
     {{-- Font Awesome 6.5.1 --}}
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-    @vite(['resources/css/app.css', 'resources/css/theme-v4.css', 'resources/css/admin-royal.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/css/theme-v4.css', 'resources/css/admin-royal.css', 'resources/css/admin-royal-skin.css', 'resources/js/app.js'])
 
     <x-theme-v4.shell-script />
 
@@ -59,8 +60,11 @@
 
             <main class="tr-content">
                 {{-- ผลของการทำรายการล่าสุด --}}
+                @php $trFlashToast = trim($__env->yieldContent('flash')) === 'toast'; @endphp
                 @foreach(['success' => 'fa-circle-check', 'error' => 'fa-circle-xmark', 'warning' => 'fa-triangle-exclamation', 'info' => 'fa-circle-info'] as $trFlash => $trFlashIcon)
-                    @if(is_string(session($trFlash)) && session($trFlash) !== '')
+                    @if(is_string(session($trFlash)) && session($trFlash) !== '' && $trFlashToast)
+                        <div x-data x-init="$nextTick(() => $dispatch('notify', { type: '{{ $trFlash }}', message: @js(session($trFlash)) }))"></div>
+                    @elseif(is_string(session($trFlash)) && session($trFlash) !== '')
                         <div class="tr-alert is-{{ $trFlash === 'error' ? 'danger' : $trFlash }} mb-4" role="{{ $trFlash === 'error' ? 'alert' : 'status' }}">
                             <i class="fas {{ $trFlashIcon }}" aria-hidden="true"></i>
                             <div>{{ session($trFlash) }}</div>
@@ -101,6 +105,11 @@
     </div>
 
     <x-royal.confirm />
+
+    {{-- ปุ่มตั้งค่าด่วน LINE OA: เฉพาะหน้าในหมวด LINE จะได้ไม่บังหน้าอื่น --}}
+    @if(request()->is('admin/line*'))
+        <x-line.quick-settings-panel />
+    @endif
 
     {{-- 🌸 น้อง Eve — ผู้ช่วย AI (หลังบ้านแอดมิน) --}}
     <x-eve.widget surface="admin" />

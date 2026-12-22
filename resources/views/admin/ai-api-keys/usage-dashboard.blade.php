@@ -125,7 +125,7 @@
                                 <span class="tp-pill tp-pill-soft" style="font-size:11px; padding:1px 7px;">{{ $key->purpose }}</span>
                             @elseif ($key->purpose === 'any')
                                 {{-- (2026-05-23) purpose='any' ถูก deprecate — Pool จะไม่ pick key นี้ --}}
-                                <span class="tp-pill" style="font-size:11px; padding:1px 7px; background:rgba(217,83,79,.14); color:#d9534f;" title="purpose='any' ถูกห้ามใช้แล้ว — เปลี่ยนเป็น specific purpose">⚠️ any (deprecated)</span>
+                                <span class="tp-pill" style="font-size:11px; padding:1px 7px; background:rgba(217,83,79,.14); color:var(--tr-danger);" title="purpose='any' ถูกห้ามใช้แล้ว — เปลี่ยนเป็น specific purpose">⚠️ any (deprecated)</span>
                             @endif
                         </span>
                     </label>
@@ -165,7 +165,7 @@
         </div>
         {{-- Total Requests --}}
         <div class="tp-card" style="display:flex; align-items:center; gap:14px;">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#5689b8; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-info-fill); box-shadow:var(--raise);">
                 <i class="fas fa-paper-plane"></i>
             </div>
             <div>
@@ -175,7 +175,7 @@
         </div>
         {{-- Success Rate --}}
         <div class="tp-card" style="display:flex; align-items:center; gap:14px;">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#5aa07e; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-success-fill); box-shadow:var(--raise);">
                 <i class="fas fa-circle-check"></i>
             </div>
             <div>
@@ -185,7 +185,7 @@
         </div>
         {{-- Failed Requests --}}
         <div class="tp-card" style="display:flex; align-items:center; gap:14px;">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#d9534f; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-danger-fill); box-shadow:var(--raise);">
                 <i class="fas fa-triangle-exclamation"></i>
             </div>
             <div>
@@ -195,13 +195,13 @@
         </div>
         {{-- 💰 (2026-10-30) ค่าใช้จ่ายรวมโดยประมาณ --}}
         <div class="tp-card" style="display:flex; align-items:center; gap:14px;" title="ประมาณจาก input/output tokens × ราคาทางการของโมเดล (ไม่รวมส่วนลด cache / batch)">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#e0a52e; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-warning-fill); box-shadow:var(--raise);">
                 <i class="fas fa-sack-dollar"></i>
             </div>
             <div>
                 <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;">≈ $<span x-text="formatUsd(summary?.total_cost_usd || 0)"></span></div>
                 <div style="font-size:12px; color:var(--ink2); margin-top:3px;">ค่าใช้จ่ายโดยประมาณ (USD)</div>
-                <div x-show="summary?.cost_partial" style="font-size:11px; color:#b3622e; margin-top:2px;">+ บางโมเดลไม่ทราบราคา (ยอดจริงสูงกว่า)</div>
+                <div x-show="summary?.cost_partial" style="font-size:11px; color:var(--tr-warning); margin-top:2px;">+ บางโมเดลไม่ทราบราคา (ยอดจริงสูงกว่า)</div>
             </div>
         </div>
     </div>
@@ -226,7 +226,7 @@
                 <div style="pointer-events:auto;">
                     <span x-show="loading">⏳ กำลังโหลด...</span>
                     <span x-show="!loading && !chartReady && !chartError">กดปุ่ม "โหลดข้อมูล" เพื่อแสดงกราฟ</span>
-                    <span x-show="!loading && !chartReady && chartError" style="color:#d9534f;" x-text="chartError"></span>
+                    <span x-show="!loading && !chartReady && chartError" style="color:var(--tr-danger);" x-text="chartError"></span>
                     <div x-show="!loading && !chartReady && chartError" style="margin-top:10px;">
                         <button @click="fetchData()" class="tp-btn tp-btn-sm tp-btn-primary">🔄 ลองใหม่</button>
                     </div>
@@ -273,7 +273,7 @@
                             <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace; color:var(--ink2);" x-text="formatNumber(row.input_tokens)"></td>
                             <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace; color:var(--ink2);" x-text="formatNumber(row.output_tokens)"></td>
                             <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace; color:var(--ink);" x-text="formatNumber(row.requests)"></td>
-                            <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace;" :style="row.failed > 0 ? 'color:#d9534f;' : 'color:var(--ink2);'" x-text="formatNumber(row.failed)"></td>
+                            <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace;" :style="row.failed > 0 ? 'color:var(--tr-danger);' : 'color:var(--ink2);'" x-text="formatNumber(row.failed)"></td>
                             {{-- 💰 null = โมเดลนี้ไม่อยู่ในตารางราคา --}}
                             <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace; font-weight:700; color:var(--ink);"
                                 x-text="row.cost_usd === null ? 'ไม่ทราบราคา' : '$' + formatUsd(row.cost_usd)"></td>

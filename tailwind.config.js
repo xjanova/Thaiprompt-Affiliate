@@ -12,7 +12,8 @@ export default {
       colors: {
         tr: Object.fromEntries([
           'page', 'surface', 'raised', 'sunken', 'border', 'line', 'ink', 'muted', 'primary', 'link', 'gold', 'gold-line', 'gold-ink',
-          'success', 'success-soft', 'warning', 'warning-soft', 'danger', 'danger-soft', 'info', 'info-soft', 'neutral-soft',
+          'success', 'success-soft', 'success-fill', 'warning', 'warning-soft', 'warning-fill', 'danger', 'danger-soft', 'danger-fill',
+          'info', 'info-soft', 'info-fill', 'neutral-soft', 'violet', 'violet-fill', 'navy', 'field', 'on-primary', 'primary-hover',
         ].map((name) => [name, `var(--tr-${name})`])),
       },
       fontFamily: {

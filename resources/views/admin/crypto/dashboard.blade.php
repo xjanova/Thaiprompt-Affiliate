@@ -5,26 +5,26 @@
 @section('content')
 <div class="space-y-6">
     <!-- Welcome Header -->
-    <div class="bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 rounded-2xl shadow-2xl p-8 text-white relative overflow-hidden">
-        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-40 h-40 bg-white opacity-10 rounded-full"></div>
-        <div class="absolute bottom-0 left-0 -mb-4 -ml-4 w-32 h-32 bg-white opacity-10 rounded-full"></div>
+    <div class="rounded-xl p-8 text-white relative overflow-hidden bg-tr-navy">
+        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-40 h-40 opacity-10 rounded-full bg-tr-surface"></div>
+        <div class="absolute bottom-0 left-0 -mb-4 -ml-4 w-32 h-32 opacity-10 rounded-full bg-tr-surface"></div>
         <div class="relative z-10">
-            <h1 class="text-3xl font-bold mb-2">₿ Crypto Management Dashboard</h1>
-            <p class="text-cyan-100">ภาพรวมระบบจัดการสกุลเงินดิจิทัล</p>
+            <h1 class="text-2xl font-bold mb-2">₿ Crypto Management Dashboard</h1>
+            <p class="text-white/85">ภาพรวมระบบจัดการสกุลเงินดิจิทัล</p>
         </div>
     </div>
 
     <!-- Stats Cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <!-- Total Wallets -->
-        <a href="{{ route('admin.crypto.wallets') }}" class="relative overflow-hidden bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-xl p-6 text-white transform hover:scale-105 transition duration-300 block cursor-pointer">
+        <a href="{{ route('admin.crypto.wallets') }}" class="relative overflow-hidden rounded-xl p-6 transform transition duration-300 block cursor-pointer bg-tr-primary text-tr-on-primary">
             <div class="absolute top-0 right-0 -mt-4 -mr-4">
-                <div class="w-24 h-24 bg-white opacity-10 rounded-full"></div>
+                <div class="w-24 h-24 opacity-10 rounded-full bg-tr-surface"></div>
             </div>
             <div class="relative z-10">
                 <div class="flex items-center justify-between mb-4">
                     <div class="text-5xl">💼</div>
-                    <span class="px-2 py-1 bg-white bg-opacity-20 rounded-lg text-xs font-semibold">
+                    <span class="px-2 py-1 bg-opacity-20 rounded-lg text-xs font-semibold bg-tr-surface">
                         {{ $stats['active_wallets'] }} ใช้งาน
                     </span>
                 </div>
@@ -35,14 +35,14 @@
         </a>
 
         <!-- Pending Deposits -->
-        <a href="{{ route('admin.crypto.transactions', ['type' => 'deposit', 'status' => 'pending']) }}" class="relative overflow-hidden bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl shadow-xl p-6 text-white transform hover:scale-105 transition duration-300 block cursor-pointer">
+        <a href="{{ route('admin.crypto.transactions', ['type' => 'deposit', 'status' => 'pending']) }}" class="relative overflow-hidden rounded-xl p-6 transform transition duration-300 block cursor-pointer bg-tr-primary text-tr-on-primary">
             <div class="absolute top-0 right-0 -mt-4 -mr-4">
-                <div class="w-24 h-24 bg-white opacity-10 rounded-full"></div>
+                <div class="w-24 h-24 opacity-10 rounded-full bg-tr-surface"></div>
             </div>
             <div class="relative z-10">
                 <div class="flex items-center justify-between mb-4">
                     <div class="text-5xl">📥</div>
-                    <span class="px-2 py-1 bg-white bg-opacity-20 rounded-lg text-xs font-semibold">
+                    <span class="px-2 py-1 bg-opacity-20 rounded-lg text-xs font-semibold bg-tr-surface">
                         {{ $stats['deposits_24h'] }} (24h)
                     </span>
                 </div>
@@ -53,14 +53,14 @@
         </a>
 
         <!-- Pending Withdrawals -->
-        <a href="{{ route('admin.crypto.withdrawals', ['status' => 'pending']) }}" class="relative overflow-hidden bg-gradient-to-br from-orange-500 to-red-600 rounded-2xl shadow-xl p-6 text-white transform hover:scale-105 transition duration-300 block cursor-pointer">
+        <a href="{{ route('admin.crypto.withdrawals', ['status' => 'pending']) }}" class="relative overflow-hidden rounded-xl p-6 text-white transform transition duration-300 block cursor-pointer bg-tr-warning-fill">
             <div class="absolute top-0 right-0 -mt-4 -mr-4">
-                <div class="w-24 h-24 bg-white opacity-10 rounded-full"></div>
+                <div class="w-24 h-24 opacity-10 rounded-full bg-tr-surface"></div>
             </div>
             <div class="relative z-10">
                 <div class="flex items-center justify-between mb-4">
                     <div class="text-5xl">📤</div>
-                    <span class="px-2 py-1 bg-white bg-opacity-20 rounded-lg text-xs font-semibold">
+                    <span class="px-2 py-1 bg-opacity-20 rounded-lg text-xs font-semibold bg-tr-surface">
                         {{ $stats['reviewing_withdrawals'] }} รีวิว
                     </span>
                 </div>
@@ -71,9 +71,9 @@
         </a>
 
         <!-- 24h Volume -->
-        <div class="relative overflow-hidden bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl shadow-xl p-6 text-white">
+        <div class="relative overflow-hidden rounded-xl p-6 text-white bg-tr-navy">
             <div class="absolute top-0 right-0 -mt-4 -mr-4">
-                <div class="w-24 h-24 bg-white opacity-10 rounded-full"></div>
+                <div class="w-24 h-24 opacity-10 rounded-full bg-tr-surface"></div>
             </div>
             <div class="relative z-10">
                 <div class="flex items-center justify-between mb-4">
@@ -87,17 +87,17 @@
     </div>
 
     <!-- Currency Stats -->
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6">
+    <div class="rounded-xl p-6 bg-tr-surface">
         <div class="flex items-center justify-between mb-6">
-            <h2 class="text-2xl font-bold text-gray-900 dark:text-white">💎 สถิติตามสกุลเงิน</h2>
-            <a href="{{ route('admin.crypto.currencies') }}" class="text-sm text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 font-medium">
+            <h2 class="text-2xl font-bold text-tr-ink">💎 สถิติตามสกุลเงิน</h2>
+            <a href="{{ route('admin.crypto.currencies') }}" class="text-sm text-tr-info hover:text-tr-info font-medium">
                 จัดการสกุลเงิน →
             </a>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             @forelse($currencyStats as $currency)
-                <div class="bg-gradient-to-br from-gray-50 to-white dark:from-slate-700 dark:to-slate-800 rounded-xl p-4 border border-gray-100 dark:border-slate-600 hover:shadow-md transition">
+                <div class="rounded-xl p-4 border border-tr-border transition bg-tr-raised">
                     <div class="flex items-center justify-between mb-3">
                         <div class="flex items-center space-x-3">
                             @php
@@ -108,32 +108,32 @@
                                      alt="{{ $currency->code }}"
                                      class="w-10 h-10">
                             @else
-                                <div class="w-10 h-10 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-full flex items-center justify-center text-white font-bold">
+                                <div class="w-10 h-10 rounded-full flex items-center justify-center text-tr-gold-ink font-bold bg-tr-raised border border-tr-gold-line">
                                     {{ strtoupper(substr($currency->code, 0, 1)) }}
                                 </div>
                             @endif
                             <div>
-                                <h3 class="font-semibold text-gray-900 dark:text-white">{{ $currency->code }}</h3>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ $currency->name }}</p>
+                                <h3 class="font-semibold text-tr-ink">{{ $currency->code }}</h3>
+                                <p class="text-xs text-tr-muted">{{ $currency->name }}</p>
                             </div>
                         </div>
-                        <span class="px-2 py-1 rounded-lg text-xs font-semibold {{ $currency->is_active ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200' }}">
+                        <span class="px-2 py-1 rounded-lg text-xs font-semibold {{ $currency->is_active ? 'text-tr-success bg-tr-success-soft' : 'text-tr-ink bg-tr-sunken' }}">
                             {{ $currency->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน' }}
                         </span>
                     </div>
                     <div class="flex justify-between text-sm">
                         <div>
-                            <p class="text-gray-500 dark:text-gray-400 text-xs">ธุรกรรม (30 วัน)</p>
-                            <p class="font-semibold text-gray-900 dark:text-white">{{ number_format($currency->transactions_count ?? 0) }}</p>
+                            <p class="text-tr-muted text-xs">ธุรกรรม (30 วัน)</p>
+                            <p class="font-semibold text-tr-ink">{{ number_format($currency->transactions_count ?? 0) }}</p>
                         </div>
                         <div class="text-right">
-                            <p class="text-gray-500 dark:text-gray-400 text-xs">ค่าธรรมเนียม</p>
-                            <p class="font-semibold text-gray-900 dark:text-white">{{ $currency->withdrawal_fee ?? 0 }} {{ $currency->code }}</p>
+                            <p class="text-tr-muted text-xs">ค่าธรรมเนียม</p>
+                            <p class="font-semibold text-tr-ink">{{ $currency->withdrawal_fee ?? 0 }} {{ $currency->code }}</p>
                         </div>
                     </div>
                 </div>
             @empty
-                <div class="col-span-3 text-center text-gray-500 py-8">
+                <div class="col-span-3 text-center text-tr-muted py-8">
                     <span class="text-4xl mb-2 block">💎</span>
                     <p>ยังไม่มีสกุลเงินดิจิทัล</p>
                 </div>
@@ -142,11 +142,11 @@
     </div>
 
     <!-- Volume Chart -->
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6">
+    <div class="rounded-xl p-6 bg-tr-surface">
         <div class="flex items-center justify-between mb-6">
             <div>
-                <h3 class="text-xl font-bold text-gray-900 dark:text-white">📊 ปริมาณการทำธุรกรรมรายวัน</h3>
-                <p class="text-sm text-gray-500 dark:text-gray-400">30 วันย้อนหลัง</p>
+                <h3 class="text-xl font-bold text-tr-ink">📊 ปริมาณการทำธุรกรรมรายวัน</h3>
+                <p class="text-sm text-tr-muted">30 วันย้อนหลัง</p>
             </div>
         </div>
         <canvas id="volumeChart" height="80"></canvas>
@@ -155,44 +155,43 @@
     <!-- Recent Transactions & Pending Withdrawals -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Recent Transactions -->
-        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6">
+        <div class="rounded-xl p-6 bg-tr-surface">
             <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white">🔄 ธุรกรรมล่าสุด</h2>
-                <a href="{{ route('admin.crypto.transactions') }}" class="text-sm text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 font-medium">
+                <h2 class="text-xl font-bold text-tr-ink">🔄 ธุรกรรมล่าสุด</h2>
+                <a href="{{ route('admin.crypto.transactions') }}" class="text-sm text-tr-info hover:text-tr-info font-medium">
                     ดูทั้งหมด →
                 </a>
             </div>
 
             <div class="space-y-3 max-h-96 overflow-y-auto">
                 @forelse($recentTransactions as $transaction)
-                    <div class="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg transition">
+                    <div class="flex items-center gap-3 p-3 hover:bg-tr-sunken rounded-lg transition">
                         <div class="flex-shrink-0">
-                            <div class="w-10 h-10 {{ $transaction->type === 'deposit' ? 'bg-green-100 dark:bg-green-900' : 'bg-orange-100 dark:bg-orange-900' }} rounded-full flex items-center justify-center">
+                            <div class="w-10 h-10 {{ $transaction->type === 'deposit' ? 'bg-tr-success-soft' : 'bg-tr-warning-soft' }} rounded-full flex items-center justify-center">
                                 <span class="text-lg">{{ $transaction->type === 'deposit' ? '📥' : '📤' }}</span>
                             </div>
                         </div>
                         <div class="flex-1 min-w-0">
-                            <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                            <p class="text-sm font-semibold text-tr-ink truncate">
                                 {{ $transaction->user->name ?? 'ไม่ระบุ' }}
                             </p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">
+                            <p class="text-xs text-tr-muted">
                                 {{ $transaction->amount }} {{ $transaction->currency->code ?? '' }}
                                 <span class="mx-1">•</span>
                                 ฿{{ number_format($transaction->amount_thb ?? 0, 2) }}
                             </p>
-                            <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                            <p class="text-xs text-tr-muted mt-1">
                                 {{ $transaction->created_at->diffForHumans() }}
                             </p>
                         </div>
-                        <span class="px-2 py-1 rounded-full text-xs font-semibold flex-shrink-0
-                            {{ $transaction->status === 'pending' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200' : '' }}
-                            {{ $transaction->status === 'confirmed' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' : '' }}
-                            {{ $transaction->status === 'failed' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' : '' }}">
+                        <span class="px-2 py-1 rounded-full text-xs font-semibold flex-shrink-0 {{ $transaction->status === 'pending' ? 'text-tr-warning bg-tr-warning-soft' : '' }}
+                            {{ $transaction->status === 'confirmed' ? 'text-tr-success bg-tr-success-soft' : '' }}
+                            {{ $transaction->status === 'failed' ? 'text-tr-danger bg-tr-danger-soft' : '' }}">
                             {{ ucfirst($transaction->status) }}
                         </span>
                     </div>
                 @empty
-                    <div class="text-center text-gray-500 py-8">
+                    <div class="text-center text-tr-muted py-8">
                         <span class="text-4xl mb-2 block">📭</span>
                         <p>ยังไม่มีธุรกรรม</p>
                     </div>
@@ -201,48 +200,47 @@
         </div>
 
         <!-- Pending Withdrawals -->
-        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6">
+        <div class="rounded-xl p-6 bg-tr-surface">
             <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white">⏳ คำขอถอนรอดำเนินการ</h2>
-                <a href="{{ route('admin.crypto.withdrawals') }}" class="text-sm text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 font-medium">
+                <h2 class="text-xl font-bold text-tr-ink">⏳ คำขอถอนรอดำเนินการ</h2>
+                <a href="{{ route('admin.crypto.withdrawals') }}" class="text-sm text-tr-info hover:text-tr-info font-medium">
                     ดูทั้งหมด →
                 </a>
             </div>
 
             <div class="space-y-3 max-h-96 overflow-y-auto">
                 @forelse($pendingWithdrawals as $withdrawal)
-                    <div class="flex items-start gap-3 p-3 hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg transition border border-gray-100 dark:border-slate-600">
+                    <div class="flex items-start gap-3 p-3 hover:bg-tr-sunken rounded-lg transition border border-tr-border">
                         <div class="flex-shrink-0">
-                            <div class="w-10 h-10 bg-orange-100 dark:bg-orange-900 rounded-full flex items-center justify-center">
+                            <div class="w-10 h-10 rounded-full flex items-center justify-center bg-tr-warning-soft">
                                 <span class="text-lg">💸</span>
                             </div>
                         </div>
                         <div class="flex-1 min-w-0">
-                            <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                            <p class="text-sm font-semibold text-tr-ink truncate">
                                 {{ $withdrawal->user->name ?? 'ไม่ระบุ' }}
                             </p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">
+                            <p class="text-xs text-tr-muted">
                                 {{ $withdrawal->amount }} {{ $withdrawal->currency->code ?? '' }}
                                 <span class="mx-1">•</span>
                                 ฿{{ number_format($withdrawal->amount_thb ?? 0, 2) }}
                             </p>
-                            <p class="text-xs text-gray-400 dark:text-gray-500 mt-1 truncate">
+                            <p class="text-xs text-tr-muted mt-1 truncate">
                                 ที่อยู่: {{ substr($withdrawal->to_address ?? '', 0, 20) }}...
                             </p>
-                            <p class="text-xs text-gray-400 dark:text-gray-500">
+                            <p class="text-xs text-tr-muted">
                                 {{ $withdrawal->created_at->diffForHumans() }}
                             </p>
                         </div>
                         <div class="flex flex-col gap-1">
-                            <span class="px-2 py-1 rounded-full text-xs font-semibold flex-shrink-0
-                                {{ $withdrawal->status === 'pending' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200' : '' }}
-                                {{ $withdrawal->status === 'reviewing' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' : '' }}">
+                            <span class="px-2 py-1 rounded-full text-xs font-semibold flex-shrink-0 {{ $withdrawal->status === 'pending' ? 'text-tr-warning bg-tr-warning-soft' : '' }}
+                                {{ $withdrawal->status === 'reviewing' ? 'text-tr-info bg-tr-info-soft' : '' }}">
                                 {{ ucfirst($withdrawal->status) }}
                             </span>
                         </div>
                     </div>
                 @empty
-                    <div class="text-center text-gray-500 py-8">
+                    <div class="text-center text-tr-muted py-8">
                         <span class="text-4xl mb-2 block">✅</span>
                         <p>ไม่มีคำขอถอนที่รอดำเนินการ</p>
                     </div>
@@ -252,28 +250,28 @@
     </div>
 
     <!-- Quick Actions -->
-    <div class="bg-gradient-to-r from-cyan-500 to-blue-600 rounded-2xl shadow-xl p-6 text-white">
+    <div class="rounded-xl p-6 text-white bg-tr-navy">
         <h3 class="text-xl font-bold mb-4">⚡ การกระทำด่วน</h3>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
             <form action="{{ route('admin.crypto.scan-deposits') }}" method="POST" class="w-full">
                 @csrf
-                <button type="submit" class="w-full bg-white bg-opacity-20 hover:bg-opacity-30 rounded-xl p-4 text-center transition">
+                <button type="submit" class="w-full bg-opacity-20 hover:bg-opacity-30 rounded-xl p-4 text-center transition bg-tr-surface">
                     <div class="text-3xl mb-2">🔍</div>
                     <p class="text-sm font-semibold">สแกนฝากเงิน</p>
                 </button>
             </form>
 
-            <a href="{{ route('admin.crypto.withdrawals', ['status' => 'pending']) }}" class="bg-white bg-opacity-20 hover:bg-opacity-30 rounded-xl p-4 text-center transition">
+            <a href="{{ route('admin.crypto.withdrawals', ['status' => 'pending']) }}" class="bg-opacity-20 hover:bg-opacity-30 rounded-xl p-4 text-center transition bg-tr-surface">
                 <div class="text-3xl mb-2">✅</div>
                 <p class="text-sm font-semibold">อนุมัติถอนเงิน</p>
             </a>
 
-            <a href="{{ route('admin.crypto.transactions') }}" class="bg-white bg-opacity-20 hover:bg-opacity-30 rounded-xl p-4 text-center transition">
+            <a href="{{ route('admin.crypto.transactions') }}" class="bg-opacity-20 hover:bg-opacity-30 rounded-xl p-4 text-center transition bg-tr-surface">
                 <div class="text-3xl mb-2">📊</div>
                 <p class="text-sm font-semibold">ดูธุรกรรม</p>
             </a>
 
-            <a href="{{ route('admin.crypto.settings') }}" class="bg-white bg-opacity-20 hover:bg-opacity-30 rounded-xl p-4 text-center transition">
+            <a href="{{ route('admin.crypto.settings') }}" class="bg-opacity-20 hover:bg-opacity-30 rounded-xl p-4 text-center transition bg-tr-surface">
                 <div class="text-3xl mb-2">⚙️</div>
                 <p class="text-sm font-semibold">ตั้งค่าระบบ</p>
             </a>

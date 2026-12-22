@@ -63,7 +63,7 @@
             </table>
         </div>
         @if($certificates->hasPages())
-            <div>{{ $certificates->links() }}</div>
+            <div>{{ $certificates->links('components.royal.pagination') }}</div>
         @endif
     </div>
 </div>

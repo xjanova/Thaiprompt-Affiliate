@@ -3,25 +3,25 @@
 @section('title', 'Video Reward System Dashboard')
 
 @section('content')
-<div class="container-fluid px-4 py-6">
+<div class="container-fluid">
     <!-- Header -->
     <div class="mb-8">
         <div class="flex items-center justify-between">
             <div>
-                <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+                <h1 class="text-2xl font-bold text-tr-ink mb-2">
                     🎬 ระบบวิดีโอรางวัล
                 </h1>
-                <p class="text-gray-600 dark:text-gray-400">
+                <p class="text-tr-muted">
                     จัดการระบบดูคลิปรับรางวัลแบบครบวงจร
                 </p>
             </div>
             <div class="flex gap-3">
                 <a href="{{ route('admin.video-rewards.videos.index') }}"
-                   class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                   class="px-4 py-2 rounded-lg hover:bg-tr-primary-hover transition bg-tr-primary text-tr-on-primary">
                     <i class="fas fa-video mr-2"></i>จัดการวิดีโอ
                 </a>
                 <a href="{{ route('admin.video-rewards.quests.index') }}"
-                   class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition">
+                   class="px-4 py-2 rounded-lg hover:bg-tr-primary-hover transition bg-tr-primary text-tr-on-primary">
                     <i class="fas fa-trophy mr-2"></i>จัดการภาระกิจ
                 </a>
             </div>
@@ -31,9 +31,9 @@
     <!-- Stats Grid -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Total Users -->
-        <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-lg p-6 text-white">
+        <div class="rounded-xl p-6 text-white bg-tr-navy">
             <div class="flex items-center justify-between mb-4">
-                <div class="p-3 bg-white/20 rounded-xl">
+                <div class="p-3 rounded-xl bg-white/15">
                     <i class="fas fa-users text-2xl"></i>
                 </div>
                 <span class="text-sm font-medium opacity-80">ผู้ใช้ทั้งหมด</span>
@@ -43,9 +43,9 @@
         </div>
 
         <!-- Total Videos -->
-        <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl shadow-lg p-6 text-white">
+        <div class="rounded-xl p-6 text-white bg-tr-navy">
             <div class="flex items-center justify-between mb-4">
-                <div class="p-3 bg-white/20 rounded-xl">
+                <div class="p-3 rounded-xl bg-white/15">
                     <i class="fas fa-video text-2xl"></i>
                 </div>
                 <span class="text-sm font-medium opacity-80">วิดีโอ</span>
@@ -55,9 +55,9 @@
         </div>
 
         <!-- Coins Distributed -->
-        <div class="bg-gradient-to-br from-amber-500 to-amber-600 rounded-2xl shadow-lg p-6 text-white">
+        <div class="rounded-xl p-6 text-white bg-tr-navy">
             <div class="flex items-center justify-between mb-4">
-                <div class="p-3 bg-white/20 rounded-xl">
+                <div class="p-3 rounded-xl bg-white/15">
                     <i class="fas fa-coins text-2xl"></i>
                 </div>
                 <span class="text-sm font-medium opacity-80">เหรียญแจกแล้ว</span>
@@ -67,9 +67,9 @@
         </div>
 
         <!-- Pending Exchanges -->
-        <div class="bg-gradient-to-br from-red-500 to-red-600 rounded-2xl shadow-lg p-6 text-white">
+        <div class="rounded-xl p-6 text-white bg-tr-navy">
             <div class="flex items-center justify-between mb-4">
-                <div class="p-3 bg-white/20 rounded-xl">
+                <div class="p-3 rounded-xl bg-white/15">
                     <i class="fas fa-exchange-alt text-2xl"></i>
                 </div>
                 <span class="text-sm font-medium opacity-80">รออนุมัติ</span>
@@ -83,21 +83,21 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Pending Exchange Requests -->
         <div class="lg:col-span-2">
-            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg p-6">
+            <div class="rounded-xl p-6 bg-tr-surface">
                 <div class="flex items-center justify-between mb-6">
-                    <h2 class="text-xl font-bold text-gray-900 dark:text-white">
-                        <i class="fas fa-clock text-amber-500 mr-2"></i>
+                    <h2 class="text-xl font-bold text-tr-ink">
+                        <i class="fas fa-clock text-tr-warning mr-2"></i>
                         คำขอแลกเหรียญที่รออนุมัติ
                     </h2>
                     <a href="{{ route('admin.video-rewards.exchange.requests') }}"
-                       class="text-blue-600 hover:text-blue-700 text-sm font-medium">
+                       class="text-tr-info hover:text-tr-info text-sm font-medium">
                         ดูทั้งหมด →
                     </a>
                 </div>
 
                 <div id="pending-requests-list" class="space-y-4">
                     <!-- Will be populated by JavaScript -->
-                    <div class="text-center py-8 text-gray-500">
+                    <div class="text-center py-8 text-tr-muted">
                         <i class="fas fa-spinner fa-spin text-3xl mb-3"></i>
                         <p>กำลังโหลด...</p>
                     </div>
@@ -108,9 +108,9 @@
         <!-- Quick Stats -->
         <div class="space-y-6">
             <!-- Users by Level -->
-            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg p-6">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">
-                    <i class="fas fa-chart-line text-green-500 mr-2"></i>
+            <div class="rounded-xl p-6 bg-tr-surface">
+                <h3 class="text-lg font-bold text-tr-ink mb-4">
+                    <i class="fas fa-chart-line text-tr-success mr-2"></i>
                     ผู้ใช้ตามระดับ
                 </h3>
                 <div id="users-by-level" class="space-y-3">
@@ -119,31 +119,31 @@
             </div>
 
             <!-- Quick Actions -->
-            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg p-6">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">
-                    <i class="fas fa-bolt text-yellow-500 mr-2"></i>
+            <div class="rounded-xl p-6 bg-tr-surface">
+                <h3 class="text-lg font-bold text-tr-ink mb-4">
+                    <i class="fas fa-bolt text-tr-warning mr-2"></i>
                     การกระทำด่วน
                 </h3>
                 <div class="space-y-2">
                     <a href="{{ route('admin.video-rewards.channels.index') }}"
-                       class="block px-4 py-3 bg-gray-50 dark:bg-slate-700 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-600 transition">
-                        <i class="fas fa-tv text-blue-500 mr-2"></i>
-                        <span class="text-gray-900 dark:text-white">จัดการช่อง</span>
+                       class="block px-4 py-3 rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
+                        <i class="fas fa-tv text-tr-info mr-2"></i>
+                        <span class="text-tr-ink">จัดการช่อง</span>
                     </a>
                     <a href="{{ route('admin.video-rewards.videos.index') }}"
-                       class="block px-4 py-3 bg-gray-50 dark:bg-slate-700 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-600 transition">
-                        <i class="fas fa-film text-purple-500 mr-2"></i>
-                        <span class="text-gray-900 dark:text-white">เพิ่มวิดีโอ</span>
+                       class="block px-4 py-3 rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
+                        <i class="fas fa-film text-tr-gold-ink mr-2"></i>
+                        <span class="text-tr-ink">เพิ่มวิดีโอ</span>
                     </a>
                     <a href="{{ route('admin.video-rewards.quests.index') }}"
-                       class="block px-4 py-3 bg-gray-50 dark:bg-slate-700 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-600 transition">
-                        <i class="fas fa-tasks text-green-500 mr-2"></i>
-                        <span class="text-gray-900 dark:text-white">สร้างภาระกิจ</span>
+                       class="block px-4 py-3 rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
+                        <i class="fas fa-tasks text-tr-success mr-2"></i>
+                        <span class="text-tr-ink">สร้างภาระกิจ</span>
                     </a>
                     <a href="{{ route('admin.video-rewards.exchange-rates.index') }}"
-                       class="block px-4 py-3 bg-gray-50 dark:bg-slate-700 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-600 transition">
-                        <i class="fas fa-money-bill-wave text-amber-500 mr-2"></i>
-                        <span class="text-gray-900 dark:text-white">ตั้งค่าอัตราแลก</span>
+                       class="block px-4 py-3 rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
+                        <i class="fas fa-money-bill-wave text-tr-warning mr-2"></i>
+                        <span class="text-tr-ink">ตั้งค่าอัตราแลก</span>
                     </a>
                 </div>
             </div>
@@ -194,8 +194,8 @@ function updatePendingRequests(data) {
 
     if (!data.pending_exchanges || data.pending_exchanges === 0) {
         container.innerHTML = `
-            <div class="text-center py-8 text-gray-500">
-                <i class="fas fa-check-circle text-4xl mb-3 text-green-500"></i>
+            <div class="text-center py-8 text-tr-muted">
+                <i class="fas fa-check-circle text-4xl mb-3 text-tr-success"></i>
                 <p>ไม่มีคำขอที่รออนุมัติ</p>
             </div>
         `;
@@ -205,7 +205,7 @@ function updatePendingRequests(data) {
     container.innerHTML = `
         <div class="text-center py-4">
             <a href="/admin/video-rewards/exchange-requests"
-               class="inline-flex items-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+               class="inline-flex items-center px-6 py-3 text-white rounded-lg hover:opacity-90 transition bg-tr-info-fill">
                 <i class="fas fa-eye mr-2"></i>
                 ดูคำขอทั้งหมด (${data.pending_exchanges})
             </a>
@@ -217,7 +217,7 @@ function updateUsersByLevel(levels) {
     const container = document.getElementById('users-by-level');
 
     if (levels.length === 0) {
-        container.innerHTML = '<p class="text-gray-500 text-sm">ยังไม่มีข้อมูล</p>';
+        container.innerHTML = '<p class="text-tr-muted text-sm">ยังไม่มีข้อมูล</p>';
         return;
     }
 
@@ -225,11 +225,11 @@ function updateUsersByLevel(levels) {
         <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
                 <span class="text-2xl">${level.currentLevel?.icon || '⭐'}</span>
-                <span class="text-sm text-gray-700 dark:text-gray-300">
+                <span class="text-sm text-tr-ink">
                     ${level.currentLevel?.name || 'Unknown'}
                 </span>
             </div>
-            <span class="font-bold text-gray-900 dark:text-white">
+            <span class="font-bold text-tr-ink">
                 ${formatNumber(level.count || 0)}
             </span>
         </div>
@@ -243,7 +243,7 @@ function formatNumber(num) {
 function showErrorMessage() {
     const container = document.getElementById('pending-requests-list');
     container.innerHTML = `
-        <div class="text-center py-8 text-red-500">
+        <div class="text-center py-8 text-tr-danger">
             <i class="fas fa-exclamation-triangle text-3xl mb-3"></i>
             <p>เกิดข้อผิดพลาดในการโหลดข้อมูล</p>
         </div>

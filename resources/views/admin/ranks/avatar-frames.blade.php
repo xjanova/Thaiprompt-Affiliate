@@ -13,6 +13,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'กรอบอวาต้าร์ประจำยศ')
 
 @push('styles')

@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'คำสั่งซื้อ #' . $order->order_number)
 
 @php

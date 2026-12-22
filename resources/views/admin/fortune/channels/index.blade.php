@@ -34,22 +34,22 @@
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px;">
 
         {{-- ---------- Facebook Messenger ---------- --}}
-        <div class="tp-card" style="padding:22px; border-left:4px solid #5689b8;">
+        <div class="tp-card" style="padding:22px; border-left:4px solid var(--tr-info);">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px;">
                 <div style="display:flex; align-items:center; gap:12px;">
-                    <div class="tp-tile" style="width:46px; height:46px; display:flex; align-items:center; justify-content:center; font-size:22px; color:#5689b8;">
+                    <div class="tp-tile" style="width:46px; height:46px; display:flex; align-items:center; justify-content:center; font-size:22px; color:var(--tr-info);">
                         <i class="fab fa-facebook-messenger"></i>
                     </div>
                     <div>
                         <div style="font-size:16px; font-weight:800; color:var(--ink);">Facebook Messenger</div>
                         @if($settings->hasFacebookConfigured())
-                            <span class="tp-pill" style="margin-top:4px; color:#5aa07e; background:rgba(90,160,126,.12);">
-                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#5aa07e; margin-right:5px;"></span>
+                            <span class="tp-pill" style="margin-top:4px; color:var(--tr-success); background:rgba(90,160,126,.12);">
+                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--tr-success-fill); margin-right:5px;"></span>
                                 เชื่อมต่อแล้ว
                             </span>
                         @else
-                            <span class="tp-pill" style="margin-top:4px; color:#e0a52e; background:rgba(224,165,46,.12);">
-                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#e0a52e; margin-right:5px;"></span>
+                            <span class="tp-pill" style="margin-top:4px; color:var(--tr-warning); background:rgba(224,165,46,.12);">
+                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--tr-warning-fill); margin-right:5px;"></span>
                                 ยังไม่ได้ตั้งค่า
                             </span>
                         @endif
@@ -68,7 +68,7 @@
                     <div class="tp-muted" style="font-size:11px; margin-top:2px;">ผู้ใช้</div>
                 </div>
                 <div class="tp-inset-sm" style="padding:12px 8px; text-align:center; border-radius:12px;">
-                    <div class="tp-num" style="font-size:20px; font-weight:800; color:#5aa07e;">฿{{ number_format($stats['facebook']['total_revenue'], 0) }}</div>
+                    <div class="tp-num" style="font-size:20px; font-weight:800; color:var(--tr-success);">฿{{ number_format($stats['facebook']['total_revenue'], 0) }}</div>
                     <div class="tp-muted" style="font-size:11px; margin-top:2px;">รายได้</div>
                 </div>
             </div>
@@ -93,27 +93,27 @@
         </div>
 
         {{-- ---------- LINE Official Account ---------- --}}
-        <div class="tp-card" style="padding:22px; border-left:4px solid #5aa07e;">
+        <div class="tp-card" style="padding:22px; border-left:4px solid var(--tr-success);">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px;">
                 <div style="display:flex; align-items:center; gap:12px;">
-                    <div class="tp-tile" style="width:46px; height:46px; display:flex; align-items:center; justify-content:center; font-size:22px; color:#5aa07e;">
+                    <div class="tp-tile" style="width:46px; height:46px; display:flex; align-items:center; justify-content:center; font-size:22px; color:var(--tr-success);">
                         <i class="fab fa-line"></i>
                     </div>
                     <div>
                         <div style="font-size:16px; font-weight:800; color:var(--ink);">LINE Official Account</div>
                         @if($settings->line_enabled && $settings->hasLineConfigured())
-                            <span class="tp-pill" style="margin-top:4px; color:#5aa07e; background:rgba(90,160,126,.12);">
-                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#5aa07e; margin-right:5px;"></span>
+                            <span class="tp-pill" style="margin-top:4px; color:var(--tr-success); background:rgba(90,160,126,.12);">
+                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--tr-success-fill); margin-right:5px;"></span>
                                 เปิดใช้งาน
                             </span>
                         @elseif($settings->hasLineConfigured())
-                            <span class="tp-pill" style="margin-top:4px; color:#e0a52e; background:rgba(224,165,46,.12);">
-                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#e0a52e; margin-right:5px;"></span>
+                            <span class="tp-pill" style="margin-top:4px; color:var(--tr-warning); background:rgba(224,165,46,.12);">
+                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--tr-warning-fill); margin-right:5px;"></span>
                                 ตั้งค่าแล้ว (ยังไม่เปิด)
                             </span>
                         @else
-                            <span class="tp-pill" style="margin-top:4px; color:#9a8f7c; background:rgba(154,143,124,.14);">
-                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#9a8f7c; margin-right:5px;"></span>
+                            <span class="tp-pill" style="margin-top:4px; color:var(--tr-muted); background:rgba(154,143,124,.14);">
+                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--tr-muted); margin-right:5px;"></span>
                                 ยังไม่ได้ตั้งค่า
                             </span>
                         @endif
@@ -132,7 +132,7 @@
                     <div class="tp-muted" style="font-size:11px; margin-top:2px;">ผู้ใช้</div>
                 </div>
                 <div class="tp-inset-sm" style="padding:12px 8px; text-align:center; border-radius:12px;">
-                    <div class="tp-num" style="font-size:20px; font-weight:800; color:#5aa07e;">฿{{ number_format($stats['line']['total_revenue'], 0) }}</div>
+                    <div class="tp-num" style="font-size:20px; font-weight:800; color:var(--tr-success);">฿{{ number_format($stats['line']['total_revenue'], 0) }}</div>
                     <div class="tp-muted" style="font-size:11px; margin-top:2px;">รายได้</div>
                 </div>
             </div>
@@ -145,27 +145,27 @@
         </div>
 
         {{-- ---------- ✈️ Telegram Bot (2026-09-13) ---------- --}}
-        <div class="tp-card" style="padding:22px; border-left:4px solid #4a9fd0;">
+        <div class="tp-card" style="padding:22px; border-left:4px solid var(--tr-info);">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px;">
                 <div style="display:flex; align-items:center; gap:12px;">
-                    <div class="tp-tile" style="width:46px; height:46px; display:flex; align-items:center; justify-content:center; font-size:22px; color:#4a9fd0;">
+                    <div class="tp-tile" style="width:46px; height:46px; display:flex; align-items:center; justify-content:center; font-size:22px; color:var(--tr-info);">
                         <i class="fab fa-telegram"></i>
                     </div>
                     <div>
                         <div style="font-size:16px; font-weight:800; color:var(--ink);">Telegram Bot</div>
                         @if($telegram['enabled'] && $telegram['configured'])
-                            <span class="tp-pill" style="margin-top:4px; color:#5aa07e; background:rgba(90,160,126,.12);">
-                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#5aa07e; margin-right:5px;"></span>
+                            <span class="tp-pill" style="margin-top:4px; color:var(--tr-success); background:rgba(90,160,126,.12);">
+                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--tr-success-fill); margin-right:5px;"></span>
                                 เปิดใช้งาน
                             </span>
                         @elseif($telegram['configured'])
-                            <span class="tp-pill" style="margin-top:4px; color:#e0a52e; background:rgba(224,165,46,.12);">
-                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#e0a52e; margin-right:5px;"></span>
+                            <span class="tp-pill" style="margin-top:4px; color:var(--tr-warning); background:rgba(224,165,46,.12);">
+                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--tr-warning-fill); margin-right:5px;"></span>
                                 ตั้งค่าแล้ว (ยังไม่เปิด)
                             </span>
                         @else
-                            <span class="tp-pill" style="margin-top:4px; color:#9a8f7c; background:rgba(154,143,124,.14);">
-                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#9a8f7c; margin-right:5px;"></span>
+                            <span class="tp-pill" style="margin-top:4px; color:var(--tr-muted); background:rgba(154,143,124,.14);">
+                                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--tr-muted); margin-right:5px;"></span>
                                 ยังไม่ได้ตั้งค่า
                             </span>
                         @endif
@@ -184,7 +184,7 @@
                     <div class="tp-muted" style="font-size:11px; margin-top:2px;">ผู้ใช้</div>
                 </div>
                 <div class="tp-inset-sm" style="padding:12px 8px; text-align:center; border-radius:12px;">
-                    <div class="tp-num" style="font-size:20px; font-weight:800; color:#5aa07e;">฿{{ number_format($stats['telegram']['total_revenue'], 0) }}</div>
+                    <div class="tp-num" style="font-size:20px; font-weight:800; color:var(--tr-success);">฿{{ number_format($stats['telegram']['total_revenue'], 0) }}</div>
                     <div class="tp-muted" style="font-size:11px; margin-top:2px;">รายได้</div>
                 </div>
             </div>
@@ -192,7 +192,7 @@
             <div class="tp-divider" style="margin:16px 0 14px;"></div>
             <div class="tp-muted" style="font-size:12.5px;">
                 @if($telegram['username'])
-                    <i class="fas fa-link" style="color:#4a9fd0; margin-right:5px;"></i>
+                    <i class="fas fa-link" style="color:var(--tr-info); margin-right:5px;"></i>
                     <a href="https://t.me/{{ $telegram['username'] }}" target="_blank" rel="noopener" style="color:var(--deep1); text-decoration:underline;">t.me/{{ $telegram['username'] }}</a>
                 @else
                     <i class="fas fa-wand-magic-sparkles" style="color:var(--deep1); margin-right:5px;"></i>
@@ -206,7 +206,7 @@
     <div class="tp-card" style="padding:24px;">
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px;">
             <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:42px; height:42px; display:flex; align-items:center; justify-content:center; font-size:19px; color:#4a9fd0;">
+                <div class="tp-tile" style="width:42px; height:42px; display:flex; align-items:center; justify-content:center; font-size:19px; color:var(--tr-info);">
                     <i class="fab fa-telegram"></i>
                 </div>
                 <div>
@@ -230,7 +230,7 @@
                            x-model="telegramEnabled"
                            style="position:absolute; opacity:0; width:0; height:0;">
                     <span style="width:52px; height:28px; border-radius:999px; display:inline-block; position:relative; transition:.25s;"
-                          :style="telegramEnabled ? 'background:#4a9fd0;' : 'background:var(--inset);'">
+                          :style="telegramEnabled ? 'background:var(--tr-info-fill);' : 'background:var(--inset);'">
                         <span style="position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:.25s;"
                               :style="telegramEnabled ? 'transform:translateX(24px);' : ''"></span>
                     </span>
@@ -249,7 +249,7 @@
                            style="width:100%; background:transparent; border:none; outline:none; color:var(--ink); font-size:14px; font-family:ui-monospace,monospace;">
                 </div>
                 @error('telegram_bot_token')
-                    <p style="margin:6px 2px 0; font-size:11.5px; color:#d9534f;">{{ $message }}</p>
+                    <p style="margin:6px 2px 0; font-size:11.5px; color:var(--tr-danger);">{{ $message }}</p>
                 @enderror
                 <p class="tp-muted" style="margin:6px 2px 0; font-size:11.5px;">
                     ระบบจะทดสอบกับ Telegram ก่อนบันทึก — กรอกผิดจะไม่ถูกบันทึก · token ถูกเข้ารหัสในฐานข้อมูล
@@ -257,9 +257,9 @@
             </div>
 
             {{-- Webhook URL --}}
-            <div class="tp-inset" style="padding:16px; border-radius:12px; border-left:4px solid #4a9fd0;">
+            <div class="tp-inset" style="padding:16px; border-radius:12px; border-left:4px solid var(--tr-info);">
                 <div style="display:flex; align-items:flex-start; gap:11px;">
-                    <i class="fas fa-link" style="color:#4a9fd0; margin-top:3px;"></i>
+                    <i class="fas fa-link" style="color:var(--tr-info); margin-top:3px;"></i>
                     <div style="flex:1; min-width:0;">
                         <p style="font-size:12.5px; font-weight:600; color:var(--ink); margin:0 0 7px;">
                             Webhook URL (ระบบตั้งให้เองเมื่อกดปุ่ม "ตั้งค่า Webhook")
@@ -267,9 +267,9 @@
                         <code style="display:block; overflow-x:auto; white-space:nowrap; background:var(--surf); padding:9px 12px; border-radius:9px; font-size:12.5px; color:var(--ink);">{{ $telegram['webhook_url'] }}</code>
                         <p class="tp-muted" style="margin:7px 0 0; font-size:11.5px;">
                             @if($telegram['webhook_set_at'])
-                                <i class="fas fa-circle-check" style="color:#5aa07e;"></i> ตั้งค่าล่าสุดเมื่อ {{ $telegram['webhook_set_at'] }}
+                                <i class="fas fa-circle-check" style="color:var(--tr-success);"></i> ตั้งค่าล่าสุดเมื่อ {{ $telegram['webhook_set_at'] }}
                             @else
-                                <i class="fas fa-circle-exclamation" style="color:#e0a52e;"></i> ยังไม่ได้ตั้งค่า Webhook
+                                <i class="fas fa-circle-exclamation" style="color:var(--tr-warning);"></i> ยังไม่ได้ตั้งค่า Webhook
                             @endif
                         </p>
                     </div>
@@ -279,7 +279,7 @@
             {{-- ผลทดสอบ --}}
             <template x-if="telegramResult">
                 <div class="tp-inset" style="padding:14px 16px; border-radius:12px; font-size:12.5px;"
-                     :style="telegramResult.success ? 'border-left:4px solid #5aa07e;' : 'border-left:4px solid #d9534f;'">
+                     :style="telegramResult.success ? 'border-left:4px solid var(--tr-success);' : 'border-left:4px solid var(--tr-danger);'">
                     <div style="font-weight:700; color:var(--ink);" x-text="telegramResult.message"></div>
                     <template x-if="telegramResult.data">
                         <div class="tp-muted" style="margin-top:6px; line-height:1.7;">
@@ -307,7 +307,7 @@
                 @if($telegram['configured'])
                     {{-- ลบ token = ปิดบอททันที → ต้องยืนยันก่อน --}}
                     <button type="submit" name="telegram_clear_token" value="1" class="tp-btn"
-                            style="color:#d9534f;"
+                            style="color:var(--tr-danger);"
                             onclick="return confirm('ลบ Bot Token และปิด Telegram ทันที?\nลูกค้าที่คุยค้างอยู่จะไม่ได้รับคำตอบจนกว่าจะกรอก token ใหม่');">
                         <i class="fas fa-trash"></i>&nbsp; ลบ Token
                     </button>
@@ -334,23 +334,23 @@
     <div class="tp-card" style="padding:24px;">
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px;">
             <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:42px; height:42px; display:flex; align-items:center; justify-content:center; font-size:19px; color:#e0a52e;">
+                <div class="tp-tile" style="width:42px; height:42px; display:flex; align-items:center; justify-content:center; font-size:19px; color:var(--tr-warning);">
                     <i class="fas fa-bell"></i>
                 </div>
                 <div>
                     <div style="font-size:16px; font-weight:800; color:var(--ink);">แจ้งเตือนแอดมิน (Telegram)</div>
                     <p class="tp-muted" style="font-size:12px; margin:4px 0 0;">
-                        <strong style="color:#d9534f;">คนละบอทกับแม่หมอ</strong> — ตัวนี้ส่งหาแอดมินเท่านั้น ลูกค้าไม่เห็น
+                        <strong style="color:var(--tr-danger);">คนละบอทกับแม่หมอ</strong> — ตัวนี้ส่งหาแอดมินเท่านั้น ลูกค้าไม่เห็น
                     </p>
                 </div>
             </div>
             <div>
                 @if($telegramAlert['configured'])
-                    <span class="tp-pill" style="background:rgba(90,160,126,.14); color:#5aa07e; font-weight:700;">
+                    <span class="tp-pill" style="background:rgba(90,160,126,.14); color:var(--tr-success); font-weight:700;">
                         <i class="fas fa-circle-check"></i>&nbsp; เปิดใช้งานอยู่
                     </span>
                 @else
-                    <span class="tp-pill" style="background:rgba(224,165,46,.14); color:#e0a52e; font-weight:700;">
+                    <span class="tp-pill" style="background:rgba(224,165,46,.14); color:var(--tr-warning); font-weight:700;">
                         <i class="fas fa-circle-exclamation"></i>&nbsp; ยังไม่ได้ตั้งค่า — เตือนผ่าน LINE OA อยู่
                     </span>
                 @endif
@@ -387,9 +387,9 @@
                 </p>
             </div>
 
-            <div class="tp-inset" style="padding:16px; border-radius:12px; border-left:4px solid #e0a52e;">
+            <div class="tp-inset" style="padding:16px; border-radius:12px; border-left:4px solid var(--tr-warning);">
                 <div style="font-size:12.5px; font-weight:700; color:var(--ink); margin-bottom:6px;">
-                    <i class="fas fa-triangle-exclamation" style="color:#e0a52e;"></i>&nbsp; เรื่องที่จะถูกส่งมาที่นี่
+                    <i class="fas fa-triangle-exclamation" style="color:var(--tr-warning);"></i>&nbsp; เรื่องที่จะถูกส่งมาที่นี่
                 </div>
                 <ul class="tp-muted" style="margin:0; padding-left:20px; font-size:12px; line-height:1.85;">
                     <li>AI ค้างหลังลูกค้าจ่ายเงินแล้ว</li>
@@ -408,7 +408,7 @@
                 </button>
                 @if($telegramAlert['configured'])
                     <button type="submit" name="telegram_alert_clear" value="1" class="tp-btn"
-                            style="color:#d9534f;"
+                            style="color:var(--tr-danger);"
                             onclick="return confirm('ลบบอทแจ้งเตือน?
 ระบบจะกลับไปเตือนผ่าน LINE OA ซึ่งกินโควตา push');">
                         <i class="fas fa-trash"></i>&nbsp; ลบ
@@ -426,7 +426,7 @@
     <div class="tp-card" style="padding:24px;">
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px;">
             <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:42px; height:42px; display:flex; align-items:center; justify-content:center; font-size:19px; color:#d6824a;">
+                <div class="tp-tile" style="width:42px; height:42px; display:flex; align-items:center; justify-content:center; font-size:19px; color:var(--tr-warning);">
                     <i class="fas fa-cloud"></i>
                 </div>
                 <div>
@@ -442,8 +442,8 @@
 
             {{-- Status badge --}}
             @if(($cloudflareAi['configured'] ?? false))
-                <span class="tp-pill" style="color:#5aa07e; background:rgba(90,160,126,.12);">
-                    <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#5aa07e; margin-right:5px;"></span>
+                <span class="tp-pill" style="color:var(--tr-success); background:rgba(90,160,126,.12);">
+                    <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--tr-success-fill); margin-right:5px;"></span>
                     @if($cloudflareAi['using_env_fallback'] ?? false)
                         ใช้คีย์จาก .env (TPIX)
                     @else
@@ -451,8 +451,8 @@
                     @endif
                 </span>
             @else
-                <span class="tp-pill" style="color:#e0a52e; background:rgba(224,165,46,.12);">
-                    <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#e0a52e; margin-right:5px;"></span>
+                <span class="tp-pill" style="color:var(--tr-warning); background:rgba(224,165,46,.12);">
+                    <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--tr-warning-fill); margin-right:5px;"></span>
                     ยังไม่ได้ตั้งค่า
                 </span>
             @endif
@@ -460,8 +460,8 @@
 
         @if(! ($cloudflareAi['available'] ?? false))
             {{-- provider ไม่พร้อม --}}
-            <div class="tp-inset" style="padding:14px 16px; border-radius:12px; border-left:4px solid #d9534f;">
-                <p style="margin:0; font-size:13px; color:#d9534f;">
+            <div class="tp-inset" style="padding:14px 16px; border-radius:12px; border-left:4px solid var(--tr-danger);">
+                <p style="margin:0; font-size:13px; color:var(--tr-danger);">
                     <i class="fas fa-triangle-exclamation"></i>
                     {{ $cloudflareAi['reason'] ?? 'Cloudflare AI provider ไม่พร้อม' }}
                 </p>
@@ -476,7 +476,7 @@
                     {{-- Account ID --}}
                     <div>
                         <label style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                            Account ID <span style="color:#d9534f;">*</span>
+                            Account ID <span style="color:var(--tr-danger);">*</span>
                         </label>
                         <div class="tp-well tp-input">
                             <input type="text" name="cloudflare_account_id"
@@ -492,7 +492,7 @@
                     {{-- API Token --}}
                     <div>
                         <label style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                            API Token <span style="color:#d9534f;">*</span>
+                            API Token <span style="color:var(--tr-danger);">*</span>
                         </label>
                         <div class="tp-well tp-input">
                             <input type="password" name="cloudflare_api_token"
@@ -507,8 +507,8 @@
                 </div>
 
                 @if($cloudflareAi['using_env_fallback'] ?? false)
-                    <div class="tp-inset" style="padding:12px 14px; border-radius:12px; border-left:4px solid #5689b8; font-size:12.5px; color:var(--ink2);">
-                        <i class="fas fa-circle-info" style="color:#5689b8;"></i>
+                    <div class="tp-inset" style="padding:12px 14px; border-radius:12px; border-left:4px solid var(--tr-info); font-size:12.5px; color:var(--ink2);">
+                        <i class="fas fa-circle-info" style="color:var(--tr-info);"></i>
                         ขณะนี้ใช้คีย์จาก <code style="font-size:11px;">.env</code> (TPIX project) — ใส่ค่าด้านบนเพื่อ override
                     </div>
                 @endif
@@ -537,8 +537,8 @@
                 <div x-show="cloudflareTestResult" x-cloak
                      class="tp-inset" style="padding:12px 14px; border-radius:12px; font-size:13px;"
                      :style="cloudflareTestResult?.success
-                        ? 'border-left:4px solid #5aa07e; color:#5aa07e;'
-                        : 'border-left:4px solid #d9534f; color:#d9534f;'">
+                        ? 'border-left:4px solid var(--tr-success); color:var(--tr-success);'
+                        : 'border-left:4px solid var(--tr-danger); color:var(--tr-danger);'">
                     <i class="fas" :class="cloudflareTestResult?.success ? 'fa-check-circle' : 'fa-exclamation-circle'"></i>
                     <span x-text="cloudflareTestResult?.message"></span>
                 </div>
@@ -568,7 +568,7 @@
         <div class="tp-card" style="padding:24px;">
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:20px;">
                 <div style="display:flex; align-items:center; gap:12px;">
-                    <div class="tp-tile" style="width:42px; height:42px; display:flex; align-items:center; justify-content:center; font-size:19px; color:#5aa07e;">
+                    <div class="tp-tile" style="width:42px; height:42px; display:flex; align-items:center; justify-content:center; font-size:19px; color:var(--tr-success);">
                         <i class="fab fa-line"></i>
                     </div>
                     <div>
@@ -586,7 +586,7 @@
                            style="position:absolute; opacity:0; width:0; height:0;">
                     <span style="width:52px; height:28px; border-radius:999px; display:inline-block; position:relative; transition:.25s;"
                           :style="lineEnabled
-                             ? 'background:#5aa07e;'
+                             ? 'background:var(--tr-success-fill);'
                              : 'background:var(--inset);'">
                         <span style="position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:.25s;"
                               :style="lineEnabled ? 'transform:translateX(24px);' : ''"></span>
@@ -595,9 +595,9 @@
             </div>
 
             {{-- Webhook URL info --}}
-            <div class="tp-inset" style="padding:16px; border-radius:12px; border-left:4px solid #5aa07e; margin-bottom:20px;">
+            <div class="tp-inset" style="padding:16px; border-radius:12px; border-left:4px solid var(--tr-success); margin-bottom:20px;">
                 <div style="display:flex; align-items:flex-start; gap:11px;">
-                    <i class="fas fa-link" style="color:#5aa07e; margin-top:3px;"></i>
+                    <i class="fas fa-link" style="color:var(--tr-success); margin-top:3px;"></i>
                     <div style="flex:1; min-width:0;">
                         <p style="font-size:12.5px; font-weight:600; color:var(--ink); margin:0 0 7px;">
                             Webhook URL สำหรับ LINE Developers Console:
@@ -619,7 +619,7 @@
                 {{-- Channel ID --}}
                 <div>
                     <label style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                        Channel ID <span style="color:#d9534f;">*</span>
+                        Channel ID <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input">
                         <input type="text" name="line_channel_id"
@@ -635,7 +635,7 @@
                 {{-- Bot Basic ID --}}
                 <div>
                     <label style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                        Bot Basic ID <span style="color:#d9534f;">*</span>
+                        Bot Basic ID <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input">
                         <input type="text" name="line_bot_basic_id"
@@ -651,7 +651,7 @@
                 {{-- Channel Secret --}}
                 <div>
                     <label style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                        Channel Secret <span style="color:#d9534f;">*</span>
+                        Channel Secret <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input">
                         <input type="password" name="line_channel_secret"
@@ -667,7 +667,7 @@
                 {{-- Channel Access Token (เต็มความกว้าง) --}}
                 <div style="grid-column:1 / -1;">
                     <label style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                        Channel Access Token (Long-lived) <span style="color:#d9534f;">*</span>
+                        Channel Access Token (Long-lived) <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input" style="padding:0;">
                         <textarea name="line_channel_access_token" rows="3"
@@ -737,15 +737,15 @@
             <div x-show="testResult" x-cloak
                  class="tp-inset" style="margin-top:16px; padding:14px 16px; border-radius:12px;"
                  :style="testResult?.success
-                    ? 'border-left:4px solid #5aa07e;'
-                    : 'border-left:4px solid #d9534f;'">
+                    ? 'border-left:4px solid var(--tr-success);'
+                    : 'border-left:4px solid var(--tr-danger);'">
                 <div style="display:flex; align-items:flex-start; gap:11px;">
                     <i class="fas" style="margin-top:2px;"
                        :class="testResult?.success ? 'fa-check-circle' : 'fa-exclamation-circle'"
-                       :style="testResult?.success ? 'color:#5aa07e;' : 'color:#d9534f;'"></i>
+                       :style="testResult?.success ? 'color:var(--tr-success);' : 'color:var(--tr-danger);'"></i>
                     <div>
                         <p style="margin:0; font-size:13.5px;"
-                           :style="testResult?.success ? 'color:#5aa07e;' : 'color:#d9534f;'"
+                           :style="testResult?.success ? 'color:var(--tr-success);' : 'color:var(--tr-danger);'"
                            x-text="testResult?.message"></p>
                         <div x-show="testResult?.data?.bot_info" class="tp-muted" style="margin-top:8px; font-size:12.5px; line-height:1.7;">
                             <p style="margin:0;"><strong>Bot Name:</strong> <span x-text="testResult?.data?.bot_info?.displayName"></span></p>

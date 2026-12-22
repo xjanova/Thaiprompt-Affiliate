@@ -123,7 +123,7 @@
                         @endif
 
                         @if($content->error_message)
-                            <div style="margin-top:12px; padding:8px 10px; border-radius:9px; box-shadow:var(--inset-sm); font-size:11.5px; color:#d9534f;">⚠️ {{ Str::limit($content->error_message, 100) }}</div>
+                            <div style="margin-top:12px; padding:8px 10px; border-radius:9px; box-shadow:var(--inset-sm); font-size:11.5px; color:var(--tr-danger);">⚠️ {{ Str::limit($content->error_message, 100) }}</div>
                         @endif
                     </div>
 
@@ -154,9 +154,9 @@
             <form action="{{ route('admin.fortune.horoscope.publish-now', $campaign) }}" method="POST" style="display:inline;"
                   onsubmit="return confirm('ต้องการโพสเนื้อหาทันทีหรือไม่?')">
                 @csrf
-                <button type="submit" class="tp-btn"><i class="fas fa-rocket" style="color:#d6824a;"></i> โพสทันที</button>
+                <button type="submit" class="tp-btn"><i class="fas fa-rocket" style="color:var(--tr-warning);"></i> โพสทันที</button>
             </form>
-            <a href="{{ route('admin.fortune.horoscope.post-history', $campaign) }}" class="tp-btn"><i class="fas fa-paper-plane" style="color:#5689b8;"></i> ดูประวัติโพส</a>
+            <a href="{{ route('admin.fortune.horoscope.post-history', $campaign) }}" class="tp-btn"><i class="fas fa-paper-plane" style="color:var(--tr-info);"></i> ดูประวัติโพส</a>
         </div>
     @endif
 </div>

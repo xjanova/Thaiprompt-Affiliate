@@ -11,6 +11,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle ?? 'ไลฟ์สดขายของ')
 
 @php
@@ -247,7 +249,7 @@
                 </tbody>
             </table>
         </div>
-        <div style="margin-top:12px;">{{ $sessions->links() }}</div>
+        <div style="margin-top:12px;">{{ $sessions->links('components.royal.pagination') }}</div>
     </div>
 </div>
 @endsection

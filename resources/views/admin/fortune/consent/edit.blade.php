@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'แก้ไขรูปกติกา: ' . $image->name)
 
 @section('content')
@@ -37,8 +39,8 @@
 
     {{-- กล่องแจ้ง error จากการ validate --}}
     @if($errors->any())
-        <div class="tp-card" style="padding:16px 18px;border-left:4px solid #d9534f;">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;color:#d9534f;font-weight:700;">
+        <div class="tp-card" style="padding:16px 18px;border-left:4px solid var(--tr-danger);">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;color:var(--tr-danger);font-weight:700;">
                 <i class="fas fa-triangle-exclamation"></i> พบข้อผิดพลาด
             </div>
             <ul style="margin:0;padding-left:20px;font-size:13.5px;color:var(--ink2);line-height:1.7;">
@@ -70,7 +72,7 @@
             {{-- ชื่อรูป (ภายใน) --}}
             <div>
                 <label style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:7px;">
-                    ชื่อรูป (ภายใน) <span style="color:#d9534f;">*</span>
+                    ชื่อรูป (ภายใน) <span style="color:var(--tr-danger);">*</span>
                 </label>
                 <div class="tp-well tp-input" style="padding:0;">
                     <input type="text" name="name" required maxlength="100"
@@ -96,7 +98,7 @@
             {{-- ใช้รูปนี้ตอนไหน (usage_scope) --}}
             <div>
                 <label style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:7px;">
-                    ใช้รูปนี้ตอนไหน <span style="color:#d9534f;">*</span>
+                    ใช้รูปนี้ตอนไหน <span style="color:var(--tr-danger);">*</span>
                 </label>
                 <div class="tp-well tp-input" style="padding:0;">
                     <select name="usage_scope"
@@ -212,7 +214,7 @@
                         <i class="fas fa-circle-check"></i> เปิดใช้งาน
                     </span>
                 @else
-                    <span class="tp-pill tp-pill-soft" style="font-size:12px;color:#9a8f7c;">
+                    <span class="tp-pill tp-pill-soft" style="font-size:12px;color:var(--tr-muted);">
                         <i class="fas fa-circle-pause"></i> ปิดใช้งาน
                     </span>
                 @endif

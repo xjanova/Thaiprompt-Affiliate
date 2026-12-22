@@ -183,7 +183,7 @@
 @endpush
 
 @section('content')
-<div class="min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900 gps-monitor-wrapper"
+<div class="gps-monitor-wrapper"
      x-data="gpsMonitoringCenter()"
      :class="{ 'gps-fullscreen-mode': isFullscreen }">
     {{-- Header --}}
@@ -194,49 +194,49 @@
                     {{-- Title --}}
                     <div class="flex items-center gap-4">
                         <div class="relative">
-                            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-green-400 to-blue-500 flex items-center justify-center">
-                                <i class="fas fa-satellite text-white text-xl"></i>
+                            <div class="w-12 h-12 rounded-full flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
+                                <i class="fas fa-satellite text-tr-gold-ink text-xl"></i>
                             </div>
-                            <div class="absolute inset-0 w-12 h-12 rounded-full bg-green-400/50 pulse-ring"></div>
+                            <div class="absolute inset-0 w-12 h-12 rounded-full pulse-ring bg-tr-raised border border-tr-gold-line text-tr-gold-ink"></div>
                         </div>
                         <div>
                             <h1 class="text-2xl font-bold text-white flex items-center gap-2">
                                 <span>GPS Monitoring Center</span>
-                                <span class="px-2 py-1 bg-green-500/20 text-green-400 text-xs rounded-full border border-green-500/30">
+                                <span class="px-2 py-1 text-tr-success text-xs rounded-full border border-tr-success bg-tr-success-soft">
                                     LIVE
                                 </span>
                             </h1>
-                            <p class="text-gray-400 text-sm">Real-time GPS Tracking Dashboard</p>
+                            <p class="text-white/80 text-sm">Real-time GPS Tracking Dashboard</p>
                         </div>
                     </div>
 
                     {{-- Quick Stats --}}
                     <div class="flex items-center gap-6">
                         <div class="text-center">
-                            <p class="text-3xl font-bold text-green-400" x-text="stats.activeProviders">0</p>
-                            <p class="text-xs text-gray-400">Providers Online</p>
+                            <p class="text-3xl font-bold text-tr-gold" x-text="stats.activeProviders">0</p>
+                            <p class="text-xs text-white/80">Providers Online</p>
                         </div>
                         <div class="text-center">
-                            <p class="text-3xl font-bold text-blue-400" x-text="stats.activeUsers">0</p>
-                            <p class="text-xs text-gray-400">Users Tracking</p>
+                            <p class="text-3xl font-bold text-tr-gold" x-text="stats.activeUsers">0</p>
+                            <p class="text-xs text-white/80">Users Tracking</p>
                         </div>
                         <div class="text-center">
-                            <p class="text-3xl font-bold text-purple-400" x-text="stats.activeBookings">0</p>
-                            <p class="text-xs text-gray-400">Active Bookings</p>
+                            <p class="text-3xl font-bold text-tr-gold" x-text="stats.activeBookings">0</p>
+                            <p class="text-xs text-white/80">Active Bookings</p>
                         </div>
                         <div class="text-center">
-                            <p class="text-3xl font-bold text-yellow-400" x-text="stats.totalUpdates">0</p>
-                            <p class="text-xs text-gray-400">Updates/min</p>
+                            <p class="text-3xl font-bold text-tr-gold" x-text="stats.totalUpdates">0</p>
+                            <p class="text-xs text-white/80">Updates/min</p>
                         </div>
                     </div>
 
                     {{-- Refresh Control --}}
                     <div class="flex items-center gap-3">
-                        <span class="text-gray-400 text-sm">
-                            อัพเดทล่าสุด: <span x-text="lastRefresh" class="text-green-400">-</span>
+                        <span class="text-white/80 text-sm">
+                            อัพเดทล่าสุด: <span x-text="lastRefresh" class="text-tr-gold">-</span>
                         </span>
                         <button @click="refreshData()"
-                                class="p-3 bg-white/10 hover:bg-white/20 rounded-xl transition"
+                                class="p-3 hover:bg-white/20 rounded-xl transition bg-white/15"
                                 :class="{ 'animate-spin': loading }">
                             <i class="fas fa-sync-alt text-white"></i>
                         </button>
@@ -251,72 +251,72 @@
         <div class="w-80 flex-shrink-0 h-[calc(100vh-100px)] overflow-y-auto custom-scrollbar p-4 space-y-4 gps-sidebar-section"
              :class="{ 'sidebar-hidden': isFullscreen && sidebarHidden }">
             {{-- Entity Type Filter --}}
-            <div class="glass-panel rounded-2xl p-4">
-                <h3 class="text-white font-semibold mb-3 flex items-center gap-2">
-                    <i class="fas fa-filter text-purple-400"></i>
+            <div class="p-4 tr-card">
+                <h3 class="text-tr-ink font-semibold mb-3 flex items-center gap-2">
+                    <i class="fas fa-filter text-tr-gold-ink"></i>
                     ประเภทที่แสดง
                 </h3>
                 <div class="space-y-2">
-                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 cursor-pointer transition">
+                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-tr-sunken cursor-pointer transition">
                         <input type="checkbox" x-model="filters.showProviders"
-                               class="w-5 h-5 rounded bg-gray-700 border-gray-600 text-green-500 focus:ring-green-500">
-                        <div class="w-4 h-4 rounded-full bg-green-500 neon-green"></div>
-                        <span class="text-gray-300">ผู้ให้บริการ</span>
-                        <span class="ml-auto text-green-400 text-sm" x-text="'(' + providerMarkers.length + ')'"></span>
+                               class="w-5 h-5 rounded border-tr-field text-tr-success focus:ring-tr-gold-line bg-tr-surface">
+                        <div class="w-4 h-4 rounded-full neon-green bg-tr-success-fill"></div>
+                        <span class="text-tr-muted">ผู้ให้บริการ</span>
+                        <span class="ml-auto text-tr-success text-sm" x-text="'(' + providerMarkers.length + ')'"></span>
                     </label>
-                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 cursor-pointer transition">
+                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-tr-sunken cursor-pointer transition">
                         <input type="checkbox" x-model="filters.showUsers"
-                               class="w-5 h-5 rounded bg-gray-700 border-gray-600 text-blue-500 focus:ring-blue-500">
-                        <div class="w-4 h-4 rounded-full bg-blue-500 neon-blue"></div>
-                        <span class="text-gray-300">ผู้ใช้บริการ</span>
-                        <span class="ml-auto text-blue-400 text-sm" x-text="'(' + userMarkers.length + ')'"></span>
+                               class="w-5 h-5 rounded border-tr-field text-tr-info focus:ring-tr-gold-line bg-tr-surface">
+                        <div class="w-4 h-4 rounded-full neon-blue bg-tr-info-fill"></div>
+                        <span class="text-tr-muted">ผู้ใช้บริการ</span>
+                        <span class="ml-auto text-tr-info text-sm" x-text="'(' + userMarkers.length + ')'"></span>
                     </label>
-                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 cursor-pointer transition">
+                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-tr-sunken cursor-pointer transition">
                         <input type="checkbox" x-model="filters.showServiceLocations"
-                               class="w-5 h-5 rounded bg-gray-700 border-gray-600 text-red-500 focus:ring-red-500">
-                        <div class="w-4 h-4 bg-red-500 neon-red" style="clip-path: polygon(50% 0%, 100% 100%, 0% 100%);"></div>
-                        <span class="text-gray-300">สถานที่ให้บริการ</span>
+                               class="w-5 h-5 rounded border-tr-field text-tr-danger focus:ring-tr-gold-line bg-tr-surface">
+                        <div class="w-4 h-4 neon-red bg-tr-danger-fill" style="clip-path: polygon(50% 0%, 100% 100%, 0% 100%);"></div>
+                        <span class="text-tr-muted">สถานที่ให้บริการ</span>
                     </label>
-                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 cursor-pointer transition">
+                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-tr-sunken cursor-pointer transition">
                         <input type="checkbox" x-model="filters.showRoutes"
-                               class="w-5 h-5 rounded bg-gray-700 border-gray-600 text-purple-500 focus:ring-purple-500">
-                        <div class="w-4 h-2 bg-gradient-to-r from-green-500 to-red-500 rounded-full"></div>
-                        <span class="text-gray-300">เส้นทางเดินทาง</span>
+                               class="w-5 h-5 rounded border-tr-field text-tr-gold-ink focus:ring-tr-gold-line bg-tr-surface">
+                        <div class="w-4 h-2 rounded-full bg-tr-navy"></div>
+                        <span class="text-tr-muted">เส้นทางเดินทาง</span>
                     </label>
                 </div>
             </div>
 
             {{-- Booking Status Filter --}}
-            <div class="glass-panel rounded-2xl p-4">
-                <h3 class="text-white font-semibold mb-3 flex items-center gap-2">
-                    <i class="fas fa-tasks text-blue-400"></i>
+            <div class="p-4 tr-card">
+                <h3 class="text-tr-ink font-semibold mb-3 flex items-center gap-2">
+                    <i class="fas fa-tasks text-tr-info"></i>
                     สถานะการจอง
                 </h3>
                 <div class="space-y-2">
                     <template x-for="status in bookingStatuses" :key="status.value">
-                        <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 cursor-pointer transition">
+                        <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-tr-sunken cursor-pointer transition">
                             <input type="checkbox" :value="status.value" x-model="filters.statuses"
-                                   class="w-5 h-5 rounded bg-gray-700 border-gray-600 focus:ring-purple-500"
+                                   class="w-5 h-5 rounded border-tr-field focus:ring-tr-gold-line bg-tr-surface"
                                    :class="'text-' + status.color + '-500'">
                             <span class="w-3 h-3 rounded-full" :class="'bg-' + status.color + '-500'"></span>
-                            <span class="text-gray-300" x-text="status.label"></span>
+                            <span class="text-tr-muted" x-text="status.label"></span>
                         </label>
                     </template>
                 </div>
             </div>
 
             {{-- Limit & Time Filter --}}
-            <div class="glass-panel rounded-2xl p-4">
-                <h3 class="text-white font-semibold mb-3 flex items-center gap-2">
-                    <i class="fas fa-sliders-h text-yellow-400"></i>
+            <div class="p-4 tr-card">
+                <h3 class="text-tr-ink font-semibold mb-3 flex items-center gap-2">
+                    <i class="fas fa-sliders-h text-tr-warning"></i>
                     ตัวกรองเพิ่มเติม
                 </h3>
 
                 {{-- Limit --}}
                 <div class="mb-4">
-                    <label class="text-gray-400 text-sm block mb-2">จำนวนที่แสดง</label>
+                    <label class="text-tr-muted text-sm block mb-2">จำนวนที่แสดง</label>
                     <select x-model="filters.limit"
-                            class="w-full bg-gray-800/50 border border-gray-700 rounded-lg px-3 py-2 text-white focus:ring-purple-500 focus:border-purple-500">
+                            class="w-full border border-tr-field rounded-lg px-3 py-2 text-tr-ink focus:ring-tr-gold-line focus:border-tr-gold-line bg-tr-surface">
                         <option value="10">10 รายการ</option>
                         <option value="25">25 รายการ</option>
                         <option value="50">50 รายการ</option>
@@ -327,9 +327,9 @@
 
                 {{-- Time Range --}}
                 <div class="mb-4">
-                    <label class="text-gray-400 text-sm block mb-2">ช่วงเวลา</label>
+                    <label class="text-tr-muted text-sm block mb-2">ช่วงเวลา</label>
                     <select x-model="filters.timeRange"
-                            class="w-full bg-gray-800/50 border border-gray-700 rounded-lg px-3 py-2 text-white focus:ring-purple-500 focus:border-purple-500">
+                            class="w-full border border-tr-field rounded-lg px-3 py-2 text-tr-ink focus:ring-tr-gold-line focus:border-tr-gold-line bg-tr-surface">
                         <option value="live">Live (ตอนนี้)</option>
                         <option value="1h">1 ชั่วโมงที่ผ่านมา</option>
                         <option value="3h">3 ชั่วโมงที่ผ่านมา</option>
@@ -341,10 +341,10 @@
 
                 {{-- Auto Refresh --}}
                 <div class="mb-4">
-                    <label class="text-gray-400 text-sm block mb-2">รีเฟรชอัตโนมัติ</label>
+                    <label class="text-tr-muted text-sm block mb-2">รีเฟรชอัตโนมัติ</label>
                     <select x-model="filters.refreshInterval"
                             @change="setupAutoRefresh()"
-                            class="w-full bg-gray-800/50 border border-gray-700 rounded-lg px-3 py-2 text-white focus:ring-purple-500 focus:border-purple-500">
+                            class="w-full border border-tr-field rounded-lg px-3 py-2 text-tr-ink focus:ring-tr-gold-line focus:border-tr-gold-line bg-tr-surface">
                         <option value="0">ปิด</option>
                         <option value="5">ทุก 5 วินาที</option>
                         <option value="10">ทุก 10 วินาที</option>
@@ -355,42 +355,42 @@
 
                 {{-- Apply Button --}}
                 <button @click="applyFilters()"
-                        class="w-full py-3 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white rounded-xl font-semibold transition">
+                        class="w-full py-3 rounded-xl font-semibold transition bg-tr-primary text-tr-on-primary">
                     <i class="fas fa-check mr-2"></i>
                     ใช้ตัวกรอง
                 </button>
             </div>
 
             {{-- Active Bookings List --}}
-            <div class="glass-panel rounded-2xl p-4">
-                <h3 class="text-white font-semibold mb-3 flex items-center gap-2">
-                    <i class="fas fa-list text-green-400"></i>
+            <div class="p-4 tr-card">
+                <h3 class="text-tr-ink font-semibold mb-3 flex items-center gap-2">
+                    <i class="fas fa-list text-tr-success"></i>
                     การจองที่กำลังดำเนินการ
                 </h3>
                 <div class="space-y-2 max-h-64 overflow-y-auto custom-scrollbar">
                     <template x-for="booking in activeBookings" :key="booking.id">
                         <div @click="focusOnBooking(booking)"
-                             class="p-3 bg-white/5 hover:bg-white/10 rounded-xl cursor-pointer transition border border-transparent hover:border-purple-500/30">
+                             class="p-3 hover:bg-tr-sunken rounded-xl cursor-pointer transition border border-transparent hover:border-tr-gold-line bg-tr-sunken">
                             <div class="flex items-center justify-between mb-1">
-                                <span class="text-white font-medium text-sm" x-text="'#' + booking.booking_number"></span>
+                                <span class="text-tr-ink font-medium text-sm" x-text="'#' + booking.booking_number"></span>
                                 <span class="px-2 py-0.5 text-xs rounded-full"
                                       :class="getStatusBadgeClass(booking.status)"
                                       x-text="booking.status_label"></span>
                             </div>
-                            <div class="text-gray-400 text-xs">
+                            <div class="text-tr-muted text-xs">
                                 <p x-text="booking.service_name"></p>
                                 <p class="flex items-center gap-1 mt-1">
-                                    <i class="fas fa-user text-blue-400"></i>
+                                    <i class="fas fa-user text-tr-info"></i>
                                     <span x-text="booking.user_name"></span>
                                 </p>
                                 <p class="flex items-center gap-1">
-                                    <i class="fas fa-motorcycle text-green-400"></i>
+                                    <i class="fas fa-motorcycle text-tr-success"></i>
                                     <span x-text="booking.provider_name || 'รอผู้ให้บริการ'"></span>
                                 </p>
                             </div>
                         </div>
                     </template>
-                    <div x-show="activeBookings.length === 0" class="text-center text-gray-500 py-4">
+                    <div x-show="activeBookings.length === 0" class="text-center text-tr-muted py-4">
                         <i class="fas fa-inbox text-2xl mb-2"></i>
                         <p class="text-sm">ไม่มีการจองที่กำลังดำเนินการ</p>
                     </div>
@@ -433,9 +433,9 @@
             <div class="absolute top-4 right-4 w-32 h-32 pointer-events-none">
                 <div class="relative w-full h-full">
                     {{-- Radar Background --}}
-                    <div class="absolute inset-0 rounded-full bg-green-900/30 border border-green-500/30"></div>
-                    <div class="absolute inset-2 rounded-full bg-green-900/20 border border-green-500/20"></div>
-                    <div class="absolute inset-4 rounded-full bg-green-900/10 border border-green-500/10"></div>
+                    <div class="absolute inset-0 rounded-full border border-tr-success bg-tr-success-soft"></div>
+                    <div class="absolute inset-2 rounded-full border border-tr-success bg-tr-success-soft"></div>
+                    <div class="absolute inset-4 rounded-full border border-tr-success bg-tr-success-soft"></div>
 
                     {{-- Radar Sweep --}}
                     <div class="absolute inset-0 rounded-full overflow-hidden">
@@ -445,13 +445,13 @@
 
                     {{-- Center Dot --}}
                     <div class="absolute inset-0 flex items-center justify-center">
-                        <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                        <div class="w-2 h-2 rounded-full bg-tr-success-fill"></div>
                     </div>
 
                     {{-- Blips (Active Markers) --}}
                     <template x-for="(blip, index) in radarBlips.slice(0, 8)" :key="index">
                         <div class="absolute w-1.5 h-1.5 rounded-full animate-pulse"
-                             :class="blip.type === 'provider' ? 'bg-green-400' : 'bg-blue-400'"
+                             :class="blip.type === 'provider' ? 'bg-tr-success-fill' : 'bg-tr-info-fill'"
                              :style="{ top: blip.y + '%', left: blip.x + '%' }"></div>
                     </template>
                 </div>
@@ -461,8 +461,8 @@
             <div class="absolute bottom-4 right-4 flex flex-col gap-2">
                 {{-- Fullscreen Button --}}
                 <button @click="toggleFullscreen()"
-                        class="p-3 bg-gray-900/80 hover:bg-gray-800 text-white rounded-xl backdrop-blur-lg transition"
-                        :class="{ 'ring-2 ring-purple-500 bg-purple-600/30': isFullscreen }"
+                        class="p-3 hover:bg-tr-sunken rounded-xl transition bg-tr-surface border border-tr-border text-tr-ink"
+                        :class="{ 'ring-2 ring-tr-gold-line bg-tr-raised': isFullscreen }"
                         :title="isFullscreen ? 'ออกจากเต็มจอ (ESC)' : 'เต็มจอ'">
                     {{-- Enter Fullscreen Icon --}}
                     <svg x-show="!isFullscreen" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -479,26 +479,26 @@
                         <path d="M16 21v-3a2 2 0 0 1 2-2h3"/>
                     </svg>
                 </button>
-                <div class="h-px bg-white/20 my-1"></div>
+                <div class="h-px my-1 bg-white/15"></div>
                 <button @click="fitAllMarkers()"
-                        class="p-3 bg-gray-900/80 hover:bg-gray-800 text-white rounded-xl backdrop-blur-lg transition"
+                        class="p-3 hover:bg-tr-sunken rounded-xl transition bg-tr-surface border border-tr-border text-tr-ink"
                         title="แสดงทั้งหมด">
                     <i class="fas fa-expand-arrows-alt"></i>
                 </button>
                 <button @click="centerOnBangkok()"
-                        class="p-3 bg-gray-900/80 hover:bg-gray-800 text-white rounded-xl backdrop-blur-lg transition"
+                        class="p-3 hover:bg-tr-sunken rounded-xl transition bg-tr-surface border border-tr-border text-tr-ink"
                         title="กรุงเทพฯ">
                     <i class="fas fa-crosshairs"></i>
                 </button>
                 <button @click="toggleHeatmap()"
-                        class="p-3 bg-gray-900/80 hover:bg-gray-800 text-white rounded-xl backdrop-blur-lg transition"
-                        :class="{ 'ring-2 ring-purple-500': showHeatmap }"
+                        class="p-3 hover:bg-tr-sunken rounded-xl transition bg-tr-surface border border-tr-border text-tr-ink"
+                        :class="{ 'ring-2 ring-tr-gold-line': showHeatmap }"
                         title="Heatmap">
                     <i class="fas fa-fire"></i>
                 </button>
                 <button @click="toggleClustering()"
-                        class="p-3 bg-gray-900/80 hover:bg-gray-800 text-white rounded-xl backdrop-blur-lg transition"
-                        :class="{ 'ring-2 ring-blue-500': useClustering }"
+                        class="p-3 hover:bg-tr-sunken rounded-xl transition bg-tr-surface border border-tr-border text-tr-ink"
+                        :class="{ 'ring-2 ring-tr-gold-line': useClustering }"
                         title="Clustering">
                     <i class="fas fa-object-group"></i>
                 </button>
@@ -513,56 +513,56 @@
                  x-transition:leave="transition ease-in duration-200"
                  x-transition:leave-start="opacity-100 translate-x-0"
                  x-transition:leave-end="opacity-0 translate-x-4"
-                 class="absolute top-4 left-4 w-80 glass-panel rounded-2xl p-4">
+                 class="absolute top-4 left-4 w-80 p-4 tr-card">
                 <div class="flex items-center justify-between mb-3">
-                    <h4 class="text-white font-bold">รายละเอียดการจอง</h4>
-                    <button @click="selectedBooking = null" class="text-gray-400 hover:text-white">
+                    <h4 class="text-tr-ink font-bold">รายละเอียดการจอง</h4>
+                    <button @click="selectedBooking = null" class="text-tr-muted hover:text-tr-ink">
                         <i class="fas fa-times"></i>
                     </button>
                 </div>
                 <template x-if="selectedBooking">
                     <div class="space-y-3">
                         <div class="flex items-center justify-between">
-                            <span class="text-gray-400">หมายเลข</span>
-                            <span class="text-white font-mono" x-text="'#' + selectedBooking.booking_number"></span>
+                            <span class="text-tr-muted">หมายเลข</span>
+                            <span class="text-tr-ink font-mono" x-text="'#' + selectedBooking.booking_number"></span>
                         </div>
                         <div class="flex items-center justify-between">
-                            <span class="text-gray-400">สถานะ</span>
+                            <span class="text-tr-muted">สถานะ</span>
                             <span class="px-2 py-1 text-xs rounded-full"
                                   :class="getStatusBadgeClass(selectedBooking.status)"
                                   x-text="selectedBooking.status_label"></span>
                         </div>
                         <div class="flex items-center justify-between">
-                            <span class="text-gray-400">บริการ</span>
-                            <span class="text-white" x-text="selectedBooking.service_name"></span>
+                            <span class="text-tr-muted">บริการ</span>
+                            <span class="text-tr-ink" x-text="selectedBooking.service_name"></span>
                         </div>
-                        <div class="border-t border-white/10 pt-3">
+                        <div class="border-t border-tr-border pt-3">
                             <div class="flex items-center gap-2 mb-2">
-                                <div class="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center">
-                                    <i class="fas fa-user text-blue-400 text-sm"></i>
+                                <div class="w-8 h-8 rounded-full flex items-center justify-center bg-tr-info-soft">
+                                    <i class="fas fa-user text-tr-info text-sm"></i>
                                 </div>
                                 <div>
-                                    <p class="text-white text-sm" x-text="selectedBooking.user_name"></p>
-                                    <p class="text-gray-400 text-xs">ผู้ใช้บริการ</p>
+                                    <p class="text-tr-ink text-sm" x-text="selectedBooking.user_name"></p>
+                                    <p class="text-tr-muted text-xs">ผู้ใช้บริการ</p>
                                 </div>
                             </div>
                             <div class="flex items-center gap-2">
-                                <div class="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center">
-                                    <i class="fas fa-motorcycle text-green-400 text-sm"></i>
+                                <div class="w-8 h-8 rounded-full flex items-center justify-center bg-tr-success-soft">
+                                    <i class="fas fa-motorcycle text-tr-success text-sm"></i>
                                 </div>
                                 <div>
-                                    <p class="text-white text-sm" x-text="selectedBooking.provider_name || 'รอผู้ให้บริการ'"></p>
-                                    <p class="text-gray-400 text-xs">ผู้ให้บริการ</p>
+                                    <p class="text-tr-ink text-sm" x-text="selectedBooking.provider_name || 'รอผู้ให้บริการ'"></p>
+                                    <p class="text-tr-muted text-xs">ผู้ให้บริการ</p>
                                 </div>
                             </div>
                         </div>
                         <div class="flex gap-2 pt-2">
                             <a :href="'/admin/service-bookings/' + selectedBooking.id"
-                               class="flex-1 py-2 bg-purple-600 hover:bg-purple-500 text-white text-center rounded-lg transition text-sm">
+                               class="flex-1 py-2 hover:bg-tr-primary-hover text-center rounded-lg transition text-sm bg-tr-primary text-tr-on-primary">
                                 <i class="fas fa-eye mr-1"></i> ดูรายละเอียด
                             </a>
                             <button @click="focusOnBooking(selectedBooking)"
-                                    class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition text-sm">
+                                    class="px-4 py-2 hover:bg-tr-primary-hover rounded-lg transition text-sm bg-tr-primary text-tr-on-primary">
                                 <i class="fas fa-crosshairs"></i>
                             </button>
                         </div>
@@ -1138,13 +1138,13 @@ function gpsMonitoringCenter() {
 
         getStatusBadgeClass(status) {
             const classes = {
-                pending: 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30',
-                confirmed: 'bg-blue-500/20 text-blue-400 border border-blue-500/30',
-                provider_accepted: 'bg-purple-500/20 text-purple-400 border border-purple-500/30',
-                provider_on_way: 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/30',
-                in_progress: 'bg-green-500/20 text-green-400 border border-green-500/30',
-                completed: 'bg-gray-500/20 text-gray-400 border border-gray-500/30',
-                cancelled: 'bg-red-500/20 text-red-400 border border-red-500/30',
+                pending: 'text-tr-warning border border-tr-warning bg-tr-warning-soft',
+                confirmed: 'text-tr-info border border-tr-info bg-tr-info-soft',
+                provider_accepted: 'text-tr-gold-ink border border-tr-gold-line bg-tr-raised',
+                provider_on_way: 'text-tr-info border border-tr-info bg-tr-info-soft',
+                in_progress: 'text-tr-success border border-tr-success bg-tr-success-soft',
+                completed: 'text-tr-muted border border-tr-border bg-tr-surface',
+                cancelled: 'text-tr-danger border border-tr-danger bg-tr-danger-soft',
             };
             return classes[status] || classes.pending;
         },

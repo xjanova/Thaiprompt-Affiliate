@@ -77,7 +77,7 @@
                 </button>
             </template>
             <button @click="log.filter = ''; fetchLog()" type="button"
-                    class="tp-pill" style="cursor:pointer;border:0;font-size:12px;background:rgba(217,83,79,.14);color:#d9534f;">
+                    class="tp-pill" style="cursor:pointer;border:0;font-size:12px;background:rgba(217,83,79,.14);color:var(--tr-danger);">
                 <i class="fas fa-xmark" style="margin-right:4px;"></i>ล้าง
             </button>
         </div>
@@ -99,12 +99,12 @@
         </div>
 
         {{-- กล่อง error เมื่ออ่านไฟล์ไม่ได้ --}}
-        <div x-show="log.error" x-cloak class="tp-inset-sm" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:rgba(217,83,79,.12);color:#d9534f;font-size:13px;">
+        <div x-show="log.error" x-cloak class="tp-inset-sm" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:rgba(217,83,79,.12);color:var(--tr-danger);font-size:13px;">
             <i class="fas fa-triangle-exclamation" style="margin-right:6px;"></i><span x-text="log.error"></span>
         </div>
 
         {{-- ไม่พบ log ตรง filter --}}
-        <div x-show="!log.error && log.count === 0" x-cloak class="tp-inset-sm" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:rgba(224,165,46,.12);color:#e0a52e;font-size:13px;">
+        <div x-show="!log.error && log.count === 0" x-cloak class="tp-inset-sm" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:rgba(224,165,46,.12);color:var(--tr-warning);font-size:13px;">
             <i class="fas fa-magnifying-glass" style="margin-right:6px;"></i>ไม่เจอ log ที่ตรง filter — ลองเปลี่ยน keyword หรือเพิ่มจำนวนบรรทัด
         </div>
     </div>
@@ -176,15 +176,15 @@
             <div class="tp-section-h" style="margin:0 0 12px;display:flex;align-items:center;gap:8px;">
                 <i class="fas fa-chart-simple" style="color:var(--accent2);"></i>
                 ผลทดสอบ
-                <span x-show="test.result?.success" style="color:#5aa07e;"><i class="fas fa-circle-check"></i></span>
-                <span x-show="test.result?.success === false" style="color:#d9534f;"><i class="fas fa-circle-xmark"></i></span>
+                <span x-show="test.result?.success" style="color:var(--tr-success);"><i class="fas fa-circle-check"></i></span>
+                <span x-show="test.result?.success === false" style="color:var(--tr-danger);"><i class="fas fa-circle-xmark"></i></span>
             </div>
 
             {{-- รายการ step --}}
             <div style="display:flex;flex-direction:column;gap:10px;">
                 <template x-for="(step, idx) in test.result?.steps || []" :key="idx">
                     <div class="tp-inset-sm" style="padding:12px 14px;border-radius:10px;border-left:4px solid;"
-                         :style="step.success ? 'border-left-color:#5aa07e;background:rgba(90,160,126,.08);' : 'border-left-color:#d9534f;background:rgba(217,83,79,.08);'">
+                         :style="step.success ? 'border-left-color:var(--tr-success);background:rgba(90,160,126,.08);' : 'border-left-color:var(--tr-danger);background:rgba(217,83,79,.08);'">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
                             <strong style="font-size:13px;color:var(--ink);" x-text="step.name"></strong>
                             <div style="display:flex;align-items:center;gap:8px;font-size:12px;">
@@ -207,7 +207,7 @@
             </div>
 
             {{-- exception --}}
-            <div x-show="test.result?.error" style="margin-top:16px;padding:12px 14px;border-radius:10px;background:rgba(217,83,79,.12);color:#d9534f;font-size:13px;">
+            <div x-show="test.result?.error" style="margin-top:16px;padding:12px 14px;border-radius:10px;background:rgba(217,83,79,.12);color:var(--tr-danger);font-size:13px;">
                 <strong><i class="fas fa-circle-xmark" style="margin-right:5px;"></i>Exception:</strong> <span x-text="test.result?.error"></span>
                 <pre x-show="test.result?.trace" style="margin-top:8px;font-size:12px;background:var(--deep1);color:#ff8a82;padding:10px;border-radius:8px;overflow-x:auto;font-family:ui-monospace,monospace;" x-text="test.result?.trace"></pre>
             </div>
@@ -242,7 +242,7 @@
         </div>
 
         {{-- error โหลดบิล --}}
-        <div x-show="sw.error" x-cloak class="tp-inset-sm" style="margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(217,83,79,.12);color:#d9534f;font-size:13px;">
+        <div x-show="sw.error" x-cloak class="tp-inset-sm" style="margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(217,83,79,.12);color:var(--tr-danger);font-size:13px;">
             <i class="fas fa-triangle-exclamation" style="margin-right:6px;"></i><span x-text="sw.error"></span>
         </div>
 
@@ -253,12 +253,12 @@
                 <div class="tp-inset-sm" style="padding:14px;border-radius:10px;margin-bottom:16px;">
                     <div style="display:flex;flex-wrap:wrap;gap:10px 18px;font-size:13px;">
                         <span class="tp-muted">บิล: <strong class="tp-num" style="color:var(--ink);" x-text="sw.reading.bill_reference || ('#' + sw.reading.id)"></strong></span>
-                        <span class="tp-muted">แพ็กเกจ: <strong :style="sw.reading.reading_type==='celtic_cross' ? 'color:#c9a227;' : 'color:#5aa07e;'" x-text="sw.reading.reading_type==='celtic_cross' ? 'Celtic 99' : (sw.reading.reading_type==='deep' ? 'Deep 39' : sw.reading.reading_type)"></strong></span>
-                        <span class="tp-muted">จ่าย: <strong :style="sw.reading.is_paid ? 'color:#5aa07e;' : 'color:#d9534f;'" x-text="sw.reading.is_paid ? '✓ จ่ายแล้ว' : 'ยังไม่จ่าย'"></strong></span>
+                        <span class="tp-muted">แพ็กเกจ: <strong :style="sw.reading.reading_type==='celtic_cross' ? 'color:var(--tr-warning);' : 'color:var(--tr-success);'" x-text="sw.reading.reading_type==='celtic_cross' ? 'Celtic 99' : (sw.reading.reading_type==='deep' ? 'Deep 39' : sw.reading.reading_type)"></strong></span>
+                        <span class="tp-muted">จ่าย: <strong :style="sw.reading.is_paid ? 'color:var(--tr-success);' : 'color:var(--tr-danger);'" x-text="sw.reading.is_paid ? '✓ จ่ายแล้ว' : 'ยังไม่จ่าย'"></strong></span>
                         <span class="tp-muted">เงินรับจริง: <strong class="tp-num" style="color:var(--ink);" x-text="'฿' + Number(sw.reading.money_in).toFixed(2)"></strong></span>
                         <span class="tp-muted">สถานะ: <strong style="color:var(--ink);" x-text="sw.reading.conversation_status"></strong></span>
                         <span class="tp-muted" x-show="sw.reading.celtic_cards>0">ไพ่: <strong class="tp-num" style="color:var(--ink);" x-text="sw.reading.celtic_cards + '/10'"></strong></span>
-                        <span x-show="sw.reading.has_deep_response" style="color:#e0a52e;">⚠ มีคำทำนาย Deep แล้ว</span>
+                        <span x-show="sw.reading.has_deep_response" style="color:var(--tr-warning);">⚠ มีคำทำนาย Deep แล้ว</span>
                     </div>
                 </div>
 
@@ -267,11 +267,11 @@
                 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
                     <label class="tp-well tp-input" style="flex:1;min-width:160px;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;" :style="sw.target==='deep' ? 'border-color:var(--accent1);' : ''">
                         <input type="radio" value="deep" x-model="sw.target" style="accent-color:var(--accent1);">
-                        <span style="font-size:14px;color:var(--ink);"><i class="fas fa-gem" style="margin-right:6px;color:#5aa07e;"></i>Deep เจาะลึก (39฿)</span>
+                        <span style="font-size:14px;color:var(--ink);"><i class="fas fa-gem" style="margin-right:6px;color:var(--tr-success);"></i>Deep เจาะลึก (39฿)</span>
                     </label>
                     <label class="tp-well tp-input" style="flex:1;min-width:160px;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;" :style="sw.target==='celtic_cross' ? 'border-color:var(--accent1);' : ''">
                         <input type="radio" value="celtic_cross" x-model="sw.target" style="accent-color:var(--accent1);">
-                        <span style="font-size:14px;color:var(--ink);"><i class="fas fa-wand-sparkles" style="margin-right:6px;color:#c9a227;"></i>Celtic ไพ่ยิปซี (99฿)</span>
+                        <span style="font-size:14px;color:var(--ink);"><i class="fas fa-wand-sparkles" style="margin-right:6px;color:var(--tr-warning);"></i>Celtic ไพ่ยิปซี (99฿)</span>
                     </label>
                 </div>
 
@@ -294,7 +294,7 @@
                     <span x-show="!sw.running"><i class="fas fa-right-left" style="margin-right:6px;"></i>สลับแพ็กเกจ (ไม่แจ้งลูกค้า)</span>
                     <span x-show="sw.running" x-cloak><i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i>กำลังสลับ...</span>
                 </button>
-                <div x-show="sw.target && sw.target===sw.reading.reading_type" x-cloak class="tp-muted" style="font-size:12px;margin-top:8px;color:#e0a52e;">
+                <div x-show="sw.target && sw.target===sw.reading.reading_type" x-cloak class="tp-muted" style="font-size:12px;margin-top:8px;color:var(--tr-warning);">
                     <i class="fas fa-circle-info"></i> บิลนี้เป็นแพ็กเกจนี้อยู่แล้ว — เลือกอีกแพ็กเกจ
                 </div>
 
@@ -302,16 +302,16 @@
                 <div x-show="sw.needsConfirm" x-cloak style="margin-top:16px;padding:14px;border-radius:10px;background:rgba(224,165,46,.12);border:1px solid rgba(224,165,46,.4);">
                     <div style="font-size:13px;color:#b8860b;margin-bottom:10px;"><i class="fas fa-triangle-exclamation" style="margin-right:6px;"></i><span x-text="sw.result?.message"></span></div>
                     <button @click="doSwitch(true)" type="button" :disabled="sw.running"
-                            class="tp-btn tp-btn-sm" style="background:#d9534f;color:#fff;">
+                            class="tp-btn tp-btn-sm" style="background:var(--tr-danger-fill);color:#fff;">
                         <i class="fas fa-check" style="margin-right:5px;"></i>ยืนยันสลับ (แม้มีความคืบหน้า)
                     </button>
                 </div>
 
                 {{-- ผลลัพธ์สำเร็จ --}}
                 <div x-show="sw.result && sw.result.ok" x-cloak style="margin-top:18px;">
-                    <div class="tp-inset-sm" style="padding:14px;border-radius:10px;border-left:4px solid #5aa07e;background:rgba(90,160,126,.08);">
+                    <div class="tp-inset-sm" style="padding:14px;border-radius:10px;border-left:4px solid var(--tr-success);background:rgba(90,160,126,.08);">
                         <div style="font-weight:600;font-size:14px;color:var(--ink);margin-bottom:12px;">
-                            <i class="fas fa-circle-check" style="color:#5aa07e;margin-right:6px;"></i><span x-text="sw.result.message"></span>
+                            <i class="fas fa-circle-check" style="color:var(--tr-success);margin-right:6px;"></i><span x-text="sw.result.message"></span>
                         </div>
                         {{-- before → after --}}
                         <template x-if="sw.result.before && sw.result.after">
@@ -343,7 +343,7 @@
                 </div>
 
                 {{-- ผลลัพธ์ error (ไม่ ok และไม่ใช่ needs_confirm) --}}
-                <div x-show="sw.result && !sw.result.ok && !sw.needsConfirm" x-cloak style="margin-top:16px;padding:12px 14px;border-radius:10px;background:rgba(217,83,79,.12);color:#d9534f;font-size:13px;">
+                <div x-show="sw.result && !sw.result.ok && !sw.needsConfirm" x-cloak style="margin-top:16px;padding:12px 14px;border-radius:10px;background:rgba(217,83,79,.12);color:var(--tr-danger);font-size:13px;">
                     <i class="fas fa-circle-xmark" style="margin-right:5px;"></i><span x-text="sw.result?.message"></span>
                 </div>
             </div>

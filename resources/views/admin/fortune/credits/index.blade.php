@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'จัดการเครดิตดูดวงฟรีรายคน')
 
 @section('content')
@@ -68,7 +70,7 @@
             @csrf
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px;">
                 <div>
-                    <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">Facebook User ID <span style="color:#d9534f;">*</span></label>
+                    <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">Facebook User ID <span style="color:var(--tr-danger);">*</span></label>
                     <div class="tp-well">
                         <input type="text" name="facebook_user_id" required placeholder="เช่น 1234567890" class="tp-input">
                     </div>
@@ -80,7 +82,7 @@
                     </div>
                 </div>
                 <div>
-                    <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">จำนวนเครดิต <span style="color:#d9534f;">*</span></label>
+                    <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">จำนวนเครดิต <span style="color:var(--tr-danger);">*</span></label>
                     <div class="tp-well">
                         <input type="number" name="amount" required min="1" max="999" value="5" class="tp-input">
                     </div>
@@ -110,7 +112,7 @@
                 มีเครดิตเหลือ
             </label>
             <label style="display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--ink2); font-weight:600; cursor:pointer;">
-                <input type="checkbox" name="unlimited" value="1" {{ request('unlimited') ? 'checked' : '' }} style="width:16px; height:16px; accent-color:#b79ae8;">
+                <input type="checkbox" name="unlimited" value="1" {{ request('unlimited') ? 'checked' : '' }} style="width:16px; height:16px; accent-color:var(--tr-violet);">
                 ไม่จำกัด
             </label>
             <button type="submit" class="tp-btn tp-btn-primary"><i class="fas fa-magnifying-glass"></i> ค้นหา</button>
@@ -153,12 +155,12 @@
                             {{-- สถานะพิเศษ --}}
                             <td style="padding:13px 16px; text-align:center;">
                                 @if($credit->isCurrentlyUnlimited())
-                                    <span class="tp-pill" style="color:#fff; background:#b79ae8;"><i class="fas fa-star"></i> ไม่จำกัด</span>
+                                    <span class="tp-pill" style="color:#fff; background:var(--tr-violet-fill);"><i class="fas fa-star"></i> ไม่จำกัด</span>
                                     @if($credit->unlimited_until)
                                         <div style="font-size:10.5px; color:var(--ink2); margin-top:5px;">ถึง {{ $credit->unlimited_until->format('d/m/Y') }}</div>
                                     @endif
                                 @elseif($credit->isDailyResetActive())
-                                    <span class="tp-pill" style="color:#fff; background:#5aa07e;"><i class="fas fa-rotate"></i> รีเซ็ตวันนี้</span>
+                                    <span class="tp-pill" style="color:#fff; background:var(--tr-success-fill);"><i class="fas fa-rotate"></i> รีเซ็ตวันนี้</span>
                                 @elseif($credit->getRemainingCredits() > 0)
                                     <span class="tp-pill tp-pill-soft"><i class="fas fa-ticket"></i> มีเครดิต</span>
                                 @else
@@ -189,7 +191,7 @@
                                         {{-- รีเซ็ตสิทธิ์ฟรีวันนี้ --}}
                                         <form action="{{ route('admin.fortune.credits.reset-daily', $credit) }}" method="POST">
                                             @csrf
-                                            <button type="submit" style="width:100%; text-align:left; padding:9px 12px; border:none; background:transparent; color:#5aa07e; font-size:12.5px; font-weight:600; border-radius:9px; cursor:pointer;"
+                                            <button type="submit" style="width:100%; text-align:left; padding:9px 12px; border:none; background:transparent; color:var(--tr-success); font-size:12.5px; font-weight:600; border-radius:9px; cursor:pointer;"
                                                     onmouseover="this.style.boxShadow='var(--inset-sm)'" onmouseout="this.style.boxShadow='none'">
                                                 <i class="fas fa-rotate" style="width:16px;"></i> รีเซ็ตสิทธิ์ฟรีวันนี้
                                             </button>
@@ -200,7 +202,7 @@
                                             <form action="{{ route('admin.fortune.credits.set-unlimited', $credit) }}" method="POST">
                                                 @csrf
                                                 <input type="hidden" name="is_unlimited" value="0">
-                                                <button type="submit" style="width:100%; text-align:left; padding:9px 12px; border:none; background:transparent; color:#d6824a; font-size:12.5px; font-weight:600; border-radius:9px; cursor:pointer;"
+                                                <button type="submit" style="width:100%; text-align:left; padding:9px 12px; border:none; background:transparent; color:var(--tr-warning); font-size:12.5px; font-weight:600; border-radius:9px; cursor:pointer;"
                                                         onmouseover="this.style.boxShadow='var(--inset-sm)'" onmouseout="this.style.boxShadow='none'">
                                                     <i class="fas fa-stop" style="width:16px;"></i> ปิดดูฟรีไม่จำกัด
                                                 </button>
@@ -209,7 +211,7 @@
                                             <form action="{{ route('admin.fortune.credits.set-unlimited', $credit) }}" method="POST">
                                                 @csrf
                                                 <input type="hidden" name="is_unlimited" value="1">
-                                                <button type="submit" style="width:100%; text-align:left; padding:9px 12px; border:none; background:transparent; color:#b79ae8; font-size:12.5px; font-weight:600; border-radius:9px; cursor:pointer;"
+                                                <button type="submit" style="width:100%; text-align:left; padding:9px 12px; border:none; background:transparent; color:var(--tr-violet); font-size:12.5px; font-weight:600; border-radius:9px; cursor:pointer;"
                                                         onmouseover="this.style.boxShadow='var(--inset-sm)'" onmouseout="this.style.boxShadow='none'">
                                                     <i class="fas fa-star" style="width:16px;"></i> เปิดดูฟรีไม่จำกัด
                                                 </button>
@@ -222,7 +224,7 @@
                                         <form action="{{ route('admin.fortune.credits.reset-all', $credit) }}" method="POST"
                                               onsubmit="return confirm('ยืนยันรีเซ็ตเครดิตทั้งหมด?')">
                                             @csrf
-                                            <button type="submit" style="width:100%; text-align:left; padding:9px 12px; border:none; background:transparent; color:#e0a52e; font-size:12.5px; font-weight:600; border-radius:9px; cursor:pointer;"
+                                            <button type="submit" style="width:100%; text-align:left; padding:9px 12px; border:none; background:transparent; color:var(--tr-warning); font-size:12.5px; font-weight:600; border-radius:9px; cursor:pointer;"
                                                     onmouseover="this.style.boxShadow='var(--inset-sm)'" onmouseout="this.style.boxShadow='none'">
                                                 <i class="fas fa-arrows-rotate" style="width:16px;"></i> รีเซ็ตเครดิตทั้งหมด
                                             </button>
@@ -233,7 +235,7 @@
                                               onsubmit="return confirm('ยืนยันลบข้อมูลเครดิตของผู้ใช้นี้?')">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" style="width:100%; text-align:left; padding:9px 12px; border:none; background:transparent; color:#d9534f; font-size:12.5px; font-weight:600; border-radius:9px; cursor:pointer;"
+                                            <button type="submit" style="width:100%; text-align:left; padding:9px 12px; border:none; background:transparent; color:var(--tr-danger); font-size:12.5px; font-weight:600; border-radius:9px; cursor:pointer;"
                                                     onmouseover="this.style.boxShadow='var(--inset-sm)'" onmouseout="this.style.boxShadow='none'">
                                                 <i class="fas fa-trash" style="width:16px;"></i> ลบ
                                             </button>
@@ -259,7 +261,7 @@
     {{-- แบ่งหน้า --}}
     @if($credits->hasPages())
         <div>
-            {{ $credits->withQueryString()->links() }}
+            {{ $credits->withQueryString()->links('components.royal.pagination') }}
         </div>
     @endif
 

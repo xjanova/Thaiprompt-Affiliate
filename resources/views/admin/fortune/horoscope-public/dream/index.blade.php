@@ -56,12 +56,12 @@
         {{-- จำนวนหมวดหมู่ --}}
         <div class="tp-card tp-raise" style="padding:18px;">
             <div style="display:flex;align-items:center;gap:12px;">
-                <div class="tp-tile" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:18px;color:#5689b8;">
+                <div class="tp-tile" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--tr-info);">
                     <i class="fas fa-folder-tree"></i>
                 </div>
                 <div>
                     <div class="tp-muted" style="font-size:12px;">หมวดหมู่ฝัน</div>
-                    <div class="tp-num" style="font-size:26px;font-weight:800;color:#5689b8;line-height:1.1;">
+                    <div class="tp-num" style="font-size:26px;font-weight:800;color:var(--tr-info);line-height:1.1;">
                         {{ number_format($categories->count()) }}
                     </div>
                 </div>
@@ -192,11 +192,11 @@
                             {{-- ลางบอกเหตุ --}}
                             <td style="padding:14px 16px;vertical-align:top;text-align:center;">
                                 @if($symbol->is_good_omen)
-                                    <span class="tp-pill" style="font-size:12px;color:#5aa07e;background:var(--inset);white-space:nowrap;">
+                                    <span class="tp-pill" style="font-size:12px;color:var(--tr-success);background:var(--inset);white-space:nowrap;">
                                         <i class="fas fa-circle-check" style="margin-right:4px;"></i> ดี
                                     </span>
                                 @else
-                                    <span class="tp-pill" style="font-size:12px;color:#e0a52e;background:var(--inset);white-space:nowrap;">
+                                    <span class="tp-pill" style="font-size:12px;color:var(--tr-warning);background:var(--inset);white-space:nowrap;">
                                         <i class="fas fa-triangle-exclamation" style="margin-right:4px;"></i> ระวัง
                                     </span>
                                 @endif
@@ -241,7 +241,7 @@
                                           onsubmit="return confirm('ลบสัญลักษณ์ «{{ $symbol->keyword_th }}»?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-icon-btn" title="ลบ" style="color:#d9534f;">
+                                        <button type="submit" class="tp-icon-btn" title="ลบ" style="color:var(--tr-danger);">
                                             <i class="fas fa-trash-can"></i>
                                         </button>
                                     </form>
@@ -267,7 +267,7 @@
 
     {{-- ===== Pagination ===== --}}
     @if($symbols->hasPages())
-        <div>{{ $symbols->withQueryString()->links() }}</div>
+        <div>{{ $symbols->withQueryString()->links('components.royal.pagination') }}</div>
     @endif
 
 </div>

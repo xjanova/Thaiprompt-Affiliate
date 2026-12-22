@@ -8,7 +8,7 @@
      ── ฟอร์มแก้ไข key + สถิติการใช้งาน + ปลด critical
      ── คงฟังก์ชัน/AJAX/Alpine/field/route เดิม 100%
      ════════════════════════════════════════════════════════════ --}}
-<div x-data="editApiKey()" style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px;">
+<div x-data="editApiKey()" style="display:flex;flex-direction:column;gap:18px;">
 
     {{-- ── Header: ปุ่ม back + eyebrow + h1 ── --}}
     <div style="display:flex;align-items:center;gap:14px;">
@@ -26,13 +26,13 @@
 
     {{-- 🔴 กล่องเตือน Critical (แสดงเฉพาะ key ที่ติด critical) --}}
     @if($key->is_critical)
-    <div class="tp-card" style="border:1px solid #d46a6a;">
+    <div class="tp-card" style="border:1px solid var(--tr-danger);">
         <div style="display:flex;align-items:flex-start;gap:14px;">
-            <div class="tp-tile" style="width:44px;height:44px;border-radius:12px;font-size:18px;background:#d46a6a;flex:none;">
+            <div class="tp-tile" style="width:44px;height:44px;border-radius:12px;font-size:18px;background:var(--tr-danger-fill);flex:none;">
                 <i class="fas fa-triangle-exclamation"></i>
             </div>
             <div style="flex:1;min-width:0;">
-                <h4 style="margin:0;font-weight:800;color:#d46a6a;font-size:1rem;">Critical State</h4>
+                <h4 style="margin:0;font-weight:800;color:var(--tr-danger);font-size:1rem;">Critical State</h4>
                 <p class="tp-muted" style="margin:6px 0 0;font-size:.88rem;line-height:1.5;">
                     Key นี้ติด critical (3 strikes) — ระบบไม่ใช้อัตโนมัติ
                     ถ้าตรวจสอบแล้วใช้ได้ กดปุ่ม "ปลด Critical" เพื่อเปิดกลับ
@@ -43,7 +43,7 @@
                     <span class="tp-num" style="font-size:.78rem;color:var(--ink2);word-break:break-all;">{{ Str::limit($key->last_error, 200) }}</span>
                 </div>
                 @endif
-                <button type="button" @click="clearCritical()" class="tp-btn tp-btn-sm" style="margin-top:12px;color:#d46a6a;border-color:#d46a6a;">
+                <button type="button" @click="clearCritical()" class="tp-btn tp-btn-sm" style="margin-top:12px;color:var(--tr-danger);border-color:var(--tr-danger);">
                     <i class="fas fa-unlock"></i>
                     <span>ปลด Critical</span>
                 </button>
@@ -59,7 +59,7 @@
             {{-- ชื่อ Key --}}
             <div>
                 <label class="tp-muted" style="display:block;font-size:.82rem;font-weight:700;margin-bottom:6px;">
-                    ชื่อ Key <span style="color:#d46a6a;">*</span>
+                    ชื่อ Key <span style="color:var(--tr-danger);">*</span>
                 </label>
                 <input type="text" x-model="form.name" required class="tp-input" style="width:100%;">
             </div>
@@ -148,7 +148,7 @@
                     @endforeach
                 </select>
                 @if($key->purpose === 'any')
-                <p style="margin:6px 0 0;font-size:.78rem;font-weight:700;color:#d46a6a;">
+                <p style="margin:6px 0 0;font-size:.78rem;font-weight:700;color:var(--tr-danger);">
                     ⚠️ Key นี้ใช้ <code>purpose='any'</code> ซึ่งถูกยกเลิกแล้ว — Pool จะไม่เลือก key นี้
                     จนกว่าจะตั้งวัตถุประสงค์ใหม่
                 </p>

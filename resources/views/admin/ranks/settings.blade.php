@@ -16,6 +16,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'เงื่อนไขยศ · '.($rank->name_th ?: $rank->name))
 
 @push('styles')

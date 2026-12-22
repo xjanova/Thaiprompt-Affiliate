@@ -5,95 +5,95 @@
 @section('content')
 <div class="space-y-6">
     <!-- Header -->
-    <div class="bg-gradient-to-r from-cyan-600 via-sky-600 to-blue-600 rounded-xl shadow-2xl p-6 text-white">
+    <div class="rounded-xl p-6 text-white bg-tr-navy">
         <div class="flex items-center justify-between">
             <div class="flex items-center gap-4">
-                <div class="w-14 h-14 glass-fusion rounded-xl flex items-center justify-center backdrop-blur-sm" border border-white/20 dark:border-white/10>
+                <div class="w-14 h-14 flex items-center justify-center tr-card" border border-white/20 dark:border-white/10>
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
                     </svg>
                 </div>
                 <div>
                     <h1 class="text-2xl font-bold">Capacity Analytics</h1>
-                    <p class="text-cyan-100 text-sm">Monitor resource utilization and capacity planning</p>
+                    <p class="text-white/85 text-sm">Monitor resource utilization and capacity planning</p>
                 </div>
             </div>
-            <a href="{{ route('admin.dashboard') }}" class="px-4 py-2 glass-fusion text-cyan-600 rounded-xl hover:bg-cyan-50 transition font-semibold">
+            <a href="{{ route('admin.dashboard') }}" class="px-4 py-2 text-tr-info hover:bg-tr-info-soft transition font-semibold tr-card">
                 Back
             </a>
         </div>
     </div>
 
     <!-- Loading State -->
-    <div id="loadingState" class="glass-fusion rounded-xl shadow-lg p-8 text-center" border border-white/20 dark:border-white/10>
-        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-        <p class="mt-4 text-gray-600 dark:text-gray-400">Loading capacity analytics...</p>
+    <div id="loadingState" class="p-8 text-center tr-card" border border-white/20 dark:border-white/10>
+        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-tr-info"></div>
+        <p class="mt-4 text-tr-muted">Loading capacity analytics...</p>
     </div>
 
     <!-- Content -->
     <div id="contentArea" class="hidden space-y-6">
         <!-- Resource Usage -->
         <div class="grid md:grid-cols-4 gap-4">
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 text-sm">CPU Usage</span>
-                    <span class="text-purple-600 text-2xl">💻</span>
+                    <span class="text-tr-muted text-sm">CPU Usage</span>
+                    <span class="text-tr-gold-ink text-2xl">💻</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="cpuUsage">-</span>%</div>
+                <div class="text-3xl font-bold text-tr-ink"><span id="cpuUsage">-</span>%</div>
                 <div class="mt-2">
-                    <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
-                        <div id="cpuBar" class="bg-purple-600 h-1.5 rounded-full transition-all" style="width: 0%"></div>
+                    <div class="w-full rounded-full h-1.5 bg-tr-sunken">
+                        <div id="cpuBar" class="h-1.5 rounded-full transition-all bg-tr-navy" style="width: 0%"></div>
                     </div>
                 </div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 text-sm">Memory Usage</span>
-                    <span class="text-blue-600 text-2xl">💾</span>
+                    <span class="text-tr-muted text-sm">Memory Usage</span>
+                    <span class="text-tr-info text-2xl">💾</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="memoryUsage">-</span>%</div>
+                <div class="text-3xl font-bold text-tr-ink"><span id="memoryUsage">-</span>%</div>
                 <div class="mt-2">
-                    <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
-                        <div id="memoryBar" class="bg-blue-600 h-1.5 rounded-full transition-all" style="width: 0%"></div>
+                    <div class="w-full rounded-full h-1.5 bg-tr-sunken">
+                        <div id="memoryBar" class="h-1.5 rounded-full transition-all bg-tr-info-fill" style="width: 0%"></div>
                     </div>
                 </div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 text-sm">Disk Usage</span>
-                    <span class="text-orange-600 text-2xl">💿</span>
+                    <span class="text-tr-muted text-sm">Disk Usage</span>
+                    <span class="text-tr-warning text-2xl">💿</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="diskUsage">-</span>%</div>
+                <div class="text-3xl font-bold text-tr-ink"><span id="diskUsage">-</span>%</div>
                 <div class="mt-2">
-                    <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
-                        <div id="diskBar" class="bg-orange-600 h-1.5 rounded-full transition-all" style="width: 0%"></div>
+                    <div class="w-full rounded-full h-1.5 bg-tr-sunken">
+                        <div id="diskBar" class="h-1.5 rounded-full transition-all bg-tr-warning-fill" style="width: 0%"></div>
                     </div>
                 </div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 text-sm">Network Load</span>
-                    <span class="text-green-600 text-2xl">🌐</span>
+                    <span class="text-tr-muted text-sm">Network Load</span>
+                    <span class="text-tr-success text-2xl">🌐</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white" id="networkLoad">-</div>
-                <div class="mt-2 text-xs text-gray-500 dark:text-gray-400">Current throughput</div>
+                <div class="text-3xl font-bold text-tr-ink" id="networkLoad">-</div>
+                <div class="mt-2 text-xs text-tr-muted">Current throughput</div>
             </div>
         </div>
 
         <!-- Charts -->
         <div class="grid md:grid-cols-2 gap-6">
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Resource Utilization Trend</h3>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+                <h3 class="text-lg font-bold text-tr-ink mb-4">Resource Utilization Trend</h3>
                 <div class="h-64">
                     <canvas id="resourceChart"></canvas>
                 </div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Peak Load Times</h3>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+                <h3 class="text-lg font-bold text-tr-ink mb-4">Peak Load Times</h3>
                 <div class="h-64">
                     <canvas id="peakLoadChart"></canvas>
                 </div>
@@ -101,16 +101,16 @@
         </div>
 
         <!-- Recommendations -->
-        <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Capacity Recommendations</h3>
+        <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <h3 class="text-lg font-bold text-tr-ink mb-4">Capacity Recommendations</h3>
             <div id="recommendations" class="space-y-4">
                 <!-- Will be populated dynamically -->
             </div>
         </div>
 
         <!-- Current Capacity -->
-        <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Current Capacity Status</h3>
+        <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <h3 class="text-lg font-bold text-tr-ink mb-4">Current Capacity Status</h3>
             <div class="grid md:grid-cols-3 gap-4" id="capacityStatus">
                 <!-- Will be populated dynamically -->
             </div>
@@ -118,13 +118,13 @@
     </div>
 
     <!-- Error State -->
-    <div id="errorState" class="hidden bg-red-50 border border-red-200 rounded-xl p-6 text-center">
-        <svg class="w-12 h-12 text-red-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div id="errorState" class="hidden border border-tr-danger rounded-xl p-6 text-center bg-tr-danger-soft">
+        <svg class="w-12 h-12 text-tr-danger mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
         </svg>
-        <h3 class="text-lg font-bold text-red-800 mb-2">Failed to Load Data</h3>
-        <p class="text-red-600 mb-4">Unable to fetch capacity analytics.</p>
-        <button onclick="loadData()" class="px-6 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700">Retry</button>
+        <h3 class="text-lg font-bold text-tr-danger mb-2">Failed to Load Data</h3>
+        <p class="text-tr-danger mb-4">Unable to fetch capacity analytics.</p>
+        <button onclick="loadData()" class="px-6 py-2 text-white rounded-xl hover:opacity-90 bg-tr-danger-fill">Retry</button>
     </div>
 </div>
 
@@ -239,7 +239,7 @@ function updateCharts(data) {
 function updateRecommendations(recommendations) {
     const container = document.getElementById('recommendations');
     if (recommendations.length === 0) {
-        container.innerHTML = '<div class="p-4 bg-green-50 border border-green-200 rounded-xl"><p class="text-green-700">All systems operating within optimal capacity. No recommendations at this time.</p></div>';
+        container.innerHTML = '<div class="p-4 border border-tr-success rounded-xl bg-tr-success-soft"><p class="text-tr-success">All systems operating within optimal capacity. No recommendations at this time.</p></div>';
         return;
     }
 
@@ -262,9 +262,9 @@ function updateRecommendations(recommendations) {
 function updateCapacityStatus(status) {
     const container = document.getElementById('capacityStatus');
     container.innerHTML = Object.entries(status).map(([key, value]) => `
-        <div class="bg-gray-100/50 dark:bg-gray-800/50/50 dark:bg-gray-800/50 rounded-xl p-4">
-            <div class="text-sm text-gray-600 dark:text-gray-400">${key.replace(/_/g, ' ').toUpperCase()}</div>
-            <div class="text-2xl font-bold text-gray-900 dark:text-white mt-1">${value}</div>
+        <div class="dark:bg-gray-800/50/50 rounded-xl p-4 bg-tr-sunken">
+            <div class="text-sm text-tr-muted">${key.replace(/_/g, ' ').toUpperCase()}</div>
+            <div class="text-2xl font-bold text-tr-ink mt-1">${value}</div>
         </div>
     `).join('');
 }

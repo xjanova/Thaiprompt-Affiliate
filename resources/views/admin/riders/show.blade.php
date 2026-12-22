@@ -262,7 +262,7 @@
                     <span>
                         @if (! empty($deposit['required']) || ! empty($deposit['installment']['enabled']) || ($deposit['amount'] ?? 0) > 0)
                             {{-- ครบแล้ว = สีเขียว --}}
-                            <span @if (! empty($deposit['complete'])) style="color:#16a34a; font-weight:600;" @endif>{{ $rider->deposit_status_text }}</span>
+                            <span @if (! empty($deposit['complete'])) style="color:var(--tr-success); font-weight:600;" @endif>{{ $rider->deposit_status_text }}</span>
                             @if (($deposit['target'] ?? 0) > 0)
                                 {{-- ผ่อนจากค่าวิ่ง: สะสมแล้ว / ยอดทั้งหมด --}}
                                 · ฿{{ number_format((float) ($deposit['amount'] ?? 0), 2) }} / ฿{{ number_format((float) $deposit['target'], 2) }}

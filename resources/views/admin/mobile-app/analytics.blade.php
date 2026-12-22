@@ -3,26 +3,26 @@
 @section('title', 'Device Analytics')
 
 @section('content')
-<div class="container mx-auto px-4 py-6">
+<div class="">
     {{-- Header --}}
     <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
         <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
+            <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-3">
                 <span class="text-4xl">📊</span>
                 Device Analytics
             </h1>
-            <p class="text-gray-500 dark:text-gray-400 mt-2">
+            <p class="text-tr-muted mt-2">
                 สถิติเครื่องที่ลงทะเบียนแอพมือถือ
             </p>
         </div>
         <div class="mt-4 md:mt-0 flex gap-3">
             <a href="{{ route('admin.mobile-app.analytics.export') }}"
-               class="inline-flex items-center gap-2 px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition">
+               class="inline-flex items-center gap-2 px-4 py-2 hover:opacity-90 text-white rounded-lg transition bg-tr-success-fill">
                 <span>📥</span>
                 <span>Export CSV</span>
             </a>
             <a href="{{ route('admin.mobile-app.index') }}"
-               class="inline-flex items-center gap-2 px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition">
+               class="inline-flex items-center gap-2 px-4 py-2 hover:bg-tr-sunken rounded-lg transition bg-tr-surface border border-tr-border text-tr-ink">
                 <span>←</span>
                 <span>กลับ</span>
             </a>
@@ -31,68 +31,68 @@
 
     {{-- Stats Cards --}}
     <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700">
+        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
             <div class="flex items-center gap-4">
-                <div class="w-14 h-14 bg-blue-100 dark:bg-blue-900/30 rounded-xl flex items-center justify-center text-2xl">
+                <div class="w-14 h-14 rounded-xl flex items-center justify-center text-2xl bg-tr-info-soft">
                     📱
                 </div>
                 <div>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">เครื่องทั้งหมด</p>
-                    <p class="text-3xl font-bold text-gray-900 dark:text-white">
+                    <p class="text-sm text-tr-muted">เครื่องทั้งหมด</p>
+                    <p class="text-3xl font-bold text-tr-ink">
                         {{ number_format($totalDevices) }}
                     </p>
                 </div>
             </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700">
+        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
             <div class="flex items-center gap-4">
-                <div class="w-14 h-14 bg-green-100 dark:bg-green-900/30 rounded-xl flex items-center justify-center text-2xl">
+                <div class="w-14 h-14 rounded-xl flex items-center justify-center text-2xl bg-tr-success-soft">
                     ✅
                 </div>
                 <div>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">Active (7 วัน)</p>
-                    <p class="text-3xl font-bold text-green-500">
+                    <p class="text-sm text-tr-muted">Active (7 วัน)</p>
+                    <p class="text-3xl font-bold text-tr-success">
                         {{ number_format($activeDevices) }}
                     </p>
                 </div>
             </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700">
+        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
             <div class="flex items-center gap-4">
-                <div class="w-14 h-14 bg-purple-100 dark:bg-purple-900/30 rounded-xl flex items-center justify-center text-2xl">
+                <div class="w-14 h-14 rounded-xl flex items-center justify-center text-2xl bg-tr-raised">
                     📈
                 </div>
                 <div>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">Retention Rate</p>
-                    <p class="text-3xl font-bold text-purple-500">
+                    <p class="text-sm text-tr-muted">Retention Rate</p>
+                    <p class="text-3xl font-bold text-tr-gold-ink">
                         {{ $retentionRate }}%
                     </p>
                 </div>
             </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700">
+        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
             <div class="flex items-center gap-4">
                 <div class="flex gap-2">
                     <div class="text-center">
-                        <div class="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-xl flex items-center justify-center text-xl mb-1">
+                        <div class="w-12 h-12 rounded-xl flex items-center justify-center text-xl mb-1 bg-tr-sunken">
 
                         </div>
-                        <p class="text-lg font-bold text-gray-900 dark:text-white">
+                        <p class="text-lg font-bold text-tr-ink">
                             {{ number_format($byPlatform['ios'] ?? 0) }}
                         </p>
-                        <p class="text-xs text-gray-500">iOS</p>
+                        <p class="text-xs text-tr-muted">iOS</p>
                     </div>
                     <div class="text-center">
-                        <div class="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-xl flex items-center justify-center text-xl mb-1">
+                        <div class="w-12 h-12 rounded-xl flex items-center justify-center text-xl mb-1 bg-tr-sunken">
                             🤖
                         </div>
-                        <p class="text-lg font-bold text-gray-900 dark:text-white">
+                        <p class="text-lg font-bold text-tr-ink">
                             {{ number_format($byPlatform['android'] ?? 0) }}
                         </p>
-                        <p class="text-xs text-gray-500">Android</p>
+                        <p class="text-xs text-tr-muted">Android</p>
                     </div>
                 </div>
             </div>
@@ -101,8 +101,8 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
         {{-- DAU Chart --}}
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
+            <h3 class="text-lg font-semibold text-tr-ink mb-4">
                 📅 Daily Active Users (30 วัน)
             </h3>
             <div class="h-64" x-data="dauChart()" x-init="init()">
@@ -111,8 +111,8 @@
         </div>
 
         {{-- New Devices Chart --}}
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
+            <h3 class="text-lg font-semibold text-tr-ink mb-4">
                 📈 เครื่องใหม่ต่อวัน (30 วัน)
             </h3>
             <div class="h-64" x-data="newDevicesChart()" x-init="init()">
@@ -122,25 +122,25 @@
     </div>
 
     {{-- App Version Distribution --}}
-    <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 mb-8">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+    <div class="rounded-xl p-6 border border-tr-border mb-8 bg-tr-surface">
+        <h3 class="text-lg font-semibold text-tr-ink mb-4">
             📦 App Version Distribution
         </h3>
         <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
             @forelse($byAppVersion as $version)
-                <div class="bg-gray-50 dark:bg-gray-700 rounded-xl p-4 text-center">
-                    <p class="text-lg font-bold text-gray-900 dark:text-white">
+                <div class="rounded-xl p-4 text-center bg-tr-sunken">
+                    <p class="text-lg font-bold text-tr-ink">
                         v{{ $version->app_version }}
                     </p>
-                    <p class="text-2xl font-bold text-blue-500">
+                    <p class="text-2xl font-bold text-tr-info">
                         {{ number_format($version->count) }}
                     </p>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                    <p class="text-xs text-tr-muted">
                         {{ $totalDevices > 0 ? round(($version->count / $totalDevices) * 100, 1) : 0 }}%
                     </p>
                 </div>
             @empty
-                <div class="col-span-5 text-center text-gray-500 dark:text-gray-400 py-8">
+                <div class="col-span-5 text-center text-tr-muted py-8">
                     ยังไม่มีข้อมูล
                 </div>
             @endforelse
@@ -148,74 +148,73 @@
     </div>
 
     {{-- Recent Devices Table --}}
-    <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+    <div class="rounded-xl border border-tr-border overflow-hidden bg-tr-surface">
+        <div class="px-6 py-4 border-b border-tr-border">
+            <h3 class="text-lg font-semibold text-tr-ink">
                 🕐 เครื่องที่ลงทะเบียนล่าสุด
             </h3>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full">
-                <thead class="bg-gray-50 dark:bg-gray-700">
+                <thead class="bg-tr-sunken">
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">
                             Device
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">
                             Platform
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">
                             App Version
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">
                             User
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">
                             Last Active
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">
                             Registered
                         </th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                <tbody class="divide-y divide-tr-line">
                     @forelse($recentDevices as $device)
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700">
+                        <tr class="hover:bg-tr-sunken">
                             <td class="px-6 py-4">
-                                <div class="font-medium text-gray-900 dark:text-white">
+                                <div class="font-medium text-tr-ink">
                                     {{ $device->device_brand }} {{ $device->device_model }}
                                 </div>
-                                <div class="text-xs text-gray-500 dark:text-gray-400">
+                                <div class="text-xs text-tr-muted">
                                     {{ Str::limit($device->device_id, 20) }}
                                 </div>
                             </td>
                             <td class="px-6 py-4">
-                                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium
-                                    {{ $device->platform === 'ios' ? 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300' : 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' }}">
+                                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium {{ $device->platform === 'ios' ? 'text-tr-ink bg-tr-sunken' : 'text-tr-success bg-tr-success-soft' }}">
                                     {{ $device->platform === 'ios' ? '' : '🤖' }}
                                     {{ strtoupper($device->platform) }}
                                 </span>
                             </td>
-                            <td class="px-6 py-4 text-gray-600 dark:text-gray-400">
+                            <td class="px-6 py-4 text-tr-muted">
                                 v{{ $device->app_version }}
                             </td>
                             <td class="px-6 py-4">
                                 @if($device->user)
-                                    <div class="text-gray-900 dark:text-white">{{ $device->user->name }}</div>
+                                    <div class="text-tr-ink">{{ $device->user->name }}</div>
                                 @else
-                                    <span class="text-gray-400">-</span>
+                                    <span class="text-tr-muted">-</span>
                                 @endif
                             </td>
-                            <td class="px-6 py-4 text-gray-600 dark:text-gray-400">
+                            <td class="px-6 py-4 text-tr-muted">
                                 {{ $device->last_active_at?->diffForHumans() ?? '-' }}
                             </td>
-                            <td class="px-6 py-4 text-gray-600 dark:text-gray-400">
+                            <td class="px-6 py-4 text-tr-muted">
                                 {{ $device->created_at->format('d/m/Y H:i') }}
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                            <td colspan="6" class="px-6 py-12 text-center text-tr-muted">
                                 ยังไม่มีเครื่องลงทะเบียน
                             </td>
                         </tr>

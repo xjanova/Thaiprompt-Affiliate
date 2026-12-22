@@ -266,7 +266,7 @@
     </div>
 
     @if($commissions->hasPages())
-        <div>{{ $commissions->links() }}</div>
+        <div>{{ $commissions->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

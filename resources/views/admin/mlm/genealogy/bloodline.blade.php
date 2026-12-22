@@ -76,7 +76,7 @@
            background:transparent; color:var(--ink); font-family:inherit; text-align:left; cursor:pointer; }
 .gnp-opt:hover, .gnp-opt:focus-visible { box-shadow:var(--inset-sm); outline:0; }
 .gnp-av { flex:none; width:34px; height:34px; border-radius:11px; display:grid; place-items:center; color:#fff; font-weight:700; font-size:13px;
-          background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+          background:var(--tr-gold); }
 .gnp-opt__txt { flex:1; min-width:0; }
 .gnp-opt__txt b, .gnp-opt__txt small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gnp-opt__txt b { font-size:13px; }
@@ -112,7 +112,7 @@
                    font-family:inherit; font-size:12px; font-weight:600; color:var(--ink); background:var(--surf); box-shadow:var(--raise); }
 .gnp-path button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 .gnp-path button i { color:var(--accent1); flex:none; }
-.gnp-path button.is-target { color:#fff; background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+.gnp-path button.is-target { color:#fff; background:var(--tr-gold); }
 .gnp-path button.is-target i { color:#fff; }
 
 /* พื้นที่ผัง */
@@ -135,7 +135,7 @@
 .gnp-panel__x { position:absolute; top:10px; right:10px; width:44px; height:44px; border:0; border-radius:13px; cursor:pointer;
                 color:var(--ink2); background:var(--surf); box-shadow:var(--raise); }
 .gnp-panel__av { flex:none; width:58px; height:58px; border-radius:18px; display:grid; place-items:center; color:#fff; font-size:22px; font-weight:800;
-                 background:linear-gradient(135deg, var(--accent1), var(--accent2)); box-shadow:var(--raise); }
+                 background:var(--tr-gold); box-shadow:var(--raise); }
 .gnp-panel__who { min-width:0; }
 .gnp-panel__name { margin:0; font-size:17px; font-weight:800; line-height:1.3; overflow-wrap:anywhere;
                    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
@@ -188,7 +188,7 @@
 .gnb-card--grace .gnb-st { color:var(--gnp-warn); }
 .gnb-card--inactive .gnb-st { color:var(--gnp-bad); }
 .gnb-biz { display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border-radius:999px; font-size:9.5px; font-weight:800; line-height:1.3;
-           white-space:nowrap; color:#fff; background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+           white-space:nowrap; color:#fff; background:var(--tr-gold); }
 .gnb-who { display:flex; align-items:center; gap:8px; min-width:0; }
 .gnb-av { flex:none; width:30px; height:30px; border-radius:9px; display:grid; place-items:center; color:#fff; font-size:12px; font-weight:800;
           background:linear-gradient(135deg, var(--accent1), var(--deep2)); }

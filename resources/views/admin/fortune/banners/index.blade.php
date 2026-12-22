@@ -414,7 +414,7 @@
                             {{-- overlay เมื่อปิดใช้งาน --}}
                             @if(! $banner->is_active)
                                 <div style="position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;">
-                                    <span class="tp-pill" style="background:#d9534f;color:#fff;font-weight:700;">
+                                    <span class="tp-pill" style="background:var(--tr-danger-fill);color:#fff;font-weight:700;">
                                         <i class="fas fa-pause"></i> ปิดใช้งาน
                                     </span>
                                 </div>
@@ -427,7 +427,7 @@
 
                             {{-- สถานะ badge มุมขวา --}}
                             @if($banner->is_active)
-                                <span class="tp-pill" style="position:absolute;top:9px;right:9px;background:#5aa07e;color:#fff;">
+                                <span class="tp-pill" style="position:absolute;top:9px;right:9px;background:var(--tr-success-fill);color:#fff;">
                                     <i class="fas fa-circle" style="font-size:7px;"></i> เปิดอยู่
                                 </span>
                             @endif
@@ -456,7 +456,7 @@
                                     {{ round(($banner->file_size ?? 0) / 1024) }} KB
                                 </span>
                                 <span class="tp-pill tp-pill-soft" style="font-size:11.5px;">
-                                    <i class="fas fa-paper-plane" style="color:#5689b8;"></i>
+                                    <i class="fas fa-paper-plane" style="color:var(--tr-info);"></i>
                                     ส่งแล้ว {{ number_format($banner->send_count) }}
                                 </span>
                             </div>
@@ -487,7 +487,7 @@
                                       @submit="if(!confirm('ลบแบนเนอร์นี้?')){ $event.preventDefault(); }">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="tp-icon-btn" title="ลบแบนเนอร์" style="color:#d9534f;">
+                                    <button type="submit" class="tp-icon-btn" title="ลบแบนเนอร์" style="color:var(--tr-danger);">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </form>

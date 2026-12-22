@@ -94,7 +94,7 @@
         <a href="{{ route('admin.tickets.index', ['status' => 'in_progress']) }}" class="tp-btn{{ $filters['status'] == 'in_progress' ? ' tp-btn-primary' : '' }}">
             <i class="fa-solid fa-spinner"></i> กำลังดำเนินการ ({{ number_format($stats['in_progress']) }})
         </a>
-        <a href="{{ route('admin.tickets.index', ['priority' => 'critical']) }}" class="tp-btn{{ $filters['priority'] == 'critical' ? ' tp-btn-primary' : '' }}" style="color:#d9534f;">
+        <a href="{{ route('admin.tickets.index', ['priority' => 'critical']) }}" class="tp-btn{{ $filters['priority'] == 'critical' ? ' tp-btn-primary' : '' }}" style="color:var(--tr-danger);">
             <i class="fa-solid fa-triangle-exclamation"></i> วิกฤต ({{ number_format($stats['critical']) }})
         </a>
         <a href="{{ route('admin.tickets.index', ['unassigned' => 1]) }}" class="tp-btn{{ $filters['unassigned'] ? ' tp-btn-primary' : '' }}">
@@ -268,7 +268,7 @@
 
     {{-- ===== Pagination ===== --}}
     @if($tickets->hasPages())
-        <div>{{ $tickets->appends(request()->query())->links() }}</div>
+        <div>{{ $tickets->appends(request()->query())->links('components.royal.pagination') }}</div>
     @endif
 
 </div>

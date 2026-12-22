@@ -77,7 +77,7 @@
            background:transparent; color:var(--ink); font-family:inherit; text-align:left; cursor:pointer; }
 .gnp-opt:hover, .gnp-opt:focus-visible { box-shadow:var(--inset-sm); outline:0; }
 .gnp-av { flex:none; width:34px; height:34px; border-radius:11px; display:grid; place-items:center; color:#fff; font-weight:700; font-size:13px;
-          background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+          background:var(--tr-gold); }
 .gnp-opt__txt { flex:1; min-width:0; }
 .gnp-opt__txt b, .gnp-opt__txt small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gnp-opt__txt b { font-size:13px; }
@@ -140,7 +140,7 @@
                 color:var(--ink2); background:var(--surf); box-shadow:var(--raise); }
 .gnp-panel__av { flex:none; width:58px; height:58px; border-radius:50%; padding:2px; }
 .gnp-panel__av img, .gnp-panel__av span { width:100%; height:100%; border-radius:50%; object-fit:cover; display:grid; place-items:center;
-                                          color:#fff; font-size:22px; font-weight:800; background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+                                          color:#fff; font-size:22px; font-weight:800; background:var(--tr-gold); }
 .gnp-panel__who { min-width:0; }
 .gnp-panel__name { margin:0; font-size:17px; font-weight:800; line-height:1.3; overflow-wrap:anywhere;
                    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
@@ -219,7 +219,7 @@
 /* ป้ายมงกุฎ "นักธุรกิจ" — แปะเป็นแถบเหนือการ์ด (อยู่นอก .gnx-card ที่ overflow:hidden) */
 .gnx-biz { position:absolute; top:-10px; left:14px; z-index:6; display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px;
            font-size:10px; font-weight:800; line-height:1.2; color:#fff; white-space:nowrap; pointer-events:none;
-           background:linear-gradient(135deg, var(--accent1), var(--accent2)); box-shadow:var(--raise); }
+           background:var(--tr-gold); box-shadow:var(--raise); }
 .gnx-node.gnx-is-biz .gnx-card { border-color:color-mix(in srgb, var(--accent1) 65%, transparent); }
 /* ช่องว่างไบนารี (ghost slot) */
 .gnx-ghost { cursor:default; }

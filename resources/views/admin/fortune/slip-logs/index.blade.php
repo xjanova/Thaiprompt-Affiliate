@@ -7,11 +7,11 @@
     //   เขียว=ผ่าน / แดง=ซ้ำ / ส้ม=reject·error / เทา=ไม่ส่งตรวจ / ฟ้า=no_bill อื่นๆ
     $decisionStyle = function ($decision) {
         return match (true) {
-            $decision === 'approve' => 'background:rgba(90,160,126,.18); color:#3f7a5c;',
-            in_array($decision, ['duplicate', 'no_bill_duplicate']) => 'background:rgba(217,83,79,.16); color:#d9534f;',
-            in_array($decision, ['reject_receiver', 'reject_amount', 'stale', 'error', 'no_bill_wrong_receiver']) => 'background:rgba(214,130,74,.18); color:#b06330;',
+            $decision === 'approve' => 'background:rgba(90,160,126,.18); color:var(--tr-success);',
+            in_array($decision, ['duplicate', 'no_bill_duplicate']) => 'background:rgba(217,83,79,.16); color:var(--tr-danger);',
+            in_array($decision, ['reject_receiver', 'reject_amount', 'stale', 'error', 'no_bill_wrong_receiver']) => 'background:rgba(214,130,74,.18); color:var(--tr-warning);',
             in_array($decision, ['no_qr', 'not_slip', 'no_bill_unverified', 'no_slip_found']) => 'background:rgba(154,143,124,.18); color:var(--ink2);',
-            str_starts_with((string) $decision, 'no_bill') => 'background:rgba(86,137,184,.18); color:#3f6a96;',
+            str_starts_with((string) $decision, 'no_bill') => 'background:rgba(86,137,184,.18); color:var(--tr-info);',
             default => 'background:rgba(154,143,124,.18); color:var(--ink2);',
         };
     };
@@ -69,7 +69,7 @@
                             <span class="tp-num" style="font-size:30px; font-weight:800; line-height:1; color:{{ $qAccent }};">{{ number_format($qLeft) }}</span>
                             <span style="font-size:13px; color:var(--ink2);">ครั้ง</span>
                             @if ($qTone === 'red')
-                                <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f; margin-left:4px;">⚠️ ใกล้หมด</span>
+                                <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger); margin-left:4px;">⚠️ ใกล้หมด</span>
                             @endif
                         </div>
                     @else
@@ -188,11 +188,11 @@
             {{-- checkbox filters --}}
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:18px;">
                 <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--ink); cursor:pointer;">
-                    <input type="checkbox" name="dup_only" value="1" @checked($filters['dup_only']) style="width:16px; height:16px; accent-color:#d9534f; cursor:pointer;">
+                    <input type="checkbox" name="dup_only" value="1" @checked($filters['dup_only']) style="width:16px; height:16px; accent-color:var(--tr-danger); cursor:pointer;">
                     เฉพาะสลิปซ้ำ
                 </label>
                 <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--ink); cursor:pointer;">
-                    <input type="checkbox" name="sent_only" value="1" @checked($filters['sent_only']) style="width:16px; height:16px; accent-color:#b79ae8; cursor:pointer;">
+                    <input type="checkbox" name="sent_only" value="1" @checked($filters['sent_only']) style="width:16px; height:16px; accent-color:var(--tr-violet); cursor:pointer;">
                     เฉพาะที่ส่ง SlipOK จริง
                 </label>
             </div>
@@ -263,7 +263,7 @@
                             {{-- ส่ง SlipOK --}}
                             <td style="padding:13px 14px; text-align:center;">
                                 @if ($log->sent_to_slipok)
-                                    <span style="color:#5aa07e; font-size:16px;" title="ส่งไป SlipOK API จริง"><i class="fas fa-circle-check"></i></span>
+                                    <span style="color:var(--tr-success); font-size:16px;" title="ส่งไป SlipOK API จริง"><i class="fas fa-circle-check"></i></span>
                                 @else
                                     <span style="color:var(--ink2); opacity:.5;" title="ไม่ได้ส่ง (pre-check ตัด / ไม่มีสลิป)">—</span>
                                 @endif
@@ -272,15 +272,15 @@
                             <td style="padding:13px 14px; white-space:nowrap;">
                                 <span class="tp-pill" style="{{ $decisionStyle($log->decision) }}">{{ $log->decision }}</span>
                                 @if ($log->to_our_account === true)
-                                    <div style="font-size:10px; color:#5aa07e; margin-top:3px;">เข้าบัญชีร้าน</div>
+                                    <div style="font-size:10px; color:var(--tr-success); margin-top:3px;">เข้าบัญชีร้าน</div>
                                 @elseif ($log->to_our_account === false)
-                                    <div style="font-size:10px; color:#d6824a; margin-top:3px;">บัญชีอื่น</div>
+                                    <div style="font-size:10px; color:var(--tr-warning); margin-top:3px;">บัญชีอื่น</div>
                                 @endif
                             </td>
                             {{-- ซ้ำ --}}
                             <td style="padding:13px 14px; text-align:center;">
                                 @if ($log->is_duplicate)
-                                    <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f; font-weight:800;">ซ้ำ</span>
+                                    <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger); font-weight:800;">ซ้ำ</span>
                                 @else
                                     <span style="color:var(--ink2); opacity:.5;">—</span>
                                 @endif
@@ -334,7 +334,7 @@
     {{-- ===== Pagination ===== --}}
     @if($logs->hasPages())
         <div>
-            {{ $logs->links() }}
+            {{ $logs->links('components.royal.pagination') }}
         </div>
     @endif
 

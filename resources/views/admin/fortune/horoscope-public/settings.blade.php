@@ -1,6 +1,8 @@
 {{-- ตั้งค่าระบบดูดวงสาธารณะ — ธีม V4 นวลทองคำ --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle)
 
 @section('content')
@@ -43,8 +45,8 @@
 
     {{-- กล่องข้อผิดพลาด (flash success ถูก toast โดย layout อัตโนมัติ) --}}
     @if($errors->any())
-        <div class="tp-card" style="border-left:4px solid #d9534f;">
-            <div style="display:flex;align-items:center;gap:8px;font-weight:700;color:#d9534f;margin-bottom:8px;">
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger);">
+            <div style="display:flex;align-items:center;gap:8px;font-weight:700;color:var(--tr-danger);margin-bottom:8px;">
                 <i class="fas fa-circle-exclamation"></i> พบข้อผิดพลาด
             </div>
             <ul style="margin:0;padding-left:20px;font-size:13px;color:var(--ink2);">
@@ -89,9 +91,9 @@
             </div>
 
             {{-- คำแนะนำ --}}
-            <div style="padding:12px 14px;border-radius:12px;box-shadow:var(--inset-sm);margin-bottom:18px;border-left:3px solid #5689b8;">
+            <div style="padding:12px 14px;border-radius:12px;box-shadow:var(--inset-sm);margin-bottom:18px;border-left:3px solid var(--tr-info);">
                 <p style="margin:0;font-size:13px;color:var(--ink2);">
-                    <i class="fas fa-lightbulb" style="color:#e0a52e;"></i>
+                    <i class="fas fa-lightbulb" style="color:var(--tr-warning);"></i>
                     <strong style="color:var(--ink);">คำแนะนำ:</strong>
                     ตั้งค่า <strong>0</strong> เพื่อปิดการใช้งานฟรี (ต้องมีเครดิตเท่านั้น)
                     หรือตั้งค่าสูง ๆ เพื่อเปิดใช้งานฟรีไม่จำกัด

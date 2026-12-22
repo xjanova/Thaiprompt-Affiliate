@@ -5,11 +5,11 @@
 @section('content')
 <div class="space-y-6">
     {{-- Header --}}
-    <div class="glass-fusion rounded-2xl shadow-2xl p-6 border-2"
+    <div class="p-6 border-2 tr-card"
          style="background: var(--arrow-x-success-gradient); border-color: var(--arrow-x-success)">
         <div class="flex items-center justify-between">
             <div class="flex items-center gap-4">
-                <div class="w-14 h-14 bg-white/20 dark:bg-black/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
+                <div class="w-14 h-14 rounded-xl flex items-center justify-center bg-white/15">
                     <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
                     </svg>
@@ -29,7 +29,7 @@
                     <div class="text-xs text-white/70 mt-1">Updates every 5s</div>
                 </div>
                 <a href="{{ route('admin.dashboard') }}"
-                   class="px-4 py-2 bg-white/90 dark:bg-black/30 text-gray-900 dark:text-white rounded-xl hover:bg-white dark:hover:bg-black/50 transition font-semibold shadow-lg">
+                   class="px-4 py-2 text-tr-ink rounded-xl hover:bg-tr-sunken transition font-semibold bg-tr-surface">
                     Back
                 </a>
             </div>
@@ -39,34 +39,34 @@
     {{-- Real-time Stats Grid --}}
     <div class="grid md:grid-cols-4 gap-4" id="statsGrid">
         {{-- Active Users --}}
-        <div class="glass-fusion rounded-xl shadow-xl p-6 border border-white/20 dark:border-white/10 hover:scale-105 transition-transform">
+        <div class="p-6 transition-transform tr-card">
             <div class="flex items-center justify-between mb-2">
-                <span class="text-gray-700 dark:text-gray-300 text-sm font-semibold">Active Users</span>
+                <span class="text-tr-ink text-sm font-semibold">Active Users</span>
                 <span class="text-2xl" style="color: var(--arrow-x-primary-start)">👥</span>
             </div>
-            <div class="text-3xl font-bold text-gray-900 dark:text-white" id="activeUsers">-</div>
-            <div class="mt-2 text-xs text-gray-500 dark:text-gray-400">Online now</div>
+            <div class="text-3xl font-bold text-tr-ink" id="activeUsers">-</div>
+            <div class="mt-2 text-xs text-tr-muted">Online now</div>
         </div>
 
         {{-- Request Rate --}}
-        <div class="glass-fusion rounded-xl shadow-xl p-6 border border-white/20 dark:border-white/10 hover:scale-105 transition-transform">
+        <div class="p-6 transition-transform tr-card">
             <div class="flex items-center justify-between mb-2">
-                <span class="text-gray-700 dark:text-gray-300 text-sm font-semibold">Request Rate</span>
+                <span class="text-tr-ink text-sm font-semibold">Request Rate</span>
                 <span class="text-2xl" style="color: var(--arrow-x-success)">📊</span>
             </div>
-            <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="requestRate">-</span>/s</div>
-            <div class="mt-2 text-xs text-gray-500 dark:text-gray-400">Requests per second</div>
+            <div class="text-3xl font-bold text-tr-ink"><span id="requestRate">-</span>/s</div>
+            <div class="mt-2 text-xs text-tr-muted">Requests per second</div>
         </div>
 
         {{-- CPU Usage --}}
-        <div class="glass-fusion rounded-xl shadow-xl p-6 border border-white/20 dark:border-white/10 hover:scale-105 transition-transform">
+        <div class="p-6 transition-transform tr-card">
             <div class="flex items-center justify-between mb-2">
-                <span class="text-gray-700 dark:text-gray-300 text-sm font-semibold">CPU Usage</span>
+                <span class="text-tr-ink text-sm font-semibold">CPU Usage</span>
                 <span class="text-2xl" style="color: var(--arrow-x-accent)">⚡</span>
             </div>
-            <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="cpuUsage">-</span>%</div>
+            <div class="text-3xl font-bold text-tr-ink"><span id="cpuUsage">-</span>%</div>
             <div class="mt-2">
-                <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+                <div class="w-full rounded-full h-1.5 bg-tr-sunken">
                     <div id="cpuBar" class="h-1.5 rounded-full transition-all duration-300"
                          style="width: 0%; background-color: var(--arrow-x-accent)"></div>
                 </div>
@@ -74,14 +74,14 @@
         </div>
 
         {{-- Memory Usage --}}
-        <div class="glass-fusion rounded-xl shadow-xl p-6 border border-white/20 dark:border-white/10 hover:scale-105 transition-transform">
+        <div class="p-6 transition-transform tr-card">
             <div class="flex items-center justify-between mb-2">
-                <span class="text-gray-700 dark:text-gray-300 text-sm font-semibold">Memory Usage</span>
+                <span class="text-tr-ink text-sm font-semibold">Memory Usage</span>
                 <span class="text-2xl" style="color: var(--arrow-x-warning)">💾</span>
             </div>
-            <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="memoryUsage">-</span>%</div>
+            <div class="text-3xl font-bold text-tr-ink"><span id="memoryUsage">-</span>%</div>
             <div class="mt-2">
-                <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+                <div class="w-full rounded-full h-1.5 bg-tr-sunken">
                     <div id="memoryBar" class="h-1.5 rounded-full transition-all duration-300"
                          style="width: 0%; background-color: var(--arrow-x-warning)"></div>
                 </div>
@@ -92,16 +92,16 @@
     {{-- Charts Row 1 --}}
     <div class="grid md:grid-cols-2 gap-6">
         {{-- CPU & Memory Chart --}}
-        <div class="glass-fusion rounded-xl shadow-xl p-6 border border-white/20 dark:border-white/10">
-            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">System Resources (Last 10min)</h3>
+        <div class="p-6 tr-card">
+            <h3 class="text-lg font-bold text-tr-ink mb-4">System Resources (Last 10min)</h3>
             <div class="h-64">
                 <canvas id="systemChart"></canvas>
             </div>
         </div>
 
         {{-- Request Rate Chart --}}
-        <div class="glass-fusion rounded-xl shadow-xl p-6 border border-white/20 dark:border-white/10">
-            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Request Rate (Last 10min)</h3>
+        <div class="p-6 tr-card">
+            <h3 class="text-lg font-bold text-tr-ink mb-4">Request Rate (Last 10min)</h3>
             <div class="h-64">
                 <canvas id="requestChart"></canvas>
             </div>
@@ -111,16 +111,16 @@
     {{-- Charts Row 2 --}}
     <div class="grid md:grid-cols-2 gap-6">
         {{-- Response Time Chart --}}
-        <div class="glass-fusion rounded-xl shadow-xl p-6 border border-white/20 dark:border-white/10">
-            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Response Time (Last 10min)</h3>
+        <div class="p-6 tr-card">
+            <h3 class="text-lg font-bold text-tr-ink mb-4">Response Time (Last 10min)</h3>
             <div class="h-64">
                 <canvas id="responseTimeChart"></canvas>
             </div>
         </div>
 
         {{-- HTTP Status Codes --}}
-        <div class="glass-fusion rounded-xl shadow-xl p-6 border border-white/20 dark:border-white/10">
-            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">HTTP Status Codes (Last 10min)</h3>
+        <div class="p-6 tr-card">
+            <h3 class="text-lg font-bold text-tr-ink mb-4">HTTP Status Codes (Last 10min)</h3>
             <div class="h-64">
                 <canvas id="httpStatusChart"></canvas>
             </div>
@@ -128,15 +128,15 @@
     </div>
 
     {{-- System Health Status --}}
-    <div class="glass-fusion rounded-xl shadow-xl p-6 border border-white/20 dark:border-white/10">
-        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+    <div class="p-6 tr-card">
+        <h3 class="text-lg font-bold text-tr-ink mb-4 flex items-center gap-2">
             <span id="healthIcon">🟢</span> System Health Status
         </h3>
         <div id="healthStatus" class="grid md:grid-cols-3 gap-4">
             {{-- Will be populated dynamically --}}
-            <div class="bg-gray-100/50 dark:bg-gray-800/50 rounded-lg p-4">
-                <div class="text-sm text-gray-600 dark:text-gray-400">LOADING</div>
-                <div class="text-lg font-bold text-gray-400 dark:text-gray-500">Fetching data...</div>
+            <div class="rounded-lg p-4 bg-tr-sunken">
+                <div class="text-sm text-tr-muted">LOADING</div>
+                <div class="text-lg font-bold text-tr-muted">Fetching data...</div>
             </div>
         </div>
     </div>
@@ -396,9 +396,9 @@ function updateHealth(health) {
     // อัพเดท health details
     const isDark = document.documentElement.classList.contains('dark');
     container.innerHTML = Object.entries(health.details || {}).map(([key, value]) => `
-        <div class="bg-gray-100/50 ${isDark ? 'dark:bg-gray-800/50' : ''} rounded-lg p-4">
-            <div class="text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}">${key.replace(/_/g, ' ').toUpperCase()}</div>
-            <div class="text-lg font-bold ${value.status === 'ok' ? (isDark ? 'text-green-400' : 'text-green-600') : (isDark ? 'text-red-400' : 'text-red-600')}">
+        <div class="bg-gray-100/50 ${isDark ? '' : ''} rounded-lg p-4">
+            <div class="text-sm ${isDark ? 'text-tr-muted' : 'text-tr-muted'}">${key.replace(/_/g, ' ').toUpperCase()}</div>
+            <div class="text-lg font-bold ${value.status === 'ok' ? (isDark ? 'text-tr-success' : 'text-tr-success') : (isDark ? 'text-tr-danger' : 'text-tr-danger')}">
                 ${value.status === 'ok' ? '✓' : '✗'} ${value.message || value.status}
             </div>
         </div>

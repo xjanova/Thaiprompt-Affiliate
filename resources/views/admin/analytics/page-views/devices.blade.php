@@ -9,28 +9,28 @@
 @section('title', 'Device Analytics')
 
 @section('content')
-<div class="container mx-auto px-4 py-8">
+<div class="">
     {{-- Header --}}
     <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
         <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
+            <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-3">
                 <span class="text-3xl">📱</span>
                 อุปกรณ์และ Browser
             </h1>
-            <p class="mt-2 text-gray-600 dark:text-gray-400">
+            <p class="mt-2 text-tr-muted">
                 วิเคราะห์อุปกรณ์ที่ผู้เข้าชมใช้
             </p>
         </div>
 
         <div class="mt-4 md:mt-0 flex items-center gap-4">
             <select onchange="window.location.href = '?period=' + this.value"
-                    class="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg">
+                    class="px-4 py-2 border border-tr-field rounded-lg bg-tr-surface">
                 <option value="7days" {{ $period === '7days' ? 'selected' : '' }}>7 วันล่าสุด</option>
                 <option value="30days" {{ $period === '30days' ? 'selected' : '' }}>30 วันล่าสุด</option>
             </select>
 
             <a href="{{ route('admin.analytics.page-views.index') }}"
-               class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg flex items-center gap-2 transition">
+               class="px-4 py-2 hover:bg-tr-sunken rounded-lg flex items-center gap-2 transition bg-tr-surface border border-tr-border text-tr-ink">
                 <i class="fas fa-arrow-left"></i>
                 <span>กลับ</span>
             </a>
@@ -42,11 +42,11 @@
         @foreach($deviceStats as $device)
         @php
             $icons = ['desktop' => '🖥️', 'mobile' => '📱', 'tablet' => '📲'];
-            $colors = ['desktop' => 'from-blue-500 to-blue-600', 'mobile' => 'from-green-500 to-green-600', 'tablet' => 'from-purple-500 to-purple-600'];
+            $colors = ['desktop' => '', 'mobile' => '', 'tablet' => ''];
             $icon = $icons[$device->device_type] ?? '📟';
-            $color = $colors[$device->device_type] ?? 'from-gray-500 to-gray-600';
+            $color = $colors[$device->device_type] ?? '';
         @endphp
-        <div class="bg-gradient-to-r {{ $color }} rounded-xl shadow-lg p-6 text-white">
+        <div class=" {{ $color }} rounded-xl p-6 text-tr-ink">
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-lg opacity-90">{{ ucfirst($device->device_type ?? 'Unknown') }}</p>
@@ -60,9 +60,9 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {{-- Browser Stats --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+        <div class="rounded-xl border border-tr-border overflow-hidden bg-tr-surface">
+            <div class="p-6 border-b border-tr-border">
+                <h3 class="text-lg font-semibold text-tr-ink flex items-center gap-2">
                     <span>🌐</span>
                     Browser ที่ใช้
                 </h3>
@@ -74,11 +74,11 @@
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full">
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    <tbody class="divide-y divide-tr-line">
                         @foreach($browserStats as $browser)
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                            <td class="px-6 py-3 text-sm text-gray-900 dark:text-white">{{ $browser->browser }}</td>
-                            <td class="px-6 py-3 text-right text-sm font-semibold text-blue-600 dark:text-blue-400">{{ number_format($browser->views) }}</td>
+                        <tr class="hover:bg-tr-sunken">
+                            <td class="px-6 py-3 text-sm text-tr-ink">{{ $browser->browser }}</td>
+                            <td class="px-6 py-3 text-right text-sm font-semibold text-tr-info">{{ number_format($browser->views) }}</td>
                         </tr>
                         @endforeach
                     </tbody>
@@ -87,9 +87,9 @@
         </div>
 
         {{-- Platform Stats --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+        <div class="rounded-xl border border-tr-border overflow-hidden bg-tr-surface">
+            <div class="p-6 border-b border-tr-border">
+                <h3 class="text-lg font-semibold text-tr-ink flex items-center gap-2">
                     <span>💻</span>
                     ระบบปฏิบัติการ
                 </h3>
@@ -101,11 +101,11 @@
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full">
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    <tbody class="divide-y divide-tr-line">
                         @foreach($platformStats as $platform)
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                            <td class="px-6 py-3 text-sm text-gray-900 dark:text-white">{{ $platform->platform }}</td>
-                            <td class="px-6 py-3 text-right text-sm font-semibold text-purple-600 dark:text-purple-400">{{ number_format($platform->views) }}</td>
+                        <tr class="hover:bg-tr-sunken">
+                            <td class="px-6 py-3 text-sm text-tr-ink">{{ $platform->platform }}</td>
+                            <td class="px-6 py-3 text-right text-sm font-semibold text-tr-gold-ink">{{ number_format($platform->views) }}</td>
                         </tr>
                         @endforeach
                     </tbody>

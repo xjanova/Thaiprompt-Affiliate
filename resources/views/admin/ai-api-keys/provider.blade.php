@@ -60,11 +60,11 @@
         {{-- Active --}}
         <div class="tp-card tp-card-hover">
             <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:#5aa07e;">
+                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-success-fill);">
                     <i class="fas fa-circle-check"></i>
                 </div>
                 <div>
-                    <div class="tp-num" style="font-size:1.6rem;font-weight:800;color:#5aa07e;line-height:1;">{{ $stats['active_keys'] }}</div>
+                    <div class="tp-num" style="font-size:1.6rem;font-weight:800;color:var(--tr-success);line-height:1;">{{ $stats['active_keys'] }}</div>
                     <div class="tp-muted" style="font-size:.76rem;margin-top:3px;">Active</div>
                 </div>
             </div>
@@ -73,11 +73,11 @@
         {{-- พร้อมใช้ --}}
         <div class="tp-card tp-card-hover">
             <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:#b79ae8;">
+                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-violet-fill);">
                     <i class="fas fa-bolt"></i>
                 </div>
                 <div>
-                    <div class="tp-num" style="font-size:1.6rem;font-weight:800;color:#b79ae8;line-height:1;">{{ $stats['available_keys'] }}</div>
+                    <div class="tp-num" style="font-size:1.6rem;font-weight:800;color:var(--tr-violet);line-height:1;">{{ $stats['available_keys'] }}</div>
                     <div class="tp-muted" style="font-size:.76rem;margin-top:3px;">พร้อมใช้</div>
                 </div>
             </div>
@@ -86,7 +86,7 @@
         {{-- Tokens วันนี้ --}}
         <div class="tp-card tp-card-hover">
             <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:#e0a52e;">
+                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-warning-fill);">
                     <i class="fas fa-coins"></i>
                 </div>
                 <div>
@@ -99,7 +99,7 @@
         {{-- Tokens เดือนนี้ --}}
         <div class="tp-card tp-card-hover">
             <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:#5689b8;">
+                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-info-fill);">
                     <i class="fas fa-calendar-days"></i>
                 </div>
                 <div>
@@ -112,7 +112,7 @@
         {{-- Tokens รวม --}}
         <div class="tp-card tp-card-hover">
             <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:#5689b8;">
+                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-info-fill);">
                     <i class="fas fa-database"></i>
                 </div>
                 <div>
@@ -125,7 +125,7 @@
         {{-- Requests วันนี้ --}}
         <div class="tp-card tp-card-hover">
             <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:#d6824a;">
+                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-warning-fill);">
                     <i class="fas fa-arrow-trend-up"></i>
                 </div>
                 <div>
@@ -206,7 +206,7 @@
                             <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
                                 {{-- 🔴 (2026-05-01) Critical state — สูงสุด priority --}}
                                 @if(!empty($key['is_critical']))
-                                <span class="tp-pill" style="background:#d46a6a;color:#fff;font-weight:700;">🔴 CRITICAL</span>
+                                <span class="tp-pill" style="background:var(--tr-danger-fill);color:#fff;font-weight:700;">🔴 CRITICAL</span>
                                 @elseif($key['is_available'])
                                 <span class="tp-pill" style="background:color-mix(in srgb, #5aa07e 18%, transparent);color:#3f7a5e;">พร้อมใช้</span>
                                 @elseif($key['is_active'])
@@ -220,12 +220,12 @@
                                     @endif
                                 </span>
                                 @else
-                                <span class="tp-pill" style="background:color-mix(in srgb, #d46a6a 18%, transparent);color:#b04a4a;">ปิดใช้งาน</span>
+                                <span class="tp-pill" style="background:color-mix(in srgb, #d46a6a 18%, transparent);color:var(--tr-danger);">ปิดใช้งาน</span>
                                 @endif
 
                                 {{-- 🩺 Health-check attempts (1/3, 2/3, 3/3) --}}
                                 @if(!empty($key['error_check_attempts']) && $key['error_check_attempts'] > 0)
-                                <span class="tp-pill" style="background:color-mix(in srgb, #d6824a 18%, transparent);color:#b3622e;" title="Health-check attempts ก่อน critical">
+                                <span class="tp-pill" style="background:color-mix(in srgb, #d6824a 18%, transparent);color:var(--tr-warning);" title="Health-check attempts ก่อน critical">
                                     🩺 {{ $key['error_check_attempts'] }}/3
                                 </span>
                                 @endif
@@ -272,7 +272,7 @@
                                             last_error_at: @js($key['last_error_at'] ?? ''),
                                         })"
                                         class="tp-pill"
-                                        style="background:color-mix(in srgb, #d46a6a 18%, transparent);color:#b04a4a;border:0;cursor:pointer;font-family:inherit;"
+                                        style="background:color-mix(in srgb, #d46a6a 18%, transparent);color:var(--tr-danger);border:0;cursor:pointer;font-family:inherit;"
                                         title="คลิกเพื่อดู error message">
                                     <i class="fas fa-triangle-exclamation" style="margin-right:4px;"></i>{{ $key['consecutive_errors'] }} errors
                                 </button>
@@ -333,7 +333,7 @@
                         <td style="padding:12px 16px;border-bottom:1px solid var(--sd);color:var(--ink);white-space:nowrap;">
                             <span class="tp-num" style="font-size:.88rem;font-weight:700;color:var(--ink);">≈ ${{ number_format($key['cost_month_usd'] ?? 0, 2) }}</span>
                             @if(!empty($key['cost_month_partial']))
-                                <div style="font-size:.72rem;color:#b3622e;" title="มี token ของโมเดลที่ไม่รู้ราคา — ยอดจริงสูงกว่านี้">+ บางส่วนไม่ทราบราคา</div>
+                                <div style="font-size:.72rem;color:var(--tr-warning);" title="มี token ของโมเดลที่ไม่รู้ราคา — ยอดจริงสูงกว่านี้">+ บางส่วนไม่ทราบราคา</div>
                             @endif
                         </td>
                         {{-- Requests --}}
@@ -351,24 +351,24 @@
                                 <button @click="toggleKey({{ $key['id'] }})" type="button" class="tp-icon-btn"
                                         title="{{ $key['is_active'] ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}">
                                     @if($key['is_active'])
-                                    <i class="fas fa-eye" style="color:#5aa07e;"></i>
+                                    <i class="fas fa-eye" style="color:var(--tr-success);"></i>
                                     @else
                                     <i class="fas fa-eye-slash" style="color:var(--ink2);"></i>
                                     @endif
                                 </button>
                                 {{-- ทดสอบ --}}
                                 <button @click="testKey({{ $key['id'] }})" type="button" class="tp-icon-btn" title="ทดสอบ">
-                                    <i class="fas fa-circle-check" style="color:#5689b8;"></i>
+                                    <i class="fas fa-circle-check" style="color:var(--tr-info);"></i>
                                 </button>
                                 @if($key['consecutive_errors'] > 0)
                                 {{-- รีเซ็ต Errors --}}
                                 <button @click="resetErrors({{ $key['id'] }})" type="button" class="tp-icon-btn" title="รีเซ็ต Errors">
-                                    <i class="fas fa-rotate" style="color:#e0a52e;"></i>
+                                    <i class="fas fa-rotate" style="color:var(--tr-warning);"></i>
                                 </button>
                                 @endif
                                 {{-- 📜 ดู logs ของ key นี้ทั้งหมด — รองรับทุก provider --}}
                                 <a href="{{ route('admin.ai-api-keys.key.logs', $key['id']) }}" class="tp-icon-btn" title="ดู Usage Logs">
-                                    <i class="fas fa-clipboard-list" style="color:#b79ae8;"></i>
+                                    <i class="fas fa-clipboard-list" style="color:var(--tr-violet);"></i>
                                 </a>
                                 {{-- แก้ไข --}}
                                 <a href="{{ route('admin.ai-api-keys.edit', $key['id']) }}" class="tp-icon-btn" title="แก้ไข">
@@ -376,7 +376,7 @@
                                 </a>
                                 {{-- ลบ --}}
                                 <button @click="deleteKey({{ $key['id'] }}, '{{ $key['name'] }}')" type="button" class="tp-icon-btn" title="ลบ">
-                                    <i class="fas fa-trash" style="color:#d46a6a;"></i>
+                                    <i class="fas fa-trash" style="color:var(--tr-danger);"></i>
                                 </button>
                             </div>
                         </td>
@@ -417,7 +417,7 @@
             <div style="padding:16px 22px;border-bottom:1px solid var(--sd);display:flex;align-items:center;justify-content:space-between;gap:12px;">
                 <div style="display:flex;align-items:center;gap:12px;min-width:0;">
                     <div class="tp-inset" style="width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;">
-                        <i class="fas fa-triangle-exclamation" style="color:#d46a6a;"></i>
+                        <i class="fas fa-triangle-exclamation" style="color:var(--tr-danger);"></i>
                     </div>
                     <div style="min-width:0;">
                         <h3 style="margin:0;font-weight:700;color:var(--ink);font-size:1.05rem;">
@@ -443,7 +443,7 @@
                         <label class="tp-muted" style="display:block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);margin-bottom:8px;">
                             Error message
                         </label>
-                        <pre class="tp-inset" style="border-radius:12px;padding:14px;font-size:.85rem;color:#d46a6a;white-space:pre-wrap;word-break:break-word;font-family:monospace;margin:0;"
+                        <pre class="tp-inset" style="border-radius:12px;padding:14px;font-size:.85rem;color:var(--tr-danger);white-space:pre-wrap;word-break:break-word;font-family:monospace;margin:0;"
                              x-text="errorModal.last_error"></pre>
                     </div>
                 </template>
@@ -467,7 +467,7 @@
                 <button type="button"
                         @click="resetErrors(errorModal.id); errorModal.open = false"
                         class="tp-btn tp-btn-sm">
-                    <i class="fas fa-rotate" style="color:#e0a52e;"></i>
+                    <i class="fas fa-rotate" style="color:var(--tr-warning);"></i>
                     <span>รีเซ็ต Errors</span>
                 </button>
                 <div style="display:flex;align-items:center;gap:8px;">

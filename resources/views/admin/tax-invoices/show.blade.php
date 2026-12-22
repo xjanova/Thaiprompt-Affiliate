@@ -4,7 +4,7 @@
 
 {{-- แอดมิน: ตรวจคำขอใบกำกับภาษี → ออกเลขที่เอกสาร หรือไม่อนุมัติ (ปล่อยรายการให้ร้านขอใหม่) --}}
 @section('content')
-<div class="max-w-5xl mx-auto px-4 py-6 space-y-5">
+<div class="space-y-5">
     @if(session('success'))
         <div class="rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 px-4 py-3 text-sm">{{ session('success') }}</div>
     @endif

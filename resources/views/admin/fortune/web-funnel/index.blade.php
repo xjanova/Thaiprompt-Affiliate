@@ -70,12 +70,12 @@
     </form>
 
     @if(! $report['ready'])
-        <div class="tp-card" style="padding:18px; border-left:4px solid #d9534f;">
+        <div class="tp-card" style="padding:18px; border-left:4px solid var(--tr-danger);">
             <div style="font-weight:700;">ยังไม่มีตารางตัวนับ</div>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">รัน <code>php artisan migrate</code> บนเซิร์ฟเวอร์ก่อน (ตาราง fortune_web_funnel_events)</div>
         </div>
     @elseif(! $hasData)
-        <div class="tp-card" style="padding:18px; border-left:4px solid #e0a52e;">
+        <div class="tp-card" style="padding:18px; border-left:4px solid var(--tr-warning);">
             <div style="font-weight:700;">ช่วงนี้ยังไม่มียอด</div>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ตัวนับเริ่มเก็บ{{ $report['since'] ? 'ตั้งแต่ '.\Carbon\Carbon::parse($report['since'])->format('d/m/Y H:i') : 'ตั้งแต่วันที่ติดตั้ง' }} — ก่อนหน้านั้นไม่มีข้อมูลในหน้านี้ · ลองเลือกช่วงวันอื่นหรือทุกสาขา</div>
         </div>
@@ -101,7 +101,7 @@
                         </div>
                     </div>
                     <div class="tp-inset-sm" style="height:10px; border-radius:20px; margin-top:6px; overflow:hidden;">
-                        <div style="height:100%; width:{{ $w }}%; border-radius:20px; background:linear-gradient(90deg, var(--accent1), var(--accent2)); {{ ! empty($step['sub']) ? 'opacity:.6;' : '' }}"></div>
+                        <div style="height:100%; width:{{ $w }}%; border-radius:20px; background:var(--tr-gold); {{ ! empty($step['sub']) ? 'opacity:.6;' : '' }}"></div>
                     </div>
                     <div style="font-size:11.5px; color:var(--ink2); margin-top:4px;">{{ $step['hint'] }}</div>
                 </div>

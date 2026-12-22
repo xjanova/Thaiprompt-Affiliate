@@ -14,7 +14,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Illuminate\View\View;
 
 /**
  * 🩺 (2026-05-18) Fortune Voice Diagnostic Controller
@@ -29,58 +28,6 @@ use Illuminate\View\View;
  */
 class FortuneVoiceDiagnosticController extends Controller
 {
-    public function index(): View
-    {
-        $settings = FortuneTellingSetting::getSettings();
-        $storage = new FortuneVoiceStorageService($settings);
-
-        // Provider availability + last error reason (ถ้ามี)
-        $providers = $this->checkAllProviders($settings);
-
-        // Storage availability
-        $storageStatus = $storage->driverAvailability();
-
-        // Stats: นับ readings ที่ voice generated vs failed
-        $stats = [
-            'total_celtic' => FortuneReading::where('reading_type', 'celtic_cross')->count(),
-            'voice_generated' => FortuneReading::whereNotNull('voice_audio_path')->count(),
-            'voice_failed_state' => FortuneReading::where('reading_type', 'celtic_cross')
-                ->where('conversation_state', 'like', '%voice_summary_status%')
-                ->whereRaw("conversation_state LIKE '%\"voice_summary_status\":\"failed%'")
-                ->count(),
-        ];
-
-        // Last 20 readings with voice issues
-        $recentFails = FortuneReading::where('reading_type', 'celtic_cross')
-            ->whereNotNull('conversation_state')
-            ->whereRaw("conversation_state LIKE '%voice_summary_error%'")
-            ->orderByDesc('id')
-            ->limit(20)
-            ->get(['id', 'platform_user_id', 'platform', 'conversation_state', 'created_at'])
-            ->map(function ($r) {
-                $state = is_array($r->conversation_state) ? $r->conversation_state : (json_decode($r->conversation_state, true) ?: []);
-
-                return [
-                    'id' => $r->id,
-                    'platform' => $r->platform,
-                    'user_id' => $r->platform_user_id,
-                    'created_at' => $r->created_at?->diffForHumans(),
-                    'status' => $state['voice_summary_status'] ?? null,
-                    'error' => $state['voice_summary_error'] ?? null,
-                ];
-            });
-
-        return view('admin.fortune.voice-diagnostic', [
-            'pageTitle' => '🩺 TTS Voice Diagnostic',
-            'settings' => $settings,
-            'providers' => $providers,
-            'storage' => $storage,
-            'storageStatus' => $storageStatus,
-            'stats' => $stats,
-            'recentFails' => $recentFails,
-        ]);
-    }
-
     /**
      * AJAX — ทดสอบสังเคราะห์เสียงสั้นๆ กับ provider เดียว
      */

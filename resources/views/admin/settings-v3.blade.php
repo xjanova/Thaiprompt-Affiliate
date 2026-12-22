@@ -25,11 +25,11 @@
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <h1 class="text-3xl font-bold text-white drop-shadow-lg">
+            <h1 class="text-2xl font-bold text-tr-ink drop-shadow-lg">
                 <i class="fas fa-cogs mr-2"></i>
                 การตั้งค่าระบบ
             </h1>
-            <p class="text-white/70 text-sm mt-1">จัดการการตั้งค่าทั่วไปของระบบ</p>
+            <p class="text-tr-muted text-sm mt-1">จัดการการตั้งค่าทั่วไปของระบบ</p>
         </div>
         <div class="flex gap-3">
             <button @click="resetForm" class="btn-secondary">
@@ -44,10 +44,10 @@
     </div>
 
     {{-- General Settings Card --}}
-    <div class="glass-fusion rounded-2xl overflow-hidden border border-white/30 shadow-2xl">
+    <div class="overflow-hidden tr-card">
         <div class="p-6">
             <div class="space-y-6">
-                <h3 class="text-xl font-bold text-white mb-4">
+                <h3 class="text-xl font-bold text-tr-ink mb-4">
                     <i class="fas fa-sliders-h mr-2"></i>
                     การตั้งค่าทั่วไป
                 </h3>
@@ -55,7 +55,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {{-- App Name --}}
                     <div>
-                        <label class="block text-white/90 font-medium mb-2">
+                        <label class="block text-tr-muted font-medium mb-2">
                             <i class="fas fa-heading mr-1"></i>
                             ชื่อแอปพลิเคชัน
                         </label>
@@ -71,44 +71,44 @@
                 {{-- Quick Links --}}
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
                     {{-- MLM Settings --}}
-                    <a href="{{ route('admin.mlm.settings.index') }}" class="card-glass p-4 hover:bg-white/20 transition group">
+                    <a href="{{ route('admin.mlm.settings.index') }}" class="p-4 hover:bg-tr-sunken transition group tr-card">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-lg bg-purple-500/30 flex items-center justify-center">
-                                <i class="fas fa-sitemap text-purple-300"></i>
+                            <div class="w-10 h-10 rounded-lg flex items-center justify-center bg-tr-raised">
+                                <i class="fas fa-sitemap text-tr-gold-ink"></i>
                             </div>
                             <div>
-                                <h4 class="text-white font-medium group-hover:text-purple-300 transition">การตั้งค่าสายงาน</h4>
-                                <p class="text-white/50 text-xs">คอมมิชชั่น, ระดับ, แผนการตลาด</p>
+                                <h4 class="text-tr-ink font-medium group-hover:text-tr-gold-ink transition">การตั้งค่าสายงาน</h4>
+                                <p class="text-tr-muted text-xs">คอมมิชชั่น, ระดับ, แผนการตลาด</p>
                             </div>
-                            <i class="fas fa-chevron-right text-white/30 ml-auto"></i>
+                            <i class="fas fa-chevron-right text-tr-muted ml-auto"></i>
                         </div>
                     </a>
 
                     {{-- Security Settings (Turnstile) --}}
-                    <a href="{{ route('admin.security.index') }}" class="card-glass p-4 hover:bg-white/20 transition group">
+                    <a href="{{ route('admin.security.index') }}" class="p-4 hover:bg-tr-sunken transition group tr-card">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-lg bg-red-500/30 flex items-center justify-center">
-                                <i class="fas fa-shield-alt text-red-300"></i>
+                            <div class="w-10 h-10 rounded-lg flex items-center justify-center bg-tr-danger-soft">
+                                <i class="fas fa-shield-alt text-tr-danger"></i>
                             </div>
                             <div>
-                                <h4 class="text-white font-medium group-hover:text-red-300 transition">ความปลอดภัย</h4>
-                                <p class="text-white/50 text-xs">Turnstile, IP Ban, Rate Limit</p>
+                                <h4 class="text-tr-ink font-medium group-hover:text-tr-danger transition">ความปลอดภัย</h4>
+                                <p class="text-tr-muted text-xs">Turnstile, IP Ban, Rate Limit</p>
                             </div>
-                            <i class="fas fa-chevron-right text-white/30 ml-auto"></i>
+                            <i class="fas fa-chevron-right text-tr-muted ml-auto"></i>
                         </div>
                     </a>
 
                     {{-- Cloudflare Settings --}}
-                    <a href="{{ route('admin.cloudflare.index') }}" class="card-glass p-4 hover:bg-white/20 transition group">
+                    <a href="{{ route('admin.cloudflare.index') }}" class="p-4 hover:bg-tr-sunken transition group tr-card">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-lg bg-orange-500/30 flex items-center justify-center">
-                                <i class="fab fa-cloudflare text-orange-300"></i>
+                            <div class="w-10 h-10 rounded-lg flex items-center justify-center bg-tr-warning-soft">
+                                <i class="fab fa-cloudflare text-tr-warning"></i>
                             </div>
                             <div>
-                                <h4 class="text-white font-medium group-hover:text-orange-300 transition">Cloudflare CDN</h4>
-                                <p class="text-white/50 text-xs">Cache, Optimization, API</p>
+                                <h4 class="text-tr-ink font-medium group-hover:text-tr-warning transition">Cloudflare CDN</h4>
+                                <p class="text-tr-muted text-xs">Cache, Optimization, API</p>
                             </div>
-                            <i class="fas fa-chevron-right text-white/30 ml-auto"></i>
+                            <i class="fas fa-chevron-right text-tr-muted ml-auto"></i>
                         </div>
                     </a>
                 </div>

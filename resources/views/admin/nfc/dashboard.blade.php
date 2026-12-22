@@ -16,26 +16,26 @@
 @section('title', 'NFC Dashboard')
 
 @section('content')
-<div class="container mx-auto px-4 py-8" x-data="nfcDashboard()">
+<div class="" x-data="nfcDashboard()">
     {{-- Header --}}
     <div class="mb-8">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-                <h1 class="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-400 bg-clip-text text-transparent">
+                <h1 class="text-2xl font-bold text-tr-ink">
                     📊 NFC System Dashboard
                 </h1>
-                <p class="text-gray-600 dark:text-gray-400 mt-2">
+                <p class="text-tr-muted mt-2">
                     ภาพรวมระบบบัตร NFC Tap-to-Pay
                 </p>
             </div>
             <div class="flex gap-3">
                 <a href="{{ route('admin.nfc-cards.index') }}"
-                   class="px-6 py-3 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 border border-gray-200 dark:border-gray-700">
+                   class="px-6 py-3 text-tr-ink rounded-xl transition-all duration-300 border border-tr-border bg-tr-surface">
                     <i class="fas fa-credit-card mr-2"></i>
                     จัดการบัตร
                 </a>
                 <a href="{{ route('admin.nfc-cards.create') }}"
-                   class="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300">
+                   class="px-6 py-3 rounded-xl transition-all duration-300 bg-tr-primary text-tr-on-primary">
                     <i class="fas fa-plus-circle mr-2"></i>
                     ออกบัตรใหม่
                 </a>
@@ -46,106 +46,106 @@
     {{-- Statistics Cards --}}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-8">
         {{-- Total Cards --}}
-        <div class="relative overflow-hidden bg-gradient-to-br from-blue-500 to-blue-600 dark:from-blue-600 dark:to-blue-700 rounded-2xl p-6 text-white shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
-            <div class="absolute -top-4 -right-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
+        <div class="relative overflow-hidden rounded-xl p-6 text-white transition-all duration-300 bg-tr-navy">
+            <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full blur-2xl bg-white/15"></div>
             <div class="relative">
                 <div class="flex items-center justify-between mb-4">
-                    <div class="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
+                    <div class="p-3 rounded-xl bg-white/15">
                         <i class="fas fa-credit-card text-2xl"></i>
                     </div>
                 </div>
                 <h3 class="text-3xl font-bold mb-1">{{ number_format($totalCards) }}</h3>
-                <p class="text-blue-100 text-sm">บัตรทั้งหมด</p>
+                <p class="text-white/85 text-sm">บัตรทั้งหมด</p>
             </div>
         </div>
 
         {{-- Active Cards --}}
-        <div class="relative overflow-hidden bg-gradient-to-br from-green-500 to-green-600 dark:from-green-600 dark:to-green-700 rounded-2xl p-6 text-white shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
-            <div class="absolute -top-4 -right-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
+        <div class="relative overflow-hidden rounded-xl p-6 text-white transition-all duration-300 bg-tr-navy">
+            <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full blur-2xl bg-white/15"></div>
             <div class="relative">
                 <div class="flex items-center justify-between mb-4">
-                    <div class="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
+                    <div class="p-3 rounded-xl bg-white/15">
                         <i class="fas fa-check-circle text-2xl"></i>
                     </div>
                 </div>
                 <h3 class="text-3xl font-bold mb-1">{{ number_format($activeCards) }}</h3>
-                <p class="text-green-100 text-sm">บัตรใช้งาน</p>
+                <p class="text-white/85 text-sm">บัตรใช้งาน</p>
             </div>
         </div>
 
         {{-- Blocked Cards --}}
-        <div class="relative overflow-hidden bg-gradient-to-br from-red-500 to-red-600 dark:from-red-600 dark:to-red-700 rounded-2xl p-6 text-white shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
-            <div class="absolute -top-4 -right-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
+        <div class="relative overflow-hidden rounded-xl p-6 text-white transition-all duration-300 bg-tr-navy">
+            <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full blur-2xl bg-white/15"></div>
             <div class="relative">
                 <div class="flex items-center justify-between mb-4">
-                    <div class="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
+                    <div class="p-3 rounded-xl bg-white/15">
                         <i class="fas fa-ban text-2xl"></i>
                     </div>
                 </div>
                 <h3 class="text-3xl font-bold mb-1">{{ number_format($blockedCards) }}</h3>
-                <p class="text-red-100 text-sm">บัตรถูกบล็อก</p>
+                <p class="text-white/85 text-sm">บัตรถูกบล็อก</p>
             </div>
         </div>
 
         {{-- Total Balance --}}
-        <div class="relative overflow-hidden bg-gradient-to-br from-purple-500 to-purple-600 dark:from-purple-600 dark:to-purple-700 rounded-2xl p-6 text-white shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
-            <div class="absolute -top-4 -right-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
+        <div class="relative overflow-hidden rounded-xl p-6 text-white transition-all duration-300 bg-tr-navy">
+            <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full blur-2xl bg-white/15"></div>
             <div class="relative">
                 <div class="flex items-center justify-between mb-4">
-                    <div class="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
+                    <div class="p-3 rounded-xl bg-white/15">
                         <i class="fas fa-wallet text-2xl"></i>
                     </div>
                 </div>
                 <h3 class="text-2xl font-bold mb-1">฿{{ number_format($totalBalance, 2) }}</h3>
-                <p class="text-purple-100 text-sm">ยอดเงินรวม</p>
+                <p class="text-white/85 text-sm">ยอดเงินรวม</p>
             </div>
         </div>
 
         {{-- Today's Transactions --}}
-        <div class="relative overflow-hidden bg-gradient-to-br from-orange-500 to-orange-600 dark:from-orange-600 dark:to-orange-700 rounded-2xl p-6 text-white shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
-            <div class="absolute -top-4 -right-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
+        <div class="relative overflow-hidden rounded-xl p-6 text-white transition-all duration-300 bg-tr-navy">
+            <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full blur-2xl bg-white/15"></div>
             <div class="relative">
                 <div class="flex items-center justify-between mb-4">
-                    <div class="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
+                    <div class="p-3 rounded-xl bg-white/15">
                         <i class="fas fa-exchange-alt text-2xl"></i>
                     </div>
                 </div>
                 <h3 class="text-3xl font-bold mb-1">{{ number_format($todayTransactions) }}</h3>
-                <p class="text-orange-100 text-sm">ธุรกรรมวันนี้</p>
+                <p class="text-white/85 text-sm">ธุรกรรมวันนี้</p>
             </div>
         </div>
 
         {{-- Today's Volume --}}
-        <div class="relative overflow-hidden bg-gradient-to-br from-teal-500 to-teal-600 dark:from-teal-600 dark:to-teal-700 rounded-2xl p-6 text-white shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
-            <div class="absolute -top-4 -right-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
+        <div class="relative overflow-hidden rounded-xl p-6 text-white transition-all duration-300 bg-tr-navy">
+            <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full blur-2xl bg-white/15"></div>
             <div class="relative">
                 <div class="flex items-center justify-between mb-4">
-                    <div class="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
+                    <div class="p-3 rounded-xl bg-white/15">
                         <i class="fas fa-chart-line text-2xl"></i>
                     </div>
                 </div>
                 <h3 class="text-2xl font-bold mb-1">฿{{ number_format($todayVolume, 2) }}</h3>
-                <p class="text-teal-100 text-sm">ยอดเงินวันนี้</p>
+                <p class="text-white/85 text-sm">ยอดเงินวันนี้</p>
             </div>
         </div>
     </div>
 
     {{-- 7-Day Trend Chart --}}
     <div class="mb-8">
-        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 border border-gray-200 dark:border-gray-700">
+        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
             <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white">
-                    <i class="fas fa-chart-area text-blue-500 mr-2"></i>
+                <h2 class="text-xl font-bold text-tr-ink">
+                    <i class="fas fa-chart-area text-tr-info mr-2"></i>
                     แนวโน้ม 7 วันล่าสุด
                 </h2>
                 <div class="flex gap-4 text-sm">
                     <div class="flex items-center gap-2">
-                        <div class="w-3 h-3 rounded-full bg-blue-500"></div>
-                        <span class="text-gray-600 dark:text-gray-400">จำนวนธุรกรรม</span>
+                        <div class="w-3 h-3 rounded-full bg-tr-info-fill"></div>
+                        <span class="text-tr-muted">จำนวนธุรกรรม</span>
                     </div>
                     <div class="flex items-center gap-2">
-                        <div class="w-3 h-3 rounded-full bg-purple-500"></div>
-                        <span class="text-gray-600 dark:text-gray-400">ยอดเงิน (฿)</span>
+                        <div class="w-3 h-3 rounded-full bg-tr-navy"></div>
+                        <span class="text-tr-muted">ยอดเงิน (฿)</span>
                     </div>
                 </div>
             </div>
@@ -159,64 +159,63 @@
     {{-- Two Columns Layout --}}
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-8">
         {{-- Low Balance Alerts --}}
-        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 border border-gray-200 dark:border-gray-700">
+        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
             <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white">
-                    <i class="fas fa-exclamation-triangle text-yellow-500 mr-2"></i>
+                <h2 class="text-xl font-bold text-tr-ink">
+                    <i class="fas fa-exclamation-triangle text-tr-warning mr-2"></i>
                     แจ้งเตือนยอดเงินต่ำ
                 </h2>
-                <span class="px-3 py-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400 rounded-full text-sm font-semibold">
+                <span class="px-3 py-1 text-tr-warning rounded-full text-sm font-semibold bg-tr-warning-soft">
                     {{ $lowBalanceCards->count() }} บัตร
                 </span>
             </div>
 
             @if($lowBalanceCards->isEmpty())
                 <div class="text-center py-12">
-                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 mb-4">
-                        <i class="fas fa-check-circle text-green-500 text-2xl"></i>
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full mb-4 bg-tr-success-soft">
+                        <i class="fas fa-check-circle text-tr-success text-2xl"></i>
                     </div>
-                    <p class="text-gray-500 dark:text-gray-400">ไม่มีบัตรที่มียอดเงินต่ำ</p>
+                    <p class="text-tr-muted">ไม่มีบัตรที่มียอดเงินต่ำ</p>
                 </div>
             @else
-                <div class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700">
+                <div class="overflow-hidden rounded-xl border border-tr-border">
                     <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                            <thead class="bg-gray-50 dark:bg-gray-700/50">
+                        <table class="min-w-full divide-y divide-tr-line">
+                            <thead class="bg-tr-sunken">
                                 <tr>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">ผู้ใช้</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">บัตร</th>
-                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">ยอดเงิน</th>
-                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">จัดการ</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-tr-muted uppercase">ผู้ใช้</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-tr-muted uppercase">บัตร</th>
+                                    <th class="px-4 py-3 text-right text-xs font-medium text-tr-muted uppercase">ยอดเงิน</th>
+                                    <th class="px-4 py-3 text-right text-xs font-medium text-tr-muted uppercase">จัดการ</th>
                                 </tr>
                             </thead>
-                            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                            <tbody class="divide-y divide-tr-line bg-tr-surface">
                                 @foreach($lowBalanceCards as $card)
-                                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+                                    <tr class="hover:bg-tr-sunken transition">
                                         <td class="px-4 py-4">
                                             <div class="flex items-center gap-3">
                                                 {{-- ใช้ component เพื่อความสอดคล้องทั้งระบบ --}}
                                                 <x-user-avatar :user="$card->user" size="sm" :ring="true" ringColor="white" />
                                                 <div>
-                                                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ $card->user->name }}</p>
-                                                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ $card->user->email }}</p>
+                                                    <p class="text-sm font-medium text-tr-ink">{{ $card->user->name }}</p>
+                                                    <p class="text-xs text-tr-muted">{{ $card->user->email }}</p>
                                                 </div>
                                             </div>
                                         </td>
                                         <td class="px-4 py-4">
                                             <div>
-                                                <p class="text-sm font-medium text-gray-900 dark:text-white">{{ $card->card_name }}</p>
-                                                <p class="text-xs font-mono text-gray-500 dark:text-gray-400">{{ $card->masked_card_number }}</p>
+                                                <p class="text-sm font-medium text-tr-ink">{{ $card->card_name }}</p>
+                                                <p class="text-xs font-mono text-tr-muted">{{ $card->masked_card_number }}</p>
                                             </div>
                                         </td>
                                         <td class="px-4 py-4 text-right">
-                                            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold
-                                                {{ $card->balance < 100 ? 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400' : 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400' }}">
+                                            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold {{ $card->balance < 100 ? 'text-tr-danger bg-tr-danger-soft' : 'text-tr-warning bg-tr-warning-soft' }}">
                                                 ฿{{ number_format($card->balance, 2) }}
                                             </span>
                                         </td>
                                         <td class="px-4 py-4 text-right">
                                             <a href="{{ route('admin.nfc-cards.show', $card) }}"
-                                               class="text-blue-600 dark:text-blue-400 hover:underline text-sm">
+                                               class="text-tr-info hover:underline text-sm">
                                                 ดูรายละเอียด
                                             </a>
                                         </td>
@@ -230,59 +229,59 @@
         </div>
 
         {{-- Recent Transactions --}}
-        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 border border-gray-200 dark:border-gray-700">
+        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
             <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white">
-                    <i class="fas fa-history text-purple-500 mr-2"></i>
+                <h2 class="text-xl font-bold text-tr-ink">
+                    <i class="fas fa-history text-tr-gold-ink mr-2"></i>
                     ธุรกรรมล่าสุด
                 </h2>
                 <a href="{{ route('admin.nfc.transactions') }}"
-                   class="text-blue-600 dark:text-blue-400 hover:underline text-sm">
+                   class="text-tr-info hover:underline text-sm">
                     ดูทั้งหมด →
                 </a>
             </div>
 
             @if($recentTransactions->isEmpty())
                 <div class="text-center py-12">
-                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-700 mb-4">
-                        <i class="fas fa-receipt text-gray-400 text-2xl"></i>
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full mb-4 bg-tr-sunken">
+                        <i class="fas fa-receipt text-tr-muted text-2xl"></i>
                     </div>
-                    <p class="text-gray-500 dark:text-gray-400">ยังไม่มีธุรกรรม</p>
+                    <p class="text-tr-muted">ยังไม่มีธุรกรรม</p>
                 </div>
             @else
-                <div class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700">
+                <div class="overflow-hidden rounded-xl border border-tr-border">
                     <div class="overflow-x-auto max-h-[600px] overflow-y-auto">
-                        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                            <thead class="bg-gray-50 dark:bg-gray-700/50 sticky top-0">
+                        <table class="min-w-full divide-y divide-tr-line">
+                            <thead class="sticky top-0 bg-tr-sunken">
                                 <tr>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">ID</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">บัตร</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">ประเภท</th>
-                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">จำนวน</th>
-                                    <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">สถานะ</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">วันที่</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-tr-muted uppercase">ID</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-tr-muted uppercase">บัตร</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-tr-muted uppercase">ประเภท</th>
+                                    <th class="px-4 py-3 text-right text-xs font-medium text-tr-muted uppercase">จำนวน</th>
+                                    <th class="px-4 py-3 text-center text-xs font-medium text-tr-muted uppercase">สถานะ</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-tr-muted uppercase">วันที่</th>
                                 </tr>
                             </thead>
-                            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                            <tbody class="divide-y divide-tr-line bg-tr-surface">
                                 @foreach($recentTransactions as $transaction)
-                                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+                                    <tr class="hover:bg-tr-sunken transition">
                                         <td class="px-4 py-4">
-                                            <span class="text-xs font-mono text-gray-600 dark:text-gray-400">
+                                            <span class="text-xs font-mono text-tr-muted">
                                                 {{ Str::limit($transaction->transaction_id, 12) }}
                                             </span>
                                         </td>
                                         <td class="px-4 py-4">
                                             @if($transaction->card)
                                                 <div>
-                                                    <p class="text-sm font-medium text-gray-900 dark:text-white">
+                                                    <p class="text-sm font-medium text-tr-ink">
                                                         {{ $transaction->card->card_name }}
                                                     </p>
-                                                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                                                    <p class="text-xs text-tr-muted">
                                                         {{ $transaction->user?->name }}
                                                     </p>
                                                 </div>
                                             @else
-                                                <span class="text-sm text-gray-400 dark:text-gray-500">-</span>
+                                                <span class="text-sm text-tr-muted">-</span>
                                             @endif
                                         </td>
                                         <td class="px-4 py-4">
@@ -296,15 +295,13 @@
                                                 ];
                                                 $config = $typeConfig[$transaction->type] ?? ['icon' => 'fa-question', 'color' => 'gray', 'label' => $transaction->type];
                                             @endphp
-                                            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold
-                                                bg-{{ $config['color'] }}-100 dark:bg-{{ $config['color'] }}-900/30
-                                                text-{{ $config['color'] }}-600 dark:text-{{ $config['color'] }}-400">
+                                            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-{{ $config['color'] }}-100  dark:bg-{{ $config['color'] }}-900/30  text-{{ $config['color'] }}-600  dark:text-{{ $config['color'] }}-400 ">
                                                 <i class="fas {{ $config['icon'] }}"></i>
                                                 {{ $config['label'] }}
                                             </span>
                                         </td>
                                         <td class="px-4 py-4 text-right">
-                                            <span class="text-sm font-semibold {{ in_array($transaction->type, ['payment', 'transfer_out']) ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400' }}">
+                                            <span class="text-sm font-semibold {{ in_array($transaction->type, ['payment', 'transfer_out']) ? 'text-tr-danger' : 'text-tr-success' }}">
                                                 {{ in_array($transaction->type, ['payment', 'transfer_out']) ? '-' : '+' }}฿{{ number_format($transaction->amount, 2) }}
                                             </span>
                                         </td>
@@ -317,18 +314,16 @@
                                                 ];
                                                 $statusConf = $statusConfig[$transaction->status] ?? ['color' => 'gray', 'icon' => 'fa-question', 'label' => $transaction->status];
                                             @endphp
-                                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold
-                                                bg-{{ $statusConf['color'] }}-100 dark:bg-{{ $statusConf['color'] }}-900/30
-                                                text-{{ $statusConf['color'] }}-600 dark:text-{{ $statusConf['color'] }}-400">
+                                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-{{ $statusConf['color'] }}-100  dark:bg-{{ $statusConf['color'] }}-900/30  text-{{ $statusConf['color'] }}-600  dark:text-{{ $statusConf['color'] }}-400 ">
                                                 <i class="fas {{ $statusConf['icon'] }}"></i>
                                                 {{ $statusConf['label'] }}
                                             </span>
                                         </td>
                                         <td class="px-4 py-4">
-                                            <div class="text-sm text-gray-900 dark:text-white">
+                                            <div class="text-sm text-tr-ink">
                                                 {{ $transaction->created_at->format('d/m/Y') }}
                                             </div>
-                                            <div class="text-xs text-gray-500 dark:text-gray-400">
+                                            <div class="text-xs text-tr-muted">
                                                 {{ $transaction->created_at->format('H:i') }}
                                             </div>
                                         </td>

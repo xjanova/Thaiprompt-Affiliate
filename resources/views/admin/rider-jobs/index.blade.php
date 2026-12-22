@@ -240,7 +240,7 @@
     </div>
 
     @if ($jobs->hasPages())
-        <div>{{ $jobs->links() }}</div>
+        <div>{{ $jobs->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

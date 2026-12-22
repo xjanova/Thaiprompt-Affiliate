@@ -20,22 +20,22 @@
 @endpush
 
 @section('content')
-<div class="max-w-7xl mx-auto" x-data="serviceCategoryManager()">
+<div class="" x-data="serviceCategoryManager()">
     {{-- Header Section - Glassmorphism Card --}}
-    <div class="mb-6 p-6 rounded-2xl backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/50 shadow-xl">
+    <div class="mb-6 p-6 rounded-xl border border-tr-border bg-tr-surface">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-                <h1 class="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-400 bg-clip-text text-transparent">
+                <h1 class="text-2xl font-bold text-tr-ink">
                     <i class="fas fa-layer-group mr-3"></i>จัดการหมวดหมู่บริการ
                 </h1>
-                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                <p class="mt-2 text-sm text-tr-muted">
                     จัดการหมวดหมู่ของบริการต่างๆ - สามารถลากเพื่อเรียงลำดับได้
                 </p>
             </div>
 
             <div class="flex items-center gap-3">
                 <a href="{{ route('admin.service-categories.create') }}"
-                   class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200">
+                   class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transform transition-all duration-200 bg-tr-primary text-tr-on-primary">
                     <i class="fas fa-plus"></i>
                     <span>เพิ่มหมวดหมู่ใหม่</span>
                 </a>
@@ -45,37 +45,37 @@
 
     {{-- Stats Cards --}}
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        <div class="p-6 rounded-2xl backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/50 shadow-lg hover:shadow-xl transition-all duration-300 group">
+        <div class="p-6 rounded-xl border border-tr-border transition-all duration-300 group bg-tr-surface">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-sm font-medium text-gray-600 dark:text-gray-400">หมวดหมู่ทั้งหมด</p>
-                    <p class="text-3xl font-bold text-gray-900 dark:text-white mt-1">{{ $stats['total'] ?? 0 }}</p>
+                    <p class="text-sm font-medium text-tr-muted">หมวดหมู่ทั้งหมด</p>
+                    <p class="text-3xl font-bold text-tr-ink mt-1">{{ $stats['total'] ?? 0 }}</p>
                 </div>
-                <div class="p-4 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl group-hover:scale-110 transition-transform duration-300">
+                <div class="p-4 rounded-xl transition-transform duration-300 bg-tr-navy">
                     <i class="fas fa-layer-group text-2xl text-white"></i>
                 </div>
             </div>
         </div>
 
-        <div class="p-6 rounded-2xl backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/50 shadow-lg hover:shadow-xl transition-all duration-300 group">
+        <div class="p-6 rounded-xl border border-tr-border transition-all duration-300 group bg-tr-surface">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-sm font-medium text-gray-600 dark:text-gray-400">หมวดหมู่ที่เปิดใช้งาน</p>
-                    <p class="text-3xl font-bold text-green-600 dark:text-green-400 mt-1">{{ $stats['active'] ?? 0 }}</p>
+                    <p class="text-sm font-medium text-tr-muted">หมวดหมู่ที่เปิดใช้งาน</p>
+                    <p class="text-3xl font-bold text-tr-success mt-1">{{ $stats['active'] ?? 0 }}</p>
                 </div>
-                <div class="p-4 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl group-hover:scale-110 transition-transform duration-300">
+                <div class="p-4 rounded-xl transition-transform duration-300 bg-tr-navy">
                     <i class="fas fa-check-circle text-2xl text-white"></i>
                 </div>
             </div>
         </div>
 
-        <div class="p-6 rounded-2xl backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/50 shadow-lg hover:shadow-xl transition-all duration-300 group">
+        <div class="p-6 rounded-xl border border-tr-border transition-all duration-300 group bg-tr-surface">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-sm font-medium text-gray-600 dark:text-gray-400">บริการทั้งหมด</p>
-                    <p class="text-3xl font-bold text-purple-600 dark:text-purple-400 mt-1">{{ $stats['total_services'] ?? 0 }}</p>
+                    <p class="text-sm font-medium text-tr-muted">บริการทั้งหมด</p>
+                    <p class="text-3xl font-bold text-tr-gold-ink mt-1">{{ $stats['total_services'] ?? 0 }}</p>
                 </div>
-                <div class="p-4 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl group-hover:scale-110 transition-transform duration-300">
+                <div class="p-4 rounded-xl transition-transform duration-300 bg-tr-navy">
                     <i class="fas fa-concierge-bell text-2xl text-white"></i>
                 </div>
             </div>
@@ -83,14 +83,14 @@
     </div>
 
     {{-- Categories List - Sortable --}}
-    <div class="backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/50 rounded-2xl shadow-xl overflow-hidden">
-        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="border border-tr-border rounded-xl overflow-hidden bg-tr-surface">
+        <div class="p-6 border-b border-tr-border">
             <div class="flex items-center justify-between">
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white">
-                    <i class="fas fa-list mr-2 text-purple-600 dark:text-purple-400"></i>
+                <h2 class="text-xl font-bold text-tr-ink">
+                    <i class="fas fa-list mr-2 text-tr-gold-ink"></i>
                     รายการหมวดหมู่บริการ
                 </h2>
-                <span class="text-sm text-gray-600 dark:text-gray-400">
+                <span class="text-sm text-tr-muted">
                     <i class="fas fa-info-circle mr-1"></i>
                     ลากเพื่อเรียงลำดับ
                 </span>
@@ -99,31 +99,31 @@
 
         @if($categories->isEmpty())
             <div class="p-12 text-center">
-                <div class="inline-flex items-center justify-center w-20 h-20 bg-gray-100 dark:bg-gray-700 rounded-full mb-4">
-                    <i class="fas fa-layer-group text-3xl text-gray-400"></i>
+                <div class="inline-flex items-center justify-center w-20 h-20 rounded-full mb-4 bg-tr-sunken">
+                    <i class="fas fa-layer-group text-3xl text-tr-muted"></i>
                 </div>
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">ยังไม่มีหมวดหมู่บริการ</h3>
-                <p class="text-gray-600 dark:text-gray-400 mb-6">เริ่มต้นสร้างหมวดหมู่บริการแรกของคุณ</p>
+                <h3 class="text-lg font-semibold text-tr-ink mb-2">ยังไม่มีหมวดหมู่บริการ</h3>
+                <p class="text-tr-muted mb-6">เริ่มต้นสร้างหมวดหมู่บริการแรกของคุณ</p>
                 <a href="{{ route('admin.service-categories.create') }}"
-                   class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-200">
+                   class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all duration-200 bg-tr-primary text-tr-on-primary">
                     <i class="fas fa-plus"></i>
                     <span>เพิ่มหมวดหมู่ใหม่</span>
                 </a>
             </div>
         @else
-            <div id="categoriesList" class="divide-y divide-gray-200 dark:divide-gray-700">
+            <div id="categoriesList" class="divide-y divide-tr-line">
                 @foreach($categories as $category)
-                <div class="category-item p-6 hover:bg-gray-50/50 dark:hover:bg-gray-700/50 transition-all duration-200 cursor-grab active:cursor-grabbing group"
+                <div class="category-item p-6 hover:bg-tr-sunken transition-all duration-200 cursor-grab active:cursor-grabbing group"
                      data-id="{{ $category->id }}">
                     <div class="flex items-center gap-6">
                         {{-- Drag Handle --}}
-                        <div class="flex-shrink-0 text-gray-400 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
+                        <div class="flex-shrink-0 text-tr-muted group-hover:text-tr-gold-ink transition-colors">
                             <i class="fas fa-grip-vertical text-xl"></i>
                         </div>
 
                         {{-- Icon & Color --}}
                         <div class="flex-shrink-0">
-                            <div class="w-14 h-14 rounded-xl flex items-center justify-center text-2xl shadow-lg"
+                            <div class="w-14 h-14 rounded-xl flex items-center justify-center text-2xl"
                                  style="background: linear-gradient(135deg, {{ $category->color }}CC, {{ $category->color }}FF);">
                                 {{ $category->icon ?? '📦' }}
                             </div>
@@ -132,27 +132,27 @@
                         {{-- Category Info --}}
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center gap-3 mb-1">
-                                <h3 class="text-lg font-bold text-gray-900 dark:text-white">
+                                <h3 class="text-lg font-bold text-tr-ink">
                                     {{ $category->name }}
                                 </h3>
                                 @if($category->is_active)
-                                    <span class="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-semibold rounded-full">
+                                    <span class="px-3 py-1 text-tr-success text-xs font-semibold rounded-full bg-tr-success-soft">
                                         <i class="fas fa-check-circle mr-1"></i>เปิดใช้งาน
                                     </span>
                                 @else
-                                    <span class="px-3 py-1 bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 text-xs font-semibold rounded-full">
+                                    <span class="px-3 py-1 text-tr-danger text-xs font-semibold rounded-full bg-tr-danger-soft">
                                         <i class="fas fa-times-circle mr-1"></i>ปิดใช้งาน
                                     </span>
                                 @endif
                             </div>
 
                             @if($category->description)
-                                <p class="text-sm text-gray-600 dark:text-gray-400 mb-2 line-clamp-1">
+                                <p class="text-sm text-tr-muted mb-2 line-clamp-1">
                                     {{ $category->description }}
                                 </p>
                             @endif
 
-                            <div class="flex items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
+                            <div class="flex items-center gap-4 text-sm text-tr-muted">
                                 <span>
                                     <i class="fas fa-hashtag mr-1"></i>
                                     {{ $category->slug }}
@@ -172,24 +172,23 @@
                         <div class="flex-shrink-0 flex items-center gap-2">
                             {{-- Toggle Active/Inactive --}}
                             <button @click="toggleActive({{ $category->id }}, {{ $category->is_active ? 'false' : 'true' }})"
-                                    class="p-3 rounded-lg transition-all duration-200 hover:scale-110
-                                           {{ $category->is_active
-                                              ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50'
-                                              : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600' }}"
+                                    class="p-3 rounded-lg transition-all duration-200 {{ $category->is_active
+                                              ? 'text-tr-success hover:bg-tr-success-soft bg-tr-success-soft'
+                                              : 'text-tr-muted hover:bg-tr-sunken bg-tr-sunken' }}"
                                     title="{{ $category->is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}">
                                 <i class="fas fa-{{ $category->is_active ? 'toggle-on' : 'toggle-off' }} text-lg"></i>
                             </button>
 
                             {{-- Edit --}}
                             <a href="{{ route('admin.service-categories.edit', $category) }}"
-                               class="p-3 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-all duration-200 hover:scale-110"
+                               class="p-3 text-tr-info rounded-lg hover:bg-tr-info-soft transition-all duration-200 bg-tr-info-soft"
                                title="แก้ไข">
                                 <i class="fas fa-edit text-lg"></i>
                             </a>
 
                             {{-- Delete --}}
                             <button @click="confirmDelete({{ $category->id }}, '{{ $category->name }}')"
-                                    class="p-3 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg hover:bg-red-200 dark:hover:bg-red-900/50 transition-all duration-200 hover:scale-110"
+                                    class="p-3 text-tr-danger rounded-lg hover:bg-tr-danger-soft transition-all duration-200 bg-tr-danger-soft"
                                     title="ลบ">
                                 <i class="fas fa-trash text-lg"></i>
                             </button>
@@ -204,7 +203,7 @@
     {{-- Pagination --}}
     @if($categories->hasPages())
         <div class="mt-6">
-            {{ $categories->links() }}
+            {{ $categories->links('components.royal.pagination') }}
         </div>
     @endif
 </div>
@@ -223,7 +222,7 @@
              x-transition:leave="ease-in duration-200"
              x-transition:leave-start="opacity-100"
              x-transition:leave-end="opacity-0"
-             class="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
+             class="bg-black/50 fixed inset-0 backdrop-blur-sm transition-opacity"
              @click="showDeleteModal = false"></div>
 
         {{-- Modal --}}
@@ -234,18 +233,18 @@
              x-transition:leave="ease-in duration-200"
              x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
              x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-             class="relative inline-block align-bottom bg-white dark:bg-gray-800 rounded-2xl px-4 pt-5 pb-4 text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full sm:p-6">
+             class="relative inline-block align-bottom rounded-xl px-4 pt-5 pb-4 text-left overflow-hidden transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full sm:p-6 bg-tr-surface">
 
             <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <i class="fas fa-exclamation-triangle text-red-600 dark:text-red-400"></i>
+                <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10 bg-tr-danger-soft">
+                    <i class="fas fa-exclamation-triangle text-tr-danger"></i>
                 </div>
                 <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
-                    <h3 class="text-lg leading-6 font-bold text-gray-900 dark:text-white">
+                    <h3 class="text-lg leading-6 font-bold text-tr-ink">
                         ยืนยันการลบหมวดหมู่
                     </h3>
                     <div class="mt-2">
-                        <p class="text-sm text-gray-600 dark:text-gray-400">
+                        <p class="text-sm text-tr-muted">
                             คุณแน่ใจหรือไม่ว่าต้องการลบหมวดหมู่ "<span x-text="deleteItem.name" class="font-semibold"></span>"?
                             การกระทำนี้ไม่สามารถย้อนกลับได้
                         </p>
@@ -256,7 +255,7 @@
             <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
                 <button @click="deleteCategory()"
                         :disabled="deleting"
-                        class="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200">
+                        class="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 text-base font-medium text-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-tr-gold-line sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 bg-tr-danger-fill">
                     <span x-show="!deleting">ลบหมวดหมู่</span>
                     <span x-show="deleting">
                         <i class="fas fa-spinner fa-spin mr-2"></i>กำลังลบ...
@@ -264,7 +263,7 @@
                 </button>
                 <button @click="showDeleteModal = false"
                         type="button"
-                        class="mt-3 w-full inline-flex justify-center rounded-lg border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-gray-700 text-base font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 sm:mt-0 sm:w-auto sm:text-sm transition-all duration-200">
+                        class="mt-3 w-full inline-flex justify-center rounded-lg border border-tr-border shadow-sm px-4 py-2 text-base font-medium text-tr-ink hover:bg-tr-sunken focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-tr-gold-line sm:mt-0 sm:w-auto sm:text-sm transition-all duration-200 bg-tr-surface">
                     ยกเลิก
                 </button>
             </div>

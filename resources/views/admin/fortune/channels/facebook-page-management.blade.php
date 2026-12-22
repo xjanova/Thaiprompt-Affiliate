@@ -17,7 +17,7 @@
                 หลังบ้าน · ระบบดูดวง · จัดการ Facebook Page
             </div>
             <h1 class="tp-num" style="font-size:26px;margin:0;display:flex;align-items:center;gap:10px;">
-                <i class="fab fa-facebook" style="color:#5689b8;"></i> จัดการ Facebook Page Integration
+                <i class="fab fa-facebook" style="color:var(--tr-info);"></i> จัดการ Facebook Page Integration
             </h1>
             <p class="tp-muted" style="margin:6px 0 0;font-size:13px;">
                 เชื่อมต่อ Facebook Page เพื่อให้บริการดูดวงผ่าน Messenger และตอบกลับ Comment อัตโนมัติ
@@ -49,13 +49,13 @@
 
         {{-- สถานะการเชื่อมต่อปัจจุบัน --}}
         @if($settings->facebook_page_id)
-            <div class="tp-card tp-inset" style="border-left:3px solid #5aa07e;background:rgba(90,160,126,.06);margin-bottom:16px;">
+            <div class="tp-card tp-inset" style="border-left:3px solid var(--tr-success);background:rgba(90,160,126,.06);margin-bottom:16px;">
                 <div style="display:flex;align-items:center;gap:12px;">
-                    <div style="width:42px;height:42px;border-radius:50%;background:#5aa07e;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;">
+                    <div style="width:42px;height:42px;border-radius:50%;background:var(--tr-success-fill);display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;">
                         <i class="fas fa-check"></i>
                     </div>
                     <div>
-                        <p style="margin:0;font-weight:600;color:#5aa07e;">เชื่อมต่อสำเร็จแล้ว</p>
+                        <p style="margin:0;font-weight:600;color:var(--tr-success);">เชื่อมต่อสำเร็จแล้ว</p>
                         <p class="tp-muted" style="margin:2px 0 0;font-size:13px;">Page ID: {{ $settings->facebook_page_id }}</p>
                     </div>
                 </div>
@@ -78,7 +78,7 @@
                 @if($settings->facebook_page_id)
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;flex-wrap:wrap;">
                         <div style="display:flex;align-items:center;gap:12px;">
-                            <div style="width:48px;height:48px;border-radius:50%;background:#5689b8;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;flex-shrink:0;">
+                            <div style="width:48px;height:48px;border-radius:50%;background:var(--tr-info-fill);display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;flex-shrink:0;">
                                 <i class="fab fa-facebook-f"></i>
                             </div>
                             <div>
@@ -90,7 +90,7 @@
                                 </p>
                             </div>
                         </div>
-                        <span class="tp-pill" style="background:rgba(90,160,126,.16);color:#5aa07e;">
+                        <span class="tp-pill" style="background:rgba(90,160,126,.16);color:var(--tr-success);">
                             <i class="fas fa-circle-check"></i> เชื่อมต่อแล้ว
                         </span>
                     </div>
@@ -154,7 +154,7 @@
             <div class="tp-card tp-inset">
                 <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
                     <div style="width:40px;height:40px;border-radius:12px;background:var(--a2soft);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                        <i class="fas fa-bars" style="color:#b79ae8;"></i>
+                        <i class="fas fa-bars" style="color:var(--tr-violet);"></i>
                     </div>
                     <div>
                         <p style="margin:0;font-weight:600;color:var(--ink);">เมนูถาวร</p>
@@ -164,7 +164,7 @@
                 <p class="tp-muted" style="font-size:13px;margin:0 0 12px;">
                     เมนูลัดแสดงเสมอในแชท เช่น ดูดวง, ถามคำถาม
                 </p>
-                <div style="font-size:13px;color:#5aa07e;">
+                <div style="font-size:13px;color:var(--tr-success);">
                     <i class="fas fa-circle-check"></i> ตั้งค่าพร้อมกับ Messenger Profile
                 </div>
             </div>
@@ -173,7 +173,7 @@
             <div class="tp-card tp-inset">
                 <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
                     <div style="width:40px;height:40px;border-radius:12px;background:rgba(214,130,74,.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                        <i class="fas fa-comment-dots" style="color:#d6824a;"></i>
+                        <i class="fas fa-comment-dots" style="color:var(--tr-warning);"></i>
                     </div>
                     <div>
                         <p style="margin:0;font-weight:600;color:var(--ink);">ข้อความต้อนรับ</p>
@@ -218,7 +218,7 @@
             <label class="tp-muted" style="display:block;font-size:12px;margin-bottom:6px;">Subscribed Events</label>
             <div style="display:flex;flex-wrap:wrap;gap:8px;">
                 @foreach(['messages', 'messaging_postbacks', 'feed', 'message_echoes'] as $event)
-                    <span class="tp-pill tp-pill-soft" style="font-size:12px;color:#5689b8;">
+                    <span class="tp-pill tp-pill-soft" style="font-size:12px;color:var(--tr-info);">
                         <i class="fas fa-check" style="font-size:10px;"></i> {{ $event }}
                     </span>
                 @endforeach
@@ -240,19 +240,19 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:18px;">
             <div class="tp-card tp-tile">
                 <div class="tp-muted" style="font-size:12px;">คำทำนายทั้งหมด</div>
-                <div class="tp-num" style="font-size:28px;line-height:1.1;margin-top:4px;color:#5689b8;">{{ number_format($fbStats['total_readings']) }}</div>
+                <div class="tp-num" style="font-size:28px;line-height:1.1;margin-top:4px;color:var(--tr-info);">{{ number_format($fbStats['total_readings']) }}</div>
             </div>
             <div class="tp-card tp-tile">
                 <div class="tp-muted" style="font-size:12px;">คำทำนายเชิงลึก</div>
-                <div class="tp-num" style="font-size:28px;line-height:1.1;margin-top:4px;color:#b79ae8;">{{ number_format($fbStats['total_deep']) }}</div>
+                <div class="tp-num" style="font-size:28px;line-height:1.1;margin-top:4px;color:var(--tr-violet);">{{ number_format($fbStats['total_deep']) }}</div>
             </div>
             <div class="tp-card tp-tile">
                 <div class="tp-muted" style="font-size:12px;">ผู้ใช้ที่ไม่ซ้ำ</div>
-                <div class="tp-num" style="font-size:28px;line-height:1.1;margin-top:4px;color:#5aa07e;">{{ number_format($fbStats['unique_users']) }}</div>
+                <div class="tp-num" style="font-size:28px;line-height:1.1;margin-top:4px;color:var(--tr-success);">{{ number_format($fbStats['unique_users']) }}</div>
             </div>
             <div class="tp-card tp-tile">
                 <div class="tp-muted" style="font-size:12px;">รายได้</div>
-                <div class="tp-num" style="font-size:28px;line-height:1.1;margin-top:4px;color:#e0a52e;">฿{{ number_format($fbStats['total_revenue'], 0) }}</div>
+                <div class="tp-num" style="font-size:28px;line-height:1.1;margin-top:4px;color:var(--tr-warning);">฿{{ number_format($fbStats['total_revenue'], 0) }}</div>
             </div>
         </div>
 
@@ -264,19 +264,19 @@
             </div>
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
                 <div class="tp-pill tp-pill-soft" style="font-size:13px;padding:10px 14px;">
-                    <i class="fas fa-user" style="color:#5689b8;"></i> ผู้ใช้ส่งข้อความ
+                    <i class="fas fa-user" style="color:var(--tr-info);"></i> ผู้ใช้ส่งข้อความ
                 </div>
                 <i class="fas fa-arrow-right tp-muted"></i>
                 <div class="tp-pill tp-pill-soft" style="font-size:13px;padding:10px 14px;">
-                    <i class="fas fa-robot" style="color:#b79ae8;"></i> AI วิเคราะห์คำถาม
+                    <i class="fas fa-robot" style="color:var(--tr-violet);"></i> AI วิเคราะห์คำถาม
                 </div>
                 <i class="fas fa-arrow-right tp-muted"></i>
                 <div class="tp-pill tp-pill-soft" style="font-size:13px;padding:10px 14px;">
-                    <i class="fas fa-star" style="color:#5aa07e;"></i> ส่งคำทำนายกลับ
+                    <i class="fas fa-star" style="color:var(--tr-success);"></i> ส่งคำทำนายกลับ
                 </div>
                 <i class="fas fa-arrow-right tp-muted"></i>
                 <div class="tp-pill tp-pill-soft" style="font-size:13px;padding:10px 14px;">
-                    <i class="fas fa-coins" style="color:#e0a52e;"></i> ชำระเงิน (เชิงลึก)
+                    <i class="fas fa-coins" style="color:var(--tr-warning);"></i> ชำระเงิน (เชิงลึก)
                 </div>
             </div>
         </div>
@@ -306,13 +306,13 @@
                                 </td>
                                 <td style="padding:12px;">
                                     @if($reading->reading_type === 'deep')
-                                        <span class="tp-pill tp-pill-soft" style="color:#b79ae8;font-size:12px;"><i class="fas fa-gem"></i> เชิงลึก</span>
+                                        <span class="tp-pill tp-pill-soft" style="color:var(--tr-violet);font-size:12px;"><i class="fas fa-gem"></i> เชิงลึก</span>
                                     @else
-                                        <span class="tp-pill tp-pill-soft" style="color:#5689b8;font-size:12px;"><i class="fas fa-star"></i> พื้นฐาน</span>
+                                        <span class="tp-pill tp-pill-soft" style="color:var(--tr-info);font-size:12px;"><i class="fas fa-star"></i> พื้นฐาน</span>
                                     @endif
                                 </td>
                                 <td style="padding:12px;">
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.16);color:#5aa07e;font-size:12px;">
+                                    <span class="tp-pill" style="background:rgba(90,160,126,.16);color:var(--tr-success);font-size:12px;">
                                         <i class="fas fa-circle-check"></i> ส่งแล้ว
                                     </span>
                                 </td>
@@ -348,7 +348,7 @@
                     <div class="tp-inset-sm" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;">
                         <span style="font-size:13px;color:var(--ink);">ตอบกลับ Comment อัตโนมัติ</span>
                         @if($settings->comment_engagement_enabled)
-                            <span class="tp-pill" style="background:rgba(90,160,126,.16);color:#5aa07e;font-size:12px;">
+                            <span class="tp-pill" style="background:rgba(90,160,126,.16);color:var(--tr-success);font-size:12px;">
                                 <i class="fas fa-toggle-on"></i> เปิด
                             </span>
                         @else
@@ -359,13 +359,13 @@
                     </div>
                     <div class="tp-inset-sm" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;">
                         <span style="font-size:13px;color:var(--ink);">โหมดการตอบ</span>
-                        <span style="font-size:13px;color:#5689b8;font-weight:600;">
+                        <span style="font-size:13px;color:var(--tr-info);font-weight:600;">
                             {{ $settings->comment_engagement_mode ?? 'reply_and_dm' }}
                         </span>
                     </div>
                     <div class="tp-inset-sm" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;">
                         <span style="font-size:13px;color:var(--ink);">ทักแชทส่วนตัวอัตโนมัติ</span>
-                        <span class="tp-pill" style="background:rgba(90,160,126,.16);color:#5aa07e;font-size:12px;">
+                        <span class="tp-pill" style="background:rgba(90,160,126,.16);color:var(--tr-success);font-size:12px;">
                             <i class="fas fa-circle-check"></i> เปิดใช้งาน
                         </span>
                     </div>
@@ -382,15 +382,15 @@
                     <div style="display:flex;flex-direction:column;gap:10px;">
                         <div class="tp-inset-sm" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;">
                             <span style="font-size:13px;color:var(--ink);">Comment ที่รับมา</span>
-                            <span class="tp-num" style="font-weight:700;color:#5689b8;">{{ number_format($commentStats['total'] ?? 0) }}</span>
+                            <span class="tp-num" style="font-weight:700;color:var(--tr-info);">{{ number_format($commentStats['total'] ?? 0) }}</span>
                         </div>
                         <div class="tp-inset-sm" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;">
                             <span style="font-size:13px;color:var(--ink);">ตอบกลับแล้ว</span>
-                            <span class="tp-num" style="font-weight:700;color:#5aa07e;">{{ number_format($commentStats['replied'] ?? 0) }}</span>
+                            <span class="tp-num" style="font-weight:700;color:var(--tr-success);">{{ number_format($commentStats['replied'] ?? 0) }}</span>
                         </div>
                         <div class="tp-inset-sm" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;">
                             <span style="font-size:13px;color:var(--ink);">ทักแชทส่วนตัวแล้ว</span>
-                            <span class="tp-num" style="font-weight:700;color:#b79ae8;">{{ number_format($commentStats['dm_sent'] ?? 0) }}</span>
+                            <span class="tp-num" style="font-weight:700;color:var(--tr-violet);">{{ number_format($commentStats['dm_sent'] ?? 0) }}</span>
                         </div>
                     </div>
                 @else
@@ -427,24 +427,24 @@
         {{-- Comment Flow --}}
         <div class="tp-inset" style="border-radius:14px;padding:16px;margin-top:14px;">
             <div class="tp-section-h" style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
-                <i class="fas fa-project-diagram" style="color:#d6824a;"></i>
+                <i class="fas fa-project-diagram" style="color:var(--tr-warning);"></i>
                 <span>Flow: Comment → Auto DM</span>
             </div>
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
                 <div class="tp-card tp-raise" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--ink);">
-                    <i class="fas fa-comment" style="color:#d6824a;"></i> ผู้ใช้ Comment
+                    <i class="fas fa-comment" style="color:var(--tr-warning);"></i> ผู้ใช้ Comment
                 </div>
                 <i class="fas fa-arrow-right tp-muted"></i>
                 <div class="tp-card tp-raise" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--ink);">
-                    <i class="fas fa-robot" style="color:#5689b8;"></i> Webhook รับ Event
+                    <i class="fas fa-robot" style="color:var(--tr-info);"></i> Webhook รับ Event
                 </div>
                 <i class="fas fa-arrow-right tp-muted"></i>
                 <div class="tp-card tp-raise" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--ink);">
-                    <i class="fas fa-reply" style="color:#5aa07e;"></i> ตอบ Comment
+                    <i class="fas fa-reply" style="color:var(--tr-success);"></i> ตอบ Comment
                 </div>
                 <i class="fas fa-arrow-right tp-muted"></i>
                 <div class="tp-card tp-raise" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--ink);">
-                    <i class="fas fa-paper-plane" style="color:#b79ae8;"></i> ทักแชท DM ทันที
+                    <i class="fas fa-paper-plane" style="color:var(--tr-violet);"></i> ทักแชท DM ทันที
                 </div>
             </div>
         </div>
@@ -479,9 +479,9 @@
                     <div class="tp-inset-sm" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;">
                         <span class="tp-muted" style="font-size:13px;">สถานะ</span>
                         @if($settings->facebook_page_token)
-                            <span class="tp-pill" style="background:rgba(90,160,126,.16);color:#5aa07e;font-size:12px;"><i class="fas fa-circle-check"></i> เชื่อมต่อแล้ว</span>
+                            <span class="tp-pill" style="background:rgba(90,160,126,.16);color:var(--tr-success);font-size:12px;"><i class="fas fa-circle-check"></i> เชื่อมต่อแล้ว</span>
                         @else
-                            <span class="tp-pill" style="background:rgba(224,165,46,.16);color:#e0a52e;font-size:12px;"><i class="fas fa-triangle-exclamation"></i> รอตั้งค่า</span>
+                            <span class="tp-pill" style="background:rgba(224,165,46,.16);color:var(--tr-warning);font-size:12px;"><i class="fas fa-triangle-exclamation"></i> รอตั้งค่า</span>
                         @endif
                     </div>
                 </div>
@@ -496,7 +496,7 @@
                 <div style="display:flex;flex-direction:column;gap:8px;">
                     <div class="tp-inset-sm" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;">
                         <span class="tp-muted" style="font-size:13px;">Webhook Signature</span>
-                        <span style="font-size:13px;color:#5aa07e;"><i class="fas fa-circle-check"></i> เปิดใช้งาน (SHA256)</span>
+                        <span style="font-size:13px;color:var(--tr-success);"><i class="fas fa-circle-check"></i> เปิดใช้งาน (SHA256)</span>
                     </div>
                     <div class="tp-inset-sm" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;">
                         <span class="tp-muted" style="font-size:13px;">Admin Handover</span>

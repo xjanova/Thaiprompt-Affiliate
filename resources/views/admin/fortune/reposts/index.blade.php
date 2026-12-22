@@ -73,7 +73,7 @@
                         @if($page->is_default)<span class="tp-pill tp-pill-gold" style="font-size:10.5px;">สาขาหลัก</span>@endif
                         @if($branchNo !== null)<span class="tp-pill tp-pill-soft" style="font-size:10.5px;">สาขา {{ $branchNo }}</span>@endif
                         @unless($page->is_active)<span class="tp-pill" style="font-size:10.5px;">ปิดใช้งาน</span>@endunless
-                        @if(empty($page->page_access_token))<span class="tp-pill" style="font-size:10.5px; color:#d9534f;">ไม่มี token</span>@endif
+                        @if(empty($page->page_access_token))<span class="tp-pill" style="font-size:10.5px; color:var(--tr-danger);">ไม่มี token</span>@endif
                     </div>
                     <div style="font-size:12px; color:var(--ink2); margin-top:4px;">
                         ต้นทาง: {{ $sourceName }} · เหลื่อม +{{ (int) $page->repost_offset_minutes }} นาที
@@ -214,7 +214,7 @@
                 {{-- 👁️ ผลดูตัวอย่าง --}}
                 <template x-if="preview">
                     <div class="tp-well" style="margin-top:14px; padding:14px; border-radius:14px; font-size:12.5px;">
-                        <div style="font-weight:700;" :style="preview.ok ? '' : 'color:#d9534f'" x-text="preview.message"></div>
+                        <div style="font-weight:700;" :style="preview.ok ? '' : 'color:var(--tr-danger)'" x-text="preview.message"></div>
                         <template x-if="preview.planned && preview.planned.length">
                             <div style="overflow-x:auto; margin-top:8px;">
                                 <table style="width:100%; border-collapse:collapse; min-width:520px;">
@@ -301,7 +301,7 @@
                                         ต้นฉบับ{{ $row->source_created_at ? ' '.$row->source_created_at->format('d/m H:i') : '' }} ↗
                                     </a>
                                     @if($row->error)
-                                        <div style="font-size:11.5px; color:#d9534f; margin-top:2px;">{{ $row->error }}</div>
+                                        <div style="font-size:11.5px; color:var(--tr-danger); margin-top:2px;">{{ $row->error }}</div>
                                     @endif
                                 </td>
                                 <td style="padding:8px; white-space:nowrap; color:{{ $statusTone[$row->status] ?? 'var(--ink)' }}; font-weight:600;">{{ $row->status_label }}</td>
@@ -315,7 +315,7 @@
                                               x-data>
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="tp-btn tp-btn-sm" style="color:#d9534f;">ยกเลิก</button>
+                                            <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tr-danger);">ยกเลิก</button>
                                         </form>
                                     @endif
                                 </td>
@@ -324,7 +324,7 @@
                     </tbody>
                 </table>
             </div>
-            <div style="margin-top:12px;">{{ $history->links() }}</div>
+            <div style="margin-top:12px;">{{ $history->links('components.royal.pagination') }}</div>
         @endif
     </div>
 </div>

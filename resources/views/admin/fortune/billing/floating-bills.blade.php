@@ -40,7 +40,7 @@
             <div class="tp-tile" style="display:flex;flex-direction:column;gap:10px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;">
                     <span class="tp-muted" style="font-size:13px;">บิลลอยทั้งหมด</span>
-                    <span class="tp-pill tp-pill-soft" style="color:#d6824a;">
+                    <span class="tp-pill tp-pill-soft" style="color:var(--tr-warning);">
                         <i class="fas fa-layer-group"></i>
                     </span>
                 </div>
@@ -56,7 +56,7 @@
             <div class="tp-tile" style="display:flex;flex-direction:column;gap:10px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;">
                     <span class="tp-muted" style="font-size:13px;">ยอดเงินรวม</span>
-                    <span class="tp-pill tp-pill-soft" style="color:#d9534f;">
+                    <span class="tp-pill tp-pill-soft" style="color:var(--tr-danger);">
                         <i class="fas fa-coins"></i>
                     </span>
                 </div>
@@ -72,7 +72,7 @@
             <div class="tp-tile" style="display:flex;flex-direction:column;gap:10px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;">
                     <span class="tp-muted" style="font-size:13px;">วันนี้</span>
-                    <span class="tp-pill tp-pill-soft" style="color:#e0a52e;">
+                    <span class="tp-pill tp-pill-soft" style="color:var(--tr-warning);">
                         <i class="fas fa-calendar-day"></i>
                     </span>
                 </div>
@@ -103,7 +103,7 @@
     {{-- ───── Info: บิลลอยคืออะไร ───── --}}
     <div class="tp-card">
         <div class="tp-tile" style="display:flex;gap:14px;align-items:flex-start;">
-            <span class="tp-pill tp-pill-soft" style="color:#d6824a;flex:0 0 auto;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:18px;border-radius:12px;">
+            <span class="tp-pill tp-pill-soft" style="color:var(--tr-warning);flex:0 0 auto;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:18px;border-radius:12px;">
                 <i class="fas fa-circle-question"></i>
             </span>
             <div>
@@ -188,7 +188,7 @@
 
                                 {{-- จำนวนเงิน --}}
                                 <td style="padding:14px;">
-                                    <span class="tp-pill tp-num" style="color:#5aa07e;font-weight:700;font-size:14px;">
+                                    <span class="tp-pill tp-num" style="color:var(--tr-success);font-weight:700;font-size:14px;">
                                         ฿{{ number_format($bill->amount_paid, 2) }}
                                     </span>
                                 </td>
@@ -256,7 +256,7 @@
     @if($floatingBills->hasPages())
         <div class="tp-card">
             <div class="tp-tile">
-                {{ $floatingBills->appends(request()->query())->links() }}
+                {{ $floatingBills->appends(request()->query())->links('components.royal.pagination') }}
             </div>
         </div>
     @endif

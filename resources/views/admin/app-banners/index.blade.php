@@ -27,7 +27,7 @@
         --ab-on: var(--tp-on-accent, #fff);
     }
     .ab-tab { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 14px; border-radius:13px; font-size:12.5px; font-weight:700; text-decoration:none; color:var(--ink2); background:var(--surf); box-shadow:var(--raise); white-space:nowrap; }
-    .ab-tab.on { color:var(--ab-on); background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+    .ab-tab.on { color:var(--ab-on); background:var(--tr-gold); }
     .ab-tab .n { font-family:var(--tp-font-num); font-size:11px; padding:2px 7px; border-radius:10px; background:color-mix(in srgb, var(--ink2) 16%, transparent); }
     .ab-tab.on .n { background:rgba(255,255,255,.25); }
     .ab-thumb { position:relative; flex:0 0 260px; max-width:100%; aspect-ratio:2 / 1; overflow:hidden; background:var(--surf); }

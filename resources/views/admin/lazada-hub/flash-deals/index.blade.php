@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle ?? 'Flash Deals')
 
 @section('content')
@@ -40,12 +42,12 @@
         </div>
     </div>
 
-    @if(session('success'))<div class="tp-card" style="border-left:4px solid #5aa07e;font-size:.88rem;color:var(--ink);"><i class="fas fa-circle-check" style="color:#5aa07e;"></i> {{ session('success') }}</div>@endif
-    @if(session('error'))<div class="tp-card" style="border-left:4px solid #e0a52e;font-size:.88rem;color:var(--ink);"><i class="fas fa-triangle-exclamation" style="color:#e0a52e;"></i> {{ session('error') }}</div>@endif
-    @if($errors->any())<div class="tp-card" style="border-left:4px solid #d9534f;font-size:.88rem;color:var(--ink);"><i class="fas fa-circle-xmark" style="color:#d9534f;"></i> {{ $errors->first() }}</div>@endif
+    @if(session('success'))<div class="tp-card" style="border-left:4px solid var(--tr-success);font-size:.88rem;color:var(--ink);"><i class="fas fa-circle-check" style="color:var(--tr-success);"></i> {{ session('success') }}</div>@endif
+    @if(session('error'))<div class="tp-card" style="border-left:4px solid var(--tr-warning);font-size:.88rem;color:var(--ink);"><i class="fas fa-triangle-exclamation" style="color:var(--tr-warning);"></i> {{ session('error') }}</div>@endif
+    @if($errors->any())<div class="tp-card" style="border-left:4px solid var(--tr-danger);font-size:.88rem;color:var(--ink);"><i class="fas fa-circle-xmark" style="color:var(--tr-danger);"></i> {{ $errors->first() }}</div>@endif
 
     {{-- ── สถานะตอนนี้ ── --}}
-    <div class="tp-card" style="display:flex;align-items:center;gap:22px;flex-wrap:wrap;{{ $live->isEmpty() ? 'border-left:4px solid #e0a52e;' : 'border-left:4px solid #5aa07e;' }}">
+    <div class="tp-card" style="display:flex;align-items:center;gap:22px;flex-wrap:wrap;{{ $live->isEmpty() ? 'border-left:4px solid var(--tr-warning);' : 'border-left:4px solid var(--tr-success);' }}">
         <div>
             <div class="tp-muted" style="font-size:.72rem;font-weight:600;">ดีลที่โชว์อยู่หน้าแรกตอนนี้</div>
             <div class="tp-num" style="font-size:1.5rem;font-weight:800;color:var(--ink);">
@@ -75,11 +77,11 @@
         </div>
 
         @if(!empty($lastRun['note']))
-            <div style="color:#e0a52e;font-size:.8rem;flex:1;min-width:240px;">
+            <div style="color:var(--tr-warning);font-size:.8rem;flex:1;min-width:240px;">
                 <i class="fas fa-triangle-exclamation"></i> {{ $lastRun['note'] }}
             </div>
         @elseif($live->isEmpty())
-            <div style="color:#e0a52e;font-size:.8rem;flex:1;min-width:240px;">
+            <div style="color:var(--tr-warning);font-size:.8rem;flex:1;min-width:240px;">
                 <i class="fas fa-triangle-exclamation"></i> ยังไม่มีดีล — แถบ Flash Deals หน้าแรกจะไม่แสดงจนกว่าจะกวาดเจอของ
             </div>
         @endif
@@ -103,7 +105,7 @@
         <div class="tp-card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-left:4px solid {{ $enabled ? '#5aa07e' : 'var(--ink2)' }};">
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
                 <input type="hidden" name="enabled" value="0">
-                <input type="checkbox" name="enabled" value="1" @checked(old('enabled', $enabled)) style="width:20px;height:20px;accent-color:#5aa07e;cursor:pointer;">
+                <input type="checkbox" name="enabled" value="1" @checked(old('enabled', $enabled)) style="width:20px;height:20px;accent-color:var(--tr-success);cursor:pointer;">
                 <span style="font-weight:800;color:var(--ink);font-size:1rem;">กวาดดีลอัตโนมัติ</span>
             </label>
             <span class="tp-muted" style="font-size:.82rem;">
@@ -214,8 +216,8 @@
                 </div>
             </div>
 
-            <div class="tp-card" style="margin-top:14px;background:var(--surf);border-left:3px solid #e0a52e;font-size:.8rem;color:var(--ink2);line-height:1.7;">
-                <i class="fas fa-circle-info" style="color:#e0a52e;"></i>
+            <div class="tp-card" style="margin-top:14px;background:var(--surf);border-left:3px solid var(--tr-warning);font-size:.8rem;color:var(--ink2);line-height:1.7;">
+                <i class="fas fa-circle-info" style="color:var(--tr-warning);"></i>
                 <b>“ดีลสดได้กี่ชั่วโมง” ต้องมากกว่า “รอบตรวจราคาซ้ำ” เสมอ</b> — แนะนำอย่างน้อย 2 เท่า
                 เผื่อรอบกวาดพลาดไป 1 ครั้ง หน้าแรกจะได้ไม่ว่างเป็นช่วง ๆ
                 <br>
@@ -313,7 +315,7 @@
                                 <span class="tp-muted" style="text-decoration:line-through;font-size:.78rem;">฿{{ number_format($product->compare_at_price, 0) }}</span>
                             </td>
                             <td style="padding:10px 14px;text-align:center;">
-                                <span class="tp-pill" style="background:#d9534f;color:#fff;font-size:11px;">-{{ $product->deal_discount_percent }}%</span>
+                                <span class="tp-pill" style="background:var(--tr-danger-fill);color:#fff;font-size:11px;">-{{ $product->deal_discount_percent }}%</span>
                             </td>
                             <td style="padding:10px 14px;text-align:center;" class="tp-num">
                                 {{ $product->rating_average > 0 ? number_format((float) $product->rating_average, 1) : '—' }}

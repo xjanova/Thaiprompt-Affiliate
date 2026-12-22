@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'Payment Banner — QR + ลายธนาคาร')
 
 @section('content')
@@ -33,8 +35,8 @@
     {{-- 🔴 layout admin-v4 แปลง session flash → toast อัตโนมัติ แต่ไม่ครอบ $errors (validation)
          จึงคงการแสดง error ของฟอร์ม update ไว้เป็น card V4 เพื่อไม่ให้ฟังก์ชันหาย --}}
     @if ($errors->any())
-        <div class="tp-card" style="border-left:3px solid #d9534f;background:rgba(217,83,79,.06);">
-            <div style="display:flex;align-items:center;gap:8px;color:#d9534f;font-weight:600;font-size:14px;margin-bottom:6px;">
+        <div class="tp-card" style="border-left:3px solid var(--tr-danger);background:rgba(217,83,79,.06);">
+            <div style="display:flex;align-items:center;gap:8px;color:var(--tr-danger);font-weight:600;font-size:14px;margin-bottom:6px;">
                 <i class="fas fa-triangle-exclamation"></i> ตรวจสอบข้อมูลอีกครั้ง
             </div>
             @foreach ($errors->all() as $error)
@@ -169,7 +171,7 @@
                     <img src="{{ $defaultBannerUrl }}" alt="Default Banner"
                          style="width:100%;border-radius:14px;box-shadow:var(--raise);">
                 @else
-                    <div class="tp-card tp-inset-sm" style="text-align:center;padding:24px;color:#d9534f;font-size:13px;">
+                    <div class="tp-card tp-inset-sm" style="text-align:center;padding:24px;color:var(--tr-danger);font-size:13px;">
                         <i class="fas fa-triangle-exclamation"></i>
                         ยังไม่มี template — ลองกด "บันทึก" หรือ "ทดสอบ Generate"
                     </div>
@@ -227,11 +229,11 @@
 
                 {{-- Result --}}
                 <div x-show="previewUrl" x-cloak style="margin-top:16px;">
-                    <div style="font-weight:600;color:#5aa07e;font-size:12px;margin-bottom:8px;">
+                    <div style="font-weight:600;color:var(--tr-success);font-size:12px;margin-bottom:8px;">
                         <i class="fas fa-circle-check"></i> ผลลัพธ์ที่ลูกค้าจะได้รับ
                     </div>
                     <img :src="previewUrl" alt="Preview"
-                         style="width:100%;border-radius:14px;box-shadow:var(--raise);border:2px solid #5aa07e;">
+                         style="width:100%;border-radius:14px;box-shadow:var(--raise);border:2px solid var(--tr-success);">
                     <div style="margin-top:10px;font-size:12px;">
                         <a :href="previewUrl" target="_blank"
                            style="color:var(--accent2);text-decoration:none;font-weight:600;">
@@ -241,7 +243,7 @@
                 </div>
 
                 <div x-show="error" x-cloak class="tp-card tp-inset-sm"
-                     style="margin-top:16px;border-left:3px solid #d9534f;background:rgba(217,83,79,.06);color:#d9534f;font-size:13px;padding:12px 14px;">
+                     style="margin-top:16px;border-left:3px solid var(--tr-danger);background:rgba(217,83,79,.06);color:var(--tr-danger);font-size:13px;padding:12px 14px;">
                     <i class="fas fa-triangle-exclamation"></i> <span x-text="error"></span>
                 </div>
             </div>

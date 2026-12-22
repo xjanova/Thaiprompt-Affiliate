@@ -3,21 +3,21 @@
 @section('title', 'สร้างหนี้ใหม่')
 
 @section('content')
-<div class="min-h-screen bg-gradient-to-br from-gray-900 via-red-900 to-gray-900 py-8 px-4">
-    <div class="max-w-2xl mx-auto">
+<div class="">
+    <div class="">
         {{-- Header --}}
         <div class="mb-8">
             <a href="{{ route('admin.platform-revenue.debts.index') }}"
-               class="text-red-400 hover:text-red-300 mb-4 inline-block">
+               class="text-tr-gold hover:text-white/85 mb-4 inline-block">
                 <i class="fas fa-arrow-left mr-2"></i>กลับรายการหนี้
             </a>
-            <h1 class="text-4xl font-bold text-white flex items-center gap-3">
-                <i class="fas fa-plus-circle text-red-400"></i>
+            <h1 class="text-2xl font-bold text-white flex items-center gap-3">
+                <i class="fas fa-plus-circle text-tr-gold"></i>
                 สร้างหนี้ใหม่
             </h1>
         </div>
 
-        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-6 border border-white/20">
+        <div class="rounded-xl p-6 border border-white/20 bg-white/15">
             <form method="POST" action="{{ route('admin.platform-revenue.debts.store') }}">
                 @csrf
 
@@ -31,20 +31,20 @@
                                :value="selected ? selected.name : search"
                                @focus="if(selected) { search = ''; selected = null; }"
                                placeholder="ค้นหาผู้ใช้..."
-                               class="w-full px-4 py-3 bg-white/10 border border-white/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-red-400">
+                               class="w-full px-4 py-3 border border-tr-border rounded-xl text-tr-ink focus:outline-none focus:ring-2 focus:ring-tr-gold-line bg-white/15">
 
                         <div x-show="users.length > 0 && !selected"
-                             class="absolute z-10 w-full mt-2 bg-gray-800 rounded-xl border border-white/20 shadow-xl max-h-60 overflow-y-auto">
+                             class="absolute z-10 w-full mt-2 rounded-xl border border-white/20 max-h-60 overflow-y-auto bg-white/15">
                             <template x-for="user in users" :key="user.id">
                                 <div @click="selected = user; search = user.text; users = []"
-                                     class="p-3 hover:bg-white/10 cursor-pointer text-white border-b border-white/10 last:border-0">
+                                     class="p-3 hover:bg-white/20 cursor-pointer text-white border-b border-white/10 last:border-0">
                                     <span x-text="user.text"></span>
                                 </div>
                             </template>
                         </div>
                     </div>
                     @error('user_id')
-                    <p class="text-red-400 text-sm mt-1">{{ $message }}</p>
+                    <p class="text-tr-gold text-sm mt-1">{{ $message }}</p>
                     @enderror
                 </div>
 
@@ -52,26 +52,26 @@
                     <label class="text-white/60 text-sm block mb-2">จำนวนเงิน (บาท) *</label>
                     <input type="number" name="amount" step="0.01" min="0.01" required
                            value="{{ old('amount') }}"
-                           class="w-full px-4 py-3 bg-white/10 border border-white/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-red-400"
+                           class="w-full px-4 py-3 border border-tr-border rounded-xl text-tr-ink focus:outline-none focus:ring-2 focus:ring-tr-gold-line bg-white/15"
                            placeholder="0.00">
                     @error('amount')
-                    <p class="text-red-400 text-sm mt-1">{{ $message }}</p>
+                    <p class="text-tr-gold text-sm mt-1">{{ $message }}</p>
                     @enderror
                 </div>
 
                 <div class="mb-6">
                     <label class="text-white/60 text-sm block mb-2">เหตุผล *</label>
                     <textarea name="reason" rows="3" required
-                              class="w-full px-4 py-3 bg-white/10 border border-white/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-red-400"
+                              class="w-full px-4 py-3 border border-tr-border rounded-xl text-tr-ink focus:outline-none focus:ring-2 focus:ring-tr-gold-line bg-white/15"
                               placeholder="ระบุเหตุผลในการสร้างหนี้...">{{ old('reason') }}</textarea>
                     @error('reason')
-                    <p class="text-red-400 text-sm mt-1">{{ $message }}</p>
+                    <p class="text-tr-gold text-sm mt-1">{{ $message }}</p>
                     @enderror
                 </div>
 
                 <div class="mb-6">
                     <label class="text-white/60 text-sm block mb-2">ลำดับความสำคัญ</label>
-                    <select name="priority" class="w-full px-4 py-3 bg-white/10 border border-white/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-red-400">
+                    <select name="priority" class="w-full px-4 py-3 border border-tr-border rounded-xl text-tr-ink focus:outline-none focus:ring-2 focus:ring-tr-gold-line bg-white/15">
                         <option value="1">1 - สูงสุด</option>
                         <option value="2">2</option>
                         <option value="3">3</option>
@@ -83,10 +83,10 @@
 
                 <div class="flex gap-4">
                     <a href="{{ route('admin.platform-revenue.debts.index') }}"
-                       class="px-6 py-3 bg-white/10 rounded-xl text-white hover:bg-white/20 transition flex-1 text-center">
+                       class="px-6 py-3 rounded-xl text-white hover:bg-white/20 transition flex-1 text-center bg-white/15">
                         ยกเลิก
                     </a>
-                    <button type="submit" class="px-6 py-3 bg-red-500 rounded-xl text-white hover:bg-red-600 transition flex-1">
+                    <button type="submit" class="px-6 py-3 rounded-xl text-white hover:opacity-90 transition flex-1 bg-tr-danger-fill">
                         <i class="fas fa-plus mr-2"></i>สร้างหนี้
                     </button>
                 </div>

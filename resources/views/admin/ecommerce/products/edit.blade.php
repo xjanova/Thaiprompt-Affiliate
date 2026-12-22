@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'แก้ไขสินค้า - ' . $product->name)
 
 @php

@@ -100,7 +100,7 @@
                         <span class="tp-num">{{ $xpProgress }}% · {{ number_format($persona->observation_count ?? 0) }} ครั้ง</span>
                     </div>
                     <div class="tp-inset-sm" style="position:relative; height:12px; border-radius:999px; overflow:hidden;">
-                        <div class="tp-xp-fill" style="position:absolute; inset-block:0; left:0; width:{{ $xpProgress }}%; border-radius:999px; background:linear-gradient(90deg, var(--accent1), var(--accent2));"></div>
+                        <div class="tp-xp-fill" style="position:absolute; inset-block:0; left:0; width:{{ $xpProgress }}%; border-radius:999px; background:var(--tr-gold);"></div>
                     </div>
                 </div>
             </div>
@@ -206,7 +206,7 @@
                             <span class="tp-num tp-muted" style="font-size:11px;">{{ $bar['count'] }}/{{ $bar['cap'] }}</span>
                         </div>
                         <div class="tp-inset-sm" style="position:relative; height:12px; border-radius:999px; overflow:hidden;">
-                            <div class="tp-stat-fill" style="position:absolute; inset-block:0; left:0; width:{{ $bar['percent'] }}%; border-radius:999px; background:linear-gradient(90deg, var(--accent1), var(--accent2));"></div>
+                            <div class="tp-stat-fill" style="position:absolute; inset-block:0; left:0; width:{{ $bar['percent'] }}%; border-radius:999px; background:var(--tr-gold);"></div>
                         </div>
                     </div>
                 @endforeach
@@ -297,7 +297,7 @@
             @else
                 <div style="display:flex; flex-wrap:wrap; gap:8px;">
                     @foreach($persona->traits as $t)
-                        <span class="tp-pill" style="background:#d6824a22; color:#d6824a; border-color:#d6824a44;">{{ $t }}</span>
+                        <span class="tp-pill" style="background:#d6824a22; color:var(--tr-warning); border-color:#d6824a44;">{{ $t }}</span>
                     @endforeach
                 </div>
             @endif
@@ -317,7 +317,7 @@
                 <div style="display:flex; flex-direction:column; gap:10px;">
                     @foreach(array_reverse($persona->conversation_themes) as $i => $theme)
                         <div style="display:flex; align-items:flex-start; gap:11px;">
-                            <div class="tp-num" style="flex-shrink:0; width:24px; height:24px; border-radius:999px; background:linear-gradient(135deg, var(--accent1), var(--accent2)); color:var(--deep1); font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center;">
+                            <div class="tp-num" style="flex-shrink:0; width:24px; height:24px; border-radius:999px; background:var(--tr-gold); color:var(--deep1); font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center;">
                                 {{ $i + 1 }}
                             </div>
                             <div style="flex:1; font-size:13px; color:var(--ink2); padding-top:3px;">{{ $theme }}</div>
@@ -330,7 +330,7 @@
         {{-- ❤️ Likes --}}
         <div class="tp-card" style="padding:20px;">
             <div class="tp-section-h">
-                <i class="fas fa-heart" style="color:#5aa07e;"></i> ชอบ
+                <i class="fas fa-heart" style="color:var(--tr-success);"></i> ชอบ
                 <span class="tp-muted" style="font-size:11px; font-weight:500;">{{ count($persona->likes ?? []) }} รายการ</span>
             </div>
             @if(empty($persona->likes))
@@ -340,7 +340,7 @@
             @else
                 <div style="display:flex; flex-wrap:wrap; gap:8px;">
                     @foreach($persona->likes as $like)
-                        <span class="tp-pill" style="background:#5aa07e22; color:#5aa07e; border-color:#5aa07e44;">
+                        <span class="tp-pill" style="background:#5aa07e22; color:var(--tr-success); border-color:#5aa07e44;">
                             <i class="fas fa-plus" style="font-size:9px;"></i> {{ $like }}
                         </span>
                     @endforeach
@@ -351,7 +351,7 @@
         {{-- ❌ Dislikes --}}
         <div class="tp-card" style="padding:20px;">
             <div class="tp-section-h">
-                <i class="fas fa-heart-crack" style="color:#d9534f;"></i> ไม่ชอบ
+                <i class="fas fa-heart-crack" style="color:var(--tr-danger);"></i> ไม่ชอบ
                 <span class="tp-muted" style="font-size:11px; font-weight:500;">{{ count($persona->dislikes ?? []) }} รายการ</span>
             </div>
             @if(empty($persona->dislikes))
@@ -361,7 +361,7 @@
             @else
                 <div style="display:flex; flex-wrap:wrap; gap:8px;">
                     @foreach($persona->dislikes as $dl)
-                        <span class="tp-pill" style="background:#d9534f22; color:#d9534f; border-color:#d9534f44;">
+                        <span class="tp-pill" style="background:#d9534f22; color:var(--tr-danger); border-color:#d9534f44;">
                             <i class="fas fa-minus" style="font-size:9px;"></i> {{ $dl }}
                         </span>
                     @endforeach
@@ -452,7 +452,7 @@
                 <button type="button" class="tp-btn tp-btn-sm"
                         @click="navigator.clipboard.writeText(document.getElementById('mdContent').innerText); copyOk = true; $dispatch('notify', { type: 'success', message: 'คัดลอก Markdown แล้ว' }); setTimeout(() => copyOk = false, 1800);">
                     <span x-show="!copyOk"><i class="fas fa-copy"></i> คัดลอก</span>
-                    <span x-show="copyOk" x-cloak style="color:#5aa07e;"><i class="fas fa-check"></i> คัดลอกแล้ว</span>
+                    <span x-show="copyOk" x-cloak style="color:var(--tr-success);"><i class="fas fa-check"></i> คัดลอกแล้ว</span>
                 </button>
                 <a href="{{ route('admin.fortune.personas.export', $persona->id) }}" class="tp-btn tp-btn-primary tp-btn-sm">
                     <i class="fas fa-download"></i> .md

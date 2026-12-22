@@ -23,29 +23,29 @@
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <h1 class="text-3xl font-bold text-white drop-shadow-lg">
+            <h1 class="text-2xl font-bold text-tr-ink drop-shadow-lg">
                 <i class="fas fa-user-circle mr-2"></i>
                 โปรไฟล์ของฉัน
             </h1>
-            <p class="text-white/70 text-sm mt-1">จัดการข้อมูลส่วนตัวและความปลอดภัย</p>
+            <p class="text-tr-muted text-sm mt-1">จัดการข้อมูลส่วนตัวและความปลอดภัย</p>
         </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {{-- Left Sidebar - Profile Card --}}
         <div class="lg:col-span-1">
-            <div class="glass-fusion rounded-2xl overflow-hidden border border-white/30 shadow-2xl p-6">
+            <div class="overflow-hidden p-6 tr-card">
                 {{-- Avatar Section --}}
                 <div class="text-center mb-6">
                     <div class="relative inline-block group">
                         {{-- Avatar with Glow Effect --}}
                         <div class="relative w-32 h-32 mx-auto">
-                            <div class="absolute inset-0 bg-gradient-to-br from-purple-500 via-pink-500 to-orange-500 rounded-full blur-lg opacity-60 group-hover:opacity-80 transition"></div>
-                            <div class="relative w-full h-full bg-gradient-to-br from-purple-500 to-pink-500 rounded-full p-1 shadow-2xl">
+                            <div class="absolute inset-0 rounded-full blur-lg opacity-60 group-hover:opacity-80 transition bg-tr-navy"></div>
+                            <div class="relative w-full h-full rounded-full p-1 bg-tr-navy">
                                 <img
                                     :src="avatarPreview || '{{ auth()->user()->profile_picture_url }}'"
                                     alt="{{ auth()->user()->name ?? 'Admin' }}"
-                                    class="w-full h-full object-cover rounded-full ring-4 ring-white/30"
+                                    class="w-full h-full object-cover rounded-full ring-4 ring-tr-border"
                                     id="avatar-preview-img"
                                 >
                             </div>
@@ -53,7 +53,7 @@
 
                         {{-- Upload Button --}}
                         <label for="avatar-upload"
-                               class="mt-4 block w-full px-4 py-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-bold rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 cursor-pointer text-center">
+                               class="mt-4 block w-full px-4 py-3 font-bold rounded-xl transition-all duration-300 cursor-pointer text-center bg-tr-primary text-tr-on-primary">
                             <i class="fas fa-camera mr-2"></i>เปลี่ยนรูปโปรไฟล์
                         </label>
 
@@ -63,16 +63,16 @@
                                class="hidden"
                                @change="handleAvatarChange($event)">
 
-                        <p class="mt-2 text-xs text-white/60">
+                        <p class="mt-2 text-xs text-tr-muted">
                             JPG, PNG, GIF หรือ WebP<br>
                             ขนาดไม่เกิน 5MB<br>
-                            <span class="text-purple-300 font-semibold">จะแปลงเป็น WebP อัตโนมัติ</span>
+                            <span class="text-tr-gold-ink font-semibold">จะแปลงเป็น WebP อัตโนมัติ</span>
                         </p>
                     </div>
 
-                    <h3 class="text-xl font-bold text-white mt-4">{{ auth()->user()->name ?? 'Admin' }}</h3>
-                    <p class="text-white/70 text-sm">{{ auth()->user()->email }}</p>
-                    <div class="mt-3 inline-flex items-center gap-2 px-3 py-1 bg-gradient-to-r from-green-400 to-emerald-500 text-white text-xs font-bold rounded-full shadow-lg">
+                    <h3 class="text-xl font-bold text-tr-ink mt-4">{{ auth()->user()->name ?? 'Admin' }}</h3>
+                    <p class="text-tr-muted text-sm">{{ auth()->user()->email }}</p>
+                    <div class="mt-3 inline-flex items-center gap-2 px-3 py-1 text-white text-xs font-bold rounded-full bg-tr-navy">
                         <i class="fas fa-shield-alt"></i>
                         Admin
                     </div>
@@ -80,7 +80,7 @@
 
                 {{-- Quick Stats --}}
                 <div class="space-y-3">
-                    <div class="flex items-center justify-between text-white/90">
+                    <div class="flex items-center justify-between text-tr-muted">
                         <span class="text-sm">
                             <i class="fas fa-calendar mr-2"></i>
                             สมัครเมื่อ
@@ -89,7 +89,7 @@
                             {{ auth()->user()->created_at ? auth()->user()->created_at->format('d/m/Y') : 'N/A' }}
                         </span>
                     </div>
-                    <div class="flex items-center justify-between text-white/90">
+                    <div class="flex items-center justify-between text-tr-muted">
                         <span class="text-sm">
                             <i class="fas fa-sign-in-alt mr-2"></i>
                             เข้าสู่ระบบล่าสุด
@@ -105,9 +105,9 @@
         {{-- Main Content - Profile Forms --}}
         <div class="lg:col-span-2 space-y-6">
             {{-- Personal Information --}}
-            <div class="glass-fusion rounded-2xl overflow-hidden border border-white/30 shadow-2xl">
-                <div class="px-6 py-4 border-b border-white/20 bg-gradient-to-r from-blue-500/20 to-purple-600/20">
-                    <h3 class="text-xl font-bold text-white drop-shadow flex items-center gap-2">
+            <div class="overflow-hidden tr-card">
+                <div class="px-6 py-4 border-b border-tr-border bg-tr-info-soft">
+                    <h3 class="text-xl font-bold text-tr-ink drop-shadow flex items-center gap-2">
                         <i class="fas fa-id-card"></i>
                         ข้อมูลส่วนตัว
                     </h3>
@@ -116,7 +116,7 @@
                 <div class="p-6 space-y-4">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-white/90 font-medium mb-2">
+                            <label class="block text-tr-muted font-medium mb-2">
                                 <i class="fas fa-user mr-1"></i>
                                 ชื่อ
                             </label>
@@ -129,7 +129,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-white/90 font-medium mb-2">
+                            <label class="block text-tr-muted font-medium mb-2">
                                 <i class="fas fa-envelope mr-1"></i>
                                 อีเมล
                             </label>
@@ -142,7 +142,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-white/90 font-medium mb-2">
+                            <label class="block text-tr-muted font-medium mb-2">
                                 <i class="fas fa-phone mr-1"></i>
                                 เบอร์โทร
                             </label>
@@ -155,7 +155,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-white/90 font-medium mb-2">
+                            <label class="block text-tr-muted font-medium mb-2">
                                 <i class="fas fa-briefcase mr-1"></i>
                                 ตำแหน่ง
                             </label>
@@ -182,9 +182,9 @@
             </div>
 
             {{-- Change Password --}}
-            <div class="glass-fusion rounded-2xl overflow-hidden border border-white/30 shadow-2xl">
-                <div class="px-6 py-4 border-b border-white/20 bg-gradient-to-r from-red-500/20 to-pink-600/20">
-                    <h3 class="text-xl font-bold text-white drop-shadow flex items-center gap-2">
+            <div class="overflow-hidden tr-card">
+                <div class="px-6 py-4 border-b border-tr-border bg-tr-danger-soft">
+                    <h3 class="text-xl font-bold text-tr-ink drop-shadow flex items-center gap-2">
                         <i class="fas fa-lock"></i>
                         เปลี่ยนรหัสผ่าน
                     </h3>
@@ -192,7 +192,7 @@
 
                 <div class="p-6 space-y-4">
                     <div>
-                        <label class="block text-white/90 font-medium mb-2">
+                        <label class="block text-tr-muted font-medium mb-2">
                             <i class="fas fa-key mr-1"></i>
                             รหัสผ่านปัจจุบัน
                         </label>
@@ -206,7 +206,7 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-white/90 font-medium mb-2">
+                            <label class="block text-tr-muted font-medium mb-2">
                                 <i class="fas fa-lock mr-1"></i>
                                 รหัสผ่านใหม่
                             </label>
@@ -219,7 +219,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-white/90 font-medium mb-2">
+                            <label class="block text-tr-muted font-medium mb-2">
                                 <i class="fas fa-lock mr-1"></i>
                                 ยืนยันรหัสผ่านใหม่
                             </label>

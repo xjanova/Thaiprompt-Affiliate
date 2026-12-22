@@ -148,6 +148,6 @@
         </div>
     </div>
 
-    <div class="mt-4">{{ $clips->links() }}</div>
+    <div class="mt-4">{{ $clips->links('components.royal.pagination') }}</div>
 </div>
 @endsection

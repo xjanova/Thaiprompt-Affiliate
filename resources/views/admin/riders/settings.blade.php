@@ -198,7 +198,7 @@
                             {{-- แท่งส่วนแบ่ง ไรเดอร์ / แพลตฟอร์ม --}}
                             <div style="display:flex; height:12px; border-radius:12px; overflow:hidden; margin:12px 0 6px; box-shadow:var(--inset-sm);">
                                 <span :style="{ width: share() + '%', background: 'linear-gradient(90deg, var(--w-ok), color-mix(in srgb, var(--w-ok) 70%, var(--ink)))' }"></span>
-                                <span :style="{ width: (100 - share()) + '%', background: 'linear-gradient(90deg, var(--accent1), var(--accent2))' }"></span>
+                                <span :style="{ width: (100 - share()) + '%', background: 'var(--tr-gold)' }"></span>
                             </div>
                             <div style="display:grid; grid-template-columns:1fr auto; gap:6px 12px; font-size:13px;">
                                 <span><i class="fas fa-motorcycle" style="color:var(--w-ok);"></i> ไรเดอร์ได้ (<span x-text="share()"></span>%)</span><b class="tp-num" x-text="'฿' + money(quote(km).rider_earnings)"></b>

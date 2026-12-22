@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'สินค้าทั้งหมด')
 
 @php
@@ -194,7 +196,7 @@
     </div>
 
     @if($products->hasPages())
-        <div>{{ $products->links() }}</div>
+        <div>{{ $products->links('components.royal.pagination') }}</div>
     @endif
 
     {{-- ===== ฟอร์มเพิ่มสินค้า (โมดัล) ===== --}}
@@ -205,7 +207,7 @@
              x-data="{ busy: false, shipping: @js(old('shipping_method', 'store_default')), mainPreview: null, gallery: [],
                        pickMain(e) { const f = e.target.files[0]; this.mainPreview = f ? URL.createObjectURL(f) : null; },
                        pickGallery(e) { this.gallery = Array.from(e.target.files).slice(0, 10).map(f => URL.createObjectURL(f)); } }">
-            <div style="padding:16px 20px; display:flex; justify-content:space-between; align-items:center; background:linear-gradient(135deg,var(--accent1),var(--accent2)); color:var(--tp-on-accent,#fff);">
+            <div style="padding:16px 20px; display:flex; justify-content:space-between; align-items:center; background:var(--tr-gold); color:var(--tp-on-accent,#fff);">
                 <div>
                     <div style="font-weight:800; font-size:17px;">เพิ่มสินค้าใหม่</div>
                     <div style="font-size:12px; opacity:.9;">สินค้าที่แอดมินเพิ่มจากหน้านี้จะอยู่ในบัญชีของคุณ — สินค้าของแพลตฟอร์มควรเพิ่มที่ Official Shop</div>

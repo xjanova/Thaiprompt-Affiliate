@@ -131,11 +131,11 @@
                         {{-- สถานะ --}}
                         <td style="padding:12px 16px;border-bottom:1px solid var(--sd);">
                             @if($log->is_success)
-                                <span class="tp-pill" style="color:#5aa07e;background:color-mix(in srgb,#5aa07e 16%,transparent);">
+                                <span class="tp-pill" style="color:var(--tr-success);background:color-mix(in srgb,#5aa07e 16%,transparent);">
                                     <i class="fas fa-circle-check"></i> สำเร็จ
                                 </span>
                             @else
-                                <span class="tp-pill" style="color:#d46a6a;background:color-mix(in srgb,#d46a6a 16%,transparent);">
+                                <span class="tp-pill" style="color:var(--tr-danger);background:color-mix(in srgb,#d46a6a 16%,transparent);">
                                     <i class="fas fa-circle-xmark"></i> ล้มเหลว
                                 </span>
                             @endif
@@ -167,7 +167,7 @@
                                             key: @js($log->apiKey?->name ?? '— ลบแล้ว —'),
                                             error: @js($log->error_message),
                                         })"
-                                        style="text-align:left;font-size:.72rem;font-family:monospace;color:#d46a6a;
+                                        style="text-align:left;font-size:.72rem;font-family:monospace;color:var(--tr-danger);
                                                max-width:20rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
                                                cursor:pointer;background:none;border:none;padding:0;text-decoration:underline;text-underline-offset:2px;"
                                         title="คลิกเพื่อดูเต็ม">
@@ -194,7 +194,7 @@
 
         @if($logs->hasPages())
         <div style="padding:12px 16px;border-top:1px solid var(--sd);">
-            {{ $logs->withQueryString()->links() }}
+            {{ $logs->withQueryString()->links('components.royal.pagination') }}
         </div>
         @endif
     </div>
@@ -225,7 +225,7 @@
             </div>
             {{-- เนื้อหา error --}}
             <div style="flex:1;overflow-y:auto;padding:20px;">
-                <pre class="tp-inset" style="border-radius:12px;padding:16px;font-size:.85rem;color:#d46a6a;white-space:pre-wrap;word-break:break-word;font-family:monospace;margin:0;"
+                <pre class="tp-inset" style="border-radius:12px;padding:16px;font-size:.85rem;color:var(--tr-danger);white-space:pre-wrap;word-break:break-word;font-family:monospace;margin:0;"
                      x-text="logModal.error"></pre>
             </div>
             {{-- ปุ่ม footer --}}

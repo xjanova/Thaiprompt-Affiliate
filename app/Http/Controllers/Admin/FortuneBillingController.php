@@ -20,60 +20,6 @@ use Illuminate\Support\Facades\Log;
 class FortuneBillingController extends Controller
 {
     /**
-     * แสดง Dashboard บิลดูดวง + สถิติรายได้
-     *
-     * @return \Illuminate\View\View
-     */
-    public function index(Request $request)
-    {
-        // กรองตามช่วงวันที่
-        // 🗓️ (2026-07-05) ไม่มี default "เดือนนี้" แล้ว — ว่าง = แสดงทุกช่วงเวลา
-        //    เดิม default เดือนนี้บังคับ whereDate created_at ทุก query รวม filter สถานะ
-        //    ทำให้ status=paid/floating เห็นแค่บิลเดือนนี้ (บิลเก่าหาย + KPI ≠ ตาราง)
-        $dateFrom = $request->input('date_from');
-        $dateTo = $request->input('date_to');
-        $status = $request->input('status'); // all, paid, pending, floating, free
-
-        // Query พื้นฐาน — ใส่ช่วงวันที่เฉพาะเมื่อระบุ (กันวันที่สลับ/ว่าง)
-        $query = FortuneReading::query()
-            ->with(['user', 'smsNotification'])
-            ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
-            ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo));
-
-        // กรองตามสถานะ
-        if ($status === 'paid') {
-            $query->where('is_paid', true)->where('is_floating', false);
-        } elseif ($status === 'pending') {
-            // 🗓️ (2026-07-05) ใช้ลิสต์กว้าง — รวม awaiting_payment_method + Stripe pending
-            //    (Deep 39฿ + Celtic 99฿ + ทุกขั้นก่อนจ่ายเสร็จ)
-            $query->where('is_paid', false)->whereIn('conversation_status', FortuneReading::PENDING_DISPLAY_STATUSES);
-        } elseif ($status === 'floating') {
-            $query->where('is_floating', true);
-        } elseif ($status === 'free') {
-            // 🗓️ (2026-07-05) ฟรี = ไพ่ฟรี (free_card) + ดูดวงพื้นฐานที่ยังไม่จ่าย (basic)
-            $query->where('is_paid', false)->whereIn('reading_type', ['basic', 'free_card']);
-        }
-
-        $bills = $query->orderBy('created_at', 'desc')->paginate(20);
-
-        // สถิติรายได้
-        $stats = $this->calculateStats($dateFrom, $dateTo);
-
-        // รายได้รายวัน (7 วันล่าสุด)
-        $dailyRevenue = $this->getDailyRevenue(7);
-
-        return view('admin.fortune.billing.index', [
-            'bills' => $bills,
-            'stats' => $stats,
-            'dailyRevenue' => $dailyRevenue,
-            'dateFrom' => $dateFrom,
-            'dateTo' => $dateTo,
-            'status' => $status,
-            'pageTitle' => 'จัดการบิลดูดวง',
-        ]);
-    }
-
-    /**
      * แสดงหน้าจัดการบิลลอย (floating bills)
      *
      * @return \Illuminate\View\View

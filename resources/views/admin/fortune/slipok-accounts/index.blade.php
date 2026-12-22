@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'SlipOK Account Pool')
 
 @section('content')
@@ -30,8 +32,8 @@
     {{-- 🔴 layout admin-v4 แปลง session flash → toast ให้อัตโนมัติ แต่ไม่ครอบ $errors (validation)
          จึงคงการแสดง error ของฟอร์ม store/update ไว้เป็น card V4 เพื่อไม่ให้ฟังก์ชันหาย --}}
     @if($errors->any())
-        <div class="tp-card" style="border-left:3px solid #d9534f;background:rgba(217,83,79,.06);">
-            <div style="display:flex;align-items:center;gap:8px;color:#d9534f;font-weight:600;font-size:14px;margin-bottom:6px;">
+        <div class="tp-card" style="border-left:3px solid var(--tr-danger);background:rgba(217,83,79,.06);">
+            <div style="display:flex;align-items:center;gap:8px;color:var(--tr-danger);font-weight:600;font-size:14px;margin-bottom:6px;">
                 <i class="fas fa-triangle-exclamation"></i> ตรวจสอบข้อมูลอีกครั้ง
             </div>
             @foreach($errors->all() as $e)
@@ -56,7 +58,7 @@
             <div class="tp-muted" style="font-size:12px;">บัญชีทั้งหมด</div>
             <div class="tp-num" style="font-size:30px;line-height:1.1;margin-top:4px;">{{ number_format($totalAccounts) }}</div>
             <div class="tp-muted" style="font-size:11px;margin-top:2px;">
-                <i class="fas fa-circle" style="font-size:7px;color:#5aa07e;vertical-align:middle;"></i>
+                <i class="fas fa-circle" style="font-size:7px;color:var(--tr-success);vertical-align:middle;"></i>
                 เปิดใช้ {{ number_format($activeAccounts) }} บัญชี
             </div>
         </div>
@@ -72,7 +74,7 @@
             <div class="tp-num" style="font-size:30px;line-height:1.1;margin-top:4px;">{{ number_format($totalUsed) }}</div>
             {{-- 📊 progress bar = CSS ล้วน (ห้าม Chart.js) --}}
             <div class="tp-inset-sm" style="height:8px;border-radius:99px;margin-top:8px;overflow:hidden;">
-                <div style="height:100%;width:{{ $usedPct }}%;border-radius:99px;background:linear-gradient(90deg,var(--accent1),var(--accent2));"></div>
+                <div style="height:100%;width:{{ $usedPct }}%;border-radius:99px;background:var(--tr-gold);"></div>
             </div>
             <div class="tp-muted" style="font-size:11px;margin-top:4px;">ใช้ไป {{ $usedPct }}% ของโควต้ารวม</div>
         </div>
@@ -83,7 +85,7 @@
             </div>
             <div style="margin-top:8px;">
                 @if($settings->slipok_pool_enabled ?? false)
-                    <span class="tp-pill" style="background:rgba(90,160,126,.16);color:#5aa07e;">
+                    <span class="tp-pill" style="background:rgba(90,160,126,.16);color:var(--tr-success);">
                         <i class="fas fa-circle-check"></i> เปิดใช้ Pool
                     </span>
                 @else
@@ -154,11 +156,11 @@
                 <b>near-empty</b> · เหลือ &lt; เกณฑ์ → สลับถัดไป
             </span>
             <span class="tp-pill tp-pill-soft" style="font-size:12px;">
-                <i class="fas fa-life-ring" style="color:#5689b8;"></i>
+                <i class="fas fa-life-ring" style="color:var(--tr-info);"></i>
                 <b>failover</b> · ใช้จนหมด/พังค่อยสลับ
             </span>
             <span class="tp-pill tp-pill-soft" style="font-size:12px;">
-                <i class="fas fa-scale-balanced" style="color:#5aa07e;"></i>
+                <i class="fas fa-scale-balanced" style="color:var(--tr-success);"></i>
                 <b>balance</b> · เฉลี่ย เลือกตัวเหลือมากสุด
             </span>
         </div>
@@ -200,7 +202,7 @@
                             <td style="padding:12px;">
                                 <div style="font-weight:600;color:var(--ink);">{{ $a->label ?: '—' }}</div>
                                 @if($a->last_error)
-                                    <div style="font-size:11px;color:#d9534f;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ $a->last_error }}">
+                                    <div style="font-size:11px;color:var(--tr-danger);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ $a->last_error }}">
                                         <i class="fas fa-triangle-exclamation"></i> {{ $a->last_error }}
                                     </div>
                                 @endif
@@ -221,11 +223,11 @@
                                         <i class="fas fa-circle-stop"></i> ปิด
                                     </span>
                                 @elseif($isExhausted)
-                                    <span class="tp-pill" style="background:rgba(214,130,74,.16);color:#d6824a;">
+                                    <span class="tp-pill" style="background:rgba(214,130,74,.16);color:var(--tr-warning);">
                                         <i class="fas fa-hourglass-half"></i> พัก
                                     </span>
                                 @else
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.16);color:#5aa07e;">
+                                    <span class="tp-pill" style="background:rgba(90,160,126,.16);color:var(--tr-success);">
                                         <i class="fas fa-circle-check"></i> พร้อม
                                     </span>
                                 @endif
@@ -235,7 +237,7 @@
                                     {{-- เทสการเชื่อมต่อ (AJAX เดิม) --}}
                                     <button type="button" @click='testAccount({{ $a->id }})'
                                             class="tp-icon-btn" title="ทดสอบการเชื่อมต่อ"
-                                            style="color:#5689b8;">
+                                            style="color:var(--tr-info);">
                                         <span x-show="testing !== {{ $a->id }}"><i class="fas fa-plug-circle-bolt"></i></span>
                                         <span x-show="testing === {{ $a->id }}"><i class="fas fa-spinner fa-spin"></i></span>
                                     </button>
@@ -270,7 +272,7 @@
                                           onsubmit="return confirm('ลบบัญชีนี้?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-icon-btn" style="color:#d9534f;" title="ลบ">
+                                        <button type="submit" class="tp-icon-btn" style="color:var(--tr-danger);" title="ลบ">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </form>
@@ -323,7 +325,7 @@
                 {{-- Branch ID --}}
                 <div>
                     <label class="tp-muted" style="display:block;font-size:12px;margin-bottom:6px;">
-                        Branch ID <span style="color:#d9534f;">*</span>
+                        Branch ID <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input" style="padding:0;">
                         <input type="text" name="branch_id" x-model="form.branch_id" required
@@ -334,7 +336,7 @@
                 {{-- API Key --}}
                 <div>
                     <label class="tp-muted" style="display:block;font-size:12px;margin-bottom:6px;">
-                        API Key <span x-show="!form.id" style="color:#d9534f;">*</span>
+                        API Key <span x-show="!form.id" style="color:var(--tr-danger);">*</span>
                         <span x-show="form.id" style="color:var(--ink2);">(เว้นว่าง = ไม่เปลี่ยน)</span>
                     </label>
                     <div class="tp-well tp-input" style="padding:0;">

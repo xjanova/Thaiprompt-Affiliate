@@ -10,6 +10,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle ?? 'ทิป & สติ๊กเกอร์ของขวัญ')
 
 @php
@@ -245,7 +247,7 @@
                 </tbody>
             </table>
         </div>
-        <div style="margin-top:12px;">{{ $ledger->links() }}</div>
+        <div style="margin-top:12px;">{{ $ledger->links('components.royal.pagination') }}</div>
     </div>
 </div>
 @endsection

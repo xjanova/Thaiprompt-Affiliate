@@ -8,7 +8,7 @@
      ── ฟอร์มเพิ่ม key พร้อม cascading model/base-url ตาม provider
      ── คงฟังก์ชัน/field/route/AJAX/Alpine เดิม 100%
      ════════════════════════════════════════════════════════════ --}}
-<div x-data="createApiKey()" style="max-width:740px;margin:0 auto;display:flex;flex-direction:column;gap:18px;">
+<div x-data="createApiKey()" style="display:flex;flex-direction:column;gap:18px;">
 
     {{-- ── Header: eyebrow + h1 + ปุ่มกลับ ── --}}
     <div style="display:flex;align-items:center;gap:14px;">
@@ -31,7 +31,7 @@
             {{-- ชื่อ Key --}}
             <div>
                 <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">
-                    ชื่อ Key <span style="color:#d46a6a;">*</span>
+                    ชื่อ Key <span style="color:var(--tr-danger);">*</span>
                 </label>
                 <input type="text" x-model="form.name" required
                        placeholder="เช่น Grok Key #1, Production Key"
@@ -41,7 +41,7 @@
             {{-- Provider --}}
             <div>
                 <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">
-                    Provider <span style="color:#d46a6a;">*</span>
+                    Provider <span style="color:var(--tr-danger);">*</span>
                 </label>
                 <select x-model="form.provider" @change="onProviderChange()" required class="tp-input" style="width:100%;">
                     <option value="">-- เลือก Provider --</option>
@@ -89,7 +89,7 @@
             {{-- API Key --}}
             <div>
                 <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">
-                    API Key <span style="color:#d46a6a;">*</span>
+                    API Key <span style="color:var(--tr-danger);">*</span>
                 </label>
                 <div style="position:relative;">
                     <input :type="showApiKey ? 'text' : 'password'" x-model="form.api_key" required

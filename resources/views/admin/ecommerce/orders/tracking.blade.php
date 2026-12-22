@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'จัดการการจัดส่ง #' . $order->order_number)
 
 @php
@@ -169,7 +171,7 @@
                 @forelse($order->trackingHistory as $history)
                     <div style="display:flex; gap:12px;">
                         <div style="display:flex; flex-direction:column; align-items:center;">
-                            <span style="width:12px; height:12px; border-radius:50%; margin-top:4px; flex:none; background:{{ $loop->first ? 'linear-gradient(135deg,var(--accent1),var(--accent2))' : 'color-mix(in srgb, var(--ink2) 40%, transparent)' }};"></span>
+                            <span style="width:12px; height:12px; border-radius:50%; margin-top:4px; flex:none; background:{{ $loop->first ? 'var(--tr-gold)' : 'color-mix(in srgb, var(--ink2) 40%, transparent)' }};"></span>
                             @unless($loop->last)<span style="width:2px; flex:1; background:color-mix(in srgb, var(--ink2) 22%, transparent);"></span>@endunless
                         </div>
                         <div style="flex:1; padding-bottom:14px; min-width:0;">
@@ -196,7 +198,7 @@
             @forelse($order->messages as $message)
                 @php $mine = $message->sender_type === 'admin'; @endphp
                 <div style="display:flex; justify-content:{{ $mine ? 'flex-end' : 'flex-start' }};">
-                    <div style="max-width:78%; padding:10px 14px; border-radius:16px; {{ $mine ? 'background:linear-gradient(135deg,var(--accent1),var(--accent2)); color:var(--tp-on-accent,#fff);' : 'background:var(--card-bg); box-shadow:var(--raise); color:var(--ink);' }}">
+                    <div style="max-width:78%; padding:10px 14px; border-radius:16px; {{ $mine ? 'background:var(--tr-gold); color:var(--tp-on-accent,#fff);' : 'background:var(--card-bg); box-shadow:var(--raise); color:var(--ink);' }}">
                         @unless($mine)
                             <div style="font-size:11px; font-weight:700; color:var(--ink2); margin-bottom:3px;">{{ $message->sender_name }}</div>
                         @endunless

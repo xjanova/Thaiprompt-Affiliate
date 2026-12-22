@@ -3,18 +3,18 @@
 @section('title', 'จัดการสิ่งอำนวยความสะดวก')
 
 @section('content')
-<div class="container mx-auto px-4 py-6" x-data="facilitiesManager()">
+<div class="" x-data="facilitiesManager()">
     {{-- Header Section --}}
     <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
         <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <i class="fas fa-concierge-bell text-emerald-600 dark:text-emerald-400"></i>
+            <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-2">
+                <i class="fas fa-concierge-bell text-tr-success"></i>
                 จัดการสิ่งอำนวยความสะดวก
             </h1>
-            <p class="text-gray-600 dark:text-gray-400 mt-1">จัดการรายการสิ่งอำนวยความสะดวกของโรงแรม</p>
+            <p class="text-tr-muted mt-1">จัดการรายการสิ่งอำนวยความสะดวกของโรงแรม</p>
         </div>
         <button @click="showAddModal = true"
-                class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold rounded-lg shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all">
+                class="inline-flex items-center gap-2 px-6 py-3 text-white font-semibold rounded-lg transform transition-all bg-tr-success-fill">
             <i class="fas fa-plus"></i>
             <span>เพิ่มสิ่งอำนวยความสะดวก</span>
         </button>
@@ -22,49 +22,49 @@
 
     {{-- Statistics Cards --}}
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg p-6 text-white">
+        <div class="rounded-xl p-6 text-white bg-tr-navy">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-blue-100 text-sm">ทั้งหมด</p>
+                    <p class="text-white/85 text-sm">ทั้งหมด</p>
                     <p class="text-3xl font-bold mt-1">{{ $facilities->count() }}</p>
                 </div>
-                <div class="bg-white/20 rounded-full p-3">
+                <div class="rounded-full p-3 bg-white/15">
                     <i class="fas fa-list text-2xl"></i>
                 </div>
             </div>
         </div>
 
-        <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-xl shadow-lg p-6 text-white">
+        <div class="rounded-xl p-6 text-white bg-tr-navy">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-green-100 text-sm">เปิดใช้งาน</p>
+                    <p class="text-white/85 text-sm">เปิดใช้งาน</p>
                     <p class="text-3xl font-bold mt-1">{{ $facilities->where('is_active', true)->count() }}</p>
                 </div>
-                <div class="bg-white/20 rounded-full p-3">
+                <div class="rounded-full p-3 bg-white/15">
                     <i class="fas fa-check-circle text-2xl"></i>
                 </div>
             </div>
         </div>
 
-        <div class="bg-gradient-to-br from-amber-500 to-amber-600 rounded-xl shadow-lg p-6 text-white">
+        <div class="rounded-xl p-6 text-white bg-tr-navy">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-amber-100 text-sm">ปิดใช้งาน</p>
+                    <p class="text-white/85 text-sm">ปิดใช้งาน</p>
                     <p class="text-3xl font-bold mt-1">{{ $facilities->where('is_active', false)->count() }}</p>
                 </div>
-                <div class="bg-white/20 rounded-full p-3">
+                <div class="rounded-full p-3 bg-white/15">
                     <i class="fas fa-times-circle text-2xl"></i>
                 </div>
             </div>
         </div>
 
-        <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl shadow-lg p-6 text-white">
+        <div class="rounded-xl p-6 text-white bg-tr-navy">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-purple-100 text-sm">หมวดหมู่</p>
+                    <p class="text-white/85 text-sm">หมวดหมู่</p>
                     <p class="text-3xl font-bold mt-1">{{ $facilities->unique('category')->count() }}</p>
                 </div>
-                <div class="bg-white/20 rounded-full p-3">
+                <div class="rounded-full p-3 bg-white/15">
                     <i class="fas fa-tags text-2xl"></i>
                 </div>
             </div>
@@ -72,17 +72,17 @@
     </div>
 
     {{-- Main Table Card --}}
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
+    <div class="rounded-xl overflow-hidden bg-tr-surface">
         {{-- Table Header --}}
-        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+        <div class="p-6 border-b border-tr-border">
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">รายการสิ่งอำนวยความสะดวก</h3>
-                    <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">ลากเพื่อเรียงลำดับ</p>
+                    <h3 class="text-lg font-semibold text-tr-ink">รายการสิ่งอำนวยความสะดวก</h3>
+                    <p class="text-sm text-tr-muted mt-1">ลากเพื่อเรียงลำดับ</p>
                 </div>
                 <div class="flex gap-2">
                     <select x-model="filterCategory"
-                            class="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400 transition-all">
+                            class="px-4 py-2 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line transition-all bg-tr-surface">
                         <option value="">ทุกหมวดหมู่</option>
                         <option value="general">ทั่วไป</option>
                         <option value="recreation">สันทนาการ</option>
@@ -95,56 +95,56 @@
 
         {{-- Table --}}
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50 dark:bg-gray-900/50">
+            <table class="min-w-full divide-y divide-tr-line">
+                <thead class="bg-tr-sunken">
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider w-20">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider w-20">
                             ลำดับ
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider w-24">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider w-24">
                             ไอคอน
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             ชื่อ
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             หมวดหมู่
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
                             สถานะ
                         </th>
-                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider w-40">
+                        <th class="px-6 py-3 text-right text-xs font-medium text-tr-muted uppercase tracking-wider w-40">
                             จัดการ
                         </th>
                     </tr>
                 </thead>
-                <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700" id="sortable">
+                <tbody class="divide-y divide-tr-line bg-tr-surface" id="sortable">
                     @forelse($facilities as $facility)
                         <tr data-id="{{ $facility->id }}"
-                            class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group"
+                            class="hover:bg-tr-sunken transition-colors group"
                             x-show="filterCategory === '' || filterCategory === '{{ $facility->category }}'">
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="flex items-center gap-2">
-                                    <i class="fas fa-grip-vertical text-gray-400 dark:text-gray-500 cursor-move hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                                    <i class="fas fa-grip-vertical text-tr-muted cursor-move hover:text-tr-ink transition-colors"
                                        title="ลากเพื่อเรียงลำดับ"></i>
-                                    <span class="text-sm font-medium text-gray-900 dark:text-white">{{ $facility->sort_order }}</span>
+                                    <span class="text-sm font-medium text-tr-ink">{{ $facility->sort_order }}</span>
                                 </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="flex items-center justify-center w-12 h-12 rounded-lg bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-900/30 dark:to-teal-900/30">
-                                    <i class="fas fa-{{ $facility->icon }} text-2xl text-emerald-600 dark:text-emerald-400"></i>
+                                <div class="flex items-center justify-center w-12 h-12 rounded-lg bg-tr-success-soft">
+                                    <i class="fas fa-{{ $facility->icon }} text-2xl text-tr-success"></i>
                                 </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900 dark:text-white">{{ $facility->name }}</div>
+                                <div class="text-sm font-medium text-tr-ink">{{ $facility->name }}</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 @php
                                     $categoryColors = [
-                                        'general' => 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
-                                        'recreation' => 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
-                                        'service' => 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
-                                        'food' => 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
+                                        'general' => 'text-tr-info bg-tr-info-soft',
+                                        'recreation' => 'text-tr-gold-ink bg-tr-raised',
+                                        'service' => 'text-tr-success bg-tr-success-soft',
+                                        'food' => 'text-tr-warning bg-tr-warning-soft',
                                     ];
                                     $categoryLabels = [
                                         'general' => 'ทั่วไป',
@@ -153,7 +153,7 @@
                                         'food' => 'อาหาร',
                                     ];
                                 @endphp
-                                <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full {{ $categoryColors[$facility->category] ?? 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300' }}">
+                                <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full {{ $categoryColors[$facility->category] ?? 'text-tr-ink bg-tr-sunken' }}">
                                     {{ $categoryLabels[$facility->category] ?? $facility->category }}
                                 </span>
                             </td>
@@ -164,18 +164,18 @@
                                            class="sr-only peer"
                                            {{ $facility->is_active ? 'checked' : '' }}
                                            onchange="toggleStatus({{ $facility->id }}, this)">
-                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 dark:peer-focus:ring-emerald-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-emerald-600"></div>
+                                    <div class="w-11 h-6 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-tr-gold-line rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-tr-border after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-tr-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-tr-success-fill bg-tr-sunken"></div>
                                 </label>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                 <div class="flex items-center justify-end gap-2">
                                     <button @click="editFacility({{ $facility->id }}, '{{ $facility->name }}', '{{ $facility->icon }}', '{{ $facility->category }}')"
-                                            class="inline-flex items-center gap-1 px-3 py-2 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-colors"
+                                            class="inline-flex items-center gap-1 px-3 py-2 text-tr-info rounded-lg hover:bg-tr-info-soft transition-colors bg-tr-info-soft"
                                             title="แก้ไข">
                                         <i class="fas fa-edit"></i>
                                     </button>
                                     <button @click="deleteFacility({{ $facility->id }})"
-                                            class="inline-flex items-center gap-1 px-3 py-2 bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
+                                            class="inline-flex items-center gap-1 px-3 py-2 text-tr-danger rounded-lg hover:bg-tr-danger-soft transition-colors bg-tr-danger-soft"
                                             title="ลบ">
                                         <i class="fas fa-trash"></i>
                                     </button>
@@ -186,9 +186,9 @@
                         <tr>
                             <td colspan="6" class="px-6 py-12 text-center">
                                 <div class="flex flex-col items-center justify-center">
-                                    <i class="fas fa-inbox text-6xl text-gray-300 dark:text-gray-600 mb-4"></i>
-                                    <p class="text-gray-500 dark:text-gray-400 text-lg">ยังไม่มีข้อมูล</p>
-                                    <p class="text-gray-400 dark:text-gray-500 text-sm mt-1">เพิ่มสิ่งอำนวยความสะดวกใหม่เพื่อเริ่มต้น</p>
+                                    <i class="fas fa-inbox text-6xl text-tr-muted mb-4"></i>
+                                    <p class="text-tr-muted text-lg">ยังไม่มีข้อมูล</p>
+                                    <p class="text-tr-muted text-sm mt-1">เพิ่มสิ่งอำนวยความสะดวกใหม่เพื่อเริ่มต้น</p>
                                 </div>
                             </td>
                         </tr>
@@ -215,7 +215,7 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-gray-500 dark:bg-gray-900 bg-opacity-75 dark:bg-opacity-75 transition-opacity"
+                 class="fixed inset-0 bg-opacity-75 dark:bg-opacity-75 transition-opacity bg-tr-surface"
                  @click="showAddModal = false"></div>
 
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
@@ -228,13 +228,13 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
                  x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                 class="inline-block align-bottom bg-white dark:bg-gray-800 rounded-xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                 class="inline-block align-bottom rounded-xl text-left overflow-hidden transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full bg-tr-surface">
 
                 <form action="{{ route('admin.hotels.facilities.store') }}" method="POST">
                     @csrf
 
                     {{-- Modal Header --}}
-                    <div class="bg-gradient-to-r from-emerald-500 to-teal-600 px-6 py-4">
+                    <div class="px-6 py-4 bg-tr-navy">
                         <div class="flex items-center justify-between">
                             <h3 class="text-xl font-semibold text-white flex items-center gap-2">
                                 <i class="fas fa-plus-circle"></i>
@@ -242,7 +242,7 @@
                             </h3>
                             <button type="button"
                                     @click="showAddModal = false"
-                                    class="text-white hover:text-gray-200 transition-colors">
+                                    class="text-white hover:text-white/80 transition-colors">
                                 <i class="fas fa-times text-xl"></i>
                             </button>
                         </div>
@@ -251,39 +251,39 @@
                     {{-- Modal Body --}}
                     <div class="px-6 py-6 space-y-6">
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                <i class="fas fa-tag text-emerald-600 dark:text-emerald-400 mr-1"></i>
-                                ชื่อ <span class="text-red-500">*</span>
+                            <label class="block text-sm font-medium text-tr-ink mb-2">
+                                <i class="fas fa-tag text-tr-success mr-1"></i>
+                                ชื่อ <span class="text-tr-danger">*</span>
                             </label>
                             <input type="text"
                                    name="name"
                                    required
-                                   class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400 focus:border-transparent transition-all"
+                                   class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface"
                                    placeholder="เช่น Wi-Fi ฟรี, สระว่ายน้ำ">
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                <i class="fas fa-icons text-purple-600 dark:text-purple-400 mr-1"></i>
-                                ไอคอน (Font Awesome) <span class="text-red-500">*</span>
+                            <label class="block text-sm font-medium text-tr-ink mb-2">
+                                <i class="fas fa-icons text-tr-gold-ink mr-1"></i>
+                                ไอคอน (Font Awesome) <span class="text-tr-danger">*</span>
                             </label>
                             <input type="text"
                                    name="icon"
                                    required
-                                   class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400 focus:border-transparent transition-all"
+                                   class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface"
                                    placeholder="wifi, swimming-pool, parking">
-                            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                                ดูไอคอนเพิ่มเติมที่ <a href="https://fontawesome.com/icons" target="_blank" class="text-emerald-600 dark:text-emerald-400 hover:underline">FontAwesome</a>
+                            <p class="mt-2 text-sm text-tr-muted">
+                                ดูไอคอนเพิ่มเติมที่ <a href="https://fontawesome.com/icons" target="_blank" class="text-tr-success hover:underline">FontAwesome</a>
                             </p>
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                <i class="fas fa-folder text-blue-600 dark:text-blue-400 mr-1"></i>
+                            <label class="block text-sm font-medium text-tr-ink mb-2">
+                                <i class="fas fa-folder text-tr-info mr-1"></i>
                                 หมวดหมู่
                             </label>
                             <select name="category"
-                                    class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400 focus:border-transparent transition-all">
+                                    class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface">
                                 <option value="general">🏨 ทั่วไป</option>
                                 <option value="recreation">🎯 สันทนาการ</option>
                                 <option value="service">🛎️ บริการ</option>
@@ -293,14 +293,14 @@
                     </div>
 
                     {{-- Modal Footer --}}
-                    <div class="bg-gray-50 dark:bg-gray-900/50 px-6 py-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                    <div class="px-6 py-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-3 bg-tr-sunken">
                         <button type="button"
                                 @click="showAddModal = false"
-                                class="w-full sm:w-auto px-6 py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors font-medium">
+                                class="w-full sm:w-auto px-6 py-3 text-tr-ink rounded-lg hover:bg-tr-sunken transition-colors font-medium bg-tr-sunken">
                             ยกเลิก
                         </button>
                         <button type="submit"
-                                class="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-lg shadow-lg hover:shadow-xl transition-all font-semibold">
+                                class="w-full sm:w-auto px-6 py-3 text-white rounded-lg transition-all font-semibold bg-tr-success-fill">
                             <i class="fas fa-save mr-2"></i>บันทึก
                         </button>
                     </div>
@@ -326,7 +326,7 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-gray-500 dark:bg-gray-900 bg-opacity-75 dark:bg-opacity-75 transition-opacity"
+                 class="fixed inset-0 bg-opacity-75 dark:bg-opacity-75 transition-opacity bg-tr-surface"
                  @click="showEditModal = false"></div>
 
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
@@ -339,14 +339,14 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
                  x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                 class="inline-block align-bottom bg-white dark:bg-gray-800 rounded-xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                 class="inline-block align-bottom rounded-xl text-left overflow-hidden transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full bg-tr-surface">
 
                 <form :action="`{{ url('admin/hotels/facilities') }}/${editId}`" method="POST">
                     @csrf
                     @method('PUT')
 
                     {{-- Modal Header --}}
-                    <div class="bg-gradient-to-r from-blue-500 to-indigo-600 px-6 py-4">
+                    <div class="px-6 py-4 bg-tr-navy">
                         <div class="flex items-center justify-between">
                             <h3 class="text-xl font-semibold text-white flex items-center gap-2">
                                 <i class="fas fa-edit"></i>
@@ -354,7 +354,7 @@
                             </h3>
                             <button type="button"
                                     @click="showEditModal = false"
-                                    class="text-white hover:text-gray-200 transition-colors">
+                                    class="text-white hover:text-white/80 transition-colors">
                                 <i class="fas fa-times text-xl"></i>
                             </button>
                         </div>
@@ -363,37 +363,37 @@
                     {{-- Modal Body --}}
                     <div class="px-6 py-6 space-y-6">
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                <i class="fas fa-tag text-blue-600 dark:text-blue-400 mr-1"></i>
-                                ชื่อ <span class="text-red-500">*</span>
+                            <label class="block text-sm font-medium text-tr-ink mb-2">
+                                <i class="fas fa-tag text-tr-info mr-1"></i>
+                                ชื่อ <span class="text-tr-danger">*</span>
                             </label>
                             <input type="text"
                                    name="name"
                                    x-model="editName"
                                    required
-                                   class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition-all">
+                                   class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface">
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                <i class="fas fa-icons text-purple-600 dark:text-purple-400 mr-1"></i>
-                                ไอคอน (Font Awesome) <span class="text-red-500">*</span>
+                            <label class="block text-sm font-medium text-tr-ink mb-2">
+                                <i class="fas fa-icons text-tr-gold-ink mr-1"></i>
+                                ไอคอน (Font Awesome) <span class="text-tr-danger">*</span>
                             </label>
                             <input type="text"
                                    name="icon"
                                    x-model="editIcon"
                                    required
-                                   class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition-all">
+                                   class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface">
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                <i class="fas fa-folder text-green-600 dark:text-green-400 mr-1"></i>
+                            <label class="block text-sm font-medium text-tr-ink mb-2">
+                                <i class="fas fa-folder text-tr-success mr-1"></i>
                                 หมวดหมู่
                             </label>
                             <select name="category"
                                     x-model="editCategory"
-                                    class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition-all">
+                                    class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface">
                                 <option value="general">🏨 ทั่วไป</option>
                                 <option value="recreation">🎯 สันทนาการ</option>
                                 <option value="service">🛎️ บริการ</option>
@@ -403,14 +403,14 @@
                     </div>
 
                     {{-- Modal Footer --}}
-                    <div class="bg-gray-50 dark:bg-gray-900/50 px-6 py-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                    <div class="px-6 py-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-3 bg-tr-sunken">
                         <button type="button"
                                 @click="showEditModal = false"
-                                class="w-full sm:w-auto px-6 py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors font-medium">
+                                class="w-full sm:w-auto px-6 py-3 text-tr-ink rounded-lg hover:bg-tr-sunken transition-colors font-medium bg-tr-sunken">
                             ยกเลิก
                         </button>
                         <button type="submit"
-                                class="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-lg shadow-lg hover:shadow-xl transition-all font-semibold">
+                                class="w-full sm:w-auto px-6 py-3 rounded-lg transition-all font-semibold bg-tr-primary text-tr-on-primary">
                             <i class="fas fa-save mr-2"></i>บันทึกการแก้ไข
                         </button>
                     </div>

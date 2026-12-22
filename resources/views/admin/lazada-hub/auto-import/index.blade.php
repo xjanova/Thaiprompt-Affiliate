@@ -23,15 +23,15 @@
         <form method="POST" action="{{ route('admin.lazada-hub.auto-import.toggle') }}">
             @csrf
             <input type="hidden" name="enabled" value="{{ $enabled ? 0 : 1 }}">
-            <button class="tp-btn {{ $enabled ? '' : 'tp-btn-primary' }}" style="{{ $enabled ? 'background:#5aa07e;color:#fff;' : '' }}">
+            <button class="tp-btn {{ $enabled ? '' : 'tp-btn-primary' }}" style="{{ $enabled ? 'background:var(--tr-success-fill);color:#fff;' : '' }}">
                 <i class="fas {{ $enabled ? 'fa-toggle-on' : 'fa-toggle-off' }}"></i>
                 <span>{{ $enabled ? 'เปิดอยู่ (กดเพื่อปิด)' : 'ปิดอยู่ (กดเพื่อเปิด)' }}</span>
             </button>
         </form>
     </div>
 
-    @if(session('success'))<div class="tp-card" style="border-left:4px solid #5aa07e;font-size:.88rem;color:var(--ink);"><i class="fas fa-circle-check" style="color:#5aa07e;"></i> {{ session('success') }}</div>@endif
-    @if(session('error'))<div class="tp-card" style="border-left:4px solid #d9534f;font-size:.88rem;color:var(--ink);"><i class="fas fa-circle-exclamation" style="color:#d9534f;"></i> {{ session('error') }}</div>@endif
+    @if(session('success'))<div class="tp-card" style="border-left:4px solid var(--tr-success);font-size:.88rem;color:var(--ink);"><i class="fas fa-circle-check" style="color:var(--tr-success);"></i> {{ session('success') }}</div>@endif
+    @if(session('error'))<div class="tp-card" style="border-left:4px solid var(--tr-danger);font-size:.88rem;color:var(--ink);"><i class="fas fa-circle-exclamation" style="color:var(--tr-danger);"></i> {{ session('error') }}</div>@endif
 
     {{-- สถิติคิว --}}
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;">
@@ -90,7 +90,7 @@
                         <tr style="border-top:1px solid color-mix(in srgb,var(--ink2) 14%,transparent);">
                             <td style="padding:8px 12px;max-width:320px;">
                                 <a href="{{ $it->url }}" target="_blank" rel="noopener" class="tp-num" style="color:var(--accent2);text-decoration:none;font-size:.74rem;word-break:break-all;">{{ \Illuminate\Support\Str::limit($it->url, 70) }}</a>
-                                @if($it->error)<div style="color:#d9534f;font-size:.7rem;">{{ \Illuminate\Support\Str::limit($it->error, 80) }}</div>@endif
+                                @if($it->error)<div style="color:var(--tr-danger);font-size:.7rem;">{{ \Illuminate\Support\Str::limit($it->error, 80) }}</div>@endif
                                 @if($it->batch_label)<span class="tp-pill" style="background:var(--surf);color:var(--ink2);font-size:9px;">{{ $it->batch_label }}</span>@endif
                             </td>
                             <td class="tp-num" style="padding:8px 12px;color:var(--ink2);font-size:.74rem;">{{ $it->price_min ? number_format($it->price_min) : '–' }} - {{ $it->price_max ? number_format($it->price_max) : '∞' }}</td>
@@ -103,7 +103,7 @@
                                 @if($it->marketplace_product_id)
                                     <a href="{{ route('admin.lazada-hub.catalog.index') }}" class="tp-btn tp-btn-sm" title="ดูในแคตตาล็อก"><i class="fas fa-layer-group"></i></a>
                                 @endif
-                                <form method="POST" action="{{ route('admin.lazada-hub.auto-import.destroy', $it) }}" style="display:inline;" onsubmit="return confirm('ลบรายการนี้?');">@csrf @method('DELETE')<button class="tp-btn tp-btn-sm" style="color:#d9534f;"><i class="fas fa-trash"></i></button></form>
+                                <form method="POST" action="{{ route('admin.lazada-hub.auto-import.destroy', $it) }}" style="display:inline;" onsubmit="return confirm('ลบรายการนี้?');">@csrf @method('DELETE')<button class="tp-btn tp-btn-sm" style="color:var(--tr-danger);"><i class="fas fa-trash"></i></button></form>
                             </td>
                         </tr>
                     @endforeach
@@ -114,15 +114,15 @@
     </div>
 
     {{-- ── คำขอจากลูกค้า (Eve wishes) ── --}}
-    <div class="tp-card" style="border-left:4px solid #b79ae8;">
-        <div style="font-weight:700;color:var(--ink);margin-bottom:4px;"><i class="fas fa-lightbulb" style="color:#b79ae8;"></i> ของที่ลูกค้าอยากได้ (น้อง Eve เก็บมา)</div>
+    <div class="tp-card" style="border-left:4px solid var(--tr-violet);">
+        <div style="font-weight:700;color:var(--ink);margin-bottom:4px;"><i class="fas fa-lightbulb" style="color:var(--tr-violet);"></i> ของที่ลูกค้าอยากได้ (น้อง Eve เก็บมา)</div>
         <p class="tp-muted" style="font-size:.8rem;margin:0 0 12px;">ตอนลูกค้าถาม Eve แล้วค้นในร้านไม่เจอ ระบบเก็บคำขอไว้ตรงนี้ — เอาไปหาสินค้ามาเติมได้</p>
 
         @if($topWishes->isNotEmpty())
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
                 @foreach($topWishes as $w)
                     <span class="tp-pill" style="background:var(--surf);color:var(--ink);font-size:.78rem;padding:5px 11px;">
-                        {{ $w->query }} <b style="color:#b79ae8;">×{{ $w->cnt }}</b>
+                        {{ $w->query }} <b style="color:var(--tr-violet);">×{{ $w->cnt }}</b>
                     </span>
                 @endforeach
             </div>
@@ -146,7 +146,7 @@
                             <td style="padding:8px 12px;text-align:center;"><span class="tp-pill" style="background:{{ $ws[1] }};color:#fff;font-size:10px;">{{ $ws[0] }}</span></td>
                             <td style="padding:8px 12px;text-align:right;white-space:nowrap;">
                                 <form method="POST" action="{{ route('admin.lazada-hub.wishes.status', $w) }}" style="display:inline;">@csrf
-                                    <input type="hidden" name="status" value="fulfilled"><button class="tp-btn tp-btn-sm" title="หาให้แล้ว"><i class="fas fa-check" style="color:#5aa07e;"></i></button>
+                                    <input type="hidden" name="status" value="fulfilled"><button class="tp-btn tp-btn-sm" title="หาให้แล้ว"><i class="fas fa-check" style="color:var(--tr-success);"></i></button>
                                 </form>
                                 <form method="POST" action="{{ route('admin.lazada-hub.wishes.status', $w) }}" style="display:inline;">@csrf
                                     <input type="hidden" name="status" value="none"><button class="tp-btn tp-btn-sm" title="ไม่ทำ"><i class="fas fa-xmark" style="color:var(--ink2);"></i></button>

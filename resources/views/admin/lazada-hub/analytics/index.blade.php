@@ -32,9 +32,9 @@
 
     {{-- ── ไม่มีแพลตฟอร์ม lazada ในระบบ ── --}}
     @if(! $platform)
-        <div class="tp-card" style="border-left:4px solid #d9534f;">
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger);">
             <div style="font-weight:700;color:var(--ink);margin-bottom:4px;">
-                <i class="fas fa-triangle-exclamation" style="color:#d9534f;"></i> ยังไม่มีแพลตฟอร์ม "lazada" ในฐานข้อมูล
+                <i class="fas fa-triangle-exclamation" style="color:var(--tr-danger);"></i> ยังไม่มีแพลตฟอร์ม "lazada" ในฐานข้อมูล
             </div>
             <p class="tp-muted" style="margin:0;font-size:.85rem;line-height:1.7;">
                 ตัวเลขทั้งหมดด้านล่างจึงเป็นศูนย์ — ต้องมีแถวแพลตฟอร์ม slug = <b>lazada</b> ก่อน ระบบถึงจะผูกลิงก์/ออเดอร์เข้าด้วยกันได้
@@ -220,9 +220,9 @@
 
         {{-- 🚨 ตัวเลขที่ต้องเห็น: ลาซาด้าบอกเคลียร์แล้ว แต่ด่านอื่นยังไม่ผ่าน --}}
         @if($orderStates['settled_but_blocked'] > 0)
-            <div class="tp-inset" style="padding:11px 14px;border-radius:12px;border-left:3px solid #e0a52e;">
+            <div class="tp-inset" style="padding:11px 14px;border-radius:12px;border-left:3px solid var(--tr-warning);">
                 <span style="color:var(--ink);font-size:.85rem;">
-                    <i class="fas fa-circle-exclamation" style="color:#e0a52e;"></i>
+                    <i class="fas fa-circle-exclamation" style="color:var(--tr-warning);"></i>
                     ลาซาด้าบอกว่าเคลียร์เงินแล้ว แต่ยังไม่อนุมัติเพราะติดด่านอื่น:
                     <b class="tp-num">{{ number_format($orderStates['settled_but_blocked']) }}</b> ออเดอร์
                 </span>
@@ -263,7 +263,7 @@
          ══════════════════════════════════════════════════ --}}
     <div class="tp-card" style="display:flex;flex-direction:column;gap:12px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-            <div class="tp-section-h"><i class="fas fa-circle-question" style="color:#e0a52e;"></i> ทำไมยังไม่อนุมัติ</div>
+            <div class="tp-section-h"><i class="fas fa-circle-question" style="color:var(--tr-warning);"></i> ทำไมยังไม่อนุมัติ</div>
             <span class="tp-pill" style="background:var(--surf);color:var(--ink2);font-size:10.5px;">
                 ออเดอร์รออนุมัติ <b class="tp-num" style="color:var(--ink);">{{ number_format($gateBreakdown['pending_total']) }}</b>
             </span>
@@ -293,7 +293,7 @@
                     <div>
                         <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                             <span style="color:var(--ink);font-size:.86rem;">
-                                <i class="fas fa-xmark" style="color:#d9534f;"></i> {{ $reason['label'] }}
+                                <i class="fas fa-xmark" style="color:var(--tr-danger);"></i> {{ $reason['label'] }}
                             </span>
                             <span style="white-space:nowrap;">
                                 <b class="tp-num" style="color:var(--ink);">{{ number_format($reason['count']) }}</b>
@@ -301,14 +301,14 @@
                             </span>
                         </div>
                         <div class="tp-inset" style="height:8px;border-radius:6px;overflow:hidden;background:var(--surf);margin-top:4px;">
-                            <div style="height:100%;width:{{ min(100, $reason['pct']) }}%;background:#e0a52e;border-radius:6px;"></div>
+                            <div style="height:100%;width:{{ min(100, $reason['pct']) }}%;background:var(--tr-warning-fill);border-radius:6px;"></div>
                         </div>
                     </div>
                 @endforeach
             </div>
             <p class="tp-muted" style="margin:0;font-size:.74rem;line-height:1.7;">
                 * ออเดอร์หนึ่งใบตกได้หลายด่านพร้อมกัน ผลรวมจึงมากกว่าจำนวนออเดอร์ค้างได้
-                · เงินที่ยังไม่ยืนยันรวม <b class="tp-num" style="color:#e0a52e;">฿{{ number_format($orderStates['commission_unconfirmed'], 2) }}</b>
+                · เงินที่ยังไม่ยืนยันรวม <b class="tp-num" style="color:var(--tr-warning);">฿{{ number_format($orderStates['commission_unconfirmed'], 2) }}</b>
             </p>
         @endif
     </div>
@@ -322,7 +322,7 @@
         <div class="tp-card" style="padding:0;overflow:hidden;">
             <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div class="tp-section-h"><i class="fas fa-trophy" style="color:var(--accent2);"></i> สินค้าที่ทำเงินได้ดีที่สุด</div>
-                <span class="tp-pill" style="background:#5aa07e;color:#fff;font-size:9.5px;">ยืนยันแล้ว</span>
+                <span class="tp-pill" style="background:var(--tr-success-fill);color:#fff;font-size:9.5px;">ยืนยันแล้ว</span>
             </div>
             @if($topProducts->isEmpty())
                 <div style="text-align:center;padding:30px 16px;color:var(--ink2);">
@@ -350,7 +350,7 @@
                                     </td>
                                     <td class="tp-num" style="padding:9px 12px;text-align:right;color:var(--ink2);">{{ number_format((int) $row->orders_count) }}</td>
                                     <td class="tp-num" style="padding:9px 12px;text-align:right;color:var(--ink2);">฿{{ number_format((float) $row->sales_sum, 2) }}</td>
-                                    <td class="tp-num" style="padding:9px 12px;text-align:right;font-weight:700;color:#5aa07e;">฿{{ number_format((float) $row->commission_sum, 2) }}</td>
+                                    <td class="tp-num" style="padding:9px 12px;text-align:right;font-weight:700;color:var(--tr-success);">฿{{ number_format((float) $row->commission_sum, 2) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -363,7 +363,7 @@
         <div class="tp-card" style="padding:0;overflow:hidden;">
             <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div class="tp-section-h"><i class="fas fa-user-group" style="color:var(--accent1);"></i> สมาชิกที่แนะนำได้ดีที่สุด</div>
-                <span class="tp-pill" style="background:#5aa07e;color:#fff;font-size:9.5px;">ยืนยันแล้ว</span>
+                <span class="tp-pill" style="background:var(--tr-success-fill);color:#fff;font-size:9.5px;">ยืนยันแล้ว</span>
             </div>
             @if($topAffiliates->isEmpty())
                 <div style="text-align:center;padding:30px 16px;color:var(--ink2);">
@@ -392,7 +392,7 @@
                                     </td>
                                     <td class="tp-num" style="padding:9px 12px;text-align:right;color:var(--ink2);">{{ number_format((int) $row->orders_count) }}</td>
                                     <td class="tp-num" style="padding:9px 12px;text-align:right;color:var(--ink2);">฿{{ number_format((float) $row->sales_sum, 2) }}</td>
-                                    <td class="tp-num" style="padding:9px 12px;text-align:right;font-weight:700;color:#5aa07e;">฿{{ number_format((float) $row->commission_sum, 2) }}</td>
+                                    <td class="tp-num" style="padding:9px 12px;text-align:right;font-weight:700;color:var(--tr-success);">฿{{ number_format((float) $row->commission_sum, 2) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -405,9 +405,9 @@
     {{-- ── สรุปสถานะออเดอร์ + ทางลัด ── --}}
     <div class="tp-card" style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;">
         <span style="font-size:.84rem;color:var(--ink2);">ออเดอร์ในช่วงนี้ <b class="tp-num" style="color:var(--ink);">{{ number_format($orderStates['total']) }}</b></span>
-        <span style="font-size:.84rem;color:var(--ink2);">ยืนยันแล้ว <b class="tp-num" style="color:#5aa07e;">{{ number_format($orderStates['settled']) }}</b></span>
-        <span style="font-size:.84rem;color:var(--ink2);">รออนุมัติ <b class="tp-num" style="color:#e0a52e;">{{ number_format($orderStates['pending']) }}</b></span>
-        <span style="font-size:.84rem;color:var(--ink2);">ยกเลิก <b class="tp-num" style="color:#d9534f;">{{ number_format($orderStates['cancelled']) }}</b></span>
+        <span style="font-size:.84rem;color:var(--ink2);">ยืนยันแล้ว <b class="tp-num" style="color:var(--tr-success);">{{ number_format($orderStates['settled']) }}</b></span>
+        <span style="font-size:.84rem;color:var(--ink2);">รออนุมัติ <b class="tp-num" style="color:var(--tr-warning);">{{ number_format($orderStates['pending']) }}</b></span>
+        <span style="font-size:.84rem;color:var(--ink2);">ยกเลิก <b class="tp-num" style="color:var(--tr-danger);">{{ number_format($orderStates['cancelled']) }}</b></span>
         <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
             <a href="{{ route('admin.marketplace.orders.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-receipt"></i> <span>ออเดอร์ทั้งหมด</span></a>
             <a href="{{ route('admin.marketplace.commissions.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-coins"></i> <span>ค่าคอมมิชชั่น</span></a>

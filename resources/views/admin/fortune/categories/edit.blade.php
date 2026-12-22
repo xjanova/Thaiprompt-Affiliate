@@ -49,7 +49,7 @@
                 {{-- ชื่อหมวดหมู่ --}}
                 <div style="margin-bottom:16px;">
                     <label style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                        ชื่อหมวดหมู่ <span style="color:#d9534f;">*</span>
+                        ชื่อหมวดหมู่ <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input">
                         <input type="text" name="name" required
@@ -101,7 +101,7 @@
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:end;">
                     <div>
                         <label style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                            ลำดับการแสดง <span style="color:#d9534f;">*</span>
+                            ลำดับการแสดง <span style="color:var(--tr-danger);">*</span>
                         </label>
                         <div class="tp-well tp-input">
                             <input type="number" name="order" required min="0"
@@ -227,7 +227,7 @@
     @if(Route::has('admin.fortune.categories.destroy'))
     <div class="tp-card" style="padding:20px 24px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; box-shadow:var(--inset);">
         <div>
-            <div class="tp-num" style="font-size:14px; font-weight:700; color:#d9534f;">
+            <div class="tp-num" style="font-size:14px; font-weight:700; color:var(--tr-danger);">
                 <i class="fas fa-triangle-exclamation"></i> ลบหมวดหมู่นี้
             </div>
             <div class="tp-muted" style="font-size:12px; margin-top:4px;">
@@ -240,7 +240,7 @@
             @csrf
             @method('DELETE')
             <button type="submit" class="tp-btn tp-btn-sm"
-                    style="color:#d9534f; border-color:#d9534f;">
+                    style="color:var(--tr-danger); border-color:var(--tr-danger);">
                 <i class="fas fa-trash-can"></i> ลบหมวดหมู่
             </button>
         </form>
@@ -276,7 +276,7 @@
                 if (c) {
                     return c;
                 }
-                return 'linear-gradient(135deg, var(--accent1), var(--accent2))';
+                return 'var(--tr-gold)';
             },
 
             /**

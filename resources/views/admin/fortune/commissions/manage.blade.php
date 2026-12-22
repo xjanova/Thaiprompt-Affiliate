@@ -57,7 +57,7 @@
                 {{-- Level 1 Settings --}}
                 <div class="tp-tile" style="padding:16px;">
                     <h4 style="font-weight:700;font-size:14px;margin:0 0 12px;color:var(--ink);">
-                        <i class="fas fa-user" style="color:#5689b8;margin-right:6px;"></i>Level 1 — สายตรง
+                        <i class="fas fa-user" style="color:var(--tr-info);margin-right:6px;"></i>Level 1 — สายตรง
                     </h4>
                     <div style="display:flex;flex-direction:column;gap:12px;">
                         <div>
@@ -87,7 +87,7 @@
                 <div class="tp-tile" style="padding:16px;">
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
                         <h4 style="font-weight:700;font-size:14px;margin:0;color:var(--ink);">
-                            <i class="fas fa-users" style="color:#b79ae8;margin-right:6px;"></i>Level 2 — ชั้นหลาน
+                            <i class="fas fa-users" style="color:var(--tr-violet);margin-right:6px;"></i>Level 2 — ชั้นหลาน
                         </h4>
                         <label style="position:relative;display:inline-flex;align-items:center;cursor:pointer;">
                             <input type="checkbox" x-model="settingsForm.fortune_level2_enabled" style="position:absolute;opacity:0;width:0;height:0;">
@@ -170,7 +170,7 @@
         {{-- รอดำเนินการ --}}
         <div class="tp-card">
             <div style="display:flex;align-items:center;gap:12px;">
-                <span style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:var(--inset-sm);color:#e0a52e;font-size:18px;">
+                <span style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:var(--inset-sm);color:var(--tr-warning);font-size:18px;">
                     <i class="fas fa-hourglass-half"></i>
                 </span>
                 <div style="flex:1;">
@@ -178,13 +178,13 @@
                     <div class="tp-num" style="font-size:24px;font-weight:800;color:var(--ink);">{{ number_format($stats['pending_count']) }}</div>
                 </div>
             </div>
-            <div style="margin-top:10px;font-size:14px;font-weight:700;color:#e0a52e;">฿{{ number_format($stats['pending_amount'], 2) }}</div>
+            <div style="margin-top:10px;font-size:14px;font-weight:700;color:var(--tr-warning);">฿{{ number_format($stats['pending_amount'], 2) }}</div>
         </div>
 
         {{-- อนุมัติแล้ว (รอจ่าย) --}}
         <div class="tp-card">
             <div style="display:flex;align-items:center;gap:12px;">
-                <span style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:var(--inset-sm);color:#5aa07e;font-size:18px;">
+                <span style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:var(--inset-sm);color:var(--tr-success);font-size:18px;">
                     <i class="fas fa-check-circle"></i>
                 </span>
                 <div style="flex:1;">
@@ -192,13 +192,13 @@
                     <div class="tp-num" style="font-size:24px;font-weight:800;color:var(--ink);">{{ number_format($stats['approved_count']) }}</div>
                 </div>
             </div>
-            <div style="margin-top:10px;font-size:14px;font-weight:700;color:#5aa07e;">฿{{ number_format($stats['approved_amount'], 2) }}</div>
+            <div style="margin-top:10px;font-size:14px;font-weight:700;color:var(--tr-success);">฿{{ number_format($stats['approved_amount'], 2) }}</div>
         </div>
 
         {{-- จ่ายแล้ว --}}
         <div class="tp-card">
             <div style="display:flex;align-items:center;gap:12px;">
-                <span style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:var(--inset-sm);color:#5689b8;font-size:18px;">
+                <span style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:var(--inset-sm);color:var(--tr-info);font-size:18px;">
                     <i class="fas fa-money-bill-wave"></i>
                 </span>
                 <div style="flex:1;">
@@ -206,7 +206,7 @@
                     <div class="tp-num" style="font-size:24px;font-weight:800;color:var(--ink);">{{ number_format($stats['paid_count']) }}</div>
                 </div>
             </div>
-            <div style="margin-top:10px;font-size:14px;font-weight:700;color:#5689b8;">฿{{ number_format($stats['paid_amount'], 2) }}</div>
+            <div style="margin-top:10px;font-size:14px;font-weight:700;color:var(--tr-info);">฿{{ number_format($stats['paid_amount'], 2) }}</div>
         </div>
     </div>
 
@@ -272,10 +272,10 @@
             เลือก <span class="tp-num" x-text="selectedIds.length"></span> รายการ
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <button @click="bulkAction('approve')" :disabled="processing" class="tp-btn tp-btn-sm" style="color:#5aa07e;">
+            <button @click="bulkAction('approve')" :disabled="processing" class="tp-btn tp-btn-sm" style="color:var(--tr-success);">
                 <i class="fas fa-check"></i> อนุมัติที่เลือก
             </button>
-            <button @click="bulkAction('pay')" :disabled="processing" class="tp-btn tp-btn-sm" style="color:#5689b8;">
+            <button @click="bulkAction('pay')" :disabled="processing" class="tp-btn tp-btn-sm" style="color:var(--tr-info);">
                 <i class="fas fa-money-bill-wave"></i> จ่ายที่เลือก
             </button>
             <button @click="selectedIds = []" class="tp-btn tp-btn-sm">
@@ -332,9 +332,9 @@
                             {{-- ชั้น --}}
                             <td style="padding:14px 10px;white-space:nowrap;">
                                 @if($c->level === 1)
-                                    <span class="tp-pill" style="color:#5689b8;">L1</span>
+                                    <span class="tp-pill" style="color:var(--tr-info);">L1</span>
                                 @else
-                                    <span class="tp-pill" style="color:#b79ae8;">L2</span>
+                                    <span class="tp-pill" style="color:var(--tr-violet);">L2</span>
                                 @endif
                             </td>
 
@@ -347,16 +347,16 @@
                             <td style="padding:14px 10px;white-space:nowrap;">
                                 @switch($c->status)
                                     @case('pending')
-                                        <span class="tp-pill" style="color:#e0a52e;"><i class="fas fa-hourglass-half" style="margin-right:4px;"></i>รอ</span>
+                                        <span class="tp-pill" style="color:var(--tr-warning);"><i class="fas fa-hourglass-half" style="margin-right:4px;"></i>รอ</span>
                                         @break
                                     @case('approved')
-                                        <span class="tp-pill" style="color:#5aa07e;"><i class="fas fa-check" style="margin-right:4px;"></i>อนุมัติ</span>
+                                        <span class="tp-pill" style="color:var(--tr-success);"><i class="fas fa-check" style="margin-right:4px;"></i>อนุมัติ</span>
                                         @break
                                     @case('paid')
-                                        <span class="tp-pill" style="color:#5689b8;"><i class="fas fa-money-bill-wave" style="margin-right:4px;"></i>จ่ายแล้ว</span>
+                                        <span class="tp-pill" style="color:var(--tr-info);"><i class="fas fa-money-bill-wave" style="margin-right:4px;"></i>จ่ายแล้ว</span>
                                         @break
                                     @case('rejected')
-                                        <span class="tp-pill" style="color:#d9534f;"><i class="fas fa-times" style="margin-right:4px;"></i>ปฏิเสธ</span>
+                                        <span class="tp-pill" style="color:var(--tr-danger);"><i class="fas fa-times" style="margin-right:4px;"></i>ปฏิเสธ</span>
                                         @break
                                 @endswitch
                             </td>
@@ -371,20 +371,20 @@
                             <td style="padding:14px 10px;white-space:nowrap;text-align:right;border-radius:0 12px 12px 0;">
                                 <div style="display:flex;justify-content:flex-end;gap:6px;">
                                     @if($c->status === 'pending')
-                                        <button @click="approveOne({{ $c->id }})" class="tp-btn tp-btn-sm" style="color:#5aa07e;">
+                                        <button @click="approveOne({{ $c->id }})" class="tp-btn tp-btn-sm" style="color:var(--tr-success);">
                                             อนุมัติ
                                         </button>
-                                        <button @click="openRejectModal({{ $c->id }})" class="tp-btn tp-btn-sm" style="color:#d9534f;">
+                                        <button @click="openRejectModal({{ $c->id }})" class="tp-btn tp-btn-sm" style="color:var(--tr-danger);">
                                             ปฏิเสธ
                                         </button>
                                     @endif
                                     @if(in_array($c->status, ['pending', 'approved']))
-                                        <button @click="openAdjustModal({{ $c->id }}, {{ $c->amount }})" class="tp-btn tp-btn-sm" style="color:#e0a52e;">
+                                        <button @click="openAdjustModal({{ $c->id }}, {{ $c->amount }})" class="tp-btn tp-btn-sm" style="color:var(--tr-warning);">
                                             ปรับ
                                         </button>
                                     @endif
                                     @if($c->status === 'approved')
-                                        <button @click="payOne({{ $c->id }})" class="tp-btn tp-btn-sm" style="color:#5689b8;">
+                                        <button @click="payOne({{ $c->id }})" class="tp-btn tp-btn-sm" style="color:var(--tr-info);">
                                             จ่าย
                                         </button>
                                     @endif
@@ -407,7 +407,7 @@
     {{-- ===== PAGINATION ===== --}}
     @if($commissions->hasPages())
         <div>
-            {{ $commissions->appends(request()->query())->links() }}
+            {{ $commissions->appends(request()->query())->links('components.royal.pagination') }}
         </div>
     @endif
 
@@ -417,7 +417,7 @@
          @keydown.escape.window="showRejectModal = false">
         <div class="tp-card tp-raise" style="width:100%;max-width:440px;" @click.outside="showRejectModal = false">
             <h3 style="font-size:17px;font-weight:700;margin:0 0 16px;color:var(--ink);">
-                <i class="fas fa-times-circle" style="color:#d9534f;margin-right:6px;"></i>ปฏิเสธคอมมิชชั่น
+                <i class="fas fa-times-circle" style="color:var(--tr-danger);margin-right:6px;"></i>ปฏิเสธคอมมิชชั่น
             </h3>
             <div style="margin-bottom:16px;">
                 <label class="tp-muted" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">เหตุผล (ไม่บังคับ)</label>
@@ -442,7 +442,7 @@
          @keydown.escape.window="showAdjustModal = false">
         <div class="tp-card tp-raise" style="width:100%;max-width:440px;" @click.outside="showAdjustModal = false">
             <h3 style="font-size:17px;font-weight:700;margin:0 0 16px;color:var(--ink);">
-                <i class="fas fa-pen" style="color:#e0a52e;margin-right:6px;"></i>ปรับจำนวนเงิน
+                <i class="fas fa-pen" style="color:var(--tr-warning);margin-right:6px;"></i>ปรับจำนวนเงิน
             </h3>
             <div style="margin-bottom:14px;">
                 <label class="tp-muted" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">จำนวนเงินใหม่ (บาท)</label>

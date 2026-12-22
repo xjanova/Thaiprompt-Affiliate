@@ -157,7 +157,7 @@
     </div>
 
     @if ($listings->hasPages())
-        <div>{{ $listings->links() }}</div>
+        <div>{{ $listings->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

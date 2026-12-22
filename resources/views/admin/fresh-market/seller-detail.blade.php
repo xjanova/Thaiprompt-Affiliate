@@ -136,7 +136,7 @@
                                 <b class="tp-num">{{ number_format($orderStats[$statusKey]) }}</b>
                             </div>
                             <div class="tp-inset-sm" style="height:8px; border-radius:8px; overflow:hidden;">
-                                <div style="height:100%; width:{{ round($orderStats[$statusKey] / $totalOrders * 100, 1) }}%; background:linear-gradient(90deg, var(--accent1), var(--accent2));"></div>
+                                <div style="height:100%; width:{{ round($orderStats[$statusKey] / $totalOrders * 100, 1) }}%; background:var(--tr-gold);"></div>
                             </div>
                         </a>
                     @endforeach

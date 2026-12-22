@@ -112,7 +112,7 @@
                             {{-- สาธารณะ --}}
                             <td style="padding:14px 16px; white-space:nowrap;">
                                 @if($response->is_public)
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c;"><i class="fas fa-globe"></i> ใช่</span>
+                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);"><i class="fas fa-globe"></i> ใช่</span>
                                 @else
                                     <span class="tp-pill" style="background:rgba(214,130,74,.18); color:#a4622f;"><i class="fas fa-lock"></i> ไม่</span>
                                 @endif
@@ -120,7 +120,7 @@
                             {{-- สถานะ --}}
                             <td style="padding:14px 16px; white-space:nowrap;">
                                 @if($response->is_active ?? true)
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c;">● เปิดใช้งาน</span>
+                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">● เปิดใช้งาน</span>
                                 @else
                                     <span class="tp-pill" style="background:color-mix(in srgb, var(--ink2) 18%, transparent); color:var(--ink2);">● ปิดใช้งาน</span>
                                 @endif
@@ -138,7 +138,7 @@
                                           onsubmit="return confirm('ลบข้อความ &quot;{{ $response->title }}&quot; ใช่หรือไม่?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:#d9534f;">
+                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </form>
@@ -184,7 +184,7 @@
                     <div style="padding:20px; display:flex; flex-direction:column; gap:16px;">
                         <div>
                             <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                หัวข้อ <span style="color:#d9534f;">*</span>
+                                หัวข้อ <span style="color:var(--tr-danger);">*</span>
                             </label>
                             <div class="tp-well tp-input" style="padding:0;">
                                 <input type="text" name="title" x-model="form.title" required
@@ -194,7 +194,7 @@
 
                         <div>
                             <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                ชอร์ตโค้ด <span style="color:#d9534f;">*</span>
+                                ชอร์ตโค้ด <span style="color:var(--tr-danger);">*</span>
                             </label>
                             <div class="tp-well tp-input" style="padding:0;">
                                 <input type="text" name="shortcode" x-model="form.shortcode" required placeholder="/greeting"
@@ -205,7 +205,7 @@
 
                         <div>
                             <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                เนื้อหา <span style="color:#d9534f;">*</span>
+                                เนื้อหา <span style="color:var(--tr-danger);">*</span>
                             </label>
                             <div class="tp-well tp-input" style="padding:0;">
                                 <textarea name="content" x-model="form.content" rows="6" required
@@ -229,9 +229,9 @@
 
                         <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer;">
                             <input type="checkbox" name="is_public" value="1" x-model="form.is_public"
-                                   style="accent-color:#5aa07e; width:16px; height:16px; cursor:pointer;">
+                                   style="accent-color:var(--tr-success); width:16px; height:16px; cursor:pointer;">
                             <span style="font-size:13px; font-weight:600; color:var(--ink);">
-                                <i class="fas fa-globe" style="color:#5aa07e; margin-right:5px;"></i>สาธารณะ (เจ้าหน้าที่ทุกคนเห็น)
+                                <i class="fas fa-globe" style="color:var(--tr-success); margin-right:5px;"></i>สาธารณะ (เจ้าหน้าที่ทุกคนเห็น)
                             </span>
                         </label>
                     </div>

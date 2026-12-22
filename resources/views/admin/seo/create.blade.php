@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'เพิ่ม SEO Meta')
 
 @section('content')
@@ -8,7 +10,7 @@
      ── ฟอร์มแบบแบ่งส่วน + ตัวนับตัวอักษร + แนะนำความยาวที่เหมาะสม
      ════════════════════════════════════════════════════════════ --}}
 <div x-data="seoForm({ title: @js(old('meta_title', '')), desc: @js(old('meta_description', '')) })"
-     style="max-width:820px; margin:0 auto; display:flex; flex-direction:column; gap:18px;">
+     style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ── Header ── --}}
     <div style="display:flex; align-items:center; gap:14px;">
@@ -23,8 +25,8 @@
 
     {{-- แจ้ง error รวม --}}
     @if($errors->any())
-        <div class="tp-card" style="border-left:3px solid #d9534f;">
-            <div style="font-weight:700; color:#d9534f; font-size:13px; margin-bottom:6px;"><i class="fas fa-triangle-exclamation"></i> ตรวจสอบข้อมูลอีกครั้ง</div>
+        <div class="tp-card" style="border-left:3px solid var(--tr-danger);">
+            <div style="font-weight:700; color:var(--tr-danger); font-size:13px; margin-bottom:6px;"><i class="fas fa-triangle-exclamation"></i> ตรวจสอบข้อมูลอีกครั้ง</div>
             <ul class="tp-muted" style="font-size:12.5px; margin:0; padding-left:18px; line-height:1.7;">
                 @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
             </ul>
@@ -41,7 +43,7 @@
             </div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px;">
                 <div>
-                    <label class="tp-muted" style="display:block; font-weight:700; font-size:.82rem; margin-bottom:6px; color:var(--ink);">ประเภทหน้า <span style="color:#d46a6a;">*</span></label>
+                    <label class="tp-muted" style="display:block; font-weight:700; font-size:.82rem; margin-bottom:6px; color:var(--ink);">ประเภทหน้า <span style="color:var(--tr-danger);">*</span></label>
                     <select name="page_type" required class="tp-input" style="width:100%;">
                         <option value="">— เลือกประเภทหน้า —</option>
                         @foreach($pageTypes as $key => $label)
@@ -50,7 +52,7 @@
                     </select>
                 </div>
                 <div>
-                    <label class="tp-muted" style="display:block; font-weight:700; font-size:.82rem; margin-bottom:6px; color:var(--ink);">ภาษา <span style="color:#d46a6a;">*</span></label>
+                    <label class="tp-muted" style="display:block; font-weight:700; font-size:.82rem; margin-bottom:6px; color:var(--ink);">ภาษา <span style="color:var(--tr-danger);">*</span></label>
                     <select name="language" required class="tp-input" style="width:100%;">
                         @foreach($languages as $key => $label)
                             <option value="{{ $key }}" @selected(old('language') == $key)>{{ $label }}</option>
@@ -210,12 +212,12 @@
             get titleColor() {
                 const n = this.title.length;
                 if (n === 0) return 'color:var(--ink2);';
-                return (n >= 50 && n <= 60) ? 'color:#5aa07e;font-weight:700;' : (n > 60 ? 'color:#d9534f;font-weight:700;' : 'color:#c98a3c;');
+                return (n >= 50 && n <= 60) ? 'color:var(--tr-success);font-weight:700;' : (n > 60 ? 'color:var(--tr-danger);font-weight:700;' : 'color:var(--tr-warning);');
             },
             get descColor() {
                 const n = this.desc.length;
                 if (n === 0) return 'color:var(--ink2);';
-                return (n >= 150 && n <= 160) ? 'color:#5aa07e;font-weight:700;' : (n > 160 ? 'color:#d9534f;font-weight:700;' : 'color:#c98a3c;');
+                return (n >= 150 && n <= 160) ? 'color:var(--tr-success);font-weight:700;' : (n > 160 ? 'color:var(--tr-danger);font-weight:700;' : 'color:var(--tr-warning);');
             },
         };
     }

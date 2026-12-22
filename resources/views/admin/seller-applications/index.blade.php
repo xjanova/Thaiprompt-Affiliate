@@ -130,7 +130,7 @@
         @endforelse
 
         @if($applications->hasPages())
-            <div style="padding:14px 20px;">{{ $applications->links() }}</div>
+            <div style="padding:14px 20px;">{{ $applications->links('components.royal.pagination') }}</div>
         @endif
     </div>
 

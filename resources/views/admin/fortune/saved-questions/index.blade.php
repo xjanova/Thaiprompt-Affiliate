@@ -26,7 +26,7 @@
         </div>
         <div style="display:flex; align-items:center; gap:9px;">
             <span class="tp-pill tp-pill-soft" style="display:inline-flex; align-items:center; gap:6px;">
-                <i class="fas fa-clock" style="color:#e0a52e;"></i>
+                <i class="fas fa-clock" style="color:var(--tr-warning);"></i>
                 รอตอบ <strong class="tp-num">{{ number_format($stats['pending']) }}</strong>
             </span>
         </div>
@@ -124,26 +124,26 @@
                         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px;">
                             {{-- Platform --}}
                             @if($isFb)
-                                <span class="tp-pill" style="background:rgba(86,137,184,.16); color:#5689b8;">
+                                <span class="tp-pill" style="background:rgba(86,137,184,.16); color:var(--tr-info);">
                                     👥 Facebook
                                 </span>
                             @elseif($isTg)
-                                <span class="tp-pill" style="background:rgba(74,159,208,.16); color:#4a9fd0;">
+                                <span class="tp-pill" style="background:rgba(74,159,208,.16); color:var(--tr-info);">
                                     ✈️ Telegram
                                 </span>
                             @else
-                                <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e;">
+                                <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success);">
                                     💬 LINE
                                 </span>
                             @endif
 
                             {{-- Status --}}
                             @if($q->is_replied)
-                                <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e;">
+                                <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success);">
                                     <i class="fas fa-circle-check"></i> ตอบแล้ว
                                 </span>
                             @else
-                                <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#e0a52e;">
+                                <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning);">
                                     <i class="fas fa-hourglass-half"></i> รอตอบ
                                 </span>
                             @endif
@@ -174,8 +174,8 @@
 
                         {{-- AI ตอบ (ถ้ามี) --}}
                         @if($q->ai_response)
-                            <div class="tp-inset-sm" style="padding:12px 14px; margin-bottom:10px; border-radius:12px; border-left:3px solid #5689b8;">
-                                <div style="font-size:11px; font-weight:700; color:#5689b8; letter-spacing:.3px; margin-bottom:4px;">
+                            <div class="tp-inset-sm" style="padding:12px 14px; margin-bottom:10px; border-radius:12px; border-left:3px solid var(--tr-info);">
+                                <div style="font-size:11px; font-weight:700; color:var(--tr-info); letter-spacing:.3px; margin-bottom:4px;">
                                     <i class="fas fa-robot"></i> AI ตอบ
                                 </div>
                                 <p style="margin:0; color:var(--ink2); font-size:13px; white-space:pre-wrap; word-break:break-word;">{{ $q->ai_response }}</p>
@@ -184,20 +184,20 @@
 
                         {{-- แอดมินตอบ (ถ้าตอบแล้ว) · แถวที่ AI ตอบตามหลังไม่มี admin_reply — คำตอบอยู่ในกล่อง "AI ตอบ" ด้านบน --}}
                         @if($q->is_replied && $q->admin_reply)
-                            <div class="tp-inset-sm" style="padding:12px 14px; border-radius:12px; border-left:3px solid #5aa07e;">
+                            <div class="tp-inset-sm" style="padding:12px 14px; border-radius:12px; border-left:3px solid var(--tr-success);">
                                 <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:5px;">
-                                    <span style="font-size:11px; font-weight:700; color:#5aa07e; letter-spacing:.3px;">
+                                    <span style="font-size:11px; font-weight:700; color:var(--tr-success); letter-spacing:.3px;">
                                         <i class="fas fa-user-shield"></i> แอดมินตอบ
                                         @if($q->replied_at)
                                             <span class="tp-muted" style="font-weight:500;">· {{ $q->replied_at->diffForHumans() }}</span>
                                         @endif
                                     </span>
                                     @if($q->is_sent_to_user)
-                                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e;">
+                                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success);">
                                             <i class="fas fa-paper-plane"></i> ส่งถึงผู้ใช้แล้ว
                                         </span>
                                     @else
-                                        <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#e0a52e;">
+                                        <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning);">
                                             <i class="fas fa-triangle-exclamation"></i> ยังไม่ได้ส่ง
                                         </span>
                                     @endif
@@ -221,7 +221,7 @@
                             {{-- ส่งซ้ำ — POST resend (คง action/method/@csrf เดิม) --}}
                             <form method="POST" action="{{ route('admin.fortune.saved-questions.resend', $q) }}" style="margin:0;">
                                 @csrf
-                                <button type="submit" class="tp-btn tp-btn-sm" style="width:100%; justify-content:center; background:#5aa07e; color:#fff;">
+                                <button type="submit" class="tp-btn tp-btn-sm" style="width:100%; justify-content:center; background:var(--tr-success-fill); color:#fff;">
                                     <i class="fas fa-paper-plane"></i> ส่งซ้ำ ({{ $isFb ? 'FB' : ($isTg ? 'Telegram' : 'LINE') }})
                                 </button>
                             </form>
@@ -231,7 +231,7 @@
                         <form method="POST" action="{{ route('admin.fortune.saved-questions.destroy', $q) }}"
                               onsubmit="return confirm('ลบคำถามนี้?')" style="margin:0;">
                             @csrf @method('DELETE')
-                            <button type="submit" class="tp-btn tp-btn-sm" style="width:100%; justify-content:center; background:#d9534f; color:#fff;">
+                            <button type="submit" class="tp-btn tp-btn-sm" style="width:100%; justify-content:center; background:var(--tr-danger-fill); color:#fff;">
                                 <i class="fas fa-trash-can"></i> ลบ
                             </button>
                         </form>
@@ -250,7 +250,7 @@
     {{-- ───── Pagination ───── --}}
     @if($questions->hasPages())
         <div class="tp-card" style="display:flex; justify-content:center; padding:12px;">
-            {{ $questions->links() }}
+            {{ $questions->links('components.royal.pagination') }}
         </div>
     @endif
 
@@ -267,13 +267,13 @@
                     <i class="fas fa-pen" style="color:var(--accent1);"></i>
                 </div>
                 <h3 class="tp-num" style="font-size:18px; font-weight:800; margin:0;">ตอบคำถาม</h3>
-                <span x-show="replyPlatform === 'facebook'" x-cloak class="tp-pill" style="background:rgba(86,137,184,.16); color:#5689b8;">
+                <span x-show="replyPlatform === 'facebook'" x-cloak class="tp-pill" style="background:rgba(86,137,184,.16); color:var(--tr-info);">
                     👥 Facebook
                 </span>
-                <span x-show="replyPlatform === 'telegram'" x-cloak class="tp-pill" style="background:rgba(74,159,208,.16); color:#4a9fd0;">
+                <span x-show="replyPlatform === 'telegram'" x-cloak class="tp-pill" style="background:rgba(74,159,208,.16); color:var(--tr-info);">
                     ✈️ Telegram
                 </span>
-                <span x-show="replyPlatform === 'line' || !replyPlatform" class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e;">
+                <span x-show="replyPlatform === 'line' || !replyPlatform" class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success);">
                     💬 LINE
                 </span>
             </div>
@@ -287,9 +287,9 @@
             </div>
 
             {{-- แจ้งช่องทางส่งกลับ --}}
-            <div class="tp-inset-sm" style="padding:11px 14px; margin-bottom:14px; border-radius:12px; border-left:3px solid #e0a52e;">
+            <div class="tp-inset-sm" style="padding:11px 14px; margin-bottom:14px; border-radius:12px; border-left:3px solid var(--tr-warning);">
                 <span style="font-size:13px; color:var(--ink2);">
-                    <i class="fas fa-paper-plane" style="color:#e0a52e;"></i>
+                    <i class="fas fa-paper-plane" style="color:var(--tr-warning);"></i>
                     คำตอบจะถูกส่งกลับหาผู้ใช้ผ่าน
                     <strong x-text="replyPlatform === 'facebook' ? 'Facebook Messenger' : (replyPlatform === 'telegram' ? 'Telegram' : 'LINE')" style="color:var(--ink);"></strong>
                     อัตโนมัติ

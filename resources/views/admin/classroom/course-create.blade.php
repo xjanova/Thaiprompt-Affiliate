@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'สร้างหลักสูตรใหม่')
 
 @push('styles')
@@ -15,7 +17,7 @@
 @php
     $course = new \App\Models\ClassroomCourse(['level' => 'beginner', 'xp_reward' => 50, 'certificate_enabled' => true, 'is_featured' => false]);
 @endphp
-<div class="ac-scope" style="max-width:860px;">
+<div class="ac-scope" style="">
     <div class="ac-row ac-between">
         <div style="flex:1; min-width:240px;">
             <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · หลักสูตรทั่วไป</div>

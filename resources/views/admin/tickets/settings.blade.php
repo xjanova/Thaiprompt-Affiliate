@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'ตั้งค่าระบบ Ticket')
 
 @section('content')
@@ -53,22 +55,22 @@
 
     {{-- ===== Flash ===== --}}
     @if(session('success'))
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #5aa07e;">
+        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-success);">
             <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--ink);">
-                <i class="fas fa-circle-check" style="color:#5aa07e;"></i>{{ session('success') }}
+                <i class="fas fa-circle-check" style="color:var(--tr-success);"></i>{{ session('success') }}
             </div>
         </div>
     @endif
     @if(session('error'))
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
+        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
             <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--ink);">
-                <i class="fas fa-circle-exclamation" style="color:#d9534f;"></i>{{ session('error') }}
+                <i class="fas fa-circle-exclamation" style="color:var(--tr-danger);"></i>{{ session('error') }}
             </div>
         </div>
     @endif
     @if($errors->any())
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
-            <div style="font-size:13.5px; font-weight:700; color:#d9534f; margin-bottom:6px;">
+        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
+            <div style="font-size:13.5px; font-weight:700; color:var(--tr-danger); margin-bottom:6px;">
                 <i class="fas fa-circle-exclamation"></i> ตรวจสอบข้อมูลอีกครั้ง
             </div>
             <ul style="margin:0; padding-left:20px; font-size:12.5px; color:var(--ink2);">
@@ -108,7 +110,7 @@
                         {{-- hidden 0 นำหน้า: checkbox ที่ไม่ติ๊กจะไม่ถูกส่งมาเลย --}}
                         <input type="hidden" name="{{ $key }}" value="0">
                         <input type="checkbox" name="{{ $key }}" value="1" {{ old($key, $settings[$key]) ? 'checked' : '' }}
-                               style="accent-color:#e0a52e; width:16px; height:16px; cursor:pointer;">
+                               style="accent-color:var(--tr-warning); width:16px; height:16px; cursor:pointer;">
                         <span style="font-size:13px; font-weight:600; color:var(--ink);">
                             <i class="fas {{ $icon }}" style="color:var(--ink2); margin-right:6px;"></i>{{ $label }}
                         </span>
@@ -125,7 +127,7 @@
                     <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:13px 15px; cursor:pointer;">
                         <input type="hidden" name="{{ $key }}" value="0">
                         <input type="checkbox" name="{{ $key }}" value="1" {{ old($key, $settings[$key]) ? 'checked' : '' }}
-                               style="accent-color:#5aa07e; width:16px; height:16px; cursor:pointer;">
+                               style="accent-color:var(--tr-success); width:16px; height:16px; cursor:pointer;">
                         <span style="font-size:13px; font-weight:600; color:var(--ink);">
                             <i class="fas {{ $icon }}" style="color:var(--ink2); margin-right:6px;"></i>{{ $label }}
                         </span>
@@ -166,7 +168,7 @@
             <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:13px 15px; cursor:pointer;">
                 <input type="hidden" name="scan_uploads" value="0">
                 <input type="checkbox" name="scan_uploads" value="1" {{ old('scan_uploads', $settings['scan_uploads']) ? 'checked' : '' }}
-                       style="accent-color:#d9534f; width:16px; height:16px; cursor:pointer;">
+                       style="accent-color:var(--tr-danger); width:16px; height:16px; cursor:pointer;">
                 <span style="font-size:13px; font-weight:600; color:var(--ink);">
                     <i class="fas fa-shield-virus" style="color:var(--ink2); margin-right:6px;"></i>สแกนไวรัสไฟล์ที่อัปโหลด
                 </span>
@@ -181,7 +183,7 @@
                     <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:13px 15px; cursor:pointer;">
                         <input type="hidden" name="{{ $key }}" value="0">
                         <input type="checkbox" name="{{ $key }}" value="1" {{ old($key, $settings[$key]) ? 'checked' : '' }}
-                               style="accent-color:#d6824a; width:16px; height:16px; cursor:pointer;">
+                               style="accent-color:var(--tr-warning); width:16px; height:16px; cursor:pointer;">
                         <span style="font-size:13px; font-weight:600; color:var(--ink);">
                             <i class="fas {{ $icon }}" style="color:var(--ink2); margin-right:6px;"></i>{{ $label }}
                         </span>
@@ -223,7 +225,7 @@
                     <label class="tp-well" style="display:flex; align-items:center; gap:8px; padding:10px 14px; cursor:pointer;">
                         <input type="checkbox" name="working_days[]" value="{{ $num }}"
                                {{ in_array($num, (array) $selectedDays) ? 'checked' : '' }}
-                               style="accent-color:#5689b8; width:15px; height:15px; cursor:pointer;">
+                               style="accent-color:var(--tr-info); width:15px; height:15px; cursor:pointer;">
                         <span style="font-size:13px; font-weight:600; color:var(--ink);">{{ $dayLabel }}</span>
                     </label>
                 @endforeach

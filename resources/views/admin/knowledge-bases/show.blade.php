@@ -8,7 +8,7 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h4 class="mb-1">{{ $knowledgeBase->type_icon }} {{ $knowledgeBase->name }}</h4>
-            <p class="text-gray-600 dark:text-gray-400 mb-0">
+            <p class="text-tr-muted mb-0">
                 Bot: <strong>{{ $bot->name }}</strong> |
                 Status: <span class="badge bg-{{ $knowledgeBase->status_color }}">{{ $knowledgeBase->status_label }}</span>
             </p>
@@ -35,7 +35,7 @@
         <div class="col-lg-8">
             <!-- Details Card -->
             <div class="card shadow-sm mb-4">
-                <div class="card-header glass-fusion" border border-white/20 dark:border-white/10>
+                <div class="card-header tr-card" border border-white/20 dark:border-white/10>
                     <h5 class="mb-0">รายละเอียด</h5>
                 </div>
                 <div class="card-body">
@@ -105,7 +105,7 @@
             <!-- Test Search Card -->
             @if($knowledgeBase->status === 'completed')
             <div class="card shadow-sm mb-4">
-                <div class="card-header glass-fusion" border border-white/20 dark:border-white/10>
+                <div class="card-header tr-card" border border-white/20 dark:border-white/10>
                     <h5 class="mb-0">🔍 ทดสอบการค้นหา</h5>
                 </div>
                 <div class="card-body">
@@ -130,7 +130,7 @@
 
             <!-- Chunks List -->
             <div class="card shadow-sm">
-                <div class="card-header glass-fusion d-flex justify-content-between align-items-center" border border-white/20 dark:border-white/10>
+                <div class="card-header d-flex justify-content-between align-items-center tr-card" border border-white/20 dark:border-white/10>
                     <h5 class="mb-0">Chunks ({{ $knowledgeBase->total_chunks }})</h5>
                     <span class="badge bg-info">{{ $chunks->total() }} total</span>
                 </div>
@@ -155,7 +155,7 @@
                                         @endif
                                     </div>
                                 </div>
-                                <div class="text-gray-700 dark:text-gray-300">
+                                <div class="text-tr-ink">
                                     {{ Str::limit($chunk->content, 300) }}
                                 </div>
                                 @if(strlen($chunk->content) > 300)
@@ -173,7 +173,7 @@
 
                         <!-- Pagination -->
                         <div class="mt-3">
-                            {{ $chunks->links() }}
+                            {{ $chunks->links('components.royal.pagination') }}
                         </div>
                     @endif
                 </div>
@@ -182,9 +182,9 @@
 
         <!-- Right Column: Statistics -->
         <div class="col-lg-4">
-            <div class="card shadow-sm mb-4 bg-gradient-primary text-white">
+            <div class="card shadow-sm mb-4 bg-gradient-primary text-tr-ink">
                 <div class="card-body">
-                    <h6 class="text-white mb-3">สถิติ</h6>
+                    <h6 class="text-tr-ink mb-3">สถิติ</h6>
                     <div class="mb-3">
                         <div class="small opacity-75">Total Chunks</div>
                         <h3 class="mb-0">{{ number_format($knowledgeBase->total_chunks) }}</h3>

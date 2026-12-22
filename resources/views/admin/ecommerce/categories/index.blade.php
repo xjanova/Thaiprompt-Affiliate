@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'หมวดหมู่สินค้า')
 
 @php
@@ -129,7 +131,7 @@
     </div>
 
     @if($categories->hasPages())
-        <div>{{ $categories->links() }}</div>
+        <div>{{ $categories->links('components.royal.pagination') }}</div>
     @endif
 
     {{-- ===== โมดัลเพิ่ม/แก้ไข ===== --}}

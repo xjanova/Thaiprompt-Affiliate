@@ -32,7 +32,7 @@
     $noun = $lesson ? 'ข้อแบบฝึกหัด' : 'ข้อสอบ';
     $courseKind = $course->isRoleTraining() ? 'คอร์ส'.$course->roleLabel() : 'หลักสูตรทั่วไป';
 @endphp
-<div class="ac-scope" style="max-width:860px;">
+<div class="ac-scope" style="">
     <div class="ac-row ac-between">
         <div style="flex:1; min-width:240px;">
             <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · {{ $courseKind }} · {{ $lesson ? 'แบบฝึกหัด "'.$lesson->title.'"' : 'คลังข้อสอบท้ายคอร์ส' }}</div>

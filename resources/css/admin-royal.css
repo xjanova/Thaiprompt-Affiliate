@@ -2,9 +2,9 @@
  * ============================================================================
  * หลังบ้านแนว C "Thai Prompt Signature" — กรมท่า + ทอง บนพื้นงาช้าง
  * ============================================================================
- * ใช้คู่กับ layouts/admin-royal.blade.php (แดชบอร์ด + หมวดการเงิน/กระเป๋าเงิน)
+ * ใช้คู่กับ layouts/admin-royal.blade.php (โครงของหลังบ้านทุกหน้า)
  *
- * - ทุกอย่างอยู่ใต้ html.tr-theme → หน้า admin-v3 / admin-v4 เดิมไม่กระทบ
+ * - ทุกอย่างอยู่ใต้ html.tr-theme → หน้าสมาชิก/ผู้ขายไม่กระทบ
  * - โหมดมืด = html.tr-theme.dark (สวิตช์เดิมใน topbar, คีย์ tp_theme_v4)
  * - สี: ใช้ตัวแปร --tr-* หรือ utility ของ Tailwind เช่น bg-tr-surface text-tr-muted
  * - จัดวาง (grid/flex/ระยะห่าง/breakpoint) ใช้ Tailwind — ไฟล์นี้มีเฉพาะชิ้นส่วนที่ใช้ซ้ำ
@@ -111,7 +111,7 @@ html.tr-theme, html.tr-theme.dark {
  * ------------------------------------------------------------------------- */
 .tr-shell { display: flex; min-height: 100vh; }
 .tr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tr-content { flex: 1; width: 100%; max-width: 1760px; margin-inline: auto; padding: 24px 28px 96px; }
+.tr-content { flex: 1; width: 100%; min-width: 0; padding: 24px 28px 96px; }
 
 /* สีใน sidebar เป็นกรมท่าทั้งสองโหมด */
 .tr-side {
@@ -154,6 +154,7 @@ html.dark .tr-side { --bg: #0A1529; --tr-side-bg: #0A1529; }
 .tr-side .tp-grp-tile { width: 28px; height: 28px; font-size: 15px; }
 .tr-side .tp-grp-name { font-size: 14px; font-weight: 500; }
 .tr-side .tp-grp-en { display: none; }
+.tr-side .tp-grp-caret { font-size: 13px; }
 .tr-side .tp-grp[aria-expanded="true"] { background: #FFFFFF0F; }
 .tr-side button.tp-grp.is-active .tp-grp-name { color: #F0C96A; font-weight: 600; }
 .tr-side .tp-grp-link.is-active,
@@ -221,6 +222,8 @@ html.dark .tr-side { --bg: #0A1529; --tr-side-bg: #0A1529; }
 
 .tr-card { background: var(--tr-surface); border: 1px solid var(--tr-border); border-radius: var(--tr-radius); box-shadow: var(--tr-shadow); }
 .tr-card-body { padding: 20px 22px; }
+/* @csrf/@method ที่อยู่บนสุดของ form.space-y-* ไม่ควรดันการ์ดใบแรกลงมา */
+.tr-content [class*="space-y"] > input[type="hidden"] + :not(input[type="hidden"]) { margin-top: 0; }
 @media (max-width: 640px) { .tr-card-body { padding: 16px; } }
 /* หัวการ์ด: ไอคอนทอง + ชื่อ + เส้นทองบางลากจนสุด */
 .tr-card-h { display: flex; align-items: center; gap: 10px; padding: 16px 22px 0; }
@@ -336,6 +339,7 @@ input[type="file"].tr-input::file-selector-button { margin-right: 12px; padding:
 .tr-table .num { text-align: right; font-family: var(--tr-font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tr-table .act { text-align: right; white-space: nowrap; }
 .tr-table .act > * { vertical-align: middle; }
+@media (min-width: 768px) { .tr-card .tr-table :is(th, td):first-child { padding-left: 22px; } .tr-card .tr-table :is(th, td):last-child { padding-right: 22px; } }
 /* ตารางกว้างกว่าจอ: ช่องปุ่มเกาะขอบขวาไว้ กดได้เสมอ */
 @media (min-width: 768px) {
   .tr-table td.act { position: sticky; right: 0; background: var(--tr-surface); box-shadow: -8px 0 8px -8px #17233A26; }

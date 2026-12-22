@@ -5,26 +5,26 @@
 @section('content')
 <div class="space-y-6">
     <!-- Header -->
-    <div class="bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 rounded-xl shadow-2xl p-6 text-white">
+    <div class="rounded-xl p-6 text-white bg-tr-navy">
         <div class="flex items-center justify-between">
             <div class="flex items-center gap-4">
-                <div class="w-14 h-14 glass-fusion rounded-xl flex items-center justify-center backdrop-blur-sm" border border-white/20 dark:border-white/10>
+                <div class="w-14 h-14 flex items-center justify-center tr-card" border border-white/20 dark:border-white/10>
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
                     </svg>
                 </div>
                 <div>
                     <h1 class="text-2xl font-bold">Historical Analytics</h1>
-                    <p class="text-purple-100 text-sm">Analyze historical data and trends over time</p>
+                    <p class="text-white/85 text-sm">Analyze historical data and trends over time</p>
                 </div>
             </div>
             <div class="flex items-center gap-3">
-                <select id="periodFilter" class="px-4 py-2 glass-fusion text-purple-600 rounded-xl font-semibold">
+                <select id="periodFilter" class="px-4 py-2 text-tr-gold-ink font-semibold tr-card">
                     <option value="24h">Last 24 Hours</option>
                     <option value="7d" selected>Last 7 Days</option>
                     <option value="30d">Last 30 Days</option>
                 </select>
-                <a href="{{ route('admin.dashboard') }}" class="px-4 py-2 glass-fusion text-purple-600 rounded-xl hover:bg-purple-50 transition font-semibold">
+                <a href="{{ route('admin.dashboard') }}" class="px-4 py-2 text-tr-gold-ink hover:bg-tr-raised transition font-semibold tr-card">
                     Back
                 </a>
             </div>
@@ -32,63 +32,63 @@
     </div>
 
     <!-- Loading State -->
-    <div id="loadingState" class="glass-fusion rounded-xl shadow-lg p-8 text-center" border border-white/20 dark:border-white/10>
-        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-        <p class="mt-4 text-gray-600 dark:text-gray-400">Loading historical data...</p>
+    <div id="loadingState" class="p-8 text-center tr-card" border border-white/20 dark:border-white/10>
+        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-tr-gold-line"></div>
+        <p class="mt-4 text-tr-muted">Loading historical data...</p>
     </div>
 
     <!-- Content (Hidden Initially) -->
     <div id="contentArea" class="hidden space-y-6">
         <!-- Summary Stats -->
         <div class="grid md:grid-cols-4 gap-4">
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 text-sm">Total Requests</span>
-                    <span class="text-blue-600 text-2xl">📊</span>
+                    <span class="text-tr-muted text-sm">Total Requests</span>
+                    <span class="text-tr-info text-2xl">📊</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white" id="totalRequests">-</div>
-                <div class="mt-2 text-xs text-gray-500 dark:text-gray-400" id="requestChange">-</div>
+                <div class="text-3xl font-bold text-tr-ink" id="totalRequests">-</div>
+                <div class="mt-2 text-xs text-tr-muted" id="requestChange">-</div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 text-sm">Avg Response Time</span>
-                    <span class="text-green-600 text-2xl">⚡</span>
+                    <span class="text-tr-muted text-sm">Avg Response Time</span>
+                    <span class="text-tr-success text-2xl">⚡</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="avgResponseTime">-</span>ms</div>
-                <div class="mt-2 text-xs text-gray-500 dark:text-gray-400" id="responseChange">-</div>
+                <div class="text-3xl font-bold text-tr-ink"><span id="avgResponseTime">-</span>ms</div>
+                <div class="mt-2 text-xs text-tr-muted" id="responseChange">-</div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 text-sm">Error Rate</span>
-                    <span class="text-red-600 text-2xl">⚠️</span>
+                    <span class="text-tr-muted text-sm">Error Rate</span>
+                    <span class="text-tr-danger text-2xl">⚠️</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white"><span id="errorRate">-</span>%</div>
-                <div class="mt-2 text-xs text-gray-500 dark:text-gray-400" id="errorChange">-</div>
+                <div class="text-3xl font-bold text-tr-ink"><span id="errorRate">-</span>%</div>
+                <div class="mt-2 text-xs text-tr-muted" id="errorChange">-</div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-gray-600 dark:text-gray-400 text-sm">Active Users</span>
-                    <span class="text-purple-600 text-2xl">👥</span>
+                    <span class="text-tr-muted text-sm">Active Users</span>
+                    <span class="text-tr-gold-ink text-2xl">👥</span>
                 </div>
-                <div class="text-3xl font-bold text-gray-900 dark:text-white" id="activeUsers">-</div>
-                <div class="mt-2 text-xs text-gray-500 dark:text-gray-400" id="userChange">-</div>
+                <div class="text-3xl font-bold text-tr-ink" id="activeUsers">-</div>
+                <div class="mt-2 text-xs text-tr-muted" id="userChange">-</div>
             </div>
         </div>
 
         <!-- Charts Row 1 -->
         <div class="grid md:grid-cols-2 gap-6">
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Request Volume Over Time</h3>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+                <h3 class="text-lg font-bold text-tr-ink mb-4">Request Volume Over Time</h3>
                 <div class="h-64">
                     <canvas id="requestChart"></canvas>
                 </div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Response Time Trend</h3>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+                <h3 class="text-lg font-bold text-tr-ink mb-4">Response Time Trend</h3>
                 <div class="h-64">
                     <canvas id="responseTimeChart"></canvas>
                 </div>
@@ -97,15 +97,15 @@
 
         <!-- Charts Row 2 -->
         <div class="grid md:grid-cols-2 gap-6">
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">HTTP Status Distribution</h3>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+                <h3 class="text-lg font-bold text-tr-ink mb-4">HTTP Status Distribution</h3>
                 <div class="h-64">
                     <canvas id="statusChart"></canvas>
                 </div>
             </div>
 
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">User Activity Trend</h3>
+            <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+                <h3 class="text-lg font-bold text-tr-ink mb-4">User Activity Trend</h3>
                 <div class="h-64">
                     <canvas id="userChart"></canvas>
                 </div>
@@ -114,13 +114,13 @@
     </div>
 
     <!-- Error State -->
-    <div id="errorState" class="hidden bg-red-50 border border-red-200 rounded-xl p-6 text-center">
-        <svg class="w-12 h-12 text-red-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div id="errorState" class="hidden border border-tr-danger rounded-xl p-6 text-center bg-tr-danger-soft">
+        <svg class="w-12 h-12 text-tr-danger mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
         </svg>
-        <h3 class="text-lg font-bold text-red-800 mb-2">Failed to Load Data</h3>
-        <p class="text-red-600 mb-4">Unable to fetch historical analytics data.</p>
-        <button onclick="loadData()" class="px-6 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700">
+        <h3 class="text-lg font-bold text-tr-danger mb-2">Failed to Load Data</h3>
+        <p class="text-tr-danger mb-4">Unable to fetch historical analytics data.</p>
+        <button onclick="loadData()" class="px-6 py-2 text-white rounded-xl hover:opacity-90 bg-tr-danger-fill">
             Retry
         </button>
     </div>

@@ -17,31 +17,31 @@
 @section('content')
 <div class="space-y-6" x-data="cacheManager()">
     {{-- Header with Quick Actions --}}
-    <div class="glass-fusion rounded-2xl p-6 border border-white/30 shadow-2xl">
+    <div class="p-6 tr-card">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-                <h1 class="text-3xl font-bold text-white drop-shadow-lg mb-2">
+                <h1 class="text-2xl font-bold text-tr-ink drop-shadow-lg mb-2">
                     <i class="fas fa-rocket mr-3"></i>ระบบจัดการแคช
                 </h1>
-                <p class="text-white/80 drop-shadow">เลือกและจัดการ Cache Driver สำหรับเพิ่มประสิทธิภาพระบบ</p>
+                <p class="text-tr-muted drop-shadow">เลือกและจัดการ Cache Driver สำหรับเพิ่มประสิทธิภาพระบบ</p>
             </div>
 
             {{-- Quick Action Buttons --}}
             <div class="flex flex-wrap gap-3">
                 <button @click="clearCache('all')"
-                    class="px-6 py-3 bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-2xl transition-all transform hover:scale-105 active:scale-95"
+                    class="px-6 py-3 text-white font-semibold rounded-xl transition-all transform active:scale-95 bg-tr-danger-fill"
                     :disabled="clearing">
                     <i class="fas fa-trash-alt mr-2"></i>ล้างแคชทั้งหมด
                 </button>
 
                 <button @click="optimizeCache()"
-                    class="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-2xl transition-all transform hover:scale-105 active:scale-95"
+                    class="px-6 py-3 text-white font-semibold rounded-xl transition-all transform active:scale-95 bg-tr-success-fill"
                     :disabled="optimizing">
                     <i class="fas fa-rocket mr-2"></i>ปรับแต่งแคช
                 </button>
 
                 <button @click="refreshStatus()"
-                    class="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-2xl transition-all transform hover:scale-105 active:scale-95"
+                    class="px-6 py-3 font-semibold rounded-xl transition-all transform active:scale-95 bg-tr-primary text-tr-on-primary"
                     :disabled="refreshing">
                     <i class="fas fa-sync-alt mr-2" :class="{ 'fa-spin': refreshing }"></i>รีเฟรช
                 </button>
@@ -98,11 +98,11 @@
         </div>
 
         {{-- Quick Cache Actions (1/3 width) --}}
-        <div class="glass-fusion rounded-2xl overflow-hidden border border-white/30 shadow-2xl">
-            <div class="px-6 py-4 border-b border-white/30 bg-gradient-to-r from-purple-500/20 to-pink-600/20">
-                <h3 class="text-xl font-bold text-white drop-shadow flex items-center gap-3">
-                    <div class="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-600 rounded-lg flex items-center justify-center shadow-lg">
-                        <i class="fas fa-bolt text-white drop-shadow"></i>
+        <div class="overflow-hidden tr-card">
+            <div class="px-6 py-4 border-b border-tr-border bg-tr-raised">
+                <h3 class="text-xl font-bold text-tr-ink drop-shadow flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
+                        <i class="fas fa-bolt text-tr-gold-ink drop-shadow"></i>
                     </div>
                     จัดการแคช
                 </h3>
@@ -111,39 +111,39 @@
             <div class="p-6 space-y-3">
                 {{-- Clear Config Cache --}}
                 <button @click="clearCache('config')"
-                    class="w-full px-4 py-3 bg-white/10 hover:bg-white/20 text-white font-medium rounded-xl transition-all transform hover:scale-105 border border-white/20 text-left flex items-center gap-3"
+                    class="w-full px-4 py-3 hover:bg-tr-sunken text-tr-ink font-medium rounded-xl transition-all transform border border-tr-border text-left flex items-center gap-3 bg-tr-sunken"
                     :disabled="clearing">
-                    <i class="fas fa-cog w-8 text-blue-400 text-xl"></i>
+                    <i class="fas fa-cog w-8 text-tr-info text-xl"></i>
                     <span>ล้าง Config Cache</span>
                 </button>
 
                 {{-- Clear Route Cache --}}
                 <button @click="clearCache('route')"
-                    class="w-full px-4 py-3 bg-white/10 hover:bg-white/20 text-white font-medium rounded-xl transition-all transform hover:scale-105 border border-white/20 text-left flex items-center gap-3"
+                    class="w-full px-4 py-3 hover:bg-tr-sunken text-tr-ink font-medium rounded-xl transition-all transform border border-tr-border text-left flex items-center gap-3 bg-tr-sunken"
                     :disabled="clearing">
-                    <i class="fas fa-route w-8 text-green-400 text-xl"></i>
+                    <i class="fas fa-route w-8 text-tr-success text-xl"></i>
                     <span>ล้าง Route Cache</span>
                 </button>
 
                 {{-- Clear View Cache --}}
                 <button @click="clearCache('view')"
-                    class="w-full px-4 py-3 bg-white/10 hover:bg-white/20 text-white font-medium rounded-xl transition-all transform hover:scale-105 border border-white/20 text-left flex items-center gap-3"
+                    class="w-full px-4 py-3 hover:bg-tr-sunken text-tr-ink font-medium rounded-xl transition-all transform border border-tr-border text-left flex items-center gap-3 bg-tr-sunken"
                     :disabled="clearing">
-                    <i class="fas fa-eye w-8 text-purple-400 text-xl"></i>
+                    <i class="fas fa-eye w-8 text-tr-gold-ink text-xl"></i>
                     <span>ล้าง View Cache</span>
                 </button>
 
                 {{-- Cache Stats --}}
-                <div class="mt-6 p-4 bg-white/5 rounded-xl border border-white/10">
-                    <p class="text-xs text-white/60 mb-3 font-semibold">สถิติแคช</p>
+                <div class="mt-6 p-4 rounded-xl border border-tr-border bg-tr-sunken">
+                    <p class="text-xs text-tr-muted mb-3 font-semibold">สถิติแคช</p>
                     <div class="space-y-2">
                         <div class="flex justify-between items-center">
-                            <span class="text-sm text-white/80">Hit Rate:</span>
-                            <span class="text-sm font-bold text-green-400" x-text="hitRate + '%'">0%</span>
+                            <span class="text-sm text-tr-muted">Hit Rate:</span>
+                            <span class="text-sm font-bold text-tr-success" x-text="hitRate + '%'">0%</span>
                         </div>
                         <div class="flex justify-between items-center">
-                            <span class="text-sm text-white/80">Memory:</span>
-                            <span class="text-sm font-bold text-blue-400" x-text="memoryUsage">N/A</span>
+                            <span class="text-sm text-tr-muted">Memory:</span>
+                            <span class="text-sm font-bold text-tr-info" x-text="memoryUsage">N/A</span>
                         </div>
                     </div>
                 </div>
@@ -152,11 +152,11 @@
     </div>
 
     {{-- Cache Drivers Selection --}}
-    <div class="glass-fusion rounded-2xl overflow-hidden border border-white/30 shadow-2xl">
-        <div class="px-6 py-4 border-b border-white/30 bg-gradient-to-r from-blue-500/20 to-purple-600/20">
-            <h3 class="text-xl font-bold text-white drop-shadow flex items-center gap-3">
-                <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg">
-                    <i class="fas fa-server text-white drop-shadow"></i>
+    <div class="overflow-hidden tr-card">
+        <div class="px-6 py-4 border-b border-tr-border bg-tr-info-soft">
+            <h3 class="text-xl font-bold text-tr-ink drop-shadow flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
+                    <i class="fas fa-server text-tr-gold-ink drop-shadow"></i>
                 </div>
                 เลือก Cache Driver
             </h3>
@@ -168,11 +168,11 @@
                           'database' => ['name' => 'Database Cache', 'icon' => 'fa-database', 'gradient' => 'from-green-500 to-emerald-600', 'desc' => 'เก็บแคชใน Database - ใช้งานง่าย'],
                           'redis' => ['name' => 'Redis Cache', 'icon' => 'fa-bolt', 'gradient' => 'from-red-500 to-orange-600', 'desc' => 'เร็วมาก - แนะนำสำหรับ Production'],
                           'memcached' => ['name' => 'Memcached', 'icon' => 'fa-memory', 'gradient' => 'from-purple-500 to-pink-600', 'desc' => 'เร็วและมีประสิทธิภาพสูง']] as $driverKey => $driver)
-                    <div class="glass-fusion rounded-xl p-6 border border-white/30 shadow-xl hover:shadow-2xl transition-all transform hover:scale-105">
+                    <div class="p-6 transition-all transform tr-card">
                         {{-- Driver Icon & Status --}}
                         <div class="flex items-start justify-between mb-4">
-                            <div class="w-14 h-14 bg-gradient-to-br {{ $driver['gradient'] }} rounded-xl flex items-center justify-center shadow-lg">
-                                <i class="fas {{ $driver['icon'] }} text-2xl text-white drop-shadow"></i>
+                            <div class="w-14 h-14 {{ $driver['gradient'] }} rounded-xl flex items-center justify-center">
+                                <i class="fas {{ $driver['icon'] }} text-2xl text-tr-ink drop-shadow"></i>
                             </div>
 
                             {{-- Status Badge --}}
@@ -183,12 +183,12 @@
 
                             <div class="flex flex-col items-end gap-2">
                                 @if($isActive)
-                                    <span class="px-3 py-1 bg-gradient-to-r from-green-400 to-emerald-500 text-white text-xs font-bold rounded-full shadow-lg animate-pulse">
+                                    <span class="px-3 py-1 text-white text-xs font-bold rounded-full animate-pulse bg-tr-navy">
                                         <i class="fas fa-check-circle mr-1"></i>กำลังใช้งาน
                                     </span>
                                 @endif
 
-                                <span class="px-3 py-1 {{ $status['status'] ? 'bg-green-500' : 'bg-red-500' }} text-white text-xs font-bold rounded-full shadow-lg">
+                                <span class="px-3 py-1 {{ $status['status'] ? 'bg-tr-success-fill' : 'bg-tr-danger-fill' }} text-white text-xs font-bold rounded-full">
                                     <i class="fas fa-circle mr-1 {{ $status['status'] ? 'animate-pulse' : '' }}"></i>
                                     {{ $status['status'] ? 'พร้อมใช้งาน' : 'ไม่พร้อม' }}
                                 </span>
@@ -196,15 +196,15 @@
                         </div>
 
                         {{-- Driver Name --}}
-                        <h4 class="text-lg font-bold text-white mb-2 drop-shadow">{{ $driver['name'] }}</h4>
+                        <h4 class="text-lg font-bold text-tr-ink mb-2 drop-shadow">{{ $driver['name'] }}</h4>
 
                         {{-- Description --}}
-                        <p class="text-sm text-white/80 mb-4 drop-shadow">{{ $driver['desc'] }}</p>
+                        <p class="text-sm text-tr-muted mb-4 drop-shadow">{{ $driver['desc'] }}</p>
 
                         {{-- Status Message --}}
                         @if(!$status['status'])
-                            <div class="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg">
-                                <p class="text-xs text-red-200">
+                            <div class="mb-4 p-3 border border-tr-danger rounded-lg bg-tr-danger-soft">
+                                <p class="text-xs text-tr-danger">
                                     <i class="fas fa-exclamation-triangle mr-1"></i>
                                     {{ $status['message'] ?? 'ไม่สามารถใช้งานได้' }}
                                 </p>
@@ -215,7 +215,7 @@
                         <div class="flex gap-2">
                             {{-- Test Connection --}}
                             <button @click="testConnection('{{ $driverKey }}')"
-                                class="flex-1 px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-sm font-medium rounded-lg transition-all border border-white/20"
+                                class="flex-1 px-4 py-2 hover:bg-tr-sunken text-tr-ink text-sm font-medium rounded-lg transition-all border border-tr-border bg-tr-sunken"
                                 :disabled="testing['{{ $driverKey }}']">
                                 <i class="fas fa-vial mr-1" :class="{ 'fa-spin': testing['{{ $driverKey }}'] }"></i>
                                 <span x-text="testing['{{ $driverKey }}'] ? 'ทดสอบ...' : 'ทดสอบ'">ทดสอบ</span>
@@ -225,13 +225,13 @@
                             @if($status['status'])
                                 <button @click="changeDriver('{{ $driverKey }}')"
                                     :disabled="currentDriver === '{{ $driverKey }}' || switching"
-                                    class="flex-1 px-4 py-2 bg-gradient-to-r {{ $driver['gradient'] }} hover:opacity-90 text-white text-sm font-bold rounded-lg shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                                    class="flex-1 px-4 py-2 {{ $driver['gradient'] }} hover:opacity-90 text-tr-ink text-sm font-bold rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed">
                                     <i class="fas {{ $isActive ? 'fa-check' : 'fa-hand-pointer' }} mr-1"></i>
                                     {{ $isActive ? 'กำลังใช้' : 'เลือก' }}
                                 </button>
                             @else
                                 <button @click="showInstallGuide('{{ $driverKey }}')"
-                                    class="flex-1 px-4 py-2 bg-gradient-to-r from-yellow-500 to-orange-600 hover:opacity-90 text-white text-sm font-bold rounded-lg shadow-lg transition-all">
+                                    class="flex-1 px-4 py-2 hover:opacity-90 text-white text-sm font-bold rounded-lg transition-all bg-tr-warning-fill">
                                     <i class="fas fa-book mr-1"></i>คู่มือติดตั้ง
                                 </button>
                             @endif
@@ -243,29 +243,29 @@
     </div>
 
     {{-- Recommendations --}}
-    <div class="glass-fusion rounded-2xl p-6 border border-white/30 shadow-2xl">
+    <div class="p-6 tr-card">
         <div class="flex items-start gap-4">
-            <div class="w-12 h-12 bg-gradient-to-br from-yellow-500 to-orange-600 rounded-xl flex items-center justify-center shadow-lg flex-shrink-0">
-                <i class="fas fa-lightbulb text-white text-xl drop-shadow"></i>
+            <div class="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
+                <i class="fas fa-lightbulb text-tr-gold-ink text-xl drop-shadow"></i>
             </div>
 
             <div>
-                <h3 class="text-xl font-bold text-white mb-3 drop-shadow">💡 คำแนะนำ</h3>
+                <h3 class="text-xl font-bold text-tr-ink mb-3 drop-shadow">💡 คำแนะนำ</h3>
                 <div class="space-y-2">
-                    <p class="text-white/90 drop-shadow">
-                        <i class="fas fa-check text-green-400 mr-2"></i>
+                    <p class="text-tr-muted drop-shadow">
+                        <i class="fas fa-check text-tr-success mr-2"></i>
                         <strong>สำหรับเว็บขนาดเล็ก:</strong> ใช้ File Cache หรือ Database Cache
                     </p>
-                    <p class="text-white/90 drop-shadow">
-                        <i class="fas fa-check text-green-400 mr-2"></i>
+                    <p class="text-tr-muted drop-shadow">
+                        <i class="fas fa-check text-tr-success mr-2"></i>
                         <strong>สำหรับ Production:</strong> ใช้ Redis Cache (แนะนำ) หรือ Memcached
                     </p>
-                    <p class="text-white/90 drop-shadow">
-                        <i class="fas fa-check text-green-400 mr-2"></i>
+                    <p class="text-tr-muted drop-shadow">
+                        <i class="fas fa-check text-tr-success mr-2"></i>
                         <strong>ประสิทธิภาพสูงสุด:</strong> Redis Cache พร้อม persistent storage
                     </p>
-                    <p class="text-white/90 drop-shadow">
-                        <i class="fas fa-info-circle text-blue-400 mr-2"></i>
+                    <p class="text-tr-muted drop-shadow">
+                        <i class="fas fa-info-circle text-tr-info mr-2"></i>
                         ควรล้างแคชทุกครั้งหลังจากเปลี่ยน Cache Driver
                     </p>
                 </div>
@@ -277,34 +277,34 @@
     <div x-show="showGuide"
          x-cloak
          @click.self="showGuide = false"
-         class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+         class="bg-black/70 fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4"
          x-transition>
-        <div class="glass-fusion max-w-4xl w-full max-h-[90vh] overflow-y-auto rounded-2xl border border-white/30 shadow-2xl" @click.stop>
+        <div class="max-w-4xl w-full max-h-[90vh] overflow-y-auto tr-card" @click.stop>
             <div class="p-6">
                 {{-- Header --}}
                 <div class="flex justify-between items-start mb-6">
                     <div>
-                        <h3 class="text-2xl font-bold text-white flex items-center gap-2">
-                            <i class="fas fa-book text-purple-400"></i>
-                            คู่มือติดตั้ง <span class="text-purple-400" x-text="guideData.title"></span>
+                        <h3 class="text-2xl font-bold text-tr-ink flex items-center gap-2">
+                            <i class="fas fa-book text-tr-gold-ink"></i>
+                            คู่มือติดตั้ง <span class="text-tr-gold-ink" x-text="guideData.title"></span>
                         </h3>
-                        <p class="text-white/70 text-sm mt-1">ทำตามขั้นตอนเหล่านี้เพื่อเริ่มใช้งาน</p>
+                        <p class="text-tr-muted text-sm mt-1">ทำตามขั้นตอนเหล่านี้เพื่อเริ่มใช้งาน</p>
                     </div>
-                    <button @click="showGuide = false" class="text-white/70 hover:text-white transition">
+                    <button @click="showGuide = false" class="text-tr-muted hover:text-tr-ink transition">
                         <i class="fas fa-times text-2xl"></i>
                     </button>
                 </div>
 
                 {{-- Requirements --}}
-                <div class="mb-6 card-glass p-4 rounded-xl">
-                    <h4 class="text-lg font-semibold text-white mb-3 flex items-center gap-2">
-                        <i class="fas fa-list-check text-green-400"></i>
+                <div class="mb-6 p-4 tr-card">
+                    <h4 class="text-lg font-semibold text-tr-ink mb-3 flex items-center gap-2">
+                        <i class="fas fa-list-check text-tr-success"></i>
                         สิ่งที่ต้องมี
                     </h4>
                     <ul class="space-y-2">
                         <template x-for="(req, index) in guideData.requirements" :key="index">
-                            <li class="text-white/80 flex items-start gap-2">
-                                <i class="fas fa-check-circle text-green-400 mt-1"></i>
+                            <li class="text-tr-muted flex items-start gap-2">
+                                <i class="fas fa-check-circle text-tr-success mt-1"></i>
                                 <span x-text="req"></span>
                             </li>
                         </template>
@@ -312,24 +312,24 @@
                 </div>
 
                 {{-- Installation Steps --}}
-                <div class="mb-6 card-glass p-4 rounded-xl">
-                    <h4 class="text-lg font-semibold text-white mb-3 flex items-center gap-2">
-                        <i class="fas fa-terminal text-blue-400"></i>
+                <div class="mb-6 p-4 tr-card">
+                    <h4 class="text-lg font-semibold text-tr-ink mb-3 flex items-center gap-2">
+                        <i class="fas fa-terminal text-tr-info"></i>
                         ขั้นตอนการติดตั้ง
                     </h4>
-                    <div class="bg-gray-900 rounded-lg p-4 font-mono text-sm overflow-x-auto">
-                        <pre class="text-green-400" x-text="guideData.installation_steps.join('\n')"></pre>
+                    <div class="rounded-lg p-4 font-mono text-sm overflow-x-auto bg-tr-surface">
+                        <pre class="text-tr-success" x-text="guideData.installation_steps.join('\n')"></pre>
                     </div>
                 </div>
 
                 {{-- .env Example --}}
-                <div class="mb-6 card-glass p-4 rounded-xl">
-                    <h4 class="text-lg font-semibold text-white mb-3 flex items-center gap-2">
-                        <i class="fas fa-code text-yellow-400"></i>
+                <div class="mb-6 p-4 tr-card">
+                    <h4 class="text-lg font-semibold text-tr-ink mb-3 flex items-center gap-2">
+                        <i class="fas fa-code text-tr-warning"></i>
                         ตัวอย่างการตั้งค่าใน .env
                     </h4>
-                    <div class="bg-gray-900 rounded-lg p-4 font-mono text-sm overflow-x-auto">
-                        <pre class="text-blue-400" x-text="guideData.env_example"></pre>
+                    <div class="rounded-lg p-4 font-mono text-sm overflow-x-auto bg-tr-surface">
+                        <pre class="text-tr-info" x-text="guideData.env_example"></pre>
                     </div>
                 </div>
 

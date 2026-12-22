@@ -3,65 +3,65 @@
 @section('title', 'ปฏิทินการจอง')
 
 @section('content')
-<div class="min-h-screen bg-gradient-to-br from-gray-50 via-indigo-50 to-violet-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 p-6">
+<div class="">
     <!-- Language Switcher -->
     <div class="flex justify-end mb-4" x-data="{ open: false }">
         <div class="relative">
-            <button @click="open = !open" class="flex items-center space-x-2 px-4 py-2 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 hover:shadow-xl transition-all">
-                <svg class="w-5 h-5 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <button @click="open = !open" class="flex items-center space-x-2 px-4 py-2 rounded-xl border border-tr-border transition-all bg-tr-surface">
+                <svg class="w-5 h-5 text-tr-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/>
                 </svg>
-                <span class="text-sm font-semibold text-gray-700 dark:text-gray-200">ภาษา</span>
+                <span class="text-sm font-semibold text-tr-ink">ภาษา</span>
             </button>
-            <div x-show="open" @click.away="open = false" x-transition class="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 py-2 z-50">
-                <a href="#" class="flex items-center px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+            <div x-show="open" @click.away="open = false" x-transition class="absolute right-0 mt-2 w-48 rounded-xl shadow-xl border border-tr-border py-2 z-50 bg-tr-surface">
+                <a href="#" class="flex items-center px-4 py-2 hover:bg-tr-sunken transition">
                     <span class="text-2xl mr-3">🇹🇭</span>
-                    <span class="text-gray-700 dark:text-gray-200">ไทย</span>
+                    <span class="text-tr-ink">ไทย</span>
                 </a>
-                <a href="#" class="flex items-center px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+                <a href="#" class="flex items-center px-4 py-2 hover:bg-tr-sunken transition">
                     <span class="text-2xl mr-3">🇬🇧</span>
-                    <span class="text-gray-700 dark:text-gray-200">English</span>
+                    <span class="text-tr-ink">English</span>
                 </a>
-                <a href="#" class="flex items-center px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+                <a href="#" class="flex items-center px-4 py-2 hover:bg-tr-sunken transition">
                     <span class="text-2xl mr-3">🇨🇳</span>
-                    <span class="text-gray-700 dark:text-gray-200">中文</span>
+                    <span class="text-tr-ink">中文</span>
                 </a>
-                <a href="#" class="flex items-center px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+                <a href="#" class="flex items-center px-4 py-2 hover:bg-tr-sunken transition">
                     <span class="text-2xl mr-3">🇯🇵</span>
-                    <span class="text-gray-700 dark:text-gray-200">日本語</span>
+                    <span class="text-tr-ink">日本語</span>
                 </a>
             </div>
         </div>
     </div>
 
     <!-- Gradient Header -->
-    <div class="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-600 rounded-3xl shadow-2xl p-8 mb-8">
-        <div class="absolute inset-0 bg-black/10"></div>
-        <div class="absolute inset-0 bg-white/5 backdrop-blur-sm"></div>
+    <div class="relative overflow-hidden rounded-xl p-8 mb-8 bg-tr-navy">
+        <div class="bg-black/10 absolute inset-0"></div>
+        <div class="absolute inset-0 bg-white/15"></div>
 
         <div class="relative flex items-center justify-between">
             <div class="flex items-center">
-                <div class="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center mr-4">
+                <div class="w-16 h-16 rounded-xl flex items-center justify-center mr-4 bg-white/15">
                     <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-4xl font-bold text-white mb-2" data-translate>ปฏิทินการจอง</h1>
-                    <p class="text-indigo-100" data-translate>ดูและจัดการการจองในมุมมองปฏิทิน</p>
+                    <h1 class="text-2xl font-bold text-white mb-2" data-translate>ปฏิทินการจอง</h1>
+                    <p class="text-white/85" data-translate>ดูและจัดการการจองในมุมมองปฏิทิน</p>
                 </div>
             </div>
 
             <div class="flex space-x-3">
                 <a href="{{ route('admin.hotels.bookings.create') }}"
-                   class="relative overflow-hidden group px-6 py-3 bg-white/20 backdrop-blur-sm hover:bg-white/30 rounded-xl transition-all text-white font-semibold flex items-center shadow-lg">
+                   class="relative overflow-hidden group px-6 py-3 hover:bg-white/20 rounded-xl transition-all text-white font-semibold flex items-center bg-white/15">
                     <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                     </svg>
                     <span data-translate>สร้างการจอง</span>
                 </a>
                 <a href="{{ route('admin.hotels.bookings.index') }}"
-                   class="relative overflow-hidden group px-6 py-3 bg-white/20 backdrop-blur-sm hover:bg-white/30 rounded-xl transition-all text-white font-semibold flex items-center shadow-lg">
+                   class="relative overflow-hidden group px-6 py-3 hover:bg-white/20 rounded-xl transition-all text-white font-semibold flex items-center bg-white/15">
                     <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                     </svg>
@@ -73,13 +73,13 @@
 
     <!-- Stats Cards -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div class="bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl shadow-xl p-6 text-white transform hover:scale-105 transition-all">
+        <div class="rounded-xl p-6 text-white transform transition-all bg-tr-navy">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-blue-100 text-sm mb-1" data-translate>การจองวันนี้</p>
+                    <p class="text-white/85 text-sm mb-1" data-translate>การจองวันนี้</p>
                     <p class="text-3xl font-bold">{{ $todayBookings ?? 0 }}</p>
                 </div>
-                <div class="p-3 bg-white/20 backdrop-blur-sm rounded-xl">
+                <div class="p-3 rounded-xl bg-white/15">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
@@ -87,13 +87,13 @@
             </div>
         </div>
 
-        <div class="bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl shadow-xl p-6 text-white transform hover:scale-105 transition-all">
+        <div class="rounded-xl p-6 text-white transform transition-all bg-tr-navy">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-green-100 text-sm mb-1" data-translate>เช็คอินวันนี้</p>
+                    <p class="text-white/85 text-sm mb-1" data-translate>เช็คอินวันนี้</p>
                     <p class="text-3xl font-bold">{{ $todayCheckIns ?? 0 }}</p>
                 </div>
-                <div class="p-3 bg-white/20 backdrop-blur-sm rounded-xl">
+                <div class="p-3 rounded-xl bg-white/15">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/>
                     </svg>
@@ -101,13 +101,13 @@
             </div>
         </div>
 
-        <div class="bg-gradient-to-br from-purple-500 to-pink-600 rounded-2xl shadow-xl p-6 text-white transform hover:scale-105 transition-all">
+        <div class="rounded-xl p-6 text-white transform transition-all bg-tr-navy">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-purple-100 text-sm mb-1" data-translate>เช็คเอาท์วันนี้</p>
+                    <p class="text-white/85 text-sm mb-1" data-translate>เช็คเอาท์วันนี้</p>
                     <p class="text-3xl font-bold">{{ $todayCheckOuts ?? 0 }}</p>
                 </div>
-                <div class="p-3 bg-white/20 backdrop-blur-sm rounded-xl">
+                <div class="p-3 rounded-xl bg-white/15">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
                     </svg>
@@ -115,13 +115,13 @@
             </div>
         </div>
 
-        <div class="bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl shadow-xl p-6 text-white transform hover:scale-105 transition-all">
+        <div class="rounded-xl p-6 text-white transform transition-all bg-tr-navy">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-amber-100 text-sm mb-1" data-translate>อัตราการเข้าพัก</p>
+                    <p class="text-white/85 text-sm mb-1" data-translate>อัตราการเข้าพัก</p>
                     <p class="text-3xl font-bold">{{ $occupancyRate ?? 0 }}%</p>
                 </div>
-                <div class="p-3 bg-white/20 backdrop-blur-sm rounded-xl">
+                <div class="p-3 rounded-xl bg-white/15">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
                     </svg>
@@ -131,44 +131,44 @@
     </div>
 
     <!-- Calendar Card -->
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+    <div class="rounded-xl border border-tr-border overflow-hidden bg-tr-surface">
         <div class="p-6">
             <div id="calendar"></div>
         </div>
     </div>
 
     <!-- Legend -->
-    <div class="mt-6 bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 p-6">
-        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center">
-            <svg class="w-5 h-5 mr-2 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div class="mt-6 rounded-xl border border-tr-border p-6 bg-tr-surface">
+        <h3 class="text-lg font-bold text-tr-ink mb-4 flex items-center">
+            <svg class="w-5 h-5 mr-2 text-tr-info" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
             </svg>
             <span data-translate>สีสถานะการจอง</span>
         </h3>
         <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             <div class="flex items-center">
-                <div class="w-4 h-4 bg-amber-500 rounded mr-2"></div>
-                <span class="text-sm text-gray-700 dark:text-gray-300" data-translate>รอชำระเงิน</span>
+                <div class="w-4 h-4 rounded mr-2 bg-tr-warning-fill"></div>
+                <span class="text-sm text-tr-ink" data-translate>รอชำระเงิน</span>
             </div>
             <div class="flex items-center">
-                <div class="w-4 h-4 bg-green-500 rounded mr-2"></div>
-                <span class="text-sm text-gray-700 dark:text-gray-300" data-translate>ยืนยันแล้ว</span>
+                <div class="w-4 h-4 rounded mr-2 bg-tr-success-fill"></div>
+                <span class="text-sm text-tr-ink" data-translate>ยืนยันแล้ว</span>
             </div>
             <div class="flex items-center">
-                <div class="w-4 h-4 bg-blue-500 rounded mr-2"></div>
-                <span class="text-sm text-gray-700 dark:text-gray-300" data-translate>เช็คอินแล้ว</span>
+                <div class="w-4 h-4 rounded mr-2 bg-tr-info-fill"></div>
+                <span class="text-sm text-tr-ink" data-translate>เช็คอินแล้ว</span>
             </div>
             <div class="flex items-center">
-                <div class="w-4 h-4 bg-purple-500 rounded mr-2"></div>
-                <span class="text-sm text-gray-700 dark:text-gray-300" data-translate>เช็คเอาท์แล้ว</span>
+                <div class="w-4 h-4 rounded mr-2 bg-tr-navy"></div>
+                <span class="text-sm text-tr-ink" data-translate>เช็คเอาท์แล้ว</span>
             </div>
             <div class="flex items-center">
-                <div class="w-4 h-4 bg-red-500 rounded mr-2"></div>
-                <span class="text-sm text-gray-700 dark:text-gray-300" data-translate>ยกเลิกแล้ว</span>
+                <div class="w-4 h-4 rounded mr-2 bg-tr-danger-fill"></div>
+                <span class="text-sm text-tr-ink" data-translate>ยกเลิกแล้ว</span>
             </div>
             <div class="flex items-center">
-                <div class="w-4 h-4 bg-emerald-500 rounded mr-2"></div>
-                <span class="text-sm text-gray-700 dark:text-gray-300" data-translate>เสร็จสิ้น</span>
+                <div class="w-4 h-4 rounded mr-2 bg-tr-success-fill"></div>
+                <span class="text-sm text-tr-ink" data-translate>เสร็จสิ้น</span>
             </div>
         </div>
     </div>

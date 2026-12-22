@@ -72,11 +72,11 @@
                     <div class="tp-muted" style="font-size:12px;">หน้าที่ตั้งค่า SEO</div>
                 </div>
                 <div class="tp-card" style="display:flex; flex-direction:column; justify-content:center; gap:4px;">
-                    <div class="tp-num" style="font-size:26px; font-weight:800; color:#5aa07e;">{{ $analysis['indexed'] }}</div>
+                    <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--tr-success);">{{ $analysis['indexed'] }}</div>
                     <div class="tp-muted" style="font-size:12px;">อนุญาต index</div>
                 </div>
                 <div class="tp-card" style="display:flex; flex-direction:column; justify-content:center; gap:4px;">
-                    <div class="tp-num" style="font-size:26px; font-weight:800; color:#5689b8;">{{ $analysis['structured_pct'] }}%</div>
+                    <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--tr-info);">{{ $analysis['structured_pct'] }}%</div>
                     <div class="tp-muted" style="font-size:12px;">มี Structured Data</div>
                 </div>
                 <div class="tp-card" style="display:flex; flex-direction:column; justify-content:center; gap:4px;">
@@ -138,16 +138,16 @@
                                     <span class="tp-muted" style="font-size:11px;"> · {{ $c['page_type'] }}</span>
                                 </td>
                                 <td style="padding:12px 16px; text-align:center;">
-                                    @if($c['has_th'])<i class="fas fa-circle-check" style="color:#5aa07e;"></i>@else<i class="fas fa-circle-xmark" style="color:var(--ink2); opacity:.4;"></i>@endif
+                                    @if($c['has_th'])<i class="fas fa-circle-check" style="color:var(--tr-success);"></i>@else<i class="fas fa-circle-xmark" style="color:var(--ink2); opacity:.4;"></i>@endif
                                 </td>
                                 <td style="padding:12px 16px; text-align:center;">
-                                    @if($c['has_en'])<i class="fas fa-circle-check" style="color:#5aa07e;"></i>@else<i class="fas fa-circle-xmark" style="color:var(--ink2); opacity:.4;"></i>@endif
+                                    @if($c['has_en'])<i class="fas fa-circle-check" style="color:var(--tr-success);"></i>@else<i class="fas fa-circle-xmark" style="color:var(--ink2); opacity:.4;"></i>@endif
                                 </td>
                                 <td style="padding:12px 16px; text-align:center;">
                                     @if($c['indexed'] === true)
                                         <span class="tp-pill" style="font-size:10.5px; padding:2px 8px; background:rgba(90,160,126,.16); color:#4f9e7e;">index</span>
                                     @elseif($c['indexed'] === false)
-                                        <span class="tp-pill" style="font-size:10.5px; padding:2px 8px; background:rgba(217,83,79,.14); color:#d9534f;">noindex</span>
+                                        <span class="tp-pill" style="font-size:10.5px; padding:2px 8px; background:rgba(217,83,79,.14); color:var(--tr-danger);">noindex</span>
                                     @else
                                         <span class="tp-muted" style="font-size:11px;">—</span>
                                     @endif

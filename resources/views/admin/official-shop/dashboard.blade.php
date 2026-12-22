@@ -95,7 +95,7 @@
             <a href="{{ route('admin.official-shop.products.index', ['category' => $category->id]) }}" style="display:block; margin-bottom:10px; text-decoration:none; color:var(--ink);">
                 <div style="display:flex; justify-content:space-between; font-size:13px;"><span>{{ $category->name }}</span><span class="tp-num" style="font-weight:700;">{{ number_format((int) $category->products_count) }}</span></div>
                 <div class="tp-inset-sm" style="height:8px; border-radius:6px; margin-top:5px; overflow:hidden;">
-                    <div style="height:100%; width:{{ round(((int) $category->products_count / $catMax) * 100) }}%; background:linear-gradient(90deg,var(--accent1),var(--accent2)); border-radius:6px;"></div>
+                    <div style="height:100%; width:{{ round(((int) $category->products_count / $catMax) * 100) }}%; background:var(--tr-gold); border-radius:6px;"></div>
                 </div>
             </a>
         @empty

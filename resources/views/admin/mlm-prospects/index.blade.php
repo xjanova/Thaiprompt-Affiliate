@@ -174,7 +174,7 @@
             </table>
         </div>
         @if($prospects->hasPages())
-            <div class="mld-gap-t">{{ $prospects->links() }}</div>
+            <div class="mld-gap-t">{{ $prospects->links('components.royal.pagination') }}</div>
         @endif
     </div>
 </div>

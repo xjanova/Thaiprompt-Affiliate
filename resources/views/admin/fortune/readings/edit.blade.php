@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'แก้ไขการทำนาย #' . $reading->id)
 
 @section('content')
@@ -32,10 +34,10 @@
 
     {{-- ===== Validation errors ===== --}}
     @if($errors->any())
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
+        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
             <div style="display:flex; align-items:flex-start; gap:10px;">
-                <i class="fas fa-circle-exclamation" style="color:#d9534f; font-size:18px; margin-top:2px;"></i>
-                <ul style="margin:0; padding-left:18px; font-size:13px; color:#d9534f; line-height:1.7;">
+                <i class="fas fa-circle-exclamation" style="color:var(--tr-danger); font-size:18px; margin-top:2px;"></i>
+                <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--tr-danger); line-height:1.7;">
                     @foreach($errors->all() as $error)
                         <li>{{ $error }}</li>
                     @endforeach
@@ -51,12 +53,12 @@
         $cancelledAt = data_get($reading->conversation_state, 'cancelled_at');
     @endphp
     @if($cancellationLabel)
-        <div class="tp-card" style="padding:18px; border-left:4px solid #d9534f;">
+        <div class="tp-card" style="padding:18px; border-left:4px solid var(--tr-danger);">
             <div style="display:flex; align-items:flex-start; gap:12px;">
                 <div class="tp-tile" style="width:48px; height:48px; border-radius:14px; font-size:22px; flex-shrink:0;
                             background:linear-gradient(135deg, #d9534f, #b34540);">❌</div>
                 <div style="flex:1;">
-                    <h3 style="margin:0; font-size:16px; font-weight:800; color:#d9534f;">{{ $cancellationLabel }}</h3>
+                    <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--tr-danger);">{{ $cancellationLabel }}</h3>
                     <p style="margin:6px 0 0; font-size:12.5px; color:var(--ink2);">
                         <span style="font-weight:600;">เหตุผล:</span>
                         <code class="tp-num" style="font-size:11px; padding:2px 7px; border-radius:6px; box-shadow:var(--inset-sm);">{{ $cancellationReason }}</code>
@@ -290,14 +292,14 @@
                                         <span style="font-weight:600;">{{ $card['card_name_th'] ?? '?' }}</span>
                                         <span style="color:var(--ink2);">({{ $card['card_name_en'] ?? '?' }})</span>
                                         @if(! empty($card['is_reversed']))
-                                            <span class="tp-pill" style="background:#d6824a; color:#fff; font-size:10px; padding:2px 8px;">กลับหัว</span>
+                                            <span class="tp-pill" style="background:var(--tr-warning-fill); color:#fff; font-size:10px; padding:2px 8px;">กลับหัว</span>
                                         @endif
                                     </div>
                                 @endforeach
                             </div>
                         @else
                             <div style="padding:12px 14px; border-radius:10px; box-shadow:var(--inset-sm);">
-                                <p style="margin:0 0 10px; font-size:13px; color:#d9534f;">❌ ยังไม่ได้จับไพ่</p>
+                                <p style="margin:0 0 10px; font-size:13px; color:var(--tr-danger);">❌ ยังไม่ได้จับไพ่</p>
                                 <label style="display:inline-flex; align-items:center; gap:9px; cursor:pointer; font-size:13px; color:var(--ink);">
                                     <input type="checkbox" name="pick_tarot_random" value="1"
                                            style="width:16px; height:16px; accent-color:var(--accent1);">
@@ -309,7 +311,7 @@
                 </div>
 
                 @if($reading->is_paid && empty($reading->deep_response))
-                    <div style="margin-top:18px; padding:13px 15px; border-radius:12px; box-shadow:var(--inset-sm); border-left:3px solid #5689b8;">
+                    <div style="margin-top:18px; padding:13px 15px; border-radius:12px; box-shadow:var(--inset-sm); border-left:3px solid var(--tr-info);">
                         <p style="margin:0; font-size:12.5px; color:var(--ink); line-height:1.6;">
                             💡 <strong>หลังบันทึกข้อมูลครบ</strong> (วันเกิด + คำถาม + ไพ่)
                             → กลับไปหน้า show แล้วกดปุ่ม <strong>"🔄 สร้างคำทำนายเชิงลึก"</strong> เพื่อ trigger AI

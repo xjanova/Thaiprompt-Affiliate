@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'ข้อความชวนดูดวง (สุ่ม)')
 
 @section('content')
@@ -25,9 +27,9 @@
          แต่ไม่ render $errors → ถ้าไม่ใส่ block นี้ ผู้ใช้กรอกผิด (เช่น หมวดยาวเกิน 50)
          จะ submit แล้วเงียบ ไม่เห็น error เลย (เดิม v3 มี block นี้) --}}
     @if($errors->any())
-        <div class="tp-card" style="border-left:4px solid #d9534f;">
-            <div class="tp-section-h" style="margin-bottom:8px; color:#d9534f;">
-                <i class="fas fa-triangle-exclamation" style="color:#d9534f;"></i> กรอกข้อมูลไม่ถูกต้อง
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger);">
+            <div class="tp-section-h" style="margin-bottom:8px; color:var(--tr-danger);">
+                <i class="fas fa-triangle-exclamation" style="color:var(--tr-danger);"></i> กรอกข้อมูลไม่ถูกต้อง
             </div>
             <ul style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--ink2); line-height:1.55;">
                 @foreach($errors->all() as $error)
@@ -68,17 +70,17 @@
         </div>
         {{-- เปิดใช้งาน --}}
         <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:#5aa07e;"><i class="fas fa-circle-check"></i></div>
+            <div class="tp-tile" style="color:var(--tr-success);"><i class="fas fa-circle-check"></i></div>
             <div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1; color:#5aa07e;">{{ $activeCount }}</div>
+                <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1; color:var(--tr-success);">{{ $activeCount }}</div>
                 <div class="tp-muted" style="font-size:12px; margin-top:4px;">เปิดใช้งาน</div>
             </div>
         </div>
         {{-- ส่งไปแล้ว --}}
         <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:#5689b8;"><i class="fas fa-paper-plane"></i></div>
+            <div class="tp-tile" style="color:var(--tr-info);"><i class="fas fa-paper-plane"></i></div>
             <div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1; color:#5689b8;">{{ number_format($totalSent) }}</div>
+                <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1; color:var(--tr-info);">{{ number_format($totalSent) }}</div>
                 <div class="tp-muted" style="font-size:12px; margin-top:4px;">ส่งไปแล้ว (ครั้ง)</div>
             </div>
         </div>
@@ -150,8 +152,8 @@
         </p>
 
         {{-- ⚠️ ข้อจำกัดของ Facebook --}}
-        <div class="tp-inset" style="padding:13px 15px; margin-bottom:16px; border-left:3px solid #e0a52e; font-size:12px; color:var(--ink2); line-height:1.55;">
-            <span style="color:#e0a52e; font-weight:700;">⚠️ Facebook ไม่บอกสัญชาติ/อายุของคนคอมเมนต์โดยตรง</span> — ระบบจึง<strong style="color:var(--ink);">เดา</strong>ให้:
+        <div class="tp-inset" style="padding:13px 15px; margin-bottom:16px; border-left:3px solid var(--tr-warning); font-size:12px; color:var(--ink2); line-height:1.55;">
+            <span style="color:var(--tr-warning); font-weight:700;">⚠️ Facebook ไม่บอกสัญชาติ/อายุของคนคอมเมนต์โดยตรง</span> — ระบบจึง<strong style="color:var(--ink);">เดา</strong>ให้:
             <ul style="margin:6px 0 0; padding-left:18px; display:flex; flex-direction:column; gap:3px;">
                 <li><strong style="color:var(--ink);">สัญชาติ</strong> → ดูจากตัวอักษรในชื่อ + ข้อความ (ไทย/ลาว/จีน/อังกฤษ ฯลฯ)</li>
                 <li><strong style="color:var(--ink);">อายุ</strong> → รู้เฉพาะลูกค้าที่<strong style="color:var(--ink);">เคยกรอกวันเกิดตอนดูดวง</strong>มาก่อนเท่านั้น</li>
@@ -257,7 +259,7 @@
                 <p class="tp-muted" style="font-size:12px; margin:6px 0 0;">
                     ปิดหมวดไหน = บอทจะไม่สุ่มข้อความจากหมวดนั้นไปส่ง
                     @if(count($disabledCategories) > 0)
-                        <span style="color:#e0a52e; font-weight:600;">• ปิดอยู่ {{ count($disabledCategories) }} หมวด</span>
+                        <span style="color:var(--tr-warning); font-weight:600;">• ปิดอยู่ {{ count($disabledCategories) }} หมวด</span>
                     @endif
                 </p>
             </div>
@@ -285,7 +287,7 @@
                                    @checked($cat['enabled'])
                                    style="width:17px; height:17px; accent-color:var(--accent1); cursor:pointer;">
                             <span style="font-size:13px; color:var(--ink); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $cat['category'] }}">{{ $cat['category'] }}</span>
-                            <span style="font-size:11px; flex-shrink:0; {{ $cat['enabled'] ? 'color:var(--ink2);' : 'color:#e0a52e; font-weight:600;' }}">
+                            <span style="font-size:11px; flex-shrink:0; {{ $cat['enabled'] ? 'color:var(--ink2);' : 'color:var(--tr-warning); font-weight:600;' }}">
                                 {{ $cat['active'] }}/{{ $cat['total'] }}{{ $cat['enabled'] ? '' : ' ⏸️' }}
                             </span>
                         </label>
@@ -428,7 +430,7 @@
                                 @elseif(($msg->mode ?? 'all') === 'classic')
                                     <span class="tp-pill" style="font-size:11px; color:#8a6d3b; font-weight:600;">💬 โหมดเดิม</span>
                                 @elseif(($msg->mode ?? 'all') === 'daily')
-                                    <span class="tp-pill" style="font-size:11px; color:#5689b8; font-weight:600;">🌙 โหมดดวงรายวัน</span>
+                                    <span class="tp-pill" style="font-size:11px; color:var(--tr-info); font-weight:600;">🌙 โหมดดวงรายวัน</span>
                                 @elseif(($msg->mode ?? 'all') === 'web')
                                     <span class="tp-pill" style="font-size:11px; color:#7a5cc8; font-weight:600;">🌐 FB พาเข้าห้องแม่หมอ</span>
                                 @endif
@@ -440,7 +442,7 @@
                                     <i class="fas fa-paper-plane" style="font-size:10px;"></i> ส่งไปแล้ว {{ number_format($msg->send_count) }} ครั้ง
                                 </span>
                                 @unless($msg->is_active)
-                                    <span style="color:#e0a52e; font-weight:600; font-size:11px;">⏸️ ปิดอยู่</span>
+                                    <span style="color:var(--tr-warning); font-weight:600; font-size:11px;">⏸️ ปิดอยู่</span>
                                 @endunless
                             </div>
                         </div>
@@ -449,15 +451,15 @@
                         <div style="flex-shrink:0; display:flex; align-items:center; gap:5px;">
                             <button type="button" class="tp-icon-btn" title="แก้ไข"
                                     @click="openEdit(@js($editPayload))">
-                                <i class="fas fa-pen" style="color:#5689b8;"></i>
+                                <i class="fas fa-pen" style="color:var(--tr-info);"></i>
                             </button>
                             <form action="{{ route('admin.fortune.invite-messages.toggle', $msg) }}" method="POST" style="display:inline;">
                                 @csrf
                                 <button type="submit" class="tp-icon-btn" title="{{ $msg->is_active ? 'ปิด' : 'เปิด' }}">
                                     @if($msg->is_active)
-                                        <i class="fas fa-pause" style="color:#e0a52e;"></i>
+                                        <i class="fas fa-pause" style="color:var(--tr-warning);"></i>
                                     @else
-                                        <i class="fas fa-play" style="color:#5aa07e;"></i>
+                                        <i class="fas fa-play" style="color:var(--tr-success);"></i>
                                     @endif
                                 </button>
                             </form>
@@ -465,7 +467,7 @@
                                   onsubmit="return confirm('ลบข้อความนี้?');">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="tp-icon-btn" title="ลบ">
-                                    <i class="fas fa-trash" style="color:#d9534f;"></i>
+                                    <i class="fas fa-trash" style="color:var(--tr-danger);"></i>
                                 </button>
                             </form>
                         </div>
@@ -477,7 +479,7 @@
 
     {{-- ===== 📄 แบ่งหน้า ===== --}}
     @if($messages->hasPages())
-        <div class="tp-num" style="display:flex; justify-content:center;">{{ $messages->withQueryString()->links() }}</div>
+        <div class="tp-num" style="display:flex; justify-content:center;">{{ $messages->withQueryString()->links('components.royal.pagination') }}</div>
     @endif
 
     {{-- ===== ✏️ Modal แก้ไขข้อความ ===== --}}

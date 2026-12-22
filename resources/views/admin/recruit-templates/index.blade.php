@@ -129,7 +129,7 @@
         @endif
 
         @if($templates->hasPages())
-            <div class="mld-gap-t">{{ $templates->links() }}</div>
+            <div class="mld-gap-t">{{ $templates->links('components.royal.pagination') }}</div>
         @endif
     </div>
 </div>

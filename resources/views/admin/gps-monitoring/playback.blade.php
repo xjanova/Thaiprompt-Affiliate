@@ -41,30 +41,30 @@
 @endpush
 
 @section('content')
-<div class="min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900 p-6" x-data="gpsPlayback()">
+<div class="" x-data="gpsPlayback()">
     {{-- Header --}}
     <div class="mb-6 flex items-center justify-between">
         <div class="flex items-center gap-4">
             <a href="{{ route('admin.gps-monitoring.index') }}"
-               class="p-3 bg-white/10 hover:bg-white/20 rounded-xl transition">
+               class="p-3 hover:bg-white/20 rounded-xl transition bg-white/15">
                 <i class="fas fa-arrow-left text-white"></i>
             </a>
             <div>
                 <h1 class="text-2xl font-bold text-white flex items-center gap-2">
-                    <i class="fas fa-history text-purple-400"></i>
+                    <i class="fas fa-history text-tr-gold"></i>
                     GPS Playback
                 </h1>
-                <p class="text-gray-400 text-sm">
+                <p class="text-white/80 text-sm">
                     การจอง #{{ $booking->booking_number }} | {{ $booking->service->name ?? 'ไม่ระบุบริการ' }}
                 </p>
             </div>
         </div>
         <div class="flex items-center gap-4">
-            <span class="px-4 py-2 bg-white/10 rounded-lg text-gray-300">
+            <span class="px-4 py-2 rounded-lg text-white/80 bg-white/15">
                 <i class="fas fa-map-marker-alt mr-2"></i>
                 <span x-text="totalPoints">{{ $logs->count() }}</span> จุด
             </span>
-            <span class="px-4 py-2 bg-white/10 rounded-lg text-gray-300">
+            <span class="px-4 py-2 rounded-lg text-white/80 bg-white/15">
                 <i class="fas fa-clock mr-2"></i>
                 <span x-text="formatDuration(totalDuration)">-</span>
             </span>
@@ -73,22 +73,22 @@
 
     {{-- Booking Info Card --}}
     <div class="mb-6 grid grid-cols-4 gap-4">
-        <div class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/10">
-            <p class="text-gray-400 text-sm mb-1">ผู้ใช้บริการ</p>
+        <div class="rounded-xl p-4 border border-white/10 bg-white/15">
+            <p class="text-white/80 text-sm mb-1">ผู้ใช้บริการ</p>
             <p class="text-white font-medium">{{ $booking->user->name ?? 'ไม่ระบุ' }}</p>
         </div>
-        <div class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/10">
-            <p class="text-gray-400 text-sm mb-1">ผู้ให้บริการ</p>
+        <div class="rounded-xl p-4 border border-white/10 bg-white/15">
+            <p class="text-white/80 text-sm mb-1">ผู้ให้บริการ</p>
             <p class="text-white font-medium">{{ $booking->provider->display_name ?? 'ไม่ระบุ' }}</p>
         </div>
-        <div class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/10">
-            <p class="text-gray-400 text-sm mb-1">สถานะ</p>
-            <span class="px-3 py-1 bg-{{ $booking->status === 'completed' ? 'green' : 'blue' }}-500/20 text-{{ $booking->status === 'completed' ? 'green' : 'blue' }}-400 rounded-full text-sm">
+        <div class="rounded-xl p-4 border border-white/10 bg-white/15">
+            <p class="text-white/80 text-sm mb-1">สถานะ</p>
+            <span class="px-3 py-1 bg-{{ $booking->status === 'completed' ? 'green' : 'blue' }}-500/20  text-{{ $booking->status === 'completed' ? 'green' : 'blue' }}-400 rounded-full text-sm">
                 {{ $booking->status_text ?? $booking->status }}
             </span>
         </div>
-        <div class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/10">
-            <p class="text-gray-400 text-sm mb-1">ระยะทางรวม</p>
+        <div class="rounded-xl p-4 border border-white/10 bg-white/15">
+            <p class="text-white/80 text-sm mb-1">ระยะทางรวม</p>
             <p class="text-white font-medium">
                 <span x-text="formatDistance(totalDistance)">คำนวณ...</span>
             </p>
@@ -98,14 +98,14 @@
     <div class="flex gap-6">
         {{-- Map --}}
         <div class="flex-1">
-            <div class="bg-white/10 backdrop-blur-lg rounded-2xl overflow-hidden border border-white/10">
+            <div class="rounded-xl overflow-hidden border border-white/10 bg-white/15">
                 <div id="playback-map" class="w-full"></div>
 
                 {{-- Playback Controls --}}
-                <div class="p-4 bg-gray-900/50 border-t border-white/10">
+                <div class="p-4 border-t border-white/10 bg-white/15">
                     {{-- Timeline --}}
                     <div class="mb-4">
-                        <div class="flex items-center justify-between text-sm text-gray-400 mb-2">
+                        <div class="flex items-center justify-between text-sm text-white/80 mb-2">
                             <span x-text="formatTime(startTime)">-</span>
                             <span x-text="formatTime(currentTime)">-</span>
                             <span x-text="formatTime(endTime)">-</span>
@@ -121,31 +121,31 @@
                     {{-- Controls --}}
                     <div class="flex items-center justify-center gap-4">
                         <button @click="seekTo(0)"
-                                class="control-btn p-3 bg-white/10 hover:bg-white/20 rounded-xl text-white">
+                                class="control-btn p-3 hover:bg-white/20 rounded-xl text-white bg-white/15">
                             <i class="fas fa-fast-backward"></i>
                         </button>
                         <button @click="stepBackward()"
-                                class="control-btn p-3 bg-white/10 hover:bg-white/20 rounded-xl text-white">
+                                class="control-btn p-3 hover:bg-white/20 rounded-xl text-white bg-white/15">
                             <i class="fas fa-step-backward"></i>
                         </button>
                         <button @click="togglePlay()"
-                                class="control-btn p-4 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 rounded-xl text-white">
+                                class="control-btn p-4 rounded-xl bg-tr-primary text-tr-on-primary">
                             <i :class="isPlaying ? 'fas fa-pause' : 'fas fa-play'" class="text-xl"></i>
                         </button>
                         <button @click="stepForward()"
-                                class="control-btn p-3 bg-white/10 hover:bg-white/20 rounded-xl text-white">
+                                class="control-btn p-3 hover:bg-white/20 rounded-xl text-white bg-white/15">
                             <i class="fas fa-step-forward"></i>
                         </button>
                         <button @click="seekTo(points.length - 1)"
-                                class="control-btn p-3 bg-white/10 hover:bg-white/20 rounded-xl text-white">
+                                class="control-btn p-3 hover:bg-white/20 rounded-xl text-white bg-white/15">
                             <i class="fas fa-fast-forward"></i>
                         </button>
 
                         {{-- Speed Control --}}
-                        <div class="ml-4 flex items-center gap-2 bg-white/10 rounded-xl px-3 py-2">
-                            <span class="text-gray-400 text-sm">ความเร็ว:</span>
+                        <div class="ml-4 flex items-center gap-2 rounded-xl px-3 py-2 bg-white/15">
+                            <span class="text-white/80 text-sm">ความเร็ว:</span>
                             <select x-model="playbackSpeed"
-                                    class="bg-transparent text-white border-none focus:ring-0 text-sm">
+                                    class="bg-transparent text-tr-ink border-none focus:ring-0 text-sm">
                                 <option value="0.5">0.5x</option>
                                 <option value="1">1x</option>
                                 <option value="2">2x</option>
@@ -160,27 +160,27 @@
 
         {{-- Sidebar - Point Details --}}
         <div class="w-80 flex-shrink-0">
-            <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 border border-white/10 sticky top-6">
+            <div class="rounded-xl p-4 border border-white/10 sticky top-6 bg-white/15">
                 <h3 class="text-white font-semibold mb-4 flex items-center gap-2">
-                    <i class="fas fa-info-circle text-blue-400"></i>
+                    <i class="fas fa-info-circle text-tr-gold"></i>
                     รายละเอียดจุด
                 </h3>
 
                 <template x-if="currentPoint">
                     <div class="space-y-4">
                         <div class="grid grid-cols-2 gap-3">
-                            <div class="bg-white/5 rounded-lg p-3">
-                                <p class="text-gray-400 text-xs mb-1">ประเภท</p>
+                            <div class="rounded-lg p-3 bg-white/15">
+                                <p class="text-white/80 text-xs mb-1">ประเภท</p>
                                 <p class="text-white font-medium text-sm" x-text="currentPoint.actor_type === 'user' ? 'ผู้ใช้' : 'ผู้ให้บริการ'"></p>
                             </div>
-                            <div class="bg-white/5 rounded-lg p-3">
-                                <p class="text-gray-400 text-xs mb-1">แหล่งที่มา</p>
+                            <div class="rounded-lg p-3 bg-white/15">
+                                <p class="text-white/80 text-xs mb-1">แหล่งที่มา</p>
                                 <p class="text-white font-medium text-sm" x-text="currentPoint.source || '-'"></p>
                             </div>
                         </div>
 
-                        <div class="bg-white/5 rounded-lg p-3">
-                            <p class="text-gray-400 text-xs mb-1">พิกัด</p>
+                        <div class="rounded-lg p-3 bg-white/15">
+                            <p class="text-white/80 text-xs mb-1">พิกัด</p>
                             <p class="text-white font-mono text-sm">
                                 <span x-text="currentPoint.latitude.toFixed(6)"></span>,
                                 <span x-text="currentPoint.longitude.toFixed(6)"></span>
@@ -188,38 +188,38 @@
                         </div>
 
                         <div class="grid grid-cols-2 gap-3">
-                            <div class="bg-white/5 rounded-lg p-3">
-                                <p class="text-gray-400 text-xs mb-1">ความแม่นยำ</p>
+                            <div class="rounded-lg p-3 bg-white/15">
+                                <p class="text-white/80 text-xs mb-1">ความแม่นยำ</p>
                                 <p class="text-white font-medium text-sm" x-text="currentPoint.accuracy ? currentPoint.accuracy.toFixed(0) + ' m' : '-'"></p>
                             </div>
-                            <div class="bg-white/5 rounded-lg p-3">
-                                <p class="text-gray-400 text-xs mb-1">ความเร็ว</p>
+                            <div class="rounded-lg p-3 bg-white/15">
+                                <p class="text-white/80 text-xs mb-1">ความเร็ว</p>
                                 <p class="text-white font-medium text-sm" x-text="currentPoint.speed ? currentPoint.speed.toFixed(1) + ' km/h' : '-'"></p>
                             </div>
                         </div>
 
-                        <div class="bg-white/5 rounded-lg p-3">
-                            <p class="text-gray-400 text-xs mb-1">เวลา</p>
+                        <div class="rounded-lg p-3 bg-white/15">
+                            <p class="text-white/80 text-xs mb-1">เวลา</p>
                             <p class="text-white font-medium text-sm" x-text="formatDateTime(currentPoint.recorded_at)"></p>
                         </div>
 
-                        <div x-show="currentPoint.battery_level !== null" class="bg-white/5 rounded-lg p-3">
-                            <p class="text-gray-400 text-xs mb-1">แบตเตอรี่</p>
+                        <div x-show="currentPoint.battery_level !== null" class="rounded-lg p-3 bg-white/15">
+                            <p class="text-white/80 text-xs mb-1">แบตเตอรี่</p>
                             <div class="flex items-center gap-2">
-                                <div class="flex-1 h-2 bg-gray-700 rounded-full overflow-hidden">
+                                <div class="flex-1 h-2 rounded-full overflow-hidden bg-white/15">
                                     <div class="h-full rounded-full"
-                                         :class="currentPoint.battery_level > 20 ? 'bg-green-500' : 'bg-red-500'"
+                                         :class="currentPoint.battery_level > 20 ? 'bg-tr-success-fill' : 'bg-tr-danger-fill'"
                                          :style="'width: ' + (currentPoint.battery_level || 0) + '%'"></div>
                                 </div>
                                 <span class="text-white text-sm" x-text="(currentPoint.battery_level || 0) + '%'"></span>
-                                <i x-show="currentPoint.is_charging" class="fas fa-bolt text-yellow-400"></i>
+                                <i x-show="currentPoint.is_charging" class="fas fa-bolt text-tr-gold"></i>
                             </div>
                         </div>
                     </div>
                 </template>
 
                 <template x-if="!currentPoint">
-                    <div class="text-center text-gray-500 py-8">
+                    <div class="text-center text-white/80 py-8">
                         <i class="fas fa-map-marker-alt text-3xl mb-2"></i>
                         <p class="text-sm">เลือกจุดเพื่อดูรายละเอียด</p>
                     </div>
@@ -227,19 +227,19 @@
 
                 {{-- Legend --}}
                 <div class="mt-6 pt-4 border-t border-white/10">
-                    <h4 class="text-gray-400 text-sm mb-3">สัญลักษณ์</h4>
+                    <h4 class="text-white/80 text-sm mb-3">สัญลักษณ์</h4>
                     <div class="space-y-2">
                         <div class="flex items-center gap-2">
-                            <div class="w-4 h-4 rounded-full bg-green-500"></div>
-                            <span class="text-gray-300 text-sm">ผู้ให้บริการ</span>
+                            <div class="w-4 h-4 rounded-full bg-tr-success-fill"></div>
+                            <span class="text-white/80 text-sm">ผู้ให้บริการ</span>
                         </div>
                         <div class="flex items-center gap-2">
-                            <div class="w-4 h-4 rounded-full bg-blue-500"></div>
-                            <span class="text-gray-300 text-sm">ผู้ใช้บริการ</span>
+                            <div class="w-4 h-4 rounded-full bg-tr-info-fill"></div>
+                            <span class="text-white/80 text-sm">ผู้ใช้บริการ</span>
                         </div>
                         <div class="flex items-center gap-2">
-                            <div class="w-4 h-0.5 bg-gradient-to-r from-green-500 to-blue-500"></div>
-                            <span class="text-gray-300 text-sm">เส้นทาง</span>
+                            <div class="w-4 h-0.5 bg-tr-navy"></div>
+                            <span class="text-white/80 text-sm">เส้นทาง</span>
                         </div>
                     </div>
                 </div>

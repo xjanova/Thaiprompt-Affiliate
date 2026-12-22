@@ -50,7 +50,7 @@
         </div>
         {{-- Indexed --}}
         <div class="tp-card" style="display:flex; align-items:center; gap:14px;">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:19px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#5aa07e; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:19px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-success-fill); box-shadow:var(--raise);">
                 <i class="fas fa-eye"></i>
             </div>
             <div>
@@ -60,7 +60,7 @@
         </div>
         {{-- Noindex --}}
         <div class="tp-card" style="display:flex; align-items:center; gap:14px;">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:19px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#c98a3c; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:19px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-warning-fill); box-shadow:var(--raise);">
                 <i class="fas fa-eye-slash"></i>
             </div>
             <div>
@@ -70,7 +70,7 @@
         </div>
         {{-- Structured Data --}}
         <div class="tp-card" style="display:flex; align-items:center; gap:14px;">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:19px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#5689b8; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:19px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-info-fill); box-shadow:var(--raise);">
                 <i class="fas fa-diagram-project"></i>
             </div>
             <div>
@@ -114,13 +114,13 @@
                                 {{ Str::limit($seo->meta_title, 64) ?: '—' }}
                             </td>
                             <td style="padding:12px 16px;">
-                                <span class="tp-pill" style="font-size:11px; padding:2px 9px; {{ $seo->index ? 'background:rgba(90,160,126,.16); color:#4f9e7e;' : 'background:rgba(217,83,79,.14); color:#d9534f;' }}">
+                                <span class="tp-pill" style="font-size:11px; padding:2px 9px; {{ $seo->index ? 'background:rgba(90,160,126,.16); color:#4f9e7e;' : 'background:rgba(217,83,79,.14); color:var(--tr-danger);' }}">
                                     {{ $seo->robots }}
                                 </span>
                             </td>
                             <td style="padding:12px 16px; text-align:center;">
                                 @if(filled($seo->structured_data))
-                                    <i class="fas fa-circle-check" style="color:#5aa07e;" title="มี Structured Data"></i>
+                                    <i class="fas fa-circle-check" style="color:var(--tr-success);" title="มี Structured Data"></i>
                                 @else
                                     <i class="fas fa-minus" style="color:var(--ink2); opacity:.5;" title="ยังไม่มี"></i>
                                 @endif
@@ -133,7 +133,7 @@
                                       onsubmit="return confirm('ยืนยันการลบ SEO Meta ของหน้า {{ $seo->page_type }} ({{ $seo->language }})?');">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="tp-icon-btn" title="ลบ" style="color:#d9534f;">
+                                    <button type="submit" class="tp-icon-btn" title="ลบ" style="color:var(--tr-danger);">
                                         <i class="fas fa-trash-can"></i>
                                     </button>
                                 </form>
@@ -158,7 +158,7 @@
 
         @if($seoMetas->hasPages())
             <div style="padding:14px 18px; box-shadow:var(--inset-sm);">
-                {{ $seoMetas->links() }}
+                {{ $seoMetas->links('components.royal.pagination') }}
             </div>
         @endif
     </div>

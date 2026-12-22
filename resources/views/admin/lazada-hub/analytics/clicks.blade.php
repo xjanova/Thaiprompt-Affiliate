@@ -33,8 +33,8 @@
 
     {{-- ── ไม่มีแพลตฟอร์ม lazada ── --}}
     @if(! $platform)
-        <div class="tp-card" style="border-left:4px solid #d9534f;font-size:.85rem;color:var(--ink);">
-            <i class="fas fa-triangle-exclamation" style="color:#d9534f;"></i>
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger);font-size:.85rem;color:var(--ink);">
+            <i class="fas fa-triangle-exclamation" style="color:var(--tr-danger);"></i>
             ยังไม่มีแพลตฟอร์ม "lazada" ในฐานข้อมูล — ตารางด้านล่างจึงว่างเสมอ
         </div>
     @endif
@@ -187,7 +187,7 @@
                                 {{-- แปลงเป็นออเดอร์? --}}
                                 <td style="padding:10px 12px;text-align:center;">
                                     @if($click->converted)
-                                        <span class="tp-pill" style="background:#5aa07e;color:#fff;font-size:9.5px;">แปลงแล้ว</span>
+                                        <span class="tp-pill" style="background:var(--tr-success-fill);color:#fff;font-size:9.5px;">แปลงแล้ว</span>
                                     @else
                                         <span class="tp-pill" style="background:var(--surf);color:var(--ink2);font-size:9.5px;">ยัง</span>
                                     @endif
@@ -221,7 +221,7 @@
             </div>
         </div>
 
-        <div>{{ $clicks->links() }}</div>
+        <div>{{ $clicks->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

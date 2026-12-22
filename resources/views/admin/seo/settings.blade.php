@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'ตั้งค่า SEO ทั่วเว็บไซต์')
 
 @section('content')
@@ -7,7 +9,7 @@
      หน้า: ตั้งค่า SEO ทั่วเว็บไซต์ (ธีม V4 "นวลทองคำ")
      ── ค่า default ที่ SeoService ใช้ + ป้อน Structured Data (Organization/WebSite)
      ════════════════════════════════════════════════════════════ --}}
-<div style="max-width:820px; margin:0 auto; display:flex; flex-direction:column; gap:18px;">
+<div style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ── Header ── --}}
     <div style="display:flex; align-items:center; gap:14px;">
@@ -31,7 +33,7 @@
     </div>
 
     @if($errors->any())
-        <div class="tp-card" style="border-left:3px solid #d9534f;">
+        <div class="tp-card" style="border-left:3px solid var(--tr-danger);">
             <ul class="tp-muted" style="font-size:12.5px; margin:0; padding-left:18px; line-height:1.7;">
                 @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
             </ul>
@@ -97,21 +99,21 @@
                 <div class="tp-well" style="padding:12px 14px; border-radius:12px;">
                     <div class="tp-muted" style="font-size:11.5px;">robots.txt</div>
                     <div style="font-weight:700; font-size:13px; color:var(--ink); margin-top:3px;">
-                        <i class="fas fa-circle-check" style="color:#5aa07e;"></i> Dynamic (เปิด AI ทุกเจ้า)
+                        <i class="fas fa-circle-check" style="color:var(--tr-success);"></i> Dynamic (เปิด AI ทุกเจ้า)
                     </div>
                     <a href="{{ url('/robots.txt') }}" target="_blank" class="tp-muted" style="font-size:11px; text-decoration:underline;">เปิดดู →</a>
                 </div>
                 <div class="tp-well" style="padding:12px 14px; border-radius:12px;">
                     <div class="tp-muted" style="font-size:11.5px;">sitemap.xml</div>
                     <div style="font-weight:700; font-size:13px; color:var(--ink); margin-top:3px;">
-                        <i class="fas fa-circle-check" style="color:#5aa07e;"></i> เปิดใช้งาน
+                        <i class="fas fa-circle-check" style="color:var(--tr-success);"></i> เปิดใช้งาน
                     </div>
                     <a href="{{ url('/sitemap.xml') }}" target="_blank" class="tp-muted" style="font-size:11px; text-decoration:underline;">เปิดดู →</a>
                 </div>
                 <div class="tp-well" style="padding:12px 14px; border-radius:12px;">
                     <div class="tp-muted" style="font-size:11.5px;">Structured Data</div>
                     <div style="font-weight:700; font-size:13px; color:var(--ink); margin-top:3px;">
-                        <i class="fas fa-circle-check" style="color:#5aa07e;"></i> Organization + WebSite
+                        <i class="fas fa-circle-check" style="color:var(--tr-success);"></i> Organization + WebSite
                     </div>
                     <span class="tp-muted" style="font-size:11px;">ฝังทุกหน้าสาธารณะ</span>
                 </div>

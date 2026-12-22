@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle)
 
 @section('content')
@@ -109,11 +111,11 @@
             </label>
 
             {{-- 🪬 (2026-06-24) โหมดดูคุณไสย์ / มนต์ดำ — gate ทั้งปุ่มฝั่งลูกค้า + toggle ฝั่งแอดมิน --}}
-            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid #9b59b6;">
+            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid var(--tr-violet);">
                 <input type="hidden" name="enable_celtic_black_magic_mode" value="0">
                 <input type="checkbox" name="enable_celtic_black_magic_mode" value="1"
                        {{ ($settings->enable_celtic_black_magic_mode ?? true) ? 'checked' : '' }}
-                       style="width:18px; height:18px; margin-top:2px; accent-color:#9b59b6; cursor:pointer;">
+                       style="width:18px; height:18px; margin-top:2px; accent-color:var(--tr-violet); cursor:pointer;">
                 <div style="flex:1;">
                     <div style="font-weight:700; color:var(--ink); font-size:14.5px;">🪬 เปิดโหมดดูคุณไสย์ / มนต์ดำ (99฿)</div>
                     <div style="font-size:12px; color:var(--ink2); margin-top:4px;">
@@ -124,11 +126,11 @@
             </label>
 
             {{-- ⚡ (2026-06-26) Bypass — ข้ามกล่องกติกา/รหัสเสียงทั้งหมด → สร้างบิลทันที --}}
-            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid #d9534f;">
+            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid var(--tr-danger);">
                 <input type="hidden" name="consent_gate_bypass" value="0">
                 <input type="checkbox" name="consent_gate_bypass" value="1"
                        {{ ($settings->consent_gate_bypass ?? false) ? 'checked' : '' }}
-                       style="width:18px; height:18px; margin-top:2px; accent-color:#d9534f; cursor:pointer;">
+                       style="width:18px; height:18px; margin-top:2px; accent-color:var(--tr-danger); cursor:pointer;">
                 <div style="flex:1;">
                     <div style="font-weight:700; color:var(--ink); font-size:14.5px;">⚡ ข้ามกล่องกติกาทั้งหมด → สร้างบิลทันที</div>
                     <div style="font-size:12px; color:var(--ink2); margin-top:4px;">
@@ -139,11 +141,11 @@
             </label>
 
             {{-- 🔊 (2026-06-26) บังคับฟังเสียงกติกา + กรอกรหัสท้ายคลิป ก่อนสร้างบิล --}}
-            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid #e0a52e;">
+            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid var(--tr-warning);">
                 <input type="hidden" name="enable_consent_audio_code" value="0">
                 <input type="checkbox" name="enable_consent_audio_code" value="1"
                        {{ ($settings->enable_consent_audio_code ?? false) ? 'checked' : '' }}
-                       style="width:18px; height:18px; margin-top:2px; accent-color:#e0a52e; cursor:pointer;">
+                       style="width:18px; height:18px; margin-top:2px; accent-color:var(--tr-warning); cursor:pointer;">
                 <div style="flex:1;">
                     <div style="font-weight:700; color:var(--ink); font-size:14.5px;">🔊 บังคับฟังเสียงกติกา + กรอกรหัสยืนยัน (ก่อนสร้างบิล)</div>
                     <div style="font-size:12px; color:var(--ink2); margin-top:4px;">
@@ -176,11 +178,11 @@
             </label>
 
             {{-- 📋 (2026-07-11) แบบสอบถามยืนยันเจตนา 5 ข้อ ก่อนสร้างบิล (เฉพาะคนสร้างบิลแล้วไม่จ่าย "หลอด") --}}
-            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid #c0392b;">
+            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid var(--tr-danger);">
                 <input type="hidden" name="enable_consent_quiz" value="0">
                 <input type="checkbox" name="enable_consent_quiz" value="1"
                        {{ ($settings->enable_consent_quiz ?? false) ? 'checked' : '' }}
-                       style="width:18px; height:18px; margin-top:2px; accent-color:#c0392b; cursor:pointer;">
+                       style="width:18px; height:18px; margin-top:2px; accent-color:var(--tr-danger); cursor:pointer;">
                 <div style="flex:1;">
                     <div style="font-weight:700; color:var(--ink); font-size:14.5px;">📋 แบบสอบถามยืนยันเจตนา 5 ข้อ ก่อนสร้างบิล (กันคน "สร้างบิลไม่จ่าย")</div>
                     <div style="font-size:12px; color:var(--ink2); margin-top:4px;">
@@ -206,7 +208,7 @@
                         <span style="font-size:12px; color:var(--ink2); font-weight:600;">วัน</span>
                         <span style="font-size:11px; color:var(--ink2);">(เลขนี้จะโชว์ในคำถามข้อ 5 ด้วย — แบนหมดอายุเองอัตโนมัติ)</span>
                     </div>
-                    <div style="font-size:11px; color:#c0392b; margin-top:8px;">
+                    <div style="font-size:11px; color:var(--tr-danger); margin-top:8px;">
                         ⚠️ การแบนอัตโนมัติใช้ระบบเดียวกับ "แบนคนสร้างบิลเล่นๆ" (<code>enable_bill_troll_ban</code>) — ถ้าปิดระบบแบนนั้น คำถามจะยังถามได้แต่จะไม่แบนจริง
                     </div>
                 </div>
@@ -219,11 +221,11 @@
             <div style="font-size:12px; color:var(--ink2); margin-bottom:12px;">ปิดสวิตช์ = บอทหยุดทำพฤติกรรมนั้น (default เปิดทั้งหมด = เหมือนเดิม)</div>
 
             {{-- 🛒 กระตุ้นการขาย --}}
-            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; border-left:4px solid #5aa07e;">
+            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; border-left:4px solid var(--tr-success);">
                 <input type="hidden" name="enable_sales_pitch" value="0">
                 <input type="checkbox" name="enable_sales_pitch" value="1"
                        {{ ($settings->enable_sales_pitch ?? true) ? 'checked' : '' }}
-                       style="width:18px; height:18px; margin-top:2px; accent-color:#5aa07e; cursor:pointer;">
+                       style="width:18px; height:18px; margin-top:2px; accent-color:var(--tr-success); cursor:pointer;">
                 <div style="flex:1;">
                     <div style="font-weight:700; color:var(--ink); font-size:14.5px;">🛒 กระตุ้นการขาย (AI เสนอเริ่มดูดวงเอง)</div>
                     <div style="font-size:12px; color:var(--ink2); margin-top:4px;">เปิด — AI ชวนลูกค้าเริ่มดูดวงเองหลังคุยสร้างความสนิท. ปิด — AI ตอบตามที่ลูกค้าถาม ไม่ชวนขาย</div>
@@ -231,11 +233,11 @@
             </label>
 
             {{-- 💸 กระตุ้นจ่ายบิล --}}
-            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid #e0a52e;">
+            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid var(--tr-warning);">
                 <input type="hidden" name="enable_bill_payment_nudge" value="0">
                 <input type="checkbox" name="enable_bill_payment_nudge" value="1"
                        {{ ($settings->enable_bill_payment_nudge ?? true) ? 'checked' : '' }}
-                       style="width:18px; height:18px; margin-top:2px; accent-color:#e0a52e; cursor:pointer;">
+                       style="width:18px; height:18px; margin-top:2px; accent-color:var(--tr-warning); cursor:pointer;">
                 <div style="flex:1;">
                     <div style="font-weight:700; color:var(--ink); font-size:14.5px;">💸 กระตุ้นจ่ายบิล (เตือนบิลค้าง + nudge "กดพร้อมบูชาครู")</div>
                     <div style="font-size:12px; color:var(--ink2); margin-top:4px;">เปิด — เตือนลูกค้าที่มีบิลค้างเป็นระยะ + กระตุ้นให้กดยืนยันตอนเงียบ. ปิด — ไม่ทวง/ไม่กระตุ้น (บิลยังหมดอายุเองตามปกติ)</div>
@@ -243,11 +245,11 @@
             </label>
 
             {{-- 💭 ถามก่อนยกเลิกบิล (ของเดิม fortune_consent_cancel_enabled — ย้ายมาคุมที่นี่ด้วย) --}}
-            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid #9b59b6;">
+            <label class="tp-inset" style="display:flex; align-items:flex-start; gap:13px; padding:16px; border-radius:14px; cursor:pointer; margin-top:12px; border-left:4px solid var(--tr-violet);">
                 <input type="hidden" name="fortune_consent_cancel_enabled" value="0">
                 <input type="checkbox" name="fortune_consent_cancel_enabled" value="1"
                        {{ ($settings->fortune_consent_cancel_enabled ?? true) ? 'checked' : '' }}
-                       style="width:18px; height:18px; margin-top:2px; accent-color:#9b59b6; cursor:pointer;">
+                       style="width:18px; height:18px; margin-top:2px; accent-color:var(--tr-violet); cursor:pointer;">
                 <div style="flex:1;">
                     <div style="font-weight:700; color:var(--ink); font-size:14.5px;">💭 ถามก่อนยกเลิกบิล (เตือนสติตอนลูกค้ายกเลิก)</div>
                     <div style="font-size:12px; color:var(--ink2); margin-top:4px;">เปิด — ตอนลูกค้ากดยกเลิก ส่งรูป+ข้อความเตือนสติ (แยกเจตนาเบี้ยว vs ติดขัดจริง). ปิด — ยกเลิกได้เลย ไม่เตือน. <i>(สวิตช์เดียวกับหน้า "กล่องกติกา")</i></div>

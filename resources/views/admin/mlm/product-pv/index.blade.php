@@ -139,7 +139,7 @@
             </table>
         </div>
         @if($productPvs->hasPages())
-            <div class="mld-gap-t">{{ $productPvs->links() }}</div>
+            <div class="mld-gap-t">{{ $productPvs->links('components.royal.pagination') }}</div>
         @endif
     </div>
 </div>

@@ -3,6 +3,8 @@
 
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle)
 
 @php
@@ -34,10 +36,10 @@
 
     {{-- แจ้งข้อผิดพลาด validation --}}
     @if($errors->any())
-        <div class="tp-card" style="border-left:4px solid #d9534f;">
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger);">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
-                <i class="fas fa-circle-exclamation" style="color:#d9534f;"></i>
-                <span style="font-weight:700; color:#d9534f;">กรุณาแก้ไขข้อผิดพลาด</span>
+                <i class="fas fa-circle-exclamation" style="color:var(--tr-danger);"></i>
+                <span style="font-weight:700; color:var(--tr-danger);">กรุณาแก้ไขข้อผิดพลาด</span>
             </div>
             <ul style="margin:0; padding-left:20px; color:var(--ink2); font-size:13px; line-height:1.7;">
                 @foreach($errors->all() as $error)
@@ -68,7 +70,7 @@
                 <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px;">
                     {{-- ชื่อแคมเปญ --}}
                     <div>
-                        <label style="{{ $lblStyle }}">ชื่อแคมเปญ <span style="color:#d9534f;">*</span></label>
+                        <label style="{{ $lblStyle }}">ชื่อแคมเปญ <span style="color:var(--tr-danger);">*</span></label>
                         <div class="tp-well tp-input" style="padding:0;">
                             <input type="text" name="name"
                                    value="{{ old('name', $campaign->name) }}"
@@ -101,11 +103,11 @@
                 </div>
 
                 {{-- Toggle: ใช้ Token จากการตั้งค่าดูดวง --}}
-                <label class="tp-inset-sm" style="display:flex; align-items:flex-start; gap:12px; cursor:pointer; padding:14px; border-left:3px solid #5689b8; margin-bottom:18px;">
+                <label class="tp-inset-sm" style="display:flex; align-items:flex-start; gap:12px; cursor:pointer; padding:14px; border-left:3px solid var(--tr-info); margin-bottom:18px;">
                     <input type="hidden" name="use_fortune_settings_tokens" value="0">
                     <input type="checkbox" name="use_fortune_settings_tokens" value="1"
                            x-model="useFortuneTokens"
-                           style="width:18px; height:18px; margin-top:2px; accent-color:#5689b8; cursor:pointer;"
+                           style="width:18px; height:18px; margin-top:2px; accent-color:var(--tr-info); cursor:pointer;"
                            {{ old('use_fortune_settings_tokens', $campaign->use_fortune_settings_tokens ?? true) ? 'checked' : '' }}>
                     <div>
                         <span style="font-weight:700; color:var(--ink);">ใช้ Token จากการตั้งค่าดูดวง</span>
@@ -120,7 +122,7 @@
                             <input type="hidden" name="post_to_facebook" value="0">
                             <input type="checkbox" name="post_to_facebook" value="1"
                                    x-model="postToFacebook"
-                                   style="width:18px; height:18px; accent-color:#5689b8; cursor:pointer;"
+                                   style="width:18px; height:18px; accent-color:var(--tr-info); cursor:pointer;"
                                    {{ old('post_to_facebook', $campaign->post_to_facebook) ? 'checked' : '' }}>
                             <span style="font-weight:700; color:var(--ink);">📘 โพสลง Facebook Page</span>
                         </label>
@@ -146,7 +148,7 @@
                             </div>
                         </div>
                         <div x-show="postToFacebook && useFortuneTokens" x-transition>
-                            <p style="{{ $hintStyle }} color:#5689b8;">ℹ️ จะใช้ Token จากหน้าตั้งค่าดูดวงอัตโนมัติ</p>
+                            <p style="{{ $hintStyle }} color:var(--tr-info);">ℹ️ จะใช้ Token จากหน้าตั้งค่าดูดวงอัตโนมัติ</p>
                         </div>
                     </div>
 
@@ -156,18 +158,18 @@
                             <input type="hidden" name="post_to_line" value="0">
                             <input type="checkbox" name="post_to_line" value="1"
                                    x-model="postToLine"
-                                   style="width:18px; height:18px; accent-color:#5aa07e; cursor:pointer;"
+                                   style="width:18px; height:18px; accent-color:var(--tr-success); cursor:pointer;"
                                    {{ old('post_to_line', $campaign->post_to_line) ? 'checked' : '' }}>
                             <span style="font-weight:700; color:var(--ink);">💚 โพสลง LINE OA (Broadcast)</span>
                         </label>
 
                         {{-- LINE Quota Warning --}}
                         <div x-show="postToLine" x-transition
-                             class="tp-inset-sm" style="padding:12px; border-left:3px solid #e0a52e; margin-bottom:14px;">
+                             class="tp-inset-sm" style="padding:12px; border-left:3px solid var(--tr-warning); margin-bottom:14px;">
                             <div style="display:flex; align-items:flex-start; gap:8px;">
-                                <span style="color:#e0a52e; font-size:16px;">⚠️</span>
+                                <span style="color:var(--tr-warning); font-size:16px;">⚠️</span>
                                 <div style="font-size:12px;">
-                                    <p style="font-weight:700; color:#e0a52e; margin:0 0 4px;">ข้อจำกัดโควต้า LINE Broadcast</p>
+                                    <p style="font-weight:700; color:var(--tr-warning); margin:0 0 4px;">ข้อจำกัดโควต้า LINE Broadcast</p>
                                     <ul style="margin:0; padding-left:18px; color:var(--ink2); line-height:1.7;">
                                         <li><strong>แพลนฟรี</strong>: ส่งได้ 500 ข้อความ/เดือน</li>
                                         <li><strong>Light</strong>: 5,000 ข้อความ/เดือน</li>
@@ -220,7 +222,7 @@
                             </div>
                         </div>
                         <div x-show="postToLine && useFortuneTokens" x-transition>
-                            <p style="{{ $hintStyle }} color:#5aa07e;">ℹ️ จะใช้ Token จากหน้าตั้งค่าดูดวงอัตโนมัติ</p>
+                            <p style="{{ $hintStyle }} color:var(--tr-success);">ℹ️ จะใช้ Token จากหน้าตั้งค่าดูดวงอัตโนมัติ</p>
                         </div>
                     </div>
                 </div>

@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'เพิ่มองค์ความรู้')
 
 @section('content')
@@ -28,8 +30,8 @@
 
     {{-- ===== แจ้งเตือน error ===== --}}
     @if($errors->any())
-        <div class="tp-card tp-inset" style="padding:16px 18px;border-left:4px solid #d9534f;">
-            <div style="display:flex;align-items:center;gap:8px;font-weight:700;color:#d9534f;margin-bottom:8px;">
+        <div class="tp-card tp-inset" style="padding:16px 18px;border-left:4px solid var(--tr-danger);">
+            <div style="display:flex;align-items:center;gap:8px;font-weight:700;color:var(--tr-danger);margin-bottom:8px;">
                 <i class="fas fa-circle-exclamation"></i>
                 กรุณาตรวจสอบข้อมูล
             </div>

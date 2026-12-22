@@ -138,7 +138,7 @@
         </div>
 
         @if ($riders->hasPages())
-            <div>{{ $riders->links() }}</div>
+            <div>{{ $riders->links('components.royal.pagination') }}</div>
         @endif
     @else
         <div class="tp-card" style="padding:44px 20px; text-align:center;">

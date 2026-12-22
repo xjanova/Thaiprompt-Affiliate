@@ -224,19 +224,19 @@
 @endpush
 
 @section('content')
-<div class="container-fluid py-4" x-data="botDetail()">
+<div class="container-fluid" x-data="botDetail()">
 
     <!-- Page Header -->
     <div class="detail-header">
         <div class="flex items-center justify-between mb-4">
             <div class="flex items-center gap-4">
-                <div class="w-20 h-20 rounded-xl flex items-center justify-center text-4xl glass-fusion bg-opacity-20" border border-white/20 dark:border-white/10>
+                <div class="w-20 h-20 flex items-center justify-center text-4xl bg-opacity-20 tr-card" border border-white/20 dark:border-white/10>
                     <i class="fas fa-robot"></i>
                 </div>
                 <div>
                     <h2 class="text-3xl font-bold mb-2">{{ $bot->display_name }}</h2>
                     <p class="opacity-90">
-                        <span class="font-mono glass-fusion bg-opacity-20 px-3 py-1 rounded">{{ $bot->name }}</span>
+                        <span class="font-mono bg-opacity-20 px-3 py-1 rounded tr-card">{{ $bot->name }}</span>
                     </p>
                 </div>
             </div>
@@ -246,7 +246,7 @@
                     <i class="fas fa-edit"></i> แก้ไข
                 </a>
                 @endif
-                <a href="{{ route('admin.ai-bots.index') }}" class="glass-fusion bg-opacity-20 hover:bg-opacity-30 text-white px-4 py-2 rounded-xl transition-all">
+                <a href="{{ route('admin.ai-bots.index') }}" class="bg-opacity-20 hover:bg-opacity-30 text-tr-ink px-4 py-2 transition-all tr-card">
                     <i class="fas fa-arrow-left mr-2"></i>กลับ
                 </a>
             </div>
@@ -419,7 +419,7 @@
 
                         <div class="flex gap-2">
                             <textarea id="test-message" x-model="testMessage"
-                                      class="flex-1 p-3 border-2 border-gray-300 dark:border-gray-600 dark:border-slate-600 dark:bg-slate-700 dark:text-gray-100 rounded-xl resize-none focus:outline-none focus:border-purple-500"
+                                      class="flex-1 p-3 border-2 border-tr-field rounded-xl resize-none focus:outline-none focus:border-tr-gold-line"
                                       rows="3" placeholder="พิมพ์ข้อความที่ต้องการทดสอบ..."
                                       @keydown.ctrl.enter="testBot()"></textarea>
                             <button @click="testBot()" :disabled="testing || !testMessage"
@@ -430,7 +430,7 @@
                                 <span x-show="testing" class="loading-spinner"></span>
                             </button>
                         </div>
-                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">กด Ctrl + Enter เพื่อส่งข้อความ</p>
+                        <p class="text-xs text-tr-muted mt-2">กด Ctrl + Enter เพื่อส่งข้อความ</p>
                     </div>
                 </div>
             </div>
@@ -467,7 +467,7 @@
                 <div class="px-6 pb-6 space-y-3">
                     <button @click="toggleBot()"
                             class="btn w-full"
-                            :class="isActive ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-green-500 hover:bg-green-600 text-white'">
+                            :class="isActive ? 'hover:opacity-90 text-white bg-tr-danger-fill' : 'hover:opacity-90 text-white bg-tr-success-fill'">
                         <i class="fas" :class="isActive ? 'fa-power-off' : 'fa-power-off'"></i>
                         <span x-text="isActive ? 'ปิดใช้งาน Bot' : 'เปิดใช้งาน Bot'"></span>
                     </button>
@@ -480,7 +480,7 @@
                         <i class="fas fa-copy"></i> คัดลอก Bot
                     </button>
 
-                    <button @click="deleteBot()" class="btn bg-red-500 hover:bg-red-600 text-white w-full">
+                    <button @click="deleteBot()" class="btn hover:opacity-90 text-white w-full bg-tr-danger-fill">
                         <i class="fas fa-trash"></i> ลบ Bot
                     </button>
                 </div>
@@ -496,19 +496,19 @@
                 </div>
 
                 <div class="px-6 pb-6">
-                    <div class="bg-green-50 border border-green-200 rounded-xl p-4">
-                        <p class="text-sm text-green-800 mb-2">
+                    <div class="border border-tr-success rounded-xl p-4 bg-tr-success-soft">
+                        <p class="text-sm text-tr-success mb-2">
                             <i class="fas fa-check-circle mr-2"></i>
                             <strong>เชื่อมต่อกับ LINE OA แล้ว</strong>
                         </p>
-                        <div class="text-xs text-green-700 space-y-2">
+                        <div class="text-xs text-tr-success space-y-2">
                             <div>
                                 <strong>Channel ID:</strong>
-                                <code class="glass-fusion px-2 py-1 rounded">{{ $bot->line_oa_channel_id }}</code>
+                                <code class="px-2 py-1 rounded tr-card">{{ $bot->line_oa_channel_id }}</code>
                             </div>
                             <div>
                                 <strong>Webhook URL:</strong>
-                                <code class="glass-fusion px-2 py-1 rounded block mt-1">{{ url('/webhook/line/' . $bot->id) }}</code>
+                                <code class="px-2 py-1 rounded block mt-1 tr-card">{{ url('/webhook/line/' . $bot->id) }}</code>
                             </div>
                         </div>
                     </div>

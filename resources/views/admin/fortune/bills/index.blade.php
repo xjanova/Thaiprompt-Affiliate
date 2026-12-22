@@ -32,9 +32,9 @@
             @endif
             @if(Route::has('admin.fortune.billing.floating-bills'))
                 <a href="{{ route('admin.fortune.billing.floating-bills') }}" class="tp-btn tp-btn-sm">
-                    <i class="fas fa-clipboard-list" style="color:#d6824a;"></i> บิลลอย
+                    <i class="fas fa-clipboard-list" style="color:var(--tr-warning);"></i> บิลลอย
                     @if(($stats['floating'] ?? 0) > 0)
-                        <span class="tp-pill" style="background:#d6824a; color:#fff; margin-left:5px; font-size:10px;">{{ $stats['floating'] }}</span>
+                        <span class="tp-pill" style="background:var(--tr-warning-fill); color:#fff; margin-left:5px; font-size:10px;">{{ $stats['floating'] }}</span>
                     @endif
                 </a>
             @endif
@@ -262,36 +262,36 @@
                                     // 💬 (2026-09-13) แถวแชทที่ไม่เคยมีบิล — ต้องเช็คก่อน isCancelled()
                                     //   ไม่งั้นคนที่ปฏิเสธตั้งแต่เมนูขึ้น "❌ ยกเลิก" เหมือนมีบิลถูกยกเลิก
                                     if ($bill->isCancelled()) {
-                                        $pill = ['💬 ปฏิเสธที่เมนู (ไม่เคยออกบิล)', 'background:rgba(140,140,150,.12); color:#8c8c96;'];
+                                        $pill = ['💬 ปฏิเสธที่เมนู (ไม่เคยออกบิล)', 'background:rgba(140,140,150,.12); color:var(--tr-muted);'];
                                     } elseif ($cStatus === \App\Models\FortuneReading::STATUS_COMPLETED) {
-                                        $pill = ['💬 คุยแล้วหายไป (ไม่เคยออกบิล)', 'background:rgba(140,140,150,.12); color:#8c8c96;'];
+                                        $pill = ['💬 คุยแล้วหายไป (ไม่เคยออกบิล)', 'background:rgba(140,140,150,.12); color:var(--tr-muted);'];
                                     } else {
-                                        $pill = ['💬 กำลังคุย (ยังไม่ออกบิล)', 'background:rgba(224,165,46,.18); color:#a9791a;'];
+                                        $pill = ['💬 กำลังคุย (ยังไม่ออกบิล)', 'background:rgba(224,165,46,.18); color:var(--tr-warning);'];
                                     }
                                 } elseif ($bill->isCancelled()) {
-                                    $pill = ['❌ '.$bill->getCancellationReasonLabelOrNull(), 'background:rgba(217,83,79,.16); color:#d9534f;'];
+                                    $pill = ['❌ '.$bill->getCancellationReasonLabelOrNull(), 'background:rgba(217,83,79,.16); color:var(--tr-danger);'];
                                 } elseif (! $isPaid && $cStatus === \App\Support\FortuneFunnelStage::REJECTED_STATUS) {
                                     // ❌ (2026-09-13) สถานะดิบ 'cancelled' = แอป SMS Checker กดปฏิเสธบิล
                                     //   เดิมตกไปขึ้น "💬 กำลังคุย" — ป้ายเดียวกับ FortuneFunnelStage (ยกเลิกโดยระบบ)
-                                    $pill = ['❌ ยกเลิกโดยระบบ (ปฏิเสธจากแอป)', 'background:rgba(217,83,79,.16); color:#d9534f;'];
+                                    $pill = ['❌ ยกเลิกโดยระบบ (ปฏิเสธจากแอป)', 'background:rgba(217,83,79,.16); color:var(--tr-danger);'];
                                 } elseif ($cStatus === \App\Models\FortuneReading::STATUS_COMPLETED) {
                                     // 🩹 (2026-08-07) แยก "ออกบิลแล้วไม่จ่าย" ออกจาก "คุยแล้วหายไปก่อนออกบิล"
                                     //   เดิมเหมารวมเป็น "ปิดเงียบ" หมด → prod โชว์ 8,258 ใบ
                                     //   ทั้งที่เคยออกบิลจริงแค่ 309 ใบ = ดูเหมือนเสียบิลเกินจริง ~26 เท่า
                                     //   (2026-09-13) แถวไม่เคยออกบิลคัดไปข้างบนแล้ว — แพคเกจเสียเงินที่เหลือมีร่องรอยบิลเสมอ
                                     if ($isPaid) {
-                                        $pill = ['✅ จบแล้ว', 'background:rgba(90,160,126,.18); color:#3f7a5c;'];
+                                        $pill = ['✅ จบแล้ว', 'background:rgba(90,160,126,.18); color:var(--tr-success);'];
                                     } elseif ((float) $bill->amount_paid > 0 || in_array($bill->reading_type, \App\Models\FortuneReading::BILLABLE_READING_TYPES, true)) {
                                         $pill = ['🕳️ ปิดเงียบ (ออกบิลแล้วไม่จ่าย)', 'background:rgba(140,140,150,.18); color:#70707a;'];
                                     } else {
-                                        $pill = ['🎁 ฟรี', 'background:rgba(90,160,126,.12); color:#3f7a5c;'];
+                                        $pill = ['🎁 ฟรี', 'background:rgba(90,160,126,.12); color:var(--tr-success);'];
                                     }
                                 } elseif (in_array($cStatus, \App\Models\FortuneReading::PENDING_DISPLAY_STATUSES, true)) {
-                                    $pill = ['⏳ รอชำระ', 'background:rgba(224,165,46,.18); color:#a9791a;'];
+                                    $pill = ['⏳ รอชำระ', 'background:rgba(224,165,46,.18); color:var(--tr-warning);'];
                                 } else {
                                     $pill = $isPaid
                                         ? ['🔮 กำลังใช้บริการ', 'background:rgba(86,137,184,.18); color:#3f6a94;']
-                                        : ['💬 กำลังคุย', 'background:rgba(224,165,46,.18); color:#a9791a;'];
+                                        : ['💬 กำลังคุย', 'background:rgba(224,165,46,.18); color:var(--tr-warning);'];
                                 }
                             @endphp
                             <tr x-data="{ submitting: false }" style="border-top:1px solid var(--sd);">
@@ -307,7 +307,7 @@
                                     @if($bill->slipok_verified_at)
                                         {{-- ✅ SlipOK ตัดให้เอง — ต่างจากบิลที่แอดมิน/SMS จับคู่ให้ (ส่วนใหญ่เป็นแบบหลัง) --}}
                                         <span class="tp-pill" title="SlipOK ตรวจสลิปผ่านเมื่อ {{ $bill->slipok_verified_at->format('d/m/y H:i') }}"
-                                              style="display:inline-block; margin-top:4px; background:rgba(90,160,126,.16); color:#3f7a5c; font-size:10px; font-weight:700;">🧾 SlipOK</span>
+                                              style="display:inline-block; margin-top:4px; background:rgba(90,160,126,.16); color:var(--tr-success); font-size:10px; font-weight:700;">🧾 SlipOK</span>
                                     @endif
                                 </td>
 
@@ -344,7 +344,7 @@
                                 {{-- ค่าครู --}}
                                 <td style="padding:11px 12px; white-space:nowrap;">
                                     @if($isPaid)
-                                        <span style="color:#5aa07e; font-weight:600;">฿{{ number_format((float) ($bill->amount_received ?? $bill->amount_paid), 0) }} ✓</span>
+                                        <span style="color:var(--tr-success); font-weight:600;">฿{{ number_format((float) ($bill->amount_received ?? $bill->amount_paid), 0) }} ✓</span>
                                         {{-- แสดงยอดบิลเทียบเฉพาะตอนที่ "มียอดบิลจริง" — บางบิลเก่า amount_paid=0
                                              แต่ได้เงินจริง (ตัดผ่าน SMS/แอดมิน) การโชว์ "บิล ฿0" คือขยะสายตา --}}
                                         @if($bill->amount_paid > 0 && $bill->amount_received !== null && abs((float) $bill->amount_received - (float) $bill->amount_paid) >= 0.01)
@@ -381,7 +381,7 @@
                                     <div style="display:flex; justify-content:flex-end; align-items:center; gap:9px; flex-wrap:wrap;">
 
                                         @if(Route::has('admin.fortune.readings.show'))
-                                            <a href="{{ route('admin.fortune.readings.show', $bill) }}" style="color:#5689b8; text-decoration:none; font-weight:600;" title="ดูรายละเอียด">
+                                            <a href="{{ route('admin.fortune.readings.show', $bill) }}" style="color:var(--tr-info); text-decoration:none; font-weight:600;" title="ดูรายละเอียด">
                                                 <i class="fas fa-eye"></i> ดู
                                             </a>
                                         @endif
@@ -395,13 +395,13 @@
                                                  โชว์เฉพาะบิลที่ยังไม่จ่าย (จ่ายแล้วสลับ = ต้องคิดเรื่องเงินส่วนต่าง
                                                  ให้ไปทำที่หน้าเครื่องมือซึ่งมีตัวเลือก charge/free ครบ) --}}
                                             <a href="{{ route('admin.fortune.debug-tools.index', ['bill' => $bill->bill_reference ?? $bill->id]) }}"
-                                               style="color:#b79ae8; text-decoration:none; font-weight:600;" title="สลับแพคเกจ Deep 39 ↔ Celtic 99">
+                                               style="color:var(--tr-violet); text-decoration:none; font-weight:600;" title="สลับแพคเกจ Deep 39 ↔ Celtic 99">
                                                 <i class="fas fa-right-left"></i> เปลี่ยนแพคเกจ
                                             </a>
                                         @endif
 
                                         @if(Route::has('admin.fortune.readings.edit'))
-                                            <a href="{{ route('admin.fortune.readings.edit', $bill) }}" style="color:#8c8c96; text-decoration:none; font-weight:600;" title="แก้ไขข้อมูล reading">
+                                            <a href="{{ route('admin.fortune.readings.edit', $bill) }}" style="color:var(--tr-muted); text-decoration:none; font-weight:600;" title="แก้ไขข้อมูล reading">
                                                 <i class="fas fa-pen"></i> แก้ไข
                                             </a>
                                         @endif
@@ -417,7 +417,7 @@
                                             {{-- ⚠️ manualConfirm ไม่รองรับ Celtic (ไม่มี getCollectedQuestions) — Celtic ต้องใช้ force-approve --}}
                                             <button type="button"
                                                     onclick="tpBillConfirm('{{ route('admin.fortune.billing.manual-confirm', $bill) }}', {{ (float) $bill->amount_paid }}, '{{ $bill->bill_reference ?? '#'.$bill->id }}')"
-                                                    style="background:none; border:0; cursor:pointer; color:#5aa07e; font-size:13px; font-weight:600;">
+                                                    style="background:none; border:0; cursor:pointer; color:var(--tr-success); font-size:13px; font-weight:600;">
                                                 <i class="fas fa-check"></i> ยืนยันชำระ
                                             </button>
                                         @endif
@@ -426,7 +426,7 @@
                                             <form action="{{ route('admin.fortune.celtic-cross.force-approve', $bill) }}" method="POST" style="display:inline;"
                                                   onsubmit="return confirm('อนุมัติบิล {{ $bill->bill_reference ?? '#'.$bill->id }} ว่าชำระแล้ว? ระบบจะเริ่มเปิดไพ่ให้ลูกค้าทันที');">
                                                 @csrf
-                                                <button type="submit" style="background:none; border:0; cursor:pointer; color:#5aa07e; font-size:13px; font-weight:600;">
+                                                <button type="submit" style="background:none; border:0; cursor:pointer; color:var(--tr-success); font-size:13px; font-weight:600;">
                                                     <i class="fas fa-check-double"></i> อนุมัติ
                                                 </button>
                                             </form>
@@ -436,7 +436,7 @@
                                             <form action="{{ route('admin.fortune.billing.retry-fortune', $bill) }}" method="POST" style="display:inline;"
                                                   onsubmit="return confirm('ส่งคำทำนายให้ลูกค้าอีกครั้ง?');">
                                                 @csrf
-                                                <button type="submit" style="background:none; border:0; cursor:pointer; color:#b79ae8; font-size:13px; font-weight:600;">
+                                                <button type="submit" style="background:none; border:0; cursor:pointer; color:var(--tr-violet); font-size:13px; font-weight:600;">
                                                     <i class="fas fa-wand-magic-sparkles"></i> ส่งคำทำนาย
                                                 </button>
                                             </form>
@@ -446,7 +446,7 @@
                                             <form action="{{ route('admin.fortune.billing.void', $bill) }}" method="POST" style="display:inline;"
                                                   onsubmit="return confirm('⛔ ยกเลิกบิล {{ $bill->bill_reference ?? '#'.$bill->id }} ที่ชำระแล้ว?');">
                                                 @csrf
-                                                <button type="submit" style="background:none; border:0; cursor:pointer; color:#d9534f; font-size:13px; font-weight:600;">
+                                                <button type="submit" style="background:none; border:0; cursor:pointer; color:var(--tr-danger); font-size:13px; font-weight:600;">
                                                     <i class="fas fa-ban"></i> ยกเลิกบิล
                                                 </button>
                                             </form>
@@ -458,7 +458,7 @@
                                                   onsubmit="return confirm('⛔ ยกเลิกการอนุมัติบิล {{ $bill->bill_reference ?? '#'.$bill->id }} ? คืนเป็นยังไม่จ่าย + ดึงคืนคอมมิชชั่น @if($tpConsumed)(⚠️ ลูกค้าเปิดไพ่/ถามไปแล้ว) @endif');">
                                                 @csrf
                                                 @if($tpConsumed)<input type="hidden" name="force" value="1">@endif
-                                                <button type="submit" style="background:none; border:0; cursor:pointer; color:#d9534f; font-size:13px; font-weight:600;">
+                                                <button type="submit" style="background:none; border:0; cursor:pointer; color:var(--tr-danger); font-size:13px; font-weight:600;">
                                                     <i class="fas fa-ban"></i> ยกเลิกอนุมัติ
                                                 </button>
                                             </form>
@@ -466,7 +466,7 @@
 
                                         @if($bill->is_floating && Route::has('admin.fortune.billing.floating-bills'))
                                             <a href="{{ route('admin.fortune.billing.floating-bills', ['search' => $bill->sender_info]) }}"
-                                               style="color:#d6824a; text-decoration:none; font-weight:600;" title="ระบุเจ้าของบิลลอย">
+                                               style="color:var(--tr-warning); text-decoration:none; font-weight:600;" title="ระบุเจ้าของบิลลอย">
                                                 <i class="fas fa-user-plus"></i> ระบุเจ้าของ
                                             </a>
                                         @endif
@@ -509,7 +509,7 @@
             </div>
 
             <div style="margin-top:16px;">
-                {{ $bills->links() }}
+                {{ $bills->links('components.royal.pagination') }}
             </div>
         @endif
     </div>
@@ -519,7 +519,7 @@
 <div id="tpBillConfirmModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9999; align-items:center; justify-content:center;">
     <div class="tp-card tp-raise" style="max-width:430px; width:100%; margin:0 16px; padding:24px;">
         <h3 style="font-size:17px; font-weight:800; color:var(--ink); margin:0 0 6px;">
-            <i class="fas fa-check-circle" style="color:#5aa07e;"></i> ยืนยันการชำระเงินด้วยตนเอง
+            <i class="fas fa-check-circle" style="color:var(--tr-success);"></i> ยืนยันการชำระเงินด้วยตนเอง
         </h3>
         <p style="font-size:12.5px; color:var(--ink2); margin:0 0 16px;">บิล <span id="tpBillConfirmRef" style="font-family:monospace;"></span></p>
         <form id="tpBillConfirmForm" method="POST">
@@ -552,7 +552,7 @@
         <h3 style="font-size:17px; font-weight:800; color:var(--ink); margin:0 0 6px;">
             <i class="fas fa-money-bill-transfer" style="color:#635bff;"></i> คืนเงิน Stripe
         </h3>
-        <p style="font-size:12.5px; color:#d9534f; margin:0 0 14px;">
+        <p style="font-size:12.5px; color:var(--tr-danger); margin:0 0 14px;">
             <i class="fas fa-triangle-exclamation"></i> คืนเงินแล้วย้อนกลับไม่ได้ — ตรวจให้แน่ใจก่อน
         </p>
         <p style="font-size:12.5px; color:var(--ink2); margin:0 0 14px;">บิล <span id="tpStripeRefundRef" style="font-family:monospace;"></span></p>
@@ -566,7 +566,7 @@
                 </div>
             </div>
             <div style="margin-bottom:18px;">
-                <label style="display:block; font-size:12px; color:var(--ink2); font-weight:600; margin-bottom:6px;">เหตุผล <span style="color:#d9534f;">*</span></label>
+                <label style="display:block; font-size:12px; color:var(--ink2); font-weight:600; margin-bottom:6px;">เหตุผล <span style="color:var(--tr-danger);">*</span></label>
                 <div class="tp-well tp-input" style="padding:0;">
                     <textarea name="reason" required rows="3" maxlength="500" placeholder="เช่น ลูกค้าขอเงินคืนเพราะ..."
                               style="width:100%; background:transparent; border:0; outline:0; padding:11px 14px; color:var(--ink); font-size:14px; resize:vertical;"></textarea>

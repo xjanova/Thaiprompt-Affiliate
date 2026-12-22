@@ -8,20 +8,20 @@
 <div class="tp-card p-5 md:p-6 mb-6" x-data="googleFreeVoice()">
     <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
-            <h2 class="text-lg font-bold text-gray-900 dark:text-white">🔊 เสียงอ่านฟรี (Google Cloud)</h2>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            <h2 class="text-lg font-bold text-tr-ink">🔊 เสียงอ่านฟรี (Google Cloud)</h2>
+            <p class="text-xs text-tr-muted mt-1">
                 อ่านคำทำนายให้ลูกค้าที่ไม่ได้ซื้อเสียงสมจริง · สร้างกุญแจที่
-                <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" class="text-sky-600 dark:text-sky-400 underline">Google Cloud Console → Credentials</a>
+                <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" class="text-tr-info underline">Google Cloud Console → Credentials</a>
                 แล้วเปิด <b>Cloud Text-to-Speech API</b> ในโปรเจกต์เดียวกัน · ไม่มีกุญแจ = ใช้ gTTS (เสียงหุ่นยนต์ตัวเดียว)
             </p>
         </div>
         <div class="text-right">
             @if($free['hasKey'])
-                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">✅ ตั้งแล้ว <code class="font-mono">{{ $free['maskedKey'] }}</code></span>
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold text-tr-success bg-tr-success-soft">✅ ตั้งแล้ว <code class="font-mono">{{ $free['maskedKey'] }}</code></span>
             @elseif($free['envKey'])
-                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300">ใช้กุญแจจาก .env</span>
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-tr-info bg-tr-info-soft">ใช้กุญแจจาก .env</span>
             @else
-                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">❗ ยังไม่มีกุญแจ (ใช้ gTTS)</span>
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-tr-warning bg-tr-warning-soft">❗ ยังไม่มีกุญแจ (ใช้ gTTS)</span>
             @endif
         </div>
     </div>
@@ -30,51 +30,51 @@
         @csrf
         @method('PUT')
         <div class="md:col-span-2">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label class="block text-sm font-medium text-tr-ink mb-1">
                 {{ $free['hasKey'] ? 'เปลี่ยนกุญแจ (เว้นว่าง = ใช้กุญแจเดิม)' : 'วางกุญแจที่นี่' }}
             </label>
             <input type="password" name="google_tts_api_key" x-model="key" autocomplete="new-password" spellcheck="false"
                    placeholder="AIza…"
-                   class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm font-mono">
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">ระบบทดสอบกุญแจด้วยการดึงรายชื่อเสียงไทย (ไม่กินโควตา) ก่อนบันทึก</p>
+                   class="w-full rounded-lg border-tr-field text-sm font-mono">
+            <p class="text-xs text-tr-muted mt-1">ระบบทดสอบกุญแจด้วยการดึงรายชื่อเสียงไทย (ไม่กินโควตา) ก่อนบันทึก</p>
         </div>
         <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">เพดานตัวอักษรต่อเดือน</label>
+            <label class="block text-sm font-medium text-tr-ink mb-1">เพดานตัวอักษรต่อเดือน</label>
             <input type="number" min="10000" max="4000000" step="1000" name="google_tts_monthly_char_cap"
                    value="{{ old('google_tts_monthly_char_cap', $free['cap']) }}"
-                   class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm">
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">ตั้งต่ำกว่าโควตาฟรีของ Google (Neural2/WaveNet 1 ล้านตัวอักษร/เดือน)</p>
+                   class="w-full rounded-lg border-tr-field text-sm">
+            <p class="text-xs text-tr-muted mt-1">ตั้งต่ำกว่าโควตาฟรีของ Google (Neural2/WaveNet 1 ล้านตัวอักษร/เดือน)</p>
         </div>
 
         {{-- ใช้ไปเดือนนี้ --}}
         <div class="md:col-span-3">
-            <div class="flex items-center justify-between text-xs text-gray-600 dark:text-gray-300 mb-1">
+            <div class="flex items-center justify-between text-xs text-tr-muted mb-1">
                 <span>เดือนนี้ใช้ไป {{ number_format($free['used']) }} / {{ number_format($free['cap']) }} ตัวอักษร</span>
                 <span>{{ $percent }}%</span>
             </div>
-            <div class="h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
-                <div class="h-full rounded-full {{ $percent >= 80 ? 'bg-amber-500' : 'bg-emerald-500' }}" style="width: {{ $percent }}%"></div>
+            <div class="h-2 rounded-full overflow-hidden bg-tr-sunken">
+                <div class="h-full rounded-full {{ $percent >= 80 ? 'bg-tr-warning-fill' : 'bg-tr-success-fill' }}" style="width: {{ $percent }}%"></div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">ถึง 80% แจ้งเตือนแอดมินทาง Telegram · ถึงเพดาน ระบบสลับไปใช้ gTTS เอง (ไม่โดนเก็บเงิน)</p>
+            <p class="text-xs text-tr-muted mt-1">ถึง 80% แจ้งเตือนแอดมินทาง Telegram · ถึงเพดาน ระบบสลับไปใช้ gTTS เอง (ไม่โดนเก็บเงิน)</p>
         </div>
 
         {{-- เสียงต่อห้อง --}}
         <div class="md:col-span-3">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300">เสียงไทยของแต่ละห้อง</span>
+                <span class="text-sm font-medium text-tr-ink">เสียงไทยของแต่ละห้อง</span>
                 <button type="button" @click="loadVoices()" class="tp-btn" :disabled="testing">
                     <span x-text="testing ? 'กำลังทดสอบ…' : '🔌 ทดสอบกุญแจ + ดึงรายชื่อเสียง'"></span>
                 </button>
             </div>
             <p class="text-sm mb-3" x-show="testText" x-text="testText"
-               :class="testOk ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'"></p>
+               :class="testOk ? 'text-tr-success' : 'text-tr-danger'"></p>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                 @foreach($free['labels'] as $pKey => $label)
-                    <div class="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
-                        <div class="text-sm font-semibold text-gray-900 dark:text-white mb-2">{{ $label }}</div>
+                    <div class="rounded-xl border border-tr-border p-3">
+                        <div class="text-sm font-semibold text-tr-ink mb-2">{{ $label }}</div>
                         <select name="voices[{{ $pKey }}]" x-model="room['{{ $pKey }}']"
-                                class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm font-mono">
+                                class="w-full rounded-lg border-tr-field text-sm font-mono">
                             <template x-for="v in voiceOptions('{{ $pKey }}')" :key="v.name">
                                 <option :value="v.name" x-text="v.name + (v.gender ? ' · ' + (v.gender === 'female' ? 'หญิง' : v.gender === 'male' ? 'ชาย' : v.gender) : '')"></option>
                             </template>
@@ -89,7 +89,7 @@
                     </div>
                 @endforeach
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">ฟังตัวอย่างนับเข้าเพดานเดือน (ครั้งละ ~150 ตัวอักษร) · กดซ้ำเสียงเดิมไม่นับซ้ำ · ต้องบันทึกกุญแจก่อนจึงฟังตัวอย่างได้</p>
+            <p class="text-xs text-tr-muted mt-2">ฟังตัวอย่างนับเข้าเพดานเดือน (ครั้งละ ~150 ตัวอักษร) · กดซ้ำเสียงเดิมไม่นับซ้ำ · ต้องบันทึกกุญแจก่อนจึงฟังตัวอย่างได้</p>
         </div>
 
         <div class="md:col-span-3 flex justify-end">
@@ -98,12 +98,12 @@
     </form>
 
     @if($free['hasKey'])
-        <div class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 flex justify-end">
+        <div class="mt-4 pt-4 border-t border-tr-border flex justify-end">
             <form method="POST" action="{{ route('admin.fortune.character-voices.google.key.delete') }}"
                   onsubmit="return confirm('ลบกุญแจ Google Cloud ใช่ไหมคะ? เสียงอ่านคำทำนายฟรีจะกลับไปใช้ gTTS')">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-300 dark:border-red-800 dark:hover:bg-red-900/40 transition">🗑️ ลบกุญแจ</button>
+                <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold text-tr-danger border border-tr-danger hover:bg-tr-danger-soft transition bg-tr-danger-soft">🗑️ ลบกุญแจ</button>
             </form>
         </div>
     @endif

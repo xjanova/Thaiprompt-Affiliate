@@ -45,12 +45,12 @@
         {{-- เปิดใช้งาน --}}
         <div class="tp-card tp-raise" style="padding:18px;">
             <div style="display:flex;align-items:center;gap:12px;">
-                <div class="tp-tile" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:18px;color:#5aa07e;">
+                <div class="tp-tile" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--tr-success);">
                     <i class="fas fa-circle-check"></i>
                 </div>
                 <div>
                     <div class="tp-muted" style="font-size:12px;">เปิดใช้งาน</div>
-                    <div class="tp-num" style="font-size:26px;font-weight:800;color:#5aa07e;line-height:1.1;">
+                    <div class="tp-num" style="font-size:26px;font-weight:800;color:var(--tr-success);line-height:1.1;">
                         {{ number_format($stats['active']) }}
                     </div>
                 </div>
@@ -131,7 +131,7 @@
                                     {{ $categoryLabels[$row->category] ?? $row->category }}
                                 </span>
                                 @if($row->severity)
-                                    <div style="margin-top:6px;font-size:12px;color:#d9534f;">
+                                    <div style="margin-top:6px;font-size:12px;color:var(--tr-danger);">
                                         <i class="fas fa-triangle-exclamation"></i> {{ $row->severity }}
                                     </div>
                                 @endif
@@ -173,11 +173,11 @@
                                 <form method="POST" action="{{ route('admin.fortune.knowledge.toggle', $row) }}" style="margin:0;">
                                     @csrf
                                     @if($row->is_active)
-                                        <button type="submit" class="tp-pill" style="border:0;cursor:pointer;font-size:12px;color:#5aa07e;background:var(--inset);">
+                                        <button type="submit" class="tp-pill" style="border:0;cursor:pointer;font-size:12px;color:var(--tr-success);background:var(--inset);">
                                             <i class="fas fa-circle" style="font-size:8px;margin-right:4px;"></i> เปิด
                                         </button>
                                     @else
-                                        <button type="submit" class="tp-pill" style="border:0;cursor:pointer;font-size:12px;color:#9a8f7c;background:var(--inset);">
+                                        <button type="submit" class="tp-pill" style="border:0;cursor:pointer;font-size:12px;color:var(--tr-muted);background:var(--inset);">
                                             <i class="far fa-circle" style="font-size:9px;margin-right:4px;"></i> ปิด
                                         </button>
                                     @endif
@@ -194,7 +194,7 @@
                                           onsubmit="return confirm('ยืนยันลบองค์ความรู้นี้?');">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-icon-btn" title="ลบ" style="color:#d9534f;">
+                                        <button type="submit" class="tp-icon-btn" title="ลบ" style="color:var(--tr-danger);">
                                             <i class="fas fa-trash-can"></i>
                                         </button>
                                     </form>
@@ -219,7 +219,7 @@
     </div>
 
     {{-- ===== Pagination ===== --}}
-    <div>{{ $rows->links() }}</div>
+    <div>{{ $rows->links('components.royal.pagination') }}</div>
 
 </div>
 @endsection

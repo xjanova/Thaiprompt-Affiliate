@@ -97,7 +97,7 @@
             </table>
         </div>
         @if($certified->hasPages())
-            <div>{{ $certified->links() }}</div>
+            <div>{{ $certified->links('components.royal.pagination') }}</div>
         @endif
     </div>
     @endif

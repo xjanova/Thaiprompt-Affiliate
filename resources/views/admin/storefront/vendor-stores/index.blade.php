@@ -237,7 +237,7 @@
     </div>
 
     @if($stores->hasPages())
-        <div>{{ $stores->links() }}</div>
+        <div>{{ $stores->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

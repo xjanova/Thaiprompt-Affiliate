@@ -180,7 +180,7 @@
     </div>
 
     @if($products->hasPages())
-        <div>{{ $products->links() }}</div>
+        <div>{{ $products->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

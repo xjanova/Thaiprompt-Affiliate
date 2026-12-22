@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', ($course->isRoleTraining() ? 'แก้ไขคอร์ส'.$course->roleLabel() : 'แก้ไขหลักสูตร'))
 
 @push('styles')
@@ -298,7 +300,7 @@
     {{-- ── ลบหลักสูตร (เฉพาะหลักสูตรทั่วไป) ── --}}
     @unless($roleTraining)
         <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
-            <h2 class="ac-h2"><i class="fas fa-triangle-exclamation" style="color:#c53030;"></i> ลบหลักสูตร</h2>
+            <h2 class="ac-h2"><i class="fas fa-triangle-exclamation" style="color:var(--tr-danger);"></i> ลบหลักสูตร</h2>
             @if($issuedCertificates > 0)
                 <p class="tp-muted" style="margin:0; font-size:.85rem;">
                     หลักสูตรนี้ออกใบประกาศไปแล้ว {{ number_format($issuedCertificates) }} ใบ จึงลบไม่ได้ — ถ้าไม่ใช้แล้วให้ปิดหลักสูตร (เอาติ๊ก "เปิดสอน" ออก) ใบประกาศเดิมยังตรวจสอบได้

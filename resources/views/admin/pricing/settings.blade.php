@@ -16,6 +16,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle ?? 'ส่วนแบ่งรายได้ & GP')
 
 @push('styles')
@@ -34,7 +36,7 @@
     .ps-switch input { position:absolute; opacity:0; width:1px; height:1px; }
     .ps-track { width:54px; height:30px; flex:none; border-radius:20px; position:relative; background:var(--surf); box-shadow:var(--inset-sm); transition:background .2s ease; }
     .ps-knob { position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:var(--sl); box-shadow:var(--raise); transition:transform .2s ease; }
-    .ps-switch input:checked + .ps-track { background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+    .ps-switch input:checked + .ps-track { background:var(--tr-gold); }
     .ps-switch input:checked + .ps-track .ps-knob { transform:translateX(24px); }
     .ps-switch input:focus-visible + .ps-track { outline:2px solid var(--accent1); outline-offset:2px; }
     .ps-num-row { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
@@ -64,7 +66,7 @@
         </div>
         <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
             <span class="tp-pill" x-cloak x-show="result.effective.promo_active"
-                  style="display:none; padding:8px 12px; font-size:12px; color:var(--ps-on); background:linear-gradient(135deg,var(--accent1),var(--accent2));">
+                  style="display:none; padding:8px 12px; font-size:12px; color:var(--ps-on); background:var(--tr-gold);">
                 <i class="fas fa-gift"></i>
                 <span x-text="result.effective.promo_ends_at ? ('โปรฯ GP ฟรี ถึง ' + result.effective.promo_ends_at) : 'โปรฯ GP ฟรี (ไม่มีกำหนดสิ้นสุด)'"></span>
             </span>
@@ -527,7 +529,7 @@ function pricingSettings() {
         colorFor(key) {
             return {
                 seller_net: 'var(--ps-ok)',
-                gp: 'linear-gradient(90deg, var(--accent1), var(--accent2))',
+                gp: 'var(--tr-gold)',
                 vat: 'var(--ps-info)',
                 referral_pool: 'var(--ps-bad)',
             }[key] || 'var(--ink2)';

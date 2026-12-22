@@ -15,6 +15,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle ?? 'แบนเนอร์แคมเปญแอป')
 
 @push('styles')
@@ -30,7 +32,7 @@
     .abf-count { font-size:11px; color:var(--ink2); float:right; font-family:var(--tp-font-num); }
     .abf-choice { position:relative; display:flex; align-items:center; gap:8px; min-height:44px; padding:8px 14px; border-radius:13px; cursor:pointer; font-size:12.5px; font-weight:700; color:var(--ink2); background:var(--surf); box-shadow:var(--raise); }
     .abf-choice input { position:absolute; opacity:0; width:1px; height:1px; }
-    .abf-choice.on { color:var(--ab-on); background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+    .abf-choice.on { color:var(--ab-on); background:var(--tr-gold); }
     .abf-choice:focus-within { outline:2px solid var(--accent1); outline-offset:2px; }
     .abf-drop { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:120px; padding:16px; border-radius:16px; text-align:center; cursor:pointer; color:var(--ink2); background:var(--surf); box-shadow:var(--inset); }
     .abf-drop input { position:absolute; opacity:0; width:1px; height:1px; }
@@ -38,7 +40,7 @@
     .abf-switch input { position:absolute; opacity:0; width:1px; height:1px; }
     .abf-track { width:54px; height:30px; flex:none; border-radius:20px; position:relative; background:var(--surf); box-shadow:var(--inset-sm); transition:background .2s ease; }
     .abf-knob { position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:var(--sl); box-shadow:var(--raise); transition:transform .2s ease; }
-    .abf-switch input:checked + .abf-track { background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+    .abf-switch input:checked + .abf-track { background:var(--tr-gold); }
     .abf-switch input:checked + .abf-track .abf-knob { transform:translateX(24px); }
     .abf-switch input:focus-visible + .abf-track { outline:2px solid var(--accent1); outline-offset:2px; }
     .abf-chip { min-height:36px; }

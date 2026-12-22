@@ -5,11 +5,11 @@
 @section('content')
 <div class="space-y-6">
     {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden bg-gradient-to-r from-purple-500 via-pink-500 to-rose-600 dark:from-purple-700 dark:via-pink-700 dark:to-rose-800 rounded-2xl shadow-2xl p-8">
+    <div class="relative overflow-hidden rounded-xl p-8 bg-tr-navy">
         {{-- Animated Background Orbs --}}
         <div class="absolute inset-0 opacity-10">
-            <div class="absolute top-0 right-0 w-96 h-96 bg-white rounded-full blur-3xl animate-pulse"></div>
-            <div class="absolute bottom-0 left-0 w-96 h-96 bg-white rounded-full blur-3xl animate-pulse" style="animation-delay: 0.5s"></div>
+            <div class="absolute top-0 right-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface"></div>
+            <div class="absolute bottom-0 left-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface" style="animation-delay: 0.5s"></div>
         </div>
 
         {{-- Floating Icons --}}
@@ -27,12 +27,12 @@
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
                 <div class="flex-1">
                     <div class="flex items-center gap-4 mb-3">
-                        <div class="glass-fusion p-4 rounded-2xl">
-                            <i class="fas fa-boxes text-4xl text-white drop-shadow-lg"></i>
+                        <div class="p-4 tr-card">
+                            <i class="fas fa-boxes text-4xl text-tr-ink drop-shadow-lg"></i>
                         </div>
                         <div>
-                            <h1 class="text-4xl font-bold text-white drop-shadow-lg">สินค้า Marketplace</h1>
-                            <p class="text-purple-100 text-lg mt-1">สินค้าที่ Sync มาจาก Lazada, Shopee, TikTok Shop</p>
+                            <h1 class="text-2xl font-bold text-white drop-shadow-lg">สินค้า Marketplace</h1>
+                            <p class="text-white/85 text-lg mt-1">สินค้าที่ Sync มาจาก Lazada, Shopee, TikTok Shop</p>
                         </div>
                     </div>
                 </div>
@@ -42,7 +42,7 @@
 
     {{-- Stats Cards --}}
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div class="group relative overflow-hidden bg-gradient-to-br from-blue-500 to-blue-700 dark:from-blue-600 dark:to-blue-900 rounded-2xl shadow-xl p-5 text-white transform hover:scale-105 transition-all duration-300">
+        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
             <div class="absolute -right-6 -top-6 opacity-10">
                 <i class="fas fa-boxes text-7xl"></i>
             </div>
@@ -52,7 +52,7 @@
             </div>
         </div>
 
-        <div class="group relative overflow-hidden bg-gradient-to-br from-green-500 to-emerald-700 rounded-2xl shadow-xl p-5 text-white transform hover:scale-105 transition-all duration-300">
+        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
             <div class="absolute -right-6 -top-6 opacity-10">
                 <i class="fas fa-check-circle text-7xl"></i>
             </div>
@@ -62,7 +62,7 @@
             </div>
         </div>
 
-        <div class="group relative overflow-hidden bg-gradient-to-br from-cyan-500 to-blue-600 rounded-2xl shadow-xl p-5 text-white transform hover:scale-105 transition-all duration-300">
+        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
             <div class="absolute -right-6 -top-6 opacity-10">
                 <i class="fas fa-warehouse text-7xl"></i>
             </div>
@@ -72,7 +72,7 @@
             </div>
         </div>
 
-        <div class="group relative overflow-hidden bg-gradient-to-br from-red-500 to-rose-700 rounded-2xl shadow-xl p-5 text-white transform hover:scale-105 transition-all duration-300">
+        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
             <div class="absolute -right-6 -top-6 opacity-10">
                 <i class="fas fa-exclamation-triangle text-7xl"></i>
             </div>
@@ -82,7 +82,7 @@
             </div>
         </div>
 
-        <div class="group relative overflow-hidden bg-gradient-to-br from-purple-500 to-indigo-700 rounded-2xl shadow-xl p-5 text-white transform hover:scale-105 transition-all duration-300">
+        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
             <div class="absolute -right-6 -top-6 opacity-10">
                 <i class="fas fa-mouse-pointer text-7xl"></i>
             </div>
@@ -92,7 +92,7 @@
             </div>
         </div>
 
-        <div class="group relative overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-700 rounded-2xl shadow-xl p-5 text-white transform hover:scale-105 transition-all duration-300">
+        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
             <div class="absolute -right-6 -top-6 opacity-10">
                 <i class="fas fa-shopping-cart text-7xl"></i>
             </div>
@@ -104,9 +104,9 @@
     </div>
 
     {{-- Filters --}}
-    <div class="glass-card dark:bg-gray-800/50 backdrop-blur-xl rounded-2xl shadow-xl p-6 border border-white/20 dark:border-gray-700/50">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-            <i class="fas fa-filter text-purple-600 dark:text-purple-400"></i>
+    <div class="p-6 tr-card">
+        <h3 class="text-lg font-semibold text-tr-ink mb-4 flex items-center gap-2">
+            <i class="fas fa-filter text-tr-gold-ink"></i>
             ตัวกรองข้อมูล
         </h3>
 
@@ -115,15 +115,15 @@
                 <div class="relative">
                     <input type="text" name="search" value="{{ request('search') }}"
                            placeholder="ค้นหาชื่อสินค้า, SKU..."
-                           class="w-full pl-12 pr-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:border-purple-500 focus:ring-4 focus:ring-purple-500/20 transition-all">
+                           class="w-full pl-12 pr-4 py-3 border-2 border-tr-field rounded-xl focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all bg-tr-surface">
                     <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                        <i class="fas fa-search text-gray-400"></i>
+                        <i class="fas fa-search text-tr-muted"></i>
                     </div>
                 </div>
             </div>
 
             <div>
-                <select name="platform" class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:border-purple-500 focus:ring-4 focus:ring-purple-500/20 transition-all">
+                <select name="platform" class="w-full px-4 py-3 border-2 border-tr-field rounded-xl focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all bg-tr-surface">
                     <option value="">ทุก Platform</option>
                     @foreach($platforms ?? [] as $platform)
                         <option value="{{ $platform->id }}" {{ request('platform') == $platform->id ? 'selected' : '' }}>
@@ -134,7 +134,7 @@
             </div>
 
             <div>
-                <select name="status" class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:border-purple-500 focus:ring-4 focus:ring-purple-500/20 transition-all">
+                <select name="status" class="w-full px-4 py-3 border-2 border-tr-field rounded-xl focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all bg-tr-surface">
                     <option value="">ทุกสถานะ</option>
                     <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>ใช้งาน</option>
                     <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>ไม่ใช้งาน</option>
@@ -144,11 +144,11 @@
             </div>
 
             <div class="flex gap-2">
-                <button type="submit" class="flex-1 px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white rounded-xl font-semibold transition-all shadow-lg hover:shadow-xl transform hover:scale-105 flex items-center justify-center gap-2">
+                <button type="submit" class="flex-1 px-6 py-3 rounded-xl font-semibold transition-all transform flex items-center justify-center gap-2 bg-tr-primary text-tr-on-primary">
                     <i class="fas fa-search"></i>
                     ค้นหา
                 </button>
-                <a href="{{ route('admin.marketplace.products.index') }}" class="px-4 py-3 bg-gray-200 dark:bg-gray-600 hover:bg-gray-300 dark:hover:bg-gray-500 text-gray-700 dark:text-gray-200 rounded-xl transition-all">
+                <a href="{{ route('admin.marketplace.products.index') }}" class="px-4 py-3 hover:bg-tr-sunken text-tr-ink rounded-xl transition-all bg-tr-sunken">
                     <i class="fas fa-redo"></i>
                 </a>
             </div>
@@ -158,14 +158,14 @@
     {{-- Products Grid --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         @forelse($products ?? [] as $product)
-            <div class="glass-card dark:bg-gray-800/50 backdrop-blur-xl rounded-2xl shadow-xl overflow-hidden border border-white/20 dark:border-gray-700/50 group hover:shadow-2xl transition-all duration-300 transform hover:scale-[1.02]">
+            <div class="overflow-hidden group transition-all duration-300 transform tr-card">
                 {{-- Image --}}
-                <div class="aspect-square bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-800 relative overflow-hidden">
+                <div class="aspect-square relative overflow-hidden bg-tr-raised">
                     @if($product->main_image_url)
                         <img src="{{ $product->main_image_url }}" alt="{{ $product->name }}"
-                             class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300">
+                             class="w-full h-full object-cover transition-transform duration-300">
                     @else
-                        <div class="w-full h-full flex items-center justify-center text-gray-400 dark:text-gray-500">
+                        <div class="w-full h-full flex items-center justify-center text-tr-muted">
                             <i class="fas fa-image text-6xl"></i>
                         </div>
                     @endif
@@ -174,52 +174,51 @@
                     @if($product->platform)
                         @php
                             $platformColors = [
-                                'lazada' => 'from-blue-500 to-indigo-600',
-                                'shopee' => 'from-orange-500 to-red-600',
-                                'tiktok' => 'from-gray-800 to-black',
+                                'lazada' => '',
+                                'shopee' => '',
+                                'tiktok' => '',
                             ];
-                            $pGradient = $platformColors[$product->platform->slug ?? ''] ?? 'from-gray-500 to-gray-600';
+                            $pGradient = $platformColors[$product->platform->slug ?? ''] ?? '';
                         @endphp
-                        <span class="absolute top-3 left-3 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r {{ $pGradient }} text-white shadow-lg">
+                        <span class="absolute top-3 left-3 px-3 py-1.5 rounded-xl text-xs font-semibold {{ $pGradient }} text-tr-ink">
                             {{ $product->platform->name }}
                         </span>
                     @endif
 
                     {{-- Status Badge --}}
-                    <span class="absolute top-3 right-3 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-lg
-                        {{ $product->is_active ? 'bg-gradient-to-r from-green-400 to-emerald-500 text-white' : 'bg-gradient-to-r from-gray-400 to-gray-500 text-white' }}">
+                    <span class="absolute top-3 right-3 px-3 py-1.5 rounded-xl text-xs font-semibold {{ $product->is_active ? 'text-white bg-tr-success-fill' : 'text-white bg-tr-navy' }}">
                         {{ $product->is_active ? 'ใช้งาน' : 'ปิด' }}
                     </span>
 
                     {{-- Overlay on Hover --}}
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                    <div class="absolute inset-0 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-tr-navy"></div>
                 </div>
 
                 {{-- Info --}}
                 <div class="p-5 space-y-3">
-                    <h3 class="font-semibold text-gray-900 dark:text-white line-clamp-2 min-h-[48px]" title="{{ $product->name }}">
+                    <h3 class="font-semibold text-tr-ink line-clamp-2 min-h-[48px]" title="{{ $product->name }}">
                         {{ $product->name }}
                     </h3>
 
                     <div class="flex items-center justify-between">
-                        <p class="text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+                        <p class="text-2xl font-bold text-tr-ink">
                             ฿{{ number_format($product->price, 2) }}
                         </p>
                         @if($product->original_price && $product->original_price > $product->price)
-                            <p class="text-sm text-gray-400 line-through">฿{{ number_format($product->original_price, 2) }}</p>
+                            <p class="text-sm text-tr-muted line-through">฿{{ number_format($product->original_price, 2) }}</p>
                         @endif
                     </div>
 
                     <div class="flex items-center justify-between text-sm">
-                        <span class="px-2 py-1 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded-lg">
+                        <span class="px-2 py-1 text-tr-gold-ink rounded-lg bg-tr-raised">
                             <i class="fas fa-warehouse mr-1"></i>{{ number_format($product->stock_quantity ?? 0) }}
                         </span>
-                        <span class="px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-lg">
+                        <span class="px-2 py-1 text-tr-success rounded-lg bg-tr-success-soft">
                             <i class="fas fa-percentage mr-1"></i>{{ number_format($product->commission_rate ?? 0, 1) }}%
                         </span>
                     </div>
 
-                    <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 pt-2 border-t border-gray-200 dark:border-gray-700">
+                    <div class="flex items-center justify-between text-xs text-tr-muted pt-2 border-t border-tr-border">
                         <span class="flex items-center gap-1">
                             <i class="fas fa-eye"></i>{{ number_format($product->view_count ?? 0) }}
                         </span>
@@ -234,7 +233,7 @@
                     {{-- Actions --}}
                     <div class="flex items-center gap-2 pt-3">
                         <a href="{{ route('admin.marketplace.products.show', $product) }}"
-                           class="flex-1 px-4 py-2.5 bg-gradient-to-r from-blue-500 to-blue-600 text-white text-center rounded-xl text-sm font-semibold hover:from-blue-600 hover:to-blue-700 transition-all shadow-md hover:shadow-lg transform hover:scale-105">
+                           class="flex-1 px-4 py-2.5 text-center rounded-xl text-sm font-semibold transition-all transform bg-tr-primary text-tr-on-primary">
                             <i class="fas fa-eye mr-1"></i>ดูรายละเอียด
                         </a>
                         <form action="{{ route('admin.marketplace.products.destroy', $product) }}" method="POST"
@@ -242,7 +241,7 @@
                             @csrf
                             @method('DELETE')
                             <button type="submit"
-                                    class="px-4 py-2.5 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-xl text-sm font-semibold hover:bg-red-200 dark:hover:bg-red-800 transition-all">
+                                    class="px-4 py-2.5 text-tr-danger rounded-xl text-sm font-semibold hover:bg-tr-danger-soft transition-all bg-tr-danger-soft">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </form>
@@ -251,14 +250,14 @@
             </div>
         @empty
             <div class="col-span-full">
-                <div class="glass-card dark:bg-gray-800/50 backdrop-blur-xl rounded-2xl shadow-xl p-16 text-center border border-white/20 dark:border-gray-700/50">
-                    <div class="w-24 h-24 bg-gradient-to-br from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 rounded-full flex items-center justify-center mx-auto mb-6">
-                        <i class="fas fa-box text-5xl text-purple-500"></i>
+                <div class="p-16 text-center tr-card">
+                    <div class="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6 bg-tr-raised">
+                        <i class="fas fa-box text-5xl text-tr-gold-ink"></i>
                     </div>
-                    <h4 class="text-2xl font-bold text-gray-700 dark:text-gray-300 mb-3">ยังไม่มีสินค้า Marketplace</h4>
-                    <p class="text-gray-500 dark:text-gray-400 mb-6 max-w-md mx-auto">เริ่มต้น Sync สินค้าจาก Lazada, Shopee หรือ TikTok Shop เพื่อแสดงสินค้าในระบบ</p>
+                    <h4 class="text-2xl font-bold text-tr-ink mb-3">ยังไม่มีสินค้า Marketplace</h4>
+                    <p class="text-tr-muted mb-6 max-w-md mx-auto">เริ่มต้น Sync สินค้าจาก Lazada, Shopee หรือ TikTok Shop เพื่อแสดงสินค้าในระบบ</p>
                     <a href="{{ route('admin.marketplace.accounts.index') }}"
-                       class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
+                       class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transform transition-all bg-tr-primary text-tr-on-primary">
                         <i class="fas fa-sync"></i>
                         ไป Sync สินค้าจากบัญชี Marketplace
                     </a>
@@ -270,7 +269,7 @@
     {{-- Pagination --}}
     @if(($products ?? collect())->hasPages())
         <div class="flex justify-center">
-            {{ $products->links() }}
+            {{ $products->links('components.royal.pagination') }}
         </div>
     @endif
 </div>

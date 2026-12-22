@@ -102,11 +102,11 @@
                                     </span>
                                 @endif
                                 @if($template->is_active)
-                                    <span class="tp-pill" style="display:inline-flex; align-items:center; gap:5px; color:#5aa07e;">
+                                    <span class="tp-pill" style="display:inline-flex; align-items:center; gap:5px; color:var(--tr-success);">
                                         <i class="fas fa-circle" style="font-size:8px;"></i> เปิดใช้
                                     </span>
                                 @else
-                                    <span class="tp-pill" style="display:inline-flex; align-items:center; gap:5px; color:#d9534f;">
+                                    <span class="tp-pill" style="display:inline-flex; align-items:center; gap:5px; color:var(--tr-danger);">
                                         <i class="fas fa-circle" style="font-size:8px;"></i> ปิดใช้
                                     </span>
                                 @endif
@@ -117,12 +117,12 @@
                         @if($template->hasHeaderImage() || $template->hasFooterImage())
                             <div style="display:flex; flex-wrap:wrap; gap:6px;">
                                 @if($template->hasHeaderImage())
-                                    <span class="tp-pill" style="display:inline-flex; align-items:center; gap:5px; color:#5689b8; font-size:11px;">
+                                    <span class="tp-pill" style="display:inline-flex; align-items:center; gap:5px; color:var(--tr-info); font-size:11px;">
                                         <i class="fas fa-image"></i> รูปส่วนหัว
                                     </span>
                                 @endif
                                 @if($template->hasFooterImage())
-                                    <span class="tp-pill" style="display:inline-flex; align-items:center; gap:5px; color:#d6824a; font-size:11px;">
+                                    <span class="tp-pill" style="display:inline-flex; align-items:center; gap:5px; color:var(--tr-warning); font-size:11px;">
                                         <i class="fas fa-qrcode"></i> รูปส่วนท้าย (QR/บัญชี)
                                     </span>
                                 @endif
@@ -174,7 +174,7 @@
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit"
-                                            class="tp-btn tp-btn-sm" style="display:inline-flex; align-items:center; gap:6px; color:#d9534f;">
+                                            class="tp-btn tp-btn-sm" style="display:inline-flex; align-items:center; gap:6px; color:var(--tr-danger);">
                                         <i class="fas fa-trash-can"></i> ลบ
                                     </button>
                                 </form>

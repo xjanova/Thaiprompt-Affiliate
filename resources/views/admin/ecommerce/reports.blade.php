@@ -193,7 +193,7 @@
             <div style="margin-top:14px;">
                 <div style="display:flex; justify-content:space-between; font-size:13px;"><span>อัตราซื้อซ้ำ</span><span class="tp-num" style="font-weight:800;">{{ $retention }}%</span></div>
                 <div class="tp-inset-sm" style="height:10px; border-radius:6px; margin-top:6px; overflow:hidden;">
-                    <div style="height:100%; width:{{ min(100, $retention) }}%; background:linear-gradient(90deg,var(--accent1),var(--accent2)); border-radius:6px;"></div>
+                    <div style="height:100%; width:{{ min(100, $retention) }}%; background:var(--tr-gold); border-radius:6px;"></div>
                 </div>
             </div>
         </div>
@@ -236,7 +236,7 @@
                         <span class="tp-num" style="white-space:nowrap;"><strong>{{ $money($cat->total_revenue) }}</strong> <span style="color:var(--ink2);">{{ $cat->percentage }}%</span></span>
                     </div>
                     <div class="tp-inset-sm" style="height:8px; border-radius:6px; margin-top:5px; overflow:hidden;">
-                        <div style="height:100%; width:{{ min(100, (float) $cat->percentage) }}%; background:linear-gradient(90deg,var(--accent1),var(--accent2)); border-radius:6px;"></div>
+                        <div style="height:100%; width:{{ min(100, (float) $cat->percentage) }}%; background:var(--tr-gold); border-radius:6px;"></div>
                     </div>
                 </div>
             @empty

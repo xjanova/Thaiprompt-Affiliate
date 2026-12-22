@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'แก้ไของค์ความรู้ #' . $item->id)
 
 @section('content')
@@ -31,8 +33,8 @@
 
     {{-- กล่องแสดง error validation --}}
     @if($errors->any())
-        <div class="tp-card tp-inset" style="border-left:4px solid #d9534f;padding:16px;">
-            <div style="display:flex;align-items:center;gap:8px;color:#d9534f;font-weight:700;margin-bottom:8px;">
+        <div class="tp-card tp-inset" style="border-left:4px solid var(--tr-danger);padding:16px;">
+            <div style="display:flex;align-items:center;gap:8px;color:var(--tr-danger);font-weight:700;margin-bottom:8px;">
                 <i class="fas fa-circle-exclamation"></i> พบข้อผิดพลาด กรุณาตรวจสอบ
             </div>
             <ul style="list-style:disc;padding-left:20px;margin:0;color:var(--ink2);font-size:13px;line-height:1.7;">

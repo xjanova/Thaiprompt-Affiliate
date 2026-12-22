@@ -47,8 +47,8 @@
     {{-- ── สถิติ + ฟิลเตอร์ ── --}}
     <div class="tp-card" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;">
         <span style="font-size:.85rem;color:var(--ink2);">ทั้งหมด <b class="tp-num" style="color:var(--ink);">{{ number_format($stats['total']) }}</b></span>
-        <span style="font-size:.85rem;color:var(--ink2);">affiliate <b class="tp-num" style="color:#b79ae8;">{{ number_format($stats['affiliate']) }}</b></span>
-        <span style="font-size:.85rem;color:var(--ink2);">ขายเอง <b class="tp-num" style="color:#5aa07e;">{{ number_format($stats['resell']) }}</b></span>
+        <span style="font-size:.85rem;color:var(--ink2);">affiliate <b class="tp-num" style="color:var(--tr-violet);">{{ number_format($stats['affiliate']) }}</b></span>
+        <span style="font-size:.85rem;color:var(--ink2);">ขายเอง <b class="tp-num" style="color:var(--tr-success);">{{ number_format($stats['resell']) }}</b></span>
         <form method="GET" style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
             <select name="mode" class="tp-input" style="width:auto;padding:8px 12px;font-size:.82rem;" onchange="this.form.submit()">
                 <option value="">ทุกโหมด</option>
@@ -102,13 +102,13 @@
                                 {{-- markup --}}
                                 <td class="tp-num" style="padding:10px 12px;text-align:center;color:var(--ink2);">
                                     <span x-show="!r.price_is_manual" x-text="r.markup_percent + '%'"></span>
-                                    <span x-show="r.price_is_manual" class="tp-pill" style="background:#e0a52e;color:#fff;font-size:9px;">ตั้งเอง</span>
+                                    <span x-show="r.price_is_manual" class="tp-pill" style="background:var(--tr-warning-fill);color:#fff;font-size:9px;">ตั้งเอง</span>
                                 </td>
                                 {{-- ราคาเรา --}}
                                 <td class="tp-num" style="padding:10px 12px;text-align:right;font-weight:700;color:var(--accent1);" x-text="'฿' + fmt(r.selling_price)"></td>
                                 {{-- กำไร --}}
                                 <td class="tp-num" style="padding:10px 12px;text-align:right;">
-                                    <div :style="r.fulfillment_mode==='resell' ? 'color:#5aa07e;font-weight:700;' : 'color:var(--ink2);'">
+                                    <div :style="r.fulfillment_mode==='resell' ? 'color:var(--tr-success);font-weight:700;' : 'color:var(--ink2);'">
                                         <span x-show="r.fulfillment_mode==='resell'" x-text="'฿' + fmt(r.profit)"></span>
                                         <span x-show="r.fulfillment_mode==='affiliate'" x-text="'คอม ' + r.commission_rate + '%'"></span>
                                     </div>
@@ -116,17 +116,17 @@
                                 </td>
                                 {{-- โหมด --}}
                                 <td style="padding:10px 12px;text-align:center;">
-                                    <span class="tp-pill" :style="r.fulfillment_mode==='affiliate' ? 'background:#b79ae8;color:#fff;' : 'background:#5aa07e;color:#fff;'" style="font-size:10px;font-weight:700;" x-text="r.fulfillment_mode==='affiliate' ? 'Affiliate' : 'ขายเอง'"></span>
+                                    <span class="tp-pill" :style="r.fulfillment_mode==='affiliate' ? 'background:var(--tr-violet-fill);color:#fff;' : 'background:var(--tr-success-fill);color:#fff;'" style="font-size:10px;font-weight:700;" x-text="r.fulfillment_mode==='affiliate' ? 'Affiliate' : 'ขายเอง'"></span>
                                 </td>
                                 {{-- สถานะ --}}
                                 <td style="padding:10px 12px;text-align:center;">
-                                    <span class="tp-pill" :style="r.is_active ? 'background:#5aa07e;color:#fff;' : 'background:var(--ink2);color:#fff;'" style="font-size:10px;" x-text="r.is_active ? 'เปิด' : 'ปิด'"></span>
+                                    <span class="tp-pill" :style="r.is_active ? 'background:var(--tr-success-fill);color:#fff;' : 'background:var(--ink2);color:#fff;'" style="font-size:10px;" x-text="r.is_active ? 'เปิด' : 'ปิด'"></span>
                                 </td>
                                 {{-- จัดการ --}}
                                 <td style="padding:10px 12px;text-align:right;white-space:nowrap;">
                                     <button class="tp-btn tp-btn-sm" @click="openEdit(r)" title="แก้ราคา/โหมด"><i class="fas fa-pen"></i></button>
                                     <button class="tp-btn tp-btn-sm" @click="syncPrice(r)" :disabled="busy===r.id" title="ดึงราคาล่าสุด"><i class="fas" :class="busy===r.id ? 'fa-spinner fa-spin' : 'fa-rotate'"></i></button>
-                                    <button class="tp-btn tp-btn-sm" @click="remove(r)" style="color:#d9534f;" title="ลบ"><i class="fas fa-trash"></i></button>
+                                    <button class="tp-btn tp-btn-sm" @click="remove(r)" style="color:var(--tr-danger);" title="ลบ"><i class="fas fa-trash"></i></button>
                                 </td>
                             </tr>
                         </template>
@@ -135,7 +135,7 @@
             </div>
         </div>
 
-        <div>{{ $products->links() }}</div>
+        <div>{{ $products->links('components.royal.pagination') }}</div>
     @endif
 
     {{-- ── Modal แก้ไข ── --}}

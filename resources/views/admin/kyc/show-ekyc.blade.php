@@ -128,7 +128,7 @@
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
                 @if($kyc->status === 'pending' && $mainReason)
-                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#a87d1e; font-weight:700;">
+                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning); font-weight:700;">
                         <i class="fas fa-circle-info"></i> AI ไม่มั่นใจ: {{ $mainReason }}
                     </span>
                 @endif
@@ -139,13 +139,13 @@
 
         {{-- ข้อความแจ้งผล --}}
         @if(session('success'))
-            <div class="tp-card" style="padding:14px 18px; border-left:4px solid #5aa07e; font-size:13.5px;">
-                <i class="fas fa-circle-check" style="color:#5aa07e;"></i> {{ session('success') }}
+            <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--tr-success); font-size:13.5px;">
+                <i class="fas fa-circle-check" style="color:var(--tr-success);"></i> {{ session('success') }}
             </div>
         @endif
         @if(session('error'))
-            <div class="tp-card" style="padding:14px 18px; border-left:4px solid #d9534f; font-size:13.5px;">
-                <i class="fas fa-circle-exclamation" style="color:#d9534f;"></i> {{ session('error') }}
+            <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--tr-danger); font-size:13.5px;">
+                <i class="fas fa-circle-exclamation" style="color:var(--tr-danger);"></i> {{ session('error') }}
             </div>
         @endif
 
@@ -222,7 +222,7 @@
                     @if($ekyc['checksum_ok'] === true)
                         เลข 13 หลักผ่านหลักตรวจสอบ
                     @elseif($ekyc['checksum_ok'] === false)
-                        <span style="color:#c0392b;">เลข 13 หลักไม่ผ่านหลักตรวจสอบ</span>
+                        <span style="color:var(--tr-danger);">เลข 13 หลักไม่ผ่านหลักตรวจสอบ</span>
                     @else
                         อ่านเลขบัตรไม่ได้
                     @endif
@@ -257,7 +257,7 @@
                     <div style="font-weight:800; font-size:15px; margin-top:3px;">{{ $kyc->name_th ?: '-' }}</div>
                     @foreach(['name_th', 'name_en'] as $nameField)
                         @if(isset($corrections[$nameField]))
-                            <div style="font-size:11.5px; color:#b7791f; margin-top:3px;">
+                            <div style="font-size:11.5px; color:var(--tr-warning); margin-top:3px;">
                                 ✎ ผู้ใช้แก้เอง{{ ($corrections[$nameField]['minor'] ?? false) ? ' เล็กน้อย' : '' }} (AI อ่านได้: {{ $corrections[$nameField]['ocr'] ?? '-' }})
                             </div>
                         @endif
@@ -279,7 +279,7 @@
                     <div style="font-size:12px; color:var(--ink2);">วันเกิด</div>
                     <div style="font-weight:800; font-size:15px; margin-top:3px;">{{ $thaiDate($kyc->birth_date) }}</div>
                     @if(isset($corrections['birth_date']))
-                        <div style="font-size:11.5px; color:#b7791f; margin-top:3px;">✎ ผู้ใช้แก้เอง (AI อ่านได้: {{ $corrections['birth_date']['ocr'] ?? '-' }})</div>
+                        <div style="font-size:11.5px; color:var(--tr-warning); margin-top:3px;">✎ ผู้ใช้แก้เอง (AI อ่านได้: {{ $corrections['birth_date']['ocr'] ?? '-' }})</div>
                     @endif
                 </div>
                 <div>
@@ -353,7 +353,7 @@
                     </button>
                 </form>
                 <button type="button" class="tp-btn" onclick="toggleEkycModal('ekycRejectModal', true)"
-                        style="padding:12px 22px; color:#c0392b; border-color:rgba(192,57,43,.45); font-weight:700;">
+                        style="padding:12px 22px; color:var(--tr-danger); border-color:rgba(192,57,43,.45); font-weight:700;">
                     <i class="fas fa-circle-xmark"></i> ปฏิเสธพร้อมเหตุผล
                 </button>
                 <button type="button" class="tp-btn" onclick="toggleEkycModal('ekycRetakeModal', true)"
@@ -389,14 +389,14 @@
 
         {{-- ลบข้อมูล --}}
         @if($canManage)
-            <div class="tp-card" style="padding:18px; border-left:4px solid #d9534f;">
-                <div class="tp-section-h" style="margin-bottom:8px; color:#d9534f;"><i class="fas fa-trash"></i> ลบข้อมูล</div>
+            <div class="tp-card" style="padding:18px; border-left:4px solid var(--tr-danger);">
+                <div class="tp-section-h" style="margin-bottom:8px; color:var(--tr-danger);"><i class="fas fa-trash"></i> ลบข้อมูล</div>
                 <p style="font-size:12.5px; color:var(--ink2); margin:0 0 12px;">ลบแถวนี้พร้อมรูปบัตรและใบหน้าที่เข้ารหัสไว้ (ย้อนกลับไม่ได้)</p>
                 <form action="{{ route('admin.kyc.destroy', $kyc) }}" method="POST"
                       onsubmit="return confirm('ลบข้อมูลการยืนยันตัวตนนี้พร้อมรูปทั้งหมด? การดำเนินการนี้ย้อนกลับไม่ได้')">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="tp-btn tp-btn-sm" style="background:#d9534f; color:#fff; border-color:#d9534f; font-weight:700;">
+                    <button type="submit" class="tp-btn tp-btn-sm" style="background:var(--tr-danger-fill); color:#fff; border-color:var(--tr-danger); font-weight:700;">
                         <i class="fas fa-trash"></i> ลบข้อมูลการยืนยันตัวตน
                     </button>
                 </form>
@@ -413,7 +413,7 @@
         <form action="{{ route('admin.kyc.reject', $kyc) }}" method="POST">
             @csrf
             <label for="ekyc_rejection_reason" style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                เหตุผล (ผู้ใช้จะเห็นข้อความนี้) <span style="color:#d9534f;">*</span>
+                เหตุผล (ผู้ใช้จะเห็นข้อความนี้) <span style="color:var(--tr-danger);">*</span>
             </label>
             <div class="tp-well tp-input" style="padding:0;">
                 <textarea name="rejection_reason" id="ekyc_rejection_reason" rows="4" required maxlength="1000"
@@ -421,11 +421,11 @@
                           style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; resize:vertical; font-family:inherit;"></textarea>
             </div>
             @error('rejection_reason')
-                <p style="font-size:12px; color:#d9534f; margin:6px 0 0;">{{ $message }}</p>
+                <p style="font-size:12px; color:var(--tr-danger); margin:6px 0 0;">{{ $message }}</p>
             @enderror
             <div style="display:flex; gap:10px; margin-top:16px;">
                 <button type="button" class="tp-btn" style="flex:1; justify-content:center;" onclick="toggleEkycModal('ekycRejectModal', false)">ยกเลิก</button>
-                <button type="submit" class="tp-btn" style="flex:1; justify-content:center; background:#d9534f; color:#fff; border-color:#d9534f; font-weight:700;">ปฏิเสธ</button>
+                <button type="submit" class="tp-btn" style="flex:1; justify-content:center; background:var(--tr-danger-fill); color:#fff; border-color:var(--tr-danger); font-weight:700;">ปฏิเสธ</button>
             </div>
         </form>
     </div>

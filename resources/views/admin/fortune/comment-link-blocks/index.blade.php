@@ -80,14 +80,14 @@
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
             <div>
                 <div style="font-weight:700; display:flex; align-items:center; gap:8px;">
-                    <i class="fab fa-facebook-messenger" style="color:#5689b8;"></i>
+                    <i class="fab fa-facebook-messenger" style="color:var(--tr-info);"></i>
                     แจ้งเตือนแอดมินทาง Messenger
                     @if($notifyPsid && $notifyEnabled)
-                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e;">เปิดอยู่</span>
+                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success);">เปิดอยู่</span>
                     @elseif($notifyPsid)
-                        <span class="tp-pill" style="background:rgba(154,143,124,.18); color:#9a8f7c;">ปิดอยู่</span>
+                        <span class="tp-pill" style="background:rgba(154,143,124,.18); color:var(--tr-muted);">ปิดอยู่</span>
                     @else
-                        <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f;">ยังไม่ได้ตั้ง</span>
+                        <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger);">ยังไม่ได้ตั้ง</span>
                     @endif
                 </div>
                 <p class="tp-muted" style="font-size:12.5px; margin:6px 0 0; max-width:620px; line-height:1.6;">
@@ -175,7 +175,7 @@
                 </form>
                 <form method="POST" action="{{ route('admin.fortune.comment-link-blocks.notify.test') }}">
                     @csrf
-                    <button type="submit" class="tp-btn" style="background:rgba(86,137,184,.16); color:#5689b8;">
+                    <button type="submit" class="tp-btn" style="background:rgba(86,137,184,.16); color:var(--tr-info);">
                         <i class="fas fa-paper-plane"></i> ทดสอบส่งเดี๋ยวนี้
                     </button>
                 </form>
@@ -197,7 +197,7 @@
                 <i class="fas fa-trash-can"></i>
             </div>
             <div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; color:#d9534f; line-height:1;">
+                <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--tr-danger); line-height:1;">
                     {{ number_format($stats['need_delete']) }}
                 </div>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">รอแอดมินไปลบ<br><span style="opacity:.7;">Awaiting deletion</span></div>
@@ -210,7 +210,7 @@
                 <i class="fas fa-bell"></i>
             </div>
             <div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; color:#e0a52e; line-height:1;">
+                <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--tr-warning); line-height:1;">
                     {{ number_format($stats['unread']) }}
                 </div>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ยังไม่รับทราบ<br><span style="opacity:.7;">Unacknowledged</span></div>
@@ -236,7 +236,7 @@
                 <i class="fas fa-circle-exclamation"></i>
             </div>
             <div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; color:#d9534f; line-height:1;">
+                <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--tr-danger); line-height:1;">
                     {{ number_format($stats['block_failed']) }}
                 </div>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">บล็อกไม่สำเร็จ<br><span style="opacity:.7;">Block failed</span></div>
@@ -319,7 +319,7 @@
                     <tbody>
                         @foreach($blocks as $block)
                             {{-- แถวที่ยังไม่รับทราบ = เน้นด้วยเส้นซ้าย --}}
-                            <tr style="box-shadow:var(--inset-sm); {{ $block->is_read ? '' : 'border-left:3px solid #e0a52e;' }}">
+                            <tr style="box-shadow:var(--inset-sm); {{ $block->is_read ? '' : 'border-left:3px solid var(--tr-warning);' }}">
                                 {{-- ผู้โพสต์ --}}
                                 <td style="padding:14px 16px; vertical-align:top;">
                                     <div style="font-weight:700; color:var(--ink); font-size:14px;">
@@ -329,7 +329,7 @@
                                         {{ $block->platform_user_id }}
                                     </div>
                                     @if($block->detected_from === 'attachment')
-                                        <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#e0a52e; margin-top:6px; display:inline-block;">
+                                        <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning); margin-top:6px; display:inline-block;">
                                             📎 ไม่มีข้อความ (แชร์ลิงก์)
                                         </span>
                                     @endif
@@ -343,7 +343,7 @@
                                             🌊 คอมเมนต์รัว {{ $block->flood_count ?: '?' }} ครั้งติดกัน
                                         </span>
                                     @elseif($block->matched_domain)
-                                        <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f; font-weight:700; font-family:ui-monospace,monospace;">
+                                        <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger); font-weight:700; font-family:ui-monospace,monospace;">
                                             🔗 {{ $block->matched_domain }}
                                         </span>
                                     @endif
@@ -357,17 +357,17 @@
                                 {{-- ผลการดำเนินการ --}}
                                 <td style="padding:14px 16px; vertical-align:top;">
                                     @if($block->status === 'unblocked')
-                                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e; font-weight:700;">✨ ปลดบล็อกแล้ว</span>
+                                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success); font-weight:700;">✨ ปลดบล็อกแล้ว</span>
                                         @if($block->unblockedBy)
                                             <div class="tp-muted" style="font-size:11px; margin-top:5px;">โดย: {{ $block->unblockedBy->name }}</div>
                                         @endif
                                     @elseif($block->status === 'detect_only')
-                                        <span class="tp-pill" style="background:rgba(86,137,184,.16); color:#5689b8; font-weight:700;">🔍 เจอจากสแกนย้อนหลัง</span>
+                                        <span class="tp-pill" style="background:rgba(86,137,184,.16); color:var(--tr-info); font-weight:700;">🔍 เจอจากสแกนย้อนหลัง</span>
                                         <div class="tp-muted" style="font-size:11px; margin-top:5px;">ยังไม่ได้บล็อกใคร</div>
                                     @elseif($block->page_blocked)
-                                        <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f; font-weight:700;">🚫 บล็อกบนเพจแล้ว</span>
+                                        <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger); font-weight:700;">🚫 บล็อกบนเพจแล้ว</span>
                                     @else
-                                        <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#e0a52e; font-weight:700;">⚠️ บล็อกไม่สำเร็จ</span>
+                                        <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning); font-weight:700;">⚠️ บล็อกไม่สำเร็จ</span>
                                         @if($block->block_error)
                                             <div class="tp-muted" style="font-size:11px; margin-top:5px; word-break:break-word;">
                                                 {{ \Illuminate\Support\Str::limit($block->block_error, 90) }}
@@ -377,15 +377,15 @@
 
                                     <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:7px;">
                                         @if($block->hide_succeeded)
-                                            <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e;">🙈 บอทซ่อนคอมเมนต์แล้ว</span>
+                                            <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success);">🙈 บอทซ่อนคอมเมนต์แล้ว</span>
                                         @elseif($block->comment_deleted)
-                                            <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e;">🗑️ แอดมินลบแล้ว</span>
+                                            <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success);">🗑️ แอดมินลบแล้ว</span>
                                         @else
-                                            <span class="tp-pill" style="background:rgba(154,143,124,.18); color:#9a8f7c;">คอมเมนต์ยังอยู่</span>
+                                            <span class="tp-pill" style="background:rgba(154,143,124,.18); color:var(--tr-muted);">คอมเมนต์ยังอยู่</span>
                                         @endif
 
                                         @if($block->bot_banned)
-                                            <span class="tp-pill" style="background:rgba(154,143,124,.18); color:#9a8f7c;">บอทเลิกคุย</span>
+                                            <span class="tp-pill" style="background:rgba(154,143,124,.18); color:var(--tr-muted);">บอทเลิกคุย</span>
                                         @endif
                                     </div>
                                 </td>
@@ -402,7 +402,7 @@
                                         {{-- ไปลบคอมเมนต์บน Facebook --}}
                                         @if($block->permalink)
                                             <a href="{{ $block->permalink }}" target="_blank" rel="noopener noreferrer"
-                                               class="tp-btn tp-btn-sm" style="background:rgba(86,137,184,.16); color:#5689b8;">
+                                               class="tp-btn tp-btn-sm" style="background:rgba(86,137,184,.16); color:var(--tr-info);">
                                                 <i class="fas fa-arrow-up-right-from-square"></i> ไปลบคอมเมนต์
                                             </a>
                                         @else
@@ -414,7 +414,7 @@
                                             <form method="POST" action="{{ route('admin.fortune.comment-link-blocks.mark-deleted', $block) }}" style="display:inline;">
                                                 @csrf
                                                 <button type="submit" class="tp-btn tp-btn-sm"
-                                                    style="background:rgba(90,160,126,.16); color:#5aa07e;">
+                                                    style="background:rgba(90,160,126,.16); color:var(--tr-success);">
                                                     <i class="fas fa-check"></i> ลบแล้ว
                                                 </button>
                                             </form>
@@ -427,7 +427,7 @@
                                                 style="display:inline;">
                                                 @csrf
                                                 <button type="submit" class="tp-btn tp-btn-sm"
-                                                    style="background:rgba(224,165,46,.18); color:#e0a52e;">
+                                                    style="background:rgba(224,165,46,.18); color:var(--tr-warning);">
                                                     <i class="fas fa-wand-magic-sparkles"></i> ปลดบล็อก
                                                 </button>
                                             </form>
@@ -455,7 +455,7 @@
     {{-- ===== Pagination ===== --}}
     @if($blocks->hasPages())
         <div>
-            {{ $blocks->links() }}
+            {{ $blocks->links('components.royal.pagination') }}
         </div>
     @endif
 </div>

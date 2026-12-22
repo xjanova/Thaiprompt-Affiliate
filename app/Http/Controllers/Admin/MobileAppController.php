@@ -399,36 +399,6 @@ class MobileAppController extends Controller
     // =====================================================
 
     /**
-     * แสดงรายการ Banners
-     *
-     * @return \Illuminate\View\View
-     */
-    public function bannersIndex()
-    {
-        $banners = MobileBanner::orderBy('sort_order')
-            ->paginate(20);
-
-        $stats = [
-            'active' => MobileBanner::where('is_active', true)->count(),
-            'inactive' => MobileBanner::where('is_active', false)->count(),
-            'total_views' => MobileBanner::sum('view_count'),
-            'total_clicks' => MobileBanner::sum('click_count'),
-        ];
-
-        return view('admin.mobile-app.banners.index', compact('banners', 'stats'));
-    }
-
-    /**
-     * แสดงฟอร์มสร้าง Banner
-     *
-     * @return \Illuminate\View\View
-     */
-    public function bannersCreate()
-    {
-        return view('admin.mobile-app.banners.create');
-    }
-
-    /**
      * บันทึก Banner ใหม่
      *
      * @return \Illuminate\Http\RedirectResponse
@@ -476,16 +446,6 @@ class MobileAppController extends Controller
         return redirect()
             ->route('admin.mobile-app.banners.index')
             ->with('success', 'สร้าง Banner สำเร็จ');
-    }
-
-    /**
-     * แสดงฟอร์มแก้ไข Banner
-     *
-     * @return \Illuminate\View\View
-     */
-    public function bannersEdit(MobileBanner $banner)
-    {
-        return view('admin.mobile-app.banners.edit', compact('banner'));
     }
 
     /**

@@ -10,7 +10,7 @@
 @endphp
 
 @if($crlLock)
-    <div class="tp-card rounded-2xl border-l-4 border-amber-400 dark:border-amber-500" style="padding:16px; {{ $crlStyle ?? '' }}">
+    <div class="tp-card rounded-xl border-l-4 border-tr-warning" style="padding:16px; {{ $crlStyle ?? '' }}">
         <div class="tp-section-h" style="margin-bottom:10px;">💛 ลูกค้าล็อกไรเดอร์คนโปรด</div>
         <div style="display:grid; grid-template-columns:minmax(110px,auto) 1fr; gap:6px 12px; font-size:13px;">
             <span style="color:var(--ink2);">ไรเดอร์</span>

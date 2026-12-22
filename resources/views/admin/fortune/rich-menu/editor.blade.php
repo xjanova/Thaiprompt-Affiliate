@@ -254,7 +254,7 @@
                                     </div>
                                 </div>
                                 <button @click="config.buttons[activeButton].bg_color = null"
-                                        style="margin-top:5px;font-size:12px;color:#d9534f;background:transparent;border:0;cursor:pointer;">ล้างสีพื้น</button>
+                                        style="margin-top:5px;font-size:12px;color:var(--tr-danger);background:transparent;border:0;cursor:pointer;">ล้างสีพื้น</button>
                             </div>
                         </div>
 
@@ -436,7 +436,7 @@
                                 </div>
                             </div>
                             <button @click="customAreas.splice(idx, 1)"
-                                    class="tp-icon-btn" style="color:#d9534f;flex-shrink:0;">
+                                    class="tp-icon-btn" style="color:var(--tr-danger);flex-shrink:0;">
                                 <i class="fas fa-xmark"></i>
                             </button>
                         </div>
@@ -466,10 +466,10 @@
 
                             {{-- Area Overlays --}}
                             <template x-for="(area, idx) in customAreas" :key="'overlay-' + idx">
-                                <div style="position:absolute;border:2px solid #d9534f;background:rgba(217,83,79,.1);display:flex;align-items:center;justify-content:center;cursor:pointer;"
+                                <div style="position:absolute;border:2px solid var(--tr-danger);background:rgba(217,83,79,.1);display:flex;align-items:center;justify-content:center;cursor:pointer;"
                                      :style="getAreaOverlayStyle(area.bounds)"
                                      :title="'Area ' + (idx + 1) + ': ' + (area.action.text || area.action.data || '')">
-                                    <span style="color:#d9534f;font-weight:700;font-size:12px;background:rgba(255,255,255,.85);padding:0 4px;border-radius:4px;"
+                                    <span style="color:var(--tr-danger);font-weight:700;font-size:12px;background:rgba(255,255,255,.85);padding:0 4px;border-radius:4px;"
                                           x-text="idx + 1"></span>
                                 </div>
                             </template>
@@ -511,9 +511,9 @@
     {{-- ========== Messages (toast — คง logic เดิม) ========== --}}
     <div x-show="successMessage" x-cloak x-transition
          class="tp-card tp-raise"
-         style="position:fixed;bottom:24px;right:24px;z-index:50;max-width:380px;border-left:4px solid #5aa07e;">
+         style="position:fixed;bottom:24px;right:24px;z-index:50;max-width:380px;border-left:4px solid var(--tr-success);">
         <div style="display:flex;align-items:flex-start;gap:12px;">
-            <span style="color:#5aa07e;font-size:20px;"><i class="fas fa-circle-check"></i></span>
+            <span style="color:var(--tr-success);font-size:20px;"><i class="fas fa-circle-check"></i></span>
             <div style="flex:1;">
                 <p style="color:var(--ink);font-weight:600;font-size:14px;" x-text="successMessage"></p>
             </div>
@@ -525,9 +525,9 @@
 
     <div x-show="errorMessage" x-cloak x-transition
          class="tp-card tp-raise"
-         style="position:fixed;bottom:24px;right:24px;z-index:50;max-width:380px;border-left:4px solid #d9534f;">
+         style="position:fixed;bottom:24px;right:24px;z-index:50;max-width:380px;border-left:4px solid var(--tr-danger);">
         <div style="display:flex;align-items:flex-start;gap:12px;">
-            <span style="color:#d9534f;font-size:20px;"><i class="fas fa-circle-xmark"></i></span>
+            <span style="color:var(--tr-danger);font-size:20px;"><i class="fas fa-circle-xmark"></i></span>
             <div style="flex:1;">
                 <p style="color:var(--ink);font-weight:600;font-size:14px;" x-text="errorMessage"></p>
             </div>

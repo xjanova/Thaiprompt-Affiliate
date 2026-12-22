@@ -49,7 +49,7 @@
         </div>
         {{-- การ์ด: เปิดใช้งาน --}}
         <div class="tp-card" style="padding:18px; display:flex; align-items:center; gap:14px;">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#5aa07e; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-success-fill); box-shadow:var(--raise);">
                 <i class="fas fa-circle-check"></i>
             </div>
             <div>
@@ -59,7 +59,7 @@
         </div>
         {{-- การ์ด: ปิดใช้งาน --}}
         <div class="tp-card" style="padding:18px; display:flex; align-items:center; gap:14px;">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#9a8f7c; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-muted); box-shadow:var(--raise);">
                 <i class="fas fa-circle-pause"></i>
             </div>
             <div>
@@ -98,7 +98,7 @@
                             </div>
                             {{-- ป้ายสถานะ is_active --}}
                             @if($category->is_active)
-                                <span class="tp-pill" style="background:#5aa07e; color:#fff;">
+                                <span class="tp-pill" style="background:var(--tr-success-fill); color:#fff;">
                                     <i class="fas fa-circle" style="font-size:7px;"></i> เปิดใช้งาน
                                 </span>
                             @else
@@ -163,7 +163,7 @@
                                 <button type="submit"
                                         class="tp-icon-btn"
                                         title="ลบหมวดหมู่"
-                                        style="color:#d9534f;">
+                                        style="color:var(--tr-danger);">
                                     <i class="fas fa-trash-can"></i>
                                 </button>
                             </form>
@@ -176,7 +176,7 @@
         {{-- ===== Pagination ===== --}}
         @if($categories->hasPages())
             <div class="tp-card" style="padding:12px 16px;">
-                {{ $categories->links() }}
+                {{ $categories->links('components.royal.pagination') }}
             </div>
         @endif
     @else

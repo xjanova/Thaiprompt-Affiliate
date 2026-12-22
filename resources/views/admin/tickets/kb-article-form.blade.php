@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', isset($article) ? 'แก้ไขบทความ' : 'เขียนบทความใหม่')
 
 @section('content')
@@ -32,8 +34,8 @@
 
     {{-- ===== ข้อผิดพลาด ===== --}}
     @if($errors->any())
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
-            <div style="font-size:13.5px; font-weight:700; color:#d9534f; margin-bottom:6px;">
+        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
+            <div style="font-size:13.5px; font-weight:700; color:var(--tr-danger); margin-bottom:6px;">
                 <i class="fas fa-circle-exclamation"></i> ตรวจสอบข้อมูลอีกครั้ง
             </div>
             <ul style="margin:0; padding-left:20px; font-size:12.5px; color:var(--ink2);">
@@ -59,7 +61,7 @@
 
             <div style="margin-bottom:16px;">
                 <label for="title" style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                    หัวข้อ <span style="color:#d9534f;">*</span>
+                    หัวข้อ <span style="color:var(--tr-danger);">*</span>
                 </label>
                 <div class="tp-well tp-input" style="padding:0;">
                     <input type="text" name="title" id="title" required
@@ -68,13 +70,13 @@
                            style="width:100%; background:transparent; border:none; outline:none; padding:11px 13px; color:var(--ink); font-size:15px; font-weight:600;">
                 </div>
                 @error('title')
-                    <div style="font-size:12px; color:#d9534f; margin-top:6px;">{{ $message }}</div>
+                    <div style="font-size:12px; color:var(--tr-danger); margin-top:6px;">{{ $message }}</div>
                 @enderror
             </div>
 
             <div>
                 <label for="content" style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                    เนื้อหา <span style="color:#d9534f;">*</span>
+                    เนื้อหา <span style="color:var(--tr-danger);">*</span>
                 </label>
                 <div class="tp-well tp-input" style="padding:0;">
                     <textarea name="content" id="content" rows="15" required
@@ -83,7 +85,7 @@
                 </div>
                 <div style="font-size:11px; color:var(--ink2); margin-top:6px;">รองรับ Markdown พื้นฐาน</div>
                 @error('content')
-                    <div style="font-size:12px; color:#d9534f; margin-top:6px;">{{ $message }}</div>
+                    <div style="font-size:12px; color:var(--tr-danger); margin-top:6px;">{{ $message }}</div>
                 @enderror
             </div>
         </div>
@@ -124,9 +126,9 @@
                 <input type="hidden" name="is_public" value="0">
                 <input type="checkbox" name="is_public" id="is_public" value="1"
                        {{ old('is_public', $article->is_public ?? true) ? 'checked' : '' }}
-                       style="accent-color:#5aa07e; width:16px; height:16px; cursor:pointer;">
+                       style="accent-color:var(--tr-success); width:16px; height:16px; cursor:pointer;">
                 <span style="font-size:13px; font-weight:600; color:var(--ink);">
-                    <i class="fas fa-globe" style="color:#5aa07e; margin-right:6px;"></i>เผยแพร่สาธารณะ (ผู้ใช้ทั่วไปอ่านได้)
+                    <i class="fas fa-globe" style="color:var(--tr-success); margin-right:6px;"></i>เผยแพร่สาธารณะ (ผู้ใช้ทั่วไปอ่านได้)
                 </span>
             </label>
         </div>

@@ -73,7 +73,7 @@
             @endif
 
             @if($tokenHealth['dataAccessInDays'] !== null && $tokenHealth['dataAccessInDays'] < 0)
-                <div style="font-size:12px; color:#d9534f; margin:-6px 0 14px; line-height:1.9;">
+                <div style="font-size:12px; color:var(--tr-danger); margin:-6px 0 14px; line-height:1.9;">
                     ⚠️ สิทธิ์อ่านข้อมูลผู้ใช้หมดแล้ว — บอทยังส่งข้อความได้ปกติ แต่<strong>อ่านชื่อลูกค้าไม่ได้</strong>
                     และการจับคู่บัญชีตอนลูกค้าล็อกอินด้วย Facebook จะพัง (error_subcode 33) → วาง token ใหม่เพื่อรีเซ็ตนาฬิกา 90 วัน
                 </div>
@@ -112,14 +112,14 @@
     </div>
 
     @if(session('success'))
-        <div class="tp-card" style="padding:14px 18px; border-left:4px solid #5aa07e;">{{ session('success') }}</div>
+        <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--tr-success);">{{ session('success') }}</div>
     @endif
     @if(session('error'))
-        <div class="tp-card" style="padding:14px 18px; border-left:4px solid #d9534f;">{{ session('error') }}</div>
+        <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--tr-danger);">{{ session('error') }}</div>
     @endif
 
     @if($orphanBills > 0)
-        <div class="tp-card" style="padding:14px 18px; border-left:4px solid #d6824a;">
+        <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--tr-warning);">
             ⚠️ มีบิล <strong>{{ number_format($orphanBills) }}</strong> ใบที่ยังไม่มีสาขา
             (บิลเก่าก่อนเปิดระบบสาขา หรือถูกสร้างจากคำสั่ง artisan)
             — ดูได้ที่ <a href="{{ route('admin.fortune.bills.index', ['fortune_page' => 'none']) }}">ศูนย์รวมบิล → ไม่ระบุสาขา</a>
@@ -177,19 +177,19 @@
                                         </div>
                                     @endif
                                 </td>
-                                <td style="padding:11px 12px; font-weight:700; color:#5aa07e;">฿{{ number_format((float) ($s->revenue ?? 0), 0) }}</td>
+                                <td style="padding:11px 12px; font-weight:700; color:var(--tr-success);">฿{{ number_format((float) ($s->revenue ?? 0), 0) }}</td>
                                 <td style="padding:11px 12px;">
                                     @if($p->is_active)
-                                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#3f7a5c; font-weight:700;">เปิด</span>
+                                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success); font-weight:700;">เปิด</span>
                                     @else
-                                        <span class="tp-pill" style="background:rgba(140,140,150,.16); color:#6b6b73; font-weight:700;">ปิด</span>
+                                        <span class="tp-pill" style="background:rgba(140,140,150,.16); color:var(--tr-muted); font-weight:700;">ปิด</span>
                                     @endif
                                     @if(empty($p->page_access_token) && $hasGlobalPageToken)
                                         <span class="tp-pill" title="สาขานี้ไม่ได้ใส่กุญแจของตัวเอง — ใช้กุญแจกลางจากหน้าช่องทางรับข้อความ"
-                                              style="background:rgba(140,140,150,.16); color:#6b6b73; font-size:10px; font-weight:700;">ใช้กุญแจกลาง</span>
+                                              style="background:rgba(140,140,150,.16); color:var(--tr-muted); font-size:10px; font-weight:700;">ใช้กุญแจกลาง</span>
                                     @elseif(empty($p->page_access_token))
                                         <span class="tp-pill" title="ยังไม่มี Page Access Token ทั้งของสาขาและของกลาง — สาขานี้ตอบลูกค้าไม่ได้"
-                                              style="background:rgba(217,83,79,.16); color:#b1413d; font-size:10px; font-weight:700;">ไม่มี Token</span>
+                                              style="background:rgba(217,83,79,.16); color:var(--tr-danger); font-size:10px; font-weight:700;">ไม่มี Token</span>
                                     @endif
 
                                     {{-- 📡 มีกุญแจ = ส่งออกได้ · ต่อสายเว็บฮุก = รับเข้าได้ — คนละเรื่องกัน
@@ -197,14 +197,14 @@
                                     @if($p->is_active && $p->platform === 'facebook')
                                         @if($wh === true)
                                             <span class="tp-pill" title="Facebook ส่งข้อความของเพจนี้เข้าระบบเราแล้ว"
-                                                  style="background:rgba(90,160,126,.16); color:#3f7a5c; font-size:10px; font-weight:700;">📡 ต่อสายแล้ว</span>
+                                                  style="background:rgba(90,160,126,.16); color:var(--tr-success); font-size:10px; font-weight:700;">📡 ต่อสายแล้ว</span>
                                         @elseif($wh === false)
                                             <span class="tp-pill" title="เปิดสวิตช์ไว้ แต่ Facebook ยังไม่ส่งข้อความของเพจนี้มาให้เลย — บอทจะเงียบสนิท"
-                                                  style="background:rgba(217,83,79,.16); color:#b1413d; font-size:10px; font-weight:700;">📡 ยังไม่ต่อสาย</span>
+                                                  style="background:rgba(217,83,79,.16); color:var(--tr-danger); font-size:10px; font-weight:700;">📡 ยังไม่ต่อสาย</span>
                                         @else
                                             {{-- ตรวจไม่ได้ ≠ ยังไม่ต่อสาย — ห้ามฟ้องว่าพังทั้งที่ไม่รู้ --}}
                                             <span class="tp-pill" title="ยังไม่ได้ตรวจรอบนี้ (สาขาเปิดเยอะ ตรวจทีละชุด) หรือ Facebook ไม่ตอบ — ไม่ได้แปลว่าไม่ได้ต่อสาย รีเฟรชอีกครั้งเพื่อดูผล"
-                                                  style="background:rgba(140,140,150,.16); color:#6b6b73; font-size:10px; font-weight:700;">📡 ยังไม่ได้ตรวจ</span>
+                                                  style="background:rgba(140,140,150,.16); color:var(--tr-muted); font-size:10px; font-weight:700;">📡 ยังไม่ได้ตรวจ</span>
                                         @endif
                                     @endif
                                 </td>
@@ -220,7 +220,7 @@
                                         <form method="POST" action="{{ route('admin.fortune.pages.subscribe', $p) }}" style="display:inline;">
                                             @csrf
                                             <button type="submit" class="tp-btn tp-btn-sm"
-                                                    style="background:rgba(217,83,79,.16); color:#b1413d; font-weight:700;">📡 ต่อสายใหม่</button>
+                                                    style="background:rgba(217,83,79,.16); color:var(--tr-danger); font-weight:700;">📡 ต่อสายใหม่</button>
                                         </form>
                                     @endif
                                     <form method="POST" action="{{ route('admin.fortune.pages.toggle', $p) }}" style="display:inline;"

@@ -46,11 +46,11 @@
             @if($reading->ai_interpretation)
             <div class="tp-card">
                 <div class="tp-section-h" style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
-                    <i class="fas fa-robot" style="color:#b79ae8;"></i>
+                    <i class="fas fa-robot" style="color:var(--tr-violet);"></i>
                     <span>ผลทำนาย AI</span>
                 </div>
                 {{-- กล่องผล AI ใช้โทนม่วงอ่อนล้อม border --}}
-                <div class="tp-inset" style="padding:16px; white-space:pre-line; line-height:1.75; font-size:.9rem; color:var(--ink); border-left:3px solid #b79ae8;">{{ $reading->ai_interpretation }}</div>
+                <div class="tp-inset" style="padding:16px; white-space:pre-line; line-height:1.75; font-size:.9rem; color:var(--ink); border-left:3px solid var(--tr-violet);">{{ $reading->ai_interpretation }}</div>
             </div>
             @endif
 
@@ -70,9 +70,9 @@
                                 <span style="font-size:1.05rem;">{{ $symbol->category?->icon ?? '💭' }}</span>
                                 <span style="font-weight:700; font-size:.9rem; color:var(--ink);">{{ $symbol->keyword_th }}</span>
                                 @if($symbol->is_good_omen)
-                                    <i class="fas fa-circle-check" style="color:#5aa07e; font-size:.8rem; margin-left:auto;"></i>
+                                    <i class="fas fa-circle-check" style="color:var(--tr-success); font-size:.8rem; margin-left:auto;"></i>
                                 @else
-                                    <i class="fas fa-triangle-exclamation" style="color:#e0a52e; font-size:.8rem; margin-left:auto;"></i>
+                                    <i class="fas fa-triangle-exclamation" style="color:var(--tr-warning); font-size:.8rem; margin-left:auto;"></i>
                                 @endif
                             </div>
                             <p class="tp-muted" style="font-size:.78rem; line-height:1.5; margin:0 0 6px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">{{ $symbol->meaning_th }}</p>
@@ -103,7 +103,7 @@
                 <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px;">
                     @foreach($reading->lucky_numbers as $num)
                         {{-- ลูกเล่นเลขเด็ดแบบลูกบอลทอง --}}
-                        <span class="tp-num" style="width:52px; height:52px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, var(--accent1), var(--accent2)); color:#fff; border-radius:14px; font-family:monospace; font-weight:900; font-size:1.4rem; box-shadow:var(--raise);">{{ $num }}</span>
+                        <span class="tp-num" style="width:52px; height:52px; display:flex; align-items:center; justify-content:center; background:var(--tr-gold); color:#fff; border-radius:14px; font-family:monospace; font-weight:900; font-size:1.4rem; box-shadow:var(--raise);">{{ $num }}</span>
                     @endforeach
                 </div>
             </div>
@@ -146,9 +146,9 @@
                         <dt class="tp-muted">ฟรี/เครดิต</dt>
                         <dd style="margin:0;">
                             @if($reading->is_free)
-                                <span class="tp-pill" style="color:#5aa07e;"><i class="fas fa-gift"></i> ฟรี</span>
+                                <span class="tp-pill" style="color:var(--tr-success);"><i class="fas fa-gift"></i> ฟรี</span>
                             @else
-                                <span class="tp-pill" style="color:#5689b8;"><i class="fas fa-gem"></i> เครดิต</span>
+                                <span class="tp-pill" style="color:var(--tr-info);"><i class="fas fa-gem"></i> เครดิต</span>
                             @endif
                         </dd>
                     </div>

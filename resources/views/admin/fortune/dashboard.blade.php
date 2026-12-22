@@ -51,7 +51,7 @@
             <div class="tp-num" style="font-size:14px; font-weight:700;">{{ $aiStatus['provider'] ?? '—' }} · {{ $aiStatus['model'] ?? '—' }}</div>
         </div>
         @unless($aiStatus['has_key'] ?? false)
-            <span class="tp-pill" style="color:#fff; background:#e0a52e;"><i class="fas fa-triangle-exclamation"></i> ยังไม่ตั้ง API Key</span>
+            <span class="tp-pill" style="color:#fff; background:var(--tr-warning-fill);"><i class="fas fa-triangle-exclamation"></i> ยังไม่ตั้ง API Key</span>
         @endunless
         <span class="tp-pill" style="color:#fff; background:{{ ($aiStatus['enabled'] ?? false) ? '#5aa07e' : '#d9534f' }};">
             <i class="fas fa-{{ ($aiStatus['enabled'] ?? false) ? 'circle-check' : 'circle-xmark' }}"></i>
@@ -215,7 +215,7 @@
                             <div style="font-size:11px; color:var(--ink2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ Str::limit($r->primaryQuestion() ?: 'ไม่มีคำถาม', 38) }}</div>
                         </div>
                         <div style="text-align:right; flex:none;">
-                            <span class="tp-pill" style="font-size:9.5px; {{ $r->reading_type === 'deep' ? 'color:#fff; background:linear-gradient(135deg,var(--accent1),var(--accent2));' : 'color:var(--deep1); background:color-mix(in srgb, var(--accent1) 16%, transparent);' }}">{{ $r->reading_type === 'deep' ? 'Deep' : 'Basic' }}</span>
+                            <span class="tp-pill" style="font-size:9.5px; {{ $r->reading_type === 'deep' ? 'color:#fff; background:var(--tr-gold);' : 'color:var(--deep1); background:color-mix(in srgb, var(--accent1) 16%, transparent);' }}">{{ $r->reading_type === 'deep' ? 'Deep' : 'Basic' }}</span>
                             <div style="font-size:10px; color:var(--ink2); margin-top:4px;">{{ $r->created_at->diffForHumans() }}</div>
                         </div>
                     </a>

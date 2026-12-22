@@ -9,6 +9,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle ?? 'ของแต่งเกียรติยศ')
 
 @php
@@ -184,7 +186,7 @@
                 </tbody>
             </table>
         </div>
-        <div style="margin-top:12px;">{{ $owned->links() }}</div>
+        <div style="margin-top:12px;">{{ $owned->links('components.royal.pagination') }}</div>
     </div>
 </div>
 @endsection

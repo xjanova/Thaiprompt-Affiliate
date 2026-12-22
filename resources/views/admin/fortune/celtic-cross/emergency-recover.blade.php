@@ -17,7 +17,7 @@
                 หลังบ้าน · ระบบดูดวง · Celtic Cross
             </div>
             <h1 class="tp-num" style="margin:0;display:flex;align-items:center;gap:10px;">
-                <i class="fas fa-triangle-exclamation" style="color:#d9534f;"></i>
+                <i class="fas fa-triangle-exclamation" style="color:var(--tr-danger);"></i>
                 กู้บิลด่วน (Emergency Recovery)
             </h1>
             <div class="tp-muted" style="margin-top:6px;font-size:13px;max-width:560px;">
@@ -34,15 +34,15 @@
     </div>
 
     {{-- ───────── Stuck count tile ───────── --}}
-    <div class="tp-card tp-raise" style="border-left:4px solid #e0a52e;">
+    <div class="tp-card tp-raise" style="border-left:4px solid var(--tr-warning);">
         <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
-            <div class="tp-tile" style="width:64px;height:64px;display:flex;align-items:center;justify-content:center;font-size:28px;color:#e0a52e;flex:0 0 auto;">
+            <div class="tp-tile" style="width:64px;height:64px;display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--tr-warning);flex:0 0 auto;">
                 <i class="fas fa-hourglass-half"></i>
             </div>
             <div style="flex:1;min-width:240px;">
                 <div style="font-size:14px;color:var(--ink);">
                     ตอนนี้มี
-                    <span class="tp-num" style="font-size:26px;font-weight:700;color:#e0a52e;vertical-align:-3px;">{{ $stuckCount }}</span>
+                    <span class="tp-num" style="font-size:26px;font-weight:700;color:var(--tr-warning);vertical-align:-3px;">{{ $stuckCount }}</span>
                     reading ค้าง
                     <span class="tp-pill tp-pill-soft" style="margin-left:6px;">paid · ยังไม่ใช้สิทธิ์ · ค้าง ≥ 5 นาที</span>
                 </div>
@@ -59,7 +59,7 @@
         {{-- ───── โหมด A — กู้ตามเลขบิล ───── --}}
         <div class="tp-card">
             <div class="tp-section-h" style="display:flex;align-items:center;gap:10px;">
-                <i class="fas fa-list-check" style="color:#d9534f;"></i>
+                <i class="fas fa-list-check" style="color:var(--tr-danger);"></i>
                 <span>โหมด A — กู้ตามเลขบิล</span>
             </div>
             <div class="tp-muted" style="font-size:13px;margin:8px 0 16px;">
@@ -93,7 +93,7 @@
                 <button type="submit"
                         onclick="return confirm('ยืนยันกู้บิลตามรายการ? ลูกค้าจะได้รับ message ใหม่ทันที')"
                         class="tp-btn tp-btn-primary"
-                        style="width:100%;justify-content:center;background:#d9534f;border-color:#d9534f;">
+                        style="width:100%;justify-content:center;background:var(--tr-danger-fill);border-color:var(--tr-danger);">
                     <i class="fas fa-triangle-exclamation"></i> กู้บิลตามรายการ
                 </button>
             </form>
@@ -102,7 +102,7 @@
         {{-- ───── โหมด B — กู้ทั้งหมด (auto-scan) ───── --}}
         <div class="tp-card">
             <div class="tp-section-h" style="display:flex;align-items:center;gap:10px;">
-                <i class="fas fa-rotate" style="color:#d6824a;"></i>
+                <i class="fas fa-rotate" style="color:var(--tr-warning);"></i>
                 <span>โหมด B — กู้ทั้งหมด (auto-scan)</span>
             </div>
             <div class="tp-muted" style="font-size:13px;margin:8px 0 16px;">
@@ -143,7 +143,7 @@
                 <button type="submit"
                         onclick="return confirm('ยืนยันสแกน + กู้ทั้งหมด? ลูกค้าทุกคนที่ค้างจะได้รับ message ใหม่')"
                         class="tp-btn tp-btn-primary"
-                        style="width:100%;justify-content:center;background:#d6824a;border-color:#d6824a;">
+                        style="width:100%;justify-content:center;background:var(--tr-warning-fill);border-color:var(--tr-warning);">
                     <i class="fas fa-rotate"></i> สแกน + กู้ทั้งหมด
                 </button>
             </form>
@@ -159,11 +159,11 @@
                     <span>ผลการกู้</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <span class="tp-pill" style="background:rgba(90,160,126,.16);color:#5aa07e;border-color:rgba(90,160,126,.35);">
+                    <span class="tp-pill" style="background:rgba(90,160,126,.16);color:var(--tr-success);border-color:rgba(90,160,126,.35);">
                         <i class="fas fa-circle-check"></i> สำเร็จ {{ $okCount ?? 0 }}
                     </span>
                     @if(($failCount ?? 0) > 0)
-                        <span class="tp-pill" style="background:rgba(217,83,79,.16);color:#d9534f;border-color:rgba(217,83,79,.35);">
+                        <span class="tp-pill" style="background:rgba(217,83,79,.16);color:var(--tr-danger);border-color:rgba(217,83,79,.35);">
                             <i class="fas fa-circle-xmark"></i> ล้มเหลว {{ $failCount }}
                         </span>
                     @endif
@@ -171,8 +171,8 @@
             </div>
 
             @if(! empty($notFound))
-                <div class="tp-inset" style="padding:12px 14px;margin-bottom:16px;border-left:3px solid #e0a52e;">
-                    <span style="color:#e0a52e;"><i class="fas fa-triangle-exclamation"></i> บิลที่ไม่พบ:</span>
+                <div class="tp-inset" style="padding:12px 14px;margin-bottom:16px;border-left:3px solid var(--tr-warning);">
+                    <span style="color:var(--tr-warning);"><i class="fas fa-triangle-exclamation"></i> บิลที่ไม่พบ:</span>
                     <code style="color:var(--ink);font-size:13px;">{{ implode(', ', $notFound) }}</code>
                 </div>
             @endif
@@ -208,7 +208,7 @@
                                     <code>{{ $row['status_before'] }}</code>
                                     @if(! empty($row['status_after']) && $row['status_after'] !== $row['status_before'])
                                         <span class="tp-muted">→</span>
-                                        <code style="color:#5aa07e;">{{ $row['status_after'] }}</code>
+                                        <code style="color:var(--tr-success);">{{ $row['status_after'] }}</code>
                                     @endif
                                 </td>
                                 <td style="padding:10px 12px;text-align:center;color:var(--ink2);">{{ $row['picked'] }}/10</td>
@@ -228,9 +228,9 @@
     @endif
 
     {{-- ───────── Help / CLI fallback ───────── --}}
-    <div class="tp-card" style="border-left:4px solid #5689b8;">
+    <div class="tp-card" style="border-left:4px solid var(--tr-info);">
         <div class="tp-section-h" style="display:flex;align-items:center;gap:10px;">
-            <i class="fas fa-circle-info" style="color:#5689b8;"></i>
+            <i class="fas fa-circle-info" style="color:var(--tr-info);"></i>
             <span>การกู้ทำอะไร</span>
         </div>
         <ul style="margin:12px 0 0;padding-left:20px;color:var(--ink2);font-size:13px;line-height:1.9;">
@@ -243,7 +243,7 @@
         <div class="tp-divider" style="margin:18px 0;"></div>
 
         <div class="tp-section-h" style="display:flex;align-items:center;gap:10px;font-size:14px;">
-            <i class="fas fa-terminal" style="color:#5689b8;"></i>
+            <i class="fas fa-terminal" style="color:var(--tr-info);"></i>
             <span>CLI fallback</span>
         </div>
         <div class="tp-inset-sm" style="margin-top:10px;padding:12px 14px;font-family:monospace;font-size:12px;color:var(--ink);line-height:1.9;">

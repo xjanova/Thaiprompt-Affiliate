@@ -36,7 +36,7 @@
         </div>
         {{-- การ์ด: เปิดใช้งาน --}}
         <div class="tp-card" style="padding:18px; display:flex; align-items:center; gap:14px;">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#5aa07e; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-success-fill); box-shadow:var(--raise);">
                 <i class="fas fa-circle-check"></i>
             </div>
             <div>
@@ -46,7 +46,7 @@
         </div>
         {{-- การ์ด: มี embedding --}}
         <div class="tp-card" style="padding:18px; display:flex; align-items:center; gap:14px;">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#5689b8; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-info-fill); box-shadow:var(--raise);">
                 <i class="fas fa-vector-square"></i>
             </div>
             <div>
@@ -56,7 +56,7 @@
         </div>
         {{-- การ์ด: ถูก retrieve รวม --}}
         <div class="tp-card" style="padding:18px; display:flex; align-items:center; gap:14px;">
-            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:#b79ae8; box-shadow:var(--raise);">
+            <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-violet-fill); box-shadow:var(--raise);">
                 <i class="fas fa-bullseye"></i>
             </div>
             <div>
@@ -93,8 +93,8 @@
                     @if (isset($stats['category_breakdown']['__null__']))
                         <a href="{{ route('admin.fortune.admin-qa.index', ['category' => '__null__']) }}"
                            class="tp-well tp-card-hover"
-                           style="display:block; padding:12px 14px; border-radius:12px; text-decoration:none; box-shadow:var(--inset-sm); border-left:3px solid #e0a52e;">
-                            <div style="font-size:11.5px; color:#e0a52e; line-height:1.4;">⚠️ ยังไม่จัดหมวด (legacy)</div>
+                           style="display:block; padding:12px 14px; border-radius:12px; text-decoration:none; box-shadow:var(--inset-sm); border-left:3px solid var(--tr-warning);">
+                            <div style="font-size:11.5px; color:var(--tr-warning); line-height:1.4;">⚠️ ยังไม่จัดหมวด (legacy)</div>
                             <div class="tp-num" style="font-size:18px; font-weight:800; color:var(--deep1); margin-top:3px;">{{ number_format($stats['category_breakdown']['__null__']) }}</div>
                         </a>
                     @endif
@@ -267,13 +267,13 @@
                             {{-- Q / A --}}
                             <td style="padding:14px 12px; vertical-align:top; max-width:420px;">
                                 <div style="margin-bottom:10px;">
-                                    <div style="font-size:10.5px; font-weight:700; color:#5689b8; letter-spacing:.3px; margin-bottom:2px;">
+                                    <div style="font-size:10.5px; font-weight:700; color:var(--tr-info); letter-spacing:.3px; margin-bottom:2px;">
                                         Q · {{ Str::length($qa->q_text) }} chars
                                     </div>
                                     <div style="font-size:13px; color:var(--ink); line-height:1.5;">{{ Str::limit($qa->q_text, 120) }}</div>
                                 </div>
                                 <div>
-                                    <div style="font-size:10.5px; font-weight:700; color:#5aa07e; letter-spacing:.3px; margin-bottom:2px;">
+                                    <div style="font-size:10.5px; font-weight:700; color:var(--tr-success); letter-spacing:.3px; margin-bottom:2px;">
                                         A · {{ Str::length($qa->a_text) }} chars
                                     </div>
                                     <div style="font-size:13px; color:var(--ink2); line-height:1.5;">{{ Str::limit($qa->a_text, 150) }}</div>
@@ -300,7 +300,7 @@
                                         {{ $qa->categoryLabel() }}
                                     </span>
                                 @else
-                                    <span class="tp-pill" style="background:#e0a52e1f; color:#e0a52e; box-shadow:var(--inset-sm); white-space:nowrap;">
+                                    <span class="tp-pill" style="background:#e0a52e1f; color:var(--tr-warning); box-shadow:var(--inset-sm); white-space:nowrap;">
                                         ⚠️ ไม่ระบุ
                                     </span>
                                 @endif
@@ -321,14 +321,14 @@
                             {{-- Embed --}}
                             <td style="padding:14px 12px; vertical-align:top; font-size:13px;">
                                 @if ($qa->q_embedding)
-                                    <span class="tp-num" style="color:#5aa07e; font-weight:700;">
+                                    <span class="tp-num" style="color:var(--tr-success); font-weight:700;">
                                         <i class="fas fa-circle-check"></i> {{ count($qa->q_embedding) }}d
                                     </span>
                                 @else
                                     {{-- ฟอร์ม re-embed — คง action/@csrf เดิม --}}
                                     <form action="{{ route('admin.fortune.admin-qa.reembed', $qa) }}" method="POST" style="display:inline;">
                                         @csrf
-                                        <button type="submit" class="tp-btn tp-btn-sm" style="color:#d6824a; white-space:nowrap;">
+                                        <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tr-warning); white-space:nowrap;">
                                             <i class="fas fa-triangle-exclamation"></i> ว่าง — re-embed
                                         </button>
                                     </form>
@@ -343,7 +343,7 @@
                                 <form action="{{ route('admin.fortune.admin-qa.toggle', $qa) }}" method="POST" style="display:inline;">
                                     @csrf
                                     @if ($qa->is_active)
-                                        <button type="submit" class="tp-pill" style="background:#5aa07e; color:#fff; border:0; cursor:pointer;">
+                                        <button type="submit" class="tp-pill" style="background:var(--tr-success-fill); color:#fff; border:0; cursor:pointer;">
                                             <i class="fas fa-circle" style="font-size:7px;"></i> เปิด
                                         </button>
                                     @else
@@ -366,7 +366,7 @@
                                           style="display:inline;" onsubmit="return confirm('ลบ Q&A นี้ใช่ไหม?');">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-icon-btn" title="ลบ" style="color:#d9534f;">
+                                        <button type="submit" class="tp-icon-btn" title="ลบ" style="color:var(--tr-danger);">
                                             <i class="fas fa-trash-can"></i>
                                         </button>
                                     </form>
@@ -395,7 +395,7 @@
     {{-- ===== Pagination ===== --}}
     @if ($rows->hasPages())
         <div class="tp-card" style="padding:12px 16px;">
-            {{ $rows->links() }}
+            {{ $rows->links('components.royal.pagination') }}
         </div>
     @endif
 

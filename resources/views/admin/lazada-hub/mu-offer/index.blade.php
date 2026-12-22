@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle ?? 'แม่หมอเสนอสินค้า')
 
 @section('content')
@@ -20,11 +22,11 @@
         <p class="tp-muted" style="margin:4px 0 0;font-size:.9rem;">เลือกว่าใครจะได้การ์ดสินค้าบ้าง และรอกี่นาทีก่อนส่ง — มีผลทันทีทั้งเฟซบุ๊กและไลน์</p>
     </div>
 
-    @if(session('success'))<div class="tp-card" style="border-left:4px solid #5aa07e;font-size:.88rem;color:var(--ink);"><i class="fas fa-circle-check" style="color:#5aa07e;"></i> {{ session('success') }}</div>@endif
-    @if($errors->any())<div class="tp-card" style="border-left:4px solid #d9534f;font-size:.88rem;color:var(--ink);"><i class="fas fa-triangle-exclamation" style="color:#d9534f;"></i> {{ $errors->first() }}</div>@endif
+    @if(session('success'))<div class="tp-card" style="border-left:4px solid var(--tr-success);font-size:.88rem;color:var(--ink);"><i class="fas fa-circle-check" style="color:var(--tr-success);"></i> {{ session('success') }}</div>@endif
+    @if($errors->any())<div class="tp-card" style="border-left:4px solid var(--tr-danger);font-size:.88rem;color:var(--ink);"><i class="fas fa-triangle-exclamation" style="color:var(--tr-danger);"></i> {{ $errors->first() }}</div>@endif
 
     {{-- คลังของ — ตั้งค่าสวยแค่ไหนก็ไร้ผลถ้าไม่มีของ --}}
-    <div class="tp-card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;{{ $pool['sendable'] < 10 ? 'border-left:4px solid #e0a52e;' : '' }}">
+    <div class="tp-card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;{{ $pool['sendable'] < 10 ? 'border-left:4px solid var(--tr-warning);' : '' }}">
         <div>
             <div class="tp-muted" style="font-size:.72rem;font-weight:600;">ของสายมูที่ส่งได้จริง</div>
             <div class="tp-num" style="font-size:1.5rem;font-weight:800;color:var(--ink);">{{ number_format($pool['sendable']) }} <span class="tp-muted" style="font-size:.8rem;font-weight:600;">/ {{ number_format($pool['total']) }} ชิ้น</span></div>
@@ -37,7 +39,7 @@
             @endforelse
         </div>
         @if($pool['sendable'] < 10)
-            <div style="color:#e0a52e;font-size:.8rem;flex:1;min-width:220px;">
+            <div style="color:var(--tr-warning);font-size:.8rem;flex:1;min-width:220px;">
                 <i class="fas fa-triangle-exclamation"></i> ของน้อยเกินไป — ลูกค้าจะเห็นของวนซ้ำ
                 <a href="{{ route('admin.lazada-hub.catalog.import') }}" style="color:var(--accent2);">นำเข้าเพิ่ม</a>
             </div>
@@ -52,7 +54,7 @@
         <div class="tp-card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-left:4px solid {{ $masterEnabled ? '#5aa07e' : 'var(--ink2)' }};">
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
                 <input type="hidden" name="enabled" value="0">
-                <input type="checkbox" name="enabled" value="1" @checked($masterEnabled) style="width:20px;height:20px;accent-color:#5aa07e;cursor:pointer;">
+                <input type="checkbox" name="enabled" value="1" @checked($masterEnabled) style="width:20px;height:20px;accent-color:var(--tr-success);cursor:pointer;">
                 <span style="font-weight:800;color:var(--ink);font-size:1rem;">เปิดระบบเสนอสินค้า</span>
             </label>
             <span class="tp-muted" style="font-size:.82rem;">ปิดตัวนี้ = ไม่ส่งการ์ดให้ใครเลย ไม่ว่าจะติ๊กจุดไหนไว้</span>
@@ -88,10 +90,10 @@
                                          เงื่อนไข "ไม่ติ๊กอะไรเลย = ปิดสวิตช์ใหญ่" ในคอนโทรลเลอร์จะไม่มีวันเป็นจริง
                                          ⇒ ฝั่งคอนโทรลเลอร์เติม ALWAYS_ON_TRIGGERS ให้เองหลังเช็คว่าง --}}
                                     <input type="checkbox" checked disabled title="ปิดรายจุดไม่ได้ — ปิดได้ที่สวิตช์ใหญ่ทางเดียว"
-                                           style="width:19px;height:19px;accent-color:#5aa07e;cursor:not-allowed;opacity:.75;">
+                                           style="width:19px;height:19px;accent-color:var(--tr-success);cursor:not-allowed;opacity:.75;">
                                 @else
                                     <input type="checkbox" name="triggers[]" value="{{ $key }}" @checked($on)
-                                           style="width:19px;height:19px;accent-color:#5aa07e;cursor:pointer;">
+                                           style="width:19px;height:19px;accent-color:var(--tr-success);cursor:pointer;">
                                 @endif
                             </td>
                             <td style="padding:10px 12px;">

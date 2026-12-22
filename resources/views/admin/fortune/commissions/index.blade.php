@@ -71,11 +71,11 @@
 
         {{-- L1 สายตรง --}}
         <div class="tp-card" style="padding:18px; display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="width:48px; height:48px; border-radius:14px; font-size:20px; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:#5689b8;">
+            <div class="tp-tile" style="width:48px; height:48px; border-radius:14px; font-size:20px; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:var(--tr-info);">
                 <i class="fas fa-user"></i>
             </div>
             <div style="min-width:0;">
-                <div class="tp-num" style="font-size:24px; font-weight:800; color:#5689b8; line-height:1;">
+                <div class="tp-num" style="font-size:24px; font-weight:800; color:var(--tr-info); line-height:1;">
                     ฿{{ number_format($stats['l1_amount'], 2) }}
                 </div>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">
@@ -86,11 +86,11 @@
 
         {{-- L2 ชั้นหลาน --}}
         <div class="tp-card" style="padding:18px; display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="width:48px; height:48px; border-radius:14px; font-size:20px; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:#b79ae8;">
+            <div class="tp-tile" style="width:48px; height:48px; border-radius:14px; font-size:20px; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:var(--tr-violet);">
                 <i class="fas fa-users"></i>
             </div>
             <div style="min-width:0;">
-                <div class="tp-num" style="font-size:24px; font-weight:800; color:#b79ae8; line-height:1;">
+                <div class="tp-num" style="font-size:24px; font-weight:800; color:var(--tr-violet); line-height:1;">
                     ฿{{ number_format($stats['l2_amount'], 2) }}
                 </div>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">
@@ -101,11 +101,11 @@
 
         {{-- รอดำเนินการ --}}
         <div class="tp-card" style="padding:18px; display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="width:48px; height:48px; border-radius:14px; font-size:20px; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:#e0a52e;">
+            <div class="tp-tile" style="width:48px; height:48px; border-radius:14px; font-size:20px; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:var(--tr-warning);">
                 <i class="fas fa-hourglass-half"></i>
             </div>
             <div style="min-width:0;">
-                <div class="tp-num" style="font-size:24px; font-weight:800; color:#e0a52e; line-height:1;">
+                <div class="tp-num" style="font-size:24px; font-weight:800; color:var(--tr-warning); line-height:1;">
                     ฿{{ number_format($stats['pending_amount'], 2) }}
                 </div>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">
@@ -116,11 +116,11 @@
 
         {{-- อนุมัติแล้ว --}}
         <div class="tp-card" style="padding:18px; display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="width:48px; height:48px; border-radius:14px; font-size:20px; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:#5aa07e;">
+            <div class="tp-tile" style="width:48px; height:48px; border-radius:14px; font-size:20px; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:var(--tr-success);">
                 <i class="fas fa-circle-check"></i>
             </div>
             <div style="min-width:0;">
-                <div class="tp-num" style="font-size:24px; font-weight:800; color:#5aa07e; line-height:1;">
+                <div class="tp-num" style="font-size:24px; font-weight:800; color:var(--tr-success); line-height:1;">
                     ฿{{ number_format($stats['approved_amount'], 2) }}
                 </div>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">
@@ -175,7 +175,7 @@
             <div style="margin-bottom:18px;">
                 <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:7px;">
                     <span style="font-size:13px; color:var(--ink); font-weight:600;">L1 สายตรง</span>
-                    <span class="tp-num" style="font-size:13px; color:#5689b8; font-weight:700;">
+                    <span class="tp-num" style="font-size:13px; color:var(--tr-info); font-weight:700;">
                         ฿{{ number_format($stats['l1_amount'], 2) }}
                     </span>
                 </div>
@@ -188,7 +188,7 @@
             <div>
                 <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:7px;">
                     <span style="font-size:13px; color:var(--ink); font-weight:600;">L2 ชั้นหลาน</span>
-                    <span class="tp-num" style="font-size:13px; color:#b79ae8; font-weight:700;">
+                    <span class="tp-num" style="font-size:13px; color:var(--tr-violet); font-weight:700;">
                         ฿{{ number_format($stats['l2_amount'], 2) }}
                     </span>
                 </div>
@@ -225,22 +225,22 @@
                 {{-- legend --}}
                 <div style="display:flex; flex-direction:column; gap:9px; font-size:12.5px; min-width:130px;">
                     <div style="display:flex; align-items:center; gap:8px;">
-                        <span style="width:11px; height:11px; border-radius:3px; background:#e0a52e; flex-shrink:0;"></span>
+                        <span style="width:11px; height:11px; border-radius:3px; background:var(--tr-warning-fill); flex-shrink:0;"></span>
                         <span style="color:var(--ink);">รอดำเนินการ</span>
                         <span class="tp-num" style="margin-left:auto; color:var(--ink2); font-weight:700;">{{ number_format($stats['pending_count']) }}</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
-                        <span style="width:11px; height:11px; border-radius:3px; background:#5aa07e; flex-shrink:0;"></span>
+                        <span style="width:11px; height:11px; border-radius:3px; background:var(--tr-success-fill); flex-shrink:0;"></span>
                         <span style="color:var(--ink);">อนุมัติแล้ว</span>
                         <span class="tp-num" style="margin-left:auto; color:var(--ink2); font-weight:700;">{{ number_format($stats['approved_count']) }}</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
-                        <span style="width:11px; height:11px; border-radius:3px; background:#5689b8; flex-shrink:0;"></span>
+                        <span style="width:11px; height:11px; border-radius:3px; background:var(--tr-info-fill); flex-shrink:0;"></span>
                         <span style="color:var(--ink);">จ่ายแล้ว</span>
                         <span class="tp-num" style="margin-left:auto; color:var(--ink2); font-weight:700;">{{ number_format($stats['paid_count']) }}</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
-                        <span style="width:11px; height:11px; border-radius:3px; background:#d9534f; flex-shrink:0;"></span>
+                        <span style="width:11px; height:11px; border-radius:3px; background:var(--tr-danger-fill); flex-shrink:0;"></span>
                         <span style="color:var(--ink);">ปฏิเสธ</span>
                         <span class="tp-num" style="margin-left:auto; color:var(--ink2); font-weight:700;">{{ number_format($stats['rejected_count']) }}</span>
                     </div>
@@ -381,9 +381,9 @@
                                 {{-- ชั้น --}}
                                 <td style="padding:14px 16px; vertical-align:top;">
                                     @if($c->level === 1)
-                                        <span class="tp-pill" style="background:rgba(86,137,184,.16); color:#5689b8; font-weight:700;">L1 สายตรง</span>
+                                        <span class="tp-pill" style="background:rgba(86,137,184,.16); color:var(--tr-info); font-weight:700;">L1 สายตรง</span>
                                     @else
-                                        <span class="tp-pill" style="background:rgba(183,154,232,.18); color:#b79ae8; font-weight:700;">L2 หลาน</span>
+                                        <span class="tp-pill" style="background:rgba(183,154,232,.18); color:var(--tr-violet); font-weight:700;">L2 หลาน</span>
                                     @endif
                                 </td>
 
@@ -403,16 +403,16 @@
                                 <td style="padding:14px 16px; vertical-align:top;">
                                     @switch($c->status)
                                         @case('pending')
-                                            <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#e0a52e; font-weight:700;">⏳ รอดำเนินการ</span>
+                                            <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning); font-weight:700;">⏳ รอดำเนินการ</span>
                                             @break
                                         @case('approved')
-                                            <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e; font-weight:700;">✅ อนุมัติแล้ว</span>
+                                            <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success); font-weight:700;">✅ อนุมัติแล้ว</span>
                                             @break
                                         @case('paid')
-                                            <span class="tp-pill" style="background:rgba(86,137,184,.16); color:#5689b8; font-weight:700;">💵 จ่ายแล้ว</span>
+                                            <span class="tp-pill" style="background:rgba(86,137,184,.16); color:var(--tr-info); font-weight:700;">💵 จ่ายแล้ว</span>
                                             @break
                                         @case('rejected')
-                                            <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f; font-weight:700;">❌ ปฏิเสธ</span>
+                                            <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger); font-weight:700;">❌ ปฏิเสธ</span>
                                             @break
                                     @endswitch
                                 </td>
@@ -441,7 +441,7 @@
     {{-- ===== Pagination ===== --}}
     @if($commissions->hasPages())
         <div>
-            {{ $commissions->appends(request()->query())->links() }}
+            {{ $commissions->appends(request()->query())->links('components.royal.pagination') }}
         </div>
     @endif
 </div>
@@ -491,7 +491,7 @@ window.fortuneShowCommissionDetail = function (id) {
     .then(r => r.json())
     .then(res => {
         if (!res.success) {
-            content.innerHTML = '<div style="text-align:center; color:#d9534f; padding:18px 0;">โหลดข้อมูลล้มเหลว</div>';
+            content.innerHTML = '<div style="text-align:center; color:var(--tr-danger); padding:18px 0;">โหลดข้อมูลล้มเหลว</div>';
             return;
         }
         const d = res.data;
@@ -541,7 +541,7 @@ window.fortuneShowCommissionDetail = function (id) {
                 ` : ''}
                 ${d.notes ? `
                 <div style="grid-column:1 / -1; padding:12px 13px; border-radius:13px; box-shadow:var(--inset-sm); background:rgba(224,165,46,.12);">
-                    <div style="color:#e0a52e; font-size:11px; margin-bottom:4px;">หมายเหตุ</div>
+                    <div style="color:var(--tr-warning); font-size:11px; margin-bottom:4px;">หมายเหตุ</div>
                     <div style="color:var(--ink); font-size:13.5px;">${d.notes}</div>
                 </div>
                 ` : ''}
@@ -554,7 +554,7 @@ window.fortuneShowCommissionDetail = function (id) {
         `;
     })
     .catch(() => {
-        content.innerHTML = '<div style="text-align:center; color:#d9534f; padding:18px 0;">เกิดข้อผิดพลาด กรุณาลองใหม่</div>';
+        content.innerHTML = '<div style="text-align:center; color:var(--tr-danger); padding:18px 0;">เกิดข้อผิดพลาด กรุณาลองใหม่</div>';
     });
 };
 

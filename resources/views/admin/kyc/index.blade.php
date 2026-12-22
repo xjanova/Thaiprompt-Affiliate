@@ -20,7 +20,7 @@
                 </a>
             @endif
             @if($stats['pending'] > 0)
-                <a href="{{ route('admin.kyc.index', ['status' => 'pending']) }}" class="tp-btn tp-btn-sm" style="color:#a87d1e;">
+                <a href="{{ route('admin.kyc.index', ['status' => 'pending']) }}" class="tp-btn tp-btn-sm" style="color:var(--tr-warning);">
                     <i class="fas fa-clock"></i> รอตรวจสอบ {{ number_format($stats['pending']) }} รายการ
                 </a>
             @endif
@@ -29,17 +29,17 @@
 
     {{-- ===== Flash messages ===== --}}
     @if(session('success'))
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #5aa07e;">
+        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-success);">
             <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--ink);">
-                <i class="fas fa-circle-check" style="color:#5aa07e;"></i>{{ session('success') }}
+                <i class="fas fa-circle-check" style="color:var(--tr-success);"></i>{{ session('success') }}
             </div>
         </div>
     @endif
 
     @if(session('error'))
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
+        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
             <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--ink);">
-                <i class="fas fa-circle-exclamation" style="color:#d9534f;"></i>{{ session('error') }}
+                <i class="fas fa-circle-exclamation" style="color:var(--tr-danger);"></i>{{ session('error') }}
             </div>
         </div>
     @endif
@@ -62,7 +62,7 @@
         {{-- รอตรวจสอบ --}}
         <div class="tp-card" style="padding:18px;">
             <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:#e0a52e;">
+                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:var(--tr-warning-fill);">
                     <i class="fas fa-clock"></i>
                 </div>
                 <div>
@@ -75,7 +75,7 @@
         {{-- อนุมัติแล้ว --}}
         <div class="tp-card" style="padding:18px;">
             <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:#5aa07e;">
+                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:var(--tr-success-fill);">
                     <i class="fas fa-circle-check"></i>
                 </div>
                 <div>
@@ -101,7 +101,7 @@
         {{-- ปฏิเสธ --}}
         <div class="tp-card" style="padding:18px;">
             <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:#d9534f;">
+                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:var(--tr-danger-fill);">
                     <i class="fas fa-circle-xmark"></i>
                 </div>
                 <div>
@@ -253,15 +253,15 @@
                                         <i class="fas fa-robot"></i> {{ $ekycDecision }} · cos {{ $ekycCos }}
                                     </span>
                                 @elseif($hasIdCard && $hasSelfie)
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c;">
+                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">
                                         <i class="fas fa-images"></i> ครบ 2 รูป
                                     </span>
                                 @elseif($hasIdCard || $hasSelfie)
-                                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#a87d1e;" title="มีรูปเดียว อีกรูปไม่พบไฟล์">
+                                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning);" title="มีรูปเดียว อีกรูปไม่พบไฟล์">
                                         <i class="fas fa-triangle-exclamation"></i> มี 1 รูป
                                     </span>
                                 @else
-                                    <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f;" title="ไม่พบไฟล์รูปภาพบนเซิร์ฟเวอร์">
+                                    <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger);" title="ไม่พบไฟล์รูปภาพบนเซิร์ฟเวอร์">
                                         <i class="fas fa-image"></i> ไม่พบไฟล์
                                     </span>
                                 @endif
@@ -270,13 +270,13 @@
                             {{-- สถานะ --}}
                             <td style="padding:14px 16px; white-space:nowrap;">
                                 @if($kyc->status === 'pending')
-                                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#a87d1e;">⏳ รอตรวจสอบ</span>
+                                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning);">⏳ รอตรวจสอบ</span>
                                 @elseif($kyc->status === 'approved')
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c;">✅ อนุมัติแล้ว</span>
+                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">✅ อนุมัติแล้ว</span>
                                 @elseif($kyc->status === 'rejected')
-                                    <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f;">❌ ปฏิเสธ</span>
+                                    <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger);">❌ ปฏิเสธ</span>
                                 @elseif($kyc->status === 'retake')
-                                    <span class="tp-pill" style="background:rgba(86,137,184,.18); color:#3f6a96;">📸 ให้ถ่ายใหม่</span>
+                                    <span class="tp-pill" style="background:rgba(86,137,184,.18); color:var(--tr-info);">📸 ให้ถ่ายใหม่</span>
                                 @elseif($kyc->status === 'superseded')
                                     <span class="tp-pill tp-pill-soft">ยืนยันด้วย eKYC แล้ว</span>
                                 @else
@@ -315,7 +315,7 @@
     {{-- ===== Pagination ===== --}}
     @if($kycVerifications->hasPages())
         <div>
-            {{ $kycVerifications->appends(request()->query())->links() }}
+            {{ $kycVerifications->appends(request()->query())->links('components.royal.pagination') }}
         </div>
     @endif
 

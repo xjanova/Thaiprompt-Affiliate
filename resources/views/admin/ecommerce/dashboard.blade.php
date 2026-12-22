@@ -272,7 +272,7 @@
                         <div style="min-width:0;">
                             <div style="font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $product->name }}</div>
                             <div class="tp-inset-sm" style="height:8px; border-radius:6px; margin-top:5px; overflow:hidden;">
-                                <div style="height:100%; width:{{ round(((int) $product->total_sales / $topMax) * 100) }}%; background:linear-gradient(90deg,var(--accent1),var(--accent2)); border-radius:6px;"></div>
+                                <div style="height:100%; width:{{ round(((int) $product->total_sales / $topMax) * 100) }}%; background:var(--tr-gold); border-radius:6px;"></div>
                             </div>
                         </div>
                         <div class="tp-num" style="text-align:right; font-weight:700;">{{ number_format((int) $product->total_sales) }} ชิ้น</div>

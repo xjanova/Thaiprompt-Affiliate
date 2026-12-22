@@ -29,15 +29,15 @@
 
     {{-- ── Flash ── --}}
     @if(session('success'))
-        <div class="tp-card" style="border-left:4px solid #5aa07e;color:var(--ink);font-size:.88rem;">
-            <i class="fas fa-circle-check" style="color:#5aa07e;"></i> {{ session('success') }}
+        <div class="tp-card" style="border-left:4px solid var(--tr-success);color:var(--ink);font-size:.88rem;">
+            <i class="fas fa-circle-check" style="color:var(--tr-success);"></i> {{ session('success') }}
         </div>
     @endif
 
     {{-- ── สถานะการเชื่อมต่อ ── --}}
     @if($stats['connections_total'] === 0)
-        <div class="tp-card" style="border-left:4px solid #e0a52e;">
-            <div style="font-weight:700;color:var(--ink);margin-bottom:6px;"><i class="fas fa-triangle-exclamation" style="color:#e0a52e;"></i> ยังไม่ได้เชื่อมต่อ Lazada</div>
+        <div class="tp-card" style="border-left:4px solid var(--tr-warning);">
+            <div style="font-weight:700;color:var(--ink);margin-bottom:6px;"><i class="fas fa-triangle-exclamation" style="color:var(--tr-warning);"></i> ยังไม่ได้เชื่อมต่อ Lazada</div>
             <p class="tp-muted" style="margin:0 0 10px;font-size:.86rem;line-height:1.7;">
                 Lazada มี 2 โปรแกรมแยกกัน — เลือกเชื่อมต่อได้ทั้งคู่ ได้อันไหนมาก่อนกรอกอันนั้น:
             </p>

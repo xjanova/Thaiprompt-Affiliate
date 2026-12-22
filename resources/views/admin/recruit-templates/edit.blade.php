@@ -12,6 +12,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'แก้ไขแม่แบบ · '.$template->title)
 
 @push('styles')

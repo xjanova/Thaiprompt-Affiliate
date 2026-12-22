@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'อัปโหลดรูปกติกาใหม่')
 
 @section('content')
@@ -34,8 +36,8 @@
 
     {{-- กล่องแสดงข้อผิดพลาดจาก validation --}}
     @if($errors->any())
-        <div class="tp-card tp-inset" style="border-left:4px solid #d9534f;">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;color:#d9534f;font-weight:600;">
+        <div class="tp-card tp-inset" style="border-left:4px solid var(--tr-danger);">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;color:var(--tr-danger);font-weight:600;">
                 <i class="fas fa-triangle-exclamation"></i> พบข้อผิดพลาด
             </div>
             <ul style="margin:0;padding-left:20px;color:var(--ink2);font-size:14px;line-height:1.7;">
@@ -62,7 +64,7 @@
                 {{-- ชื่อรูป (ภายใน) --}}
                 <div style="margin-bottom:16px;">
                     <label style="display:block;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:6px;">
-                        ชื่อรูป (ภายใน) <span style="color:#d9534f;">*</span>
+                        ชื่อรูป (ภายใน) <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input">
                         <input type="text" name="name" value="{{ old('name') }}" required maxlength="100"
@@ -86,7 +88,7 @@
                 {{-- ใช้รูปนี้ตอนไหน --}}
                 <div style="margin-bottom:4px;">
                     <label style="display:block;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:6px;">
-                        ใช้รูปนี้ตอนไหน <span style="color:#d9534f;">*</span>
+                        ใช้รูปนี้ตอนไหน <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input" style="padding:0;">
                         <select name="usage_scope"
@@ -106,7 +108,7 @@
                 </div>
 
                 <label style="display:block;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:6px;">
-                    เลือกรูป (PNG/JPG, สูงสุด 10MB) <span style="color:#d9534f;">*</span>
+                    เลือกรูป (PNG/JPG, สูงสุด 10MB) <span style="color:var(--tr-danger);">*</span>
                 </label>
 
                 {{-- พื้นที่อัปโหลด: input file ของจริงซ่อน, แสดงปุ่มสวยแทน (คง name/accept/required เดิม) --}}

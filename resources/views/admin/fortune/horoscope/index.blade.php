@@ -103,7 +103,7 @@
                                     <div style="font-size:11.5px; color:var(--ink2); margin-top:3px;">{{ Str::limit($campaign->description, 60) }}</div>
                                 @endif
                                 @if($campaign->last_error)
-                                    <div style="font-size:11px; color:#d9534f; margin-top:3px;">⚠️ {{ Str::limit($campaign->last_error, 40) }}</div>
+                                    <div style="font-size:11px; color:var(--tr-danger); margin-top:3px;">⚠️ {{ Str::limit($campaign->last_error, 40) }}</div>
                                 @endif
                             </td>
 
@@ -111,10 +111,10 @@
                             <td style="padding:14px 16px; text-align:center;">
                                 <div style="display:flex; justify-content:center; gap:5px; flex-wrap:wrap;">
                                     @if($campaign->post_to_facebook)
-                                        <span class="tp-pill" style="background:rgba(86,137,184,.16); color:#5689b8;">📘 FB</span>
+                                        <span class="tp-pill" style="background:rgba(86,137,184,.16); color:var(--tr-info);">📘 FB</span>
                                     @endif
                                     @if($campaign->post_to_line)
-                                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e;">💚 LINE</span>
+                                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success);">💚 LINE</span>
                                     @endif
                                     @if(!$campaign->post_to_facebook && !$campaign->post_to_line)
                                         <span style="font-size:11px; color:var(--ink2); opacity:.7;">ยังไม่ตั้ง</span>
@@ -151,39 +151,39 @@
                             {{-- จัดการ --}}
                             <td style="padding:14px 16px; text-align:right;">
                                 <div style="display:flex; justify-content:flex-end; gap:5px; flex-wrap:wrap;">
-                                    <a href="{{ route('admin.fortune.horoscope.edit', $campaign) }}" class="tp-icon-btn tp-btn-sm" title="แก้ไข" style="width:32px; height:32px;"><i class="fas fa-pen" style="color:#5689b8;"></i></a>
-                                    <a href="{{ route('admin.fortune.horoscope.content-history', $campaign) }}" class="tp-icon-btn tp-btn-sm" title="ดูเนื้อหา" style="width:32px; height:32px;"><i class="fas fa-robot" style="color:#b79ae8;"></i></a>
-                                    <a href="{{ route('admin.fortune.horoscope.post-history', $campaign) }}" class="tp-icon-btn tp-btn-sm" title="ประวัติโพส" style="width:32px; height:32px;"><i class="fas fa-paper-plane" style="color:#5689b8;"></i></a>
+                                    <a href="{{ route('admin.fortune.horoscope.edit', $campaign) }}" class="tp-icon-btn tp-btn-sm" title="แก้ไข" style="width:32px; height:32px;"><i class="fas fa-pen" style="color:var(--tr-info);"></i></a>
+                                    <a href="{{ route('admin.fortune.horoscope.content-history', $campaign) }}" class="tp-icon-btn tp-btn-sm" title="ดูเนื้อหา" style="width:32px; height:32px;"><i class="fas fa-robot" style="color:var(--tr-violet);"></i></a>
+                                    <a href="{{ route('admin.fortune.horoscope.post-history', $campaign) }}" class="tp-icon-btn tp-btn-sm" title="ประวัติโพส" style="width:32px; height:32px;"><i class="fas fa-paper-plane" style="color:var(--tr-info);"></i></a>
 
                                     @if($campaign->status === 'active')
                                         <form action="{{ route('admin.fortune.horoscope.pause', $campaign) }}" method="POST" style="display:inline;">
                                             @csrf
-                                            <button type="submit" class="tp-icon-btn tp-btn-sm" title="หยุดชั่วคราว" style="width:32px; height:32px;"><i class="fas fa-pause" style="color:#e0a52e;"></i></button>
+                                            <button type="submit" class="tp-icon-btn tp-btn-sm" title="หยุดชั่วคราว" style="width:32px; height:32px;"><i class="fas fa-pause" style="color:var(--tr-warning);"></i></button>
                                         </form>
                                     @else
                                         <form action="{{ route('admin.fortune.horoscope.activate', $campaign) }}" method="POST" style="display:inline;">
                                             @csrf
-                                            <button type="submit" class="tp-icon-btn tp-btn-sm" title="เปิดใช้งาน" style="width:32px; height:32px;"><i class="fas fa-play" style="color:#5aa07e;"></i></button>
+                                            <button type="submit" class="tp-icon-btn tp-btn-sm" title="เปิดใช้งาน" style="width:32px; height:32px;"><i class="fas fa-play" style="color:var(--tr-success);"></i></button>
                                         </form>
                                     @endif
 
                                     <form action="{{ route('admin.fortune.horoscope.generate-now', $campaign) }}" method="POST" style="display:inline;"
                                           onsubmit="return confirm('ต้องการสร้างเนื้อหา AI ทันทีหรือไม่? อาจใช้เวลา 2-5 นาที')">
                                         @csrf
-                                        <button type="submit" class="tp-icon-btn tp-btn-sm" title="สร้างเนื้อหา AI ทันที" style="width:32px; height:32px;"><i class="fas fa-bolt" style="color:#d6824a;"></i></button>
+                                        <button type="submit" class="tp-icon-btn tp-btn-sm" title="สร้างเนื้อหา AI ทันที" style="width:32px; height:32px;"><i class="fas fa-bolt" style="color:var(--tr-warning);"></i></button>
                                     </form>
 
                                     <form action="{{ route('admin.fortune.horoscope.publish-now', $campaign) }}" method="POST" style="display:inline;"
                                           onsubmit="return confirm('ต้องการโพสเนื้อหาทันทีหรือไม่?')">
                                         @csrf
-                                        <button type="submit" class="tp-icon-btn tp-btn-sm" title="โพสทันที" style="width:32px; height:32px;"><i class="fas fa-rocket" style="color:#d6824a;"></i></button>
+                                        <button type="submit" class="tp-icon-btn tp-btn-sm" title="โพสทันที" style="width:32px; height:32px;"><i class="fas fa-rocket" style="color:var(--tr-warning);"></i></button>
                                     </form>
 
                                     <form action="{{ route('admin.fortune.horoscope.destroy', $campaign) }}" method="POST" style="display:inline;"
                                           onsubmit="return confirm('ยืนยันลบแคมเปญ {{ $campaign->name }}?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-icon-btn tp-btn-sm" title="ลบ" style="width:32px; height:32px;"><i class="fas fa-trash" style="color:#d9534f;"></i></button>
+                                        <button type="submit" class="tp-icon-btn tp-btn-sm" title="ลบ" style="width:32px; height:32px;"><i class="fas fa-trash" style="color:var(--tr-danger);"></i></button>
                                     </form>
                                 </div>
                             </td>
@@ -205,7 +205,7 @@
 
     {{-- แบ่งหน้า --}}
     @if($campaigns->hasPages())
-        <div class="tp-num" style="display:flex; justify-content:center;">{{ $campaigns->withQueryString()->links() }}</div>
+        <div class="tp-num" style="display:flex; justify-content:center;">{{ $campaigns->withQueryString()->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

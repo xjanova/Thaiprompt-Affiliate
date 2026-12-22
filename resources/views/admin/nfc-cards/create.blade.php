@@ -2,20 +2,22 @@
 
 @section('title', 'ออกบัตร NFC ใหม่')
 
+@section('own-errors', '1')
+
 @section('content')
-<div class="container mx-auto px-4 py-6">
+<div class="">
     {{-- Header --}}
     <div class="flex items-center gap-3 mb-6">
         <a href="{{ route('admin.nfc-cards.index') }}"
-           class="text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
+           class="text-tr-muted hover:text-tr-ink transition-colors">
             <i class="fas fa-arrow-left text-xl"></i>
         </a>
         <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-                <i class="fas fa-credit-card text-blue-600 dark:text-blue-400"></i>
+            <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-3">
+                <i class="fas fa-credit-card text-tr-info"></i>
                 ออกบัตร NFC ใหม่
             </h1>
-            <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            <p class="text-sm text-tr-muted mt-1">
                 กรอกข้อมูลเพื่อออกบัตร NFC ใหม่สำหรับระบบ
             </p>
         </div>
@@ -23,7 +25,7 @@
 
     {{-- Error Messages --}}
     @if($errors->any())
-        <div class="bg-gradient-to-r from-red-50 to-rose-50 dark:from-red-900/20 dark:to-rose-900/20 border-l-4 border-red-500 text-red-700 dark:text-red-400 px-6 py-4 rounded-lg mb-6 shadow-md">
+        <div class="border-l-4 border-tr-danger text-tr-danger px-6 py-4 rounded-lg mb-6 bg-tr-danger-soft">
             <div class="flex items-start gap-3">
                 <i class="fas fa-exclamation-circle text-xl mt-0.5"></i>
                 <div class="flex-1">
@@ -39,7 +41,7 @@
     @endif
 
     {{-- Form Card --}}
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700">
+    <div class="rounded-xl border border-tr-border bg-tr-surface">
         <form action="{{ route('admin.nfc-cards.store') }}" method="POST"
               x-data="nfcCardForm()"
               x-init="init()">
@@ -47,18 +49,18 @@
 
             <div class="p-6 space-y-6">
                 {{-- Card Number Section --}}
-                <div class="border-b border-gray-200 dark:border-gray-700 pb-6">
-                    <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                        <i class="fas fa-hashtag text-blue-600"></i>
+                <div class="border-b border-tr-border pb-6">
+                    <h2 class="text-xl font-semibold text-tr-ink mb-4 flex items-center gap-2">
+                        <i class="fas fa-hashtag text-tr-info"></i>
                         ข้อมูลบัตร
                     </h2>
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         {{-- Card Number --}}
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            <label class="block text-sm font-medium text-tr-ink mb-2">
                                 <i class="fas fa-credit-card mr-1"></i>
-                                เลขบัตร <span class="text-red-500">*</span>
+                                เลขบัตร <span class="text-tr-danger">*</span>
                             </label>
                             <div class="space-y-2">
                                 <input type="text"
@@ -67,21 +69,21 @@
                                        value="{{ old('card_number') }}"
                                        :disabled="autoGenerateNumber"
                                        required
-                                       class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white disabled:bg-gray-100 dark:disabled:bg-gray-900 disabled:cursor-not-allowed font-mono">
+                                       class="w-full px-4 py-3 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line disabled:bg-tr-sunken disabled:cursor-not-allowed font-mono">
                                 <label class="flex items-center gap-2">
                                     <input type="checkbox"
                                            x-model="autoGenerateNumber"
                                            @change="generateCardNumber"
                                            checked
-                                           class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-                                    <span class="text-sm text-gray-600 dark:text-gray-400">สร้างเลขบัตรอัตโนมัติ</span>
+                                           class="rounded border-tr-field text-tr-info focus:ring-tr-gold-line">
+                                    <span class="text-sm text-tr-muted">สร้างเลขบัตรอัตโนมัติ</span>
                                 </label>
                             </div>
                         </div>
 
                         {{-- Card Name --}}
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            <label class="block text-sm font-medium text-tr-ink mb-2">
                                 <i class="fas fa-tag mr-1"></i>
                                 ชื่อบัตร (ไม่บังคับ)
                             </label>
@@ -89,15 +91,15 @@
                                    name="card_name"
                                    value="{{ old('card_name') }}"
                                    placeholder="เช่น บัตรพนักงาน, บัตร VIP"
-                                   class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white">
+                                   class="w-full px-4 py-3 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line">
                         </div>
                     </div>
                 </div>
 
                 {{-- Card Type Section --}}
-                <div class="border-b border-gray-200 dark:border-gray-700 pb-6">
-                    <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                        <i class="fas fa-layer-group text-purple-600"></i>
+                <div class="border-b border-tr-border pb-6">
+                    <h2 class="text-xl font-semibold text-tr-ink mb-4 flex items-center gap-2">
+                        <i class="fas fa-layer-group text-tr-gold-ink"></i>
                         ประเภทบัตร
                     </h2>
 
@@ -110,11 +112,11 @@
                                    x-model="cardType"
                                    checked
                                    class="peer sr-only">
-                            <div class="border-2 border-gray-300 dark:border-gray-600 peer-checked:border-blue-500 peer-checked:bg-blue-50 dark:peer-checked:bg-blue-900/20 rounded-xl p-6 transition-all hover:shadow-lg">
+                            <div class="border-2 border-tr-border peer-checked:border-tr-info peer-checked:bg-tr-info-soft rounded-xl p-6 transition-all">
                                 <div class="text-center">
-                                    <i class="fas fa-star text-4xl text-gray-400 peer-checked:text-blue-600 mb-3"></i>
-                                    <h3 class="font-semibold text-gray-900 dark:text-white mb-1">มาตรฐาน</h3>
-                                    <p class="text-sm text-gray-600 dark:text-gray-400">บัตรทั่วไป</p>
+                                    <i class="fas fa-star text-4xl text-tr-muted peer-checked:text-tr-info mb-3"></i>
+                                    <h3 class="font-semibold text-tr-ink mb-1">มาตรฐาน</h3>
+                                    <p class="text-sm text-tr-muted">บัตรทั่วไป</p>
                                 </div>
                             </div>
                         </label>
@@ -126,11 +128,11 @@
                                    value="premium"
                                    x-model="cardType"
                                    class="peer sr-only">
-                            <div class="border-2 border-gray-300 dark:border-gray-600 peer-checked:border-purple-500 peer-checked:bg-purple-50 dark:peer-checked:bg-purple-900/20 rounded-xl p-6 transition-all hover:shadow-lg">
+                            <div class="border-2 border-tr-border peer-checked:border-tr-gold-line peer-checked:bg-tr-raised rounded-xl p-6 transition-all">
                                 <div class="text-center">
-                                    <i class="fas fa-gem text-4xl text-gray-400 peer-checked:text-purple-600 mb-3"></i>
-                                    <h3 class="font-semibold text-gray-900 dark:text-white mb-1">พรีเมียม</h3>
-                                    <p class="text-sm text-gray-600 dark:text-gray-400">สิทธิพิเศษเพิ่ม</p>
+                                    <i class="fas fa-gem text-4xl text-tr-muted peer-checked:text-tr-gold-ink mb-3"></i>
+                                    <h3 class="font-semibold text-tr-ink mb-1">พรีเมียม</h3>
+                                    <p class="text-sm text-tr-muted">สิทธิพิเศษเพิ่ม</p>
                                 </div>
                             </div>
                         </label>
@@ -142,11 +144,11 @@
                                    value="vip"
                                    x-model="cardType"
                                    class="peer sr-only">
-                            <div class="border-2 border-gray-300 dark:border-gray-600 peer-checked:border-yellow-500 peer-checked:bg-yellow-50 dark:peer-checked:bg-yellow-900/20 rounded-xl p-6 transition-all hover:shadow-lg">
+                            <div class="border-2 border-tr-border peer-checked:border-tr-warning peer-checked:bg-tr-warning-soft rounded-xl p-6 transition-all">
                                 <div class="text-center">
-                                    <i class="fas fa-crown text-4xl text-gray-400 peer-checked:text-yellow-600 mb-3"></i>
-                                    <h3 class="font-semibold text-gray-900 dark:text-white mb-1">วีไอพี</h3>
-                                    <p class="text-sm text-gray-600 dark:text-gray-400">สิทธิสูงสุด</p>
+                                    <i class="fas fa-crown text-4xl text-tr-muted peer-checked:text-tr-warning mb-3"></i>
+                                    <h3 class="font-semibold text-tr-ink mb-1">วีไอพี</h3>
+                                    <p class="text-sm text-tr-muted">สิทธิสูงสุด</p>
                                 </div>
                             </div>
                         </label>
@@ -154,16 +156,16 @@
                 </div>
 
                 {{-- Balance & Limits Section --}}
-                <div class="border-b border-gray-200 dark:border-gray-700 pb-6">
-                    <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                        <i class="fas fa-wallet text-green-600"></i>
+                <div class="border-b border-tr-border pb-6">
+                    <h2 class="text-xl font-semibold text-tr-ink mb-4 flex items-center gap-2">
+                        <i class="fas fa-wallet text-tr-success"></i>
                         ยอดเงินและวงเงิน
                     </h2>
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         {{-- Initial Balance --}}
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            <label class="block text-sm font-medium text-tr-ink mb-2">
                                 <i class="fas fa-coins mr-1"></i>
                                 ยอดเงินเริ่มต้น (บาท)
                             </label>
@@ -172,8 +174,8 @@
                                    value="{{ old('initial_balance', 0) }}"
                                    min="0"
                                    step="0.01"
-                                   class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white">
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                   class="w-full px-4 py-3 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line">
+                            <p class="text-xs text-tr-muted mt-1">
                                 <i class="fas fa-info-circle"></i>
                                 จำนวนเงินที่จะเติมให้บัตรเมื่อออกบัตร
                             </p>
@@ -182,15 +184,15 @@
                         {{-- Credit Limit --}}
                         <div>
                             <label class="flex items-center justify-between mb-2">
-                                <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                <span class="text-sm font-medium text-tr-ink">
                                     <i class="fas fa-credit-card mr-1"></i>
                                     วงเงินเครดิต (บาท)
                                 </span>
                                 <label class="flex items-center gap-2">
                                     <input type="checkbox"
                                            x-model="hasCreditLimit"
-                                           class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-                                    <span class="text-xs text-gray-600 dark:text-gray-400">เปิดใช้งาน</span>
+                                           class="rounded border-tr-field text-tr-info focus:ring-tr-gold-line">
+                                    <span class="text-xs text-tr-muted">เปิดใช้งาน</span>
                                 </label>
                             </label>
                             <input type="number"
@@ -199,8 +201,8 @@
                                    min="0"
                                    step="0.01"
                                    x-bind:disabled="!hasCreditLimit"
-                                   class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white disabled:bg-gray-100 dark:disabled:bg-gray-900 disabled:cursor-not-allowed">
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                   class="w-full px-4 py-3 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line disabled:bg-tr-sunken disabled:cursor-not-allowed">
+                            <p class="text-xs text-tr-muted mt-1">
                                 <i class="fas fa-info-circle"></i>
                                 วงเงินสูงสุดที่สามารถใช้เกินยอดคงเหลือ
                             </p>
@@ -209,9 +211,9 @@
                 </div>
 
                 {{-- Expiry Date Section --}}
-                <div class="border-b border-gray-200 dark:border-gray-700 pb-6">
-                    <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                        <i class="fas fa-calendar-alt text-orange-600"></i>
+                <div class="border-b border-tr-border pb-6">
+                    <h2 class="text-xl font-semibold text-tr-ink mb-4 flex items-center gap-2">
+                        <i class="fas fa-calendar-alt text-tr-warning"></i>
                         วันหมดอายุ
                     </h2>
 
@@ -219,8 +221,8 @@
                         <label class="flex items-center gap-2 mb-3">
                             <input type="checkbox"
                                    x-model="hasExpiry"
-                                   class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-                            <span class="text-sm text-gray-700 dark:text-gray-300">กำหนดวันหมดอายุ</span>
+                                   class="rounded border-tr-field text-tr-info focus:ring-tr-gold-line">
+                            <span class="text-sm text-tr-ink">กำหนดวันหมดอายุ</span>
                         </label>
 
                         <div x-show="hasExpiry" x-transition class="max-w-md">
@@ -229,8 +231,8 @@
                                    value="{{ old('expires_at') }}"
                                    min="{{ date('Y-m-d') }}"
                                    x-bind:required="hasExpiry"
-                                   class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white">
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                   class="w-full px-4 py-3 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line">
+                            <p class="text-xs text-tr-muted mt-1">
                                 <i class="fas fa-info-circle"></i>
                                 บัตรจะหมดอายุและไม่สามารถใช้งานได้หลังวันที่กำหนด
                             </p>
@@ -239,19 +241,19 @@
                 </div>
 
                 {{-- NFC Read/Write Section --}}
-                <div class="border-b border-gray-200 dark:border-gray-700 pb-6">
-                    <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                        <i class="fas fa-wifi text-indigo-600"></i>
+                <div class="border-b border-tr-border pb-6">
+                    <h2 class="text-xl font-semibold text-tr-ink mb-4 flex items-center gap-2">
+                        <i class="fas fa-wifi text-tr-info"></i>
                         อ่านและเขียนบัตร NFC
                     </h2>
 
                     {{-- NFC Capability Check --}}
-                    <div x-show="!nfcSupported" class="bg-yellow-50 dark:bg-yellow-900/20 border-l-4 border-yellow-500 p-4 rounded-lg mb-4">
+                    <div x-show="!nfcSupported" class="border-l-4 border-tr-warning p-4 rounded-lg mb-4 bg-tr-warning-soft">
                         <div class="flex items-start gap-3">
-                            <i class="fas fa-exclamation-triangle text-yellow-600 dark:text-yellow-400 text-xl mt-0.5"></i>
+                            <i class="fas fa-exclamation-triangle text-tr-warning text-xl mt-0.5"></i>
                             <div>
-                                <h3 class="font-semibold text-yellow-800 dark:text-yellow-300 mb-1">อุปกรณ์ไม่รองรับ NFC</h3>
-                                <p class="text-sm text-yellow-700 dark:text-yellow-400">
+                                <h3 class="font-semibold text-tr-warning mb-1">อุปกรณ์ไม่รองรับ NFC</h3>
+                                <p class="text-sm text-tr-warning">
                                     เบราว์เซอร์ของคุณไม่รองรับ Web NFC API โปรดใช้ Chrome บน Android (เวอร์ชัน 89+) และเปิดใช้งานผ่าน HTTPS
                                 </p>
                             </div>
@@ -265,11 +267,11 @@
                                 <button type="button"
                                         @click="readNFCCard()"
                                         :disabled="nfcReading || nfcWriting"
-                                        class="w-full px-6 py-4 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-500 text-white rounded-xl font-semibold shadow-lg transition-all flex items-center justify-center gap-3 disabled:cursor-not-allowed">
+                                        class="w-full px-6 py-4 rounded-xl font-semibold transition-all flex items-center justify-center gap-3 disabled:cursor-not-allowed bg-tr-primary text-tr-on-primary">
                                     <i class="fas" :class="nfcReading ? 'fa-spinner fa-spin' : 'fa-book-reader'"></i>
                                     <span x-text="nfcReading ? 'กำลังอ่านบัตร...' : 'อ่านบัตร NFC'"></span>
                                 </button>
-                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-2 text-center">
+                                <p class="text-xs text-tr-muted mt-2 text-center">
                                     <i class="fas fa-info-circle"></i>
                                     แตะบัตร NFC ที่เครื่องอ่าน
                                 </p>
@@ -279,11 +281,11 @@
                                 <button type="button"
                                         @click="writeNFCCard()"
                                         :disabled="!cardDataReady || nfcReading || nfcWriting"
-                                        class="w-full px-6 py-4 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 disabled:from-gray-400 disabled:to-gray-500 text-white rounded-xl font-semibold shadow-lg transition-all flex items-center justify-center gap-3 disabled:cursor-not-allowed">
+                                        class="w-full px-6 py-4 text-white rounded-xl font-semibold transition-all flex items-center justify-center gap-3 disabled:cursor-not-allowed bg-tr-success-fill">
                                     <i class="fas" :class="nfcWriting ? 'fa-spinner fa-spin' : 'fa-pen'"></i>
                                     <span x-text="nfcWriting ? 'กำลังเขียนข้อมูล...' : 'เขียนข้อมูลลงบัตร'"></span>
                                 </button>
-                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-2 text-center">
+                                <p class="text-xs text-tr-muted mt-2 text-center">
                                     <i class="fas fa-info-circle"></i>
                                     เขียนข้อมูลและรหัสป้องกันปลอม
                                 </p>
@@ -291,31 +293,31 @@
                         </div>
 
                         {{-- NFC Read Result --}}
-                        <div x-show="nfcReadData" x-transition class="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-900/20 dark:to-cyan-900/20 rounded-xl p-6 border border-blue-200 dark:border-blue-800">
-                            <h3 class="font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                                <i class="fas fa-check-circle text-green-600"></i>
+                        <div x-show="nfcReadData" x-transition class="rounded-xl p-6 border border-tr-info bg-tr-info-soft">
+                            <h3 class="font-semibold text-tr-ink mb-4 flex items-center gap-2">
+                                <i class="fas fa-check-circle text-tr-success"></i>
                                 ข้อมูลที่อ่านได้จากบัตร
                             </h3>
 
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
-                                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">Serial Number (UID)</p>
-                                    <p class="text-sm font-mono font-semibold text-gray-900 dark:text-white bg-white dark:bg-gray-800 px-3 py-2 rounded-lg" x-text="nfcReadData?.uid || '-'"></p>
+                                    <p class="text-sm text-tr-muted mb-1">Serial Number (UID)</p>
+                                    <p class="text-sm font-mono font-semibold text-tr-ink px-3 py-2 rounded-lg bg-tr-surface" x-text="nfcReadData?.uid || '-'"></p>
                                 </div>
 
                                 <div>
-                                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">Card Type</p>
-                                    <p class="text-sm font-semibold text-gray-900 dark:text-white bg-white dark:bg-gray-800 px-3 py-2 rounded-lg" x-text="nfcReadData?.cardType || '-'"></p>
+                                    <p class="text-sm text-tr-muted mb-1">Card Type</p>
+                                    <p class="text-sm font-semibold text-tr-ink px-3 py-2 rounded-lg bg-tr-surface" x-text="nfcReadData?.cardType || '-'"></p>
                                 </div>
 
                                 <div class="md:col-span-2" x-show="nfcReadData?.records && nfcReadData.records.length > 0">
-                                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">NDEF Records</p>
+                                    <p class="text-sm text-tr-muted mb-2">NDEF Records</p>
                                     <div class="space-y-2">
                                         <template x-for="(record, index) in nfcReadData?.records" :key="index">
-                                            <div class="bg-white dark:bg-gray-800 px-3 py-2 rounded-lg">
+                                            <div class="px-3 py-2 rounded-lg bg-tr-surface">
                                                 <div class="flex items-center justify-between">
-                                                    <span class="text-xs font-semibold text-gray-600 dark:text-gray-400" x-text="record.type"></span>
-                                                    <span class="text-sm text-gray-900 dark:text-white" x-text="record.data"></span>
+                                                    <span class="text-xs font-semibold text-tr-muted" x-text="record.type"></span>
+                                                    <span class="text-sm text-tr-ink" x-text="record.data"></span>
                                                 </div>
                                             </div>
                                         </template>
@@ -325,16 +327,16 @@
                         </div>
 
                         {{-- NFC Write Success --}}
-                        <div x-show="nfcWriteSuccess" x-transition class="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 rounded-xl p-6 border border-green-200 dark:border-green-800">
+                        <div x-show="nfcWriteSuccess" x-transition class="rounded-xl p-6 border border-tr-success bg-tr-success-soft">
                             <div class="flex items-start gap-3">
-                                <i class="fas fa-check-circle text-green-600 dark:text-green-400 text-2xl mt-1"></i>
+                                <i class="fas fa-check-circle text-tr-success text-2xl mt-1"></i>
                                 <div class="flex-1">
-                                    <h3 class="font-semibold text-gray-900 dark:text-white mb-2">เขียนข้อมูลลงบัตรสำเร็จ!</h3>
-                                    <div class="space-y-2 text-sm text-gray-700 dark:text-gray-300">
+                                    <h3 class="font-semibold text-tr-ink mb-2">เขียนข้อมูลลงบัตรสำเร็จ!</h3>
+                                    <div class="space-y-2 text-sm text-tr-ink">
                                         <p>✓ เขียนหมายเลขบัตร: <span class="font-mono font-semibold" x-text="nfcWriteData?.cardNumber"></span></p>
                                         <p>✓ เขียนรหัสป้องกันปลอม: <span class="font-mono text-xs" x-text="nfcWriteData?.antiCounterfeitCode?.substring(0, 32) + '...'"></span></p>
-                                        <p>✓ เขียน Signature: <span class="text-green-600 dark:text-green-400 font-semibold">Success</span></p>
-                                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                        <p>✓ เขียน Signature: <span class="text-tr-success font-semibold">Success</span></p>
+                                        <p class="text-xs text-tr-muted mt-2">
                                             <i class="fas fa-shield-alt mr-1"></i>
                                             บัตรถูกป้องกันด้วยระบบเข้ารหัสและลายเซ็นดิจิทัล
                                         </p>
@@ -344,14 +346,14 @@
                         </div>
 
                         {{-- NFC Error --}}
-                        <div x-show="nfcError" x-transition class="bg-gradient-to-r from-red-50 to-rose-50 dark:from-red-900/20 dark:to-rose-900/20 rounded-xl p-6 border border-red-200 dark:border-red-800">
+                        <div x-show="nfcError" x-transition class="rounded-xl p-6 border border-tr-danger bg-tr-danger-soft">
                             <div class="flex items-start gap-3">
-                                <i class="fas fa-exclamation-circle text-red-600 dark:text-red-400 text-2xl mt-1"></i>
+                                <i class="fas fa-exclamation-circle text-tr-danger text-2xl mt-1"></i>
                                 <div class="flex-1">
-                                    <h3 class="font-semibold text-gray-900 dark:text-white mb-2">เกิดข้อผิดพลาด</h3>
-                                    <p class="text-sm text-gray-700 dark:text-gray-300" x-text="nfcErrorMessage"></p>
+                                    <h3 class="font-semibold text-tr-ink mb-2">เกิดข้อผิดพลาด</h3>
+                                    <p class="text-sm text-tr-ink" x-text="nfcErrorMessage"></p>
                                 </div>
-                                <button type="button" @click="nfcError = false; nfcErrorMessage = ''" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+                                <button type="button" @click="nfcError = false; nfcErrorMessage = ''" class="text-tr-muted hover:text-tr-ink">
                                     <i class="fas fa-times"></i>
                                 </button>
                             </div>
@@ -361,34 +363,34 @@
 
                 {{-- Notes Section --}}
                 <div>
-                    <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                        <i class="fas fa-sticky-note text-yellow-600"></i>
+                    <h2 class="text-xl font-semibold text-tr-ink mb-4 flex items-center gap-2">
+                        <i class="fas fa-sticky-note text-tr-warning"></i>
                         หมายเหตุ
                     </h2>
 
                     <textarea name="notes"
                               rows="4"
                               placeholder="บันทึกข้อมูลเพิ่มเติมเกี่ยวกับบัตรนี้..."
-                              class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white resize-none">{{ old('notes') }}</textarea>
+                              class="w-full px-4 py-3 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line resize-none">{{ old('notes') }}</textarea>
                 </div>
             </div>
 
             {{-- Form Actions --}}
-            <div class="bg-gray-50 dark:bg-gray-700/50 px-6 py-4 rounded-b-xl flex justify-between items-center gap-4">
+            <div class="px-6 py-4 rounded-b-xl flex justify-between items-center gap-4 bg-tr-sunken">
                 <a href="{{ route('admin.nfc-cards.index') }}"
-                   class="px-6 py-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors flex items-center gap-2">
+                   class="px-6 py-3 border border-tr-border text-tr-ink rounded-lg font-semibold hover:bg-tr-sunken transition-colors flex items-center gap-2 bg-tr-surface">
                     <i class="fas fa-times"></i>
                     ยกเลิก
                 </a>
 
                 <div class="flex gap-2">
                     <button type="reset"
-                            class="px-6 py-3 bg-gray-500 hover:bg-gray-600 text-white rounded-lg font-semibold transition-colors flex items-center gap-2">
+                            class="px-6 py-3 hover:bg-tr-sunken rounded-lg font-semibold transition-colors flex items-center gap-2 bg-tr-surface border border-tr-border text-tr-ink">
                         <i class="fas fa-redo"></i>
                         รีเซ็ต
                     </button>
                     <button type="submit"
-                            class="px-8 py-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white rounded-lg font-semibold shadow-lg transition-all flex items-center gap-2">
+                            class="px-8 py-3 rounded-lg font-semibold transition-all flex items-center gap-2 bg-tr-primary text-tr-on-primary">
                         <i class="fas fa-check"></i>
                         ออกบัตร NFC
                     </button>
@@ -398,30 +400,30 @@
     </div>
 
     {{-- Help Card --}}
-    <div class="mt-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl p-6 border border-blue-200 dark:border-blue-800">
-        <h3 class="font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
-            <i class="fas fa-lightbulb text-yellow-500"></i>
+    <div class="mt-6 rounded-xl p-6 border border-tr-info bg-tr-info-soft">
+        <h3 class="font-semibold text-tr-ink mb-3 flex items-center gap-2">
+            <i class="fas fa-lightbulb text-tr-warning"></i>
             คำแนะนำ
         </h3>
-        <ul class="space-y-2 text-sm text-gray-700 dark:text-gray-300">
+        <ul class="space-y-2 text-sm text-tr-ink">
             <li class="flex items-start gap-2">
-                <i class="fas fa-check text-green-600 mt-0.5"></i>
+                <i class="fas fa-check text-tr-success mt-0.5"></i>
                 <span><strong>เลขบัตร:</strong> จะถูกสร้างอัตโนมัติ หรือสามารถกรอกเองได้</span>
             </li>
             <li class="flex items-start gap-2">
-                <i class="fas fa-check text-green-600 mt-0.5"></i>
+                <i class="fas fa-check text-tr-success mt-0.5"></i>
                 <span><strong>ประเภทบัตร:</strong> มาตรฐาน, พรีเมียม, หรือวีไอพี ขึ้นอยู่กับสิทธิที่ต้องการให้</span>
             </li>
             <li class="flex items-start gap-2">
-                <i class="fas fa-check text-green-600 mt-0.5"></i>
+                <i class="fas fa-check text-tr-success mt-0.5"></i>
                 <span><strong>ยอดเงินเริ่มต้น:</strong> จำนวนเงินที่จะมีในบัตรทันทีหลังออกบัตร</span>
             </li>
             <li class="flex items-start gap-2">
-                <i class="fas fa-check text-green-600 mt-0.5"></i>
+                <i class="fas fa-check text-tr-success mt-0.5"></i>
                 <span><strong>วงเงินเครดิต:</strong> ระบุถ้าต้องการให้ใช้เงินเกินยอดคงเหลือได้</span>
             </li>
             <li class="flex items-start gap-2">
-                <i class="fas fa-check text-green-600 mt-0.5"></i>
+                <i class="fas fa-check text-tr-success mt-0.5"></i>
                 <span><strong>วันหมดอายุ:</strong> บัตรจะใช้งานไม่ได้หลังจากวันที่กำหนด</span>
             </li>
         </ul>

@@ -15,7 +15,7 @@
 @php
     $newErrors = $errors->getBag('category');
 @endphp
-<div class="ac-scope" style="max-width:960px;">
+<div class="ac-scope" style="">
     <div class="ac-row ac-between">
         <div style="flex:1; min-width:240px;">
             <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน</div>

@@ -16,6 +16,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'ระบบคุก — ระบบดูดวง')
 
 @section('content')
@@ -50,8 +52,8 @@
          layout admin-v4 แปลงเฉพาะ session flash เป็น toast — ไม่จัดการ $errors
          จึงต้องแสดง validation error ของฟอร์มแบนเองที่หน้านี้ --}}
     @if($errors->any())
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
-            <div style="display:flex; align-items:center; gap:9px; font-weight:700; color:#d9534f; margin-bottom:8px;">
+        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
+            <div style="display:flex; align-items:center; gap:9px; font-weight:700; color:var(--tr-danger); margin-bottom:8px;">
                 <i class="fas fa-circle-exclamation"></i> กรอกข้อมูลไม่ถูกต้อง
             </div>
             <ul style="margin:0; padding-left:20px; font-size:13px; color:var(--ink); list-style:disc;">
@@ -83,7 +85,7 @@
                 <i class="fas fa-lock"></i>
             </div>
             <div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; color:#d9534f; line-height:1;">
+                <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--tr-danger); line-height:1;">
                     {{ number_format($stats['permanent']) }}
                 </div>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">แบนถาวร</div>
@@ -96,7 +98,7 @@
                 <i class="fas fa-hourglass-half"></i>
             </div>
             <div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; color:#e0a52e; line-height:1;">
+                <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--tr-warning); line-height:1;">
                     {{ number_format($stats['temporary']) }}
                 </div>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">แบนชั่วคราว</div>
@@ -120,7 +122,7 @@
     {{-- ===== ฟอร์มแบน user ใหม่ (เปิด/ปิดด้วย showBanForm) ===== --}}
     <div class="tp-card" x-show="showBanForm" x-transition x-cloak style="padding:24px;">
         <div class="tp-section-h" style="margin-bottom:16px; display:flex; align-items:center; gap:9px;">
-            <i class="fas fa-ban" style="color:#d9534f;"></i> แบน user ใหม่
+            <i class="fas fa-ban" style="color:var(--tr-danger);"></i> แบน user ใหม่
         </div>
 
         <form method="POST" action="{{ route('admin.fortune.bans.store') }}">
@@ -129,7 +131,7 @@
                 {{-- แพลตฟอร์ม --}}
                 <div>
                     <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                        แพลตฟอร์ม <span style="color:#d9534f;">*</span>
+                        แพลตฟอร์ม <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input" style="padding:0;">
                         <select name="platform" required
@@ -144,7 +146,7 @@
                 {{-- User ID --}}
                 <div>
                     <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                        User ID <span style="color:#d9534f;">*</span>
+                        User ID <span style="color:var(--tr-danger);">*</span>
                         <span class="tp-muted" style="font-weight:400;">(PSID, LINE userId หรือ Telegram tg_…)</span>
                     </label>
                     <input type="text" name="platform_user_id" required
@@ -168,7 +170,7 @@
                 {{-- ระยะเวลา --}}
                 <div>
                     <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                        ระยะเวลา <span style="color:#d9534f;">*</span>
+                        ระยะเวลา <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input" style="padding:0;">
                         <select name="duration_type" x-model="durationType" required
@@ -184,7 +186,7 @@
                 {{-- จำนวน (แสดงเมื่อไม่ใช่ถาวร) --}}
                 <div x-show="durationType !== 'permanent'" x-transition>
                     <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                        จำนวน <span style="color:#d9534f;">*</span>
+                        จำนวน <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <input type="number" name="duration_value" min="1" max="100000"
                         value="{{ old('duration_value', 7) }}"
@@ -306,12 +308,12 @@
                                 {{-- Platform --}}
                                 <td style="padding:14px 16px; vertical-align:top;">
                                     @if($ban->platform === 'facebook')
-                                        <span class="tp-pill" style="background:rgba(86,137,184,.16); color:#5689b8;">🔵 Facebook</span>
+                                        <span class="tp-pill" style="background:rgba(86,137,184,.16); color:var(--tr-info);">🔵 Facebook</span>
                                     @elseif($ban->platform === 'telegram')
                                         {{-- ✈️ (2026-09-13) ช่องทางที่ 3 — เดิมทุกอย่างที่ไม่ใช่ facebook ตกเป็นป้าย LINE --}}
-                                        <span class="tp-pill" style="background:rgba(74,159,208,.16); color:#4a9fd0;">✈️ Telegram</span>
+                                        <span class="tp-pill" style="background:rgba(74,159,208,.16); color:var(--tr-info);">✈️ Telegram</span>
                                     @else
-                                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e;">💚 LINE</span>
+                                        <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success);">💚 LINE</span>
                                     @endif
                                 </td>
 
@@ -326,14 +328,14 @@
                                         @endif
                                     @endif
                                     @if($ban->isPermanent())
-                                        <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f; font-weight:700;">🔒 ถาวร</span>
+                                        <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger); font-weight:700;">🔒 ถาวร</span>
                                     @elseif($ban->isActive())
-                                        <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#e0a52e;">⏳ {{ $ban->remainingHumanReadable() }}</span>
+                                        <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning);">⏳ {{ $ban->remainingHumanReadable() }}</span>
                                         <div class="tp-muted" style="font-size:11px; margin-top:5px;">
                                             ถึง: {{ $ban->banned_until->format('Y-m-d H:i') }}
                                         </div>
                                     @else
-                                        <span class="tp-pill" style="background:rgba(154,143,124,.18); color:#9a8f7c;">📜 หมดอายุ</span>
+                                        <span class="tp-pill" style="background:rgba(154,143,124,.18); color:var(--tr-muted);">📜 หมดอายุ</span>
                                     @endif
                                 </td>
 
@@ -371,7 +373,7 @@
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tp-btn tp-btn-sm"
-                                            style="background:rgba(90,160,126,.16); color:#5aa07e;">
+                                            style="background:rgba(90,160,126,.16); color:var(--tr-success);">
                                             <i class="fas fa-wand-magic-sparkles"></i> ปลดแบน
                                         </button>
                                     </form>
@@ -387,7 +389,7 @@
     {{-- ===== Pagination ===== --}}
     @if($bans->hasPages())
         <div>
-            {{ $bans->links() }}
+            {{ $bans->links('components.royal.pagination') }}
         </div>
     @endif
 </div>

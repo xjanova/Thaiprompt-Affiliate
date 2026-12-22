@@ -107,7 +107,7 @@
                             <td style="padding:14px 16px; white-space:nowrap;">
                                 @if($rule->assignTo)
                                     <div style="display:flex; align-items:center; gap:9px;">
-                                        <span class="tp-tile" style="width:28px; height:28px; border-radius:50%; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:#5689b8;">
+                                        <span class="tp-tile" style="width:28px; height:28px; border-radius:50%; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--tr-info-fill);">
                                             {{ mb_strtoupper(mb_substr($rule->assignTo->name ?: '?', 0, 1)) }}
                                         </span>
                                         <span style="font-size:13px; color:var(--ink);">{{ $rule->assignTo->name }}</span>
@@ -123,7 +123,7 @@
                             {{-- สถานะ --}}
                             <td style="padding:14px 16px; white-space:nowrap;">
                                 @if($rule->is_active)
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c;">● เปิดใช้งาน</span>
+                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">● เปิดใช้งาน</span>
                                 @else
                                     <span class="tp-pill" style="background:color-mix(in srgb, var(--ink2) 18%, transparent); color:var(--ink2);">● ปิดใช้งาน</span>
                                 @endif
@@ -147,7 +147,7 @@
                                           onsubmit="return confirm('ลบกฎ &quot;{{ $rule->name }}&quot; ใช่หรือไม่?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:#d9534f;">
+                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </form>
@@ -193,7 +193,7 @@
                     <div style="padding:20px; display:flex; flex-direction:column; gap:16px;">
                         <div>
                             <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                ชื่อกฎ <span style="color:#d9534f;">*</span>
+                                ชื่อกฎ <span style="color:var(--tr-danger);">*</span>
                             </label>
                             <div class="tp-well tp-input" style="padding:0;">
                                 <input type="text" name="name" x-model="form.name" required placeholder="เช่น ปัญหาการชำระเงิน → ทีมการเงิน"
@@ -231,7 +231,7 @@
 
                         <div>
                             <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                มอบหมายให้ <span style="color:#d9534f;">*</span>
+                                มอบหมายให้ <span style="color:var(--tr-danger);">*</span>
                             </label>
                             <div class="tp-well tp-input" style="padding:0;">
                                 <select name="assign_to_user_id" x-model="form.assign_to_user_id" required

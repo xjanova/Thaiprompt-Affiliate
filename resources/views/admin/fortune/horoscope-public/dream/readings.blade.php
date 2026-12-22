@@ -48,10 +48,10 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
                 <div>
                     <div class="tp-muted" style="font-size:12px;margin-bottom:6px;">วันนี้</div>
-                    <div class="tp-num" style="font-size:26px;font-weight:700;color:#5689b8;">{{ number_format($stats['today']) }}</div>
+                    <div class="tp-num" style="font-size:26px;font-weight:700;color:var(--tr-info);">{{ number_format($stats['today']) }}</div>
                 </div>
                 <div class="tp-tile" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;">
-                    <i class="fas fa-calendar-day" style="color:#5689b8;font-size:18px;"></i>
+                    <i class="fas fa-calendar-day" style="color:var(--tr-info);font-size:18px;"></i>
                 </div>
             </div>
         </div>
@@ -61,10 +61,10 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
                 <div>
                     <div class="tp-muted" style="font-size:12px;margin-bottom:6px;">ใช้ฟรี</div>
-                    <div class="tp-num" style="font-size:26px;font-weight:700;color:#5aa07e;">{{ number_format($stats['free']) }}</div>
+                    <div class="tp-num" style="font-size:26px;font-weight:700;color:var(--tr-success);">{{ number_format($stats['free']) }}</div>
                 </div>
                 <div class="tp-tile" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;">
-                    <i class="fas fa-gift" style="color:#5aa07e;font-size:18px;"></i>
+                    <i class="fas fa-gift" style="color:var(--tr-success);font-size:18px;"></i>
                 </div>
             </div>
         </div>
@@ -74,10 +74,10 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
                 <div>
                     <div class="tp-muted" style="font-size:12px;margin-bottom:6px;">ยอดเข้าชมรวม</div>
-                    <div class="tp-num" style="font-size:26px;font-weight:700;color:#e0a52e;">{{ number_format($stats['views']) }}</div>
+                    <div class="tp-num" style="font-size:26px;font-weight:700;color:var(--tr-warning);">{{ number_format($stats['views']) }}</div>
                 </div>
                 <div class="tp-tile" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;">
-                    <i class="fas fa-eye" style="color:#e0a52e;font-size:18px;"></i>
+                    <i class="fas fa-eye" style="color:var(--tr-warning);font-size:18px;"></i>
                 </div>
             </div>
         </div>
@@ -185,7 +185,7 @@
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tp-icon-btn" title="ลบ"
-                                                style="color:#d9534f;">
+                                                style="color:var(--tr-danger);">
                                             <i class="fas fa-trash-can"></i>
                                         </button>
                                     </form>
@@ -210,7 +210,7 @@
 
     {{-- หน้าเพจ (คง query string ตอนค้นหา) --}}
     @if($readings->hasPages())
-        <div>{{ $readings->withQueryString()->links() }}</div>
+        <div>{{ $readings->withQueryString()->links('components.royal.pagination') }}</div>
     @endif
 
 </div>

@@ -19,11 +19,11 @@
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <h1 class="text-3xl font-bold text-white drop-shadow-lg">
+            <h1 class="text-2xl font-bold text-tr-ink drop-shadow-lg">
                 <i class="fas fa-map-marked-alt mr-2"></i>
                 การตั้งค่า Google Maps API
             </h1>
-            <p class="text-white/70 text-sm mt-1">
+            <p class="text-tr-muted text-sm mt-1">
                 จัดการ API Key และฟีเจอร์ต่างๆ สำหรับระบบ Delivery และ การคำนวณระยะทาง
             </p>
         </div>
@@ -50,17 +50,17 @@
     </div>
 
     {{-- Main Content --}}
-    <div class="glass-fusion rounded-2xl overflow-hidden border border-white/30 shadow-2xl">
+    <div class="overflow-hidden tr-card">
         {{-- Tabs --}}
-        <div class="flex border-b border-white/20 overflow-x-auto">
+        <div class="flex border-b border-tr-border overflow-x-auto">
             <template x-for="tab in tabs" :key="tab.id">
                 <button
                     @click="currentTab = tab.id"
                     :class="{
-                        'bg-white/20 border-b-2 border-blue-400': currentTab === tab.id,
-                        'hover:bg-white/10': currentTab !== tab.id
+                        'border-b-2 border-tr-info bg-tr-sunken': currentTab === tab.id,
+                        'hover:bg-tr-sunken': currentTab !== tab.id
                     }"
-                    class="px-6 py-4 text-white font-medium transition whitespace-nowrap flex items-center gap-2"
+                    class="px-6 py-4 text-tr-ink font-medium transition whitespace-nowrap flex items-center gap-2"
                 >
                     <i :class="tab.icon"></i>
                     <span x-text="tab.label"></span>
@@ -71,17 +71,17 @@
         <div class="p-6">
             {{-- Tab 1: API Configuration --}}
             <div x-show="currentTab === 'api'" x-transition class="space-y-6">
-                <h3 class="text-xl font-bold text-white mb-4">
+                <h3 class="text-xl font-bold text-tr-ink mb-4">
                     <i class="fas fa-key mr-2"></i>
                     การตั้งค่า API
                 </h3>
 
                 {{-- API Key --}}
                 <div>
-                    <label class="block text-white/90 font-medium mb-2">
+                    <label class="block text-tr-muted font-medium mb-2">
                         <i class="fas fa-key mr-1"></i>
                         Google Maps API Key
-                        <span class="text-red-400">*</span>
+                        <span class="text-tr-danger">*</span>
                     </label>
                     <input
                         type="text"
@@ -89,17 +89,17 @@
                         class="input-glass w-full font-mono text-sm"
                         placeholder="AIzaSy..."
                     >
-                    <p class="text-white/50 text-xs mt-1">
+                    <p class="text-tr-muted text-xs mt-1">
                         ⚠️ API Key จะถูกเก็บใน database และ .env file
                     </p>
                 </div>
 
                 {{-- Enable/Disable Features --}}
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+                    <div class="flex items-center justify-between p-4 rounded-lg bg-tr-sunken">
                         <div>
-                            <span class="text-white font-medium">เปิดใช้งาน Google Maps</span>
-                            <p class="text-white/50 text-xs">เปิด/ปิดระบบทั้งหมด</p>
+                            <span class="text-tr-ink font-medium">เปิดใช้งาน Google Maps</span>
+                            <p class="text-tr-muted text-xs">เปิด/ปิดระบบทั้งหมด</p>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer">
                             <input type="checkbox" x-model="form.google_maps_enabled" class="sr-only peer">
@@ -107,10 +107,10 @@
                         </label>
                     </div>
 
-                    <div class="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+                    <div class="flex items-center justify-between p-4 rounded-lg bg-tr-sunken">
                         <div>
-                            <span class="text-white font-medium">Geocoding</span>
-                            <p class="text-white/50 text-xs">แปลงที่อยู่ ⇔ พิกัด</p>
+                            <span class="text-tr-ink font-medium">Geocoding</span>
+                            <p class="text-tr-muted text-xs">แปลงที่อยู่ ⇔ พิกัด</p>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer">
                             <input type="checkbox" x-model="form.google_maps_geocoding_enabled" class="sr-only peer">
@@ -118,10 +118,10 @@
                         </label>
                     </div>
 
-                    <div class="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+                    <div class="flex items-center justify-between p-4 rounded-lg bg-tr-sunken">
                         <div>
-                            <span class="text-white font-medium">Directions</span>
-                            <p class="text-white/50 text-xs">คำนวณเส้นทาง</p>
+                            <span class="text-tr-ink font-medium">Directions</span>
+                            <p class="text-tr-muted text-xs">คำนวณเส้นทาง</p>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer">
                             <input type="checkbox" x-model="form.google_maps_directions_enabled" class="sr-only peer">
@@ -129,10 +129,10 @@
                         </label>
                     </div>
 
-                    <div class="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+                    <div class="flex items-center justify-between p-4 rounded-lg bg-tr-sunken">
                         <div>
-                            <span class="text-white font-medium">Distance Matrix</span>
-                            <p class="text-white/50 text-xs">คำนวณระยะทางหลายจุด</p>
+                            <span class="text-tr-ink font-medium">Distance Matrix</span>
+                            <p class="text-tr-muted text-xs">คำนวณระยะทางหลายจุด</p>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer">
                             <input type="checkbox" x-model="form.google_maps_distance_matrix_enabled" class="sr-only peer">
@@ -140,10 +140,10 @@
                         </label>
                     </div>
 
-                    <div class="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+                    <div class="flex items-center justify-between p-4 rounded-lg bg-tr-sunken">
                         <div>
-                            <span class="text-white font-medium">Places API</span>
-                            <p class="text-white/50 text-xs">ค้นหาสถานที่</p>
+                            <span class="text-tr-ink font-medium">Places API</span>
+                            <p class="text-tr-muted text-xs">ค้นหาสถานที่</p>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer">
                             <input type="checkbox" x-model="form.google_maps_places_enabled" class="sr-only peer">
@@ -156,7 +156,7 @@
             {{-- Tab 2: API Capabilities --}}
             <div x-show="currentTab === 'capabilities'" x-transition class="space-y-6">
                 <div class="flex items-center justify-between mb-4">
-                    <h3 class="text-xl font-bold text-white">
+                    <h3 class="text-xl font-bold text-tr-ink">
                         <i class="fas fa-list-check mr-2"></i>
                         API Capabilities - รายการ APIs ที่รองรับ
                     </h3>
@@ -169,62 +169,62 @@
                 </div>
 
                 <div x-show="!capabilities" class="text-center py-12">
-                    <i class="fas fa-info-circle text-white/40 text-5xl mb-4"></i>
-                    <p class="text-white/60 text-lg">คลิกปุ่ม "ตรวจสอบสถานะ APIs" เพื่อดูรายการ APIs ที่รองรับ</p>
+                    <i class="fas fa-info-circle text-tr-muted text-5xl mb-4"></i>
+                    <p class="text-tr-muted text-lg">คลิกปุ่ม "ตรวจสอบสถานะ APIs" เพื่อดูรายการ APIs ที่รองรับ</p>
                 </div>
 
                 <div x-show="capabilities" class="space-y-6">
                     {{-- Summary Cards --}}
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4" x-show="capabilities?.summary">
-                        <div class="bg-blue-500/20 border border-blue-500/50 rounded-lg p-4 text-center">
-                            <div class="text-3xl font-bold text-blue-300" x-text="capabilities?.summary?.total || 0"></div>
-                            <div class="text-white/70 text-sm mt-1">APIs ทั้งหมด</div>
+                        <div class="border border-tr-info rounded-lg p-4 text-center bg-tr-info-soft">
+                            <div class="text-3xl font-bold text-tr-info" x-text="capabilities?.summary?.total || 0"></div>
+                            <div class="text-tr-muted text-sm mt-1">APIs ทั้งหมด</div>
                         </div>
-                        <div class="bg-green-500/20 border border-green-500/50 rounded-lg p-4 text-center">
-                            <div class="text-3xl font-bold text-green-300" x-text="capabilities?.summary?.enabled || 0"></div>
-                            <div class="text-white/70 text-sm mt-1">เปิดใช้งานแล้ว</div>
+                        <div class="border border-tr-success rounded-lg p-4 text-center bg-tr-success-soft">
+                            <div class="text-3xl font-bold text-tr-success" x-text="capabilities?.summary?.enabled || 0"></div>
+                            <div class="text-tr-muted text-sm mt-1">เปิดใช้งานแล้ว</div>
                         </div>
-                        <div class="bg-yellow-500/20 border border-yellow-500/50 rounded-lg p-4 text-center">
-                            <div class="text-3xl font-bold text-yellow-300" x-text="capabilities?.summary?.available || 0"></div>
-                            <div class="text-white/70 text-sm mt-1">พร้อมใช้งาน</div>
+                        <div class="border border-tr-warning rounded-lg p-4 text-center bg-tr-warning-soft">
+                            <div class="text-3xl font-bold text-tr-warning" x-text="capabilities?.summary?.available || 0"></div>
+                            <div class="text-tr-muted text-sm mt-1">พร้อมใช้งาน</div>
                         </div>
-                        <div class="bg-red-500/20 border border-red-500/50 rounded-lg p-4 text-center">
-                            <div class="text-3xl font-bold text-red-300" x-text="capabilities?.summary?.disabled || 0"></div>
-                            <div class="text-white/70 text-sm mt-1">ปิดใช้งาน</div>
+                        <div class="border border-tr-danger rounded-lg p-4 text-center bg-tr-danger-soft">
+                            <div class="text-3xl font-bold text-tr-danger" x-text="capabilities?.summary?.disabled || 0"></div>
+                            <div class="text-tr-muted text-sm mt-1">ปิดใช้งาน</div>
                         </div>
                     </div>
 
                     {{-- Core APIs --}}
                     <div>
-                        <h4 class="text-lg font-bold text-white mb-3">
-                            <i class="fas fa-star mr-2 text-yellow-400"></i>
+                        <h4 class="text-lg font-bold text-tr-ink mb-3">
+                            <i class="fas fa-star mr-2 text-tr-warning"></i>
                             Core APIs - APIs หลักที่ใช้งานปัจจุบัน
                         </h4>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <template x-for="(api, key) in getApisByCategory('core')" :key="key">
-                                <div class="bg-white/10 rounded-lg p-4 hover:bg-white/15 transition">
+                                <div class="rounded-lg p-4 hover:bg-tr-sunken transition bg-tr-sunken">
                                     <div class="flex items-start justify-between mb-2">
                                         <div class="flex items-center gap-3">
-                                            <i :class="'fas ' + api.icon + ' text-2xl text-blue-400'"></i>
+                                            <i :class="'fas ' + api.icon + ' text-2xl text-tr-info'"></i>
                                             <div>
-                                                <div class="font-bold text-white" x-text="api.name"></div>
-                                                <div class="text-white/60 text-sm" x-text="api.description"></div>
+                                                <div class="font-bold text-tr-ink" x-text="api.name"></div>
+                                                <div class="text-tr-muted text-sm" x-text="api.description"></div>
                                             </div>
                                         </div>
                                         <span :class="{
-                                            'bg-green-500': api.status === 'enabled',
-                                            'bg-yellow-500': api.status === 'available',
-                                            'bg-red-500': api.status === 'disabled',
-                                            'bg-gray-500': api.status === 'unknown' || api.status === 'error'
-                                        }" class="px-3 py-1 rounded-full text-white text-xs font-medium">
+                                            'bg-tr-success-fill': api.status === 'enabled',
+                                            'bg-tr-warning-fill': api.status === 'available',
+                                            'bg-tr-danger-fill': api.status === 'disabled',
+                                            'bg-tr-surface': api.status === 'unknown' || api.status === 'error'
+                                        }" class="px-3 py-1 rounded-full text-tr-ink text-xs font-medium">
                                             <span x-text="getStatusText(api.status)"></span>
                                         </span>
                                     </div>
-                                    <div class="text-white/50 text-xs mt-2">
+                                    <div class="text-tr-muted text-xs mt-2">
                                         <strong>ใช้งานใน:</strong>
                                         <span x-text="api.used_by?.join(', ') || 'N/A'"></span>
                                     </div>
-                                    <div x-show="api.error" class="text-red-300 text-xs mt-2">
+                                    <div x-show="api.error" class="text-tr-danger text-xs mt-2">
                                         <i class="fas fa-exclamation-triangle mr-1"></i>
                                         <span x-text="api.error"></span>
                                     </div>
@@ -235,25 +235,25 @@
 
                     {{-- Display APIs --}}
                     <div>
-                        <h4 class="text-lg font-bold text-white mb-3">
-                            <i class="fas fa-desktop mr-2 text-purple-400"></i>
+                        <h4 class="text-lg font-bold text-tr-ink mb-3">
+                            <i class="fas fa-desktop mr-2 text-tr-gold-ink"></i>
                             Display APIs - แสดงผลแผนที่
                         </h4>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <template x-for="(api, key) in getApisByCategory('display')" :key="key">
-                                <div class="bg-white/10 rounded-lg p-4 hover:bg-white/15 transition">
+                                <div class="rounded-lg p-4 hover:bg-tr-sunken transition bg-tr-sunken">
                                     <div class="flex items-center justify-between mb-2">
-                                        <i :class="'fas ' + api.icon + ' text-xl text-purple-400'"></i>
+                                        <i :class="'fas ' + api.icon + ' text-xl text-tr-gold-ink'"></i>
                                         <span :class="{
-                                            'bg-green-500': api.status === 'enabled',
-                                            'bg-yellow-500': api.status === 'available',
-                                            'bg-gray-500': api.status === 'unknown'
-                                        }" class="px-2 py-1 rounded-full text-white text-xs">
+                                            'bg-tr-success-fill': api.status === 'enabled',
+                                            'bg-tr-warning-fill': api.status === 'available',
+                                            'bg-tr-surface': api.status === 'unknown'
+                                        }" class="px-2 py-1 rounded-full text-tr-ink text-xs">
                                             <span x-text="getStatusText(api.status)"></span>
                                         </span>
                                     </div>
-                                    <div class="font-bold text-white text-sm mb-1" x-text="api.name"></div>
-                                    <div class="text-white/60 text-xs" x-text="api.description"></div>
+                                    <div class="font-bold text-tr-ink text-sm mb-1" x-text="api.name"></div>
+                                    <div class="text-tr-muted text-xs" x-text="api.description"></div>
                                 </div>
                             </template>
                         </div>
@@ -261,37 +261,37 @@
 
                     {{-- Advanced APIs --}}
                     <div>
-                        <h4 class="text-lg font-bold text-white mb-3">
-                            <i class="fas fa-rocket mr-2 text-cyan-400"></i>
+                        <h4 class="text-lg font-bold text-tr-ink mb-3">
+                            <i class="fas fa-rocket mr-2 text-tr-info"></i>
                             Advanced APIs - เตรียมไว้ใช้ในอนาคต
                         </h4>
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                             <template x-for="(api, key) in getApisByCategory('advanced')" :key="key">
-                                <div class="bg-white/10 rounded-lg p-3 hover:bg-white/15 transition">
+                                <div class="rounded-lg p-3 hover:bg-tr-sunken transition bg-tr-sunken">
                                     <div class="flex items-center justify-between mb-2">
-                                        <i :class="'fas ' + api.icon + ' text-lg text-cyan-400'"></i>
-                                        <span class="bg-yellow-500 px-2 py-1 rounded-full text-white text-xs">
+                                        <i :class="'fas ' + api.icon + ' text-lg text-tr-info'"></i>
+                                        <span class="px-2 py-1 rounded-full text-white text-xs bg-tr-warning-fill">
                                             <span x-text="getStatusText(api.status)"></span>
                                         </span>
                                     </div>
-                                    <div class="font-bold text-white text-xs mb-1" x-text="api.name"></div>
-                                    <div class="text-white/60 text-xs" x-text="api.description"></div>
-                                    <div class="text-white/40 text-xs mt-2" x-text="api.used_by?.[0] || 'TBD'"></div>
+                                    <div class="font-bold text-tr-ink text-xs mb-1" x-text="api.name"></div>
+                                    <div class="text-tr-muted text-xs" x-text="api.description"></div>
+                                    <div class="text-tr-muted text-xs mt-2" x-text="api.used_by?.[0] || 'TBD'"></div>
                                 </div>
                             </template>
                         </div>
                     </div>
 
                     {{-- Info Box --}}
-                    <div class="bg-blue-500/20 border border-blue-500/50 rounded-lg p-4">
-                        <h4 class="text-white font-bold mb-2">
+                    <div class="border border-tr-info rounded-lg p-4 bg-tr-info-soft">
+                        <h4 class="text-tr-ink font-bold mb-2">
                             <i class="fas fa-info-circle mr-2"></i>
                             หมายเหตุ
                         </h4>
-                        <ul class="text-white/80 text-sm space-y-1 list-disc list-inside">
-                            <li><strong class="text-green-400">เปิดใช้งานแล้ว:</strong> API ถูกเปิดใช้งานและทดสอบผ่านแล้ว</li>
-                            <li><strong class="text-yellow-400">พร้อมใช้งาน:</strong> API พร้อมใช้งาน แต่ยังไม่ได้ทดสอบ</li>
-                            <li><strong class="text-red-400">ปิดใช้งาน:</strong> API ยังไม่ได้เปิดใช้งานใน Google Cloud Console</li>
+                        <ul class="text-tr-muted text-sm space-y-1 list-disc list-inside">
+                            <li><strong class="text-tr-success">เปิดใช้งานแล้ว:</strong> API ถูกเปิดใช้งานและทดสอบผ่านแล้ว</li>
+                            <li><strong class="text-tr-warning">พร้อมใช้งาน:</strong> API พร้อมใช้งาน แต่ยังไม่ได้ทดสอบ</li>
+                            <li><strong class="text-tr-danger">ปิดใช้งาน:</strong> API ยังไม่ได้เปิดใช้งานใน Google Cloud Console</li>
                             <li><strong>Future:</strong> เตรียมไว้สำหรับฟีเจอร์ในอนาคต</li>
                         </ul>
                     </div>
@@ -300,14 +300,14 @@
 
             {{-- Tab 3: Delivery Settings --}}
             <div x-show="currentTab === 'delivery'" x-transition class="space-y-6">
-                <h3 class="text-xl font-bold text-white mb-4">
+                <h3 class="text-xl font-bold text-tr-ink mb-4">
                     <i class="fas fa-shipping-fast mr-2"></i>
                     การตั้งค่าระบบ Delivery
                 </h3>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div>
-                        <label class="block text-white/90 font-medium mb-2">
+                        <label class="block text-tr-muted font-medium mb-2">
                             <i class="fas fa-ruler mr-1"></i>
                             ระยะทางสูงสุด (กม.)
                         </label>
@@ -321,7 +321,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-white/90 font-medium mb-2">
+                        <label class="block text-tr-muted font-medium mb-2">
                             <i class="fas fa-money-bill-wave mr-1"></i>
                             ค่าบริการต่อ กม. (บาท)
                         </label>
@@ -335,7 +335,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-white/90 font-medium mb-2">
+                        <label class="block text-tr-muted font-medium mb-2">
                             <i class="fas fa-hand-holding-usd mr-1"></i>
                             ค่าบริการพื้นฐาน (บาท)
                         </label>
@@ -350,22 +350,22 @@
                 </div>
 
                 {{-- Distance Calculator Tool --}}
-                <div class="bg-gradient-to-br from-blue-500/20 to-purple-500/20 rounded-xl p-6 border border-white/20">
-                    <h4 class="text-lg font-bold text-white mb-4">
+                <div class="rounded-xl p-6 border border-tr-border bg-tr-info-soft">
+                    <h4 class="text-lg font-bold text-tr-ink mb-4">
                         <i class="fas fa-calculator mr-2"></i>
                         เครื่องมือคำนวณระยะทาง
                     </h4>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                         <div>
-                            <label class="block text-white/80 text-sm mb-2">จุดเริ่มต้น (Lat, Lng)</label>
+                            <label class="block text-tr-muted text-sm mb-2">จุดเริ่มต้น (Lat, Lng)</label>
                             <div class="flex gap-2">
                                 <input type="number" x-model="calculator.origin_lat" class="input-glass w-full" placeholder="13.7563" step="any">
                                 <input type="number" x-model="calculator.origin_lng" class="input-glass w-full" placeholder="100.5018" step="any">
                             </div>
                         </div>
                         <div>
-                            <label class="block text-white/80 text-sm mb-2">จุดหมาย (Lat, Lng)</label>
+                            <label class="block text-tr-muted text-sm mb-2">จุดหมาย (Lat, Lng)</label>
                             <div class="flex gap-2">
                                 <input type="number" x-model="calculator.dest_lat" class="input-glass w-full" placeholder="13.7308" step="any">
                                 <input type="number" x-model="calculator.dest_lng" class="input-glass w-full" placeholder="100.5418" step="any">
@@ -379,21 +379,21 @@
                     </button>
 
                     <div x-show="calculatorResult" x-transition class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <div class="bg-white/10 rounded-lg p-3 text-center">
-                            <div class="text-white/60 text-xs mb-1">ระยะทาง</div>
-                            <div class="text-white font-bold" x-text="calculatorResult?.distance?.text || '-'"></div>
+                        <div class="rounded-lg p-3 text-center bg-tr-sunken">
+                            <div class="text-tr-muted text-xs mb-1">ระยะทาง</div>
+                            <div class="text-tr-ink font-bold" x-text="calculatorResult?.distance?.text || '-'"></div>
                         </div>
-                        <div class="bg-white/10 rounded-lg p-3 text-center">
-                            <div class="text-white/60 text-xs mb-1">เวลา</div>
-                            <div class="text-white font-bold" x-text="calculatorResult?.duration?.text || '-'"></div>
+                        <div class="rounded-lg p-3 text-center bg-tr-sunken">
+                            <div class="text-tr-muted text-xs mb-1">เวลา</div>
+                            <div class="text-tr-ink font-bold" x-text="calculatorResult?.duration?.text || '-'"></div>
                         </div>
-                        <div class="bg-white/10 rounded-lg p-3 text-center">
-                            <div class="text-white/60 text-xs mb-1">ค่าบริการ</div>
-                            <div class="text-white font-bold" x-text="calculatedCost"></div>
+                        <div class="rounded-lg p-3 text-center bg-tr-sunken">
+                            <div class="text-tr-muted text-xs mb-1">ค่าบริการ</div>
+                            <div class="text-tr-ink font-bold" x-text="calculatedCost"></div>
                         </div>
-                        <div class="bg-white/10 rounded-lg p-3 text-center">
-                            <div class="text-white/60 text-xs mb-1">ราคารวม</div>
-                            <div class="text-white font-bold" x-text="totalCost"></div>
+                        <div class="rounded-lg p-3 text-center bg-tr-sunken">
+                            <div class="text-tr-muted text-xs mb-1">ราคารวม</div>
+                            <div class="text-tr-ink font-bold" x-text="totalCost"></div>
                         </div>
                     </div>
                 </div>
@@ -401,15 +401,15 @@
 
             {{-- Tab 3: Cache & Performance --}}
             <div x-show="currentTab === 'cache'" x-transition class="space-y-6">
-                <h3 class="text-xl font-bold text-white mb-4">
+                <h3 class="text-xl font-bold text-tr-ink mb-4">
                     <i class="fas fa-tachometer-alt mr-2"></i>
                     Cache & Performance
                 </h3>
 
-                <div class="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+                <div class="flex items-center justify-between p-4 rounded-lg bg-tr-sunken">
                     <div>
-                        <span class="text-white font-medium">เปิดใช้งาน Cache</span>
-                        <p class="text-white/50 text-xs">เก็บผลลัพธ์ API เพื่อประหยัด Quota</p>
+                        <span class="text-tr-ink font-medium">เปิดใช้งาน Cache</span>
+                        <p class="text-tr-muted text-xs">เก็บผลลัพธ์ API เพื่อประหยัด Quota</p>
                     </div>
                     <label class="relative inline-flex items-center cursor-pointer">
                         <input type="checkbox" x-model="form.google_maps_cache_enabled" class="sr-only peer">
@@ -418,7 +418,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-white/90 font-medium mb-2">
+                    <label class="block text-tr-muted font-medium mb-2">
                         <i class="fas fa-clock mr-1"></i>
                         Cache TTL (วินาที)
                     </label>
@@ -429,15 +429,15 @@
                         min="0"
                         max="604800"
                     >
-                    <p class="text-white/50 text-xs mt-1">
+                    <p class="text-tr-muted text-xs mt-1">
                         แนะนำ: 86400 (24 ชั่วโมง) | สูงสุด: 604800 (7 วัน)
                     </p>
                 </div>
 
-                <div class="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+                <div class="flex items-center justify-between p-4 rounded-lg bg-tr-sunken">
                     <div>
-                        <span class="text-white font-medium">Rate Limiting</span>
-                        <p class="text-white/50 text-xs">จำกัดจำนวนคำขอต่อนาที</p>
+                        <span class="text-tr-ink font-medium">Rate Limiting</span>
+                        <p class="text-tr-muted text-xs">จำกัดจำนวนคำขอต่อนาที</p>
                     </div>
                     <label class="relative inline-flex items-center cursor-pointer">
                         <input type="checkbox" x-model="form.google_maps_rate_limit_enabled" class="sr-only peer">
@@ -446,7 +446,7 @@
                 </div>
 
                 <div x-show="form.google_maps_rate_limit_enabled">
-                    <label class="block text-white/90 font-medium mb-2">
+                    <label class="block text-tr-muted font-medium mb-2">
                         <i class="fas fa-stopwatch mr-1"></i>
                         จำนวนคำขอต่อนาที
                     </label>
@@ -462,14 +462,14 @@
 
             {{-- Tab 4: Advanced Settings --}}
             <div x-show="currentTab === 'advanced'" x-transition class="space-y-6">
-                <h3 class="text-xl font-bold text-white mb-4">
+                <h3 class="text-xl font-bold text-tr-ink mb-4">
                     <i class="fas fa-cog mr-2"></i>
                     การตั้งค่าขั้นสูง
                 </h3>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-white/90 font-medium mb-2">โหมดการเดินทางเริ่มต้น</label>
+                        <label class="block text-tr-muted font-medium mb-2">โหมดการเดินทางเริ่มต้น</label>
                         <select x-model="form.google_maps_default_mode" class="input-glass w-full">
                             <option value="driving">🚗 ขับรถ (Driving)</option>
                             <option value="walking">🚶 เดิน (Walking)</option>
@@ -479,7 +479,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-white/90 font-medium mb-2">ภาษา</label>
+                        <label class="block text-tr-muted font-medium mb-2">ภาษา</label>
                         <select x-model="form.google_maps_geocoding_language" class="input-glass w-full">
                             <option value="th">🇹🇭 ไทย (Thai)</option>
                             <option value="en">🇺🇸 อังกฤษ (English)</option>
@@ -487,7 +487,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-white/90 font-medium mb-2">ภูมิภาค</label>
+                        <label class="block text-tr-muted font-medium mb-2">ภูมิภาค</label>
                         <select x-model="form.google_maps_geocoding_region" class="input-glass w-full">
                             <option value="TH">🇹🇭 ประเทศไทย (TH)</option>
                             <option value="US">🇺🇸 สหรัฐอเมริกา (US)</option>
@@ -496,7 +496,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-white/90 font-medium mb-2">หน่วยระยะทาง</label>
+                        <label class="block text-tr-muted font-medium mb-2">หน่วยระยะทาง</label>
                         <select x-model="form.google_maps_distance_unit" class="input-glass w-full">
                             <option value="metric">กิโลเมตร (Metric)</option>
                             <option value="imperial">ไมล์ (Imperial)</option>
@@ -504,21 +504,21 @@
                     </div>
                 </div>
 
-                <div class="bg-yellow-500/20 border border-yellow-500/50 rounded-lg p-4">
-                    <h4 class="text-yellow-300 font-bold mb-2">
+                <div class="border border-tr-warning rounded-lg p-4 bg-tr-warning-soft">
+                    <h4 class="text-tr-warning font-bold mb-2">
                         <i class="fas fa-exclamation-triangle mr-2"></i>
                         การหลีกเลี่ยงเส้นทาง
                     </h4>
                     <div class="space-y-2">
-                        <label class="flex items-center gap-2 text-white/80">
+                        <label class="flex items-center gap-2 text-tr-muted">
                             <input type="checkbox" x-model="form.google_maps_avoid_tolls" class="rounded">
                             <span>หลีกเลี่ยงทางด่วน (Tolls)</span>
                         </label>
-                        <label class="flex items-center gap-2 text-white/80">
+                        <label class="flex items-center gap-2 text-tr-muted">
                             <input type="checkbox" x-model="form.google_maps_avoid_highways" class="rounded">
                             <span>หลีกเลี่ยงทางหลวง (Highways)</span>
                         </label>
-                        <label class="flex items-center gap-2 text-white/80">
+                        <label class="flex items-center gap-2 text-tr-muted">
                             <input type="checkbox" x-model="form.google_maps_avoid_ferries" class="rounded">
                             <span>หลีกเลี่ยงเรือข้ามฟาก (Ferries)</span>
                         </label>

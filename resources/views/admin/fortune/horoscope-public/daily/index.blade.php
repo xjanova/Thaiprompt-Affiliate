@@ -71,7 +71,7 @@
         {{-- สร้างแล้ว --}}
         <div class="tp-card">
             <div style="display:flex;align-items:center;gap:12px;">
-                <div class="tp-tile" style="width:46px;height:46px;display:flex;align-items:center;justify-content:center;font-size:18px;color:#5aa07e;">
+                <div class="tp-tile" style="width:46px;height:46px;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--tr-success);">
                     <i class="fas fa-circle-check"></i>
                 </div>
                 <div>
@@ -223,11 +223,11 @@
                             {{-- สถานะ --}}
                             <td style="padding:14px 16px;text-align:center;">
                                 @if($pred->status === 'generated')
-                                    <span class="tp-pill" style="color:#5aa07e;"><i class="fas fa-circle-check"></i> สร้างแล้ว</span>
+                                    <span class="tp-pill" style="color:var(--tr-success);"><i class="fas fa-circle-check"></i> สร้างแล้ว</span>
                                 @elseif(in_array($pred->status, ['pending', 'generating'], true))
-                                    <span class="tp-pill" style="color:#e0a52e;"><i class="fas fa-clock"></i> {{ $pred->status === 'generating' ? 'กำลังสร้าง' : 'รอ' }}</span>
+                                    <span class="tp-pill" style="color:var(--tr-warning);"><i class="fas fa-clock"></i> {{ $pred->status === 'generating' ? 'กำลังสร้าง' : 'รอ' }}</span>
                                 @else
-                                    <span class="tp-pill" style="color:#d9534f;"><i class="fas fa-circle-xmark"></i> ล้มเหลว</span>
+                                    <span class="tp-pill" style="color:var(--tr-danger);"><i class="fas fa-circle-xmark"></i> ล้มเหลว</span>
                                 @endif
                             </td>
 
@@ -237,7 +237,7 @@
                                       onsubmit="return confirm('ลบดวงใบนี้? รอบถัดไปจะสร้างใหม่ให้')">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="tp-icon-btn" style="color:#d9534f;" title="ลบรายการ">
+                                    <button type="submit" class="tp-icon-btn" style="color:var(--tr-danger);" title="ลบรายการ">
                                         <i class="fas fa-trash-can"></i>
                                     </button>
                                 </form>
@@ -260,7 +260,7 @@
 
     {{-- ===== Pagination ===== --}}
     @if($predictions->hasPages())
-        <div>{{ $predictions->withQueryString()->links() }}</div>
+        <div>{{ $predictions->withQueryString()->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

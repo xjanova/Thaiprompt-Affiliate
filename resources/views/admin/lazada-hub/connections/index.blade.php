@@ -27,13 +27,13 @@
 
     {{-- ── Flash ── --}}
     @if(session('success'))
-        <div class="tp-card" style="border-left:4px solid #5aa07e;color:var(--ink);font-size:.88rem;">
-            <i class="fas fa-circle-check" style="color:#5aa07e;"></i> {{ session('success') }}
+        <div class="tp-card" style="border-left:4px solid var(--tr-success);color:var(--ink);font-size:.88rem;">
+            <i class="fas fa-circle-check" style="color:var(--tr-success);"></i> {{ session('success') }}
         </div>
     @endif
     @if(session('error'))
-        <div class="tp-card" style="border-left:4px solid #d9534f;color:var(--ink);font-size:.88rem;">
-            <i class="fas fa-circle-exclamation" style="color:#d9534f;"></i> {{ session('error') }}
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger);color:var(--ink);font-size:.88rem;">
+            <i class="fas fa-circle-exclamation" style="color:var(--tr-danger);"></i> {{ session('error') }}
         </div>
     @endif
 
@@ -113,7 +113,7 @@
                             @endif
                         </div>
                         @if($acc->status === 'error' && $acc->last_error)
-                            <div style="color:#d9534f;font-size:.74rem;margin-top:5px;word-break:break-word;">{{ \Illuminate\Support\Str::limit($acc->last_error, 140) }}</div>
+                            <div style="color:var(--tr-danger);font-size:.74rem;margin-top:5px;word-break:break-word;">{{ \Illuminate\Support\Str::limit($acc->last_error, 140) }}</div>
                         @endif
                     </div>
 
@@ -132,13 +132,13 @@
                         <form method="POST" action="{{ route('admin.lazada-hub.connections.destroy', $acc) }}"
                               onsubmit="return confirm('ลบการเชื่อมต่อนี้?');" style="display:inline;">
                             @csrf @method('DELETE')
-                            <button type="submit" class="tp-btn tp-btn-sm" style="color:#d9534f;"><i class="fas fa-trash"></i></button>
+                            <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tr-danger);"><i class="fas fa-trash"></i></button>
                         </form>
                     </div>
 
                     {{-- ผลทดสอบ (inline) --}}
                     <div x-show="result[{{ $acc->id }}]" x-cloak style="display:none;flex-basis:100%;font-size:.82rem;"
-                         :style="result[{{ $acc->id }}]?.success ? 'color:#5aa07e;' : 'color:#d9534f;'">
+                         :style="result[{{ $acc->id }}]?.success ? 'color:var(--tr-success);' : 'color:var(--tr-danger);'">
                         <i class="fas" :class="result[{{ $acc->id }}]?.success ? 'fa-circle-check' : 'fa-circle-xmark'"></i>
                         <span x-text="result[{{ $acc->id }}]?.message"></span>
                     </div>

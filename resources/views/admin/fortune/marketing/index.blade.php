@@ -46,41 +46,41 @@
         <div class="tp-card tp-card-hover" style="padding:18px;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                 <span class="tp-muted" style="font-size:12.5px;">กำลังทำงาน</span>
-                <span class="tp-icon-btn" style="background:rgba(90,160,126,.16);color:#5aa07e;">
+                <span class="tp-icon-btn" style="background:rgba(90,160,126,.16);color:var(--tr-success);">
                     <i class="fas fa-rocket"></i>
                 </span>
             </div>
-            <div class="tp-num" style="font-size:28px;font-weight:800;color:#5aa07e;">{{ number_format($stats['active']) }}</div>
+            <div class="tp-num" style="font-size:28px;font-weight:800;color:var(--tr-success);">{{ number_format($stats['active']) }}</div>
         </div>
         {{-- ส่งเสร็จแล้ว --}}
         <div class="tp-card tp-card-hover" style="padding:18px;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                 <span class="tp-muted" style="font-size:12.5px;">ส่งเสร็จแล้ว</span>
-                <span class="tp-icon-btn" style="background:rgba(183,154,232,.16);color:#b79ae8;">
+                <span class="tp-icon-btn" style="background:rgba(183,154,232,.16);color:var(--tr-violet);">
                     <i class="fas fa-circle-check"></i>
                 </span>
             </div>
-            <div class="tp-num" style="font-size:28px;font-weight:800;color:#b79ae8;">{{ number_format($stats['completed']) }}</div>
+            <div class="tp-num" style="font-size:28px;font-weight:800;color:var(--tr-violet);">{{ number_format($stats['completed']) }}</div>
         </div>
         {{-- ส่งทั้งหมด --}}
         <div class="tp-card tp-card-hover" style="padding:18px;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                 <span class="tp-muted" style="font-size:12.5px;">ส่งทั้งหมด</span>
-                <span class="tp-icon-btn" style="background:rgba(214,130,74,.16);color:#d6824a;">
+                <span class="tp-icon-btn" style="background:rgba(214,130,74,.16);color:var(--tr-warning);">
                     <i class="fas fa-paper-plane"></i>
                 </span>
             </div>
-            <div class="tp-num" style="font-size:28px;font-weight:800;color:#d6824a;">{{ number_format($stats['total_sent']) }}</div>
+            <div class="tp-num" style="font-size:28px;font-weight:800;color:var(--tr-warning);">{{ number_format($stats['total_sent']) }}</div>
         </div>
         {{-- แบบร่าง --}}
         <div class="tp-card tp-card-hover" style="padding:18px;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                 <span class="tp-muted" style="font-size:12.5px;">แบบร่าง</span>
-                <span class="tp-icon-btn" style="background:rgba(154,143,124,.16);color:#9a8f7c;">
+                <span class="tp-icon-btn" style="background:rgba(154,143,124,.16);color:var(--tr-muted);">
                     <i class="fas fa-pen-ruler"></i>
                 </span>
             </div>
-            <div class="tp-num" style="font-size:28px;font-weight:800;color:#9a8f7c;">{{ number_format($stats['draft']) }}</div>
+            <div class="tp-num" style="font-size:28px;font-weight:800;color:var(--tr-muted);">{{ number_format($stats['draft']) }}</div>
         </div>
     </div>
 
@@ -134,7 +134,7 @@
                             <td style="padding:14px 16px;">
                                 <div style="font-size:14px;font-weight:700;color:var(--ink);">{{ $campaign->name }}</div>
                                 @if($campaign->topic)
-                                    <div style="font-size:12px;color:#b79ae8;margin-top:2px;">หัวข้อ: {{ $campaign->topic }}</div>
+                                    <div style="font-size:12px;color:var(--tr-violet);margin-top:2px;">หัวข้อ: {{ $campaign->topic }}</div>
                                 @endif
                                 <div class="tp-muted" style="font-size:12px;margin-top:2px;">
                                     @if($campaign->use_ai_generate)
@@ -161,9 +161,9 @@
                                 @if($campaign->schedule_type === 'once')
                                     <span class="tp-pill tp-pill-soft" style="font-size:12px;">ส่งครั้งเดียว</span>
                                 @elseif($campaign->schedule_type === 'daily')
-                                    <span class="tp-pill" style="font-size:12px;background:rgba(86,137,184,.16);color:#5689b8;">ทุกวัน</span>
+                                    <span class="tp-pill" style="font-size:12px;background:rgba(86,137,184,.16);color:var(--tr-info);">ทุกวัน</span>
                                 @elseif($campaign->schedule_type === 'weekly')
-                                    <span class="tp-pill" style="font-size:12px;background:rgba(183,154,232,.16);color:#b79ae8;">ทุกสัปดาห์</span>
+                                    <span class="tp-pill" style="font-size:12px;background:rgba(183,154,232,.16);color:var(--tr-violet);">ทุกสัปดาห์</span>
                                 @endif
                                 @if($campaign->scheduled_at)
                                     <div class="tp-muted" style="font-size:12px;margin-top:4px;">
@@ -171,7 +171,7 @@
                                     </div>
                                 @endif
                                 @if($campaign->next_run_at)
-                                    <div style="font-size:12px;color:#5aa07e;">
+                                    <div style="font-size:12px;color:var(--tr-success);">
                                         ถัดไป: {{ $campaign->next_run_at->diffForHumans() }}
                                     </div>
                                 @endif
@@ -181,26 +181,26 @@
                             <td style="padding:14px 16px;text-align:center;">
                                 @switch($campaign->status)
                                     @case('draft')
-                                        <span class="tp-pill" style="font-size:12px;background:rgba(154,143,124,.16);color:#9a8f7c;"><i class="fas fa-pen-ruler"></i> แบบร่าง</span>
+                                        <span class="tp-pill" style="font-size:12px;background:rgba(154,143,124,.16);color:var(--tr-muted);"><i class="fas fa-pen-ruler"></i> แบบร่าง</span>
                                         @break
                                     @case('scheduled')
-                                        <span class="tp-pill" style="font-size:12px;background:rgba(86,137,184,.16);color:#5689b8;"><i class="fas fa-clock"></i> ตั้งเวลา</span>
+                                        <span class="tp-pill" style="font-size:12px;background:rgba(86,137,184,.16);color:var(--tr-info);"><i class="fas fa-clock"></i> ตั้งเวลา</span>
                                         @break
                                     @case('sending')
-                                        <span class="tp-pill" style="font-size:12px;background:rgba(224,165,46,.16);color:#e0a52e;"><i class="fas fa-rocket"></i> กำลังส่ง</span>
+                                        <span class="tp-pill" style="font-size:12px;background:rgba(224,165,46,.16);color:var(--tr-warning);"><i class="fas fa-rocket"></i> กำลังส่ง</span>
                                         @break
                                     @case('completed')
-                                        <span class="tp-pill" style="font-size:12px;background:rgba(90,160,126,.16);color:#5aa07e;"><i class="fas fa-circle-check"></i> ส่งเสร็จ</span>
+                                        <span class="tp-pill" style="font-size:12px;background:rgba(90,160,126,.16);color:var(--tr-success);"><i class="fas fa-circle-check"></i> ส่งเสร็จ</span>
                                         @break
                                     @case('paused')
-                                        <span class="tp-pill" style="font-size:12px;background:rgba(214,130,74,.16);color:#d6824a;"><i class="fas fa-pause"></i> หยุดชั่วคราว</span>
+                                        <span class="tp-pill" style="font-size:12px;background:rgba(214,130,74,.16);color:var(--tr-warning);"><i class="fas fa-pause"></i> หยุดชั่วคราว</span>
                                         @break
                                     @case('cancelled')
-                                        <span class="tp-pill" style="font-size:12px;background:rgba(217,83,79,.16);color:#d9534f;"><i class="fas fa-xmark"></i> ยกเลิก</span>
+                                        <span class="tp-pill" style="font-size:12px;background:rgba(217,83,79,.16);color:var(--tr-danger);"><i class="fas fa-xmark"></i> ยกเลิก</span>
                                         @break
                                 @endswitch
                                 @if($campaign->last_error)
-                                    <div style="font-size:12px;color:#d9534f;margin-top:4px;" title="{{ $campaign->last_error }}">
+                                    <div style="font-size:12px;color:var(--tr-danger);margin-top:4px;" title="{{ $campaign->last_error }}">
                                         <i class="fas fa-triangle-exclamation"></i> error
                                     </div>
                                 @endif
@@ -210,7 +210,7 @@
                             <td style="padding:14px 16px;text-align:center;">
                                 <div class="tp-num" style="font-size:18px;font-weight:800;color:var(--ink);">{{ $campaign->sent_count }}</div>
                                 @if($campaign->failed_count > 0)
-                                    <div style="font-size:12px;color:#d9534f;">ล้มเหลว {{ $campaign->failed_count }}</div>
+                                    <div style="font-size:12px;color:var(--tr-danger);">ล้มเหลว {{ $campaign->failed_count }}</div>
                                 @endif
                                 @if($campaign->last_run_at)
                                     <div class="tp-muted" style="font-size:12px;">{{ $campaign->last_run_at->diffForHumans() }}</div>
@@ -244,7 +244,7 @@
                                         <form action="{{ route('admin.fortune.marketing.activate', $campaign) }}" method="POST" style="display:inline;">
                                             @csrf
                                             <button type="submit" title="เปิดใช้งาน"
-                                                    class="tp-icon-btn" style="color:#5aa07e;">
+                                                    class="tp-icon-btn" style="color:var(--tr-success);">
                                                 <i class="fas fa-play"></i>
                                             </button>
                                         </form>
@@ -257,7 +257,7 @@
                                               onsubmit="return confirm('ยืนยันส่งทันที?')">
                                             @csrf
                                             <button type="submit" title="ส่งทันที"
-                                                    class="tp-icon-btn" style="color:#5689b8;">
+                                                    class="tp-icon-btn" style="color:var(--tr-info);">
                                                 <i class="fas fa-paper-plane"></i>
                                             </button>
                                         </form>
@@ -266,7 +266,7 @@
                                         <form action="{{ route('admin.fortune.marketing.pause', $campaign) }}" method="POST" style="display:inline;">
                                             @csrf
                                             <button type="submit" title="หยุดชั่วคราว"
-                                                    class="tp-icon-btn" style="color:#d6824a;">
+                                                    class="tp-icon-btn" style="color:var(--tr-warning);">
                                                 <i class="fas fa-pause"></i>
                                             </button>
                                         </form>
@@ -280,7 +280,7 @@
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" title="ลบ"
-                                                class="tp-icon-btn" style="color:#d9534f;">
+                                                class="tp-icon-btn" style="color:var(--tr-danger);">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </form>
@@ -311,7 +311,7 @@
 
     {{-- ===== Pagination ===== --}}
     @if($campaigns->hasPages())
-        <div>{{ $campaigns->links() }}</div>
+        <div>{{ $campaigns->links('components.royal.pagination') }}</div>
     @endif
 
 </div>

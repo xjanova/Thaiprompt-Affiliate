@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle ?? 'การเชื่อมต่อ Lazada')
 
 @section('content')
@@ -9,7 +11,7 @@
      ════════════════════════════════════════════════════════════ --}}
 @php $isEdit = (bool) $account; @endphp
 <div x-data="{ programType: '{{ old('program_type', $account?->program_type ?? 'seller') }}' }"
-     style="display:flex;flex-direction:column;gap:18px;max-width:760px;">
+     style="display:flex;flex-direction:column;gap:18px;">
 
     {{-- ── Header ── --}}
     <div>
@@ -23,7 +25,7 @@
     </div>
 
     @if($errors->any())
-        <div class="tp-card" style="border-left:4px solid #d9534f;color:#d9534f;font-size:.84rem;">
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger);color:var(--tr-danger);font-size:.84rem;">
             <ul style="margin:0;padding-left:18px;">
                 @foreach($errors->all() as $err)<li>{{ $err }}</li>@endforeach
             </ul>
@@ -60,7 +62,7 @@
 
         {{-- ชื่อเรียก --}}
         <div>
-            <label style="display:block;font-weight:600;color:var(--ink);font-size:.85rem;margin-bottom:6px;">ชื่อเรียกบัญชี <span style="color:#d9534f;">*</span></label>
+            <label style="display:block;font-weight:600;color:var(--ink);font-size:.85rem;margin-bottom:6px;">ชื่อเรียกบัญชี <span style="color:var(--tr-danger);">*</span></label>
             <input type="text" name="account_name" value="{{ old('account_name', $account?->account_name ?? '') }}"
                    class="tp-input" placeholder="เช่น ร้านหลัก Lazada / Affiliate Involve" required>
         </div>
@@ -72,7 +74,7 @@
                     <span x-show="programType==='seller'">App Key</span>
                     <span x-show="programType==='affiliate_native'" x-cloak style="display:none;">App Key (Lazada Affiliate)</span>
                     <span x-show="programType==='affiliate'" x-cloak style="display:none;">Involve Asia API Key</span>
-                    @if(!$isEdit)<span style="color:#d9534f;">*</span>@endif
+                    @if(!$isEdit)<span style="color:var(--tr-danger);">*</span>@endif
                 </label>
                 <input type="text" name="app_key" class="tp-input tp-num" autocomplete="off"
                        placeholder="{{ $isEdit ? 'เว้นว่าง = คงค่าเดิม' : 'วางคีย์ที่นี่' }}">
@@ -82,7 +84,7 @@
                     <span x-show="programType==='seller'">App Secret</span>
                     <span x-show="programType==='affiliate_native'" x-cloak style="display:none;">App Secret</span>
                     <span x-show="programType==='affiliate'" x-cloak style="display:none;">Involve Asia Secret</span>
-                    @if(!$isEdit)<span style="color:#d9534f;">*</span>@endif
+                    @if(!$isEdit)<span style="color:var(--tr-danger);">*</span>@endif
                 </label>
                 <input type="password" name="app_secret" class="tp-input tp-num" autocomplete="new-password"
                        placeholder="{{ $isEdit ? 'เว้นว่าง = คงค่าเดิม' : 'วาง secret ที่นี่' }}">
@@ -171,7 +173,7 @@
     </form>
 
     <p class="tp-muted" style="font-size:.76rem;margin:0;">
-        <i class="fas fa-shield-halved" style="color:#5aa07e;"></i> คีย์ทั้งหมดถูกเข้ารหัสก่อนเก็บลงฐานข้อมูล และจะไม่แสดงกลับมาอีก
+        <i class="fas fa-shield-halved" style="color:var(--tr-success);"></i> คีย์ทั้งหมดถูกเข้ารหัสก่อนเก็บลงฐานข้อมูล และจะไม่แสดงกลับมาอีก
     </p>
 </div>
 @endsection

@@ -147,7 +147,7 @@
     </div>
 
     @if ($sellers->hasPages())
-        <div>{{ $sellers->links() }}</div>
+        <div>{{ $sellers->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

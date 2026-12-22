@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle)
 
 @section('content')
@@ -12,7 +14,7 @@
     $inputStyle = 'width:100%; background:transparent; border:0; outline:0; padding:11px 14px; color:var(--ink); font-size:14px;';
 @endphp
 
-<div style="display:flex; flex-direction:column; gap:18px; max-width:900px;">
+<div style="display:flex; flex-direction:column; gap:18px;">
 
     <div>
         <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ระบบดูดวง · สาขา</div>
@@ -20,7 +22,7 @@
     </div>
 
     @if($errors->any())
-        <div class="tp-card" style="padding:14px 18px; border-left:4px solid #d9534f;">
+        <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--tr-danger);">
             <ul style="margin:0; padding-left:18px;">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>

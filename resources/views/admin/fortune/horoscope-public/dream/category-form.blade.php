@@ -1,6 +1,8 @@
 {{-- ฟอร์มเพิ่ม/แก้ไขหมวดหมู่ฝัน — ธีม V4 "นวลทองคำ" --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle)
 
 @section('content')
@@ -22,10 +24,10 @@
 
     {{-- กล่องแจ้งข้อผิดพลาดจาก validation --}}
     @if($errors->any())
-        <div class="tp-card" style="border-left:4px solid #d9534f;">
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger);">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
-                <i class="fas fa-circle-exclamation" style="color:#d9534f;"></i>
-                <strong style="color:#d9534f;">กรุณาตรวจสอบข้อมูล</strong>
+                <i class="fas fa-circle-exclamation" style="color:var(--tr-danger);"></i>
+                <strong style="color:var(--tr-danger);">กรุณาตรวจสอบข้อมูล</strong>
             </div>
             <ul style="margin:0; padding-left:20px; color:var(--ink2); font-size:.9rem; line-height:1.7;">
                 @foreach($errors->all() as $error)
@@ -59,7 +61,7 @@
                 {{-- ชื่อหมวดหมู่ (ไทย) --}}
                 <div>
                     <label class="tp-muted" style="display:block; font-size:.82rem; font-weight:600; margin-bottom:8px;">
-                        ชื่อหมวดหมู่ (ไทย) <span style="color:#d9534f;">*</span>
+                        ชื่อหมวดหมู่ (ไทย) <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well">
                         <input type="text" name="name_th" value="{{ old('name_th', $category?->name_th) }}"
@@ -95,7 +97,7 @@
                 {{-- สี (hex) — color picker + ช่องแสดงค่าซิงค์ผ่าน Alpine --}}
                 <div>
                     <label class="tp-muted" style="display:block; font-size:.82rem; font-weight:600; margin-bottom:8px;">
-                        สี (hex) <span style="color:#d9534f;">*</span>
+                        สี (hex) <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div style="display:flex; gap:10px; align-items:stretch;">
                         <input type="color" name="color_hex" x-model="colorHex"
@@ -110,7 +112,7 @@
                 {{-- ลำดับ --}}
                 <div>
                     <label class="tp-muted" style="display:block; font-size:.82rem; font-weight:600; margin-bottom:8px;">
-                        ลำดับ <span style="color:#d9534f;">*</span>
+                        ลำดับ <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well">
                         <input type="number" name="sort_order" value="{{ old('sort_order', $category?->sort_order ?? 0) }}"

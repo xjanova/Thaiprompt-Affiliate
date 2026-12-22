@@ -108,7 +108,7 @@
                             {{-- ผู้ใช้ --}}
                             <td style="padding:14px 16px; white-space:nowrap;">
                                 <div style="display:flex; align-items:center; gap:9px;">
-                                    <span class="tp-tile" style="width:30px; height:30px; border-radius:50%; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:#b79ae8;">
+                                    <span class="tp-tile" style="width:30px; height:30px; border-radius:50%; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--tr-violet-fill);">
                                         {{ mb_strtoupper(mb_substr($rating->user?->name ?: '?', 0, 1)) }}
                                     </span>
                                     <span style="font-size:13px; color:var(--ink);">{{ $rating->user?->name ?: '—' }}</span>
@@ -127,15 +127,15 @@
                             </td>
                             {{-- ความเร็วตอบ --}}
                             <td style="padding:14px 16px; white-space:nowrap;">
-                                <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c;">{{ $rating->response_speed ?? '-' }}/5</span>
+                                <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">{{ $rating->response_speed ?? '-' }}/5</span>
                             </td>
                             {{-- คุณภาพแก้ปัญหา --}}
                             <td style="padding:14px 16px; white-space:nowrap;">
-                                <span class="tp-pill" style="background:rgba(86,137,184,.18); color:#3f6a96;">{{ $rating->solution_quality ?? '-' }}/5</span>
+                                <span class="tp-pill" style="background:rgba(86,137,184,.18); color:var(--tr-info);">{{ $rating->solution_quality ?? '-' }}/5</span>
                             </td>
                             {{-- ความเป็นมิตร --}}
                             <td style="padding:14px 16px; white-space:nowrap;">
-                                <span class="tp-pill" style="background:rgba(183,154,232,.18); color:#7a5db8;">{{ $rating->staff_friendliness ?? '-' }}/5</span>
+                                <span class="tp-pill" style="background:rgba(183,154,232,.18); color:var(--tr-violet);">{{ $rating->staff_friendliness ?? '-' }}/5</span>
                             </td>
                             {{-- ความคิดเห็น --}}
                             <td style="padding:14px 16px; font-size:13px; color:var(--ink);">
@@ -169,7 +169,7 @@
 
     {{-- ===== Pagination (ถ้า controller ส่งมาเป็น paginator) ===== --}}
     @if($ratings instanceof \Illuminate\Contracts\Pagination\Paginator && $ratings->hasPages())
-        <div>{{ $ratings->appends(request()->query())->links() }}</div>
+        <div>{{ $ratings->appends(request()->query())->links('components.royal.pagination') }}</div>
     @endif
 
 </div>

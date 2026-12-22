@@ -1,6 +1,8 @@
 {{-- หน้าเพิ่มหมวดหมู่การทำนาย — ธีม V4 "นวลทองคำ" (Nuan Gold Clay) --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'เพิ่มหมวดหมู่การทำนาย')
 
 @section('content')
@@ -33,8 +35,8 @@
 
     {{-- ===== แจ้งเตือน validation รวม (ถ้ามี) ===== --}}
     @if($errors->any())
-    <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
-        <div style="display:flex; align-items:center; gap:10px; color:#d9534f; font-weight:700;">
+    <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
+        <div style="display:flex; align-items:center; gap:10px; color:var(--tr-danger); font-weight:700;">
             <i class="fas fa-triangle-exclamation"></i>
             <span>กรอกข้อมูลไม่ครบหรือไม่ถูกต้อง กรุณาตรวจสอบช่องที่มีเครื่องหมายด้านล่าง</span>
         </div>
@@ -60,7 +62,7 @@
                     {{-- ชื่อหมวดหมู่ (required) --}}
                     <div>
                         <label for="fc-name" style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                            ชื่อหมวดหมู่ <span style="color:#d9534f;">*</span>
+                            ชื่อหมวดหมู่ <span style="color:var(--tr-danger);">*</span>
                         </label>
                         <div class="tp-well tp-input">
                             <input type="text" id="fc-name" name="name" required
@@ -69,7 +71,7 @@
                                    style="width:100%; background:transparent; border:none; outline:none; color:var(--ink); font-size:14px;">
                         </div>
                         @error('name')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -93,7 +95,7 @@
                             </button>
                         </div>
                         @error('slug')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -120,7 +122,7 @@
                             </template>
                         </div>
                         @error('icon')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -129,7 +131,7 @@
                     {{-- สี (Hex) (required) --}}
                     <div>
                         <label for="fc-color" style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                            สีประจำหมวด (Hex) <span style="color:#d9534f;">*</span>
+                            สีประจำหมวด (Hex) <span style="color:var(--tr-danger);">*</span>
                         </label>
                         <div style="display:flex; gap:8px; align-items:stretch;">
                             {{-- color picker จริง — sync กับ field hex ผ่าน Alpine --}}
@@ -145,7 +147,7 @@
                             </div>
                         </div>
                         @error('color')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -175,7 +177,7 @@
                                       style="width:100%; background:transparent; border:none; outline:none; resize:vertical; color:var(--ink); font-size:14px; line-height:1.6;">{{ old('description') }}</textarea>
                         </div>
                         @error('description')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -195,7 +197,7 @@
                             บริบทที่จะส่งให้ AI เพื่อให้ทำนายได้ตรงกับหมวดหมู่
                         </p>
                         @error('prompt_context')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -215,7 +217,7 @@
                             ตัวอย่างคำถามสำหรับผู้ใช้ (แยกบรรทัดละ 1 คำถาม)
                         </p>
                         @error('example_questions')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -236,7 +238,7 @@
                     {{-- ลำดับ (required) --}}
                     <div>
                         <label for="fc-order" style="display:block; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:7px;">
-                            ลำดับการแสดง <span style="color:#d9534f;">*</span>
+                            ลำดับการแสดง <span style="color:var(--tr-danger);">*</span>
                         </label>
                         <div class="tp-well tp-input">
                             <input type="number" id="fc-order" name="order" required min="0"
@@ -244,7 +246,7 @@
                                    style="width:100%; background:transparent; border:none; outline:none; color:var(--ink); font-size:14px;">
                         </div>
                         @error('order')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror
@@ -268,7 +270,7 @@
                                   x-text="form.is_active ? 'Active' : 'Off'"></span>
                         </label>
                         @error('is_active')
-                        <p style="margin:6px 2px 0; font-size:12px; color:#d9534f;">
+                        <p style="margin:6px 2px 0; font-size:12px; color:var(--tr-danger);">
                             <i class="fas fa-circle-exclamation"></i> {{ $message }}
                         </p>
                         @enderror

@@ -61,12 +61,12 @@
                     </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <span class="tp-pill" style="--st:#5aa07e;border-color:#5aa07e;color:#5aa07e;"
+                    <span class="tp-pill" style="--st:#5aa07e;border-color:var(--tr-success);color:var(--tr-success);"
                           x-text="'✓ ' + currentProvider + ' / ' + currentModel"></span>
-                    <span class="tp-pill" style="--st:#e0a52e;border-color:#e0a52e;color:#e0a52e;"
+                    <span class="tp-pill" style="--st:#e0a52e;border-color:var(--tr-warning);color:var(--tr-warning);"
                           x-text="'📦 ' + providerSource"></span>
                     <span x-show="currentPurpose && currentPurpose !== 'any'" class="tp-pill"
-                          style="--st:#b79ae8;border-color:#b79ae8;color:#b79ae8;"
+                          style="--st:#b79ae8;border-color:var(--tr-violet);color:var(--tr-violet);"
                           x-text="'🔒 ' + currentPurpose"></span>
                 </div>
             </div>
@@ -108,7 +108,7 @@
                     <div style="display:flex;align-items:center;gap:8px;">
                         <span style="font-size:18px;color:var(--accent2);"><i class="fas fa-crystal-ball"></i></span>
                         <span style="font-weight:700;color:var(--ink);">หมอดูประจำเพจ</span>
-                        <span class="tp-spark" style="width:9px;height:9px;border-radius:50%;background:#5aa07e;"></span>
+                        <span class="tp-spark" style="width:9px;height:9px;border-radius:50%;background:var(--tr-success-fill);"></span>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;">
                         <div class="tp-well tp-input" style="padding:0;">
@@ -119,7 +119,7 @@
                             </select>
                         </div>
                         <button @click="clearChat()" class="tp-btn tp-btn-sm"
-                                style="color:#d9534f;border-color:#d9534f;">
+                                style="color:var(--tr-danger);border-color:var(--tr-danger);">
                             <i class="fas fa-trash-can"></i> ล้างแชท
                         </button>
                     </div>
@@ -138,7 +138,7 @@
                     <template x-for="(msg, index) in messages" :key="index">
                         <div :style="msg.role === 'user' ? 'display:flex;justify-content:flex-end;' : 'display:flex;justify-content:flex-start;'">
                             <div :style="msg.role === 'user'
-                                ? 'background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#3a2c10;border-radius:16px 16px 4px 16px;padding:12px 16px;max-width:80%;box-shadow:var(--raise);'
+                                ? 'background:var(--tr-gold);color:#3a2c10;border-radius:16px 16px 4px 16px;padding:12px 16px;max-width:80%;box-shadow:var(--raise);'
                                 : 'background:var(--inset);color:var(--ink);border-radius:16px 16px 16px 4px;padding:12px 16px;max-width:80%;'">
                                 <div x-show="msg.role === 'assistant'" style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
                                     <span style="font-size:13px;color:var(--accent2);"><i class="fas fa-crystal-ball"></i></span>
@@ -174,12 +174,12 @@
 
                     {{-- ข้อความผิดพลาด --}}
                     <div x-show="error" x-transition style="display:flex;justify-content:center;">
-                        <div style="background:rgba(217,83,79,.12);border:1px solid #d9534f;border-radius:14px;padding:12px 16px;max-width:90%;">
+                        <div style="background:rgba(217,83,79,.12);border:1px solid var(--tr-danger);border-radius:14px;padding:12px 16px;max-width:90%;">
                             <div style="display:flex;align-items:flex-start;gap:8px;">
-                                <span style="font-size:18px;color:#d9534f;"><i class="fas fa-circle-exclamation"></i></span>
+                                <span style="font-size:18px;color:var(--tr-danger);"><i class="fas fa-circle-exclamation"></i></span>
                                 <div>
-                                    <p style="font-size:13px;font-weight:700;color:#d9534f;margin:0;">เกิดข้อผิดพลาด</p>
-                                    <p style="font-size:12px;color:#d9534f;margin:4px 0 0;" x-text="error"></p>
+                                    <p style="font-size:13px;font-weight:700;color:var(--tr-danger);margin:0;">เกิดข้อผิดพลาด</p>
+                                    <p style="font-size:12px;color:var(--tr-danger);margin:4px 0 0;" x-text="error"></p>
                                 </div>
                             </div>
                         </div>
@@ -222,7 +222,7 @@
                     </button>
 
                     <div style="padding-top:4px;">
-                        <p style="font-size:12px;font-weight:700;color:#b79ae8;margin:0 0 6px;">💕 ความรัก</p>
+                        <p style="font-size:12px;font-weight:700;color:var(--tr-violet);margin:0 0 6px;">💕 ความรัก</p>
                         <button @click="sendQuick('ปีนี้จะมีคู่ครองไหมคะ อยากรู้ว่าดวงความรักเป็นอย่างไร')"
                                 class="tp-tile tp-pg-quick" style="margin-bottom:6px;">
                             ปีนี้จะมีคู่ครองไหมคะ
@@ -233,7 +233,7 @@
                     </div>
 
                     <div style="padding-top:4px;">
-                        <p style="font-size:12px;font-weight:700;color:#5689b8;margin:0 0 6px;">💼 การงาน</p>
+                        <p style="font-size:12px;font-weight:700;color:var(--tr-info);margin:0 0 6px;">💼 การงาน</p>
                         <button @click="sendQuick('ควรเปลี่ยนงานดีไหมคะ ทำงานที่นี่มา 3 ปีแล้ว')"
                                 class="tp-tile tp-pg-quick" style="margin-bottom:6px;">
                             ควรเปลี่ยนงานดีไหม
@@ -244,14 +244,14 @@
                     </div>
 
                     <div style="padding-top:4px;">
-                        <p style="font-size:12px;font-weight:700;color:#5aa07e;margin:0 0 6px;">💰 การเงิน</p>
+                        <p style="font-size:12px;font-weight:700;color:var(--tr-success);margin:0 0 6px;">💰 การเงิน</p>
                         <button @click="sendQuick('ดวงการเงินปีนี้เป็นอย่างไรคะ ลงทุนได้ไหม')" class="tp-tile tp-pg-quick">
                             ดวงการเงินปีนี้เป็นอย่างไร
                         </button>
                     </div>
 
                     <div style="padding-top:4px;">
-                        <p style="font-size:12px;font-weight:700;color:#d6824a;margin:0 0 6px;">🔮 ทั่วไป</p>
+                        <p style="font-size:12px;font-weight:700;color:var(--tr-warning);margin:0 0 6px;">🔮 ทั่วไป</p>
                         <button @click="sendQuick('ดูดวงภาพรวมปีนี้ให้หน่อยค่ะ เกิดวันที่ 15 มีนาคม 2533')"
                                 class="tp-tile tp-pg-quick" style="margin-bottom:6px;">
                             ดูดวงพร้อมวันเกิด (มีนาคม 2533)
@@ -288,8 +288,8 @@
             </div>
 
             {{-- คำแนะนำ --}}
-            <div class="tp-card" style="border:1px solid #e0a52e;">
-                <h3 class="tp-section-h" style="margin:0 0 10px;color:#e0a52e;display:flex;align-items:center;gap:6px;">
+            <div class="tp-card" style="border:1px solid var(--tr-warning);">
+                <h3 class="tp-section-h" style="margin:0 0 10px;color:var(--tr-warning);display:flex;align-items:center;gap:6px;">
                     <i class="fas fa-lightbulb"></i> คำแนะนำ
                 </h3>
                 <ul style="font-size:12px;color:var(--ink2);margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;">
@@ -373,13 +373,13 @@
                     <p class="tp-section-h" style="margin:0 0 8px;">ตัวอย่างคำถาม:</p>
                     <div style="display:flex;flex-wrap:wrap;gap:6px;">
                         <button @click="deepForm.question='ปีนี้ความรักจะเป็นอย่างไรคะ จะได้แฟนใหม่ไหม'"
-                                class="tp-btn tp-btn-sm" style="color:#b79ae8;border-color:#b79ae8;">💕 ความรัก</button>
+                                class="tp-btn tp-btn-sm" style="color:var(--tr-violet);border-color:var(--tr-violet);">💕 ความรัก</button>
                         <button @click="deepForm.question='ถูกหวยงวดนี้ไหมคะ ลองเสี่ยงโชคได้ไหม'"
-                                class="tp-btn tp-btn-sm" style="color:#e0a52e;border-color:#e0a52e;">🎰 หวย</button>
+                                class="tp-btn tp-btn-sm" style="color:var(--tr-warning);border-color:var(--tr-warning);">🎰 หวย</button>
                         <button @click="deepForm.question='งานที่ทำอยู่ควรเปลี่ยนไหม จะได้เลื่อนขั้นไหม'"
-                                class="tp-btn tp-btn-sm" style="color:#5689b8;border-color:#5689b8;">💼 งาน</button>
+                                class="tp-btn tp-btn-sm" style="color:var(--tr-info);border-color:var(--tr-info);">💼 งาน</button>
                         <button @click="deepForm.question='สุขภาพปีนี้เป็นอย่างไร ต้องระวังอะไรบ้าง'"
-                                class="tp-btn tp-btn-sm" style="color:#5aa07e;border-color:#5aa07e;">🏥 สุขภาพ</button>
+                                class="tp-btn tp-btn-sm" style="color:var(--tr-success);border-color:var(--tr-success);">🏥 สุขภาพ</button>
                     </div>
                 </div>
 
@@ -407,9 +407,9 @@
                     </div>
                 </div>
 
-                <div x-show="deepError" style="background:rgba(217,83,79,.12);border:1px solid #d9534f;border-radius:14px;padding:16px;">
-                    <p style="font-size:13px;font-weight:700;color:#d9534f;margin:0 0 4px;">❌ เกิดข้อผิดพลาด</p>
-                    <p style="font-size:12px;color:#d9534f;margin:0;" x-text="deepError"></p>
+                <div x-show="deepError" style="background:rgba(217,83,79,.12);border:1px solid var(--tr-danger);border-radius:14px;padding:16px;">
+                    <p style="font-size:13px;font-weight:700;color:var(--tr-danger);margin:0 0 4px;">❌ เกิดข้อผิดพลาด</p>
+                    <p style="font-size:12px;color:var(--tr-danger);margin:0;" x-text="deepError"></p>
                 </div>
 
                 <div x-show="deepResult" x-transition>
@@ -421,15 +421,15 @@
                         </div>
                         <div>
                             <span class="tp-muted">Model:</span>
-                            <span class="tp-num" style="color:#5689b8;display:block;" x-text="deepResult?.debug?.model"></span>
+                            <span class="tp-num" style="color:var(--tr-info);display:block;" x-text="deepResult?.debug?.model"></span>
                         </div>
                         <div>
                             <span class="tp-muted">Tokens:</span>
-                            <span class="tp-num" style="color:#d6824a;display:block;" x-text="(deepResult?.debug?.tokens_used || 0).toLocaleString()"></span>
+                            <span class="tp-num" style="color:var(--tr-warning);display:block;" x-text="(deepResult?.debug?.tokens_used || 0).toLocaleString()"></span>
                         </div>
                         <div>
                             <span class="tp-muted">เวลา:</span>
-                            <span class="tp-num" style="color:#5aa07e;display:block;" x-text="(deepResult?.debug?.response_time_ms || 0) + 'ms'"></span>
+                            <span class="tp-num" style="color:var(--tr-success);display:block;" x-text="(deepResult?.debug?.response_time_ms || 0) + 'ms'"></span>
                         </div>
                     </div>
 

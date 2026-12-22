@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'โพสต์เฟซบุ๊กส่วนตัว')
 
 @php
@@ -61,7 +63,7 @@
     </div>
 
     @if($errors->any())
-        <div class="tp-card" style="padding:12px 16px; border-left:4px solid #dc2626; color:#dc2626; font-size:13px;">
+        <div class="tp-card" style="padding:12px 16px; border-left:4px solid var(--tr-danger); color:var(--tr-danger); font-size:13px;">
             @foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach
         </div>
     @endif
@@ -86,7 +88,7 @@
     {{-- ===== สรุป ===== --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px;">
         <div class="tp-card" style="padding:14px;">
-            <div class="tp-num" style="font-size:22px; font-weight:800; color:#16a34a;">{{ $readyCount }}</div>
+            <div class="tp-num" style="font-size:22px; font-weight:800; color:var(--tr-success);">{{ $readyCount }}</div>
             <div style="font-size:12px; color:var(--ink2);">พร้อมโพสต์</div>
         </div>
         <div class="tp-card" style="padding:14px;">
@@ -207,7 +209,7 @@
                                     <input type="hidden" name="undo" value="1">
                                     <button type="submit" class="tp-btn tp-btn-sm"><i class="fas fa-rotate-left"></i> ยังไม่ได้โพสต์</button>
                                 @else
-                                    <button type="submit" class="tp-btn tp-btn-sm" style="color:#16a34a;"><i class="fas fa-check"></i> โพสต์แล้ว</button>
+                                    <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tr-success);"><i class="fas fa-check"></i> โพสต์แล้ว</button>
                                 @endif
                             </form>
                         @endif

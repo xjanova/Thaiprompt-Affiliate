@@ -37,14 +37,14 @@
             </button>
             <span class="tp-muted" style="font-size:.78rem;">markup เริ่มต้น <b class="tp-num" style="color:var(--ink);">{{ $defaults['markup'] }}%</b> · โหมดเริ่มต้น <b style="color:var(--ink);">{{ $defaults['mode']==='affiliate' ? 'Affiliate' : 'ขายเอง' }}</b></span>
         </div>
-        <p x-show="error" x-cloak x-text="error" style="display:none;color:#d9534f;font-size:.85rem;margin:0;"></p>
+        <p x-show="error" x-cloak x-text="error" style="display:none;color:var(--tr-danger);font-size:.85rem;margin:0;"></p>
     </div>
 
     {{-- ── ดึงไม่สำเร็จ ── --}}
-    <div x-show="failed.length > 0" x-cloak class="tp-card" style="display:none;border-left:4px solid #d9534f;">
-        <div style="font-weight:700;color:#d9534f;margin-bottom:8px;font-size:.9rem;"><i class="fas fa-triangle-exclamation"></i> ดึงไม่สำเร็จ <span x-text="failed.length"></span> ลิงก์</div>
+    <div x-show="failed.length > 0" x-cloak class="tp-card" style="display:none;border-left:4px solid var(--tr-danger);">
+        <div style="font-weight:700;color:var(--tr-danger);margin-bottom:8px;font-size:.9rem;"><i class="fas fa-triangle-exclamation"></i> ดึงไม่สำเร็จ <span x-text="failed.length"></span> ลิงก์</div>
         <ul style="margin:0;padding-left:18px;color:var(--ink2);font-size:.78rem;line-height:1.6;">
-            <template x-for="(f, i) in failed" :key="i"><li style="word-break:break-all;"><span x-text="f.url"></span> — <span style="color:#d9534f;" x-text="f.error"></span></li></template>
+            <template x-for="(f, i) in failed" :key="i"><li style="word-break:break-all;"><span x-text="f.url"></span> — <span style="color:var(--tr-danger);" x-text="f.error"></span></li></template>
         </ul>
     </div>
 
@@ -101,7 +101,7 @@
 
     {{-- ── ผลลัพธ์ ── --}}
     <div x-show="results" x-cloak class="tp-card" style="display:none;flex-direction:column;gap:10px;">
-        <h2 style="font-size:1.05rem;font-weight:800;color:var(--ink);margin:0;"><i class="fas fa-clipboard-check" style="color:#5aa07e;"></i> ผลการนำเข้า</h2>
+        <h2 style="font-size:1.05rem;font-weight:800;color:var(--ink);margin:0;"><i class="fas fa-clipboard-check" style="color:var(--tr-success);"></i> ผลการนำเข้า</h2>
         <p style="font-weight:600;color:var(--ink);font-size:.9rem;margin:0;" x-text="results?.summary"></p>
         <a href="{{ route('admin.lazada-hub.catalog.index') }}" class="tp-btn tp-btn-primary tp-btn-sm" style="align-self:flex-start;"><i class="fas fa-layer-group"></i> <span>ไปที่แคตตาล็อก</span></a>
     </div>

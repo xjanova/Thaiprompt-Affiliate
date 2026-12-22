@@ -73,7 +73,7 @@
         <div class="tp-card" style="padding:12px 16px;border-left:4px solid #2e8b57;">{{ session('success') }}</div>
     @endif
     @if(session('error'))
-        <div class="tp-card" style="padding:12px 16px;border-left:4px solid #c0392b;">{{ session('error') }}</div>
+        <div class="tp-card" style="padding:12px 16px;border-left:4px solid var(--tr-danger);">{{ session('error') }}</div>
     @endif
 
     {{-- ตาราง --}}
@@ -121,7 +121,7 @@
                             <td style="text-align:center;padding:12px 10px;">{{ number_format($r->distinct_users) }}</td>
                             <td style="text-align:center;padding:12px 10px;">
                                 @if($r->times_empty > 0)
-                                    <span style="color:#c0392b;font-weight:700;">{{ $r->times_empty }}</span>
+                                    <span style="color:var(--tr-danger);font-weight:700;">{{ $r->times_empty }}</span>
                                 @else
                                     <span class="tp-muted">—</span>
                                 @endif
@@ -151,7 +151,7 @@
                             <td style="padding:12px 10px;">{{ $r->user?->name ?? 'ผู้เยี่ยมชม' }}</td>
                             <td style="text-align:center;padding:12px 10px;">
                                 @if((int) $r->results_found === 0)
-                                    <span style="color:#c0392b;font-weight:700;">ไม่เจอ</span>
+                                    <span style="color:var(--tr-danger);font-weight:700;">ไม่เจอ</span>
                                 @else
                                     {{ $r->results_found }}
                                 @endif
@@ -183,7 +183,7 @@
                 </tbody>
             </table>
         </div>
-        <div style="padding:12px 16px;">{{ $rows->links() }}</div>
+        <div style="padding:12px 16px;">{{ $rows->links('components.royal.pagination') }}</div>
         @endif
     </div>
 

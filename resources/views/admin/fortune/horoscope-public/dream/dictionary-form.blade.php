@@ -1,6 +1,8 @@
 {{-- ฟอร์มเพิ่ม/แก้ไขสัญลักษณ์ฝัน — ธีม V4 "นวลทองคำ" --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle)
 
 @section('content')
@@ -30,10 +32,10 @@
 
     {{-- กล่องแสดงข้อผิดพลาด --}}
     @if($errors->any())
-        <div class="tp-card" style="border-left:4px solid #d9534f;">
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger);">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
-                <i class="fas fa-circle-exclamation" style="color:#d9534f;"></i>
-                <span style="font-weight:700; color:#d9534f;">พบข้อผิดพลาด</span>
+                <i class="fas fa-circle-exclamation" style="color:var(--tr-danger);"></i>
+                <span style="font-weight:700; color:var(--tr-danger);">พบข้อผิดพลาด</span>
             </div>
             <ul style="margin:0; padding-left:20px; font-size:.85rem; color:var(--ink2);">
                 @foreach($errors->all() as $error)
@@ -65,7 +67,7 @@
                 {{-- หมวดหมู่ --}}
                 <div>
                     <label class="tp-muted" style="display:block; font-size:.8rem; font-weight:600; margin-bottom:8px;">
-                        หมวดหมู่ <span style="color:#d9534f;">*</span>
+                        หมวดหมู่ <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input" style="padding:0;">
                         <select name="category_id" required
@@ -84,7 +86,7 @@
                 {{-- คำสำคัญ (keyword) --}}
                 <div>
                     <label class="tp-muted" style="display:block; font-size:.8rem; font-weight:600; margin-bottom:8px;">
-                        คำสำคัญ (keyword) <span style="color:#d9534f;">*</span>
+                        คำสำคัญ (keyword) <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input">
                         <input type="text" name="keyword_th"
@@ -101,7 +103,7 @@
             {{-- ความหมาย --}}
             <div style="margin-top:16px;">
                 <label class="tp-muted" style="display:block; font-size:.8rem; font-weight:600; margin-bottom:8px;">
-                    ความหมาย <span style="color:#d9534f;">*</span>
+                    ความหมาย <span style="color:var(--tr-danger);">*</span>
                 </label>
                 <div class="tp-well tp-input">
                     <textarea name="meaning_th" rows="4" required
@@ -138,7 +140,7 @@
                 {{-- ระดับความเข้มข้น --}}
                 <div>
                     <label class="tp-muted" style="display:block; font-size:.8rem; font-weight:600; margin-bottom:8px;">
-                        ระดับความเข้มข้น <span style="color:#d9534f;">*</span>
+                        ระดับความเข้มข้น <span style="color:var(--tr-danger);">*</span>
                     </label>
                     <div class="tp-well tp-input" style="padding:0;">
                         <select name="intensity" required
@@ -166,10 +168,10 @@
                             class="tp-well"
                             style="width:100%; display:flex; align-items:center; gap:10px; padding:11px 14px; cursor:pointer; border:0; text-align:left;"
                             :style="omen
-                                ? 'box-shadow:var(--inset-sm); border-left:4px solid #5aa07e;'
-                                : 'box-shadow:var(--inset-sm); border-left:4px solid #e0a52e;'">
+                                ? 'box-shadow:var(--inset-sm); border-left:4px solid var(--tr-success);'
+                                : 'box-shadow:var(--inset-sm); border-left:4px solid var(--tr-warning);'">
                         <i class="fas" :class="omen ? 'fa-circle-check' : 'fa-triangle-exclamation'"
-                           :style="omen ? 'color:#5aa07e;' : 'color:#e0a52e;'"></i>
+                           :style="omen ? 'color:var(--tr-success);' : 'color:var(--tr-warning);'"></i>
                         <div>
                             <span style="font-weight:700; color:var(--ink); font-size:.9rem;"
                                   x-text="omen ? 'ลางดี' : 'ลางระวัง'"></span>
@@ -197,10 +199,10 @@
                     class="tp-well"
                     style="width:100%; display:flex; align-items:center; gap:12px; padding:14px 16px; cursor:pointer; border:0; text-align:left;"
                     :style="active
-                        ? 'box-shadow:var(--inset-sm); border-left:4px solid #5aa07e;'
-                        : 'box-shadow:var(--inset-sm); border-left:4px solid #9a8f7c;'">
+                        ? 'box-shadow:var(--inset-sm); border-left:4px solid var(--tr-success);'
+                        : 'box-shadow:var(--inset-sm); border-left:4px solid var(--tr-muted);'">
                 <i class="fas fa-power-off" style="font-size:1.1rem;"
-                   :style="active ? 'color:#5aa07e;' : 'color:#9a8f7c;'"></i>
+                   :style="active ? 'color:var(--tr-success);' : 'color:var(--tr-muted);'"></i>
                 <div>
                     <span style="font-weight:700; color:var(--ink);"
                           x-text="active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'"></span>

@@ -85,7 +85,7 @@
             </table>
         </div>
         @if($enrollments->hasPages())
-            <div>{{ $enrollments->links() }}</div>
+            <div>{{ $enrollments->links('components.royal.pagination') }}</div>
         @endif
     </div>
 </div>

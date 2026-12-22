@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle)
 
 @section('content')
@@ -23,8 +25,8 @@
 
     {{-- แจ้งเตือนข้อผิดพลาดจากการตรวจสอบ --}}
     @if($errors->any())
-        <div class="tp-card" style="border-left:4px solid #d9534f;">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;color:#d9534f;font-weight:700;">
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger);">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;color:var(--tr-danger);font-weight:700;">
                 <i class="fas fa-circle-exclamation"></i> พบข้อผิดพลาด กรุณาตรวจสอบ
             </div>
             <ul style="margin:0;padding-left:20px;color:var(--ink2);font-size:14px;line-height:1.8;">

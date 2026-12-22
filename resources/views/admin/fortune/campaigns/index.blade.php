@@ -1,6 +1,8 @@
 {{-- แคมเปญคอนเทนต์อัตโนมัติ — ธีม V4 "นวลทองคำ" --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle)
 
 @section('content')
@@ -24,7 +26,7 @@
                 <form action="{{ route('admin.fortune.content-campaigns.disable-all') }}" method="POST"
                       onsubmit="return confirm('หยุดโพสอัตโนมัติทุกแคมเปญทันที?')">
                     @csrf
-                    <button type="submit" class="tp-btn" style="color:#d9534f;" title="Emergency: ปิดทุกแคมเปญทันที">
+                    <button type="submit" class="tp-btn" style="color:var(--tr-danger);" title="Emergency: ปิดทุกแคมเปญทันที">
                         <i class="fas fa-hand"></i> หยุดทั้งหมด
                     </button>
                 </form>
@@ -46,8 +48,8 @@
         </div>
         <div class="tp-card tp-raise" style="padding:18px;">
             <div class="tp-muted" style="font-size:12px;">โพสสำเร็จวันนี้</div>
-            <div class="tp-num" style="font-size:28px;margin-top:6px;color:#5aa07e;">{{ $stats['posted_today'] }}</div>
-            <div class="tp-spark" style="margin-top:8px;color:#5aa07e;font-size:12px;">
+            <div class="tp-num" style="font-size:28px;margin-top:6px;color:var(--tr-success);">{{ $stats['posted_today'] }}</div>
+            <div class="tp-spark" style="margin-top:8px;color:var(--tr-success);font-size:12px;">
                 <i class="fas fa-circle-check"></i> ส่งขึ้น FB เรียบร้อย
             </div>
         </div>
@@ -70,18 +72,18 @@
 
     {{-- ──────────── Flash / Errors ──────────── --}}
     @if(session('success'))
-        <div class="tp-card" style="padding:14px 18px;border-left:4px solid #5aa07e;color:#5aa07e;">
+        <div class="tp-card" style="padding:14px 18px;border-left:4px solid var(--tr-success);color:var(--tr-success);">
             <i class="fas fa-circle-check"></i> {{ session('success') }}
         </div>
     @endif
     @if(session('error'))
-        <div class="tp-card" style="padding:14px 18px;border-left:4px solid #d9534f;color:#d9534f;">
+        <div class="tp-card" style="padding:14px 18px;border-left:4px solid var(--tr-danger);color:var(--tr-danger);">
             <i class="fas fa-circle-exclamation"></i> {{ session('error') }}
         </div>
     @endif
     @if($errors->any())
-        <div class="tp-card" style="padding:16px 18px;border-left:4px solid #d9534f;">
-            <div style="display:flex;align-items:center;gap:8px;color:#d9534f;font-weight:600;margin-bottom:8px;">
+        <div class="tp-card" style="padding:16px 18px;border-left:4px solid var(--tr-danger);">
+            <div style="display:flex;align-items:center;gap:8px;color:var(--tr-danger);font-weight:600;margin-bottom:8px;">
                 <i class="fas fa-circle-exclamation"></i> พบข้อผิดพลาด
             </div>
             <ul style="margin:0;padding-left:20px;color:var(--ink2);font-size:13px;">
@@ -176,7 +178,7 @@
                           onsubmit="return confirm('ลบแคมเปญนี้ถาวร? (log โพสในระบบจะถูกลบด้วย แต่โพสบน FB ยังอยู่)')">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="tp-btn" style="color:#d9534f;">
+                        <button type="submit" class="tp-btn" style="color:var(--tr-danger);">
                             <i class="fas fa-trash"></i>
                         </button>
                     </form>
@@ -238,7 +240,7 @@
                                 @if($p->status === 'posted')
                                     <span class="tp-pill tp-pill-gold" style="font-size:11px;">โพสแล้ว</span>
                                 @elseif($p->status === 'failed')
-                                    <span class="tp-pill" style="font-size:11px;color:#d9534f;">ล้มเหลว</span>
+                                    <span class="tp-pill" style="font-size:11px;color:var(--tr-danger);">ล้มเหลว</span>
                                 @else
                                     <span class="tp-pill tp-pill-soft" style="font-size:11px;">{{ $p->status }}</span>
                                 @endif
@@ -289,7 +291,7 @@
                         </div>
                     </template>
                     <template x-if="modalPost.error_message">
-                        <div style="color:#d9534f;">
+                        <div style="color:var(--tr-danger);">
                             <div style="margin-bottom:4px;font-weight:600;">❌ Error:</div>
                             <div style="white-space:pre-wrap;" x-text="modalPost.error_message"></div>
                         </div>

@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'เทคโอเวอร์ — ระบบดูดวง')
 
 @section('content')
@@ -44,8 +46,8 @@
     {{-- ===== ข้อผิดพลาดจากการตรวจสอบฟอร์ม (เช่น แบน user) ===== --}}
     {{-- layout admin-v4 auto-toast เฉพาะ session flash — ไม่ render $errors bag จึงต้องแสดงเอง --}}
     @if($errors->any())
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
-            <div style="display:flex; align-items:center; gap:9px; font-weight:700; color:#d9534f; margin-bottom:8px;">
+        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
+            <div style="display:flex; align-items:center; gap:9px; font-weight:700; color:var(--tr-danger); margin-bottom:8px;">
                 <i class="fas fa-circle-exclamation"></i> กรอกข้อมูลไม่ถูกต้อง
             </div>
             <ul style="margin:0; padding-left:20px; font-size:13px; color:var(--ink); list-style:disc;">
@@ -58,7 +60,7 @@
 
     {{-- ===== ระบบปิดอยู่ (แจ้งเตือน) ===== --}}
     @if(! $settings->isTakeoverEnabled())
-    <div class="tp-card" style="border-left:4px solid #e0a52e; display:flex; align-items:flex-start; gap:14px;">
+    <div class="tp-card" style="border-left:4px solid var(--tr-warning); display:flex; align-items:flex-start; gap:14px;">
         <div class="tp-tile" style="background:linear-gradient(135deg, #e0a52e, #d6824a); flex:0 0 auto;">
             <i class="fas fa-triangle-exclamation"></i>
         </div>
@@ -190,15 +192,15 @@
                             {{-- Platform --}}
                             <td style="padding:14px 12px;">
                                 @if($reading->platform === 'line')
-                                    <span class="tp-pill" style="color:#5aa07e; background:rgba(90,160,126,.12);">
+                                    <span class="tp-pill" style="color:var(--tr-success); background:rgba(90,160,126,.12);">
                                         💚 LINE
                                     </span>
                                 @elseif($reading->platform === 'telegram')
-                                    <span class="tp-pill" style="color:#4a9fd0; background:rgba(74,159,208,.12);">
+                                    <span class="tp-pill" style="color:var(--tr-info); background:rgba(74,159,208,.12);">
                                         ✈️ Telegram
                                     </span>
                                 @else
-                                    <span class="tp-pill" style="color:#5689b8; background:rgba(86,137,184,.12);">
+                                    <span class="tp-pill" style="color:var(--tr-info); background:rgba(86,137,184,.12);">
                                         🔵 Facebook
                                     </span>
                                 @endif
@@ -254,7 +256,7 @@
                                     <button type="button"
                                             @click="openBan({{ $reading->id }}, @js($reading->facebook_user_name), @js($reading->platform ?? 'facebook'), @js($reading->platform_user_id ?: $reading->facebook_user_id))"
                                             class="tp-icon-btn"
-                                            style="color:#d9534f;"
+                                            style="color:var(--tr-danger);"
                                             title="แบน user คนนี้">
                                         <i class="fas fa-ban"></i>
                                     </button>
@@ -277,7 +279,7 @@
     {{-- ===== Pagination ===== --}}
     @if($readings->hasPages())
     <div>
-        {{ $readings->links() }}
+        {{ $readings->links('components.royal.pagination') }}
     </div>
     @endif
 
@@ -331,12 +333,12 @@
                             ]" :key="opt.value">
                                 <label style="display:flex; align-items:center; gap:10px; padding:11px 14px; border-radius:12px; border:2px solid; cursor:pointer; transition:all .15s;"
                                        :style="banForm.duration === opt.value
-                                            ? 'border-color:#d9534f; background:rgba(217,83,79,.10);'
+                                            ? 'border-color:var(--tr-danger); background:rgba(217,83,79,.10);'
                                             : 'border-color:var(--inset-sm-border, rgba(154,143,124,.25)); background:transparent;'">
                                     <input type="radio" name="duration" :value="opt.value" x-model="banForm.duration"
-                                           style="accent-color:#d9534f; width:16px; height:16px;">
+                                           style="accent-color:var(--tr-danger); width:16px; height:16px;">
                                     <span style="font-size:14px;"
-                                          :style="opt.danger ? 'font-weight:600; color:#d9534f;' : 'color:var(--ink);'"
+                                          :style="opt.danger ? 'font-weight:600; color:var(--tr-danger);' : 'color:var(--ink);'"
                                           x-text="opt.label"></span>
                                 </label>
                             </template>
@@ -350,7 +352,7 @@
                         ยกเลิก
                     </button>
                     <button type="submit" class="tp-btn"
-                            style="background:#d9534f; color:#fff; box-shadow:var(--raise);">
+                            style="background:var(--tr-danger-fill); color:#fff; box-shadow:var(--raise);">
                         <i class="fas fa-ban"></i> ยืนยันแบน
                     </button>
                 </div>

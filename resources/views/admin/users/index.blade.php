@@ -135,7 +135,7 @@
             </div>
 
             @if($users->hasPages())
-                <div class="tp-num" style="display:flex; justify-content:center;">{{ $users->withQueryString()->links() }}</div>
+                <div class="tp-num" style="display:flex; justify-content:center;">{{ $users->withQueryString()->links('components.royal.pagination') }}</div>
             @endif
         </div>
 
@@ -169,7 +169,7 @@
                 <form :action="sel.deleteUrl" method="POST" onsubmit="return confirm('ลบบัญชีนี้? ข้อมูลส่วนบุคคลจะถูกปกปิดถาวร (ประวัติออเดอร์/การเงินยังเก็บไว้) — หากแค่ต้องการหยุดการใช้งาน ให้ใช้ปุ่มระงับ');" x-show="!sel.isSuperAdmin" style="display:inline;">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="tp-btn tp-btn-sm" style="color:#d9534f;"><i class="fas fa-trash"></i> ลบ</button>
+                    <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tr-danger);"><i class="fas fa-trash"></i> ลบ</button>
                 </form>
             </div>
 

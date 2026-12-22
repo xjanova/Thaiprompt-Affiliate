@@ -199,7 +199,7 @@
     </div>
 
     @if ($riders->hasPages())
-        <div>{{ $riders->links() }}</div>
+        <div>{{ $riders->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

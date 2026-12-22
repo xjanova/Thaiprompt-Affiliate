@@ -3,56 +3,56 @@
 @section('title', 'จัดการบริการ')
 
 @section('content')
-<div class="max-w-7xl mx-auto">
-    <div class="mb-6 p-6 rounded-2xl backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 shadow-xl">
+<div class="">
+    <div class="mb-6 p-6 rounded-xl bg-tr-surface">
         <div class="flex items-center justify-between">
-            <h1 class="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+            <h1 class="text-2xl font-bold text-tr-ink">
                 <i class="fas fa-concierge-bell mr-3"></i>จัดการบริการ
             </h1>
-            <a href="{{ route('admin.services.create') }}" class="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-semibold shadow-lg">
+            <a href="{{ route('admin.services.create') }}" class="px-6 py-3 rounded-xl font-semibold bg-tr-primary text-tr-on-primary">
                 <i class="fas fa-plus mr-2"></i>เพิ่มบริการใหม่
             </a>
         </div>
     </div>
 
-    <div class="backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 rounded-2xl shadow-xl overflow-hidden">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead class="bg-gray-50 dark:bg-gray-700">
+    <div class="rounded-xl overflow-hidden bg-tr-surface">
+        <table class="min-w-full divide-y divide-tr-line">
+            <thead class="bg-tr-sunken">
                 <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">บริการ</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">หมวดหมู่</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">ราคา</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">สถานะ</th>
-                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">จัดการ</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">บริการ</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">หมวดหมู่</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">ราคา</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">สถานะ</th>
+                    <th class="px-6 py-3 text-right text-xs font-medium text-tr-muted uppercase">จัดการ</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody class="divide-y divide-tr-line">
                 @forelse($services as $service)
-                <tr class="hover:bg-gray-50 dark:hover:bg-gray-700">
+                <tr class="hover:bg-tr-sunken">
                     <td class="px-6 py-4">
                         <div class="flex items-center gap-3">
                             <span class="text-2xl">{{ $service->category->icon ?? '🔧' }}</span>
                             <div>
-                                <div class="font-semibold text-gray-900 dark:text-white">{{ $service->name }}</div>
-                                <div class="text-xs text-gray-500">{{ Str::limit($service->description, 50) }}</div>
+                                <div class="font-semibold text-tr-ink">{{ $service->name }}</div>
+                                <div class="text-xs text-tr-muted">{{ Str::limit($service->description, 50) }}</div>
                             </div>
                         </div>
                     </td>
                     <td class="px-6 py-4 text-sm">{{ $service->category->name }}</td>
                     <td class="px-6 py-4 text-sm font-bold">฿{{ number_format($service->base_price, 2) }}</td>
                     <td class="px-6 py-4">
-                        <span class="px-2 py-1 text-xs rounded-full {{ $service->is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700' }}">
+                        <span class="px-2 py-1 text-xs rounded-full {{ $service->is_active ? 'text-tr-success bg-tr-success-soft' : 'text-tr-danger bg-tr-danger-soft' }}">
                             {{ $service->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน' }}
                         </span>
                     </td>
                     <td class="px-6 py-4 text-right">
-                        <a href="{{ route('admin.services.edit', $service) }}" class="text-blue-600 hover:text-blue-800 mr-3">
+                        <a href="{{ route('admin.services.edit', $service) }}" class="text-tr-info hover:text-tr-info mr-3">
                             <i class="fas fa-edit"></i>
                         </a>
                         <form action="{{ route('admin.services.destroy', $service) }}" method="POST" class="inline">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" onclick="return confirm('ยืนยันการลบ?')" class="text-red-600 hover:text-red-800">
+                            <button type="submit" onclick="return confirm('ยืนยันการลบ?')" class="text-tr-danger hover:text-tr-danger">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </form>
@@ -60,7 +60,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="5" class="px-6 py-12 text-center text-gray-500">ไม่มีบริการ</td>
+                    <td colspan="5" class="px-6 py-12 text-center text-tr-muted">ไม่มีบริการ</td>
                 </tr>
                 @endforelse
             </tbody>
@@ -68,7 +68,7 @@
     </div>
 
     @if($services->hasPages())
-        <div class="mt-6">{{ $services->links() }}</div>
+        <div class="mt-6">{{ $services->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

@@ -134,21 +134,21 @@
             <div class="tp-divider"></div>
             <div style="display:flex;flex-direction:column;gap:12px;">
                 <div style="display:flex;align-items:center;gap:12px;">
-                    <span class="tp-pill" style="background:rgba(86,137,184,.18);color:#5689b8;font-weight:700;">L1</span>
+                    <span class="tp-pill" style="background:rgba(86,137,184,.18);color:var(--tr-info);font-weight:700;">L1</span>
                     <span class="tp-muted" style="font-size:13px;">ชั้นที่ 1 (สายตรง) — คอมมิชชั่นจากผู้แนะนำโดยตรง</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:12px;">
-                    <span class="tp-pill" style="background:rgba(183,154,232,.18);color:#b79ae8;font-weight:700;">L2</span>
+                    <span class="tp-pill" style="background:rgba(183,154,232,.18);color:var(--tr-violet);font-weight:700;">L2</span>
                     <span class="tp-muted" style="font-size:13px;">ชั้นที่ 2 (ชั้นหลาน) — คอมมิชชั่นจากผู้แนะนำของผู้แนะนำ</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:12px;">
-                    <span class="tp-pill" style="background:rgba(90,160,126,.18);color:#5aa07e;font-weight:700;">
+                    <span class="tp-pill" style="background:rgba(90,160,126,.18);color:var(--tr-success);font-weight:700;">
                         <i class="fas fa-circle-check" style="margin-right:4px;"></i> active
                     </span>
                     <span class="tp-muted" style="font-size:13px;">สมาชิกที่ยังใช้งานอยู่</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:12px;">
-                    <span class="tp-pill" style="background:rgba(217,83,79,.18);color:#d9534f;font-weight:700;">
+                    <span class="tp-pill" style="background:rgba(217,83,79,.18);color:var(--tr-danger);font-weight:700;">
                         <i class="fas fa-circle-xmark" style="margin-right:4px;"></i> inactive
                     </span>
                     <span class="tp-muted" style="font-size:13px;">สมาชิกที่ไม่ใช้งาน</span>

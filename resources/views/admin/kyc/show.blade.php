@@ -20,28 +20,28 @@
         </div>
         <div>
             @if($kycVerification->status === 'pending')
-                <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#a87d1e;">⏳ รอตรวจสอบ</span>
+                <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning);">⏳ รอตรวจสอบ</span>
             @elseif($kycVerification->status === 'approved')
-                <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c;">✅ อนุมัติแล้ว</span>
+                <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">✅ อนุมัติแล้ว</span>
             @elseif($kycVerification->status === 'rejected')
-                <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f;">❌ ปฏิเสธ</span>
+                <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger);">❌ ปฏิเสธ</span>
             @endif
         </div>
     </div>
 
     {{-- ===== Flash messages ===== --}}
     @if(session('success'))
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #5aa07e;">
+        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-success);">
             <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--ink);">
-                <i class="fas fa-circle-check" style="color:#5aa07e;"></i>{{ session('success') }}
+                <i class="fas fa-circle-check" style="color:var(--tr-success);"></i>{{ session('success') }}
             </div>
         </div>
     @endif
 
     @if(session('error'))
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
+        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
             <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--ink);">
-                <i class="fas fa-circle-exclamation" style="color:#d9534f;"></i>{{ session('error') }}
+                <i class="fas fa-circle-exclamation" style="color:var(--tr-danger);"></i>{{ session('error') }}
             </div>
         </div>
     @endif
@@ -89,11 +89,11 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:13.5px;">
                     <span style="color:var(--ink2);">สถานะ</span>
                     @if($kycVerification->status === 'pending')
-                        <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#a87d1e;">⏳ รอตรวจสอบ</span>
+                        <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning);">⏳ รอตรวจสอบ</span>
                     @elseif($kycVerification->status === 'approved')
-                        <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c;">✅ อนุมัติแล้ว</span>
+                        <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">✅ อนุมัติแล้ว</span>
                     @elseif($kycVerification->status === 'rejected')
-                        <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f;">❌ ปฏิเสธ</span>
+                        <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger);">❌ ปฏิเสธ</span>
                     @endif
                 </div>
 
@@ -122,7 +122,7 @@
                     <div class="tp-divider" style="margin:6px 0;"></div>
                     <div>
                         <div style="font-size:12.5px; color:var(--ink2); margin-bottom:8px;">เหตุผลในการปฏิเสธ</div>
-                        <div class="tp-well" style="padding:12px; border-left:3px solid #d9534f;">
+                        <div class="tp-well" style="padding:12px; border-left:3px solid var(--tr-danger);">
                             <p style="margin:0; font-size:13.5px; color:var(--ink);">{{ $kycVerification->rejection_reason }}</p>
                         </div>
                     </div>
@@ -137,15 +137,15 @@
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px;">
                 <div class="tp-section-h" style="margin:0;"><i class="fas fa-clipboard-check"></i> ผลตรวจอัตโนมัติ</div>
                 @if($autoChecks['all_green'])
-                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c; font-weight:700;">
+                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success); font-weight:700;">
                         ✅ ผ่านทุกข้อ — กดอนุมัติได้เลย
                     </span>
                 @elseif($autoChecks['fail'] > 0)
-                    <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f; font-weight:700;">
+                    <span class="tp-pill" style="background:rgba(217,83,79,.16); color:var(--tr-danger); font-weight:700;">
                         ⛔ ไม่ผ่าน {{ $autoChecks['fail'] }} ข้อ — ตรวจละเอียดก่อน
                     </span>
                 @else
-                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#a87d1e; font-weight:700;">
+                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning); font-weight:700;">
                         ⚠️ มีข้อที่ต้องตรวจเอง
                     </span>
                 @endif
@@ -207,11 +207,11 @@
             @if(!empty($ocr['document_type']))
                 <div style="margin-bottom:16px;">
                     @if($isLicense)
-                        <span class="tp-pill" style="background:rgba(183,154,232,.18); color:#7a5db8;">
+                        <span class="tp-pill" style="background:rgba(183,154,232,.18); color:var(--tr-violet);">
                             <i class="fas fa-id-card-alt"></i> ใบขับขี่
                         </span>
                     @else
-                        <span class="tp-pill" style="background:rgba(86,137,184,.18); color:#3f6a96;">
+                        <span class="tp-pill" style="background:rgba(86,137,184,.18); color:var(--tr-info);">
                             <i class="fas fa-id-card"></i> บัตรประชาชน
                         </span>
                     @endif
@@ -229,9 +229,9 @@
                 @endforeach
             </div>
 
-            <div class="tp-well" style="margin-top:16px; padding:12px 14px; border-left:3px solid #e0a52e;">
+            <div class="tp-well" style="margin-top:16px; padding:12px 14px; border-left:3px solid var(--tr-warning);">
                 <p style="margin:0; font-size:12px; color:var(--ink2);">
-                    <i class="fas fa-circle-info" style="margin-right:5px; color:#e0a52e;"></i>
+                    <i class="fas fa-circle-info" style="margin-right:5px; color:var(--tr-warning);"></i>
                     <strong style="color:var(--ink);">หมายเหตุ:</strong> ข้อมูลนี้ถูกตรวจจับโดยระบบ OCR อัตโนมัติ กรุณาตรวจสอบความถูกต้องก่อนอนุมัติ
                 </p>
             </div>
@@ -351,14 +351,14 @@
                       onsubmit="return confirm('คุณแน่ใจหรือไม่ว่าต้องการอนุมัติการยืนยันตัวตนนี้?')">
                     @csrf
                     <button type="submit" class="tp-btn"
-                            style="width:100%; justify-content:center; padding:12px; background:#5aa07e; color:#fff; border-color:#5aa07e; font-weight:700;">
+                            style="width:100%; justify-content:center; padding:12px; background:var(--tr-success-fill); color:#fff; border-color:var(--tr-success); font-weight:700;">
                         <i class="fas fa-circle-check"></i> อนุมัติการยืนยันตัวตน
                     </button>
                 </form>
 
                 {{-- ปุ่มปฏิเสธ (เปิดโมดัล) --}}
                 <button type="button" onclick="openRejectModal()" class="tp-btn"
-                        style="width:100%; justify-content:center; padding:12px; background:#d9534f; color:#fff; border-color:#d9534f; font-weight:700;">
+                        style="width:100%; justify-content:center; padding:12px; background:var(--tr-danger-fill); color:#fff; border-color:var(--tr-danger); font-weight:700;">
                     <i class="fas fa-circle-xmark"></i> ปฏิเสธการยืนยันตัวตน
                 </button>
             </div>
@@ -367,8 +367,8 @@
 
     {{-- ===== ลบข้อมูล (เฉพาะแอดมินที่มีสิทธิ์ manage_kyc) ===== --}}
     @if(auth()->user()->isSuperAdmin() || auth()->user()->hasPermission('manage_kyc'))
-        <div class="tp-card" style="padding:20px; border-left:4px solid #d9534f;">
-            <div class="tp-section-h" style="margin-bottom:12px; color:#d9534f;"><i class="fas fa-trash"></i> ลบข้อมูล</div>
+        <div class="tp-card" style="padding:20px; border-left:4px solid var(--tr-danger);">
+            <div class="tp-section-h" style="margin-bottom:12px; color:var(--tr-danger);"><i class="fas fa-trash"></i> ลบข้อมูล</div>
             <p style="font-size:13px; color:var(--ink2); margin:0 0 14px;">
                 การลบข้อมูลการยืนยันตัวตนนี้จะไม่สามารถกู้คืนได้ (ไฟล์รูปจะถูกลบออกจากเซิร์ฟเวอร์ด้วย)
             </p>
@@ -377,7 +377,7 @@
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="tp-btn tp-btn-sm"
-                        style="background:#d9534f; color:#fff; border-color:#d9534f; font-weight:700;">
+                        style="background:var(--tr-danger-fill); color:#fff; border-color:var(--tr-danger); font-weight:700;">
                     <i class="fas fa-trash"></i> ลบข้อมูลการยืนยันตัวตน
                 </button>
             </form>
@@ -402,7 +402,7 @@
             @csrf
             <div style="margin-bottom:16px;">
                 <label for="rejection_reason" style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                    เหตุผลในการปฏิเสธ <span style="color:#d9534f;">*</span>
+                    เหตุผลในการปฏิเสธ <span style="color:var(--tr-danger);">*</span>
                 </label>
                 <div class="tp-well tp-input" style="padding:0;">
                     <textarea name="rejection_reason" id="rejection_reason" rows="4" required
@@ -410,7 +410,7 @@
                               style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; resize:vertical; font-family:inherit;"></textarea>
                 </div>
                 @error('rejection_reason')
-                    <p style="font-size:12px; color:#d9534f; margin:6px 0 0;">{{ $message }}</p>
+                    <p style="font-size:12px; color:var(--tr-danger); margin:6px 0 0;">{{ $message }}</p>
                 @enderror
             </div>
 
@@ -419,7 +419,7 @@
                     ยกเลิก
                 </button>
                 <button type="submit" class="tp-btn"
-                        style="flex:1; justify-content:center; background:#d9534f; color:#fff; border-color:#d9534f; font-weight:700;">
+                        style="flex:1; justify-content:center; background:var(--tr-danger-fill); color:#fff; border-color:var(--tr-danger); font-weight:700;">
                     ปฏิเสธ
                 </button>
             </div>

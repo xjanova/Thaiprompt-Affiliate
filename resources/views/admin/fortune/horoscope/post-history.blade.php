@@ -35,8 +35,8 @@
             <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:6px 0 0;">📤 ประวัติการโพส</h1>
             <p class="tp-muted" style="margin:6px 0 0; font-size:13px;">
                 แคมเปญ: <span style="color:var(--deep1); font-weight:600;">{{ $campaign->name }}</span>
-                @if($campaign->post_to_facebook) · <span style="color:#5689b8;">📘 Facebook</span> @endif
-                @if($campaign->post_to_line) · <span style="color:#5aa07e;">💚 LINE</span> @endif
+                @if($campaign->post_to_facebook) · <span style="color:var(--tr-info);">📘 Facebook</span> @endif
+                @if($campaign->post_to_line) · <span style="color:var(--tr-success);">💚 LINE</span> @endif
             </p>
         </div>
         <div style="display:flex; align-items:center; gap:9px;">
@@ -93,9 +93,9 @@
                             {{-- แพลตฟอร์ม --}}
                             <td style="padding:14px 16px; text-align:center;">
                                 @if($post->platform === 'facebook')
-                                    <span class="tp-pill" style="background:rgba(86,137,184,.16); color:#5689b8;">📘 Facebook</span>
+                                    <span class="tp-pill" style="background:rgba(86,137,184,.16); color:var(--tr-info);">📘 Facebook</span>
                                 @elseif($post->platform === 'line')
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.16); color:#5aa07e;">💚 LINE</span>
+                                    <span class="tp-pill" style="background:rgba(90,160,126,.16); color:var(--tr-success);">💚 LINE</span>
                                 @else
                                     <span style="font-size:12px; color:var(--ink2);">{{ $post->platform }}</span>
                                 @endif
@@ -106,7 +106,7 @@
                                 <span class="tp-pill" style="background:color-mix(in srgb, {{ $ps['color'] }} 16%, transparent); color:{{ $ps['color'] }}; font-weight:700;"
                                       @if($post->error_message) title="{{ $post->error_message }}" @endif>{{ $ps['icon'] }} {{ $ps['label'] }}</span>
                                 @if($post->error_message)
-                                    <div style="margin-top:5px; font-size:11px; color:#d9534f; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $post->error_message }}">{{ Str::limit($post->error_message, 40) }}</div>
+                                    <div style="margin-top:5px; font-size:11px; color:var(--tr-danger); max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $post->error_message }}">{{ Str::limit($post->error_message, 40) }}</div>
                                 @endif
                             </td>
 
@@ -155,7 +155,7 @@
 
     {{-- แบ่งหน้า --}}
     @if($posts->hasPages())
-        <div class="tp-num" style="display:flex; justify-content:center;">{{ $posts->links() }}</div>
+        <div class="tp-num" style="display:flex; justify-content:center;">{{ $posts->links('components.royal.pagination') }}</div>
     @endif
 </div>
 @endsection

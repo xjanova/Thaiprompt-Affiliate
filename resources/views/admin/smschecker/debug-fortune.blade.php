@@ -3,12 +3,12 @@
 @section('title', 'Debug Fortune -> SmsChecker')
 
 @section('content')
-<div class="container-fluid py-4">
+<div class="container-fluid">
     <h2 class="mb-4">Fortune Reading -> SmsChecker Debug</h2>
 
     {{-- Status Counts --}}
     <div class="card mb-4">
-        <div class="card-header bg-primary text-white">
+        <div class="card-header bg-primary text-tr-ink">
             <h5 class="mb-0">Fortune Reading Status Counts</h5>
         </div>
         <div class="card-body">
@@ -36,7 +36,7 @@
     {{-- Validation Issues --}}
     @if(count($validationIssues) > 0)
     <div class="card mb-4 border-danger">
-        <div class="card-header bg-danger text-white">
+        <div class="card-header bg-danger text-tr-ink">
             <h5 class="mb-0">Validation Issues ({{ count($validationIssues) }})</h5>
         </div>
         <div class="card-body">
@@ -56,7 +56,7 @@
 
     {{-- Active Devices --}}
     <div class="card mb-4">
-        <div class="card-header bg-info text-white">
+        <div class="card-header bg-info text-tr-ink">
             <h5 class="mb-0">Active Devices</h5>
         </div>
         <div class="card-body">
@@ -88,7 +88,7 @@
 
     {{-- Transformed Orders --}}
     <div class="card mb-4">
-        <div class="card-header bg-dark text-white">
+        <div class="card-header bg-dark text-tr-ink">
             <h5 class="mb-0">Transformed Orders - {{ count($transformed) }} items</h5>
         </div>
         <div class="card-body">
@@ -123,7 +123,7 @@
 
     {{-- Raw Fortune Readings --}}
     <div class="card mb-4">
-        <div class="card-header bg-secondary text-white">
+        <div class="card-header bg-secondary text-tr-ink">
             <h5 class="mb-0">Raw Fortune Readings (DB data)</h5>
         </div>
         <div class="card-body table-responsive">

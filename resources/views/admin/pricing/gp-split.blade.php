@@ -16,6 +16,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', $pageTitle ?? 'แบ่งค่า GP')
 
 @php
@@ -240,7 +242,7 @@
                 </tbody>
             </table>
         </div>
-        <div style="margin-top:12px;">{{ $recent->links() }}</div>
+        <div style="margin-top:12px;">{{ $recent->links('components.royal.pagination') }}</div>
     </div>
 </div>
 @endsection

@@ -11,6 +11,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'ดำเนินการย้ายทีม #'.$request->id)
 
 @push('styles')

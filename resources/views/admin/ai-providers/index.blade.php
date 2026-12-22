@@ -379,12 +379,12 @@
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8">
         <div>
             <h1 class="section-title">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
-                    <i class="fas fa-brain text-white text-xl"></i>
+                <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
+                    <i class="fas fa-brain text-tr-gold-ink text-xl"></i>
                 </div>
                 AI Core Dashboard
             </h1>
-            <p class="text-gray-300 text-sm">จัดการ AI Providers, Models และทดสอบการทำงาน</p>
+            <p class="text-tr-muted text-sm">จัดการ AI Providers, Models และทดสอบการทำงาน</p>
         </div>
 
         <div class="flex gap-3">
@@ -405,33 +405,33 @@
         <div class="stat-card blue">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-gray-500 text-xs font-semibold mb-1">PROVIDERS</p>
+                    <p class="text-tr-muted text-xs font-semibold mb-1">PROVIDERS</p>
                     <p class="stat-number">{{ $providers->count() }}</p>
-                    <p class="text-xs text-gray-400 mt-1">ทั้งหมด</p>
+                    <p class="text-xs text-tr-muted mt-1">ทั้งหมด</p>
                 </div>
-                <i class="fas fa-server text-4xl text-blue-100"></i>
+                <i class="fas fa-server text-4xl text-tr-info"></i>
             </div>
         </div>
 
         <div class="stat-card green">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-gray-500 text-xs font-semibold mb-1">ACTIVE</p>
+                    <p class="text-tr-muted text-xs font-semibold mb-1">ACTIVE</p>
                     <p class="stat-number">{{ $providers->where('is_active', true)->count() }}</p>
-                    <p class="text-xs text-gray-400 mt-1">เปิดใช้งาน</p>
+                    <p class="text-xs text-tr-muted mt-1">เปิดใช้งาน</p>
                 </div>
-                <i class="fas fa-check-circle text-4xl text-green-100"></i>
+                <i class="fas fa-check-circle text-4xl text-tr-success"></i>
             </div>
         </div>
 
         <div class="stat-card purple">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-gray-500 text-xs font-semibold mb-1">MODELS</p>
+                    <p class="text-tr-muted text-xs font-semibold mb-1">MODELS</p>
                     <p class="stat-number">{{ $providers->sum(fn($p) => $p->models->count()) }}</p>
-                    <p class="text-xs text-gray-400 mt-1">โมเดลทั้งหมด</p>
+                    <p class="text-xs text-tr-muted mt-1">โมเดลทั้งหมด</p>
                 </div>
-                <i class="fas fa-robot text-4xl text-purple-100"></i>
+                <i class="fas fa-robot text-4xl text-tr-gold-ink"></i>
             </div>
         </div>
     </div>
@@ -459,12 +459,12 @@
                                      alt="{{ $provider->display_name }}"
                                      onerror="this.onerror=null; this.parentElement.innerHTML='<i class=\'fas fa-robot text-3xl text-gray-400\'></i>';">
                             @else
-                                <i class="fas {{ $provider->provider_type === 'cloud' ? 'fa-cloud' : 'fa-server' }} text-3xl text-gray-400"></i>
+                                <i class="fas {{ $provider->provider_type === 'cloud' ? 'fa-cloud' : 'fa-server' }} text-3xl text-tr-muted"></i>
                             @endif
                         </div>
                         <div>
                             <div class="flex items-center gap-3 mb-1">
-                                <h3 class="text-xl font-bold text-gray-800">{{ $provider->display_name }}</h3>
+                                <h3 class="text-xl font-bold text-tr-ink">{{ $provider->display_name }}</h3>
                                 <span class="badge-type {{ $provider->provider_type === 'cloud' ? 'badge-cloud' : ($provider->provider_type === 'self-hosted' ? 'badge-self-hosted' : 'badge-local') }}">
                                     {{ strtoupper($provider->provider_type) }}
                                 </span>
@@ -472,9 +472,9 @@
                                     <span class="text-xl">🦙</span>
                                 @endif
                             </div>
-                            <div class="flex items-center gap-4 text-sm text-gray-500">
+                            <div class="flex items-center gap-4 text-sm text-tr-muted">
                                 <span><i class="fas fa-robot mr-1"></i>{{ $provider->models->count() }} models</span>
-                                <span><i class="fas fa-check-circle text-green-500 mr-1"></i>{{ $provider->models->where('is_active', true)->count() }} active</span>
+                                <span><i class="fas fa-check-circle text-tr-success mr-1"></i>{{ $provider->models->where('is_active', true)->count() }} active</span>
                             </div>
                         </div>
                     </div>
@@ -513,39 +513,39 @@
 
                 <!-- Provider Info -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-                    <div class="bg-gray-50 rounded-xl p-3">
-                        <p class="text-xs text-gray-500 font-semibold mb-1">API ENDPOINT</p>
-                        <p class="text-sm font-medium text-gray-800 break-all">{{ $provider->api_endpoint ?? 'N/A' }}</p>
+                    <div class="rounded-xl p-3 bg-tr-sunken">
+                        <p class="text-xs text-tr-muted font-semibold mb-1">API ENDPOINT</p>
+                        <p class="text-sm font-medium text-tr-ink break-all">{{ $provider->api_endpoint ?? 'N/A' }}</p>
                     </div>
-                    <div class="bg-gray-50 rounded-xl p-3">
-                        <p class="text-xs text-gray-500 font-semibold mb-1">API KEY</p>
+                    <div class="rounded-xl p-3 bg-tr-sunken">
+                        <p class="text-xs text-tr-muted font-semibold mb-1">API KEY</p>
                         @if(isset($provider->config['api_key']) && !empty($provider->config['api_key']))
-                            <span class="inline-flex items-center gap-1 text-green-600 font-semibold text-sm">
+                            <span class="inline-flex items-center gap-1 text-tr-success font-semibold text-sm">
                                 <i class="fas fa-check-circle"></i>
                                 ตั้งค่าแล้ว
                             </span>
                         @elseif($provider->provider_type === 'self-hosted')
-                            <span class="inline-flex items-center gap-1 text-blue-600 font-semibold text-sm">
+                            <span class="inline-flex items-center gap-1 text-tr-info font-semibold text-sm">
                                 <i class="fas fa-info-circle"></i>
                                 ไม่ต้องใช้
                             </span>
                         @else
-                            <span class="inline-flex items-center gap-1 text-red-600 font-semibold text-sm">
+                            <span class="inline-flex items-center gap-1 text-tr-danger font-semibold text-sm">
                                 <i class="fas fa-times-circle"></i>
                                 ยังไม่ได้ตั้งค่า
                             </span>
                         @endif
                     </div>
-                    <div class="bg-gray-50 rounded-xl p-3">
-                        <p class="text-xs text-gray-500 font-semibold mb-1">PRICING</p>
+                    <div class="rounded-xl p-3 bg-tr-sunken">
+                        <p class="text-xs text-tr-muted font-semibold mb-1">PRICING</p>
                         @if($provider->provider_type === 'self-hosted')
-                            <span class="text-green-600 font-bold text-sm">ฟรี (Self-hosted)</span>
+                            <span class="text-tr-success font-bold text-sm">ฟรี (Self-hosted)</span>
                         @elseif(isset($provider->pricing['input']))
-                            <span class="text-sm text-gray-800">
+                            <span class="text-sm text-tr-ink">
                                 ${{ $provider->pricing['input'] ?? 0 }}/{{ $provider->pricing['output'] ?? 0 }} per 1M
                             </span>
                         @else
-                            <span class="text-gray-500 text-sm">-</span>
+                            <span class="text-tr-muted text-sm">-</span>
                         @endif
                     </div>
                 </div>
@@ -556,8 +556,8 @@
                      x-transition:enter-start="opacity-0 -translate-y-4"
                      x-transition:enter-end="opacity-100 translate-y-0"
                      class="border-t pt-4">
-                    <h4 class="text-lg font-bold text-gray-800 mb-3 flex items-center gap-2">
-                        <i class="fas fa-robot text-purple-500"></i>
+                    <h4 class="text-lg font-bold text-tr-ink mb-3 flex items-center gap-2">
+                        <i class="fas fa-robot text-tr-gold-ink"></i>
                         Models ({{ $provider->models->count() }})
                     </h4>
 
@@ -568,23 +568,23 @@
                             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                                 <div class="flex-1">
                                     <div class="flex items-center gap-2 mb-1">
-                                        <h5 class="font-bold text-gray-800">{{ $model->display_name }}</h5>
+                                        <h5 class="font-bold text-tr-ink">{{ $model->display_name }}</h5>
                                         @if($model->supports_vision ?? false)
-                                            <span class="model-badge bg-purple-100 text-purple-700">
+                                            <span class="model-badge text-tr-gold-ink bg-tr-raised">
                                                 <i class="fas fa-eye mr-1"></i>Vision
                                             </span>
                                         @endif
                                         @if($model->supports_functions ?? false)
-                                            <span class="model-badge bg-green-100 text-green-700">
+                                            <span class="model-badge text-tr-success bg-tr-success-soft">
                                                 <i class="fas fa-code mr-1"></i>Functions
                                             </span>
                                         @endif
                                     </div>
-                                    <p class="text-xs text-gray-500 font-mono mb-1">{{ $model->model_identifier }}</p>
+                                    <p class="text-xs text-tr-muted font-mono mb-1">{{ $model->model_identifier }}</p>
                                     @if($model->description)
-                                    <p class="text-sm text-gray-600">{{ Str::limit($model->description, 100) }}</p>
+                                    <p class="text-sm text-tr-muted">{{ Str::limit($model->description, 100) }}</p>
                                     @endif
-                                    <div class="flex gap-3 mt-2 text-xs text-gray-500">
+                                    <div class="flex gap-3 mt-2 text-xs text-tr-muted">
                                         @if($model->context_window)
                                         <span><i class="fas fa-database mr-1"></i>{{ number_format($model->context_window) }} context</span>
                                         @endif
@@ -603,7 +603,7 @@
                         @endforeach
                     </div>
                     @else
-                    <div class="text-center py-8 text-gray-400">
+                    <div class="text-center py-8 text-tr-muted">
                         <i class="fas fa-inbox text-4xl mb-2"></i>
                         <p>ไม่มี models</p>
                     </div>
@@ -616,13 +616,13 @@
 
     @else
     <!-- Empty State -->
-    <div class="glass-card p-12 text-center">
-        <div class="w-24 h-24 mx-auto mb-6 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
+    <div class="p-12 text-center tr-card">
+        <div class="w-24 h-24 mx-auto mb-6 rounded-full flex items-center justify-center bg-tr-navy">
             <i class="fas fa-robot text-4xl text-white"></i>
         </div>
-        <h2 class="text-2xl font-bold text-gray-800 mb-3">ยังไม่มี AI Providers</h2>
-        <p class="text-gray-600 mb-6">รันคำสั่งนี้เพื่อเพิ่ม providers:</p>
-        <code class="block p-4 bg-gray-900 text-green-400 rounded-xl font-mono text-sm">
+        <h2 class="text-2xl font-bold text-tr-ink mb-3">ยังไม่มี AI Providers</h2>
+        <p class="text-tr-muted mb-6">รันคำสั่งนี้เพื่อเพิ่ม providers:</p>
+        <code class="block p-4 text-tr-gold rounded-xl font-mono text-sm bg-tr-navy">
             php artisan db:seed --class=AiProvidersSeeder
         </code>
     </div>
@@ -637,30 +637,30 @@
          style="display: none;">
         <div class="modal-content p-8" @click.away="configModal.show = false">
             <div class="flex items-center justify-between mb-6">
-                <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">
-                    <i class="fas fa-cog text-purple-500"></i>
+                <h3 class="text-xl font-bold text-tr-ink flex items-center gap-2">
+                    <i class="fas fa-cog text-tr-gold-ink"></i>
                     ตั้งค่า Provider
                 </h3>
-                <button @click="configModal.show = false" class="text-gray-400 hover:text-gray-600">
+                <button @click="configModal.show = false" class="text-tr-muted hover:text-tr-ink">
                     <i class="fas fa-times text-xl"></i>
                 </button>
             </div>
 
             <form @submit.prevent="saveConfig" class="space-y-5">
                 <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-2">API Endpoint</label>
+                    <label class="block text-sm font-semibold text-tr-ink mb-2">API Endpoint</label>
                     <input type="url" x-model="configModal.data.api_endpoint" class="input-modern" placeholder="https://api.example.com">
                 </div>
 
                 <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-2">API Key</label>
+                    <label class="block text-sm font-semibold text-tr-ink mb-2">API Key</label>
                     <div class="relative">
                         <input :type="configModal.showKey ? 'text' : 'password'"
                                x-model="configModal.data.api_key"
                                class="input-modern pr-12"
                                placeholder="sk-...">
                         <button type="button" @click="configModal.showKey = !configModal.showKey"
-                                class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                                class="absolute right-4 top-1/2 -translate-y-1/2 text-tr-muted hover:text-tr-ink">
                             <i class="fas" :class="configModal.showKey ? 'fa-eye-slash' : 'fa-eye'"></i>
                         </button>
                     </div>
@@ -688,10 +688,10 @@
          style="display: none;">
         <div class="modal-content p-0 overflow-hidden" style="max-width: 600px;" @click.away="chatModal.show = false">
             <!-- Chat Header -->
-            <div class="bg-gradient-to-r from-blue-600 to-purple-600 p-4 text-white">
+            <div class="p-4 text-white bg-tr-navy">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center bg-white/15">
                             <i class="fas fa-robot"></i>
                         </div>
                         <div>
@@ -706,10 +706,10 @@
 
                 <!-- Model Select -->
                 <div class="mt-3">
-                    <select x-model="chatModal.selectedModel" class="w-full bg-white/20 text-white border border-white/30 rounded-lg px-3 py-2 text-sm">
-                        <option value="" class="text-gray-800">เลือก Model</option>
+                    <select x-model="chatModal.selectedModel" class="w-full text-tr-ink border border-tr-border rounded-lg px-3 py-2 text-sm bg-white/15">
+                        <option value="" class="text-white/80">เลือก Model</option>
                         <template x-for="model in chatModal.models" :key="model.id">
-                            <option :value="model.id" x-text="model.display_name" class="text-gray-800"></option>
+                            <option :value="model.id" x-text="model.display_name" class="text-white/80"></option>
                         </template>
                     </select>
                 </div>
@@ -734,9 +734,9 @@
                     <!-- Typing indicator -->
                     <div x-show="chatModal.loading" class="chat-message ai">
                         <div class="flex gap-1">
-                            <span class="w-2 h-2 bg-white/50 rounded-full animate-bounce"></span>
-                            <span class="w-2 h-2 bg-white/50 rounded-full animate-bounce" style="animation-delay: 0.1s"></span>
-                            <span class="w-2 h-2 bg-white/50 rounded-full animate-bounce" style="animation-delay: 0.2s"></span>
+                            <span class="w-2 h-2 rounded-full bg-tr-sunken"></span>
+                            <span class="w-2 h-2 rounded-full bg-tr-sunken" style="animation-delay: 0.1s"></span>
+                            <span class="w-2 h-2 rounded-full bg-tr-sunken" style="animation-delay: 0.2s"></span>
                         </div>
                     </div>
                 </div>
@@ -747,7 +747,7 @@
                         <input type="text"
                                x-model="chatModal.input"
                                placeholder="พิมพ์ข้อความทดสอบ..."
-                               class="flex-1 bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white placeholder-white/50 focus:outline-none focus:border-white/40"
+                               class="flex-1 border border-tr-border rounded-lg px-4 py-3 text-tr-ink placeholder-tr-muted focus:outline-none focus:border-tr-border bg-tr-sunken"
                                :disabled="chatModal.loading">
                         <button type="submit"
                                 class="btn-action primary"

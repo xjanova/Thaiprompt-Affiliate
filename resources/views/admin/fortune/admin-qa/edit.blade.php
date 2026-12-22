@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'แก้ไข Admin Q&A #' . $qa->id)
 
 @section('content')
@@ -29,7 +31,7 @@
     {{-- ===== แจ้ง error การ validate ===== --}}
     @if ($errors->any())
         <div class="tp-card tp-inset" style="padding:16px 18px;border-inline-start:3px solid #d9534f;">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;color:#d9534f;font-weight:700;font-size:14px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;color:var(--tr-danger);font-weight:700;font-size:14px;">
                 <i class="fas fa-triangle-exclamation"></i> พบข้อผิดพลาด
             </div>
             <ul style="margin:0;padding-inline-start:20px;color:var(--ink2);font-size:13.5px;line-height:1.7;">
@@ -67,7 +69,7 @@
             {{-- คำตอบแอดมิน --}}
             <div>
                 <div class="tp-section-h" style="margin-bottom:8px;">
-                    <i class="fas fa-reply" style="color:#5aa07e;"></i>
+                    <i class="fas fa-reply" style="color:var(--tr-success);"></i>
                     <span>คำตอบแอดมิน (A)</span>
                 </div>
                 <div class="tp-well tp-input" style="padding:0;">
@@ -79,7 +81,7 @@
             {{-- หมวด --}}
             <div>
                 <div class="tp-section-h" style="margin-bottom:8px;">
-                    <i class="fas fa-tag" style="color:#e0a52e;"></i>
+                    <i class="fas fa-tag" style="color:var(--tr-warning);"></i>
                     <span>หมวด (category)</span>
                 </div>
                 <p class="tp-muted" style="font-size:12px;margin:0 0 8px 0;">
@@ -103,7 +105,7 @@
                 {{-- เปิดใช้งาน --}}
                 <div>
                     <div class="tp-section-h" style="margin-bottom:8px;">
-                        <i class="fas fa-toggle-on" style="color:#5aa07e;"></i>
+                        <i class="fas fa-toggle-on" style="color:var(--tr-success);"></i>
                         <span>การใช้งาน</span>
                     </div>
                     <input type="hidden" name="is_active" value="0">
@@ -119,7 +121,7 @@
                 {{-- threshold override --}}
                 <div>
                     <div class="tp-section-h" style="margin-bottom:8px;">
-                        <i class="fas fa-bullseye" style="color:#5689b8;"></i>
+                        <i class="fas fa-bullseye" style="color:var(--tr-info);"></i>
                         <span>Threshold override</span>
                     </div>
                     <div class="tp-well tp-input" style="padding:0;">
@@ -168,7 +170,7 @@
                         @if ($embDim > 0)
                             <span class="tp-pill tp-pill-gold">{{ $embDim }}d</span>
                         @else
-                            <span class="tp-pill tp-pill-soft" style="color:#d9534f;">ว่าง</span>
+                            <span class="tp-pill tp-pill-soft" style="color:var(--tr-danger);">ว่าง</span>
                         @endif
                     </div>
 
@@ -261,7 +263,7 @@
                               @submit.prevent="if (confirm('ยืนยันลบระเบียนนี้? การลบไม่สามารถกู้คืนได้')) $el.submit()">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="tp-btn tp-btn-sm" style="width:100%;justify-content:center;color:#d9534f;">
+                            <button type="submit" class="tp-btn tp-btn-sm" style="width:100%;justify-content:center;color:var(--tr-danger);">
                                 <i class="fas fa-trash-can"></i> ลบระเบียน
                             </button>
                         </form>

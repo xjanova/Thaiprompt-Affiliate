@@ -3,29 +3,29 @@
 @section('title', 'แก้ไขโปรโมชั่นพิเศษ - ' . $offer->name)
 
 @section('content')
-<div class="container mx-auto px-4 py-6">
+<div class="">
     <!-- Header -->
     <div class="mb-6">
         <div class="flex items-center justify-between mb-4">
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
-                <i class="fas fa-edit text-blue-600 dark:text-blue-400 mr-2"></i>
+            <h1 class="text-2xl font-bold text-tr-ink">
+                <i class="fas fa-edit text-tr-info mr-2"></i>
                 แก้ไขโปรโมชั่นพิเศษ
             </h1>
             <a href="{{ route('admin.hotels.special-offers.show', $offer->id) }}"
-               class="px-4 py-2 bg-gray-600 hover:bg-gray-700 dark:bg-gray-500 dark:hover:bg-gray-600 text-white rounded-lg transition">
+               class="px-4 py-2 hover:bg-tr-sunken rounded-lg transition bg-tr-surface border border-tr-border text-tr-ink">
                 <i class="fas fa-arrow-left mr-2"></i>กลับ
             </a>
         </div>
 
         <!-- Breadcrumb -->
-        <nav class="flex text-sm text-gray-500 dark:text-gray-400 space-x-2">
-            <a href="{{ route('admin.dashboard') }}" class="hover:text-blue-600 dark:hover:text-blue-400">Dashboard</a>
+        <nav class="flex text-sm text-tr-muted space-x-2">
+            <a href="{{ route('admin.dashboard') }}" class="hover:text-tr-info">Dashboard</a>
             <span>/</span>
-            <a href="{{ route('admin.hotels.special-offers.index') }}" class="hover:text-blue-600 dark:hover:text-blue-400">โปรโมชั่นพิเศษ</a>
+            <a href="{{ route('admin.hotels.special-offers.index') }}" class="hover:text-tr-info">โปรโมชั่นพิเศษ</a>
             <span>/</span>
-            <a href="{{ route('admin.hotels.special-offers.show', $offer->id) }}" class="hover:text-blue-600 dark:hover:text-blue-400">{{ $offer->name }}</a>
+            <a href="{{ route('admin.hotels.special-offers.show', $offer->id) }}" class="hover:text-tr-info">{{ $offer->name }}</a>
             <span>/</span>
-            <span class="text-gray-900 dark:text-white font-medium">แก้ไข</span>
+            <span class="text-tr-ink font-medium">แก้ไข</span>
         </nav>
     </div>
 
@@ -37,26 +37,26 @@
             <!-- Main Content (Left 2 columns) -->
             <div class="lg:col-span-2 space-y-6">
                 <!-- Tab Navigation -->
-                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
-                    <div class="border-b border-gray-200 dark:border-gray-700">
+                <div class="rounded-xl overflow-hidden bg-tr-surface">
+                    <div class="border-b border-tr-border">
                         <div class="flex overflow-x-auto">
                             <button type="button" @click="activeTab = 'basic'"
-                                    :class="activeTab === 'basic' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'"
+                                    :class="activeTab === 'basic' ? 'border-tr-info text-tr-info' : 'border-transparent text-tr-muted hover:text-tr-ink'"
                                     class="px-6 py-4 border-b-2 font-medium text-sm whitespace-nowrap transition">
                                 <i class="fas fa-info-circle mr-2"></i>ข้อมูลพื้นฐาน
                             </button>
                             <button type="button" @click="activeTab = 'discount'"
-                                    :class="activeTab === 'discount' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'"
+                                    :class="activeTab === 'discount' ? 'border-tr-info text-tr-info' : 'border-transparent text-tr-muted hover:text-tr-ink'"
                                     class="px-6 py-4 border-b-2 font-medium text-sm whitespace-nowrap transition">
                                 <i class="fas fa-percent mr-2"></i>การตั้งค่าส่วนลด
                             </button>
                             <button type="button" @click="activeTab = 'validity'"
-                                    :class="activeTab === 'validity' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'"
+                                    :class="activeTab === 'validity' ? 'border-tr-info text-tr-info' : 'border-transparent text-tr-muted hover:text-tr-ink'"
                                     class="px-6 py-4 border-b-2 font-medium text-sm whitespace-nowrap transition">
                                 <i class="fas fa-calendar mr-2"></i>ระยะเวลาใช้งาน
                             </button>
                             <button type="button" @click="activeTab = 'limits'"
-                                    :class="activeTab === 'limits' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'"
+                                    :class="activeTab === 'limits' ? 'border-tr-info text-tr-info' : 'border-transparent text-tr-muted hover:text-tr-ink'"
                                     class="px-6 py-4 border-b-2 font-medium text-sm whitespace-nowrap transition">
                                 <i class="fas fa-chart-line mr-2"></i>ข้อจำกัด
                             </button>
@@ -68,11 +68,11 @@
                         <div x-show="activeTab === 'basic'" x-transition>
                             <div class="space-y-6">
                                 <div>
-                                    <label for="hotel_id" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                        โรงแรม <span class="text-red-500">*</span>
+                                    <label for="hotel_id" class="block text-sm font-medium text-tr-ink mb-2">
+                                        โรงแรม <span class="text-tr-danger">*</span>
                                     </label>
                                     <select id="hotel_id" name="hotel_id" required @change="loadRoomTypes($event.target.value)"
-                                            class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">
+                                            class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">
                                         <option value="">เลือกโรงแรม</option>
                                         @foreach($hotels as $hotel)
                                             <option value="{{ $hotel->id }}" {{ old('hotel_id', $offer->hotel_id) == $hotel->id ? 'selected' : '' }}>
@@ -81,47 +81,47 @@
                                         @endforeach
                                     </select>
                                     @error('hotel_id')
-                                        <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                        <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                     @enderror
                                 </div>
 
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
-                                        <label for="name" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            ชื่อโปรโมชั่น <span class="text-red-500">*</span>
+                                        <label for="name" class="block text-sm font-medium text-tr-ink mb-2">
+                                            ชื่อโปรโมชั่น <span class="text-tr-danger">*</span>
                                         </label>
                                         <input type="text" id="name" name="name" value="{{ old('name', $offer->name) }}" required
                                                placeholder="เช่น ลดพิเศษวันหยุดยาว"
-                                               class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">
+                                               class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">
                                         @error('name')
-                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                         @enderror
                                     </div>
 
                                     <div>
-                                        <label for="code" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            โค้ดส่วนลด <span class="text-red-500">*</span>
+                                        <label for="code" class="block text-sm font-medium text-tr-ink mb-2">
+                                            โค้ดส่วนลด <span class="text-tr-danger">*</span>
                                         </label>
                                         <input type="text" id="code" name="code" value="{{ old('code', $offer->code) }}" required
                                                placeholder="เช่น SUMMER2024"
                                                @input="$event.target.value = $event.target.value.toUpperCase().replace(/\s/g, '')"
-                                               class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white uppercase focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">
+                                               class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink uppercase focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">
                                         @error('code')
-                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                         @enderror
-                                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">ตัวพิมพ์ใหญ่, ไม่มีช่องว่าง</p>
+                                        <p class="mt-1 text-xs text-tr-muted">ตัวพิมพ์ใหญ่, ไม่มีช่องว่าง</p>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label for="description" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                    <label for="description" class="block text-sm font-medium text-tr-ink mb-2">
                                         คำอธิบาย
                                     </label>
                                     <textarea id="description" name="description" rows="3"
                                               placeholder="อธิบายรายละเอียดโปรโมชั่น..."
-                                              class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">{{ old('description', $offer->description) }}</textarea>
+                                              class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">{{ old('description', $offer->description) }}</textarea>
                                     @error('description')
-                                        <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                        <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                     @enderror
                                 </div>
                             </div>
@@ -132,68 +132,68 @@
                             <div class="space-y-6">
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div class="md:col-span-2">
-                                        <label for="discount_type" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            ประเภทส่วนลด <span class="text-red-500">*</span>
+                                        <label for="discount_type" class="block text-sm font-medium text-tr-ink mb-2">
+                                            ประเภทส่วนลด <span class="text-tr-danger">*</span>
                                         </label>
                                         <select id="discount_type" name="discount_type" required x-model="discountType"
-                                                class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">
+                                                class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">
                                             <option value="percentage" {{ old('discount_type', $offer->discount_type) == 'percentage' ? 'selected' : '' }}>เปอร์เซ็นต์ (%)</option>
                                             <option value="fixed" {{ old('discount_type', $offer->discount_type) == 'fixed' ? 'selected' : '' }}>จำนวนเงินคงที่ (฿)</option>
                                             <option value="free_nights" {{ old('discount_type', $offer->discount_type) == 'free_nights' ? 'selected' : '' }}>ฟรีจำนวนคืน</option>
                                         </select>
                                         @error('discount_type')
-                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                         @enderror
                                     </div>
 
                                     <div x-show="discountType !== 'free_nights'">
-                                        <label for="discount_value" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            มูลค่าส่วนลด <span class="text-red-500">*</span>
+                                        <label for="discount_value" class="block text-sm font-medium text-tr-ink mb-2">
+                                            มูลค่าส่วนลด <span class="text-tr-danger">*</span>
                                         </label>
                                         <input type="number" id="discount_value" name="discount_value" value="{{ old('discount_value', $offer->discount_value) }}"
                                                step="0.01" min="0" placeholder="เช่น 20"
-                                               class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">
+                                               class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">
                                         @error('discount_value')
-                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                         @enderror
                                     </div>
 
                                     <div x-show="discountType === 'free_nights'" x-cloak>
-                                        <label for="free_nights" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            จำนวนคืนฟรี <span class="text-red-500">*</span>
+                                        <label for="free_nights" class="block text-sm font-medium text-tr-ink mb-2">
+                                            จำนวนคืนฟรี <span class="text-tr-danger">*</span>
                                         </label>
                                         <input type="number" id="free_nights" name="free_nights" value="{{ old('free_nights', $offer->free_nights) }}"
                                                min="1" placeholder="เช่น 1"
-                                               class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">
+                                               class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">
                                         @error('free_nights')
-                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                         @enderror
                                     </div>
 
                                     <div>
-                                        <label for="min_nights" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                        <label for="min_nights" class="block text-sm font-medium text-tr-ink mb-2">
                                             จำนวนคืนขั้นต่ำ
                                         </label>
                                         <input type="number" id="min_nights" name="min_nights" value="{{ old('min_nights', $offer->min_nights) }}"
                                                min="1" placeholder="เช่น 2"
-                                               class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">
+                                               class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">
                                         @error('min_nights')
-                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                         @enderror
-                                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">จำนวนคืนขั้นต่ำที่ต้องจองเพื่อใช้โปรโมชั่น</p>
+                                        <p class="mt-1 text-xs text-tr-muted">จำนวนคืนขั้นต่ำที่ต้องจองเพื่อใช้โปรโมชั่น</p>
                                     </div>
 
                                     <div>
-                                        <label for="min_amount" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                        <label for="min_amount" class="block text-sm font-medium text-tr-ink mb-2">
                                             ยอดขั้นต่ำ (฿)
                                         </label>
                                         <input type="number" id="min_amount" name="min_amount" value="{{ old('min_amount', $offer->min_amount) }}"
                                                step="0.01" min="0" placeholder="เช่น 5000"
-                                               class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">
+                                               class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">
                                         @error('min_amount')
-                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                         @enderror
-                                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">ยอดการจองขั้นต่ำเพื่อใช้โปรโมชั่น</p>
+                                        <p class="mt-1 text-xs text-tr-muted">ยอดการจองขั้นต่ำเพื่อใช้โปรโมชั่น</p>
                                     </div>
                                 </div>
                             </div>
@@ -204,30 +204,30 @@
                             <div class="space-y-6">
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
-                                        <label for="valid_from" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            วันที่เริ่มต้น <span class="text-red-500">*</span>
+                                        <label for="valid_from" class="block text-sm font-medium text-tr-ink mb-2">
+                                            วันที่เริ่มต้น <span class="text-tr-danger">*</span>
                                         </label>
                                         <input type="date" id="valid_from" name="valid_from" value="{{ old('valid_from', \Carbon\Carbon::parse($offer->valid_from)->format('Y-m-d')) }}" required
-                                               class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">
+                                               class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">
                                         @error('valid_from')
-                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                         @enderror
                                     </div>
 
                                     <div>
-                                        <label for="valid_until" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            วันที่สิ้นสุด <span class="text-red-500">*</span>
+                                        <label for="valid_until" class="block text-sm font-medium text-tr-ink mb-2">
+                                            วันที่สิ้นสุด <span class="text-tr-danger">*</span>
                                         </label>
                                         <input type="date" id="valid_until" name="valid_until" value="{{ old('valid_until', \Carbon\Carbon::parse($offer->valid_until)->format('Y-m-d')) }}" required
-                                               class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">
+                                               class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">
                                         @error('valid_until')
-                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                         @enderror
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                                    <label class="block text-sm font-medium text-tr-ink mb-3">
                                         วันที่ใช้ได้
                                     </label>
                                     @php
@@ -237,15 +237,15 @@
                                     @endphp
                                     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                                         @foreach($days as $key => $label)
-                                            <label class="flex items-center space-x-3 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+                                            <label class="flex items-center space-x-3 p-3 rounded-lg cursor-pointer hover:bg-tr-sunken transition bg-tr-sunken">
                                                 <input type="checkbox" name="applicable_days[]" value="{{ $key }}"
                                                        {{ in_array($key, $selectedDays) ? 'checked' : '' }}
-                                                       class="w-5 h-5 text-blue-600 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 dark:focus:ring-blue-400">
-                                                <span class="text-sm text-gray-900 dark:text-white">{{ $label }}</span>
+                                                       class="w-5 h-5 text-tr-info border-tr-field rounded focus:ring-tr-gold-line">
+                                                <span class="text-sm text-tr-ink">{{ $label }}</span>
                                             </label>
                                         @endforeach
                                     </div>
-                                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">หากไม่เลือก จะใช้ได้ทุกวัน</p>
+                                    <p class="mt-2 text-xs text-tr-muted">หากไม่เลือก จะใช้ได้ทุกวัน</p>
                                 </div>
                             </div>
                         </div>
@@ -254,16 +254,16 @@
                         <div x-show="activeTab === 'limits'" x-transition x-cloak>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
-                                    <label for="max_usage" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                    <label for="max_usage" class="block text-sm font-medium text-tr-ink mb-2">
                                         จำนวนครั้งที่ใช้ได้ทั้งหมด
                                     </label>
                                     <input type="number" id="max_usage" name="max_usage" value="{{ old('max_usage', $offer->max_usage) }}"
                                            min="1" placeholder="ไม่จำกัด"
-                                           class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition">
+                                           class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition bg-tr-surface">
                                     @error('max_usage')
-                                        <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                                        <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
                                     @enderror
-                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">เว้นว่างหากไม่จำกัด</p>
+                                    <p class="mt-1 text-xs text-tr-muted">เว้นว่างหากไม่จำกัด</p>
                                 </div>
 
                             </div>
@@ -275,7 +275,7 @@
             <!-- Sidebar (Right 1 column) -->
             <div class="space-y-6">
                 <!-- Status Card -->
-                <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl shadow-lg p-6 text-white">
+                <div class="rounded-xl p-6 text-white bg-tr-navy">
                     <h3 class="text-lg font-bold mb-4 flex items-center">
                         <i class="fas fa-toggle-on mr-2"></i>สถานะ
                     </h3>
@@ -288,7 +288,7 @@
                             <input type="checkbox" name="is_active" value="1" {{ old('is_active', $offer->is_active) ? 'checked' : '' }}
                                    class="sr-only peer"
                                    id="is_active">
-                            <div class="relative w-11 h-6 bg-white/20 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white/40"></div>
+                            <div class="relative w-11 h-6 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white bg-white/15"></div>
                         </label>
 
                         <label class="flex items-center justify-between cursor-pointer">
@@ -298,13 +298,13 @@
                             <input type="checkbox" name="is_featured" value="1" {{ old('is_featured', $offer->is_featured) ? 'checked' : '' }}
                                    class="sr-only peer"
                                    id="is_featured">
-                            <div class="relative w-11 h-6 bg-white/20 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white/40"></div>
+                            <div class="relative w-11 h-6 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white bg-white/15"></div>
                         </label>
                     </div>
                 </div>
 
                 <!-- Banner Image Card -->
-                <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl shadow-lg p-6 text-white">
+                <div class="rounded-xl p-6 text-white bg-tr-navy">
                     <h3 class="text-lg font-bold mb-4 flex items-center">
                         <i class="fas fa-image mr-2"></i>รูปแบนเนอร์
                     </h3>
@@ -312,44 +312,44 @@
                     @if($offer->banner_image)
                         <div class="mb-4">
                             <label class="block text-sm font-medium mb-2">รูปปัจจุบัน:</label>
-                            <img src="{{ Storage::url($offer->banner_image) }}" alt="Current banner" class="w-full rounded-lg shadow-md">
+                            <img src="{{ Storage::url($offer->banner_image) }}" alt="Current banner" class="w-full rounded-lg">
                         </div>
                     @endif
 
                     <label class="block text-sm font-medium mb-2">เปลี่ยนรูปแบนเนอร์</label>
                     <input type="file" name="banner_image" accept="image/*"
                            @change="previewBanner($event)"
-                           class="w-full px-4 py-2 rounded-lg bg-white/20 border border-white/30 text-white placeholder-white/70 focus:bg-white/30 transition file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-white/30 file:text-white file:cursor-pointer hover:file:bg-white/40">
-                    <p class="mt-2 text-xs text-purple-100">รองรับไฟล์ JPG, PNG (สูงสุด 5MB)</p>
+                           class="w-full px-4 py-2 rounded-lg border border-tr-border text-tr-ink placeholder-tr-muted focus:bg-white/20 transition file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-white file:text-tr-ink file:cursor-pointer hover:file:bg-white bg-white/15">
+                    <p class="mt-2 text-xs text-white/85">รองรับไฟล์ JPG, PNG (สูงสุด 5MB)</p>
 
                     <div x-show="bannerPreview" x-cloak class="mt-3">
-                        <img :src="bannerPreview" class="w-full rounded-lg shadow-md">
+                        <img :src="bannerPreview" class="w-full rounded-lg">
                     </div>
 
                     @error('banner_image')
-                        <p class="mt-2 text-sm text-red-200">{{ $message }}</p>
+                        <p class="mt-2 text-sm text-white/85">{{ $message }}</p>
                     @enderror
                 </div>
 
                 <!-- Room Types Card -->
-                <div class="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl shadow-lg p-6 text-white">
+                <div class="rounded-xl p-6 text-white bg-tr-navy">
                     <h3 class="text-lg font-bold mb-4 flex items-center">
                         <i class="fas fa-bed mr-2"></i>ห้องพักที่ใช้ได้
                     </h3>
 
                     <div x-html="roomTypesHtml" class="space-y-2"></div>
 
-                    <p class="mt-3 text-xs text-indigo-100">หากไม่เลือก จะใช้ได้กับทุกห้อง</p>
+                    <p class="mt-3 text-xs text-white/85">หากไม่เลือก จะใช้ได้กับทุกห้อง</p>
                 </div>
 
                 <!-- Actions Card -->
-                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                <div class="rounded-xl p-6 bg-tr-surface">
                     <button type="submit"
-                            class="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white rounded-lg font-medium transition shadow-lg hover:shadow-xl mb-3">
+                            class="w-full px-6 py-3 rounded-lg font-medium transition mb-3 bg-tr-primary text-tr-on-primary">
                         <i class="fas fa-save mr-2"></i>บันทึกการเปลี่ยนแปลง
                     </button>
                     <a href="{{ route('admin.hotels.special-offers.show', $offer->id) }}"
-                       class="block w-full px-6 py-3 bg-gray-600 hover:bg-gray-700 dark:bg-gray-500 dark:hover:bg-gray-600 text-white text-center rounded-lg font-medium transition">
+                       class="block w-full px-6 py-3 hover:bg-tr-sunken text-center rounded-lg font-medium transition bg-tr-surface border border-tr-border text-tr-ink">
                         <i class="fas fa-times mr-2"></i>ยกเลิก
                     </a>
                 </div>
@@ -368,12 +368,12 @@ function offerForm() {
             collect($roomTypes)->map(function($room) use ($offer) {
                 $selectedRoomTypes = old('room_type_ids', $offer->room_type_ids ?? []);
                 $checked = in_array($room->id, $selectedRoomTypes) ? 'checked' : '';
-                return '<label class="flex items-center space-x-3 p-3 bg-white/20 rounded-lg cursor-pointer hover:bg-white/30 transition">
+                return '<label class="flex items-center space-x-3 p-3 rounded-lg cursor-pointer hover:bg-tr-sunken transition bg-tr-sunken">
                     <input type="checkbox" name="room_type_ids[]" value="' . $room->id . '" ' . $checked . '
-                           class="w-5 h-5 text-blue-600 border-white/30 rounded focus:ring-blue-500">
+                           class="w-5 h-5 text-tr-info border-tr-border rounded focus:ring-tr-gold-line">
                     <span class="text-sm">' . $room->name . '</span>
                 </label>';
-            })->join('') : '<p class="text-sm text-indigo-100">ไม่มีห้องพัก</p>'),
+            })->join('') : '<p class="text-sm text-tr-info">ไม่มีห้องพัก</p>'),
 
         previewBanner(event) {
             const file = event.target.files[0];
@@ -388,26 +388,26 @@ function offerForm() {
 
         loadRoomTypes(hotelId) {
             if (!hotelId) {
-                this.roomTypesHtml = '<p class="text-sm text-indigo-100">กรุณาเลือกโรงแรมก่อน</p>';
+                this.roomTypesHtml = '<p class="text-sm text-tr-info">กรุณาเลือกโรงแรมก่อน</p>';
                 return;
             }
 
-            this.roomTypesHtml = '<p class="text-sm text-indigo-100">กำลังโหลด...</p>';
+            this.roomTypesHtml = '<p class="text-sm text-tr-info">กำลังโหลด...</p>';
 
             fetch(`/admin/hotels/${hotelId}/room-types`)
                 .then(response => response.json())
                 .then(data => {
                     if (data.length === 0) {
-                        this.roomTypesHtml = '<p class="text-sm text-indigo-100">ไม่มีห้องพัก</p>';
+                        this.roomTypesHtml = '<p class="text-sm text-tr-info">ไม่มีห้องพัก</p>';
                         return;
                     }
 
                     let html = '';
                     data.forEach(room => {
                         html += `
-                            <label class="flex items-center space-x-3 p-3 bg-white/20 rounded-lg cursor-pointer hover:bg-white/30 transition">
+                            <label class="flex items-center space-x-3 p-3 rounded-lg cursor-pointer hover:bg-tr-sunken transition bg-tr-sunken">
                                 <input type="checkbox" name="room_type_ids[]" value="${room.id}"
-                                       class="w-5 h-5 text-blue-600 border-white/30 rounded focus:ring-blue-500">
+                                       class="w-5 h-5 text-tr-info border-tr-border rounded focus:ring-tr-gold-line">
                                 <span class="text-sm">${room.name}</span>
                             </label>
                         `;
@@ -416,7 +416,7 @@ function offerForm() {
                 })
                 .catch(error => {
                     console.error('Error:', error);
-                    this.roomTypesHtml = '<p class="text-sm text-red-200">เกิดข้อผิดพลาด</p>';
+                    this.roomTypesHtml = '<p class="text-sm text-tr-danger">เกิดข้อผิดพลาด</p>';
                 });
         }
     };

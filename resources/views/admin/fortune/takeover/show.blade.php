@@ -1,5 +1,7 @@
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'เทคโอเวอร์: ' . ($reading->facebook_user_name ?? 'ไม่ระบุชื่อ'))
 
 @section('content')
@@ -34,11 +36,11 @@
             </h1>
             <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px;">
                 @if($reading->platform === 'line')
-                    <span class="tp-pill" style="color:#5aa07e;">💚 LINE</span>
+                    <span class="tp-pill" style="color:var(--tr-success);">💚 LINE</span>
                 @elseif($reading->platform === 'telegram')
-                    <span class="tp-pill" style="color:#4a9fd0;">✈️ Telegram</span>
+                    <span class="tp-pill" style="color:var(--tr-info);">✈️ Telegram</span>
                 @else
-                    <span class="tp-pill" style="color:#5689b8;">🔵 Facebook</span>
+                    <span class="tp-pill" style="color:var(--tr-info);">🔵 Facebook</span>
                 @endif
                 <span class="tp-pill tp-pill-soft tp-num" style="font-size:12px;">{{ $reading->platform_user_id ?: $reading->facebook_user_id }}</span>
                 @if($reading->bill_reference)
@@ -55,17 +57,17 @@
 
     {{-- ===== Flash messages (session-based — สำหรับ ban redirect) ===== --}}
     @if (session('success'))
-        <div class="tp-card" style="border-left:4px solid #5aa07e; padding:14px 18px; color:var(--ink); font-size:14px;">
-            <i class="fas fa-circle-check" style="color:#5aa07e; margin-right:8px;"></i>{{ session('success') }}
+        <div class="tp-card" style="border-left:4px solid var(--tr-success); padding:14px 18px; color:var(--ink); font-size:14px;">
+            <i class="fas fa-circle-check" style="color:var(--tr-success); margin-right:8px;"></i>{{ session('success') }}
         </div>
     @endif
     @if (session('error'))
-        <div class="tp-card" style="border-left:4px solid #d9534f; padding:14px 18px; color:var(--ink); font-size:14px;">
-            <i class="fas fa-circle-exclamation" style="color:#d9534f; margin-right:8px;"></i>{{ session('error') }}
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger); padding:14px 18px; color:var(--ink); font-size:14px;">
+            <i class="fas fa-circle-exclamation" style="color:var(--tr-danger); margin-right:8px;"></i>{{ session('error') }}
         </div>
     @endif
     @if ($errors->any())
-        <div class="tp-card" style="border-left:4px solid #d9534f; padding:14px 18px; color:var(--ink);">
+        <div class="tp-card" style="border-left:4px solid var(--tr-danger); padding:14px 18px; color:var(--ink);">
             <ul style="list-style:disc; padding-left:20px; font-size:14px; margin:0;">
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -141,7 +143,7 @@
                                 <button @click="doExtend()"
                                         :disabled="busy"
                                         class="tp-btn"
-                                        style="white-space:nowrap; color:#5689b8;"
+                                        style="white-space:nowrap; color:var(--tr-info);"
                                         :style="busy ? 'opacity:.5;' : ''">
                                     ⏱ ต่อเวลา
                                 </button>
@@ -149,7 +151,7 @@
                             <button @click="doResume()"
                                     :disabled="busy"
                                     class="tp-btn"
-                                    style="width:100%; justify-content:center; color:#5aa07e;"
+                                    style="width:100%; justify-content:center; color:var(--tr-success);"
                                     :style="busy ? 'opacity:.5;' : ''">
                                 ✨ ให้ AI กลับมาทำงาน
                             </button>
@@ -163,8 +165,8 @@
                          class="tp-inset-sm"
                          style="padding:12px 14px; border-radius:12px; font-size:13px; white-space:pre-line;"
                          :style="flashType === 'success'
-                            ? 'color:#5aa07e;'
-                            : 'color:#d9534f;'">
+                            ? 'color:var(--tr-success);'
+                            : 'color:var(--tr-danger);'">
                         <span x-text="flashMessage"></span>
                     </div>
                 </div>
@@ -198,7 +200,7 @@
                     @if($reading->is_paid)
                     <div style="display:flex; justify-content:space-between; gap:10px;">
                         <span class="tp-muted">ชำระแล้ว</span>
-                        <span class="tp-num" style="font-weight:700; color:#5aa07e;">{{ number_format($reading->amount_paid, 2) }} ฿</span>
+                        <span class="tp-num" style="font-weight:700; color:var(--tr-success);">{{ number_format($reading->amount_paid, 2) }} ฿</span>
                     </div>
                     @endif
                     <div style="display:flex; justify-content:space-between; gap:10px;">
@@ -230,10 +232,10 @@
             <div x-data="{ banDuration: 'permanent' }"
                  class="tp-card" style="padding:0; overflow:hidden; border:2px solid rgba(217,83,79,.35);">
                 <div style="background:rgba(217,83,79,.1); padding:14px 18px; border-bottom:1px solid rgba(217,83,79,.25);">
-                    <div style="font-weight:700; color:#d9534f; display:flex; align-items:center; gap:8px;">
+                    <div style="font-weight:700; color:var(--tr-danger); display:flex; align-items:center; gap:8px;">
                         🚫 ระบบคุก — แบน user คนนี้
                     </div>
-                    <p style="font-size:12px; color:#d9534f; opacity:.85; margin:4px 0 0;">
+                    <p style="font-size:12px; color:var(--tr-danger); opacity:.85; margin:4px 0 0;">
                         บอทจะไม่ตอบ user คนนี้อีก (admin ยังคุยผ่าน Page Inbox / LINE OA ได้)
                     </p>
                 </div>
@@ -257,11 +259,11 @@
                                 ]" :key="opt.value">
                                     <label style="display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; cursor:pointer; font-size:14px; transition:.15s; border:2px solid transparent;"
                                            :style="banDuration === opt.value
-                                                ? 'border-color:#d9534f; background:rgba(217,83,79,.1);'
+                                                ? 'border-color:var(--tr-danger); background:rgba(217,83,79,.1);'
                                                 : 'box-shadow:var(--inset-sm);'">
                                         <input type="radio" name="duration" :value="opt.value" x-model="banDuration"
-                                               style="accent-color:#d9534f;">
-                                        <span :style="opt.danger ? 'font-weight:700; color:#d9534f;' : 'color:var(--ink);'"
+                                               style="accent-color:var(--tr-danger);">
+                                        <span :style="opt.danger ? 'font-weight:700; color:var(--tr-danger);' : 'color:var(--ink);'"
                                               x-text="opt.label"></span>
                                     </label>
                                 </template>
@@ -270,7 +272,7 @@
 
                         <button type="submit"
                                 class="tp-btn"
-                                style="width:100%; justify-content:center; background:#d9534f; color:#fff; font-weight:700; border:0;">
+                                style="width:100%; justify-content:center; background:var(--tr-danger-fill); color:#fff; font-weight:700; border:0;">
                             🚫 ยืนยันแบน user คนนี้
                         </button>
                     </div>

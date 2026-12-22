@@ -65,17 +65,17 @@
             </button>
         </div>
 
-        <p x-show="error" x-cloak x-text="error" style="display:none;color:#d9534f;font-size:.85rem;margin:0;"></p>
+        <p x-show="error" x-cloak x-text="error" style="display:none;color:var(--tr-danger);font-size:.85rem;margin:0;"></p>
     </div>
 
     {{-- ── รายการที่ดึงไม่สำเร็จ ── --}}
-    <div x-show="failed.length > 0" x-cloak class="tp-card" style="display:none;border-left:4px solid #d9534f;">
-        <div style="font-weight:700;color:#d9534f;margin-bottom:8px;font-size:.9rem;">
+    <div x-show="failed.length > 0" x-cloak class="tp-card" style="display:none;border-left:4px solid var(--tr-danger);">
+        <div style="font-weight:700;color:var(--tr-danger);margin-bottom:8px;font-size:.9rem;">
             <i class="fas fa-triangle-exclamation"></i> ดึงข้อมูลไม่สำเร็จ <span x-text="failed.length"></span> ลิงก์
         </div>
         <ul style="margin:0;padding-left:18px;color:var(--ink2);font-size:.78rem;line-height:1.6;">
             <template x-for="(f, idx) in failed" :key="idx">
-                <li style="word-break:break-all;"><span x-text="f.url"></span> — <span style="color:#d9534f;" x-text="f.error"></span></li>
+                <li style="word-break:break-all;"><span x-text="f.url"></span> — <span style="color:var(--tr-danger);" x-text="f.error"></span></li>
             </template>
         </ul>
     </div>
@@ -109,8 +109,8 @@
                         </label>
                         <div style="position:absolute;top:10px;right:10px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:5px;">
                             <span x-show="item.already_imported" class="tp-pill" style="background:var(--ink2);color:var(--surf);font-size:10px;font-weight:700;">นำเข้าแล้ว</span>
-                            <span x-show="!item.in_range" class="tp-pill" style="background:#e0a52e;color:#fff;font-size:10px;font-weight:700;">นอกช่วงราคา</span>
-                            <span x-show="item.variant_count > 0" class="tp-pill" style="background:#b79ae8;color:#fff;font-size:10px;font-weight:700;" x-text="item.variant_count + ' ตัวเลือก'"></span>
+                            <span x-show="!item.in_range" class="tp-pill" style="background:var(--tr-warning-fill);color:#fff;font-size:10px;font-weight:700;">นอกช่วงราคา</span>
+                            <span x-show="item.variant_count > 0" class="tp-pill" style="background:var(--tr-violet-fill);color:#fff;font-size:10px;font-weight:700;" x-text="item.variant_count + ' ตัวเลือก'"></span>
                         </div>
                         <div class="tp-inset" style="aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--surf);">
                             <img :src="item.main_image" :alt="item.name" loading="lazy"
@@ -163,12 +163,12 @@
     {{-- ── ผลการนำเข้า ── --}}
     <div x-show="results" x-cloak class="tp-card" style="display:none;flex-direction:column;gap:12px;">
         <h2 style="font-size:1.1rem;font-weight:800;color:var(--ink);margin:0;display:flex;align-items:center;gap:8px;">
-            <i class="fas fa-clipboard-check" style="color:#5aa07e;"></i> ผลการนำเข้า
+            <i class="fas fa-clipboard-check" style="color:var(--tr-success);"></i> ผลการนำเข้า
         </h2>
         <p style="font-weight:600;color:var(--ink);font-size:.9rem;margin:0;" x-text="results?.summary"></p>
 
         <div x-show="results?.imported?.length" style="font-size:.85rem;">
-            <div style="font-weight:700;color:#5aa07e;margin-bottom:5px;">✅ นำเข้าสำเร็จ</div>
+            <div style="font-weight:700;color:var(--tr-success);margin-bottom:5px;">✅ นำเข้าสำเร็จ</div>
             <ul style="margin:0;padding:0;list-style:none;color:var(--ink2);">
                 <template x-for="(p, idx) in (results?.imported || [])" :key="idx">
                     <li style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid color-mix(in srgb, var(--ink2) 16%, transparent);">
@@ -180,7 +180,7 @@
         </div>
 
         <div x-show="results?.skipped?.length" style="font-size:.85rem;">
-            <div style="font-weight:700;color:#e0a52e;margin-bottom:5px;">⏭️ ข้าม</div>
+            <div style="font-weight:700;color:var(--tr-warning);margin-bottom:5px;">⏭️ ข้าม</div>
             <ul style="margin:0;padding-left:18px;color:var(--ink2);">
                 <template x-for="(s, idx) in (results?.skipped || [])" :key="idx">
                     <li><span style="color:var(--ink);" x-text="s.name"></span> — <span x-text="s.reason"></span></li>
@@ -189,8 +189,8 @@
         </div>
 
         <div x-show="results?.errors?.length" style="font-size:.8rem;">
-            <div style="font-weight:700;color:#d9534f;margin-bottom:5px;">⚠️ ผิดพลาด</div>
-            <ul style="margin:0;padding-left:18px;color:#d9534f;">
+            <div style="font-weight:700;color:var(--tr-danger);margin-bottom:5px;">⚠️ ผิดพลาด</div>
+            <ul style="margin:0;padding-left:18px;color:var(--tr-danger);">
                 <template x-for="(e, idx) in (results?.errors || [])" :key="idx">
                     <li style="word-break:break-all;"><span x-text="e.url"></span> — <span x-text="e.error"></span></li>
                 </template>

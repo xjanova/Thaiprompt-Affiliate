@@ -1,15 +1,15 @@
 @extends('layouts.admin-v3')
 
 @section('content')
-<div class="container mx-auto px-4 py-8" x-data="devReleaseManager()">
+<div class="" x-data="devReleaseManager()">
     <!-- Header -->
     <div class="mb-8">
         <div class="flex items-center justify-between">
             <div>
-                <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">🛠️ Developer Release Manager</h1>
-                <p class="text-gray-600 dark:text-gray-400">จัดการ Release และอนุมัติการปล่อยแพท (Developer Only)</p>
+                <h1 class="text-2xl font-bold text-tr-ink mb-2">🛠️ Developer Release Manager</h1>
+                <p class="text-tr-muted">จัดการ Release และอนุมัติการปล่อยแพท (Developer Only)</p>
             </div>
-            <div class="bg-red-100 text-red-800 px-4 py-2 rounded-xl font-semibold">
+            <div class="text-tr-danger px-4 py-2 rounded-xl font-semibold bg-tr-danger-soft">
                 🔒 Dev Mode: {{ $currentIp }}
             </div>
         </div>
@@ -18,29 +18,29 @@
     <!-- Current Status -->
     <div class="grid md:grid-cols-3 gap-6 mb-8">
         <!-- Current Version -->
-        <div class="glass-fusion rounded-xl shadow p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
             <div class="flex items-center justify-between mb-4">
-                <h3 class="font-bold text-gray-900 dark:text-white">เวอร์ชันปัจจุบัน</h3>
+                <h3 class="font-bold text-tr-ink">เวอร์ชันปัจจุบัน</h3>
                 <span class="text-2xl">📦</span>
             </div>
-            <p class="text-3xl font-bold text-indigo-600">{{ $currentVersion }}</p>
+            <p class="text-3xl font-bold text-tr-info">{{ $currentVersion }}</p>
         </div>
 
         <!-- Git Status -->
         @if($gitStatus)
-        <div class="glass-fusion rounded-xl shadow p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
             <div class="flex items-center justify-between mb-4">
-                <h3 class="font-bold text-gray-900 dark:text-white">Git Status</h3>
+                <h3 class="font-bold text-tr-ink">Git Status</h3>
                 <span class="text-2xl">🌿</span>
             </div>
             <div class="space-y-2 text-sm">
-                <p><span class="font-medium">Branch:</span> <code class="bg-gray-100/50 dark:bg-gray-800/50 px-2 py-1 rounded">{{ $gitStatus['branch'] }}</code></p>
+                <p><span class="font-medium">Branch:</span> <code class="px-2 py-1 rounded bg-tr-sunken">{{ $gitStatus['branch'] }}</code></p>
                 <p>
                     <span class="font-medium">Status:</span>
                     @if($gitStatus['has_changes'])
-                        <span class="text-orange-600">⚠️ Uncommitted changes</span>
+                        <span class="text-tr-warning">⚠️ Uncommitted changes</span>
                     @else
-                        <span class="text-green-600">✓ Clean</span>
+                        <span class="text-tr-success">✓ Clean</span>
                     @endif
                 </p>
             </div>
@@ -48,39 +48,39 @@
         @endif
 
         <!-- Release Stats -->
-        <div class="glass-fusion rounded-xl shadow p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
+        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
             <div class="flex items-center justify-between mb-4">
-                <h3 class="font-bold text-gray-900 dark:text-white">Release Stats</h3>
+                <h3 class="font-bold text-tr-ink">Release Stats</h3>
                 <span class="text-2xl">📊</span>
             </div>
             <div class="space-y-2 text-sm">
-                <p><span class="font-medium">Official:</span> <span class="text-green-600 font-bold">{{ $officialReleases->count() }}</span></p>
-                <p><span class="font-medium">Drafts:</span> <span class="text-yellow-600 font-bold">{{ $draftReleases->count() }}</span></p>
-                <p><span class="font-medium">Pre-releases:</span> <span class="text-blue-600 font-bold">{{ $preReleases->count() }}</span></p>
+                <p><span class="font-medium">Official:</span> <span class="text-tr-success font-bold">{{ $officialReleases->count() }}</span></p>
+                <p><span class="font-medium">Drafts:</span> <span class="text-tr-warning font-bold">{{ $draftReleases->count() }}</span></p>
+                <p><span class="font-medium">Pre-releases:</span> <span class="text-tr-info font-bold">{{ $preReleases->count() }}</span></p>
             </div>
         </div>
     </div>
 
     <!-- Recent Commits (Real-time view) -->
     @if(!empty($recentCommits))
-    <div class="glass-fusion rounded-xl shadow mb-8" border border-white/20 dark:border-white/10>
-        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="shadow mb-8 tr-card" border border-white/20 dark:border-white/10>
+        <div class="p-6 border-b border-tr-border">
             <div class="flex items-center justify-between">
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white">🔄 Recent Commits (Real-time)</h2>
-                <button @click="refreshInfo" class="text-sm text-blue-600 hover:text-blue-700">
+                <h2 class="text-xl font-bold text-tr-ink">🔄 Recent Commits (Real-time)</h2>
+                <button @click="refreshInfo" class="text-sm text-tr-info hover:text-tr-info">
                     <span x-show="!refreshing">🔄 Refresh</span>
                     <span x-show="refreshing">⏳ Refreshing...</span>
                 </button>
             </div>
         </div>
-        <div class="divide-y divide-gray-200">
+        <div class="divide-y divide-tr-line">
             @foreach($recentCommits as $commit)
-            <div class="p-4 hover:bg-gray-100/50 dark:bg-gray-800/50/50 dark:bg-gray-800/50 transition">
+            <div class="p-4 hover:bg-tr-sunken dark:bg-gray-800/50/50 transition">
                 <div class="flex items-start gap-4">
-                    <code class="bg-gray-100/50 dark:bg-gray-800/50 px-2 py-1 rounded text-sm font-mono">{{ $commit['hash'] }}</code>
+                    <code class="px-2 py-1 rounded text-sm font-mono bg-tr-sunken">{{ $commit['hash'] }}</code>
                     <div class="flex-1">
-                        <p class="text-gray-900 dark:text-white">{{ $commit['message'] }}</p>
-                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ $commit['author'] }} • {{ $commit['time'] }}</p>
+                        <p class="text-tr-ink">{{ $commit['message'] }}</p>
+                        <p class="text-xs text-tr-muted mt-1">{{ $commit['author'] }} • {{ $commit['time'] }}</p>
                     </div>
                 </div>
             </div>
@@ -90,7 +90,7 @@
     @endif
 
     <!-- Create New Release -->
-    <div class="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl shadow-lg p-6 mb-8 text-white">
+    <div class="rounded-xl p-6 mb-8 text-white bg-tr-navy">
         <h2 class="text-2xl font-bold mb-4">✨ Create New Release</h2>
 
         <form @submit.prevent="createRelease" class="space-y-4">
@@ -101,13 +101,13 @@
                         type="text"
                         x-model="newRelease.version"
                         placeholder="v1.2.0"
-                        class="w-full px-4 py-2 rounded-xl text-gray-900 dark:text-white"
+                        class="w-full px-4 py-2 rounded-xl text-tr-ink"
                         required
                     >
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-2">Type</label>
-                    <select x-model="newRelease.type" class="w-full px-4 py-2 rounded-xl text-gray-900 dark:text-white" required>
+                    <select x-model="newRelease.type" class="w-full px-4 py-2 rounded-xl text-tr-ink" required>
                         <option value="patch">Patch (แก้บัค/ปรับปรุง)</option>
                         <option value="minor">Minor (ฟีเจอร์ใหม่)</option>
                         <option value="major">Major (เปลี่ยนแปลงใหญ่)</option>
@@ -126,18 +126,18 @@
                 <textarea
                     x-model="newRelease.changelog"
                     rows="3"
-                    class="w-full px-4 py-2 rounded-xl text-gray-900 dark:text-white"
+                    class="w-full px-4 py-2 rounded-xl text-tr-ink"
                     placeholder="เช่น: เพิ่มระบบติดตามผลแบบเรียลไทม์ พร้อมกราฟสถิติแบบโต้ตอบและรองรับหลายสกุลเงิน"
                     required
                 ></textarea>
-                <p class="text-xs mt-1 text-indigo-100">⚠️ เน้นประโยชน์ที่ผู้ใช้ได้รับ ไม่ต้องระบุรายละเอียดเทคนิคหรือการแก้บัค</p>
+                <p class="text-xs mt-1 text-white/85">⚠️ เน้นประโยชน์ที่ผู้ใช้ได้รับ ไม่ต้องระบุรายละเอียดเทคนิคหรือการแก้บัค</p>
             </div>
 
             <div>
                 <button
                     type="submit"
                     :disabled="creating"
-                    class="glass-fusion text-indigo-600 px-6 py-3 rounded-xl font-bold hover:bg-indigo-50 transition disabled:opacity-50"
+                    class="text-tr-info px-6 py-3 font-bold hover:bg-tr-info-soft transition disabled:opacity-50 tr-card"
                 >
                     <span x-show="!creating">🚀 Create Release</span>
                     <span x-show="creating">⏳ Creating...</span>
@@ -145,36 +145,36 @@
             </div>
         </form>
 
-        <div x-show="createMessage" class="mt-4 p-4 rounded-xl" :class="createSuccess ? 'bg-green-500' : 'bg-red-500'" x-text="createMessage"></div>
+        <div x-show="createMessage" class="mt-4 p-4 rounded-xl" :class="createSuccess ? 'bg-tr-success-fill' : 'bg-tr-danger-fill'" x-text="createMessage"></div>
     </div>
 
     <!-- Tabs for different release types -->
     <div class="mb-6">
-        <div class="flex space-x-2 border-b border-gray-200 dark:border-gray-700">
+        <div class="flex space-x-2 border-b border-tr-border">
             <button
                 @click="activeTab = 'official'"
-                :class="activeTab === 'official' ? 'border-b-2 border-indigo-600 text-indigo-600' : 'text-gray-600 dark:text-gray-400'"
+                :class="activeTab === 'official' ? 'border-b-2 border-tr-info text-tr-info' : 'text-tr-muted'"
                 class="px-4 py-2 font-medium"
             >
                 ✅ Official Releases ({{ $officialReleases->count() }})
             </button>
             <button
                 @click="activeTab = 'draft'"
-                :class="activeTab === 'draft' ? 'border-b-2 border-yellow-600 text-yellow-600' : 'text-gray-600 dark:text-gray-400'"
+                :class="activeTab === 'draft' ? 'border-b-2 border-tr-warning text-tr-warning' : 'text-tr-muted'"
                 class="px-4 py-2 font-medium"
             >
                 📝 Drafts ({{ $draftReleases->count() }})
             </button>
             <button
                 @click="activeTab = 'prerelease'"
-                :class="activeTab === 'prerelease' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-600 dark:text-gray-400'"
+                :class="activeTab === 'prerelease' ? 'border-b-2 border-tr-info text-tr-info' : 'text-tr-muted'"
                 class="px-4 py-2 font-medium"
             >
                 ⚠️ Pre-releases ({{ $preReleases->count() }})
             </button>
             <button
                 @click="activeTab = 'all'"
-                :class="activeTab === 'all' ? 'border-b-2 border-gray-600 text-gray-600 dark:text-gray-400' : 'text-gray-500 dark:text-gray-400'"
+                :class="activeTab === 'all' ? 'border-b-2 border-tr-border text-tr-muted' : 'text-tr-muted'"
                 class="px-4 py-2 font-medium"
             >
                 🗂️ All ({{ $allReleases->count() }})
@@ -184,8 +184,8 @@
 
     <!-- Official Releases -->
     <div x-show="activeTab === 'official'" class="space-y-4">
-        <div class="bg-green-50 border-l-4 border-green-500 p-4 mb-4">
-            <p class="text-sm text-green-800">
+        <div class="border-l-4 border-tr-success p-4 mb-4 bg-tr-success-soft">
+            <p class="text-sm text-tr-success">
                 <strong>✅ Official Releases:</strong> เหล่านี้คือเวอร์ชันที่ผู้ใช้เห็นในระบบอัพเดท
             </p>
         </div>
@@ -193,16 +193,16 @@
         @forelse($officialReleases as $release)
             @include('admin.dev.releases.partials.release-card', ['release' => $release, 'type' => 'official'])
         @empty
-            <div class="glass-fusion rounded-xl shadow p-12 text-center" border border-white/20 dark:border-white/10>
-                <p class="text-gray-500 dark:text-gray-400">ยังไม่มี Official Release</p>
+            <div class="shadow p-12 text-center tr-card" border border-white/20 dark:border-white/10>
+                <p class="text-tr-muted">ยังไม่มี Official Release</p>
             </div>
         @endforelse
     </div>
 
     <!-- Draft Releases -->
     <div x-show="activeTab === 'draft'" class="space-y-4">
-        <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 mb-4">
-            <p class="text-sm text-yellow-800">
+        <div class="border-l-4 border-tr-warning p-4 mb-4 bg-tr-warning-soft">
+            <p class="text-sm text-tr-warning">
                 <strong>📝 Draft Releases:</strong> ยังไม่เผยแพร่ ผู้ใช้ไม่เห็น ใช้สำหรับทดสอบก่อนปล่อย
             </p>
         </div>
@@ -210,16 +210,16 @@
         @forelse($draftReleases as $release)
             @include('admin.dev.releases.partials.release-card', ['release' => $release, 'type' => 'draft'])
         @empty
-            <div class="glass-fusion rounded-xl shadow p-12 text-center" border border-white/20 dark:border-white/10>
-                <p class="text-gray-500 dark:text-gray-400">ไม่มี Draft Release</p>
+            <div class="shadow p-12 text-center tr-card" border border-white/20 dark:border-white/10>
+                <p class="text-tr-muted">ไม่มี Draft Release</p>
             </div>
         @endforelse
     </div>
 
     <!-- Pre-releases -->
     <div x-show="activeTab === 'prerelease'" class="space-y-4">
-        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
-            <p class="text-sm text-blue-800">
+        <div class="border-l-4 border-tr-info p-4 mb-4 bg-tr-info-soft">
+            <p class="text-sm text-tr-info">
                 <strong>⚠️ Pre-releases:</strong> เวอร์ชันทดสอบ (beta, alpha) ผู้ใช้ไม่เห็น
             </p>
         </div>
@@ -227,8 +227,8 @@
         @forelse($preReleases as $release)
             @include('admin.dev.releases.partials.release-card', ['release' => $release, 'type' => 'prerelease'])
         @empty
-            <div class="glass-fusion rounded-xl shadow p-12 text-center" border border-white/20 dark:border-white/10>
-                <p class="text-gray-500 dark:text-gray-400">ไม่มี Pre-release</p>
+            <div class="shadow p-12 text-center tr-card" border border-white/20 dark:border-white/10>
+                <p class="text-tr-muted">ไม่มี Pre-release</p>
             </div>
         @endforelse
     </div>
@@ -238,8 +238,8 @@
         @forelse($allReleases as $release)
             @include('admin.dev.releases.partials.release-card', ['release' => $release, 'type' => 'all'])
         @empty
-            <div class="glass-fusion rounded-xl shadow p-12 text-center" border border-white/20 dark:border-white/10>
-                <p class="text-gray-500 dark:text-gray-400">ไม่มี Release</p>
+            <div class="shadow p-12 text-center tr-card" border border-white/20 dark:border-white/10>
+                <p class="text-tr-muted">ไม่มี Release</p>
             </div>
         @endforelse
     </div>

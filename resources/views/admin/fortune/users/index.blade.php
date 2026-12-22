@@ -45,7 +45,7 @@
         </div>
         {{-- Facebook --}}
         <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:#5689b8;"><i class="fab fa-facebook-f"></i></div>
+            <div class="tp-tile" style="color:var(--tr-info);"><i class="fab fa-facebook-f"></i></div>
             <div>
                 <div class="tp-muted" style="font-size:12px;">Facebook</div>
                 <div class="tp-num" style="font-size:24px; font-weight:800;">{{ number_format($stats['facebook_users']) }}</div>
@@ -53,7 +53,7 @@
         </div>
         {{-- LINE --}}
         <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:#5aa07e;"><i class="fab fa-line"></i></div>
+            <div class="tp-tile" style="color:var(--tr-success);"><i class="fab fa-line"></i></div>
             <div>
                 <div class="tp-muted" style="font-size:12px;">LINE</div>
                 <div class="tp-num" style="font-size:24px; font-weight:800;">{{ number_format($stats['line_users']) }}</div>
@@ -61,7 +61,7 @@
         </div>
         {{-- Telegram (ช่องทางที่ 3 — 2026-09-13) --}}
         <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:#4a9fd0;"><i class="fab fa-telegram"></i></div>
+            <div class="tp-tile" style="color:var(--tr-info);"><i class="fab fa-telegram"></i></div>
             <div>
                 <div class="tp-muted" style="font-size:12px;">Telegram</div>
                 <div class="tp-num" style="font-size:24px; font-weight:800;">{{ number_format($stats['telegram_users'] ?? 0) }}</div>
@@ -69,7 +69,7 @@
         </div>
         {{-- ลูกค้าจ่ายเงิน --}}
         <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:#d6824a;"><i class="fas fa-hand-holding-dollar"></i></div>
+            <div class="tp-tile" style="color:var(--tr-warning);"><i class="fas fa-hand-holding-dollar"></i></div>
             <div>
                 <div class="tp-muted" style="font-size:12px;">ลูกค้าจ่ายเงิน</div>
                 <div class="tp-num" style="font-size:24px; font-weight:800;">{{ number_format($stats['paying_users']) }}</div>
@@ -80,7 +80,7 @@
             <div class="tp-tile"><i class="fas fa-coins"></i></div>
             <div>
                 <div class="tp-muted" style="font-size:12px;">รายได้รวม</div>
-                <div class="tp-num" style="font-size:24px; font-weight:800; color:#5aa07e;">฿{{ number_format($stats['total_revenue'], 0) }}</div>
+                <div class="tp-num" style="font-size:24px; font-weight:800; color:var(--tr-success);">฿{{ number_format($stats['total_revenue'], 0) }}</div>
             </div>
         </div>
     </div>
@@ -281,11 +281,11 @@
                         {{-- Platform --}}
                         <td style="padding:12px; text-align:center;">
                             @if(($user->platform ?? 'facebook') === 'line')
-                                <span class="tp-pill" style="color:#5aa07e;"><i class="fab fa-line"></i> LINE</span>
+                                <span class="tp-pill" style="color:var(--tr-success);"><i class="fab fa-line"></i> LINE</span>
                             @elseif($user->platform === 'telegram')
-                                <span class="tp-pill" style="color:#4a9fd0;"><i class="fab fa-telegram"></i> Telegram</span>
+                                <span class="tp-pill" style="color:var(--tr-info);"><i class="fab fa-telegram"></i> Telegram</span>
                             @else
-                                <span class="tp-pill" style="color:#5689b8;"><i class="fab fa-facebook-f"></i> Facebook</span>
+                                <span class="tp-pill" style="color:var(--tr-info);"><i class="fab fa-facebook-f"></i> Facebook</span>
                             @endif
                         </td>
 
@@ -293,14 +293,14 @@
                         <td style="padding:12px; text-align:center;">
                             <div class="tp-num" style="font-size:14px; font-weight:800;">{{ $user->total_readings }}</div>
                             @if($user->deep_readings > 0)
-                                <div style="font-size:11px; color:#b79ae8; font-weight:600;">{{ $user->deep_readings }} ละเอียด</div>
+                                <div style="font-size:11px; color:var(--tr-violet); font-weight:600;">{{ $user->deep_readings }} ละเอียด</div>
                             @endif
                         </td>
 
                         {{-- จ่ายเงิน --}}
                         <td style="padding:12px; text-align:center;">
                             @if($user->paid_readings > 0)
-                                <span class="tp-pill" style="color:#5aa07e;">{{ $user->paid_readings }} ครั้ง</span>
+                                <span class="tp-pill" style="color:var(--tr-success);">{{ $user->paid_readings }} ครั้ง</span>
                             @else
                                 <span class="tp-muted" style="font-size:11px;">ฟรี</span>
                             @endif
@@ -309,7 +309,7 @@
                         {{-- ยอดจ่ายรวม --}}
                         <td style="padding:12px; text-align:right;">
                             @if($user->total_spent > 0)
-                                <span class="tp-num" style="font-size:14px; font-weight:800; color:#5aa07e;">฿{{ number_format($user->total_spent, 0) }}</span>
+                                <span class="tp-num" style="font-size:14px; font-weight:800; color:var(--tr-success);">฿{{ number_format($user->total_spent, 0) }}</span>
                             @else
                                 <span class="tp-muted" style="font-size:11px;">-</span>
                             @endif
@@ -343,7 +343,7 @@
                                     <input type="hidden" name="facebook_user_name" value="{{ $user->facebook_user_name }}">
                                     <input type="hidden" name="amount" value="3">
                                     <button type="submit" class="tp-icon-btn" title="เพิ่ม 3 เครดิตฟรี"
-                                            style="color:#5aa07e; font-weight:700; font-size:12px; gap:2px;">
+                                            style="color:var(--tr-success); font-weight:700; font-size:12px; gap:2px;">
                                         <i class="fas fa-gift"></i>+3
                                     </button>
                                 </form>
@@ -372,7 +372,7 @@
     {{-- ========================= PAGINATION ========================= --}}
     @if($users->hasPages())
         <div>
-            {{ $users->links() }}
+            {{ $users->links('components.royal.pagination') }}
         </div>
     @endif
 </div>

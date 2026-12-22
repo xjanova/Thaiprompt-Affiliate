@@ -167,23 +167,23 @@
     <div class="tp-card mb-6 sticky top-0 z-20 backdrop-blur-md bg-opacity-95 dark:bg-opacity-95">
         <div style="display:flex; flex-wrap:wrap; gap:8px; padding:10px;">
             <button type="button" @click="switchTab('ai')" class="tp-btn tp-btn-sm"
-                    :style="activeTab === 'ai' ? 'background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#fff;box-shadow:var(--raise);text-shadow:0 1px 2px rgba(0,0,0,.14)' : ''">
+                    :style="activeTab === 'ai' ? 'background:var(--tr-gold);color:#fff;box-shadow:var(--raise);text-shadow:0 1px 2px rgba(0,0,0,.14)' : ''">
                 🤖 <span>AI Models</span>
             </button>
             <button type="button" @click="switchTab('service')" class="tp-btn tp-btn-sm"
-                    :style="activeTab === 'service' ? 'background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#fff;box-shadow:var(--raise);text-shadow:0 1px 2px rgba(0,0,0,.14)' : ''">
+                    :style="activeTab === 'service' ? 'background:var(--tr-gold);color:#fff;box-shadow:var(--raise);text-shadow:0 1px 2px rgba(0,0,0,.14)' : ''">
                 🔮 <span>Fortune Service</span>
             </button>
             <button type="button" @click="switchTab('engagement')" class="tp-btn tp-btn-sm"
-                    :style="activeTab === 'engagement' ? 'background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#fff;box-shadow:var(--raise);text-shadow:0 1px 2px rgba(0,0,0,.14)' : ''">
+                    :style="activeTab === 'engagement' ? 'background:var(--tr-gold);color:#fff;box-shadow:var(--raise);text-shadow:0 1px 2px rgba(0,0,0,.14)' : ''">
                 💬 <span>Engagement</span>
             </button>
             <button type="button" @click="switchTab('tts')" class="tp-btn tp-btn-sm"
-                    :style="activeTab === 'tts' ? 'background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#fff;box-shadow:var(--raise);text-shadow:0 1px 2px rgba(0,0,0,.14)' : ''">
+                    :style="activeTab === 'tts' ? 'background:var(--tr-gold);color:#fff;box-shadow:var(--raise);text-shadow:0 1px 2px rgba(0,0,0,.14)' : ''">
                 🎙️ <span>TTS / Voice</span>
             </button>
             <button type="button" @click="switchTab('platform')" class="tp-btn tp-btn-sm"
-                    :style="activeTab === 'platform' ? 'background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#fff;box-shadow:var(--raise);text-shadow:0 1px 2px rgba(0,0,0,.14)' : ''">
+                    :style="activeTab === 'platform' ? 'background:var(--tr-gold);color:#fff;box-shadow:var(--raise);text-shadow:0 1px 2px rgba(0,0,0,.14)' : ''">
                 ⚙️ <span>Platform & Payment</span>
             </button>
         </div>

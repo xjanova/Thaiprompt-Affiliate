@@ -11,6 +11,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'สร้างแม่แบบหน้ารับสมัคร')
 
 @push('styles')

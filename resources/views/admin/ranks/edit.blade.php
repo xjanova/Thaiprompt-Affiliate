@@ -9,6 +9,8 @@
 --}}
 @extends('layouts.admin-v4')
 
+@section('own-errors', '1')
+
 @section('title', 'แก้ไขยศ · '.($rank->name_th ?: $rank->name))
 
 @push('styles')

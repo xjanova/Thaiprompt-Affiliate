@@ -98,7 +98,7 @@
                         @if($reading->response_type === 'comment')
                             <span class="tp-pill" style="color:{{ $infoColor }};"><i class="fas fa-comment"></i> Comment</span>
                         @else
-                            <span class="tp-pill" style="color:#b79ae8;"><i class="fas fa-envelope"></i> Private Message</span>
+                            <span class="tp-pill" style="color:var(--tr-violet);"><i class="fas fa-envelope"></i> Private Message</span>
                         @endif
                     </div>
                 </div>
@@ -471,7 +471,7 @@
                     </div>
                     <div style="margin-top:14px;">
                         <div style="width:100%; background:var(--bg); border-radius:999px; height:8px; box-shadow:var(--inset-sm);">
-                            <div id="ai-progress-bar" style="background:linear-gradient(90deg,var(--accent1),var(--accent2)); height:8px; border-radius:999px; transition:all 1s; width:5%;"></div>
+                            <div id="ai-progress-bar" style="background:var(--tr-gold); height:8px; border-radius:999px; transition:all 1s; width:5%;"></div>
                         </div>
                     </div>
                 </div>
@@ -523,7 +523,7 @@
                           @submit="if(!confirm('ต้องการสร้างคำทำนายเชิงลึกใหม่ทั้งหมดหรือไม่?\n\n⚠️ คำทำนายเดิมจะถูกลบ และระบบจะสร้างคำทำนายใหม่โดย AI (ใช้เวลา 30-60 วินาที)')) { $event.preventDefault(); return; } submitting = true;"
                           style="margin:0;">
                         @csrf
-                        <button type="submit" :disabled="submitting" class="tp-btn" style="color:#d6824a;">
+                        <button type="submit" :disabled="submitting" class="tp-btn" style="color:var(--tr-warning);">
                             <template x-if="!submitting"><span><i class="fas fa-arrows-rotate"></i> สร้างคำทำนายใหม่</span></template>
                             <template x-if="submitting"><span style="display:inline-flex; align-items:center; gap:8px;"><span style="width:15px; height:15px; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span> กำลังส่งคำสั่ง...</span></template>
                         </button>
@@ -666,7 +666,7 @@
             if (Date.now() - startedAt > maxWaitMs) {
                 clearInterval(tick);
                 if (banner) {
-                    banner.innerHTML = '<p style="color:#d6824a; font-weight:600; margin:0;">⚠️ AI ใช้เวลานานกว่าปกติ — กรุณารีเฟรชหน้าด้วยตัวเอง หรือกดปุ่มสร้างคำทำนายใหม่</p>';
+                    banner.innerHTML = '<p style="color:var(--tr-warning); font-weight:600; margin:0;">⚠️ AI ใช้เวลานานกว่าปกติ — กรุณารีเฟรชหน้าด้วยตัวเอง หรือกดปุ่มสร้างคำทำนายใหม่</p>';
                 }
                 return;
             }
@@ -683,7 +683,7 @@
                     clearInterval(tick);
                     if (progressBar) progressBar.style.width = '100%';
                     if (banner) {
-                        banner.innerHTML = '<p style="color:#5aa07e; font-weight:600; margin:0;">✅ คำทำนายเสร็จแล้ว — กำลังโหลดผล...</p>';
+                        banner.innerHTML = '<p style="color:var(--tr-success); font-weight:600; margin:0;">✅ คำทำนายเสร็จแล้ว — กำลังโหลดผล...</p>';
                     }
                     // หน่วงสั้น ๆ ให้ user เห็น "เสร็จแล้ว" ก่อน reload
                     setTimeout(() => window.location.reload(), 600);
