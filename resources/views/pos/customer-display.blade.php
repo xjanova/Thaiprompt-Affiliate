@@ -621,23 +621,23 @@
                 // ========================================
 
                 // Device & Store Info
-                deviceCode: '{{ $device->device_code }}',
+                deviceCode: @js($device->device_code),
                 device: {
                     id: {{ $device->id }},
-                    name: '{{ $device->device_name }}',
-                    code: '{{ $device->device_code }}',
+                    name: @js($device->device_name),
+                    code: @js($device->device_code),
                 },
                 store: {
                     id: {{ $device->store->id ?? 'null' }},
                     name: @js($device->store->store_name ?? 'ร้านค้า'),
-                    logo: '{{ $device->store->logo ? asset($device->store->logo) : "" }}',
-                    phone: '{{ $device->store->phone ?? "" }}',
-                    address: '{{ $device->store->address ?? "" }}',
+                    logo: @js(\App\Services\Shop\ShopPresenter::imageUrl($device->store?->store_logo) ?? ''),
+                    phone: @js($device->store->store_phone ?? ''),
+                    address: @js($device->store->store_address ?? ''),
                 },
 
                 // Settings
                 settings: {
-                    customer_display_message: '{{ $settings->customer_display_message ?? "" }}',
+                    customer_display_message: @js($settings->customer_display_message ?? ''),
                     customer_display_ads_enabled: {{ ($settings->customer_display_ads_enabled ?? false) ? 'true' : 'false' }},
                     ad_rotation_seconds: {{ $settings->ad_rotation_seconds ?? 10 }},
                     tax_enabled: {{ ($settings->tax_enabled ?? false) ? 'true' : 'false' }},
