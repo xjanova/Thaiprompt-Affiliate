@@ -18,7 +18,7 @@
     {{-- ── Flash ── --}}
 
     {{-- ── คำแนะนำชนิดโปรแกรม ── --}}
-    <div class="tp-card ![border-left:4px_solid_var(--accent1)]">
+    <div class="tr-card ![border-left:4px_solid_var(--accent1)] p-5">
         <div class="font-bold text-tr-ink mb-[6px]"><i class="fas fa-circle-info [color:var(--deep1)]"></i> Lazada มี 2 โปรแกรม</div>
         <div class="grid [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))] gap-[12px] text-[.84rem] text-tr-muted [line-height:1.6]">
             <div>
@@ -35,24 +35,24 @@
     </div>
 
     {{-- ── Callback URL (เอาไปกรอกในแอป Lazada ตอนลงทะเบียน OAuth) ── --}}
-    <div class="tp-card ![border-left:4px_solid_var(--accent2)]">
+    <div class="tr-card ![border-left:4px_solid_var(--accent2)] p-5">
         <div class="font-bold text-tr-ink mb-[6px]"><i class="fas fa-link [color:var(--deep1)]"></i> Callback URL (สำหรับลงทะเบียนแอปบน Lazada)</div>
-        <p class="tp-muted ![margin:0_0_8px] !text-[.82rem] ![line-height:1.6]">
+        <p class="text-tr-muted [margin:0_0_8px] text-[.82rem] [line-height:1.6]">
             นำลิงก์นี้ไปวางช่อง <b>Callback URL</b> ตอนสร้างแอปบน open.lazada.com — เมื่อกด “เชื่อมต่อ” Lazada จะเด้งกลับมาที่นี่พร้อม code เพื่อแลก Access Token ให้อัตโนมัติ
         </p>
         <div class="flex gap-[8px] items-center flex-wrap">
-            <code class="tp-inset tp-num ![padding:9px_12px] !rounded-[10px] !text-[.8rem] !text-tr-ink ![word-break:break-all] !flex-1 !min-w-[240px]">{{ $callbackUrl }}</code>
-            <button type="button" class="tp-btn tp-btn-sm" @click="copyCallback()">
+            <code class="rounded-lg border border-tr-border bg-tr-sunken tr-num ![padding:9px_12px] !rounded-[10px] !text-[.8rem] !text-tr-ink ![word-break:break-all] !flex-1 !min-w-[240px]">{{ $callbackUrl }}</code>
+            <button type="button" class="tr-btn tr-btn-sm" @click="copyCallback()">
                 <i class="fas" :class="copied ? 'fa-check' : 'fa-copy'"></i>
                 <span x-text="copied ? 'คัดลอกแล้ว' : 'คัดลอก'"></span>
             </button>
         </div>
-        <p class="tp-muted ![margin:8px_0_0] !text-[.74rem]">* ถ้ายังไม่มี OAuth จะวาง Access Token เองในหน้าแก้ไขก็ได้ (2 ทางเลือก)</p>
+        <p class="text-tr-muted [margin:8px_0_0] text-xs">* ถ้ายังไม่มี OAuth จะวาง Access Token เองในหน้าแก้ไขก็ได้ (2 ทางเลือก)</p>
     </div>
 
     {{-- ── รายการการเชื่อมต่อ ── --}}
     @if($accounts->isEmpty())
-        <div class="tp-card !text-center ![padding:40px_20px] !text-tr-muted">
+        <div class="tr-card !text-center ![padding:40px_20px] !text-tr-muted">
             <i class="fas fa-plug text-[2rem] text-tr-muted [opacity:.4]"></i>
             <p class="[margin:12px_0_0]">ยังไม่มีการเชื่อมต่อ — กด "เพิ่มการเชื่อมต่อ" เพื่อเริ่ม</p>
         </div>
@@ -73,9 +73,9 @@
                     $typeLabel = $isNativeAff ? 'Lazada Affiliate' : ($isInvolve ? 'Affiliate' : 'Seller');
                     $typeColor = $isNativeAff ? 'var(--tr-success)' : ($isInvolve ? 'var(--tr-info)' : 'var(--tr-info)');
                 @endphp
-                <div class="tp-card flex !flex-wrap !items-center !gap-[14px]">
+                <div class="tr-card flex !flex-wrap !items-center !gap-[14px] p-5">
                     {{-- ไอคอนชนิด --}}
-                    <div class="tp-inset !w-[46px] !h-[46px] !rounded-[12px] flex !items-center !justify-center !shrink-0">
+                    <div class="rounded-lg border border-tr-border bg-tr-sunken w-[46px] h-[46px] rounded-[12px] flex items-center justify-center shrink-0">
                         <i class="fas {{ $isAff ? 'fa-link' : 'fa-store' }} text-[1.15rem]" style="color:{{ $typeColor }};"></i>
                     </div>
 
@@ -83,36 +83,36 @@
                     <div class="flex-1 min-w-[180px]">
                         <div class="font-bold text-tr-ink text-[.95rem]">{{ $acc->account_name }}</div>
                         <div class="flex flex-wrap gap-[6px] mt-[5px] items-center">
-                            <span class="tp-pill ![color:var(--tr-surface)] !text-[10px] !font-bold" style="background:{{ $typeColor }};">{{ $typeLabel }}</span>
-                            <span class="tp-pill ![color:var(--tr-surface)] !text-[10px] !font-bold" style="background:{{ $st[1] }};">{{ $st[2] }}</span>
+                            <span class="tr-pill ![color:var(--tr-surface)] !text-xs !font-bold" style="background:{{ $typeColor }};">{{ $typeLabel }}</span>
+                            <span class="tr-pill ![color:var(--tr-surface)] !text-xs !font-bold" style="background:{{ $st[1] }};">{{ $st[2] }}</span>
                             @if($acc->shop_id)
-                                <span class="tp-muted tp-num !text-[.72rem]">ร้าน: {{ $acc->shop_id }}</span>
+                                <span class="text-tr-muted tr-num !text-xs">ร้าน: {{ $acc->shop_id }}</span>
                             @endif
                             @if($acc->last_sync_at)
-                                <span class="tp-muted !text-[.72rem]">sync ล่าสุด: {{ $acc->last_sync_at->diffForHumans() }}</span>
+                                <span class="text-tr-muted text-xs">sync ล่าสุด: {{ $acc->last_sync_at->diffForHumans() }}</span>
                             @endif
                         </div>
                         @if($acc->status === 'error' && $acc->last_error)
-                            <div class="[color:var(--tr-danger)] text-[.74rem] mt-[5px] [word-break:break-word]">{{ \Illuminate\Support\Str::limit($acc->last_error, 140) }}</div>
+                            <div class="[color:var(--tr-danger)] text-xs mt-[5px] [word-break:break-word]">{{ \Illuminate\Support\Str::limit($acc->last_error, 140) }}</div>
                         @endif
                     </div>
 
                     {{-- ปุ่ม --}}
                     <div class="flex items-center gap-[8px] flex-wrap">
                         @unless($isInvolve)
-                        <a href="{{ route('admin.lazada-hub.connections.connect', $acc) }}" class="tp-btn tp-btn-sm ![color:var(--tr-info)]">
+                        <a href="{{ route('admin.lazada-hub.connections.connect', $acc) }}" class="tr-btn tr-btn-sm ![color:var(--tr-info)]">
                             <i class="fas fa-link"></i> <span>{{ $isNativeAff ? 'เชื่อมต่อ (รับ token)' : 'เชื่อมต่อ' }}</span>
                         </a>
                         @endunless
-                        <button type="button" class="tp-btn tp-btn-sm" @click="test({{ $acc->id }})" :disabled="testing === {{ $acc->id }}">
+                        <button type="button" class="tr-btn tr-btn-sm" @click="test({{ $acc->id }})" :disabled="testing === {{ $acc->id }}">
                             <i class="fas" :class="testing === {{ $acc->id }} ? 'fa-spinner fa-spin' : 'fa-vial'"></i>
                             <span>ทดสอบ</span>
                         </button>
-                        <a href="{{ route('admin.lazada-hub.connections.edit', $acc) }}" class="tp-btn tp-btn-sm"><i class="fas fa-pen"></i> <span>แก้ไข</span></a>
+                        <a href="{{ route('admin.lazada-hub.connections.edit', $acc) }}" class="tr-btn tr-btn-sm"><i class="fas fa-pen"></i> <span>แก้ไข</span></a>
                         <form class="inline" method="POST" action="{{ route('admin.lazada-hub.connections.destroy', $acc) }}"
                               data-confirm="ลบการเชื่อมต่อนี้?" data-confirm-tone="danger">
                             @csrf @method('DELETE')
-                            <button type="submit" class="tp-btn tp-btn-sm ![color:var(--tr-danger)]"><i class="fas fa-trash"></i></button>
+                            <button type="submit" class="tr-btn tr-btn-sm ![color:var(--tr-danger)]"><i class="fas fa-trash"></i></button>
                         </form>
                     </div>
 

@@ -20,26 +20,26 @@
 
     {{-- ── สถานะการเชื่อมต่อ ── --}}
     @if($stats['connections_total'] === 0)
-        <div class="tp-card ![border-left:4px_solid_var(--tr-warning)]">
+        <div class="tr-card ![border-left:4px_solid_var(--tr-warning)] p-5">
             <div class="font-bold text-tr-ink mb-[6px]"><i class="fas fa-triangle-exclamation [color:var(--tr-warning)]"></i> ยังไม่ได้เชื่อมต่อ Lazada</div>
-            <p class="tp-muted ![margin:0_0_10px] !text-[.86rem] ![line-height:1.7]">
+            <p class="text-tr-muted [margin:0_0_10px] text-[.86rem] [line-height:1.7]">
                 Lazada มี 2 โปรแกรมแยกกัน — เลือกเชื่อมต่อได้ทั้งคู่ ได้อันไหนมาก่อนกรอกอันนั้น:
             </p>
             <ul class="[margin:0_0_12px] pl-[20px] text-tr-muted text-[.84rem] [line-height:1.8]">
                 <li><b>Seller (Open Platform)</b> — ดึงสินค้า/ราคา/สต็อก/ออเดอร์ของร้านตัวเอง (เหมาะกับโหมด <b>ขายเองบวกกำไร</b>)</li>
                 <li><b>Affiliate (Involve Asia)</b> — สร้างลิงก์ได้ค่าคอม ~6.5% (เหมาะกับโหมด <b>affiliate</b>)</li>
             </ul>
-            <p class="tp-muted !m-0 !text-[.8rem]">* ระหว่างที่ยังไม่มี API ใช้ <a class="[color:var(--deep1)]" href="{{ route('admin.ecommerce.lazada-import.form') }}">นำเข้าด้วยการวางลิงก์ (scrape)</a> ไปก่อนได้</p>
+            <p class="text-tr-muted m-0 text-[.8rem]">* ระหว่างที่ยังไม่มี API ใช้ <a class="[color:var(--deep1)]" href="{{ route('admin.ecommerce.lazada-import.form') }}">นำเข้าด้วยการวางลิงก์ (scrape)</a> ไปก่อนได้</p>
         </div>
     @else
-        <div class="tp-card flex !flex-wrap !items-center !gap-[16px]">
+        <div class="tr-card flex !flex-wrap !items-center !gap-[16px] p-5">
             <div class="flex items-center gap-[8px] text-[.88rem] text-tr-ink">
                 <i class="fas fa-plug [color:var(--deep1)]"></i>
                 <b>{{ $stats['connections_active'] }}</b>/{{ $stats['connections_total'] }} การเชื่อมต่อพร้อมใช้งาน
             </div>
-            <span class="tp-pill ![color:var(--tr-surface)] !text-[11px]" style="background:{{ $stats['has_seller'] ? 'var(--tr-success)' : 'var(--ink2)' }};">Seller <i class="fas {{ $stats['has_seller'] ? 'fa-check' : 'fa-minus' }}" aria-hidden="true"></i></span>
-            <span class="tp-pill ![color:var(--tr-surface)] !text-[11px]" style="background:{{ $stats['has_affiliate'] ? 'var(--tr-success)' : 'var(--ink2)' }};">Affiliate <i class="fas {{ $stats['has_affiliate'] ? 'fa-check' : 'fa-minus' }}" aria-hidden="true"></i></span>
-            <a href="{{ route('admin.lazada-hub.connections.index') }}" class="tp-btn tp-btn-sm ![margin-left:auto]">
+            <span class="tr-pill ![color:var(--tr-surface)] !text-xs" style="background:{{ $stats['has_seller'] ? 'var(--tr-success)' : 'var(--ink2)' }};">Seller <i class="fas {{ $stats['has_seller'] ? 'fa-check' : 'fa-minus' }}" aria-hidden="true"></i></span>
+            <span class="tr-pill ![color:var(--tr-surface)] !text-xs" style="background:{{ $stats['has_affiliate'] ? 'var(--tr-success)' : 'var(--ink2)' }};">Affiliate <i class="fas {{ $stats['has_affiliate'] ? 'fa-check' : 'fa-minus' }}" aria-hidden="true"></i></span>
+            <a href="{{ route('admin.lazada-hub.connections.index') }}" class="tr-btn tr-btn-sm ![margin-left:auto]">
                 <i class="fas fa-gear"></i> <span>จัดการการเชื่อมต่อ</span>
             </a>
         </div>
@@ -55,7 +55,7 @@
 
     {{-- ── ทางลัด ── --}}
     <div>
-        <div class="tp-muted !text-[.74rem] !font-bold ![text-transform:uppercase] ![letter-spacing:.06em] !mb-[10px]">ทางลัด</div>
+        <div class="text-tr-muted text-xs font-bold [text-transform:uppercase] [letter-spacing:.06em] mb-[10px]">ทางลัด</div>
         <div class="grid [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))] gap-[12px]">
             @php
                 $tiles = [
@@ -67,19 +67,19 @@
             @endphp
             @foreach($tiles as $t)
                 @if($t['ready'])
-                    <a href="{{ $t['route'] }}" class="tp-card !no-underline flex !items-center !gap-[12px] ![transition:.15s]">
+                    <a href="{{ $t['route'] }}" class="tr-card !no-underline flex !items-center !gap-[12px] ![transition:.15s] p-5">
                         <i class="fas {{ $t['icon'] }} [color:var(--deep1)] text-[1.3rem] w-[28px] text-center"></i>
                         <div>
                             <div class="font-bold text-tr-ink text-[.9rem]">{{ $t['label'] }}</div>
-                            <div class="tp-muted !text-[.74rem]">{{ $t['desc'] }}</div>
+                            <div class="text-tr-muted text-xs">{{ $t['desc'] }}</div>
                         </div>
                     </a>
                 @else
-                    <div class="tp-card flex !items-center !gap-[12px] ![opacity:.55]">
+                    <div class="tr-card flex !items-center !gap-[12px] ![opacity:.55] p-5">
                         <i class="fas {{ $t['icon'] }} text-tr-muted text-[1.3rem] w-[28px] text-center"></i>
                         <div>
                             <div class="font-bold text-tr-ink text-[.9rem]">{{ $t['label'] }}</div>
-                            <div class="tp-muted !text-[.74rem]">{{ $t['desc'] }}</div>
+                            <div class="text-tr-muted text-xs">{{ $t['desc'] }}</div>
                         </div>
                     </div>
                 @endif

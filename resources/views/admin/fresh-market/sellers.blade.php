@@ -20,7 +20,7 @@
 <div x-data="{}" class="space-y-4 md:space-y-5">
 
     {{-- ===== ตัวกรอง ===== --}}
-    <section class="tr-card tp-card !p-0 !overflow-hidden">
+    <section class="tr-card tr-card !p-0 !overflow-hidden">
         @php
             $trTabs = [];
             foreach ($statusFilters as $value => $label) {
@@ -50,16 +50,16 @@
                         <tr class="w1-row [box-shadow:inset_0_1px_0_color-mix(in_srgb,var(--ink2)_14%,transparent)]">
                             <td data-label="ร้าน">
                                 <div class="flex items-center gap-[10px]">
-                                    <span class="tp-tile !w-[38px] !h-[38px] !rounded-[50%] !font-extrabold">{{ mb_substr($seller->shop_name ?: 'ร', 0, 1) }}</span>
+                                    <span class="grid shrink-0 place-items-center rounded-xl border border-tr-gold-line bg-tr-raised text-tr-gold-ink w-[38px] h-[38px] rounded-[50%] font-extrabold">{{ mb_substr($seller->shop_name ?: 'ร', 0, 1) }}</span>
                                     <div class="min-w-0">
                                         <a href="{{ route('admin.fresh-market.sellers.show', $seller) }}" class="w1-link text-tr-ink">{{ $seller->shop_name }}</a>
-                                        <div class="text-[11.5px] text-tr-muted">#{{ $seller->id }} · สมัคร {{ $seller->created_at?->thaidate('j M Y') }}</div>
+                                        <div class="text-xs text-tr-muted">#{{ $seller->id }} · สมัคร {{ $seller->created_at?->thaidate('j M Y') }}</div>
                                     </div>
                                 </div>
                             </td>
                             <td data-label="เจ้าของ / ติดต่อ">
                                 <div>{{ $seller->user?->name ?? '-' }}</div>
-                                <div class="text-[11.5px] text-tr-muted">
+                                <div class="text-xs text-tr-muted">
                                     @if ($seller->phone)<a href="tel:{{ $seller->phone }}" class="w1-link">{{ $seller->phone }}</a>@else - @endif
                                     · {{ collect([$seller->district, $seller->province])->filter()->implode(', ') ?: 'ไม่ระบุพื้นที่' }}
                                 </div>
@@ -70,12 +70,12 @@
                             </td>
                             <td data-label="ขายสำเร็จ" class="num">
                                 {{ number_format((int) $seller->total_sales) }} ออเดอร์
-                                <div class="text-[11.5px] text-tr-muted">฿{{ number_format((float) $seller->total_revenue, 2) }}</div>
+                                <div class="text-xs text-tr-muted">฿{{ number_format((float) $seller->total_revenue, 2) }}</div>
                             </td>
                             <td class="text-center whitespace-nowrap" data-label="คะแนน">
                                 @if ((int) $seller->rating_count > 0)
                                     <i class="fas fa-star [color:var(--accent1)]"></i> {{ number_format((float) $seller->rating_average, 1) }}
-                                    <span class="text-[11px] text-tr-muted">({{ number_format((int) $seller->rating_count) }})</span>
+                                    <span class="text-xs text-tr-muted">({{ number_format((int) $seller->rating_count) }})</span>
                                 @else
                                     <span class="text-tr-muted">-</span>
                                 @endif
@@ -84,13 +84,13 @@
                                 <div class="flex flex-col items-start gap-[4px]">
                                     @include('admin.riders.partials.status', ['statusKind' => 'seller', 'statusValue' => $seller->status_key, 'statusLabel' => null])
                                     @if ($seller->is_verified && $seller->status_key !== 'unverified')
-                                        <span class="text-[11px] text-tr-muted"><i class="fas fa-certificate"></i> ยืนยันแล้ว</span>
+                                        <span class="text-xs text-tr-muted"><i class="fas fa-certificate"></i> ยืนยันแล้ว</span>
                                     @endif
                                 </div>
                             </td>
                             <td class="act">
                                 <div class="inline-flex items-center justify-end gap-1.5">
-                                <a href="{{ route('admin.fresh-market.sellers.show', $seller) }}" class="tp-btn tp-btn-sm tp-btn-primary"><i class="fas fa-eye"></i> ดู</a>
+                                <a href="{{ route('admin.fresh-market.sellers.show', $seller) }}" class="tr-btn tr-btn-sm tr-btn-primary"><i class="fas fa-eye"></i> ดู</a>
                                 @component('admin.users._row-menu')
                                 @if (! $seller->is_verified)
                                 <button type="button" class="tr-btn tr-btn-sm tr-btn-ghost"

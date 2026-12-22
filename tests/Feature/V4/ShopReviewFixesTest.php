@@ -302,7 +302,7 @@ class ShopReviewFixesTest extends TestCase
         $this->assertStringNotContainsString('ลูกค้าขอยกเลิก', (string) $order->fresh()->admin_notes);
 
         foreach ([route('admin.ecommerce.orders.show', $order), route('admin.ecommerce.orders.tracking', $order)] as $url) {
-            $this->actingAs($this->admin)->get($url)->assertOk()->assertSee('tp-card', false)->assertSee('ตรวจสลิปแล้ว');
+            $this->actingAs($this->admin)->get($url)->assertOk()->assertSee('tr-card', false)->assertSee('ตรวจสลิปแล้ว');
         }
     }
 
@@ -346,7 +346,7 @@ class ShopReviewFixesTest extends TestCase
         $this->assertEquals(10.0, (float) $store->fresh()->commission_rate);
 
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.edit', $store))
-            ->assertOk()->assertSee('tp-card', false)->assertSee('maxlength="7"', false)->assertSee('name="tax_id"', false);
+            ->assertOk()->assertSee('tr-card', false)->assertSee('maxlength="7"', false)->assertSee('name="tax_id"', false);
     }
 
     // =====================================================
@@ -373,7 +373,7 @@ class ShopReviewFixesTest extends TestCase
 
         // หน้า show: ร้าน closed ไม่มีปุ่มเปิดร้าน แต่บอกที่มา
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.show', $rejected))
-            ->assertOk()->assertSee('tp-card', false)
+            ->assertOk()->assertSee('tr-card', false)
             ->assertSee('ใบสมัครเปิดร้านถูกปฏิเสธ')
             ->assertDontSee(route('admin.storefront.vendor-stores.unsuspend', $rejected), false);
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.show', $deleted))
@@ -412,7 +412,7 @@ class ShopReviewFixesTest extends TestCase
         // ตัวกรอง: ถูกระงับ ไม่รวมร้านปิดถาวร
         $newlySuspended = $this->adminStore(['status' => 'suspended', 'is_active' => false, 'store_name' => 'ร้านโดนระงับ']);
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.index', ['status' => 'suspended']))
-            ->assertOk()->assertSee('tp-card', false)
+            ->assertOk()->assertSee('tr-card', false)
             ->assertSee($newlySuspended->store_name)
             ->assertDontSee($rejected->store_name);
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.index', ['status' => 'closed']))
@@ -518,7 +518,7 @@ class ShopReviewFixesTest extends TestCase
         $this->assertSame(4, (int) $product->low_stock_threshold);
 
         $this->actingAs($this->admin)->get(route('admin.ecommerce.products.edit', $product))
-            ->assertOk()->assertSee('tp-card', false);
+            ->assertOk()->assertSee('tr-card', false);
     }
 
     // =====================================================

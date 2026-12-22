@@ -45,7 +45,7 @@
             <div class="text-center [padding:44px_20px]">
                 <i class="fas fa-comments text-[2.2rem] [opacity:.3]"></i>
                 <p class="[margin:14px_0_0] font-semibold">ยังไม่มีคำขอจากลูกค้า</p>
-                <p class="tp-muted ![margin:6px_0_0] !text-[.85rem]">
+                <p class="text-tr-muted [margin:6px_0_0] text-[.85rem]">
                     เมื่อลูกค้าถามหาสินค้าที่คลังเรายังไม่มี น้อง Eve จะจดไว้ที่นี่อัตโนมัติ
                 </p>
             </div>
@@ -79,20 +79,20 @@
                         @if($mode === 'grouped')
                             <td class="font-semibold" data-label="คำที่ลูกค้าขอ">{{ $r->sample_query }}</td>
                             <td class="text-center" data-label="ถูกขอ">
-                                <span class="tp-pill">{{ number_format($r->times_asked) }} ครั้ง</span>
+                                <span class="tr-pill">{{ number_format($r->times_asked) }} ครั้ง</span>
                             </td>
                             <td class="text-center" data-label="จำนวนคน">{{ number_format($r->distinct_users) }}</td>
                             <td class="text-center" data-label="หาไม่เจอ">
                                 @if($r->times_empty > 0)
                                     <span class="[color:var(--tr-danger)] font-bold">{{ $r->times_empty }}</span>
                                 @else
-                                    <span class="tp-muted">—</span>
+                                    <span class="text-tr-muted">—</span>
                                 @endif
                             </td>
                             <td data-label="งบ" class="num">
                                 {{ $r->budget_max ? '≤ '.number_format((float) $r->budget_max).'฿' : '—' }}
                             </td>
-                            <td data-label="ขอล่าสุด" class="tp-muted">
+                            <td data-label="ขอล่าสุด" class="text-tr-muted">
                                 {{ \Illuminate\Support\Carbon::parse($r->last_asked_at)->diffForHumans() }}
                             </td>
                             <td class="act text-center">
@@ -100,13 +100,13 @@
 >
                                     @csrf
                                     <input type="hidden" name="query_key" value="{{ $r->sample_query }}">
-                                    <select name="status" class="tp-input ![padding:4px_8px] !text-[.8rem]">
+                                    <select name="status" class="tr-select ![padding:4px_8px] !text-[.8rem]">
                                         <option value="fulfilled">เติมให้แล้ว</option>
                                         <option value="searching">กำลังหา</option>
                                         <option value="pending">รอดำเนินการ</option>
                                         <option value="none">ไม่เติม</option>
                                     </select>
-                                    <button class="tp-btn ![padding:4px_10px] !text-[.8rem]">บันทึก</button>
+                                    <button class="tr-btn ![padding:4px_10px] !text-[.8rem]">บันทึก</button>
                                 </form>
                             </td>
                         @else
@@ -123,21 +123,21 @@
                                 {{ $r->budget ? '≤ '.number_format((float) $r->budget).'฿' : '—' }}
                             </td>
                             <td class="text-center" data-label="สถานะ">
-                                <span class="tp-pill">{{ $r->status }}</span>
+                                <span class="tr-pill">{{ $r->status }}</span>
                             </td>
-                            <td data-label="เมื่อ" class="tp-muted">{{ $r->created_at?->diffForHumans() }}</td>
+                            <td data-label="เมื่อ" class="text-tr-muted">{{ $r->created_at?->diffForHumans() }}</td>
                             <td class="act text-center">
                                 <form class="inline-flex gap-[6px]" method="POST" action="{{ route('admin.lazada-hub.wishes.update') }}"
 >
                                     @csrf
                                     <input type="hidden" name="id" value="{{ $r->id }}">
-                                    <select name="status" class="tp-input ![padding:4px_8px] !text-[.8rem]">
+                                    <select name="status" class="tr-select ![padding:4px_8px] !text-[.8rem]">
                                         <option value="fulfilled">เติมให้แล้ว</option>
                                         <option value="searching">กำลังหา</option>
                                         <option value="pending">รอดำเนินการ</option>
                                         <option value="none">ไม่เติม</option>
                                     </select>
-                                    <button class="tp-btn ![padding:4px_10px] !text-[.8rem]">บันทึก</button>
+                                    <button class="tr-btn ![padding:4px_10px] !text-[.8rem]">บันทึก</button>
                                 </form>
                             </td>
                         @endif
@@ -151,16 +151,16 @@
     </div>
 
     {{-- คำอธิบายวิธีใช้ --}}
-    <div class="tp-card ![padding:16px_18px]">
+    <div class="tr-card ![padding:16px_18px]">
         <h3 class="text-[.95rem] font-bold [margin:0_0_8px]"><i class="fas fa-thumbtack" aria-hidden="true"></i> เอาไปใช้ต่อยังไง</h3>
-        <ol class="tp-muted !text-[.85rem] ![line-height:1.9] !m-0 !pl-[20px]">
+        <ol class="text-tr-muted text-[.85rem] [line-height:1.9] m-0 pl-[20px]">
             <li>ดูคำที่ <strong>ถูกขอบ่อย</strong> และ <strong>หาไม่เจอ</strong> — นั่นคือช่องว่างในคลังที่ชัดที่สุด</li>
             <li>กด "ดาวน์โหลด CSV" เอาคำเหล่านั้นไปใช้เป็นคำค้นตอนเก็บสินค้าเข้าคลังรอบถัดไป</li>
             <li>เติมเข้าไฟล์ <code>database/data/lazada-catalog-products.json</code> แล้วรัน
                 <code>php artisan lazada:mu-import 2 --file=...</code></li>
             <li>กลับมาเปลี่ยนสถานะเป็น "เติมให้แล้ว" เพื่อไม่ให้ค้างในคิว</li>
         </ol>
-        <p class="tp-muted !text-[.8rem] ![margin:10px_0_0] ![line-height:1.7]">
+        <p class="text-tr-muted text-[.8rem] [margin:10px_0_0] [line-height:1.7]">
             <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> น้อง Eve ค้นสินค้าจาก Lazada สดๆ เองไม่ได้ (ต้องใช้คุกกี้ในเบราว์เซอร์ที่ล็อกอินค้าง
             เซิร์ฟเวอร์ยิงเองไม่ได้) จึงจดคำขอไว้ที่นี่แทน แล้วให้คนเติมเข้าคลังเมื่อพร้อม
         </p>

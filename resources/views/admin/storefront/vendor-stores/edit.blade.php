@@ -43,20 +43,20 @@
         @csrf
         @method('PUT')
 
-<section class="tr-card tp-card p-0">
+<section class="tr-card tr-card p-0">
         
             <x-royal.section title="ข้อมูลร้าน" icon="fa-store">
                 <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ชื่อร้าน <span style="color:{{ $bad }};">*</span></label>
-                <input type="text" name="store_name" value="{{ old('store_name', $store->store_name) }}" required maxlength="255" class="tp-input">
+                <input type="text" name="store_name" value="{{ old('store_name', $store->store_name) }}" required maxlength="255" class="tr-input">
                 <label class="block text-[12px] text-tr-muted font-semibold mb-[6px] mt-[12px]">คำอธิบายร้าน</label>
-                <textarea name="store_description" rows="4" maxlength="1000" class="tp-input">{{ old('store_description', $store->store_description) }}</textarea>
+                <textarea name="store_description" rows="4" maxlength="1000" class="tr-textarea">{{ old('store_description', $store->store_description) }}</textarea>
 </x-royal.section>
 
             <x-royal.section title="แพ็กเกจและ GP" icon="fa-percent">
                 <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-[14px]">
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">แพ็กเกจร้าน</label>
-                        <select name="package_id" class="tp-input">
+                        <select name="package_id" class="tr-select">
                             <option value="">— ไม่มีแพ็กเกจ (ใช้อัตรา GP ของร้าน) —</option>
                             @foreach($packages as $package)
                                 <option value="{{ $package->id }}" @selected((string) old('package_id', $store->package_id) === (string) $package->id)>
@@ -64,12 +64,12 @@
                                 </option>
                             @endforeach
                         </select>
-                        <div class="text-[11.5px] text-tr-muted mt-[5px] [line-height:1.5]">เปลี่ยนแพ็กเกจโดยแอดมินจะไม่เก็บเงินร้าน — อัตรา GP ของแพ็กเกจมีผลกับออเดอร์ใหม่ทันที</div>
+                        <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">เปลี่ยนแพ็กเกจโดยแอดมินจะไม่เก็บเงินร้าน — อัตรา GP ของแพ็กเกจมีผลกับออเดอร์ใหม่ทันที</div>
                     </div>
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">อัตรา GP ของร้าน (%)</label>
-                        <input type="number" name="commission_rate" step="0.01" min="0" max="100" value="{{ old('commission_rate', $store->commission_rate) }}" class="tp-input tp-num">
-                        <div class="text-[11.5px] text-tr-muted mt-[5px] [line-height:1.5]">ใช้เฉพาะร้านที่ไม่มีแพ็กเกจ · ถ้าเปิดโปรฯ GP ฟรี ระบบจะไม่เก็บ GP จนกว่าโปรฯ จะจบ</div>
+                        <input type="number" name="commission_rate" step="0.01" min="0" max="100" value="{{ old('commission_rate', $store->commission_rate) }}" class="tr-input tr-num">
+                        <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">ใช้เฉพาะร้านที่ไม่มีแพ็กเกจ · ถ้าเปิดโปรฯ GP ฟรี ระบบจะไม่เก็บ GP จนกว่าโปรฯ จะจบ</div>
                     </div>
                 </div>
 </x-royal.section>
@@ -81,7 +81,7 @@
                         <div class="flex gap-[10px] items-center">
                             <input class="w-[48px] h-[44px] border-0 p-0 [background:transparent] cursor-pointer flex-none" type="color" x-model="primary" aria-label="เลือกสีหลัก">
                             <input type="text" name="primary_color" x-model="primary" required maxlength="7" pattern="#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})"
-                                   title="รหัสสี เช่น #f97316" class="tp-input tp-num">
+                                   title="รหัสสี เช่น #f97316" class="tr-input tr-num">
                         </div>
                     </div>
                     <div>
@@ -89,11 +89,11 @@
                         <div class="flex gap-[10px] items-center">
                             <input class="w-[48px] h-[44px] border-0 p-0 [background:transparent] cursor-pointer flex-none" type="color" x-model="secondary" aria-label="เลือกสีรอง">
                             <input type="text" name="secondary_color" x-model="secondary" required maxlength="7" pattern="#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})"
-                                   title="รหัสสี เช่น #ec4899" class="tp-input tp-num">
+                                   title="รหัสสี เช่น #ec4899" class="tr-input tr-num">
                         </div>
                     </div>
                 </div>
-                <div class="text-[11.5px] text-tr-muted mt-[5px] [line-height:1.5]">รหัสสี 6 หลักแบบ #rrggbb (หรือย่อ #rgb) — เว้นว่างไม่ได้</div>
+                <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">รหัสสี 6 หลักแบบ #rrggbb (หรือย่อ #rgb) — เว้นว่างไม่ได้</div>
                 <div class="h-[44px] rounded-[13px] mt-[12px]" :style="{ background: 'linear-gradient(90deg,' + primary + ',' + secondary + ')' }"></div>
 </x-royal.section>
 
@@ -101,16 +101,16 @@
             <x-royal.section title="สถานะและการตั้งค่า" icon="fa-toggle-on">
                 <div class="flex flex-col gap-[8px]">
                     @if($activeLocked)
-                        <div class="tp-well flex !items-start !gap-[10px] !text-[13px] !cursor-pointer ![padding:12px_13px] !rounded-[13px] ![cursor:default]">
+                        <div class="rounded-lg border border-tr-border bg-tr-sunken flex items-start gap-[10px] text-[13px] cursor-pointer [padding:12px_13px] rounded-[13px] [cursor:default]">
                             <i class="fas fa-lock text-tr-muted mt-[3px]"></i>
-                            <span><span class="font-bold">เปิดขาย: ปิดอยู่</span><br><span class="text-[11.5px] text-tr-muted">{{ $activeLockedText }}</span></span>
+                            <span><span class="font-bold">เปิดขาย: ปิดอยู่</span><br><span class="text-xs text-tr-muted">{{ $activeLockedText }}</span></span>
                         </div>
                     @endif
                     @foreach($switches as [$name, $label, $desc, $value])
                         <input type="hidden" name="{{ $name }}" value="0">
-                        <label class="tp-well flex !items-start !gap-[10px] !text-[13px] !cursor-pointer ![padding:12px_13px] !rounded-[13px]">
+                        <label class="rounded-lg border border-tr-border bg-tr-sunken flex items-start gap-[10px] text-[13px] cursor-pointer [padding:12px_13px] rounded-[13px]">
                             <input class="[accent-color:var(--accent1)] w-[18px] h-[18px] mt-[2px] flex-none" type="checkbox" name="{{ $name }}" value="1" @checked((bool) old($name, $value))>
-                            <span><span class="font-bold">{{ $label }}</span><br><span class="text-[11.5px] text-tr-muted">{{ $desc }}</span></span>
+                            <span><span class="font-bold">{{ $label }}</span><br><span class="text-xs text-tr-muted">{{ $desc }}</span></span>
                         </label>
                     @endforeach
                 </div>
@@ -118,9 +118,9 @@
                 {{-- เลขผู้เสียภาษี: บังคับ 13 หลักเมื่อจดทะเบียน VAT (ตรวจที่ controller แบบเดียวกับฝั่งผู้ขาย + บันทึกประวัติ) --}}
                 <label class="block text-[12px] text-tr-muted font-semibold mb-[6px] mt-[14px]">เลขประจำตัวผู้เสียภาษี</label>
                 <input type="text" name="tax_id" value="{{ old('tax_id', $store->tax_id) }}" maxlength="50" inputmode="numeric"
-                       class="tp-input tp-num" placeholder="13 หลัก เช่น 0105561234567">
+                       class="tr-input tr-num" placeholder="13 หลัก เช่น 0105561234567">
                 @error('tax_id')<div class="text-[12px] mt-[5px]" style="color:{{ $bad }};">{{ $message }}</div>@enderror
-                <div class="text-[11.5px] text-tr-muted mt-[5px] [line-height:1.5]">จำเป็นเมื่อเปิด "จดทะเบียน VAT" · การเปลี่ยน VAT แพ็กเกจ และอัตรา GP ถูกบันทึกประวัติทุกครั้ง</div>
+                <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">จำเป็นเมื่อเปิด "จดทะเบียน VAT" · การเปลี่ยน VAT แพ็กเกจ และอัตรา GP ถูกบันทึกประวัติทุกครั้ง</div>
 </x-royal.section>
 </section>
 

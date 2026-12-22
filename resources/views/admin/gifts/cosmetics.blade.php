@@ -26,7 +26,7 @@
 <div class="space-y-4 md:space-y-5">
 
     @if($errors->any())
-        <div class="tp-card ![padding:12px_16px] ![color:var(--tp-bad,var(--tr-danger))]" role="alert">
+        <div class="tr-card ![padding:12px_16px] ![color:var(--tp-bad,var(--tr-danger))]" role="alert">
             @foreach($errors->all() as $message)
                 <div><i class="fas fa-triangle-exclamation"></i> {{ $message }}</div>
             @endforeach
@@ -34,17 +34,17 @@
     @endif
 
     <div class="grid [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))] gap-[12px]">
-        <div class="tp-card !p-[16px]"><div class="text-[12px] text-tr-muted">มอบไปแล้ว (ชิ้น)</div><div class="text-[22px] font-extrabold">{{ number_format($stats['owned_all']) }}</div></div>
-        <div class="tp-card !p-[16px]"><div class="text-[12px] text-tr-muted">ยังใช้งานได้</div><div class="text-[22px] font-extrabold">{{ number_format($stats['active']) }}</div></div>
-        <div class="tp-card !p-[16px]"><div class="text-[12px] text-tr-muted">กำลังสวมอยู่</div><div class="text-[22px] font-extrabold">{{ number_format($stats['equipped']) }}</div></div>
-        <div class="tp-card !p-[16px]"><div class="text-[12px] text-tr-muted">ยอดขายของแต่งรวม</div><div class="text-[22px] font-extrabold">฿{{ number_format($stats['sales'], 2) }}</div></div>
+        <div class="tr-card !p-[16px]"><div class="text-[12px] text-tr-muted">มอบไปแล้ว (ชิ้น)</div><div class="text-[22px] font-extrabold">{{ number_format($stats['owned_all']) }}</div></div>
+        <div class="tr-card !p-[16px]"><div class="text-[12px] text-tr-muted">ยังใช้งานได้</div><div class="text-[22px] font-extrabold">{{ number_format($stats['active']) }}</div></div>
+        <div class="tr-card !p-[16px]"><div class="text-[12px] text-tr-muted">กำลังสวมอยู่</div><div class="text-[22px] font-extrabold">{{ number_format($stats['equipped']) }}</div></div>
+        <div class="tr-card !p-[16px]"><div class="text-[12px] text-tr-muted">ยอดขายของแต่งรวม</div><div class="text-[22px] font-extrabold">฿{{ number_format($stats['sales'], 2) }}</div></div>
     </div>
 
     {{-- แคตตาล็อก --}}
-    <div class="tp-card !p-[20px]" x-data="{ adding: false }">
+    <div class="tr-card !p-[20px]" x-data="{ adding: false }">
         <div class="flex justify-between items-center gap-[10px] flex-wrap mb-[12px]">
-            <div class="tp-section-h"><i class="fas fa-crown [color:var(--deep1)]"></i> แคตตาล็อกของแต่ง</div>
-            <button type="button" class="tp-btn tp-btn-primary !min-h-[44px] ![padding:0_18px]" @click="adding = !adding">
+            <div class="text-base font-semibold"><i class="fas fa-crown [color:var(--deep1)]"></i> แคตตาล็อกของแต่ง</div>
+            <button type="button" class="tr-btn tr-btn-primary !min-h-[44px] ![padding:0_18px]" @click="adding = !adding">
                 <i class="fas fa-plus"></i> เพิ่มของแต่ง
             </button>
         </div>
@@ -54,7 +54,7 @@
             @csrf
             @include('admin.gifts._cosmetic-fields', ['item' => null])
             <div class="flex items-end">
-                <button type="submit" class="tp-btn tp-btn-primary !min-h-[44px] !w-full">บันทึก</button>
+                <button type="submit" class="tr-btn tr-btn-primary !min-h-[44px] !w-full">บันทึก</button>
             </div>
         </form>
 
@@ -80,7 +80,7 @@
                                     <x-gifts.avatar-frame :cosmetics="$cos"><span class="inline-grid place-items-center w-[34px] h-[34px] rounded-[9999px] [background:var(--surf,#fff)] text-[18px]">{{ $item->emoji }}</span></x-gifts.avatar-frame>
                                     <span class="font-extrabold"><x-gifts.decorated-name name="ชื่อผู้รับ" :cosmetics="$cos" /></span>
                                 </div>
-                                <div class="text-[11.5px] text-tr-muted mt-[4px]">
+                                <div class="text-xs text-tr-muted mt-[4px]">
                                     {{ $item->code }} · {{ $kindLabels[$item->kind] ?? $item->kind }} · ฿{{ number_format((float) $item->price_thb, 2) }}
                                     · {{ $item->duration_days ? $item->duration_days.' วัน' : 'ถาวร' }}
                                 </div>
@@ -95,12 +95,12 @@
                             </td>
                             <td data-label="มอบแล้ว" class="num pt-[14px]">{{ number_format($item->sends_count) }}</td>
                             <td class="act whitespace-nowrap">
-                                <button type="submit" form="cosmetic-item-{{ $item->id }}" class="tp-btn tp-btn-primary !min-h-[40px] ![padding:0_14px]">บันทึก</button>
+                                <button type="submit" form="cosmetic-item-{{ $item->id }}" class="tr-btn tr-btn-primary !min-h-[40px] ![padding:0_14px]">บันทึก</button>
                                 <form class="inline" method="POST" action="{{ route('admin.gifts.items.destroy', $item) }}"
                                       data-confirm="{{ $item->sends_count > 0 ? 'ของแต่งนี้มีคนได้รับแล้ว ระบบจะปิดขายแทนการลบ (ของที่ได้ไปแล้วยังอยู่) ยืนยันไหม?' : 'ลบของแต่ง '.$item->name_th.' ยืนยันไหม?' }}" data-confirm-tone="danger">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="tp-btn !min-h-[40px] ![padding:0_14px] ![color:var(--tp-bad,var(--tr-danger))]">{{ $item->sends_count > 0 ? 'ปิดขาย' : 'ลบ' }}</button>
+                                    <button type="submit" class="tr-btn !min-h-[40px] ![padding:0_14px] ![color:var(--tp-bad,var(--tr-danger))]">{{ $item->sends_count > 0 ? 'ปิดขาย' : 'ลบ' }}</button>
                                 </form>
                             </td>
                         </tr>
@@ -113,9 +113,9 @@
     </div>
 
     {{-- ใครมีอะไร --}}
-    <div class="tp-card !p-[20px]">
+    <div class="tr-card !p-[20px]">
         <div class="flex justify-between items-center gap-[10px] flex-wrap mb-[12px]">
-            <div class="tp-section-h"><i class="fas fa-users [color:var(--deep1)]"></i> ของแต่งที่ผู้ใช้ได้รับ</div>
+            <div class="text-base font-semibold"><i class="fas fa-users [color:var(--deep1)]"></i> ของแต่งที่ผู้ใช้ได้รับ</div>
             <x-royal.toolbar :action="route('admin.gifts.cosmetics.index')" search="q" placeholder="ชื่อ/อีเมลผู้รับ, ชื่อผู้ให้ หรือ user id">
             <select name="kind" class="tr-select">
                     <option value="">ทุกชนิด</option>
@@ -143,14 +143,14 @@
                     @forelse($owned as $row)
                         <tr style="{{ $row->isUsable() ? '' : 'opacity:.6;' }}">
                             <td data-label="#">{{ $row->id }}</td>
-                            <td data-label="ผู้รับ">{{ $row->user?->name ?? '—' }} <div class="text-[11px] text-tr-muted">#{{ $row->user_id }} {{ $row->user?->email }}</div></td>
-                            <td data-label="ของแต่ง">{{ $row->snapshot['emoji'] ?? '' }} {{ $row->snapshot['name_th'] ?? '' }} <div class="text-[11px] text-tr-muted">{{ $kindLabels[$row->kind] ?? $row->kind }}</div></td>
-                            <td data-label="ได้รับจาก">{{ $row->giver?->name ?? '—' }} <div class="text-[11px] text-tr-muted">{{ $row->created_at?->format('d/m/Y H:i') }}</div></td>
+                            <td data-label="ผู้รับ">{{ $row->user?->name ?? '—' }} <div class="text-xs text-tr-muted">#{{ $row->user_id }} {{ $row->user?->email }}</div></td>
+                            <td data-label="ของแต่ง">{{ $row->snapshot['emoji'] ?? '' }} {{ $row->snapshot['name_th'] ?? '' }} <div class="text-xs text-tr-muted">{{ $kindLabels[$row->kind] ?? $row->kind }}</div></td>
+                            <td data-label="ได้รับจาก">{{ $row->giver?->name ?? '—' }} <div class="text-xs text-tr-muted">{{ $row->created_at?->format('d/m/Y H:i') }}</div></td>
                             <td class="whitespace-nowrap" data-label="หมดอายุ">{{ $row->expires_at ? $row->expires_at->format('d/m/Y H:i') : 'ถาวร' }}</td>
                             <td class="whitespace-nowrap" data-label="สถานะ">
                                 @if($row->isRevoked())
                                     <span class="[color:var(--tp-bad,var(--tr-danger))]">เพิกถอนแล้ว</span>
-                                    @if($row->revoke_reason)<div class="text-[11px] text-tr-muted max-w-[200px] overflow-hidden [text-overflow:ellipsis]">{{ $row->revoke_reason }}</div>@endif
+                                    @if($row->revoke_reason)<div class="text-xs text-tr-muted max-w-[200px] overflow-hidden [text-overflow:ellipsis]">{{ $row->revoke_reason }}</div>@endif
                                 @elseif($row->isExpired())
                                     หมดอายุ
                                 @else
@@ -162,8 +162,8 @@
                                     <form class="inline-flex gap-[6px]" method="POST" action="{{ route('admin.gifts.cosmetics.revoke', $row) }}"
                                           data-confirm="เพิกถอนของแต่งชิ้นนี้? ผู้ใช้จะไม่เห็นอีก และเงินที่จ่ายไปแล้วจะไม่คืนอัตโนมัติ" data-confirm-tone="danger">
                                         @csrf
-                                        <input type="text" name="reason" maxlength="255" placeholder="เหตุผล (ไม่บังคับ)" class="tp-input !min-h-[36px] !w-[150px]">
-                                        <button type="submit" class="tp-btn !min-h-[36px] ![padding:0_12px] ![color:var(--tp-bad,var(--tr-danger))]">เพิกถอน</button>
+                                        <input type="text" name="reason" maxlength="255" placeholder="เหตุผล (ไม่บังคับ)" class="tr-input !min-h-[36px] !w-[150px]">
+                                        <button type="submit" class="tr-btn !min-h-[36px] ![padding:0_12px] ![color:var(--tp-bad,var(--tr-danger))]">เพิกถอน</button>
                                     </form>
                                 @endunless
                             </td>

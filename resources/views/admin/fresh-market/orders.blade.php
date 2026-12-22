@@ -21,7 +21,7 @@
 <div x-data="{}" class="space-y-4 md:space-y-5">
 
     {{-- ===== ตัวกรอง ===== --}}
-    <section class="tr-card tp-card !p-0 !overflow-hidden">
+    <section class="tr-card tr-card !p-0 !overflow-hidden">
         @php
             $trKeep = ['payment_status' => request('payment_status'), 'delivery_type' => request('delivery_type'), 'search' => request('search')];
             $trTabs = [['label' => 'ทุกสถานะ', 'href' => route('admin.fresh-market.orders', array_filter($trKeep)), 'active' => $currentStatus === null, 'count' => $tabCounts[''] ?? null]];
@@ -63,13 +63,13 @@
                     @forelse ($orders as $order)
                         <tr class="w1-row [box-shadow:inset_0_1px_0_color-mix(in_srgb,var(--ink2)_14%,transparent)]">
                             <td data-label="ออเดอร์">
-                                <a href="{{ route('admin.fresh-market.orders.show', $order) }}" class="w1-link tp-num">#{{ $order->order_number }}</a>
-                                <div class="text-[11.5px] text-tr-muted">{{ $order->created_at?->thaidate('j M Y H:i') }}</div>
-                                <div class="text-[11.5px] text-tr-muted"><i class="fas {{ $order->delivery_type === 'rider' ? 'fa-motorcycle' : 'fa-person-walking' }}"></i> {{ $deliveryTypes[$order->delivery_type] ?? $order->delivery_type }}</div>
+                                <a href="{{ route('admin.fresh-market.orders.show', $order) }}" class="w1-link tr-num">#{{ $order->order_number }}</a>
+                                <div class="text-xs text-tr-muted">{{ $order->created_at?->thaidate('j M Y H:i') }}</div>
+                                <div class="text-xs text-tr-muted"><i class="fas {{ $order->delivery_type === 'rider' ? 'fa-motorcycle' : 'fa-person-walking' }}"></i> {{ $deliveryTypes[$order->delivery_type] ?? $order->delivery_type }}</div>
                             </td>
                             <td data-label="ผู้ซื้อ / ร้าน">
                                 <div>{{ $order->buyer?->name ?? '-' }}</div>
-                                <div class="text-[11.5px]">
+                                <div class="text-xs">
                                     @if ($order->seller)
                                         <a href="{{ route('admin.fresh-market.sellers.show', $order->seller_id) }}" class="w1-link">{{ $order->seller->shop_name }}</a>
                                     @else
@@ -85,10 +85,10 @@
                             <td data-label="ยอดเงิน" class="num whitespace-nowrap">
                                 <b>฿{{ number_format((float) $order->total_amount, 2) }}</b>
                                 @if ((float) $order->delivery_fee > 0)
-                                    <div class="text-[11.5px] text-tr-muted">+ ค่าส่ง ฿{{ number_format((float) $order->delivery_fee, 2) }}</div>
+                                    <div class="text-xs text-tr-muted">+ ค่าส่ง ฿{{ number_format((float) $order->delivery_fee, 2) }}</div>
                                 @endif
                                 @if ((float) $order->refunded_amount > 0)
-                                    <div class="text-[11.5px] [color:color-mix(in_srgb,var(--w-violet)_74%,var(--ink))]">คืนแล้ว ฿{{ number_format((float) $order->refunded_amount, 2) }}</div>
+                                    <div class="text-xs [color:color-mix(in_srgb,var(--w-violet)_74%,var(--ink))]">คืนแล้ว ฿{{ number_format((float) $order->refunded_amount, 2) }}</div>
                                 @endif
                             </td>
                             <td data-label="การชำระเงิน">
@@ -97,7 +97,7 @@
                             </td>
                             <td data-label="สถานะ">@include('admin.riders.partials.status', ['statusKind' => 'fm_order', 'statusValue' => $order->order_status, 'statusLabel' => null])</td>
                             <td class="num">
-                                <a href="{{ route('admin.fresh-market.orders.show', $order) }}" class="tp-btn tp-btn-sm tp-btn-primary"><i class="fas fa-eye"></i> จัดการ</a>
+                                <a href="{{ route('admin.fresh-market.orders.show', $order) }}" class="tr-btn tr-btn-sm tr-btn-primary"><i class="fas fa-eye"></i> จัดการ</a>
                             </td>
                         </tr>
                     @empty

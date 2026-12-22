@@ -82,7 +82,7 @@
     <x-royal.stats :items="$trStats" />
 
     {{-- ===== ตัวกรอง ===== --}}
-    <section class="tr-card tp-card !p-0 !overflow-hidden">
+    <section class="tr-card tr-card !p-0 !overflow-hidden">
         <x-royal.toolbar :action="route('admin.storefront.vendor-stores.index')" search="search" placeholder="ชื่อร้าน slug ชื่อหรืออีเมลเจ้าของ">
             <select aria-label="สถานะ" name="status" class="tr-select">
                     <option value="">ทั้งหมด</option>
@@ -126,26 +126,26 @@
                                     @if($store->logo_url)
                                         <img class="w-[40px] h-[40px] rounded-[12px] object-cover flex-none" src="{{ $store->logo_url }}" alt="" loading="lazy">
                                     @else
-                                        <span class="tp-tile !w-[40px] !h-[40px] !text-[15px] !font-extrabold">{{ mb_strtoupper(mb_substr($store->store_name ?: '?', 0, 1)) }}</span>
+                                        <span class="grid shrink-0 place-items-center rounded-xl border border-tr-gold-line bg-tr-raised text-tr-gold-ink w-[40px] h-[40px] text-[15px] font-extrabold">{{ mb_strtoupper(mb_substr($store->store_name ?: '?', 0, 1)) }}</span>
                                     @endif
                                     <div class="min-w-0">
                                         <a class="font-bold text-tr-ink no-underline block max-w-[210px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap" href="{{ route('admin.storefront.vendor-stores.show', $store) }}">{{ $store->store_name }}</a>
-                                        <div class="tp-num text-[11.5px] text-tr-muted">{{ $store->store_slug }}</div>
+                                        <div class="tr-num text-xs text-tr-muted">{{ $store->store_slug }}</div>
                                         <div class="flex gap-[4px] flex-wrap mt-[3px]">
-                                            @if($store->is_verified)<span class="tp-pill" style="{{ $pill($c['info']) }}"><i class="fas fa-check" aria-hidden="true"></i> ยืนยันแล้ว</span>@endif
-                                            @if($store->vat_registered)<span class="tp-pill tp-pill-soft">VAT</span>@endif
-                                            @if($store->rider_delivery_enabled)<span class="tp-pill tp-pill-soft"><i class="fas fa-motorcycle" aria-hidden="true"></i> ไรเดอร์</span>@endif
+                                            @if($store->is_verified)<span class="tr-pill" style="{{ $pill($c['info']) }}"><i class="fas fa-check" aria-hidden="true"></i> ยืนยันแล้ว</span>@endif
+                                            @if($store->vat_registered)<span class="tr-pill">VAT</span>@endif
+                                            @if($store->rider_delivery_enabled)<span class="tr-pill"><i class="fas fa-motorcycle" aria-hidden="true"></i> ไรเดอร์</span>@endif
                                         </div>
                                     </div>
                                 </div>
                             </td>
                             <td data-label="เจ้าของ">
                                 <div class="font-semibold max-w-[170px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $store->user?->name ?? '-' }}</div>
-                                <div class="text-[11.5px] text-tr-muted max-w-[170px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $store->user?->email }}</div>
+                                <div class="text-xs text-tr-muted max-w-[170px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $store->user?->email }}</div>
                             </td>
                             <td data-label="แพ็กเกจ / GP">
                                 <div>{{ $store->package?->display_name ?? $store->package?->package_name ?? 'ไม่มีแพ็กเกจ' }}</div>
-                                <div class="tp-num text-[11.5px] text-tr-muted">
+                                <div class="tr-num text-xs text-tr-muted">
                                     GP {{ rtrim(rtrim(number_format((float) ($store->package?->commission_rate ?? $store->commission_rate ?? 0), 2), '0'), '.') }}%
                                 </div>
                             </td>
@@ -154,23 +154,23 @@
                                 <span class="text-tr-muted"> / {{ number_format((int) $store->orders_count) }}</span>
                             </td>
                             <td data-label="สถานะ">
-                                <span class="tp-pill" style="{{ $pill($sColor) }}">{{ $sLabel }}</span>
+                                <span class="tr-pill" style="{{ $pill($sColor) }}">{{ $sLabel }}</span>
                                 @if($store->status === 'closed')
-                                    <div class="text-[11px] text-tr-muted mt-[2px]">{{ $closedLabel($store) }}</div>
+                                    <div class="text-xs text-tr-muted mt-[2px]">{{ $closedLabel($store) }}</div>
                                 @endif
                                 @if($store->suspension_reason && in_array($store->status, ['suspended', 'closed'], true))
-                                    <div class="text-[11px] text-tr-muted max-w-[160px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap" title="{{ $store->suspension_reason }}">{{ $store->suspension_reason }}</div>
+                                    <div class="text-xs text-tr-muted max-w-[160px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap" title="{{ $store->suspension_reason }}">{{ $store->suspension_reason }}</div>
                                 @endif
                             </td>
                             <td class="text-center" data-label="เปิดขาย">
                                 @if(! $store->is_active && in_array($store->status, $switchLocked, true))
                                     {{-- ถูกระงับ/ปิดถาวร/รออนุมัติ: เปิดขายจากสวิตช์ไม่ได้ → ไปจัดการที่หน้ารายละเอียด --}}
-                                    <a href="{{ route('admin.storefront.vendor-stores.show', $store) }}" class="tp-icon-btn !w-[34px] !h-[34px] ![margin:auto] !text-tr-muted"
+                                    <a href="{{ route('admin.storefront.vendor-stores.show', $store) }}" class="tr-btn tr-btn-sm !w-[34px] !h-[34px] ![margin:auto] !text-tr-muted"
                                        title="{{ $store->status === 'pending' ? 'รออนุมัติ — อนุมัติที่หน้ารายละเอียด' : ($store->status === 'suspended' ? 'ถูกระงับ — เปิดร้านคืนที่หน้ารายละเอียด' : 'ปิดถาวร — เปิดขายไม่ได้') }}">
                                         <i class="fas fa-lock text-[14px]"></i>
                                     </a>
                                 @else
-                                    <button type="button" class="tp-icon-btn !w-[34px] !h-[34px] ![margin:auto]" style="color:{{ $store->is_active ? $c['ok'] : $c['mute'] }};"
+                                    <button type="button" class="tr-btn tr-btn-sm !w-[34px] !h-[34px] ![margin:auto]" style="color:{{ $store->is_active ? $c['ok'] : $c['mute'] }};"
                                             title="{{ $store->is_active ? 'ปิดการขายชั่วคราว' : 'เปิดการขาย' }}"
                                             @click="trAsk(@js(($store->is_active ? 'ปิด' : 'เปิด').'การขายของร้าน "'.$store->store_name.'" ?'), () => flip('status', {{ $store->id }}))" :disabled="busy[{{ $store->id }}]">
                                         <i class="fas {{ $store->is_active ? 'fa-toggle-on' : 'fa-toggle-off' }} text-[18px]"></i>
@@ -178,7 +178,7 @@
                                 @endif
                             </td>
                             <td class="text-center" data-label="แนะนำ">
-                                <button type="button" class="tp-icon-btn !w-[34px] !h-[34px] ![margin:auto]" style="color:{{ $store->is_featured_home ? 'var(--accent1)' : $c['mute'] }};"
+                                <button type="button" class="tr-btn tr-btn-sm !w-[34px] !h-[34px] ![margin:auto]" style="color:{{ $store->is_featured_home ? 'var(--accent1)' : $c['mute'] }};"
                                         title="{{ $store->is_featured_home ? 'เอาออกจากร้านแนะนำ' : 'ตั้งเป็นร้านแนะนำ' }}"
                                         @click="flip('featured', {{ $store->id }})" :disabled="busy[{{ $store->id }}]">
                                     <i class="{{ $store->is_featured_home ? 'fas' : 'far' }} fa-star"></i>
@@ -186,8 +186,8 @@
                             </td>
                             <td class="act whitespace-nowrap">
                                 <div class="inline-flex gap-[6px]">
-                                    <a href="{{ route('admin.storefront.vendor-stores.show', $store) }}" class="tp-icon-btn !w-[34px] !h-[34px]" title="ดูรายละเอียด"><i class="fas fa-eye"></i></a>
-                                    <a href="{{ route('admin.storefront.vendor-stores.edit', $store) }}" class="tp-icon-btn !w-[34px] !h-[34px]" title="แก้ไข"><i class="fas fa-pen"></i></a>
+                                    <a href="{{ route('admin.storefront.vendor-stores.show', $store) }}" class="tr-btn tr-btn-sm !w-[34px] !h-[34px]" title="ดูรายละเอียด"><i class="fas fa-eye"></i></a>
+                                    <a href="{{ route('admin.storefront.vendor-stores.edit', $store) }}" class="tr-btn tr-btn-sm !w-[34px] !h-[34px]" title="แก้ไข"><i class="fas fa-pen"></i></a>
                                 </div>
                             </td>
                         </tr>

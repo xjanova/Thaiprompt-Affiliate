@@ -17,18 +17,18 @@
 <div class="space-y-4 md:space-y-5">
 
     <div class="grid [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))] gap-[14px]">
-        <div class="tp-card !p-[16px]">
+        <div class="tr-card !p-[16px]">
             <div class="flex items-center gap-[12px]">
-                <div class="tp-tile !w-[42px] !h-[42px] !text-[17px]" style="background:{{ $bad }};"><i class="fas fa-ban"></i></div>
+                <div class="grid shrink-0 place-items-center rounded-xl border border-tr-gold-line bg-tr-raised text-tr-gold-ink w-[42px] h-[42px] text-[17px]" style="background:{{ $bad }};"><i class="fas fa-ban"></i></div>
                 <div>
-                    <div class="tp-num text-[24px] font-extrabold [line-height:1]">{{ number_format($products->total()) }}</div>
+                    <div class="tr-num text-[24px] font-extrabold [line-height:1]">{{ number_format($products->total()) }}</div>
                     <div class="text-[12px] text-tr-muted mt-[3px]">สินค้าถูกบล็อก</div>
                 </div>
             </div>
         </div>
     </div>
 
-    <section class="tr-card tp-card !p-0 !overflow-hidden">
+    <section class="tr-card tr-card !p-0 !overflow-hidden">
         <x-royal.toolbar :action="route('admin.ecommerce.products.blocked')" search="search" placeholder="ชื่อ SKU หรือเหตุผล">
             <select aria-label="หมวดหมู่" name="category" class="tr-select">
                     <option value="">ทุกหมวดหมู่</option>
@@ -56,11 +56,11 @@
                                     @if($product->primary_image_url)
                                         <img class="w-[44px] h-[44px] rounded-[11px] object-cover [opacity:.6] flex-none" src="{{ $product->primary_image_url }}" alt="" loading="lazy">
                                     @else
-                                        <span class="tp-well !w-[44px] !h-[44px] !rounded-[11px] grid !place-items-center !text-tr-muted !flex-none"><i class="fas fa-image"></i></span>
+                                        <span class="rounded-lg border border-tr-border bg-tr-sunken w-[44px] h-[44px] rounded-[11px] grid place-items-center text-tr-muted flex-none"><i class="fas fa-image"></i></span>
                                     @endif
                                     <div class="min-w-0">
                                         <div class="font-bold [text-decoration:line-through] max-w-[240px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $product->name }}</div>
-                                        <div class="text-[11.5px] text-tr-muted">SKU: {{ $product->sku ?: '-' }} · <span class="tp-num">฿{{ number_format((float) $product->price, 2) }}</span></div>
+                                        <div class="text-xs text-tr-muted">SKU: {{ $product->sku ?: '-' }} · <span class="tr-num">฿{{ number_format((float) $product->price, 2) }}</span></div>
                                     </div>
                                 </div>
                             </td>
@@ -68,15 +68,15 @@
                             <td class="max-w-[280px] [overflow-wrap:anywhere]" data-label="เหตุผลที่บล็อก" style="color:{{ $bad }};">{{ $product->block_reason ?: 'ไม่ระบุเหตุผล' }}</td>
                             <td class="whitespace-nowrap" data-label="บล็อกโดย">
                                 <div>{{ $product->blockedByUser?->name ?? '-' }}</div>
-                                <div class="tp-num text-[11.5px] text-tr-muted">{{ $product->blocked_at ? $product->blocked_at->format('d/m/Y H:i') : '-' }}</div>
+                                <div class="tr-num text-xs text-tr-muted">{{ $product->blocked_at ? $product->blocked_at->format('d/m/Y H:i') : '-' }}</div>
                             </td>
                             <td class="act whitespace-nowrap">
                                 <div class="inline-flex gap-[6px]">
-                                    <a href="{{ route('admin.ecommerce.products.show', $product) }}" class="tp-btn tp-btn-sm"><i class="fas fa-eye"></i> ดู</a>
+                                    <a href="{{ route('admin.ecommerce.products.show', $product) }}" class="tr-btn tr-btn-sm"><i class="fas fa-eye"></i> ดู</a>
                                     <form method="POST" action="{{ route('admin.ecommerce.products.unblock', $product) }}"
                                           data-confirm="{{ 'ปลดบล็อก "'.$product->name.'" ? ร้านค้าจะได้รับแจ้งเตือน' }}">
                                         @csrf
-                                        <button type="submit" class="tp-btn tp-btn-sm tp-btn-primary"><i class="fas fa-lock-open"></i> ปลดบล็อก</button>
+                                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-primary"><i class="fas fa-lock-open"></i> ปลดบล็อก</button>
                                     </form>
                                 </div>
                             </td>

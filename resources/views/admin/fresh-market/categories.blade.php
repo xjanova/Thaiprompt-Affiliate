@@ -18,12 +18,12 @@
         <button type="button" class="tr-btn tr-btn-primary" @click="openCreate()"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มหมวดหมู่</button>
     </x-royal.page-header>
 
-    <div x-show="orderMessage" x-cloak class="tp-card ![padding:10px_16px] !text-[13px]" :style="{ borderLeft: '4px solid var(' + (orderOk ? '--w-ok' : '--w-bad') + ')' }">
+    <div x-show="orderMessage" x-cloak class="tr-card ![padding:10px_16px] !text-[13px]" :style="{ borderLeft: '4px solid var(' + (orderOk ? '--w-ok' : '--w-bad') + ')' }">
         <i class="fas" :class="orderOk ? 'fa-circle-check' : 'fa-circle-exclamation'" :style="{ color: 'var(' + (orderOk ? '--w-ok' : '--w-bad') + ')' }"></i>
         <span x-text="orderMessage"></span>
     </div>
 
-    <div class="tp-card !p-0 !overflow-hidden">
+    <div class="tr-card !p-0 !overflow-hidden">
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead>
@@ -42,16 +42,16 @@
                             <td class="w1-handle text-tr-muted [cursor:grab]" title="ลากเพื่อเรียงลำดับ"><i class="fas fa-grip-vertical"></i></td>
                             <td data-label="หมวดหมู่">
                                 <div class="flex items-center gap-[10px]">
-                                    <span class="tp-well !w-[40px] !h-[40px] !rounded-[12px] grid !place-items-center !text-[20px] !flex-none">@if($category->icon){{ $category->icon }}@else<i class="fas fa-tag" aria-hidden="true"></i>@endif</span>
+                                    <span class="rounded-lg border border-tr-border bg-tr-sunken w-[40px] h-[40px] rounded-[12px] grid place-items-center text-[20px] flex-none">@if($category->icon){{ $category->icon }}@else<i class="fas fa-tag" aria-hidden="true"></i>@endif</span>
                                     <div>
                                         <div class="font-bold">{{ $category->name }}</div>
-                                        @if ($category->slug)<div class="text-[11.5px] text-tr-muted">{{ $category->slug }}</div>@endif
+                                        @if ($category->slug)<div class="text-xs text-tr-muted">{{ $category->slug }}</div>@endif
                                     </div>
                                 </div>
                             </td>
                             <td class="text-tr-muted max-w-[320px]" data-label="คำอธิบาย">{{ \Illuminate\Support\Str::limit((string) $category->description, 80) ?: '-' }}</td>
                             <td class="text-center" data-label="สินค้า">
-                                <a href="{{ route('admin.fresh-market.listings', ['category_id' => $category->id]) }}" class="w1-link tp-num">{{ number_format((int) $category->listings_count) }}</a>
+                                <a href="{{ route('admin.fresh-market.listings', ['category_id' => $category->id]) }}" class="w1-link tr-num">{{ number_format((int) $category->listings_count) }}</a>
                             </td>
                             <td class="text-center" data-label="สถานะ">
                                 <form class="inline" method="POST" action="{{ route('admin.fresh-market.categories.toggle', $category) }}">
@@ -64,10 +64,10 @@
                             </td>
                             <td class="act">
                                 <div class="flex justify-end gap-[7px]">
-                                    <button type="button" class="tp-btn tp-btn-sm" @click="openEdit(@js(['id' => $category->id, 'name' => $category->name, 'icon' => $category->icon, 'description' => $category->description, 'is_active' => (bool) $category->is_active]))">
+                                    <button type="button" class="tr-btn tr-btn-sm" @click="openEdit(@js(['id' => $category->id, 'name' => $category->name, 'icon' => $category->icon, 'description' => $category->description, 'is_active' => (bool) $category->is_active]))">
                                         <i class="fas fa-pen"></i> แก้ไข
                                     </button>
-                                    <button type="button" class="tp-icon-btn !w-[34px] !h-[34px] ![color:var(--w-bad)]" title="ลบ"
+                                    <button type="button" class="tr-btn tr-btn-sm !w-[34px] !h-[34px] ![color:var(--w-bad)]" title="ลบ"
                                             @click="$dispatch('w1-action', @js(['url' => route('admin.fresh-market.categories.destroy', $category), 'title' => 'ลบหมวดหมู่ '.$category->name, 'message' => (int) $category->listings_count > 0 ? 'หมวดนี้มีสินค้า '.(int) $category->listings_count.' รายการ ระบบจะไม่ยอมให้ลบ — ย้ายสินค้าออกก่อน' : 'ลบแล้วกู้คืนไม่ได้', 'reason' => 'none', 'confirm' => 'ลบหมวดหมู่', 'tone' => 'bad', 'icon' => 'fa-trash', 'fields' => ['_method' => 'DELETE']]))">
                                         <i class="fas fa-trash"></i>
                                     </button>
@@ -85,7 +85,7 @@
     {{-- ===== โมดัลเพิ่ม/แก้ไข ===== --}}
     <div x-show="modal" x-cloak @keydown.escape.window="modal = false">
         <div class="[position:fixed] [inset:0] [z-index:85] flex items-center justify-center p-[16px] [background:rgba(0,0,0,.5)]" @click.self="modal = false">
-            <form method="POST" :action="editingId ? updateUrl.replace('__ID__', editingId) : storeUrl" class="tp-card !w-full !max-w-[480px] !p-[22px] ![max-height:calc(100vh_-_32px)] !overflow-y-auto"
+            <form method="POST" :action="editingId ? updateUrl.replace('__ID__', editingId) : storeUrl" class="tr-card !w-full !max-w-[480px] !p-[22px] ![max-height:calc(100vh_-_32px)] !overflow-y-auto"
 
                   @submit="saving = true">
                 @csrf
@@ -93,23 +93,23 @@
                     <input type="hidden" name="_method" value="PUT">
                 </template>
                 <div class="flex justify-between items-center gap-[10px] mb-[16px]">
-                    <div class="tp-section-h !text-[16px]" x-text="editingId ? 'แก้ไขหมวดหมู่' : 'เพิ่มหมวดหมู่ใหม่'"></div>
-                    <button type="button" class="tp-icon-btn !w-[34px] !h-[34px]" @click="modal = false" title="ปิด"><i class="fas fa-xmark"></i></button>
+                    <div class="text-base font-semibold text-[16px]" x-text="editingId ? 'แก้ไขหมวดหมู่' : 'เพิ่มหมวดหมู่ใหม่'"></div>
+                    <button type="button" class="tr-btn tr-btn-sm !w-[34px] !h-[34px]" @click="modal = false" title="ปิด"><i class="fas fa-xmark"></i></button>
                 </div>
                 <div class="flex flex-col gap-[14px]">
                     <div class="grid [grid-template-columns:90px_1fr] gap-[12px]">
                         <label>
                             <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ไอคอน</span>
-                            <input type="text" name="icon" x-model="form.icon" maxlength="10" class="tp-input !text-center !text-[20px] !p-[8px]" placeholder="🥬">
+                            <input type="text" name="icon" x-model="form.icon" maxlength="10" class="tr-input !text-center !text-[20px] !p-[8px]" placeholder="🥬">
                         </label>
                         <label>
                             <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ชื่อหมวดหมู่ <span class="[color:var(--w-bad)]">*</span></span>
-                            <input type="text" name="name" x-model="form.name" required maxlength="100" class="tp-input" placeholder="เช่น ผักสด ผลไม้ อาหารปรุงสำเร็จ">
+                            <input type="text" name="name" x-model="form.name" required maxlength="100" class="tr-input" placeholder="เช่น ผักสด ผลไม้ อาหารปรุงสำเร็จ">
                         </label>
                     </div>
                     <label>
                         <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">คำอธิบาย</span>
-                        <textarea name="description" x-model="form.description" rows="3" maxlength="500" class="tp-input ![resize:vertical]" placeholder="คำอธิบายสั้นๆ ของหมวดนี้"></textarea>
+                        <textarea name="description" x-model="form.description" rows="3" maxlength="500" class="tr-textarea ![resize:vertical]" placeholder="คำอธิบายสั้นๆ ของหมวดนี้"></textarea>
                     </label>
                     <label class="flex items-center gap-[10px] cursor-pointer text-[13px]">
                         <input type="hidden" name="is_active" value="0">
@@ -118,8 +118,8 @@
                     </label>
                 </div>
                 <div class="flex gap-[10px] mt-[18px]">
-                    <button type="button" class="tp-btn !flex-1" @click="modal = false">ยกเลิก</button>
-                    <button type="submit" class="tp-btn tp-btn-primary !flex-1" :disabled="saving">
+                    <button type="button" class="tr-btn !flex-1" @click="modal = false">ยกเลิก</button>
+                    <button type="submit" class="tr-btn tr-btn-primary !flex-1" :disabled="saving">
                         <i class="fas" :class="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
                         <span x-text="editingId ? 'บันทึกการแก้ไข' : 'สร้างหมวดหมู่'"></span>
                     </button>

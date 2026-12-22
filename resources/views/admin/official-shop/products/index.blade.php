@@ -35,7 +35,7 @@
     @endphp
     <x-royal.stats :items="$trStats" />
 
-    <section class="tr-card tp-card !p-0 !overflow-hidden">
+    <section class="tr-card tr-card !p-0 !overflow-hidden">
         @include('admin.official-shop._tabs', ['current' => 'products', 'productTotal' => $stats['total'] ?? 0])
         <x-royal.toolbar :action="route('admin.official-shop.products.index')" search="search" placeholder="ชื่อ SKU หรือคำอธิบาย">
             <select aria-label="หมวดหมู่" name="category" class="tr-select">
@@ -78,32 +78,32 @@
                                     @if($product->primary_image_url)
                                         <img class="w-[46px] h-[46px] rounded-[12px] object-cover flex-none" src="{{ $product->primary_image_url }}" alt="" loading="lazy">
                                     @else
-                                        <span class="tp-well !w-[46px] !h-[46px] !rounded-[12px] grid !place-items-center !text-tr-muted !flex-none"><i class="fas fa-image"></i></span>
+                                        <span class="rounded-lg border border-tr-border bg-tr-sunken w-[46px] h-[46px] rounded-[12px] grid place-items-center text-tr-muted flex-none"><i class="fas fa-image"></i></span>
                                     @endif
                                     <div class="min-w-0">
                                         <a class="font-bold text-tr-ink no-underline block max-w-[260px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap" href="{{ route('admin.official-shop.products.show', $product) }}">{{ $product->name }}</a>
-                                        <div class="text-[11.5px] text-tr-muted">SKU: {{ $product->sku ?: '-' }}@if((float) $product->pv_value > 0) · PV <span class="tp-num">{{ rtrim(rtrim(number_format((float) $product->pv_value, 2), '0'), '.') }}</span>@endif</div>
+                                        <div class="text-xs text-tr-muted">SKU: {{ $product->sku ?: '-' }}@if((float) $product->pv_value > 0) · PV <span class="tr-num">{{ rtrim(rtrim(number_format((float) $product->pv_value, 2), '0'), '.') }}</span>@endif</div>
                                     </div>
                                 </div>
                             </td>
                             <td class="text-tr-muted" data-label="หมวดหมู่">{{ $product->category?->name ?? 'ไม่ระบุ' }}</td>
                             <td data-label="ราคา" class="num whitespace-nowrap">
-                                <div class="tp-num font-bold">฿{{ number_format((float) $product->price, 2) }}</div>
+                                <div class="tr-num font-bold">฿{{ number_format((float) $product->price, 2) }}</div>
                                 @if((float) $product->compare_at_price > (float) $product->price)
-                                    <div class="tp-num text-[11.5px] text-tr-muted [text-decoration:line-through]">฿{{ number_format((float) $product->compare_at_price, 2) }}</div>
+                                    <div class="tr-num text-xs text-tr-muted [text-decoration:line-through]">฿{{ number_format((float) $product->compare_at_price, 2) }}</div>
                                 @endif
                             </td>
                             <td data-label="สต็อก" class="num">
                                 @if(! $product->track_inventory)
                                     <span class="text-[12px] text-tr-muted">ไม่นับ</span>
                                 @else
-                                    <span class="tp-num font-extrabold" style="color:{{ (int) $product->stock_quantity <= 0 ? $c['bad'] : ((int) $product->stock_quantity <= (int) ($product->low_stock_threshold ?? 5) ? $c['warn'] : $c['ok']) }};">{{ number_format((int) $product->stock_quantity) }}</span>
+                                    <span class="tr-num font-extrabold" style="color:{{ (int) $product->stock_quantity <= 0 ? $c['bad'] : ((int) $product->stock_quantity <= (int) ($product->low_stock_threshold ?? 5) ? $c['warn'] : $c['ok']) }};">{{ number_format((int) $product->stock_quantity) }}</span>
                                 @endif
                             </td>
                             <td class="text-center" data-label="เปิดขาย">
                                 <form method="POST" action="{{ route('admin.official-shop.products.toggle-active', $product) }}">
                                     @csrf
-                                    <button type="submit" class="tp-icon-btn !w-[34px] !h-[34px] ![margin:auto]" style="color:{{ $product->is_active ? $c['ok'] : $c['mute'] }};" title="{{ $product->is_active ? 'ปิดการขาย' : 'เปิดการขาย' }}">
+                                    <button type="submit" class="tr-btn tr-btn-sm !w-[34px] !h-[34px] ![margin:auto]" style="color:{{ $product->is_active ? $c['ok'] : $c['mute'] }};" title="{{ $product->is_active ? 'ปิดการขาย' : 'เปิดการขาย' }}">
                                         <i class="fas {{ $product->is_active ? 'fa-toggle-on' : 'fa-toggle-off' }} text-[18px]"></i>
                                     </button>
                                 </form>
@@ -111,14 +111,14 @@
                             <td class="text-center" data-label="แนะนำ">
                                 <form method="POST" action="{{ route('admin.official-shop.products.toggle-featured', $product) }}">
                                     @csrf
-                                    <button type="submit" class="tp-icon-btn !w-[34px] !h-[34px] ![margin:auto]" style="color:{{ $product->is_featured ? 'var(--accent1)' : $c['mute'] }};" title="{{ $product->is_featured ? 'เลิกแนะนำ' : 'ตั้งเป็นสินค้าแนะนำ' }}">
+                                    <button type="submit" class="tr-btn tr-btn-sm !w-[34px] !h-[34px] ![margin:auto]" style="color:{{ $product->is_featured ? 'var(--accent1)' : $c['mute'] }};" title="{{ $product->is_featured ? 'เลิกแนะนำ' : 'ตั้งเป็นสินค้าแนะนำ' }}">
                                         <i class="{{ $product->is_featured ? 'fas' : 'far' }} fa-star"></i>
                                     </button>
                                 </form>
                             </td>
                             <td class="act whitespace-nowrap">
                                 <div class="inline-flex items-center justify-end gap-1.5">
-                                <a href="{{ route('admin.official-shop.products.edit', $product) }}" class="tp-icon-btn !w-[34px] !h-[34px]" title="แก้ไข"><i class="fas fa-pen"></i></a>
+                                <a href="{{ route('admin.official-shop.products.edit', $product) }}" class="tr-btn tr-btn-sm !w-[34px] !h-[34px]" title="แก้ไข"><i class="fas fa-pen"></i></a>
                                 @component('admin.users._row-menu')
                                 @if($product->slug)
                                 <a href="{{ route('official-shop.show', $product->slug) }}" target="_blank" rel="noopener" class="tr-btn tr-btn-sm tr-btn-ghost"><i class="fas fa-up-right-from-square"></i> ดูหน้าสินค้า</a>

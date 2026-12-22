@@ -30,7 +30,7 @@
         --ps-on: #10223F;
     }
     .ps-label { display:block; font-size:12.5px; font-weight:700; color:var(--ink); margin-bottom:6px; }
-    .ps-help { font-size:11.5px; color:var(--ink2); margin-top:6px; line-height:1.55; }
+    .ps-help { font-size:12px; color:var(--tr-muted); margin-top:6px; line-height:1.55; }
     .ps-err { font-size:12px; color:var(--ps-bad); margin-top:6px; font-weight:600; }
     .ps-switch { position:relative; display:inline-flex; align-items:center; gap:12px; cursor:pointer; min-height:44px; user-select:none; }
     .ps-switch input { position:absolute; opacity:0; width:1px; height:1px; }
@@ -40,7 +40,7 @@
     .ps-switch input:checked + .ps-track .ps-knob { transform:translateX(24px); }
     .ps-switch input:focus-visible + .ps-track { outline:2px solid var(--accent1); outline-offset:2px; }
     .ps-num-row { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-    .ps-num-row .tp-input { width:120px; flex:none; text-align:right; }
+    .ps-num-row .tr-input { width:120px; flex:none; text-align:right; }
     .ps-num-row .tp-range { flex:1 1 160px; min-width:140px; }
     .ps-seg { display:flex; height:22px; border-radius:12px; overflow:hidden; box-shadow:var(--inset-sm); background:var(--surf); }
     .ps-seg > i { display:block; height:100%; transition:width .35s ease; }
@@ -48,22 +48,21 @@
     .ps-line { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:8px 0; border-bottom:1px dashed color-mix(in srgb, var(--ink2) 22%, transparent); font-size:13px; }
     .ps-line:last-child { border-bottom:0; }
     .ps-3d { background:var(--tr-surface); }
-    .ps-page .tp-range { background:var(--tr-sunken); border:1px solid var(--tr-border); box-shadow:none; }
     .ps-sticky-bar { position:sticky; bottom:12px; z-index:20; }
 </style>
 @endpush
 
 @section('content')
-<div class="ps-page" x-data="pricingSettings()" style="display:flex; flex-direction:column; gap:18px;">
+<div class="ps-page flex flex-col gap-4" x-data="pricingSettings()">
 
     {{-- ===== Header ===== --}}
     <x-royal.page-header title="ส่วนแบ่งรายได้ & GP" icon="fa-percent" sub="ตั้งว่าเงินทุกออเดอร์แบ่งให้ร้านค้า ไรเดอร์ และแพลตฟอร์มอย่างไร — มีผลกับออเดอร์ใหม่ทันทีหลังบันทึก ออเดอร์เก่าใช้ตัวเลข ณ ตอนสั่งซื้อ">
-            <span class="tp-pill" x-cloak x-show="result.effective.promo_active"
-                  style="display:none; padding:8px 12px; font-size:12px; color:var(--ps-on); background:var(--tr-gold);">
+            <span class="tr-pill py-2 px-3 text-xs bg-tr-gold" x-cloak x-show="result.effective.promo_active"
+                  style="display:none; color:var(--ps-on)">
                 <i class="fas fa-gift"></i>
                 <span x-text="result.effective.promo_ends_at ? ('โปรฯ GP ฟรี ถึง ' + result.effective.promo_ends_at) : 'โปรฯ GP ฟรี (ไม่มีกำหนดสิ้นสุด)'"></span>
             </span>
-            <span class="tp-pill tp-pill-soft" x-cloak x-show="!result.effective.promo_active" style="display:none; padding:8px 12px; font-size:12px;">
+            <span class="tr-pill py-2 px-3 text-xs" x-cloak x-show="!result.effective.promo_active" style="display:none">
                 <i class="fas fa-percent"></i> <span x-text="'เก็บ GP ' + fmtRate(result.effective.shop_gp_rate) + '%'"></span>
             </span>
             <a href="{{ $riderSettingsUrl }}" class="tr-btn"><i class="fas fa-motorcycle" aria-hidden="true"></i> ตั้งค่าไรเดอร์</a>
@@ -71,9 +70,9 @@
 
     {{-- ===== ข้อผิดพลาดจากการส่งฟอร์มแบบไม่มี JS ===== --}}
     @if($errors->any())
-        <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--ps-bad);">
-            <div style="font-weight:700; color:var(--ps-bad); margin-bottom:6px;"><i class="fas fa-circle-exclamation"></i> บันทึกไม่สำเร็จ</div>
-            <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--ink);">
+        <div class="tr-card py-3.5 px-4" style="border-left:4px solid var(--ps-bad)">
+            <div class="font-bold mb-1.5" style="color:var(--ps-bad)"><i class="fas fa-circle-exclamation"></i> บันทึกไม่สำเร็จ</div>
+            <ul class="m-0 pl-4 text-sm text-tr-ink">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
@@ -114,20 +113,20 @@
     </div>
 
     {{-- ===== เนื้อหาหลัก: ฟอร์ม (ซ้าย) + ตัวจำลอง/คำแนะนำ (ขวา) ===== --}}
-    <div style="display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start;">
+    <div class="flex flex-wrap gap-4 items-start">
 
         {{-- ---------- ฟอร์มค่าตั้ง ---------- --}}
-        <form method="POST" action="{{ $updateUrl }}" @submit.prevent="save()" novalidate
-              style="flex:1 1 460px; min-width:0; display:flex; flex-direction:column; gap:16px;">
+        <form class="min-w-0 flex flex-col gap-4" method="POST" action="{{ $updateUrl }}" @submit.prevent="save()" novalidate
+              style="flex:1 1 460px">
             @csrf
 
             {{-- โปรโมชันเปิดตัว --}}
-            <div class="tp-card" style="padding:20px; border-left:4px solid var(--accent1);">
-                <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
-                    <div class="tp-tile" style="width:36px; height:36px; font-size:15px;"><i class="fas fa-gift"></i></div>
+            <div class="tr-card p-5" style="border-left:4px solid var(--accent1)">
+                <div class="flex items-center gap-2.5 mb-3">
+                    <div class="grid shrink-0 place-items-center rounded-xl border border-tr-gold-line bg-tr-raised text-tr-gold-ink w-9 h-9 text-base"><i class="fas fa-gift"></i></div>
                     <div>
-                        <div class="tp-section-h">โปรโมชันเปิดตัว: ไม่เก็บค่า GP</div>
-                        <div style="font-size:11.5px; color:var(--ink2);">ดึงร้านเล็ก รถเข็น ตลาดนัด เข้าระบบโดยไม่มีค่าใช้จ่าย</div>
+                        <div class="text-base font-semibold">โปรโมชันเปิดตัว: ไม่เก็บค่า GP</div>
+                        <div class="text-xs text-tr-muted">ดึงร้านเล็ก รถเข็น ตลาดนัด เข้าระบบโดยไม่มีค่าใช้จ่าย</div>
                     </div>
                 </div>
 
@@ -135,16 +134,16 @@
                     <input type="hidden" name="settings[gp_free]" value="0">
                     <input type="checkbox" name="settings[gp_free]" value="1" x-model="form.gp_free" @checked($settings['gp_free'])>
                     <span class="ps-track"><span class="ps-knob"></span></span>
-                    <span style="font-size:13.5px; font-weight:700;" x-text="form.gp_free ? 'เปิดโปรฯ GP ฟรีอยู่' : 'ปิดโปรฯ (เก็บ GP ตามอัตรามาตรฐาน)'">{{ $fields['gp_free']['label'] }}</span>
+                    <span class="text-sm font-bold" x-text="form.gp_free ? 'เปิดโปรฯ GP ฟรีอยู่' : 'ปิดโปรฯ (เก็บ GP ตามอัตรามาตรฐาน)'">{{ $fields['gp_free']['label'] }}</span>
                 </label>
                 <div class="ps-help">{{ $fields['gp_free']['help'] }}</div>
 
-                <div style="margin-top:14px;" x-show="form.gp_free" x-cloak>
+                <div class="mt-3.5" x-show="form.gp_free" x-cloak>
                     <label class="ps-label" for="ps-gp-free-until">{{ $fields['gp_free_until']['label'] }}</label>
-                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <div class="flex gap-2.5 flex-wrap items-center">
                         <input id="ps-gp-free-until" type="date" name="settings[gp_free_until]" x-model="form.gp_free_until"
-                               value="{{ $settings['gp_free_until'] }}" class="tp-input tp-num" style="max-width:220px; min-height:44px;">
-                        <button type="button" class="tp-btn tp-btn-sm" style="min-height:44px;" x-show="form.gp_free_until" @click="form.gp_free_until = ''">
+                               value="{{ $settings['gp_free_until'] }}" class="tr-input tr-num max-w-[220px] min-h-[44px]">
+                        <button type="button" class="tr-btn tr-btn-sm min-h-[44px]" x-show="form.gp_free_until" @click="form.gp_free_until = ''">
                             <i class="fas fa-infinity"></i> ไม่มีกำหนด
                         </button>
                     </div>
@@ -154,18 +153,18 @@
             </div>
 
             {{-- GP อีคอมเมิร์ซ --}}
-            <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:4px;"><i class="fas fa-bag-shopping" style="color:var(--accent2);"></i> GP อีคอมเมิร์ซ</div>
-                <div style="font-size:11.5px; color:var(--ink2); margin-bottom:14px;">ลำดับอัตรา: ร้านทางการ = 0 → GP ที่แอดมินตั้งรายสินค้า → โปรฯ GP ฟรี → แพ็กเกจร้าน → อัตรามาตรฐาน (ไม่ต่ำกว่าขั้นต่ำ)</div>
+            <div class="tr-card p-5">
+                <div class="text-base font-semibold mb-1"><i class="fas fa-bag-shopping text-tr-gold-ink"></i> GP อีคอมเมิร์ซ</div>
+                <div class="text-xs text-tr-muted mb-3.5">ลำดับอัตรา: ร้านทางการ = 0 → GP ที่แอดมินตั้งรายสินค้า → โปรฯ GP ฟรี → แพ็กเกจร้าน → อัตรามาตรฐาน (ไม่ต่ำกว่าขั้นต่ำ)</div>
 
                 @foreach(['default_gp_rate', 'min_gp_rate'] as $field)
-                    <div style="margin-bottom:16px;">
+                    <div class="mb-4">
                         <label class="ps-label" for="ps-{{ $field }}">{{ $fields[$field]['label'] }}</label>
                         <div class="ps-num-row">
                             <input id="ps-{{ $field }}" type="number" step="0.01" min="{{ $fields[$field]['min'] }}" max="{{ $fields[$field]['max'] }}"
                                    name="settings[{{ $field }}]" value="{{ $settings[$field] }}" x-model.number="form.{{ $field }}"
-                                   class="tp-input tp-num" style="min-height:44px;" inputmode="decimal">
-                            <span class="tp-muted" style="font-weight:700;">{{ $fields[$field]['unit'] }}</span>
+                                   class="tr-input tr-num min-h-[44px]" inputmode="decimal">
+                            <span class="text-tr-muted font-bold">{{ $fields[$field]['unit'] }}</span>
                             <input type="range" class="tp-range" min="{{ $fields[$field]['min'] }}" max="{{ $fields[$field]['max'] }}" step="0.5"
                                    x-model.number="form.{{ $field }}" aria-label="{{ $fields[$field]['label'] }}">
                         </div>
@@ -176,17 +175,17 @@
             </div>
 
             {{-- ตลาดสด + ไรเดอร์ --}}
-            <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-basket-shopping" style="color:var(--accent2);"></i> ตลาดสด &amp; ไรเดอร์</div>
+            <div class="tr-card p-5">
+                <div class="text-base font-semibold mb-3.5"><i class="fas fa-basket-shopping text-tr-gold-ink"></i> ตลาดสด &amp; ไรเดอร์</div>
 
                 @foreach(['fresh_market_gp_rate', 'rider_share_percent'] as $field)
-                    <div style="margin-bottom:16px;">
+                    <div class="mb-4">
                         <label class="ps-label" for="ps-{{ $field }}">{{ $fields[$field]['label'] }}</label>
                         <div class="ps-num-row">
                             <input id="ps-{{ $field }}" type="number" step="0.01" min="{{ $fields[$field]['min'] }}" max="{{ $fields[$field]['max'] }}"
                                    name="settings[{{ $field }}]" value="{{ $settings[$field] }}" x-model.number="form.{{ $field }}"
-                                   class="tp-input tp-num" style="min-height:44px;" inputmode="decimal">
-                            <span class="tp-muted" style="font-weight:700;">{{ $fields[$field]['unit'] }}</span>
+                                   class="tr-input tr-num min-h-[44px]" inputmode="decimal">
+                            <span class="text-tr-muted font-bold">{{ $fields[$field]['unit'] }}</span>
                             <input type="range" class="tp-range" min="{{ $fields[$field]['min'] }}" max="{{ $fields[$field]['max'] }}" step="{{ $field === 'rider_share_percent' ? 1 : 0.5 }}"
                                    x-model.number="form.{{ $field }}" aria-label="{{ $fields[$field]['label'] }}">
                         </div>
@@ -196,27 +195,27 @@
                 @endforeach
 
                 {{-- ลิงก์ไปหน้าตั้งค่าไรเดอร์ --}}
-                <a href="{{ $riderSettingsUrl }}" class="tp-card tp-card-hover ps-3d"
-                   style="display:flex; align-items:center; gap:12px; padding:14px 16px; text-decoration:none; color:var(--ink); border-radius:16px;">
-                    <div class="tp-tile" style="width:40px; height:40px; font-size:16px;"><i class="fas fa-route"></i></div>
-                    <div style="flex:1; min-width:0;">
-                        <div style="font-weight:700; font-size:13.5px;">ค่าส่งเริ่มต้น · ต่อกิโลเมตร · COD · การกระจายงาน</div>
-                        <div style="font-size:11.5px; color:var(--ink2);">ตั้งค่าส่วนอื่นของระบบไรเดอร์ที่หน้าตั้งค่าไรเดอร์</div>
+                <a href="{{ $riderSettingsUrl }}" class="tr-card hover:border-tr-gold-line ps-3d flex items-center gap-3 py-3.5 px-4 no-underline text-tr-ink rounded-xl"
+                  >
+                    <div class="grid shrink-0 place-items-center rounded-xl border border-tr-gold-line bg-tr-raised text-tr-gold-ink w-10 h-10 text-base"><i class="fas fa-route"></i></div>
+                    <div class="flex-1 min-w-0">
+                        <div class="font-bold text-sm">ค่าส่งเริ่มต้น · ต่อกิโลเมตร · COD · การกระจายงาน</div>
+                        <div class="text-xs text-tr-muted">ตั้งค่าส่วนอื่นของระบบไรเดอร์ที่หน้าตั้งค่าไรเดอร์</div>
                     </div>
-                    <i class="fas fa-chevron-right" style="color:var(--ink2);"></i>
+                    <i class="fas fa-chevron-right text-tr-muted"></i>
                 </a>
             </div>
 
             {{-- ภาษี + ค่าแนะนำ --}}
-            <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-receipt" style="color:var(--accent2);"></i> ภาษี &amp; ค่าแนะนำ</div>
+            <div class="tr-card p-5">
+                <div class="text-base font-semibold mb-3.5"><i class="fas fa-receipt text-tr-gold-ink"></i> ภาษี &amp; ค่าแนะนำ</div>
 
                 @foreach(['vat_rate', 'referral_pool_percent'] as $field)
-                    <div style="margin-bottom:16px;">
+                    <div class="mb-4">
                         <label class="ps-label" for="ps-{{ $field }}">
                             {{ $fields[$field]['label'] }}
                             @if($field === 'referral_pool_percent')
-                                <span class="tp-pill {{ $mlmEnabled ? 'tp-pill-gold' : 'tp-pill-soft' }}" style="margin-left:6px;">
+                                <span class="tr-pill {{ $mlmEnabled ? 'is-warning' : '' }} ml-1.5">
                                     ระบบแนะนำ: {{ $mlmEnabled ? 'เปิด' : 'ปิด' }}
                                 </span>
                             @endif
@@ -224,8 +223,8 @@
                         <div class="ps-num-row">
                             <input id="ps-{{ $field }}" type="number" step="0.01" min="{{ $fields[$field]['min'] }}" max="{{ $fields[$field]['max'] }}"
                                    name="settings[{{ $field }}]" value="{{ $settings[$field] }}" x-model.number="form.{{ $field }}"
-                                   class="tp-input tp-num" style="min-height:44px;" inputmode="decimal">
-                            <span class="tp-muted" style="font-weight:700;">{{ $fields[$field]['unit'] }}</span>
+                                   class="tr-input tr-num min-h-[44px]" inputmode="decimal">
+                            <span class="text-tr-muted font-bold">{{ $fields[$field]['unit'] }}</span>
                             <input type="range" class="tp-range" min="{{ $fields[$field]['min'] }}" max="{{ $fields[$field]['max'] }}" step="0.5"
                                    x-model.number="form.{{ $field }}" aria-label="{{ $fields[$field]['label'] }}">
                         </div>
@@ -238,28 +237,28 @@
                     <input type="hidden" name="settings[buyer_vat_enabled]" value="0">
                     <input type="checkbox" name="settings[buyer_vat_enabled]" value="1" x-model="form.buyer_vat_enabled" @checked($settings['buyer_vat_enabled'])>
                     <span class="ps-track"><span class="ps-knob"></span></span>
-                    <span style="font-size:13.5px; font-weight:700;">{{ $fields['buyer_vat_enabled']['label'] }}</span>
+                    <span class="text-sm font-bold">{{ $fields['buyer_vat_enabled']['label'] }}</span>
                 </label>
-                <div class="ps-help" style="margin-bottom:14px;">{{ $fields['buyer_vat_enabled']['help'] }}</div>
+                <div class="ps-help mb-3.5">{{ $fields['buyer_vat_enabled']['help'] }}</div>
 
                 <label class="ps-switch">
                     <input type="hidden" name="settings[official_shop_vat_registered]" value="0">
                     <input type="checkbox" name="settings[official_shop_vat_registered]" value="1" x-model="form.official_shop_vat_registered" @checked($settings['official_shop_vat_registered'])>
                     <span class="ps-track"><span class="ps-knob"></span></span>
-                    <span style="font-size:13.5px; font-weight:700;">{{ $fields['official_shop_vat_registered']['label'] }}</span>
+                    <span class="text-sm font-bold">{{ $fields['official_shop_vat_registered']['label'] }}</span>
                 </label>
                 <div class="ps-help">{{ $fields['official_shop_vat_registered']['help'] }}</div>
             </div>
 
             {{-- การโอนเงินให้ร้าน --}}
-            <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-money-bill-transfer" style="color:var(--accent2);"></i> การโอนรายได้ให้ร้าน</div>
+            <div class="tr-card p-5">
+                <div class="text-base font-semibold mb-3.5"><i class="fas fa-money-bill-transfer text-tr-gold-ink"></i> การโอนรายได้ให้ร้าน</div>
                 <label class="ps-label" for="ps-shipped_auto_release_days">{{ $fields['shipped_auto_release_days']['label'] }}</label>
                 <div class="ps-num-row">
                     <input id="ps-shipped_auto_release_days" type="number" step="1" min="{{ $fields['shipped_auto_release_days']['min'] }}" max="{{ $fields['shipped_auto_release_days']['max'] }}"
                            name="settings[shipped_auto_release_days]" value="{{ $settings['shipped_auto_release_days'] }}" x-model.number="form.shipped_auto_release_days"
-                           class="tp-input tp-num" style="min-height:44px;" inputmode="numeric">
-                    <span class="tp-muted" style="font-weight:700;">{{ $fields['shipped_auto_release_days']['unit'] }}</span>
+                           class="tr-input tr-num min-h-[44px]" inputmode="numeric">
+                    <span class="text-tr-muted font-bold">{{ $fields['shipped_auto_release_days']['unit'] }}</span>
                 </div>
                 <div class="ps-help">{{ $fields['shipped_auto_release_days']['help'] }}</div>
                 <div class="ps-err" x-show="errors.shipped_auto_release_days" x-text="errors.shipped_auto_release_days"></div>
@@ -267,18 +266,18 @@
 
             {{-- แถบบันทึก --}}
             <div class="ps-sticky-bar">
-                <div class="tp-card ps-3d" style="padding:12px 14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
-                    <div style="font-size:12.5px; color:var(--ink2);">
+                <div class="tr-card ps-3d py-3 px-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="text-xs text-tr-muted">
                         <span x-show="dirtyCount === 0">ยังไม่มีการเปลี่ยนแปลง</span>
-                        <span x-show="dirtyCount > 0" x-cloak style="color:var(--deep1); font-weight:700;">
+                        <span class="text-tr-gold-ink font-bold" x-show="dirtyCount > 0" x-cloak>
                             <i class="fas fa-pen"></i> แก้ไขแล้ว <span x-text="dirtyCount"></span> ค่า (ยังไม่บันทึก)
                         </span>
                     </div>
-                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        <button type="button" class="tp-btn" style="min-height:44px;" @click="reset()" :disabled="dirtyCount === 0 || saving">
+                    <div class="flex gap-2 flex-wrap">
+                        <button type="button" class="tr-btn min-h-[44px]" @click="reset()" :disabled="dirtyCount === 0 || saving">
                             <i class="fas fa-rotate-left"></i> คืนค่าเดิม
                         </button>
-                        <button type="submit" class="tp-btn tp-btn-primary" style="min-height:44px; padding:0 22px;" :disabled="saving">
+                        <button type="submit" class="tr-btn tr-btn-primary min-h-[44px] py-0 px-5" :disabled="saving">
                             <i class="fas" :class="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
                             <span x-text="saving ? 'กำลังบันทึก...' : 'บันทึกการเปลี่ยนแปลง'">บันทึกการเปลี่ยนแปลง</span>
                         </button>
@@ -288,126 +287,126 @@
         </form>
 
         {{-- ---------- ตัวจำลอง + คำแนะนำ ---------- --}}
-        <div style="flex:1 1 380px; min-width:0; display:flex; flex-direction:column; gap:16px;">
+        <div class="min-w-0 flex flex-col gap-4" style="flex:1 1 380px">
 
             {{-- ตัวจำลอง --}}
-            <div class="tp-card ps-3d" style="padding:20px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
-                    <div class="tp-section-h"><i class="fas fa-calculator" style="color:var(--accent1);"></i> ตัวจำลองการแบ่งเงิน</div>
-                    <i class="fas fa-spinner fa-spin" x-show="simulating" x-cloak style="color:var(--ink2);"></i>
+            <div class="tr-card ps-3d p-5">
+                <div class="flex items-center justify-between gap-2.5 mb-3">
+                    <div class="text-base font-semibold"><i class="fas fa-calculator text-tr-gold-ink"></i> ตัวจำลองการแบ่งเงิน</div>
+                    <i class="fas fa-spinner fa-spin text-tr-muted" x-show="simulating" x-cloak></i>
                 </div>
-                <div style="font-size:11.5px; color:var(--ink2); margin-bottom:12px;">คำนวณจากค่าในฟอร์ม (ยังไม่บันทึกก็เห็นผลทันที) ด้วยสูตรเดียวกับตอนตัดเงินจริง</div>
+                <div class="text-xs text-tr-muted mb-3">คำนวณจากค่าในฟอร์ม (ยังไม่บันทึกก็เห็นผลทันที) ด้วยสูตรเดียวกับตอนตัดเงินจริง</div>
 
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px;">
+                <div class="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2.5">
                     <div>
-                        <label class="ps-label" for="ps-sim-price" style="font-size:11.5px;">ราคาขาย (บาท)</label>
-                        <input id="ps-sim-price" type="number" min="0" step="1" x-model.number="sim.price" class="tp-input tp-num" style="min-height:44px;" inputmode="decimal">
+                        <label class="ps-label text-xs" for="ps-sim-price">ราคาขาย (บาท)</label>
+                        <input id="ps-sim-price" type="number" min="0" step="1" x-model.number="sim.price" class="tr-input tr-num min-h-[44px]" inputmode="decimal">
                     </div>
                     <div>
-                        <label class="ps-label" for="ps-sim-qty" style="font-size:11.5px;">จำนวน</label>
-                        <input id="ps-sim-qty" type="number" min="1" max="999" step="1" x-model.number="sim.quantity" class="tp-input tp-num" style="min-height:44px;" inputmode="numeric">
+                        <label class="ps-label text-xs" for="ps-sim-qty">จำนวน</label>
+                        <input id="ps-sim-qty" type="number" min="1" max="999" step="1" x-model.number="sim.quantity" class="tr-input tr-num min-h-[44px]" inputmode="numeric">
                     </div>
                     <div>
-                        <label class="ps-label" for="ps-sim-km" style="font-size:11.5px;">ระยะส่ง (กม.)</label>
-                        <input id="ps-sim-km" type="number" min="0" max="100" step="0.5" x-model.number="sim.distance_km" class="tp-input tp-num" style="min-height:44px;" inputmode="decimal">
+                        <label class="ps-label text-xs" for="ps-sim-km">ระยะส่ง (กม.)</label>
+                        <input id="ps-sim-km" type="number" min="0" max="100" step="0.5" x-model.number="sim.distance_km" class="tr-input tr-num min-h-[44px]" inputmode="decimal">
                     </div>
                     <div>
-                        <label class="ps-label" for="ps-sim-pv" style="font-size:11.5px;">PV ต่อชิ้น (เว็บ)</label>
-                        <input id="ps-sim-pv" type="number" min="0" step="1" x-model.number="sim.pv" class="tp-input tp-num" style="min-height:44px;" inputmode="decimal">
+                        <label class="ps-label text-xs" for="ps-sim-pv">PV ต่อชิ้น (เว็บ)</label>
+                        <input id="ps-sim-pv" type="number" min="0" step="1" x-model.number="sim.pv" class="tr-input tr-num min-h-[44px]" inputmode="decimal">
                     </div>
                 </div>
-                <div style="display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:6px;">
-                    <label class="ps-switch" style="font-size:12.5px;">
+                <div class="flex flex-wrap mt-1.5" style="gap:4px 18px">
+                    <label class="ps-switch text-xs">
                         <input type="checkbox" x-model="sim.vat_registered">
                         <span class="ps-track"><span class="ps-knob"></span></span>
-                        <span style="font-weight:600;">ร้านจด VAT</span>
+                        <span class="font-semibold">ร้านจด VAT</span>
                     </label>
-                    <label class="ps-switch" style="font-size:12.5px;">
+                    <label class="ps-switch text-xs">
                         <input type="checkbox" x-model="sim.mlm_enabled">
                         <span class="ps-track"><span class="ps-knob"></span></span>
-                        <span style="font-weight:600;">เปิดค่าแนะนำ (เว็บ)</span>
+                        <span class="font-semibold">เปิดค่าแนะนำ (เว็บ)</span>
                     </label>
                 </div>
 
                 <div class="ps-err" x-show="simError" x-text="simError" x-cloak></div>
 
                 {{-- แถบสัดส่วน --}}
-                <div style="margin-top:16px;">
-                    <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
-                        <div style="font-size:12.5px; font-weight:700;">อีคอมเมิร์ซ: ยอดขาย <span class="tp-num" x-text="'฿' + fmt(result.shop.gross)"></span></div>
-                        <div class="tp-num" style="font-size:12px; color:var(--ink2);" x-text="'GP ' + fmtRate(result.shop.gp_rate) + '%'"></div>
+                <div class="mt-4">
+                    <div class="flex justify-between items-baseline mb-2">
+                        <div class="text-xs font-bold">อีคอมเมิร์ซ: ยอดขาย <span class="tr-num" x-text="'฿' + fmt(result.shop.gross)"></span></div>
+                        <div class="tr-num text-xs text-tr-muted" x-text="'GP ' + fmtRate(result.shop.gp_rate) + '%'"></div>
                     </div>
                     <div class="ps-seg" role="img" aria-label="สัดส่วนการแบ่งเงินต่อออเดอร์">
                         <template x-for="part in result.split" :key="part.key">
                             <i :style="'width:' + Math.max(0, part.percent) + '%; background:' + colorFor(part.key)" :title="part.label + ' ' + fmt(part.amount) + ' บาท'"></i>
                         </template>
                     </div>
-                    <div style="display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:10px;">
+                    <div class="flex flex-wrap mt-2.5" style="gap:6px 14px">
                         <template x-for="part in result.split" :key="'lg-' + part.key">
-                            <div x-show="part.amount > 0 || part.key === 'seller_net'" class="flex" style="align-items:center; gap:6px; font-size:12px;">
+                            <div x-show="part.amount > 0 || part.key === 'seller_net'" class="flex items-center gap-1.5 text-xs">
                                 <span class="ps-dot" :style="'background:' + colorFor(part.key)"></span>
                                 <span x-text="part.label"></span>
-                                <span class="tp-num" style="font-weight:700;" x-text="'฿' + fmt(part.amount)"></span>
-                                <span class="tp-num" style="color:var(--ink2);" x-text="'(' + fmtRate(part.percent) + '%)'"></span>
+                                <span class="tr-num font-bold" x-text="'฿' + fmt(part.amount)"></span>
+                                <span class="tr-num text-tr-muted" x-text="'(' + fmtRate(part.percent) + '%)'"></span>
                             </div>
                         </template>
                     </div>
                 </div>
 
                 {{-- บรรทัดรายละเอียด --}}
-                <div class="tp-inset-sm" style="margin-top:14px; padding:6px 14px; border-radius:14px;">
+                <div class="border border-tr-border bg-tr-sunken mt-3.5 py-1.5 px-3.5 rounded-xl">
                     <template x-for="line in result.shop.lines" :key="line.key">
                         <div class="ps-line">
                             <span :style="line.kind === 'result' ? 'font-weight:800;' : (line.kind === 'info' ? 'color:var(--ink2);' : '')" x-text="line.label_th"></span>
-                            <span class="tp-num" :style="'white-space:nowrap; font-weight:' + (line.kind === 'result' ? 800 : 600) + '; color:' + lineColor(line)" x-text="(line.amount < 0 ? '−฿' : '฿') + fmt(Math.abs(line.amount))"></span>
+                            <span class="tr-num" :style="'white-space:nowrap; font-weight:' + (line.kind === 'result' ? 800 : 600) + '; color:' + lineColor(line)" x-text="(line.amount < 0 ? '−฿' : '฿') + fmt(Math.abs(line.amount))"></span>
                         </div>
                     </template>
                 </div>
 
                 <template x-for="w in result.shop.warnings" :key="w.code">
-                    <div class="tp-pill" style="margin-top:8px; padding:7px 11px; font-size:11.5px; white-space:normal; line-height:1.4; background:color-mix(in srgb, var(--ps-warn) 18%, transparent); color:var(--ink);">
+                    <div class="tr-pill mt-2 py-1.5 px-2.5 text-xs leading-snug text-tr-ink" style="white-space:normal; background:color-mix(in srgb, var(--ps-warn) 18%, transparent)">
                         <i class="fas fa-triangle-exclamation" style="color:var(--ps-warn);"></i> <span x-text="w.message"></span>
                     </div>
                 </template>
-                <div x-show="result.pool_over_gp > 0" x-cloak class="tp-pill" style="margin-top:8px; padding:7px 11px; font-size:11.5px; white-space:normal; line-height:1.4; background:color-mix(in srgb, var(--ps-bad) 14%, transparent); color:var(--ink);">
+                <div x-show="result.pool_over_gp > 0" x-cloak class="tr-pill mt-2 py-1.5 px-2.5 text-xs leading-snug text-tr-ink" style="white-space:normal; background:color-mix(in srgb, var(--ps-bad) 14%, transparent)">
                     <i class="fas fa-people-arrows" style="color:var(--ps-bad);"></i>
                     <span x-text="'ค่าแนะนำเกินส่วน GP ' + fmt(result.pool_over_gp) + ' บาท — ร้านค้ารับภาระส่วนนี้ ควรจ่ายจาก GP แทน'"></span>
                 </div>
 
                 {{-- ตลาดสด + ไรเดอร์ --}}
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-top:16px;">
-                    <div class="tp-card" style="padding:14px; border-radius:16px;">
-                        <div style="font-size:12px; color:var(--ink2); font-weight:700;"><i class="fas fa-carrot"></i> ตลาดสด (ยอดเท่ากัน)</div>
-                        <div class="tp-num" style="font-size:20px; font-weight:800; margin-top:6px;" x-text="'฿' + fmt(result.fresh.seller_net)"></div>
-                        <div style="font-size:11.5px; color:var(--ink2);">ร้านได้รับ · GP <span class="tp-num" x-text="fmtRate(result.fresh.gp_rate) + '% = ฿' + fmt(result.fresh.gp_amount)"></span></div>
+                <div class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 mt-4">
+                    <div class="tr-card p-3.5 rounded-xl">
+                        <div class="text-xs text-tr-muted font-bold"><i class="fas fa-carrot"></i> ตลาดสด (ยอดเท่ากัน)</div>
+                        <div class="tr-num text-xl font-bold mt-1.5" x-text="'฿' + fmt(result.fresh.seller_net)"></div>
+                        <div class="text-xs text-tr-muted">ร้านได้รับ · GP <span class="tr-num" x-text="fmtRate(result.fresh.gp_rate) + '% = ฿' + fmt(result.fresh.gp_amount)"></span></div>
                     </div>
-                    <div class="tp-card" style="padding:14px; border-radius:16px;">
-                        <div style="font-size:12px; color:var(--ink2); font-weight:700;"><i class="fas fa-motorcycle"></i> ค่าส่ง <span class="tp-num" x-text="fmt(result.rider.distance_km) + ' กม.'"></span></div>
-                        <div class="tp-num" style="font-size:20px; font-weight:800; margin-top:6px;" x-text="'฿' + fmt(result.rider.total_fee)"></div>
-                        <div style="font-size:11.5px; color:var(--ink2);">
-                            ไรเดอร์ <span class="tp-num" style="color:var(--ps-ok); font-weight:700;" x-text="'฿' + fmt(result.rider.rider_earnings)"></span>
-                            · แพลตฟอร์ม <span class="tp-num" x-text="'฿' + fmt(result.rider.platform_fee)"></span>
+                    <div class="tr-card p-3.5 rounded-xl">
+                        <div class="text-xs text-tr-muted font-bold"><i class="fas fa-motorcycle"></i> ค่าส่ง <span class="tr-num" x-text="fmt(result.rider.distance_km) + ' กม.'"></span></div>
+                        <div class="tr-num text-xl font-bold mt-1.5" x-text="'฿' + fmt(result.rider.total_fee)"></div>
+                        <div class="text-xs text-tr-muted">
+                            ไรเดอร์ <span class="tr-num font-bold" style="color:var(--ps-ok)" x-text="'฿' + fmt(result.rider.rider_earnings)"></span>
+                            · แพลตฟอร์ม <span class="tr-num" x-text="'฿' + fmt(result.rider.platform_fee)"></span>
                         </div>
-                        <div x-show="!result.rider.within_service_area" x-cloak style="font-size:11px; color:var(--ps-bad); margin-top:4px;">
-                            เกินระยะส่งสูงสุด <span class="tp-num" x-text="fmt(result.rider.max_distance_km)"></span> กม.
+                        <div class="text-xs mt-1" x-show="!result.rider.within_service_area" x-cloak style="color:var(--ps-bad)">
+                            เกินระยะส่งสูงสุด <span class="tr-num" x-text="fmt(result.rider.max_distance_km)"></span> กม.
                         </div>
                     </div>
                 </div>
             </div>
 
             {{-- คำแนะนำ --}}
-            <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-lightbulb" style="color:var(--accent1);"></i> คำแนะนำสำหรับแพลตฟอร์ม</div>
-                <div style="display:flex; flex-direction:column; gap:10px;">
+            <div class="tr-card p-5">
+                <div class="text-base font-semibold mb-3"><i class="fas fa-lightbulb text-tr-gold-ink"></i> คำแนะนำสำหรับแพลตฟอร์ม</div>
+                <div class="flex flex-col gap-2.5">
                     <template x-for="(item, idx) in result.advice.items" :key="idx">
-                        <div style="display:flex; gap:12px; padding:12px 14px; border-radius:12px; background:var(--tr-raised); border:1px solid var(--tr-line);" :style="{ borderLeft: '4px solid ' + levelColor(item.level) }">
-                            <div style="width:34px; height:34px; flex:none; border-radius:11px; display:grid; place-items:center;"
+                        <div class="flex gap-3 py-3 px-3.5 rounded-xl bg-tr-raised border border-tr-line" :style="{ borderLeft: '4px solid ' + levelColor(item.level) }">
+                            <div class="w-[34px] h-[34px] flex-none rounded-xl grid" style="place-items:center"
                                  :style="{ background: 'color-mix(in srgb, ' + levelColor(item.level) + ' 16%, transparent)', color: levelColor(item.level) }">
                                 <i class="fas" :class="item.icon"></i>
                             </div>
-                            <div style="min-width:0;">
-                                <div style="font-weight:700; font-size:13px;" x-text="item.title"></div>
-                                <div style="font-size:12px; color:var(--ink2); line-height:1.55; margin-top:2px;" x-text="item.message"></div>
+                            <div class="min-w-0">
+                                <div class="font-bold text-sm" x-text="item.title"></div>
+                                <div class="text-xs text-tr-muted leading-normal mt-0.5" x-text="item.message"></div>
                             </div>
                         </div>
                     </template>
@@ -415,12 +414,12 @@
             </div>
 
             {{-- สูตรคำนวณ --}}
-            <div class="tp-card" style="padding:18px;" x-data="{ open: false }">
-                <button type="button" class="tp-toggle-btn" style="min-height:44px;" @click="open = !open" :aria-expanded="open">
+            <div class="tr-card p-4" x-data="{ open: false }">
+                <button type="button" class="flex w-full min-h-[44px] items-center justify-between gap-3 text-left text-sm font-semibold text-tr-ink" @click="open = !open" :aria-expanded="open">
                     <span><i class="fas fa-square-root-variable"></i> สูตรคำนวณที่ระบบใช้</span>
                     <i class="fas" :class="open ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
                 </button>
-                <div x-show="open" x-cloak class="flex" style="margin-top:12px; flex-direction:column; gap:6px; font-size:12.5px; color:var(--ink2); line-height:1.65;">
+                <div x-show="open" x-cloak class="flex mt-3 flex-col gap-1.5 text-xs text-tr-muted leading-relaxed">
                     @foreach($formulaSteps as $step)
                         <div>{{ $step }}</div>
                     @endforeach
@@ -428,21 +427,21 @@
             </div>
 
             {{-- ประวัติการแก้ไข --}}
-            <div class="tp-card" style="padding:18px;">
-                <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-clock-rotate-left" style="color:var(--accent2);"></i> ประวัติการเปลี่ยนแปลง</div>
-                <div x-show="history.length === 0" style="font-size:12.5px; color:var(--ink2); padding:10px 0;">ยังไม่มีการเปลี่ยนแปลงจากหน้านี้</div>
-                <div style="display:flex; flex-direction:column; gap:8px;">
+            <div class="tr-card p-4">
+                <div class="text-base font-semibold mb-2.5"><i class="fas fa-clock-rotate-left text-tr-gold-ink"></i> ประวัติการเปลี่ยนแปลง</div>
+                <div class="text-xs text-tr-muted py-2.5 px-0" x-show="history.length === 0">ยังไม่มีการเปลี่ยนแปลงจากหน้านี้</div>
+                <div class="flex flex-col gap-2">
                     <template x-for="(h, idx) in history" :key="idx">
-                        <div class="tp-inset-sm" style="padding:10px 12px; border-radius:12px;">
-                            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:11.5px; color:var(--ink2);">
+                        <div class="border border-tr-border bg-tr-sunken py-2.5 px-3 rounded-xl">
+                            <div class="flex justify-between gap-2 flex-wrap text-xs text-tr-muted">
                                 <span><i class="fas fa-user-shield"></i> <span x-text="h.user"></span></span>
-                                <span class="tp-num" x-text="h.at"></span>
+                                <span class="tr-num" x-text="h.at"></span>
                             </div>
-                            <div style="font-size:12.5px; margin-top:4px;">
-                                <span style="font-weight:700;" x-text="h.label"></span>:
-                                <span class="tp-num" style="color:var(--ink2); text-decoration:line-through;" x-text="h.old"></span>
-                                <i class="fas fa-arrow-right" style="font-size:10px; color:var(--ink2);"></i>
-                                <span class="tp-num" style="font-weight:800; color:var(--deep1);" x-text="h.new"></span>
+                            <div class="text-xs mt-1">
+                                <span class="font-bold" x-text="h.label"></span>:
+                                <span class="tr-num text-tr-muted line-through" x-text="h.old"></span>
+                                <i class="fas fa-arrow-right text-xs text-tr-muted"></i>
+                                <span class="tr-num font-bold text-tr-gold-ink" x-text="h.new"></span>
                             </div>
                         </div>
                     </template>

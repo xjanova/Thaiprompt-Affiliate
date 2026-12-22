@@ -58,23 +58,23 @@
 <div class="space-y-4 md:space-y-5">
 
     {{-- ===== เลือกช่วงเวลา ===== --}}
-    <div class="tp-card ![padding:16px_18px] flex !flex-wrap !gap-[14px] !items-end !justify-between">
-        <div class="tp-inset-sm flex !flex-wrap !gap-[4px] !p-[5px] !rounded-[14px]">
+    <div class="tr-card ![padding:16px_18px] flex !flex-wrap !gap-[14px] !items-end !justify-between">
+        <nav class="tr-tabs" aria-label="ช่วงเวลา">
             @foreach($periodLabels as $key => $label)
                 @php $activePeriod = ! $customRange && ($period ?? 'month') === $key; @endphp
-                <a href="{{ route('admin.ecommerce.reports', ['period' => $key]) }}" class="tp-seg !no-underline !text-center" style="{{ $activePeriod ? 'background:var(--card-bg); box-shadow:var(--raise);' : '' }};">{{ $label }}</a>
+                <a href="{{ route('admin.ecommerce.reports', ['period' => $key]) }}" class="tr-tab" @if($activePeriod) aria-current="page" @endif>{{ $label }}</a>
             @endforeach
-        </div>
+        </nav>
         <form class="flex gap-[10px] flex-wrap items-end" method="GET" action="{{ route('admin.ecommerce.reports') }}">
             <div>
                 <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ตั้งแต่</label>
-                <input type="date" name="date_from" value="{{ $customRange ? request('date_from') : $dateFrom }}" class="tp-input" required>
+                <input type="date" name="date_from" value="{{ $customRange ? request('date_from') : $dateFrom }}" class="tr-input" required>
             </div>
             <div>
                 <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ถึง</label>
-                <input type="date" name="date_to" value="{{ $customRange ? request('date_to') : $dateTo }}" class="tp-input" required>
+                <input type="date" name="date_to" value="{{ $customRange ? request('date_to') : $dateTo }}" class="tr-input" required>
             </div>
-            <button type="submit" class="tp-btn tp-btn-primary"><i class="fas fa-calendar-check"></i> ดูช่วงนี้</button>
+            <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-calendar-check"></i> ดูช่วงนี้</button>
         </form>
     </div>
 
@@ -98,8 +98,8 @@
 
     {{-- ===== ส่วนแบ่งแพลตฟอร์มในช่วงนี้ ===== --}}
     @if($moneySplit)
-        <div class="tp-card">
-            <div class="tp-section-h !mb-[4px]"><i class="fas fa-scale-balanced [color:var(--accent1)]"></i> การแบ่งเงินในช่วงนี้</div>
+        <div class="tr-card p-5">
+            <div class="text-base font-semibold mb-[4px]"><i class="fas fa-scale-balanced [color:var(--accent1)]"></i> การแบ่งเงินในช่วงนี้</div>
             <div class="text-[12px] text-tr-muted mb-[12px]">GP เข้ากระเป๋าแพลตฟอร์ม · VAT เก็บแทนร้านที่จด VAT · ค่าแนะนำเข้ากองทุนผู้แนะนำ · ส่วนผู้ขายพักไว้จนลูกค้าได้รับของ</div>
             <div class="grid [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))] gap-[12px]">
                 @foreach([
@@ -109,9 +109,9 @@
                     ['พักเงินให้ผู้ขาย', $moneySplit['seller_escrow'], $c['ok']],
                     ['รายได้ร้านทางการ', $moneySplit['official_shop'], $c['mute']],
                 ] as [$label, $value, $color])
-                    <div class="tp-well ![padding:12px_14px]">
-                        <div class="text-[11.5px] text-tr-muted font-semibold">{{ $label }}</div>
-                        <div class="tp-num text-[18px] font-extrabold mt-[2px]" style="color:{{ $color }};">{{ $money($value, 2) }}</div>
+                    <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:12px_14px]">
+                        <div class="text-xs text-tr-muted font-semibold">{{ $label }}</div>
+                        <div class="tr-num text-[18px] font-extrabold mt-[2px]" style="color:{{ $color }};">{{ $money($value, 2) }}</div>
                     </div>
                 @endforeach
             </div>
@@ -119,14 +119,14 @@
     @endif
 
     {{-- ===== กราฟยอดขายรายวัน ===== --}}
-    <div class="tp-card">
+    <div class="tr-card p-5">
         <div class="flex justify-between gap-[10px] flex-wrap mb-[14px]">
-            <div class="tp-section-h"><i class="fas fa-chart-column [color:var(--accent1)]"></i> แนวโน้มยอดขายรายวัน</div>
-            <span class="tp-pill tp-pill-soft tp-num">{{ $salesRows->count() }} วันที่มียอดขาย</span>
+            <div class="text-base font-semibold"><i class="fas fa-chart-column [color:var(--accent1)]"></i> แนวโน้มยอดขายรายวัน</div>
+            <span class="tr-pill tr-num">{{ $salesRows->count() }} วันที่มียอดขาย</span>
         </div>
         @if($salesMax > 0)
             <div class="overflow-x-auto">
-                <div class="tp-bars !h-[200px] !gap-[6px]" style="min-width:{{ max(320, $salesRows->count() * 30) }}px;">
+                <div class="tp-bars h-[200px] gap-[6px]" style="min-width:{{ max(320, $salesRows->count() * 30) }}px;">
                     @foreach($salesRows as $i => $r)
                         @php $h = max(3, round(((float) $r->revenue / $salesMax) * 100)); @endphp
                         <div class="col" title="{{ \Illuminate\Support\Carbon::parse($r->date)->format('d/m/Y') }} · {{ $money($r->revenue) }} · {{ number_format((int) $r->orders) }} ออเดอร์">
@@ -143,16 +143,16 @@
 
     <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-[16px]">
         {{-- สถานะออเดอร์ --}}
-        <div class="tp-card">
-            <div class="tp-section-h !mb-[12px]"><i class="fas fa-list-check [color:var(--accent1)]"></i> สถานะคำสั่งซื้อ</div>
+        <div class="tr-card p-5">
+            <div class="text-base font-semibold mb-[12px]"><i class="fas fa-list-check [color:var(--accent1)]"></i> สถานะคำสั่งซื้อ</div>
             @forelse($orderStatusDistribution as $row)
                 @php $pct = $statusTotal > 0 ? round($row->count / $statusTotal * 100, 1) : 0; $col = $statusColorMap[$row->color] ?? $c['mute']; @endphp
                 <div class="mb-[10px]">
                     <div class="flex justify-between text-[13px]">
-                        <span><i class="fas fa-circle text-[9px]" style="color:{{ $col }};"></i> {{ $row->label }}</span>
-                        <span class="tp-num"><strong>{{ number_format($row->count) }}</strong> <span class="text-tr-muted">({{ $pct }}%)</span></span>
+                        <span><i class="fas fa-circle text-xs" style="color:{{ $col }};"></i> {{ $row->label }}</span>
+                        <span class="tr-num"><strong>{{ number_format($row->count) }}</strong> <span class="text-tr-muted">({{ $pct }}%)</span></span>
                     </div>
-                    <div class="tp-inset-sm !h-[8px] !rounded-[6px] !mt-[5px] !overflow-hidden">
+                    <div class="rounded-lg border border-tr-border bg-tr-sunken h-[8px] rounded-[6px] mt-[5px] overflow-hidden">
                         <div class="h-full rounded-[6px]" style="width:{{ $pct }}%; background:{{ $col }};"></div>
                     </div>
                 </div>
@@ -162,23 +162,23 @@
         </div>
 
         {{-- ลูกค้า --}}
-        <div class="tp-card">
-            <div class="tp-section-h !mb-[12px]"><i class="fas fa-users [color:var(--accent1)]"></i> ลูกค้า</div>
+        <div class="tr-card p-5">
+            <div class="text-base font-semibold mb-[12px]"><i class="fas fa-users [color:var(--accent1)]"></i> ลูกค้า</div>
             <div class="grid [grid-template-columns:repeat(3,minmax(0,1fr))] gap-[10px]">
                 @foreach([
                     ['ลูกค้าทั้งหมด', $customerStats['total_customers'] ?? 0],
                     ['ลูกค้าซื้อซ้ำ', $customerStats['returning_customers'] ?? 0],
                     ['ลูกค้าใหม่', $customerStats['new_customers'] ?? 0],
                 ] as [$label, $value])
-                    <div class="tp-well !p-[10px] !text-center">
-                        <div class="tp-num text-[20px] font-extrabold">{{ number_format($value) }}</div>
-                        <div class="text-[11px] text-tr-muted">{{ $label }}</div>
+                    <div class="rounded-lg border border-tr-border bg-tr-sunken p-[10px] text-center">
+                        <div class="tr-num text-[20px] font-extrabold">{{ number_format($value) }}</div>
+                        <div class="text-xs text-tr-muted">{{ $label }}</div>
                     </div>
                 @endforeach
             </div>
             <div class="mt-[14px]">
-                <div class="flex justify-between text-[13px]"><span>อัตราซื้อซ้ำ</span><span class="tp-num font-extrabold">{{ $retention }}%</span></div>
-                <div class="tp-inset-sm !h-[10px] !rounded-[6px] !mt-[6px] !overflow-hidden">
+                <div class="flex justify-between text-[13px]"><span>อัตราซื้อซ้ำ</span><span class="tr-num font-extrabold">{{ $retention }}%</span></div>
+                <div class="rounded-lg border border-tr-border bg-tr-sunken h-[10px] rounded-[6px] mt-[6px] overflow-hidden">
                     <div class="h-full [background:var(--tr-gold)] rounded-[6px]" style="width:{{ min(100, $retention) }}%;"></div>
                 </div>
             </div>
@@ -187,9 +187,9 @@
 
     <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-[16px]">
         {{-- สินค้าขายดี --}}
-        <div class="tp-card !p-0 !overflow-hidden">
+        <div class="tr-card !p-0 !overflow-hidden">
             <div class="[padding:14px_18px] flex justify-between items-center [box-shadow:var(--inset-sm)]">
-                <div class="tp-section-h">สินค้าขายดี 10 อันดับ</div>
+                <div class="text-base font-semibold">สินค้าขายดี 10 อันดับ</div>
                 <a class="text-[12.5px] [color:var(--deep1)]" href="{{ route('admin.ecommerce.products.index', ['sort_by' => 'sales_count']) }}">ดูสินค้า →</a>
             </div>
             <div class="tr-table-wrap">
@@ -212,16 +212,16 @@
         </div>
 
         {{-- หมวดหมู่ --}}
-        <div class="tp-card">
-            <div class="tp-section-h !mb-[12px]"><i class="fas fa-tags [color:var(--accent1)]"></i> ยอดขายตามหมวดหมู่</div>
+        <div class="tr-card p-5">
+            <div class="text-base font-semibold mb-[12px]"><i class="fas fa-tags [color:var(--accent1)]"></i> ยอดขายตามหมวดหมู่</div>
             @php $catRows = collect($categoryPerformance ?? [])->where('total_revenue', '>', 0)->take(10); @endphp
             @forelse($catRows as $cat)
                 <div class="mb-[10px]">
                     <div class="flex justify-between gap-[8px] text-[13px]">
                         <span class="overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $cat->name }}</span>
-                        <span class="tp-num whitespace-nowrap"><strong>{{ $money($cat->total_revenue) }}</strong> <span class="text-tr-muted">{{ $cat->percentage }}%</span></span>
+                        <span class="tr-num whitespace-nowrap"><strong>{{ $money($cat->total_revenue) }}</strong> <span class="text-tr-muted">{{ $cat->percentage }}%</span></span>
                     </div>
-                    <div class="tp-inset-sm !h-[8px] !rounded-[6px] !mt-[5px] !overflow-hidden">
+                    <div class="rounded-lg border border-tr-border bg-tr-sunken h-[8px] rounded-[6px] mt-[5px] overflow-hidden">
                         <div class="h-full [background:var(--tr-gold)] rounded-[6px]" style="width:{{ min(100, (float) $cat->percentage) }}%;"></div>
                     </div>
                 </div>

@@ -32,7 +32,7 @@
     </x-royal.page-header>
 
     {{-- ===== ตัวกรอง ===== --}}
-    <section class="tr-card tp-card !p-0 !overflow-hidden">
+    <section class="tr-card tr-card !p-0 !overflow-hidden">
         <x-royal.toolbar :action="route('admin.ecommerce.products.index')" search="search" placeholder="ชื่อสินค้า รหัส SKU หรือคำอธิบาย">
             <select aria-label="หมวดหมู่" name="category" class="tr-select">
                     <option value="">ทุกหมวดหมู่</option>
@@ -59,7 +59,7 @@
                     <option value="sales_count" @selected(request('sort_by') === 'sales_count')>ยอดขาย</option>
                 </select>
             <input type="hidden" name="store_id" value="{{ request('store_id') }}">
-            <x-slot:actions><span class="tr-hint">พบ <span class="tp-num">{{ number_format($products->total()) }}</span> รายการ</span></x-slot:actions>
+            <x-slot:actions><span class="tr-hint">พบ <span class="tr-num">{{ number_format($products->total()) }}</span> รายการ</span></x-slot:actions>
         </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
@@ -82,11 +82,11 @@
                                     @if($product->primary_image_url)
                                         <img class="w-[46px] h-[46px] rounded-[12px] object-cover [box-shadow:var(--inset-sm)] flex-none" src="{{ $product->primary_image_url }}" alt="" loading="lazy">
                                     @else
-                                        <span class="tp-well !w-[46px] !h-[46px] !rounded-[12px] grid !place-items-center !text-tr-muted !flex-none"><i class="fas fa-image"></i></span>
+                                        <span class="rounded-lg border border-tr-border bg-tr-sunken w-[46px] h-[46px] rounded-[12px] grid place-items-center text-tr-muted flex-none"><i class="fas fa-image"></i></span>
                                     @endif
                                     <div class="min-w-0">
                                         <a class="font-bold text-tr-ink no-underline block max-w-[260px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap" href="{{ route('admin.ecommerce.products.show', $product) }}">{{ $product->name }}</a>
-                                        <div class="text-[11.5px] text-tr-muted">SKU: {{ $product->sku ?: '-' }}</div>
+                                        <div class="text-xs text-tr-muted">SKU: {{ $product->sku ?: '-' }}</div>
                                     </div>
                                 </div>
                             </td>
@@ -94,13 +94,13 @@
                                 @if($product->store)
                                     <a class="text-tr-ink no-underline block max-w-[170px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap" href="{{ route('admin.storefront.vendor-stores.show', $product->store) }}">{{ $product->store->store_name }}</a>
                                 @endif
-                                <div class="text-[11.5px] text-tr-muted max-w-[170px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $product->seller?->name ?? '-' }}</div>
+                                <div class="text-xs text-tr-muted max-w-[170px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $product->seller?->name ?? '-' }}</div>
                             </td>
                             <td class="text-tr-muted" data-label="หมวดหมู่">{{ $product->category?->name ?? 'ไม่ระบุ' }}</td>
                             <td data-label="ราคา" class="num whitespace-nowrap">
-                                <div class="tp-num font-bold">฿{{ number_format((float) $product->price, 2) }}</div>
+                                <div class="tr-num font-bold">฿{{ number_format((float) $product->price, 2) }}</div>
                                 @if((float) $product->compare_at_price > (float) $product->price)
-                                    <div class="tp-num text-[11.5px] text-tr-muted [text-decoration:line-through]">฿{{ number_format((float) $product->compare_at_price, 2) }}</div>
+                                    <div class="tr-num text-xs text-tr-muted [text-decoration:line-through]">฿{{ number_format((float) $product->compare_at_price, 2) }}</div>
                                 @endif
                             </td>
                             <td data-label="สต็อก" class="num whitespace-nowrap">
@@ -108,26 +108,26 @@
                                     <span class="text-tr-muted text-[12px]">ไม่นับสต็อก</span>
                                 @else
                                     @php $stockColor = (int) $product->stock_quantity <= 0 ? $c['bad'] : ((int) $product->stock_quantity <= (int) ($product->low_stock_threshold ?? 10) ? $c['warn'] : $c['ok']); @endphp
-                                    <span class="tp-num font-extrabold" style="color:{{ $stockColor }};">{{ number_format((int) $product->stock_quantity) }}</span>
+                                    <span class="tr-num font-extrabold" style="color:{{ $stockColor }};">{{ number_format((int) $product->stock_quantity) }}</span>
                                 @endif
                             </td>
                             <td data-label="สถานะ">
                                 <div class="flex gap-[5px] flex-wrap">
                                     @if($product->is_blocked)
-                                        <span class="tp-pill" style="{{ $pill($c['bad']) }}"><i class="fas fa-ban" aria-hidden="true"></i> ถูกบล็อก</span>
+                                        <span class="tr-pill" style="{{ $pill($c['bad']) }}"><i class="fas fa-ban" aria-hidden="true"></i> ถูกบล็อก</span>
                                     @elseif($product->is_active)
-                                        <span class="tp-pill" style="{{ $pill($c['ok']) }}">เปิดขาย</span>
+                                        <span class="tr-pill" style="{{ $pill($c['ok']) }}">เปิดขาย</span>
                                     @else
-                                        <span class="tp-pill" style="{{ $pill($c['mute']) }}">ปิดขาย</span>
+                                        <span class="tr-pill" style="{{ $pill($c['mute']) }}">ปิดขาย</span>
                                     @endif
-                                    @if($product->is_featured)<span class="tp-pill tp-pill-gold"><i class="fas fa-star" aria-hidden="true"></i> แนะนำ</span>@endif
-                                    @if($product->is_hidden)<span class="tp-pill tp-pill-soft">ซ่อน</span>@endif
-                                    @if($product->admin_gp_rate !== null)<span class="tp-pill" style="{{ $pill($c['info']) }}" title="อัตรา GP ที่แอดมินกำหนด">GP {{ rtrim(rtrim(number_format((float) $product->admin_gp_rate, 2), '0'), '.') }}%</span>@endif
+                                    @if($product->is_featured)<span class="tr-pill is-warning"><i class="fas fa-star" aria-hidden="true"></i> แนะนำ</span>@endif
+                                    @if($product->is_hidden)<span class="tr-pill">ซ่อน</span>@endif
+                                    @if($product->admin_gp_rate !== null)<span class="tr-pill" style="{{ $pill($c['info']) }}" title="อัตรา GP ที่แอดมินกำหนด">GP {{ rtrim(rtrim(number_format((float) $product->admin_gp_rate, 2), '0'), '.') }}%</span>@endif
                                 </div>
                             </td>
                             <td class="act whitespace-nowrap">
                                 <div class="inline-flex items-center justify-end gap-1.5">
-                                <a href="{{ route('admin.ecommerce.products.show', $product) }}" class="tp-icon-btn !w-[34px] !h-[34px]" title="ดูรายละเอียด"><i class="fas fa-eye"></i></a>
+                                <a href="{{ route('admin.ecommerce.products.show', $product) }}" class="tr-btn tr-btn-sm !w-[34px] !h-[34px]" title="ดูรายละเอียด"><i class="fas fa-eye"></i></a>
                                 @component('admin.users._row-menu')
                                 <a href="{{ route('admin.ecommerce.products.edit', $product) }}" class="tr-btn tr-btn-sm tr-btn-ghost"><i class="fas fa-pen"></i> แก้ไข</a>
                                 <form method="POST" action="{{ route('admin.ecommerce.products.delete', $product) }}"
@@ -156,7 +156,7 @@
     <div x-show="createOpen" x-cloak x-transition.opacity class="flex [position:fixed] [inset:0] [z-index:80] [background:rgba(0,0,0,.45)] items-start justify-center [padding:24px_12px] overflow-y-auto"
 
          @click.self="createOpen = false">
-        <div class="tp-card !w-full !max-w-[760px] !p-0 !overflow-hidden"
+        <div class="tr-card !w-full !max-w-[760px] !p-0 !overflow-hidden"
              x-data="{ busy: false, shipping: @js(old('shipping_method', 'store_default')), mainPreview: null, gallery: [],
                        pickMain(e) { const f = e.target.files[0]; this.mainPreview = f ? URL.createObjectURL(f) : null; },
                        pickGallery(e) { this.gallery = Array.from(e.target.files).slice(0, 10).map(f => URL.createObjectURL(f)); } }">
@@ -165,18 +165,18 @@
                     <div class="font-extrabold text-[17px]">เพิ่มสินค้าใหม่</div>
                     <div class="text-[12px] [opacity:.9]">สินค้าที่แอดมินเพิ่มจากหน้านี้จะอยู่ในบัญชีของคุณ — สินค้าของแพลตฟอร์มควรเพิ่มที่ Official Shop</div>
                 </div>
-                <button type="button" class="tp-icon-btn !w-[36px] !h-[36px]" @click="createOpen = false" aria-label="ปิด"><i class="fas fa-xmark"></i></button>
+                <button type="button" class="tr-btn tr-btn-sm !w-[36px] !h-[36px]" @click="createOpen = false" aria-label="ปิด"><i class="fas fa-xmark"></i></button>
             </div>
             <form class="p-[20px] flex flex-col gap-[14px]" method="POST" action="{{ route('admin.ecommerce.products.store') }}" enctype="multipart/form-data" @submit="busy = true">
                 @csrf
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ชื่อสินค้า <span class="[color:var(--tr-danger)]">*</span></label>
-                    <input type="text" name="name" value="{{ old('name') }}" required maxlength="255" class="tp-input" placeholder="กรอกชื่อสินค้า">
+                    <input type="text" name="name" value="{{ old('name') }}" required maxlength="255" class="tr-input" placeholder="กรอกชื่อสินค้า">
                 </div>
                 <div class="grid [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))] gap-[14px]">
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">หมวดหมู่ <span class="[color:var(--tr-danger)]">*</span></label>
-                        <select name="category_id" required class="tp-input">
+                        <select name="category_id" required class="tr-select">
                             <option value="">-- เลือกหมวดหมู่ --</option>
                             @foreach($categories as $category)
                                 <option value="{{ $category->id }}" @selected((string) old('category_id') === (string) $category->id)>{{ $category->name }}</option>
@@ -185,31 +185,31 @@
                     </div>
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">SKU</label>
-                        <input type="text" name="sku" value="{{ old('sku') }}" maxlength="100" class="tp-input tp-num" placeholder="รหัสสินค้า (ถ้ามี)">
+                        <input type="text" name="sku" value="{{ old('sku') }}" maxlength="100" class="tr-input tr-num" placeholder="รหัสสินค้า (ถ้ามี)">
                     </div>
                 </div>
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">คำอธิบาย</label>
-                    <textarea name="description" rows="3" class="tp-input" placeholder="รายละเอียดสินค้า">{{ old('description') }}</textarea>
+                    <textarea name="description" rows="3" class="tr-textarea" placeholder="รายละเอียดสินค้า">{{ old('description') }}</textarea>
                 </div>
                 <div class="grid [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))] gap-[14px]">
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ราคาขาย (฿) <span class="[color:var(--tr-danger)]">*</span></label>
-                        <input type="number" name="price" step="0.01" min="0" required value="{{ old('price') }}" class="tp-input tp-num" placeholder="0.00">
+                        <input type="number" name="price" step="0.01" min="0" required value="{{ old('price') }}" class="tr-input tr-num" placeholder="0.00">
                     </div>
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ราคาก่อนลด (฿)</label>
-                        <input type="number" name="compare_at_price" step="0.01" min="0" value="{{ old('compare_at_price') }}" class="tp-input tp-num" placeholder="0.00">
+                        <input type="number" name="compare_at_price" step="0.01" min="0" value="{{ old('compare_at_price') }}" class="tr-input tr-num" placeholder="0.00">
                     </div>
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">จำนวนสต็อก</label>
-                        <input type="number" name="stock_quantity" min="0" value="{{ old('stock_quantity', 0) }}" class="tp-input tp-num">
+                        <input type="number" name="stock_quantity" min="0" value="{{ old('stock_quantity', 0) }}" class="tr-input tr-num">
                     </div>
                 </div>
 
-                <div class="tp-well !p-[14px]">
+                <div class="p-[14px]">
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">การจัดส่ง</label>
-                    <select name="shipping_method" x-model="shipping" class="tp-input">
+                    <select name="shipping_method" x-model="shipping" class="tr-select">
                         <option value="store_default">ใช้ค่าตั้งต้นของร้าน</option>
                         <option value="free">ส่งฟรี</option>
                         <option value="flat_rate">ค่าส่งคงที่</option>
@@ -218,21 +218,21 @@
                     <div x-show="shipping === 'flat_rate'" x-cloak class="grid [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))] gap-[12px] mt-[12px]">
                         <div>
                             <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ค่าส่ง (฿)</label>
-                            <input type="number" name="shipping_fee" step="0.01" min="0" value="{{ old('shipping_fee') }}" class="tp-input tp-num" placeholder="0.00" :disabled="shipping !== 'flat_rate'">
+                            <input type="number" name="shipping_fee" step="0.01" min="0" value="{{ old('shipping_fee') }}" class="tr-input tr-num" placeholder="0.00" :disabled="shipping !== 'flat_rate'">
                         </div>
                         <div>
                             <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ส่งฟรีเมื่อซื้อครบ (฿)</label>
-                            <input type="number" name="free_shipping_min_amount" step="0.01" min="0" value="{{ old('free_shipping_min_amount') }}" class="tp-input tp-num" placeholder="0 = ไม่มี" :disabled="shipping !== 'flat_rate'">
+                            <input type="number" name="free_shipping_min_amount" step="0.01" min="0" value="{{ old('free_shipping_min_amount') }}" class="tr-input tr-num" placeholder="0 = ไม่มี" :disabled="shipping !== 'flat_rate'">
                         </div>
                     </div>
                     <div x-show="shipping === 'weight_based'" x-cloak class="grid [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))] gap-[12px] mt-[12px]">
                         <div>
                             <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">น้ำหนัก (กก.)</label>
-                            <input type="number" name="shipping_weight_kg" step="0.001" min="0" value="{{ old('shipping_weight_kg') }}" class="tp-input tp-num" placeholder="0.000" :disabled="shipping !== 'weight_based'">
+                            <input type="number" name="shipping_weight_kg" step="0.001" min="0" value="{{ old('shipping_weight_kg') }}" class="tr-input tr-num" placeholder="0.000" :disabled="shipping !== 'weight_based'">
                         </div>
                         <div>
                             <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ส่งฟรีเมื่อซื้อครบ (฿)</label>
-                            <input type="number" name="free_shipping_min_amount_weight" step="0.01" min="0" value="{{ old('free_shipping_min_amount_weight') }}" class="tp-input tp-num" placeholder="0 = ไม่มี" :disabled="shipping !== 'weight_based'">
+                            <input type="number" name="free_shipping_min_amount_weight" step="0.01" min="0" value="{{ old('free_shipping_min_amount_weight') }}" class="tr-input tr-num" placeholder="0 = ไม่มี" :disabled="shipping !== 'weight_based'">
                         </div>
                     </div>
                 </div>
@@ -240,12 +240,12 @@
                 <div class="grid [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] gap-[14px]">
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">รูปหลัก (ไม่เกิน 5MB)</label>
-                        <input type="file" name="main_image" accept="image/*" class="tp-input ![padding:9px_12px]" @change="pickMain($event)">
+                        <input type="file" name="main_image" accept="image/*" class="tr-input ![padding:9px_12px]" @change="pickMain($event)">
                         <template x-if="mainPreview"><img class="mt-[8px] w-[96px] h-[96px] object-cover rounded-[14px] [box-shadow:var(--raise)]" :src="mainPreview" alt=""></template>
                     </div>
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">รูปเพิ่มเติม (สูงสุด 10 รูป)</label>
-                        <input type="file" name="images[]" accept="image/*" multiple class="tp-input ![padding:9px_12px]" @change="pickGallery($event)">
+                        <input type="file" name="images[]" accept="image/*" multiple class="tr-input ![padding:9px_12px]" @change="pickGallery($event)">
                         <div class="flex gap-[6px] flex-wrap mt-[8px]">
                             <template x-for="(src, i) in gallery" :key="i"><img class="w-[52px] h-[52px] object-cover rounded-[10px] [box-shadow:var(--raise)]" :src="src" alt=""></template>
                         </div>
@@ -259,8 +259,8 @@
                 </div>
 
                 <div class="flex justify-end gap-[10px] flex-wrap">
-                    <button type="button" class="tp-btn" @click="createOpen = false">ยกเลิก</button>
-                    <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy">
+                    <button type="button" class="tr-btn" @click="createOpen = false">ยกเลิก</button>
+                    <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy">
                         <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
                         <span x-text="busy ? 'กำลังบันทึก...' : 'บันทึกสินค้า'"></span>
                     </button>

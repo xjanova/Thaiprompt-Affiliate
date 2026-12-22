@@ -39,18 +39,18 @@
     </div>
 
     {{-- ===== สัดส่วนยอดขาย ===== --}}
-    <div class="tp-card !p-[20px]">
-        <div class="tp-section-h !mb-[12px]"><i class="fas fa-chart-pie"></i> ยอดขายสำเร็จแบ่งให้ใคร</div>
+    <div class="tr-card !p-[20px]">
+        <div class="text-base font-semibold mb-[12px]"><i class="fas fa-chart-pie"></i> ยอดขายสำเร็จแบ่งให้ใคร</div>
         <div class="flex flex-wrap gap-[22px] items-center">
             <div class="w-[150px] h-[150px] rounded-[50%] flex-none [box-shadow:var(--raise)] [position:relative]" style="background:conic-gradient(var(--accent1) 0 {{ $gpShare }}%, var(--w-ok) {{ $gpShare }}% 100%);">
                 <div class="[position:absolute] [inset:24px] rounded-[50%] [background:var(--surf)] grid place-items-center text-center [box-shadow:var(--inset-sm)]">
-                    <span><b class="tp-num text-[18px]">{{ $gpShare }}%</b><br><span class="text-[10.5px] text-tr-muted">เป็นค่า GP</span></span>
+                    <span><b class="tr-num text-[18px]">{{ $gpShare }}%</b><br><span class="text-xs text-tr-muted">เป็นค่า GP</span></span>
                 </div>
             </div>
             <div class="flex-1 min-w-[220px] flex flex-col gap-[10px] text-[13px]">
-                <div class="flex items-center gap-[10px]"><span class="w-[12px] h-[12px] rounded-[4px] [background:var(--accent1)]"></span><span class="flex-1">ค่า GP แพลตฟอร์ม</span><b class="tp-num">฿{{ number_format($gp, 2) }}</b></div>
-                <div class="flex items-center gap-[10px]"><span class="w-[12px] h-[12px] rounded-[4px] [background:var(--w-ok)]"></span><span class="flex-1">ร้านได้รับ</span><b class="tp-num">฿{{ number_format($sellerNet, 2) }}</b></div>
-                <div class="tp-divider"></div>
+                <div class="flex items-center gap-[10px]"><span class="w-[12px] h-[12px] rounded-[4px] [background:var(--accent1)]"></span><span class="flex-1">ค่า GP แพลตฟอร์ม</span><b class="tr-num">฿{{ number_format($gp, 2) }}</b></div>
+                <div class="flex items-center gap-[10px]"><span class="w-[12px] h-[12px] rounded-[4px] [background:var(--w-ok)]"></span><span class="flex-1">ร้านได้รับ</span><b class="tr-num">฿{{ number_format($sellerNet, 2) }}</b></div>
+                <div class="h-px bg-tr-line"></div>
                 <div class="text-[12px] text-tr-muted [line-height:1.6]">
                     ตลาดสด: ร้านตั้ง "ราคาร้าน" · ส่งไรเดอร์ = ราคาร้าน + GP (GP บวกบนราคาที่ลูกค้าเห็น ร้านได้ราคาร้านเต็ม) · รับเองที่ร้านไม่มี GP
                     · ไม่มี VAT ทุกช่องทาง (ไม่บวกผู้ซื้อ ไม่หักร้าน) · ไม่มีค่าแนะนำหักจากร้าน · แคชแบ็คตามโปรแพลตฟอร์มออกจากกระเป๋าแพลตฟอร์ม
@@ -62,8 +62,8 @@
     </div>
 
     {{-- ===== ออเดอร์สำเร็จล่าสุด ===== --}}
-    <div class="tp-card !p-0 !overflow-hidden">
-        <div class="tp-section-h ![padding:14px_18px]"><i class="fas fa-receipt"></i> ออเดอร์สำเร็จล่าสุด</div>
+    <div class="tr-card !p-0 !overflow-hidden">
+        <div class="text-base font-semibold [padding:14px_18px]"><i class="fas fa-receipt"></i> ออเดอร์สำเร็จล่าสุด</div>
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead>
@@ -79,11 +79,11 @@
                 </thead>
                 <tbody>
                     @forelse ($recentOrders as $order)
-                        <tr class="w1-row tp-num text-right [box-shadow:inset_0_1px_0_color-mix(in_srgb,var(--ink2)_14%,transparent)]">
+                        <tr class="w1-row tr-num text-right [box-shadow:inset_0_1px_0_color-mix(in_srgb,var(--ink2)_14%,transparent)]">
                             <td data-label="ออเดอร์"><a href="{{ route('admin.fresh-market.orders.show', $order) }}" class="w1-link">#{{ $order->order_number }}</a></td>
                             <td data-label="ร้าน">{{ $order->seller?->shop_name ?? '-' }}</td>
                             <td data-label="ยอดขาย">฿{{ number_format((float) $order->total_amount, 2) }}</td>
-                            <td data-label="ค่า GP">฿{{ number_format((float) $order->platform_fee, 2) }} <span class="text-[11px] text-tr-muted">({{ $order->gp_rate !== null ? rtrim(rtrim(number_format((float) $order->gp_rate, 2), '0'), '.') : '-' }}%)</span></td>
+                            <td data-label="ค่า GP">฿{{ number_format((float) $order->platform_fee, 2) }} <span class="text-xs text-tr-muted">({{ $order->gp_rate !== null ? rtrim(rtrim(number_format((float) $order->gp_rate, 2), '0'), '.') : '-' }}%)</span></td>
                             <td data-label="แคชแบ็ค">฿{{ number_format((float) $order->cashback_amount, 2) }}</td>
                             <td class="font-bold" data-label="ร้านได้รับ">฿{{ number_format((float) $order->seller_earning, 2) }}</td>
                             <td class="text-tr-muted whitespace-nowrap" data-label="เสร็จเมื่อ">{{ ($order->completed_at ?? $order->updated_at)?->thaidate('j M Y H:i') }}</td>

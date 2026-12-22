@@ -21,7 +21,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /**
- * หน้าแอดมิน V4 ของไรเดอร์ / งานไรเดอร์ / ตลาดสด — เปิดได้จริง (200) และใช้ธีม V4 (มี tp-card)
+ * หน้าแอดมิน V4 ของไรเดอร์ / งานไรเดอร์ / ตลาดสด — เปิดได้จริง (200) และใช้ธีม V4 (มี tr-card)
  *
  * ครอบคลุม audit RIDER-25/26, FM-16/17, GAP-06/11/14/17: ทุกหน้าย้ายเป็น layouts.admin-v4
  * ทั้งแบบไม่มีข้อมูล (empty state) และมีข้อมูลจริงครบทุกความสัมพันธ์ + action สำคัญบางตัว
@@ -76,7 +76,7 @@ class AdminRiderFreshMarketPagesTest extends TestCase
             $this->actingAs($this->admin)
                 ->get(route($routeName))
                 ->assertOk()
-                ->assertSee('tp-card', false);
+                ->assertSee('tr-card', false);
         }
     }
 
@@ -125,7 +125,7 @@ class AdminRiderFreshMarketPagesTest extends TestCase
         foreach ($pages as $url) {
             $response = $this->actingAs($this->admin)->get($url);
             $this->assertSame(200, $response->getStatusCode(), 'หน้า '.$url.' ตอบ '.$response->getStatusCode());
-            $response->assertSee('tp-card', false);
+            $response->assertSee('tr-card', false);
         }
 
         // หน้ารายละเอียดแสดงข้อมูลจริง (ไม่ใช่คอลัมน์ผิดชื่อ)

@@ -20,36 +20,36 @@
     </x-royal.page-header>
 
     {{-- ── วิธีใช้ ── --}}
-    <div class="tp-card ![border-left:4px_solid_var(--accent1)]">
+    <div class="tr-card ![border-left:4px_solid_var(--accent1)] p-5">
         <div class="font-bold text-tr-ink mb-[8px]"><i class="fas fa-circle-info [color:var(--accent1)]"></i> วิธีใช้</div>
         <ol class="m-0 pl-[20px] text-tr-muted text-[.86rem] [line-height:1.7]">
-            <li>เปิด Lazada เลือกสินค้าที่ต้องการ → คัดลอกลิงก์หน้าสินค้า (เช่น <span class="tp-num text-tr-ink">https://www.lazada.co.th/products/...-i123.html</span>)</li>
+            <li>เปิด Lazada เลือกสินค้าที่ต้องการ → คัดลอกลิงก์หน้าสินค้า (เช่น <span class="tr-num text-tr-ink">https://www.lazada.co.th/products/...-i123.html</span>)</li>
             <li>วางลิงก์ลงช่องด้านล่าง (วางได้หลายลิงก์ บรรทัดละ 1 ลิงก์ สูงสุด 30 ลิงก์/ครั้ง)</li>
             <li>กด “ดึงข้อมูล” เพื่อพรีวิว → ติ๊กเลือก + เลือกหมวดหมู่ → กด “นำเข้าสินค้าที่เลือก”</li>
         </ol>
-        <p class="tp-muted ![margin:8px_0_0] !text-[.76rem]">* รูปภาพใช้ลิงก์ตรงจาก Lazada CDN &nbsp;|&nbsp; รองรับเฉพาะลิงก์ “หน้าสินค้า” ไม่รองรับลิงก์หน้าค้นหา/หมวดหมู่</p>
+        <p class="text-tr-muted [margin:8px_0_0] text-[.76rem]">* รูปภาพใช้ลิงก์ตรงจาก Lazada CDN &nbsp;|&nbsp; รองรับเฉพาะลิงก์ “หน้าสินค้า” ไม่รองรับลิงก์หน้าค้นหา/หมวดหมู่</p>
     </div>
 
     {{-- ── ฟอร์มวางลิงก์ ── --}}
-    <div class="tp-card flex !flex-col !gap-[14px]">
+    <div class="tr-card flex !flex-col !gap-[14px] p-5">
         <div>
             <label class="block font-semibold text-tr-ink text-[.85rem] mb-[6px]">ลิงก์สินค้า Lazada (บรรทัดละ 1 ลิงก์)</label>
             <textarea x-model="urls" rows="5" spellcheck="false"
-                class="tp-input tp-num !min-h-[120px] ![resize:vertical] !text-[12.5px] ![line-height:1.6]"
+                class="tr-textarea tr-num !min-h-[120px] ![resize:vertical] !text-[12.5px] ![line-height:1.6]"
 
                 placeholder="https://www.lazada.co.th/products/...-i1234567890.html&#10;https://www.lazada.co.th/products/...-i0987654321.html"></textarea>
         </div>
 
         <div class="flex flex-wrap items-end gap-[14px]">
             <div>
-                <label class="tp-muted block !text-[.74rem] !font-semibold !mb-[5px]">ราคาขั้นต่ำ (฿)</label>
-                <input type="number" x-model.number="priceMin" min="0" class="tp-input tp-num !w-[130px]">
+                <label class="text-tr-muted block text-xs font-semibold mb-[5px]">ราคาขั้นต่ำ (฿)</label>
+                <input type="number" x-model.number="priceMin" min="0" class="tr-input tr-num !w-[130px]">
             </div>
             <div>
-                <label class="tp-muted block !text-[.74rem] !font-semibold !mb-[5px]">ราคาสูงสุด (฿)</label>
-                <input type="number" x-model.number="priceMax" min="0" class="tp-input tp-num !w-[130px]">
+                <label class="text-tr-muted block text-xs font-semibold mb-[5px]">ราคาสูงสุด (฿)</label>
+                <input type="number" x-model.number="priceMax" min="0" class="tr-input tr-num !w-[130px]">
             </div>
-            <button @click="preview()" :disabled="loading" type="button" class="tp-btn tp-btn-primary !h-[44px]">
+            <button @click="preview()" :disabled="loading" type="button" class="tr-btn tr-btn-primary !h-[44px]">
                 <i class="fas" :class="loading ? 'fa-spinner fa-spin' : 'fa-magnifying-glass'"></i>
                 <span x-text="loading ? 'กำลังดึงข้อมูล...' : 'ดึงข้อมูล'"></span>
             </button>
@@ -59,7 +59,7 @@
     </div>
 
     {{-- ── รายการที่ดึงไม่สำเร็จ ── --}}
-    <div x-show="failed.length > 0" x-cloak class="tp-card hidden ![border-left:4px_solid_var(--tr-danger)]">
+    <div x-show="failed.length > 0" x-cloak class="tr-card hidden ![border-left:4px_solid_var(--tr-danger)] p-5">
         <div class="font-bold [color:var(--tr-danger)] mb-[8px] text-[.9rem]">
             <i class="fas fa-triangle-exclamation"></i> ดึงข้อมูลไม่สำเร็จ <span x-text="failed.length"></span> ลิงก์
         </div>
@@ -73,22 +73,22 @@
     {{-- ── พรีวิวสินค้า ── --}}
     <div class="hidden flex-col gap-[14px]" x-show="items.length > 0" x-cloak>
         {{-- แถบเครื่องมือ --}}
-        <div class="tp-card flex !flex-wrap !items-center !justify-between !gap-[12px] ![padding:14px_18px]">
+        <div class="tr-card flex !flex-wrap !items-center !justify-between !gap-[12px] ![padding:14px_18px]">
             <div class="flex items-center gap-[12px] text-[.86rem] text-tr-muted">
-                <span>พบ <span class="tp-num font-bold text-tr-ink" x-text="items.length"></span> รายการ</span>
+                <span>พบ <span class="tr-num font-bold text-tr-ink" x-text="items.length"></span> รายการ</span>
                 <span class="[opacity:.4]">|</span>
-                <span>เลือก <span class="tp-num font-bold [color:var(--accent1)]" x-text="selectedItems.length"></span> รายการ</span>
+                <span>เลือก <span class="tr-num font-bold [color:var(--accent1)]" x-text="selectedItems.length"></span> รายการ</span>
             </div>
             <div class="flex items-center gap-[8px]">
-                <button @click="toggleAll(true)" type="button" class="tp-btn tp-btn-sm">เลือกทั้งหมด</button>
-                <button @click="toggleAll(false)" type="button" class="tp-btn tp-btn-sm">ไม่เลือก</button>
+                <button @click="toggleAll(true)" type="button" class="tr-btn tr-btn-sm">เลือกทั้งหมด</button>
+                <button @click="toggleAll(false)" type="button" class="tr-btn tr-btn-sm">ไม่เลือก</button>
             </div>
         </div>
 
         {{-- กริดการ์ดสินค้า --}}
         <div class="grid [grid-template-columns:repeat(auto-fill,minmax(250px,1fr))] gap-[14px]">
             <template x-for="item in items" :key="item.item_id">
-                <div class="tp-card !p-0 !overflow-hidden flex !flex-col"
+                <div class="tr-card !p-0 !overflow-hidden flex !flex-col"
                      :style="{ boxShadow: item.selected ? '0 0 0 2px var(--tr-gold-line)' : '' }">
                     {{-- รูป + checkbox + badges --}}
                     <div class="[position:relative]">
@@ -98,11 +98,11 @@
 >
                         </label>
                         <div class="[position:absolute] [top:10px] [right:10px] [z-index:5] flex flex-col items-end gap-[5px]">
-                            <span x-show="item.already_imported" class="tp-pill ![background:var(--ink2)] ![color:var(--surf)] !text-[10px] !font-bold">นำเข้าแล้ว</span>
-                            <span x-show="!item.in_range" class="tp-pill ![background:var(--tr-warning-fill)] !text-white !text-[10px] !font-bold">นอกช่วงราคา</span>
-                            <span x-show="item.variant_count > 0" class="tp-pill ![background:var(--tr-violet-fill)] !text-white !text-[10px] !font-bold" x-text="item.variant_count + ' ตัวเลือก'"></span>
+                            <span x-show="item.already_imported" class="tr-pill ![background:var(--ink2)] ![color:var(--surf)] !text-xs !font-bold">นำเข้าแล้ว</span>
+                            <span x-show="!item.in_range" class="tr-pill ![background:var(--tr-warning-fill)] !text-white !text-xs !font-bold">นอกช่วงราคา</span>
+                            <span x-show="item.variant_count > 0" class="tr-pill ![background:var(--tr-violet-fill)] !text-white !text-xs !font-bold" x-text="item.variant_count + ' ตัวเลือก'"></span>
                         </div>
-                        <div class="tp-inset ![aspect-ratio:1/1] flex !items-center !justify-center !overflow-hidden ![background:var(--surf)]">
+                        <div class="rounded-lg border border-tr-border bg-tr-sunken [aspect-ratio:1/1] flex items-center justify-center overflow-hidden [background:var(--surf)]">
                             <img class="w-full h-full [object-fit:contain]" :src="item.main_image" :alt="item.name" loading="lazy"
 
                                  onerror="this.style.opacity=0">
@@ -111,20 +111,20 @@
 
                     {{-- เนื้อหา --}}
                     <div class="p-[13px] flex flex-col flex-1 gap-[8px]">
-                        <div class="tp-muted !text-[.72rem]" x-show="item.brand" x-text="item.brand"></div>
+                        <div class="text-tr-muted text-xs" x-show="item.brand" x-text="item.brand"></div>
                         <div class="text-[.85rem] font-semibold text-tr-ink [line-height:1.4] [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden" x-text="item.name"></div>
 
                         <div class="flex [align-items:baseline] gap-[8px]">
-                            <span class="tp-num text-[1.15rem] font-extrabold [color:var(--accent1)]" x-text="'฿' + fmt(item.price)"></span>
-                            <span x-show="item.compare_at_price" class="tp-num tp-muted !text-[.78rem] ![text-decoration:line-through]" x-text="'฿' + fmt(item.compare_at_price)"></span>
+                            <span class="tr-num text-[1.15rem] font-extrabold [color:var(--accent1)]" x-text="'฿' + fmt(item.price)"></span>
+                            <span x-show="item.compare_at_price" class="tr-num text-tr-muted !text-[.78rem] ![text-decoration:line-through]" x-text="'฿' + fmt(item.compare_at_price)"></span>
                         </div>
 
-                        <div class="tp-muted !text-[.7rem] !whitespace-nowrap !overflow-hidden ![text-overflow:ellipsis]" x-show="item.lazada_category" x-text="item.lazada_category"></div>
+                        <div class="text-tr-muted text-xs whitespace-nowrap overflow-hidden [text-overflow:ellipsis]" x-show="item.lazada_category" x-text="item.lazada_category"></div>
 
                         {{-- เลือกหมวดหมู่ --}}
                         <div class="[margin-top:auto] pt-[6px]">
-                            <label class="tp-muted block !text-[.68rem] !font-semibold !mb-[4px]">หมวดหมู่ในร้าน</label>
-                            <select x-model.number="item.category_id" class="tp-input !text-[.78rem] ![padding:8px_10px]">
+                            <label class="text-tr-muted block text-xs font-semibold mb-[4px]">หมวดหมู่ในร้าน</label>
+                            <select x-model.number="item.category_id" class="tr-select !text-[.78rem] ![padding:8px_10px]">
                                 @foreach($categories as $cat)
                                     <option value="{{ $cat->id }}">{{ $cat->name }}</option>
                                 @endforeach
@@ -132,7 +132,7 @@
                         </div>
 
                         <a :href="item.source_url" target="_blank" rel="noopener noreferrer"
-                           class="tp-muted !text-[.7rem] !no-underline inline-flex !items-center !gap-[5px]">
+                           class="text-tr-muted text-xs no-underline inline-flex items-center gap-[5px]">
                             <i class="fas fa-external-link-alt"></i> ดูบน Lazada
                         </a>
                     </div>
@@ -143,7 +143,7 @@
         {{-- ปุ่มนำเข้า --}}
         <div class="[position:sticky] [bottom:16px] flex justify-center">
             <button @click="importSelected()" :disabled="importing || selectedItems.length === 0" type="button"
-                    class="tp-btn ![background:var(--tr-success-fill)] !text-white !h-[50px] ![padding:0_30px] !text-[.95rem] !font-bold !rounded-[25px] ![box-shadow:var(--raise)]">
+                    class="tr-btn ![background:var(--tr-success-fill)] !text-white !h-[50px] ![padding:0_30px] !text-[.95rem] !font-bold !rounded-[25px] ![box-shadow:var(--raise)]">
                 <i class="fas" :class="importing ? 'fa-spinner fa-spin' : 'fa-download'"></i>
                 <span x-text="importing ? 'กำลังนำเข้า...' : ('นำเข้าสินค้าที่เลือก (' + selectedItems.length + ')')"></span>
             </button>
@@ -151,7 +151,7 @@
     </div>
 
     {{-- ── ผลการนำเข้า ── --}}
-    <div x-show="results" x-cloak class="tp-card hidden !flex-col !gap-[12px]">
+    <div x-show="results" x-cloak class="tr-card hidden !flex-col !gap-[12px] p-5">
         <h2 class="text-[1.1rem] font-extrabold text-tr-ink m-0 flex items-center gap-[8px]">
             <i class="fas fa-clipboard-check [color:var(--tr-success)]"></i> ผลการนำเข้า
         </h2>
@@ -163,7 +163,7 @@
                 <template x-for="(p, idx) in (results?.imported || [])" :key="idx">
                     <li class="flex items-center justify-between gap-[8px] [padding:6px_0] [border-bottom:1px_solid_color-mix(in_srgb,var(--ink2)_16%,transparent)]">
                         <span class="overflow-hidden [text-overflow:ellipsis] whitespace-nowrap text-tr-ink" x-text="p.name"></span>
-                        <span class="tp-num [color:var(--accent1)] font-bold whitespace-nowrap" x-text="'฿' + fmt(p.price)"></span>
+                        <span class="tr-num [color:var(--accent1)] font-bold whitespace-nowrap" x-text="'฿' + fmt(p.price)"></span>
                     </li>
                 </template>
             </ul>
@@ -187,7 +187,7 @@
             </ul>
         </div>
 
-        <a href="{{ route('admin.ecommerce.products.index') }}" class="tp-btn tp-btn-primary tp-btn-sm ![align-self:flex-start]">
+        <a href="{{ route('admin.ecommerce.products.index') }}" class="tr-btn tr-btn-primary tr-btn-sm ![align-self:flex-start]">
             <i class="fas fa-box"></i> <span>ดูสินค้าทั้งหมด</span>
         </a>
     </div>

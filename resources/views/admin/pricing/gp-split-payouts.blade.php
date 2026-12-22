@@ -87,7 +87,7 @@
                                 <td data-label="GP ออเดอร์" class="num">฿{{ number_format((float) $row->gp_amount, 2) }}</td>
                                 <td data-label="จำนวนเงิน" class="num"><b>฿{{ number_format((float) $row->amount, 2) }}</b></td>
                                 <td data-label="สถานะ">{{ $statusLabels[$row->status] ?? $row->status }}</td>
-                                <td data-label="หมายเหตุ" class="tr-hint" style="overflow-wrap:anywhere; max-width:280px;">{{ $row->note }}</td>
+                                <td data-label="หมายเหตุ" class="tr-hint max-w-[280px]" style="overflow-wrap:anywhere">{{ $row->note }}</td>
                             </tr>
                         @endforeach
                     </tbody>

@@ -66,11 +66,11 @@
                     @include('admin.riders.partials.pill', ['pillTone' => $isVisibleToBuyers ? 'ok' : 'mute', 'pillText' => $isVisibleToBuyers ? 'ผู้ซื้อเห็นอยู่' : 'ผู้ซื้อไม่เห็น', 'pillIcon' => $isVisibleToBuyers ? 'fa-eye' : 'fa-eye-slash', 'pillTitle' => null])
                 
         <span class="text-sm w-full text-tr-muted">ร้าน @if ($listing->seller)<a href="{{ route('admin.fresh-market.sellers.show', $listing->seller_id) }}" class="w1-link">{{ $listing->seller->shop_name }}</a>@else - @endif
-                    @if ($listing->slug) · <a href="{{ route('taladsod.listing', $listing->slug) }}" target="_blank" rel="noopener" class="w1-link">ดูหน้าร้าน <i class="fas fa-up-right-from-square text-[10px]"></i></a>@endif</span>
+                    @if ($listing->slug) · <a href="{{ route('taladsod.listing', $listing->slug) }}" target="_blank" rel="noopener" class="w1-link">ดูหน้าร้าน <i class="fas fa-up-right-from-square text-xs"></i></a>@endif</span>
     </div>
 
     @if (! $isVisibleToBuyers)
-        <div class="tp-card ![padding:12px_18px] ![border-left:4px_solid_var(--w-warn)] !text-[13px]">
+        <div class="tr-card ![padding:12px_18px] ![border-left:4px_solid_var(--w-warn)] !text-[13px]">
             <i class="fas fa-circle-info [color:var(--w-warn)]"></i>
             ผู้ซื้อยังไม่เห็นสินค้านี้ เพราะ
             @if ($listing->status !== 'active') สถานะสินค้าไม่ใช่ "เปิดขาย"
@@ -84,7 +84,7 @@
     <div class="flex flex-wrap gap-[16px] items-start">
         {{-- รูป + ราคา --}}
         <div class="[flex:1_1_320px] min-w-0 flex flex-col gap-[16px]">
-            <div class="tp-card !p-[14px]">
+            <div class="tr-card !p-[14px]">
                 @if (count($gallery) > 0)
                     <button class="border-0 p-0 [background:none] [cursor:zoom-in] w-full" type="button"
                             @click="$dispatch('w1-doc', @js(['items' => $gallery, 'index' => 0]))">
@@ -101,16 +101,16 @@
                         </div>
                     @endif
                 @else
-                    <div class="tp-well ![aspect-ratio:4/3] !rounded-[16px] grid !place-items-center !text-tr-muted">
+                    <div class="rounded-lg border border-tr-border bg-tr-sunken [aspect-ratio:4/3] rounded-[16px] grid place-items-center text-tr-muted">
                         <span class="text-center"><i class="fas fa-image text-[30px] block mb-[6px]"></i> ไม่มีรูปสินค้า</span>
                     </div>
                 @endif
             </div>
 
-            <div class="tp-card !p-[18px]">
-                <div class="tp-section-h !mb-[10px]"><i class="fas fa-tag"></i> ราคาและส่วนแบ่ง</div>
+            <div class="tr-card !p-[18px]">
+                <div class="text-base font-semibold mb-[10px]"><i class="fas fa-tag"></i> ราคาและส่วนแบ่ง</div>
                 <div class="flex [align-items:baseline] gap-[10px] flex-wrap">
-                    <span class="tp-num text-[28px] font-extrabold">฿{{ number_format($price, 2) }}</span>
+                    <span class="tr-num text-[28px] font-extrabold">฿{{ number_format($price, 2) }}</span>
                     <span class="text-tr-muted">/ {{ $listing->unit }}</span>
                     @if ($listing->compare_at_price && (float) $listing->compare_at_price > $price)
                         <span class="text-tr-muted [text-decoration:line-through]">฿{{ number_format((float) $listing->compare_at_price, 2) }}</span>
@@ -118,20 +118,20 @@
                     @endif
                 </div>
                 @if ($gpRate !== null)
-                    <div class="tp-well ![padding:10px_12px] !mt-[12px] grid ![grid-template-columns:1fr_auto] ![gap:5px_10px] !text-[13px]">
-                        <span class="text-tr-muted">ราคาร้าน (รับเองที่ร้าน)</span><b class="tp-num">฿{{ number_format($storePrice, 2) }}</b>
-                        <span class="text-tr-muted">ค่า GP ตลาดสดตอนนี้ (บวกเฉพาะส่งไรเดอร์)</span><b class="tp-num">{{ rtrim(rtrim(number_format($gpRate, 2), '0'), '.') }}%</b>
-                        <span class="text-tr-muted">ร้านได้รับต่อ 1 {{ $listing->unit }} (ทุกช่องทาง · ไม่มี VAT)</span><b class="tp-num">฿{{ number_format($sellerGets, 2) }}</b>
+                    <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:10px_12px] mt-[12px] grid [grid-template-columns:1fr_auto] [gap:5px_10px] text-[13px]">
+                        <span class="text-tr-muted">ราคาร้าน (รับเองที่ร้าน)</span><b class="tr-num">฿{{ number_format($storePrice, 2) }}</b>
+                        <span class="text-tr-muted">ค่า GP ตลาดสดตอนนี้ (บวกเฉพาะส่งไรเดอร์)</span><b class="tr-num">{{ rtrim(rtrim(number_format($gpRate, 2), '0'), '.') }}%</b>
+                        <span class="text-tr-muted">ร้านได้รับต่อ 1 {{ $listing->unit }} (ทุกช่องทาง · ไม่มี VAT)</span><b class="tr-num">฿{{ number_format($sellerGets, 2) }}</b>
                     </div>
                 @endif
                 <div class="grid [grid-template-columns:repeat(3,minmax(0,1fr))] gap-[8px] mt-[12px] text-center">
                     @if ($tracksStock)
-                        <div class="tp-well ![padding:10px_6px]"><div class="tp-num font-extrabold text-[18px]" style="{{ (int) $listing->quantity_available <= 0 ? 'color:var(--w-bad);' : '' }};">{{ number_format((int) $listing->quantity_available) }}</div><div class="text-[11px] text-tr-muted">คงเหลือ</div></div>
+                        <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:10px_6px]"><div class="tr-num font-extrabold text-[18px]" style="{{ (int) $listing->quantity_available <= 0 ? 'color:var(--w-bad);' : '' }};">{{ number_format((int) $listing->quantity_available) }}</div><div class="text-xs text-tr-muted">คงเหลือ</div></div>
                     @else
-                        <div class="tp-well ![padding:10px_6px]"><div class="font-extrabold text-[14px] [line-height:1.6]">ทำตามสั่ง</div><div class="text-[11px] text-tr-muted">ไม่ตัดสต็อก</div></div>
+                        <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:10px_6px]"><div class="font-extrabold text-[14px] [line-height:1.6]">ทำตามสั่ง</div><div class="text-xs text-tr-muted">ไม่ตัดสต็อก</div></div>
                     @endif
-                    <div class="tp-well ![padding:10px_6px]"><div class="tp-num font-extrabold text-[18px]">{{ number_format((int) $listing->order_count) }}</div><div class="text-[11px] text-tr-muted">ออเดอร์</div></div>
-                    <div class="tp-well ![padding:10px_6px]"><div class="tp-num font-extrabold text-[18px]">{{ number_format((int) $listing->view_count) }}</div><div class="text-[11px] text-tr-muted">เข้าชม</div></div>
+                    <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:10px_6px]"><div class="tr-num font-extrabold text-[18px]">{{ number_format((int) $listing->order_count) }}</div><div class="text-xs text-tr-muted">ออเดอร์</div></div>
+                    <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:10px_6px]"><div class="tr-num font-extrabold text-[18px]">{{ number_format((int) $listing->view_count) }}</div><div class="text-xs text-tr-muted">เข้าชม</div></div>
                 </div>
             </div>
         </div>
@@ -139,19 +139,19 @@
         {{-- รายละเอียด + ออเดอร์ --}}
         <div class="[flex:2_1_460px] min-w-0 flex flex-col gap-[16px]">
             @if ($optionGroups->isNotEmpty())
-                <div class="tp-card !p-[20px]">
-                    <div class="tp-section-h !mb-[12px]"><i class="fas fa-list-check"></i> ตัวเลือกสินค้า</div>
+                <div class="tr-card !p-[20px]">
+                    <div class="text-base font-semibold mb-[12px]"><i class="fas fa-list-check"></i> ตัวเลือกสินค้า</div>
                     <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-[12px]">
                         @foreach ($optionGroups as $group)
-                            <div class="tp-well ![padding:12px_14px]">
+                            <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:12px_14px]">
                                 <div class="flex justify-between items-center gap-[8px] mb-[8px]">
                                     <b class="text-[13.5px]">{{ $group->name }}</b>
                                     @include('admin.riders.partials.pill', ['pillTone' => $group->is_required ? 'warn' : 'mute', 'pillText' => method_exists($group, 'ruleLabel') ? $group->ruleLabel() : ($group->is_required ? 'ต้องเลือก' : 'ไม่บังคับ'), 'pillIcon' => null, 'pillTitle' => null])
                                 </div>
                                 @foreach ($group->options as $option)
                                     <div class="flex justify-between gap-[8px] text-[13px] [padding:4px_0]" style="{{ $option->is_available ? '' : 'opacity:.55;' }};">
-                                        <span>{{ $option->name }} @if (! $option->is_available)<span class="text-[11px] [color:var(--w-bad)]">(หมด)</span>@endif</span>
-                                        <span class="tp-num text-tr-muted">{{ (float) $option->price_delta > 0 ? '+฿'.number_format((float) $option->price_delta, 2) : ((float) $option->price_delta < 0 ? '−฿'.number_format(abs((float) $option->price_delta), 2) : 'ราคาเดิม') }}</span>
+                                        <span>{{ $option->name }} @if (! $option->is_available)<span class="text-xs [color:var(--w-bad)]">(หมด)</span>@endif</span>
+                                        <span class="tr-num text-tr-muted">{{ (float) $option->price_delta > 0 ? '+฿'.number_format((float) $option->price_delta, 2) : ((float) $option->price_delta < 0 ? '−฿'.number_format(abs((float) $option->price_delta), 2) : 'ราคาเดิม') }}</span>
                                     </div>
                                 @endforeach
                             </div>
@@ -160,12 +160,12 @@
                 </div>
             @endif
 
-            <div class="tp-card !p-[20px]">
-                <div class="tp-section-h !mb-[12px]"><i class="fas fa-circle-info"></i> รายละเอียดสินค้า</div>
+            <div class="tr-card !p-[20px]">
+                <div class="text-base font-semibold mb-[12px]"><i class="fas fa-circle-info"></i> รายละเอียดสินค้า</div>
                 <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-[10px]">
                     @foreach ($details as [$detailLabel, $detailValue])
-                        <div class="tp-well ![padding:10px_12px]">
-                            <div class="text-[11px] text-tr-muted">{{ $detailLabel }}</div>
+                        <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:10px_12px]">
+                            <div class="text-xs text-tr-muted">{{ $detailLabel }}</div>
                             <div class="font-semibold text-[13px] [word-break:break-word]">{{ $detailValue }}</div>
                         </div>
                     @endforeach
@@ -173,27 +173,27 @@
                 @if (is_array($listing->tags) && count($listing->tags) > 0)
                     <div class="flex flex-wrap gap-[6px] mt-[12px]">
                         @foreach ($listing->tags as $tag)
-                            <span class="tp-pill tp-pill-soft">#{{ $tag }}</span>
+                            <span class="tr-pill">#{{ $tag }}</span>
                         @endforeach
                     </div>
                 @endif
-                <div class="tp-divider ![margin:14px_0]"></div>
+                <div class="h-px bg-tr-line [margin:14px_0]"></div>
                 <div class="text-[13px] [line-height:1.7] whitespace-pre-line">{{ $listing->description ?: 'ร้านไม่ได้ใส่คำอธิบาย' }}</div>
             </div>
 
-            <div class="tp-card !p-0 !overflow-hidden">
-                <div class="tp-section-h ![padding:14px_18px]"><i class="fas fa-receipt"></i> ออเดอร์ล่าสุดของสินค้านี้</div>
+            <div class="tr-card !p-0 !overflow-hidden">
+                <div class="text-base font-semibold [padding:14px_18px]"><i class="fas fa-receipt"></i> ออเดอร์ล่าสุดของสินค้านี้</div>
                 <div class="tr-table-wrap">
                     <table class="tr-table">
                         <tbody>
                             @forelse ($listing->orders as $order)
                                 <tr class="w1-row [box-shadow:inset_0_1px_0_color-mix(in_srgb,var(--ink2)_14%,transparent)]">
                                     <td class="[padding:10px_18px]">
-                                        <a href="{{ route('admin.fresh-market.orders.show', $order) }}" class="w1-link tp-num">#{{ $order->order_number }}</a>
-                                        <div class="text-[11.5px] text-tr-muted">{{ $order->buyer?->name ?? '-' }} · {{ $order->created_at?->thaidate('j M H:i') }}</div>
+                                        <a href="{{ route('admin.fresh-market.orders.show', $order) }}" class="w1-link tr-num">#{{ $order->order_number }}</a>
+                                        <div class="text-xs text-tr-muted">{{ $order->buyer?->name ?? '-' }} · {{ $order->created_at?->thaidate('j M H:i') }}</div>
                                     </td>
-                                    <td class="tp-num [padding:10px_12px] text-right">× {{ $order->quantity }}</td>
-                                    <td class="tp-num [padding:10px_12px] text-right">฿{{ number_format((float) $order->total_amount, 2) }}</td>
+                                    <td class="tr-num [padding:10px_12px] text-right">× {{ $order->quantity }}</td>
+                                    <td class="tr-num [padding:10px_12px] text-right">฿{{ number_format((float) $order->total_amount, 2) }}</td>
                                     <td class="[padding:10px_18px] text-right">@include('admin.riders.partials.status', ['statusKind' => 'fm_order', 'statusValue' => $order->order_status, 'statusLabel' => null])</td>
                                 </tr>
                             @empty

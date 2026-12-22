@@ -63,7 +63,7 @@
     @endif
 
     {{-- ===== ตัวกรอง ===== --}}
-    <section class="tr-card tp-card !p-0 !overflow-hidden">
+    <section class="tr-card tr-card !p-0 !overflow-hidden">
         <x-royal.toolbar :action="route('admin.ecommerce.orders.index')" search="search" placeholder="เลขที่คำสั่งซื้อ ชื่อ หรืออีเมลลูกค้า">
             <select aria-label="สถานะออเดอร์" name="status" class="tr-select">
                     <option value="">ทุกสถานะ</option>
@@ -85,7 +85,7 @@
                 </select>
             <input aria-label="ตั้งแต่วันที่" title="ตั้งแต่วันที่" type="date" name="date_from" value="{{ request('date_from') }}" class="tr-input">
             <input aria-label="ถึงวันที่" title="ถึงวันที่" type="date" name="date_to" value="{{ request('date_to') }}" class="tr-input">
-            <x-slot:actions><span class="tr-hint">พบ <span class="tp-num">{{ number_format($orders->total()) }}</span> รายการ</span></x-slot:actions>
+            <x-slot:actions><span class="tr-hint">พบ <span class="tr-num">{{ number_format($orders->total()) }}</span> รายการ</span></x-slot:actions>
         </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
@@ -111,15 +111,15 @@
                         @endphp
                         <tr class="[border-top:1px_solid_color-mix(in_srgb,var(--ink2)_12%,transparent)]">
                             <td class="whitespace-nowrap" data-label="เลขที่">
-                                <a href="{{ route('admin.ecommerce.orders.show', $order) }}" class="tp-num font-bold [color:var(--deep1)] no-underline">#{{ $order->order_number }}</a>
+                                <a href="{{ route('admin.ecommerce.orders.show', $order) }}" class="tr-num font-bold [color:var(--deep1)] no-underline">#{{ $order->order_number }}</a>
                                 @if($order->has_unread_messages)
-                                    <span class="tp-pill" style="{{ $pill($c['bad']) }} margin-left:4px;" title="มีข้อความยังไม่อ่าน"><i class="fas fa-comment-dots"></i></span>
+                                    <span class="tr-pill" style="{{ $pill($c['bad']) }} margin-left:4px;" title="มีข้อความยังไม่อ่าน"><i class="fas fa-comment-dots"></i></span>
                                 @endif
-                                <div class="text-[11.5px] text-tr-muted mt-[2px]">{{ number_format($order->items->sum('quantity')) }} ชิ้น</div>
+                                <div class="text-xs text-tr-muted mt-[2px]">{{ number_format($order->items->sum('quantity')) }} ชิ้น</div>
                             </td>
                             <td data-label="ลูกค้า">
                                 <div class="font-semibold max-w-[190px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $order->user?->name ?: 'ไม่ระบุ' }}</div>
-                                <div class="text-[11.5px] text-tr-muted max-w-[190px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $order->user?->email }}</div>
+                                <div class="text-xs text-tr-muted max-w-[190px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $order->user?->email }}</div>
                             </td>
                             <td data-label="ร้าน">
                                 @if($order->store)
@@ -129,23 +129,23 @@
                                 @endif
                             </td>
                             <td data-label="ยอดรวม" class="num whitespace-nowrap">
-                                <span class="tp-num font-bold">฿{{ number_format((float) $order->total_amount, 2) }}</span>
-                                <div class="text-[11px] text-tr-muted">{{ \App\Support\Shop\PaymentMethod::labelTh($order->payment_method) }}</div>
+                                <span class="tr-num font-bold">฿{{ number_format((float) $order->total_amount, 2) }}</span>
+                                <div class="text-xs text-tr-muted">{{ \App\Support\Shop\PaymentMethod::labelTh($order->payment_method) }}</div>
                             </td>
-                            <td class="whitespace-nowrap" data-label="สถานะ"><span class="tp-pill" style="{{ $pill($sColor) }}">{{ $order->status_label }}</span></td>
-                            <td class="whitespace-nowrap" data-label="ชำระเงิน"><span class="tp-pill" style="{{ $pill($pColor) }}">{{ \App\Services\Shop\ShopPresenter::paymentStatusLabel($order->payment_status) }}</span></td>
+                            <td class="whitespace-nowrap" data-label="สถานะ"><span class="tr-pill" style="{{ $pill($sColor) }}">{{ $order->status_label }}</span></td>
+                            <td class="whitespace-nowrap" data-label="ชำระเงิน"><span class="tr-pill" style="{{ $pill($pColor) }}">{{ \App\Services\Shop\ShopPresenter::paymentStatusLabel($order->payment_status) }}</span></td>
                             <td class="whitespace-nowrap text-tr-muted" data-label="จัดส่ง">
                                 <i class="fas {{ $isRider ? 'fa-motorcycle' : 'fa-box' }}" aria-hidden="true"></i> {{ $isRider ? 'ไรเดอร์' : 'พัสดุ' }}
                                 @if($order->tracking_number)
-                                    <div class="tp-num text-[11px]">{{ $order->tracking_number }}</div>
+                                    <div class="tr-num text-xs">{{ $order->tracking_number }}</div>
                                 @endif
                             </td>
                             <td class="whitespace-nowrap" data-label="วันที่">
                                 <div>{{ $order->created_at?->format('d/m/Y') }}</div>
-                                <div class="text-[11.5px] text-tr-muted">{{ $order->created_at?->format('H:i') }}</div>
+                                <div class="text-xs text-tr-muted">{{ $order->created_at?->format('H:i') }}</div>
                             </td>
                             <td class="act whitespace-nowrap">
-                                <a href="{{ route('admin.ecommerce.orders.show', $order) }}" class="tp-btn tp-btn-sm tp-btn-primary"><i class="fas fa-eye"></i> ดู</a>
+                                <a href="{{ route('admin.ecommerce.orders.show', $order) }}" class="tr-btn tr-btn-sm tr-btn-primary"><i class="fas fa-eye"></i> ดู</a>
                             </td>
                         </tr>
                     @empty

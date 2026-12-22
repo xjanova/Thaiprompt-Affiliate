@@ -90,8 +90,8 @@
 
     <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-[16px] items-start">
         {{-- ข้อมูลร้าน --}}
-        <div class="tp-card !p-[20px]">
-            <div class="tp-section-h !mb-[12px]"><i class="fas fa-circle-info"></i> ข้อมูลร้าน</div>
+        <div class="tr-card !p-[20px]">
+            <div class="text-base font-semibold mb-[12px]"><i class="fas fa-circle-info"></i> ข้อมูลร้าน</div>
             @if ($seller->shop_description)
                 <p class="text-[13px] text-tr-muted [margin:0_0_12px] whitespace-pre-line">{{ $seller->shop_description }}</p>
             @endif
@@ -103,13 +103,13 @@
             </div>
             @if ($seller->hasPickupLocation())
                 <a href="https://www.openstreetmap.org/?mlat={{ (float) $seller->latitude }}&mlon={{ (float) $seller->longitude }}#map=17/{{ (float) $seller->latitude }}/{{ (float) $seller->longitude }}"
-                   target="_blank" rel="noopener" class="tp-btn tp-btn-sm !mt-[12px]"><i class="fas fa-map-location-dot"></i> ดูตำแหน่งร้านบนแผนที่</a>
+                   target="_blank" rel="noopener" class="tr-btn tr-btn-sm !mt-[12px]"><i class="fas fa-map-location-dot"></i> ดูตำแหน่งร้านบนแผนที่</a>
             @endif
         </div>
 
         {{-- ออเดอร์ตามสถานะ --}}
-        <div class="tp-card !p-[20px]">
-            <div class="tp-section-h !mb-[12px]"><i class="fas fa-chart-pie"></i> ออเดอร์ตามสถานะ</div>
+        <div class="tr-card !p-[20px]">
+            <div class="text-base font-semibold mb-[12px]"><i class="fas fa-chart-pie"></i> ออเดอร์ตามสถานะ</div>
             @if ($totalOrders === 0)
                 <p class="text-[13px] text-tr-muted m-0">ยังไม่มีออเดอร์</p>
             @else
@@ -119,9 +119,9 @@
                         <a class="no-underline text-tr-ink" href="{{ route('admin.fresh-market.orders', ['status' => $statusKey, 'search' => $seller->shop_name]) }}">
                             <div class="flex justify-between text-[12.5px] mb-[4px]">
                                 <span>{{ \App\Models\FreshMarketOrder::statusLabel($statusKey) }}</span>
-                                <b class="tp-num">{{ number_format($orderStats[$statusKey]) }}</b>
+                                <b class="tr-num">{{ number_format($orderStats[$statusKey]) }}</b>
                             </div>
-                            <div class="tp-inset-sm !h-[8px] !rounded-[8px] !overflow-hidden">
+                            <div class="rounded-lg border border-tr-border bg-tr-sunken h-[8px] rounded-[8px] overflow-hidden">
                                 <div class="h-full [background:var(--tr-gold)]" style="width:{{ round($orderStats[$statusKey] / $totalOrders * 100, 1) }}%;"></div>
                             </div>
                         </a>
@@ -131,20 +131,20 @@
         </div>
 
         {{-- หนี้ค่า GP --}}
-        <div class="tp-card !p-[20px]">
-            <div class="tp-section-h !mb-[6px]"><i class="fas fa-file-invoice-dollar"></i> ค่า GP จากออเดอร์เก็บเงินปลายทาง</div>
+        <div class="tr-card !p-[20px]">
+            <div class="text-base font-semibold mb-[6px]"><i class="fas fa-file-invoice-dollar"></i> ค่า GP จากออเดอร์เก็บเงินปลายทาง</div>
             <div class="text-[12px] text-tr-muted mb-[10px]">ออเดอร์ COD ร้านรับเงินสดเอง ระบบจึงตั้งเป็นยอดค้างแล้วหักจากวอลเลตร้านภายหลัง</div>
             @forelse ($gpDebts as $debt)
-                <div class="tp-well ![padding:9px_12px] !mb-[7px] flex !justify-between !gap-[10px] !items-center !text-[12.5px]">
+                <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:9px_12px] mb-[7px] flex justify-between gap-[10px] items-center text-[12.5px]">
                     <div class="min-w-0">
                         @if ($debt->source_id)
                             <a href="{{ route('admin.fresh-market.orders.show', $debt->source_id) }}" class="w1-link">ออเดอร์ #{{ $debt->source_id }}</a>
                         @endif
-                        <div class="text-tr-muted text-[11.5px]">{{ $debt->created_at?->thaidate('j M Y H:i') }}</div>
+                        <div class="text-tr-muted text-xs">{{ $debt->created_at?->thaidate('j M Y H:i') }}</div>
                     </div>
                     <div class="text-right">
-                        <b class="tp-num">฿{{ number_format((float) $debt->remaining_amount, 2) }}</b>
-                        <div class="text-[11px] text-tr-muted">จาก ฿{{ number_format((float) $debt->original_amount, 2) }} · {{ $debt->status_label }}</div>
+                        <b class="tr-num">฿{{ number_format((float) $debt->remaining_amount, 2) }}</b>
+                        <div class="text-xs text-tr-muted">จาก ฿{{ number_format((float) $debt->original_amount, 2) }} · {{ $debt->status_label }}</div>
                     </div>
                 </div>
             @empty
@@ -155,9 +155,9 @@
 
     <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))] gap-[16px] items-start">
         {{-- สินค้าล่าสุด --}}
-        <div class="tp-card !p-0 !overflow-hidden">
+        <div class="tr-card !p-0 !overflow-hidden">
             <div class="flex justify-between items-center gap-[10px] [padding:14px_18px]">
-                <div class="tp-section-h"><i class="fas fa-carrot"></i> สินค้าล่าสุด</div>
+                <div class="text-base font-semibold"><i class="fas fa-carrot"></i> สินค้าล่าสุด</div>
                 <a href="{{ route('admin.fresh-market.listings', ['seller_id' => $seller->id]) }}" class="w1-link text-[12.5px]">ดูทั้งหมด →</a>
             </div>
             <div class="tr-table-wrap">
@@ -170,11 +170,11 @@
                                         @if ($listing->primary_image)
                                             <img class="w-[38px] h-[38px] rounded-[10px] object-cover flex-none" src="{{ $listing->primary_image }}" alt="" loading="lazy">
                                         @else
-                                            <span class="tp-well !w-[38px] !h-[38px] !rounded-[10px] grid !place-items-center !text-tr-muted !flex-none"><i class="fas fa-image"></i></span>
+                                            <span class="rounded-lg border border-tr-border bg-tr-sunken w-[38px] h-[38px] rounded-[10px] grid place-items-center text-tr-muted flex-none"><i class="fas fa-image"></i></span>
                                         @endif
                                         <div class="min-w-0">
                                             <a href="{{ route('admin.fresh-market.listings.show', $listing) }}" class="w1-link text-tr-ink">{{ $listing->title }}</a>
-                                            <div class="text-[11.5px] text-tr-muted">฿{{ number_format((float) $listing->price, 2) }} / {{ $listing->unit }} · เหลือ {{ number_format((int) $listing->quantity_available) }}</div>
+                                            <div class="text-xs text-tr-muted">฿{{ number_format((float) $listing->price, 2) }} / {{ $listing->unit }} · เหลือ {{ number_format((int) $listing->quantity_available) }}</div>
                                         </div>
                                     </div>
                                 </td>
@@ -189,9 +189,9 @@
         </div>
 
         {{-- ออเดอร์ล่าสุด --}}
-        <div class="tp-card !p-0 !overflow-hidden">
+        <div class="tr-card !p-0 !overflow-hidden">
             <div class="flex justify-between items-center gap-[10px] [padding:14px_18px]">
-                <div class="tp-section-h"><i class="fas fa-receipt"></i> ออเดอร์ล่าสุด</div>
+                <div class="text-base font-semibold"><i class="fas fa-receipt"></i> ออเดอร์ล่าสุด</div>
             </div>
             <div class="tr-table-wrap">
                 <table class="tr-table">
@@ -199,10 +199,10 @@
                         @forelse ($seller->orders as $order)
                             <tr class="w1-row [box-shadow:inset_0_1px_0_color-mix(in_srgb,var(--ink2)_14%,transparent)]">
                                 <td class="[padding:10px_18px]">
-                                    <a href="{{ route('admin.fresh-market.orders.show', $order) }}" class="w1-link tp-num">#{{ $order->order_number }}</a>
-                                    <div class="text-[11.5px] text-tr-muted">{{ $order->buyer?->name ?? '-' }} · {{ $order->created_at?->thaidate('j M H:i') }}</div>
+                                    <a href="{{ route('admin.fresh-market.orders.show', $order) }}" class="w1-link tr-num">#{{ $order->order_number }}</a>
+                                    <div class="text-xs text-tr-muted">{{ $order->buyer?->name ?? '-' }} · {{ $order->created_at?->thaidate('j M H:i') }}</div>
                                 </td>
-                                <td class="tp-num [padding:10px_12px] text-right">฿{{ number_format((float) $order->total_amount, 2) }}</td>
+                                <td class="tr-num [padding:10px_12px] text-right">฿{{ number_format((float) $order->total_amount, 2) }}</td>
                                 <td class="[padding:10px_18px] text-right">@include('admin.riders.partials.status', ['statusKind' => 'fm_order', 'statusValue' => $order->order_status, 'statusLabel' => null])</td>
                             </tr>
                         @empty

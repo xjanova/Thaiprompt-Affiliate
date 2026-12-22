@@ -16,147 +16,135 @@
     ];
     $langLabels = array_map(fn ($k) => strtoupper($k), array_keys($analysis['by_language']));
     $langData = array_values($analysis['by_language']);
-    $scoreColor = $analysis['score'] >= 80 ? '#5aa07e' : ($analysis['score'] >= 50 ? '#e6b347' : '#d9534f');
+    $scoreColor = $analysis['score'] >= 80 ? 'var(--tr-success)' : ($analysis['score'] >= 50 ? 'var(--tr-warning)' : 'var(--tr-danger)');
 @endphp
 
 @section('content')
-<div style="display:flex; flex-direction:column; gap:18px;">
+<div class="flex flex-col gap-4">
 
-    {{-- ── Header ── --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div style="display:flex; align-items:center; gap:14px;">
-            <a href="{{ route('admin.seo.index') }}" class="tp-icon-btn" title="กลับ"><i class="fas fa-arrow-left"></i></a>
-            <div>
-                <div class="tp-muted" style="font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; margin-bottom:4px;">
-                    หลังบ้าน · SEO · วิเคราะห์
-                </div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; color:var(--ink); margin:0; display:flex; align-items:center; gap:10px;">
-                    <i class="fas fa-chart-pie" style="color:var(--accent1);"></i> วิเคราะห์ SEO
-                </h1>
-            </div>
-        </div>
-        <a href="{{ route('admin.seo.create') }}" class="tp-btn tp-btn-primary"><i class="fas fa-plus"></i> เพิ่ม SEO Meta</a>
-    </div>
+    <x-royal.page-header title="วิเคราะห์ SEO" icon="fa-chart-pie" :back="route('admin.seo.index')" sub="ความครบถ้วนของ Meta Tags และภาษาที่ตั้งไว้">
+        <a href="{{ route('admin.seo.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่ม SEO Meta</a>
+    </x-royal.page-header>
 
     @if($analysis['total'] === 0)
         {{-- ── Empty state ── --}}
-        <div class="tp-card" style="text-align:center; padding:48px 18px;">
-            <i class="fas fa-chart-line" style="font-size:30px; color:var(--ink2); opacity:.4; display:block; margin-bottom:12px;"></i>
-            <div style="font-size:15px; font-weight:700; color:var(--ink);">ยังไม่มีข้อมูล SEO ให้วิเคราะห์</div>
-            <p class="tp-muted" style="font-size:13px; margin:8px 0 16px;">เพิ่ม SEO Meta อย่างน้อย 1 หน้าเพื่อเริ่มดูสถิติและกราฟ</p>
-            <a href="{{ route('admin.seo.create') }}" class="tp-btn tp-btn-primary"><i class="fas fa-plus"></i> เพิ่ม SEO Meta แรก</a>
+        <div class="tr-card text-center py-12 px-4">
+            <i class="fas fa-chart-line text-3xl text-tr-muted opacity-40 block mb-3"></i>
+            <div class="text-base font-bold text-tr-ink">ยังไม่มีข้อมูล SEO ให้วิเคราะห์</div>
+            <p class="text-tr-muted text-sm mt-2 mb-4">เพิ่ม SEO Meta อย่างน้อย 1 หน้าเพื่อเริ่มดูสถิติและกราฟ</p>
+            <a href="{{ route('admin.seo.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus"></i> เพิ่ม SEO Meta แรก</a>
         </div>
     @else
-    <div x-data="seoAnalysis()" x-init="init()" style="display:flex; flex-direction:column; gap:18px;">
+    <div class="flex flex-col gap-4" x-data="seoAnalysis()">
 
         {{-- ── แถวบน: คะแนนสุขภาพ + KPI ── --}}
-        <div style="display:grid; grid-template-columns:minmax(240px,1fr) 2fr; gap:16px; align-items:stretch;">
+        <div class="grid lg:grid-cols-[minmax(240px,1fr)_2fr] gap-4 items-stretch">
             {{-- Health score gauge (CSS conic) --}}
-            <div class="tp-card" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center;">
-                <div class="tp-section-h" style="font-size:13px; font-weight:700; color:var(--ink2); align-self:flex-start;">คะแนนสุขภาพ SEO</div>
-                <div style="position:relative; width:150px; height:150px; border-radius:50%; background:conic-gradient({{ $scoreColor }} {{ $analysis['score'] * 3.6 }}deg, var(--sd) 0deg); box-shadow:var(--inset); display:flex; align-items:center; justify-content:center;">
-                    <div style="width:112px; height:112px; border-radius:50%; background:var(--surf); box-shadow:var(--raise); display:flex; flex-direction:column; align-items:center; justify-content:center;">
-                        <span class="tp-num" style="font-size:36px; font-weight:800; line-height:1; color:{{ $scoreColor }};">{{ $analysis['score'] }}</span>
-                        <span class="tp-muted" style="font-size:11px;">/ 100</span>
+            <div class="tr-card flex flex-col items-center justify-center gap-2.5 text-center p-5">
+                <div class="text-sm font-bold text-tr-muted self-start">คะแนนสุขภาพ SEO</div>
+                <div class="relative w-[150px] h-[150px] rounded-full flex items-center justify-center" style="background:conic-gradient({{ $scoreColor }} {{ $analysis['score'] * 3.6 }}deg, var(--tr-line) 0deg)">
+                    <div class="w-[112px] h-[112px] rounded-full bg-tr-surface flex flex-col items-center justify-center">
+                        <span class="tr-num text-4xl font-bold leading-none" style="color:{{ $scoreColor }}">{{ $analysis['score'] }}</span>
+                        <span class="text-tr-muted text-xs">/ 100</span>
                     </div>
                 </div>
-                <span class="tp-pill" style="font-size:11.5px; padding:3px 12px; background:{{ $scoreColor }}22; color:{{ $scoreColor }};">
+                <span class="tr-pill text-xs py-0.5 px-3" style="color:{{ $scoreColor }}">
                     {{ $analysis['score'] >= 80 ? 'ดีเยี่ยม' : ($analysis['score'] >= 50 ? 'ปานกลาง — ปรับปรุงได้' : 'ต้องปรับปรุง') }}
                 </span>
             </div>
 
             {{-- KPI grid --}}
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px;">
-                <div class="tp-card" style="display:flex; flex-direction:column; justify-content:center; gap:4px;">
-                    <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--ink);">{{ $analysis['total'] }}</div>
-                    <div class="tp-muted" style="font-size:12px;">หน้าที่ตั้งค่า SEO</div>
+            <div class="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-4">
+                <div class="tr-card flex flex-col justify-center gap-1 p-5">
+                    <div class="tr-num text-2xl font-bold text-tr-ink">{{ $analysis['total'] }}</div>
+                    <div class="text-tr-muted text-xs">หน้าที่ตั้งค่า SEO</div>
                 </div>
-                <div class="tp-card" style="display:flex; flex-direction:column; justify-content:center; gap:4px;">
-                    <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--tr-success);">{{ $analysis['indexed'] }}</div>
-                    <div class="tp-muted" style="font-size:12px;">อนุญาต index</div>
+                <div class="tr-card flex flex-col justify-center gap-1 p-5">
+                    <div class="tr-num text-2xl font-bold text-tr-success">{{ $analysis['indexed'] }}</div>
+                    <div class="text-tr-muted text-xs">อนุญาต index</div>
                 </div>
-                <div class="tp-card" style="display:flex; flex-direction:column; justify-content:center; gap:4px;">
-                    <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--tr-info);">{{ $analysis['structured_pct'] }}%</div>
-                    <div class="tp-muted" style="font-size:12px;">มี Structured Data</div>
+                <div class="tr-card flex flex-col justify-center gap-1 p-5">
+                    <div class="tr-num text-2xl font-bold text-tr-info">{{ $analysis['structured_pct'] }}%</div>
+                    <div class="text-tr-muted text-xs">มี Structured Data</div>
                 </div>
-                <div class="tp-card" style="display:flex; flex-direction:column; justify-content:center; gap:4px;">
-                    <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--ink);">{{ $analysis['configured_count'] }}/{{ $analysis['page_type_total'] }}</div>
-                    <div class="tp-muted" style="font-size:12px;">หน้าสำคัญที่ครอบคลุม</div>
+                <div class="tr-card flex flex-col justify-center gap-1 p-5">
+                    <div class="tr-num text-2xl font-bold text-tr-ink">{{ $analysis['configured_count'] }}/{{ $analysis['page_type_total'] }}</div>
+                    <div class="text-tr-muted text-xs">หน้าสำคัญที่ครอบคลุม</div>
                 </div>
             </div>
         </div>
 
         {{-- ── แถวกราฟ ── --}}
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px;">
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-4">
             {{-- Doughnut: index status --}}
-            <div class="tp-card">
-                <div class="tp-section-h" style="display:flex; align-items:center; gap:9px; font-size:14px; font-weight:700; margin-bottom:12px;">
-                    <i class="fas fa-eye" style="color:var(--accent1);"></i> สถานะการ Index
+            <div class="tr-card p-5">
+                <div class="flex items-center gap-2 text-base font-semibold mb-3">
+                    <i class="fas fa-eye text-tr-gold-ink"></i> สถานะการ Index
                 </div>
-                <div style="position:relative; height:240px;"><canvas id="chartIndex"></canvas></div>
+                <div class="relative h-[240px]"><canvas id="chartIndex"></canvas></div>
             </div>
             {{-- Doughnut: by language --}}
-            <div class="tp-card">
-                <div class="tp-section-h" style="display:flex; align-items:center; gap:9px; font-size:14px; font-weight:700; margin-bottom:12px;">
-                    <i class="fas fa-language" style="color:var(--accent1);"></i> จำแนกตามภาษา
+            <div class="tr-card p-5">
+                <div class="flex items-center gap-2 text-base font-semibold mb-3">
+                    <i class="fas fa-language text-tr-gold-ink"></i> จำแนกตามภาษา
                 </div>
-                <div style="position:relative; height:240px;"><canvas id="chartLang"></canvas></div>
+                <div class="relative h-[240px]"><canvas id="chartLang"></canvas></div>
             </div>
         </div>
 
         {{-- Bar: completeness --}}
-        <div class="tp-card">
-            <div class="tp-section-h" style="display:flex; align-items:center; gap:9px; font-size:14px; font-weight:700; margin-bottom:12px;">
-                <i class="fas fa-list-check" style="color:var(--accent1);"></i> ความสมบูรณ์ของแต่ละองค์ประกอบ (% ของหน้าที่กรอกครบ)
+        <div class="tr-card p-5">
+            <div class="flex items-center gap-2 text-base font-semibold mb-3">
+                <i class="fas fa-list-check text-tr-gold-ink"></i> ความสมบูรณ์ของแต่ละองค์ประกอบ (% ของหน้าที่กรอกครบ)
             </div>
-            <div style="position:relative; height:300px;"><canvas id="chartComp"></canvas></div>
+            <div class="relative h-[300px]"><canvas id="chartComp"></canvas></div>
         </div>
 
         {{-- ── ตารางความครอบคลุมหน้าสำคัญ ── --}}
-        <div class="tp-card" style="padding:0; overflow:hidden;">
-            <div style="padding:16px 18px; box-shadow:var(--inset-sm);">
-                <div class="tp-section-h" style="display:flex; align-items:center; gap:9px; font-size:14px; font-weight:700;">
-                    <i class="fas fa-table-cells" style="color:var(--accent1);"></i> ความครอบคลุมหน้าสำคัญ
+        <div class="tr-card p-0 overflow-hidden">
+            <div class="py-4 px-4">
+                <div class="flex items-center gap-2 text-sm font-bold">
+                    <i class="fas fa-table-cells text-tr-gold-ink"></i> ความครอบคลุมหน้าสำคัญ
                 </div>
             </div>
-            <div style="overflow-x:auto;">
-                <table style="min-width:100%; border-collapse:collapse;">
+            <div class="tr-table-wrap">
+                <table class="tr-table">
                     <thead>
-                        <tr style="text-align:left;">
-                            <th style="padding:11px 18px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">หน้า</th>
-                            <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:center;">ไทย</th>
-                            <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:center;">English</th>
-                            <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:center;">Index</th>
-                            <th style="padding:11px 18px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:right;">จัดการ</th>
+                        <tr>
+                            <th>หน้า</th>
+                            <th class="text-center">ไทย</th>
+                            <th class="text-center">English</th>
+                            <th class="text-center">Index</th>
+                            <th class="num">จัดการ</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($analysis['coverage'] as $c)
-                            <tr style="box-shadow:var(--inset-sm);">
-                                <td style="padding:12px 18px; font-size:13px; color:var(--ink);">
-                                    <span style="font-weight:700;">{{ $c['label'] }}</span>
-                                    <span class="tp-muted" style="font-size:11px;"> · {{ $c['page_type'] }}</span>
+                            <tr>
+                                <td data-label="หน้า">
+                                    <span class="font-bold">{{ $c['label'] }}</span>
+                                    <span class="text-tr-muted text-xs"> · {{ $c['page_type'] }}</span>
                                 </td>
-                                <td style="padding:12px 16px; text-align:center;">
-                                    @if($c['has_th'])<i class="fas fa-circle-check" style="color:var(--tr-success);"></i>@else<i class="fas fa-circle-xmark" style="color:var(--ink2); opacity:.4;"></i>@endif
+                                <td data-label="ไทย" class="text-center">
+                                    @if($c['has_th'])<i class="fas fa-circle-check text-tr-success"></i>@else<i class="fas fa-circle-xmark text-tr-muted opacity-40"></i>@endif
                                 </td>
-                                <td style="padding:12px 16px; text-align:center;">
-                                    @if($c['has_en'])<i class="fas fa-circle-check" style="color:var(--tr-success);"></i>@else<i class="fas fa-circle-xmark" style="color:var(--ink2); opacity:.4;"></i>@endif
+                                <td data-label="English" class="text-center">
+                                    @if($c['has_en'])<i class="fas fa-circle-check text-tr-success"></i>@else<i class="fas fa-circle-xmark text-tr-muted opacity-40"></i>@endif
                                 </td>
-                                <td style="padding:12px 16px; text-align:center;">
+                                <td data-label="Index" class="text-center">
                                     @if($c['indexed'] === true)
-                                        <span class="tp-pill" style="font-size:10.5px; padding:2px 8px; background:rgba(90,160,126,.16); color:#4f9e7e;">index</span>
+                                        <span class="tr-pill text-xs py-0.5 px-2 bg-tr-success-soft text-tr-success">index</span>
                                     @elseif($c['indexed'] === false)
-                                        <span class="tp-pill" style="font-size:10.5px; padding:2px 8px; background:rgba(217,83,79,.14); color:var(--tr-danger);">noindex</span>
+                                        <span class="tr-pill text-xs py-0.5 px-2 bg-tr-danger-soft text-tr-danger">noindex</span>
                                     @else
-                                        <span class="tp-muted" style="font-size:11px;">—</span>
+                                        <span class="text-tr-muted text-xs">—</span>
                                     @endif
                                 </td>
-                                <td style="padding:12px 18px; text-align:right;">
+                                <td data-label="จัดการ" class="act">
                                     @if($c['configured'])
-                                        <span class="tp-pill tp-pill-soft" style="font-size:10.5px; padding:2px 9px;">ตั้งค่าแล้ว</span>
+                                        <span class="tr-pill text-xs py-0.5 px-2">ตั้งค่าแล้ว</span>
                                     @else
-                                        <a href="{{ route('admin.seo.create') }}" class="tp-btn tp-btn-sm"><i class="fas fa-plus"></i> เพิ่ม</a>
+                                        <a href="{{ route('admin.seo.create') }}" class="tr-btn tr-btn-sm"><i class="fas fa-plus"></i> เพิ่ม</a>
                                     @endif
                                 </td>
                             </tr>
@@ -175,7 +163,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 function seoAnalysis() {
-    const GOLD = ['#e6b347', '#d98e3f', '#5689b8', '#b79ae8', '#5aa07e', '#e0a52e'];
+    const GOLD = ['var(--tr-warning)', '#d98e3f', '#5689b8', '#b79ae8', 'var(--tr-success)', '#e0a52e'];
     return {
         async init() {
             // รอ Chart.js (กัน CDN ช้า / re-skin ธีมนวลทองคำ)
@@ -196,7 +184,7 @@ function seoAnalysis() {
                 type: 'doughnut',
                 data: {
                     labels: ['Indexed', 'Noindex'],
-                    datasets: [{ data: [{{ $analysis['indexed'] }}, {{ $analysis['noindex'] }}], backgroundColor: ['#5aa07e', '#d9534f'], borderWidth: 0 }],
+                    datasets: [{ data: [{{ $analysis['indexed'] }}, {{ $analysis['noindex'] }}], backgroundColor: ['var(--tr-success)', 'var(--tr-danger)'], borderWidth: 0 }],
                 },
                 options: { responsive: true, maintainAspectRatio: false, cutout: '62%',
                     plugins: { legend: { position: 'bottom', labels: { padding: 14, font: { size: 12 } } } } },
@@ -221,7 +209,7 @@ function seoAnalysis() {
                     datasets: [{
                         label: '% ของหน้าที่กรอกครบ',
                         data: @js($compData),
-                        backgroundColor: @js($compData).map(v => v >= 80 ? '#5aa07e' : (v >= 40 ? '#e6b347' : '#d9534f')),
+                        backgroundColor: @js($compData).map(v => v >= 80 ? 'var(--tr-success)' : (v >= 40 ? 'var(--tr-warning)' : 'var(--tr-danger)')),
                         borderRadius: 8, borderSkipped: false,
                     }],
                 },

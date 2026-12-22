@@ -20,7 +20,7 @@
 
 <div class="space-y-4 md:space-y-5">
 
-    <section class="tr-card tp-card !p-0 !overflow-hidden">
+    <section class="tr-card tr-card !p-0 !overflow-hidden">
         <x-royal.toolbar :action="route('admin.ecommerce.reviews.index')" search="search" placeholder="ข้อความรีวิวหรือชื่อสินค้า">
             <select aria-label="คะแนน" name="rating" class="tr-select">
                     <option value="">ทุกคะแนน</option>
@@ -52,14 +52,14 @@
                             <td data-label="สินค้า">
                                 @if($review->product)
                                     <a class="font-bold text-tr-ink no-underline block max-w-[200px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap" href="{{ route('admin.ecommerce.products.show', $review->product) }}">{{ $review->product->name }}</a>
-                                    <div class="text-[11.5px] text-tr-muted">SKU: {{ $review->product->sku ?: '-' }}</div>
+                                    <div class="text-xs text-tr-muted">SKU: {{ $review->product->sku ?: '-' }}</div>
                                 @else
                                     <span class="text-tr-muted">สินค้าถูกลบ</span>
                                 @endif
                             </td>
                             <td data-label="ผู้รีวิว">
                                 <div class="font-semibold">{{ $review->user?->name ?? 'ไม่ระบุ' }}</div>
-                                <div class="text-[11.5px] text-tr-muted">{{ $review->created_at?->format('d/m/Y') }}</div>
+                                <div class="text-xs text-tr-muted">{{ $review->created_at?->format('d/m/Y') }}</div>
                             </td>
                             <td class="whitespace-nowrap [color:var(--tr-warning)]" data-label="คะแนน" title="{{ (int) $review->rating }}/5">
                                 {{ str_repeat('★', (int) $review->rating) }}<span class="text-tr-muted">{{ str_repeat('☆', max(0, 5 - (int) $review->rating)) }}</span>
@@ -68,14 +68,14 @@
                                 <div class="[overflow-wrap:anywhere]">{{ \Illuminate\Support\Str::limit((string) $review->comment, 140) ?: '—' }}</div>
                             </td>
                             <td data-label="สถานะ">
-                                <span class="tp-pill" style="{{ $pill($review->is_approved ? $c['ok'] : $c['mute']) }}">{{ $review->is_approved ? 'แสดงอยู่' : 'ซ่อน' }}</span>
+                                <span class="tr-pill" style="{{ $pill($review->is_approved ? $c['ok'] : $c['mute']) }}">{{ $review->is_approved ? 'แสดงอยู่' : 'ซ่อน' }}</span>
                             </td>
                             <td class="act whitespace-nowrap">
                                 <div class="inline-flex gap-[6px]">
                                     <form method="POST" action="{{ route('admin.ecommerce.reviews.status.update', $review) }}">
                                         @csrf
                                         <input type="hidden" name="is_approved" value="{{ $review->is_approved ? 0 : 1 }}">
-                                        <button type="submit" class="tp-btn tp-btn-sm {{ $review->is_approved ? '' : 'tp-btn-primary' }}">
+                                        <button type="submit" class="tr-btn tr-btn-sm {{ $review->is_approved ? '' : 'tr-btn-primary' }}">
                                             <i class="fas {{ $review->is_approved ? 'fa-eye-slash' : 'fa-check' }}"></i> {{ $review->is_approved ? 'ซ่อน' : 'อนุมัติ' }}
                                         </button>
                                     </form>
@@ -83,7 +83,7 @@
                                           data-confirm="ลบรีวิวนี้ถาวร?" data-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-icon-btn !w-[34px] !h-[34px] ![color:var(--tr-danger)]" title="ลบ"><i class="fas fa-trash"></i></button>
+                                        <button type="submit" class="tr-btn tr-btn-sm !w-[34px] !h-[34px] ![color:var(--tr-danger)]" title="ลบ"><i class="fas fa-trash"></i></button>
                                     </form>
                                 </div>
                             </td>

@@ -21,7 +21,7 @@
 <div x-data="{}" class="space-y-4 md:space-y-5">
 
     {{-- ===== ตัวกรอง ===== --}}
-    <section class="tr-card tp-card !p-0 !overflow-hidden">
+    <section class="tr-card tr-card !p-0 !overflow-hidden">
         @php
             $trTabs = [];
             foreach ($listingStatuses as $value => $label) {
@@ -32,7 +32,7 @@
         
         @if ($sellerFilter)
             <div class="text-[12.5px]">
-                <span class="tp-pill tp-pill-soft"><i class="fas fa-store"></i> เฉพาะร้าน {{ $sellerFilter->shop_name }}</span>
+                <span class="tr-pill"><i class="fas fa-store"></i> เฉพาะร้าน {{ $sellerFilter->shop_name }}</span>
                 <a href="{{ route('admin.fresh-market.listings', array_filter(['status' => request('status'), 'category_id' => request('category_id'), 'search' => request('search')])) }}" class="w1-link ml-[6px]">เอาออก</a>
             </div>
         @endif
@@ -68,11 +68,11 @@
                                     @if ($listing->primary_image)
                                         <img class="w-[46px] h-[46px] rounded-[12px] object-cover flex-none [box-shadow:var(--raise)]" src="{{ $listing->primary_image }}" alt="" loading="lazy">
                                     @else
-                                        <span class="tp-well !w-[46px] !h-[46px] !rounded-[12px] grid !place-items-center !text-tr-muted !flex-none"><i class="fas fa-image"></i></span>
+                                        <span class="rounded-lg border border-tr-border bg-tr-sunken w-[46px] h-[46px] rounded-[12px] grid place-items-center text-tr-muted flex-none"><i class="fas fa-image"></i></span>
                                     @endif
                                     <div class="min-w-0">
                                         <a href="{{ route('admin.fresh-market.listings.show', $listing) }}" class="w1-link text-tr-ink block max-w-[260px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $listing->title }}</a>
-                                        <div class="text-[11.5px] text-tr-muted">
+                                        <div class="text-xs text-tr-muted">
                                             {{ $listing->category ? trim(($listing->category->icon ?? '').' '.$listing->category->name) : 'ไม่มีหมวด' }}
                                             @if ($listing->is_organic) · <i class="fas fa-seedling" aria-hidden="true"></i> ออร์แกนิก @endif
                                         </div>
@@ -82,7 +82,7 @@
                             <td data-label="ราคา" class="num whitespace-nowrap">
                                 <b>฿{{ number_format((float) $listing->price, 2) }}</b><span class="text-tr-muted"> / {{ $listing->unit }}</span>
                                 @if ($listing->compare_at_price && (float) $listing->compare_at_price > (float) $listing->price)
-                                    <div class="text-[11.5px] text-tr-muted [text-decoration:line-through]">฿{{ number_format((float) $listing->compare_at_price, 2) }}</div>
+                                    <div class="text-xs text-tr-muted [text-decoration:line-through]">฿{{ number_format((float) $listing->compare_at_price, 2) }}</div>
                                 @endif
                             </td>
                             <td data-label="ร้าน">
@@ -91,7 +91,7 @@
                                     @if ($listing->seller->is_suspended)
                                         <div>@include('admin.riders.partials.pill', ['pillTone' => 'bad', 'pillText' => 'ร้านถูกระงับ', 'pillIcon' => null, 'pillTitle' => null])</div>
                                     @elseif (! $listing->seller->is_verified)
-                                        <div class="text-[11px] text-tr-muted">ร้านยังไม่ยืนยัน</div>
+                                        <div class="text-xs text-tr-muted">ร้านยังไม่ยืนยัน</div>
                                     @endif
                                 @else
                                     <span class="text-tr-muted">-</span>
@@ -104,7 +104,7 @@
                             <td data-label="สถานะ">@include('admin.riders.partials.status', ['statusKind' => 'listing', 'statusValue' => $listing->status, 'statusLabel' => null])</td>
                             <td class="act">
                                 <div class="inline-flex items-center justify-end gap-1.5">
-                                <a href="{{ route('admin.fresh-market.listings.show', $listing) }}" class="tp-btn tp-btn-sm tp-btn-primary"><i class="fas fa-eye"></i> ดู</a>
+                                <a href="{{ route('admin.fresh-market.listings.show', $listing) }}" class="tr-btn tr-btn-sm tr-btn-primary"><i class="fas fa-eye"></i> ดู</a>
                                 @component('admin.users._row-menu')
                                 @if ($listing->status !== 'active')
                                 <button type="button" class="tr-btn tr-btn-sm tr-btn-ghost"

@@ -25,20 +25,20 @@
     </x-royal.page-header>
 
     {{-- ===== สถานะการเชื่อมต่อ ===== --}}
-    <div class="tp-card !p-[20px]">
+    <div class="tr-card !p-[20px]">
         <div class="flex flex-wrap justify-between items-center gap-[10px] mb-[14px]">
-            <div class="tp-section-h"><i class="fas fa-plug"></i> สถานะการเชื่อมต่อ</div>
-            <button type="button" class="tp-btn tp-btn-sm tp-btn-primary" @click="verify()" :disabled="verifying">
+            <div class="text-base font-semibold"><i class="fas fa-plug"></i> สถานะการเชื่อมต่อ</div>
+            <button type="button" class="tr-btn tr-btn-sm tr-btn-primary" @click="verify()" :disabled="verifying">
                 <i class="fas" :class="verifying ? 'fa-spinner fa-spin' : 'fa-plug-circle-check'"></i>
                 <span x-text="verifying ? 'กำลังตรวจสอบ...' : 'ตรวจสอบการเชื่อมต่อ'"></span>
             </button>
         </div>
         <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-[10px]">
             @foreach ($configItems as [$configLabel, $configured])
-                <div class="tp-well ![padding:12px_14px] flex !items-center !gap-[10px]">
+                <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:12px_14px] flex items-center gap-[10px]">
                     <span class="w-[10px] h-[10px] rounded-[50%] flex-none" style="background:var({{ $configured ? '--w-ok' : '--w-bad' }});"></span>
                     <div>
-                        <div class="text-[11.5px] text-tr-muted">{{ $configLabel }}</div>
+                        <div class="text-xs text-tr-muted">{{ $configLabel }}</div>
                         <div class="text-[13px] font-semibold">{{ $configured ? 'ตั้งค่าแล้ว' : 'ยังไม่ได้ตั้งค่า' }}</div>
                     </div>
                 </div>
@@ -46,7 +46,7 @@
         </div>
 
         <template x-if="botInfo">
-            <div class="tp-well !mt-[14px] !p-[14px] ![border-left:4px_solid_var(--w-ok)] flex !gap-[14px] !items-center !flex-wrap">
+            <div class="rounded-lg border border-tr-border bg-tr-sunken mt-[14px] p-[14px] [border-left:4px_solid_var(--w-ok)] flex gap-[14px] items-center flex-wrap">
                 <template x-if="botInfo.pictureUrl">
                     <img class="w-[52px] h-[52px] rounded-[50%] object-cover" :src="botInfo.pictureUrl" alt="">
                 </template>
@@ -55,12 +55,12 @@
                     <span class="text-tr-muted" x-show="botInfo.displayName">ชื่อบอท</span><span x-show="botInfo.displayName" x-text="botInfo.displayName"></span>
                     <span class="text-tr-muted" x-show="botInfo.basicId">Basic ID</span><span x-show="botInfo.basicId" x-text="'@' + botInfo.basicId"></span>
                     <span class="text-tr-muted" x-show="botInfo.chatMode">Chat mode</span><span x-show="botInfo.chatMode" x-text="botInfo.chatMode"></span>
-                    <span class="text-tr-muted" x-show="botInfo.userId">Bot user ID</span><span x-show="botInfo.userId" class="tp-num text-[11.5px] [word-break:break-all]" x-text="botInfo.userId"></span>
+                    <span class="text-tr-muted" x-show="botInfo.userId">Bot user ID</span><span x-show="botInfo.userId" class="tr-num text-xs [word-break:break-all]" x-text="botInfo.userId"></span>
                 </div>
             </div>
         </template>
         <template x-if="verifyError">
-            <div class="tp-well !mt-[14px] ![padding:12px_14px] ![border-left:4px_solid_var(--w-bad)] !text-[13px]">
+            <div class="rounded-lg border border-tr-border bg-tr-sunken mt-[14px] [padding:12px_14px] [border-left:4px_solid_var(--w-bad)] text-[13px]">
                 <b class="[color:var(--w-bad)]"><i class="fas fa-circle-xmark"></i> เชื่อมต่อไม่สำเร็จ</b>
                 <div class="mt-[4px]" x-text="verifyError"></div>
             </div>
@@ -68,24 +68,24 @@
     </div>
 
     {{-- ===== ส่งข้อความทดสอบ ===== --}}
-    <div class="tp-card !p-[20px]">
-        <div class="tp-section-h !mb-[4px]"><i class="fas fa-paper-plane"></i> ส่งข้อความทดสอบ</div>
+    <div class="tr-card !p-[20px]">
+        <div class="text-base font-semibold mb-[4px]"><i class="fas fa-paper-plane"></i> ส่งข้อความทดสอบ</div>
         <div class="text-[12.5px] [color:var(--w-warn)] mb-[14px]"><i class="fas fa-triangle-exclamation"></i> ส่งแบบ push ครั้งละ 1 ข้อความ — นับรวมในโควต้าข้อความต่อเดือนของ LINE OA ใช้เท่าที่จำเป็น</div>
         <form class="flex flex-col gap-[14px] max-w-[680px]" method="POST" action="{{ route('admin.fresh-market.test-line.send') }}" @submit="sending = true">
             @csrf
             <label>
                 <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">LINE User ID <span class="[color:var(--w-bad)]">*</span></span>
-                <input type="text" name="user_id" value="{{ old('user_id') }}" required class="tp-input tp-num" placeholder="เช่น U1234567890abcdef...">
-                <span class="block text-[11.5px] text-tr-muted mt-[4px]">ขึ้นต้นด้วย U ตามด้วยตัวอักษร 32 ตัว — ดูได้จาก webhook ตอนมีคนเพิ่มเพื่อนหรือทักมา (ผู้รับต้องเป็นเพื่อนกับ OA)</span>
+                <input type="text" name="user_id" value="{{ old('user_id') }}" required class="tr-input tr-num" placeholder="เช่น U1234567890abcdef...">
+                <span class="block text-xs text-tr-muted mt-[4px]">ขึ้นต้นด้วย U ตามด้วยตัวอักษร 32 ตัว — ดูได้จาก webhook ตอนมีคนเพิ่มเพื่อนหรือทักมา (ผู้รับต้องเป็นเพื่อนกับ OA)</span>
                 @error('user_id')<span class="block text-[12px] [color:var(--w-bad)] mt-[4px]">{{ $message }}</span>@enderror
             </label>
             <label>
                 <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ข้อความ <span class="[color:var(--w-bad)]">*</span></span>
-                <textarea name="message" rows="4" required class="tp-input ![resize:vertical]">{{ old('message', 'ทดสอบการส่งข้อความจากระบบตลาดสดไทยพร๊อม') }}</textarea>
+                <textarea name="message" rows="4" required class="tr-textarea ![resize:vertical]">{{ old('message', 'ทดสอบการส่งข้อความจากระบบตลาดสดไทยพร๊อม') }}</textarea>
                 @error('message')<span class="block text-[12px] [color:var(--w-bad)] mt-[4px]">{{ $message }}</span>@enderror
             </label>
             <div>
-                <button type="submit" class="tp-btn tp-btn-primary" :disabled="sending">
+                <button type="submit" class="tr-btn tr-btn-primary" :disabled="sending">
                     <i class="fas" :class="sending ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
                     <span x-text="sending ? 'กำลังส่ง...' : 'ส่งข้อความทดสอบ'"></span>
                 </button>

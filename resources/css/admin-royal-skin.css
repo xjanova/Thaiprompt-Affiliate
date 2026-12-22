@@ -115,3 +115,8 @@ html.tr-theme {
 .tr-content :where(.btn-primary, .btn-accent) { background: var(--tr-primary); border-color: var(--tr-primary); color: var(--tr-on-primary); }
 .tr-content :where(.btn-danger) { background: var(--tr-danger-fill); border-color: var(--tr-danger-fill); color: #fff; }
 .tr-content :where(thead th) { color: var(--tr-ink); }
+
+/* แถบเลื่อนค่าและแท็บเล็กของชุดเก่าที่ยังใช้ในหน้าตั้งราคา/ตลาดสด/รายงาน */
+.tr-content .tp-range { background: var(--tr-field); box-shadow: none; }
+.tr-content .tp-range::-webkit-slider-thumb { background: var(--tr-primary); border: 3px solid var(--tr-gold-line); box-shadow: none; }
+.tr-content .tp-range::-moz-range-thumb { background: var(--tr-primary); border: 3px solid var(--tr-gold-line); box-shadow: none; }

@@ -53,12 +53,12 @@
 
     {{-- ── ตาราง ── --}}
     @if($products->total() === 0)
-        <div class="tp-card !text-center ![padding:40px_20px] !text-tr-muted">
+        <div class="tr-card !text-center ![padding:40px_20px] !text-tr-muted">
             <i class="fas fa-box-open text-[2rem] [opacity:.4]"></i>
             <p class="[margin:12px_0_0]">ยังไม่มีสินค้าในแคตตาล็อก — กด "นำเข้าสินค้า" เพื่อเริ่ม</p>
         </div>
     @else
-        <div class="tp-card !p-0 !overflow-hidden">
+        <div class="tr-card !p-0 !overflow-hidden">
             <div class="tr-table-wrap">
                 <table class="tr-table">
                     <thead>
@@ -79,12 +79,12 @@
                                 {{-- สินค้า --}}
                                 <td data-label="สินค้า">
                                     <div class="flex items-center gap-[10px]">
-                                        <div class="tp-inset !w-[42px] !h-[42px] !rounded-[9px] !overflow-hidden !shrink-0 ![background:var(--surf)]">
+                                        <div class="rounded-lg border border-tr-border bg-tr-sunken w-[42px] h-[42px] rounded-[9px] overflow-hidden shrink-0 [background:var(--surf)]">
                                             <img class="w-full h-full [object-fit:contain]" :src="r.image || '/images/no-image.png'" :alt="r.name" loading="lazy" onerror="this.style.opacity=0">
                                         </div>
                                         <div class="min-w-0">
                                             <div class="font-semibold text-tr-ink max-w-[280px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap" x-text="r.name"></div>
-                                            <a :href="r.source_url" target="_blank" rel="noopener" class="tp-muted !text-[.7rem] !no-underline" x-show="r.source_url"><i class="fas fa-external-link-alt"></i> Lazada</a>
+                                            <a :href="r.source_url" target="_blank" rel="noopener" class="text-tr-muted text-xs no-underline" x-show="r.source_url"><i class="fas fa-external-link-alt"></i> Lazada</a>
                                         </div>
                                     </div>
                                 </td>
@@ -93,7 +93,7 @@
                                 {{-- markup --}}
                                 <td class="text-center text-tr-muted" data-label="markup">
                                     <span x-show="!r.price_is_manual" x-text="r.markup_percent + '%'"></span>
-                                    <span x-show="r.price_is_manual" class="tp-pill ![background:var(--tr-warning)] ![color:var(--tr-surface)] !text-[9px]">ตั้งเอง</span>
+                                    <span x-show="r.price_is_manual" class="tr-pill ![background:var(--tr-warning)] ![color:var(--tr-surface)] !text-xs">ตั้งเอง</span>
                                 </td>
                                 {{-- ราคาเรา --}}
                                 <td data-label="ราคาเรา" class="num font-bold [color:var(--deep1)]" x-text="'฿' + fmt(r.selling_price)"></td>
@@ -103,20 +103,20 @@
                                         <span x-show="r.fulfillment_mode==='resell'" x-text="'฿' + fmt(r.profit)"></span>
                                         <span x-show="r.fulfillment_mode==='affiliate'" x-text="'คอม ' + r.commission_rate + '%'"></span>
                                     </div>
-                                    <div class="tp-muted !text-[.66rem]" x-show="r.fulfillment_mode==='resell'" x-text="r.profit_percent + '%'"></div>
+                                    <div class="text-tr-muted text-xs" x-show="r.fulfillment_mode==='resell'" x-text="r.profit_percent + '%'"></div>
                                 </td>
                                 {{-- โหมด --}}
                                 <td class="text-center" data-label="โหมด">
-                                    <span class="tp-pill !text-[10px] !font-bold" :style="r.fulfillment_mode==='affiliate' ? 'background:var(--tr-info);color:var(--tr-surface);' : 'background:var(--tr-success-fill);color:var(--tr-surface);'" x-text="r.fulfillment_mode==='affiliate' ? 'Affiliate' : 'ขายเอง'"></span>
+                                    <span class="tr-pill !text-xs !font-bold" :style="r.fulfillment_mode==='affiliate' ? 'background:var(--tr-info);color:var(--tr-surface);' : 'background:var(--tr-success-fill);color:var(--tr-surface);'" x-text="r.fulfillment_mode==='affiliate' ? 'Affiliate' : 'ขายเอง'"></span>
                                 </td>
                                 {{-- สถานะ --}}
                                 <td class="text-center" data-label="สถานะ">
-                                    <span class="tp-pill !text-[10px]" :style="r.is_active ? 'background:var(--tr-success-fill);color:var(--tr-surface);' : 'background:var(--ink2);color:var(--tr-surface);'" x-text="r.is_active ? 'เปิด' : 'ปิด'"></span>
+                                    <span class="tr-pill !text-xs" :style="r.is_active ? 'background:var(--tr-success-fill);color:var(--tr-surface);' : 'background:var(--ink2);color:var(--tr-surface);'" x-text="r.is_active ? 'เปิด' : 'ปิด'"></span>
                                 </td>
                                 {{-- จัดการ --}}
                                 <td class="act whitespace-nowrap">
                                     <div class="inline-flex items-center justify-end gap-1.5">
-                                    <button class="tp-btn tp-btn-sm" @click="openEdit(r)" title="แก้ราคา/โหมด"><i class="fas fa-pen"></i></button>
+                                    <button class="tr-btn tr-btn-sm" @click="openEdit(r)" title="แก้ราคา/โหมด"><i class="fas fa-pen"></i></button>
                                     @component('admin.users._row-menu')
                                     <button class="tr-btn tr-btn-sm tr-btn-ghost" @click="syncPrice(r)" :disabled="busy===r.id"><i class="fas" :class="busy===r.id ? 'fa-spinner fa-spin' : 'fa-rotate'"></i> ดึงราคาล่าสุด</button>
                                     <button class="tr-btn tr-btn-sm tr-btn-ghost !text-tr-danger" @click="remove(r)"><i class="fas fa-trash"></i> ลบ</button>
@@ -136,28 +136,28 @@
     {{-- ── Modal แก้ไข ── --}}
     <div class="hidden [position:fixed] [inset:0] [z-index:9999] [background:rgba(0,0,0,.5)] items-center justify-center p-[16px]" x-show="editing" x-cloak @keydown.escape.window="editing=null"
 >
-        <div class="tp-card !max-w-[420px] !w-full flex !flex-col !gap-[14px]" @click.outside="editing=null" x-show="editing" x-transition>
+        <div class="tr-card !max-w-[420px] !w-full flex !flex-col !gap-[14px] p-5" @click.outside="editing=null" x-show="editing" x-transition>
             <div class="font-extrabold text-tr-ink text-[1.05rem]" x-text="form.name"></div>
 
             <div>
                 <label class="block font-semibold text-tr-ink text-[.82rem] mb-[6px]">โหมด</label>
                 <div class="flex gap-[8px]">
-                    <label class="tp-inset !flex-1 !p-[9px] !rounded-[10px] !cursor-pointer !text-center !text-[.82rem] !text-tr-ink" :style="form.fulfillment_mode==='affiliate' ? 'box-shadow:inset 0 0 0 2px var(--accent1);' : ''">
+                    <label class="rounded-lg border border-tr-border bg-tr-sunken flex-1 p-[9px] rounded-[10px] cursor-pointer text-center text-[.82rem] text-tr-ink" :style="form.fulfillment_mode==='affiliate' ? 'box-shadow:inset 0 0 0 2px var(--accent1);' : ''">
                         <input class="hidden" type="radio" value="affiliate" x-model="form.fulfillment_mode"> <i class="fas fa-percent" aria-hidden="true"></i> Affiliate
                     </label>
-                    <label class="tp-inset !flex-1 !p-[9px] !rounded-[10px] !cursor-pointer !text-center !text-[.82rem] !text-tr-ink" :style="form.fulfillment_mode==='resell' ? 'box-shadow:inset 0 0 0 2px var(--accent1);' : ''">
+                    <label class="rounded-lg border border-tr-border bg-tr-sunken flex-1 p-[9px] rounded-[10px] cursor-pointer text-center text-[.82rem] text-tr-ink" :style="form.fulfillment_mode==='resell' ? 'box-shadow:inset 0 0 0 2px var(--accent1);' : ''">
                         <input class="hidden" type="radio" value="resell" x-model="form.fulfillment_mode"> <i class="fas fa-store" aria-hidden="true"></i> ขายเอง
                     </label>
                 </div>
             </div>
 
-            <div class="flex items-center gap-[8px] text-[.74rem] text-tr-muted">
-                <span>ต้นทุน <b class="tp-num text-tr-ink" x-text="'฿'+fmt(form.cost_price)"></b></span>
+            <div class="flex items-center gap-[8px] text-xs text-tr-muted">
+                <span>ต้นทุน <b class="tr-num text-tr-ink" x-text="'฿'+fmt(form.cost_price)"></b></span>
             </div>
 
             <div>
                 <label class="block font-semibold text-tr-ink text-[.82rem] mb-[6px]">markup (%)</label>
-                <input type="number" step="0.01" min="0" max="1000" x-model.number="form.markup_percent" :disabled="form.price_is_manual" class="tp-input tp-num">
+                <input type="number" step="0.01" min="0" max="1000" x-model.number="form.markup_percent" :disabled="form.price_is_manual" class="tr-input tr-num">
             </div>
 
             <label class="flex items-center gap-[8px] text-[.82rem] text-tr-ink cursor-pointer">
@@ -167,11 +167,11 @@
 
             <div x-show="form.price_is_manual">
                 <label class="block font-semibold text-tr-ink text-[.82rem] mb-[6px]">ราคาเรา (฿)</label>
-                <input type="number" step="0.01" min="0" x-model.number="form.selling_price" class="tp-input tp-num">
+                <input type="number" step="0.01" min="0" x-model.number="form.selling_price" class="tr-input tr-num">
             </div>
 
-            <p class="tp-muted !text-[.74rem] !m-0" x-show="!form.price_is_manual">
-                ราคาเรา ≈ <b class="tp-num" x-text="'฿'+fmt(preview())"></b> (ต้นทุน + markup, ปัดเศษตามตั้งค่า)
+            <p class="text-tr-muted text-xs m-0" x-show="!form.price_is_manual">
+                ราคาเรา ≈ <b class="tr-num" x-text="'฿'+fmt(preview())"></b> (ต้นทุน + markup, ปัดเศษตามตั้งค่า)
             </p>
 
             <label class="flex items-center gap-[8px] text-[.82rem] text-tr-ink cursor-pointer">
@@ -179,8 +179,8 @@
             </label>
 
             <div class="flex justify-end gap-[10px]">
-                <button class="tp-btn" @click="editing=null">ยกเลิก</button>
-                <button class="tp-btn tp-btn-primary" @click="save()" :disabled="saving">
+                <button class="tr-btn" @click="editing=null">ยกเลิก</button>
+                <button class="tr-btn tr-btn-primary" @click="save()" :disabled="saving">
                     <i class="fas" :class="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i> <span>บันทึก</span>
                 </button>
             </div>

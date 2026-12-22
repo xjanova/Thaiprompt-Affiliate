@@ -17,7 +17,7 @@
 @endphp
 
 @if($errors->any())
-    <div class="tp-card ![padding:14px_18px]" style="border-left:4px solid {{ $bad }};">
+    <div class="tr-card ![padding:14px_18px]" style="border-left:4px solid {{ $bad }};">
         <div class="font-bold mb-[6px]" style="color:{{ $bad }};"><i class="fas fa-circle-exclamation"></i> บันทึกไม่สำเร็จ</div>
         <ul class="m-0 pl-[18px] text-[13px]">
             @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
@@ -36,17 +36,17 @@
         @method('PUT')
     @endif
 
-<section class="tr-card tp-card p-0">
+<section class="tr-card tr-card p-0">
     
         <x-royal.section title="ข้อมูลสินค้า" icon="fa-circle-info">
             <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-[14px]">
                 <div class="[grid-column:1_/_-1]">
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ชื่อสินค้า <span style="color:{{ $bad }};">*</span></label>
-                    <input type="text" name="name" value="{{ old('name', $p?->name) }}" required maxlength="255" class="tp-input">
+                    <input type="text" name="name" value="{{ old('name', $p?->name) }}" required maxlength="255" class="tr-input">
                 </div>
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">หมวดหมู่ <span style="color:{{ $bad }};">*</span></label>
-                    <select name="category_id" required class="tp-input">
+                    <select name="category_id" required class="tr-select">
                         <option value="">-- เลือกหมวดหมู่ --</option>
                         @foreach($categories as $category)
                             <option value="{{ $category->id }}" @selected((string) old('category_id', $p?->category_id) === (string) $category->id)>{{ $category->name }}</option>
@@ -55,23 +55,23 @@
                 </div>
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">SKU</label>
-                    <input type="text" name="sku" value="{{ old('sku', $p?->sku) }}" maxlength="100" class="tp-input tp-num">
+                    <input type="text" name="sku" value="{{ old('sku', $p?->sku) }}" maxlength="100" class="tr-input tr-num">
                 </div>
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">แบรนด์</label>
-                    <input type="text" name="brand" value="{{ old('brand', $p?->brand) }}" maxlength="100" class="tp-input">
+                    <input type="text" name="brand" value="{{ old('brand', $p?->brand) }}" maxlength="100" class="tr-input">
                 </div>
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">น้ำหนัก (กรัม)</label>
-                    <input type="number" name="weight" step="0.01" min="0" value="{{ old('weight', $p?->weight) }}" class="tp-input tp-num">
+                    <input type="number" name="weight" step="0.01" min="0" value="{{ old('weight', $p?->weight) }}" class="tr-input tr-num">
                 </div>
                 <div class="[grid-column:1_/_-1]">
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">คำอธิบายย่อ</label>
-                    <textarea name="short_description" rows="2" maxlength="500" class="tp-input">{{ old('short_description', $p?->short_description) }}</textarea>
+                    <textarea name="short_description" rows="2" maxlength="500" class="tr-textarea">{{ old('short_description', $p?->short_description) }}</textarea>
                 </div>
                 <div class="[grid-column:1_/_-1]">
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">รายละเอียดสินค้า</label>
-                    <textarea name="description" rows="6" class="tp-input">{{ old('description', $p?->description) }}</textarea>
+                    <textarea name="description" rows="6" class="tr-textarea">{{ old('description', $p?->description) }}</textarea>
                 </div>
             </div>
 </x-royal.section>
@@ -80,23 +80,23 @@
             <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-[14px]">
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ราคาขาย (฿) <span style="color:{{ $bad }};">*</span></label>
-                    <input type="number" name="price" step="0.01" min="0" required value="{{ old('price', $p?->price) }}" class="tp-input tp-num">
+                    <input type="number" name="price" step="0.01" min="0" required value="{{ old('price', $p?->price) }}" class="tr-input tr-num">
                 </div>
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ราคาก่อนลด (฿)</label>
-                    <input type="number" name="compare_at_price" step="0.01" min="0" value="{{ old('compare_at_price', $p?->compare_at_price) }}" class="tp-input tp-num">
+                    <input type="number" name="compare_at_price" step="0.01" min="0" value="{{ old('compare_at_price', $p?->compare_at_price) }}" class="tr-input tr-num">
                 </div>
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ต้นทุน (฿)</label>
-                    <input type="number" name="cost_price" step="0.01" min="0" value="{{ old('cost_price', $p?->cost_price) }}" class="tp-input tp-num">
+                    <input type="number" name="cost_price" step="0.01" min="0" value="{{ old('cost_price', $p?->cost_price) }}" class="tr-input tr-num">
                 </div>
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">จำนวนสต็อก</label>
-                    <input type="number" name="stock_quantity" min="0" value="{{ old('stock_quantity', $p?->stock_quantity ?? 0) }}" class="tp-input tp-num">
+                    <input type="number" name="stock_quantity" min="0" value="{{ old('stock_quantity', $p?->stock_quantity ?? 0) }}" class="tr-input tr-num">
                 </div>
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">แจ้งเตือนเมื่อเหลือ</label>
-                    <input type="number" name="low_stock_threshold" min="0" value="{{ old('low_stock_threshold', $p?->low_stock_threshold ?? 5) }}" class="tp-input tp-num">
+                    <input type="number" name="low_stock_threshold" min="0" value="{{ old('low_stock_threshold', $p?->low_stock_threshold ?? 5) }}" class="tr-input tr-num">
                 </div>
             </div>
 
@@ -106,10 +106,10 @@
             @endphp
             <div class="mt-[14px]">
                 <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]" for="price_tpix">ราคา TPIX คงที่ (ไม่บังคับ)</label>
-                <input type="number" id="price_tpix" name="price_tpix" step="any" min="0" inputmode="decimal" value="{{ old('price_tpix', $pTpix) }}" placeholder="ว่าง = ตามราคาตลาด" class="tp-input tp-num">
-                <div class="text-[11.5px] text-tr-muted mt-[5px] [line-height:1.5]">ว่าง = คิดจากราคาบาทตามราคาตลาดจริง · ใช้ได้เฉพาะสินค้า Official Shop</div>
+                <input type="number" id="price_tpix" name="price_tpix" step="any" min="0" inputmode="decimal" value="{{ old('price_tpix', $pTpix) }}" placeholder="ว่าง = ตามราคาตลาด" class="tr-input tr-num">
+                <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">ว่าง = คิดจากราคาบาทตามราคาตลาดจริง · ใช้ได้เฉพาะสินค้า Official Shop</div>
                 @if($p?->price)
-                    <div class="text-[11.5px] text-tr-muted mt-[5px] [line-height:1.5] flex flex-wrap items-center gap-[6px]">
+                    <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5] flex flex-wrap items-center gap-[6px]">
                         <span>ราคาบาทที่บันทึกไว้ แปลงตามตลาดตอนนี้:</span>
                         <x-tpix-price :thb="$p->price" />
                     </div>
@@ -122,7 +122,7 @@
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">รูปหลัก (ไม่เกิน 5MB)</label>
                     <div class="flex gap-[12px] items-center">
-                        <div class="tp-well !w-[88px] !h-[88px] !rounded-[14px] !overflow-hidden !flex-none grid !place-items-center !text-tr-muted">
+                        <div class="rounded-lg border border-tr-border bg-tr-sunken w-[88px] h-[88px] rounded-[14px] overflow-hidden flex-none grid place-items-center text-tr-muted">
                             <template x-if="mainPreview"><img class="w-full h-full object-cover" :src="mainPreview" alt=""></template>
                             <template x-if="!mainPreview">
                                 @if($p?->primary_image_url)
@@ -132,12 +132,12 @@
                                 @endif
                             </template>
                         </div>
-                        <input type="file" name="main_image" accept="image/*" class="tp-input ![padding:9px_12px]" @change="pickMain($event)">
+                        <input type="file" name="main_image" accept="image/*" class="tr-input ![padding:9px_12px]" @change="pickMain($event)">
                     </div>
                 </div>
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">รูปเพิ่มเติม (สูงสุด 10 รูป)</label>
-                    <input type="file" name="images[]" accept="image/*" multiple class="tp-input ![padding:9px_12px]" @change="pickGallery($event)">
+                    <input type="file" name="images[]" accept="image/*" multiple class="tr-input ![padding:9px_12px]" @change="pickGallery($event)">
                     <div class="flex gap-[6px] flex-wrap mt-[8px]">
                         <template x-for="(src, i) in gallery" :key="i"><img class="w-[52px] h-[52px] object-cover rounded-[10px] [box-shadow:var(--raise)]" :src="src" alt=""></template>
                     </div>
@@ -166,32 +166,32 @@
             <div class="flex flex-col gap-[8px]">
                 @foreach($flags as [$name, $label, $desc, $value])
                     <input type="hidden" name="{{ $name }}" value="0">
-                    <label class="tp-well flex !items-start !gap-[10px] !text-[13px] !cursor-pointer ![padding:11px_13px] !rounded-[13px]">
+                    <label class="rounded-lg border border-tr-border bg-tr-sunken flex items-start gap-[10px] text-[13px] cursor-pointer [padding:11px_13px] rounded-[13px]">
                         <input class="[accent-color:var(--accent1)] w-[18px] h-[18px] mt-[2px] flex-none" type="checkbox" name="{{ $name }}" value="1" @checked($value)>
-                        <span><span class="font-bold">{{ $label }}</span><br><span class="text-[11.5px] text-tr-muted">{{ $desc }}</span></span>
+                        <span><span class="font-bold">{{ $label }}</span><br><span class="text-xs text-tr-muted">{{ $desc }}</span></span>
                     </label>
                 @endforeach
             </div>
 </x-royal.section>
 
         <x-royal.section title="ค่าแนะนำและเงินคืน" icon="fa-people-arrows">
-            <div class="tp-well ![padding:10px_12px] !text-[12px] !text-tr-muted !mb-[12px]">สินค้าร้านทางการไม่มีค่า GP — รายได้สุทธิเข้ากระเป๋าร้านทางการ</div>
+            <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:10px_12px] text-[12px] text-tr-muted mb-[12px]">สินค้าร้านทางการไม่มีค่า GP — รายได้สุทธิเข้ากระเป๋าร้านทางการ</div>
             <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">PV ต่อชิ้น</label>
-            <input type="number" name="pv_value" step="0.01" min="0" value="{{ old('pv_value', $p?->pv_value ?? 0) }}" class="tp-input tp-num">
-            <div class="text-[11.5px] text-tr-muted mt-[5px] [line-height:1.5]">ใช้คิดค่าแนะนำเมื่อเปิดระบบค่าแนะนำ</div>
+            <input type="number" name="pv_value" step="0.01" min="0" value="{{ old('pv_value', $p?->pv_value ?? 0) }}" class="tr-input tr-num">
+            <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">ใช้คิดค่าแนะนำเมื่อเปิดระบบค่าแนะนำ</div>
             <label class="block text-[12px] text-tr-muted font-semibold mb-[6px] mt-[12px]">เงินคืนลูกค้า (%)</label>
-            <input type="number" name="cashback_percentage" step="0.01" min="0" max="100" value="{{ old('cashback_percentage', $p?->cashback_percentage ?? 0) }}" class="tp-input tp-num">
+            <input type="number" name="cashback_percentage" step="0.01" min="0" max="100" value="{{ old('cashback_percentage', $p?->cashback_percentage ?? 0) }}" class="tr-input tr-num">
 </x-royal.section>
 
         <x-royal.section title="ซื้อด้วยเหรียญ" icon="fa-coins">
             <input type="hidden" name="allow_coin_purchase" value="0">
-            <label class="tp-well flex !items-start !gap-[10px] !text-[13px] !cursor-pointer ![padding:11px_13px] !rounded-[13px]">
+            <label class="rounded-lg border border-tr-border bg-tr-sunken flex items-start gap-[10px] text-[13px] cursor-pointer [padding:11px_13px] rounded-[13px]">
                 <input class="[accent-color:var(--accent1)] w-[18px] h-[18px] mt-[2px] flex-none" type="checkbox" name="allow_coin_purchase" value="1" x-model="coins">
-                <span><span class="font-bold">อนุญาตให้ซื้อด้วยเหรียญ</span><br><span class="text-[11.5px] text-tr-muted">ลูกค้าจ่ายเป็นเหรียญแทนเงินได้</span></span>
+                <span><span class="font-bold">อนุญาตให้ซื้อด้วยเหรียญ</span><br><span class="text-xs text-tr-muted">ลูกค้าจ่ายเป็นเหรียญแทนเงินได้</span></span>
             </label>
             <div class="mt-[12px]" x-show="coins" x-cloak>
                 <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ราคาเป็นเหรียญ</label>
-                <input type="number" name="price_coins" step="1" min="0" value="{{ old('price_coins', $p?->price_coins) }}" class="tp-input tp-num" :disabled="!coins">
+                <input type="number" name="price_coins" step="1" min="0" value="{{ old('price_coins', $p?->price_coins) }}" class="tr-input tr-num" :disabled="!coins">
             </div>
 </x-royal.section>
 </section>

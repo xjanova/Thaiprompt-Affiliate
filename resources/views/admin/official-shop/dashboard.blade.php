@@ -45,9 +45,9 @@
             ['สินค้าขายดี', 'fa-fire', $topProducts, route('admin.official-shop.products.index', ['sort_by' => 'sales_count', 'sort_order' => 'desc'])],
             ['เพิ่มล่าสุด', 'fa-clock', $recentProducts, route('admin.official-shop.products.index')],
         ] as [$title, $icon, $list, $moreUrl])
-            <div class="tp-card">
+            <div class="tr-card p-5">
                 <div class="flex justify-between items-center mb-[10px]">
-                    <div class="tp-section-h"><i class="fas {{ $icon }} [color:var(--accent1)]"></i> {{ $title }}</div>
+                    <div class="text-base font-semibold"><i class="fas {{ $icon }} [color:var(--accent1)]"></i> {{ $title }}</div>
                     <a class="text-[12.5px] [color:var(--deep1)]" href="{{ $moreUrl }}">ดูทั้งหมด →</a>
                 </div>
                 @forelse($list as $product)
@@ -55,15 +55,15 @@
                         @if($product->main_image_url)
                             <img class="w-[42px] h-[42px] rounded-[11px] object-cover flex-none" src="{{ $product->main_image_url }}" alt="" loading="lazy">
                         @else
-                            <span class="tp-well !w-[42px] !h-[42px] !rounded-[11px] grid !place-items-center !text-tr-muted !flex-none"><i class="fas fa-image"></i></span>
+                            <span class="rounded-lg border border-tr-border bg-tr-sunken w-[42px] h-[42px] rounded-[11px] grid place-items-center text-tr-muted flex-none"><i class="fas fa-image"></i></span>
                         @endif
                         <div class="flex-1 min-w-0">
                             <div class="font-semibold text-[13px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $product->name }}</div>
-                            <div class="text-[11.5px] text-tr-muted">{{ $product->category?->name ?? 'ไม่ระบุหมวด' }} · ขาย <span class="tp-num">{{ number_format((int) $product->sales_count) }}</span></div>
+                            <div class="text-xs text-tr-muted">{{ $product->category?->name ?? 'ไม่ระบุหมวด' }} · ขาย <span class="tr-num">{{ number_format((int) $product->sales_count) }}</span></div>
                         </div>
                         <div class="text-right">
-                            <div class="tp-num font-bold text-[13px]">฿{{ number_format((float) $product->price, 2) }}</div>
-                            <span class="tp-pill" style="{{ $pill($product->is_active ? $c['ok'] : $c['mute']) }}">{{ $product->is_active ? 'เปิด' : 'ปิด' }}</span>
+                            <div class="tr-num font-bold text-[13px]">฿{{ number_format((float) $product->price, 2) }}</div>
+                            <span class="tr-pill" style="{{ $pill($product->is_active ? $c['ok'] : $c['mute']) }}">{{ $product->is_active ? 'เปิด' : 'ปิด' }}</span>
                         </div>
                     </a>
                 @empty
@@ -73,12 +73,12 @@
         @endforeach
     </div>
 
-    <div class="tp-card">
-        <div class="tp-section-h !mb-[12px]"><i class="fas fa-tags [color:var(--accent1)]"></i> หมวดหมู่ที่มีสินค้าร้านทางการ</div>
+    <div class="tr-card p-5">
+        <div class="text-base font-semibold mb-[12px]"><i class="fas fa-tags [color:var(--accent1)]"></i> หมวดหมู่ที่มีสินค้าร้านทางการ</div>
         @forelse($categoriesWithProducts as $category)
             <a class="block mb-[10px] no-underline text-tr-ink" href="{{ route('admin.official-shop.products.index', ['category' => $category->id]) }}">
-                <div class="flex justify-between text-[13px]"><span>{{ $category->name }}</span><span class="tp-num font-bold">{{ number_format((int) $category->products_count) }}</span></div>
-                <div class="tp-inset-sm !h-[8px] !rounded-[6px] !mt-[5px] !overflow-hidden">
+                <div class="flex justify-between text-[13px]"><span>{{ $category->name }}</span><span class="tr-num font-bold">{{ number_format((int) $category->products_count) }}</span></div>
+                <div class="rounded-lg border border-tr-border bg-tr-sunken h-[8px] rounded-[6px] mt-[5px] overflow-hidden">
                     <div class="h-full [background:var(--tr-gold)] rounded-[6px]" style="width:{{ round(((int) $category->products_count / $catMax) * 100) }}%;"></div>
                 </div>
             </a>
