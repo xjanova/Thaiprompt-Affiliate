@@ -10,27 +10,27 @@
 @endphp
 
 @if($crlLock)
-    <div class="tp-card rounded-xl border-l-4 border-tr-warning" style="padding:16px; {{ $crlStyle ?? '' }}">
-        <div class="tp-section-h" style="margin-bottom:10px;">💛 ลูกค้าล็อกไรเดอร์คนโปรด</div>
-        <div style="display:grid; grid-template-columns:minmax(110px,auto) 1fr; gap:6px 12px; font-size:13px;">
-            <span style="color:var(--ink2);">ไรเดอร์</span>
+    <div class="tr-card rounded-xl border-l-4 border-tr-warning p-4" style="{{ $crlStyle ?? '' }}">
+        <div class="text-base font-semibold mb-2.5"><i class="fas fa-heart text-tr-gold-ink" aria-hidden="true"></i> ลูกค้าล็อกไรเดอร์คนโปรด</div>
+        <div class="grid grid-cols-[minmax(110px,auto)_1fr] text-sm gap-x-3 gap-y-1.5">
+            <span class="text-tr-muted">ไรเดอร์</span>
             <span>
                 @if(\Illuminate\Support\Facades\Route::has('admin.riders.show'))
                     <a href="{{ route('admin.riders.show', $crlLock['rider']['rider_id']) }}" class="w1-link">{{ $crlLock['rider']['display_name'] }}</a>
                 @else
                     {{ $crlLock['rider']['display_name'] }}
                 @endif
-                <span style="color:var(--ink2);">(#{{ $crlLock['rider']['rider_id'] }})</span>
+                <span class="text-tr-muted">(#{{ $crlLock['rider']['rider_id'] }})</span>
             </span>
-            <span style="color:var(--ink2);">ล็อกโดย</span>
+            <span class="text-tr-muted">ล็อกโดย</span>
             <span>ลูกค้า{{ $crlLock['locked_by'] ? ' · '.($crlLock['locked_by']['name'] ?? '-').' (#'.$crlLock['locked_by']['id'].')' : '' }}</span>
-            <span style="color:var(--ink2);">ล็อกเมื่อ</span><span class="tp-num">{{ $crlTime($crlLock['locked_at']) }}</span>
-            <span style="color:var(--ink2);">สถานะ</span>
+            <span class="text-tr-muted">ล็อกเมื่อ</span><span class="tr-num">{{ $crlTime($crlLock['locked_at']) }}</span>
+            <span class="text-tr-muted">สถานะ</span>
             <span>
                 <b>{{ $crlLock['status_label'] }}</b>
-                @if($crlLock['status_at'])<span class="tp-num" style="color:var(--ink2);"> · {{ $crlTime($crlLock['status_at']) }}</span>@endif
+                @if($crlLock['status_at'])<span class="tr-num text-tr-muted"> · {{ $crlTime($crlLock['status_at']) }}</span>@endif
             </span>
-            <span style="color:var(--ink2);">เวลาให้รับก่อน</span><span class="tp-num">{{ $crlLock['lock_seconds'] }} วินาที</span>
+            <span class="text-tr-muted">เวลาให้รับก่อน</span><span class="tr-num">{{ $crlLock['lock_seconds'] }} วินาที</span>
         </div>
     </div>
 @endif

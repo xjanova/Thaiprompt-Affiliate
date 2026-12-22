@@ -2989,7 +2989,7 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
         Route::post('/{campaign}/publish-now', [FortuneHoroscopeController::class, 'publishNow'])->name('publish-now');
         Route::get('/{campaign}/content-history', [FortuneHoroscopeController::class, 'contentHistory'])->name('content-history');
         Route::get('/{campaign}/post-history', [FortuneHoroscopeController::class, 'postHistory'])->name('post-history');
-        Route::get('/{campaign}/preview/{date?}', [FortuneHoroscopeController::class, 'previewContent'])->name('preview');
+        Route::get('/{campaign}/preview/{date?}', [FortuneHoroscopeController::class, 'previewContent'])->where('date', '\d{4}-\d{2}-\d{2}')->name('preview');
     });
 
     // ========================================

@@ -142,10 +142,12 @@ class DeveloperProfile extends Model
 
     /**
      * ความสัมพันธ์กับ Software Products
+     *
+     * ตาราง software_products ไม่มีคอลัมน์ developer_id — เจ้าของไฟล์เก็บเป็น users.id ใน uploaded_by
      */
     public function products(): HasMany
     {
-        return $this->hasMany(SoftwareProduct::class, 'developer_id');
+        return $this->hasMany(SoftwareProduct::class, 'uploaded_by', 'user_id');
     }
 
     /**

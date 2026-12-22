@@ -291,7 +291,7 @@ class DeveloperApprovalController extends Controller
     {
         try {
             // ตรวจสอบว่ามีสินค้าที่กำลังขายอยู่หรือไม่
-            $activeProducts = $developer->products()->where('status', 'active')->count();
+            $activeProducts = $developer->products()->where('is_active', true)->count();
             if ($activeProducts > 0) {
                 return back()->with('error', 'ไม่สามารถลบนักพัฒนาที่มีสินค้ากำลังขายอยู่ได้');
             }

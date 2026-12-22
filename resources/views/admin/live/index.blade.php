@@ -27,7 +27,7 @@
     <x-royal.page-header title="ไลฟ์สดขายของ" icon="fa-video" sub="ร้านเริ่มไลฟ์จากแอป ลูกค้าดูและสั่งซื้อได้ทั้งแอปและเว็บ · วิดีโอผ่าน Cloudflare Stream · ส่งต่อ Facebook / YouTube / TikTok ผ่านบัญชีของร้านเอง" />
 
     @if($values['live.enabled'] && ! $configured)
-        <div class="tp-card ![padding:12px_16px] ![color:var(--tp-warn,var(--tr-warning))]" role="alert">
+        <div class="tr-card py-3 px-4 text-tr-warning" role="alert">
             <i class="fas fa-circle-exclamation"></i> ระบบเปิดอยู่แต่ข้อมูล Cloudflare Stream ยังไม่ครบ — ร้านจะเริ่มไลฟ์ไม่ได้
         </div>
     @endif
@@ -70,7 +70,7 @@
                            value="{{ old('allowed_store_ids', implode(', ', $allowedIds)) }}" placeholder="เช่น 12, 34">
                     <div class="text-[11.5px] text-tr-muted mt-[6px]">
                         @forelse($allowedIds as $id)
-                            <span class="tp-pill tp-pill-soft ![padding:3px_8px] !m-[2px] inline-block">#{{ $id }} {{ $allowedStores[$id]->store_name ?? 'ไม่พบร้าน' }}</span>
+                            <span class="tr-pill ![padding:3px_8px] !m-[2px] inline-block">#{{ $id }} {{ $allowedStores[$id]->store_name ?? 'ไม่พบร้าน' }}</span>
                         @empty
                             ยังไม่ได้ระบุร้าน — โหมดนี้จะยังไม่มีร้านใดไลฟ์ได้
                         @endforelse
@@ -208,7 +208,7 @@
                                     <form method="POST" action="{{ route('admin.live.end', $session->id) }}"
                                           data-confirm="สั่งจบไลฟ์ #{{ $session->id }} ของร้านนี้ใช่ไหม? คนดูจะหลุดทันที" data-confirm-tone="danger">
                                         @csrf
-                                        <button type="submit" class="tp-btn tp-btn-sm ![color:var(--tp-bad,var(--tr-danger))]">{{ $session->isLive() ? 'สั่งจบ' : 'ยกเลิก' }}</button>
+                                        <button type="submit" class="tr-btn tr-btn-sm text-tr-danger">{{ $session->isLive() ? 'สั่งจบ' : 'ยกเลิก' }}</button>
                                     </form>
                                 @endif
                             </td>

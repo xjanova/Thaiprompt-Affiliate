@@ -2,7 +2,7 @@
 /**
  * Google Maps API Setup Guide - คู่มือการตั้งค่า Google Maps API
  *
- * @uses layouts/admin-v3.blade.php
+ * @uses layouts/admin-royal.blade.php
  * @version 3.0
  */
 --}}

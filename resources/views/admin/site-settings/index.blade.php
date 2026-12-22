@@ -1,4 +1,4 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'การตั้งค่าเว็บไซต์')
 

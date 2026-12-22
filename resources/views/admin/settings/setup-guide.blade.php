@@ -6,7 +6,7 @@
  */
 --}}
 
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'คู่มือการตั้งค่า OCR')
 @section('page-title', 'OCR Setup Guide')

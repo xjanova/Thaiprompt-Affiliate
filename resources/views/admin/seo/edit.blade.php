@@ -12,7 +12,7 @@
 <div class="flex flex-col gap-4" x-data="seoForm({ title: @js(old('meta_title', $seo->meta_title)), desc: @js(old('meta_description', $seo->meta_description)) })"
     >
 
-    <x-royal.page-header :title="'แก้ไข SEO: '.$seo->page_type.' ('.strtoupper($seo->language).')" icon="fa-tag" :back="route('admin.seo.index')" sub="ประเภทหน้าและภาษาแก้ไม่ได้ แก้ได้เฉพาะเนื้อหา meta"></x-royal.page-header>
+    <x-royal.page-header :title="'แก้ไข SEO: '.$seo->page_type.' ('.strtoupper($seo->language).')'" icon="fa-tag" :back="route('admin.seo.index')" sub="ประเภทหน้าและภาษาแก้ไม่ได้ แก้ได้เฉพาะเนื้อหา meta"></x-royal.page-header>
 
     @if($errors->any())
         <div class="tr-card border-l-4 border-l-tr-danger p-5">

@@ -2,7 +2,7 @@
 /**
  * OCR Settings V3 - การตั้งค่า Google Cloud Vision API สำหรับ KYC
  *
- * @uses layouts/admin-v3.blade.php
+ * @uses layouts/admin-royal.blade.php
  * @data $ocrSettings - การตั้งค่า OCR ทั้งหมด
  * @data $credentialsExists - มีไฟล์ credentials หรือไม่
  * @data $credentialsInfo - ข้อมูล credentials
@@ -12,7 +12,7 @@
  */
 --}}
 
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'การตั้งค่า OCR - Google Cloud Vision')
 @section('page-title', 'OCR Settings')

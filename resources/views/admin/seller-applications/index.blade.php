@@ -29,7 +29,7 @@
     ]" />
 
     {{-- โหมดอนุมัติ: อัตโนมัติ / รอแอดมิน (มีผลกับคำขอใหม่เท่านั้น) --}}
-    <section class="tr-card tp-card p-4 md:px-[22px] flex flex-wrap items-center justify-between gap-3" x-data="{ busy: false }" @pageshow.window="busy = false">
+    <section class="tr-card p-4 md:px-[22px] flex flex-wrap items-center justify-between gap-3" x-data="{ busy: false }" @pageshow.window="busy = false">
         <div class="flex-1 min-w-[240px]">
             <h2 class="m-0 text-base font-semibold"><i class="fas fa-sliders text-tr-gold-ink" aria-hidden="true"></i> โหมดอนุมัติคำขอเปิดร้าน</h2>
             <p class="tr-hint m-0 mt-1">

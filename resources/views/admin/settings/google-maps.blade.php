@@ -2,14 +2,14 @@
 /**
  * Google Maps Settings V3 - การตั้งค่า Google Maps API
  *
- * @uses layouts/admin-v3.blade.php
+ * @uses layouts/admin-royal.blade.php
  * @data $settings - การตั้งค่า Google Maps ทั้งหมด
  *
  * @version 3.0 - Tailwind CSS + Alpine.js
  */
 --}}
 
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'การตั้งค่า Google Maps')
 @section('page-title', 'Google Maps Settings')
