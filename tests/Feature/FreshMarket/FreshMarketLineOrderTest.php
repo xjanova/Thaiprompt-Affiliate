@@ -19,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -404,6 +405,145 @@ class FreshMarketLineOrderTest extends TestCase
             $this->assertStringContainsString('#'.$order->order_number, $text, $time);
             $this->assertStringNotContainsString('หมดเวลา', $text, $time);
         }
+    }
+
+    /** จ่ายค่าข้าวผัดไปแล้ว ปลาทอดอยู่ในใบสรุป แล้วกดยกเลิกออเดอร์ข้าวผัด (บอทถามยืนยันค้างไว้) */
+    private function askToCancelWhileReviewingAnother(string $review = '1 นัดรับ'): FreshMarketOrder
+    {
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        $this->review('1 นัดรับ');
+        $this->say('ยืนยัน');
+        $paid = FreshMarketOrder::firstOrFail();
+        $this->pick($this->other);
+        $this->review($review);
+        $this->assertStringContainsString('ไม่ยกเลิก', $this->press("action=buyer_cancel_order&order_id={$paid->id}"));
+
+        return $paid;
+    }
+
+    /** ไม่ตอบคำถามยกเลิก แต่ส่งหมุด/รูปต่อ → "ยืนยัน" คือสั่งของใหม่ ห้ามไปยกเลิกออเดอร์ที่จ่ายแล้ว */
+    public function test_yes_after_a_pin_or_photo_orders_the_new_item_instead_of_cancelling_the_paid_one(): void
+    {
+        $photo = fn () => (string) app(FreshMarketChannelManager::class)->processImage(self::LINE_ID, 'img-1')['text'];
+        $cases = [
+            'รอหมุดจุดส่งอยู่' => ['1 ส่ง', fn () => $this->sendPin(13.76, 100.51)],
+            'นัดรับเอง ส่งหมุดมา' => ['1 นัดรับ', fn () => $this->sendPin(13.76, 100.51)],
+            'ส่งรูปมา' => ['1 นัดรับ', $photo],
+        ];
+        foreach ($cases as $case => [$review, $next]) {
+            FreshMarketOrder::query()->delete();
+            $this->buyer->wallet()->update(['balance' => 1000]);
+            $paid = $this->askToCancelWhileReviewingAnother($review);
+            $next();
+            $this->assertStringContainsString('สั่งซื้อสำเร็จ', $this->say('ยืนยัน'), $case);
+            $this->assertSame('pending', $paid->fresh()->order_status, $case);
+            $this->assertSame($this->other->id, FreshMarketOrder::latest('id')->value('listing_id'), $case);
+        }
+
+        // ใบเดิมมีหมุดแล้ว ส่งหมุดใหม่ = ใบสรุปใหม่ของจุดใหม่
+        FreshMarketOrder::query()->delete();
+        $this->buyer->wallet()->update(['balance' => 1000]);
+        $paid = $this->askToCancelWhileReviewingAnother('1 ส่ง');
+        $this->sendPin(13.76, 100.51);
+        $this->press("action=buyer_cancel_order&order_id={$paid->id}");
+        $this->assertStringContainsString('ได้รับจุดส่งใหม่', $this->sendPin(13.77, 100.52));
+        $this->say('ยืนยัน');
+        $this->assertSame('pending', $paid->fresh()->order_status);
+        $this->assertSame(2, FreshMarketOrder::count());
+    }
+
+    public static function politeCancelAnswers(): array
+    {
+        return array_map(fn (string $w) => [$w], [
+            'ยืนยันยกเลิกค่ะ', 'ยืนยัน ยกเลิก ครับ', 'ใช่ค่ะ', 'ใช่ๆ', 'ยืนยันครับ', 'ตกลงจ้า', 'โอเคนะคะ', 'Yes',
+        ]);
+    }
+
+    #[DataProvider('politeCancelAnswers')]
+    public function test_a_polite_yes_cancels_the_asked_order_and_says_what_is_still_open(string $answer): void
+    {
+        $paid = $this->askToCancelWhileReviewingAnother();
+        $text = $this->say($answer);
+
+        $this->assertSame('cancelled', $paid->fresh()->order_status);
+        $this->assertStringContainsString('คืนเงิน ฿50.00', $text);
+        $this->assertStringContainsString('ใบสรุป ปลาทอด ยังรออยู่', $text, '"ยืนยัน" คำถัดไปคือสั่งปลาทอด ต้องบอกก่อน');
+        $this->assertSame(1, FreshMarketOrder::count());
+    }
+
+    public static function unclearCancelAnswers(): array
+    {
+        return array_map(fn (string $w) => [$w], ['ยกเลิกเลย', 'ยกเลิก', 'ยกเลิกปลาทอดด้วย', 'ไม่เอาแล้วค่ะ', 'ยืนยันแล้วไง']);
+    }
+
+    #[DataProvider('unclearCancelAnswers')]
+    public function test_an_unclear_answer_asks_again_and_never_buys_the_open_review(string $answer): void
+    {
+        $paid = $this->askToCancelWhileReviewingAnother();
+        $this->assertStringContainsString('ยืนยันยกเลิกออเดอร์ #'.$paid->order_number, $this->say($answer));
+        $this->assertSame('pending', $paid->fresh()->order_status);
+
+        $this->say('ยืนยัน');
+        $this->assertSame('cancelled', $paid->fresh()->order_status);
+        $this->assertSame(1, FreshMarketOrder::count(), 'ปลาทอดยังไม่ถูกสั่ง');
+    }
+
+    public function test_no_keeps_the_order_and_the_open_review(): void
+    {
+        foreach (['ไม่ค่ะ', 'ไม่ยกเลิกครับ', 'ไม่ต้อง'] as $answer) {
+            FreshMarketOrder::query()->delete();
+            $this->buyer->wallet()->update(['balance' => 1000]);
+            $paid = $this->askToCancelWhileReviewingAnother();
+            $text = $this->say($answer);
+            $this->assertStringContainsString('#'.$paid->order_number, $text, $answer);
+            $this->assertStringContainsString('ใบสรุป ปลาทอด ยังรออยู่', $text, $answer);
+            $this->assertStringContainsString('สั่งซื้อสำเร็จ', $this->say('ยืนยันค่ะ'), $answer);
+            $this->assertSame('pending', $paid->fresh()->order_status, $answer);
+        }
+
+        // พูดถึงการสั่งซื้อชัด ๆ = ใบสรุป ไม่ใช่คำตอบเรื่องยกเลิก
+        FreshMarketOrder::query()->delete();
+        $paid = $this->askToCancelWhileReviewingAnother();
+        $this->assertStringContainsString('สั่งซื้อสำเร็จ', $this->say('ยืนยันสั่งซื้อค่ะ'));
+        $this->assertSame('pending', $paid->fresh()->order_status);
+    }
+
+    /** กดยืนยันสองทีติดกันขณะมีคำถามยกเลิกค้าง: คำขอที่สองโหลดแชทไว้ก่อนคำขอแรกใช้ใบสรุป → ห้ามคืนสิทธิ์ใบสรุปนั้น */
+    public function test_a_double_tap_buys_once_even_with_an_open_cancel_question(): void
+    {
+        $this->buyer->wallet()->update(['balance' => 1000]);
+        $paid = $this->askToCancelWhileReviewingAnother();
+        $token = FreshMarketConversation::firstOrFail()->getFlowContext('order')['review_token'];
+        $confirm = "action=confirm_order&r={$token}";
+
+        $first = new class extends FreshMarketChannelManager
+        {
+            protected function claimReview(FreshMarketConversation $conversation, ?string $token = null): ?array
+            {
+                $ctx = parent::claimReview($conversation, $token);
+                \Fiber::suspend();
+
+                return $ctx;
+            }
+        };
+        $request = new \Fiber(fn () => $first->handlePostback(self::LINE_ID, $confirm, []));
+        $started = false;
+        FreshMarketConversation::retrieved(function () use (&$started, $request) {
+            if (! $started) {
+                $started = true;
+                $request->start();
+            }
+        });
+
+        $second = $this->press($confirm);
+        $request->resume();
+
+        $this->assertTrue($request->isTerminated());
+        $this->assertStringContainsString('ใช้ไม่ได้แล้ว', $second);
+        $this->assertSame(1, FreshMarketOrder::where('listing_id', $this->other->id)->count());
+        $this->assertSame(650.0, $this->balance());
+        $this->assertSame('pending', $paid->fresh()->order_status);
     }
 
     public function test_delivery_stays_delivery_after_topping_up_the_wallet(): void

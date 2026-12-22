@@ -164,6 +164,8 @@ class FreshMarketChannelManager
             return $timeoutResult;
         }
 
+        $this->forgetCancelQuestion($conversation);
+
         // ดาวน์โหลดรูปจาก LINE
         $imageContent = $this->lineService->getMessageContent($messageId);
         if (! $imageContent) {
@@ -213,6 +215,8 @@ class FreshMarketChannelManager
 
             return $timeoutResult;
         }
+
+        $this->forgetCancelQuestion($conversation);
 
         // อัพเดทพิกัดเฉพาะ state ที่เกี่ยวข้องกับการค้นหา (ป้องกัน context pollution)
         $searchStates = [
@@ -384,10 +388,7 @@ class FreshMarketChannelManager
             return;
         }
 
-        // กดปุ่มอื่นแล้ว = ไม่ได้ตอบคำถามยกเลิกออเดอร์ที่ถามไว้ (พิมพ์ "ยืนยัน" ทีหลังต้องไม่ไปยกเลิก)
-        if ($conversation->getFlowContext('cancel_order') !== []) {
-            $conversation->clearFlowContext('cancel_order');
-        }
+        $this->forgetCancelQuestion($conversation);
 
         $result = match ($action) {
             'menu' => $this->handleMenuPostback($lineUserId, $params, $conversation),
@@ -1731,9 +1732,9 @@ class FreshMarketChannelManager
      */
     protected function handleOrderReview_Text(FreshMarketConversation $conversation, string $message, array $extra): array
     {
-        $msg = mb_strtolower(trim($message));
+        $msg = $this->plainAnswer($message);
 
-        if (in_array($msg, ['ยืนยัน', 'ตกลง', 'ok', 'confirm', 'ใช่', 'โอเค', 'สั่ง'])) {
+        if (in_array($msg, ['ยืนยัน', 'ยืนยันสั่งซื้อ', 'ยืนยันคำสั่งซื้อ', 'ตกลง', 'ok', 'confirm', 'ใช่', 'โอเค', 'สั่ง', 'สั่งซื้อ'], true)) {
             return $this->createOrderFromContext($conversation);
         }
 
@@ -2059,7 +2060,7 @@ class FreshMarketChannelManager
     /**
      * ผู้ซื้อพิมพ์ตอบคำถาม "ยืนยันยกเลิกออเดอร์ไหมคะ?" (null = ไม่ได้ถามไว้ หรือพิมพ์เรื่องอื่น)
      *
-     * ถามหนึ่งครั้งตอบได้หนึ่งครั้ง · ถามไว้เกิน 5 นาทีแล้วเพิ่งตอบ = ถามซ้ำก่อน (ยกเลิกแล้วย้อนไม่ได้)
+     * ถามหนึ่งครั้งตอบได้หนึ่งครั้ง · ถามไว้เกิน 5 นาทีแล้วเพิ่งตอบ หรือตอบกำกวม = ถามซ้ำก่อน (ยกเลิกแล้วย้อนไม่ได้)
      */
     protected function answerCancelQuestion(FreshMarketConversation $conversation, string $message): ?array
     {
@@ -2068,20 +2069,50 @@ class FreshMarketChannelManager
             return null;
         }
 
-        $conversation->clearFlowContext('cancel_order');
-        $answer = $this->normalizeCommandText($message);
+        $this->forgetCancelQuestion($conversation);
+        $answer = str_replace(' ', '', $this->plainAnswer($message));
 
-        if (in_array($answer, ['ไม่', 'ไม่ยกเลิก', 'ไม่ใช่', 'no'], true)) {
-            return $this->handleTrackOrderPostback((string) $conversation->line_user_id, ['order_id' => $asked['order_id']], $conversation);
-        }
-
-        if (! in_array($answer, ['ยืนยันยกเลิก', 'ยืนยัน', 'ใช่', 'ตกลง', 'โอเค', 'ok', 'confirm'], true)) {
+        if (in_array($answer, ['ไม่', 'ไม่ยกเลิก', 'ไม่ใช่', 'ไม่ต้อง', 'ไม่ต้องยกเลิก', 'ยังไม่ยกเลิก', 'ไม่เป็นไร', 'no'], true)) {
+            $reply = $this->handleTrackOrderPostback((string) $conversation->line_user_id, ['order_id' => $asked['order_id']], $conversation);
+        } elseif (in_array($answer, ['ยืนยันยกเลิก', 'ยืนยันยกเลิกออเดอร์', 'ยืนยัน', 'ใช่', 'ใช่ยกเลิก', 'ตกลง', 'ตกลงยกเลิก', 'โอเค', 'ok', 'yes', 'confirm'], true)) {
+            $fresh = now()->subMinutes(5)->lt($asked['asked_at'] ?? '2000-01-01');
+            $reply = $this->handleBuyerCancelOrderPostback(['order_id' => $asked['order_id'], 'confirm' => $fresh ? '1' : ''], $conversation);
+        } elseif (preg_match('/^(ยืนยัน|ยกเลิก|ใช่|ตกลง|โอเค|ไม่เอา|cancel)/u', $answer) && ! str_contains($answer, 'สั่ง')) {
+            // คล้ายคำตอบแต่ไม่ชัด → ถามซ้ำ ห้ามปล่อยผ่าน (เดิมบอทเงียบเรื่องยกเลิก แล้ว "ยืนยัน" คำถัดไปกลายเป็นซื้อของอีกอย่าง)
+            $reply = $this->handleBuyerCancelOrderPostback(['order_id' => $asked['order_id']], $conversation);
+        } else {
             return null;
         }
 
-        $fresh = now()->subMinutes(5)->lt($asked['asked_at'] ?? '2000-01-01');
+        return $this->withOpenReviewNote($conversation, $reply);
+    }
 
-        return $this->handleBuyerCancelOrderPostback(['order_id' => $asked['order_id'], 'confirm' => $fresh ? '1' : ''], $conversation);
+    /**
+     * ลืมคำถามยกเลิกออเดอร์ที่ถามไว้ — ลูกค้าตอบแล้ว หรือไปทำอย่างอื่นต่อ (กดปุ่ม/ส่งรูป/ส่งตำแหน่ง)
+     *
+     * "ยืนยัน" ต้องตอบสิ่งที่บอทถามล่าสุดเสมอ ไม่งั้นลูกค้ายืนยันสั่งของใหม่แต่ออเดอร์เก่าที่จ่ายแล้วถูกยกเลิก
+     */
+    protected function forgetCancelQuestion(FreshMarketConversation $conversation): void
+    {
+        if ($conversation->getFlowContext('cancel_order') !== []) {
+            $conversation->clearFlowContext('cancel_order');
+        }
+    }
+
+    /**
+     * ตอบเรื่องยกเลิกจบแล้วแต่ยังมีใบสรุปของอีกรายการรออยู่ → บอกไว้ เพราะ "ยืนยัน" คำถัดไปคือสั่งซื้อใบนั้น
+     */
+    protected function withOpenReviewNote(FreshMarketConversation $conversation, array $reply): array
+    {
+        $ctx = $conversation->getFlowContext('order');
+
+        if ($conversation->conversation_state === FreshMarketConversation::STATE_ORDER_REVIEW
+            && ! empty($ctx['review_token'])
+            && $conversation->getFlowContext('cancel_order') === []) {
+            $reply['text'] = ($reply['text'] ?? '')."\n\n🛒 ใบสรุป ".($ctx['listing_title'] ?? 'สินค้า')." ยังรออยู่ค่ะ\nพิมพ์ \"ยืนยัน\" เพื่อสั่งซื้อ หรือ \"ยกเลิก\" ถ้าไม่เอาแล้ว";
+        }
+
+        return $reply;
     }
 
     /**
@@ -2114,7 +2145,7 @@ class FreshMarketChannelManager
     protected function cancelByText(FreshMarketConversation $conversation, string $message): array
     {
         $state = $conversation->conversation_state;
-        $cancelWord = in_array(mb_strtolower(trim($message)), ['ยกเลิก', 'cancel'], true);
+        $cancelWord = in_array($this->plainAnswer($message), ['ยกเลิก', 'cancel'], true);
 
         // ใบสรุปถูกยืนยันไปแล้วจากอีกคำขอหนึ่ง (กดปุ่มพร้อมพิมพ์) → ห้ามตอบว่ายกเลิกแล้ว
         if ($state === FreshMarketConversation::STATE_ORDER_REVIEW && $this->claimReview($conversation) === null
@@ -2293,7 +2324,7 @@ class FreshMarketChannelManager
             $conversation->setFlowContext('cancel_order', ['order_id' => $order->id, 'asked_at' => now()->toIso8601String()]);
 
             return [
-                'text' => "❓ ยืนยันยกเลิกออเดอร์ #{$order->order_number} ไหมคะ?{$refundText}\n\nยกเลิกแล้วย้อนกลับไม่ได้นะคะ\nกดปุ่มด้านล่าง หรือพิมพ์ \"ยืนยันยกเลิก\"",
+                'text' => "❓ ยืนยันยกเลิกออเดอร์ #{$order->order_number} ไหมคะ?{$refundText}\n\nยกเลิกแล้วย้อนกลับไม่ได้นะคะ\nกดปุ่มด้านล่าง หรือพิมพ์ \"ยืนยันยกเลิก\" / \"ไม่ยกเลิก\"",
                 'quick_replies' => [
                     ['label' => '✅ ยืนยันยกเลิก', 'postback' => "action=buyer_cancel_order&order_id={$order->id}&confirm=1", 'display_text' => 'ยืนยันยกเลิก'],
                     ['label' => '↩️ ไม่ยกเลิก', 'postback' => "action=track_order&order_id={$order->id}", 'display_text' => 'ไม่ยกเลิก'],
@@ -3334,6 +3365,17 @@ class FreshMarketChannelManager
     }
 
     /**
+     * คำตอบสั้น ๆ ที่ตัดคำลงท้ายสุภาพออกแล้ว: "ยืนยันค่ะ" → "ยืนยัน", "ยกเลิกเลยครับ" → "ยกเลิก", "ใช่ๆ" → "ใช่"
+     */
+    protected function plainAnswer(string $message): string
+    {
+        $text = $this->normalizeCommandText($message);
+        $plain = preg_replace('/(?:\s*(?:ค่ะ|คะ่|คะ|ค่า|ครับผม|ครับ|คร้าบ|คับ|ฮะ|จ้ะ|จ๊ะ|จ้า|นะ|น้า|เลย|ๆ))+$/u', '', $text);
+
+        return is_string($plain) && trim($plain) !== '' ? trim($plain) : $text;
+    }
+
+    /**
      * จัดการคำสั่งพิเศษ
      */
     protected function handleCommand(string $command, string $lineUserId, FreshMarketConversation $conversation, array $extra): array
@@ -3452,9 +3494,7 @@ class FreshMarketChannelManager
      */
     protected function isCancel(string $message): bool
     {
-        $msg = mb_strtolower(trim($message));
-
-        return in_array($msg, ['ยกเลิก', 'cancel', 'เริ่มใหม่', 'reset', 'หยุด']);
+        return in_array($this->plainAnswer($message), ['ยกเลิก', 'cancel', 'เริ่มใหม่', 'reset', 'หยุด'], true);
     }
 
     /**
