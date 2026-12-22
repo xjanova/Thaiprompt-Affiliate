@@ -2,7 +2,7 @@
  | สาขาแบรนด์ดังใกล้คุณ (taladsod.brands.show) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\BrandShopController@show
  | ตัวแปร: $brands (ShopBrand[]), $brand (ShopBrand), $provinces (จังหวัด => จำนวนสาขา)
- | ⚠️ แสดงตำแหน่งเท่านั้น: ห้ามใส่โลโก้/รูปของแบรนด์ และต้องคงเครดิต OpenStreetMap + ข้อความไม่ใช่พันธมิตร
+ | ⚠️ แสดงตำแหน่งเท่านั้น: ห้ามใส่โลโก้/รูปจริงของแบรนด์ (ใช้ x-brand-mark ที่วาดเอง) และต้องคงเครดิต OpenStreetMap + ข้อความไม่ใช่พันธมิตร
  --}}
 @extends('layouts.frontend-v4')
 
@@ -32,7 +32,7 @@
             <nav class="ts-row" aria-label="เลือกแบรนด์">
                 @foreach($brands as $b)
                     <a href="{{ route('taladsod.brands.show', $b->slug) }}" class="sf-chip {{ $b->is($brand) ? 'is-on' : '' }}" @if($b->is($brand)) aria-current="page" @endif>
-                        <i class="fas {{ $b->icon }}" aria-hidden="true"></i> {{ $b->name }}
+                        <x-brand-mark :slug="$b->slug" :icon="$b->icon" :height="20" />@if($b->slug !== 'kfc') {{ $b->name }}@endif
                     </a>
                 @endforeach
             </nav>
@@ -65,7 +65,7 @@
                         <b aria-live="polite" x-text="branches.length ? ('พบ ' + branches.length + ' สาขา') : 'ไม่พบสาขาในบริเวณนี้'"></b>
                         <template x-for="b in branches" :key="b.id">
                             <div class="ts-shop">
-                                <span class="ts-avatar" aria-hidden="true"><i class="fas {{ $brand->icon }}"></i></span>
+                                <span class="ts-avatar" aria-hidden="true"><x-brand-mark :slug="$brand->slug" :icon="$brand->icon" :height="18" /></span>
                                 <div class="ts-stack" style="flex:1; gap:6px;">
                                     <b x-text="b.name"></b>
                                     <span class="ts-muted ts-small" x-text="b.area"></span>
