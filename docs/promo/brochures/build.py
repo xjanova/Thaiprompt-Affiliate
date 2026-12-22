@@ -45,25 +45,27 @@ CSS = f"""
 @font-face{{font-family:A;font-weight:700;src:url({FONT}/Anuphan_700Bold.ttf)}}
 *{{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 :root{{--n:#0c1a33;--n2:#16294d;--g:#cfa349;--g2:#e9c873;--iv:#fdf9ee;--ink:#1b2438;--mut:#5a6377;--line:#e6dabf}}
-body{{text-wrap:pretty;font:400 11.2pt/1.42 A;color:var(--ink)}}
+body{{text-wrap:pretty;font:400 9.7pt/1.4 A;color:var(--ink)}}
 .pg{{position:relative;overflow:hidden;break-after:page;background:var(--iv)}}.pg:last-child{{break-after:auto}}
 .p{{position:absolute;overflow:hidden}}.in{{position:absolute;display:flex;flex-direction:column;justify-content:space-between}}
 .navy{{background:var(--n);color:#fff}}.iv{{background:var(--iv)}}.soft{{background:#f7efdc}}
-h1{{font:700 26pt/1.2 A}}h2{{font:700 20pt/1.25 A;color:var(--n)}}.navy h2{{color:var(--g2)}}h3{{font:700 13pt/1.35 A;color:var(--n)}}.navy h3{{color:var(--g2)}}
-.m{{color:var(--mut);font-size:9.7pt}}.navy .m{{color:#c4cde0}}
+h1{{font:700 26pt/1.2 A}}h2{{font:700 18pt/1.22 A;color:var(--n)}}.navy h2{{color:var(--g2)}}h3{{font:700 11.4pt/1.35 A;color:var(--n)}}.navy h3{{color:var(--g2)}}
+.m{{color:var(--mut);font-size:8.5pt;line-height:1.36}}.navy .m{{color:#c4cde0}}
 .rule{{width:16mm;height:1.1mm;background:var(--ac);border-radius:1mm;margin-top:2mm}}
-.card{{background:#fff;border:.3mm solid var(--line);border-radius:3mm;padding:3.4mm 4mm}}.navy .card{{background:var(--n2);border-color:#30477a}}
+.card{{background:#fff;border:.3mm solid var(--line);border-radius:3mm;padding:2.5mm 3.6mm}}.navy .card{{background:var(--n2);border-color:#30477a}}
 .soon{{border:.5mm dashed var(--g);background:#fffaf0}}
 .tag{{display:inline-block;background:var(--g);color:var(--n);font:700 8.4pt/1.3 A;border-radius:5mm;padding:.5mm 3mm;white-space:nowrap}}
 .chip{{display:inline-block;border:.35mm solid var(--g2);color:#fff;font-weight:600;font-size:9.4pt;border-radius:6mm;padding:1mm 3.4mm;margin:0 1.2mm 1.8mm 0;white-space:nowrap}}
-.nums{{display:flex;gap:2.4mm}}.nums>div{{flex:1;background:var(--n);color:#fff;border-radius:3mm;text-align:center;padding:2.8mm 1mm 2.4mm;font-size:9.8pt;line-height:1.3}}.nums b{{display:block;font:700 21pt/1.15 A;color:var(--g2)}}
+.nums{{display:flex;gap:2.4mm}}.nums>div{{flex:1;background:var(--n);color:#fff;border-radius:3mm;text-align:center;padding:2.2mm 1mm 1.9mm;font-size:9pt;line-height:1.3}}.nums b{{display:block;font:700 21pt/1.15 A;color:var(--g2)}}
 .pt{{display:flex;gap:3mm;align-items:flex-start}}.pt i{{flex:none;width:6mm;height:6mm;border-radius:50%;background:var(--ac);color:#fff;font:700 9pt/6mm A;text-align:center;margin-top:.4mm}}
-.pt b{{font-weight:700;color:var(--n);display:block;line-height:1.3}}.navy .pt b{{color:#fff}}.pt span{{font-size:10.5pt;color:var(--mut);line-height:1.36;display:block}}.navy .pt span{{color:#c4cde0}}
-ul{{list-style:none}}li{{position:relative;padding:.55mm 0 .55mm 4.4mm;font-size:10.7pt}}li:before{{content:"";position:absolute;left:.4mm;top:2.8mm;width:1.8mm;height:1.8mm;border-radius:50%;background:var(--ac)}}
-table{{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}}th{{font-weight:600;font-size:9.8pt;color:var(--mut);text-align:right;padding:.8mm 1mm;border-bottom:.4mm solid var(--line)}}
-td{{text-align:right;padding:.95mm 1mm;border-bottom:.2mm solid #efe5cd}}tr:last-child td{{border:0}}th:first-child,td:first-child{{text-align:left}}td b{{color:var(--ac);font-size:12.6pt}}.sum td{{font-weight:700;color:var(--n);border-top:.4mm solid var(--n)}}
+.pt b{{font-weight:700;color:var(--n);display:block;line-height:1.3}}.navy .pt b{{color:#fff}}.pt span{{font-size:9.3pt;color:var(--mut);line-height:1.36;display:block}}.navy .pt span{{color:#c4cde0}}
+ul{{list-style:none}}li{{position:relative;padding:.35mm 0 .35mm 4.4mm;font-size:9.4pt;line-height:1.36}}li:before{{content:"";position:absolute;left:.4mm;top:2.1mm;width:1.8mm;height:1.8mm;border-radius:50%;background:var(--ac)}}
+table{{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}}th{{font-weight:600;font-size:8.8pt;color:var(--mut);text-align:right;padding:.8mm 1mm;border-bottom:.4mm solid var(--line)}}
+td{{text-align:right;padding:.7mm 1mm;border-bottom:.2mm solid #efe5cd}}tr:last-child td{{border:0}}th:first-child,td:first-child{{text-align:left}}td b{{color:var(--ac);font-size:11.4pt}}.sum td{{font-weight:700;color:var(--n);border-top:.4mm solid var(--n)}}
+.pn b{{display:block;font:700 12.2pt/1.3 A;color:#a8321f}}.pn span{{display:block;color:var(--mut);font-size:9.9pt}}.pn em{{font-size:10.4pt;display:block;font-style:normal;font-weight:600;color:var(--n);border-left:1mm solid var(--ac);padding-left:2.4mm;margin-top:.8mm}}.navy .pn b{{color:#ffb59d}}.navy .pn span{{color:#c4cde0}}.navy .pn em{{color:#fff;border-color:var(--g2)}}
+.fq{{margin-top:.9mm}}.fq b{{display:block;color:var(--n);font-size:9.4pt;line-height:1.35}}.fq span{{display:block;color:var(--mut);font-size:8.9pt;line-height:1.36}}.ok{{background:#157a52;color:#fff}}
 .photo{{position:absolute;object-fit:cover}}
-.w{{display:flex;align-items:flex-end;gap:2mm;height:9.6mm;font-weight:600;font-size:9.4pt;color:var(--n)}}.w u{{flex:1;border-bottom:.35mm solid #8b94a8;text-decoration:none;height:100%}}
+.w{{display:flex;align-items:flex-end;gap:2mm;height:8.6mm;font-weight:600;font-size:9.4pt;color:var(--n)}}.w u{{flex:1;border-bottom:.35mm solid #8b94a8;text-decoration:none;height:100%}}
 """
 
 AC = {"rider": "#d95f0a", "shop": "#157a52", "buyer": "#b8442f", "business": "#9a7426"}
@@ -101,27 +103,50 @@ def cover(photo, pos, who, title, sub, chips):
 
 
 def back(say, sub):
-    return (f'<div style="text-align:center"><img src="{BRAND}/thaiprompt-logo-dark.png" style="width:44mm"><h2 style="margin-top:4mm">คุยกับทีมงานได้เลย</h2><div style="color:#dfe5f1">{sub}</div></div>'
-            f'<div style="background:#fff;border-radius:4mm;padding:4.6mm;display:flex;gap:4.4mm;align-items:center;color:var(--ink)"><img src="{qr(LINE_URL)}" class="qr" style="width:33mm;height:33mm;flex:none">'
-            f'<div><div style="background:#06c755;color:#fff;font:700 9.6pt/1.3 A;border-radius:5mm;padding:.9mm 0;text-align:center;width:32mm">เพิ่มเพื่อน LINE</div><div style="font:700 15pt/1.3 A;color:var(--n);margin-top:1.6mm">{LINE_ID}</div><div style="font-size:9pt;color:var(--mut);line-height:1.38;margin-top:1mm">สแกนแล้วทักว่า<br><b style="color:var(--n)">“{say}”</b></div></div></div>'
-            '<div style="background:#fffdf7;border:.6mm solid var(--g);border-radius:4mm;padding:3.4mm 5mm 5mm"><div style="font:700 11.6pt/1.3 A;color:var(--n)">ทีมงานผู้ดูแลคุณ</div>'
+    return (f'<div style="text-align:center"><img src="{BRAND}/thaiprompt-logo-dark.png" style="width:42mm"><h2 style="margin-top:2.6mm">คุยกับทีมงานได้เลย</h2><div style="color:#dfe5f1">{sub}</div></div>'
+            f'<div style="background:#fff;border-radius:4mm;padding:4mm;display:flex;gap:4.4mm;align-items:center;color:var(--ink)"><img src="{qr(LINE_URL)}" class="qr" style="width:30mm;height:30mm;flex:none">'
+            f'<div><div style="background:#06c755;color:#fff;font:700 9.6pt/1.3 A;border-radius:5mm;padding:.9mm 0;text-align:center;width:32mm">เพิ่มเพื่อน LINE</div><div style="font:700 15pt/1.3 A;color:var(--n);margin-top:1.4mm">{LINE_ID}</div><div style="font-size:9pt;color:var(--mut);line-height:1.38;margin-top:.8mm">สแกนแล้วทักว่า<br><b style="color:var(--n)">“{say}”</b></div></div></div>'
+            '<div style="background:#fffdf7;border:.6mm solid var(--g);border-radius:4mm;padding:3mm 5mm 4.4mm"><div style="font:700 11.6pt/1.3 A;color:var(--n)">ทีมงานผู้ดูแลคุณ</div>'
             + "".join(f'<div class="w">{t}<u></u></div>' for t in ("ชื่อ", "เบอร์โทร", "LINE", "รหัสแนะนำ", "พื้นที่ดูแล")) + '</div>'
-            '<div style="text-align:center;font-size:9pt;color:#c4cde0;line-height:1.45"><b style="color:var(--g2);font-size:10.6pt">main.thaiprompt.online</b><br>YouTube @thaiprompt<br>ข้อมูล ณ 22 ธ.ค. 2569 อัตราอาจเปลี่ยนตามประกาศ<br>เปิดบริการทีละพื้นที่ สอบถามพื้นที่ของคุณได้ทาง LINE</div>')
+            '<div class="card"><h3>ตรวจสอบเราได้</h3><div style="font-size:9pt;line-height:1.5"><b>บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด</b><br>เลขทะเบียนนิติบุคคล 0675563000120<br>ค้นชื่อบริษัทได้ที่เว็บกรมพัฒนาธุรกิจการค้า<br>โทร 088-5782958 · support@thaiprompt.online</div></div>'
+            '<div style="text-align:center;font-size:8.6pt;color:#c4cde0;line-height:1.45"><b style="color:var(--g2);font-size:10.4pt">main.thaiprompt.online</b><br>ข้อมูล ณ 22 ธ.ค. 2569 อัตราอาจเปลี่ยนตามประกาศ<br>เปิดบริการทีละพื้นที่ สอบถามพื้นที่ของคุณได้ทาง LINE</div>')
 
 
 def strip(img, pos="50% 50%", ht=39):
     return f'<img src="{IMG}/{img}" style="width:100%;height:{ht}mm;object-fit:cover;object-position:{pos};border-radius:3mm;display:block">'
 
 
-def join(steps, title, rules_t, rules, qr_t="สแกนเพื่อสมัครฟรี"):
+def pain(items):
+    """เปิดแผล: ปัญหาที่เจอจริง → ไทยพร้อมแก้อย่างไร"""
+    return "".join(f'<div class="pn"><b>{q}</b><span>{d}</span><em>{a}</em></div>' for q, d, a in items)
+
+
+def faq(items, t="คำถามที่พบบ่อย"):
+    return f'<div class="card"><h3>{t}</h3>' + "".join(f'<div class="fq"><b>{q}</b><span>{a}</span></div>' for q, a in items) + '</div>'
+
+
+def ul(t, items, cls=""):
+    return f'<div class="card {cls}"><h3>{t}</h3><ul>{"".join(f"<li>{i}</li>" for i in items)}</ul></div>'
+
+
+def join(title, steps, *rest, qr_t="สแกนเพื่อสมัครฟรี"):
     return (h(title) + pts(steps)
-            + f'<div class="card" style="display:flex;gap:4mm;align-items:center"><img src="{qr(REG_URL)}" class="qr" style="width:21mm;height:21mm;flex:none"><div><h3>{qr_t}</h3><div class="m">หรือเข้า main.thaiprompt.online/register แล้วใส่รหัสแนะนำหลังแผ่นพับ</div></div></div>'
-            + f'<div class="card"><h3>{rules_t}</h3><ul>{"".join(f"<li>{r}</li>" for r in rules)}</ul></div>')
+            + f'<div class="card" style="display:flex;gap:4mm;align-items:center"><img src="{qr(REG_URL)}" class="qr" style="width:20mm;height:20mm;flex:none"><div><h3>{qr_t}</h3><div class="m">หรือพิมพ์ที่อยู่นี้<br>main.thaiprompt.online/register<br>แล้วใส่รหัสแนะนำหลังแผ่นพับ</div></div></div>'
+            + "".join(rest))
 
 
 SOON = '<span class="tag">เร็ว ๆ นี้</span>'
+NW = lambda s: f'<span style="white-space:nowrap">{s}</span>'
+STORES = f'{NW("7-Eleven")} {NW("ไทยฟู้ดส์")} แม็คโคร KFC'
 BRANDS = "ชื่อร้านเป็นตัวอย่างสถานที่ซื้อ ไม่ใช่พันธมิตรหรือผู้สนับสนุนของไทยพร้อม"
 kms = [1, 2, 4, 6, 10, 15]
+
+
+def withdraw(x):                                       # wallet_settings: 2.5% ต่ำสุด 10 สูงสุด 500 · ภาษี 3% ตั้งแต่ 1,000
+    f, t = max(10, min(500, x * .025)), x * .03 if x >= 1000 else 0
+    return [f"{v:,.2f}".replace(".00", "") for v in (x, f, t, x - f - t)]
+
+
 B = {}
 
 # ---------- ไรเดอร์ ----------
@@ -129,71 +154,101 @@ BUY, SELL = 150, 170
 B["rider"] = dict(
     cover=cover("rider.jpg", "57% 50%", "สำหรับไรเดอร์", "วิ่งใกล้บ้าน<br>ได้ 80% ทุกงาน", "รับงานเมื่อว่าง เลือกงานเองได้", ["สมัครฟรี", "ไม่มีกะบังคับ", "โบนัสและทิปได้เต็ม"]),
     back=back("สมัครไรเดอร์ + อำเภอ", "สมัคร สอบถาม หรือให้ทีมงานช่วยลงทะเบียน"),
-    flap=(f'<div>{SOON}<h2 style="margin-top:2mm">เปิดร้านของตัวเอง<br>ซื้อเอง ส่งเอง กำไรเอง</h2><div class="rule"></div></div>'
-          '<div>ร้านที่ยังไม่อยู่ในระบบ คุณก็ไปซื้อมาส่งได้ เช่น <span style="white-space:nowrap">7-Eleven</span> <span style="white-space:nowrap">ไทยฟู้ดส์</span> แม็คโคร KFC หรือร้านดังแถวบ้าน</div>'
-          + pts([("ลูกค้าจ่ายครบก่อน", "ทุกออเดอร์จ่ายก่อน ไม่มีเก็บเงินปลายทาง"), ("ตั้งราคาขายเอง", "ส่วนต่างจากราคาซื้อคือกำไรของคุณ"), ("เลือกรับงานเอง", "งานมูลค่าสูง รับหรือไม่รับ คุณตัดสินใจ")])
-          + f'<div class="card soon"><h3>ตัวอย่าง 1 เที่ยว 4 กม.</h3>{tb([("ออกเงินซื้อของ", f"−{BUY}"), ("ราคาที่คุณตั้งขาย", f"+{SELL}"), ("ค่าส่งส่วนของคุณ", f"+{ride(4)}"), ("เหลือก่อนหักค่าน้ำมัน", f"<b>{SELL - BUY + ride(4)} บาท</b>")], last=True)}</div>'
-          f'<div class="m">คุณออกเงินซื้อของไปก่อน ระยะทางคิดจากคุณถึงลูกค้า ไม่รวมทางไปร้าน จึงควรกะค่าน้ำมันเอง · {BRANDS}</div>'),
+    flap=(h("วิ่งทั้งวัน<br>ทำไมเงินเหลือน้อย")
+          + pain([("รับงานแล้วเพิ่งรู้ว่าไม่คุ้ม", "ทางไกล ค่าวิ่งน้อย น้ำมันจ่ายเอง", "เห็นระยะทางและเงินที่จะได้ ก่อนกดรับ"),
+                  ("ไปถึงแล้วลูกค้าไม่รับของ", "เสียทั้งเวลาและค่าน้ำมัน", "รับของแล้วส่งไม่สำเร็จ ได้ค่าวิ่งครึ่งหนึ่ง"),
+                  ("ต้องสำรองเงินและเก็บเงินสด", "เสี่ยงเงินขาด เสี่ยงลูกค้าไม่จ่าย", "ร้านในระบบ ลูกค้าจ่ายครบแล้วทุกงาน"),
+                  ("ส่งเสร็จแล้ว เงินยังค้าง", "ลูกค้าไม่กดรับ ไม่รู้จะได้เงินเมื่อไร", "สแกน QR ของลูกค้า งานปิด เงินเข้าทันที")])
+          + f'<div class="card soon">{SOON}<h3 style="margin-top:1mm">เปิดร้านเอง ซื้อเอง ส่งเอง</h3><div>ไปซื้อของจากร้านนอกระบบมาส่งได้ เช่น {STORES} คุณตั้งราคาขายเอง ส่วนต่างคือกำไร งานมูลค่าสูงเลือกรับเอง</div>'
+          + tb([("ออกเงินซื้อของ", f"−{BUY}"), ("ราคาที่คุณตั้งขาย", f"+{SELL}"), ("ค่าส่ง 4 กม. ส่วนของคุณ", f"+{ride(4)}"), ("เหลือก่อนหักค่าน้ำมัน", f"<b>{SELL - BUY + ride(4)} บาท</b>")], last=True)
+          + f'<div class="m">ลูกค้าจ่ายครบก่อน แต่คุณออกเงินซื้อของเอง ระยะทางคิดจากคุณถึงลูกค้า ไม่รวมทางไปร้าน · {BRANDS}</div></div>'),
     in1=(h("ไรเดอร์ไทยพร้อม ได้อะไร") + '<div class="nums"><div><b>80%</b>ของค่าส่ง</div><div><b>100%</b>โบนัสและทิป</div><div><b>0 ฿</b>ค่าสมัคร</div></div>'
-         + pts([("เห็นรายได้ก่อนรับงาน", "รู้ระยะทางและเงินที่จะได้ ก่อนกดรับ"), ("งานใกล้บ้าน", "ระบบหาไรเดอร์ใกล้ร้านก่อน ส่งไกลสุด 15 กม."), ("ไม่ต้องเก็บเงินลูกค้า", "ลูกค้าจ่ายผ่านระบบแล้ว ส่งของและสแกน QR จบงาน"), ("วิ่งแอปอื่นด้วยได้", "ไม่มีกะบังคับ เปิดรับงานเฉพาะตอนว่าง"), ("ส่งไม่สำเร็จก็ไม่เสียเปล่า", "รับของแล้วส่งไม่สำเร็จ ได้ค่าวิ่งครึ่งหนึ่ง")]) + strip("aud-r2.webp", "50% 40%", 42)),
+         + pts([("งานใกล้บ้าน", "ระบบหาไรเดอร์ใกล้ร้านก่อน ส่งไกลสุด 15 กม."), ("เลือกเวลาเอง", "ไม่มีกะบังคับ วิ่งแอปอื่นด้วยได้"), ("ลูกค้าประจำเรียกคุณได้", "ลูกค้ากดหัวใจให้ไรเดอร์ที่ชอบ และเรียกคนเดิมได้"), ("ของหนัก ร้านเพิ่มโบนัสได้", "โบนัสเป็นของไรเดอร์เต็มจำนวน")])
+         + ul("จบงานแล้ว เงินไม่ค้าง", ["สแกน QR ของลูกค้า งานปิดและเงินเข้ากระเป๋า", "ลูกค้าไม่ออกมารับ: ถ่ายรูป 2 รอบ ห่างกัน 3 นาที ถ้าไม่มีร้องเรียน เงินเข้าใน 24 ชั่วโมง", "มีปัญหา ทีมงานดูหลักฐานและตัดสินให้"])
+         + ul("ดูแลข้อมูลของคุณ", ["เก็บตำแหน่งเฉพาะตอนมีงาน ลบเมื่อครบ 30 วัน", "แผนที่สาธารณะแสดงตำแหน่งแบบคลาดเคลื่อน"]) + strip("aud-r2.webp", "50% 40%", 31)),
     in2=(h("ได้เท่าไรต่องาน", "ค่าส่ง 10 บาทใน กม.แรก และ 10 บาทต่อ กม.ถัดไป") + f'<div class="card">{tb([(f"{k} กม.", f"{fee(k)} บาท", f"<b>{ride(k)} บาท</b>") for k in kms], ["ระยะส่ง", "ค่าส่ง", "คุณได้"])}</div>'
-         f'<div class="card"><h3>ตัวอย่างงาน 4 กม. ที่มีโบนัสและทิป</h3>{tb([("80% ของค่าส่ง", ride(4)), ("โบนัสจากร้าน", 20), ("ทิปจากลูกค้า", 10), ("รวมที่ได้", f"<b>{ride(4) + 30} บาท</b>")], last=True)}<div class="m">โบนัสและทิปไม่ได้มีทุกงาน ยังไม่หักค่าน้ำมัน</div></div>'
-         '<div class="card"><h3>เงินประกัน 500 บาท ผ่อนได้</h3><ul><li>ไม่ต้องจ่ายก้อนก่อนเริ่มวิ่ง</li><li>หักจากค่าวิ่ง เลือกยอดต่อบิลเองได้</li><li>สะสมครบแล้ว ขอคืนได้เมื่อเลิกเป็นไรเดอร์</li></ul></div>'),
-    in3=join([("สมัครสมาชิกฟรี", "เลือกบทบาทไรเดอร์"), ("ยืนยันตัวตน", "ใช้บัตรประชาชนและถ่ายใบหน้า"), ("ส่งข้อมูลรถ", "ทะเบียนรถและใบขับขี่ แล้วรอทีมงานอนุมัติ"), ("เปิดรับงานในแอป", "รับงาน ส่งของ เงินเข้ากระเป๋า")], "เริ่มวิ่งใน 4 ขั้น", "กติกาง่าย ๆ",
-             ["ยืนยันตัวตนก่อนรับงานทุกคน", "ห้ามใช้บัญชีแทนกัน", "ส่งจริง สแกนจริง สุภาพกับทุกคน"]))
+         f'<div class="card"><h3>งาน 4 กม. ที่มีโบนัสและทิป</h3>{tb([("80% ของค่าส่ง", ride(4)), ("โบนัสจากร้าน", 20), ("ทิปจากลูกค้า", 10), ("รวมที่ได้", f"<b>{ride(4) + 30} บาท</b>")], last=True)}<div class="m">โบนัสและทิปไม่ได้มีทุกงาน</div></div>'
+         f'<div class="card"><h3>ลองคิดเป็นวัน (งานละ 4 กม.)</h3>{tb([(f"{n} งาน", f"{n} × {ride(4)}", f"<b>{n * ride(4)} บาท</b>") for n in (5, 10, 15)])}<div class="m">ตัวอย่างวิธีคิด ไม่ใช่การรับประกันจำนวนงาน ยังไม่หักค่าน้ำมันและค่าดูแลรถ</div></div>'
+         + ul("เงินประกัน 500 บาท ผ่อนได้", ["ไม่ต้องจ่ายก้อนก่อนเริ่มวิ่ง", "หักจากค่าวิ่ง เลือกยอดต่อบิลเองได้", "ขอคืนได้เมื่อเลิกเป็นไรเดอร์"])),
+    in3=join("เริ่มวิ่งใน 4 ขั้น", [("สมัครสมาชิกฟรี", "เลือกบทบาทไรเดอร์"), ("ยืนยันตัวตน", "บัตรประชาชนและถ่ายใบหน้าในแอป"), ("ส่งเอกสาร", "แล้วรอทีมงานตรวจและอนุมัติ"), ("เปิดรับงานในแอป", "รับงาน ส่งของ เงินเข้ากระเป๋า")],
+             ul("เอกสารที่ใช้", ["บัตรประชาชน และรูปหน้าตรง", "ใบขับขี่ และสำเนาทะเบียนรถ", "จักรยาน ไม่ต้องใช้ใบขับขี่และทะเบียนรถ"]),
+             faq([("ค่าส่งอีก 20% ไปไหน", "ดูแลระบบ ทุนประกันภัย และค่าวิ่งครึ่งหนึ่งของงานที่ส่งไม่สำเร็จ"), ("ถอนเงินเสียเท่าไร", "ค่าธรรมเนียม 2.5% ต่ำสุด 10 บาท ถอนครั้งละ 1,000 บาทขึ้นไป หักภาษี 3%"), ("ให้คนอื่นวิ่งแทนได้ไหม", "ไม่ได้ เพื่อความปลอดภัยของทุกคน")])))
 
 # ---------- ร้านค้า ----------
 B["shop"] = dict(
     cover=cover("shop.jpg", "28% 50%", "สำหรับร้านค้า", "ตั้งราคาเท่าไร<br>ได้เต็มเท่านั้น", "เปิดร้านฟรี ให้คนในพื้นที่สั่งถึงบ้าน", ["GP 0% ช่วงเปิดตัว", "ไม่มีค่าแรกเข้า", "ทีมงานช่วยลงร้าน"]),
     back=back("เปิดร้าน + ชื่อร้าน + ตำบล", "ให้ทีมงานช่วยถ่ายรูป ลงเมนู และเปิดร้าน"),
-    flap=(h("ขายได้ แต่เงินหายไปไหน") + pts([("ค่า GP กินกำไร", "ถ้าแอปหัก GP 30% ข้าว 120 บาท เหลือเข้าร้าน 84 บาท"), ("ต้องขึ้นราคาในแอป", "ลูกค้าบ่นแพงกว่าหน้าร้าน ไม่ขึ้นก็กำไรหาย"), ("ลงร้านเองไม่เป็น", "ถ่ายรูป ลงเมนู ตั้งค่า ไม่มีเวลาทำ"), ("หาไรเดอร์ยาก", "นอกเมืองไม่มีคนรับ ออเดอร์หลุด")])
-          + strip("aud-m6.webp", "50% 30%", 46) + '<div class="card" style="text-align:center"><h3>ไทยพร้อมให้ร้านได้ราคาเต็ม</h3>เปิดด้านใน ดูตัวเลขเทียบกัน</div>'),
+    flap=(h("ขายดี<br>แต่เงินหายไปไหน")
+          + pain([("ค่า GP กินกำไร", "ถ้าแอปหัก 30% ข้าว 120 บาท เหลือเข้าร้าน 84 บาท", "ช่วงเปิดตัว GP 0% ร้านได้ 120 บาทเต็ม"),
+                  ("ขึ้นราคาก็โดนบ่น ไม่ขึ้นก็ขาดทุน", "ลูกค้าเห็นราคาในแอปแพงกว่าหน้าร้าน", "ตั้งราคาเท่าหน้าร้านได้ ไม่ต้องบวกเผื่อ"),
+                  ("ทำของเสร็จ แต่ลูกค้าหาย", "ของเหลือ ทุนจม ไม่มีคนรับผิดชอบ", "ลูกค้าจ่ายครบก่อน ร้านจึงเริ่มทำของ"),
+                  ("ลงร้านเองไม่เป็น ไม่มีเวลา", "ถ่ายรูป พิมพ์เมนู ตั้งค่า ยุ่งยาก", "ทีมงานในพื้นที่ช่วยทำให้ถึงร้าน")])
+          + strip("aud-m6.webp", "50% 30%", 42) + '<div class="card" style="text-align:center"><h3>ไทยพร้อมให้ร้านได้ราคาเต็ม</h3>เปิดด้านใน ดูตัวเลขเทียบกัน</div>'),
     in1=(h("ร้านของคุณ ได้อะไร") + '<div class="nums"><div><b>0%</b>GP ช่วงเปิดตัว</div><div><b>0 ฿</b>ค่าแรกเข้า</div><div><b>100%</b>ราคาที่ร้านตั้ง</div></div>'
-         + pts([("ไรเดอร์คนในพื้นที่", "มารับถึงหน้าร้าน ส่งไกลสุด 15 กม."), ("ลูกค้าจ่ายก่อนทุกออเดอร์", "ไม่มีเก็บเงินปลายทาง ไม่ต้องลุ้นว่าจะได้เงิน"), ("ขายได้หลายทาง", "ตลาดสด ร้านออนไลน์ และไลฟ์ขายของ"), ("แชตกับลูกค้าในออเดอร์", "ถามรายละเอียดได้ก่อนทำของ"), ("ให้สมาชิกช่วยแนะนำ", "ตั้งค่าแนะนำเองได้ จ่ายเมื่อขายได้จริง")])
-         + '<div class="card"><h3>เงินเข้ากระเป๋าเมื่อไร</h3><ul><li>ส่งด้วยไรเดอร์: เมื่อส่งมอบสำเร็จ</li><li>ส่งพัสดุ: หลังของถึง 7 วัน</li></ul></div>'),
+         + pts([("ไรเดอร์คนในพื้นที่", "มารับถึงหน้าร้าน ส่งไกลสุด 15 กม."), ("ขายได้หลายทาง", "ตลาดสด ร้านออนไลน์ และไลฟ์ขายของ"), ("คุยกับลูกค้าในออเดอร์", "แชตถามรายละเอียดได้ก่อนทำของ"), ("ให้สมาชิกช่วยแนะนำ", "ตั้งค่าแนะนำเองได้ จ่ายเมื่อขายได้จริง"), ("เรียกไรเดอร์ให้เร็วขึ้น", "เพิ่มโบนัสต่อออเดอร์ได้ ไรเดอร์ได้เต็มจำนวน")])
+         + ul("เงินเข้ากระเป๋าเมื่อไร", ["ส่งด้วยไรเดอร์: เมื่อส่งมอบสำเร็จ", "ลูกค้ารับแล้วไม่กดยืนยัน: ระบบปิดงานให้เองใน 24 ชั่วโมง ถ้าไม่มีข้อร้องเรียน", "ส่งพัสดุ: หลังของถึง 7 วัน"])
+         + ul("เวลาที่ร้านต้องรักษา", ["กดรับออเดอร์ภายใน 30 นาที", "เตรียมของเกิน 45 นาที ลูกค้ายกเลิกได้", "เกิน 90 นาที ระบบยกเลิกและคืนเงินลูกค้า"])),
     in2=(h("ข้าวจานละ 120 บาท", "เทียบเงินที่เข้าร้านจากราคาเดียวกัน") + '<div class="nums"><div><b>120 ฿</b>ไทยพร้อม<br>ร้านได้เต็ม</div><div style="background:#e9e2d2;color:var(--ink)"><b style="color:var(--mut)">84 ฿</b>ระบบที่หัก<br>GP 30%</div></div>'
-         f'<div class="card"><h3>ถ้าขายวันละ 15 จาน 26 วัน</h3>{tb([("ไทยพร้อม", f"<b>{15 * 26 * 120:,} บาท</b>"), ("ระบบที่หัก GP 30%", f"{15 * 26 * 84:,} บาท"), ("ต่างกัน", f"{15 * 26 * 36:,} บาท")], last=True)}<div class="m">ตัวอย่างการคำนวณจากยอดขายสินค้า ก่อนหักต้นทุนและค่าถอนเงิน</div></div>'
+         f'<div class="card"><h3>ถ้าขายวันละ 15 จาน 26 วัน</h3>{tb([("ไทยพร้อม", f"<b>{15 * 26 * 120:,} บาท</b>"), ("ระบบที่หัก GP 30%", f"{15 * 26 * 84:,} บาท"), ("ต่างกัน", f"{15 * 26 * 36:,} บาท")], last=True)}<div class="m">ตัวอย่างการคำนวณจากยอดขาย ก่อนหักต้นทุนและค่าถอนเงิน ไม่ใช่การรับประกันยอดขาย</div></div>'
+         f'<div class="card"><h3>ตัวอย่างบิล ส่ง 3 กม.</h3>{tb([("ข้าว 1 จาน (เข้าร้านเต็ม)", "120.00"), ("ค่าส่ง", f"{fee(3)}.00"), ("VAT 7%", f"{(120 + fee(3)) * .07:.2f}"), ("ลูกค้าจ่าย", f"{(120 + fee(3)) * 1.07:.2f} บาท")], last=True)}</div>'
          '<div class="card"><h3>เมื่อเริ่มเก็บ GP แล้วเป็นอย่างไร</h3>GP จะบวกบนราคาร้าน ร้านยังได้ราคาที่ตั้งไว้เต็ม และทีมงานจะประกาศอัตราให้ทราบก่อน</div>'
-         '<div class="card"><h3>รู้ก่อนถอนเงิน</h3><ul><li>ค่าธรรมเนียม 2.5% ต่ำสุด 10 สูงสุด 500 บาท</li><li>ถอนครั้งละ 1,000 บาทขึ้นไป หักภาษี 3%</li></ul></div>'),
-    in3=join([("ทักไลน์หรือโทรหาทีมงาน", "บอกชื่อร้าน ตำบล และเบอร์ติดต่อ"), ("สมัครและยืนยันตัวตน", "เจ้าของร้านทำครั้งเดียว"), ("ลงสินค้าและปักหมุด", "ทีมงานช่วยถ่ายรูปและตั้งเวลาเปิดปิด"), ("เริ่มรับออเดอร์", "แจ้งเตือนในแอป ไรเดอร์มารับหน้าร้าน")], "เปิดร้านใน 4 ขั้น", "กติการ้านค้า",
-             ["รูป ราคา และสินค้าต้องตรงกับของจริง", "เตรียมของให้ทันเวลาที่แจ้ง", "เพิ่มโบนัสเรียกไรเดอร์ได้ ไรเดอร์ได้เต็ม"]))
+         f'<div class="card"><h3>ถอนเงินเข้าธนาคาร</h3>{tb([withdraw(x) for x in (500, 1000, 5000)], ["ถอน", "ค่าธรรมเนียม", "ภาษี 3%", "เข้าบัญชี"])}<div class="m">ค่าธรรมเนียม 2.5% ต่ำสุด 10 สูงสุด 500 บาท ภาษีหักเมื่อถอนครั้งละ 1,000 บาทขึ้นไป</div></div>'),
+    in3=join("เปิดร้านใน 4 ขั้น", [("ทักไลน์หรือโทรหาทีมงาน", "บอกชื่อร้าน ตำบล และเบอร์ติดต่อ"), ("สมัครและยืนยันตัวตน", "เจ้าของร้านทำครั้งเดียว ใช้บัตรประชาชน"), ("ลงสินค้าและปักหมุด", "ทีมงานช่วยถ่ายรูปและตั้งเวลาเปิดปิด"), ("เริ่มรับออเดอร์", "แจ้งเตือนในแอป ไรเดอร์มารับหน้าร้าน")],
+             ul("เตรียมไว้ก่อนวันลงร้าน", ["รูปสินค้า หรือของจริงให้ทีมงานถ่าย", "ราคา ตัวเลือก และเวลาเปิดปิด", "บัญชีธนาคารชื่อเจ้าของร้าน"]),
+             faq([("ต้องผูกขาดกับไทยพร้อมไหม", "ไม่ต้อง ขายหน้าร้านและแอปอื่นได้ตามเดิม"), ("ของหมดทำอย่างไร", "ยกเลิกออเดอร์ได้ ระบบคืนเงินให้ลูกค้า ควรปรับสต็อกให้ตรงทุกวัน"), ("ใครออกค่าส่ง", "ลูกค้าจ่าย ร้านเลือกเพิ่มโบนัสไรเดอร์ได้ แต่ไม่บังคับ")])))
 
 # ---------- ผู้ซื้อ ----------
 B["buyer"] = dict(
     cover=cover("buyer.jpg", "42% 50%", "สำหรับผู้ซื้อ", "ของดีใกล้บ้าน<br>ส่งถึงมือคุณ", "เห็นราคาครบก่อนจ่าย ส่งโดยคนในพื้นที่", ["ค่าส่งเริ่ม 10 บาท", "สมัครฟรี", "ติดตามสด"]),
     back=back("สั่งของ + ตำบลของคุณ", "ถามพื้นที่บริการ หรือให้ทีมงานช่วยสั่งครั้งแรก"),
-    flap=(f'<div>{SOON}<h2 style="margin-top:2mm">ร้านไหนก็สั่งได้<br>แม้ร้านไม่อยู่ในแอป</h2><div class="rule"></div></div><div>ไรเดอร์ไปซื้อให้ถึงร้าน แล้วส่งถึงบ้านคุณ เช่น <span style="white-space:nowrap">7-Eleven</span> <span style="white-space:nowrap">ไทยฟู้ดส์</span> แม็คโคร KFC หรือร้านดังใกล้บ้าน</div>'
-          + pts([("เลือกสินค้าในแอป", "เห็นราคาขายของไรเดอร์ก่อนสั่ง"), ("จ่ายครบก่อน", "ไม่มีเก็บเงินปลายทาง"), ("รอรับที่บ้าน", "ไรเดอร์ไปซื้อและส่งให้เอง")]) + strip("aud-b2.webp", "50% 50%", 45)
-          + f'<div class="card soon"><h3>ราคาอาจต่างจากหน้าร้าน</h3>ไรเดอร์ตั้งราคาเอง เพราะออกเงินและไปซื้อให้คุณ</div><div class="m">{BRANDS}</div>'),
-    in1=(h("สั่งกับไทยพร้อม ดีอย่างไร") + f'<div class="nums"><div><b>10 ฿</b>ค่าส่งเริ่มต้น</div><div><b>0 ฿</b>ค่าบริการตอนนี้</div><div><b>15 กม.</b>ส่งไกลสุด</div></div>'
-         + pts([("ร้านในชุมชน", "ตลาดสด ร้านข้าว ของใช้ และช่างใกล้บ้าน"), ("เห็นยอดครบก่อนจ่าย", "ค่าของ ค่าส่ง และ VAT แสดงก่อนกดยืนยัน"), ("ติดตามไรเดอร์สด", "เห็นตำแหน่งและแชตกันได้"), ("รับของด้วย QR", "ให้ไรเดอร์สแกนเมื่อได้ของถูกต้องแล้ว"), ("เงินอยู่กับคนในพื้นที่", "ร้านได้ราคาเต็ม ไรเดอร์ได้ 80% ของค่าส่ง")]) + strip("aud-r4.webp", "60% 40%", 42)),
+    flap=(h("สั่งของออนไลน์<br>เคยเจอแบบนี้ไหม")
+          + pain([("ราคาในแอปแพงกว่าหน้าร้าน", "จ่ายแพงขึ้น แต่ร้านไม่ได้เงินเพิ่ม", "ช่วงเปิดตัว GP 0% ร้านไม่ต้องบวกราคาเผื่อ"),
+                  ("โอนแล้วกลัวของไม่มา", "ไม่รู้จักร้าน ไม่รู้จะตามใคร", "ระบบพักเงินไว้ก่อน ร้านได้เงินเมื่อส่งสำเร็จ"),
+                  ("อยู่นอกเมือง ไม่มีใครส่ง", "ร้านอร่อยใกล้บ้าน แต่ไม่อยู่ในแอป", "เริ่มจากร้านและไรเดอร์ในชุมชนของคุณ"),
+                  ("ร้านเงียบ ไรเดอร์ไม่มี เงินค้าง", "ต้องตามเรื่องเองหลายวัน", "เกินเวลาที่กำหนด ระบบคืนเงินให้เอง")])
+          + strip("aud-b2.webp", "50% 50%", 33)
+          + f'<div class="card soon">{SOON}<h3 style="margin-top:1mm">ร้านนอกแอปก็สั่งได้</h3><div>ไรเดอร์ไปซื้อให้ถึงร้าน แล้วส่งถึงบ้าน เช่น {STORES} หรือร้านดังใกล้บ้าน</div><ul><li>เห็นราคาก่อนสั่ง และจ่ายครบก่อน</li><li>ราคาอาจต่างจากหน้าร้าน เพราะไรเดอร์ออกเงินและไปซื้อให้</li></ul><div class="m">{BRANDS}</div></div>'),
+    in1=(h("สั่งกับไทยพร้อม ดีอย่างไร") + '<div class="nums"><div><b>10 ฿</b>ค่าส่งเริ่มต้น</div><div><b>0 ฿</b>ค่าบริการตอนนี้</div><div><b>15 กม.</b>ส่งไกลสุด</div></div>'
+         + pts([("ร้านในชุมชน", "ตลาดสด ร้านข้าว ของใช้ และช่างใกล้บ้าน"), ("เห็นยอดครบก่อนจ่าย", "ค่าของ ค่าส่ง และ VAT แสดงก่อนกดยืนยัน"), ("ติดตามไรเดอร์สด", "เห็นตำแหน่งและแชตกันได้"), ("รู้ว่าใครมาส่ง", "ไรเดอร์ทุกคนผ่านการตรวจเอกสารและยืนยันตัวตน")])
+         + ul("เงินของคุณ ได้รับการดูแล", ["ร้านไม่รับใน 30 นาที ระบบยกเลิกและคืนเงิน", "หาไรเดอร์ไม่ได้ 30 นาที คุณยกเลิกได้ ครบ 60 นาที ระบบคืนเงินให้เอง", "ร้านเตรียมช้าเกิน 45 นาที คุณยกเลิกได้", "กรณีเหล่านี้ ได้เงินคืนเต็มจำนวนรวมค่าส่ง"])
+         + ul("ตอนรับของ", ["ตรวจของก่อน แล้วค่อยให้ไรเดอร์สแกน QR", "ของไม่ตรงหรือไม่ครบ กดร้องเรียน เงินจะพักไว้จนทีมงานตัดสิน"]) + strip("aud-r4.webp", "60% 40%", 28)),
     in2=(h("จ่ายเท่าไร เงินไปที่ใคร", "ตัวอย่าง: ของ 200 บาท ส่งไกล 4 กม. ช่วงเปิดตัว") + f'<div class="card"><h3>คุณจ่าย</h3>{tb([("ราคาสินค้า", "200.00"), ("ค่าส่ง 4 กม.", f"{fee(4)}.00"), ("VAT 7%", f"{VAT:.2f}"), ("รวม", f"<b>{240 + VAT:.2f} บาท</b>")], last=True)}</div>'
-         f'<div class="card"><h3>เงินไปถึงใคร</h3>{tb([("ร้านค้า", "200.00"), ("ไรเดอร์", f"{ride(4)}.00"), ("ดูแลระบบและบริการ", f"{fee(4) - ride(4)}.00"), ("ภาษีมูลค่าเพิ่ม", f"{VAT:.2f}")])}</div>'
-         f'<div class="card"><h3>ค่าส่งตามระยะทาง</h3>{tb([(f"{a} กม.", f"<b>{fee(a)}</b> บาท", f"{c} กม.", f"<b>{fee(c)}</b> บาท") for a, c in ((1, 6), (2, 10), (4, 15))])}</div>'
-         '<div class="m">ค่าส่ง 10 บาทใน กม.แรก และ 10 บาทต่อ กม.ถัดไป ส่งไกลสุด 15 กม.</div>'),
-    in3=join([("สมัครฟรี", "ใช้เวลาไม่กี่นาที"), ("เลือกร้านและสินค้า", "ใส่ที่อยู่ ดูค่าส่งก่อนสั่ง"), ("จ่ายเงิน", "พร้อมเพย์หรือกระเป๋าเงินในระบบ"), ("รอรับของ", "ติดตามไรเดอร์จนถึงหน้าบ้าน")], "สั่งง่ายใน 4 ขั้น", "รู้ไว้สบายใจ",
-             ["จ่ายก่อนทุกออเดอร์ ไม่มีเก็บปลายทาง", "ของไม่ครบหรือไม่ตรง แจ้งทีมงานได้", "ชวนเพื่อนได้ ไม่บังคับซื้อเพิ่ม"]))
+         f'<div class="card"><h3>เงินไปถึงใคร</h3>{tb([("ร้านค้า (เต็มราคาที่ตั้ง)", "200.00"), ("ไรเดอร์ (80% ของค่าส่ง)", f"{ride(4)}.00"), ("ดูแลระบบและบริการ", f"{fee(4) - ride(4)}.00"), ("ภาษีมูลค่าเพิ่ม", f"{VAT:.2f}")])}</div>'
+         f'<div class="card"><h3>ค่าส่งตามระยะทาง</h3>{tb([(f"{a} กม.", f"<b>{fee(a)}</b> บาท", f"{c} กม.", f"<b>{fee(c)}</b> บาท") for a, c in ((1, 6), (2, 10), (4, 15))])}<div class="m">10 บาทใน กม.แรก และ 10 บาทต่อ กม.ถัดไป</div></div>'
+         '<div class="card"><h3>เงินหมุนอยู่ในบ้านเรา</h3>จากออเดอร์นี้ 232 บาท ไปถึงร้านและไรเดอร์ในพื้นที่โดยตรง</div>'),
+    in3=join("สั่งง่ายใน 4 ขั้น", [("สมัครฟรีและยืนยันตัวตน", "ทำครั้งเดียวในแอป ใช้บัตรประชาชน"), ("เลือกร้านและสินค้า", "ใส่ที่อยู่ ดูค่าส่งก่อนสั่ง"), ("จ่ายเงิน", "พร้อมเพย์หรือกระเป๋าเงินในระบบ"), ("รอรับของ", "ติดตามไรเดอร์จนถึงหน้าบ้าน")],
+             faq([("ทำไมต้องยืนยันตัวตน", "เพื่อให้ร้าน ไรเดอร์ และผู้ซื้อมั่นใจว่าอีกฝ่ายมีตัวตนจริง"), ("จ่ายปลายทางได้ไหม", "ไม่ได้ ทุกออเดอร์จ่ายก่อน ระบบพักเงินไว้ให้จนส่งมอบ"), ("เงินคืนเข้าที่ไหน", "เข้ากระเป๋าเงินในระบบ ใช้สั่งต่อหรือถอนได้ การถอนมีค่าธรรมเนียม"), ("ไม่อยู่รับของ เป็นอะไรไหม", "ถ้าติดต่อไม่ได้หรือไม่รับของ จะหักค่าวิ่งครึ่งหนึ่งของไรเดอร์จากเงินคืน")]),
+             ul("ชวนเพื่อนก็ได้ ไม่ชวนก็ได้", ["บางสินค้ามีค่าแนะนำที่ร้านตั้งไว้", "ไม่บังคับซื้อเพิ่ม ไม่มีค่าสมาชิก"])))
 
 # ---------- นักธุรกิจ ----------
-lv = "".join(f'<div style="flex:1;text-align:center;font-size:6.6pt;line-height:1.25;color:var(--mut)"><div style="height:{17 - v}mm"></div><div style="color:var(--n);font-weight:600">{v}</div><div style="height:{v}mm;background:{"#cfa349" if i < 10 else "#e0c684"};border-radius:.6mm .6mm 0 0;margin:0 .35mm"></div>{i + 1}</div>' for i, v in enumerate(MGMT))
-road = "".join(f'<div style="display:flex;align-items:center;gap:3.4mm"><div style="flex:none;width:17mm;text-align:right;font:700 {s}pt/1.1 A;color:var(--g2)">{n}</div><div><b>{t}</b><div class="m">{d}</div></div></div>' for n, s, t, d in
-               [("1", 15, "อำเภอต้นแบบ", "เดือน 1–3 ทำสูตรให้ได้ผล"), ("5", 17, "กลุ่มแรก", "เดือน 4–6 ให้ทีมอื่นทำซ้ำ"), ("25", 19, "8–10 จังหวัด", "เดือน 7–12"), ("100", 21, "ทุกภาค", "ปีที่ 2 มีศูนย์ภาค"), ("300", 23, "ราว 1 ใน 3 ของไทย", "ปีที่ 3")])
+lv = "".join(f'<div style="flex:1;text-align:center;font-size:6.6pt;line-height:1.25;color:var(--mut)"><div style="height:{(16 - v) * .8}mm"></div><div style="color:var(--n);font-weight:600">{v}</div><div style="height:{v * .8}mm;background:{"#cfa349" if i < 10 else "#e0c684"};border-radius:.6mm .6mm 0 0;margin:0 .35mm"></div>{i + 1}</div>' for i, v in enumerate(MGMT))
+road = "".join(f'<div style="display:flex;align-items:center;gap:3.4mm;line-height:1.3"><div style="flex:none;width:13mm;text-align:right;font:700 {s}pt/1.1 A;color:var(--g2)">{n}</div><div><b>{t}</b> <span class="m">{d}</span></div></div>' for n, s, t, d in
+               [("1", 13, "อำเภอต้นแบบ", "เดือน 1–3"), ("5", 14, "กลุ่มแรก", "เดือน 4–6"), ("25", 15, "8–10 จังหวัด", "เดือน 7–12"), ("100", 16, "ทุกภาค", "ปีที่ 2"), ("300", 17, "ราว 1 ใน 3 ของไทย", "ปีที่ 3")])
 B["business"] = dict(
     cover=cover("gen-team.webp", "70% 50%", "สำหรับนักธุรกิจ", "สร้างเครือข่าย<br>ให้บ้านเราโต", "ชวนร้าน ชวนไรเดอร์ ดูแลคนในพื้นที่", ["อัปเกรดฟรี", "มาจากการซื้อขายจริง", "ไม่มีค่าหัวคน"]),
     back=back("นักธุรกิจ + อำเภอของคุณ", "นัดฟังรายละเอียด หรือถามเรื่องพื้นที่"),
     flap_navy=True,
-    flap=(h("เราจะโตไปด้วยกันอย่างไร", "จำนวนอำเภอที่ตั้งเป้า ใน 3 ปี นับจากอำเภอต้นแบบ") + road
-          + f'<img src="{IMG}/promo-4.webp" style="width:100%;height:45mm;object-fit:cover;object-position:50% 45%;border-radius:3mm">'
-          '<div class="card"><h3>เปิดทีละพื้นที่ ทำให้ติดก่อน</h3><div style="font-size:10.5pt">อำเภอใหม่จะเปิดเมื่ออำเภอเดิมหาไรเดอร์ได้เร็ว และลูกค้ากลับมาสั่งซ้ำ</div></div><div class="m">เป็นเป้าหมายตามแผน ไม่ใช่การรับประกันผล</div>'),
+    flap=(h("เคยเจ็บกับ<br>ธุรกิจเครือข่ายไหม")
+          + pain([("ต้องซื้อแพ็กเกจ ต้องตุนของ", "ของกองเต็มบ้าน เงินจมตั้งแต่วันแรก", "อัปเกรดฟรี ไม่ต้องซื้อหรือตุนสินค้า"),
+                  ("ได้เงินจากหัวคน ไม่ใช่จากของ", "พอไม่มีคนใหม่ รายได้ก็หาย", "ชวนคนอย่างเดียวไม่ได้เงิน ต้องมีการซื้อขายจริง"),
+                  ("ถูกขายฝันด้วยตัวเลขสวย ๆ", "พอเริ่มทำ ไม่เหมือนที่คุยไว้", "เราบอกชัดว่าอะไรจ่ายแล้ว อะไรยังไม่เริ่ม")])
+          + f'<div class="card"><h3>แผนขยาย: จำนวนอำเภอใน 3 ปี</h3>{road}<div style="font-size:9.2pt;margin-top:1.4mm">อำเภอใหม่จะเปิดเมื่ออำเภอเดิมหาไรเดอร์ได้เร็ว และลูกค้ากลับมาสั่งซ้ำ</div><div class="m">นับจากวันเปิดอำเภอต้นแบบ เป็นเป้าหมาย ไม่ใช่การรับประกันผล</div></div>'
+          + f'<img src="{IMG}/promo-4.webp" style="width:100%;height:31mm;object-fit:cover;object-position:50% 45%;border-radius:3mm">'),
     in1=(h("นักธุรกิจไทยพร้อม ทำอะไร") + pts([("ชวนไรเดอร์", "เริ่มที่คนวิ่งส่งของ ให้พื้นที่มีคนพร้อมรับงาน"), ("ชวนร้านค้า", "ช่วยลงเมนู ถ่ายรูป และเปิดร้านให้ขายได้จริง"), ("ดูแลลูกค้า", "ช่วยให้สั่งครั้งแรกสำเร็จ และอยากกลับมาสั่งอีก"), ("สร้างผู้นำ", "สอนคนในทีมให้ทำต่อเองได้")])
-         + '<div class="card"><h3>เหมาะกับคุณ ถ้า</h3><ul><li>รู้จักตลาด ร้าน หรือวินในพื้นที่</li><li>ชอบช่วยคนให้เริ่มต้นได้</li><li>มองหางานที่ค่อย ๆ โตไปกับชุมชน</li></ul></div>' + strip("film-c14.webp", "50% 40%", 46)),
-    in2=(h("รายได้มาจากไหน", "มาจากสินค้าและบริการที่ขายได้จริงเท่านั้น") + '<div class="card"><h3>1. ค่าแนะนำสินค้า 5 ชั้น</h3><div style="font-size:10.5pt">5% 3% 2% 1% 1% ของค่าแนะนำ (PV) ที่ร้านตั้งไว้ เช่น เพื่อนซื้อของ 100 PV คุณได้ 5 บาท</div></div>'
-         '<div class="card"><h3>2. ส่วนแบ่ง GP</h3><div style="display:flex;border-radius:2mm;overflow:hidden;font:700 9pt/7.5mm A;color:#fff;text-align:center;margin:1mm 0"><div style="width:30%;background:#5b6b8c">ระบบ 30%</div><div style="width:20%;background:#a97b1e">20%</div><div style="width:50%;background:#0c1a33">สายงาน 20 ชั้น 50%</div></div>'
-         f'<div class="m" style="margin-top:1.6mm">ช่องกลาง 20% คือคีย์แมน · กราฟคือส่วนของสายงานแต่ละชั้น (%)</div><div style="display:flex;align-items:flex-end">{lv}</div><div class="m" style="margin-top:.8mm">ชั้นที่ 1–20 นับเฉพาะคนที่เป็นนักธุรกิจ</div></div>'
-         '<div class="card soon"><h3>วันนี้ GP ยังเป็น 0%</h3><div style="font-size:10.5pt">ช่วงเปิดตัวจึงยังไม่มีส่วนแบ่ง GP จะเริ่มเมื่อบริษัทประกาศเก็บ</div></div>'
+         + ul("ทำไมเริ่มที่ไรเดอร์", ["มีไรเดอร์ก่อน ร้านจึงกล้าเปิดรับออเดอร์", "ส่งได้เร็ว ลูกค้าจึงกลับมาสั่งซ้ำ", "ยอดซื้อซ้ำ คือฐานรายได้ที่อยู่ได้นาน"])
+         + ul("เครื่องมือที่มีให้แล้ว", ["แอปเดียว ทั้งซื้อ ขาย และวิ่งส่ง", "ผังทีมและยอดของทีม ดูได้ในระบบ", "ห้องเรียนออนไลน์สอนร้าน ไรเดอร์ และผู้ซื้อ"])
+         + ul("เหมาะกับคุณ ถ้า", ["รู้จักตลาด ร้าน หรือวินในพื้นที่", "ชอบช่วยคนให้เริ่มต้นได้", "มองหางานที่ค่อย ๆ โตไปกับชุมชน"]) + strip("film-c14.webp", "50% 40%", 32)),
+    in2=(h("รายได้มาจากไหน", "มาจากสินค้าและบริการที่ขายได้จริงเท่านั้น")
+         + '<div class="card"><h3>1. ค่าแนะนำสินค้า 5 ชั้น <span class="tag ok">ใช้งานแล้ว</span></h3><div>คิดจาก PV คือค่าแนะนำที่ร้านตั้งไว้ต่อสินค้า <br>ตัวอย่าง: คนในทีมซื้อ 100 PV</div>' + tb([("คุณได้ (บาท)", "5", "3", "2", "1", "1")], ["ชั้น", "1", "2", "3", "4", "5"])
+         + '<div class="m">เดือนนั้นคุณต้องมียอด 100 PV หรือบิลดูดวงที่จ่ายแล้ว สินค้าที่ไม่มี PV ไม่มีค่าแนะนำ</div></div>'
+         '<div class="card"><h3>2. แนะนำบริการดูดวง <span class="tag ok">ใช้งานแล้ว</span></h3><div>บิล 39 บาท ได้ 5 บาท · บิล 99 บาท ได้ 10 บาท<br>ชั้นที่ 2 ของบิล 99 บาท ได้ 2 บาท</div><div class="m">คุณต้องเคยมีบิลดูดวงที่จ่ายแล้ว 1 ครั้ง</div></div>'
+         '<div class="card soon"><h3>3. ส่วนแบ่ง GP 20 ชั้น <span class="tag">ยังไม่เริ่ม</span></h3><div>วันนี้ GP เป็น 0% จะเริ่มแบ่งเมื่อบริษัทประกาศเก็บ</div><div style="display:flex;border-radius:2mm;overflow:hidden;font:700 9pt/6.4mm A;color:#fff;text-align:center;margin:1.2mm 0"><div style="width:30%;background:#5b6b8c">ระบบ 30%</div><div style="width:20%;background:#a97b1e">20%</div><div style="width:50%;background:#0c1a33">สายงาน 20 ชั้น 50%</div></div>'
+         f'<div class="m">ช่องกลาง 20% คือคีย์แมน · กราฟคือส่วนของแต่ละชั้น (%)</div><div style="display:flex;align-items:flex-end">{lv}</div><div class="m" style="margin-top:.6mm">นับเฉพาะคนที่เป็นนักธุรกิจ</div></div>'
+         + ul("ยังไม่เปิดจ่ายเช่นกัน", ["โบนัสเลื่อนยศ และโบนัสกองกลาง", "แผนสองขา และเงินคืนลูกค้า"]) +
          '<div class="m">ค่าส่งไม่อยู่ในส่วนแบ่ง 80% เป็นของไรเดอร์ อีก 20% กันไว้ดูแลระบบ ทุนประกันภัย สวัสดิการ และการตลาด</div>'),
-    in3=join([("สมัครสมาชิกฟรี", "ใส่รหัสแนะนำจากหลังแผ่นพับ"), ("อัปเกรดเป็นนักธุรกิจ", "ไม่มีค่าอัปเกรด ไม่บังคับซื้อสินค้า"), ("เลือกพื้นที่กับทีมงาน", "วางแผนไรเดอร์และร้านชุดแรก"), ("ลงมือและดูผล", "ติดตามทีมและยอดได้ในระบบ")], "เริ่มต้นใน 4 ขั้น", "หลักที่เรายึด",
-             ["ไม่รับประกันหรือสัญญารายได้", "ชวนคนอย่างเดียว ไม่เกิดรายได้", "ไม่รับเงินเข้าบัญชีส่วนตัว"]))
+    in3=join("เริ่มต้นใน 4 ขั้น", [("สมัครสมาชิกฟรี", "ใส่รหัสแนะนำจากหลังแผ่นพับ"), ("อัปเกรดเป็นนักธุรกิจ", "ไม่มีค่าอัปเกรด ไม่บังคับซื้อสินค้า"), ("เลือกพื้นที่กับทีมงาน", "วางแผนไรเดอร์และร้านชุดแรก"), ("ลงมือและดูผล", "ติดตามทีมและยอดได้ในระบบ")],
+             ul("หลักที่เรายึด", ["ไม่รับประกันหรือสัญญารายได้", "ชวนคนอย่างเดียว ไม่เกิดรายได้", "ทีมงานไม่รับเงินเข้าบัญชีส่วนตัว"]),
+             faq([("ต้องลงทุนเท่าไร", "สมัครและอัปเกรดฟรี มีแต่ค่าเดินทางและเวลาของคุณเอง"), ("จะได้เงินเดือนละเท่าไร", "ตอบเป็นตัวเลขไม่ได้ เพราะขึ้นกับยอดซื้อขายจริงของทีม"), ("ถอนเงินอย่างไร", "ยืนยันบัญชีของตัวเอง ถอนขั้นต่ำ 100 บาท ค่าธรรมเนียม 2.5% ต่ำสุด 10 บาท")])))
 
 
 def html(k, bleed):
