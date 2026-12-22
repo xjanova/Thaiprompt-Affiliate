@@ -325,8 +325,8 @@ function paymentConfirmation(pricing, requiredAmount) {
         /**
          * ยกเลิกการชำระเงิน
          */
-        cancelPayment() {
-            if (confirm('ยืนยันการยกเลิกการชำระเงิน?')) {
+        async cancelPayment() {
+            if (await trAsk('ยืนยันการยกเลิกการชำระเงิน?')) {
                 window.location.href = '{{ route("admin.tpix.deployment.step4", $config->slug) }}';
             }
         },

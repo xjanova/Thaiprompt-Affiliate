@@ -27,7 +27,7 @@
     },
 
     async createPool() {
-        if (!confirm('ต้องการสร้าง Liquidity Pool หรือไม่?')) {
+        if (! (await trAsk('ต้องการสร้าง Liquidity Pool หรือไม่?'))) {
             return;
         }
 

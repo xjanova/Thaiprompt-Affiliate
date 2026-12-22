@@ -17,7 +17,7 @@
     estimatedGas: @js($estimatedGas),
 
     async deployContract() {
-        if (!confirm('ต้องการ Deploy Smart Contract หรือไม่? การดำเนินการนี้ไม่สามารถย้อนกลับได้')) {
+        if (! (await trAsk('ต้องการ Deploy Smart Contract หรือไม่? การดำเนินการนี้ไม่สามารถย้อนกลับได้', { tone: 'danger' }))) {
             return;
         }
 

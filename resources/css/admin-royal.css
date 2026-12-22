@@ -527,7 +527,7 @@ a.tr-stat:hover { background: var(--tr-raised); }
 .tr-count.is-hot { background: var(--tr-danger-fill); color: #FFFFFF; }
 .tr-card > .tr-tabs { padding: 0 10px; }
 .tr-card > .tr-tabs .tr-tab { min-height: 50px; }
-.tr-card > .tr-tabs .tr-tab:is(.is-active, [aria-selected="true"], [aria-current="page"]) { background: linear-gradient(var(--tr-warning-soft), var(--tr-warning-soft)); }
+.tr-card > .tr-tabs .tr-tab:is(.is-active, [aria-selected="true"], [aria-current="page"]) { background: var(--tr-warning-soft); }
 
 /* แถวค้นหา/ตัวกรอง */
 .tr-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--tr-line); }

@@ -11,6 +11,8 @@
  | ใส่ data-confirm ที่ปุ่ม submit ก็ได้ — ค่าที่ปุ่มชนะค่าที่ฟอร์ม
  | ใช้ data-once ที่ <form> อย่างเดียว = ไม่ถาม แต่กันกดส่งซ้ำ
  |
+ | ปุ่มที่ยิง AJAX เอง (ไม่มีฟอร์ม): if (! await trAsk('ข้อความ', { title, ok, tone: 'danger', amount })) return;
+ |
  | ดักที่ document แบบ capture จึงทำงานก่อน @submit ของ Alpine — กดยกเลิกแล้ว handler เดิมไม่ถูกเรียก
  --}}
 <dialog class="tr-dialog" id="tr-confirm" aria-labelledby="tr-confirm-title">
@@ -31,10 +33,32 @@
 (function () {
     const dlg = document.getElementById('tr-confirm');
     const $ = (s) => dlg.querySelector(s);
-    let form = null, submitter = null;
+    let form = null, submitter = null, answer = null;
 
     /** อ่านค่าจากปุ่มที่กดก่อน แล้วค่อยถอยไปที่ฟอร์ม */
     const opt = (f, b, key) => (b && b.dataset[key]) || f.dataset[key] || '';
+
+    /** เติมข้อความแล้วเปิดหน้าต่าง (ใช้ร่วมกันทั้งฟอร์มและ trAsk) */
+    const show = (text, o) => {
+        const danger = o.tone === 'danger';
+        $('h2').textContent = o.title || 'ยืนยันการทำรายการ';
+        $('[data-text]').textContent = text;
+        $('[data-amount]').textContent = o.amount || '';
+        $('[data-amount-box]').hidden = !o.amount;
+        $('[data-head]').classList.toggle('is-danger', danger);
+        $('[data-ok]').textContent = o.ok || 'ยืนยัน';
+        $('[data-ok]').className = 'tr-btn ' + (danger ? 'tr-btn-danger' : 'tr-btn-primary');
+        dlg.showModal();
+        // รายการอันตราย: ให้โฟกัสปุ่มยกเลิกก่อน กันเผลอกด Enter
+        (danger ? $('[data-cancel]') : $('[data-ok]')).focus();
+    };
+
+    /** ถามยืนยันจาก JS คืน Promise<boolean> — มีหน้าต่างอื่นเปิดค้างอยู่ = ถือว่าไม่ยืนยัน (กันกดซ้ำ) */
+    window.trAsk = (text, o = {}) => {
+        if (typeof dlg.showModal !== 'function') return Promise.resolve(window.confirm(text));
+        if (dlg.open) return Promise.resolve(false);
+        return new Promise((resolve) => { answer = resolve; show(text, o); });
+    };
 
     document.addEventListener('submit', (e) => {
         const f = e.target, b = e.submitter;
@@ -52,17 +76,7 @@
                 return;
             }
             form = f; submitter = b;
-            const danger = opt(f, b, 'confirmTone') === 'danger', amount = opt(f, b, 'confirmAmount');
-            $('h2').textContent = opt(f, b, 'confirmTitle') || 'ยืนยันการทำรายการ';
-            $('[data-text]').textContent = text;
-            $('[data-amount]').textContent = amount;
-            $('[data-amount-box]').hidden = !amount;
-            $('[data-head]').classList.toggle('is-danger', danger);
-            $('[data-ok]').textContent = opt(f, b, 'confirmOk') || 'ยืนยัน';
-            $('[data-ok]').className = 'tr-btn ' + (danger ? 'tr-btn-danger' : 'tr-btn-primary');
-            dlg.showModal();
-            // รายการอันตราย: ให้โฟกัสปุ่มยกเลิกก่อน กันเผลอกด Enter
-            (danger ? $('[data-cancel]') : $('[data-ok]')).focus();
+            show(text, { title: opt(f, b, 'confirmTitle'), ok: opt(f, b, 'confirmOk'), tone: opt(f, b, 'confirmTone'), amount: opt(f, b, 'confirmAmount') });
             return;
         }
         f._trOk = false;
@@ -81,6 +95,7 @@
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
     $('[data-ok]').addEventListener('click', () => {
         const f = form, b = submitter;
+        if (answer) { answer(true); answer = null; }
         dlg.close();
         if (!f || !f.isConnected) return;
         f._trOk = true;
@@ -88,7 +103,7 @@
         // ช่องไม่ผ่านการตรวจของเบราว์เซอร์ → submit ไม่เกิด ต้องล้างสถานะเพื่อถามใหม่รอบหน้า
         f._trOk = false;
     });
-    dlg.addEventListener('close', () => { form = null; submitter = null; });
+    dlg.addEventListener('close', () => { form = null; submitter = null; if (answer) { answer(false); answer = null; } });
 
     // กด Back กลับมาหน้าเดิม (bfcache) → เปิดให้ส่งใหม่ได้
     window.addEventListener('pageshow', (e) => {

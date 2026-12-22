@@ -9,7 +9,7 @@
           cgResult: null,
 
           async submitToCMC() {
-              if (!confirm('ต้องการ Submit ไปยัง CoinMarketCap หรือไม่?')) {
+              if (! (await trAsk('ต้องการ Submit ไปยัง CoinMarketCap หรือไม่?'))) {
                   return;
               }
 
@@ -39,7 +39,7 @@
           },
 
           async submitToCG() {
-              if (!confirm('ต้องการ Submit ไปยัง CoinGecko หรือไม่?')) {
+              if (! (await trAsk('ต้องการ Submit ไปยัง CoinGecko หรือไม่?'))) {
                   return;
               }
 
