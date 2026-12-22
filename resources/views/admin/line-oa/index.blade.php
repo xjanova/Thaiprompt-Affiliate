@@ -2,6 +2,11 @@
 
 @section('title', 'ตั้งค่า LINE Official Account')
 
+@php
+    // ค่าเชื่อมต่อ (Channel / Secret / Token / Callback) แก้ได้เฉพาะ Super Admin — ช่องที่ปิดไว้ไม่ถูกส่งไปกับฟอร์ม
+    $canConnect = Gate::allows('manage-login-security');
+@endphp
+
 @section('content')
 <div class="space-y-4 md:space-y-5" x-data="lineOaPage()" @keydown.escape.window="conn.open = false; msg.open = false">
     <x-royal.page-header title="LINE Official Account" icon="fa-comments" sub="เชื่อมต่อ LINE Login และ Messaging API">
@@ -17,6 +22,10 @@
         ['label' => 'บังคับสมัครผ่าน LINE', 'value' => $settings->require_line_registration ? 'บังคับ' : 'ไม่บังคับ', 'icon' => 'fa-user-shield', 'tone' => 'info'],
         ['label' => 'Login แอปมือถือ', 'value' => $settings->mobile_login_channel_id ? 'ตั้งค่าแล้ว' : 'ยังไม่ตั้ง', 'icon' => 'fa-mobile-screen', 'tone' => $settings->mobile_login_channel_id ? 'success' : 'warning'],
     ]" />
+
+    @cannot('manage-login-security')
+        @include('admin.settings._login-security-locked')
+    @endcannot
 
     <form method="POST" action="{{ route('admin.line-oa.update') }}" data-once>
         @csrf
@@ -37,9 +46,10 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="tr-label" for="login_channel_id">Channel ID <span class="req">*</span></label>
-                        <input id="login_channel_id" type="text" name="login_channel_id" value="{{ old('login_channel_id', $settings->login_channel_id) }}" class="tr-input" placeholder="1234567890">
+                        <input id="login_channel_id" type="text" name="login_channel_id" value="{{ old('login_channel_id', $settings->login_channel_id) }}" class="tr-input" placeholder="1234567890" @disabled(! $canConnect)>
                         <p class="tr-help">LINE Developers Console → Login Channel → Basic Settings</p>
                     </div>
+                    @if($canConnect)
                     <div>
                         <label class="tr-label" for="channel_secret"><i class="fas fa-key text-tr-gold-ink" aria-hidden="true"></i> Channel Secret <span class="req">*</span></label>
                         <input id="channel_secret" type="password" name="channel_secret" class="tr-input" placeholder="{{ $settings->channel_secret ? 'ตั้งค่าไว้แล้ว เว้นว่างเพื่อคงค่าเดิม' : 'ยังไม่ได้ตั้งค่า' }}" autocomplete="new-password">
@@ -48,9 +58,10 @@
                             <label class="flex items-center gap-2 mt-1 tr-hint"><input type="checkbox" name="clear_channel_secret" value="1" class="tr-check"> ลบค่าที่ตั้งไว้เมื่อบันทึก</label>
                         @endif
                     </div>
+                    @endif
                     <div class="md:col-span-2">
                         <label class="tr-label" for="redirect_uri">Callback URL (Redirect URI) <span class="req">*</span></label>
-                        <input id="redirect_uri" type="url" name="redirect_uri" value="{{ old('redirect_uri', $settings->redirect_uri) }}" class="tr-input" placeholder="{{ route('line.callback') }}" required>
+                        <input id="redirect_uri" type="url" name="redirect_uri" value="{{ old('redirect_uri', $settings->redirect_uri) }}" class="tr-input" placeholder="{{ route('line.callback') }}" required @disabled(! $canConnect)>
                         <p class="tr-help">แนะนำ: <code class="tr-code break-all">{{ route('line.callback') }}</code></p>
                         <div class="tr-alert is-danger mt-2"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><div>ต้องลงทะเบียน URL นี้ให้ตรงทุกตัวอักษรใน LINE Developers Console → Login Channel → Callback URL ไม่เช่นนั้นจะเจอ “400 Bad Request - Invalid redirect_uri”</div></div>
                     </div>
@@ -70,8 +81,9 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="tr-label" for="mobile_login_channel_id">Mobile Channel ID</label>
-                        <input id="mobile_login_channel_id" type="text" name="mobile_login_channel_id" value="{{ old('mobile_login_channel_id', $settings->mobile_login_channel_id) }}" class="tr-input" placeholder="1234567890">
+                        <input id="mobile_login_channel_id" type="text" name="mobile_login_channel_id" value="{{ old('mobile_login_channel_id', $settings->mobile_login_channel_id) }}" class="tr-input" placeholder="1234567890" @disabled(! $canConnect)>
                     </div>
+                    @if($canConnect)
                     <div>
                         <label class="tr-label" for="mobile_login_channel_secret"><i class="fas fa-key text-tr-gold-ink" aria-hidden="true"></i> Mobile Channel Secret</label>
                         <input id="mobile_login_channel_secret" type="password" name="mobile_login_channel_secret" class="tr-input" placeholder="{{ $settings->mobile_login_channel_secret ? 'ตั้งค่าไว้แล้ว เว้นว่างเพื่อคงค่าเดิม' : 'ยังไม่ได้ตั้งค่า' }}" autocomplete="new-password">
@@ -80,6 +92,7 @@
                             <label class="flex items-center gap-2 mt-1 tr-hint"><input type="checkbox" name="clear_mobile_login_channel_secret" value="1" class="tr-check"> ลบค่าที่ตั้งไว้เมื่อบันทึก</label>
                         @endif
                     </div>
+                    @endif
                 </div>
                 <ol class="list-decimal pl-5 mt-3 mb-0 space-y-1 text-tr-muted">
                     <li>เปิด LINE Developers Console แล้วสร้าง LINE Login Channel ใหม่ใต้ Provider เดิม</li>
@@ -94,8 +107,9 @@
                 <div class="space-y-4">
                     <div>
                         <label class="tr-label" for="messaging_channel_id">Channel ID (ไว้อ้างอิง)</label>
-                        <input id="messaging_channel_id" type="text" name="messaging_channel_id" value="{{ old('messaging_channel_id', $settings->messaging_channel_id) }}" class="tr-input" placeholder="1234567890">
+                        <input id="messaging_channel_id" type="text" name="messaging_channel_id" value="{{ old('messaging_channel_id', $settings->messaging_channel_id) }}" class="tr-input" placeholder="1234567890" @disabled(! $canConnect)>
                     </div>
+                    @if($canConnect)
                     <div>
                         <label class="tr-label" for="channel_access_token"><i class="fas fa-key text-tr-gold-ink" aria-hidden="true"></i> Channel Access Token (Long-lived)</label>
                         <textarea id="channel_access_token" name="channel_access_token" rows="3" class="tr-textarea tr-code" placeholder="{{ $settings->channel_access_token ? 'ตั้งค่าไว้แล้ว เว้นว่างเพื่อคงค่าเดิม' : 'ยังไม่ได้ตั้งค่า' }}" autocomplete="off" spellcheck="false"></textarea>
@@ -105,6 +119,7 @@
                         @endif
                         <p class="tr-help">LINE Developers Console → Messaging API Channel → แท็บ Messaging API</p>
                     </div>
+                    @endif
                     <div class="tr-alert is-info"><i class="fas fa-link" aria-hidden="true"></i><div>Webhook URL: <code class="tr-code break-all">{{ url('/api/webhook/line') }}</code><br>ลงทะเบียนใน Messaging API Channel → Webhook settings</div></div>
                 </div>
             </x-royal.section>

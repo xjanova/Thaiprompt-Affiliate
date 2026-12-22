@@ -32,8 +32,13 @@
         ['label' => 'จำอุปกรณ์', 'value' => number_format($settings->remember_device_days), 'icon' => 'fa-laptop', 'tone' => 'info', 'unit' => 'วัน'],
     ]" />
 
-    <form action="{{ route('admin.two-factor.settings') }}" method="POST" class="space-y-4" data-once>
+    @cannot('manage-login-security')
+        @include('admin.settings._login-security-locked')
+    @endcannot
+
+    <form action="{{ route('admin.two-factor.settings') }}" method="POST" data-once>
         @csrf
+        <fieldset class="space-y-4 min-w-0" @disabled(! Gate::allows('manage-login-security'))>
 
         <div class="grid xl:grid-cols-3 gap-4 items-start">
             <div class="xl:col-span-2 space-y-4 min-w-0">
@@ -136,9 +141,12 @@
         <div class="tr-card">
             <div class="tr-card-body flex flex-wrap items-center justify-between gap-3">
                 <p class="text-tr-muted"><i class="fas fa-circle-info"></i> การเปลี่ยนแปลงมีผลกับผู้ใช้ทุกคนทันที</p>
-                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk"></i> บันทึกการตั้งค่า</button>
+                @can('manage-login-security')
+                    <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk"></i> บันทึกการตั้งค่า</button>
+                @endcan
             </div>
         </div>
+        </fieldset>
     </form>
 </div>
 @endsection

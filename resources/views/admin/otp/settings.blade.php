@@ -28,9 +28,14 @@
         ['label' => 'จำกัดการขอ', 'value' => $settings->rate_limit_per_phone . ' ครั้ง', 'icon' => 'fa-gauge', 'tone' => 'warning', 'note' => 'ต่อเบอร์ ทุก ' . $settings->rate_limit_window . ' นาที'],
     ]" />
 
-    <form action="{{ route('admin.otp.settings.update') }}" method="POST" class="space-y-4">
+    @cannot('manage-login-security')
+        @include('admin.settings._login-security-locked')
+    @endcannot
+
+    <form action="{{ route('admin.otp.settings.update') }}" method="POST">
         @csrf
         @method('PUT')
+        <fieldset class="space-y-4 min-w-0" @disabled(! Gate::allows('manage-login-security'))>
 
         <div class="grid xl:grid-cols-3 gap-4 items-start">
             <div class="xl:col-span-2 space-y-4 min-w-0">
@@ -169,9 +174,12 @@
         <div class="tr-card">
             <div class="tr-card-body flex flex-wrap items-center justify-between gap-3">
                 <p class="text-tr-muted"><i class="fas fa-circle-info"></i> การเปลี่ยนแปลงมีผลทันที</p>
-                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk"></i> บันทึกการตั้งค่า</button>
+                @can('manage-login-security')
+                    <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk"></i> บันทึกการตั้งค่า</button>
+                @endcan
             </div>
         </div>
+        </fieldset>
     </form>
 
     <div class="tr-modal" x-show="testOpen" x-cloak @click.self="testOpen = false">

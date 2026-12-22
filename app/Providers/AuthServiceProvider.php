@@ -94,6 +94,10 @@ class AuthServiceProvider extends ServiceProvider
                 || $user->is_super_admin;
         });
 
+        // 🔒 ค่าระบบส่วนกลาง — เฉพาะ Super Admin
+        \Illuminate\Support\Facades\Gate::define('manage-login-security', [\App\Policies\SystemSecurityPolicy::class, 'manageLoginSecurity']);
+        \Illuminate\Support\Facades\Gate::define('view-system-log', [\App\Policies\SystemSecurityPolicy::class, 'viewSystemLog']);
+
         // ✅ Super Admin Gate (can do anything)
         \Illuminate\Support\Facades\Gate::before(function ($user, $ability) {
             if ($user->is_super_admin) {

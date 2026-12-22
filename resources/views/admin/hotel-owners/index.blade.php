@@ -69,7 +69,7 @@
                                 @endcan
                                 @if(! $owner->managedHotel && ! $owner->is_super_admin && Gate::allows('delete', $owner))
                                     <form method="POST" action="{{ route('admin.hotel-owners.destroy', $owner->id) }}" class="inline"
-                                          data-confirm="คุณแน่ใจหรือไม่ว่าต้องการลบเจ้าของโรงแรมนี้?" data-confirm-tone="danger" data-confirm-ok="ลบ">
+                                          data-confirm="ลบเจ้าของโรงแรมนี้? ข้อมูลส่วนบุคคลจะถูกปกปิดและย้อนกลับไม่ได้" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tr-btn tr-btn-sm tr-btn-danger-outline" title="ลบ" aria-label="ลบ"><i class="fas fa-trash" aria-hidden="true"></i></button>

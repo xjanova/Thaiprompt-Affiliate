@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\AccountDeletionBlockedException;
 use App\Http\Controllers\Controller;
 use App\Models\Hotel;
 use App\Models\User;
 use App\Rules\NotReservedEmailDomain;
+use App\Services\AccountDeletionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 class HotelOwnerController extends Controller
@@ -328,7 +331,8 @@ class HotelOwnerController extends Controller
     }
 
     /**
-     * ลบเจ้าของโรงแรม
+     * ลบเจ้าของโรงแรม — ผ่าน AccountDeletionService เหมือน UserController::destroy
+     * (ตรวจเงิน/งานค้าง ปกปิดข้อมูลส่วนบุคคล เพิกถอน token และ session ก่อน soft delete)
      *
      * @param  int  $id
      * @return \Illuminate\Http\RedirectResponse
@@ -353,11 +357,21 @@ class HotelOwnerController extends Controller
                 ->with('error', 'ไม่สามารถลบเจ้าของโรงแรมที่มีโรงแรมในการดูแลได้ กรุณาถอดโรงแรมออกก่อน');
         }
 
-        $hotelOwner->delete();
+        try {
+            $ref = app(AccountDeletionService::class)->delete($hotelOwner, 'admin', auth()->user());
+        } catch (AccountDeletionBlockedException $e) {
+            $reasons = collect($e->blockers())->pluck('message')->implode(' · ');
+
+            return back()->with('error', 'ยังลบเจ้าของโรงแรมนี้ไม่ได้: '.$reasons.' (หากต้องการหยุดการใช้งานทันที ให้ใช้ "บล็อก")');
+        } catch (\Throwable $e) {
+            Log::error('Admin delete hotel owner failed', ['user_id' => $hotelOwner->id, 'error' => $e->getMessage()]);
+
+            return back()->with('error', 'ลบเจ้าของโรงแรมไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        }
 
         return redirect()
             ->route('admin.hotel-owners.index')
-            ->with('success', 'ลบเจ้าของโรงแรมสำเร็จ');
+            ->with('success', 'ลบเจ้าของโรงแรมและปกปิดข้อมูลส่วนบุคคลเรียบร้อย (อ้างอิง '.$ref.')');
     }
 
     /**
