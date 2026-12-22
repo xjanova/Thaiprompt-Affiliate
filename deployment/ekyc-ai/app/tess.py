@@ -154,3 +154,44 @@ def prep(bgr: np.ndarray, target_h: int = 900) -> tuple[np.ndarray, float]:
     bg = cv2.GaussianBlur(g, (0, 0), 25)
     norm = cv2.divide(g, bg, scale=235)
     return norm, s
+
+
+def word_spans(gray: np.ndarray, min_words: int = 3, max_words: int = 5) -> list[tuple[int, int]]:
+    """
+    แบ่ง "หนึ่งบรรทัด" (ผ่าน prep แล้ว) เป็นช่วงคำ [(x0, x1), ...] จากช่องว่างในภาพ ไม่ใช่จากผล OCR
+    (tesseract ภาษาไทยมักคืนทั้งบรรทัดติดกัน — คำนำหน้า ชื่อ นามสกุล แยกไม่ออก)
+
+    - นับเฉพาะชิ้นหมึกที่สูงพอจะเป็นพยัญชนะ (ตัดลายพื้นหลัง จุดรบกวน และเศษบรรทัดถัดไปที่ติดขอบล่าง)
+    - ช่องว่างระหว่างคำต้องกว้างกว่าช่องว่างระหว่างตัวอักษรชัดเจน (≥ 1.6 เท่า) ไม่ชัด = คืนรายการว่าง ไม่เดา
+    """
+    H, W = gray.shape[:2]
+    _, ink = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    _, _, st, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    parts = [(int(x), int(y), int(w), int(h)) for x, y, w, h, area in st[1:]
+             if h >= 0.18 * H and w <= 0.5 * W and area >= 0.1 * w * h and not (y + h >= H - 1 and y > 0.6 * H)]
+    if len(parts) < min_words:
+        return []
+    tall = sorted(p[3] for p in parts)[len(parts) // 2]
+    parts = sorted(p for p in parts if p[3] >= 0.6 * tall)
+    runs: list[list[int]] = []
+    for x, _y, w, _h in parts:
+        if runs and x <= runs[-1][1]:
+            runs[-1][1] = max(runs[-1][1], x + w)
+        else:
+            runs.append([x, x + w])
+    gaps = sorted((b[0] - a[1] for a, b in zip(runs, runs[1:])), reverse=True) + [1]
+    best, cut = 1.6, None
+    for k in range(min_words - 1, max_words):             # k = จำนวนช่องว่างระหว่างคำ
+        if k < len(gaps) and gaps[k - 1] >= 0.2 * tall:
+            ratio = gaps[k - 1] / max(1.0, gaps[k])
+            if ratio >= best:
+                best, cut = ratio, gaps[k - 1]
+    if cut is None:
+        return []
+    words = [list(runs[0])]
+    for r in runs[1:]:
+        if r[0] - words[-1][1] >= cut:
+            words.append(list(r))
+        else:
+            words[-1][1] = r[1]
+    return [(a, b) for a, b in words]

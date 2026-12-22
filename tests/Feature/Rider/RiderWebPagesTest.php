@@ -128,6 +128,68 @@ class RiderWebPagesTest extends TestCase
             ->assertOk()->assertSee('nvm-card', false)->assertSee(route('user.rider.settings.update'), false);
     }
 
+    /** ผู้สมัครที่ยังไม่ยืนยันตัวตน แอดมินอนุมัติไม่ได้ → หน้าสถานะต้องบอกให้ยืนยัน ไม่ใช่บอกแค่ "ทีมงานกำลังตรวจ" */
+    public function test_pending_rider_without_kyc_is_told_to_verify_on_status_page(): void
+    {
+        $rider = $this->makeRider(array_merge($this->pendingWithDocuments(), ['pdpa_consent_at' => now()]));
+        $rider->user->forceFill(['kyc_status' => 'not_submitted', 'kyc_verified_at' => null])->save();
+
+        $this->actingAs($rider->user->fresh())->get(route('user.rider.status'))
+            ->assertOk()
+            ->assertSee('ยืนยันตัวตนก่อน ทีมงานจึงจะอนุมัติได้')
+            ->assertSee(route('user.kyc.index'), false)
+            ->assertSee(url('/app/download'), false)
+            ->assertDontSee('ทีมงานกำลังตรวจสอบใบสมัครและเอกสารของคุณ')
+            ->assertDontSee('ใบสมัครนี้ยังไม่มีความยินยอม PDPA');
+
+        // iPhone: แอปมีเฉพาะ Android → เหลือปุ่มยืนยันบนเว็บในกล่องนี้
+        $this->actingAs($rider->user->fresh())
+            ->withHeader('User-Agent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')
+            ->get(route('user.rider.status'))
+            ->assertOk()
+            ->assertSee('ยืนยันบนเว็บ')
+            ->assertDontSee('ยืนยันในแอป (Android)');
+    }
+
+    public function test_pending_rider_waiting_for_kyc_review_sees_waiting_state(): void
+    {
+        $rider = $this->makeRider(array_merge($this->pendingWithDocuments(), ['pdpa_consent_at' => now()]));
+        $rider->user->forceFill(['kyc_status' => 'pending', 'kyc_verified_at' => null])->save();
+
+        $this->actingAs($rider->user->fresh())->get(route('user.rider.status'))
+            ->assertOk()
+            ->assertSee('กำลังตรวจการยืนยันตัวตน')
+            ->assertDontSee('ยืนยันตัวตนก่อน ทีมงานจึงจะอนุมัติได้');
+    }
+
+    public function test_pending_rider_without_pdpa_consent_is_told_to_resubmit(): void
+    {
+        $rider = $this->makeRider(array_merge($this->pendingWithDocuments(), ['pdpa_consent_at' => null]));
+
+        $this->actingAs($rider->user)->get(route('user.rider.status'))
+            ->assertOk()
+            ->assertSee('ใบสมัครนี้ยังไม่มีความยินยอม PDPA')
+            ->assertSee(route('user.rider.register'), false)
+            ->assertDontSee('ยืนยันตัวตนก่อน ทีมงานจึงจะอนุมัติได้');
+    }
+
+    /** ทำครบแล้ว → ข้อความเดิม "ทีมงานกำลังตรวจ" และ API ไม่มีสิ่งค้าง */
+    public function test_pending_rider_with_everything_done_sees_team_is_reviewing(): void
+    {
+        $rider = $this->makeRider(array_merge($this->pendingWithDocuments(), ['pdpa_consent_at' => now()]));
+
+        $this->actingAs($rider->user)->get(route('user.rider.status'))
+            ->assertOk()
+            ->assertSee('ทีมงานกำลังตรวจสอบใบสมัครและเอกสารของคุณ')
+            ->assertDontSee('ยืนยันตัวตนก่อน ทีมงานจึงจะอนุมัติได้');
+
+        $accounts = app(\App\Services\RiderAccountService::class);
+        $this->assertSame([], $accounts->statusPayload($rider)['approval_blockers']);
+
+        $rider->user->forceFill(['kyc_status' => 'not_submitted', 'kyc_verified_at' => null])->save();
+        $this->assertSame(['KYC_REQUIRED'], $accounts->statusPayload($rider->fresh())['approval_blockers']);
+    }
+
     public function test_rejected_rider_sees_reason_and_can_reapply(): void
     {
         $rider = $this->makeRider([
@@ -361,6 +423,20 @@ class RiderWebPagesTest extends TestCase
         $source = FakeDeliverableSource::findOrFail($holder->id);
 
         return app(RiderDispatchService::class)->createJobForSource($source, 'fresh_market')->fresh();
+    }
+
+    /**
+     * ใบสมัครรอตรวจที่เอกสารครบ (มอเตอร์ไซค์: บัตร + รูปหน้า + ใบขับขี่ + ทะเบียนรถ)
+     *
+     * @return array<string, mixed>
+     */
+    private function pendingWithDocuments(): array
+    {
+        $columns = collect(\App\Services\RiderAccountService::DOCUMENT_TYPES)
+            ->mapWithKeys(fn (array $meta, string $type) => [$meta['column'] => "riders/test/{$type}.jpg"])
+            ->all();
+
+        return array_merge($columns, ['status' => 'pending', 'availability' => 'offline', 'approved_at' => null]);
     }
 
     /**

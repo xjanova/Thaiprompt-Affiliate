@@ -361,7 +361,7 @@ export default function RegisterScreen() {
                           error={errors.email}
                         />
                       </TourTarget>
-                      <TourTarget id="signup.app.phone">
+                      <TourTarget id="signup.app.phone" filled={!phone.trim() || PHONE_RE.test(phone.replace(/[\s-]/g, ''))}>
                         <AuthField
                           ref={phoneRef}
                           label="เบอร์โทรศัพท์ (ไม่บังคับ)"
@@ -451,10 +451,13 @@ export default function RegisterScreen() {
                           error={errors.confirm}
                         />
                       </TourTarget>
-                      <TourTarget id="signup.app.next2" style={styles.row}>
+                      <View style={styles.row}>
                         <Button3D title="ย้อนกลับ" variant="secondary" size="lg" onPress={back} style={styles.flex} />
-                        <Button3D title="ถัดไป" iconRight="arrow-right" size="lg" onPress={next} style={styles.flex} />
-                      </TourTarget>
+                        {/* ครอบเฉพาะปุ่ม ถัดไป — ถ้าครอบปุ่ม ย้อนกลับ ด้วย แตะผิดปุ่มแล้วหน้าจะไม่ตรงกับขั้นที่สอน */}
+                        <TourTarget id="signup.app.next2" style={styles.flex}>
+                          <Button3D title="ถัดไป" iconRight="arrow-right" size="lg" fullWidth onPress={next} />
+                        </TourTarget>
+                      </View>
                     </>
                   )}
 

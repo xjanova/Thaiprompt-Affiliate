@@ -55,6 +55,8 @@ import { useRiderPermissionFlow } from '@/components/rider/useRiderPermissionFlo
 import { useRiderAvailability } from '@/components/rider/useRiderAvailability';
 import { purgeHandoverCache } from '@/components/rider/handoverCache';
 import { RiderRegisterForm } from '@/components/rider/RiderRegisterForm';
+import { pendingRiderMessage, pendingRiderTodo } from '@/components/rider/pendingRider';
+import { ekycPathFor } from '@/services/ekyc/kycGate';
 import { RiderDepositCard } from '@/components/rider/RiderDepositCard';
 import { TrainingInviteCard } from '@/components/classroom/ClassroomKit';
 import { GuideInviteCard } from '@/components/classroom/GuideKit';
@@ -476,6 +478,8 @@ export default function RiderScreen() {
   const onlineBlock = rider.online_block_reason;
   /** บล็อกเพราะยังไม่ยืนยันตัวตน (eKYC) — แก้ได้เองในแอป */
   const needsKyc = onlineBlock?.code === 'KYC_REQUIRED';
+  /** ใบสมัครรอตรวจ แต่ทีมงานอนุมัติไม่ได้จนกว่าผู้สมัครจะยืนยันตัวตน / ยินยอม PDPA เอง (server บังคับตั้งแต่ 2026-12-19) */
+  const todo = pendingRiderTodo(rider);
 
   const statusLook = (() => {
     switch (rider.status) {
@@ -548,9 +552,7 @@ export default function RiderScreen() {
 
             {rider.status === 'pending' && (
               <Text style={[typography.bodySm, { color: colors.text }]}>
-                {docsMissing > 0
-                  ? `อัปโหลดเอกสารอีก ${docsMissing} รายการ แล้วทีมงานจะเริ่มตรวจใบสมัครให้`
-                  : 'เอกสารครบแล้ว ทีมงานกำลังตรวจ ปกติใช้เวลา 1-3 วันทำการ'}
+                {pendingRiderMessage(docsMissing, todo)}
               </Text>
             )}
             {rider.status === 'rejected' && (
@@ -631,6 +633,19 @@ export default function RiderScreen() {
             size="lg"
             fullWidth
             onPress={() => router.push('/rider-documents' as never)}
+            style={styles.block}
+          />
+        </TourTarget>
+      )}
+      {todo.kyc !== 'none' && (
+        <TourTarget id="rider.app.verify">
+          <Button3D
+            title={todo.kyc === 'reviewing' ? 'ดูสถานะการยืนยันตัวตน' : 'ยืนยันตัวตน'}
+            icon="identification-card"
+            variant={docsMissing > 0 ? 'secondary' : 'primary'}
+            size="lg"
+            fullWidth
+            onPress={() => router.push(ekycPathFor('rider', todo.kyc === 'reviewing' ? 'pending' : 'none') as never)}
             style={styles.block}
           />
         </TourTarget>
