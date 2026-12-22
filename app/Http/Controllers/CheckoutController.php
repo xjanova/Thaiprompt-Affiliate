@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\ShopException;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PaymentTransaction;
 use App\Models\ShippingAddress;
 use App\Models\ShoppingCart;
 use App\Models\UniquePaymentAmount;
@@ -995,6 +996,19 @@ class CheckoutController extends Controller
 
         if ($order->payment_status === 'paid') {
             return redirect()->route('checkout.success', $order->id)->with('success', 'ชำระเงินสำเร็จ');
+        }
+
+        // 💳 (2026-12-22) จ่ายบัตรหลังออเดอร์ถูกยกเลิก → เงินคืนเข้ากระเป๋าแล้ว ห้ามบอกว่า "กำลังตรวจสอบ"
+        if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+            $returned = PaymentTransaction::where('order_id', $order->id)
+                ->where('status', 'refunded')
+                ->where('gateway', 'stripe')
+                ->exists();
+
+            return redirect()->route('orders.show', $order->id)
+                ->with('info', $returned
+                    ? 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว ระบบคืนเงินที่จ่ายด้วยบัตรเข้ากระเป๋าเงินของคุณให้เต็มจำนวน'
+                    : 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว หากถูกตัดเงินจากบัตร ระบบจะคืนเข้ากระเป๋าเงินให้อัตโนมัติ');
         }
 
         // ยังไม่ยืนยัน (async / ปิดแท็บ) → ระบบ webhook+poll จะตามอัปเดตให้

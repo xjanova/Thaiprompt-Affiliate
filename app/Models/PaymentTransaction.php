@@ -247,13 +247,32 @@ class PaymentTransaction extends Model
 
     /**
      * Mark transaction as failed
+     *
+     * 🔒 (2026-12-22) เปลี่ยนได้เฉพาะบิลที่ยังรอจ่าย — เทียบกับสถานะล่าสุดในฐานข้อมูล ไม่ใช่สำเนาที่โหลดไว้
+     *    เดิมสำเนาเก่าทับบิลที่เพิ่งจ่ายสำเร็จเป็น failed ได้ แล้วบิลเดิมถูกเปิดให้เติม/รับเงินซ้ำ
+     *
+     * @return bool true = เปลี่ยนเป็น failed ในคำสั่งนี้
      */
     public function markAsFailed($reason = null)
     {
-        $this->update([
-            'status' => 'failed',
-            'notes' => $reason,
-        ]);
+        $changed = static::whereKey($this->getKey())
+            ->whereIn('status', ['pending', 'processing'])
+            ->update([
+                'status' => 'failed',
+                'notes' => $reason,
+                'updated_at' => now(),
+            ]) > 0;
+
+        if (! $changed) {
+            Log::warning('PaymentTransaction: ไม่ตั้งเป็น failed เพราะบิลไม่ได้รอจ่ายแล้ว', [
+                'transaction_id' => $this->transaction_id,
+                'reason' => $reason,
+            ]);
+        }
+
+        $this->refresh();
+
+        return $changed;
     }
 
     /**

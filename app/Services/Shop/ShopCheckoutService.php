@@ -22,6 +22,7 @@ use App\Services\Pricing\PricingEngine;
 use App\Services\Rider\RiderSocialService;
 use App\Services\WalletService;
 use App\Support\Shop\PaymentMethod;
+use App\Support\TransactionGuard;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -149,7 +150,7 @@ class ShopCheckoutService
                     }
 
                     return $this->createOrders($user, $input, $paymentMethod, $deliveryMethod, $checkoutGroup, $lineSource);
-                });
+                }, TransactionGuard::ATTEMPTS);
             } catch (UniqueConstraintViolationException $e) {
                 // คีย์นี้ถูกใช้สร้างออเดอร์ไปแล้ว → ตอบผลเดิม
                 $replay = $keyHash !== null ? $this->replayFromDatabase($user, $keyHash) : null;

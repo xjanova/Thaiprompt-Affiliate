@@ -444,6 +444,57 @@ class NotificationService
     }
 
     /**
+     * 💳 (2026-12-22) เงินเข้าแล้วแต่ใช้กับออเดอร์ไม่ได้ (ออเดอร์ยกเลิกแล้ว/จ่ายซ้ำ) — บอกลูกค้าเมื่อคืนให้แล้ว + บอกแอดมินทุกครั้ง
+     *
+     * กล่องแจ้งเตือน + push แอปเท่านั้น ไม่ใช้ LINE push · แจ้งไม่ได้ = log ไม่กระทบเงิน
+     *
+     * @param  string  $why  cancelled | duplicate
+     * @param  bool  $credited  true = คืนเข้ากระเป๋าลูกค้าแล้ว · false = แอดมินต้องตรวจและคืนเอง
+     */
+    public function notifyUnusableOrderPayment(\App\Models\Order $order, \App\Models\PaymentTransaction $transaction, float $amount, string $why, bool $credited): void
+    {
+        $baht = number_format($amount, 2);
+        $orderLabel = '#'.($order->order_number ?: $order->id);
+        $cause = $why === 'cancelled' ? "คำสั่งซื้อ {$orderLabel} ถูกยกเลิกไปแล้ว" : "คำสั่งซื้อ {$orderLabel} ชำระเงินไปแล้วก่อนหน้านี้";
+        $data = [
+            'order_id' => $order->id,
+            'payment_transaction_id' => $transaction->id,
+            'bill_reference' => $transaction->transaction_id,
+            'amount' => $amount,
+            'why' => $why,
+            'credited' => $credited,
+        ];
+
+        try {
+            $buyer = $credited ? User::find($order->user_id) : null;
+            if ($buyer) {
+                $this->create($buyer, 'order_payment_refunded', "คืนเงิน ฿{$baht} เข้ากระเป๋าแล้ว", "{$cause} ระบบจึงคืนเงินที่คุณจ่ายเข้ากระเป๋าเงินให้เต็มจำนวน", $data, null, null, 'high', true, true, '💳', 'green');
+            }
+
+            foreach ($this->adminRecipients() as $admin) {
+                $this->create(
+                    $admin,
+                    'order_payment_review',
+                    $credited ? "คืนเงินที่จ่ายเข้าบิลปิดแล้ว ฿{$baht}" : "เงินเข้าบิลที่ใช้ไม่ได้ ฿{$baht} — ต้องตรวจ",
+                    $cause.($credited
+                        ? " มีเงินเข้าบิล {$transaction->transaction_id} ระบบคืนเข้ากระเป๋าลูกค้าให้แล้ว"
+                        : " แต่บิล {$transaction->transaction_id} ถูกยืนยันว่าได้รับเงิน กรุณาตรวจสอบและคืนเงินลูกค้า"),
+                    $data,
+                    null,
+                    null,
+                    $credited ? 'normal' : 'high',
+                    ! $credited,
+                    ! $credited,
+                    '💳',
+                    $credited ? 'blue' : 'red'
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('NotificationService: notifyUnusableOrderPayment failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * Notify admin about new commission pending approval
      */
     public function notifyAdminNewCommission($commission): void

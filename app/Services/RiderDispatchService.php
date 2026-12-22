@@ -15,7 +15,6 @@ use App\Services\Rider\CustomerRiderLockService;
 use App\Services\Rider\RiderDepositService;
 use App\Services\Rider\RiderPartyGuard;
 use App\Services\Rider\RiderSenderBoostService;
-use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -302,23 +301,7 @@ class RiderDispatchService
      */
     public static function rethrowIfTransactionAborted(\Throwable $e): void
     {
-        if (DB::transactionLevel() === 0) {
-            return; // ไม่มี transaction ของผู้เรียก → transaction ของงานนั้นย้อนเองแล้ว ข้ามได้ปลอดภัย
-        }
-
-        $detector = new class
-        {
-            use DetectsConcurrencyErrors;
-
-            public function check(\Throwable $e): bool
-            {
-                return $this->causedByConcurrencyError($e);
-            }
-        };
-
-        if ($detector->check($e)) {
-            throw $e;
-        }
+        \App\Support\TransactionGuard::rethrowIfAborted($e);
     }
 
     // =====================================================

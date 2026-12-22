@@ -6,6 +6,7 @@ use App\Models\FortuneTellingSetting;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Services\CashbackService;
+use App\Services\NotificationService;
 use App\Services\WalletService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -128,6 +129,7 @@ class OrderStripeService
             // เก็บ session id ไว้ใน transaction เพื่อใช้ verify/poll/webhook
             $metadata = $transaction->metadata ?? [];
             $metadata['stripe_session_id'] = $sessionId;
+            unset($metadata['stripe_session_expired']); // หน้าจ่ายใหม่ → ให้ตัวสำรองกลับมาตามดูอีกครั้ง
             $transaction->update([
                 'gateway' => 'stripe',
                 'gateway_transaction_id' => $sessionId,
@@ -202,9 +204,15 @@ class OrderStripeService
 
     /**
      * สั่งปิด checkout session ที่ยังเปิดอยู่ (ลูกค้าจ่ายผ่านหน้านั้นไม่ได้อีก) — ล้ม = log เฉยๆ
+     *
+     * จ่ายไปก่อนแล้ว/หมดอายุแล้ว Stripe จะตอบ error เอง ไม่มีผลเสีย (เงินที่จ่ายแล้วคืนผ่าน completePayment)
      */
-    private function expireSession(string $sessionId): void
+    public function expireSession(string $sessionId): void
     {
+        if (! $this->isEnabled() || $sessionId === '') {
+            return;
+        }
+
         try {
             Http::withBasicAuth($this->secretKey(), '')
                 ->asForm()
@@ -308,8 +316,18 @@ class OrderStripeService
             return false;
         }
 
-        if ($transaction->isCompleted()) {
-            return true; // ตัดไปแล้ว (idempotent)
+        if ($transaction->isCompleted() || $transaction->status === 'refunded') {
+            // 💳 (2026-12-22) บิลเดียวแต่รูดบัตรสำเร็จสองครั้ง (หน้าจ่ายเดิมปิดไม่ทัน) — เลขรับเงินของ Stripe ต่างกัน = เงินคนละก้อน
+            $paidIntent = (string) ($transaction->metadata['stripe_payment_intent_id'] ?? '');
+            $thisIntent = (string) ($session['payment_intent'] ?? '');
+            if ($paidIntent !== '' && $thisIntent !== '' && $paidIntent !== $thisIntent && $transaction->order) {
+                Log::critical('OrderStripeService: second card charge on the same bill — manual refund needed', [
+                    'order_id' => $orderId, 'transaction_id' => $transaction->id, 'session_id' => $session['id'] ?? null,
+                ]);
+                app(NotificationService::class)->notifyUnusableOrderPayment($transaction->order, $transaction, round($amountTotal / 100, 2), 'duplicate', false);
+            }
+
+            return true; // ตัดไปแล้ว / คืนเข้ากระเป๋าลูกค้าไปแล้ว (idempotent)
         }
 
         $order = $transaction->order;
@@ -336,7 +354,8 @@ class OrderStripeService
         ]);
 
         // complete: mark paid + ตัดสต็อก + status paid รอร้านยืนยัน (ตรรกะกลางที่มีอยู่แล้ว)
-        app(PaymentService::class)->completePayment($transaction);
+        //   ส่งยอดที่ Stripe ยืนยันว่าเก็บได้จริงไปด้วย — ออเดอร์ถูกยกเลิก/จ่ายไปแล้ว = คืนยอดนี้เข้ากระเป๋าลูกค้า
+        app(PaymentService::class)->completePayment($transaction, round($amountTotal / 100, 2));
 
         // cashback (เหมือน flow ปกติ)
         try {
@@ -366,11 +385,15 @@ class OrderStripeService
             return 0;
         }
 
+        // 💳 (2026-12-22) ดูบิลที่ถูกปิดไปแล้วด้วย (ออเดอร์ยกเลิก/จ่ายด้วยบิลอื่น/บิลหมดเวลา) — ลูกค้าอาจรูดบัตรทันก่อนหน้าจ่ายถูกปิด
+        //    webhook หลุดครั้งเดียว = เงินลูกค้าหายเงียบ · session ที่ยืนยันแล้วว่าหมดอายุจะถูกจดไว้ ไม่ถามซ้ำ
         $pending = PaymentTransaction::where('type', 'order_payment')
             ->where('gateway', 'stripe')
-            ->where('status', 'pending')
+            ->whereIn('status', ['pending', 'processing', 'cancelled', 'failed'])
             ->whereNotNull('gateway_transaction_id')
+            ->whereNull('metadata->stripe_session_expired')
             ->where('created_at', '>=', now()->subMinutes($lookbackMinutes))
+            ->orderBy('id')
             ->limit(100)
             ->get();
 
@@ -379,6 +402,8 @@ class OrderStripeService
             $session = $this->retrieveSession($transaction->gateway_transaction_id);
             if ($session && $this->completeOrderFromSession($session)) {
                 $completed++;
+            } elseif (($session['status'] ?? null) === 'expired') {
+                $transaction->update(['metadata' => array_merge($transaction->metadata ?? [], ['stripe_session_expired' => true])]);
             }
         }
 

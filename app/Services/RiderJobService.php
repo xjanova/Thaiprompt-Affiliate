@@ -10,6 +10,7 @@ use App\Models\RiderJob;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\Rider\RiderDepositService;
+use App\Support\TransactionGuard;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -1450,6 +1451,9 @@ class RiderJobService
         try {
             return $this->earnings->settle($job, $notifyRider);
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::error('RiderJob: settle failed (will retry in sweep)', [
                 'job_id' => $job->id,
                 'error' => $e->getMessage(),

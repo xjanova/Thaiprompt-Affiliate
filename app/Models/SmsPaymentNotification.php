@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\NotificationService;
 use App\Services\Payment\PaymentService;
+use App\Support\TransactionGuard;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -229,7 +230,8 @@ class SmsPaymentNotification extends Model
                 if ($transaction && ($closedReason = static::closedBillReason($transaction)) !== null) {
                     // 🔁 (2026-12-18) QR เก่าของออเดอร์ที่ยังรอจ่าย (ระบบออก QR ใหม่ให้เพราะครบ 30 นาที/ลูกค้ากดชำระใหม่)
                     //   ลูกค้าโอนตามยอดของ QR เก่าครบ = จ่ายออเดอร์นี้แล้วจริง → รับเงินเข้าออเดอร์ ไม่ส่งไปคิวคืนเงิน
-                    if (static::isSupersededOrderBillStillPayable($transaction)
+                    if ((static::isSupersededOrderBillStillPayable($transaction)
+                            || static::isExpiredTopupWithinGrace($transaction, $uniqueAmount))
                         && static::uniqueAmountBelongsTo($uniqueAmount, $transaction)) {
                         return $this->acceptPaymentForSupersededBill($transaction, $uniqueAmount, $autoConfirm);
                     }
@@ -274,6 +276,9 @@ class SmsPaymentNotification extends Model
                         try {
                             app(PaymentService::class)->completePayment($transaction);
                         } catch (\Exception $e) {
+                            // ชนล็อก = การจับคู่ที่เพิ่งบันทึกถูกย้อนไปแล้วด้วย → เริ่มใหม่ทั้งก้อน (processNotification)
+                            TransactionGuard::rethrowIfAborted($e);
+
                             // Log error แต่ไม่ rollback การจับคู่ — admin สามารถ approve ด้วยมือได้
                             \Illuminate\Support\Facades\Log::error('SMS Payment: completePayment ล้มเหลว (Step 1)', [
                                 'notification_id' => $this->id,
@@ -348,6 +353,9 @@ class SmsPaymentNotification extends Model
                     try {
                         app(PaymentService::class)->completePayment($transaction);
                     } catch (\Exception $e) {
+                        // ชนล็อก = การจับคู่ที่เพิ่งบันทึกถูกย้อนไปแล้วด้วย → เริ่มใหม่ทั้งก้อน (processNotification)
+                        TransactionGuard::rethrowIfAborted($e);
+
                         \Illuminate\Support\Facades\Log::error('SMS Payment: completePayment ล้มเหลว (Step 2 fallback)', [
                             'notification_id' => $this->id,
                             'transaction_id' => $transaction->id,
@@ -395,6 +403,9 @@ class SmsPaymentNotification extends Model
                         try {
                             app(PaymentService::class)->completePayment($transaction);
                         } catch (\Exception $e) {
+                            // ชนล็อก = การจับคู่ที่เพิ่งบันทึกถูกย้อนไปแล้วด้วย → เริ่มใหม่ทั้งก้อน (processNotification)
+                            TransactionGuard::rethrowIfAborted($e);
+
                             \Illuminate\Support\Facades\Log::error('SMS Payment: completePayment ล้มเหลว (Step 3 ref match)', [
                                 'notification_id' => $this->id,
                                 'transaction_id' => $transaction->id,
@@ -430,7 +441,8 @@ class SmsPaymentNotification extends Model
                 if ($deviceStoreId !== null && (int) $oldTransaction->store_id !== $deviceStoreId) {
                     continue;
                 }
-                if (static::isSupersededOrderBillStillPayable($oldTransaction)
+                if ((static::isSupersededOrderBillStillPayable($oldTransaction)
+                        || static::isExpiredTopupWithinGrace($oldTransaction, $oldAmount))
                     && static::uniqueAmountBelongsTo($oldAmount, $oldTransaction)) {
                     return $this->acceptPaymentForSupersededBill($oldTransaction, $oldAmount, $autoConfirm);
                 }
@@ -526,6 +538,28 @@ class SmsPaymentNotification extends Model
     }
 
     /**
+     * 🔁 (2026-12-22) บิลเติมเงินที่ "หมดเวลาเอง" ไม่นาน แล้วเงินตามยอดเดิมเพิ่งเข้า — ยังรับเงินได้ไหม
+     *
+     * เดิม /orders/match เป็นคนกู้บิลพวกนี้ (จากตัวเลขยอดเงินอย่างเดียว) ตอนนี้ช่องนั้นดูได้อย่างเดียว
+     * → ให้ SMS ใบจริงเป็นคนกู้แทน ภายในช่วงผ่อนผันเดียวกัน (smschecker.orphan.match_window_minutes)
+     * เฉพาะที่ระบบปิดเพราะหมดเวลา: แอดมินกดปฏิเสธจะปล่อยยอดจองเป็น cancelled → ไม่เข้าเงื่อนไข ส่งให้แอดมินตรวจตามเดิม
+     */
+    public static function isExpiredTopupWithinGrace(PaymentTransaction $transaction, UniquePaymentAmount $uniqueAmount): bool
+    {
+        if ($transaction->type !== 'wallet_topup'
+            || ! in_array($transaction->status, ['failed', 'cancelled'], true)
+            || ! in_array($transaction->payment_method, ['promptpay', 'bank_transfer'], true)
+            || ! in_array($uniqueAmount->status, ['reserved', 'expired'], true)) {
+            return false;
+        }
+
+        $graceMinutes = (int) config('smschecker.orphan.match_window_minutes', 60);
+
+        return $uniqueAmount->expires_at !== null
+            && $uniqueAmount->expires_at->gt(now()->subMinutes($graceMinutes));
+    }
+
+    /**
      * 🔁 (2026-12-18) รับเงินที่โอนตามยอดของ QR เก่า → เปิดบิลเดิมกลับเป็นรอจ่าย แล้วตัดบิลตามทางปกติ
      *   completePayment → completeOrderPayment ตั้งออเดอร์จ่ายแล้ว ตัดสต็อกครั้งเดียว และยกเลิก QR ใหม่ที่ยังค้าง
      */
@@ -535,7 +569,8 @@ class SmsPaymentNotification extends Model
         bool $autoConfirm
     ): bool {
         $transaction = PaymentTransaction::whereKey($transaction->id)->lockForUpdate()->first() ?? $transaction;
-        if (! static::isSupersededOrderBillStillPayable($transaction)) {
+        if (! static::isSupersededOrderBillStillPayable($transaction)
+            && ! static::isExpiredTopupWithinGrace($transaction, $uniqueAmount)) {
             return false;
         }
 
@@ -556,6 +591,9 @@ class SmsPaymentNotification extends Model
             try {
                 app(PaymentService::class)->completePayment($transaction->fresh());
             } catch (\Exception $e) {
+                // ชนล็อก = การจับคู่ที่เพิ่งบันทึกถูกย้อนไปแล้วด้วย → เริ่มใหม่ทั้งก้อน (processNotification)
+                TransactionGuard::rethrowIfAborted($e);
+
                 \Illuminate\Support\Facades\Log::error('SMS Payment: completePayment ล้มเหลว (QR เดิม)', [
                     'notification_id' => $this->id,
                     'transaction_id' => $transaction->id,

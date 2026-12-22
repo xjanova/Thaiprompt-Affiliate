@@ -11,6 +11,7 @@ use App\Models\MlmPvTransaction;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\WalletDebt;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -729,6 +730,9 @@ class MlmCommissionClawbackService
         try {
             $walletService->deductForService($wallet, $take, $description, $refType, $refId, $meta);
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::warning('MLM clawback: wallet deduction failed, converting to debt', [
                 'user_id' => $user->id,
                 'amount' => $take,
@@ -778,6 +782,9 @@ class MlmCommissionClawbackService
                 app(NotificationService::class)->notifyDebtCreated($user, $debt);
             }
         } catch (\Exception $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::warning('ส่ง Notification หนี้ MLM ล้มเหลว', ['debt_id' => $debt->id]);
         }
 
@@ -938,6 +945,9 @@ class MlmCommissionClawbackService
                             app(NotificationService::class)->notifyDebtCreated($debtUser, $debt);
                         }
                     } catch (\Exception $e) {
+                        // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+                        TransactionGuard::rethrowIfAborted($e);
+
                         Log::warning('ส่ง Notification หนี้ MLM ล้มเหลว', ['debt_id' => $debt->id]);
                     }
                 }

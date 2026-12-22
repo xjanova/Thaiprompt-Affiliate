@@ -30,6 +30,7 @@ use App\Services\ProductSafety\ProductContentGuard;
 use App\Services\Rider\HandoverService;
 use App\Services\Rider\RiderSenderBoostService;
 use App\Support\Shop\PaymentMethod;
+use App\Support\TransactionGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -1689,6 +1690,7 @@ class FreshMarketService
         $timeoutCancel = null;
 
         [$locked, $changed, $refunded] = DB::transaction(function () use ($order, &$reason, $reasonGiven, $role, $actor, &$timeoutCancel) {
+            $timeoutCancel = null; // ลองใหม่หลังชนล็อก → ตัดสินใหม่จากสถานะล่าสุด
             $locked = $this->lockOrder($order);
 
             if ($locked->order_status === FreshMarketOrder::STATUS_CANCELLED) {
@@ -1763,7 +1765,7 @@ class FreshMarketService
             }
 
             return [$locked, true, $refunded];
-        });
+        }, TransactionGuard::ATTEMPTS);
 
         if ($changed) {
             $this->notifier->statusChanged($locked, 'cancel', $role, ['refunded' => $refunded]);
@@ -1964,7 +1966,7 @@ class FreshMarketService
             $locked->save();
 
             return [$locked, true, $summary];
-        });
+        }, TransactionGuard::ATTEMPTS);
 
         if ($changed) {
             try {
@@ -2312,6 +2314,9 @@ class FreshMarketService
 
             return $amount;
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::error('FreshMarket: จ่ายแคชแบ็คล้มเหลว (ข้ามไป)', ['order_id' => $locked->id, 'error' => $e->getMessage()]);
 
             return 0.0;
@@ -2364,6 +2369,9 @@ class FreshMarketService
 
             return $fee;
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::error('FreshMarket: จ่ายค่าแนะนำล้มเหลว (ข้ามไป)', ['order_id' => $locked->id, 'error' => $e->getMessage()]);
 
             return 0.0;

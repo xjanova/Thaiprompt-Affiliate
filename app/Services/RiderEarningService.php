@@ -6,6 +6,7 @@ use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Models\RiderLocation;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
@@ -332,6 +333,8 @@ class RiderEarningService
         $credited = null;
 
         DB::transaction(function () use ($job, &$credited) {
+            $credited = null; // ลองใหม่หลังชนล็อก → เริ่มใหม่
+
             /** @var RiderJob|null $locked */
             $locked = RiderJob::whereKey($job->id)->lockForUpdate()->first();
             if (! $locked || ! self::failedHalfFeeApplies($locked)) {
@@ -378,7 +381,7 @@ class RiderEarningService
             );
 
             $credited = ['user_id' => (int) $user->id, 'amount' => $half];
-        });
+        }, \App\Support\TransactionGuard::ATTEMPTS);
 
         if ($credited !== null) {
             try {
@@ -476,6 +479,10 @@ class RiderEarningService
      *
      * บันทึกเงินกลับเข้ากระเป๋า fee ครั้งเดียวต่องาน · เรียกซ้ำได้ผลเท่าเดิม (คืนยอดที่หักเสมอ ให้ยอดคืนลูกค้าคงที่)
      * เรียกภายใต้ล็อกออเดอร์ของผู้เรียก (คืนเงินร้านค้า/ตลาดสด)
+     *
+     * 🛡️ (2026-12-22) คุ้มครองลูกค้า 2 ข้อ (ส่วนที่ไม่หักจากลูกค้า = แพลตฟอร์มออกเอง ไรเดอร์ได้เงินเท่าเดิม):
+     *   - ส่งไม่สำเร็จกี่รอบก็หักรวมกันไม่เกินค่าส่งหนึ่งเที่ยว (เดิม 3 รอบหัก 25.20 ทั้งที่ค่าส่ง 21)
+     *   - ไรเดอร์กดว่าเป็นความผิดลูกค้าทั้งที่ GPS บอกว่ายังไม่ได้ไปถึงแถวจุดส่ง และไม่มีรูปหลักฐาน → ไม่หัก
      */
     public function withheldFromRefund(\Illuminate\Database\Eloquent\Model $source, float $refundable): float
     {
@@ -489,8 +496,11 @@ class RiderEarningService
             ->orderBy('id')
             ->get();
 
+        // เพดานรวมทั้งออเดอร์ = ค่าส่งหนึ่งเที่ยว
+        $left = round(min($left, max(0.0, (float) $jobs->max(fn (RiderJob $job) => (float) $job->total_fee))), 2);
+
         foreach ($jobs as $job) {
-            if (! self::failedHalfFeeApplies($job) || $left <= 0) {
+            if (! self::failedHalfFeeApplies($job) || $left <= 0 || $this->customerFaultContradictedByGps($job)) {
                 continue;
             }
 
@@ -516,6 +526,55 @@ class RiderEarningService
         }
 
         return round($withheld, 2);
+    }
+
+    /** ห่างจุดส่งเกินกี่เมตรถือว่า "ยังไม่ได้ไปถึงแถวจุดส่ง" (เผื่อหมุดคลาดเคลื่อน/ที่อยู่ผิด) */
+    public const CUSTOMER_FAULT_MAX_DISTANCE_M = 1000;
+
+    /** พิกัดต้องไม่เก่ากว่ากี่นาทีก่อนกดส่งไม่สำเร็จ จึงใช้เป็นหลักฐานได้ */
+    public const CUSTOMER_FAULT_GPS_FRESH_MINUTES = 10;
+
+    /**
+     * 🛡️ (2026-12-22) ไรเดอร์แจ้งว่าส่งไม่สำเร็จเพราะลูกค้า แต่หลักฐานตำแหน่งขัดกันไหม
+     *
+     * true เฉพาะเมื่อ "มีพิกัดสด" ว่าอยู่ห่างจุดส่งเกินกำหนด และไม่ได้แนบรูปหลักฐาน
+     * ไม่มีพิกัด / งานไม่มีพิกัดจุดส่ง / แนบรูปมา = เชื่อตามที่แจ้ง (กติกาเดิมของเจ้าของ 2026-12-19 ข้อ 9)
+     */
+    private function customerFaultContradictedByGps(RiderJob $job): bool
+    {
+        if (filled($job->failure_proof_image) || $job->failed_at === null
+            || $job->delivery_latitude === null || $job->delivery_longitude === null) {
+            return false;
+        }
+
+        $last = RiderLocation::where('job_id', $job->id)
+            ->whereBetween('recorded_at', [$job->failed_at->copy()->subMinutes(self::CUSTOMER_FAULT_GPS_FRESH_MINUTES), $job->failed_at])
+            ->orderByDesc('recorded_at')
+            ->orderByDesc('id')
+            ->first(['id', 'latitude', 'longitude']);
+        if (! $last) {
+            return false;
+        }
+
+        $meters = DeliveryFeeCalculator::haversineKm(
+            (float) $last->latitude,
+            (float) $last->longitude,
+            (float) $job->delivery_latitude,
+            (float) $job->delivery_longitude
+        ) * 1000;
+
+        if ($meters <= self::CUSTOMER_FAULT_MAX_DISTANCE_M) {
+            return false;
+        }
+
+        Log::warning('RiderEarning: customer-fault failure contradicted by GPS, half fee not charged to customer', [
+            'job_id' => $job->id,
+            'rider_id' => $job->rider_id,
+            'reason' => $job->failure_reason,
+            'distance_m' => (int) round($meters),
+        ]);
+
+        return true;
     }
 
     /**

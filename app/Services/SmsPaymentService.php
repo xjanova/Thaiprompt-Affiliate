@@ -10,6 +10,7 @@ use App\Models\PaymentTransaction;
 use App\Models\SmsCheckerDevice;
 use App\Models\SmsPaymentNotification;
 use App\Models\UniquePaymentAmount;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -289,7 +290,7 @@ class SmsPaymentService
                 'matched_model' => $matchedModel,
                 'matched_model_type' => $matchedModelType,
             ];
-        });
+        }, TransactionGuard::ATTEMPTS);
     }
 
     /**
