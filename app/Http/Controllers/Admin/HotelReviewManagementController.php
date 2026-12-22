@@ -22,12 +22,12 @@ class HotelReviewManagementController extends Controller
         $query = HotelReview::with(['hotel', 'user']);
 
         // Filter by hotel
-        if ($request->has('hotel_id')) {
+        if ($request->filled('hotel_id')) {
             $query->where('hotel_id', $request->hotel_id);
         }
 
         // Filter by status
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             if ($request->status === 'approved') {
                 $query->where('is_approved', true);
             } elseif ($request->status === 'pending') {
@@ -36,20 +36,20 @@ class HotelReviewManagementController extends Controller
         }
 
         // Filter by rating
-        if ($request->has('rating')) {
+        if ($request->filled('rating')) {
             $query->where('overall_rating', $request->rating);
         }
 
         // Search
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
-                $q->where('review_text', 'LIKE', "%{$search}%")
+                $q->where('comment', 'LIKE', "%{$search}%")
                     ->orWhere('title', 'LIKE', "%{$search}%");
             });
         }
 
-        $reviews = $query->orderBy('created_at', 'DESC')->paginate(20);
+        $reviews = $query->orderBy('created_at', 'DESC')->paginate(20)->withQueryString();
         $hotels = Hotel::active()->orderBy('name')->get();
 
         $stats = [
@@ -124,8 +124,8 @@ class HotelReviewManagementController extends Controller
         ]);
 
         $review->update([
-            'management_response' => $validated['response'],
-            'responded_at' => now(),
+            'hotel_response' => $validated['response'],
+            'hotel_response_date' => now(),
         ]);
 
         return back()->with('success', 'Response added successfully!');

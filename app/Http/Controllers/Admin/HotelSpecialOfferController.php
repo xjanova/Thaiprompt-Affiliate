@@ -24,17 +24,17 @@ class HotelSpecialOfferController extends Controller
         $query = HotelSpecialOffer::with('hotel');
 
         // Filter by hotel
-        if ($request->has('hotel_id')) {
+        if ($request->filled('hotel_id')) {
             $query->where('hotel_id', $request->hotel_id);
         }
 
         // Filter by status
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('is_active', $request->status === 'active');
         }
 
         // Search
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'LIKE', "%{$search}%")
@@ -43,7 +43,7 @@ class HotelSpecialOfferController extends Controller
             });
         }
 
-        $offers = $query->orderBy('created_at', 'DESC')->paginate(20);
+        $offers = $query->orderBy('created_at', 'DESC')->paginate(20)->withQueryString();
         $hotels = Hotel::active()->orderBy('name')->get();
 
         $stats = [
@@ -62,7 +62,9 @@ class HotelSpecialOfferController extends Controller
     {
         $hotels = Hotel::active()->orderBy('name')->get();
 
-        return view('admin.hotels.special-offers.create', compact('hotels'));
+        $roomsByHotel = $this->roomsByHotel($hotels);
+
+        return view('admin.hotels.special-offers.create', compact('hotels', 'roomsByHotel'));
     }
 
     /**
@@ -75,9 +77,9 @@ class HotelSpecialOfferController extends Controller
             'name' => 'required|string|max:255',
             'code' => 'required|string|max:50|unique:hotel_special_offers,code',
             'description' => 'nullable|string',
-            'discount_type' => 'required|in:percentage,fixed,free_nights',
-            'discount_value' => 'required_if:discount_type,percentage,fixed|numeric|min:0',
-            'free_nights' => 'required_if:discount_type,free_nights|integer|min:1',
+            'discount_type' => 'required|in:percentage,fixed,free_night',
+            'discount_value' => 'nullable|required_if:discount_type,percentage,fixed|numeric|min:0',
+            'free_nights' => 'nullable|required_if:discount_type,free_night|integer|min:1',
             'valid_from' => 'required|date',
             'valid_until' => 'required|date|after:valid_from',
             'applicable_days' => 'nullable|array',
@@ -98,6 +100,10 @@ class HotelSpecialOfferController extends Controller
             }
 
             // Convert arrays to JSON
+            $validated['discount_value'] = $validated['discount_value'] ?? 0;
+            // คอลัมน์สองตัวนี้ห้ามเป็น null (มีค่าเริ่มต้นในฐานข้อมูล)
+            $validated['free_nights'] = $validated['free_nights'] ?? 0;
+            $validated['min_nights'] = $validated['min_nights'] ?? 1;
             $validated['applicable_days'] = $validated['applicable_days'] ?? [];
             $validated['room_type_ids'] = $validated['room_type_ids'] ?? [];
 
@@ -138,9 +144,13 @@ class HotelSpecialOfferController extends Controller
     {
         $offer = HotelSpecialOffer::findOrFail($id);
         $hotels = Hotel::active()->orderBy('name')->get();
-        $roomTypes = RoomType::where('hotel_id', $offer->hotel_id)->get();
+        // โรงแรมของโปรโมชั่นต้องอยู่ในตัวเลือกเสมอ แม้ถูกปิดใช้งานไปแล้ว
+        if ($offer->hotel && ! $hotels->contains('id', $offer->hotel_id)) {
+            $hotels->push($offer->hotel);
+        }
+        $roomsByHotel = $this->roomsByHotel($hotels);
 
-        return view('admin.hotels.special-offers.edit', compact('offer', 'hotels', 'roomTypes'));
+        return view('admin.hotels.special-offers.edit', compact('offer', 'hotels', 'roomsByHotel'));
     }
 
     /**
@@ -155,9 +165,9 @@ class HotelSpecialOfferController extends Controller
             'name' => 'required|string|max:255',
             'code' => 'required|string|max:50|unique:hotel_special_offers,code,'.$id,
             'description' => 'nullable|string',
-            'discount_type' => 'required|in:percentage,fixed,free_nights',
-            'discount_value' => 'required_if:discount_type,percentage,fixed|numeric|min:0',
-            'free_nights' => 'required_if:discount_type,free_nights|integer|min:1',
+            'discount_type' => 'required|in:percentage,fixed,free_night',
+            'discount_value' => 'nullable|required_if:discount_type,percentage,fixed|numeric|min:0',
+            'free_nights' => 'nullable|required_if:discount_type,free_night|integer|min:1',
             'valid_from' => 'required|date',
             'valid_until' => 'required|date|after:valid_from',
             'applicable_days' => 'nullable|array',
@@ -182,6 +192,10 @@ class HotelSpecialOfferController extends Controller
             }
 
             // Convert arrays to JSON
+            $validated['discount_value'] = $validated['discount_value'] ?? 0;
+            // คอลัมน์สองตัวนี้ห้ามเป็น null (มีค่าเริ่มต้นในฐานข้อมูล)
+            $validated['free_nights'] = $validated['free_nights'] ?? 0;
+            $validated['min_nights'] = $validated['min_nights'] ?? 1;
             $validated['applicable_days'] = $validated['applicable_days'] ?? [];
             $validated['room_type_ids'] = $validated['room_type_ids'] ?? [];
 
@@ -243,5 +257,16 @@ class HotelSpecialOfferController extends Controller
         $offer->update(['is_featured' => ! $offer->is_featured]);
 
         return back()->with('success', 'Featured status updated.');
+    }
+
+    /**
+     * รายการห้องของแต่ละโรงแรม ส่งไปกับหน้าฟอร์ม (ไม่ต้องยิง AJAX)
+     */
+    private function roomsByHotel($hotels)
+    {
+        return RoomType::whereIn('hotel_id', $hotels->pluck('id'))
+            ->orderBy('name')
+            ->get(['id', 'name', 'hotel_id'])
+            ->groupBy('hotel_id');
     }
 }

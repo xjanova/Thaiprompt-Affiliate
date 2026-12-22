@@ -1,432 +1,123 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการสิ่งอำนวยความสะดวก')
 
 @section('content')
-<div class="" x-data="facilitiesManager()">
-    {{-- Header Section --}}
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-2">
-                <i class="fas fa-concierge-bell text-tr-success"></i>
-                จัดการสิ่งอำนวยความสะดวก
-            </h1>
-            <p class="text-tr-muted mt-1">จัดการรายการสิ่งอำนวยความสะดวกของโรงแรม</p>
-        </div>
-        <button @click="showAddModal = true"
-                class="inline-flex items-center gap-2 px-6 py-3 text-white font-semibold rounded-lg transform transition-all bg-tr-success-fill">
-            <i class="fas fa-plus"></i>
-            <span>เพิ่มสิ่งอำนวยความสะดวก</span>
-        </button>
+@php
+    $categoryLabels = ['general' => 'ทั่วไป', 'recreation' => 'สันทนาการ', 'service' => 'บริการ', 'food' => 'อาหาร'];
+@endphp
+<div x-data="facilitiesManager()">
+    <x-royal.page-header title="จัดการสิ่งอำนวยความสะดวก" icon="fa-bell-concierge" sub="จัดการรายการสิ่งอำนวยความสะดวกของโรงแรม">
+        <button type="button" class="tr-btn tr-btn-primary" @click="$refs.addModal.showModal()"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มสิ่งอำนวยความสะดวก</button>
+    </x-royal.page-header>
+
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
+        <x-royal.kpi label="ทั้งหมด" :value="number_format($stats['total'])" icon="fa-list" />
+        <x-royal.kpi label="เปิดใช้งาน" :value="number_format($stats['active'])" icon="fa-circle-check" tone="success" />
+        <x-royal.kpi label="ปิดใช้งาน" :value="number_format($stats['inactive'])" icon="fa-circle-pause" tone="warning" />
+        <x-royal.kpi label="หมวดหมู่" :value="number_format($stats['categories'])" icon="fa-tags" tone="info" />
     </div>
 
-    {{-- Statistics Cards --}}
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div class="rounded-xl p-6 text-white bg-tr-navy">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-white/85 text-sm">ทั้งหมด</p>
-                    <p class="text-3xl font-bold mt-1">{{ $facilities->count() }}</p>
-                </div>
-                <div class="rounded-full p-3 bg-white/15">
-                    <i class="fas fa-list text-2xl"></i>
-                </div>
+    <x-royal.card title="รายการสิ่งอำนวยความสะดวก" icon="fa-grip" flush class="overflow-hidden">
+        <x-slot:actions>
+            <span class="tr-hint hidden md:inline">ลากเพื่อเรียงลำดับ</span>
+            <label class="tr-sr" for="fc-filter">กรองตามหมวดหมู่</label>
+            <select id="fc-filter" x-model="filterCategory" class="tr-select w-48">
+                <option value="">ทุกหมวดหมู่</option>
+                @foreach($categoryLabels as $value => $text)
+                    <option value="{{ $value }}">{{ $text }}</option>
+                @endforeach
+            </select>
+        </x-slot:actions>
+        @if($facilities->count())
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>ลำดับ</th><th>ไอคอน</th><th>ชื่อ</th><th>หมวดหมู่</th><th>สถานะ</th><th class="act">จัดการ</th></tr></thead>
+                    <tbody id="sortable">
+                        @foreach($facilities as $facility)
+                            <tr data-id="{{ $facility->id }}" x-show="filterCategory === '' || filterCategory === @js($facility->category)">
+                                <td data-label="ลำดับ"><span><i class="fas fa-grip-vertical drag-handle cursor-move text-tr-muted mr-2" title="ลากเพื่อเรียงลำดับ" aria-hidden="true"></i>{{ $facility->sort_order }}</span></td>
+                                <td data-label="ไอคอน"><i class="fas fa-{{ $facility->icon }} text-xl text-tr-gold-ink" aria-hidden="true"></i></td>
+                                <td data-label="ชื่อ"><b>{{ $facility->name }}</b></td>
+                                <td data-label="หมวดหมู่"><span class="tr-pill">{{ $categoryLabels[$facility->category] ?? $facility->category ?? '-' }}</span></td>
+                                <td data-label="สถานะ">
+                                    <form method="POST" action="{{ route('admin.hotels.facilities.update', $facility->id) }}">
+                                        @csrf
+                                        @method('PUT')
+                                        <input type="hidden" name="name" value="{{ $facility->name }}">
+                                        <input type="hidden" name="icon" value="{{ $facility->icon }}">
+                                        <input type="hidden" name="category" value="{{ $facility->category }}">
+                                        <input type="hidden" name="is_active" value="{{ $facility->is_active ? 0 : 1 }}">
+                                        <button type="submit" class="tr-btn tr-btn-sm" title="กดเพื่อ{{ $facility->is_active ? 'ปิด' : 'เปิด' }}ใช้งาน">
+                                            <i class="fas {{ $facility->is_active ? 'fa-toggle-on text-tr-success' : 'fa-toggle-off text-tr-muted' }}" aria-hidden="true"></i>
+                                            {{ $facility->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน' }}
+                                        </button>
+                                    </form>
+                                </td>
+                                <td class="act">
+                                    <button type="button" class="tr-btn tr-btn-sm" title="แก้ไข" aria-label="แก้ไข"
+                                            @click="editFacility(@js(['id' => $facility->id, 'name' => $facility->name, 'icon' => $facility->icon, 'category' => $facility->category]))"><i class="fas fa-pen" aria-hidden="true"></i></button>
+                                    <form method="POST" action="{{ route('admin.hotels.facilities.destroy', $facility->id) }}" class="inline"
+                                          data-confirm="คุณต้องการลบรายการนี้?" data-confirm-tone="danger" data-confirm-ok="ลบ">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-danger-outline" title="ลบ" aria-label="ลบ"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
-        </div>
+        @else
+            <x-royal.empty title="ยังไม่มีข้อมูล" text="เพิ่มสิ่งอำนวยความสะดวกใหม่เพื่อเริ่มต้น" icon="fa-bell-concierge" />
+        @endif
+    </x-royal.card>
 
-        <div class="rounded-xl p-6 text-white bg-tr-navy">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-white/85 text-sm">เปิดใช้งาน</p>
-                    <p class="text-3xl font-bold mt-1">{{ $facilities->where('is_active', true)->count() }}</p>
-                </div>
-                <div class="rounded-full p-3 bg-white/15">
-                    <i class="fas fa-check-circle text-2xl"></i>
-                </div>
-            </div>
-        </div>
+    @if($facilities->hasPages())
+        <div class="mt-5">{{ $facilities->links('components.royal.pagination') }}</div>
+    @endif
 
-        <div class="rounded-xl p-6 text-white bg-tr-navy">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-white/85 text-sm">ปิดใช้งาน</p>
-                    <p class="text-3xl font-bold mt-1">{{ $facilities->where('is_active', false)->count() }}</p>
-                </div>
-                <div class="rounded-full p-3 bg-white/15">
-                    <i class="fas fa-times-circle text-2xl"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="rounded-xl p-6 text-white bg-tr-navy">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-white/85 text-sm">หมวดหมู่</p>
-                    <p class="text-3xl font-bold mt-1">{{ $facilities->unique('category')->count() }}</p>
-                </div>
-                <div class="rounded-full p-3 bg-white/15">
-                    <i class="fas fa-tags text-2xl"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Main Table Card --}}
-    <div class="rounded-xl overflow-hidden bg-tr-surface">
-        {{-- Table Header --}}
-        <div class="p-6 border-b border-tr-border">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <div>
-                    <h3 class="text-lg font-semibold text-tr-ink">รายการสิ่งอำนวยความสะดวก</h3>
-                    <p class="text-sm text-tr-muted mt-1">ลากเพื่อเรียงลำดับ</p>
-                </div>
-                <div class="flex gap-2">
-                    <select x-model="filterCategory"
-                            class="px-4 py-2 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line transition-all bg-tr-surface">
-                        <option value="">ทุกหมวดหมู่</option>
-                        <option value="general">ทั่วไป</option>
-                        <option value="recreation">สันทนาการ</option>
-                        <option value="service">บริการ</option>
-                        <option value="food">อาหาร</option>
-                    </select>
-                </div>
-            </div>
-        </div>
-
-        {{-- Table --}}
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-tr-line">
-                <thead class="bg-tr-sunken">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider w-20">
-                            ลำดับ
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider w-24">
-                            ไอคอน
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
-                            ชื่อ
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
-                            หมวดหมู่
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
-                            สถานะ
-                        </th>
-                        <th class="px-6 py-3 text-right text-xs font-medium text-tr-muted uppercase tracking-wider w-40">
-                            จัดการ
-                        </th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-tr-line bg-tr-surface" id="sortable">
-                    @forelse($facilities as $facility)
-                        <tr data-id="{{ $facility->id }}"
-                            class="hover:bg-tr-sunken transition-colors group"
-                            x-show="filterCategory === '' || filterCategory === '{{ $facility->category }}'">
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="flex items-center gap-2">
-                                    <i class="fas fa-grip-vertical text-tr-muted cursor-move hover:text-tr-ink transition-colors"
-                                       title="ลากเพื่อเรียงลำดับ"></i>
-                                    <span class="text-sm font-medium text-tr-ink">{{ $facility->sort_order }}</span>
-                                </div>
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="flex items-center justify-center w-12 h-12 rounded-lg bg-tr-success-soft">
-                                    <i class="fas fa-{{ $facility->icon }} text-2xl text-tr-success"></i>
-                                </div>
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-tr-ink">{{ $facility->name }}</div>
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                @php
-                                    $categoryColors = [
-                                        'general' => 'text-tr-info bg-tr-info-soft',
-                                        'recreation' => 'text-tr-gold-ink bg-tr-raised',
-                                        'service' => 'text-tr-success bg-tr-success-soft',
-                                        'food' => 'text-tr-warning bg-tr-warning-soft',
-                                    ];
-                                    $categoryLabels = [
-                                        'general' => 'ทั่วไป',
-                                        'recreation' => 'สันทนาการ',
-                                        'service' => 'บริการ',
-                                        'food' => 'อาหาร',
-                                    ];
-                                @endphp
-                                <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full {{ $categoryColors[$facility->category] ?? 'text-tr-ink bg-tr-sunken' }}">
-                                    {{ $categoryLabels[$facility->category] ?? $facility->category }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <label class="relative inline-flex items-center cursor-pointer"
-                                       title="{{ $facility->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน' }}">
-                                    <input type="checkbox"
-                                           class="sr-only peer"
-                                           {{ $facility->is_active ? 'checked' : '' }}
-                                           onchange="toggleStatus({{ $facility->id }}, this)">
-                                    <div class="w-11 h-6 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-tr-gold-line rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-tr-border after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-tr-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-tr-success-fill bg-tr-sunken"></div>
-                                </label>
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                <div class="flex items-center justify-end gap-2">
-                                    <button @click="editFacility({{ $facility->id }}, '{{ $facility->name }}', '{{ $facility->icon }}', '{{ $facility->category }}')"
-                                            class="inline-flex items-center gap-1 px-3 py-2 text-tr-info rounded-lg hover:bg-tr-info-soft transition-colors bg-tr-info-soft"
-                                            title="แก้ไข">
-                                        <i class="fas fa-edit"></i>
-                                    </button>
-                                    <button @click="deleteFacility({{ $facility->id }})"
-                                            class="inline-flex items-center gap-1 px-3 py-2 text-tr-danger rounded-lg hover:bg-tr-danger-soft transition-colors bg-tr-danger-soft"
-                                            title="ลบ">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-6 py-12 text-center">
-                                <div class="flex flex-col items-center justify-center">
-                                    <i class="fas fa-inbox text-6xl text-tr-muted mb-4"></i>
-                                    <p class="text-tr-muted text-lg">ยังไม่มีข้อมูล</p>
-                                    <p class="text-tr-muted text-sm mt-1">เพิ่มสิ่งอำนวยความสะดวกใหม่เพื่อเริ่มต้น</p>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    {{-- Add Modal --}}
-    <div x-show="showAddModal"
-         x-cloak
-         class="fixed inset-0 z-50 overflow-y-auto"
-         aria-labelledby="modal-title"
-         role="dialog"
-         aria-modal="true"
-         @keydown.escape.window="showAddModal = false">
-        <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-            {{-- Background overlay --}}
-            <div x-show="showAddModal"
-                 x-transition:enter="ease-out duration-300"
-                 x-transition:enter-start="opacity-0"
-                 x-transition:enter-end="opacity-100"
-                 x-transition:leave="ease-in duration-200"
-                 x-transition:leave-start="opacity-100"
-                 x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-opacity-75 dark:bg-opacity-75 transition-opacity bg-tr-surface"
-                 @click="showAddModal = false"></div>
-
-            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-
-            {{-- Modal panel --}}
-            <div x-show="showAddModal"
-                 x-transition:enter="ease-out duration-300"
-                 x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                 x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                 x-transition:leave="ease-in duration-200"
-                 x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                 x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                 class="inline-block align-bottom rounded-xl text-left overflow-hidden transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full bg-tr-surface">
-
-                <form action="{{ route('admin.hotels.facilities.store') }}" method="POST">
-                    @csrf
-
-                    {{-- Modal Header --}}
-                    <div class="px-6 py-4 bg-tr-navy">
-                        <div class="flex items-center justify-between">
-                            <h3 class="text-xl font-semibold text-white flex items-center gap-2">
-                                <i class="fas fa-plus-circle"></i>
-                                เพิ่มสิ่งอำนวยความสะดวก
-                            </h3>
-                            <button type="button"
-                                    @click="showAddModal = false"
-                                    class="text-white hover:text-white/80 transition-colors">
-                                <i class="fas fa-times text-xl"></i>
-                            </button>
-                        </div>
+    @foreach(['add', 'edit'] as $mode)
+        <dialog class="tr-dialog" x-ref="{{ $mode }}Modal" aria-labelledby="{{ $mode }}Title">
+            <form method="POST" @if($mode === 'add') action="{{ route('admin.hotels.facilities.store') }}" @else :action="`{{ url('admin/hotels/facilities') }}/${editId}`" @endif data-once>
+                @csrf
+                @if($mode === 'edit') @method('PUT') @endif
+                <div class="tr-modal-h"><i class="fas {{ $mode === 'add' ? 'fa-plus' : 'fa-pen' }}" aria-hidden="true"></i><h2 id="{{ $mode }}Title">{{ $mode === 'add' ? 'เพิ่ม' : 'แก้ไข' }}สิ่งอำนวยความสะดวก</h2></div>
+                <div class="tr-modal-b grid gap-4">
+                    <div>
+                        <label class="tr-label" for="{{ $mode }}-name">ชื่อ <span class="req">*</span></label>
+                        <input type="text" id="{{ $mode }}-name" name="name" class="tr-input" required @if($mode === 'edit') x-model="editName" @else placeholder="เช่น Wi-Fi ฟรี, สระว่ายน้ำ" @endif>
                     </div>
-
-                    {{-- Modal Body --}}
-                    <div class="px-6 py-6 space-y-6">
-                        <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-2">
-                                <i class="fas fa-tag text-tr-success mr-1"></i>
-                                ชื่อ <span class="text-tr-danger">*</span>
-                            </label>
-                            <input type="text"
-                                   name="name"
-                                   required
-                                   class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface"
-                                   placeholder="เช่น Wi-Fi ฟรี, สระว่ายน้ำ">
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-2">
-                                <i class="fas fa-icons text-tr-gold-ink mr-1"></i>
-                                ไอคอน (Font Awesome) <span class="text-tr-danger">*</span>
-                            </label>
-                            <input type="text"
-                                   name="icon"
-                                   required
-                                   class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface"
-                                   placeholder="wifi, swimming-pool, parking">
-                            <p class="mt-2 text-sm text-tr-muted">
-                                ดูไอคอนเพิ่มเติมที่ <a href="https://fontawesome.com/icons" target="_blank" class="text-tr-success hover:underline">FontAwesome</a>
-                            </p>
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-2">
-                                <i class="fas fa-folder text-tr-info mr-1"></i>
-                                หมวดหมู่
-                            </label>
-                            <select name="category"
-                                    class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface">
-                                <option value="general">🏨 ทั่วไป</option>
-                                <option value="recreation">🎯 สันทนาการ</option>
-                                <option value="service">🛎️ บริการ</option>
-                                <option value="food">🍽️ อาหาร</option>
-                            </select>
-                        </div>
+                    <div>
+                        <label class="tr-label" for="{{ $mode }}-icon">ไอคอน (Font Awesome) <span class="req">*</span></label>
+                        <input type="text" id="{{ $mode }}-icon" name="icon" class="tr-input" required @if($mode === 'edit') x-model="editIcon" @else placeholder="wifi, swimming-pool, parking" @endif>
+                        <p class="tr-help">ดูไอคอนเพิ่มเติมที่ <a href="https://fontawesome.com/icons" target="_blank" rel="noopener" class="tr-link">FontAwesome</a></p>
                     </div>
-
-                    {{-- Modal Footer --}}
-                    <div class="px-6 py-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-3 bg-tr-sunken">
-                        <button type="button"
-                                @click="showAddModal = false"
-                                class="w-full sm:w-auto px-6 py-3 text-tr-ink rounded-lg hover:bg-tr-sunken transition-colors font-medium bg-tr-sunken">
-                            ยกเลิก
-                        </button>
-                        <button type="submit"
-                                class="w-full sm:w-auto px-6 py-3 text-white rounded-lg transition-all font-semibold bg-tr-success-fill">
-                            <i class="fas fa-save mr-2"></i>บันทึก
-                        </button>
+                    <div>
+                        <label class="tr-label" for="{{ $mode }}-category">หมวดหมู่</label>
+                        <select id="{{ $mode }}-category" name="category" class="tr-select" @if($mode === 'edit') x-model="editCategory" @endif>
+                            @foreach($categoryLabels as $value => $text)
+                                <option value="{{ $value }}">{{ $text }}</option>
+                            @endforeach
+                        </select>
                     </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    {{-- Edit Modal --}}
-    <div x-show="showEditModal"
-         x-cloak
-         class="fixed inset-0 z-50 overflow-y-auto"
-         aria-labelledby="modal-title"
-         role="dialog"
-         aria-modal="true"
-         @keydown.escape.window="showEditModal = false">
-        <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-            {{-- Background overlay --}}
-            <div x-show="showEditModal"
-                 x-transition:enter="ease-out duration-300"
-                 x-transition:enter-start="opacity-0"
-                 x-transition:enter-end="opacity-100"
-                 x-transition:leave="ease-in duration-200"
-                 x-transition:leave-start="opacity-100"
-                 x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-opacity-75 dark:bg-opacity-75 transition-opacity bg-tr-surface"
-                 @click="showEditModal = false"></div>
-
-            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-
-            {{-- Modal panel --}}
-            <div x-show="showEditModal"
-                 x-transition:enter="ease-out duration-300"
-                 x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                 x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                 x-transition:leave="ease-in duration-200"
-                 x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                 x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                 class="inline-block align-bottom rounded-xl text-left overflow-hidden transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full bg-tr-surface">
-
-                <form :action="`{{ url('admin/hotels/facilities') }}/${editId}`" method="POST">
-                    @csrf
-                    @method('PUT')
-
-                    {{-- Modal Header --}}
-                    <div class="px-6 py-4 bg-tr-navy">
-                        <div class="flex items-center justify-between">
-                            <h3 class="text-xl font-semibold text-white flex items-center gap-2">
-                                <i class="fas fa-edit"></i>
-                                แก้ไขสิ่งอำนวยความสะดวก
-                            </h3>
-                            <button type="button"
-                                    @click="showEditModal = false"
-                                    class="text-white hover:text-white/80 transition-colors">
-                                <i class="fas fa-times text-xl"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    {{-- Modal Body --}}
-                    <div class="px-6 py-6 space-y-6">
-                        <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-2">
-                                <i class="fas fa-tag text-tr-info mr-1"></i>
-                                ชื่อ <span class="text-tr-danger">*</span>
-                            </label>
-                            <input type="text"
-                                   name="name"
-                                   x-model="editName"
-                                   required
-                                   class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface">
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-2">
-                                <i class="fas fa-icons text-tr-gold-ink mr-1"></i>
-                                ไอคอน (Font Awesome) <span class="text-tr-danger">*</span>
-                            </label>
-                            <input type="text"
-                                   name="icon"
-                                   x-model="editIcon"
-                                   required
-                                   class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface">
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-2">
-                                <i class="fas fa-folder text-tr-success mr-1"></i>
-                                หมวดหมู่
-                            </label>
-                            <select name="category"
-                                    x-model="editCategory"
-                                    class="w-full px-4 py-3 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent transition-all bg-tr-surface">
-                                <option value="general">🏨 ทั่วไป</option>
-                                <option value="recreation">🎯 สันทนาการ</option>
-                                <option value="service">🛎️ บริการ</option>
-                                <option value="food">🍽️ อาหาร</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {{-- Modal Footer --}}
-                    <div class="px-6 py-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-3 bg-tr-sunken">
-                        <button type="button"
-                                @click="showEditModal = false"
-                                class="w-full sm:w-auto px-6 py-3 text-tr-ink rounded-lg hover:bg-tr-sunken transition-colors font-medium bg-tr-sunken">
-                            ยกเลิก
-                        </button>
-                        <button type="submit"
-                                class="w-full sm:w-auto px-6 py-3 rounded-lg transition-all font-semibold bg-tr-primary text-tr-on-primary">
-                            <i class="fas fa-save mr-2"></i>บันทึกการแก้ไข
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
+                </div>
+                <div class="tr-modal-f">
+                    <button type="button" class="tr-btn" onclick="this.closest('dialog').close()">ยกเลิก</button>
+                    <button type="submit" class="tr-btn tr-btn-primary">{{ $mode === 'add' ? 'บันทึก' : 'บันทึกการแก้ไข' }}</button>
+                </div>
+            </form>
+        </dialog>
+    @endforeach
 </div>
+@endsection
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
 <script>
 function facilitiesManager() {
     return {
-        showAddModal: false,
-        showEditModal: false,
         editId: null,
         editName: '',
         editIcon: '',
@@ -434,70 +125,40 @@ function facilitiesManager() {
         filterCategory: '',
 
         init() {
-            // Initialize SortableJS
             const el = document.getElementById('sortable');
-            if (el) {
+            // หน้าถัดไปต้องต่อเลขลำดับจากหน้าก่อน
+            const offset = @js(($facilities->firstItem() ?? 1) - 1);
+            if (el && window.Sortable) {
                 Sortable.create(el, {
-                    handle: '.fa-grip-vertical',
+                    handle: '.drag-handle',
                     animation: 150,
-                    onEnd: (evt) => {
-                        const order = Array.from(el.querySelectorAll('tr[data-id]'))
-                            .map(row => row.dataset.id);
-
-                        fetch('{{ route("admin.hotels.facilities.reorder") }}', {
+                    onEnd: async () => {
+                        if (offset > 0) {
+                            window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'warning', message: 'เรียงลำดับได้เฉพาะหน้าแรก' } }));
+                            return;
+                        }
+                        const order = Array.from(el.querySelectorAll('tr[data-id]')).map(row => row.dataset.id);
+                        const res = await fetch(@js(route('admin.hotels.facilities.reorder')), {
                             method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                            },
+                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
                             body: JSON.stringify({ order })
-                        });
+                        }).catch(() => null);
+                        window.dispatchEvent(new CustomEvent('notify', { detail: res && res.ok
+                            ? { type: 'success', message: 'บันทึกลำดับแล้ว' }
+                            : { type: 'error', message: 'บันทึกลำดับไม่สำเร็จ' } }));
                     }
                 });
             }
         },
 
-        editFacility(id, name, icon, category) {
-            this.editId = id;
-            this.editName = name;
-            this.editIcon = icon;
-            this.editCategory = category;
-            this.showEditModal = true;
-        },
-
-        deleteFacility(id) {
-            if (confirm('คุณต้องการลบรายการนี้?')) {
-                fetch(`{{ url('admin/hotels/facilities') }}/${id}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    }
-                }).then(() => location.reload());
-            }
+        editFacility(f) {
+            this.editId = f.id;
+            this.editName = f.name;
+            this.editIcon = f.icon;
+            this.editCategory = f.category || 'general';
+            this.$refs.editModal.showModal();
         }
     }
 }
-
-function toggleStatus(id, checkbox) {
-    fetch(`{{ url('admin/hotels/facilities') }}/${id}/toggle-status`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': '{{ csrf_token() }}'
-        }
-    }).then(response => {
-        if (!response.ok) {
-            checkbox.checked = !checkbox.checked;
-        }
-    });
-}
 </script>
-
-<style>
-[x-cloak] {
-    display: none !important;
-}
-</style>
 @endpush
-@endsection

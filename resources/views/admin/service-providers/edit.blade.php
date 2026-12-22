@@ -1,64 +1,58 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle ?? 'แก้ไขผู้ให้บริการ')
 
 @section('content')
-<div class="">
-    <div class="mb-6 p-6 rounded-xl bg-tr-surface">
-        <h1 class="text-2xl font-bold text-tr-ink">
-            <i class="fas fa-edit mr-3"></i>{{ $pageTitle ?? 'แก้ไขผู้ให้บริการ' }}
-        </h1>
+<x-royal.page-header :title="$pageTitle ?? 'แก้ไขผู้ให้บริการ'" icon="fa-user-pen" :back="route('admin.service-providers.show', $provider)" />
+
+<form action="{{ route('admin.service-providers.update', $provider) }}" method="POST" data-once>
+    @csrf
+    @method('PUT')
+
+    <div class="grid xl:grid-cols-3 gap-5 items-start">
+        <x-royal.card title="ข้อมูลพื้นฐาน" icon="fa-address-card" class="xl:col-span-2">
+            <div class="grid md:grid-cols-2 gap-4">
+                <div>
+                    <span class="tr-label">ผู้ใช้</span>
+                    <input type="text" class="tr-input" value="{{ $provider->user->name ?? 'ไม่พบบัญชีผู้ใช้' }} ({{ $provider->user->email ?? '-' }})" readonly aria-label="ผู้ใช้">
+                </div>
+                <div>
+                    <label class="tr-label" for="sp-name">ชื่อที่แสดง <span class="req">*</span></label>
+                    <input type="text" id="sp-name" name="name" value="{{ old('name', $provider->name ?? $provider->display_name) }}" class="tr-input" required @error('name') aria-invalid="true" @enderror>
+                    @error('name')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="tr-label" for="sp-phone">เบอร์โทร <span class="req">*</span></label>
+                    <input type="tel" id="sp-phone" name="phone" value="{{ old('phone', $provider->phone) }}" class="tr-input" required @error('phone') aria-invalid="true" @enderror>
+                    @error('phone')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="tr-label" for="sp-email">อีเมล</label>
+                    <input type="email" id="sp-email" name="email" value="{{ old('email', $provider->email) }}" class="tr-input" @error('email') aria-invalid="true" @enderror>
+                    @error('email')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+            </div>
+        </x-royal.card>
+
+        <x-royal.card title="รายละเอียด" icon="fa-align-left">
+            <div class="grid gap-4">
+                <div>
+                    <label class="tr-label" for="sp-address">ที่อยู่</label>
+                    <textarea id="sp-address" name="address" rows="3" class="tr-textarea" @error('address') aria-invalid="true" @enderror>{{ old('address', $provider->address) }}</textarea>
+                    @error('address')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="tr-label" for="sp-desc">รายละเอียด/แนะนำตัว</label>
+                    <textarea id="sp-desc" name="description" rows="5" class="tr-textarea" @error('description') aria-invalid="true" @enderror>{{ old('description', $provider->description) }}</textarea>
+                    @error('description')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+            </div>
+        </x-royal.card>
     </div>
 
-    <form action="{{ route('admin.service-providers.update', $provider) }}" method="POST" class="space-y-6">
-        @csrf
-        @method('PUT')
-
-        <div class="p-6 rounded-xl space-y-4 bg-tr-surface">
-            <h2 class="text-xl font-bold text-tr-ink mb-4">ข้อมูลพื้นฐาน</h2>
-
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-1">ผู้ใช้</label>
-                <p class="px-4 py-2 rounded-lg bg-tr-sunken">{{ $provider->user->name ?? 'N/A' }} ({{ $provider->user->email ?? '-' }})</p>
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-1">ชื่อที่แสดง <span class="text-tr-danger">*</span></label>
-                <input type="text" name="name" value="{{ old('name', $provider->name ?? $provider->display_name) }}" class="w-full px-4 py-2 rounded-lg border border-tr-field @error('name') border-tr-danger @enderror" required>
-                @error('name')<p class="text-tr-danger text-sm mt-1">{{ $message }}</p>@enderror
-            </div>
-
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-1">เบอร์โทร <span class="text-tr-danger">*</span></label>
-                    <input type="tel" name="phone" value="{{ old('phone', $provider->phone) }}" class="w-full px-4 py-2 rounded-lg border border-tr-field @error('phone') border-tr-danger @enderror" required>
-                    @error('phone')<p class="text-tr-danger text-sm mt-1">{{ $message }}</p>@enderror
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-1">อีเมล</label>
-                    <input type="email" name="email" value="{{ old('email', $provider->email) }}" class="w-full px-4 py-2 rounded-lg border border-tr-field">
-                </div>
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-1">ที่อยู่</label>
-                <textarea name="address" rows="2" class="w-full px-4 py-2 rounded-lg border border-tr-field">{{ old('address', $provider->address) }}</textarea>
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-1">รายละเอียด/แนะนำตัว</label>
-                <textarea name="description" rows="3" class="w-full px-4 py-2 rounded-lg border border-tr-field">{{ old('description', $provider->description) }}</textarea>
-            </div>
-        </div>
-
-        <div class="flex gap-4">
-            <button type="submit" class="flex-1 px-6 py-3 text-white rounded-xl transition bg-tr-warning-fill">
-                <i class="fas fa-save mr-2"></i>บันทึกการเปลี่ยนแปลง
-            </button>
-            <a href="{{ route('admin.service-providers.show', $provider) }}" class="px-6 py-3 text-tr-ink rounded-xl hover:bg-tr-sunken transition text-center bg-tr-sunken">
-                ยกเลิก
-            </a>
-        </div>
-    </form>
-</div>
+    <div class="flex flex-wrap justify-end gap-3 mt-5">
+        <a href="{{ route('admin.service-providers.show', $provider) }}" class="tr-btn">ยกเลิก</a>
+        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการเปลี่ยนแปลง</button>
+    </div>
+</form>
 @endsection

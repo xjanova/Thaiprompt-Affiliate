@@ -45,7 +45,7 @@ class ServiceProviderController extends Controller
             });
         }
 
-        $providers = $query->latest()->paginate(20);
+        $providers = $query->latest()->paginate(20)->withQueryString();
 
         // สถิติ
         $stats = [

@@ -48,7 +48,7 @@ class ServiceBookingController extends Controller
             });
         }
 
-        $bookings = $query->latest()->paginate(20);
+        $bookings = $query->latest()->paginate(20)->withQueryString();
 
         // สถิติ
         $stats = [
@@ -86,7 +86,14 @@ class ServiceBookingController extends Controller
             'review',
         ]);
 
+        // รายชื่อช่างว่างสำหรับหน้าต่างมอบหมายงาน
+        $availableProviders = ServiceProvider::where('status', 'available')
+            ->where('is_active', true)
+            ->orderByDesc('rating')
+            ->get(['id', 'name', 'display_name', 'rating']);
+
         return view('admin.service-bookings.show', [
+            'availableProviders' => $availableProviders,
             'booking' => $serviceBooking,
             'pageTitle' => 'การจอง #'.$serviceBooking->booking_number,
         ]);
@@ -163,7 +170,7 @@ class ServiceBookingController extends Controller
                 return [
                     'id' => $provider->id,
                     'name' => $provider->name,
-                    'rating' => $provider->average_rating,
+                    'rating' => $provider->rating,
                     'total_bookings' => $provider->total_bookings,
                     'acceptance_rate' => $provider->acceptance_rate,
                 ];

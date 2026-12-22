@@ -57,6 +57,8 @@ class RoomTypeManagementController extends Controller
             'max_occupancy' => 'required|integer|min:1',
             'total_rooms' => 'required|integer|min:1',
             'bed_types' => 'nullable|array',
+            'bed_types.*.type' => 'nullable|string|max:50',
+            'bed_types.*.count' => 'nullable|integer|min:1|max:20',
             'base_price' => 'required|numeric|min:0',
             'weekend_price' => 'nullable|numeric|min:0',
             'extra_adult_price' => 'nullable|numeric|min:0',
@@ -73,6 +75,7 @@ class RoomTypeManagementController extends Controller
 
         try {
             $validated['hotel_id'] = $hotel->id;
+            $validated['bed_types'] = $this->cleanBedTypes($validated['bed_types'] ?? []);
 
             // Handle main image
             if ($request->hasFile('main_image')) {
@@ -154,11 +157,14 @@ class RoomTypeManagementController extends Controller
             'max_occupancy' => 'required|integer|min:1',
             'total_rooms' => 'required|integer|min:1',
             'bed_types' => 'nullable|array',
+            'bed_types.*.type' => 'nullable|string|max:50',
+            'bed_types.*.count' => 'nullable|integer|min:1|max:20',
             'base_price' => 'required|numeric|min:0',
             'weekend_price' => 'nullable|numeric|min:0',
             'extra_adult_price' => 'nullable|numeric|min:0',
             'extra_child_price' => 'nullable|numeric|min:0',
             'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'gallery_images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'amenities' => 'nullable|array',
             'special_features' => 'nullable|string',
             'view_type' => 'nullable|in:city,sea,mountain,garden,pool,none',
@@ -174,6 +180,20 @@ class RoomTypeManagementController extends Controller
                     Storage::disk('public')->delete($roomType->main_image);
                 }
                 $validated['main_image'] = $request->file('main_image')->store('rooms', 'public');
+            }
+
+            // ไม่ติ๊ก/ไม่เลือกเลย = ล้างค่าเดิม
+            $validated['amenities'] = $validated['amenities'] ?? [];
+            $validated['bed_types'] = $this->cleanBedTypes($validated['bed_types'] ?? []);
+
+            // รูปแกลเลอรี่ที่อัปโหลดเพิ่ม — ต่อท้ายของเดิม
+            unset($validated['gallery_images']);
+            if ($request->hasFile('gallery_images')) {
+                $gallery = $roomType->gallery_images ?? [];
+                foreach ($request->file('gallery_images') as $image) {
+                    $gallery[] = $image->store('rooms/gallery', 'public');
+                }
+                $validated['gallery_images'] = $gallery;
             }
 
             $roomType->update($validated);
@@ -275,5 +295,17 @@ class RoomTypeManagementController extends Controller
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    /**
+     * เก็บเฉพาะแถวเตียงที่เลือกประเภทแล้ว ในรูปแบบ [['type' => 'King', 'count' => 1]]
+     */
+    private function cleanBedTypes(array $rows): array
+    {
+        return collect($rows)
+            ->filter(fn ($row) => ! empty($row['type']))
+            ->map(fn ($row) => ['type' => $row['type'], 'count' => (int) ($row['count'] ?? 1) ?: 1])
+            ->values()
+            ->all();
     }
 }

@@ -1,121 +1,83 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการโปรโมชั่นพิเศษ')
 
 @section('content')
-<div class="">
-    <!-- Header -->
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold text-tr-ink">
-            <i class="fas fa-tags text-tr-info mr-2"></i>
-            โปรโมชั่นพิเศษ
-        </h1>
-        <a href="{{ route('admin.hotels.special-offers.create') }}"
-           class="px-6 py-3 rounded-lg font-medium transition bg-tr-primary text-tr-on-primary">
-            <i class="fas fa-plus mr-2"></i>สร้างโปรโมชั่น
-        </a>
-    </div>
+<x-royal.page-header title="โปรโมชั่นพิเศษ" icon="fa-tags">
+    <a href="{{ route('admin.hotels.special-offers.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้างโปรโมชั่น</a>
+</x-royal.page-header>
 
-    <!-- Table -->
-    <div class="rounded-xl overflow-hidden bg-tr-surface">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-tr-line">
-                <thead class="bg-tr-info-soft">
-                    <tr>
-                        <th class="px-6 py-4 text-left text-xs font-bold text-tr-ink uppercase tracking-wider">ชื่อ</th>
-                        <th class="px-6 py-4 text-left text-xs font-bold text-tr-ink uppercase tracking-wider">โรงแรม/ห้องพัก</th>
-                        <th class="px-6 py-4 text-left text-xs font-bold text-tr-ink uppercase tracking-wider">ส่วนลด</th>
-                        <th class="px-6 py-4 text-left text-xs font-bold text-tr-ink uppercase tracking-wider">ระยะเวลา</th>
-                        <th class="px-6 py-4 text-left text-xs font-bold text-tr-ink uppercase tracking-wider">สถานะ</th>
-                        <th class="px-6 py-4 text-right text-xs font-bold text-tr-ink uppercase tracking-wider">การจัดการ</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-tr-line bg-tr-surface">
-                    @forelse($offers as $offer)
-                        <tr class="hover:bg-tr-sunken transition">
-                            <td class="px-6 py-4">
-                                <div class="text-sm font-medium text-tr-ink">{{ $offer->name }}</div>
-                                <div class="text-sm text-tr-muted">{{ $offer->code }}</div>
-                            </td>
-                            <td class="px-6 py-4">
-                                @if($offer->hotel)
-                                    <a href="{{ route('admin.hotels.show', $offer->hotel_id) }}"
-                                       class="text-tr-info hover:underline text-sm">
-                                        {{ $offer->hotel->name }}
-                                    </a>
-                                @elseif($offer->roomType)
-                                    <div class="text-sm text-tr-ink">{{ $offer->roomType->hotel->name }}</div>
-                                    <div class="text-sm text-tr-muted">{{ $offer->roomType->name }}</div>
-                                @else
-                                    <span class="text-sm text-tr-muted">ทุกโรงแรม</span>
-                                @endif
-                            </td>
-                            <td class="px-6 py-4">
-                                <span class="text-sm font-semibold text-tr-success">
-                                    @if($offer->discount_type == 'percentage')
-                                        {{ $offer->discount_value }}%
-                                    @else
-                                        ฿{{ number_format($offer->discount_value) }}
-                                    @endif
+<div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4 mb-5">
+    <x-royal.kpi label="โปรโมชั่นทั้งหมด" :value="number_format($stats['total'])" icon="fa-tags" />
+    <x-royal.kpi label="เปิดใช้งาน" :value="number_format($stats['active'])" icon="fa-circle-check" tone="success" />
+    <x-royal.kpi label="หมดอายุ" :value="number_format($stats['expired'])" icon="fa-hourglass-end" tone="warning" />
+</div>
+
+<div class="tr-card mb-5">
+    <form method="GET" class="tr-filter md:grid-cols-[minmax(0,1fr)_280px_200px_auto]">
+        <div>
+            <label class="tr-label" for="so-search">ค้นหา</label>
+            <input type="text" id="so-search" name="search" value="{{ request('search') }}" class="tr-input" placeholder="ชื่อ โค้ด หรือคำอธิบาย...">
+        </div>
+        <div>
+            <label class="tr-label" for="so-hotel">โรงแรม</label>
+            <select id="so-hotel" name="hotel_id" class="tr-select">
+                <option value="">ทุกโรงแรม</option>
+                @foreach($hotels as $hotel)
+                    <option value="{{ $hotel->id }}" @selected(request('hotel_id') == $hotel->id)>{{ $hotel->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
+            <label class="tr-label" for="so-status">สถานะ</label>
+            <select id="so-status" name="status" class="tr-select">
+                <option value="">ทั้งหมด</option>
+                <option value="active" @selected(request('status') === 'active')>เปิดใช้งาน</option>
+                <option value="inactive" @selected(request('status') === 'inactive')>ปิดใช้งาน</option>
+            </select>
+        </div>
+        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
+    </form>
+</div>
+
+<x-royal.card flush class="overflow-hidden">
+    @if($offers->count())
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead><tr><th>ชื่อ</th><th>โรงแรม</th><th>ส่วนลด</th><th>ระยะเวลา</th><th>สถานะ</th><th class="act">การจัดการ</th></tr></thead>
+                <tbody>
+                    @foreach($offers as $offer)
+                        <tr>
+                            <td data-label="ชื่อ"><span><b>{{ $offer->name }}</b><span class="sub"><span class="tr-code">{{ $offer->code }}</span></span></span></td>
+                            <td data-label="โรงแรม">@if($offer->hotel)<a href="{{ route('admin.hotels.show', $offer->hotel_id) }}" class="tr-link">{{ $offer->hotel->name }}</a>@else - @endif</td>
+                            <td data-label="ส่วนลด"><b>@include('admin.hotels.special-offers._value')</b></td>
+                            <td data-label="ระยะเวลา"><span>{{ $offer->valid_from->format('d/m/Y') }}<span class="sub">ถึง {{ $offer->valid_until->format('d/m/Y') }}</span></span></td>
+                            <td data-label="สถานะ">
+                                <span>
+                                    <x-royal.status :value="$offer->is_active ? 'active' : 'inactive'" :label="$offer->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'" />
+                                    @if($offer->is_featured)<span class="tr-pill">แนะนำ</span>@endif
                                 </span>
                             </td>
-                            <td class="px-6 py-4">
-                                <div class="text-sm text-tr-ink">{{ $offer->valid_from->format('d/m/Y') }}</div>
-                                <div class="text-sm text-tr-muted">ถึง {{ $offer->valid_until->format('d/m/Y') }}</div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="flex flex-wrap gap-2">
-                                    @if($offer->is_active)
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-tr-success bg-tr-success-soft">
-                                            เปิดใช้งาน
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-tr-ink bg-tr-sunken">
-                                            ปิดใช้งาน
-                                        </span>
-                                    @endif
-                                    @if($offer->is_featured)
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-tr-warning bg-tr-warning-soft">
-                                            แนะนำ
-                                        </span>
-                                    @endif
-                                </div>
-                            </td>
-                            <td class="px-6 py-4 text-right">
-                                <div class="flex items-center justify-end space-x-2">
-                                    <a href="{{ route('admin.hotels.special-offers.edit', $offer->id) }}"
-                                       class="px-3 py-2 hover:bg-tr-primary-hover rounded-lg transition text-sm bg-tr-primary text-tr-on-primary">
-                                        <i class="fas fa-edit"></i>
-                                    </a>
-                                    <form action="{{ route('admin.hotels.special-offers.destroy', $offer->id) }}" method="POST" class="inline"
-                                          onsubmit="return confirm('ยืนยันการลบ?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit"
-                                                class="px-3 py-2 hover:opacity-90 text-white rounded-lg transition text-sm bg-tr-danger-fill">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
-                                    </form>
-                                </div>
+                            <td class="act">
+                                <a href="{{ route('admin.hotels.special-offers.show', $offer->id) }}" class="tr-btn tr-btn-sm" title="ดู" aria-label="ดู"><i class="fas fa-eye" aria-hidden="true"></i></a>
+                                <a href="{{ route('admin.hotels.special-offers.edit', $offer->id) }}" class="tr-btn tr-btn-sm" title="แก้ไข" aria-label="แก้ไข"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                                <form action="{{ route('admin.hotels.special-offers.destroy', $offer->id) }}" method="POST" class="inline" data-confirm="ยืนยันการลบ?" data-confirm-tone="danger" data-confirm-ok="ลบ">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="tr-btn tr-btn-sm tr-btn-danger-outline" title="ลบ" aria-label="ลบ"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                                </form>
                             </td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-6 py-12 text-center text-tr-muted">
-                                <i class="fas fa-inbox text-4xl mb-3"></i>
-                                <p>ยังไม่มีโปรโมชั่น</p>
-                            </td>
-                        </tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
         </div>
+    @else
+        <x-royal.empty title="ยังไม่มีโปรโมชั่น" icon="fa-tags" />
+    @endif
+</x-royal.card>
 
-        @if($offers->hasPages())
-            <div class="px-6 py-4 border-t border-tr-border bg-tr-sunken">
-                {{ $offers->links('components.royal.pagination') }}
-            </div>
-        @endif
-    </div>
-</div>
+@if($offers->hasPages())
+    <div class="mt-5">{{ $offers->links('components.royal.pagination') }}</div>
+@endif
 @endsection

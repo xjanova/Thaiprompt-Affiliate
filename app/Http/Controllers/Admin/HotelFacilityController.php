@@ -20,7 +20,15 @@ class HotelFacilityController extends Controller
     {
         $facilities = HotelFacility::ordered()->paginate(50);
 
-        return view('admin.hotels.facilities.index', compact('facilities'));
+        // นับจากทั้งตาราง ไม่ใช่เฉพาะหน้าปัจจุบัน
+        $stats = [
+            'total' => HotelFacility::count(),
+            'active' => HotelFacility::where('is_active', true)->count(),
+            'inactive' => HotelFacility::where('is_active', false)->count(),
+            'categories' => HotelFacility::distinct()->count('category'),
+        ];
+
+        return view('admin.hotels.facilities.index', compact('facilities', 'stats'));
     }
 
     /**
@@ -36,7 +44,8 @@ class HotelFacilityController extends Controller
             'sort_order' => 'nullable|integer',
         ]);
 
-        $validated['is_active'] = $request->has('is_active');
+        // ฟอร์มเพิ่มไม่มีช่องสถานะ — ค่าเริ่มต้นคือเปิดใช้งาน
+        $validated['is_active'] = $request->boolean('is_active', true);
         $validated['sort_order'] = $validated['sort_order'] ?? HotelFacility::max('sort_order') + 1;
 
         try {
@@ -63,7 +72,10 @@ class HotelFacilityController extends Controller
             'sort_order' => 'nullable|integer',
         ]);
 
-        $validated['is_active'] = $request->has('is_active');
+        // เปลี่ยนสถานะเฉพาะเมื่อส่งช่อง is_active มา (ฟอร์มแก้ไขไม่มีช่องนี้)
+        if ($request->has('is_active')) {
+            $validated['is_active'] = $request->boolean('is_active');
+        }
 
         try {
             $facility->update($validated);

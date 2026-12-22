@@ -45,7 +45,7 @@ class ServiceController extends Controller
             }
         }
 
-        $services = $query->latest()->paginate(15);
+        $services = $query->latest()->paginate(15)->withQueryString();
         $categories = ServiceCategory::active()->ordered()->get();
 
         return view('admin.services.index', [
@@ -99,9 +99,9 @@ class ServiceController extends Controller
         // เจ้าของบริการ (admin)
         $validated['owner_id'] = auth()->id();
 
-        // สร้าง slug อัตโนมัติ
+        // สร้าง slug อัตโนมัติ (ชื่อภาษาไทยล้วน Str::slug ได้ค่าว่าง จึงต้องมีตัวสำรอง)
         if (empty($validated['slug'])) {
-            $validated['slug'] = Str::slug($validated['name']);
+            $validated['slug'] = Str::slug($validated['name']) ?: 'service-'.Str::lower(Str::random(8));
         }
 
         $service = Service::create($validated);
@@ -135,6 +135,7 @@ class ServiceController extends Controller
     public function edit(Service $service)
     {
         $categories = ServiceCategory::active()->ordered()->get();
+        $service->loadCount('bookings');
 
         return view('admin.services.edit', [
             'service' => $service,

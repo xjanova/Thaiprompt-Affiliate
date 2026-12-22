@@ -25,7 +25,7 @@ class HotelManagementController extends Controller
         $query = Hotel::with(['owner', 'roomTypes']);
 
         // Search
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'LIKE', "%{$search}%")
@@ -35,16 +35,16 @@ class HotelManagementController extends Controller
         }
 
         // Filter by type
-        if ($request->has('type')) {
+        if ($request->filled('type')) {
             $query->where('type', $request->type);
         }
 
         // Filter by status
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('is_active', $request->status === 'active');
         }
 
-        $hotels = $query->orderBy('created_at', 'DESC')->paginate(20);
+        $hotels = $query->orderBy('created_at', 'DESC')->paginate(20)->withQueryString();
 
         $stats = [
             'total' => Hotel::count(),
@@ -62,7 +62,7 @@ class HotelManagementController extends Controller
     public function create()
     {
         $facilities = HotelFacility::active()->ordered()->get();
-        $owners = User::role('hotel_owner')->get(); // Assuming role-based users
+        $owners = $this->ownerOptions();
 
         return view('admin.hotels.create', compact('facilities', 'owners'));
     }
@@ -104,6 +104,9 @@ class HotelManagementController extends Controller
             'gp_rate' => 'nullable|numeric|min:0|max:100',
             'facilities' => 'nullable|array',
             'facilities.*' => 'exists:hotel_facilities,id',
+            'meta_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string|max:500',
+            'meta_keywords' => 'nullable|string|max:500',
         ]);
 
         try {
@@ -171,7 +174,8 @@ class HotelManagementController extends Controller
     {
         $hotel = Hotel::with('facilities')->findOrFail($id);
         $facilities = HotelFacility::active()->ordered()->get();
-        $owners = User::role('hotel_owner')->get();
+        // รวมเจ้าของคนปัจจุบันเสมอ — ไม่เช่นนั้นกดบันทึกแล้วเจ้าของหลุด
+        $owners = $this->ownerOptions($hotel->owner_id);
 
         return view('admin.hotels.edit', compact('hotel', 'facilities', 'owners'));
     }
@@ -213,6 +217,11 @@ class HotelManagementController extends Controller
             // อัตรา GP ที่บวกบนราคาห้อง (ว่าง = อัตรามาตรฐาน) — ไม่มีค่าบริการแยก
             'gp_rate' => 'nullable|numeric|min:0|max:100',
             'facilities' => 'nullable|array',
+            'facilities.*' => 'exists:hotel_facilities,id',
+            'gallery_images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'meta_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string|max:500',
+            'meta_keywords' => 'nullable|string|max:500',
         ]);
 
         try {
@@ -225,13 +234,21 @@ class HotelManagementController extends Controller
                 $validated['main_image'] = $request->file('main_image')->store('hotels', 'public');
             }
 
+            // รูปแกลเลอรี่ที่อัปโหลดเพิ่ม — ต่อท้ายของเดิม
+            unset($validated['gallery_images']);
+            if ($request->hasFile('gallery_images')) {
+                $gallery = $hotel->gallery_images ?? [];
+                foreach ($request->file('gallery_images') as $image) {
+                    $gallery[] = $image->store('hotels/gallery', 'public');
+                }
+                $validated['gallery_images'] = $gallery;
+            }
+
             // Update hotel
             $hotel->update($validated);
 
-            // Sync facilities
-            if ($request->has('facilities')) {
-                $hotel->facilities()->sync($request->facilities);
-            }
+            // Sync facilities (ไม่ติ๊กเลย = เอาออกทั้งหมด)
+            $hotel->facilities()->sync($request->input('facilities', []));
 
             return redirect()
                 ->route('admin.hotels.show', $hotel->id)
@@ -297,5 +314,18 @@ class HotelManagementController extends Controller
         $hotel->update(['is_featured' => ! $hotel->is_featured]);
 
         return back()->with('success', 'Featured status updated.');
+    }
+
+    /**
+     * ตัวเลือกเจ้าของโรงแรมในฟอร์ม
+     */
+    private function ownerOptions(?int $currentId = null)
+    {
+        return User::where(function ($q) use ($currentId) {
+            $q->where('is_hotel_admin', true)->orWhere('role', 'hotel_owner');
+            if ($currentId) {
+                $q->orWhere('id', $currentId);
+            }
+        })->orderBy('name')->get(['id', 'name']);
     }
 }
