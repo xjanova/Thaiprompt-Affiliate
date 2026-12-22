@@ -12,12 +12,12 @@
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="หลักสูตรทั้งหมด" icon="fa-book-open" :value="number_format($s['total_courses'] ?? 0)" note="หลักสูตรที่เปิดสอน" />
-        <x-royal.kpi label="การลงทะเบียน" icon="fa-user-plus" tone="info" :value="number_format($s['total_enrollments'] ?? 0)" note="ในช่วงเวลานี้" />
-        <x-royal.kpi label="เรียนจบ" icon="fa-circle-check" tone="success" :value="number_format($s['completions'] ?? 0)" note="ในช่วงเวลานี้" />
-        <x-royal.kpi label="อัตราการเรียนจบ" icon="fa-percent" :value="($s['completion_rate'] ?? 0).'%'" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'หลักสูตรทั้งหมด', 'value' => number_format($s['total_courses'] ?? 0), 'icon' => 'fa-book-open', 'note' => 'หลักสูตรที่เปิดสอน'],
+        ['label' => 'การลงทะเบียน', 'value' => number_format($s['total_enrollments'] ?? 0), 'icon' => 'fa-user-plus', 'tone' => 'info', 'note' => 'ในช่วงเวลานี้'],
+        ['label' => 'เรียนจบ', 'value' => number_format($s['completions'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success', 'note' => 'ในช่วงเวลานี้'],
+        ['label' => 'อัตราการเรียนจบ', 'value' => ($s['completion_rate'] ?? 0).'%', 'icon' => 'fa-percent'],
+    ]" />
 
     @include('admin.unified-reports._chart', ['title' => 'แนวโน้มการลงทะเบียน', 'icon' => 'fa-chart-line', 'cfg' => [
         'type' => 'line',

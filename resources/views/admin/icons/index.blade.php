@@ -5,7 +5,7 @@
 @section('content')
 <div class="space-y-4 md:space-y-5" x-data="iconManager()">
     <x-royal.page-header title="จัดการไอคอน" icon="fa-icons" sub="ไอคอนของระบบและไอคอนที่อัปโหลดเอง">
-        <input type="text" x-model="customName" placeholder="ชื่อไอคอน (ไม่บังคับ)" maxlength="100" class="tr-input" style="width:14rem" aria-label="ชื่อไอคอน">
+        <input type="text" x-model="customName" placeholder="ชื่อไอคอน (ไม่บังคับ)" maxlength="100" class="tr-input w-[14rem]" aria-label="ชื่อไอคอน">
         <button type="button" @click="$refs.uploadFile.click()" :disabled="uploading" class="tr-btn tr-btn-primary"><i class="fas fa-upload" aria-hidden="true"></i><span x-text="uploading ? 'กำลังอัปโหลด...' : 'อัปโหลดไอคอน'">อัปโหลดไอคอน</span></button>
     </x-royal.page-header>
 

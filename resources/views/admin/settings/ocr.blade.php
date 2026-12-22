@@ -19,32 +19,10 @@
 
 @section('content')
 <div class="space-y-6" x-data="ocrSettings()">
-    {{-- Header --}}
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink drop-shadow-lg">
-                <i class="fas fa-id-card-alt mr-2"></i>
-                การตั้งค่า OCR - Google Cloud Vision
-            </h1>
-            <p class="text-tr-muted text-sm mt-1">
-                จัดการ API Key หรือ Service Account สำหรับอ่านข้อมูลจากบัตรประชาชน/ใบขับขี่
-            </p>
-        </div>
-        <div class="flex gap-3">
-            <a href="{{ route('admin.settings.ocr.setup-guide') }}"
-               target="_blank"
-               class="btn-secondary">
-                <i class="fas fa-book mr-2"></i>
-                คู่มือการตั้งค่า
-            </a>
-            <button @click="testConnection"
-                    class="btn-accent"
-                    :disabled="testing">
-                <i class="fas fa-flask mr-2" :class="{'fa-spin': testing}"></i>
-                <span x-text="testing ? 'กำลังทดสอบ...' : 'ทดสอบการเชื่อมต่อ'"></span>
-            </button>
-        </div>
-    </div>
+    <x-royal.page-header title="ตั้งค่าอ่านเอกสาร (OCR)" icon="fa-id-card" sub="API Key หรือ Service Account ของ Google Cloud Vision สำหรับอ่านบัตรประชาชน/ใบขับขี่">
+        <a href="{{ route('admin.settings.ocr.setup-guide') }}" target="_blank" class="tr-btn"><i class="fas fa-book" aria-hidden="true"></i>คู่มือการตั้งค่า</a>
+        <button type="button" @click="testConnection" class="tr-btn" :disabled="testing"><i class="fas fa-flask" :class="{'fa-spin': testing}" aria-hidden="true"></i><span x-text="testing ? 'กำลังทดสอบ...' : 'ทดสอบการเชื่อมต่อ'"></span></button>
+    </x-royal.page-header>
 
     {{-- API Status Card --}}
     <div class="p-6 tr-card">

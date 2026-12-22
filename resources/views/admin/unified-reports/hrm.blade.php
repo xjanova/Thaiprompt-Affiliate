@@ -14,12 +14,12 @@
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="พนักงานทั้งหมด" icon="fa-users" :value="number_format($s['total_employees'] ?? 0)" />
-        <x-royal.kpi label="พนักงานใหม่" icon="fa-user-plus" tone="success" :value="number_format($s['new_employees'] ?? 0)" note="ในช่วงเวลานี้" />
-        <x-royal.kpi label="พนักงานลาออก" icon="fa-user-minus" tone="danger" :value="number_format($s['left_employees'] ?? 0)" note="ในช่วงเวลานี้" />
-        <x-royal.kpi label="เปลี่ยนแปลงสุทธิ" icon="fa-scale-balanced" :tone="$netChange >= 0 ? 'success' : 'danger'" :value="($netChange > 0 ? '+' : '').number_format($netChange)" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'พนักงานทั้งหมด', 'value' => number_format($s['total_employees'] ?? 0), 'icon' => 'fa-users'],
+        ['label' => 'พนักงานใหม่', 'value' => number_format($s['new_employees'] ?? 0), 'icon' => 'fa-user-plus', 'tone' => 'success', 'note' => 'ในช่วงเวลานี้'],
+        ['label' => 'พนักงานลาออก', 'value' => number_format($s['left_employees'] ?? 0), 'icon' => 'fa-user-minus', 'tone' => 'danger', 'note' => 'ในช่วงเวลานี้'],
+        ['label' => 'เปลี่ยนแปลงสุทธิ', 'value' => ($netChange > 0 ? '+' : '').number_format($netChange), 'icon' => 'fa-scale-balanced', 'tone' => $netChange >= 0 ? 'success' : 'danger'],
+    ]" />
 
     <div class="grid xl:grid-cols-3 gap-4 md:gap-5">
         <x-royal.card title="จำนวนพนักงานตามแผนก" icon="fa-sitemap" flush>

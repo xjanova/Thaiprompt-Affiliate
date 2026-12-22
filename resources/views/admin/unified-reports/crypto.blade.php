@@ -14,12 +14,12 @@
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
-        <x-royal.kpi label="ธุรกรรมทั้งหมด" icon="fa-right-left" :value="number_format($s['total_transactions'] ?? 0)" />
-        <x-royal.kpi label="ปริมาณรวม" icon="fa-coins" tone="warning" :value="number_format($s['total_volume'] ?? 0, 8)" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ธุรกรรมทั้งหมด', 'value' => number_format($s['total_transactions'] ?? 0), 'icon' => 'fa-right-left'],
+        ['label' => 'ปริมาณรวม', 'value' => number_format($s['total_volume'] ?? 0, 8), 'icon' => 'fa-coins', 'tone' => 'warning'],
+    ]" />
 
-    <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
+    <div class="tr-report">
         @include('admin.unified-reports._chart', ['title' => 'จำนวนธุรกรรมตามประเภท', 'icon' => 'fa-chart-bar', 'cfg' => [
             'type' => 'bar', 'horizontal' => true,
             'labels' => $types->map($typeName)->all(),

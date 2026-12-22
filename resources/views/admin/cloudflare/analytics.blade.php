@@ -24,13 +24,12 @@
     @endif
 
     @if($isConfigured && $analytics)
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="Requests ทั้งหมด" icon="fa-arrow-trend-up" :value="number_format($analytics['totals']['requests']['all'] ?? 0)" />
-        <x-royal.kpi label="Requests จาก Cache" icon="fa-check" tone="success" :value="number_format($analytics['totals']['requests']['cached'] ?? 0)"
-            :note="($analytics['totals']['requests']['all'] ?? 0) > 0 ? round((($analytics['totals']['requests']['cached'] ?? 0) / $analytics['totals']['requests']['all']) * 100, 1).'% cache hit rate' : null" />
-        <x-royal.kpi label="Bandwidth" icon="fa-download" tone="info" :value="$fmtBytes($analytics['totals']['bandwidth']['all'] ?? 0)" />
-        <x-royal.kpi label="Threats ที่บล็อก" icon="fa-shield-halved" tone="danger" :value="number_format($analytics['totals']['threats']['all'] ?? 0)" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'Requests ทั้งหมด', 'value' => number_format($analytics['totals']['requests']['all'] ?? 0), 'icon' => 'fa-arrow-trend-up'],
+        ['label' => 'Requests จาก Cache', 'value' => number_format($analytics['totals']['requests']['cached'] ?? 0), 'icon' => 'fa-check', 'tone' => 'success', 'note' => ($analytics['totals']['requests']['all'] ?? 0) > 0 ? round((($analytics['totals']['requests']['cached'] ?? 0) / $analytics['totals']['requests']['all']) * 100, 1).'% cache hit rate' : null],
+        ['label' => 'Bandwidth', 'value' => $fmtBytes($analytics['totals']['bandwidth']['all'] ?? 0), 'icon' => 'fa-download', 'tone' => 'info'],
+        ['label' => 'Threats ที่บล็อก', 'value' => number_format($analytics['totals']['threats']['all'] ?? 0), 'icon' => 'fa-shield-halved', 'tone' => 'danger'],
+    ]" />
 
     <x-royal.card title="ผู้เข้าชมไม่ซ้ำ" icon="fa-users">
         <p class="text-4xl font-bold text-tr-ink">{{ number_format($analytics['totals']['uniques']['all'] ?? 0) }}</p>

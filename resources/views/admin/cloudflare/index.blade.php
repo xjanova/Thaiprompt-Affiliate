@@ -102,14 +102,14 @@
 
         <x-royal.card title="เมนู Cloudflare" icon="fa-bolt">
             <nav class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
-                <a href="{{ route('admin.cloudflare.optimization') }}" class="tr-btn" style="justify-content:flex-start"><i class="fas fa-wand-magic-sparkles text-tr-gold-ink" aria-hidden="true"></i>One-Click Optimize</a>
-                <a href="{{ route('admin.cloudflare.auto-under-attack') }}" class="tr-btn" style="justify-content:flex-start"><i class="fas fa-triangle-exclamation text-tr-gold-ink" aria-hidden="true"></i>Auto Under Attack</a>
-                <a href="{{ route('admin.cloudflare.cache') }}" class="tr-btn" style="justify-content:flex-start"><i class="fas fa-trash text-tr-gold-ink" aria-hidden="true"></i>จัดการ Cache</a>
-                <a href="{{ route('admin.cloudflare.dns') }}" class="tr-btn" style="justify-content:flex-start"><i class="fas fa-server text-tr-gold-ink" aria-hidden="true"></i>จัดการ DNS</a>
-                <a href="{{ route('admin.cloudflare.security') }}" class="tr-btn" style="justify-content:flex-start"><i class="fas fa-shield-halved text-tr-gold-ink" aria-hidden="true"></i>จัดการ Security</a>
-                <a href="{{ route('admin.cloudflare.analytics') }}" class="tr-btn" style="justify-content:flex-start"><i class="fas fa-chart-column text-tr-gold-ink" aria-hidden="true"></i>Analytics</a>
-                <a href="{{ route('admin.cloudflare.page-rules') }}" class="tr-btn" style="justify-content:flex-start"><i class="fas fa-file-lines text-tr-gold-ink" aria-hidden="true"></i>Page Rules</a>
-                <a href="{{ route('admin.cloudflare.settings') }}" class="tr-btn" style="justify-content:flex-start"><i class="fas fa-gear text-tr-gold-ink" aria-hidden="true"></i>ตั้งค่า API</a>
+                <a href="{{ route('admin.cloudflare.optimization') }}" class="tr-btn justify-start"><i class="fas fa-wand-magic-sparkles text-tr-gold-ink" aria-hidden="true"></i>One-Click Optimize</a>
+                <a href="{{ route('admin.cloudflare.auto-under-attack') }}" class="tr-btn justify-start"><i class="fas fa-triangle-exclamation text-tr-gold-ink" aria-hidden="true"></i>Auto Under Attack</a>
+                <a href="{{ route('admin.cloudflare.cache') }}" class="tr-btn justify-start"><i class="fas fa-trash text-tr-gold-ink" aria-hidden="true"></i>จัดการ Cache</a>
+                <a href="{{ route('admin.cloudflare.dns') }}" class="tr-btn justify-start"><i class="fas fa-server text-tr-gold-ink" aria-hidden="true"></i>จัดการ DNS</a>
+                <a href="{{ route('admin.cloudflare.security') }}" class="tr-btn justify-start"><i class="fas fa-shield-halved text-tr-gold-ink" aria-hidden="true"></i>จัดการ Security</a>
+                <a href="{{ route('admin.cloudflare.analytics') }}" class="tr-btn justify-start"><i class="fas fa-chart-column text-tr-gold-ink" aria-hidden="true"></i>Analytics</a>
+                <a href="{{ route('admin.cloudflare.page-rules') }}" class="tr-btn justify-start"><i class="fas fa-file-lines text-tr-gold-ink" aria-hidden="true"></i>Page Rules</a>
+                <a href="{{ route('admin.cloudflare.settings') }}" class="tr-btn justify-start"><i class="fas fa-gear text-tr-gold-ink" aria-hidden="true"></i>ตั้งค่า API</a>
             </nav>
         </x-royal.card>
     </div>

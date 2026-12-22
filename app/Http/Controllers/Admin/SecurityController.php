@@ -557,7 +557,7 @@ class SecurityController extends Controller
 
             // CSV Rows
             foreach ($logs as $log) {
-                fputcsv($file, [
+                fputcsv($file, array_map([\App\Exports\UnifiedReportExport::class, 'safeCell'], [
                     $log->created_at->format('Y-m-d H:i:s'),
                     $log->event_type,
                     $log->ip_address,
@@ -571,7 +571,7 @@ class SecurityController extends Controller
                     $log->severity,
                     $log->description ?? '-',
                     ($log->is_vpn || $log->is_proxy || $log->is_tor) ? 'Yes' : 'No',
-                ]);
+                ]));
             }
 
             fclose($file);

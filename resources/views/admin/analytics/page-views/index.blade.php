@@ -15,20 +15,14 @@
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
-    <nav class="tr-tabs" aria-label="รายงานการเข้าชม">
-        <a href="{{ route('admin.analytics.page-views.index', ['period' => $period]) }}" class="tr-tab" aria-current="page">ภาพรวม</a>
-        <a href="{{ route('admin.analytics.page-views.realtime') }}" class="tr-tab"><i class="fas fa-bolt" aria-hidden="true"></i> เรียลไทม์</a>
-        <a href="{{ route('admin.analytics.page-views.pages', ['period' => $period]) }}" class="tr-tab">หน้าทั้งหมด</a>
-        <a href="{{ route('admin.analytics.page-views.sources', ['period' => $period]) }}" class="tr-tab">แหล่งที่มา</a>
-        <a href="{{ route('admin.analytics.page-views.devices', ['period' => $period]) }}" class="tr-tab">อุปกรณ์</a>
-    </nav>
+    @include('admin.analytics.page-views._tabs')
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="Page Views ทั้งหมด" icon="fa-eye" :value="number_format($summary['total_views'])" />
-        <x-royal.kpi label="ผู้เยี่ยมชม (เซสชันไม่ซ้ำ)" icon="fa-users" :value="number_format($summary['unique_visitors'])" />
-        <x-royal.kpi label="ผู้ใช้ที่ล็อกอิน" icon="fa-user-check" :value="number_format($summary['unique_users'])" />
-        <x-royal.kpi label="หน้าต่อเซสชัน" icon="fa-file-lines" :value="$summary['avg_pages_per_session']" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'Page Views ทั้งหมด', 'value' => number_format($summary['total_views']), 'icon' => 'fa-eye'],
+        ['label' => 'ผู้เยี่ยมชม (เซสชันไม่ซ้ำ)', 'value' => number_format($summary['unique_visitors']), 'icon' => 'fa-users'],
+        ['label' => 'ผู้ใช้ที่ล็อกอิน', 'value' => number_format($summary['unique_users']), 'icon' => 'fa-user-check'],
+        ['label' => 'หน้าต่อเซสชัน', 'value' => $summary['avg_pages_per_session'], 'icon' => 'fa-file-lines'],
+    ]" />
 
     <div class="grid xl:grid-cols-3 gap-4 md:gap-5">
         <x-royal.card title="การเข้าชมรายวัน" hint="(30 วันล่าสุด)" icon="fa-chart-line" class="xl:col-span-2">

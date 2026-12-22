@@ -11,78 +11,35 @@
     <x-royal.page-header title="ค่าปรับ / บทลงโทษ" icon="fa-gavel" sub="รายการค่าปรับและบทลงโทษจากการละเมิดกฎ" :back="route('admin.anti-abuse.dashboard')" />
 
     {{-- Summary Stats (นับทั้งระบบ) --}}
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
-        <x-royal.kpi label="รอดำเนินการ" :value="number_format($statusCounts['pending'] ?? 0)" unit="รายการ" icon="fa-clock" tone="warning" />
-        <x-royal.kpi label="หักเงินแล้ว" :value="number_format($statusCounts['charged'] ?? 0)" unit="รายการ" icon="fa-money-bill-wave" tone="info" />
-        <x-royal.kpi label="ชำระแล้ว" :value="number_format($statusCounts['paid'] ?? 0)" unit="รายการ" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="ยอดรวมค่าปรับ" :value="'฿'.number_format($totalAmount, 0)" icon="fa-coins" tone="danger" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'รอดำเนินการ', 'value' => number_format($statusCounts['pending'] ?? 0), 'icon' => 'fa-clock', 'tone' => 'warning', 'unit' => 'รายการ'],
+        ['label' => 'หักเงินแล้ว', 'value' => number_format($statusCounts['charged'] ?? 0), 'icon' => 'fa-money-bill-wave', 'tone' => 'info', 'unit' => 'รายการ'],
+        ['label' => 'ชำระแล้ว', 'value' => number_format($statusCounts['paid'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success', 'unit' => 'รายการ'],
+        ['label' => 'ยอดรวมค่าปรับ', 'value' => '฿'.number_format($totalAmount, 0), 'icon' => 'fa-coins', 'tone' => 'danger'],
+    ]" />
 
-    {{-- Filters --}}
-    <div class="tr-card tr-card-body mb-5">
-        <form method="GET" action="{{ route('admin.anti-abuse.penalties') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
-            {{-- Status Filter --}}
-            <div>
-                <label class="tr-label">สถานะ</label>
-                <select class="tr-select" name="status"
-                       >
-                    <option value="">ทั้งหมด</option>
-                    <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>รอดำเนินการ</option>
-                    <option value="charged" {{ request('status') === 'charged' ? 'selected' : '' }}>หักเงินแล้ว</option>
-                    <option value="paid" {{ request('status') === 'paid' ? 'selected' : '' }}>ชำระแล้ว</option>
-                    <option value="waived" {{ request('status') === 'waived' ? 'selected' : '' }}>ยกเว้น</option>
-                </select>
-            </div>
-
-            {{-- Penalty Type Filter --}}
-            <div>
-                <label class="tr-label">ประเภทค่าปรับ</label>
-                <select class="tr-select" name="penalty_type"
-                       >
-                    <option value="">ทั้งหมด</option>
-                    @foreach(\App\Models\ServiceBookingPenalty::PENALTY_TYPES as $type => $label)
-                        <option value="{{ $type }}" {{ request('penalty_type') === $type ? 'selected' : '' }}>
-                            {{ $label }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            {{-- Penalized Type Filter --}}
-            <div>
-                <label class="tr-label">ผู้ถูกปรับ</label>
-                <select class="tr-select" name="penalized_type"
-                       >
-                    <option value="">ทั้งหมด</option>
-                    <option value="user" {{ request('penalized_type') === 'user' ? 'selected' : '' }}>ผู้ใช้</option>
-                    <option value="provider" {{ request('penalized_type') === 'provider' ? 'selected' : '' }}>ผู้ให้บริการ</option>
-                </select>
-            </div>
-
-            {{-- Date Range --}}
-            <div>
-                <label class="tr-label">ตั้งแต่วันที่</label>
-                <input class="tr-input" type="date" name="date_from" value="{{ request('date_from') }}"
-                      >
-            </div>
-
-            {{-- Search & Buttons --}}
-            <div class="flex items-end gap-2">
-                <button type="submit"
-                        class="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition bg-tr-danger-fill">
-                    <i class="fas fa-search mr-2"></i>
-                    ค้นหา
-                </button>
-                <a href="{{ route('admin.anti-abuse.penalties') }}"
-                   class="px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-                    <i class="fas fa-times"></i>
-                </a>
-            </div>
-        </form>
-    </div>
-
-    {{-- Penalties Table --}}
-    <div class="tr-card overflow-hidden">
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.anti-abuse.penalties')">
+            <select name="status" class="tr-select" aria-label="สถานะ">
+                <option value="">ทุกสถานะ</option>
+                <option value="pending" @selected(request('status') === 'pending')>รอดำเนินการ</option>
+                <option value="charged" @selected(request('status') === 'charged')>หักเงินแล้ว</option>
+                <option value="paid" @selected(request('status') === 'paid')>ชำระแล้ว</option>
+                <option value="waived" @selected(request('status') === 'waived')>ยกเว้น</option>
+            </select>
+            <select name="penalty_type" class="tr-select" aria-label="ประเภทค่าปรับ">
+                <option value="">ทุกประเภทค่าปรับ</option>
+                @foreach(\App\Models\ServiceBookingPenalty::PENALTY_TYPES as $type => $label)
+                    <option value="{{ $type }}" @selected(request('penalty_type') === $type)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <select name="penalized_type" class="tr-select" aria-label="ผู้ถูกปรับ">
+                <option value="">ผู้ถูกปรับทั้งหมด</option>
+                <option value="user" @selected(request('penalized_type') === 'user')>ผู้ใช้</option>
+                <option value="provider" @selected(request('penalized_type') === 'provider')>ผู้ให้บริการ</option>
+            </select>
+            <input type="date" name="date_from" class="tr-input" value="{{ is_string(request('date_from')) ? request('date_from') : '' }}" aria-label="ตั้งแต่วันที่" title="ตั้งแต่วันที่">
+        </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead>
@@ -274,13 +231,11 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
-        @if($penalties->hasPages())
-            <div class="px-6 py-4 border-t border-tr-border">
-                {{ $penalties->appends(request()->query())->links('components.royal.pagination') }}
-            </div>
-        @endif
-    </div>
+    </section>
+
+    @if($penalties->hasPages())
+        <div class="mt-4">{{ $penalties->withQueryString()->links('components.royal.pagination') }}</div>
+    @endif
 
     {{-- Detail Modal --}}
     <div x-show="showDetailModal"

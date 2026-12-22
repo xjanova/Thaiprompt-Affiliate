@@ -21,6 +21,8 @@
     </a>
 </x-royal.page-header>
 
+@include('admin.unified-reports._tabs')
+
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3 md:gap-4">
     @foreach($systems as $system)
         <a href="{{ route('admin.unified-reports.' . $system['id']) }}" class="tr-card p-5 flex flex-col gap-3 min-w-0">

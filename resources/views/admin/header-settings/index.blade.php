@@ -237,9 +237,7 @@
             </div>
 
             <!-- Submit Button -->
-            <div class="xl:col-span-2 flex justify-end">
-                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i>บันทึกการตั้งค่า</button>
-            </div>
+            <x-royal.savebar class="xl:col-span-2" />
         </form>
 </div>
 @endsection

@@ -10,80 +10,36 @@
 <div class="" x-data="trustScoreManager()">
     <x-royal.page-header title="คะแนนความน่าเชื่อถือ" icon="fa-shield-halved" sub="ดูและจัดการ Trust Score ของผู้ใช้และผู้ให้บริการ" :back="route('admin.anti-abuse.dashboard')" />
 
-    {{-- Stats Summary --}}
-    <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3 md:gap-4 mb-5">
-        @foreach([
-            'verified' => ['ยืนยันแล้ว', 'fa-circle-check', 'success'],
-            'trusted' => ['น่าเชื่อถือ', 'fa-thumbs-up', 'success'],
-            'standard' => ['ปกติ', 'fa-user', 'info'],
-            'new' => ['ใหม่', 'fa-user-plus', 'gold'],
-            'warning' => ['เตือน', 'fa-triangle-exclamation', 'warning'],
-            'restricted' => ['จำกัด', 'fa-ban', 'danger'],
-        ] as $level => [$levelLabel, $levelIcon, $levelTone])
-            <x-royal.kpi :label="$levelLabel" :value="number_format($levelCounts[$level] ?? 0)" :icon="$levelIcon" :tone="$levelTone"
-                         :href="route('admin.anti-abuse.trust-scores', ['trust_level' => $level])" />
-        @endforeach
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'น่าเชื่อถือขึ้นไป', 'value' => number_format(($levelCounts['verified'] ?? 0) + ($levelCounts['trusted'] ?? 0)), 'icon' => 'fa-thumbs-up', 'tone' => 'success'],
+        ['label' => 'ปกติ', 'value' => number_format($levelCounts['standard'] ?? 0), 'icon' => 'fa-user', 'tone' => 'info'],
+        ['label' => 'ใหม่', 'value' => number_format($levelCounts['new'] ?? 0), 'icon' => 'fa-user-plus'],
+        ['label' => 'เตือน', 'value' => number_format($levelCounts['warning'] ?? 0), 'icon' => 'fa-triangle-exclamation', 'tone' => 'warning'],
+        ['label' => 'จำกัด', 'value' => number_format($levelCounts['restricted'] ?? 0), 'icon' => 'fa-ban', 'tone' => 'danger'],
+    ]" />
 
-    {{-- Filters --}}
-    <div class="tr-card tr-card-body mb-5">
-        <form method="GET" action="{{ route('admin.anti-abuse.trust-scores') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {{-- Entity Type Filter --}}
-            <div>
-                <label class="tr-label">ประเภท</label>
-                <select class="tr-select" name="entity_type"
-                       >
-                    <option value="">ทั้งหมด</option>
-                    <option value="user" {{ request('entity_type') === 'user' ? 'selected' : '' }}>ผู้ใช้</option>
-                    <option value="provider" {{ request('entity_type') === 'provider' ? 'selected' : '' }}>ผู้ให้บริการ</option>
-                </select>
-            </div>
-
-            {{-- Trust Level Filter --}}
-            <div>
-                <label class="tr-label">ระดับความน่าเชื่อถือ</label>
-                <select class="tr-select" name="trust_level"
-                       >
-                    <option value="">ทั้งหมด</option>
-                    @foreach($trustLevels as $level => $config)
-                        <option value="{{ $level }}" {{ request('trust_level') === $level ? 'selected' : '' }}>
-                            {{ $config['label'] }}
-                        </option>
-                    @endforeach
-                    <option value="suspended" {{ request('trust_level') === 'suspended' ? 'selected' : '' }}>ระงับชั่วคราว</option>
-                    <option value="banned" {{ request('trust_level') === 'banned' ? 'selected' : '' }}>แบน</option>
-                </select>
-            </div>
-
-            {{-- Score Range Filter --}}
-            <div>
-                <label class="tr-label">คะแนน</label>
-                <select class="tr-select" name="score_range"
-                       >
-                    <option value="">ทั้งหมด</option>
-                    <option value="high" {{ request('score_range') === 'high' ? 'selected' : '' }}>สูง (80+)</option>
-                    <option value="medium" {{ request('score_range') === 'medium' ? 'selected' : '' }}>กลาง (50-79)</option>
-                    <option value="low" {{ request('score_range') === 'low' ? 'selected' : '' }}>ต่ำ (0-49)</option>
-                </select>
-            </div>
-
-            {{-- Search & Buttons --}}
-            <div class="flex items-end gap-2">
-                <button type="submit"
-                        class="flex-1 px-4 py-2 rounded-lg hover:bg-tr-primary-hover transition bg-tr-primary text-tr-on-primary">
-                    <i class="fas fa-search mr-2"></i>
-                    ค้นหา
-                </button>
-                <a href="{{ route('admin.anti-abuse.trust-scores') }}"
-                   class="px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-                    <i class="fas fa-times"></i>
-                </a>
-            </div>
-        </form>
-    </div>
-
-    {{-- Trust Scores Table --}}
-    <div class="tr-card overflow-hidden">
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.anti-abuse.trust-scores')">
+            <select name="entity_type" class="tr-select" aria-label="ประเภท">
+                <option value="">ผู้ใช้และผู้ให้บริการ</option>
+                <option value="user" @selected(request('entity_type') === 'user')>ผู้ใช้</option>
+                <option value="provider" @selected(request('entity_type') === 'provider')>ผู้ให้บริการ</option>
+            </select>
+            <select name="trust_level" class="tr-select" aria-label="ระดับความน่าเชื่อถือ">
+                <option value="">ทุกระดับ</option>
+                @foreach($trustLevels as $level => $config)
+                    <option value="{{ $level }}" @selected(request('trust_level') === $level)>{{ $config['label'] }}</option>
+                @endforeach
+                <option value="suspended" @selected(request('trust_level') === 'suspended')>ระงับชั่วคราว</option>
+                <option value="banned" @selected(request('trust_level') === 'banned')>แบน</option>
+            </select>
+            <select name="score_range" class="tr-select" aria-label="คะแนน">
+                <option value="">ทุกช่วงคะแนน</option>
+                <option value="high" @selected(request('score_range') === 'high')>สูง (80+)</option>
+                <option value="medium" @selected(request('score_range') === 'medium')>กลาง (50-79)</option>
+                <option value="low" @selected(request('score_range') === 'low')>ต่ำ (0-49)</option>
+            </select>
+        </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead>
@@ -293,13 +249,11 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
-        @if($trustScores->hasPages())
-            <div class="px-6 py-4 border-t border-tr-border">
-                {{ $trustScores->appends(request()->query())->links('components.royal.pagination') }}
-            </div>
-        @endif
-    </div>
+    </section>
+
+    @if($trustScores->hasPages())
+        <div class="mt-4">{{ $trustScores->withQueryString()->links('components.royal.pagination') }}</div>
+    @endif
 
     {{-- Suspend Modal --}}
     <div x-show="showSuspendModal"

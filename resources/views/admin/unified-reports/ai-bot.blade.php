@@ -12,13 +12,13 @@
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="Bot ทั้งหมด" icon="fa-robot" :value="number_format($s['total_bots'] ?? 0)" />
-        <x-royal.kpi label="Bot ที่ใช้งาน" icon="fa-circle-check" tone="success" :value="number_format($s['active_bots'] ?? 0)" />
-        <x-royal.kpi label="ข้อความทั้งหมด" icon="fa-comments" tone="info" class="col-span-2 xl:col-span-1" :value="number_format($s['total_messages'] ?? 0)" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'Bot ทั้งหมด', 'value' => number_format($s['total_bots'] ?? 0), 'icon' => 'fa-robot'],
+        ['label' => 'Bot ที่ใช้งาน', 'value' => number_format($s['active_bots'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'ข้อความทั้งหมด', 'value' => number_format($s['total_messages'] ?? 0), 'icon' => 'fa-comments', 'tone' => 'info'],
+    ]" />
 
-    <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
+    <div class="tr-report">
         @include('admin.unified-reports._chart', ['title' => 'ข้อความต่อบอท', 'icon' => 'fa-chart-bar', 'height' => 360, 'cfg' => [
             'type' => 'bar', 'horizontal' => true,
             'labels' => $bots->map(fn ($b) => data_get($b, 'name') ?? '—')->all(),

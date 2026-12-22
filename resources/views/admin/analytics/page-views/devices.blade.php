@@ -11,18 +11,22 @@
     ];
 @endphp
 
-<x-royal.page-header title="อุปกรณ์และเบราว์เซอร์" icon="fa-mobile-screen" sub="อุปกรณ์ที่ผู้เข้าชมใช้ (ไม่นับบอต)" :back="route('admin.analytics.page-views.index', ['period' => $period])">
+<x-royal.page-header title="อุปกรณ์และเบราว์เซอร์" icon="fa-mobile-screen" sub="อุปกรณ์ที่ผู้เข้าชมใช้ (ไม่นับบอต)">
     @include('admin.analytics.page-views._period')
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
+    @include('admin.analytics.page-views._tabs')
+
     @if($deviceStats->isNotEmpty())
-        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-            @foreach($deviceStats as $device)
-                @php($meta = $deviceNames[$device->device_type] ?? [$device->device_type ?: 'ไม่ทราบ', 'fa-circle-question'])
-                <x-royal.kpi :label="$meta[0]" :icon="$meta[1]" :value="number_format($device->views)" unit="ครั้ง" />
-            @endforeach
-        </div>
+        @php
+            $deviceItems = $deviceStats->map(function ($device) use ($deviceNames) {
+                $meta = $deviceNames[$device->device_type] ?? [$device->device_type ?: 'ไม่ทราบ', 'fa-circle-question'];
+
+                return ['label' => $meta[0], 'icon' => $meta[1], 'value' => number_format($device->views), 'unit' => 'ครั้ง'];
+            })->values()->all();
+        @endphp
+        <x-royal.stats :items="$deviceItems" />
     @endif
 
     <div class="grid xl:grid-cols-2 gap-4 md:gap-5">

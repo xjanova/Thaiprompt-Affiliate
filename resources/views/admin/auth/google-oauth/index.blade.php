@@ -7,11 +7,11 @@
 
     <x-royal.page-header title="Google Login (OAuth)" icon="fa-right-to-bracket" sub="ให้ลูกค้าเข้าสู่ระบบด้วยบัญชี Google — ใช้ได้ทั้งเว็บและแอป Thai Prompt" />
 
-    <div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="สถานะ" :value="$isReady ? 'เปิดใช้งาน' : 'ยังไม่เปิด'" icon="fa-power-off" :tone="$isReady ? 'success' : 'warning'" />
-        <x-royal.kpi label="login ทั้งหมด" :value="number_format($settings->total_logins ?? 0)" icon="fa-users" />
-        <x-royal.kpi label="ล่าสุด" :value="$settings->last_login_at ? $settings->last_login_at->diffForHumans() : '-'" icon="fa-clock" tone="info" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'สถานะ', 'value' => $isReady ? 'เปิดใช้งาน' : 'ยังไม่เปิด', 'icon' => 'fa-power-off', 'tone' => $isReady ? 'success' : 'warning'],
+        ['label' => 'login ทั้งหมด', 'value' => number_format($settings->total_logins ?? 0), 'icon' => 'fa-users'],
+        ['label' => 'ล่าสุด', 'value' => $settings->last_login_at ? $settings->last_login_at->diffForHumans() : '-', 'icon' => 'fa-clock', 'tone' => 'info'],
+    ]" />
 
     <div class="grid xl:grid-cols-3 gap-4 items-start">
         <form method="POST" action="{{ route('admin.auth.google-oauth.update') }}" class="xl:col-span-2 space-y-4 min-w-0">

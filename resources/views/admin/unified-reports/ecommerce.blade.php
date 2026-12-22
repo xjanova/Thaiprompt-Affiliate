@@ -15,33 +15,19 @@
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="คำสั่งซื้อทั้งหมด" icon="fa-bag-shopping" :value="number_format($s['total_orders'] ?? 0)" />
-        <x-royal.kpi label="คำสั่งซื้อสำเร็จ" icon="fa-circle-check" tone="success" :value="number_format($s['completed_orders'] ?? 0)" />
-        <x-royal.kpi label="รายได้รวม" icon="fa-baht-sign" :value="'฿'.number_format($s['total_revenue'] ?? 0, 2)" />
-        <x-royal.kpi label="มูลค่าเฉลี่ย/คำสั่งซื้อ" icon="fa-calculator" tone="info" :value="'฿'.number_format($s['average_order_value'] ?? 0, 2)" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'คำสั่งซื้อทั้งหมด', 'value' => number_format($s['total_orders'] ?? 0), 'icon' => 'fa-bag-shopping'],
+        ['label' => 'คำสั่งซื้อสำเร็จ', 'value' => number_format($s['completed_orders'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'รายได้รวม', 'value' => '฿'.number_format($s['total_revenue'] ?? 0, 2), 'icon' => 'fa-baht-sign'],
+        ['label' => 'มูลค่าเฉลี่ย/คำสั่งซื้อ', 'value' => '฿'.number_format($s['average_order_value'] ?? 0, 2), 'icon' => 'fa-calculator', 'tone' => 'info'],
+    ]" />
 
-    <div class="grid xl:grid-cols-3 gap-4 md:gap-5">
-        <x-royal.card title="สินค้าขายดี" icon="fa-ranking-star" class="xl:col-span-2" flush>
-            <div class="tr-table-wrap">
-                <table class="tr-table">
-                    <thead><tr><th>#</th><th>สินค้า</th><th class="num">ขายได้</th><th class="num">รายได้</th></tr></thead>
-                    <tbody>
-                        @forelse($products as $i => $product)
-                            <tr>
-                                <td data-label="#">{{ $i + 1 }}</td>
-                                <td data-label="สินค้า">{{ data_get($product, 'name') ?? '—' }}</td>
-                                <td data-label="ขายได้" class="num">{{ number_format(data_get($product, 'total_sold', 0)) }}</td>
-                                <td data-label="รายได้" class="num">฿{{ number_format(data_get($product, 'total_revenue', 0), 2) }}</td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="4" class="full"><x-royal.empty /></td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </x-royal.card>
+    <div class="tr-report">
+        @include('admin.unified-reports._chart', ['title' => 'ยอดขายตามหมวดหมู่', 'icon' => 'fa-tags', 'cfg' => [
+            'type' => 'bar', 'money' => true, 'horizontal' => true,
+            'labels' => $categories->map(fn ($c) => data_get($c, 'name') ?? '—')->all(),
+            'series' => [['label' => 'ยอดขาย', 'data' => $categories->map(fn ($c) => data_get($c, 'total_revenue', 0))->all(), 'color' => '--tr-chart']],
+        ]])
 
         <x-royal.card title="สถานะคำสั่งซื้อ" icon="fa-list-check" flush>
             <div class="tr-table-wrap">
@@ -62,10 +48,28 @@
         </x-royal.card>
     </div>
 
-    @include('admin.unified-reports._chart', ['title' => 'ยอดขายตามหมวดหมู่', 'icon' => 'fa-tags', 'cfg' => [
-        'type' => 'bar', 'money' => true, 'horizontal' => true,
-        'labels' => $categories->map(fn ($c) => data_get($c, 'name') ?? '—')->all(),
-        'series' => [['label' => 'ยอดขาย', 'data' => $categories->map(fn ($c) => data_get($c, 'total_revenue', 0))->all(), 'color' => '--tr-chart']],
-    ]])
+    <div class="grid gap-4 md:gap-5">
+        <x-royal.card title="สินค้าขายดี" icon="fa-ranking-star" flush>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>#</th><th>สินค้า</th><th class="num">ขายได้</th><th class="num">รายได้</th></tr></thead>
+                    <tbody>
+                        @forelse($products as $i => $product)
+                            <tr>
+                                <td data-label="#">{{ $i + 1 }}</td>
+                                <td data-label="สินค้า">{{ data_get($product, 'name') ?? '—' }}</td>
+                                <td data-label="ขายได้" class="num">{{ number_format(data_get($product, 'total_sold', 0)) }}</td>
+                                <td data-label="รายได้" class="num">฿{{ number_format(data_get($product, 'total_revenue', 0), 2) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="full"><x-royal.empty /></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </x-royal.card>
+
+    </div>
+
 </div>
 @endsection

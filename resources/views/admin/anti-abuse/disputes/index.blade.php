@@ -9,56 +9,28 @@
 <div class="space-y-6">
     <x-royal.page-header title="ข้อร้องเรียน" icon="fa-triangle-exclamation" sub="ตรวจสอบและแก้ไขข้อร้องเรียนจากผู้ใช้และผู้ให้บริการ" :back="route('admin.anti-abuse.dashboard')" />
 
-    {{-- Filters --}}
-    <div class="tr-card tr-card-body">
-        <form method="GET" action="{{ route('admin.anti-abuse.disputes') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
-            <div>
-                <label class="tr-label">ค้นหา</label>
-                <input class="tr-input" type="text" name="search" value="{{ request('search') }}"
-                       placeholder="หมายเลข, หัวข้อ..."
-                      >
-            </div>
-            <div>
-                <label class="tr-label">สถานะ</label>
-                <select class="tr-select" name="status">
-                    <option value="">ทั้งหมด</option>
-                    @foreach($statuses as $key => $label)
-                        <option value="{{ $key }}" {{ request('status') === $key ? 'selected' : '' }}>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="tr-label">ประเภท</label>
-                <select class="tr-select" name="dispute_type">
-                    <option value="">ทั้งหมด</option>
-                    @foreach($disputeTypes as $key => $label)
-                        <option value="{{ $key }}" {{ request('dispute_type') === $key ? 'selected' : '' }}>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="tr-label">ความสำคัญ</label>
-                <select class="tr-select" name="priority">
-                    <option value="">ทั้งหมด</option>
-                    <option value="critical" {{ request('priority') === 'critical' ? 'selected' : '' }}>วิกฤต</option>
-                    <option value="high" {{ request('priority') === 'high' ? 'selected' : '' }}>สูง</option>
-                    <option value="medium" {{ request('priority') === 'medium' ? 'selected' : '' }}>ปานกลาง</option>
-                    <option value="low" {{ request('priority') === 'low' ? 'selected' : '' }}>ต่ำ</option>
-                </select>
-            </div>
-            <div class="flex items-end gap-2">
-                <button type="submit" class="flex-1 px-4 py-2 hover:bg-tr-primary-hover rounded-lg font-medium transition-colors bg-tr-primary text-tr-on-primary">
-                    <i class="fas fa-search mr-1"></i> ค้นหา
-                </button>
-                <a href="{{ route('admin.anti-abuse.disputes') }}" class="px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition-colors bg-tr-border">
-                    <i class="fas fa-redo"></i>
-                </a>
-            </div>
-        </form>
-    </div>
-
-    {{-- Disputes Table --}}
-    <div class="tr-card overflow-hidden">
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.anti-abuse.disputes')" search="search" placeholder="ค้นหาหมายเลข หัวข้อ">
+            <select name="status" class="tr-select" aria-label="สถานะ">
+                <option value="">ทุกสถานะ</option>
+                @foreach($statuses as $key => $label)
+                    <option value="{{ $key }}" @selected(request('status') === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <select name="dispute_type" class="tr-select" aria-label="ประเภท">
+                <option value="">ทุกประเภท</option>
+                @foreach($disputeTypes as $key => $label)
+                    <option value="{{ $key }}" @selected(request('dispute_type') === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <select name="priority" class="tr-select" aria-label="ความสำคัญ">
+                <option value="">ทุกความสำคัญ</option>
+                <option value="critical" @selected(request('priority') === 'critical')>วิกฤต</option>
+                <option value="high" @selected(request('priority') === 'high')>สูง</option>
+                <option value="medium" @selected(request('priority') === 'medium')>ปานกลาง</option>
+                <option value="low" @selected(request('priority') === 'low')>ต่ำ</option>
+            </select>
+        </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead>
@@ -190,12 +162,10 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
-        @if($disputes->hasPages())
-            <div class="px-6 py-4 border-t border-tr-border">
-                {{ $disputes->links('components.royal.pagination') }}
-            </div>
-        @endif
-    </div>
+    </section>
+
+    @if($disputes->hasPages())
+        <div class="mt-4">{{ $disputes->withQueryString()->links('components.royal.pagination') }}</div>
+    @endif
 </div>
 @endsection

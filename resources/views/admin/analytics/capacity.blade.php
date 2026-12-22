@@ -12,15 +12,17 @@
     $severity = ['high' => ['is-danger', 'fa-triangle-exclamation'], 'medium' => ['is-warning', 'fa-circle-exclamation'], 'info' => ['is-info', 'fa-circle-info']];
 @endphp
 
-<x-royal.page-header title="ความจุระบบ" icon="fa-microchip" sub="ภาระปัจจุบันเทียบค่าสูงสุดใน 24 ชั่วโมง" :back="route('admin.analytics.index')" />
+<x-royal.page-header title="ความจุระบบ" icon="fa-microchip" sub="ภาระปัจจุบันเทียบค่าสูงสุดใน 24 ชั่วโมง" />
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ผู้ใช้งานขณะนี้" icon="fa-users" :value="$num($now['active_users'])" :note="'สูงสุด 24 ชม. '.$num($peak['active_users'])" />
-        <x-royal.kpi label="คำขอต่อวินาที" icon="fa-bolt" :value="$num($now['request_rate'], 2)" :note="'สูงสุด 24 ชม. '.$num($peak['request_rate'], 2)" />
-        <x-royal.kpi label="CPU" icon="fa-microchip" :tone="$now['cpu_usage'] > 70 ? 'danger' : 'gold'" :value="$num($now['cpu_usage'], 1).'%'" :note="'สูงสุด 24 ชม. '.$num($peak['cpu_usage'], 1).'%'" />
-        <x-royal.kpi label="หน่วยความจำ" icon="fa-memory" :tone="$now['memory_usage'] > 80 ? 'danger' : 'gold'" :value="$num($now['memory_usage'], 1).'%'" :note="'สูงสุด 24 ชม. '.$num($peak['memory_usage'], 1).'%'" />
-    </div>
+    @include('admin.analytics._tabs')
+
+    <x-royal.stats :items="[
+        ['label' => 'ผู้ใช้งานขณะนี้', 'value' => $num($now['active_users']), 'icon' => 'fa-users', 'note' => 'สูงสุด 24 ชม. '.$num($peak['active_users'])],
+        ['label' => 'คำขอต่อวินาที', 'value' => $num($now['request_rate'], 2), 'icon' => 'fa-bolt', 'note' => 'สูงสุด 24 ชม. '.$num($peak['request_rate'], 2)],
+        ['label' => 'CPU', 'value' => $num($now['cpu_usage'], 1).'%', 'icon' => 'fa-microchip', 'tone' => $now['cpu_usage'] > 70 ? 'danger' : 'gold', 'note' => 'สูงสุด 24 ชม. '.$num($peak['cpu_usage'], 1).'%'],
+        ['label' => 'หน่วยความจำ', 'value' => $num($now['memory_usage'], 1).'%', 'icon' => 'fa-memory', 'tone' => $now['memory_usage'] > 80 ? 'danger' : 'gold', 'note' => 'สูงสุด 24 ชม. '.$num($peak['memory_usage'], 1).'%'],
+    ]" />
 
     <div class="grid xl:grid-cols-3 gap-4 md:gap-5">
         <x-royal.card title="ข้อแนะนำ" icon="fa-lightbulb" class="xl:col-span-2">

@@ -2,111 +2,30 @@
 
 @section('title', 'การตั้งค่าเว็บไซต์')
 
-@section('own-errors', '1')
-
 @section('content')
-<div class="container-fluid" x-data="siteSettingsManager()">
-    {{-- Header --}}
-    <div class="mb-8">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-bold mb-2 text-tr-ink">
-                    การตั้งค่าเว็บไซต์
-                </h1>
-                <p class="text-tr-muted text-lg">
-                    จัดการโลโก้, ชื่อเว็บไซต์, SEO, Social Media และการตั้งค่าอื่นๆ
-                </p>
-            </div>
+<div x-data="siteSettingsManager()">
+    <x-royal.page-header title="การตั้งค่าเว็บไซต์" icon="fa-globe" sub="โลโก้ ชื่อเว็บไซต์ SEO โซเชียลมีเดีย และการตั้งค่าอื่น ๆ" />
 
-            <div class="flex items-center gap-3">
-                <a href="{{ route('admin.dashboard') }}" class="px-6 py-3 text-tr-ink font-semibold rounded-xl transform transition-all duration-300 border-2 border-tr-border bg-tr-surface">
-                    <i class="fas fa-arrow-left mr-2"></i>กลับ
-                </a>
-            </div>
+    {{-- แท็บหมวดการตั้งค่า --}}
+    <div class="tr-card mb-5">
+        <div class="tr-tabs" role="tablist" aria-label="หมวดการตั้งค่าเว็บไซต์">
+            <button type="button" role="tab" class="tr-tab" :aria-selected="(activeTab === 'general').toString()" @click="activeTab = 'general'"><i class="fas fa-info-circle" aria-hidden="true"></i> ข้อมูลทั่วไป</button>
+            <button type="button" role="tab" class="tr-tab" :aria-selected="(activeTab === 'branding').toString()" @click="activeTab = 'branding'"><i class="fas fa-palette" aria-hidden="true"></i> โลโก้ & สี</button>
+            <button type="button" role="tab" class="tr-tab" :aria-selected="(activeTab === 'seo').toString()" @click="activeTab = 'seo'"><i class="fas fa-search" aria-hidden="true"></i> SEO</button>
+            <button type="button" role="tab" class="tr-tab" :aria-selected="(activeTab === 'contact').toString()" @click="activeTab = 'contact'"><i class="fas fa-address-book" aria-hidden="true"></i> ติดต่อ</button>
+            <button type="button" role="tab" class="tr-tab" :aria-selected="(activeTab === 'social').toString()" @click="activeTab = 'social'"><i class="fas fa-share-alt" aria-hidden="true"></i> Social Media</button>
+            <button type="button" role="tab" class="tr-tab" :aria-selected="(activeTab === 'analytics').toString()" @click="activeTab = 'analytics'"><i class="fas fa-chart-line" aria-hidden="true"></i> Analytics</button>
+            <button type="button" role="tab" class="tr-tab" :aria-selected="(activeTab === 'advanced').toString()" @click="activeTab = 'advanced'"><i class="fas fa-cog" aria-hidden="true"></i> ขั้นสูง</button>
+            <button type="button" role="tab" class="tr-tab" :aria-selected="(activeTab === 'mobile-app').toString()" @click="activeTab = 'mobile-app'"><i class="fas fa-mobile-alt" aria-hidden="true"></i> Mobile App</button>
         </div>
     </div>
 
-    {{-- Success/Error Messages --}}
-    @if(session('success'))
-        <div class="mb-6 p-4 text-white rounded-xl flex items-center gap-3 bg-tr-navy">
-            <i class="fas fa-check-circle text-2xl"></i>
-            <span class="font-semibold">{{ session('success') }}</span>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="mb-6 p-4 text-white rounded-xl flex items-center gap-3 bg-tr-navy">
-            <i class="fas fa-exclamation-circle text-2xl"></i>
-            <span class="font-semibold">{{ session('error') }}</span>
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="mb-6 p-4 text-white rounded-xl bg-tr-navy">
-            <div class="flex items-center gap-3 mb-2">
-                <i class="fas fa-exclamation-triangle text-2xl"></i>
-                <span class="font-bold text-lg">พบข้อผิดพลาด:</span>
-            </div>
-            <ul class="list-disc list-inside space-y-1 ml-8">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    {{-- Tabs Navigation --}}
-    <div class="p-2 mb-6 tr-card">
-        <div class="flex flex-wrap gap-2">
-            <button @click="activeTab = 'general'" :class="activeTab === 'general' ? 'text-white bg-tr-navy' : 'text-tr-ink hover:bg-tr-sunken bg-tr-sunken'" class="px-6 py-3 rounded-xl font-bold transition-all duration-300 flex items-center gap-2">
-                <i class="fas fa-info-circle"></i>
-                <span class="hidden sm:inline">ข้อมูลทั่วไป</span>
-            </button>
-
-            <button @click="activeTab = 'branding'" :class="activeTab === 'branding' ? 'text-white bg-tr-navy' : 'text-tr-ink hover:bg-tr-sunken bg-tr-sunken'" class="px-6 py-3 rounded-xl font-bold transition-all duration-300 flex items-center gap-2">
-                <i class="fas fa-palette"></i>
-                <span class="hidden sm:inline">โลโก้ & สี</span>
-            </button>
-
-            <button @click="activeTab = 'seo'" :class="activeTab === 'seo' ? 'text-white bg-tr-navy' : 'text-tr-ink hover:bg-tr-sunken bg-tr-sunken'" class="px-6 py-3 rounded-xl font-bold transition-all duration-300 flex items-center gap-2">
-                <i class="fas fa-search"></i>
-                <span class="hidden sm:inline">SEO</span>
-            </button>
-
-            <button @click="activeTab = 'contact'" :class="activeTab === 'contact' ? 'text-white bg-tr-navy' : 'text-tr-ink hover:bg-tr-sunken bg-tr-sunken'" class="px-6 py-3 rounded-xl font-bold transition-all duration-300 flex items-center gap-2">
-                <i class="fas fa-address-book"></i>
-                <span class="hidden sm:inline">ติดต่อ</span>
-            </button>
-
-            <button @click="activeTab = 'social'" :class="activeTab === 'social' ? 'text-white bg-tr-navy' : 'text-tr-ink hover:bg-tr-sunken bg-tr-sunken'" class="px-6 py-3 rounded-xl font-bold transition-all duration-300 flex items-center gap-2">
-                <i class="fas fa-share-alt"></i>
-                <span class="hidden sm:inline">Social Media</span>
-            </button>
-
-            <button @click="activeTab = 'analytics'" :class="activeTab === 'analytics' ? 'text-white bg-tr-navy' : 'text-tr-ink hover:bg-tr-sunken bg-tr-sunken'" class="px-6 py-3 rounded-xl font-bold transition-all duration-300 flex items-center gap-2">
-                <i class="fas fa-chart-line"></i>
-                <span class="hidden sm:inline">Analytics</span>
-            </button>
-
-            <button @click="activeTab = 'advanced'" :class="activeTab === 'advanced' ? 'text-white bg-tr-navy' : 'text-tr-ink hover:bg-tr-sunken bg-tr-sunken'" class="px-6 py-3 rounded-xl font-bold transition-all duration-300 flex items-center gap-2">
-                <i class="fas fa-cog"></i>
-                <span class="hidden sm:inline">ขั้นสูง</span>
-            </button>
-
-            <button @click="activeTab = 'mobile-app'" :class="activeTab === 'mobile-app' ? 'text-white bg-tr-navy' : 'text-tr-ink hover:bg-tr-sunken bg-tr-sunken'" class="px-6 py-3 rounded-xl font-bold transition-all duration-300 flex items-center gap-2">
-                <i class="fas fa-mobile-alt"></i>
-                <span class="hidden sm:inline">Mobile App</span>
-            </button>
-        </div>
-    </div>
-
-    {{-- Form --}}
-    <form action="{{ route('admin.site-settings.update') }}" method="POST" enctype="multipart/form-data" @change="formChanged = true" x-ref="settingsForm">
+    <form action="{{ route('admin.site-settings.update') }}" method="POST" enctype="multipart/form-data">
         @csrf
         @method('PUT')
 
         {{-- Tab: General --}}
-        <div x-show="activeTab === 'general'" x-transition class="p-6 md:p-8 tr-card">
+        <div x-show="activeTab === 'general'" x-transition class="tr-card tr-card-body">
             <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
                 <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
                     <i class="fas fa-info-circle text-tr-gold-ink text-xl"></i>
@@ -134,7 +53,7 @@
         </div>
 
         {{-- Tab: Branding --}}
-        <div x-show="activeTab === 'branding'" x-transition class="p-6 md:p-8 tr-card">
+        <div x-show="activeTab === 'branding'" x-transition class="tr-card tr-card-body">
             <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
                 <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
                     <i class="fas fa-palette text-tr-gold-ink text-xl"></i>
@@ -244,7 +163,7 @@
         </div>
 
         {{-- Tab: SEO --}}
-        <div x-show="activeTab === 'seo'" x-transition class="p-6 md:p-8 tr-card">
+        <div x-show="activeTab === 'seo'" x-transition class="tr-card tr-card-body">
             <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
                 <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
                     <i class="fas fa-search text-tr-gold-ink text-xl"></i>
@@ -278,7 +197,7 @@
         </div>
 
         {{-- Tab: Contact --}}
-        <div x-show="activeTab === 'contact'" x-transition class="p-6 md:p-8 tr-card">
+        <div x-show="activeTab === 'contact'" x-transition class="tr-card tr-card-body">
             <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
                 <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
                     <i class="fas fa-address-book text-tr-gold-ink text-xl"></i>
@@ -314,7 +233,7 @@
         </div>
 
         {{-- Tab: Social Media --}}
-        <div x-show="activeTab === 'social'" x-transition class="p-6 md:p-8 tr-card">
+        <div x-show="activeTab === 'social'" x-transition class="tr-card tr-card-body">
             <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
                 <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
                     <i class="fas fa-share-alt text-tr-gold-ink text-xl"></i>
@@ -325,7 +244,7 @@
             <div class="grid grid-cols-1 gap-6">
                 {{-- Facebook --}}
                 <div>
-                    <label class="block text-sm font-bold text-tr-ink mb-2 flex items-center gap-2">
+                    <label class="text-sm font-bold text-tr-ink mb-2 flex items-center gap-2">
                         <i class="fab fa-facebook text-tr-info text-xl"></i>
                         Facebook URL
                     </label>
@@ -334,7 +253,7 @@
 
                 {{-- Twitter --}}
                 <div>
-                    <label class="block text-sm font-bold text-tr-ink mb-2 flex items-center gap-2">
+                    <label class="text-sm font-bold text-tr-ink mb-2 flex items-center gap-2">
                         <i class="fab fa-twitter text-tr-info text-xl"></i>
                         Twitter/X URL
                     </label>
@@ -343,7 +262,7 @@
 
                 {{-- Instagram --}}
                 <div>
-                    <label class="block text-sm font-bold text-tr-ink mb-2 flex items-center gap-2">
+                    <label class="text-sm font-bold text-tr-ink mb-2 flex items-center gap-2">
                         <i class="fab fa-instagram text-tr-gold-ink text-xl"></i>
                         Instagram URL
                     </label>
@@ -352,7 +271,7 @@
 
                 {{-- LINE --}}
                 <div>
-                    <label class="block text-sm font-bold text-tr-ink mb-2 flex items-center gap-2">
+                    <label class="text-sm font-bold text-tr-ink mb-2 flex items-center gap-2">
                         <i class="fab fa-line text-tr-success text-xl"></i>
                         LINE URL
                     </label>
@@ -361,7 +280,7 @@
 
                 {{-- YouTube --}}
                 <div>
-                    <label class="block text-sm font-bold text-tr-ink mb-2 flex items-center gap-2">
+                    <label class="text-sm font-bold text-tr-ink mb-2 flex items-center gap-2">
                         <i class="fab fa-youtube text-tr-danger text-xl"></i>
                         YouTube URL
                     </label>
@@ -371,7 +290,7 @@
         </div>
 
         {{-- Tab: Analytics --}}
-        <div x-show="activeTab === 'analytics'" x-transition class="p-6 md:p-8 tr-card">
+        <div x-show="activeTab === 'analytics'" x-transition class="tr-card tr-card-body">
             <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
                 <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
                     <i class="fas fa-chart-line text-tr-gold-ink text-xl"></i>
@@ -416,7 +335,7 @@
         </div>
 
         {{-- Tab: Advanced --}}
-        <div x-show="activeTab === 'advanced'" x-transition class="p-6 md:p-8 tr-card">
+        <div x-show="activeTab === 'advanced'" x-transition class="tr-card tr-card-body">
             <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
                 <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
                     <i class="fas fa-cog text-tr-gold-ink text-xl"></i>
@@ -501,7 +420,7 @@
         </div>
 
         {{-- Tab: Mobile App --}}
-        <div x-show="activeTab === 'mobile-app'" x-transition class="p-6 md:p-8 tr-card">
+        <div x-show="activeTab === 'mobile-app'" x-transition class="tr-card tr-card-body">
             <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
                 <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
                     <i class="fas fa-mobile-alt text-tr-gold-ink text-xl"></i>
@@ -665,27 +584,8 @@
             </div>
         </div>
 
-        {{-- Static Save Button (Mobile) --}}
-        <div class="mt-8 lg:hidden">
-            <button type="submit" class="w-full px-8 py-4 font-bold text-lg rounded-xl hover:shadow-3xl transform transition-all duration-300 flex items-center justify-center gap-3 bg-tr-primary text-tr-on-primary">
-                <i class="fas fa-save text-2xl"></i>
-                <span>บันทึกการตั้งค่า</span>
-            </button>
-        </div>
+        <x-royal.savebar :cancel="route('admin.site-settings.index')" hint="บันทึกครั้งเดียวมีผลกับทุกแท็บ" />
     </form>
-
-    {{-- Floating Save Button (Desktop) --}}
-    <div x-show="formChanged" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0" class="hidden lg:block fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50" style="display: none;">
-        <div class="rounded-full p-2 flex items-center gap-4 border-2 border-tr-gold-line tr-card">
-            <button type="button" @click="$refs.settingsForm.submit()" class="px-8 py-4 font-bold text-lg rounded-full hover:shadow-3xl transform transition-all duration-300 flex items-center gap-3 bg-tr-primary text-tr-on-primary">
-                <i class="fas fa-save text-2xl"></i>
-                <span>บันทึกการตั้งค่า</span>
-            </button>
-            <button type="button" @click="formChanged = false; window.location.reload()" class="px-6 py-4 hover:bg-tr-sunken text-tr-ink font-semibold rounded-full transition-all bg-tr-sunken">
-                <i class="fas fa-times mr-2"></i>ยกเลิก
-            </button>
-        </div>
-    </div>
 </div>
 
 @push('scripts')
@@ -693,11 +593,14 @@
 function siteSettingsManager() {
     return {
         activeTab: 'general',
-        formChanged: false,
         logoPreview: null,
         logoDarkPreview: null,
         faviconPreview: null,
         appIconPreview: null,
+
+        warn(message) {
+            window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message } }));
+        },
 
         /**
          * จัดการการเปลี่ยนรูปภาพและแสดง Preview
@@ -709,7 +612,7 @@ function siteSettingsManager() {
             // ตรวจสอบประเภทไฟล์
             const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml', 'image/x-icon'];
             if (!allowedTypes.includes(file.type)) {
-                alert('กรุณาเลือกไฟล์รูปภาพที่รองรับเท่านั้น (JPG, PNG, GIF, WebP, SVG, ICO)');
+                this.warn('กรุณาเลือกไฟล์รูปภาพที่รองรับเท่านั้น (JPG, PNG, GIF, WebP, SVG, ICO)');
                 event.target.value = '';
                 return;
             }
@@ -718,7 +621,7 @@ function siteSettingsManager() {
             const maxSize = type === 'favicon' ? 1024 * 1024 : 2 * 1024 * 1024; // 1MB for favicon, 2MB for logos
             if (file.size > maxSize) {
                 const maxSizeMB = maxSize / (1024 * 1024);
-                alert(`ขนาดไฟล์ต้องไม่เกิน ${maxSizeMB}MB`);
+                this.warn(`ขนาดไฟล์ต้องไม่เกิน ${maxSizeMB}MB`);
                 event.target.value = '';
                 return;
             }
@@ -735,7 +638,6 @@ function siteSettingsManager() {
                 } else if (type === 'appIcon') {
                     this.appIconPreview = e.target.result;
                 }
-                this.formChanged = true;
             };
             reader.readAsDataURL(file);
         },
@@ -743,10 +645,8 @@ function siteSettingsManager() {
         /**
          * ลบโลโก้/Favicon
          */
-        deleteLogo(type) {
-            if (!confirm('คุณแน่ใจหรือไม่ที่จะลบรูปภาพนี้?')) {
-                return;
-            }
+        async deleteLogo(type) {
+            if (! await trAsk('ลบรูปภาพนี้หรือไม่? กู้คืนไม่ได้', { title: 'ลบรูปภาพ', ok: 'ลบรูป', tone: 'danger' })) return;
 
             // สร้าง form สำหรับส่งคำขอลบ
             const form = document.createElement('form');

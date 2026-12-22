@@ -5,19 +5,24 @@
 {{-- หน้า: สถิติระบบสด — ดึง AnalyticsController@realtime?ajax=1 ทุก 5 วินาที แล้วต่อจุดกราฟในเบราว์เซอร์ --}}
 @section('content')
 <div x-data="trRealtime()">
-    <x-royal.page-header title="ระบบแบบเรียลไทม์" icon="fa-bolt" sub="อัปเดตทุก 5 วินาที" :back="route('admin.analytics.index')">
+    <x-royal.page-header title="ระบบแบบเรียลไทม์" icon="fa-bolt" sub="อัปเดตทุก 5 วินาที">
         <span class="tr-pill" x-bind:class="failed ? 'is-danger' : 'is-success'">
             <i class="fas fa-circle" aria-hidden="true"></i><span x-text="failed ? 'ดึงข้อมูลไม่ได้' : 'อัปเดต ' + updatedAt">กำลังโหลด</span>
         </span>
     </x-royal.page-header>
 
     <div class="space-y-4 md:space-y-5">
-        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-            <x-royal.kpi label="ผู้ใช้งานขณะนี้" icon="fa-users" value=""><span class="tr-kpi-value block" x-text="show('active_users')">—</span></x-royal.kpi>
-            <x-royal.kpi label="คำขอต่อวินาที" icon="fa-bolt" value=""><span class="tr-kpi-value block" x-text="show('request_rate', 1)">—</span></x-royal.kpi>
-            <x-royal.kpi label="CPU (%)" icon="fa-microchip" value=""><span class="tr-kpi-value block" x-text="show('cpu_usage', 1)">—</span></x-royal.kpi>
-            <x-royal.kpi label="หน่วยความจำ (%)" icon="fa-memory" value=""><span class="tr-kpi-value block" x-text="show('memory_usage', 1)">—</span></x-royal.kpi>
-        </div>
+        @include('admin.analytics._tabs')
+
+        @php
+            $live = fn ($expr) => new \Illuminate\Support\HtmlString('<span x-text="'.$expr.'">—</span>');
+        @endphp
+        <x-royal.stats :items="[
+            ['label' => 'ผู้ใช้งานขณะนี้', 'value' => $live('show(\'active_users\')'), 'icon' => 'fa-users'],
+            ['label' => 'คำขอต่อวินาที', 'value' => $live('show(\'request_rate\', 1)'), 'icon' => 'fa-bolt'],
+            ['label' => 'CPU (%)', 'value' => $live('show(\'cpu_usage\', 1)'), 'icon' => 'fa-microchip'],
+            ['label' => 'หน่วยความจำ (%)', 'value' => $live('show(\'memory_usage\', 1)'), 'icon' => 'fa-memory'],
+        ]" />
 
         <div class="tr-alert" x-bind:class="healthTone()">
             <i class="fas fa-heart-pulse" aria-hidden="true"></i>

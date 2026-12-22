@@ -16,7 +16,7 @@
         kpis: @js($kpis),
         charts: @js($charts),
     })">
-    <x-royal.page-header :title="$pageTitle" :icon="$icon" :sub="$sub" :back="route('admin.analytics.index')">
+    <x-royal.page-header :title="$pageTitle" :icon="$icon" :sub="$sub">
         <select class="tr-select" style="width:auto;" x-model="value" @change="load()" aria-label="ช่วงเวลา">
             @foreach($filter['options'] as $val => $label)
                 <option value="{{ $val }}">{{ $label }}</option>
@@ -25,18 +25,21 @@
     </x-royal.page-header>
 
     <div class="space-y-4 md:space-y-5">
+        @include('admin.analytics._tabs')
+
         <div class="tr-alert is-danger" x-show="failed" x-cloak>
             <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
             <div>โหลดข้อมูลไม่สำเร็จ <button type="button" class="tr-btn tr-btn-sm ml-2" @click="load()">ลองอีกครั้ง</button></div>
         </div>
 
-        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-            @foreach($kpis as $i => $kpi)
-                <x-royal.kpi :label="$kpi['label']" :icon="$kpi['icon']" :tone="$kpi['tone'] ?? 'gold'" value="">
-                    <span class="tr-kpi-value block" x-text="kpiValue({{ $i }})">—</span>
-                </x-royal.kpi>
-            @endforeach
-        </div>
+        @php
+            // ค่าเป็น HtmlString เพื่อให้ Alpine เติมตัวเลขหลังโหลดข้อมูล
+            $statItems = collect($kpis)->values()->map(fn ($k, $i) => [
+                'label' => $k['label'], 'icon' => $k['icon'], 'tone' => ($k['tone'] ?? 'gold') === 'gold' ? null : $k['tone'],
+                'value' => new \Illuminate\Support\HtmlString('<span x-text="kpiValue('.$i.')">—</span>'),
+            ])->all();
+        @endphp
+        <x-royal.stats :items="$statItems" />
 
         <div class="tr-card" x-show="!loading && !failed && rows.length === 0" x-cloak>
             <x-royal.empty icon="fa-chart-line" title="ยังไม่มีข้อมูลในช่วงเวลานี้"

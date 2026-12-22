@@ -21,12 +21,12 @@
         <button type="button" class="tr-btn tr-btn-primary" @click="testOpen = true; result = null"><i class="fas fa-paper-plane"></i> ทดสอบส่ง OTP</button>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ระบบ OTP" :value="$settings->enabled ? 'เปิดใช้' : 'ปิดอยู่'" icon="fa-power-off" :tone="$settings->enabled ? 'success' : 'danger'" />
-        <x-royal.kpi label="ผู้ให้บริการ" :value="ucfirst($settings->provider)" icon="fa-server" />
-        <x-royal.kpi label="รหัส / อายุ" :value="$settings->otp_length . ' หลัก'" icon="fa-key" tone="info" :note="'ใช้ได้ ' . $settings->otp_expiry_minutes . ' นาที · ลองได้ ' . $settings->max_attempts . ' ครั้ง'" />
-        <x-royal.kpi label="จำกัดการขอ" :value="$settings->rate_limit_per_phone . ' ครั้ง'" icon="fa-gauge" tone="warning" :note="'ต่อเบอร์ ทุก ' . $settings->rate_limit_window . ' นาที'" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ระบบ OTP', 'value' => $settings->enabled ? 'เปิดใช้' : 'ปิดอยู่', 'icon' => 'fa-power-off', 'tone' => $settings->enabled ? 'success' : 'danger'],
+        ['label' => 'ผู้ให้บริการ', 'value' => ucfirst($settings->provider), 'icon' => 'fa-server'],
+        ['label' => 'รหัส / อายุ', 'value' => $settings->otp_length . ' หลัก', 'icon' => 'fa-key', 'tone' => 'info', 'note' => 'ใช้ได้ ' . $settings->otp_expiry_minutes . ' นาที · ลองได้ ' . $settings->max_attempts . ' ครั้ง'],
+        ['label' => 'จำกัดการขอ', 'value' => $settings->rate_limit_per_phone . ' ครั้ง', 'icon' => 'fa-gauge', 'tone' => 'warning', 'note' => 'ต่อเบอร์ ทุก ' . $settings->rate_limit_window . ' นาที'],
+    ]" />
 
     <form action="{{ route('admin.otp.settings.update') }}" method="POST" class="space-y-4">
         @csrf

@@ -25,16 +25,16 @@
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3 md:gap-4">
-        <x-royal.kpi label="รายได้รวม" icon="fa-baht-sign" tone="success" class="col-span-2 xl:col-span-1" :value="'฿'.number_format($revenue['total'] ?? 0, 0)" />
-        <x-royal.kpi label="ผู้ใช้" icon="fa-users" tone="info" :value="number_format($summary['users']['total'] ?? 0)" :note="'+'.number_format($summary['users']['new'] ?? 0).' ใหม่'" />
-        <x-royal.kpi label="Affiliates" icon="fa-people-group" :value="number_format($mlm['total_affiliates'] ?? 0)" :note="number_format($mlm['active_affiliates'] ?? 0).' active'" />
-        <x-royal.kpi label="คำสั่งซื้อ" icon="fa-bag-shopping" tone="warning" :value="number_format($shop['total_orders'] ?? 0)" :note="number_format($shop['completed_orders'] ?? 0).' สำเร็จ'" />
-        <x-royal.kpi label="คอมมิชชั่น" icon="fa-hand-holding-dollar" :value="'฿'.number_format($mlm['total_commissions'] ?? 0, 0)" :note="'฿'.number_format($mlm['pending_commissions'] ?? 0, 0).' รอจ่าย'" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'รายได้รวม', 'value' => '฿'.number_format($revenue['total'] ?? 0, 0), 'icon' => 'fa-baht-sign', 'tone' => 'success'],
+        ['label' => 'ผู้ใช้', 'value' => number_format($summary['users']['total'] ?? 0), 'icon' => 'fa-users', 'tone' => 'info', 'note' => '+'.number_format($summary['users']['new'] ?? 0).' ใหม่'],
+        ['label' => 'Affiliates', 'value' => number_format($mlm['total_affiliates'] ?? 0), 'icon' => 'fa-people-group', 'note' => number_format($mlm['active_affiliates'] ?? 0).' active'],
+        ['label' => 'คำสั่งซื้อ', 'value' => number_format($shop['total_orders'] ?? 0), 'icon' => 'fa-bag-shopping', 'tone' => 'warning', 'note' => number_format($shop['completed_orders'] ?? 0).' สำเร็จ'],
+        ['label' => 'คอมมิชชั่น', 'value' => '฿'.number_format($mlm['total_commissions'] ?? 0, 0), 'icon' => 'fa-hand-holding-dollar', 'note' => '฿'.number_format($mlm['pending_commissions'] ?? 0, 0).' รอจ่าย'],
+    ]" />
 
-    <div class="grid xl:grid-cols-3 gap-4 md:gap-5">
-        @include('admin.unified-reports._chart', ['title' => 'แนวโน้มรายได้', 'icon' => 'fa-chart-line', 'class' => 'xl:col-span-2', 'height' => 320, 'cfg' => [
+    <div class="tr-report">
+        @include('admin.unified-reports._chart', ['title' => 'แนวโน้มรายได้', 'icon' => 'fa-chart-line', 'height' => 320, 'cfg' => [
             'type' => 'line', 'money' => true,
             'labels' => $revenueTrends->pluck('date')->all(),
             'series' => [['label' => 'รายได้', 'data' => $revenueTrends->pluck('total')->all(), 'color' => '--tr-chart']],
@@ -101,11 +101,11 @@
         </x-royal.card>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="ฝากรวม" icon="fa-arrow-down" tone="success" :value="'฿'.number_format($fin['total_deposits'] ?? 0, 0)" />
-        <x-royal.kpi label="ถอนรวม" icon="fa-arrow-up" tone="danger" :value="'฿'.number_format($fin['total_withdrawals'] ?? 0, 0)" />
-        <x-royal.kpi label="Net Flow" icon="fa-scale-balanced" :tone="$net >= 0 ? 'success' : 'danger'" :value="'฿'.number_format($net, 0)" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ฝากรวม', 'value' => '฿'.number_format($fin['total_deposits'] ?? 0, 0), 'icon' => 'fa-arrow-down', 'tone' => 'success'],
+        ['label' => 'ถอนรวม', 'value' => '฿'.number_format($fin['total_withdrawals'] ?? 0, 0), 'icon' => 'fa-arrow-up', 'tone' => 'danger'],
+        ['label' => 'Net Flow', 'value' => '฿'.number_format($net, 0), 'icon' => 'fa-scale-balanced', 'tone' => $net >= 0 ? 'success' : 'danger'],
+    ]" />
 
     <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
         @include('admin.unified-reports._chart', ['title' => 'กระแสเงิน (Wallet) รายวัน', 'icon' => 'fa-chart-column', 'cfg' => [

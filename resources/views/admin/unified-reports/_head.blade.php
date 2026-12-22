@@ -1,5 +1,5 @@
 {{-- หัวรายงาน: ปุ่มกลับ + ตัวเลือกช่วงเวลา (?period=) + ส่งออก · ต้องส่ง $title $icon $type $period --}}
-<x-royal.page-header :title="$title" :icon="$icon" :sub="$sub ?? null" :back="route('admin.unified-reports.index')">
+<x-royal.page-header :title="$title" :icon="$icon" :sub="$sub ?? null">
     <form method="GET" action="{{ url()->current() }}">
         <select name="period" class="tr-select" style="width:auto;" aria-label="ช่วงเวลา" onchange="this.form.submit()">
             @foreach(['today' => 'วันนี้', 'week' => '7 วันที่ผ่านมา', 'month' => '30 วันที่ผ่านมา', 'quarter' => '3 เดือนที่ผ่านมา', 'year' => '1 ปีที่ผ่านมา'] as $val => $label)
@@ -16,3 +16,4 @@
         </a>
     @endif
 </x-royal.page-header>
+@include('admin.unified-reports._tabs')

@@ -4,13 +4,15 @@
 
 @section('content')
 <div x-data="trLiveViews()">
-    <x-royal.page-header title="การเข้าชมแบบเรียลไทม์" icon="fa-bolt" sub="อัปเดตทุก 10 วินาที" :back="route('admin.analytics.page-views.index')">
+    <x-royal.page-header title="การเข้าชมแบบเรียลไทม์" icon="fa-bolt" sub="อัปเดตทุก 10 วินาที">
         <span class="tr-pill" x-bind:class="failed ? 'is-danger' : 'is-success'">
             <i class="fas fa-circle" aria-hidden="true"></i><span x-text="failed ? 'ดึงข้อมูลไม่ได้' : 'ออนไลน์'">ออนไลน์</span>
         </span>
     </x-royal.page-header>
 
     <div class="space-y-4 md:space-y-5">
+    @include('admin.analytics.page-views._tabs')
+
         <div class="tr-total">
             <span class="tr-hint">ผู้ใช้ที่ Active ตอนนี้ (5 นาทีล่าสุด)</span>
             <b id="active-counter" x-text="active">—</b>

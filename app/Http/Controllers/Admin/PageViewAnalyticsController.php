@@ -233,13 +233,13 @@ class PageViewAnalyticsController extends Controller
 
             // Data rows
             foreach ($pages as $page) {
-                fputcsv($file, [
+                fputcsv($file, array_map([\App\Exports\UnifiedReportExport::class, 'safeCell'], [
                     $page->path,
                     $page->route_name ?? '-',
                     $page->views,
                     $page->unique_visitors,
                     round($page->avg_response_time, 2),
-                ]);
+                ]));
             }
 
             fclose($file);

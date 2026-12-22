@@ -15,11 +15,11 @@
 
     <x-royal.page-header title="Facebook Login (OAuth)" icon="fa-right-to-bracket" sub="ตั้งค่าให้ลูกค้า login ด้วย Facebook → เข้าหน้า wallet/รายได้" />
 
-    <div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="สถานะ" :value="$settings->is_enabled ? 'เปิดใช้งาน' : 'ยังไม่เปิด'" icon="fa-power-off" :tone="$settings->is_enabled ? 'success' : 'warning'" />
-        <x-royal.kpi label="login ทั้งหมด" :value="number_format($settings->total_logins ?? 0)" icon="fa-users" />
-        <x-royal.kpi label="ล่าสุด" :value="$settings->last_login_at ? $settings->last_login_at->diffForHumans() : '-'" icon="fa-clock" tone="info" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'สถานะ', 'value' => $settings->is_enabled ? 'เปิดใช้งาน' : 'ยังไม่เปิด', 'icon' => 'fa-power-off', 'tone' => $settings->is_enabled ? 'success' : 'warning'],
+        ['label' => 'login ทั้งหมด', 'value' => number_format($settings->total_logins ?? 0), 'icon' => 'fa-users'],
+        ['label' => 'ล่าสุด', 'value' => $settings->last_login_at ? $settings->last_login_at->diffForHumans() : '-', 'icon' => 'fa-clock', 'tone' => 'info'],
+    ]" />
 
     <div class="grid xl:grid-cols-3 gap-4 items-start">
         <form method="POST" action="{{ route('admin.auth.facebook-oauth.update') }}" class="xl:col-span-2 space-y-4 min-w-0">

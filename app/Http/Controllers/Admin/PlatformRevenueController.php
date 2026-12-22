@@ -296,7 +296,7 @@ class PlatformRevenueController extends Controller
 
         for ($i = $days - 1; $i >= 0; $i--) {
             $date = now()->subDays($i);
-            $data['labels'][] = $date->format('M d');
+            $data['labels'][] = $date->locale('th')->translatedFormat('j M');
 
             $dailyStats = $this->revenueService->getDailyStats($date);
             $data['fee'][] = $dailyStats['by_wallet']['fee'] ?? 0;

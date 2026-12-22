@@ -17,15 +17,12 @@
     </x-royal.page-header>
 
     {{-- Stats Cards --}}
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ข้อร้องเรียนรอดำเนินการ" :value="number_format($stats['pending_disputes'])" icon="fa-circle-exclamation" tone="danger"
-                     :note="$stats['high_priority_disputes'] > 0 ? $stats['high_priority_disputes'].' รายการด่วน' : null" />
-        <x-royal.kpi label="ค่าปรับรอเรียกเก็บ" :value="'฿'.number_format($stats['total_penalty_amount'], 0)" icon="fa-coins" tone="warning"
-                     :note="$stats['pending_penalties'].' รายการ'" />
-        <x-royal.kpi label="ผู้ใช้ที่ต้องจับตา" :value="number_format($stats['warning_users'])" icon="fa-user-clock" tone="warning" note="ระดับเตือน" />
-        <x-royal.kpi label="ถูกระงับ/แบน" :value="number_format($stats['suspended_users'] + $stats['banned_users'])" icon="fa-user-slash"
-                     :note="$stats['suspended_users'].' ระงับ / '.$stats['banned_users'].' แบน'" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ข้อร้องเรียนรอดำเนินการ', 'value' => number_format($stats['pending_disputes']), 'icon' => 'fa-circle-exclamation', 'tone' => 'danger', 'note' => $stats['high_priority_disputes'] > 0 ? $stats['high_priority_disputes'].' รายการด่วน' : null],
+        ['label' => 'ค่าปรับรอเรียกเก็บ', 'value' => '฿'.number_format($stats['total_penalty_amount'], 0), 'icon' => 'fa-coins', 'tone' => 'warning', 'note' => $stats['pending_penalties'].' รายการ'],
+        ['label' => 'ผู้ใช้ที่ต้องจับตา', 'value' => number_format($stats['warning_users']), 'icon' => 'fa-user-clock', 'tone' => 'warning', 'note' => 'ระดับเตือน'],
+        ['label' => 'ถูกระงับ/แบน', 'value' => number_format($stats['suspended_users'] + $stats['banned_users']), 'icon' => 'fa-user-slash', 'note' => $stats['suspended_users'].' ระงับ / '.$stats['banned_users'].' แบน'],
+    ]" />
 
     {{-- Quick Actions --}}
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">

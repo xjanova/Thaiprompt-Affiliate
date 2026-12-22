@@ -26,6 +26,8 @@
     </x-royal.page-header>
 
     <div class="space-y-4 md:space-y-5">
+        @include('admin.analytics._tabs')
+
         <div class="tr-alert {{ $healthTone }}">
             <i class="fas fa-heart-pulse" aria-hidden="true"></i>
             <div>
@@ -36,41 +38,20 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-            <x-royal.kpi label="ผู้ใช้งานขณะนี้" icon="fa-users" value="" :note="'สูงสุด 24 ชม. '.number_format($summary['peak_users_24h'] ?? 0)">
-                <span class="tr-kpi-value block" x-text="show('active_users')">{{ number_format($now->active_users ?? 0) }}</span>
-            </x-royal.kpi>
-            <x-royal.kpi label="คำขอต่อวินาที" icon="fa-bolt" value="" :note="'สูงสุด 24 ชม. '.number_format($summary['peak_requests_24h'] ?? 0, 1)">
-                <span class="tr-kpi-value block" x-text="show('request_rate', 1)">{{ number_format($now->request_rate ?? 0, 1) }}</span>
-            </x-royal.kpi>
-            <x-royal.kpi label="เวลาตอบสนองเฉลี่ย (ms)" icon="fa-stopwatch" value="" :note="'P95 '.number_format($now->p95_response_time ?? 0).' ms'">
-                <span class="tr-kpi-value block" x-text="show('avg_response_time')">{{ number_format($now->avg_response_time ?? 0) }}</span>
-            </x-royal.kpi>
-            <x-royal.kpi label="CPU (%)" icon="fa-microchip" value="">
-                <span class="tr-kpi-value block" x-text="show('cpu_usage', 1)">{{ number_format($now->cpu_usage ?? 0, 1) }}</span>
-            </x-royal.kpi>
-        </div>
+        @php
+            // ค่าเริ่มต้นมาจาก server แล้ว Alpine อัปเดตทับทุก 30 วินาที
+            $live = fn ($key, $digits = 0) => new \Illuminate\Support\HtmlString(
+                '<span x-text="show(\''.$key.'\', '.$digits.')">'.number_format($now->{$key} ?? 0, $digits).'</span>'
+            );
+        @endphp
+        <x-royal.stats :items="[
+            ['label' => 'ผู้ใช้งานขณะนี้', 'value' => $live('active_users'), 'icon' => 'fa-users', 'note' => 'สูงสุด 24 ชม. '.number_format($summary['peak_users_24h'] ?? 0)],
+            ['label' => 'คำขอต่อวินาที', 'value' => $live('request_rate', 1), 'icon' => 'fa-bolt', 'note' => 'สูงสุด 24 ชม. '.number_format($summary['peak_requests_24h'] ?? 0, 1)],
+            ['label' => 'ตอบสนองเฉลี่ย (ms)', 'value' => $live('avg_response_time'), 'icon' => 'fa-stopwatch', 'note' => 'P95 '.number_format($now->p95_response_time ?? 0).' ms'],
+            ['label' => 'CPU (%)', 'value' => $live('cpu_usage', 1), 'icon' => 'fa-microchip'],
+        ]" />
 
-        <div class="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3 md:gap-4">
-            <x-royal.kpi label="หน่วยความจำ (%)" icon="fa-memory" value="">
-                <span class="tr-kpi-value block" x-text="show('memory_usage', 1)">{{ number_format($now->memory_usage ?? 0, 1) }}</span>
-            </x-royal.kpi>
-            <x-royal.kpi label="Cache Hit Rate (%)" icon="fa-box-archive" value="">
-                <span class="tr-kpi-value block" x-text="show('cache_hit_rate', 1)">{{ number_format($now->cache_hit_rate ?? 0, 1) }}</span>
-            </x-royal.kpi>
-            <x-royal.kpi label="การเชื่อมต่อฐานข้อมูล" icon="fa-database" value="" :note="'สูงสุดที่ตั้งไว้ '.number_format($now->db_connections_total ?? 151)">
-                <span class="tr-kpi-value block" x-text="show('db_connections_active')">{{ number_format($now->db_connections_active ?? 0) }}</span>
-            </x-royal.kpi>
-            <x-royal.kpi label="อัตราข้อผิดพลาด (%)" icon="fa-triangle-exclamation" tone="warning" value="">
-                <span class="tr-kpi-value block" x-text="show('error_rate', 2)">{{ number_format($now->error_rate ?? 0, 2) }}</span>
-            </x-royal.kpi>
-            <x-royal.kpi label="IP ที่ถูกบล็อก" icon="fa-shield-halved" tone="danger" value="">
-                <span class="tr-kpi-value block" x-text="show('blocked_ips')">{{ number_format($now->blocked_ips ?? 0) }}</span>
-            </x-royal.kpi>
-        </div>
-
-        {{-- กราฟ: กราฟละ 1 แกน y --}}
-        <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
+        <div class="tr-report">
             <x-royal.card title="ผู้ใช้งาน" icon="fa-users">
                 <x-slot:actions>
                     <select class="tr-select" style="width:auto;" x-model="trafficPeriod" @change="loadTrafficData()" aria-label="ช่วงเวลาผู้ใช้งานและคำขอ">
@@ -79,9 +60,22 @@
                         <option value="168">7 วัน</option>
                     </select>
                 </x-slot:actions>
-                <div class="relative h-64"><canvas id="trafficChart" role="img" aria-label="กราฟผู้ใช้งาน"></canvas></div>
+                <div class="relative h-80"><canvas id="trafficChart" role="img" aria-label="กราฟผู้ใช้งาน"></canvas></div>
             </x-royal.card>
 
+            <x-royal.card title="สถานะทรัพยากร" icon="fa-gauge">
+                <dl class="tr-dl">
+                    <div><dt><i class="fas fa-memory text-tr-gold-ink mr-2" aria-hidden="true"></i>หน่วยความจำ (%)</dt><dd class="tr-num">{{ $live('memory_usage', 1) }}</dd></div>
+                    <div><dt><i class="fas fa-box-archive text-tr-gold-ink mr-2" aria-hidden="true"></i>Cache Hit Rate (%)</dt><dd class="tr-num">{{ $live('cache_hit_rate', 1) }}</dd></div>
+                    <div><dt><i class="fas fa-database text-tr-gold-ink mr-2" aria-hidden="true"></i>การเชื่อมต่อฐานข้อมูล <span class="tr-hint block">สูงสุดที่ตั้งไว้ {{ number_format($now->db_connections_total ?? 151) }}</span></dt><dd class="tr-num">{{ $live('db_connections_active') }}</dd></div>
+                    <div><dt><i class="fas fa-triangle-exclamation text-tr-warning mr-2" aria-hidden="true"></i>อัตราข้อผิดพลาด (%)</dt><dd class="tr-num">{{ $live('error_rate', 2) }}</dd></div>
+                    <div><dt><i class="fas fa-shield-halved text-tr-danger mr-2" aria-hidden="true"></i>IP ที่ถูกบล็อก</dt><dd class="tr-num">{{ $live('blocked_ips') }}</dd></div>
+                </dl>
+            </x-royal.card>
+        </div>
+
+        {{-- กราฟ: กราฟละ 1 แกน y --}}
+        <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
             <x-royal.card title="อัตราคำขอ" hint="(ครั้ง/วินาที)" icon="fa-bolt">
                 <div class="relative h-64"><canvas id="requestRateChart" role="img" aria-label="กราฟอัตราคำขอ"></canvas></div>
             </x-royal.card>

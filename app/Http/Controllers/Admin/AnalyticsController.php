@@ -289,9 +289,11 @@ class AnalyticsController extends Controller
                 'data' => $metric,
             ]);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('admin: Failed to collect metrics', ['error' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to collect metrics: '.$e->getMessage(),
+                'message' => 'เก็บข้อมูลเมตริกไม่สำเร็จ — ดูรายละเอียดใน log ระบบ',
             ], 500);
         }
     }
@@ -437,7 +439,7 @@ class AnalyticsController extends Controller
 
             // Data rows
             foreach ($metrics as $metric) {
-                fputcsv($file, [
+                fputcsv($file, array_map([\App\Exports\UnifiedReportExport::class, 'safeCell'], [
                     $metric->recorded_at,
                     $metric->active_users,
                     $metric->request_rate,
@@ -448,7 +450,7 @@ class AnalyticsController extends Controller
                     $metric->cache_hit_rate,
                     $metric->db_connections_active,
                     $metric->error_rate,
-                ]);
+                ]));
             }
 
             fclose($file);

@@ -49,7 +49,7 @@
                             <input :type="showToken ? 'text' : 'password'"
                                    x-model="apiToken"
                                    placeholder="Enter your Cloudflare API Token"
-                                   class="tr-input font-mono" style="padding-right:3rem"
+                                   class="tr-input font-mono pr-12"
                                    required>
                             <button type="button"
                                     @click="showToken = !showToken" aria-label="แสดง/ซ่อน Token"

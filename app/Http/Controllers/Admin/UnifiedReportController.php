@@ -370,6 +370,9 @@ class UnifiedReportController extends Controller
             default => $this->reportService->getExecutiveSummary($period, $startDate, $endDate),
         };
 
+        // แปลง stdClass/Eloquent เป็น array ล้วน (fputcsv รับ object ไม่ได้)
+        $data = json_decode(json_encode($data), true) ?: [];
+
         $filename = "report-{$type}-".now()->format('Y-m-d').'.csv';
 
         $headers = [
@@ -468,7 +471,7 @@ class UnifiedReportController extends Controller
                     $this->flattenArrayToCsv($file, $value, $label);
                 }
             } else {
-                fputcsv($file, [$label, $value]);
+                fputcsv($file, [$label, UnifiedReportExport::safeCell($value)]);
             }
         }
     }

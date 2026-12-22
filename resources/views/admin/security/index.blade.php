@@ -26,13 +26,13 @@
             <!-- Dashboard Tab -->
             <div x-show="activeTab === 'dashboard'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100">
                 <div class="space-y-6">
-                    <div class="grid grid-cols-2 xl:grid-cols-5 gap-3 md:gap-4">
-                        <x-royal.kpi label="IP ที่ถูกบล็อก" icon="fa-ban" tone="danger" :value="number_format($stats['total_blocked_ips'])" />
-                        <x-royal.kpi label="IP Whitelist" icon="fa-circle-check" tone="success" :value="number_format($stats['total_whitelisted_ips'])" />
-                        <x-royal.kpi label="Login ล้มเหลววันนี้" icon="fa-lock" tone="warning" :value="number_format($stats['failed_logins_today'])" />
-                        <x-royal.kpi label="Rate Limit วันนี้" icon="fa-stopwatch" :value="number_format($stats['rate_limit_hits_today'])" />
-                        <x-royal.kpi label="Turnstile ล้มเหลววันนี้" icon="fa-robot" tone="info" :value="number_format($stats['turnstile_failures_today'])" />
-                    </div>
+                    <x-royal.stats :items="[
+                        ['label' => 'IP ที่ถูกบล็อก', 'value' => number_format($stats['total_blocked_ips']), 'icon' => 'fa-ban', 'tone' => 'danger'],
+                        ['label' => 'IP Whitelist', 'value' => number_format($stats['total_whitelisted_ips']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+                        ['label' => 'Login ล้มเหลววันนี้', 'value' => number_format($stats['failed_logins_today']), 'icon' => 'fa-lock', 'tone' => 'warning'],
+                        ['label' => 'Rate Limit วันนี้', 'value' => number_format($stats['rate_limit_hits_today']), 'icon' => 'fa-stopwatch'],
+                        ['label' => 'Turnstile ล้มเหลววันนี้', 'value' => number_format($stats['turnstile_failures_today']), 'icon' => 'fa-robot', 'tone' => 'info'],
+                    ]" />
 
                     <!-- Recent Blocked IPs -->
                     <div class="tr-card p-4 md:p-5">
@@ -1144,7 +1144,7 @@
                                     </div>
                                 </div>
                                 <div class="w-full rounded-full h-2 overflow-hidden bg-tr-sunken">
-                                    <div id="threatProgressBar" class="h-2 rounded-full transition-all duration-300 bg-tr-success-fill" style="width: 0%"></div>
+                                    <div id="threatProgressBar" class="h-2 rounded-full transition-all duration-300 bg-tr-success-fill w-[0%]"></div>
                                 </div>
                             </div>
 

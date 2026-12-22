@@ -14,14 +14,14 @@
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="สมาชิกทั้งหมด" icon="fa-users" :value="number_format($s['total_affiliates'] ?? 0)" :note="'+'.number_format($s['new_affiliates'] ?? 0).' ใหม่'" />
-        <x-royal.kpi label="สมาชิก Active" icon="fa-user-check" tone="success" :value="number_format($s['active_affiliates'] ?? 0)" />
-        <x-royal.kpi label="คอมมิชชั่นรวม" icon="fa-hand-holding-dollar" :value="'฿'.number_format($s['total_commissions'] ?? 0, 2)" />
-        <x-royal.kpi label="รอจ่าย" icon="fa-hourglass-half" tone="warning" :value="'฿'.number_format($s['pending_commissions'] ?? 0, 2)" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'สมาชิกทั้งหมด', 'value' => number_format($s['total_affiliates'] ?? 0), 'icon' => 'fa-users', 'note' => '+'.number_format($s['new_affiliates'] ?? 0).' ใหม่'],
+        ['label' => 'สมาชิก Active', 'value' => number_format($s['active_affiliates'] ?? 0), 'icon' => 'fa-user-check', 'tone' => 'success'],
+        ['label' => 'คอมมิชชั่นรวม', 'value' => '฿'.number_format($s['total_commissions'] ?? 0, 2), 'icon' => 'fa-hand-holding-dollar'],
+        ['label' => 'รอจ่าย', 'value' => '฿'.number_format($s['pending_commissions'] ?? 0, 2), 'icon' => 'fa-hourglass-half', 'tone' => 'warning'],
+    ]" />
 
-    <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
+    <div class="tr-report">
         @include('admin.unified-reports._chart', ['title' => 'การกระจายตำแหน่ง (Rank)', 'icon' => 'fa-medal', 'cfg' => [
             'type' => 'bar', 'horizontal' => true,
             'labels' => $ranks->map(fn ($r) => data_get($r, 'name') ?? '—')->all(),
@@ -46,6 +46,9 @@
                 </table>
             </div>
         </x-royal.card>
+    </div>
+
+    <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
 
         <x-royal.card title="ผู้มีรายได้สูงสุด" icon="fa-trophy" flush>
             <div class="tr-table-wrap">

@@ -12,11 +12,11 @@
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="การจองทั้งหมด" icon="fa-calendar-days" :value="number_format($s['total_bookings'] ?? 0)" />
-        <x-royal.kpi label="การจองสำเร็จ" icon="fa-circle-check" tone="success" :value="number_format($s['completed_bookings'] ?? 0)" />
-        <x-royal.kpi label="รายได้รวม" icon="fa-baht-sign" class="col-span-2 xl:col-span-1" :value="'฿'.number_format($s['total_revenue'] ?? 0, 2)" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'การจองทั้งหมด', 'value' => number_format($s['total_bookings'] ?? 0), 'icon' => 'fa-calendar-days'],
+        ['label' => 'การจองสำเร็จ', 'value' => number_format($s['completed_bookings'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'รายได้รวม', 'value' => '฿'.number_format($s['total_revenue'] ?? 0, 2), 'icon' => 'fa-baht-sign'],
+    ]" />
 
     <div class="grid xl:grid-cols-3 gap-4 md:gap-5">
         <x-royal.card title="รายได้ตามโรงแรม" icon="fa-building" class="xl:col-span-2" flush>

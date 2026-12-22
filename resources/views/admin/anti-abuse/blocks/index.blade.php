@@ -11,77 +11,39 @@
     <x-royal.page-header title="จัดการการ Block" icon="fa-user-slash" sub="รายการการ Block ระหว่างผู้ใช้และผู้ให้บริการ" :back="route('admin.anti-abuse.dashboard')" />
 
     {{-- Summary Stats (นับทั้งระบบ) --}}
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
-        @foreach($blockTypes as $type => $label)
-            @php
-                [$typeIcon, $typeTone] = [
-                    'personal' => ['fa-user-group', 'info'],
-                    'safety' => ['fa-shield-halved', 'danger'],
-                    'system_auto' => ['fa-robot', 'warning'],
-                    'admin' => ['fa-user-shield', 'gold'],
-                ][$type] ?? ['fa-ban', 'gold'];
-            @endphp
-            <x-royal.kpi :label="$label" :value="number_format($typeCounts[$type] ?? 0)" :icon="$typeIcon" :tone="$typeTone"
-                         :href="route('admin.anti-abuse.blocks', ['block_type' => $type])" />
-        @endforeach
-    </div>
+    @php
+        $blockStats = [];
+        foreach ($blockTypes as $type => $label) {
+            [$typeIcon, $typeTone] = [
+                'personal' => ['fa-user-group', 'info'],
+                'safety' => ['fa-shield-halved', 'danger'],
+                'system_auto' => ['fa-robot', 'warning'],
+                'admin' => ['fa-user-shield', null],
+            ][$type] ?? ['fa-ban', null];
+            $blockStats[] = ['label' => $label, 'value' => number_format($typeCounts[$type] ?? 0), 'icon' => $typeIcon, 'tone' => $typeTone];
+        }
+    @endphp
+    <x-royal.stats :items="$blockStats" />
 
-    {{-- Filters --}}
-    <div class="tr-card tr-card-body mb-5">
-        <form method="GET" action="{{ route('admin.anti-abuse.blocks') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {{-- Block Type Filter --}}
-            <div>
-                <label class="tr-label">ประเภท Block</label>
-                <select class="tr-select" name="block_type"
-                       >
-                    <option value="">ทั้งหมด</option>
-                    @foreach($blockTypes as $type => $label)
-                        <option value="{{ $type }}" {{ request('block_type') === $type ? 'selected' : '' }}>
-                            {{ $label }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            {{-- Blocker Type Filter --}}
-            <div>
-                <label class="tr-label">ผู้ Block</label>
-                <select class="tr-select" name="blocker_type"
-                       >
-                    <option value="">ทั้งหมด</option>
-                    <option value="user" {{ request('blocker_type') === 'user' ? 'selected' : '' }}>ผู้ใช้</option>
-                    <option value="provider" {{ request('blocker_type') === 'provider' ? 'selected' : '' }}>ผู้ให้บริการ</option>
-                </select>
-            </div>
-
-            {{-- Status Filter --}}
-            <div>
-                <label class="tr-label">สถานะ</label>
-                <select class="tr-select" name="status"
-                       >
-                    <option value="">ทั้งหมด</option>
-                    <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>ยังมีผล</option>
-                    <option value="expired" {{ request('status') === 'expired' ? 'selected' : '' }}>หมดอายุ</option>
-                </select>
-            </div>
-
-            {{-- Search & Buttons --}}
-            <div class="flex items-end gap-2">
-                <button type="submit"
-                        class="flex-1 px-4 py-2 rounded-lg hover:bg-tr-primary-hover transition bg-tr-primary text-tr-on-primary">
-                    <i class="fas fa-search mr-2"></i>
-                    ค้นหา
-                </button>
-                <a href="{{ route('admin.anti-abuse.blocks') }}"
-                   class="px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-                    <i class="fas fa-times"></i>
-                </a>
-            </div>
-        </form>
-    </div>
-
-    {{-- Blocks Table --}}
-    <div class="tr-card overflow-hidden">
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.anti-abuse.blocks')">
+            <select name="block_type" class="tr-select" aria-label="ประเภท Block">
+                <option value="">ทุกประเภท Block</option>
+                @foreach($blockTypes as $key => $label)
+                    <option value="{{ $key }}" @selected(request('block_type') === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <select name="blocker_type" class="tr-select" aria-label="ผู้ Block">
+                <option value="">ผู้ Block ทั้งหมด</option>
+                <option value="user" @selected(request('blocker_type') === 'user')>ผู้ใช้</option>
+                <option value="provider" @selected(request('blocker_type') === 'provider')>ผู้ให้บริการ</option>
+            </select>
+            <select name="status" class="tr-select" aria-label="สถานะ">
+                <option value="">ทุกสถานะ</option>
+                <option value="active" @selected(request('status') === 'active')>ยังมีผล</option>
+                <option value="expired" @selected(request('status') === 'expired')>หมดอายุ</option>
+            </select>
+        </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead>
@@ -295,13 +257,11 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
-        @if($blocks->hasPages())
-            <div class="px-6 py-4 border-t border-tr-border">
-                {{ $blocks->appends(request()->query())->links('components.royal.pagination') }}
-            </div>
-        @endif
-    </div>
+    </section>
+
+    @if($blocks->hasPages())
+        <div class="mt-4">{{ $blocks->withQueryString()->links('components.royal.pagination') }}</div>
+    @endif
 
     {{-- Detail Modal --}}
     <div x-show="showDetailModal"

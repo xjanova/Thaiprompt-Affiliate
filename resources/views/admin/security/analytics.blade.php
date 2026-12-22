@@ -5,7 +5,7 @@
 @section('content')
 <div x-data="{ period: {{ (int) $days }} }" class="space-y-4 md:space-y-5">
     <x-royal.page-header title="สถิติความปลอดภัย" icon="fa-chart-column" sub="ข้อมูลสถิติและวิเคราะห์ความปลอดภัย" :back="route('admin.security.index')">
-        <select x-model="period" @change="window.location.href = '{{ route('admin.security.analytics') }}?days=' + period" class="tr-select" style="width:auto" aria-label="ช่วงเวลา">
+        <select x-model="period" @change="window.location.href = '{{ route('admin.security.analytics') }}?days=' + period" class="tr-select w-auto" aria-label="ช่วงเวลา">
             <option value="7">7 วันล่าสุด</option>
             <option value="30">30 วันล่าสุด</option>
             <option value="60">60 วันล่าสุด</option>
@@ -15,30 +15,30 @@
         <a href="{{ route('admin.security.export.analytics', ['days' => $days]) }}" class="tr-btn tr-btn-primary"><i class="fas fa-file-code" aria-hidden="true"></i>Export JSON</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="Auto-Ban ทั้งหมด" icon="fa-gavel" :value="number_format($autoBanStats['total_auto_bans'])" />
-        <x-royal.kpi label="Auto-Ban วันนี้" icon="fa-fire" tone="warning" :value="number_format($autoBanStats['auto_bans_today'])" />
-        <x-royal.kpi label="Auto-Ban สัปดาห์นี้" icon="fa-calendar-week" tone="info" :value="number_format($autoBanStats['auto_bans_this_week'])" />
-        <x-royal.kpi label="IP ที่ถูกแบนอยู่" icon="fa-ban" tone="danger" :value="number_format($autoBanStats['currently_banned'])" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'Auto-Ban ทั้งหมด', 'value' => number_format($autoBanStats['total_auto_bans']), 'icon' => 'fa-gavel'],
+        ['label' => 'Auto-Ban วันนี้', 'value' => number_format($autoBanStats['auto_bans_today']), 'icon' => 'fa-fire', 'tone' => 'warning'],
+        ['label' => 'Auto-Ban สัปดาห์นี้', 'value' => number_format($autoBanStats['auto_bans_this_week']), 'icon' => 'fa-calendar-week', 'tone' => 'info'],
+        ['label' => 'IP ที่ถูกแบนอยู่', 'value' => number_format($autoBanStats['currently_banned']), 'icon' => 'fa-ban', 'tone' => 'danger'],
+    ]" />
 
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="เหตุการณ์ทั้งหมด" icon="fa-list" :value="number_format($analytics['total_events'])" :note="'ในช่วง '.$days.' วันที่ผ่านมา'" />
-        <x-royal.kpi label="ระดับ Critical" icon="fa-circle-exclamation" tone="danger" :value="number_format($analytics['by_severity']['critical'] ?? 0)" />
-        <x-royal.kpi label="เข้าผ่าน VPN/Proxy" icon="fa-shield-halved" tone="warning" :value="number_format($analytics['vpn_proxy_count'])" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'เหตุการณ์ทั้งหมด', 'value' => number_format($analytics['total_events']), 'icon' => 'fa-list', 'note' => 'ในช่วง '.$days.' วันที่ผ่านมา'],
+        ['label' => 'ระดับ Critical', 'value' => number_format($analytics['by_severity']['critical'] ?? 0), 'icon' => 'fa-circle-exclamation', 'tone' => 'danger'],
+        ['label' => 'เข้าผ่าน VPN/Proxy', 'value' => number_format($analytics['vpn_proxy_count']), 'icon' => 'fa-shield-halved', 'tone' => 'warning'],
+    ]" />
 
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <x-royal.card title="เหตุการณ์ความปลอดภัยรายวัน" icon="fa-chart-line">
             @if(count($timelineAll))
-                <div style="position: relative; height: 300px;"><canvas id="timelineAllChart"></canvas></div>
+                <div class="relative h-[300px]"><canvas id="timelineAllChart"></canvas></div>
             @else
                 <x-royal.empty icon="fa-chart-line" title="ยังไม่มีข้อมูลในช่วงนี้" />
             @endif
         </x-royal.card>
         <x-royal.card title="Login ล้มเหลวรายวัน" icon="fa-lock">
             @if(count($timelineFailedLogins))
-                <div style="position: relative; height: 300px;"><canvas id="timelineFailedLoginsChart"></canvas></div>
+                <div class="relative h-[300px]"><canvas id="timelineFailedLoginsChart"></canvas></div>
             @else
                 <x-royal.empty icon="fa-lock" title="ยังไม่มีข้อมูลในช่วงนี้" />
             @endif
@@ -48,21 +48,21 @@
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <x-royal.card title="ประเภทเหตุการณ์" icon="fa-list-check">
             @if(count($analytics['by_event_type']))
-                <div style="position: relative; height: 300px;"><canvas id="eventTypesChart"></canvas></div>
+                <div class="relative h-[300px]"><canvas id="eventTypesChart"></canvas></div>
             @else
                 <x-royal.empty icon="fa-list-check" title="ยังไม่มีข้อมูลในช่วงนี้" />
             @endif
         </x-royal.card>
         <x-royal.card title="ระดับความรุนแรง" icon="fa-triangle-exclamation">
             @if(count($analytics['by_severity']))
-                <div style="position: relative; height: 300px;"><canvas id="severityChart"></canvas></div>
+                <div class="relative h-[300px]"><canvas id="severityChart"></canvas></div>
             @else
                 <x-royal.empty icon="fa-triangle-exclamation" title="ยังไม่มีข้อมูลในช่วงนี้" />
             @endif
         </x-royal.card>
         <x-royal.card title="ประเทศที่พบมากสุด" icon="fa-globe">
             @if(count($analytics['by_country']))
-                <div style="position: relative; height: 300px;"><canvas id="countriesChart"></canvas></div>
+                <div class="relative h-[300px]"><canvas id="countriesChart"></canvas></div>
             @else
                 <x-royal.empty icon="fa-globe" title="ยังไม่มีข้อมูลในช่วงนี้" />
             @endif
@@ -87,21 +87,21 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
         <x-royal.card title="ระบบปฏิบัติการ" icon="fa-desktop">
             @if(count($analytics['by_os']))
-                <div style="position: relative; height: 260px;"><canvas id="osChart"></canvas></div>
+                <div class="relative h-[260px]"><canvas id="osChart"></canvas></div>
             @else
                 <x-royal.empty icon="fa-desktop" title="ยังไม่มีข้อมูลในช่วงนี้" />
             @endif
         </x-royal.card>
         <x-royal.card title="เบราว์เซอร์" icon="fa-window-maximize">
             @if(count($analytics['by_browser']))
-                <div style="position: relative; height: 260px;"><canvas id="browserChart"></canvas></div>
+                <div class="relative h-[260px]"><canvas id="browserChart"></canvas></div>
             @else
                 <x-royal.empty icon="fa-window-maximize" title="ยังไม่มีข้อมูลในช่วงนี้" />
             @endif
         </x-royal.card>
         <x-royal.card title="ประเภทอุปกรณ์" icon="fa-mobile-screen" class="lg:col-span-2 xl:col-span-1">
             @if(count($analytics['by_device']))
-                <div style="position: relative; height: 260px;"><canvas id="deviceChart"></canvas></div>
+                <div class="relative h-[260px]"><canvas id="deviceChart"></canvas></div>
             @else
                 <x-royal.empty icon="fa-mobile-screen" title="ยังไม่มีข้อมูลในช่วงนี้" />
             @endif

@@ -3,11 +3,14 @@
 @section('title', 'การเข้าชมแยกตามหน้า')
 
 @section('content')
-<x-royal.page-header title="การเข้าชมแยกตามหน้า" icon="fa-file-lines" sub="เรียงจากเข้าชมมากที่สุด (ไม่นับบอต)" :back="route('admin.analytics.page-views.index', ['period' => $period])">
+<x-royal.page-header title="การเข้าชมแยกตามหน้า" icon="fa-file-lines" sub="เรียงจากเข้าชมมากที่สุด (ไม่นับบอต)">
     @include('admin.analytics.page-views._period')
 </x-royal.page-header>
 
-<x-royal.card flush>
+<div class="space-y-4 md:space-y-5">
+@include('admin.analytics.page-views._tabs')
+
+<x-royal.card title="หน้าที่ถูกเปิด" icon="fa-file-lines" flush>
     <div class="tr-table-wrap">
         <table class="tr-table">
             <thead>
@@ -28,10 +31,8 @@
             </tbody>
         </table>
     </div>
-    @if($pages->hasPages())
-        <div class="px-5 py-4 border-t border-tr-border">
-            {{ $pages->appends(['period' => $period])->links('components.royal.pagination') }}
-        </div>
-    @endif
 </x-royal.card>
+
+{{ $pages->appends(['period' => $period])->links('components.royal.pagination') }}
+</div>
 @endsection

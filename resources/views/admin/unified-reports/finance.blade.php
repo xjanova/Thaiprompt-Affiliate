@@ -14,23 +14,23 @@
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ยอดคงเหลือรวม" icon="fa-wallet" :value="'฿'.number_format($s['total_balance'] ?? 0, 2)" />
-        <x-royal.kpi label="ฝากรวม" icon="fa-arrow-down" tone="success" :value="'฿'.number_format($s['total_deposits'] ?? 0, 2)" />
-        <x-royal.kpi label="ถอนรวม" icon="fa-arrow-up" tone="danger" :value="'฿'.number_format($s['total_withdrawals'] ?? 0, 2)" />
-        <x-royal.kpi label="Net Flow" icon="fa-scale-balanced" :tone="$net >= 0 ? 'success' : 'danger'" :value="'฿'.number_format($net, 2)" note="ฝากลบถอน" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ยอดคงเหลือรวม', 'value' => '฿'.number_format($s['total_balance'] ?? 0, 2), 'icon' => 'fa-wallet'],
+        ['label' => 'ฝากรวม', 'value' => '฿'.number_format($s['total_deposits'] ?? 0, 2), 'icon' => 'fa-arrow-down', 'tone' => 'success'],
+        ['label' => 'ถอนรวม', 'value' => '฿'.number_format($s['total_withdrawals'] ?? 0, 2), 'icon' => 'fa-arrow-up', 'tone' => 'danger'],
+        ['label' => 'Net Flow', 'value' => '฿'.number_format($net, 2), 'icon' => 'fa-scale-balanced', 'tone' => $net >= 0 ? 'success' : 'danger', 'note' => 'ฝากลบถอน'],
+    ]" />
 
-    @include('admin.unified-reports._chart', ['title' => 'ฝาก / ถอน รายวัน', 'icon' => 'fa-chart-column', 'cfg' => [
-        'type' => 'bar', 'money' => true,
-        'labels' => $flow->pluck('date')->all(),
-        'series' => [
-            ['label' => 'ฝาก', 'data' => $flow->pluck('deposits')->all(), 'color' => '--tr-success'],
-            ['label' => 'ถอน', 'data' => $flow->pluck('withdrawals')->all(), 'color' => '--tr-danger'],
-        ],
-    ]])
+    <div class="tr-report">
+        @include('admin.unified-reports._chart', ['title' => 'ฝาก / ถอน รายวัน', 'icon' => 'fa-chart-column', 'cfg' => [
+            'type' => 'bar', 'money' => true,
+            'labels' => $flow->pluck('date')->all(),
+            'series' => [
+                ['label' => 'ฝาก', 'data' => $flow->pluck('deposits')->all(), 'color' => '--tr-success'],
+                ['label' => 'ถอน', 'data' => $flow->pluck('withdrawals')->all(), 'color' => '--tr-danger'],
+            ],
+        ]])
 
-    <div class="grid xl:grid-cols-3 gap-4 md:gap-5">
         <x-royal.card title="ประเภทรายการ" icon="fa-list" flush>
             <div class="tr-table-wrap">
                 <table class="tr-table">
@@ -49,8 +49,10 @@
                 </table>
             </div>
         </x-royal.card>
+    </div>
 
-        <x-royal.card title="กระเป๋าเงินยอดสูงสุด" icon="fa-trophy" class="xl:col-span-2" flush>
+    <div class="grid gap-4 md:gap-5">
+        <x-royal.card title="กระเป๋าเงินยอดสูงสุด" icon="fa-trophy" flush>
             <div class="tr-table-wrap">
                 <table class="tr-table">
                     <thead><tr><th>#</th><th>สมาชิก</th><th class="num">ยอดคงเหลือ</th></tr></thead>

@@ -19,16 +19,16 @@
             <p id="progressPercentage" class="text-2xl font-bold text-tr-success">0%</p>
         </div>
         <div class="w-full rounded-full h-3 overflow-hidden bg-tr-sunken">
-            <div id="progressBar" class="h-3 rounded-full transition-all duration-300 bg-tr-navy" style="width: 0%"></div>
+            <div id="progressBar" class="h-3 rounded-full transition-all duration-300 bg-tr-navy w-[0%]"></div>
         </div>
     </div>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ภัยคุกคามทั้งหมด" icon="fa-triangle-exclamation" tone="danger" :value="number_format($stats['total_threats'] ?? 0)" />
-        <x-royal.kpi label="ความเชื่อมั่นสูง" icon="fa-star" tone="warning" :value="number_format($stats['high_confidence'] ?? 0)" />
-        <x-royal.kpi label="แหล่งข้อมูลที่ใช้" icon="fa-database" tone="info" :value="count($stats['by_source'] ?? [])" />
-        <x-royal.kpi label="อัปเดตล่าสุด" icon="fa-clock" tone="success" :value="($stats['last_update'] ?? null) ? \Carbon\Carbon::parse($stats['last_update'])->diffForHumans() : 'ยังไม่เคย'" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ภัยคุกคามทั้งหมด', 'value' => number_format($stats['total_threats'] ?? 0), 'icon' => 'fa-triangle-exclamation', 'tone' => 'danger'],
+        ['label' => 'ความเชื่อมั่นสูง', 'value' => number_format($stats['high_confidence'] ?? 0), 'icon' => 'fa-star', 'tone' => 'warning'],
+        ['label' => 'แหล่งข้อมูลที่ใช้', 'value' => count($stats['by_source'] ?? []), 'icon' => 'fa-database', 'tone' => 'info'],
+        ['label' => 'อัปเดตล่าสุด', 'value' => ($stats['last_update'] ?? null) ? \Carbon\Carbon::parse($stats['last_update'])->diffForHumans() : 'ยังไม่เคย', 'icon' => 'fa-clock', 'tone' => 'success'],
+    ]" />
 
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
         <x-royal.card title="แยกตามประเภท" icon="fa-chart-pie">

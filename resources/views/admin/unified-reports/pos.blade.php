@@ -14,11 +14,11 @@
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="ธุรกรรมทั้งหมด" icon="fa-receipt" :value="number_format($s['total_transactions'] ?? 0)" />
-        <x-royal.kpi label="รายได้รวม" icon="fa-baht-sign" tone="success" :value="'฿'.number_format($s['total_revenue'] ?? 0, 2)" />
-        <x-royal.kpi label="เฉลี่ย/ธุรกรรม" icon="fa-calculator" tone="info" class="col-span-2 xl:col-span-1" :value="'฿'.number_format($s['average_transaction'] ?? 0, 2)" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ธุรกรรมทั้งหมด', 'value' => number_format($s['total_transactions'] ?? 0), 'icon' => 'fa-receipt'],
+        ['label' => 'รายได้รวม', 'value' => '฿'.number_format($s['total_revenue'] ?? 0, 2), 'icon' => 'fa-baht-sign', 'tone' => 'success'],
+        ['label' => 'เฉลี่ย/ธุรกรรม', 'value' => '฿'.number_format($s['average_transaction'] ?? 0, 2), 'icon' => 'fa-calculator', 'tone' => 'info'],
+    ]" />
 
     {{-- จำนวนธุรกรรมกับยอดเงินคนละหน่วย จึงแยกเป็นสองกราฟ --}}
     <div class="grid xl:grid-cols-2 gap-4 md:gap-5">

@@ -617,9 +617,11 @@ class SettingsController extends Controller
                 'data' => $apiStatus,
             ]);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('admin: เชื่อมต่อ Google Cloud Vision API ไม่สำเร็จ', ['error' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'เชื่อมต่อ Google Cloud Vision API ไม่สำเร็จ: '.$e->getMessage(),
+                'message' => 'เชื่อมต่อ Google Cloud Vision API ไม่สำเร็จ — ดูรายละเอียดใน log ระบบ',
             ], 500);
         }
     }
@@ -915,9 +917,11 @@ class SettingsController extends Controller
                 'data' => $capabilities,
             ]);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('admin: เกิดข้อผิดพลาดในการตรวจสอบ', ['error' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการตรวจสอบ: '.$e->getMessage(),
+                'message' => 'เกิดข้อผิดพลาดในการตรวจสอบ — ดูรายละเอียดใน log ระบบ',
             ], 500);
         }
     }

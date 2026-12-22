@@ -16,38 +16,11 @@
 
 @section('content')
 <div class="space-y-6" x-data="googleMapsSettings()">
-    {{-- Header --}}
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink drop-shadow-lg">
-                <i class="fas fa-map-marked-alt mr-2"></i>
-                การตั้งค่า Google Maps API
-            </h1>
-            <p class="text-tr-muted text-sm mt-1">
-                จัดการ API Key และฟีเจอร์ต่างๆ สำหรับระบบ Delivery และ การคำนวณระยะทาง
-            </p>
-        </div>
-        <div class="flex gap-3">
-            <a href="{{ route('admin.settings.google-maps.guide') }}"
-               target="_blank"
-               class="btn-secondary">
-                <i class="fas fa-book mr-2"></i>
-                คู่มือการตั้งค่า
-            </a>
-            <button @click="testConnection"
-                    class="btn-accent"
-                    :disabled="testing">
-                <i class="fas fa-flask mr-2"></i>
-                <span x-text="testing ? 'กำลังทดสอบ...' : 'ทดสอบการเชื่อมต่อ'"></span>
-            </button>
-            <button @click="saveSettings"
-                    class="btn-primary"
-                    :disabled="saving">
-                <i class="fas fa-save mr-2"></i>
-                <span x-text="saving ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'"></span>
-            </button>
-        </div>
-    </div>
+    <x-royal.page-header title="ตั้งค่า Google Maps" icon="fa-map-location-dot" sub="API Key และฟีเจอร์สำหรับระบบจัดส่งและการคำนวณระยะทาง">
+        <a href="{{ route('admin.settings.google-maps.guide') }}" target="_blank" class="tr-btn"><i class="fas fa-book" aria-hidden="true"></i>คู่มือการตั้งค่า</a>
+        <button type="button" @click="testConnection" class="tr-btn" :disabled="testing"><i class="fas fa-flask" aria-hidden="true"></i><span x-text="testing ? 'กำลังทดสอบ...' : 'ทดสอบการเชื่อมต่อ'"></span></button>
+        <button type="button" @click="saveSettings" class="tr-btn tr-btn-primary" :disabled="saving"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span x-text="saving ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'"></span></button>
+    </x-royal.page-header>
 
     {{-- Main Content --}}
     <div class="overflow-hidden tr-card">
