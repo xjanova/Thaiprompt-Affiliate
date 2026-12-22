@@ -457,6 +457,7 @@ class FreshMarketLineOrderTest extends TestCase
     {
         return array_map(fn (string $w) => [$w], [
             'ยืนยันยกเลิกค่ะ', 'ยืนยัน ยกเลิก ครับ', 'ใช่ค่ะ', 'ใช่ๆ', 'ยืนยันครับ', 'ตกลงจ้า', 'โอเคนะคะ', 'Yes',
+            'ยืนยันยกเลิกคำสั่งซื้อค่ะ', 'ยืนยันการยกเลิกออเดอร์',
         ]);
     }
 
@@ -474,7 +475,12 @@ class FreshMarketLineOrderTest extends TestCase
 
     public static function unclearCancelAnswers(): array
     {
-        return array_map(fn (string $w) => [$w], ['ยกเลิกเลย', 'ยกเลิก', 'ยกเลิกปลาทอดด้วย', 'ไม่เอาแล้วค่ะ', 'ยืนยันแล้วไง']);
+        return array_map(fn (string $w) => [$w], [
+            'ยกเลิกเลย', 'ยกเลิก', 'ยกเลิกปลาทอดด้วย', 'ไม่เอาแล้วค่ะ', 'ยืนยันแล้วไง',
+            'ค่ะ', 'ครับ', 'ได้ค่ะ', 'แน่ใจค่ะ', 'ขอยกเลิกค่ะ', 'ต้องการยกเลิกครับ', 'ยกเลิกคำสั่งซื้อ', 'ไม่ต้องการแล้วค่ะ', 'คืนเงินด้วยค่ะ',
+            // ถามกลับ = ยังไม่ได้ตอบ · พูดเรื่องอื่นตอนมีใบสรุปรออยู่ = ถามให้ชัดก่อน
+            'ยืนยันยกเลิก?', 'ใช่?', 'โอเค ?', 'เงินจะกลับมาเมื่อไหร่',
+        ]);
     }
 
     #[DataProvider('unclearCancelAnswers')]
@@ -487,6 +493,86 @@ class FreshMarketLineOrderTest extends TestCase
         $this->say('ยืนยัน');
         $this->assertSame('cancelled', $paid->fresh()->order_status);
         $this->assertSame(1, FreshMarketOrder::count(), 'ปลาทอดยังไม่ถูกสั่ง');
+    }
+
+    /** ไม่มีใบสรุปอื่นรออยู่: คำตอบกำกวมก็ต้องถามซ้ำ แต่คุยเรื่องอื่น/บอกจำนวนได้ตามปกติ */
+    public function test_an_unclear_answer_without_an_open_review(): void
+    {
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        $this->review('1 นัดรับ');
+        $this->say('ยืนยัน');
+        $paid = FreshMarketOrder::firstOrFail();
+        $ask = fn () => $this->press("action=buyer_cancel_order&order_id={$paid->id}");
+
+        $ask();
+        $this->assertStringContainsString('ยืนยันยกเลิกออเดอร์', $this->say('ขอยกเลิกค่ะ'));
+        $this->assertStringContainsString('ยืนยันยกเลิกออเดอร์', $this->say('ค่ะ'));
+        $this->assertStringNotContainsString('ยืนยันยกเลิกออเดอร์', $this->say('ร้านอยู่ตรงไหน'));
+
+        // กำลังบอกจำนวนของชิ้นใหม่ ไม่ใช่ตอบเรื่องยกเลิก
+        $this->pick($this->other);
+        $ask();
+        $this->review('โอเค 1 นัดรับ');
+        $this->assertStringContainsString('ปลาทอด', (string) $this->reply['text']);
+        $this->assertSame('order_review', FreshMarketConversation::value('conversation_state'));
+        $this->assertSame('pending', $paid->fresh()->order_status);
+    }
+
+    /** ลงท้ายด้วยเครื่องหมายคำถาม = ถาม ห้ามสั่งซื้อ ห้ามล้างงานที่ทำค้างไว้ */
+    public function test_a_question_is_never_taken_as_a_command(): void
+    {
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        $this->review('1 นัดรับ');
+        foreach (['ยืนยัน?', 'ok?', 'โอเค？', 'ใช่ ? 🤔', 'สั่งซื้อ?', 'ยกเลิก?'] as $question) {
+            $this->assertStringContainsString('กรุณาพิมพ์', $this->say($question), $question);
+        }
+        $this->assertSame(0, FreshMarketOrder::count());
+        $this->assertStringContainsString('สั่งซื้อสำเร็จ', $this->say('ยืนยันเลยค่ะ!'));
+
+        foreach (['ยกเลิก?', 'หยุด?', 'เริ่มใหม่?'] as $question) {
+            $listing = $this->conversation('listing_details', ['listing' => ['images' => ['a'], 'image_count' => 1, 'title' => 'มะม่วง']]);
+            $this->say($question);
+            $this->assertSame('listing_details', $listing->fresh()->conversation_state, $question);
+        }
+        $this->say('ยกเลิกครับ');
+        $this->assertSame('idle', FreshMarketConversation::value('conversation_state'));
+    }
+
+    /** พิมพ์จำนวนของชิ้นแรก แล้วกดสั่งอีกชิ้น/ยกเลิกระหว่างที่ระบบกำลังคิดราคา → ห้ามได้ใบสรุปที่ชื่อกับราคาคนละชิ้น */
+    public function test_a_review_never_mixes_two_items(): void
+    {
+        $duringPricing = function (callable $tap, string $text): string {
+            $armed = true;
+            FreshMarketListing::retrieved(function () use (&$armed, $tap) {
+                if ($armed) {
+                    $armed = false;
+                    $tap();
+                }
+            });
+            $reply = $this->say($text);
+            $this->assertFalse($armed);
+
+            return $reply;
+        };
+
+        foreach ([[$this->other, $this->listing], [$this->listing, $this->other]] as [$first, $second]) {
+            $this->conversation('idle');
+            $this->pick($first);
+            $text = $duringPricing(fn () => $this->pick($second), '1 นัดรับ');
+            $this->assertStringContainsString('ตอนนี้เลือก '.$second->title, $text);
+
+            $this->review('1 นัดรับ');
+            $this->assertStringContainsString($second->title, (string) $this->reply['text']);
+            $this->assertStringContainsString('หักจาก Wallet ฿'.(int) $second->price, (string) $this->reply['text']);
+        }
+
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        $this->assertStringContainsString('ยังไม่ได้สั่งซื้อ', $duringPricing(fn () => $this->say('ยกเลิก'), '1 นัดรับ'));
+        $this->assertSame('idle', FreshMarketConversation::value('conversation_state'));
+        $this->assertSame(0, FreshMarketOrder::count());
     }
 
     public function test_no_keeps_the_order_and_the_open_review(): void

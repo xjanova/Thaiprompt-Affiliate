@@ -31,6 +31,12 @@ use Illuminate\Support\Str;
  */
 class FreshMarketChannelManager
 {
+    /** คำลงท้ายสุภาพท้ายข้อความ (ต่อกันได้หลายคำ เช่น "นะคะ") */
+    private const POLITE_ENDINGS = '(?:\s*(?:ค่ะ|คะ่|คะ|ค่า|ครับผม|ครับ|คร้าบ|คับ|ฮะ|จ้ะ|จ๊ะ|จ้า|นะ|น้า|เลย|ๆ))+';
+
+    /** คำที่ใช้แก้ใบสรุปคำสั่งซื้อ */
+    private const EDIT_REVIEW_WORDS = ['แก้ไข', 'edit', 'เปลี่ยนจำนวน'];
+
     protected FreshMarketSetting $settings;
 
     protected FreshMarketAIService $aiService;
@@ -1575,9 +1581,14 @@ class FreshMarketChannelManager
             $quantity = (int) $parsed['quantity'];
             $deliveryType = $parsed['delivery_type'] ?? 'pickup';
 
+            // เขียนได้เฉพาะเมื่อยังเป็นสินค้าที่กำลังคิดราคาอยู่ — ลูกค้ากดเลือกสินค้าอื่นระหว่างนี้ ใบสรุปจะเป็นของชิ้นใหม่ในราคาชิ้นเก่า
+            $sameItem = ['listing_id' => $ctx['listing_id'] ?? null, 'started_at' => $ctx['started_at'] ?? null];
+
             // จำวิธีรับไว้ก่อนเสมอ — ขั้นถัดไปอาจหยุดกลางทาง (เงินไม่พอ/จำนวนผิด) แล้วลูกค้าตอบใหม่แค่ "2"
             // 🐛 เดิมบอกให้เติมเงิน พอเติมแล้วพิมพ์ "2" ออเดอร์ส่งถึงบ้านกลายเป็นนัดรับเอง
-            $conversation->setFlowContext('order', ['delivery_type' => $deliveryType]);
+            if (! $conversation->setFlowContext('order', ['delivery_type' => $deliveryType], $sameItem)) {
+                return $this->itemChangedReply($conversation);
+            }
 
             // ราคาจริงจากตัวคำนวณเดียวกับตอนสร้างออเดอร์ (LINE ยังเลือกตัวเลือกไม่ได้ → กลุ่มบังคับใช้ตัวเลือกที่ถูกที่สุด)
             // ยอดที่ผู้ซื้อกด "ยืนยัน" ต้องตรงกับยอดที่ถูกเก็บจริง
@@ -1605,7 +1616,7 @@ class FreshMarketChannelManager
                 return ['text' => '⚠️ '.$e->getMessage()."\n\nพิมพ์จำนวนใหม่ หรือสั่งผ่านแอป/เว็บเพื่อเลือกตัวเลือกเองได้ค่ะ"];
             }
 
-            $conversation->setFlowContext('order', ['quantity' => $quantity]);
+            $conversation->setFlowContext('order', ['quantity' => $quantity], $sameItem);
 
             $unitPrice = (float) $priced['unit_price'];
             $totalAmount = (float) $priced['line_total'];
@@ -1615,6 +1626,7 @@ class FreshMarketChannelManager
 
             // ค่าส่งไรเดอร์คำนวณฝั่งเซิร์ฟเวอร์จากร้าน → ตำแหน่งผู้ซื้อ (ตัวเลขเดียวกับตอนสร้างออเดอร์)
             $deliveryFee = 0;
+            $dropOff = [];
             if ($deliveryType === 'rider') {
                 // จุดส่ง = ตำแหน่งที่ส่งมาในขั้นสั่งซื้อ หรือพิกัดค้นหาที่เพิ่งส่ง (พิกัดเก่าห้ามใช้ — ของจะไปผิดที่)
                 [$buyerLat, $buyerLng] = isset($ctx['buyer_latitude'], $ctx['buyer_longitude'])
@@ -1635,7 +1647,7 @@ class FreshMarketChannelManager
                     : ['available' => false, 'message' => 'ไม่พบสินค้านี้แล้วค่ะ'];
 
                 if (! $quote['available']) {
-                    $conversation->setFlowContext('order', ['delivery_type' => 'pickup']);
+                    $conversation->setFlowContext('order', ['delivery_type' => 'pickup'], $sameItem);
 
                     return [
                         'text' => '⚠️ '.($quote['message'] ?? 'ส่งด้วยไรเดอร์ไม่ได้ในขณะนี้')."\n\nพิมพ์ \"{$quantity} นัดรับ\" เพื่อไปรับเองที่ร้านได้ค่ะ",
@@ -1644,10 +1656,12 @@ class FreshMarketChannelManager
 
                 // ไรเดอร์รอบ 2: ผู้ซื้อจ่าย fee (= buyer_fee) — ร้านเลือกส่งฟรีได้
                 $deliveryFee = (float) ($quote['fee'] ?? $quote['total_fee']);
-                $conversation->setFlowContext('order', [
+                $dropOff = [
                     'buyer_latitude' => (float) $buyerLat,
                     'buyer_longitude' => (float) $buyerLng,
-                ]);
+                    'buyer_address' => $ctx['buyer_address'] ?? null,
+                ];
+                $conversation->setFlowContext('order', $dropOff, $sameItem);
             }
 
             // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — LINE หัก Wallet เสมอ ทั้งนัดรับและส่งด้วยไรเดอร์ (แสดงในสรุปก่อนกดยืนยัน)
@@ -1668,7 +1682,8 @@ class FreshMarketChannelManager
                 return ['text' => $prepaidProblem];
             }
 
-            $conversation->setFlowContext('order', [
+            // ใบสรุป + ไปขั้นตอน review ในก้อนเดียว (สินค้า จุดส่ง ราคา ต้องเป็นชุดเดียวกับที่คิดไว้ข้างบน)
+            $reviewReady = DB::transaction(fn () => $conversation->setFlowContext('order', $dropOff + [
                 'quantity' => $quantity,
                 'delivery_type' => $deliveryType,
                 'payment_method' => $paymentMethod,
@@ -1680,12 +1695,9 @@ class FreshMarketChannelManager
                 'delivery_fee' => $deliveryFee,
                 // ใบสรุปใหม่ = รหัสใหม่ (ใบก่อนหน้าใช้ไม่ได้ทันที)
                 'review_token' => Str::random(16),
-            ]);
+            ], $sameItem) && $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_REVIEW));
 
-            // ไปขั้นตอน review
-            $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_REVIEW);
-
-            return $this->showOrderReview($conversation);
+            return $reviewReady ? $this->showOrderReview($conversation) : $this->itemChangedReply($conversation);
         }
 
         // parse ไม่ได้ → ถามใหม่
@@ -1696,6 +1708,23 @@ class FreshMarketChannelManager
         return [
             'text' => "{$progress}\n\nจะสั่ง {$title} กี่ {$unit} คะ?\nแล้วจะนัดรับเองหรือให้ส่ง?\n\nเช่น \"3 {$unit} นัดรับ\" หรือ \"2 {$unit} ส่งให้\"",
         ];
+    }
+
+    /**
+     * ระหว่างคิดราคา ลูกค้ากดเลือกสินค้าอื่น/ยกเลิกไปแล้ว → ไม่ออกใบสรุปของชิ้นเก่า ถามต่อจากสิ่งที่เลือกล่าสุด
+     */
+    protected function itemChangedReply(FreshMarketConversation $conversation): array
+    {
+        $conversation->refresh();
+        $ctx = $conversation->getFlowContext('order');
+
+        if ($conversation->conversation_state !== FreshMarketConversation::STATE_ORDER_QUANTITY || empty($ctx['listing_title'])) {
+            return ['text' => "รายการก่อนหน้านี้เปลี่ยนไปแล้วค่ะ ยังไม่ได้สั่งซื้อจากข้อความล่าสุด\n\nมีอะไรให้พี่ตลาดช่วยพิมพ์มาได้เลยนะคะ 😊"];
+        }
+
+        $unit = $ctx['listing_unit'] ?? 'ชิ้น';
+
+        return ['text' => "🛒 ตอนนี้เลือก {$ctx['listing_title']} อยู่ค่ะ\n\nจะสั่งกี่ {$unit} คะ?\nนัดรับเองหรือให้ส่ง?"];
     }
 
     /**
@@ -1738,7 +1767,7 @@ class FreshMarketChannelManager
             return $this->createOrderFromContext($conversation);
         }
 
-        if (in_array($msg, ['แก้ไข', 'edit', 'เปลี่ยนจำนวน'])) {
+        if (in_array($msg, self::EDIT_REVIEW_WORDS, true)) {
             $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY);
             $ctx = $conversation->getFlowContext('order');
             $title = $ctx['listing_title'] ?? 'สินค้า';
@@ -2072,19 +2101,45 @@ class FreshMarketChannelManager
         $this->forgetCancelQuestion($conversation);
         $answer = str_replace(' ', '', $this->plainAnswer($message));
 
-        if (in_array($answer, ['ไม่', 'ไม่ยกเลิก', 'ไม่ใช่', 'ไม่ต้อง', 'ไม่ต้องยกเลิก', 'ยังไม่ยกเลิก', 'ไม่เป็นไร', 'no'], true)) {
+        if (in_array($answer, ['ไม่', 'ไม่ยกเลิก', 'ไม่ใช่', 'ไม่ต้อง', 'ไม่ต้องยกเลิก', 'ไม่ต้องการยกเลิก', 'ไม่อยากยกเลิก', 'ยังไม่ยกเลิก', 'ไม่เป็นไร', 'no'], true)) {
             $reply = $this->handleTrackOrderPostback((string) $conversation->line_user_id, ['order_id' => $asked['order_id']], $conversation);
-        } elseif (in_array($answer, ['ยืนยันยกเลิก', 'ยืนยันยกเลิกออเดอร์', 'ยืนยัน', 'ใช่', 'ใช่ยกเลิก', 'ตกลง', 'ตกลงยกเลิก', 'โอเค', 'ok', 'yes', 'confirm'], true)) {
+        } elseif (preg_match('/^(?:ยืนยัน|ใช่|ตกลง|โอเค|ok|yes|confirm|(?:ยืนยัน|ใช่|ตกลง|ยืนยันการ)ยกเลิก(?:ออเดอร์|คำสั่งซื้อ)?)$/u', $answer)) {
             $fresh = now()->subMinutes(5)->lt($asked['asked_at'] ?? '2000-01-01');
             $reply = $this->handleBuyerCancelOrderPostback(['order_id' => $asked['order_id'], 'confirm' => $fresh ? '1' : ''], $conversation);
-        } elseif (preg_match('/^(ยืนยัน|ยกเลิก|ใช่|ตกลง|โอเค|ไม่เอา|cancel)/u', $answer) && ! str_contains($answer, 'สั่ง')) {
-            // คล้ายคำตอบแต่ไม่ชัด → ถามซ้ำ ห้ามปล่อยผ่าน (เดิมบอทเงียบเรื่องยกเลิก แล้ว "ยืนยัน" คำถัดไปกลายเป็นซื้อของอีกอย่าง)
+        } elseif ($this->isUnclearCancelAnswer($conversation, $message, $answer)) {
+            // ห้ามปล่อยผ่าน: เดิมบอทเงียบเรื่องยกเลิก แล้ว "ยืนยัน" คำถัดไปกลายเป็นซื้อของอีกอย่าง
             $reply = $this->handleBuyerCancelOrderPostback(['order_id' => $asked['order_id']], $conversation);
         } else {
             return null;
         }
 
         return $this->withOpenReviewNote($conversation, $reply);
+    }
+
+    /**
+     * น่าจะกำลังตอบคำถามยกเลิกอยู่แต่ไม่ชัด ("ขอยกเลิกค่ะ", "ได้ค่ะ", "ยืนยันยกเลิก?") → ต้องถามซ้ำ
+     *
+     * มีใบสรุปอีกใบรออยู่ = ถือว่าตอบเรื่องยกเลิกไว้ก่อนเสมอ ยกเว้นคำสั่งของใบสรุปเอง (เดาผิดทางนี้แค่ถูกถามซ้ำ อีกทางคือเสียเงิน)
+     */
+    protected function isUnclearCancelAnswer(FreshMarketConversation $conversation, string $message, string $answer): bool
+    {
+        if (preg_match('/ยกเลิก|คืนเงิน|cancel|refund/u', $answer)) {
+            return true;
+        }
+
+        // พูดถึงการสั่งซื้อ/จำนวน ("ยืนยันสั่งซื้อ", "โอเค 2 นัดรับ") หรือเลิกทำรายการในแชท = ไม่ใช่คำตอบเรื่องยกเลิกออเดอร์
+        if (preg_match('/สั่ง|\p{N}|^ref_/u', $answer) || $this->isCancel($message)) {
+            return false;
+        }
+
+        if (preg_match('/^(?:ยืนยัน|ใช่|ตกลง|โอเค|ok|yes|confirm|ได้|แน่ใจ|ไม่เอา|ไม่ต้องการ)/u', $answer)
+            || preg_match('/^'.self::POLITE_ENDINGS.'$/u', $answer)) {
+            return true;
+        }
+
+        return $conversation->conversation_state === FreshMarketConversation::STATE_ORDER_REVIEW
+            && ! in_array($answer, self::EDIT_REVIEW_WORDS, true)
+            && $this->detectCommand($message) !== 'track_order';
     }
 
     /**
@@ -3366,11 +3421,17 @@ class FreshMarketChannelManager
 
     /**
      * คำตอบสั้น ๆ ที่ตัดคำลงท้ายสุภาพออกแล้ว: "ยืนยันค่ะ" → "ยืนยัน", "ยกเลิกเลยครับ" → "ยกเลิก", "ใช่ๆ" → "ใช่"
+     *
+     * ลงท้ายด้วยเครื่องหมายคำถาม = ถาม ไม่ใช่ตอบ ("ยืนยัน?") → คืนข้อความเดิม จะได้ไม่ตรงกับคำสั่งไหน (ห้ามสั่งซื้อ/ยกเลิก/คืนเงิน)
      */
     protected function plainAnswer(string $message): string
     {
+        if (preg_match('/[?？❓❔⁉⁈][^\p{L}\p{N}]*$/u', $message)) {
+            return mb_strtolower(trim($message));
+        }
+
         $text = $this->normalizeCommandText($message);
-        $plain = preg_replace('/(?:\s*(?:ค่ะ|คะ่|คะ|ค่า|ครับผม|ครับ|คร้าบ|คับ|ฮะ|จ้ะ|จ๊ะ|จ้า|นะ|น้า|เลย|ๆ))+$/u', '', $text);
+        $plain = preg_replace('/'.self::POLITE_ENDINGS.'$/u', '', $text);
 
         return is_string($plain) && trim($plain) !== '' ? trim($plain) : $text;
     }

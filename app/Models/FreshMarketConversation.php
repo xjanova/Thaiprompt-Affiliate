@@ -370,11 +370,20 @@ class FreshMarketConversation extends Model
 
     /**
      * อัพเดท context สำหรับ flow เฉพาะ (merge ไม่ overwrite)
+     *
+     * @param  array<string, mixed>  $onlyIf  เขียนเฉพาะเมื่อค่าล่าสุดของ flow นี้ยังตรงตามนี้ (เช่นยังเป็นสินค้าเดิมที่กำลังคิดราคา)
+     * @return bool false = อีกคำขอเปลี่ยนไปก่อนแล้ว จึงไม่ได้เขียน
      */
-    public function setFlowContext(string $flowKey, array $data): void
+    public function setFlowContext(string $flowKey, array $data, array $onlyIf = []): bool
     {
-        $this->changeContext(function (array $context) use ($flowKey, $data) {
-            $context[$flowKey] = array_merge($context[$flowKey] ?? [], $data);
+        return $this->changeContext(function (array $context) use ($flowKey, $data, $onlyIf) {
+            $current = $context[$flowKey] ?? [];
+            foreach ($onlyIf as $key => $value) {
+                if (($current[$key] ?? null) !== $value) {
+                    return null;
+                }
+            }
+            $context[$flowKey] = array_merge($current, $data);
 
             return $context;
         });
@@ -398,13 +407,18 @@ class FreshMarketConversation extends Model
      * 🔒 (2026-12-23) context เก็บเป็น JSON ก้อนเดียว: เขียนจากสำเนาที่โหลดไว้ก่อน = ของที่อีกคำขอเพิ่งแก้ย้อนกลับ
      *    เช่นกดยืนยันสองที รหัสใบสรุปที่ใช้ไปแล้วกลับมาใช้ได้อีก → สั่งสองใบ ตัดเงินสองครั้ง
      *
-     * @param  \Closure(array<string, mixed>): array<string, mixed>  $change
+     * @param  \Closure(array<string, mixed>): (array<string, mixed>|null)  $change  คืน null = ไม่ต้องเขียน
      */
-    private function changeContext(\Closure $change): void
+    private function changeContext(\Closure $change): bool
     {
-        $row = DB::transaction(function () use ($change) {
+        $written = false;
+        $row = DB::transaction(function () use ($change, &$written) {
             $row = static::whereKey($this->getKey())->lockForUpdate()->first();
-            $row?->update(['context' => $change($row->context ?? []), 'state_updated_at' => now()]);
+            $context = $row ? $change($row->context ?? []) : null;
+            $written = $context !== null;
+            if ($written) {
+                $row->update(['context' => $context, 'state_updated_at' => now()]);
+            }
 
             return $row;
         }, TransactionGuard::ATTEMPTS);
@@ -414,6 +428,8 @@ class FreshMarketConversation extends Model
             $this->setRawAttributes(array_merge($this->getAttributes(), array_intersect_key($row->getAttributes(), array_flip($fields))));
             $this->syncOriginalAttributes($fields);
         }
+
+        return $written;
     }
 
     /**
