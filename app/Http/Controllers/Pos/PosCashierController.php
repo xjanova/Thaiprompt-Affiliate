@@ -16,6 +16,7 @@ use App\Models\PosTransaction;
 use App\Models\PosTransactionItem;
 use App\Models\Product;
 use App\Services\Pos\PosPlatformVatService;
+use App\Services\Pos\PosStaffClockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -109,12 +110,128 @@ class PosCashierController extends Controller
             }])
             ->get();
 
+        // พนักงานที่ลงเวลาบนเครื่องนี้ได้ + คนที่กำลังใช้เครื่องอยู่
+        $staffState = $this->staffState($request, $device);
+
         return view('pos.cashier.index', compact(
             'device',
             'activeSession',
             'settings',
-            'categories'
+            'categories',
+            'staffState'
         ));
+    }
+
+    /**
+     * ลงเวลาเข้า-ออกงานด้วย PIN ของพนักงาน (ตั้ง PIN ที่ /seller/staff)
+     *
+     * action=in ตอนที่เข้างานอยู่แล้ว = สลับมาเป็นผู้ใช้เครื่องนี้ (ไม่ลงเวลาซ้ำ)
+     */
+    public function clockStaff(Request $request, PosStaffClockService $clock): JsonResponse
+    {
+        $validated = $request->validate([
+            'device_id' => 'required|integer',
+            'staff_id' => 'required|integer',
+            'action' => 'required|in:in,out',
+            'pin' => 'required|digits_between:4,6',
+        ], [
+            'pin.*' => 'กรุณาใส่ PIN เป็นตัวเลข 4-6 หลัก',
+        ]);
+
+        $device = PosDevice::findOrFail($validated['device_id']);
+        abort_unless($this->callerOwnsStore($request, $device->store_id), 403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้');
+        abort_unless($device->canOperate(), 403, 'เครื่องนี้ถูกปิดใช้งานหรือหมดอายุการใช้งาน');
+
+        $staff = $clock->staffForDevice($device)->firstWhere('id', (int) $validated['staff_id']);
+        $error = $staff
+            ? $clock->pinError($staff, (string) $validated['pin'])
+            : 'ไม่พบพนักงานคนนี้ในร้าน หรือยังไม่ได้ตั้ง PIN กรุณารีเฟรชหน้านี้';
+
+        if ($error) {
+            return response()->json(['success' => false, 'message' => $error], 422);
+        }
+
+        $name = $staff->staff_name_th;
+        $sessionKey = $this->currentStaffKey($device);
+
+        if ($validated['action'] === 'in') {
+            $session = PosSession::forDevice($device->id)->forUser($request->user()->id)->open()->first();
+            [$record, $created] = $clock->clockIn($staff, $device, $session);
+            $request->session()->put($sessionKey, $staff->id);
+            $time = $record->clock_in_at->format('H:i');
+
+            $message = match (true) {
+                ! $created => "สลับมาเป็น {$name} แล้ว (เข้างานตั้งแต่ {$time} น.)",
+                $record->wasRecentlyCreated => "{$name} ลงเวลาเข้างาน {$time} น.",
+                default => "{$name} กลับเข้างานแล้ว (เข้างานครั้งแรก {$time} น.)",
+            };
+        } else {
+            $record = $clock->clockOut($staff, $device);
+
+            if ((int) $request->session()->get($sessionKey) === $staff->id) {
+                $request->session()->forget($sessionKey);
+            }
+
+            if (! $record) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "{$name} ไม่ได้ลงเวลาเข้างานอยู่",
+                    'state' => $this->staffState($request, $device),
+                ], 422);
+            }
+
+            $message = sprintf(
+                '%s ลงเวลาออกงาน %s น. (ทำงาน %d ชม. %d นาที)',
+                $name, $record->clock_out_at->format('H:i'), intdiv($record->worked_minutes, 60), $record->worked_minutes % 60,
+            );
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'state' => $this->staffState($request, $device),
+        ]);
+    }
+
+    /**
+     * คีย์ใน session ที่จำว่าพนักงานคนไหนกำลังใช้เครื่องนี้
+     */
+    private function currentStaffKey(PosDevice $device): string
+    {
+        return 'pos_current_staff.'.$device->id;
+    }
+
+    /**
+     * ข้อมูลพนักงานสำหรับหน้าแคชเชียร์: รายชื่อ · คนที่ใช้เครื่องอยู่ · สิทธิ์เมนูที่มีผลตอนนี้
+     *
+     * สิทธิ์: มีคนลงเวลาใช้เครื่องอยู่ = ตามที่ร้านตั้งให้คนนั้น · ยังไม่มีใครลงเวลา = ขายกับลงเวลาเท่านั้น
+     * ร้านที่ยังไม่มีพนักงานตั้ง PIN เลย = เจ้าของใช้เครื่องเอง ไม่ล็อกเมนู
+     */
+    private function staffState(Request $request, PosDevice $device): array
+    {
+        $clock = app(PosStaffClockService::class);
+        $staff = $clock->staffForDevice($device);
+        $open = $clock->openRecords($staff->modelKeys());
+
+        $current = $staff->firstWhere('id', (int) $request->session()->get($this->currentStaffKey($device)));
+        if ($current && ! $open->has($current->id)) {
+            $current = null;
+        }
+
+        return [
+            'staff' => $staff->map(fn ($s) => [
+                'id' => $s->id,
+                'name' => $s->staff_name_th,
+                'code' => $s->staff_code,
+                'since' => $open->get($s->id)?->clock_in_at->format('H:i'),
+            ])->values()->all(),
+            'current_id' => $current?->id,
+            'permissions' => match (true) {
+                $current !== null => array_values($current->pos_permissions ?? []),
+                $staff->isEmpty() => ['all'],
+                default => ['sales', 'clock'],
+            },
+        ];
     }
 
     public function openSession(Request $request)

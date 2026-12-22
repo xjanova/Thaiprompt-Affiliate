@@ -112,7 +112,8 @@
                                 <td style="{{ $td }} text-align:center;">
                                     @if($rec->is_late)<x-seller-kit.pill tone="warn">สาย {{ (int) $rec->late_minutes }} นาที</x-seller-kit.pill>@endif
                                     @if($rec->is_early_leave)<x-seller-kit.pill tone="info">ออกก่อน {{ (int) $rec->early_leave_minutes }} นาที</x-seller-kit.pill>@endif
-                                    @if(! $rec->is_late && ! $rec->is_early_leave)<span style="color:var(--ink2);">ปกติ</span>@endif
+                                    @if($rec->remarks)<x-seller-kit.pill tone="warn">{{ $rec->remarks }}</x-seller-kit.pill>@endif
+                                    @if(! $rec->is_late && ! $rec->is_early_leave && ! $rec->remarks)<span style="color:var(--ink2);">ปกติ</span>@endif
                                 </td>
                             </tr>
                         @endforeach
