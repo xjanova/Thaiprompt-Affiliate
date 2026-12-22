@@ -120,3 +120,9 @@ html.tr-theme {
 .tr-content .tp-range { background: var(--tr-field); box-shadow: none; }
 .tr-content .tp-range::-webkit-slider-thumb { background: var(--tr-primary); border: 3px solid var(--tr-gold-line); box-shadow: none; }
 .tr-content .tp-range::-moz-range-thumb { background: var(--tr-primary); border: 3px solid var(--tr-gold-line); box-shadow: none; }
+
+/* ผังสายงานของ org-chart-viewer.js: พื้น การ์ด และปุ่มใช้โทเคนกลาง ทั้งสว่างและมืด */
+html.tr-theme .n8n-chart-wrapper {
+  --n8n-bg: var(--tr-sunken); --n8n-node-bg: var(--tr-surface); --n8n-text: var(--tr-ink); --n8n-text-muted: var(--tr-muted);
+  --n8n-border: var(--tr-border); --n8n-primary: var(--tr-gold-ink); --n8n-link: var(--tr-gold-ink); --n8n-action: var(--tr-primary); --n8n-on-action: var(--tr-on-primary);
+}

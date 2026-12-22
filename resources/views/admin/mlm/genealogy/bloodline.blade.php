@@ -348,7 +348,7 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('assets/js/org-chart-viewer.js') }}"></script>
+<script src="{{ asset('assets/js/org-chart-viewer.js') }}?v={{ @filemtime(public_path('assets/js/org-chart-viewer.js')) ?: '1' }}"></script>
 <script>
 /** escape ข้อความก่อนใส่ใน HTML/attribute (รวม " และ ') */
 function gnEsc(s) {

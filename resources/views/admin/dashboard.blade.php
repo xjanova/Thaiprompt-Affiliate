@@ -61,9 +61,12 @@
     ];
     $segTotal = array_sum(array_column($segs, 'val'));
 
+    // ชื่อชุดเดียวกับหน้ารายการคอมมิชชัน
     $typeLabels = [
-        'direct_referral' => 'แนะนำตรง', 'unilevel' => 'ยูนิเลเวล', 'unilevel_rollup' => 'ยูนิเลเวล (โรลอัพ)',
-        'binary' => 'ไบนารี', 'binary_pair' => 'จับคู่ไบนารี', 'matching' => 'แมตชิ่ง', 'pool_bonus' => 'โบนัสกองกลาง',
+        'unilevel_direct' => 'ยูนิเลเวล (ชั้นตรง)', 'unilevel_indirect' => 'ยูนิเลเวล (ชั้นลึก)', 'unilevel_rollup' => 'ยูนิเลเวล (Roll-up)',
+        'binary_pair' => 'ไบนารี (จับคู่)', 'binary_matching' => 'ไบนารี (Matching)', 'sponsor_bonus' => 'โบนัสผู้แนะนำ',
+        'rank_bonus' => 'โบนัสตำแหน่ง', 'leadership_bonus' => 'โบนัสผู้นำ', 'matching_bonus' => 'Matching โบนัส',
+        'pool_bonus' => 'โบนัสกองกลาง', 'direct_referral' => 'แนะนำตรง',
     ];
     $priority = [
         'critical' => ['danger', 'fa-triangle-exclamation', 'วิกฤต'], 'high' => ['warning', 'fa-arrow-up', 'สูง'],
@@ -251,11 +254,11 @@
                         <tbody>
                             @foreach($recentCommissions->take(6) as $c)
                                 <tr>
-                                    <td data-label="สมาชิก">{{ $c->member->user->name ?? '—' }}</td>
+                                    <td data-label="สมาชิก"><span class="block max-w-[11rem] truncate xl:max-w-[9rem] 2xl:max-w-[13rem]" title="{{ $c->member->user->name ?? '' }}">{{ $c->member->user->name ?? '—' }}</span></td>
                                     <td data-label="ประเภท">{{ $typeLabels[$c->type] ?? $c->type }}</td>
                                     <td data-label="จำนวนเงิน" class="num"><b>฿{{ number_format($c->commission_amount, 2) }}</b></td>
                                     <td data-label="สถานะ"><x-royal.status :value="$c->status" :label="['pending' => 'รอจ่าย', 'paid' => 'จ่ายแล้ว'][$c->status] ?? null" /></td>
-                                    <td data-label="วันที่" class="whitespace-nowrap">{{ $c->created_at?->format('d/m/Y H:i') }}</td>
+                                    <td data-label="วันที่" class="whitespace-nowrap">{{ $c->created_at?->format('d/m/Y') }}<span class="sub">{{ $c->created_at?->format('H:i') }} น.</span></td>
                                 </tr>
                             @endforeach
                         </tbody>

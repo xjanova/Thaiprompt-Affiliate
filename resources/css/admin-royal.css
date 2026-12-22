@@ -248,6 +248,8 @@ html.dark .tr-side { --bg: #0A1529; --tr-side-bg: #0A1529; }
 @media (max-width: 640px) { .tr-page-h h1 { font-size: 20px; } .tr-page-ic { width: 40px; height: 40px; font-size: 19px; } }
 
 .tr-card { background: var(--tr-surface); border: 1px solid var(--tr-border); border-radius: var(--tr-radius); box-shadow: var(--tr-shadow); }
+/* การ์ดที่อยู่ในการ์ด: ช่องพื้นเรียบ ไม่มีเงา จะได้ไม่ดูเป็นการ์ดลอยซ้อนกัน */
+.tr-card :where(.tr-card) { background: var(--tr-raised); border-color: var(--tr-line); border-radius: 10px; box-shadow: none; }
 .tr-card-body { padding: 20px 22px; }
 /* @csrf/@method ที่อยู่บนสุดของ form.space-y-* ไม่ควรดันการ์ดใบแรกลงมา */
 .tr-content [class*="space-y"] > input[type="hidden"] + :not(input[type="hidden"]) { margin-top: 0; }

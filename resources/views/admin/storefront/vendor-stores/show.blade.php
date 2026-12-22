@@ -13,7 +13,7 @@
         'violet' => 'var(--tr-gold-ink)',
         'mute' => 'var(--ink2)',
     ];
-    $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
+    $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:color-mix(in srgb, {$color} 62%, var(--tr-ink));";
     $row = 'display:flex; justify-content:space-between; gap:12px; font-size:13px; padding:7px 0; border-top:1px dashed color-mix(in srgb, var(--ink2) 16%, transparent);';
     $th = 'padding:10px 14px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); white-space:nowrap;';
     $td = 'padding:10px 14px; font-size:13px; color:var(--ink); vertical-align:middle;';
@@ -69,7 +69,7 @@
     {{-- ===== คำขอเปิดร้าน (รออนุมัติ) ===== --}}
     @if($store->status === 'pending')
         <div class="tr-card ![border-left:4px_solid_var(--tr-warning)] p-5" x-data="{ showReject: false, busy: false }">
-            <div class="text-base font-semibold">⏳ ร้านนี้รออนุมัติ</div>
+            <div class="text-base font-semibold"><i class="fas fa-hourglass-half" aria-hidden="true"></i> ร้านนี้รออนุมัติ</div>
             <div class="text-[12.5px] text-tr-muted mt-[4px]">อนุมัติแล้วเจ้าของจะได้บทบาทผู้ขายและเข้าหลังร้านได้ทันที</div>
             <div class="flex gap-[10px] flex-wrap mt-[12px]">
                 <form method="POST" action="{{ route('admin.seller-applications.approve', $store->id) }}"
