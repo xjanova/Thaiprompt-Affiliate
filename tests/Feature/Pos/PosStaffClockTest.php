@@ -89,8 +89,11 @@ class PosStaffClockTest extends TestCase
             ->assertJsonFragment(['message' => 'สมชาย ใจดี ลงเวลาออกงาน 16:30 น. (ทำงาน 8 ชม. 30 นาที)']);
         $this->assertSame(510, $record->fresh()->worked_minutes);
 
-        // ออกซ้ำ → บอกว่าไม่ได้เข้างานอยู่
-        $this->clock($staff, 'out', '4821')->assertUnprocessable()->assertJsonPath('success', false);
+        // เน็ตช้าแล้วกดออกซ้ำ → เวลาเดิมไม่ขยับ และบอกว่าออกไปแล้ว
+        $this->travelTo('2026-12-22 16:40:00');
+        $this->clock($staff, 'out', '4821')->assertUnprocessable()
+            ->assertJsonFragment(['message' => 'สมชาย ใจดี ลงเวลาออกงานไปแล้ว 16:30 น.']);
+        $this->assertSame('16:30', $record->fresh()->clock_out_at->format('H:i'));
 
         $attendance = AttendanceRecord::sole();
         $this->assertSame($staff->employee_id, $attendance->employee_id);
@@ -261,6 +264,174 @@ class PosStaffClockTest extends TestCase
         $this->assertSame([150, 330, 0, 0], [$record->late_minutes, $record->worked_minutes, $record->overtime_minutes, $record->early_out_minutes]);
     }
 
+    public function test_shift_across_midnight_is_one_record(): void
+    {
+        $shift = $this->makeShift('22:00', '06:00', true);
+        $staff = $this->makeStaff('สมชาย', '4821', ['assignment' => ['work_shift_id' => $shift->id]]);
+
+        $this->travelTo('2026-12-22 21:55:00');
+        $this->clock($staff, 'in', '4821')->assertOk();
+        $this->travelTo('2026-12-23 06:30:00');
+        // ยังใช้เครื่องอยู่หลังเที่ยงคืน · กดเข้าซ้ำไม่เกิดแถวของวันใหม่
+        $this->assertSame($staff->id, $this->cashierState()['current_id']);
+        $this->clock($staff, 'in', '4821')->assertOk();
+        $this->clock($staff, 'out', '4821')->assertOk();
+
+        $record = PosClockRecord::sole();
+        $this->assertSame('2026-12-22', $record->work_date->toDateString());
+        $this->assertSame([0, 515, 30], [$record->late_minutes, $record->worked_minutes, $record->overtime_minutes]);
+        $this->assertSame('2026-12-22', AttendanceRecord::sole()->date->toDateString());
+    }
+
+    public function test_guessing_across_staff_is_limited_per_device_and_store(): void
+    {
+        $guess = function (int $times, PosDevice $device): TestResponse {
+            foreach (range(1, $times) as $i) {
+                // คนละคนทุกครั้ง — ไม่มีใครโดนพักรายคน
+                $last = $this->clock($this->makeStaff('คนที่ '.$i, '4821'), 'in', '0000', $device);
+            }
+
+            return $last;
+        };
+        $staff = $this->makeStaff('สมชาย', '4821');
+        $second = $this->makeDevice($this->store);
+
+        // ใส่ถูกหลายคนติดกัน (เปลี่ยนกะ) ไม่นับเป็นครั้งที่ผิด
+        foreach (range(1, PosStaffClockService::MAX_DEVICE_ATTEMPTS + 1) as $i) {
+            $this->clock($staff, $i % 2 ? 'in' : 'out', '4821')->assertOk();
+        }
+
+        $guess(PosStaffClockService::MAX_DEVICE_ATTEMPTS, $this->device);
+        $this->assertStringContainsString('หลายครั้งที่ร้านนี้', $this->clock($staff, 'in', '4821')->assertUnprocessable()->json('message'));
+
+        // อีกเครื่องยังใช้ได้ จนกว่าทั้งร้านจะเกินเพดาน
+        $this->clock($staff, 'in', '4821', $second)->assertOk();
+        $guess(PosStaffClockService::MAX_STORE_ATTEMPTS - PosStaffClockService::MAX_DEVICE_ATTEMPTS, $second);
+        $this->clock($staff, 'in', '4821', $this->makeDevice($this->store))->assertUnprocessable();
+
+        // ร้านอื่นไม่โดนไปด้วย
+        [$otherSeller, $otherStore] = $this->makeSellerWithStore();
+        $this->clock($this->makeStaff('ร้านอื่น', '4821', ['store' => $otherStore]), 'in', '4821', $this->makeDevice($otherStore), $otherSeller)->assertOk();
+    }
+
+    public function test_sale_permissions_of_the_current_staff_are_enforced_at_checkout(): void
+    {
+        $product = $this->makeProduct($this->seller, $this->store, ['store_price' => 100, 'stock_quantity' => 50]);
+        $this->cashierPage();
+        $session = PosSession::sole();
+        $sell = fn (array $extra = [], array $item = []) => $this->actingAs($this->seller)->postJson(route('pos.checkout'), [
+            'device_id' => $this->device->id, 'session_id' => $session->id, 'payment_method' => 'cash', 'amount_paid' => 100,
+            'items' => [['product_id' => $product->id, 'quantity' => 1, 'price' => 100] + $item],
+        ] + $extra);
+
+        $cashier = $this->makeStaff('ขายอย่างเดียว', '1111', ['permissions' => ['sales']]);
+        $senior = $this->makeStaff('ให้ส่วนลดได้', '2222', ['permissions' => ['sales', 'discount']]);
+        $stock = $this->makeStaff('ดูแลสต็อก', '3333', ['permissions' => ['inventory']]);
+
+        // ยังไม่มีใครลงเวลา → ร้านขายและให้ส่วนลดได้ตามเดิม
+        $sell(['discount_percentage' => 10])->assertOk();
+
+        $this->clock($cashier, 'in', '1111')->assertOk();
+        $sell()->assertOk();
+        $sell(['discount_percentage' => 10])->assertForbidden()->assertJsonPath('code', 'STAFF_NOT_ALLOWED');
+        $sell(['discount_amount' => 5])->assertForbidden();
+        $sell([], ['discount_percentage' => 5])->assertForbidden();
+
+        $this->clock($senior, 'in', '2222')->assertOk();
+        $sell(['discount_percentage' => 10])->assertOk();
+
+        $this->clock($stock, 'in', '3333')->assertOk();
+        $sell()->assertForbidden();
+
+        $this->assertSame(47, (int) $product->fresh()->stock_quantity);
+    }
+
+    public function test_shop_can_correct_a_forgotten_clock_out_and_the_edit_is_logged(): void
+    {
+        $shift = $this->makeShift('08:00', '17:00');
+        $staff = $this->makeStaff('สมชาย', '4821', ['assignment' => ['work_shift_id' => $shift->id]]);
+        $this->clock($staff, 'in', '4821')->assertOk();
+        $record = PosClockRecord::sole();
+
+        $this->travelTo('2026-12-23 08:00:00');
+        $page = route('seller.staff.show', $staff->employee_id);
+        // ยังไม่มีใครลงเวลารอบใหม่ก็ต้องเห็นแล้วว่าลืม
+        $this->actingAs($this->seller)->get($page)->assertOk()->assertSee(PosStaffClockService::FORGOT_CLOCK_OUT)->assertSee('แก้เวลา');
+
+        $this->correct($staff, $record, '2026-12-22T08:00', '2026-12-22T17:30', 'ลืมลงเวลาออก')
+            ->assertRedirect($page)->assertSessionHasNoErrors();
+
+        $record->refresh();
+        $this->assertSame([570, 30, 'clocked_out', 'manual', 'pin'], [
+            $record->worked_minutes, $record->overtime_minutes, $record->status, $record->clock_out_method, $record->clock_in_method,
+        ]);
+        $this->assertTrue($record->is_modified);
+        $this->assertSame($this->seller->id, $record->modified_by);
+        $this->assertSame('2026-12-23 08:00', $record->modified_at->format('Y-m-d H:i'));
+
+        // แก้ซ้ำ → ประวัติครั้งก่อนไม่หาย
+        $this->correct($staff, $record, '2026-12-22T08:10', '2026-12-22T17:00', 'ดูกล้องแล้ว')->assertSessionHasNoErrors();
+        $record->refresh();
+        $this->assertSame([530, 10], [$record->worked_minutes, $record->late_minutes]);
+        $this->assertStringContainsString('ออก ไม่มี → 22/12/2026 17:30', $record->notes);
+        $this->assertStringContainsString('ออก 22/12/2026 17:30 → 22/12/2026 17:00', $record->notes);
+
+        $attendance = AttendanceRecord::sole();
+        $this->assertSame(PosStaffClockService::CORRECTED, $attendance->remarks);
+        $this->assertSame('17:00', $attendance->check_out->format('H:i'));
+        $this->actingAs($this->seller)->get($page)->assertSee('ดูกล้องแล้ว')->assertSee($this->seller->name);
+    }
+
+    public function test_impossible_corrections_and_other_stores_are_refused(): void
+    {
+        $staff = $this->makeStaff('สมชาย', '4821');
+        $this->clock($staff, 'in', '4821')->assertOk();
+        $record = PosClockRecord::sole();
+        $this->travelTo('2026-12-23 08:00:00');
+
+        foreach ([
+            ['2026-12-22T08:00', '', 'ลืม'],                 // ลืมข้ามวันแล้วต้องใส่เวลาออก
+            ['2026-12-22T08:00', '2026-12-22T07:00', 'ลืม'], // ออกก่อนเข้า
+            ['2026-12-22T08:00', '2026-12-23T09:00', 'ลืม'], // อนาคต
+            ['2026-12-21T08:00', '2026-12-21T17:00', 'ลืม'], // คนละวันทำงาน
+            ['2026-12-22T08:00', '2026-12-22T17:00', ''],    // ไม่มีเหตุผล
+            ['abc', '2026-12-22T17:00', 'ลืม'],
+        ] as [$in, $out, $reason]) {
+            $this->correct($staff, $record, $in, $out, $reason)->assertSessionHasErrors();
+        }
+
+        // ร้านอื่น · บันทึกของพนักงานคนอื่น
+        [$otherSeller] = $this->makeSellerWithStore();
+        $otherSeller->forceFill(['kyc_status' => 'approved'])->save();
+        $this->correct($staff, $record, '2026-12-22T08:00', '2026-12-22T17:00', 'ลืม', $otherSeller)->assertForbidden();
+        $this->correct($this->makeStaff('สมหญิง', '7733'), $record, '2026-12-22T08:00', '2026-12-22T17:00', 'ลืม')->assertNotFound();
+
+        $this->assertFalse((bool) $record->fresh()->is_modified);
+
+        // คนที่ยังทำงานอยู่: แก้เฉพาะเวลาเข้าได้ แล้วยังลงเวลาออกเองได้ปกติ
+        $this->clock($staff, 'in', '4821')->assertOk();
+        $today = PosClockRecord::latest('id')->first();
+        $this->correct($staff, $today, '2026-12-23T07:45', '', 'เครื่องเปิดช้า')->assertSessionHasNoErrors();
+        $this->travelTo('2026-12-23 12:00:00');
+        $this->clock($staff, 'out', '4821')->assertOk();
+        $this->assertSame(255, $today->fresh()->worked_minutes);
+    }
+
+    public function test_pin_never_leaves_the_server(): void
+    {
+        $staff = $this->makeStaff('สมชาย', '4821');
+        $this->assertArrayNotHasKey('pin_code', $staff->fresh()->toArray());
+
+        // ฟอร์มพนักงานกรอกไม่ครบ → PIN ที่พิมพ์ต้องไม่ค้างใน session
+        $this->actingAs($this->seller)->post(route('seller.staff.store'), ['first_name' => 'A', 'pin_code' => '5566'])
+            ->assertSessionHasErrors('last_name');
+        $this->assertSame('A', session()->getOldInput('first_name'));
+        $this->assertNull(session()->getOldInput('pin_code'));
+
+        $response = $this->clock($staff, 'in', '4821')->assertOk();
+        $this->assertStringNotContainsString('pin', $response->getContent());
+    }
+
     public function test_forgotten_clock_out_does_not_become_worked_hours(): void
     {
         $staff = $this->makeStaff('สมชาย', '4821');
@@ -284,6 +455,13 @@ class PosStaffClockTest extends TestCase
     {
         return $this->actingAs($as ?? $this->seller)->postJson('/pos/api/staff/clock', [
             'device_id' => ($device ?? $this->device)->id, 'staff_id' => $staff->id, 'action' => $action, 'pin' => $pin,
+        ]);
+    }
+
+    private function correct(PosStaffAssignment $staff, PosClockRecord $record, string $in, string $out, string $reason, ?User $as = null): TestResponse
+    {
+        return $this->actingAs($as ?? $this->seller)->put(route('seller.staff.clock-records.update', [$staff->employee_id, $record]), [
+            'record_id' => $record->id, 'clock_in_at' => $in, 'clock_out_at' => $out, 'reason' => $reason,
         ]);
     }
 

@@ -461,6 +461,8 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
         Route::get('/{employee}/edit', [StaffController::class, 'edit'])->name('edit');
         Route::put('/{employee}', [StaffController::class, 'update'])->name('update');
         Route::delete('/{employee}', [StaffController::class, 'destroy'])->name('destroy');
+        // แก้เวลาเข้า-ออกงานที่ลงผิดหรือลืมลง
+        Route::put('/{employee}/clock-records/{record}', [StaffController::class, 'updateClockRecord'])->name('clock-records.update');
 
         // Departments
         Route::get('/manage/departments', [StaffController::class, 'departments'])->name('departments');

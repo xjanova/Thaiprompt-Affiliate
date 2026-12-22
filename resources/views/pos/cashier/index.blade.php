@@ -891,14 +891,16 @@
                 <div class="border-t border-white/10 p-4 space-y-3">
                     <!-- Discount -->
                     <div class="flex items-center justify-between">
-                        <span class="text-sm text-gray-400">ส่วนลด (%)</span>
+                        <span class="text-sm text-gray-400">ส่วนลด (%) <span x-show="!canDiscount" class="text-xs text-amber-400">ไม่มีสิทธิ์</span></span>
                         <input type="number"
                                x-model.number="discountPercentage"
+                               :disabled="!canDiscount"
+                               :title="canDiscount ? '' : 'พนักงานคนนี้ไม่มีสิทธิ์ให้ส่วนลด'"
                                @input="calculateTotals()"
                                min="0"
                                max="100"
                                step="0.01"
-                               class="w-20 px-2 py-1.5 text-right rounded-lg glass-panel text-white text-sm focus:outline-none focus:ring-1 focus:ring-green-500">
+                               class="disabled:opacity-50 disabled:cursor-not-allowed w-20 px-2 py-1.5 text-right rounded-lg glass-panel text-white text-sm focus:outline-none focus:ring-1 focus:ring-green-500">
                     </div>
 
                     <!-- Totals -->
@@ -1998,10 +2000,21 @@
                     return this.staffName ? this.staffName.charAt(0).toUpperCase() : '?';
                 },
 
+                // ยังไม่มีใครลงเวลา = ร้านใช้เครื่องเอง ให้ส่วนลดได้
+                get canDiscount() {
+                    return !this.isClockedIn || this.hasPermission('discount');
+                },
+
                 applyStaffState(state) {
                     this.staffList = state.staff;
                     this.staffId = state.current_id;
                     this.staffPermissions = state.permissions;
+
+                    // เปลี่ยนเป็นคนที่ให้ส่วนลดไม่ได้ → ส่วนลดที่คนก่อนใส่ค้างไว้ต้องหาย (เซิร์ฟเวอร์ตรวจซ้ำตอนชำระเงิน)
+                    if (!this.canDiscount && this.discountPercentage > 0) {
+                        this.discountPercentage = 0;
+                        this.calculateTotals();
+                    }
                 },
 
                 openClockModal() {

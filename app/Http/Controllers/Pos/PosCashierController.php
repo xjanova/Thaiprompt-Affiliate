@@ -12,6 +12,7 @@ use App\Models\PosCategory;
 use App\Models\PosDevice;
 use App\Models\PosSession;
 use App\Models\PosSetting;
+use App\Models\PosStaffAssignment;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionItem;
 use App\Models\Product;
@@ -144,7 +145,7 @@ class PosCashierController extends Controller
 
         $staff = $clock->staffForDevice($device)->firstWhere('id', (int) $validated['staff_id']);
         $error = $staff
-            ? $clock->pinError($staff, (string) $validated['pin'])
+            ? $clock->pinError($staff, (string) $validated['pin'], $device)
             : 'ไม่พบพนักงานคนนี้ในร้าน หรือยังไม่ได้ตั้ง PIN กรุณารีเฟรชหน้านี้';
 
         if ($error) {
@@ -175,7 +176,10 @@ class PosCashierController extends Controller
             if (! $record) {
                 return response()->json([
                     'success' => false,
-                    'message' => "{$name} ไม่ได้ลงเวลาเข้างานอยู่",
+                    // เน็ตช้าแล้วกดซ้ำ — บอกว่าออกไปแล้วจริง ไม่ใช่ลงเวลาไม่สำเร็จ
+                    'message' => ($last = $clock->lastClockOut($staff))
+                        ? "{$name} ลงเวลาออกงานไปแล้ว {$last->format('H:i')} น."
+                        : "{$name} ไม่ได้ลงเวลาเข้างานอยู่",
                     'state' => $this->staffState($request, $device),
                 ], 422);
             }
@@ -202,6 +206,47 @@ class PosCashierController extends Controller
     }
 
     /**
+     * พนักงานที่กำลังใช้เครื่องนี้ — ต้องยังเข้างานอยู่และร้านยังไม่ได้ปิดสิทธิ์ (null = ยังไม่มีใครลงเวลา)
+     */
+    private function currentStaff(Request $request, PosDevice $device): ?PosStaffAssignment
+    {
+        $id = (int) $request->session()->get($this->currentStaffKey($device));
+        if (! $id) {
+            return null;
+        }
+
+        $clock = app(PosStaffClockService::class);
+        $staff = $clock->staffForDevice($device)->firstWhere('id', $id);
+
+        return $staff && $clock->openRecords([$id])->isNotEmpty() ? $staff : null;
+    }
+
+    /**
+     * สิทธิ์ขาย/ให้ส่วนลดของพนักงานที่ใช้เครื่องอยู่ — คืนข้อความถ้าทำรายการนี้ไม่ได้
+     *
+     * ยังไม่มีใครลงเวลา = ไม่ตรวจ (ร้านไม่ได้ถูกบังคับให้ลงเวลาก่อนขาย)
+     */
+    private function staffCheckoutError(Request $request, PosDevice $device, array $sale): ?string
+    {
+        $staff = $this->currentStaff($request, $device);
+        if (! $staff) {
+            return null;
+        }
+
+        if (! $staff->hasPermission('sales')) {
+            return "{$staff->staff_name_th} ไม่มีสิทธิ์ขายสินค้า กรุณาเปลี่ยนคนใช้เครื่อง หรือให้ร้านเพิ่มสิทธิ์";
+        }
+
+        $hasDiscount = ($sale['discount_percentage'] ?? 0) > 0
+            || ($sale['discount_amount'] ?? 0) > 0
+            || collect($sale['items'])->contains(fn ($item) => ($item['discount_percentage'] ?? 0) > 0);
+
+        return $hasDiscount && ! $staff->hasPermission('discount')
+            ? "{$staff->staff_name_th} ไม่มีสิทธิ์ให้ส่วนลด กรุณาเปลี่ยนคนใช้เครื่อง หรือให้ร้านเพิ่มสิทธิ์"
+            : null;
+    }
+
+    /**
      * ข้อมูลพนักงานสำหรับหน้าแคชเชียร์: รายชื่อ · คนที่ใช้เครื่องอยู่ · สิทธิ์เมนูที่มีผลตอนนี้
      *
      * สิทธิ์: มีคนลงเวลาใช้เครื่องอยู่ = ตามที่ร้านตั้งให้คนนั้น · ยังไม่มีใครลงเวลา = ขายกับลงเวลาเท่านั้น
@@ -213,10 +258,7 @@ class PosCashierController extends Controller
         $staff = $clock->staffForDevice($device);
         $open = $clock->openRecords($staff->modelKeys());
 
-        $current = $staff->firstWhere('id', (int) $request->session()->get($this->currentStaffKey($device)));
-        if ($current && ! $open->has($current->id)) {
-            $current = null;
-        }
+        $current = $this->currentStaff($request, $device);
 
         return [
             'staff' => $staff->map(fn ($s) => [
@@ -412,10 +454,14 @@ class PosCashierController extends Controller
             }
         }
 
+        $device = PosDevice::findOrFail($validated['device_id']);
+        if ($error = $this->staffCheckoutError($request, $device, $validated)) {
+            return response()->json(['success' => false, 'code' => 'STAFF_NOT_ALLOWED', 'message' => $error], 403);
+        }
+
         try {
             DB::beginTransaction();
 
-            $device = PosDevice::findOrFail($validated['device_id']);
             $session = PosSession::findOrFail($validated['session_id']);
             $settings = PosSetting::where('store_id', $device->store_id)->first();
 

@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Seller;
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\PosClockRecord;
 use App\Models\Position;
 use App\Models\PosStaffAssignment;
 use App\Models\VendorStore;
 use App\Models\WorkShift;
+use App\Services\Pos\PosStaffClockService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -199,7 +202,8 @@ class StaffController extends Controller
             // ไม่แสดง exception ดิบให้ผู้ใช้ — เก็บลง log
             \Illuminate\Support\Facades\Log::error('Seller staff store failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
 
-            return back()->withInput()
+            // PIN ห้ามค้างใน session
+            return back()->withInput($request->except('pin_code'))
                 ->with('error', 'เพิ่มพนักงานไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองใหม่');
         }
     }
@@ -219,7 +223,49 @@ class StaffController extends Controller
             $q->orderBy('date', 'desc')->limit(10);
         }]);
 
-        return view('seller.staff.show', compact('employee', 'store'));
+        // บันทึกจากเครื่อง POS ของแต่ละวัน (ใช้แก้เวลาที่ลงผิด/ลืมลง)
+        $clockRecords = PosClockRecord::query()
+            ->where('pos_staff_assignment_id', $employee->posAssignment?->id)
+            ->whereIn('work_date', $employee->attendanceRecords->map(fn ($r) => $r->date->toDateString()))
+            ->whereNotNull('clock_in_at')
+            ->with('modifiedBy')
+            ->orderBy('clock_in_at')
+            ->get()
+            ->groupBy(fn ($r) => $r->work_date->toDateString());
+
+        return view('seller.staff.show', compact('employee', 'store', 'clockRecords'));
+    }
+
+    /**
+     * แก้เวลาเข้า-ออกงานของพนักงาน (ลืมลงเวลาออก / ลงผิด) — บันทึกผู้แก้และเหตุผลไว้ทุกครั้ง
+     */
+    public function updateClockRecord(Request $request, Employee $employee, PosClockRecord $record, PosStaffClockService $clock)
+    {
+        $store = $this->getStore();
+
+        abort_unless($store && $employee->store_id === $store->id, 403, 'ไม่มีสิทธิ์แก้ไขพนักงานนี้');
+        abort_unless($record->clock_in_at && $record->staffAssignment?->employee_id === $employee->id, 404);
+
+        $validated = $request->validate([
+            'clock_in_at' => 'required|date_format:Y-m-d\TH:i',
+            'clock_out_at' => 'nullable|date_format:Y-m-d\TH:i',
+            'reason' => 'required|string|max:255',
+        ], [
+            'clock_in_at.*' => 'กรุณาใส่วันและเวลาเข้างาน',
+            'clock_out_at.*' => 'กรุณาใส่วันและเวลาออกงานให้ถูกต้อง',
+            'reason.*' => 'กรุณาใส่เหตุผลที่แก้ (ไม่เกิน 255 ตัวอักษร)',
+        ]);
+
+        $clock->correct(
+            $record,
+            Carbon::parse($validated['clock_in_at']),
+            empty($validated['clock_out_at']) ? null : Carbon::parse($validated['clock_out_at']),
+            $request->user(),
+            $validated['reason'],
+        );
+
+        return redirect()->route('seller.staff.show', $employee)
+            ->with('success', "แก้เวลาทำงานวันที่ {$record->work_date->format('d/m/Y')} แล้ว");
     }
 
     /**
@@ -320,7 +366,8 @@ class StaffController extends Controller
 
             \Illuminate\Support\Facades\Log::error('Seller staff update failed', ['employee_id' => $employee->id, 'error' => $e->getMessage()]);
 
-            return back()->withInput()
+            // PIN ห้ามค้างใน session
+            return back()->withInput($request->except('pin_code'))
                 ->with('error', 'บันทึกข้อมูลพนักงานไม่สำเร็จ กรุณาลองใหม่');
         }
     }
