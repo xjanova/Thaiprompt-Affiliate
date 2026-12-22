@@ -183,10 +183,16 @@ class RiderController extends Controller
         }
 
         $missing = $this->accounts->missingDocuments($rider);
+        $payload = $this->riderPayload($rider);
 
         return view('user.rider.status', [
             'rider' => $rider,
-            'riderData' => $this->riderPayload($rider),
+            'riderData' => $payload,
+            // ยังไม่ยืนยันตัวตน / ยังไม่ยินยอม PDPA → แอดมินกดอนุมัติไม่ได้ ต้องบอกผู้สมัครตรง ๆ (ไม่ใช่ "ทีมงานกำลังตรวจ")
+            'needsKyc' => in_array('KYC_REQUIRED', $payload['approval_blockers'], true),
+            'needsPdpa' => in_array('PDPA_REQUIRED', $payload['approval_blockers'], true),
+            'kycVerified' => (bool) $payload['kyc']['verified'],
+            'kycPending' => (bool) $rider->user?->isKycPending(),
             'documents' => $this->accounts->documentList($rider, fn (Rider $r, string $t) => $this->documentUrl($t)),
             'missingDocuments' => $missing,
             'missingDocumentLabels' => $this->accounts->documentLabels($missing),

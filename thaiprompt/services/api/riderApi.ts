@@ -136,6 +136,8 @@ export interface RiderStatus {
   last_location: { latitude: number; longitude: number; updated_at: string; is_fresh: boolean } | null;
   can_go_online: boolean;
   online_block_reason: RiderBlockReason | null;
+  /** สิ่งที่ผู้สมัครต้องทำเองก่อนทีมงานอนุมัติได้ (เฉพาะสถานะ pending) — server รุ่นเก่าไม่ส่งมา */
+  approval_blockers?: ('KYC_REQUIRED' | 'PDPA_REQUIRED')[];
   can_accept_jobs: boolean;
   block_reason: RiderBlockReason | null;
   active_job_id: number | null;
