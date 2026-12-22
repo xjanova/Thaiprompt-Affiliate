@@ -194,6 +194,9 @@ class PlatformTransaction extends Model
             'seller_payout' => 'จ่ายให้ผู้ขาย',
             'mlm_payout' => 'จ่ายคอมมิชชันสายงาน',
             'refund_order' => 'คืนเงินจากออเดอร์',
+            'wallet_transfer_fee' => 'ค่าธรรมเนียมโอนระหว่างกระเป๋า',
+            'withdrawal_fee' => 'ค่าธรรมเนียมถอนเงิน',
+            'withholding_tax' => 'ภาษีหัก ณ ที่จ่าย (รอนำส่ง)',
             default => $this->sub_type ?? 'ไม่ระบุ',
         };
     }

@@ -288,7 +288,7 @@
 
             @php
                 // 🏦 (2026-12-21) โอนผ่าน SCB API — รายการที่ยังไม่ล้ม (กำลังโอน/สำเร็จ) ล็อกปุ่มโอนเอง + ตีกลับ
-                $activePayout = ($bankPayouts ?? collect())->first(fn ($p) => ! $p->isFailed());
+                $activePayout = ($bankPayouts ?? collect())->first(fn ($p) => ! $p->isFailed() && ! $p->isSandbox());
                 $payoutSettings = $bankPayoutSettings ?? null;
             @endphp
 
@@ -296,13 +296,17 @@
             <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10 space-y-3">
                 <h3 class="text-lg font-bold text-gray-900 dark:text-white">🏦 โอนผ่าน SCB</h3>
                 @if($payoutSettings->isReady())
-                    <p class="text-sm text-gray-600 dark:text-gray-400">โอนยอดสุทธิ {{ number_format($withdrawal->net_amount, 2) }} บาท จากบัญชีบริษัทเข้าบัญชีผู้ถอนทันที{{ $payoutSettings->isSandbox() ? ' (Sandbox ทดสอบ)' : '' }}</p>
+                    @if($payoutSettings->isSandbox())
+                        <p class="text-sm text-amber-700 dark:text-amber-300 font-semibold">🧪 โหมดทดสอบ (Sandbox) — ไม่มีเงินออกจริง และคำขอนี้จะยังรอโอนเหมือนเดิม</p>
+                    @else
+                        <p class="text-sm text-gray-600 dark:text-gray-400">โอนยอดสุทธิ {{ number_format($withdrawal->net_amount, 2) }} บาท จากบัญชีบริษัทเข้าบัญชีผู้ถอนทันที</p>
+                    @endif
                     <form action="{{ route('admin.withdrawals.bank-payout', $withdrawal->id) }}" method="POST"
                           x-data="{ busy: false }"
-                          @submit="if (! confirm('ยืนยันโอน {{ number_format($withdrawal->net_amount, 2) }} บาท ผ่าน SCB?')) { $event.preventDefault(); return; } busy = true">
+                          @submit="if (! confirm('{{ $payoutSettings->isSandbox() ? 'ทดสอบสั่งโอน (ไม่มีเงินออกจริง)' : 'ยืนยันโอนเงินจริง' }} {{ number_format($withdrawal->net_amount, 2) }} บาท ผ่าน SCB?')) { $event.preventDefault(); return; } busy = true">
                         @csrf
                         <button type="submit" :disabled="busy" class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold py-3 px-4 rounded-xl transition">
-                            <span x-show="!busy">🏦 โอนผ่าน SCB</span><span x-show="busy" x-cloak>กำลังโอน…</span>
+                            <span x-show="!busy">{{ $payoutSettings->isSandbox() ? '🧪 ทดสอบโอนผ่าน SCB' : '🏦 โอนผ่าน SCB' }}</span><span x-show="busy" x-cloak>กำลังโอน…</span>
                         </button>
                     </form>
                 @else

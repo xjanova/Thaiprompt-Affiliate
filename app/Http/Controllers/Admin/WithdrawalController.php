@@ -169,6 +169,7 @@ class WithdrawalController extends Controller
             $payout = $payouts->start($withdrawal, 'manual', auth()->user());
 
             $flash = match (true) {
+                $payout->isCompleted() && $payout->isSandbox() => ['success', 'ทดสอบกับ SCB Sandbox สำเร็จ · ไม่มีเงินออกจริง คำขอนี้ยังรอโอน'],
                 $payout->isCompleted() => ['success', 'โอนผ่าน SCB สำเร็จ · เลขอ้างอิง '.$payout->partner_transaction_id],
                 $payout->isFailed() => ['error', 'โอนผ่าน SCB ไม่สำเร็จ: '.$payout->error_message],
                 default => ['success', 'ส่งคำสั่งโอนแล้ว กำลังรอผลจากธนาคาร (ระบบจะเช็กสถานะให้ทุก 5 นาที)'],

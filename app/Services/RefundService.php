@@ -12,6 +12,7 @@ use App\Models\RiderJob;
 use App\Models\User;
 use App\Models\WalletDebt;
 use App\Models\WalletTransaction;
+use App\Services\Wallet\WalletTopupPackageService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -106,7 +107,9 @@ class RefundService
             $report['rider_fee_withheld'] = $this->settleRiderJobsBeforeRefund($locked, $reason);
 
             // 1. คืนเงินลูกค้า
-            $report['customer_refund'] = $this->refundToCustomer($locked, $reason, (float) $report['rider_fee_withheld']);
+            //    แพ็กเกจเติมกระเป๋าที่เงินเข้าไปแล้ว ไม่คืนซ้ำ (ลูกค้าถือเงินก้อนนั้นอยู่ในกระเป๋าแล้ว)
+            $topupCredited = app(WalletTopupPackageService::class)->creditedAmount($locked);
+            $report['customer_refund'] = $this->refundToCustomer($locked, $reason, (float) $report['rider_fee_withheld'], $topupCredited);
             $report['summary']['total_customer_refund'] = $report['customer_refund']['amount'];
 
             // 2. เรียกเงินคืน (cashback) กลับ
@@ -260,14 +263,16 @@ class RefundService
      * คืนเงินลูกค้าเข้า wallet (ครั้งเดียวต่อออเดอร์)
      *
      * @param  float  $withheld  ส่วนที่คืนไม่ได้ (ค่าส่งที่จ่ายไรเดอร์ไปแล้ว)
+     * @param  float  $topupCredited  ยอดแพ็กเกจเติมกระเป๋าที่เงินเข้ากระเป๋าลูกค้าไปแล้ว (ไม่คืนซ้ำ)
      */
-    protected function refundToCustomer(Order $order, string $reason, float $withheld = 0.0): array
+    protected function refundToCustomer(Order $order, string $reason, float $withheld = 0.0, float $topupCredited = 0.0): array
     {
-        $amount = round(max(0.0, (float) $order->total_amount - max(0.0, $withheld)), 2);
+        $amount = round(max(0.0, (float) $order->total_amount - max(0.0, $withheld) - max(0.0, $topupCredited)), 2);
         $result = [
             'customer_id' => (int) $order->user_id,
             'amount' => $amount,
             'withheld_rider_fee' => round(max(0.0, $withheld), 2),
+            'withheld_topup' => round(max(0.0, $topupCredited), 2),
             'method' => 'wallet',
             'status' => 'completed',
             'wallet_transaction_id' => null,

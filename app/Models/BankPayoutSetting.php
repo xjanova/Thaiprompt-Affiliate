@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Schema;
  *
  * @property bool $is_enabled
  * @property bool $auto_payout_on_approve
- * @property string|null $max_auto_amount
+ * @property string|null $max_auto_amount เพดานโอนอัตโนมัติต่อรายการ (ว่าง = ไม่โอนอัตโนมัติ)
+ * @property string|null $max_auto_daily_amount เพดานโอนอัตโนมัติรวมต่อวัน (ว่าง = ไม่โอนอัตโนมัติ)
  * @property string $environment sandbox | production
  * @property string|null $api_key
  * @property string|null $api_secret
@@ -33,6 +34,7 @@ class BankPayoutSetting extends Model
         'is_enabled',
         'auto_payout_on_approve',
         'max_auto_amount',
+        'max_auto_daily_amount',
         'environment',
         'base_url',
         'api_key',
@@ -60,6 +62,7 @@ class BankPayoutSetting extends Model
         'is_enabled' => 'boolean',
         'auto_payout_on_approve' => 'boolean',
         'max_auto_amount' => 'decimal:2',
+        'max_auto_daily_amount' => 'decimal:2',
         'api_key' => 'encrypted',
         'api_secret' => 'encrypted',
         'cert_password' => 'encrypted',
@@ -121,14 +124,66 @@ class BankPayoutSetting extends Model
     }
 
     /**
+     * เปิดโอนอัตโนมัติด้วยเงินจริงไว้หรือไม่ (ยังไม่ดูเพดาน)
+     */
+    public function wantsAutoPayout(): bool
+    {
+        return $this->isReady() && $this->auto_payout_on_approve && ! $this->isSandbox();
+    }
+
+    /**
      * ยอดนี้โอนอัตโนมัติหลังอนุมัติได้หรือไม่
      */
     public function allowsAutoPayout(float $amount): bool
     {
+        return $this->autoPayoutBlockReason($amount) === null;
+    }
+
+    /**
+     * เหตุผลที่โอนยอดนี้อัตโนมัติไม่ได้ (null = โอนได้)
+     *
+     * 🐛 แก้ 2026-12-22: เดิมเพดานว่าง = ไม่จำกัด และไม่มียอดรวมต่อวัน — ช่องโหว่จุดเดียวอาจดูดเงินบริษัทหมดบัญชี
+     *    ตอนนี้ต้องตั้งเพดานครบสองชั้น (ต่อรายการ + รวมต่อวัน) และผ่านปุ่มทดสอบเชื่อมต่อก่อน ไม่งั้นรอแอดมินกดเอง
+     */
+    public function autoPayoutBlockReason(float $amount): ?string
+    {
         if (! $this->isReady() || ! $this->auto_payout_on_approve) {
-            return false;
+            return 'ยังไม่ได้เปิดโอนอัตโนมัติ';
+        }
+        if ($this->isSandbox()) {
+            return 'โหมดทดสอบ (Sandbox) ไม่โอนอัตโนมัติ';
+        }
+        if (! $this->last_test_ok) {
+            return 'ยังไม่ผ่านการทดสอบเชื่อมต่อ SCB';
         }
 
-        return $this->max_auto_amount === null || $amount <= (float) $this->max_auto_amount;
+        $perItem = (float) $this->max_auto_amount;
+        $perDay = (float) $this->max_auto_daily_amount;
+        if ($perItem <= 0 || $perDay <= 0) {
+            return 'ยังไม่ได้ตั้งเพดานโอนอัตโนมัติ';
+        }
+        if (round($amount, 2) > $perItem) {
+            return 'ยอดเกินเพดานต่อรายการ ('.number_format($perItem, 2).' บาท)';
+        }
+
+        $usedToday = self::autoPaidToday();
+        if (round($usedToday + $amount, 2) > $perDay) {
+            return 'เกินเพดานรวมต่อวัน ('.number_format($perDay, 2).' บาท · วันนี้โอนอัตโนมัติไปแล้ว '.number_format($usedToday, 2).' บาท)';
+        }
+
+        return null;
+    }
+
+    /**
+     * ยอดที่โอนอัตโนมัติไปแล้ววันนี้ (รวมรายการที่ยังรอผล ไม่รวมที่ล้มแล้ว)
+     */
+    public static function autoPaidToday(): float
+    {
+        return round((float) WithdrawalPayout::query()
+            ->realMoney()
+            ->where('trigger', 'auto')
+            ->where('status', '!=', WithdrawalPayout::STATUS_FAILED)
+            ->where('created_at', '>=', today())
+            ->sum('amount'), 2);
     }
 }

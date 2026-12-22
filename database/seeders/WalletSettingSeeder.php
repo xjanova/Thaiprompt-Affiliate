@@ -176,6 +176,17 @@ class WalletSettingSeeder extends Seeder
                 'is_public' => true,
                 'sort_order' => 11,
             ],
+            [
+                'key' => 'transfer_daily_limit',
+                'group' => 'limits',
+                'value' => '50000',
+                'type' => 'number',
+                'label' => 'เพดานโอนต่อวัน',
+                'description' => 'ยอดโอนให้สมาชิกคนอื่นรวมต่อคนต่อวัน (บาท) — 0 = ไม่จำกัด',
+                'is_active' => true,
+                'is_public' => true,
+                'sort_order' => 12,
+            ],
             // Deposit settings
             [
                 'key' => 'deposit_min_amount',

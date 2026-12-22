@@ -506,7 +506,7 @@ class WalletController extends Controller
     {
         $request->validate([
             'wallet_address' => 'required|string|exists:wallets,wallet_address',
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => 'required|numeric|min:0.01|decimal:0,2',
             'pin' => 'required|string',
             'description' => 'nullable|string|max:255',
         ]);
@@ -520,12 +520,13 @@ class WalletController extends Controller
         }
 
         try {
-            $result = $this->walletService->transfer(
+            // เส้นเดียวกับสมาชิก: ต้องมี PIN + ค่าธรรมเนียม + เพดานต่อวัน (เดิมเรียก transfer() ตรง ๆ ข้ามทุกด่าน)
+            $this->walletService->transferWithFee(
                 $fromWallet,
                 $toWallet,
-                $request->amount,
-                $request->pin,
-                $request->description ?? 'Transfer'
+                (float) $request->amount,
+                (string) $request->pin,
+                $request->description ?: 'โอนเงิน'
             );
 
             return redirect()->back()->with('success', 'โอนเงินสำเร็จ: '.number_format($request->amount, 2).' บาท ไปยัง '.$toWallet->wallet_address);

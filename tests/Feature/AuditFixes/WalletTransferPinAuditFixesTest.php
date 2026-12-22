@@ -34,7 +34,7 @@ class WalletTransferPinAuditFixesTest extends TestCase
     }
 
     /** @return array{0: User, 1: Wallet, 2: Wallet} */
-    private function makePair(float $balance = 1000, ?string $pin = null): array
+    private function makePair(float $balance = 1000, ?string $pin = '123456'): array
     {
         $sender = User::factory()->create(['role' => 'user']);
         $receiver = User::factory()->create(['role' => 'user']);
@@ -208,6 +208,7 @@ class WalletTransferPinAuditFixesTest extends TestCase
         $this->actingAs($sender)->post(route('user.wallet.transfer.submit'), [
             'wallet_address' => $to->wallet_address,
             'amount' => '1.005',
+            'pin' => '123456',
             'transfer_token' => (string) Str::uuid(),
         ])->assertSessionHasErrors('amount');
 
@@ -217,7 +218,7 @@ class WalletTransferPinAuditFixesTest extends TestCase
 
     public function test_service_transfer_of_a_three_decimal_amount_moves_the_same_amount_out_and_in(): void
     {
-        [, $from, $to] = $this->makePair(100);
+        [, $from, $to] = $this->makePair(100, null);
 
         app(WalletService::class)->transfer($from, $to, 1.005, '');
 

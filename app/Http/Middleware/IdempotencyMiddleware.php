@@ -27,8 +27,9 @@ class IdempotencyMiddleware
 
         // Get idempotency key from header
         $idempotencyKey = $request->header('Idempotency-Key');
+        $autoKey = ! $idempotencyKey;
 
-        if (! $idempotencyKey) {
+        if ($autoKey) {
             // If no key provided, generate one based on request data
             // This is a fallback, but clients should provide their own key
             $idempotencyKey = $this->generateIdempotencyKey($request);
@@ -39,16 +40,12 @@ class IdempotencyMiddleware
         $cacheKey = "idempotency:{$owner}:{$idempotencyKey}";
 
         // Check if this request was already processed
-        if (Cache::has($cacheKey)) {
-            $cachedResponse = Cache::get($cacheKey);
-
-            // Return cached response with 200 status (idempotent response)
-            return response()->json($cachedResponse['data'], $cachedResponse['status'])
-                ->header('X-Idempotent-Replay', 'true');
+        if ($replay = $this->replay($cacheKey)) {
+            return $replay;
         }
 
         // Lock to prevent concurrent requests with same key
-        $lock = Cache::lock("lock:{$cacheKey}", 10); // 10 second lock
+        $lock = Cache::lock("lock:{$cacheKey}", 60);
 
         if (! $lock->get()) {
             return response()->json([
@@ -59,21 +56,40 @@ class IdempotencyMiddleware
         }
 
         try {
+            // 🐛 แก้ 2026-12-22: ตรวจซ้ำหลังได้ล็อก — คำขอแรกอาจเพิ่งเสร็จระหว่างที่เรากำลังขอล็อก
+            //    เดิมตรวจครั้งเดียวก่อนล็อก คำขอที่สองจึงวิ่งผ่านไปทำรายการซ้ำได้
+            if ($replay = $this->replay($cacheKey)) {
+                return $replay;
+            }
+
             // Process the request
             $response = $next($request);
 
             // Cache successful responses for 24 hours
+            // (key ที่ระบบสร้างเองจำแค่ 60 วินาที — นานกว่านั้นถือว่าลูกค้าตั้งใจทำรายการใหม่)
             if ($response->getStatusCode() >= 200 && $response->getStatusCode() < 300) {
                 Cache::put($cacheKey, [
                     'data' => $response->getData(true),
                     'status' => $response->getStatusCode(),
-                ], now()->addDay());
+                ], $autoKey ? now()->addSeconds(60) : now()->addDay());
             }
 
             return $response;
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * คำตอบเดิมของ key นี้ (null = ยังไม่เคยทำสำเร็จ)
+     */
+    private function replay(string $cacheKey): ?Response
+    {
+        $cached = Cache::get($cacheKey);
+
+        return is_array($cached)
+            ? response()->json($cached['data'], $cached['status'])->header('X-Idempotent-Replay', 'true')
+            : null;
     }
 
     /**
@@ -93,7 +109,8 @@ class IdempotencyMiddleware
             // 🐛 (2026-10-29) เดิมไม่มีผู้รับใน key — โอน QR ยอดเท่ากันให้ 2 คนในนาทีเดียว
             //    รายการที่ 2 ได้ response เก่าของรายการแรก (ขึ้น "สำเร็จ" แต่เงินไม่ได้โอนจริง)
             'to' => $request->input('wallet_address'),
-            'timestamp' => now()->format('Y-m-d H:i'), // Group by minute
+            // 🐛 แก้ 2026-12-22: เดิมใส่นาทีของนาฬิกาไว้ใน key — กดซ้ำคร่อมนาที (12:00:59 → 12:01:00) ได้ key ใหม่ = โอนซ้ำ
+            //    ตอนนี้นับ 60 วินาทีจากรายการแรกด้วยอายุ cache แทน
         ];
 
         return 'auto-'.hash('sha256', json_encode($data));

@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\WalletService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class CoinExchangeRequest extends Model
 {
@@ -64,70 +66,83 @@ class CoinExchangeRequest extends Model
     }
 
     /**
-     * Approve request
+     * อนุมัติคำขอแลกเหรียญ + โอนเงินเข้ากระเป๋า (transaction เดียว ทำซ้ำไม่จ่ายซ้ำ)
+     *
+     * 🐛 แก้ 2026-12-22: เดิมบันทึกสถานะ approved ก่อน แล้วสร้างรายการกระเป๋าด้วยประเภท 'credit' ที่ไม่มีใน enum
+     *    → ล้มทุกครั้ง คำขอค้าง approved เหรียญถูกหักไปแล้วแต่เงินไม่เข้า และกดอนุมัติใหม่ไม่ได้
+     *    ตอนนี้คำขอที่ค้างจากบั๊กเดิม (approved แต่ยังไม่มีรายการเงิน) กดอนุมัติอีกครั้งเพื่อจ่ายได้
+     *
+     * @throws \DomainException เมื่อคำขอถูกดำเนินการไปแล้ว
      */
     public function approve($adminId, $note = null)
     {
-        $this->status = 'approved';
-        $this->approved_by = $adminId;
-        $this->approved_at = now();
-        $this->admin_note = $note;
-        $this->save();
+        return DB::transaction(function () use ($adminId, $note) {
+            $locked = static::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->canBeApproved()) {
+                throw new \DomainException('คำขอนี้ถูกดำเนินการไปแล้ว');
+            }
 
-        return $this->processExchange();
+            $wallets = app(WalletService::class);
+            $walletTransaction = $wallets->deposit(
+                $wallets->getOrCreateWallet($locked->user),
+                (float) $locked->money_amount,
+                'แลก '.number_format((float) $locked->coins_amount, 2).' เหรียญวิดีโอเป็นเงิน',
+                'CoinExchangeRequest',
+                (int) $locked->id,
+                ['coins' => (float) $locked->coins_amount],
+                'bonus',
+                true // เหรียญถูกหักไปแล้วตั้งแต่ส่งคำขอ — กระเป๋าถูกล็อกอยู่ก็ต้องได้เงิน
+            );
+
+            $locked->fill([
+                'status' => 'completed',
+                'approved_by' => $adminId,
+                'approved_at' => now(),
+                'completed_at' => now(),
+                'admin_note' => $note,
+                'wallet_transaction_id' => $walletTransaction->id,
+            ])->save();
+            $this->setRawAttributes($locked->getAttributes(), true);
+
+            return $walletTransaction;
+        });
     }
 
     /**
-     * Reject request
+     * อนุมัติได้ไหม: รอตรวจ หรือค้าง approved โดยยังไม่ได้เงิน (บั๊กเดิม)
+     */
+    public function canBeApproved(): bool
+    {
+        return $this->status === 'pending'
+            || ($this->status === 'approved' && ! $this->wallet_transaction_id);
+    }
+
+    /**
+     * ปฏิเสธคำขอ + คืนเหรียญ (transaction เดียว ทำซ้ำไม่คืนซ้ำ)
+     *
+     * @throws \DomainException เมื่อคำขอถูกดำเนินการไปแล้ว
      */
     public function reject($adminId, $note)
     {
-        $this->status = 'rejected';
-        $this->approved_by = $adminId;
-        $this->approved_at = now();
-        $this->admin_note = $note;
-        $this->save();
+        DB::transaction(function () use ($adminId, $note) {
+            $locked = static::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->canBeApproved()) {
+                throw new \DomainException('คำขอนี้ถูกดำเนินการไปแล้ว');
+            }
 
-        // คืน coins — ใช้ refundExchange (ไม่นับเป็นรายได้สะสม และย้อนยอดใช้ไป/แลกไป)
-        $videoCoin = VideoCoin::where('user_id', $this->user_id)->first();
-        if ($videoCoin) {
-            $videoCoin->refundExchange($this->coins_amount, $this->id);
-        }
-    }
+            $locked->fill([
+                'status' => 'rejected',
+                'approved_by' => $adminId,
+                'approved_at' => now(),
+                'admin_note' => $note,
+            ])->save();
 
-    /**
-     * Process the exchange (transfer to wallet)
-     */
-    protected function processExchange()
-    {
-        // Get or create user's wallet
-        $wallet = Wallet::firstOrCreate(['user_id' => $this->user_id]);
+            // คืน coins — ใช้ refundExchange (ไม่นับเป็นรายได้สะสม และย้อนยอดใช้ไป/แลกไป)
+            VideoCoin::where('user_id', $locked->user_id)->lockForUpdate()->first()
+                ?->refundExchange($locked->coins_amount, $locked->id);
 
-        // Add money to wallet
-        $walletTransaction = WalletTransaction::create([
-            'user_id' => $this->user_id,
-            'wallet_id' => $wallet->id,
-            'type' => 'credit',
-            'amount' => $this->money_amount,
-            'balance_before' => $wallet->balance,
-            'balance_after' => $wallet->balance + $this->money_amount,
-            'description' => "Exchanged {$this->coins_amount} video coins to money",
-            'reference_type' => 'CoinExchangeRequest',
-            'reference_id' => $this->id,
-            'status' => 'completed',
-        ]);
-
-        $wallet->balance += $this->money_amount;
-        $wallet->total_income += $this->money_amount;
-        $wallet->save();
-
-        // Update request
-        $this->status = 'completed';
-        $this->completed_at = now();
-        $this->wallet_transaction_id = $walletTransaction->id;
-        $this->save();
-
-        return $walletTransaction;
+            $this->setRawAttributes($locked->getAttributes(), true);
+        });
     }
 
     /**

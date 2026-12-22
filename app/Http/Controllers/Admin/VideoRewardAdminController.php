@@ -67,27 +67,18 @@ class VideoRewardAdminController extends Controller
     {
         $exchangeRequest = CoinExchangeRequest::findOrFail($requestId);
 
-        if ($exchangeRequest->status !== 'pending') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Request is not pending',
-            ], 400);
-        }
-
+        // สถานะตรวจภายใต้ล็อกแถวใน approve() — กดซ้ำ/กดพร้อมกันจ่ายครั้งเดียว
         try {
             $exchangeRequest->approve($request->user()->id, $request->input('note'));
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Exchange request approved',
-                'data' => $exchangeRequest->fresh(),
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to approve: '.$e->getMessage(),
-            ], 500);
+        } catch (\Throwable $e) {
+            return $this->exchangeFailed($e, (int) $exchangeRequest->id);
         }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'อนุมัติแล้ว เงินเข้ากระเป๋าสมาชิกเรียบร้อย',
+            'data' => $exchangeRequest->fresh(),
+        ]);
     }
 
     /**
@@ -97,20 +88,34 @@ class VideoRewardAdminController extends Controller
     {
         $exchangeRequest = CoinExchangeRequest::findOrFail($requestId);
 
-        if ($exchangeRequest->status !== 'pending') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Request is not pending',
-            ], 400);
+        try {
+            $exchangeRequest->reject($request->user()->id, $request->input('note') ?: 'ปฏิเสธโดยแอดมิน');
+        } catch (\Throwable $e) {
+            return $this->exchangeFailed($e, (int) $exchangeRequest->id);
         }
-
-        $exchangeRequest->reject($request->user()->id, $request->input('note', 'Rejected by admin'));
 
         return response()->json([
             'success' => true,
-            'message' => 'Exchange request rejected',
+            'message' => 'ปฏิเสธคำขอแล้ว คืนเหรียญให้สมาชิกเรียบร้อย',
             'data' => $exchangeRequest->fresh(),
         ]);
+    }
+
+    /**
+     * แปลง error ของคำขอแลกเหรียญ — ข้อความระบบ (SQL ฯลฯ) ลง log เท่านั้น ไม่ส่งออกหน้าจอ
+     */
+    private function exchangeFailed(\Throwable $e, int $requestId)
+    {
+        if ($e instanceof \DomainException) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
+        }
+
+        \Illuminate\Support\Facades\Log::error('Coin exchange failed', ['request_id' => $requestId, 'error' => $e->getMessage()]);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'ทำรายการไม่สำเร็จ ยังไม่มีการเปลี่ยนแปลงใด ๆ กรุณาลองใหม่',
+        ], 500);
     }
 
     /**

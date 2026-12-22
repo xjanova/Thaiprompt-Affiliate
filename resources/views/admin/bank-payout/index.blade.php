@@ -80,7 +80,7 @@
                     <div class="flex flex-wrap gap-3">
                         <label class="flex items-center gap-2 px-4 py-2 rounded-xl border cursor-pointer" :class="env === 'sandbox' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30' : 'border-gray-300 dark:border-gray-600'">
                             <input type="radio" name="environment" value="sandbox" x-model="env" class="text-indigo-600">
-                            <span class="text-gray-900 dark:text-gray-100">Sandbox (ทดสอบ)</span>
+                            <span class="text-gray-900 dark:text-gray-100">Sandbox (ทดสอบ ไม่ปิดคำขอจริง)</span>
                         </label>
                         <label class="flex items-center gap-2 px-4 py-2 rounded-xl border cursor-pointer" :class="env === 'production' ? 'border-red-500 bg-red-50 dark:bg-red-900/30' : 'border-gray-300 dark:border-gray-600'">
                             <input type="radio" name="environment" value="production" x-model="env" class="text-red-600">
@@ -172,12 +172,19 @@
                         <span class="block {{ $hint }}">รวมคำขอที่ระบบอนุมัติเองตามเกณฑ์ในหน้าตั้งค่ากระเป๋าเงิน · เงินออกจากบัญชีบริษัทโดยไม่มีคนกดซ้ำ</span>
                     </span>
                 </label>
-                <div x-show="enabled && auto" x-cloak>
-                    <label for="max_auto_amount" class="{{ $label }}">เพดานโอนอัตโนมัติต่อรายการ (บาท)</label>
-                    <input id="max_auto_amount" name="max_auto_amount" type="number" step="0.01" min="1" max="2000000" class="{{ $input }} md:w-64" value="{{ old('max_auto_amount', $settings->max_auto_amount) }}" placeholder="ไม่จำกัด">
-                    <p class="{{ $hint }}">ยอดสุทธิเกินเพดาน = รอแอดมินกดปุ่ม "โอนผ่าน SCB" เอง · แนะนำตั้งไว้ระหว่างเริ่มใช้</p>
+                <div x-show="enabled && auto" x-cloak class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="max_auto_amount" class="{{ $label }}">เพดานต่อรายการ (บาท) <span class="text-red-500">*</span></label>
+                        <input id="max_auto_amount" name="max_auto_amount" type="number" step="0.01" min="1" max="2000000" class="{{ $input }}" value="{{ old('max_auto_amount', $settings->max_auto_amount) }}" placeholder="เช่น 5000" :required="enabled && auto">
+                    </div>
+                    <div>
+                        <label for="max_auto_daily_amount" class="{{ $label }}">เพดานรวมต่อวัน (บาท) <span class="text-red-500">*</span></label>
+                        <input id="max_auto_daily_amount" name="max_auto_daily_amount" type="number" step="0.01" min="1" max="50000000" class="{{ $input }}" value="{{ old('max_auto_daily_amount', $settings->max_auto_daily_amount) }}" placeholder="เช่น 50000" :required="enabled && auto">
+                        <p class="{{ $hint }}">วันนี้โอนอัตโนมัติไปแล้ว {{ number_format($stats['auto_today'], 2) }} บาท</p>
+                    </div>
+                    <p class="{{ $hint }} md:col-span-2">ต้องตั้งทั้งสองช่อง · ยอดเกินเพดานใดเพดานหนึ่ง = รอแอดมินกดปุ่ม "โอนผ่าน SCB" เอง</p>
                 </div>
-                <p x-show="enabled && env === 'production'" x-cloak class="text-sm text-red-600 dark:text-red-400 font-semibold">⚠️ Production = เงินจริงออกจากบัญชีบริษัท กดทดสอบการเชื่อมต่อให้ผ่านก่อนเปิด</p>
+                <p x-show="enabled && env === 'production'" x-cloak class="text-sm text-red-600 dark:text-red-400 font-semibold">⚠️ Production = เงินจริงออกจากบัญชีบริษัท ต้องกดทดสอบการเชื่อมต่อให้ผ่านก่อน ระบบจึงยอมให้เปิด</p>
             </section>
 
             <div class="flex flex-col sm:flex-row gap-3 pt-2">
@@ -211,7 +218,8 @@
                     <li>อนุมัติแล้ว ระบบสั่ง SCB โอนยอดสุทธิเข้าบัญชีนั้น (อัตโนมัติ หรือกดปุ่ม)</li>
                     <li>SCB ตอบสำเร็จ → คำขอเปลี่ยนเป็น "โอนแล้ว" และแจ้งผู้ใช้</li>
                     <li>ธนาคารตอบไม่ชัด → ระบบไม่โอนซ้ำ แต่ถามสถานะทุก 5 นาทีจนได้ผล</li>
-                    <li>โอนไม่สำเร็จ → คำขอยังรอโอน แอดมินได้แจ้งเตือน (สั่งใหม่ / โอนเอง / ตีกลับคืนเงิน)</li>
+                    <li>ธนาคารแจ้งว่าไม่สำเร็จ → รอครบ 45 นาทีให้ผลเป็นที่สิ้นสุดก่อน (กันจ่ายซ้ำ) · รหัสที่ไม่ชัดเจนต้องให้แอดมินตรวจรายการเดินบัญชี</li>
+                    <li>โอนไม่สำเร็จแน่นอน → คำขอยังรอโอน แอดมินได้แจ้งเตือน (สั่งใหม่ / โอนเอง / ตีกลับคืนเงิน)</li>
                 </ol>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-3">พร้อมเพย์: SCB API รับเฉพาะเลขบัตรประชาชน · พร้อมเพย์เบอร์มือถือต้องโอนเอง</p>
             </div>

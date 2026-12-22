@@ -19,7 +19,6 @@
         policy: {{ \Illuminate\Support\Js::from($feePolicy) }},
         balance: {{ (float) $wallet->balance }},
         min: {{ $minAmount }},
-        hasPin: @js($hasPin),
         lookupUrl: @js(route('user.wallet.qr-transfer.lookup')),
         payUrl: @js(route('user.wallet.qr-transfer.process')),
     })" @pagehide.window="stopCamera()">
@@ -44,6 +43,9 @@
 
 <div class="nvm-split">
     <div class="nvm-stack">
+        @if(! $hasPin)
+            @include('user.wallet.partials.pin-setup')
+        @else
         {{-- ── ขั้น 1: หาผู้รับ ── --}}
         <section class="nvm-card nvm-box" x-show="! who" aria-labelledby="nvm-qps-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Step 1</small><h2 id="nvm-qps-h">หาผู้รับเงิน</h2></div></div>
@@ -99,7 +101,8 @@
                 <div class="nvm-field">
                     <label class="nvm-label" for="qp-amount">จำนวนเงิน (บาท) <em>*</em></label>
                     <div class="nvm-amount"><span>฿</span><input id="qp-amount" type="number" step="0.01" min="{{ $minAmount }}" inputmode="decimal" class="nvm-input" placeholder="0.00" x-model="amount" x-ref="amount"></div>
-                    <span class="nvm-help">ขั้นต่ำ ฿{{ number_format($minAmount, 2) }}</span>
+                    <span class="nvm-help">ขั้นต่ำ ฿{{ number_format($minAmount, 2) }}<template x-if="policy.daily_remaining !== null"><span x-text="' · วันนี้โอนได้อีก ฿' + fmt(policy.daily_remaining)"></span></template></span>
+                    <span class="nvm-err" x-show="dayOver" x-cloak>เกินเพดานโอนต่อวัน</span>
                     <span class="nvm-err" x-show="amt > 0 && amt < min" x-cloak>ยอดจ่ายขั้นต่ำ ฿{{ number_format($minAmount, 2) }}</span>
                     <span class="nvm-err" x-show="total > balance" x-cloak>ยอดเงินไม่พอ (ต้องใช้ ฿<span x-text="fmt(total)"></span> รวมค่าธรรมเนียม)</span>
                 </div>
@@ -117,12 +120,10 @@
                     <input id="qp-note" type="text" maxlength="255" class="nvm-input" x-model="note" placeholder="เช่น ค่าอาหาร, โอนคืน">
                 </div>
 
-                <template x-if="hasPin">
-                    <div class="nvm-field">
-                        <label class="nvm-label" for="qp-pin">PIN กระเป๋าเงิน (6 หลัก) <em>*</em></label>
-                        <input id="qp-pin" type="password" maxlength="6" inputmode="numeric" autocomplete="off" class="nvm-input nvm-pin" x-model="pin" placeholder="••••••">
-                    </div>
-                </template>
+                <div class="nvm-field">
+                    <label class="nvm-label" for="qp-pin">PIN กระเป๋าเงิน (6 หลัก) <em>*</em></label>
+                    <input id="qp-pin" type="password" maxlength="6" inputmode="numeric" autocomplete="off" class="nvm-input nvm-pin" x-model="pin" placeholder="••••••">
+                </div>
 
                 <div class="nvm-filter__btns">
                     <button type="button" class="nvm-btn nvm-btn--line" @click="reset()" :disabled="busy">เปลี่ยนผู้รับ</button>
@@ -130,6 +131,7 @@
                 </div>
             </form>
         </section>
+        @endif
     </div>
 
     <aside class="nvm-card nvm-box" aria-labelledby="nvm-qph-h">
@@ -173,7 +175,7 @@
     document.addEventListener('alpine:init', function () {
         window.Alpine.data('nvmQrPay', function (o) {
             return {
-                policy: o.policy, balance: o.balance, min: o.min, hasPin: o.hasPin,
+                policy: o.policy, balance: o.balance, min: o.min,
                 mode: 'scan', cameraOn: false, stream: null, timer: null,
                 manual: '', finding: false, who: null,
                 amount: '', note: '', pin: '', busy: false, done: null,
@@ -188,8 +190,9 @@
                 },
                 // ยอดบนแบนเนอร์ลดตามจริงหลังจ่ายสำเร็จ (ไม่ต้องรีเฟรช)
                 get balParts() { return this.fmt(this.balance).split('.'); },
+                get dayOver() { return this.policy.daily_remaining !== null && this.amt > this.policy.daily_remaining; },
                 get total() { return Math.round((this.amt + this.fee) * 100) / 100; },
-                get ok() { return this.who && this.amt >= this.min && this.total <= this.balance && (! this.hasPin || /^\d{6}$/.test(this.pin)); },
+                get ok() { return this.who && this.amt >= this.min && this.total <= this.balance && ! this.dayOver && /^\d{6}$/.test(this.pin); },
                 setMode(m) { if (m !== 'scan') this.stopCamera(); this.mode = m; },
                 async startCamera() {
                     if (! navigator.mediaDevices || ! navigator.mediaDevices.getUserMedia) { window.showNotification('เบราว์เซอร์นี้เปิดกล้องไม่ได้ — ใช้อัพโหลดรูปแทน', 'error'); return; }
@@ -268,7 +271,7 @@
                     })
                         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j }; }); })
                         .then(function (res) {
-                            if (res.j.success) { self.done = res.j.data; self.balance = Math.max(0, self.balance - (res.j.data.total || res.j.data.amount)); return; }
+                            if (res.j.success) { self.done = res.j.data; self.balance = Math.max(0, self.balance - (res.j.data.total || res.j.data.amount)); if (self.policy.daily_remaining !== null) self.policy.daily_remaining = Math.max(0, self.policy.daily_remaining - res.j.data.amount); return; }
                             // ต้องยืนยัน 2FA ก่อน → พาไปหน้ายืนยัน แล้วกลับมาหน้านี้
                             if (res.j.verify_url) { window.showNotification(res.j.message, 'info'); setTimeout(function () { window.location.href = res.j.verify_url; }, 900); return; }
                             var msg = res.j.message || (res.s === 429 ? 'ทำรายการถี่เกินไป รอสักครู่แล้วลองใหม่' : 'โอนเงินไม่สำเร็จ');

@@ -8,6 +8,7 @@ use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletSetting;
 use App\Models\WithdrawalRequest;
+use App\Services\Wallet\WalletFeeLedger;
 use App\Support\AccountEmail;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -394,6 +395,9 @@ class WithdrawalService
                 'transfer_note' => $transferNote,
                 'transfer_completed_at' => now(),
             ]);
+
+            // 🧾 ค่าธรรมเนียม/ภาษีที่หักไว้ → ลงบัญชีระบบ (transaction เดียวกับการปิดคำขอ)
+            app(WalletFeeLedger::class)->recordWithdrawal($request);
 
             // Notify user
             $this->notificationService->notifyWithdrawalCompleted($request->user, $request);

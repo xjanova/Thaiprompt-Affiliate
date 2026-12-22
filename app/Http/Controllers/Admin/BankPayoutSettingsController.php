@@ -38,9 +38,11 @@ class BankPayoutSettingsController extends Controller
 
         $stats = [
             'open' => WithdrawalPayout::whereIn('status', WithdrawalPayout::OPEN_STATUSES)->count(),
-            'completed_today' => WithdrawalPayout::where('status', WithdrawalPayout::STATUS_COMPLETED)->whereDate('completed_at', today())->count(),
-            'completed_amount_today' => (float) WithdrawalPayout::where('status', WithdrawalPayout::STATUS_COMPLETED)->whereDate('completed_at', today())->sum('amount'),
-            'failed_today' => WithdrawalPayout::where('status', WithdrawalPayout::STATUS_FAILED)->whereDate('failed_at', today())->count(),
+            // นับเฉพาะเงินจริง — รายการ Sandbox ไม่ใช่เงินที่โอนออก
+            'completed_today' => WithdrawalPayout::realMoney()->where('status', WithdrawalPayout::STATUS_COMPLETED)->whereDate('completed_at', today())->count(),
+            'completed_amount_today' => (float) WithdrawalPayout::realMoney()->where('status', WithdrawalPayout::STATUS_COMPLETED)->whereDate('completed_at', today())->sum('amount'),
+            'auto_today' => BankPayoutSetting::autoPaidToday(),
+            'failed_today' => WithdrawalPayout::realMoney()->where('status', WithdrawalPayout::STATUS_FAILED)->whereDate('failed_at', today())->count(),
         ];
 
         return view('admin.bank-payout.index', [
@@ -67,7 +69,9 @@ class BankPayoutSettingsController extends Controller
             'cert_password' => 'nullable|string|max:255',
             'cert_file' => 'nullable|file|max:64',
             'key_file' => 'nullable|file|max:64',
-            'max_auto_amount' => 'nullable|numeric|min:1|max:2000000',
+            // เปิดโอนอัตโนมัติ = ต้องตั้งเพดานทั้งต่อรายการและรวมต่อวัน (ว่าง = ไม่จำกัด ใช้ไม่ได้แล้ว)
+            'max_auto_amount' => 'nullable|required_if:auto_payout_on_approve,1|numeric|min:1|max:2000000',
+            'max_auto_daily_amount' => 'nullable|required_if:auto_payout_on_approve,1|numeric|min:1|max:50000000',
             'is_enabled' => 'nullable|boolean',
             'auto_payout_on_approve' => 'nullable|boolean',
             'clear_cert' => 'nullable|boolean',
@@ -75,6 +79,8 @@ class BankPayoutSettingsController extends Controller
             'payer_account_no.regex' => 'เลขบัญชีบริษัทต้องเป็นตัวเลข 10 หลัก (ไม่ต้องใส่ขีด)',
             'payer_tax_id.regex' => 'เลขผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก',
             'base_url.url' => 'URL ต้องขึ้นต้นด้วย https://',
+            'max_auto_amount.required_if' => 'เปิดโอนอัตโนมัติต้องตั้งเพดานต่อรายการ',
+            'max_auto_daily_amount.required_if' => 'เปิดโอนอัตโนมัติต้องตั้งเพดานรวมต่อวัน',
             'max_auto_amount.max' => 'SCB โอนต่างธนาคารได้ไม่เกิน 2,000,000 บาทต่อรายการ',
             'cert_file.max' => 'ไฟล์ใบรับรองใหญ่เกินไป',
             'key_file.max' => 'ไฟล์กุญแจใหญ่เกินไป',
@@ -85,10 +91,16 @@ class BankPayoutSettingsController extends Controller
             return back()->withInput()->withErrors(['base_url' => 'URL ต้องเป็นโดเมนของ SCB เท่านั้น (https://….partners.scb)']);
         }
 
+        if (isset($validated['max_auto_amount'], $validated['max_auto_daily_amount'])
+            && (float) $validated['max_auto_daily_amount'] < (float) $validated['max_auto_amount']) {
+            return back()->withInput()->withErrors(['max_auto_daily_amount' => 'เพดานรวมต่อวันต้องไม่น้อยกว่าเพดานต่อรายการ']);
+        }
+
         $settings = BankPayoutSetting::current();
 
         // มีรายการโอนค้างอยู่ = ห้ามสลับ sandbox/production หรือเปลี่ยน URL — ไม่งั้นจะไปถามสถานะผิดเซิร์ฟเวอร์
-        $openPayouts = WithdrawalPayout::whereIn('status', WithdrawalPayout::OPEN_STATUSES)->exists();
+        // (รายการทดสอบ Sandbox ที่ค้างไม่นับ — ไม่มีเงินเกี่ยวข้อง)
+        $openPayouts = WithdrawalPayout::realMoney()->whereIn('status', WithdrawalPayout::OPEN_STATUSES)->exists();
         $envChanged = $validated['environment'] !== $settings->environment
             || rtrim($baseUrl, '/') !== rtrim(trim((string) $settings->base_url), '/');
         if ($openPayouts && $envChanged) {
@@ -104,6 +116,7 @@ class BankPayoutSettingsController extends Controller
             'payer_bank_code' => '014',
             'payer_tax_id' => $validated['payer_tax_id'] ?? null,
             'max_auto_amount' => $validated['max_auto_amount'] ?? null,
+            'max_auto_daily_amount' => $validated['max_auto_daily_amount'] ?? null,
             'is_enabled' => $request->boolean('is_enabled'),
             'auto_payout_on_approve' => $request->boolean('auto_payout_on_approve'),
             'updated_by' => auth()->id(),
@@ -139,13 +152,25 @@ class BankPayoutSettingsController extends Controller
             }
         }
 
-        $settings->fill($data)->save();
+        $settings->fill($data);
+        // ค่าเชื่อมต่อเปลี่ยน = ผลทดสอบเดิมใช้ไม่ได้แล้ว ต้องกดทดสอบใหม่
+        if ($settings->isDirty(['environment', 'base_url', 'api_key', 'api_secret', 'cert_path', 'key_path', 'cert_password'])) {
+            $settings->fill(['last_test_ok' => null, 'last_test_at' => null, 'last_test_message' => null]);
+        }
+        $settings->save();
         $settings->refresh();
 
         if ($settings->is_enabled && ($missing = $settings->missingFields())) {
             $settings->update(['is_enabled' => false]);
 
             return back()->with('error', 'บันทึกแล้ว แต่ยังเปิดใช้ไม่ได้ เพราะขาด: '.implode(', ', $missing));
+        }
+
+        // 🔒 (2026-12-22) เงินจริง: ต้องผ่านปุ่มทดสอบด้วยค่าชุดปัจจุบันก่อนเปิดใช้
+        if ($settings->is_enabled && ! $settings->isSandbox() && ! $settings->last_test_ok) {
+            $settings->update(['is_enabled' => false]);
+
+            return back()->with('error', 'บันทึกแล้ว แต่ยังไม่เปิดใช้ — กดปุ่ม "ทดสอบ" ให้ผ่านก่อน แล้วเปิดสวิตช์อีกครั้ง');
         }
 
         return back()->with('success', 'บันทึกการตั้งค่า SCB เรียบร้อย');

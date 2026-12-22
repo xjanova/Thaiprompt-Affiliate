@@ -50,6 +50,9 @@
 @endif
 
 <div class="nvm-split">
+    @if(! $hasPin)
+        @include('user.wallet.partials.pin-setup')
+    @else
     <section class="nvm-card nvm-box" aria-labelledby="nvm-tff-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Send</small><h2 id="nvm-tff-h">แบบฟอร์มโอนเงิน</h2></div></div>
 
@@ -81,7 +84,8 @@
                         <button type="button" @click="amount = '{{ $preset }}'">฿{{ number_format($preset) }}</button>
                     @endforeach
                 </div>
-                <span class="nvm-help">ขั้นต่ำ ฿{{ number_format($minAmount, 2) }} · ค่าธรรมเนียม {{ $feeText }}</span>
+                <span class="nvm-help">ขั้นต่ำ ฿{{ number_format($minAmount, 2) }} · ค่าธรรมเนียม {{ $feeText }}@if($feePolicy['daily_remaining'] !== null) · วันนี้โอนได้อีก ฿{{ number_format($feePolicy['daily_remaining'], 2) }}@endif</span>
+                <span class="nvm-err" x-show="dayOver" x-cloak>เกินเพดานโอนต่อวัน</span>
                 <span class="nvm-err" x-show="amt > 0 && amt < min" x-cloak>ยอดโอนขั้นต่ำ ฿{{ number_format($minAmount, 2) }}</span>
                 <span class="nvm-err" x-show="total > balance" x-cloak>ยอดเงินไม่พอ (ต้องใช้ ฿<span x-text="fmt(total)"></span> รวมค่าธรรมเนียม)</span>
             </div>
@@ -95,12 +99,10 @@
                 </dl>
             </div>
 
-            @if($hasPin)
                 <div class="nvm-field">
                     <label class="nvm-label" for="tf-pin">PIN กระเป๋าเงิน (6 หลัก) <em>*</em></label>
                     <input id="tf-pin" type="password" name="pin" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="off" required class="nvm-input @error('pin') is-bad @enderror" placeholder="••••••">
                 </div>
-            @endif
 
             <div class="nvm-field">
                 <label class="nvm-label" for="tf-note">ข้อความถึงผู้รับ (ถ้ามี)</label>
@@ -114,6 +116,7 @@
             <p class="nvm-help">โอนแล้วเงินเข้าทันที ยกเลิกไม่ได้ — ตรวจชื่อผู้รับให้ถูกก่อนกดยืนยัน</p>
         </form>
     </section>
+    @endif
 
     <div class="nvm-stack">
         <aside class="nvm-card nvm-box" aria-labelledby="nvm-myaddr-h">
@@ -161,9 +164,10 @@
                     f = Math.max(this.policy.fee_min, Math.min(this.policy.fee_max, f));
                     return Math.round(f * 100) / 100;
                 },
+                get dayOver() { return this.policy.daily_remaining !== null && this.amt > this.policy.daily_remaining; },
                 get total() { return Math.round((this.amt + this.fee) * 100) / 100; },
                 // ผู้รับต้องค้นเจอ (ถ้าค้นได้) + ยอดผ่านขั้นต่ำ + เงินพอ
-                get ok() { return this.amt >= this.min && this.total <= this.balance && ! this.whoErr && this.to.trim() !== ''; },
+                get ok() { return this.amt >= this.min && ! this.dayOver && this.total <= this.balance && ! this.whoErr && this.to.trim() !== ''; },
                 lookup() {
                     var addr = this.to.trim();
                     if (! o.lookupUrl || addr === this.looked) return;

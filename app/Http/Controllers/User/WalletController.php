@@ -589,7 +589,7 @@ class WalletController extends Controller
     public function transfer()
     {
         $wallet = $this->walletService->getOrCreateWallet(auth()->user());
-        $feePolicy = $this->transferFeePolicy();
+        $feePolicy = $this->transferFeePolicy($wallet);
         // โทเคนใช้ครั้งเดียวต่อฟอร์ม — กดยืนยันซ้ำ/กดย้อนกลับแล้วส่งใหม่ จะไม่โอนซ้ำ
         $transferToken = (string) Str::uuid();
 
@@ -603,13 +603,17 @@ class WalletController extends Controller
     {
         $fromWallet = $this->walletService->getOrCreateWallet(auth()->user());
 
-        // PIN บังคับเฉพาะกระเป๋าที่ตั้ง PIN ไว้ (WalletService ตรวจ PIN แบบเดียวกัน)
-        // — เดิมฟอร์มบังคับกรอก 6 หลักเสมอ กระเป๋าที่ไม่มี PIN พิมพ์เลขอะไรก็ผ่าน ลูกค้างง
+        // 🔐 (2026-12-22) โอนเงินต้องมี PIN ทุกกระเป๋า — ยังไม่ตั้ง = หน้าโอนแสดงช่องตั้ง PIN แทนฟอร์ม
+        if (! $fromWallet->hasPIN()) {
+            return redirect()->route('user.wallet.transfer')->withInput($request->except('pin'))
+                ->with('error', WalletService::PIN_NOT_SET_MESSAGE);
+        }
+
         // 🐛 แก้ 2026-12-18: decimal:0,2 — เดิมโอน 1.005 หักผู้โอน 1.00 แต่เข้าผู้รับ 1.01
         $request->validate([
             'wallet_address' => 'required|string|exists:wallets,wallet_address',
             'amount' => 'required|numeric|min:0.01|decimal:0,2',
-            'pin' => $fromWallet->hasPIN() ? 'required|string' : 'nullable|string',
+            'pin' => 'required|string',
             'description' => 'nullable|string|max:255',
             'transfer_token' => 'nullable|string|max:64',
         ], [
@@ -1132,7 +1136,7 @@ class WalletController extends Controller
             'transferFee' => $transferFee,
             'transferFeeType' => $transferFeeType,
             'minTransferAmount' => $minTransferAmount,
-            'feePolicy' => $this->transferFeePolicy(),
+            'feePolicy' => $this->transferFeePolicy($wallet),
         ]);
     }
 
@@ -1150,13 +1154,20 @@ class WalletController extends Controller
      */
     public function processQrTransfer(Request $request)
     {
-        // PIN บังคับเฉพาะกระเป๋าที่ตั้ง PIN ไว้ — เหมือนหน้าโอนปกติ/ถอนเงิน (WalletService ตรวจแบบเดียวกัน)
-        $hasPin = (bool) optional(Wallet::where('user_id', auth()->id())->first())->hasPIN();
+        // 🔐 (2026-12-22) โอนเงินต้องมี PIN ทุกกระเป๋า (WalletService::transferWithFee ตรวจซ้ำอีกชั้น)
+        if (! optional(Wallet::where('user_id', auth()->id())->first())->hasPIN()) {
+            return response()->json([
+                'success' => false,
+                'code' => 'PIN_NOT_SET',
+                'message' => WalletService::PIN_NOT_SET_MESSAGE,
+            ], 422);
+        }
+
         // 🐛 แก้ 2026-12-18: decimal:0,2 — ไม่รับทศนิยมเกิน 2 ตำแหน่ง (เหมือนหน้าโอนปกติ)
         $request->validate([
             'wallet_address' => 'required|string',
             'amount' => 'required|numeric|min:0.01|decimal:0,2',
-            'pin' => $hasPin ? 'required|string|size:6' : 'nullable|string',
+            'pin' => 'required|string|size:6',
             'description' => 'nullable|string|max:255',
         ], [
             'wallet_address.required' => 'ไม่พบ Wallet Address ผู้รับ',
@@ -1435,9 +1446,12 @@ class WalletController extends Controller
     /**
      * นโยบายค่าธรรมเนียม/ยอดขั้นต่ำการโอน — ส่งให้หน้าเว็บคำนวณยอดหักรวมก่อนกดยืนยัน
      */
-    private function transferFeePolicy(): array
+    private function transferFeePolicy(?Wallet $wallet = null): array
     {
         return [
+            // เพดานโอนต่อวัน (null = ไม่จำกัด) — ใช้เตือนก่อนกด ตัวจริงตรวจใน WalletService
+            'daily_limit' => WalletSetting::transferDailyLimit() ?: null,
+            'daily_remaining' => $wallet ? $this->walletService->transferRemainingToday($wallet) : null,
             'fee_type' => WalletSetting::get('transfer_fee_type', 'fixed'),
             'fee_amount' => (float) WalletSetting::get('transfer_fee_amount', 0),
             'fee_min' => (float) WalletSetting::get('transfer_fee_min', 0),

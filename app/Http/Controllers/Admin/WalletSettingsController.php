@@ -241,6 +241,7 @@ class WalletSettingsController extends Controller
             WalletSetting::set('tax_threshold', 1000);
             WalletSetting::set('transfer_fee_amount', 5);
             WalletSetting::set('transfer_min_amount', 10);
+            WalletSetting::set('transfer_daily_limit', 50000);
             WalletSetting::set('deposit_min_amount', 1);
             WalletSetting::set('withdrawal_requires_approval', 1);
             WalletSetting::set('auto_approve_threshold', 0);
