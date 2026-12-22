@@ -17,22 +17,9 @@
             </p>
         </div>
 
-        <div>
-            <label class="tr-label" for="cred_app_secret">App Secret <span class="req">*</span></label>
-            <input type="password" id="cred_app_secret" name="credentials[app_secret]"
-                   value="{{ old('credentials.app_secret', data_get($paymentGateway->credentials, 'app_secret')) }}"
-                   class="tr-input tr-code"
-                   placeholder="Your App Secret..."
-                   required>
-        </div>
+        @include('admin.payment-gateways._secret', ['key' => 'app_secret', 'label' => 'App Secret', 'required' => true, 'placeholder' => 'Your App Secret...'])
 
-        <div>
-            <label class="tr-label" for="cred_app_token">App Token</label>
-            <input type="password" id="cred_app_token" name="credentials[app_token]"
-                   value="{{ old('credentials.app_token', data_get($paymentGateway->credentials, 'app_token')) }}"
-                   class="tr-input tr-code"
-                   placeholder="Optional App Token...">
-        </div>
+        @include('admin.payment-gateways._secret', ['key' => 'app_token', 'label' => 'App Token', 'placeholder' => 'ไม่บังคับ'])
 
         <div class="tr-total">
             <p class="mt-0 mb-2 font-semibold"><i class="fas fa-lightbulb text-tr-gold-ink" aria-hidden="true"></i> วิธีการสมัครใช้งาน</p>

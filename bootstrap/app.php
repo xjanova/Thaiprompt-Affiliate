@@ -161,6 +161,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->dontFlash(['telegram_bot_token']);
         // 🔐 (2026-10-29) ฟอร์มเปลี่ยนรหัสผ่านสมาชิกใช้ชื่อ new_password — ค่าเริ่มต้นกันแค่ password → รหัสใหม่ค้างใน session
         $exceptions->dontFlash(['new_password', 'new_password_confirmation', 'pin']);
+        // 🔐 (2026-12-22) คีย์ช่องทางชำระเงินต้องไม่ค้างใน session
+        $exceptions->dontFlash(['credentials', 'test_credentials']);
 
         // 🚦 (2026-09-25) throttle แบบตัวเลข (throttle:N,M,prefix) ตอบ 429 เป็น JSON ภาษาไทยตามรูปแบบ API กลาง
         //    (ค่าเริ่มต้นของ Laravel คือข้อความอังกฤษ "Too Many Attempts.") — หน้าเว็บปกติใช้หน้า 429 เดิม

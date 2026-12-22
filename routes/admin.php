@@ -467,6 +467,7 @@ Route::prefix('payment-gateways')->name('payment-gateways.')->group(function () 
     Route::get('/', [PaymentGatewayController::class, 'index'])->name('index');
     Route::get('/{paymentGateway}/edit', [PaymentGatewayController::class, 'edit'])->name('edit');
     Route::put('/{paymentGateway}', [PaymentGatewayController::class, 'update'])->name('update');
+    Route::delete('/{paymentGateway}/secret', [PaymentGatewayController::class, 'destroySecret'])->name('secret.destroy');
     Route::post('/{paymentGateway}/toggle', [PaymentGatewayController::class, 'toggle'])->name('toggle');
     Route::post('/{paymentGateway}/test', [PaymentGatewayController::class, 'testConnection'])->name('test');
     Route::post('/update-order', [PaymentGatewayController::class, 'updateOrder'])->name('update-order');

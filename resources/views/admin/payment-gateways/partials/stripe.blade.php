@@ -20,27 +20,10 @@
             </p>
         </div>
 
-        <div>
-            <label class="tr-label" for="cred_secret_key">Secret Key <span class="req">*</span></label>
-            <input type="password" id="cred_secret_key" name="credentials[secret_key]"
-                   value="{{ old('credentials.secret_key', data_get($paymentGateway->credentials, 'secret_key')) }}"
-                   class="tr-input tr-code"
-                   placeholder="sk_live_..."
-                   required>
-            <p class="tr-help">
-                Stripe Dashboard → Developers → API Keys → Secret key
-            </p>
-        </div>
+        @include('admin.payment-gateways._secret', ['key' => 'secret_key', 'label' => 'Secret Key', 'required' => true, 'placeholder' => 'sk_live_...', 'help' => 'Stripe Dashboard → Developers → API Keys → Secret key'])
 
         <div>
-            <label class="tr-label" for="cred_webhook_secret">Webhook Secret</label>
-            <input type="password" id="cred_webhook_secret" name="credentials[webhook_secret]"
-                   value="{{ old('credentials.webhook_secret', data_get($paymentGateway->credentials, 'webhook_secret')) }}"
-                   class="tr-input tr-code"
-                   placeholder="whsec_...">
-            <p class="tr-help">
-                Stripe Dashboard → Developers → Webhooks → Add endpoint
-            </p>
+            @include('admin.payment-gateways._secret', ['key' => 'webhook_secret', 'label' => 'Webhook Secret', 'placeholder' => 'whsec_...', 'help' => 'Stripe Dashboard → Developers → Webhooks → Add endpoint'])
             <div class="mt-2 tr-help break-all">
                 <strong>Webhook URL:</strong>
                 <code class="tr-code">{{ url('/api/webhook/stripe') }}</code>
@@ -59,13 +42,7 @@
                            placeholder="pk_test_...">
                 </div>
 
-                <div>
-                    <label class="tr-label" for="test_credentials_secret_key">Test Secret Key</label>
-                    <input type="password" id="test_credentials_secret_key" name="test_credentials[secret_key]"
-                           value="{{ old('test_credentials.secret_key', $paymentGateway->test_credentials['secret_key'] ?? '') }}"
-                           class="tr-input tr-code"
-                           placeholder="sk_test_...">
-                </div>
+                @include('admin.payment-gateways._secret', ['group' => 'test_credentials', 'key' => 'secret_key', 'label' => 'Test Secret Key', 'placeholder' => 'sk_test_...'])
             </div>
         </div>
 

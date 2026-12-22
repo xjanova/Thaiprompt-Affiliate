@@ -20,17 +20,7 @@
             </p>
         </div>
 
-        <div>
-            <label class="tr-label" for="cred_client_secret">Client Secret <span class="req">*</span></label>
-            <input type="password" id="cred_client_secret" name="credentials[client_secret]"
-                   value="{{ old('credentials.client_secret', data_get($paymentGateway->credentials, 'client_secret')) }}"
-                   class="tr-input tr-code"
-                   placeholder="EYourClientSecret..."
-                   required>
-            <p class="tr-help">
-                PayPal Developer → My Apps & Credentials → Secret
-            </p>
-        </div>
+        @include('admin.payment-gateways._secret', ['key' => 'client_secret', 'label' => 'Client Secret', 'required' => true, 'placeholder' => 'EYourClientSecret...', 'help' => 'PayPal Developer → My Apps & Credentials → Secret'])
 
         <div>
             <label class="tr-label" for="cred_mode">โหมด</label>

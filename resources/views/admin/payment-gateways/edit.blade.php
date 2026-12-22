@@ -146,6 +146,12 @@
 
         <x-royal.savebar hint="ตรวจสอบให้แน่ใจว่าข้อมูลถูกต้องก่อนบันทึก" :cancel="route('admin.payment-gateways.index')" />
     </form>
+
+    {{-- ลบคีย์ทีละช่อง — ปุ่มอยู่ใน _secret ชี้มาที่ฟอร์มนี้ (ฟอร์มซ้อนฟอร์มไม่ได้) --}}
+    <form id="clear-secret" method="POST" action="{{ route('admin.payment-gateways.secret.destroy', $paymentGateway) }}" hidden>
+        @csrf
+        @method('DELETE')
+    </form>
 </div>
 
 <script>

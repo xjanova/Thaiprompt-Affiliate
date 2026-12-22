@@ -20,17 +20,7 @@
             </p>
         </div>
 
-        <div>
-            <label class="tr-label" for="cred_secret_key">Secret Key <span class="req">*</span></label>
-            <input type="password" id="cred_secret_key" name="credentials[secret_key]"
-                   value="{{ old('credentials.secret_key', data_get($paymentGateway->credentials, 'secret_key')) }}"
-                   class="tr-input tr-code"
-                   placeholder="skey_..."
-                   required>
-            <p class="tr-help">
-                Omise Dashboard → API Keys → Secret key
-            </p>
-        </div>
+        @include('admin.payment-gateways._secret', ['key' => 'secret_key', 'label' => 'Secret Key', 'required' => true, 'placeholder' => 'skey_...', 'help' => 'Omise Dashboard → API Keys → Secret key'])
 
         <div class="tr-total">
             <p class="mt-0 mb-2 font-semibold"><i class="fas fa-lightbulb text-tr-gold-ink" aria-hidden="true"></i> วิธีการรับ API Keys</p>

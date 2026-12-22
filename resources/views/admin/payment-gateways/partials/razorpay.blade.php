@@ -20,24 +20,10 @@
             </p>
         </div>
 
-        <div>
-            <label class="tr-label" for="cred_key_secret">Key Secret <span class="req">*</span></label>
-            <input type="password" id="cred_key_secret" name="credentials[key_secret]"
-                   value="{{ old('credentials.key_secret', data_get($paymentGateway->credentials, 'key_secret')) }}"
-                   class="tr-input tr-code"
-                   placeholder="Your Key Secret..."
-                   required>
-            <p class="tr-help">
-                Razorpay Dashboard → Settings → API Keys → Key Secret
-            </p>
-        </div>
+        @include('admin.payment-gateways._secret', ['key' => 'key_secret', 'label' => 'Key Secret', 'required' => true, 'placeholder' => 'Your Key Secret...', 'help' => 'Razorpay Dashboard → Settings → API Keys → Key Secret'])
 
         <div>
-            <label class="tr-label" for="cred_webhook_secret">Webhook Secret</label>
-            <input type="password" id="cred_webhook_secret" name="credentials[webhook_secret]"
-                   value="{{ old('credentials.webhook_secret', data_get($paymentGateway->credentials, 'webhook_secret')) }}"
-                   class="tr-input tr-code"
-                   placeholder="Webhook Secret...">
+            @include('admin.payment-gateways._secret', ['key' => 'webhook_secret', 'label' => 'Webhook Secret', 'placeholder' => 'Webhook Secret...'])
             <div class="mt-2 tr-help break-all">
                 <strong>Webhook URL:</strong>
                 <code class="tr-code">{{ url('/api/webhook/razorpay') }}</code>

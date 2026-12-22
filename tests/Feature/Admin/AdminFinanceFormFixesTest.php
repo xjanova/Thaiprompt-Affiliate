@@ -16,6 +16,7 @@ use Tests\TestCase;
  *
  * - กดบันทึกเกตเวย์แล้วคีย์ที่ฟอร์มไม่ได้ส่งมาถูกล้างเป็น null
  * - เปิดโหมดทดสอบแล้วช่องคีย์จริงแสดงคีย์ทดสอบ พอกดบันทึกคีย์จริงหาย
+ * - คีย์ลับถูกพิมพ์ลง HTML (เจ้าของสั่งซ่อน 2026-12-22: บอกแค่ว่าตั้งค่าแล้ว เว้นว่าง = ใช้คีย์เดิม)
  * - หน้าสถิติ Cashback แสดง 0 ตลอดเพราะ service ไม่ส่งคีย์ที่หน้าอ่าน
  */
 class AdminFinanceFormFixesTest extends TestCase
@@ -63,7 +64,7 @@ class AdminFinanceFormFixesTest extends TestCase
         $this->assertNull($saved['branch']);
     }
 
-    public function test_live_key_fields_show_live_keys_while_test_mode_is_on(): void
+    public function test_public_key_fields_show_live_keys_while_test_mode_is_on(): void
     {
         $stripe = $this->gateway('stripe', [
             'test_mode' => true,
@@ -75,6 +76,129 @@ class AdminFinanceFormFixesTest extends TestCase
 
         $this->assertMatchesRegularExpression('/name="credentials\[api_key\]"[^>]*value="live-value-a"/s', $html);
         $this->assertMatchesRegularExpression('/name="test_credentials\[api_key\]"[^>]*value="trial-value-a"/s', $html);
+    }
+
+    /** คีย์ลับสมมติครบทุกช่องของช่องทางนั้น + ค่าสาธารณะ */
+    private function fakeKeys(string $code): array
+    {
+        $keys = [];
+        foreach (PaymentGateway::SECRET_KEYS[$code] as $key) {
+            $keys[$key] = "fake-hidden-{$code}-{$key}";
+        }
+
+        return $keys;
+    }
+
+    public function test_secret_keys_never_reach_the_browser(): void
+    {
+        foreach (array_keys(PaymentGateway::SECRET_KEYS) as $code) {
+            $gateway = $this->gateway($code, [
+                'test_mode' => true,
+                'credentials' => $this->fakeKeys($code),
+                'test_credentials' => ['api_key' => 'fake-shown', 'secret_key' => "fake-hidden-{$code}-trial"],
+            ]);
+
+            $html = $this->actingAs($this->admin)->get(route('admin.payment-gateways.edit', $gateway))->assertOk()->getContent();
+            $this->assertStringNotContainsString('fake-hidden', $html, $code);
+            $this->assertStringNotContainsString((string) $gateway->getRawOriginal('credentials'), $html, $code);
+            $this->assertStringNotContainsString('fake-hidden', $gateway->toJson(), $code);
+            $this->assertStringNotContainsString('fake-hidden', $this->postJson(route('admin.payment-gateways.test', $gateway))->getContent(), $code);
+        }
+
+        $this->assertStringNotContainsString('fake-hidden', $this->get(route('admin.payment-gateways.index'))->assertOk()->getContent());
+    }
+
+    public function test_edit_page_says_whether_each_secret_is_set(): void
+    {
+        $stripe = $this->gateway('stripe', ['credentials' => ['api_key' => 'pk_fake', 'secret_key' => 'fake-hidden']]);
+        $html = $this->actingAs($this->admin)->get(route('admin.payment-gateways.edit', $stripe))->assertOk()->getContent();
+
+        // Secret Key ตั้งแล้ว (ไม่บังคับกรอกซ้ำ + มีปุ่มลบ) ส่วน Webhook Secret และคีย์ทดสอบยังไม่ตั้ง
+        $this->assertSame(1, substr_count($html, 'เว้นว่างไว้ = ใช้คีย์เดิม'));
+        $this->assertStringContainsString('value="credentials.secret_key"', $html);
+        $this->assertStringNotContainsString('value="credentials.webhook_secret"', $html);
+        preg_match('/<input[^>]*name="credentials\[secret_key\]"[^>]*>/s', $html, $input);
+        $this->assertDoesNotMatchRegularExpression('/\s(value|required)\b/', $input[0]);
+    }
+
+    public function test_saving_with_blank_secrets_keeps_every_saved_key(): void
+    {
+        foreach (array_keys(PaymentGateway::SECRET_KEYS) as $code) {
+            $keys = $this->fakeKeys($code);
+            foreach ([null, '', '   ', '••••••••', '********', ['x']] as $blank) {
+                $gateway = $this->gateway($code, ['credentials' => $keys]);
+                $this->actingAs($this->admin)->put(route('admin.payment-gateways.update', $gateway), [
+                    'is_active' => 1, 'credentials' => array_map(fn () => $blank, $keys),
+                ])->assertSessionHas('success');
+
+                $saved = $gateway->fresh()->credentials;
+                foreach ($keys as $key => $value) {
+                    $this->assertSame($value, $saved[$key], "{$code}.{$key} เมื่อส่ง ".json_encode($blank));
+                }
+            }
+        }
+
+        // คีย์ทดสอบใช้กติกาเดียวกัน
+        $stripe = $this->gateway('stripe', ['test_credentials' => ['api_key' => 'pk_trial', 'secret_key' => 'fake-trial']]);
+        $this->put(route('admin.payment-gateways.update', $stripe), [
+            'test_mode' => 1, 'test_credentials' => ['api_key' => 'pk_trial_new', 'secret_key' => ''],
+        ])->assertSessionHas('success');
+        $this->assertSame(['api_key' => 'pk_trial_new', 'secret_key' => 'fake-trial'], $stripe->fresh()->test_credentials);
+    }
+
+    public function test_entering_a_new_secret_changes_only_that_field(): void
+    {
+        $stripe = $this->gateway('stripe', [
+            'credentials' => ['api_key' => 'pk_fake', 'secret_key' => 'old-secret', 'webhook_secret' => 'old-webhook'],
+            'test_credentials' => ['api_key' => 'pk_trial', 'secret_key' => 'old-trial'],
+        ]);
+        $this->actingAs($this->admin)->put(route('admin.payment-gateways.update', $stripe), [
+            'credentials' => ['api_key' => 'pk_fake', 'secret_key' => 'new-secret', 'webhook_secret' => ''],
+        ])->assertSessionHas('success');
+
+        $this->assertSame(['api_key' => 'pk_fake', 'secret_key' => 'new-secret', 'webhook_secret' => 'old-webhook'], $stripe->fresh()->credentials);
+        $this->assertSame(['api_key' => 'pk_trial', 'secret_key' => 'old-trial'], $stripe->fresh()->test_credentials);
+    }
+
+    public function test_a_secret_is_removed_only_by_its_own_button(): void
+    {
+        $stripe = $this->gateway('stripe', ['credentials' => ['api_key' => 'pk_fake', 'secret_key' => 'fake-secret', 'webhook_secret' => 'fake-webhook']]);
+        $url = route('admin.payment-gateways.secret.destroy', $stripe);
+
+        // ช่องที่ไม่ใช่คีย์ลับ / ชื่อมั่ว ลบไม่ได้
+        foreach (['credentials.api_key', 'fees.deposit_fee_amount', 'credentials', ''] as $field) {
+            $this->actingAs($this->admin)->delete($url, ['field' => $field])->assertSessionHas('error');
+        }
+        $this->actingAs(User::factory()->create(['role' => 'user']))->delete($url, ['field' => 'credentials.webhook_secret']);
+        $this->assertCount(3, $stripe->fresh()->credentials);
+
+        $this->actingAs($this->admin)->delete($url, ['field' => 'credentials.webhook_secret'])->assertSessionHas('success');
+        $this->assertSame(['api_key' => 'pk_fake', 'secret_key' => 'fake-secret'], $stripe->fresh()->credentials);
+    }
+
+    public function test_failed_save_does_not_leak_keys_to_the_page_or_the_log(): void
+    {
+        $stripe = $this->gateway('stripe', ['credentials' => ['api_key' => 'pk_fake', 'secret_key' => 'old-secret']]);
+        $lines = [];
+        \Illuminate\Support\Facades\Log::listen(function ($log) use (&$lines) {
+            $lines[] = $log->message.json_encode($log->context);
+        });
+        $cipher = null;
+        PaymentGateway::updating(function (PaymentGateway $g) use (&$cipher) {
+            $cipher = $g->getAttributes()['credentials'];
+            throw new \Illuminate\Database\QueryException('mysql', 'update payment_gateways set credentials = ?', [$cipher], new \PDOException('gone away'));
+        });
+
+        $this->actingAs($this->admin)->put(route('admin.payment-gateways.update', $stripe), [
+            'credentials' => ['api_key' => 'pk_fake', 'secret_key' => 'typed-secret'],
+        ])->assertSessionHas('error', 'บันทึกไม่สำเร็จ ยังใช้ค่าเดิมอยู่ กรุณาลองใหม่');
+
+        $all = implode("\n", $lines).json_encode(session()->all());
+        $this->assertNotNull($cipher);
+        $this->assertStringContainsString('gone away', $all);
+        $this->assertStringNotContainsString('typed-secret', $all);
+        $this->assertStringNotContainsString(substr($cipher, 0, 40), $all);
+        PaymentGateway::flushEventListeners();
     }
 
     public function test_cashback_statistics_show_real_numbers_including_the_last_day(): void
