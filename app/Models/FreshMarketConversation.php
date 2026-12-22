@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Log;
 
 /**
  * FreshMarketConversation - ประวัติสนทนา AI ตลาดสด
@@ -41,43 +42,60 @@ class FreshMarketConversation extends Model
 
     // ===== SELLER LISTING FLOW (5 ขั้นตอน) =====
     public const STATE_LISTING_PHOTOS = 'listing_photos';
+
     public const STATE_LISTING_DETAILS = 'listing_details';
+
     public const STATE_LISTING_LOCATION = 'listing_location';
+
     public const STATE_LISTING_REVIEW = 'listing_review';
+
     public const STATE_LISTING_COMPLETE = 'listing_complete';
 
     // ===== BUYER SEARCH FLOW (2 ขั้นตอน) =====
     public const STATE_SEARCH_LOCATION = 'search_location';
+
     public const STATE_SEARCH_BROWSING = 'search_browsing';
 
     // ===== SELLER VERIFICATION (ก่อนลงขาย) =====
     public const STATE_SELLER_PHONE = 'seller_phone';
+
     public const STATE_SELLER_OTP = 'seller_otp';
 
     // ===== BUYER ORDER FLOW (4 ขั้นตอน) =====
     public const STATE_ORDER_SELECT = 'order_select';
+
     public const STATE_ORDER_QUANTITY = 'order_quantity';
+
     public const STATE_ORDER_REVIEW = 'order_review';
+
     public const STATE_ORDER_TRACKING = 'order_tracking';
 
     // ===== RIDER REGISTRATION FLOW (3 ขั้นตอน) =====
     public const STATE_RIDER_REGISTER = 'rider_register';
+
     public const STATE_RIDER_CATEGORY = 'rider_category';
+
     public const STATE_RIDER_COMPLETE = 'rider_complete';
 
     // ===== Backward compatibility aliases =====
     public const STATE_NEW = 'idle';
+
     public const STATE_BROWSING = 'search_browsing';
+
     public const STATE_SEARCHING = 'search_location';
+
     public const STATE_LISTING = 'listing_photos';
+
     public const STATE_ORDERING = 'order_quantity';
+
     public const STATE_CHATTING = 'idle';
 
     /**
      * Transition ที่อนุญาต: state ปัจจุบัน => [state ที่ไปได้]
      */
     public const VALID_TRANSITIONS = [
-        'idle' => ['listing_photos', 'seller_phone', 'search_location', 'search_browsing', 'rider_register', 'idle'],
+        // order_quantity = กดปุ่ม "สั่งซื้อ" บนการ์ดสินค้า (การ์ดเก่าในแชทกดได้ทุกเมื่อ แม้บทสนทนากลับ idle แล้ว)
+        'idle' => ['listing_photos', 'seller_phone', 'search_location', 'search_browsing', 'order_quantity', 'rider_register', 'idle'],
 
         // Seller OTP verification
         'seller_phone' => ['seller_otp', 'idle'],
@@ -92,7 +110,7 @@ class FreshMarketConversation extends Model
 
         // Buyer search flow
         'search_location' => ['search_browsing', 'idle'],
-        'search_browsing' => ['order_select', 'search_location', 'idle'],
+        'search_browsing' => ['order_select', 'order_quantity', 'search_location', 'idle'],
 
         // Buyer order flow
         'order_select' => ['order_quantity', 'search_browsing', 'idle'],
@@ -219,8 +237,8 @@ class FreshMarketConversation extends Model
     /**
      * เปลี่ยนสถานะอย่างปลอดภัย (validate transition)
      *
-     * @param string $newState สถานะใหม่
-     * @param array $contextUpdate ข้อมูลเพิ่มเติมสำหรับ context
+     * @param  string  $newState  สถานะใหม่
+     * @param  array  $contextUpdate  ข้อมูลเพิ่มเติมสำหรับ context
      * @return bool สำเร็จหรือไม่
      */
     public function transitionTo(string $newState, array $contextUpdate = []): bool
@@ -228,10 +246,17 @@ class FreshMarketConversation extends Model
         $currentState = $this->conversation_state ?? self::STATE_IDLE;
         $validTargets = self::VALID_TRANSITIONS[$currentState] ?? [self::STATE_IDLE];
 
-        // ตรวจสอบว่า transition นี้อนุญาตหรือไม่
-        if (! in_array($newState, $validTargets)) {
+        // ตรวจสอบว่า transition นี้อนุญาตหรือไม่ (อยู่สถานะเดิม = อัปเดต context ได้เสมอ เช่น ค้นหาซ้ำ)
+        if ($newState !== $currentState && ! in_array($newState, $validTargets)) {
             // fallback: อนุญาตกลับ idle เสมอ
             if ($newState !== self::STATE_IDLE) {
+                // เดิมปฏิเสธเงียบ ๆ แล้วบอทตอบเหมือนสำเร็จ → หาสาเหตุไม่ได้
+                Log::warning('FreshMarketConversation: transition refused', [
+                    'conversation_id' => $this->id,
+                    'from' => $currentState,
+                    'to' => $newState,
+                ]);
+
                 return false;
             }
         }
@@ -255,6 +280,25 @@ class FreshMarketConversation extends Model
         ]);
 
         return true;
+    }
+
+    /**
+     * เริ่มขั้นตอนใหม่ตามที่ผู้ใช้เพิ่งกดเลือกเอง (ปุ่มสั่งซื้อ / เมนูซื้อ / เมนูขาย) — ไปได้จากทุกสถานะ
+     *
+     * 🐛 (2026-12-22) เดิมเรียก transitionTo ตรง ๆ แล้วไม่ดูผล: สถานะที่ตารางไม่อนุญาต = ไม่ย้าย ไม่เก็บสินค้าที่เลือก
+     *    แต่บอทตอบ "จะสั่งกี่ชิ้น" → ข้อความถัดไปถูกตีเป็นคำค้นหา ลูกค้าสั่งผ่าน LINE ไม่ได้เลย
+     *
+     * @param  array<string, mixed>  $contextUpdate
+     */
+    public function startFlow(string $newState, array $contextUpdate = []): bool
+    {
+        $currentState = $this->conversation_state ?? self::STATE_IDLE;
+
+        if ($newState !== $currentState && ! in_array($newState, self::VALID_TRANSITIONS[$currentState] ?? [], true)) {
+            $this->transitionTo(self::STATE_IDLE);
+        }
+
+        return $this->transitionTo($newState, $contextUpdate);
     }
 
     /**

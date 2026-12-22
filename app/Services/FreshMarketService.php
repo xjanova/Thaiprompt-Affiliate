@@ -1712,7 +1712,9 @@ class FreshMarketService
                     $timeoutCancel = [
                         'kind' => $kind,
                         'job_id' => $job?->id,
-                        'minutes' => MarketTimeouts::minutesSince($job ? $job->searchStartedAt() : MarketTimeouts::prepStartedAt($locked)),
+                        'minutes' => MarketTimeouts::minutesSince($job
+                            ? $job->searchStartedAt()
+                            : (MarketTimeouts::prepStartedAt($locked) ?? MarketTimeouts::readyWithoutRiderSince($locked))),
                     ];
 
                     if (! $reasonGiven) {
@@ -1859,7 +1861,7 @@ class FreshMarketService
 
             $wallet = $this->wallets->getOrCreateWallet($buyer);
 
-            if (! $wallet->isActive()) {
+            if (! $wallet->canReceiveRefund()) {
                 throw FreshMarketException::make(
                     'WALLET_INACTIVE',
                     'กระเป๋าเงินผู้ซื้อถูกระงับ ระบบคืนเงินอัตโนมัติไม่ได้ กรุณาติดต่อแอดมิน',
@@ -1873,7 +1875,9 @@ class FreshMarketService
                 'คืนเงินตลาดสด #'.$locked->order_number,
                 self::REF_REFUND,
                 $locked->id,
-                ['reason' => $reason, 'by' => $role, 'actor_id' => $actor?->id]
+                ['reason' => $reason, 'by' => $role, 'actor_id' => $actor?->id],
+                'deposit',
+                true // ล็อก PIN ชั่วคราวรับเงินคืนได้ (ตรวจ canReceiveRefund แล้ว)
             );
         }
 
@@ -2718,6 +2722,70 @@ class FreshMarketService
                 Log::info('FreshMarket: ข้ามการยกเลิกออเดอร์ที่ร้านเตรียมช้า', ['order_id' => $id, 'code' => $e->errorCode()]);
             } catch (\Throwable $e) {
                 Log::error('FreshMarket: ยกเลิกออเดอร์ที่ร้านเตรียมช้าล้มเหลว', ['order_id' => $id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * 🛵 (2026-12-22) อาหารพร้อมส่งแล้วแต่ไม่มีงานไรเดอร์ (เรียกไม่สำเร็จ / แอดมินยกเลิกงาน) เกินเวลาหาไรเดอร์
+     *    → ยกเลิกโดยระบบ + คืนเงินเต็มจำนวน + แจ้งแอดมิน
+     *
+     * ตัวกวาดของระบบไรเดอร์ (autoCancelNoRider) ไล่จากงานที่ยังเปิดอยู่ จึงไม่เคยเห็นออเดอร์กลุ่มนี้ — เงินผู้ซื้อค้างไม่มีกำหนด
+     *
+     * @return int จำนวนออเดอร์ที่ยกเลิก
+     */
+    public function expireReadyWithoutRider(int $limit = 100): int
+    {
+        $minutes = app(MarketTimeouts::class)->noRiderAutoCancelMinutes();
+        $cutoff = now()->subMinutes($minutes);
+
+        $ids = FreshMarketOrder::where('order_status', FreshMarketOrder::STATUS_READY)
+            ->where('delivery_type', 'rider')
+            ->where(function ($q) use ($cutoff) {
+                $q->where('ready_at', '<=', $cutoff)
+                    ->orWhere(fn ($q2) => $q2->whereNull('ready_at')->where('updated_at', '<=', $cutoff));
+            })
+            ->whereDoesntHave('riderJob', fn ($q) => $q->whereNotIn('status', RiderJob::TERMINAL_STATUSES))
+            ->orderBy('id')
+            ->limit($limit)
+            ->pluck('id');
+
+        $count = 0;
+        $reason = MarketTimeouts::REASON_NO_RIDER.'ภายใน '.$minutes.' นาที ระบบยกเลิกและคืนเงินเต็มจำนวนอัตโนมัติ';
+
+        foreach ($ids as $id) {
+            $order = FreshMarketOrder::with('riderJob')->find($id);
+
+            if (! $order) {
+                continue;
+            }
+
+            $elapsed = MarketTimeouts::minutesSince(MarketTimeouts::readyWithoutRiderSince($order));
+
+            try {
+                $result = $this->cancelOrder($order, $reason, 'system');
+
+                if ($result->order_status !== FreshMarketOrder::STATUS_CANCELLED
+                    || $result->cancelled_by !== 'system' || $result->cancel_reason !== $reason) {
+                    continue;
+                }
+
+                $count++;
+                $this->notifier->noRiderCancelled($result, $elapsed);
+                $this->dispatchTimeoutEvent(fn () => NoRiderOrderCancelled::dispatch(
+                    (int) ($result->rider_job_id ?? 0),
+                    $result->getMorphClass(),
+                    (int) $result->id,
+                    $elapsed,
+                    NoRiderOrderCancelled::BY_AUTO
+                ));
+            } catch (FreshMarketException $e) {
+                // ยังไม่ครบเวลานับจากงานล่าสุดจบ / ร้านเพิ่งเรียกไรเดอร์ใหม่ / เงินพักรอตัดสิน → ข้าม
+                Log::info('FreshMarket: ข้ามการยกเลิกออเดอร์ที่ไม่มีไรเดอร์', ['order_id' => $id, 'code' => $e->errorCode()]);
+            } catch (\Throwable $e) {
+                Log::error('FreshMarket: ยกเลิกออเดอร์ที่ไม่มีไรเดอร์ล้มเหลว', ['order_id' => $id, 'error' => $e->getMessage()]);
             }
         }
 

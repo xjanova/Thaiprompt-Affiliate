@@ -91,7 +91,11 @@ class ShopCheckoutService
             throw ShopException::make(ShopException::COD_NOT_AVAILABLE, PaymentMethod::COD_DISABLED_MESSAGE, 422);
         }
 
-        if (! in_array($paymentMethod, PaymentMethod::APP_CHECKOUT_VALUES, true)) {
+        // 💳 บัตร/โอนธนาคาร: เฉพาะหน้าเว็บ (แอปไม่มีหน้าจ่ายของวิธีเหล่านี้)
+        $allowedMethods = $this->source === 'web'
+            ? [...PaymentMethod::APP_CHECKOUT_VALUES, ...PaymentMethod::WEB_CHECKOUT_VALUES]
+            : PaymentMethod::APP_CHECKOUT_VALUES;
+        if (! in_array($paymentMethod, $allowedMethods, true)) {
             throw ShopException::make(ShopException::PAYMENT_METHOD_UNAVAILABLE, 'วิธีชำระเงินนี้ยังไม่รองรับในแอป', 422);
         }
 
@@ -344,6 +348,20 @@ class ShopCheckoutService
             $grandTotal += $total;
         }
         $grandTotal = round($grandTotal, 2);
+
+        // 💳 บัตรจ่ายแยกทีละร้าน: ร้านไหนยอดต่ำกว่าขั้นต่ำของบัตร = จ่ายไม่ได้ → บอกก่อนสร้างออเดอร์
+        if ($paymentMethod === PaymentMethod::CREDIT_CARD) {
+            $min = \App\Services\Payment\OrderStripeService::MIN_ORDER_BAHT;
+            foreach ($plans as $plan) {
+                if ((float) $plan['total'] < $min) {
+                    throw ShopException::make(
+                        ShopException::PAYMENT_METHOD_UNAVAILABLE,
+                        "ร้าน {$plan['group']['store_name']}: ยอด ฿".number_format((float) $plan['total'], 2)." ต่ำกว่าขั้นต่ำของบัตร ({$min} บาท) กรุณาเลือกวิธีชำระอื่น",
+                        422
+                    );
+                }
+            }
+        }
 
         // 💰 (2026-11-13) ยอดที่ผู้ซื้อเห็นตอนกดยืนยัน (แอปส่ง expected_total) — คิดได้มากกว่านั้น = ไม่สั่ง ไม่ตัดเงิน
         //    เดิมเปิดหน้าชำระค้างข้ามชั่วโมงเร่งด่วน / ร้านปิดส่งฟรี / ร้านแก้ราคา แล้วกดยืนยัน = กระเป๋าถูกตัดยอดใหม่ที่ไม่เคยเห็น

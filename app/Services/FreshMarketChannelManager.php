@@ -1482,7 +1482,7 @@ class FreshMarketChannelManager
                     }
 
                     // เริ่ม order flow เหมือน postback
-                    $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY, [
+                    $conversation->startFlow(FreshMarketConversation::STATE_ORDER_QUANTITY, [
                         'order' => [
                             'listing_id' => $listing->id,
                             'listing_title' => $listing->title,
@@ -1787,7 +1787,7 @@ class FreshMarketChannelManager
         }
 
         // เริ่ม order flow
-        $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY, [
+        $conversation->startFlow(FreshMarketConversation::STATE_ORDER_QUANTITY, [
             'order' => [
                 'listing_id' => $listing->id,
                 'listing_title' => $listing->title,
@@ -2793,7 +2793,7 @@ class FreshMarketChannelManager
 
         if ($listings->isEmpty()) {
             $radius = $this->settings->default_search_radius_km;
-            $conversation->transitionTo(FreshMarketConversation::STATE_SEARCH_BROWSING);
+            $conversation->startFlow(FreshMarketConversation::STATE_SEARCH_BROWSING);
 
             return [
                 'text' => "📍 ได้รับตำแหน่งแล้วค่ะ\n\nยังไม่มีสินค้าในรัศมี {$radius} กม. ค่ะ 😅\nลองบอกพี่ตลาดว่าอยากได้อะไร จะช่วยหาให้ค่ะ!",
@@ -2816,7 +2816,7 @@ class FreshMarketChannelManager
 
         $flexCarousel = $this->lineService->buildListingsCarousel($listingData);
 
-        $conversation->transitionTo(FreshMarketConversation::STATE_SEARCH_BROWSING, [
+        $conversation->startFlow(FreshMarketConversation::STATE_SEARCH_BROWSING, [
             'search' => [
                 'latitude' => $lat,
                 'longitude' => $lng,
@@ -3006,7 +3006,7 @@ class FreshMarketChannelManager
 
                 if ($seller->phone_verified_at) {
                     // ยืนยันแล้ว → ไปลงขายเลย
-                    $conversation->transitionTo(FreshMarketConversation::STATE_LISTING_PHOTOS, [
+                    $conversation->startFlow(FreshMarketConversation::STATE_LISTING_PHOTOS, [
                         'listing' => [
                             'images' => [],
                             'image_count' => 0,
@@ -3022,7 +3022,7 @@ class FreshMarketChannelManager
                 }
 
                 // ยังไม่ verify → ต้อง OTP ก่อน
-                $conversation->transitionTo(FreshMarketConversation::STATE_SELLER_PHONE);
+                $conversation->startFlow(FreshMarketConversation::STATE_SELLER_PHONE);
 
                 return [
                     'text' => "🏷️ ลงขายสินค้า\n\n📱 ก่อนเริ่มลงขาย กรุณายืนยันเบอร์โทรศัพท์ค่ะ\n\nพิมพ์เบอร์โทรมาเลยค่ะ เช่น 0812345678\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
@@ -3030,7 +3030,7 @@ class FreshMarketChannelManager
 
             case 'buy':
             case 'search':
-                $conversation->transitionTo(FreshMarketConversation::STATE_SEARCH_LOCATION, [
+                $conversation->startFlow(FreshMarketConversation::STATE_SEARCH_LOCATION, [
                     'search' => ['started_at' => now()->toIso8601String()],
                 ]);
 

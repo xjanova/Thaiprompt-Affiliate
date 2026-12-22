@@ -22,6 +22,14 @@
         'cod' => ['เก็บเงินปลายทาง', 'fa-money-bill-wave'],
         'paysolutions' => ['PaySolutions', 'fa-credit-card'],
     ];
+    // คำสั่งซื้ออื่นจากการกดสั่งครั้งเดียวกัน (หลายร้าน = แยกออเดอร์ละร้าน แต่ละออเดอร์จ่ายแยก)
+    $pmSiblings = $order->checkout_group
+        ? \App\Models\Order::where('user_id', $order->user_id)
+            ->where('checkout_group', $order->checkout_group)
+            ->where('id', '!=', $order->id)
+            ->orderBy('id')
+            ->get(['id', 'order_number', 'total_amount', 'payment_status', 'status'])
+        : collect();
     [$pmLabel, $pmIcon] = $pmLabels[$pmMethod] ?? [\App\Support\Shop\PaymentMethod::labelTh($pmMethod), 'fa-money-check'];
 @endphp
 
@@ -41,6 +49,12 @@
         <h1 class="sf-h1" style="margin-top:8px;">ชำระเงิน</h1>
         <p class="tp-muted" style="margin:6px 0 0;">คำสั่งซื้อ #{{ $order->order_number }} · ยอดชำระ <strong class="tp-num" style="color:var(--ink);">฿{{ number_format($pmTotal, 2) }}</strong></p>
     </section>
+
+    @if(session('success'))
+        <section class="sf-wrap" style="padding-top:14px; max-width:980px;">
+            <div class="sf-note sf-note-info" role="status"><i class="fas fa-circle-check"></i> {{ session('success') }}</div>
+        </section>
+    @endif
 
     @if(session('error'))
         <section class="sf-wrap" style="padding-top:14px; max-width:980px;">
@@ -159,6 +173,25 @@
                 @endif
             </div>
         </div>
+
+        @if($pmSiblings->isNotEmpty())
+            <div class="tp-card sf-stack" style="gap:10px; margin-top:16px;">
+                <div class="tp-section-h"><i class="fas fa-store" style="color:var(--deep1);"></i> คำสั่งซื้ออื่นจากการสั่งครั้งนี้</div>
+                <p class="tp-muted" style="margin:0; font-size:12.5px;">สินค้ามาจากหลายร้าน ระบบแยกเป็นคำสั่งซื้อละร้าน — ชำระให้ครบทุกรายการ</p>
+                @foreach($pmSiblings as $sib)
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; border-radius:14px; background:var(--surf); box-shadow:var(--raise);">
+                        <span style="flex:1; min-width:160px;"><strong class="tp-num">#{{ $sib->order_number }}</strong> · ฿{{ number_format((float) $sib->total_amount, 2) }}</span>
+                        @if($sib->payment_status === 'paid')
+                            <span class="tp-pill tp-pill-soft"><i class="fas fa-check"></i> ชำระแล้ว</span>
+                        @elseif($sib->canRetryPayment())
+                            <a href="{{ route('checkout.payment', $sib->id) }}" class="tp-btn tp-btn-sm tp-btn-primary" style="text-decoration:none;">ชำระรายการนี้</a>
+                        @else
+                            <a href="{{ route('orders.show', $sib->id) }}" class="tp-btn tp-btn-sm" style="text-decoration:none;">ดูคำสั่งซื้อ</a>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
     </section>
 </main>
 

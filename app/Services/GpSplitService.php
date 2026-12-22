@@ -281,12 +281,13 @@ class GpSplitService
             if (! $locked) {
                 return $result + ['reason' => 'order_missing'];
             }
-            if ($locked->payment_status !== 'paid' || ! in_array($locked->status, SellerPayoutService::DELIVERED_STATUSES, true)) {
-                return $result + ['reason' => 'not_completed'];
-            }
             // ⏳ ข้อ 1 (2026-12-19): ยังอยู่ในระยะคืนสินค้า (เงินร้านยังไม่ปล่อย) → ยังไม่แบ่ง ไม่บันทึกอะไร ให้ cron ตามแบ่งทีหลัง
-            if (! $this->payouts()->isOrderReleasable($locked)) {
-                return $result + ['reason' => 'in_return_window'];
+            // 📦 (2026-12-22) ใช้เงื่อนไขเดียวกับเงินร้านล้วน ๆ: พัสดุที่ร้านไม่เคยกด "ส่งถึง" และสินค้าดิจิทัล ร้านได้เงินไปแล้ว
+            //    แต่เดิมตรงนี้บังคับสถานะ delivered/completed → ส่วนแบ่ง GP ของออเดอร์พวกนี้ไม่เคยถูกแบ่งเลย
+            if ($locked->payment_status !== 'paid' || ! $this->payouts()->isOrderReleasable($locked)) {
+                $delivered = $locked->payment_status === 'paid' && in_array($locked->status, SellerPayoutService::DELIVERED_STATUSES, true);
+
+                return $result + ['reason' => $delivered ? 'in_return_window' : 'not_completed'];
             }
             // แถวออเดอร์ถูกล็อกแล้ว → การแบ่งออเดอร์เดียวกันเข้าคิวที่ล็อกนี้ · ไม่ล็อกแถวแบ่ง GP ตรงนี้
             //    (ไม่เจอแถว = InnoDB ล็อกช่องว่างท้าย index → สองออเดอร์ใหม่พร้อมกัน insert ชนกันเป็น deadlock)
@@ -618,12 +619,18 @@ class GpSplitService
      *    → หน่วง (จำนวนครั้ง × 1 ชั่วโมง) ก่อนลองใหม่
      *  - เรียงคนที่ล้มน้อยก่อน แล้วค่อยตาม source_id · แบ่งสำเร็จ/แบ่งไปแล้ว → ลบแถวที่ล้มออก
      *
+     * 📦 (2026-12-22) $days นับจากเหตุการณ์ล่าสุดของออเดอร์ (จ่ายเงิน / ส่งพัสดุ / ส่งถึง) ไม่ใช่วันจ่ายเงินอย่างเดียว
+     *    เดิมพัสดุที่ถึงช้ากว่า 60 วันหลังจ่ายเงิน หลุดช่วงค้นหาไปถาวร
+     *
      * @return int จำนวนออเดอร์ที่แบ่งสำเร็จ
      */
     public function processPending(int $limit = 100, int $days = 60): int
     {
         $done = 0;
-        $deliveredBefore = now()->subDays($this->payouts()->holdingDays());
+        $holding = $this->payouts()->holdingDays();
+        $deliveredBefore = now()->subDays($holding);
+        $shippedBefore = now()->subDays($holding + $this->payouts()->shippedAutoReleaseDays());
+        $since = now()->subDays($days);
 
         $orderIds = PlatformTransaction::query()
             ->leftJoin('gp_split_attempts', 'gp_split_attempts.order_id', '=', 'platform_transactions.source_id')
@@ -632,25 +639,45 @@ class GpSplitService
             ->where('platform_transactions.type', 'income')
             ->where('platform_transactions.status', 'completed')
             ->where('platform_transactions.amount', '>', 0)
-            ->where('platform_transactions.created_at', '>=', now()->subDays($days))
             ->whereNotExists(function ($q) {
                 $q->select(DB::raw(1))->from('gp_split_payouts')->whereColumn('gp_split_payouts.order_id', 'platform_transactions.source_id');
             })
             // กรองออเดอร์ที่ส่งสำเร็จ + ชำระแล้วก่อน limit — ไม่ให้ออเดอร์ที่ยังไม่ส่ง/คืนเงินแล้ว กินโควตาทุกรอบ
             // ⏳ ข้อ 1 (2026-12-19): และพ้นระยะคืนสินค้าแล้ว (ส่งถึงเกินวันพักเงินร้าน) หรือเป็นออเดอร์ที่ปล่อยเงินร้านได้ทันที
             //    (ส่งมอบด้วยไรเดอร์ / รับที่ร้าน) — ออเดอร์ที่ยังอยู่ในระยะคืนสินค้าไม่กินโควตารอบนี้ · ตัดสินจริงใน splitOrder
-            ->whereExists(function ($q) use ($deliveredBefore) {
+            // 📦 (2026-12-22) รวมพัสดุที่ส่งแล้วเกินกำหนดปล่อยเงินอัตโนมัติ และสินค้าดิจิทัลล้วน (กลุ่มเดียวกับ SellerPayoutService::eligibleQuery)
+            ->whereExists(function ($q) use ($deliveredBefore, $shippedBefore, $since) {
                 $q->select(DB::raw(1))->from('orders')
                     ->whereColumn('orders.id', 'platform_transactions.source_id')
-                    ->whereIn('orders.status', SellerPayoutService::DELIVERED_STATUSES)
                     ->where('orders.payment_status', 'paid')
-                    ->where(function ($w) use ($deliveredBefore) {
-                        $w->whereRaw('COALESCE(orders.delivered_at, orders.updated_at) <= ?', [$deliveredBefore])
-                            ->orWhere('orders.settlement_deferred', true)
-                            ->orWhere(function ($p) {
-                                $p->where('orders.delivery_method', Order::DELIVERY_PICKUP)
-                                    ->whereNotNull('orders.store_picked_up_at');
-                            });
+                    ->where(function ($w) use ($since) {
+                        $w->where('platform_transactions.created_at', '>=', $since)
+                            ->orWhere('orders.shipped_at', '>=', $since)
+                            ->orWhere('orders.delivered_at', '>=', $since);
+                    })
+                    ->where(function ($w) use ($deliveredBefore, $shippedBefore) {
+                        $w->where(function ($d) use ($deliveredBefore) {
+                            $d->whereIn('orders.status', SellerPayoutService::DELIVERED_STATUSES)
+                                ->where(function ($x) use ($deliveredBefore) {
+                                    $x->whereRaw('COALESCE(orders.delivered_at, orders.updated_at) <= ?', [$deliveredBefore])
+                                        ->orWhere('orders.settlement_deferred', true)
+                                        ->orWhere(function ($p) {
+                                            $p->where('orders.delivery_method', Order::DELIVERY_PICKUP)
+                                                ->whereNotNull('orders.store_picked_up_at');
+                                        });
+                                });
+                        })->orWhere(function ($s) use ($shippedBefore) {
+                            $s->where('orders.status', 'shipped')->where('orders.shipped_at', '<=', $shippedBefore);
+                        })->orWhere(function ($v) use ($deliveredBefore) {
+                            $v->whereIn('orders.status', ['paid', 'processing'])
+                                ->where('orders.paid_at', '<=', $deliveredBefore)
+                                ->whereNotExists(function ($p) {
+                                    $p->select(DB::raw(1))->from('order_items')
+                                        ->join('products', 'products.id', '=', 'order_items.product_id')
+                                        ->whereColumn('order_items.order_id', 'orders.id')
+                                        ->where('products.is_virtual', false);
+                                });
+                        });
                     });
             })
             // ออเดอร์ที่อยู่ในช่วงหน่วง → ข้ามรอบนี้

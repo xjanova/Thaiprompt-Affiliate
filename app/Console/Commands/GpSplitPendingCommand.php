@@ -11,7 +11,7 @@ use Illuminate\Console\Command;
  */
 class GpSplitPendingCommand extends Command
 {
-    protected $signature = 'gp:split-pending {--limit=100 : จำนวนออเดอร์สูงสุดต่อรอบ} {--days=60 : ย้อนหลังกี่วัน (นับจากวันชำระเงิน — เผื่อวันส่งของ + ระยะคืนสินค้า)}';
+    protected $signature = 'gp:split-pending {--limit=100 : จำนวนออเดอร์สูงสุดต่อรอบ} {--days=60 : ย้อนหลังกี่วัน (นับจากวันชำระเงิน / ส่งพัสดุ / ส่งถึง — อันที่ล่าสุด)}';
 
     protected $description = 'แบ่ง GP ของออเดอร์ที่ส่งสำเร็จแล้วแต่ยังไม่ได้แบ่ง';
 

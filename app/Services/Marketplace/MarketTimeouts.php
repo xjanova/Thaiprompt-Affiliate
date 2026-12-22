@@ -17,6 +17,8 @@ use Illuminate\Support\Carbon;
  * 2. หาไรเดอร์ไม่ได้ (นับจากรอบหาไรเดอร์ปัจจุบัน RiderJob::searchStartedAt — เริ่มใหม่ทุกครั้งที่งานกลับเข้าคิว)
  *    - ครบ rider.no_rider_buyer_cancel_minutes (30) → ผู้ซื้อยกเลิก + คืนเงินเต็มได้
  *    - ครบ rider.no_rider_auto_cancel_minutes (60)  → ระบบยกเลิกออเดอร์ต้นทาง + คืนเงิน (ร้านไม่ได้เงิน) + แจ้งผู้ซื้อ/ร้าน/แอดมิน
+ *    - (2026-12-22) อาหารพร้อมส่งแล้วแต่ "ไม่มีงานไรเดอร์เลย" (เรียกไม่สำเร็จ / งานถูกยกเลิก) ใช้เวลาชุดเดียวกัน
+ *      นับจากตอนที่ของพร้อมหรือตอนงานล่าสุดจบ (ดู readyWithoutRiderSince) — เดิมไม่มีใครตัดเวลา ออเดอร์ค้างตลอดไป
  * 3. ไรเดอร์รับงานแล้ว GPS หาย rider.gps_lost_release_minutes (10)
  *    - ก่อนรับของ → คืนงานเข้าคิว (นับเป็นการยกเลิกงานของไรเดอร์) · หลังรับของ → แจ้งแอดมิน + ผู้ซื้อครั้งเดียวต่อเหตุการณ์
  *
@@ -135,6 +137,47 @@ class MarketTimeouts
     {
         return $job !== null && $job->isOpen()
             && $this->elapsedAtLeast($job->searchStartedAt(), fn () => $this->noRiderAutoCancelMinutes());
+    }
+
+    /**
+     * เวลาเริ่มนับของออเดอร์อาหารที่ "พร้อมส่งแล้วแต่ไม่มีงานไรเดอร์" — null = ไม่เข้าเงื่อนไข
+     *
+     * มีงานที่ยังไม่จบ (รอคนรับ / ไรเดอร์ถืออยู่) → null เพราะมีกติกาของตัวเอง
+     */
+    public static function readyWithoutRiderSince(FreshMarketOrder $order): ?Carbon
+    {
+        if ($order->delivery_type !== 'rider' || $order->order_status !== FreshMarketOrder::STATUS_READY || ! $order->exists) {
+            return null;
+        }
+
+        $job = $order->rider_job_id ? $order->riderJob : null;
+        if ($job && ! $job->isTerminal()) {
+            return null;
+        }
+
+        // เรียกไรเดอร์ใหม่ (ร้าน/แอดมิน) = เริ่มนับใหม่ — redispatchRider ล้าง rider_job_id ทิ้ง จึงต้องอ่านเวลาจากประวัติ
+        // (ออเดอร์ที่เคยส่งไม่สำเร็จแล้วแอดมินเรียกใหม่ ready_at เก่าหลายชั่วโมง ถ้าไม่นับใหม่จะถูกยกเลิกทันที)
+        $redispatched = collect($order->status_history ?? [])
+            ->filter(fn ($h) => is_array($h) && ($h['action'] ?? null) === 'redispatch' && ! empty($h['at']))
+            ->map(fn ($h) => rescue(fn () => Carbon::parse($h['at']), null, false))
+            ->filter()
+            ->last();
+
+        return collect([$order->ready_at, $job?->cancelled_at, $job?->failed_at, $redispatched])
+            ->filter()
+            ->map(fn ($at) => Carbon::instance($at))
+            ->sortByDesc(fn (Carbon $at) => $at->getTimestamp())
+            ->first() ?? ($order->updated_at ? Carbon::instance($order->updated_at) : null);
+    }
+
+    public function readyWithoutRiderBuyerCancelDue(FreshMarketOrder $order): bool
+    {
+        return $this->elapsedAtLeast(self::readyWithoutRiderSince($order), fn () => $this->noRiderBuyerCancelMinutes());
+    }
+
+    public function readyWithoutRiderAutoCancelDue(FreshMarketOrder $order): bool
+    {
+        return $this->elapsedAtLeast(self::readyWithoutRiderSince($order), fn () => $this->noRiderAutoCancelMinutes());
     }
 
     // =====================================================

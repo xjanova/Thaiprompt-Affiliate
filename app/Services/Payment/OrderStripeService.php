@@ -29,6 +29,9 @@ use Illuminate\Support\Facades\Log;
  */
 class OrderStripeService
 {
+    /** ยอดขั้นต่ำต่อออเดอร์ที่ Stripe รับเป็นเงินบาท */
+    public const MIN_ORDER_BAHT = 20;
+
     protected ?FortuneTellingSetting $settings;
 
     public function __construct(?FortuneTellingSetting $settings = null)
@@ -68,7 +71,7 @@ class OrderStripeService
 
         try {
             $totalSatang = (int) round(((float) $order->total_amount) * 100);
-            if ($totalSatang < 2000) {
+            if ($totalSatang < self::MIN_ORDER_BAHT * 100) {
                 // Stripe THB ขั้นต่ำ ~20 บาท
                 return ['success' => false, 'error' => 'ยอดชำระต่ำกว่าขั้นต่ำของบัตร (20 บาท)'];
             }

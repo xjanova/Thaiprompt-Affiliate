@@ -305,7 +305,7 @@ class RefundService
         }
 
         $wallet = $this->wallets->getOrCreateWallet($customer);
-        if (! $wallet->isActive()) {
+        if (! $wallet->canReceiveRefund()) {
             throw new \DomainException('กระเป๋าเงินของลูกค้าถูกระงับอยู่ กรุณาปลดระงับก่อนคืนเงิน');
         }
 
@@ -316,7 +316,8 @@ class RefundService
             'Order',
             (int) $order->id,
             ['order_number' => $order->order_number, 'reason' => $reason],
-            'refund'
+            'refund',
+            true // ล็อก PIN ชั่วคราวรับเงินคืนได้ (ตรวจ canReceiveRefund แล้ว)
         );
 
         $result['wallet_transaction_id'] = $tx->id;

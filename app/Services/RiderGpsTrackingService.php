@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketSetting;
 use App\Models\Rider;
 use App\Models\RiderJob;
@@ -301,15 +302,21 @@ class RiderGpsTrackingService
                 // 🛑 (2026-10-13) พิกัดล่าสุดอยู่ใกล้จุดที่ต้องรอ (ร้านก่อนรับของ / จุดส่งหลังรับของ) = กำลังรอ ไม่ใช่หาย
                 //    แอปรุ่นเก่าส่งพิกัดเฉพาะตอนขยับ 25 ม. → ยืนรออาหารหรือรอผู้ซื้อลงมาเกิน 10 นาที (ล็อกจอ)
                 //    จะดูเหมือน GPS หาย แล้วโดนปลดงาน + นับยกเลิก + ปิดรับงาน ทั้งที่ยืนอยู่หน้าร้าน
+                // ⏱️ (2026-12-22) แต่ผ่อนผันได้ไม่เกิน WAIT_POINT_SILENT_MINUTES หลังของพร้อม — เดิมไม่มีเพดาน
+                //    มือถือไรเดอร์ดับหน้าร้าน = อาหารค้างไม่มีใครมารับ ผู้ซื้อยกเลิกก็ไม่ได้
+                $lostMinutes = $minutes;
                 if ($this->lastSeenNearWaitPoint($job)) {
-                    continue;
+                    if (! $this->silentTooLongAtWaitPoint($job, $lastSignal)) {
+                        continue;
+                    }
+                    $lostMinutes = max($minutes, self::WAIT_POINT_SILENT_MINUTES);
                 }
 
                 if (in_array($job->status, ['accepted', 'picking_up'], true)) {
-                    if (app(RiderJobService::class)->releaseForGpsLoss($job, $minutes)) {
+                    if (app(RiderJobService::class)->releaseForGpsLoss($job, $lostMinutes)) {
                         $stats['released']++;
                     }
-                } elseif ($this->alertGpsLostAfterPickup($job, $minutes)) {
+                } elseif ($this->alertGpsLostAfterPickup($job, $lostMinutes)) {
                     $stats['alerted']++;
                 }
             } catch (\Throwable $e) {
@@ -322,6 +329,35 @@ class RiderGpsTrackingService
 
     /** รัศมีที่ถือว่าไรเดอร์ "รออยู่ที่จุดนัด" (เมตร) */
     public const WAIT_POINT_RADIUS_M = 300;
+
+    /** ไรเดอร์ที่รออยู่จุดนัดเงียบได้นานสุดกี่นาที (นับจากสัญญาณล่าสุด หรือตอนอาหารพร้อม แล้วแต่อันไหนหลังกว่า) */
+    public const WAIT_POINT_SILENT_MINUTES = 30;
+
+    /**
+     * ไรเดอร์เงียบอยู่ที่จุดนัดนานเกินผ่อนผันแล้วหรือยัง
+     *
+     * ก่อนรับของ: อาหารยังไม่พร้อม = ร้านยังทำอยู่ ไรเดอร์รอถูกแล้ว ไม่นับ (มีกติการ้านเตรียมช้าคุมอยู่)
+     */
+    protected function silentTooLongAtWaitPoint(RiderJob $job, ?\Illuminate\Support\Carbon $lastSignal): bool
+    {
+        $since = $lastSignal;
+
+        if (in_array($job->status, ['accepted', 'picking_up'], true)) {
+            $source = $job->deliverableSource();
+
+            if ($source instanceof FreshMarketOrder) {
+                if ($source->order_status !== FreshMarketOrder::STATUS_READY) {
+                    return false;
+                }
+
+                if ($source->ready_at !== null && ($since === null || $source->ready_at->gt($since))) {
+                    $since = $source->ready_at;
+                }
+            }
+        }
+
+        return $since === null || $since->lte(now()->subMinutes(self::WAIT_POINT_SILENT_MINUTES));
+    }
 
     /**
      * พิกัดล่าสุดของไรเดอร์อยู่ใกล้จุดที่งานนี้ต้องรอไหม

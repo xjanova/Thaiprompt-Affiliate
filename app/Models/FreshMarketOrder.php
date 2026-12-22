@@ -505,6 +505,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
      *
      * - buyer : ร้านรับแล้วไม่พร้อมครบ 45 นาที (prep) · งานไรเดอร์หาคนรับไม่ได้ครบ 30 นาที (no_rider)
      * - system: ครบ 90 นาที (prep) · ครบ 60 นาที (no_rider) — ตัวกวาดใช้
+     * - no_rider รวมกรณีอาหารพร้อมแล้วแต่ไม่มีงานไรเดอร์เลย (เรียกไม่สำเร็จ / งานถูกยกเลิก — 2026-12-22)
      * ออเดอร์ที่ยังไม่บันทึก/ไม่มีเวลาให้เทียบ → null โดยไม่แตะฐานข้อมูล
      *
      * @return string|null MarketTimeouts::KIND_PREP | MarketTimeouts::KIND_NO_RIDER
@@ -530,6 +531,11 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             $job = $this->openRiderJob();
 
             if ($auto ? $timeouts->noRiderAutoCancelDue($job) : $timeouts->noRiderBuyerCancelDue($job)) {
+                return MarketTimeouts::KIND_NO_RIDER;
+            }
+
+            if ($job === null
+                && ($auto ? $timeouts->readyWithoutRiderAutoCancelDue($this) : $timeouts->readyWithoutRiderBuyerCancelDue($this))) {
                 return MarketTimeouts::KIND_NO_RIDER;
             }
         }
