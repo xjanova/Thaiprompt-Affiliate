@@ -264,6 +264,43 @@ class PosCashierPageTest extends TestCase
     }
 
     /**
+     * มีระบบ PIN จริงแล้ว (PosStaffClockTest) → ปุ่มลงเวลากลับมา · ร้านที่ไม่ใช้พนักงานยังขายได้ตามเดิม
+     */
+    public function test_staff_pin_clock_is_shown_and_selling_works_without_staff(): void
+    {
+        $device = $this->makeDevice($this->store);
+        $session = $this->openSession($device, $this->seller);
+        $product = $this->makeProduct($this->seller, $this->store, ['store_price' => 120, 'stock_quantity' => 5]);
+        $this->makePosCategory('เครื่องดื่ม', [$product]);
+
+        $this->actingAs($this->seller)
+            ->get(route('pos.cashier', ['device_code' => $device->device_code]))
+            ->assertOk()
+            ->assertSee('x-show="showClockModal"', false)
+            ->assertSee('pos-clock-button', false)
+            // เมนูต้องไม่ชี้ไปหน้าแอดมินที่ผู้ขายเปิดไม่ได้
+            ->assertDontSee("? window.location.href = '/admin", false)
+            // PIN ตัวอย่างต้องไม่ฝังอยู่ในหน้า
+            ->assertDontSee("pin === '", false)
+            ->assertSee('checkout()', false);
+
+        $this->actingAs($this->seller)->get(route('pos.app'))
+            ->assertOk()
+            ->assertDontSee('Clock-In')
+            ->assertDontSee('ลงเวลา');
+
+        $this->actingAs($this->seller)->postJson(route('pos.checkout'), [
+            'device_id' => $device->id,
+            'session_id' => $session->id,
+            'items' => [['product_id' => $product->id, 'quantity' => 2, 'price' => 120]],
+            'payment_method' => 'cash',
+            'amount_paid' => 240,
+        ])->assertOk()->assertJsonPath('success', true);
+
+        $this->assertSame(3, (int) $product->fresh()->stock_quantity);
+    }
+
+    /**
      * ทุก view ของ POS ต้อง compile เป็น PHP ที่ถูกไวยากรณ์ (กันบั๊ก @json หลายบรรทัดกลับมาในหน้าอื่น)
      */
     public function test_every_pos_view_compiles_to_valid_php(): void
