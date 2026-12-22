@@ -560,7 +560,7 @@ export default function ProductDetailScreen() {
             </TourTarget>
 
             {options && canBuy && (
-              <TourTarget id="order.product.options">
+              <TourTarget id="order.product.options" filled={!!variant?.buyable}>
                 <View style={styles.options}>
                   {options.groups.map((group, gi) => (
                     <View key={`${group.name}-${gi}`} style={styles.optionGroup}>
@@ -786,7 +786,7 @@ export default function ProductDetailScreen() {
             </TourTarget>
           ) : (
             <>
-              <TourTarget id="order.product.add-cart" style={styles.tourRow}>
+              <TourTarget id="order.product.add-cart" filled={canBuy} style={styles.tourRow}>
                 <Button3D
                   title="ใส่ตะกร้า"
                   icon="shopping-cart-simple"

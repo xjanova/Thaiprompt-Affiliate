@@ -107,9 +107,26 @@ type Entry = {
 let seq = 0;
 let current: Entry | null = null;
 
+// เสียงกำลังออกลำโพงจริงไหม — อวาตาร์น้อง Eve ใช้ขยับปากให้ตรงกับเสียง
+let playing = false;
+const listeners = new Set<(on: boolean) => void>();
+const setPlaying = (on: boolean) => {
+  if (playing === on) return;
+  playing = on;
+  listeners.forEach((cb) => cb(on));
+};
+
+/** ติดตามว่าเสียงกำลังเล่นอยู่ไหม (เรียก cb ทันทีด้วยค่าปัจจุบัน) — คืนฟังก์ชันเลิกติดตาม */
+export function onVoicePlaying(cb: (on: boolean) => void): () => void {
+  listeners.add(cb);
+  cb(playing);
+  return () => { listeners.delete(cb); };
+}
+
 const releaseCurrent = () => {
   const cur = current;
   current = null;
+  setPlaying(false);
   if (!cur) return;
   cur.timers.forEach(clearTimeout);
   try { cur.sub?.remove(); } catch { /* ignore */ }
@@ -142,7 +159,10 @@ const playChunk = (mod: AudioModule, chunk: string): Promise<void> =>
     let started = false;
     try {
       entry.sub = player.addListener('playbackStatusUpdate', (status: any) => {
-        if (status?.playing || (typeof status?.currentTime === 'number' && status.currentTime > 0)) started = true;
+        if (status?.playing || (typeof status?.currentTime === 'number' && status.currentTime > 0)) {
+          started = true;
+          if (current === entry && !status?.didJustFinish) setPlaying(true);
+        }
         if (status?.didJustFinish || status?.error) finish();
       });
     } catch { /* ไม่มี event = พึ่ง timeout */ }

@@ -408,7 +408,7 @@ export default function SellerApplyScreen() {
             )}
 
             <FormCard icon="storefront" title="ข้อมูลร้าน">
-              <TourTarget id="signup.seller-apply.store-name">
+              <TourTarget id="signup.seller-apply.store-name" filled={form.store_name.trim().length >= 2}>
                 <Field
                   label="ชื่อร้าน"
                   required
@@ -419,7 +419,7 @@ export default function SellerApplyScreen() {
                   maxLength={100}
                 />
               </TourTarget>
-              <TourTarget id="signup.seller-apply.phone">
+              <TourTarget id="signup.seller-apply.phone" filled={/^0\d{8,9}$/.test(form.store_phone)}>
                 <Field
                   label="เบอร์โทรร้าน"
                   required
@@ -446,7 +446,7 @@ export default function SellerApplyScreen() {
             </FormCard>
 
             <FormCard icon="identification-card" title="ประเภทผู้ขาย">
-              <TourTarget id="signup.seller-apply.business-type">
+              <TourTarget id="signup.seller-apply.business-type" filled={!!businessType}>
                 <View style={styles.chipRow}>
                   <Chip
                     label="บุคคลธรรมดา"
@@ -492,7 +492,7 @@ export default function SellerApplyScreen() {
             </FormCard>
 
             <FormCard icon="map-pin" title="ที่อยู่ร้าน">
-              <TourTarget id="signup.seller-apply.address">
+              <TourTarget id="signup.seller-apply.address" filled={form.store_address.trim().length > 0}>
                 <Field
                   label="ที่อยู่"
                   required

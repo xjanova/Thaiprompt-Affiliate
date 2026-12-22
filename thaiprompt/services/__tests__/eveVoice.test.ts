@@ -37,6 +37,7 @@ import {
   chunkTimeoutMs,
   isSpeaking,
   minReadMs,
+  onVoicePlaying,
   speak,
   stopSpeaking,
   ttsUrl,
@@ -160,6 +161,20 @@ describe('speak', () => {
     expect(players[0].removed).toBe(false);
     players[0].listener?.({ didJustFinish: true });
     await expect(p).resolves.toBe(true);
+  });
+
+  it('บอกว่าเสียงออกลำโพงจริงเมื่อไหร่ (ใช้ขยับปากน้อง Eve) — เริ่มเมื่อเล่นจริง จบ/หยุดแล้วเป็น false', async () => {
+    const seen: boolean[] = [];
+    const off = onVoicePlaying((on) => seen.push(on));
+    const p = speak('สวัสดีค่ะ');
+    await flush();
+    expect(seen).toEqual([false]);   // กำลังโหลด ยังไม่ขยับปาก
+    players[0].listener?.({ playing: true, currentTime: 0.1 });
+    expect(seen).toEqual([false, true]);
+    stopSpeaking();
+    await p;
+    expect(seen).toEqual([false, true, false]);
+    off();
   });
 
   it('ข้อความว่าง → false ทันที ไม่สร้างเครื่องเล่น', async () => {

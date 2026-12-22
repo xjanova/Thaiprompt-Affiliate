@@ -74,8 +74,8 @@
       "target": {
         "app": "order.product.options"
       },
-      "action": "info",
-      "require": false,
+      "action": "select",
+      "require": true,
       "navigates": false,
       "optional": true
     },

@@ -302,6 +302,8 @@ const EveTourRows: React.FC = () => {
   const sound = useEveTourPrefs((p) => p.sound);
   const setEnabled = useEveTourPrefs((p) => p.setEnabled);
   const setSound = useEveTourPrefs((p) => p.setSound);
+  const avatar = useEveTourPrefs((p) => p.avatar);
+  const setAvatar = useEveTourPrefs((p) => p.setAvatar);
 
   useEffect(() => {
     if (!useEveTourPrefs.getState().loaded) useEveTourPrefs.getState().load().catch(() => {});
@@ -341,6 +343,25 @@ const EveTourRows: React.FC = () => {
               trackColor={{ false: colors.border, true: colors.gold }}
               thumbColor="#FFFFFF"
               accessibilityLabel="เปิดหรือปิดเสียงน้อง Eve ตอนสอน"
+            />
+          }
+        />
+      )}
+      {enabled && (
+        <MenuRow
+          icon="user-circle"
+          title="แสดงตัวน้อง Eve"
+          subtitle={avatar ? 'น้อง Eve ตัวเดียวกับบนเว็บ อยู่บนปุ่มและการ์ดสอน' : 'ซ่อนตัวน้อง Eve อยู่ การสอนยังใช้ได้ตามปกติ'}
+          right={
+            <Switch
+              value={avatar}
+              onValueChange={(next) => {
+                selectionHaptic();
+                setAvatar(next);
+              }}
+              trackColor={{ false: colors.border, true: colors.gold }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="แสดงหรือซ่อนตัวน้อง Eve"
             />
           }
         />

@@ -18,9 +18,9 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-import { EVE_TOUR_ENABLED_KEY, EVE_TOUR_SOUND_KEY, useEveTourPrefs } from '../eveTourPrefsStore';
+import { EVE_TOUR_AVATAR_KEY, EVE_TOUR_ENABLED_KEY, EVE_TOUR_SOUND_KEY, useEveTourPrefs } from '../eveTourPrefsStore';
 
-const reset = () => useEveTourPrefs.setState({ enabled: true, sound: true, loaded: false });
+const reset = () => useEveTourPrefs.setState({ enabled: true, sound: true, avatar: true, loaded: false });
 
 beforeEach(() => {
   for (const k of Object.keys(mem)) delete mem[k];
@@ -48,6 +48,16 @@ describe('useEveTourPrefs', () => {
     expect(mem[EVE_TOUR_SOUND_KEY]).toBe('0');
     useEveTourPrefs.getState().setSound(true);
     expect(mem[EVE_TOUR_SOUND_KEY]).toBe('1');
+  });
+
+  it('ตัวน้อง Eve: ค่าเริ่มต้นแสดง · ซ่อนแล้วจำไว้ ไม่กระทบระบบสอนและเสียง', async () => {
+    await useEveTourPrefs.getState().load();
+    expect(useEveTourPrefs.getState().avatar).toBe(true);
+    useEveTourPrefs.getState().setAvatar(false);
+    expect(mem[EVE_TOUR_AVATAR_KEY]).toBe('0');
+    reset();
+    await useEveTourPrefs.getState().load();
+    expect(useEveTourPrefs.getState()).toMatchObject({ enabled: true, sound: true, avatar: false });
   });
 
   it('เรียก load ซ้ำหลังผู้ใช้กดเปลี่ยน = ไม่ทับค่าที่กด', async () => {

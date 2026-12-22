@@ -391,7 +391,7 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
       </View>
 
       <FormSection icon="moped" title="การเดินทาง" />
-      <TourTarget id="signup.rider-apply.vehicle" style={styles.field}>
+      <TourTarget id="signup.rider-apply.vehicle" filled={!!form.vehicle_type} style={styles.field}>
         <Text style={[typography.bodySm, styles.label, { color: colors.textStrong }]}>
           ยานพาหนะ<Text style={{ color: colors.danger }}> *</Text>
         </Text>

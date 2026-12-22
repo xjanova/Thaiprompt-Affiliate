@@ -12,7 +12,6 @@ import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -146,7 +145,7 @@ export default function ZoneChatRoomScreen() {
 
   return (
     <Screen title={peer?.name || 'แชทผู้จัดการเขต'} subtitle={ampParam && !ampSentRef.current ? 'คุยเรื่องพื้นที่ที่เลือกจากแผนที่' : undefined} scroll={false}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={insets.top + 60}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={insets.top + 60}>
         {!loaded ? (
           <View style={styles.center}>
             <ActivityIndicator color={colors.gold} />
