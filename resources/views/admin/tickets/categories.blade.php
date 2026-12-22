@@ -62,34 +62,34 @@
                            >
                             {{-- ID --}}
                             <td data-label="ID">
-                                <span class="tp-tile" style="width:30px; height:30px; border-radius:50%; font-size:12px; font-weight:800; display:inline-flex; align-items:center; justify-content:center;">{{ $category->id }}</span>
+                                <span class="border border-tr-border bg-tr-surface w-[30px] h-[30px] rounded-full text-xs font-bold inline-flex items-center justify-center">{{ $category->id }}</span>
                             </td>
                             {{-- ชื่อ --}}
                             <td data-label="ชื่อหมวดหมู่">
-                                <div style="display:flex; align-items:center; gap:9px;">
+                                <div class="flex items-center gap-2">
                                     @if($category->color ?? null)
-                                        <span style="width:11px; height:11px; border-radius:50%; background:{{ $category->color }}; flex-shrink:0;"></span>
+                                        <span class="w-[11px] h-[11px] rounded-full shrink-0" style="background:{{ $category->color }}"></span>
                                     @endif
-                                    <span style="font-size:13.5px; font-weight:700; color:var(--ink);">{{ $category->name ?? '—' }}</span>
+                                    <span class="text-sm font-bold text-tr-ink">{{ $category->name ?? '—' }}</span>
                                 </div>
                             </td>
                             {{-- คำอธิบาย --}}
-                            <td data-label="คำอธิบาย" style="font-size:13px; color:var(--ink2);">
+                            <td class="text-sm text-tr-muted" data-label="คำอธิบาย">
                                 {{ Str::limit($category->description ?: 'ไม่มีคำอธิบาย', 50) }}
                             </td>
                             {{-- ไอคอน --}}
                             <td data-label="ไอคอน">
                                 @if($category->icon ?? null)
-                                    <span class="tp-tile" style="width:36px; height:36px; border-radius:10px; font-size:14px; display:inline-flex; align-items:center; justify-content:center; background:{{ $category->color ?: '#e0a52e' }};">
-                                        <i class="{{ $category->icon }}" style="color:#fff;"></i>
+                                    <span class="rounded-lg border border-tr-border bg-tr-surface w-9 h-9 text-sm inline-flex items-center justify-center" style="background:{{ $category->color ?: '#e0a52e' }}">
+                                        <i class="{{ $category->icon }} text-white"></i>
                                     </span>
                                 @else
-                                    <span style="color:var(--ink2);">—</span>
+                                    <span class="text-tr-muted">—</span>
                                 @endif
                             </td>
                             {{-- จำนวน Ticket --}}
                             <td data-label="จำนวน Ticket">
-                                <span class="tp-pill" style="background:rgba(86,137,184,.18); color:var(--tr-info);">
+                                <span class="tr-pill bg-tr-info-soft text-tr-info">
                                     <i class="fas fa-ticket"></i> {{ number_format($category->tickets_count ?? 0) }}
                                 </span>
                             </td>
@@ -103,16 +103,16 @@
                             </td>
                             {{-- จัดการ --}}
                             <td class="act">
-                                <div style="display:inline-flex; gap:7px;">
-                                    <button type="button" class="tp-btn tp-btn-sm" title="แก้ไข"
+                                <div class="inline-flex gap-1.5">
+                                    <button type="button" class="tr-btn tr-btn-sm" title="แก้ไข"
                                             @click="openEdit({{ $category->id }})">
                                         <i class="fas fa-pen"></i>
                                     </button>
-                                    <form method="POST" action="{{ route('admin.tickets.categories.destroy', $category->id) }}" style="display:inline;"
+                                    <form class="inline" method="POST" action="{{ route('admin.tickets.categories.destroy', $category->id) }}"
                                           data-confirm="ลบหมวดหมู่ &quot;{{ $category->name }}&quot; ใช่หรือไม่? Ticket ที่อยู่ในหมวดนี้จะไม่มีหมวดหมู่" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
+                                        <button type="submit" class="tr-btn tr-btn-sm text-tr-danger" title="ลบ">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </form>
@@ -122,10 +122,10 @@
                     @empty
                         <tr>
                             <td class="full" colspan="7">
-                                <div style="text-align:center; color:var(--ink2); padding:44px 0;">
-                                    <i class="fas fa-folder-open" style="font-size:34px; display:block; margin-bottom:10px; opacity:.5;"></i>
-                                    <div style="font-size:14px; font-weight:600;">ยังไม่มีหมวดหมู่</div>
-                                    <div style="font-size:12px; margin-top:4px;">สร้างหมวดหมู่แรกเพื่อจัดระเบียบ Ticket</div>
+                                <div class="text-center text-tr-muted py-11 px-0">
+                                    <i class="fas fa-folder-open text-4xl block mb-2.5 opacity-50"></i>
+                                    <div class="text-sm font-semibold">ยังไม่มีหมวดหมู่</div>
+                                    <div class="text-xs mt-1">สร้างหมวดหมู่แรกเพื่อจัดระเบียบ Ticket</div>
                                 </div>
                             </td>
                         </tr>
@@ -136,11 +136,8 @@
     </section>
 
     {{-- ===== โมดัลเพิ่ม/แก้ไข ===== --}}
-    <div x-show="open" x-cloak style="position:fixed; inset:0; z-index:50; overflow-y:auto;">
-        <div style="display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px;">
-            <div style="position:fixed; inset:0; background:rgba(0,0,0,.55);" @click="open = false"></div>
-
-            <div class="tp-card" style="position:relative; max-width:560px; width:100%; padding:0; overflow:hidden;">
+    <div class="tr-modal" x-show="open" x-cloak @click.self="open = false">
+        <div class="tr-modal-box w-[min(560px,100%)]" role="dialog" aria-modal="true">
                 <form :action="formAction" method="POST">
                     @csrf
                     {{-- ตอนแก้ไขต้องส่ง PUT ตาม route --}}
@@ -149,93 +146,70 @@
                     </template>
 
                     {{-- หัวโมดัล --}}
-                    <div style="padding:18px 20px; border-bottom:1px solid var(--tr-line); display:flex; align-items:center; justify-content:space-between; gap:12px;">
-                        <div class="tp-section-h" style="margin:0;">
-                            <i class="fas fa-folder-open"></i>
-                            <span x-text="editingId ? 'แก้ไขหมวดหมู่' : 'เพิ่มหมวดหมู่'"></span>
-                        </div>
-                        <button type="button" class="tp-icon-btn" @click="open = false" title="ปิด"><i class="fas fa-times"></i></button>
-                    </div>
+                    <div class="tr-modal-h"><i class="fas fa-folder-open" aria-hidden="true"></i><h2 x-text="editingId ? 'แก้ไขหมวดหมู่' : 'เพิ่มหมวดหมู่'"></h2><button type="button" class="tr-btn tr-btn-sm" @click="open = false" aria-label="ปิด"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
 
-                    <div style="padding:20px; display:flex; flex-direction:column; gap:16px;">
+                    <div class="tr-modal-b space-y-4">
                         {{-- ชื่อ --}}
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                ชื่อหมวดหมู่ <span style="color:var(--tr-danger);">*</span>
+                            <label class="tr-label">
+                                ชื่อหมวดหมู่ <span class="req">*</span>
                             </label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <input type="text" name="name" x-model="form.name" required placeholder="เช่น ปัญหาทางเทคนิค"
-                                       style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                            </div>
+                            <input class="tr-input" type="text" name="name" x-model="form.name" required placeholder="เช่น ปัญหาทางเทคนิค">
                         </div>
 
                         {{-- คำอธิบาย --}}
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">คำอธิบาย</label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <textarea name="description" x-model="form.description" rows="3" placeholder="คำอธิบายสั้นๆ ของหมวดหมู่นี้"
-                                          style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; resize:vertical; font-family:inherit;"></textarea>
-                            </div>
+                            <label class="tr-label">คำอธิบาย</label>
+                            <textarea class="tr-textarea" name="description" x-model="form.description" rows="3" placeholder="คำอธิบายสั้นๆ ของหมวดหมู่นี้"></textarea>
                         </div>
 
                         {{-- ไอคอน + สี --}}
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px;">
+                        <div class="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
+                                <label class="tr-label">
                                     <i class="fas fa-icons"></i> คลาสไอคอน
                                 </label>
-                                <div class="tp-well tp-input" style="padding:0;">
-                                    <input type="text" name="icon" x-model="form.icon" placeholder="fas fa-wrench"
-                                           style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                                </div>
-                                <div style="font-size:11px; color:var(--ink2); margin-top:5px;">คลาสของ FontAwesome</div>
+                                <input class="tr-input" type="text" name="icon" x-model="form.icon" placeholder="fas fa-wrench">
+                                <p class="tr-help">คลาสของ FontAwesome</p>
                             </div>
 
                             <div>
-                                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
+                                <label class="tr-label">
                                     <i class="fas fa-palette"></i> สี
                                 </label>
-                                <div class="tp-well" style="padding:6px;">
-                                    <input type="color" name="color" x-model="form.color"
-                                           style="width:100%; height:34px; background:transparent; border:none; outline:none; cursor:pointer;">
-                                </div>
+                                <input type="color" name="color" x-model="form.color" class="tr-input !p-1 !h-11">
                             </div>
                         </div>
 
                         {{-- ลำดับ --}}
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
+                            <label class="tr-label">
                                 <i class="fas fa-sort"></i> ลำดับการแสดง
                             </label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <input type="number" name="sort_order" x-model="form.sort_order" min="0"
-                                       style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                            </div>
-                            <div style="font-size:11px; color:var(--ink2); margin-top:5px;">เลขน้อยแสดงก่อน</div>
+                            <input class="tr-input" type="number" name="sort_order" x-model="form.sort_order" min="0">
+                            <p class="tr-help">เลขน้อยแสดงก่อน</p>
                         </div>
 
                         {{-- เปิดใช้งาน --}}
-                        <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer;">
+                        <label class="flex items-center gap-2.5 p-3 rounded-lg border border-tr-border cursor-pointer">
                             {{-- hidden 0 นำหน้า: ถ้าไม่ติ๊ก เบราว์เซอร์จะไม่ส่ง is_active มาเลย
                                  controller ใช้ $request->only([...]) → ค่าเดิมจะค้าง ปิดไม่ลง --}}
                             <input type="hidden" name="is_active" value="0">
-                            <input type="checkbox" name="is_active" value="1" x-model="form.is_active"
-                                   style="accent-color:var(--tr-warning); width:16px; height:16px; cursor:pointer;">
-                            <span style="font-size:13px; font-weight:600; color:var(--ink);">
-                                <i class="fas fa-circle-check" style="color:var(--tr-success); margin-right:5px;"></i>เปิดใช้งาน (ผู้ใช้มองเห็น)
+                            <input type="checkbox" name="is_active" value="1" x-model="form.is_active" class="tr-check">
+                            <span class="font-semibold">
+                                <i class="fas fa-circle-check"></i>เปิดใช้งาน (ผู้ใช้มองเห็น)
                             </span>
                         </label>
                     </div>
 
                     {{-- ท้ายโมดัล --}}
-                    <div style="padding:16px 20px; display:flex; justify-content:flex-end; gap:10px; box-shadow:var(--inset-sm);">
-                        <button type="button" class="tp-btn" @click="open = false">ยกเลิก</button>
-                        <button type="submit" class="tp-btn tp-btn-primary" style="font-weight:700;">
+                    <div class="tr-modal-f">
+                        <button type="button" class="tr-btn" @click="open = false">ยกเลิก</button>
+                        <button type="submit" class="tr-btn tr-btn-primary">
                             <i class="fas fa-save"></i> บันทึก
                         </button>
                     </div>
                 </form>
-            </div>
         </div>
     </div>
 </div>

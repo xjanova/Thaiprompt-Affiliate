@@ -11,63 +11,63 @@
     $metaCert = (bool) old('certificate_enabled', $course->certificate_enabled ?? true);
     $metaFeatured = (bool) old('is_featured', $course->is_featured ?? false);
 @endphp
-<div class="ac-form-grid">
+<div class="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]">
     <div>
-        <label class="ac-label" for="audience">หลักสูตรนี้สำหรับ</label>
+        <label class="tr-label" for="audience">หลักสูตรนี้สำหรับ</label>
         @if($metaRoleTraining)
-            <input type="text" class="tp-input" value="{{ $course->audienceLabel() }} (ตามบทบาทของคอร์ส)" disabled>
+            <input type="text" class="tr-input" value="{{ $course->audienceLabel() }} (ตามบทบาทของคอร์ส)" disabled>
         @else
-            <select id="audience" name="audience" class="tp-input">
+            <select id="audience" name="audience" class="tr-select">
                 @foreach(\App\Models\ClassroomCourse::AUDIENCES as $audKey => $audLabel)
                     <option value="{{ $audKey }}" @selected($metaAudience === $audKey)>{{ $audLabel }}</option>
                 @endforeach
             </select>
         @endif
-        @error('audience') <div class="ac-error">{{ $message }}</div> @enderror
+        @error('audience') <div class="tr-error">{{ $message }}</div> @enderror
     </div>
     <div>
-        <label class="ac-label" for="category_id">หมวด</label>
-        <select id="category_id" name="category_id" class="tp-input">
+        <label class="tr-label" for="category_id">หมวด</label>
+        <select id="category_id" name="category_id" class="tr-select">
             <option value="">— ไม่มีหมวด —</option>
             @foreach($categories as $cat)
                 <option value="{{ $cat->id }}" @selected($metaCategory === (string) $cat->id)>{{ trim(($cat->icon ?? '').' '.$cat->name) }}{{ $cat->is_active ? '' : ' (ปิดอยู่)' }}</option>
             @endforeach
         </select>
-        @error('category_id') <div class="ac-error">{{ $message }}</div> @enderror
+        @error('category_id') <div class="tr-error">{{ $message }}</div> @enderror
     </div>
     <div>
-        <label class="ac-label" for="level">ระดับ</label>
-        <select id="level" name="level" class="tp-input">
+        <label class="tr-label" for="level">ระดับ</label>
+        <select id="level" name="level" class="tr-select">
             @foreach(\App\Models\ClassroomCourse::LEVELS as $levelKey => $levelLabel)
                 <option value="{{ $levelKey }}" @selected($metaLevel === $levelKey)>{{ $levelLabel }}</option>
             @endforeach
         </select>
-        @error('level') <div class="ac-error">{{ $message }}</div> @enderror
+        @error('level') <div class="tr-error">{{ $message }}</div> @enderror
     </div>
     <div>
-        <label class="ac-label" for="xp_reward">XP เมื่อเรียนจบหลักสูตร</label>
-        <input id="xp_reward" name="xp_reward" type="number" min="0" max="1000" class="tp-input" value="{{ old('xp_reward', $course->xp_reward ?? 50) }}">
-        <div class="ac-help">แต้มประสบการณ์ใช้จัดอันดับ/เลเวลเท่านั้น ไม่ใช่เงิน แลกเหรียญไม่ได้</div>
-        @error('xp_reward') <div class="ac-error">{{ $message }}</div> @enderror
+        <label class="tr-label" for="xp_reward">XP เมื่อเรียนจบหลักสูตร</label>
+        <input id="xp_reward" name="xp_reward" type="number" min="0" max="1000" class="tr-input" value="{{ old('xp_reward', $course->xp_reward ?? 50) }}">
+        <div class="tr-help">แต้มประสบการณ์ใช้จัดอันดับ/เลเวลเท่านั้น ไม่ใช่เงิน แลกเหรียญไม่ได้</div>
+        @error('xp_reward') <div class="tr-error">{{ $message }}</div> @enderror
     </div>
 </div>
 
 <div>
-    <label class="ac-label" for="cover_url">ลิงก์รูปปก (ไม่บังคับ)</label>
-    <input id="cover_url" name="cover_url" type="url" class="tp-input" maxlength="500" value="{{ old('cover_url', $course->cover_url) }}" placeholder="https://...">
-    <div class="ac-help">รูปแนวนอน 16:9 · ใช้ลิงก์ https</div>
-    @error('cover_url') <div class="ac-error">{{ $message }}</div> @enderror
+    <label class="tr-label" for="cover_url">ลิงก์รูปปก (ไม่บังคับ)</label>
+    <input id="cover_url" name="cover_url" type="url" class="tr-input" maxlength="500" value="{{ old('cover_url', $course->cover_url) }}" placeholder="https://...">
+    <div class="tr-help">รูปแนวนอน 16:9 · ใช้ลิงก์ https</div>
+    @error('cover_url') <div class="tr-error">{{ $message }}</div> @enderror
 </div>
 
-<div class="ac-row" style="gap:18px;">
-    <label class="ac-row" style="gap:8px; cursor:pointer;">
+<div class="flex flex-wrap items-center gap-4">
+    <label class="flex flex-wrap items-center gap-2 cursor-pointer">
         <input type="hidden" name="certificate_enabled" value="0">
-        <input type="checkbox" name="certificate_enabled" value="1" @checked($metaCert) style="width:18px; height:18px;">
-        <span style="color:var(--ink); font-weight:600;">ออกใบประกาศเมื่อเรียนจบ</span>
+        <input class="w-[18px] h-[18px]" type="checkbox" name="certificate_enabled" value="1" @checked($metaCert)>
+        <span class="text-tr-ink font-semibold">ออกใบประกาศเมื่อเรียนจบ</span>
     </label>
-    <label class="ac-row" style="gap:8px; cursor:pointer;">
+    <label class="flex flex-wrap items-center gap-2 cursor-pointer">
         <input type="hidden" name="is_featured" value="0">
-        <input type="checkbox" name="is_featured" value="1" @checked($metaFeatured) style="width:18px; height:18px;">
-        <span style="color:var(--ink); font-weight:600;">แนะนำ (แสดงเด่นในหน้าห้องเรียน)</span>
+        <input class="w-[18px] h-[18px]" type="checkbox" name="is_featured" value="1" @checked($metaFeatured)>
+        <span class="text-tr-ink font-semibold">แนะนำ (แสดงเด่นในหน้าห้องเรียน)</span>
     </label>
 </div>

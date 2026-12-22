@@ -17,9 +17,9 @@
         'id' => $r->id,
         'name' => $r->name,
         'category_id' => $r->category_id,
-        'priority_filter' => $r->priority_filter,
-        'assign_to_user_id' => $r->assign_to_user_id,
-        'priority' => $r->priority,
+        'priority_filter' => $r->priority,
+        'assign_to_user_id' => $r->specific_user_id,
+        'priority' => $r->sort_order,
     ])->values();
 
     $prioColors = ['critical' => '#d9534f', 'high' => '#d6824a', 'medium' => '#e0a52e', 'low' => '#5689b8'];
@@ -39,7 +39,7 @@
         ['label' => 'กฎทั้งหมด', 'value' => number_format($ruleList->count()), 'icon' => 'fa-list-check'],
         ['label' => 'เปิดใช้งาน', 'value' => number_format($ruleList->where('is_active', true)->count()), 'icon' => 'fa-circle-check', 'tone' => 'success'],
         ['label' => 'ปิดใช้งาน', 'value' => number_format($ruleList->where('is_active', false)->count()), 'icon' => 'fa-circle-pause'],
-        ['label' => 'เจ้าหน้าที่ที่ถูกมอบหมาย', 'value' => number_format($ruleList->pluck('assign_to_user_id')->filter()->unique()->count()), 'icon' => 'fa-user-check', 'tone' => 'info'],
+        ['label' => 'เจ้าหน้าที่ที่ถูกมอบหมาย', 'value' => number_format($ruleList->pluck('specific_user_id')->filter()->unique()->count()), 'icon' => 'fa-user-check', 'tone' => 'info'],
     ]" />
 
     {{-- ===== ตาราง ===== --}}
@@ -57,43 +57,43 @@
                 </thead>
                 <tbody>
                     @forelse($ruleList as $rule)
-                        @php $pc = $prioColors[$rule->priority_filter] ?? '#9a8f7c'; @endphp
+                        @php $pc = $prioColors[$rule->priority] ?? '#9a8f7c'; @endphp
                         <tr
                            >
                             {{-- ชื่อกฎ --}}
                             <td data-label="ชื่อกฎ">
-                                <div style="font-size:13.5px; font-weight:700; color:var(--ink);">{{ $rule->name }}</div>
+                                <div class="text-sm font-bold text-tr-ink">{{ $rule->name }}</div>
                             </td>
                             {{-- หมวดหมู่ --}}
                             <td data-label="เงื่อนไข: หมวดหมู่">
-                                <span class="tp-pill tp-pill-soft"><i class="fas fa-folder"></i> {{ $rule->category->name ?? 'ทุกหมวดหมู่' }}</span>
+                                <span class="tr-pill"><i class="fas fa-folder"></i> {{ $rule->category->name ?? 'ทุกหมวดหมู่' }}</span>
                             </td>
                             {{-- ความสำคัญ --}}
                             <td data-label="เงื่อนไข: ความสำคัญ">
-                                @if($rule->priority_filter)
-                                    <span class="tp-pill" style="background:color-mix(in srgb, {{ $pc }} 18%, transparent); color:{{ $pc }}; font-weight:700;">
-                                        <i class="fas fa-flag"></i> {{ $prioLabels[$rule->priority_filter] ?? ucfirst($rule->priority_filter) }}
+                                @if($rule->priority)
+                                    <span class="tr-pill font-bold" style="background:color-mix(in srgb, {{ $pc }} 18%, transparent); color:{{ $pc }}">
+                                        <i class="fas fa-flag"></i> {{ $prioLabels[$rule->priority] ?? ucfirst($rule->priority) }}
                                     </span>
                                 @else
-                                    <span class="tp-pill tp-pill-soft">ทุกระดับ</span>
+                                    <span class="tr-pill">ทุกระดับ</span>
                                 @endif
                             </td>
                             {{-- มอบหมายให้ --}}
                             <td data-label="มอบหมายให้">
-                                @if($rule->assignTo)
-                                    <div style="display:flex; align-items:center; gap:9px;">
-                                        <span class="tp-tile" style="width:28px; height:28px; border-radius:50%; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--tr-info-fill);">
-                                            {{ mb_strtoupper(mb_substr($rule->assignTo->name ?: '?', 0, 1)) }}
+                                @if($rule->specificUser)
+                                    <div class="flex items-center gap-2">
+                                        <span class="border border-tr-border w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0 bg-tr-info-fill">
+                                            {{ mb_strtoupper(mb_substr($rule->specificUser->name ?: '?', 0, 1)) }}
                                         </span>
-                                        <span style="font-size:13px; color:var(--ink);">{{ $rule->assignTo->name }}</span>
+                                        <span class="text-sm text-tr-ink">{{ $rule->specificUser->name }}</span>
                                     </div>
                                 @else
-                                    <span style="color:var(--ink2); font-size:12px; font-style:italic;">ไม่ระบุ</span>
+                                    <span class="text-tr-muted text-xs italic">ไม่ระบุ</span>
                                 @endif
                             </td>
                             {{-- ลำดับ --}}
                             <td data-label="ลำดับ">
-                                <span class="tp-pill tp-pill-gold">{{ $rule->priority ?? 0 }}</span>
+                                <span class="tr-pill is-warning">{{ $rule->sort_order }}</span>
                             </td>
                             {{-- สถานะ --}}
                             <td data-label="สถานะ">
@@ -105,37 +105,38 @@
                             </td>
                             {{-- จัดการ --}}
                             <td class="act">
-                                <div style="display:inline-flex; gap:7px;">
-                                    @if(Route::has('admin.tickets.assignment-rules.toggle'))
-                                        <form action="{{ route('admin.tickets.assignment-rules.toggle', $rule->id) }}" method="POST" style="display:inline;">
+                                <div class="inline-flex gap-1.5">
+                                    <button type="button" class="tr-btn tr-btn-sm" title="แก้ไข" @click="openEdit({{ $rule->id }})">
+                                        <i class="fas fa-pen"></i>
+                                    </button>
+                                    @component('admin.users._row-menu')
+                                        @if(Route::has('admin.tickets.assignment-rules.toggle'))
+                                        <form action="{{ route('admin.tickets.assignment-rules.toggle', $rule->id) }}" method="POST">
                                             @csrf
-                                            <button type="submit" class="tp-btn tp-btn-sm" title="{{ $rule->is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}"
-                                                    style="color:{{ $rule->is_active ? '#9a8f7c' : '#5aa07e' }};">
-                                                <i class="fas {{ $rule->is_active ? 'fa-toggle-on' : 'fa-toggle-off' }}"></i>
+                                            <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost" title="{{ $rule->is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}">
+                                                <i class="fas {{ $rule->is_active ? 'fa-toggle-on' : 'fa-toggle-off' }}"></i> {{ $rule->is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}
                                             </button>
                                         </form>
                                     @endif
-                                    <button type="button" class="tp-btn tp-btn-sm" title="แก้ไข" @click="openEdit({{ $rule->id }})">
-                                        <i class="fas fa-pen"></i>
-                                    </button>
-                                    <form action="{{ route('admin.tickets.assignment-rules.destroy', $rule->id) }}" method="POST" style="display:inline;"
+                                        <form action="{{ route('admin.tickets.assignment-rules.destroy', $rule->id) }}" method="POST"
                                           data-confirm="ลบกฎ &quot;{{ $rule->name }}&quot; ใช่หรือไม่?" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
-                                            <i class="fas fa-trash"></i>
+                                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost text-tr-danger">
+                                            <i class="fas fa-trash"></i> ลบ
                                         </button>
                                     </form>
+                                    @endcomponent
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
                             <td class="full" colspan="7">
-                                <div style="text-align:center; color:var(--ink2); padding:44px 0;">
-                                    <i class="fas fa-user-check" style="font-size:34px; display:block; margin-bottom:10px; opacity:.5;"></i>
-                                    <div style="font-size:14px; font-weight:600;">ยังไม่มีกฎการมอบหมาย</div>
-                                    <div style="font-size:12px; margin-top:4px;">สร้างกฎแรกเพื่อให้ระบบมอบหมาย Ticket อัตโนมัติ</div>
+                                <div class="text-center text-tr-muted py-11 px-0">
+                                    <i class="fas fa-user-check text-4xl block mb-2.5 opacity-50"></i>
+                                    <div class="text-sm font-semibold">ยังไม่มีกฎการมอบหมาย</div>
+                                    <div class="text-xs mt-1">สร้างกฎแรกเพื่อให้ระบบมอบหมาย Ticket อัตโนมัติ</div>
                                 </div>
                             </td>
                         </tr>
@@ -146,100 +147,78 @@
     </section>
 
     {{-- ===== โมดัลสร้าง/แก้ไข ===== --}}
-    <div x-show="open" x-cloak style="position:fixed; inset:0; z-index:50; overflow-y:auto;">
-        <div style="display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px;">
-            <div style="position:fixed; inset:0; background:rgba(0,0,0,.55);" @click="open = false"></div>
-
-            <div class="tp-card" style="position:relative; max-width:600px; width:100%; padding:0; overflow:hidden;">
+    <div class="tr-modal" x-show="open" x-cloak @click.self="open = false">
+        <div class="tr-modal-box w-[min(600px,100%)]" role="dialog" aria-modal="true">
                 <form :action="formAction" method="POST">
                     @csrf
                     <template x-if="editingId">
                         <input type="hidden" name="_method" value="PUT">
                     </template>
 
-                    <div style="padding:18px 20px; border-bottom:1px solid var(--tr-line); display:flex; align-items:center; justify-content:space-between; gap:12px;">
-                        <div class="tp-section-h" style="margin:0;">
-                            <i class="fas fa-user-check"></i>
-                            <span x-text="editingId ? 'แก้ไขกฎการมอบหมาย' : 'เพิ่มกฎการมอบหมาย'"></span>
-                        </div>
-                        <button type="button" class="tp-icon-btn" @click="open = false" title="ปิด"><i class="fas fa-times"></i></button>
-                    </div>
+                    <div class="tr-modal-h"><i class="fas fa-user-check" aria-hidden="true"></i><h2 x-text="editingId ? 'แก้ไขกฎการมอบหมาย' : 'เพิ่มกฎการมอบหมาย'"></h2><button type="button" class="tr-btn tr-btn-sm" @click="open = false" aria-label="ปิด"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
 
-                    <div style="padding:20px; display:flex; flex-direction:column; gap:16px;">
+                    <div class="tr-modal-b space-y-4">
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                ชื่อกฎ <span style="color:var(--tr-danger);">*</span>
+                            <label class="tr-label">
+                                ชื่อกฎ <span class="req">*</span>
                             </label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <input type="text" name="name" x-model="form.name" required placeholder="เช่น ปัญหาการชำระเงิน → ทีมการเงิน"
-                                       style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                            </div>
+                            <input class="tr-input" type="text" name="name" x-model="form.name" required placeholder="เช่น ปัญหาการชำระเงิน → ทีมการเงิน">
                         </div>
 
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;">
+                        <div class="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">เงื่อนไข: หมวดหมู่</label>
-                                <div class="tp-well tp-input" style="padding:0;">
-                                    <select name="category_id" x-model="form.category_id"
-                                            style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
+                                <label class="tr-label">เงื่อนไข: หมวดหมู่</label>
+                                <select class="tr-select" name="category_id" x-model="form.category_id">
                                         <option value="">ทุกหมวดหมู่</option>
                                         @foreach($categories as $category)
                                             <option value="{{ $category->id }}">{{ $category->name }}</option>
                                         @endforeach
                                     </select>
-                                </div>
                             </div>
 
                             <div>
-                                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">เงื่อนไข: ความสำคัญ</label>
-                                <div class="tp-well tp-input" style="padding:0;">
-                                    <select name="priority_filter" x-model="form.priority_filter"
-                                            style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
+                                <label class="tr-label">เงื่อนไข: ความสำคัญ</label>
+                                <select class="tr-select" name="priority_filter" x-model="form.priority_filter">
                                         <option value="">ทุกระดับ</option>
                                         @foreach($prioLabels as $key => $label)
                                             <option value="{{ $key }}">{{ $label }}</option>
                                         @endforeach
                                     </select>
-                                </div>
                             </div>
                         </div>
 
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                มอบหมายให้ <span style="color:var(--tr-danger);">*</span>
+                            <label class="tr-label">
+                                มอบหมายให้ <span class="req">*</span>
                             </label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <select name="assign_to_user_id" x-model="form.assign_to_user_id" required
-                                        style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
+                            <select class="tr-select" name="assign_to_user_id" x-model="form.assign_to_user_id" required>
                                     <option value="">เลือกเจ้าหน้าที่</option>
                                     @foreach($staffUsers as $user)
                                         <option value="{{ $user->id }}">{{ $user->name }}</option>
                                     @endforeach
                                 </select>
-                            </div>
                         </div>
 
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
+                            <label class="tr-label">
                                 <i class="fas fa-sort"></i> ลำดับการตรวจ
                             </label>
-                            <div class="tp-well tp-input" style="padding:0;">
+                            <div class="rounded-lg border border-tr-border bg-tr-sunken p-0">
                                 {{-- min=1 ตาม validate ของ controller ('required|integer|min:1') — ใส่ 0 จะไม่ผ่าน --}}
-                                <input type="number" name="priority" x-model="form.priority" min="1" required
-                                       style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
+                                <input class="w-full bg-transparent border-0 outline-none py-2.5 px-3 text-tr-ink text-sm" type="number" name="priority" x-model="form.priority" min="1" required
+                                      >
                             </div>
-                            <div style="font-size:11px; color:var(--ink2); margin-top:5px;">เลขน้อยถูกตรวจก่อน — กฎแรกที่ตรงเงื่อนไขจะถูกใช้ (เริ่มที่ 1)</div>
+                            <p class="tr-help">เลขน้อยถูกตรวจก่อน — กฎแรกที่ตรงเงื่อนไขจะถูกใช้ (เริ่มที่ 1)</p>
                         </div>
                     </div>
 
-                    <div style="padding:16px 20px; display:flex; justify-content:flex-end; gap:10px; box-shadow:var(--inset-sm);">
-                        <button type="button" class="tp-btn" @click="open = false">ยกเลิก</button>
-                        <button type="submit" class="tp-btn tp-btn-primary" style="font-weight:700;">
+                    <div class="tr-modal-f">
+                        <button type="button" class="tr-btn" @click="open = false">ยกเลิก</button>
+                        <button type="submit" class="tr-btn tr-btn-primary">
                             <i class="fas fa-save"></i> บันทึก
                         </button>
                     </div>
                 </form>
-            </div>
         </div>
     </div>
 </div>

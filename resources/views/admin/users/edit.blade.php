@@ -12,10 +12,11 @@
     <x-royal.page-header title="แก้ไขผู้ใช้" icon="fa-user-pen" sub="อัพเดทข้อมูลผู้ใช้งาน" :back="route('admin.users.show', $user)" />
 
     <div class="grid xl:grid-cols-3 gap-4 items-start">
-        <x-royal.card title="ข้อมูลผู้ใช้" icon="fa-pen-to-square" class="xl:col-span-2">
-            <form action="{{ route('admin.users.update', $user) }}" method="POST" class="space-y-5" data-once>
+        <form action="{{ route('admin.users.update', $user) }}" method="POST" class="xl:col-span-2 min-w-0" data-once>
                 @csrf
                 @method('PUT')
+            <section class="tr-card">
+            <x-royal.section title="ข้อมูลผู้ใช้" icon="fa-pen-to-square">
                 <div class="grid md:grid-cols-2 gap-4">
                     <div>
                         <label for="name" class="tr-label">ชื่อ <span class="req">*</span></label>
@@ -34,8 +35,8 @@
                     ])
                 </div>
 
-                <div class="pt-4 border-t border-tr-line">
-                    <h3 class="font-semibold mb-3">เปลี่ยนรหัสผ่าน (ถ้าต้องการ)</h3>
+            </x-royal.section>
+            <x-royal.section title="เปลี่ยนรหัสผ่าน (ถ้าต้องการ)" icon="fa-key">
                     <div class="grid md:grid-cols-2 gap-4">
                         <div>
                             <label for="password" class="tr-label">รหัสผ่านใหม่</label>
@@ -48,14 +49,10 @@
                             <input type="password" id="password_confirmation" name="password_confirmation" autocomplete="new-password" class="tr-input">
                         </div>
                     </div>
-                </div>
-
-                <div class="flex flex-wrap justify-end gap-2 pt-4 border-t border-tr-line">
-                    <a href="{{ route('admin.users.show', $user) }}" class="tr-btn">ยกเลิก</a>
-                    <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk"></i> บันทึกการเปลี่ยนแปลง</button>
-                </div>
+            </x-royal.section>
+            </section>
+                <x-royal.savebar label="บันทึกการเปลี่ยนแปลง" :cancel="route('admin.users.show', $user)" />
             </form>
-        </x-royal.card>
 
         <div class="space-y-4">
             <div class="tr-card tr-card-body flex items-center gap-4">

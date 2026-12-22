@@ -450,7 +450,8 @@ class MenuService
         // 1) เทียบชื่อ route — แม่นที่สุด และรองรับหน้าย่อย เช่น admin.fortune.users.show
         $itemRoute = $item['route'] ?? null;
         if ($itemRoute && $route) {
-            $base = preg_replace('/\.(index|show|edit|create)$/', '', $itemRoute);
+            // เมนู "สร้าง…" ตรงเฉพาะหน้าสร้างเอง — หน้าแก้ไข/รายละเอียดเป็นของเมนูรายการหลัก
+            $base = preg_replace('/\.(index|show|edit)$/', '', $itemRoute);
             if ($route === $itemRoute) {
                 $best = 300000;
             } elseif ($base !== '' && str_starts_with($route, $base.'.')) {

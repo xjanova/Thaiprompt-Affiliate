@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -11,7 +11,7 @@
 --}}
 @php $isEdit = isset($article); @endphp
 
-<div style="display:flex; flex-direction:column; gap:18px;">
+<div class="space-y-4 md:space-y-5">
 
     {{-- ===== Header ===== --}}
     <x-royal.page-header :title="$isEdit ? 'แก้ไขบทความ' : 'เขียนบทความใหม่'" icon="fa-pen-to-square" sub="บทความช่วยเหลือที่ผู้ใช้ค้นหาอ่านเองได้" :back="route('admin.tickets.kb-articles.index')">
@@ -22,58 +22,48 @@
 
     {{-- ===== ฟอร์ม ===== --}}
     <form id="kbArticleForm" method="POST"
-          action="{{ $isEdit ? route('admin.tickets.kb-articles.update', $article->id) : route('admin.tickets.kb-articles.store') }}"
-          style="display:flex; flex-direction:column; gap:18px;">
+          action="{{ $isEdit ? route('admin.tickets.kb-articles.update', $article->id) : route('admin.tickets.kb-articles.store') }}" class="min-w-0">
         @csrf
         @if($isEdit)
             @method('PUT')
         @endif
 
         {{-- เนื้อหาบทความ --}}
-        <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:16px;"><i class="fas fa-file-lines"></i> เนื้อหาบทความ</div>
+        <section class="tr-card">
+        <x-royal.section title="เนื้อหาบทความ" icon="fa-file-lines">
 
-            <div style="margin-bottom:16px;">
-                <label for="title" style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                    หัวข้อ <span style="color:var(--tr-danger);">*</span>
+            <div class="mb-4">
+                <label for="title" class="tr-label">
+                    หัวข้อ <span class="req">*</span>
                 </label>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <input type="text" name="title" id="title" required
+                <input class="tr-input" type="text" name="title" id="title" required
                            value="{{ old('title', $article->title ?? '') }}"
-                           placeholder="เช่น วิธีรีเซ็ตรหัสผ่าน"
-                           style="width:100%; background:transparent; border:none; outline:none; padding:11px 13px; color:var(--ink); font-size:15px; font-weight:600;">
-                </div>
+                           placeholder="เช่น วิธีรีเซ็ตรหัสผ่าน">
                 @error('title')
-                    <div style="font-size:12px; color:var(--tr-danger); margin-top:6px;">{{ $message }}</div>
+                    <p class="tr-error">{{ $message }}</p>
                 @enderror
             </div>
 
             <div>
-                <label for="content" style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                    เนื้อหา <span style="color:var(--tr-danger);">*</span>
+                <label for="content" class="tr-label">
+                    เนื้อหา <span class="req">*</span>
                 </label>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <textarea name="content" id="content" rows="15" required
-                              placeholder="เขียนขั้นตอนให้ผู้ใช้ทำตามได้เอง..."
-                              style="width:100%; background:transparent; border:none; outline:none; padding:13px; color:var(--ink); font-size:14px; resize:vertical; font-family:inherit; line-height:1.75;">{{ old('content', $article->content ?? '') }}</textarea>
-                </div>
-                <div style="font-size:11px; color:var(--ink2); margin-top:6px;">รองรับ Markdown พื้นฐาน</div>
+                <textarea class="tr-textarea" name="content" id="content" rows="15" required
+                              placeholder="เขียนขั้นตอนให้ผู้ใช้ทำตามได้เอง...">{{ old('content', $article->content ?? '') }}</textarea>
+                <p class="tr-help">รองรับ Markdown พื้นฐาน</p>
                 @error('content')
-                    <div style="font-size:12px; color:var(--tr-danger); margin-top:6px;">{{ $message }}</div>
+                    <p class="tr-error">{{ $message }}</p>
                 @enderror
             </div>
-        </div>
+        </x-royal.section>
 
         {{-- การจัดหมวดหมู่ --}}
-        <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:16px;"><i class="fas fa-folder-tree"></i> การจัดหมวดหมู่</div>
+        <x-royal.section title="การจัดหมวดหมู่" icon="fa-folder-tree">
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin-bottom:16px;">
+            <div class="grid gap-4 sm:grid-cols-2 mb-4">
                 <div>
-                    <label for="category_id" style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">หมวดหมู่</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <select name="category_id" id="category_id"
-                                style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
+                    <label for="category_id" class="tr-label">หมวดหมู่</label>
+                    <select class="tr-select" name="category_id" id="category_id">
                             <option value="">เลือกหมวดหมู่</option>
                             @foreach($categories as $category)
                                 <option value="{{ $category->id }}" {{ old('category_id', $article->category_id ?? '') == $category->id ? 'selected' : '' }}>
@@ -81,36 +71,34 @@
                                 </option>
                             @endforeach
                         </select>
-                    </div>
                 </div>
 
                 <div>
-                    <label for="tags" style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">แท็ก (คั่นด้วยคอมม่า)</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <input type="text" name="tags" id="tags"
+                    <label for="tags" class="tr-label">แท็ก (คั่นด้วยคอมม่า)</label>
+                    <input class="tr-input" type="text" name="tags" id="tags"
                                value="{{ old('tags', $isEdit && $article->tags ? implode(', ', $article->tags) : '') }}"
-                               placeholder="password, login, account"
-                               style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                    </div>
+                               placeholder="password, login, account">
                 </div>
             </div>
 
-            <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:13px 15px; cursor:pointer;">
+            <label class="flex items-center gap-2.5 p-3 rounded-lg border border-tr-border cursor-pointer">
                 {{-- hidden 0 นำหน้า: ไม่ติ๊กแล้วต้องบันทึกเป็น "ส่วนตัว" ได้จริง --}}
                 <input type="hidden" name="is_public" value="0">
                 <input type="checkbox" name="is_public" id="is_public" value="1"
                        {{ old('is_public', $article->is_public ?? true) ? 'checked' : '' }}
-                       style="accent-color:var(--tr-success); width:16px; height:16px; cursor:pointer;">
-                <span style="font-size:13px; font-weight:600; color:var(--ink);">
-                    <i class="fas fa-globe" style="color:var(--tr-success); margin-right:6px;"></i>เผยแพร่สาธารณะ (ผู้ใช้ทั่วไปอ่านได้)
+                       class="tr-check">
+                <span class="font-semibold">
+                    <i class="fas fa-globe" ></i>เผยแพร่สาธารณะ (ผู้ใช้ทั่วไปอ่านได้)
                 </span>
             </label>
-        </div>
+        </x-royal.section>
+        </section>
 
         {{-- ปุ่มล่าง --}}
-        <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px;">
-            <a href="{{ route('admin.tickets.kb-articles.index') }}" class="tp-btn">ยกเลิก</a>
-            <button type="submit" class="tp-btn tp-btn-primary" style="font-weight:700; padding:11px 22px;">
+        <div class="tr-savebar">
+            <span class="flex-1"></span>
+            <a href="{{ route('admin.tickets.kb-articles.index') }}" class="tr-btn">ยกเลิก</a>
+            <button type="submit" class="tr-btn tr-btn-primary">
                 <i class="fas fa-save"></i> {{ $isEdit ? 'บันทึกการแก้ไข' : 'เผยแพร่บทความ' }}
             </button>
         </div>

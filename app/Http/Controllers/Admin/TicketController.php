@@ -14,7 +14,9 @@ use App\Models\TicketSlaPolicy;
 use App\Models\User;
 use App\Services\TicketService;
 use Exception;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class TicketController extends Controller
 {
@@ -120,7 +122,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.show', $id)
                 ->with('success', 'เพิ่มข้อความตอบกลับเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -140,7 +142,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.show', $id)
                 ->with('success', 'มอบหมายตั๋วเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -165,7 +167,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.show', $id)
                 ->with('success', 'อัปเดตสถานะตั๋วเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -185,7 +187,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.show', $id)
                 ->with('success', 'อัปเดตความสำคัญเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -205,7 +207,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.show', $id)
                 ->with('success', 'อัปเดตหมวดหมู่เรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -221,7 +223,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.index')
                 ->with('success', 'ลบตั๋วเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -261,7 +263,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.categories.index')
                 ->with('success', 'เพิ่มหมวดหมู่เรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -285,7 +287,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.categories.index')
                 ->with('success', 'อัปเดตหมวดหมู่เรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -307,7 +309,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.categories.index')
                 ->with('success', 'ลบหมวดหมู่เรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -358,7 +360,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.show', $targetTicket->id)
                 ->with('success', 'รวมตั๋วเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -387,7 +389,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.show', $id)
                 ->with('success', 'เชื่อมโยงตั๋วเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -418,7 +420,7 @@ class TicketController extends Controller
             'shortcode' => 'required|string|max:50|unique:ticket_canned_responses,shortcode',
             'content' => 'required|string',
             'category_id' => 'nullable|exists:ticket_categories,id',
-            'tags' => 'nullable|array',
+            'tags' => 'nullable|string|max:500',
             'is_public' => 'boolean',
         ]);
 
@@ -437,7 +439,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.canned-responses.index')
                 ->with('success', 'เพิ่มข้อความสำเร็จรูปเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -451,7 +453,7 @@ class TicketController extends Controller
             'shortcode' => 'required|string|max:50|unique:ticket_canned_responses,shortcode,'.$id,
             'content' => 'required|string',
             'category_id' => 'nullable|exists:ticket_categories,id',
-            'tags' => 'nullable|array',
+            'tags' => 'nullable|string|max:500',
             'is_public' => 'boolean',
             'is_active' => 'boolean',
         ]);
@@ -463,7 +465,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.canned-responses.index')
                 ->with('success', 'อัปเดตข้อความสำเร็จรูปเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -479,7 +481,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.canned-responses.index')
                 ->with('success', 'ลบข้อความสำเร็จรูปเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -531,7 +533,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.sla-policies.index')
                 ->with('success', 'เพิ่ม SLA Policy เรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -559,7 +561,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.sla-policies.index')
                 ->with('success', 'อัปเดต SLA Policy เรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -575,7 +577,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.sla-policies.index')
                 ->with('success', 'ลบ SLA Policy เรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -586,8 +588,8 @@ class TicketController extends Controller
      */
     public function assignmentRules()
     {
-        $rules = TicketAssignmentRule::with(['category', 'assignTo'])
-            ->orderBy('priority')
+        $rules = TicketAssignmentRule::with(['category', 'specificUser'])
+            ->ordered()
             ->get();
 
         $categories = TicketCategory::active()->ordered()->get();
@@ -613,18 +615,12 @@ class TicketController extends Controller
         ]);
 
         try {
-            TicketAssignmentRule::create([
-                'name' => $request->input('name'),
-                'category_id' => $request->input('category_id'),
-                'priority_filter' => $request->input('priority_filter'),
-                'assign_to_user_id' => $request->input('assign_to_user_id'),
-                'priority' => $request->input('priority'),
-            ]);
+            TicketAssignmentRule::create($this->ruleData($request));
 
             return redirect()->route('admin.tickets.assignment-rules.index')
                 ->with('success', 'เพิ่มกฎการมอบหมายเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -644,12 +640,12 @@ class TicketController extends Controller
 
         try {
             $rule = TicketAssignmentRule::findOrFail($id);
-            $rule->update($request->all());
+            $rule->update($this->ruleData($request));
 
             return redirect()->route('admin.tickets.assignment-rules.index')
                 ->with('success', 'อัปเดตกฎการมอบหมายเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -665,7 +661,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.assignment-rules.index')
                 ->with('success', 'ลบกฎการมอบหมายเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -681,7 +677,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.assignment-rules.index')
                 ->with('success', 'เปลี่ยนสถานะกฎการมอบหมายเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -726,24 +722,17 @@ class TicketController extends Controller
             'title' => 'required|string|max:255',
             'content' => 'required|string',
             'category_id' => 'nullable|exists:ticket_categories,id',
-            'tags' => 'nullable|array',
+            'tags' => 'nullable|string|max:500',
             'is_public' => 'boolean',
         ]);
 
         try {
-            KbArticle::create([
-                'title' => $request->input('title'),
-                'content' => $request->input('content'),
-                'category_id' => $request->input('category_id'),
-                'tags' => $request->input('tags'),
-                'is_public' => $request->input('is_public', true),
-                'author_id' => auth()->id(),
-            ]);
+            KbArticle::create($this->articleData($request) + ['author_id' => auth()->id()]);
 
             return redirect()->route('admin.tickets.kb-articles.index')
                 ->with('success', 'เพิ่มบทความเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -767,18 +756,18 @@ class TicketController extends Controller
             'title' => 'required|string|max:255',
             'content' => 'required|string',
             'category_id' => 'nullable|exists:ticket_categories,id',
-            'tags' => 'nullable|array',
+            'tags' => 'nullable|string|max:500',
             'is_public' => 'boolean',
         ]);
 
         try {
             $article = KbArticle::findOrFail($id);
-            $article->update($request->only(['title', 'content', 'category_id', 'tags', 'is_public']));
+            $article->update($this->articleData($request, $article));
 
             return redirect()->route('admin.tickets.kb-articles.index')
                 ->with('success', 'อัปเดตบทความเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -794,7 +783,7 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.kb-articles.index')
                 ->with('success', 'ลบบทความเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -805,12 +794,12 @@ class TicketController extends Controller
     {
         try {
             $article = KbArticle::findOrFail($id);
-            $article->update(['is_public' => ! $article->is_public]);
+            $article->update($this->visibility(! $article->is_public, $article));
 
             return redirect()->route('admin.tickets.kb-articles.index')
                 ->with('success', 'เปลี่ยนสถานะบทความเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
     }
 
@@ -873,7 +862,66 @@ class TicketController extends Controller
             return redirect()->route('admin.tickets.settings')
                 ->with('success', 'อัปเดตการตั้งค่าเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return $this->failed($e);
         }
+    }
+
+    /**
+     * แปลงฟอร์มกฎมอบหมายเป็นคอลัมน์จริงของตาราง
+     *
+     * ฟอร์มใช้คำว่า priority = ลำดับการตรวจ แต่ในตาราง priority คือเงื่อนไขความสำคัญของ Ticket
+     *
+     * @return array<string, mixed>
+     */
+    private function ruleData(Request $request): array
+    {
+        return [
+            'name' => $request->input('name'),
+            'category_id' => $request->input('category_id'),
+            'priority' => $request->input('priority_filter'),
+            'strategy' => 'specific_user',
+            'specific_user_id' => $request->input('assign_to_user_id'),
+            'sort_order' => $request->input('priority'),
+        ];
+    }
+
+    /**
+     * แปลงฟอร์มบทความเป็นคอลัมน์จริงของตาราง (แท็กเก็บใน keywords, สาธารณะ = เผยแพร่แล้ว)
+     *
+     * @return array<string, mixed>
+     */
+    private function articleData(Request $request, ?KbArticle $article = null): array
+    {
+        $tags = array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $request->input('tags'))), 'strlen')));
+
+        return [
+            'title' => $request->input('title'),
+            'content' => $request->input('content'),
+            'category_id' => $request->input('category_id'),
+            'keywords' => $tags ?: null,
+        ] + $this->visibility($request->boolean('is_public', true), $article);
+    }
+
+    /**
+     * สถานะเผยแพร่ของบทความ — คงวันเผยแพร่ครั้งแรกไว้
+     *
+     * @return array<string, mixed>
+     */
+    private function visibility(bool $public, ?KbArticle $article = null): array
+    {
+        return [
+            'status' => $public ? 'published' : 'draft',
+            'published_at' => $article?->published_at ?? ($public ? now() : null),
+        ];
+    }
+
+    /**
+     * ทำรายการไม่สำเร็จ: เก็บรายละเอียดไว้ใน log ไม่ส่งข้อความ SQL ให้คนใช้งานเห็น
+     */
+    private function failed(Exception $e): RedirectResponse
+    {
+        Log::error('จัดการ Ticket ไม่สำเร็จ', ['route' => request()->route()?->getName(), 'error' => $e->getMessage()]);
+
+        return redirect()->back()->withInput()->with('error', 'ทำรายการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
     }
 }

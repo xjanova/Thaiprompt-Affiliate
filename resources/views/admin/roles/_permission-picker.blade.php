@@ -29,7 +29,7 @@
             <section class="tr-card" x-show="anyMatch($el)">
                 <div class="tr-card-h">
                     <i class="fas fa-folder-open" aria-hidden="true"></i>
-                    <h2>{{ $plain((string) $category) }} <span class="tr-hint" style="font-weight:400;">({{ count($categoryPermissions) }})</span></h2>
+                    <h2>{{ $plain((string) $category) }} <span class="tr-hint font-normal">({{ count($categoryPermissions) }})</span></h2>
                     <div class="tr-card-act"><button type="button" class="tr-btn tr-btn-ghost tr-btn-sm" @click="toggle($el.closest('section'))">สลับเลือก</button></div>
                 </div>
                 <div class="tr-card-body space-y-2">

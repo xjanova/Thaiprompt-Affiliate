@@ -182,10 +182,10 @@
                 // จอแคบ: แผงรายละเอียดอยู่ใต้รายชื่อ → เลื่อนไปให้เห็น
                 if (window.innerWidth < 1280) this.$nextTick(() => this.$refs.detail.scrollIntoView({ behavior: 'smooth', block: 'start' }));
             },
-            toggleStatus() {
+            async toggleStatus() {
                 if (!this.sel) return;
                 const next = this.sel.status === 'active' ? 'suspended' : 'active';
-                if (next === 'suspended' && !confirm('ระงับสมาชิก ' + this.sel.name + ' (' + this.sel.code + ') ?')) return;
+                if (next === 'suspended' && !await trAsk('ระงับสมาชิก ' + this.sel.name + ' (' + this.sel.code + ') ?', { ok: 'ระงับ', tone: 'danger' })) return;
                 fetch(this.sel.statusUrl, {
                     method: 'POST',
                     headers: {

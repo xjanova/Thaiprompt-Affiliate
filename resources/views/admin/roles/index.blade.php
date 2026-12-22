@@ -35,17 +35,19 @@
                             </td>
                             <td class="act">
                                 <a href="{{ route('admin.roles.show', $role) }}" class="tr-btn tr-btn-sm" title="ดูรายละเอียด"><i class="fas fa-eye"></i><span class="md:sr-only">ดู</span></a>
-                                <a href="{{ route('admin.roles.edit', $role) }}" class="tr-btn tr-btn-sm" title="แก้ไข"><i class="fas fa-pen"></i><span class="md:sr-only">แก้ไข</span></a>
-                                <a href="{{ route('admin.roles.permissions', $role) }}" class="tr-btn tr-btn-sm" title="จัดการสิทธิ์"><i class="fas fa-key"></i><span class="md:sr-only">สิทธิ์</span></a>
+                                @component('admin.users._row-menu')
+                                    <a href="{{ route('admin.roles.edit', $role) }}" class="tr-btn tr-btn-sm tr-btn-ghost" title="แก้ไข"><i class="fas fa-pen"></i><span>แก้ไข</span></a>
+                                <a href="{{ route('admin.roles.permissions', $role) }}" class="tr-btn tr-btn-sm tr-btn-ghost" title="จัดการสิทธิ์"><i class="fas fa-key"></i><span>สิทธิ์</span></a>
                                 @if($role->users_count == 0 && !$role->is_system_role)
                                     <form action="{{ route('admin.roles.destroy', $role) }}" method="POST" class="inline"
                                           data-confirm="คุณแน่ใจหรือไม่ว่าต้องการลบบทบาทนี้?" data-confirm-ok="ลบบทบาท" data-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-danger-outline" title="ลบ"><i class="fas fa-trash"></i><span class="md:sr-only">ลบ</span></button>
+                                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost text-tr-danger" title="ลบ"><i class="fas fa-trash"></i><span>ลบ</span></button>
                                     </form>
                                 @endif
-                            </td>
+                                @endcomponent
+</td>
                         </tr>
                     @empty
                         <tr><td colspan="6" class="full">

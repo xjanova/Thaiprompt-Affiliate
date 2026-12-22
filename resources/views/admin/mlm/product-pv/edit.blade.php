@@ -5,21 +5,17 @@
 
 @section('title', 'แก้ไข PV สินค้า')
 
-@push('styles')
-    @include('admin.mlm.partials.styles')
-@endpush
-
 @php
     $product = $productPv->product;
     $price = (float) ($product?->price ?? 0);
 @endphp
 
 @section('content')
-<div class="mld">
+<div class="min-w-0 space-y-4 md:space-y-5">
     <x-royal.page-header title="แก้ไข PV สินค้า" icon="fa-pen" class="!mb-0" :sub="($product?->name ?? 'สินค้าถูกลบแล้ว (#'.$productPv->product_id.')').($product?->sku ? ' · SKU '.$product->sku : '').' · ราคา ฿'.number_format($price, 2)" :back="route('admin.mlm.product-pv.index')" />
 
 
-    <form method="POST" action="{{ route('admin.mlm.product-pv.update', $productPv) }}" class="mld-panel"
+    <form method="POST" action="{{ route('admin.mlm.product-pv.update', $productPv) }}" class="space-y-4"
           x-data="mldPvForm(@js([
               'pv' => old('pv_value', (float) $productPv->pv_value),
               'useGlobal' => (bool) old('use_global_rate', $productPv->use_global_rate),

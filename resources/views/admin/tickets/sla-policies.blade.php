@@ -63,14 +63,14 @@
                            >
                             {{-- ชื่อ --}}
                             <td data-label="ชื่อนโยบาย">
-                                <div style="font-size:13.5px; font-weight:700; color:var(--ink);">{{ $policy->name }}</div>
+                                <div class="text-sm font-bold text-tr-ink">{{ $policy->name }}</div>
                                 @if($policy->description)
-                                    <div style="font-size:11.5px; color:var(--ink2); margin-top:2px;">{{ Str::limit($policy->description, 50) }}</div>
+                                    <div class="text-xs text-tr-muted mt-0.5">{{ Str::limit($policy->description, 50) }}</div>
                                 @endif
                             </td>
                             {{-- หมวดหมู่ --}}
                             <td data-label="หมวดหมู่">
-                                <span class="tp-pill tp-pill-soft"><i class="fas fa-folder"></i> {{ $policy->category->name ?? 'ทุกหมวดหมู่' }}</span>
+                                <span class="tr-pill"><i class="fas fa-folder"></i> {{ $policy->category->name ?? 'ทุกหมวดหมู่' }}</span>
                             </td>
                             {{-- ความสำคัญ --}}
                             <td data-label="ความสำคัญ">
@@ -79,27 +79,27 @@
                                         <i class="fas fa-flag"></i> {{ $prioLabels[$policy->priority] ?? ucfirst($policy->priority) }}
                                     </span>
                                 @else
-                                    <span class="tp-pill tp-pill-soft">ทุกระดับ</span>
+                                    <span class="tr-pill">ทุกระดับ</span>
                                 @endif
                             </td>
                             {{-- ตอบกลับแรก --}}
-                            <td data-label="ตอบกลับแรก" style="font-size:13.5px;">
-                                <i class="fas fa-hourglass-start" style="color:var(--tr-info); margin-right:6px;"></i>
-                                <strong style="color:var(--ink);">{{ number_format($policy->first_response_time) }}</strong>
-                                <span style="color:var(--ink2); font-size:12px;"> นาที</span>
+                            <td class="text-sm" data-label="ตอบกลับแรก">
+                                <i class="fas fa-hourglass-start text-tr-info mr-1.5"></i>
+                                <strong class="text-tr-ink">{{ number_format($policy->first_response_time) }}</strong>
+                                <span class="text-tr-muted text-xs"> นาที</span>
                             </td>
                             {{-- ปิดงาน --}}
-                            <td data-label="ปิดงาน" style="font-size:13.5px;">
-                                <i class="fas fa-hourglass-end" style="color:var(--tr-success); margin-right:6px;"></i>
-                                <strong style="color:var(--ink);">{{ number_format($policy->resolution_time) }}</strong>
-                                <span style="color:var(--ink2); font-size:12px;"> นาที</span>
+                            <td class="text-sm" data-label="ปิดงาน">
+                                <i class="fas fa-hourglass-end text-tr-success mr-1.5"></i>
+                                <strong class="text-tr-ink">{{ number_format($policy->resolution_time) }}</strong>
+                                <span class="text-tr-muted text-xs"> นาที</span>
                             </td>
                             {{-- เวลาทำการ --}}
                             <td data-label="เวลาทำการ">
                                 @if($policy->business_hours_only)
-                                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning);"><i class="fas fa-business-time"></i> เฉพาะเวลาทำการ</span>
+                                    <span class="tr-pill bg-tr-warning-soft text-tr-warning"><i class="fas fa-business-time"></i> เฉพาะเวลาทำการ</span>
                                 @else
-                                    <span class="tp-pill tp-pill-soft">ตลอด 24 ชม.</span>
+                                    <span class="tr-pill">ตลอด 24 ชม.</span>
                                 @endif
                             </td>
                             {{-- สถานะ --}}
@@ -112,15 +112,15 @@
                             </td>
                             {{-- จัดการ --}}
                             <td class="act">
-                                <div style="display:inline-flex; gap:7px;">
-                                    <button type="button" class="tp-btn tp-btn-sm" title="แก้ไข" @click="openEdit({{ $policy->id }})">
+                                <div class="inline-flex gap-1.5">
+                                    <button type="button" class="tr-btn tr-btn-sm" title="แก้ไข" @click="openEdit({{ $policy->id }})">
                                         <i class="fas fa-pen"></i>
                                     </button>
-                                    <form action="{{ route('admin.tickets.sla-policies.destroy', $policy->id) }}" method="POST" style="display:inline;"
+                                    <form class="inline" action="{{ route('admin.tickets.sla-policies.destroy', $policy->id) }}" method="POST"
                                           data-confirm="ลบนโยบาย &quot;{{ $policy->name }}&quot; ใช่หรือไม่?" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
+                                        <button type="submit" class="tr-btn tr-btn-sm text-tr-danger" title="ลบ">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </form>
@@ -130,10 +130,10 @@
                     @empty
                         <tr>
                             <td class="full" colspan="8">
-                                <div style="text-align:center; color:var(--ink2); padding:44px 0;">
-                                    <i class="fas fa-file-contract" style="font-size:34px; display:block; margin-bottom:10px; opacity:.5;"></i>
-                                    <div style="font-size:14px; font-weight:600;">ยังไม่มีนโยบาย SLA</div>
-                                    <div style="font-size:12px; margin-top:4px;">สร้างนโยบายแรกเพื่อกำหนดเวลาตอบกลับที่รับประกัน</div>
+                                <div class="text-center text-tr-muted py-11 px-0">
+                                    <i class="fas fa-file-contract text-4xl block mb-2.5 opacity-50"></i>
+                                    <div class="text-sm font-semibold">ยังไม่มีนโยบาย SLA</div>
+                                    <div class="text-xs mt-1">สร้างนโยบายแรกเพื่อกำหนดเวลาตอบกลับที่รับประกัน</div>
                                 </div>
                             </td>
                         </tr>
@@ -144,113 +144,84 @@
     </section>
 
     {{-- ===== โมดัลสร้าง/แก้ไข ===== --}}
-    <div x-show="open" x-cloak style="position:fixed; inset:0; z-index:50; overflow-y:auto;">
-        <div style="display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px;">
-            <div style="position:fixed; inset:0; background:rgba(0,0,0,.55);" @click="open = false"></div>
-
-            <div class="tp-card" style="position:relative; max-width:620px; width:100%; padding:0; overflow:hidden;">
+    <div class="tr-modal" x-show="open" x-cloak @click.self="open = false">
+        <div class="tr-modal-box w-[min(620px,100%)]" role="dialog" aria-modal="true">
                 <form :action="formAction" method="POST">
                     @csrf
                     <template x-if="editingId">
                         <input type="hidden" name="_method" value="PUT">
                     </template>
 
-                    <div style="padding:18px 20px; border-bottom:1px solid var(--tr-line); display:flex; align-items:center; justify-content:space-between; gap:12px;">
-                        <div class="tp-section-h" style="margin:0;">
-                            <i class="fas fa-clock"></i>
-                            <span x-text="editingId ? 'แก้ไขนโยบาย SLA' : 'เพิ่มนโยบาย SLA'"></span>
-                        </div>
-                        <button type="button" class="tp-icon-btn" @click="open = false" title="ปิด"><i class="fas fa-times"></i></button>
-                    </div>
+                    <div class="tr-modal-h"><i class="fas fa-clock" aria-hidden="true"></i><h2 x-text="editingId ? 'แก้ไขนโยบาย SLA' : 'เพิ่มนโยบาย SLA'"></h2><button type="button" class="tr-btn tr-btn-sm" @click="open = false" aria-label="ปิด"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
 
-                    <div style="padding:20px; display:flex; flex-direction:column; gap:16px;">
+                    <div class="tr-modal-b space-y-4">
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                ชื่อนโยบาย <span style="color:var(--tr-danger);">*</span>
+                            <label class="tr-label">
+                                ชื่อนโยบาย <span class="req">*</span>
                             </label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <input type="text" name="name" x-model="form.name" required
-                                       style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                            </div>
+                            <input class="tr-input" type="text" name="name" x-model="form.name" required>
                         </div>
 
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">คำอธิบาย</label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <textarea name="description" x-model="form.description" rows="3"
-                                          style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; resize:vertical; font-family:inherit;"></textarea>
-                            </div>
+                            <label class="tr-label">คำอธิบาย</label>
+                            <textarea class="tr-textarea" name="description" x-model="form.description" rows="3"></textarea>
                         </div>
 
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;">
+                        <div class="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">หมวดหมู่</label>
-                                <div class="tp-well tp-input" style="padding:0;">
-                                    <select name="category_id" x-model="form.category_id"
-                                            style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
+                                <label class="tr-label">หมวดหมู่</label>
+                                <select class="tr-select" name="category_id" x-model="form.category_id">
                                         <option value="">ทุกหมวดหมู่</option>
                                         @foreach($categories as $category)
                                             <option value="{{ $category->id }}">{{ $category->name }}</option>
                                         @endforeach
                                     </select>
-                                </div>
                             </div>
 
                             <div>
-                                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">ความสำคัญ</label>
-                                <div class="tp-well tp-input" style="padding:0;">
-                                    <select name="priority" x-model="form.priority"
-                                            style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
+                                <label class="tr-label">ความสำคัญ</label>
+                                <select class="tr-select" name="priority" x-model="form.priority">
                                         <option value="">ทุกระดับ</option>
                                         @foreach($prioLabels as $key => $label)
                                             <option value="{{ $key }}">{{ $label }}</option>
                                         @endforeach
                                     </select>
-                                </div>
                             </div>
                         </div>
 
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;">
+                        <div class="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                    <i class="fas fa-hourglass-start"></i> เวลาตอบกลับแรก (นาที) <span style="color:var(--tr-danger);">*</span>
+                                <label class="tr-label">
+                                    <i class="fas fa-hourglass-start"></i> เวลาตอบกลับแรก (นาที) <span class="req">*</span>
                                 </label>
-                                <div class="tp-well tp-input" style="padding:0;">
-                                    <input type="number" name="first_response_time" x-model="form.first_response_time" min="1" required
-                                           style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                                </div>
+                                <input class="tr-input" type="number" name="first_response_time" x-model="form.first_response_time" min="1" required>
                             </div>
 
                             <div>
-                                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                    <i class="fas fa-hourglass-end"></i> เวลาปิดงาน (นาที) <span style="color:var(--tr-danger);">*</span>
+                                <label class="tr-label">
+                                    <i class="fas fa-hourglass-end"></i> เวลาปิดงาน (นาที) <span class="req">*</span>
                                 </label>
-                                <div class="tp-well tp-input" style="padding:0;">
-                                    <input type="number" name="resolution_time" x-model="form.resolution_time" min="1" required
-                                           style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                                </div>
+                                <input class="tr-input" type="number" name="resolution_time" x-model="form.resolution_time" min="1" required>
                             </div>
                         </div>
 
-                        <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer;">
+                        <label class="flex items-center gap-2.5 p-3 rounded-lg border border-tr-border cursor-pointer">
                             {{-- ส่งค่า 0 เมื่อไม่ติ๊ก ไม่งั้นปิดตัวเลือกนี้ไม่ได้ --}}
                             <input type="hidden" name="business_hours_only" value="0">
-                            <input type="checkbox" name="business_hours_only" value="1" x-model="form.business_hours_only"
-                                   style="accent-color:var(--tr-warning); width:16px; height:16px; cursor:pointer;">
-                            <span style="font-size:13px; font-weight:600; color:var(--ink);">
-                                <i class="fas fa-business-time" style="color:var(--tr-warning); margin-right:5px;"></i>นับเฉพาะเวลาทำการเท่านั้น
+                            <input type="checkbox" name="business_hours_only" value="1" x-model="form.business_hours_only" class="tr-check">
+                            <span class="font-semibold">
+                                <i class="fas fa-business-time"></i>นับเฉพาะเวลาทำการเท่านั้น
                             </span>
                         </label>
                     </div>
 
-                    <div style="padding:16px 20px; display:flex; justify-content:flex-end; gap:10px; box-shadow:var(--inset-sm);">
-                        <button type="button" class="tp-btn" @click="open = false">ยกเลิก</button>
-                        <button type="submit" class="tp-btn tp-btn-primary" style="font-weight:700;">
+                    <div class="tr-modal-f">
+                        <button type="button" class="tr-btn" @click="open = false">ยกเลิก</button>
+                        <button type="submit" class="tr-btn tr-btn-primary">
                             <i class="fas fa-save"></i> บันทึก
                         </button>
                     </div>
                 </form>
-            </div>
         </div>
     </div>
 </div>

@@ -39,64 +39,64 @@
                            >
                             {{-- Ticket --}}
                             <td data-label="Ticket">
-                                <a href="{{ route('admin.tickets.show', $rating->ticket_id) }}"
-                                   style="color:var(--deep1); font-weight:700; font-family:monospace; font-size:13px; text-decoration:none;">
+                                <a class="text-tr-gold-ink font-bold font-mono text-sm no-underline" href="{{ route('admin.tickets.show', $rating->ticket_id) }}"
+                                  >
                                     <i class="fas fa-ticket"></i> {{ $rating->ticket->ticket_number ?? '—' }}
                                 </a>
                             </td>
                             {{-- ผู้ใช้ --}}
                             <td data-label="ผู้ใช้">
-                                <div style="display:flex; align-items:center; gap:9px;">
-                                    <span class="tp-tile" style="width:30px; height:30px; border-radius:50%; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--tr-violet-fill);">
+                                <div class="flex items-center gap-2">
+                                    <span class="border border-tr-border w-[30px] h-[30px] rounded-full text-xs font-bold flex items-center justify-center shrink-0 bg-tr-violet-fill">
                                         {{ mb_strtoupper(mb_substr($rating->user?->name ?: '?', 0, 1)) }}
                                     </span>
-                                    <span style="font-size:13px; color:var(--ink);">{{ $rating->user?->name ?: '—' }}</span>
+                                    <span class="text-sm text-tr-ink">{{ $rating->user?->name ?: '—' }}</span>
                                 </div>
                             </td>
                             {{-- คะแนนรวม --}}
                             <td data-label="คะแนนรวม">
-                                <div style="display:flex; align-items:center; gap:7px;">
+                                <div class="flex items-center gap-1.5">
                                     <span>
                                         @for($i = 1; $i <= 5; $i++)
-                                            <i class="fas fa-star" style="font-size:12px; color:{{ $i <= $rating->rating ? '#e0a52e' : 'color-mix(in srgb, var(--ink2) 35%, transparent)' }};"></i>
+                                            <i class="fas fa-star text-xs" style="color:{{ $i <= $rating->rating ? '#e0a52e' : 'color-mix(in srgb, var(--ink2) 35%, transparent)' }}"></i>
                                         @endfor
                                     </span>
-                                    <span style="font-size:12.5px; font-weight:700; color:var(--ink);">{{ $rating->rating }}/5</span>
+                                    <span class="text-xs font-bold text-tr-ink">{{ $rating->rating }}/5</span>
                                 </div>
                             </td>
                             {{-- ความเร็วตอบ --}}
                             <td data-label="ความเร็วตอบ">
-                                <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">{{ $rating->response_speed ?? '-' }}/5</span>
+                                <span class="tr-pill bg-tr-success-soft text-tr-success">{{ $rating->response_speed ?? '-' }}/5</span>
                             </td>
                             {{-- คุณภาพแก้ปัญหา --}}
                             <td data-label="คุณภาพแก้ปัญหา">
-                                <span class="tp-pill" style="background:rgba(86,137,184,.18); color:var(--tr-info);">{{ $rating->solution_quality ?? '-' }}/5</span>
+                                <span class="tr-pill bg-tr-info-soft text-tr-info">{{ $rating->solution_quality ?? '-' }}/5</span>
                             </td>
                             {{-- ความเป็นมิตร --}}
                             <td data-label="ความเป็นมิตร">
-                                <span class="tp-pill" style="background:rgba(183,154,232,.18); color:var(--tr-violet);">{{ $rating->staff_friendliness ?? '-' }}/5</span>
+                                <span class="tr-pill text-tr-violet" style="background:rgba(183,154,232,.18)">{{ $rating->staff_friendliness ?? '-' }}/5</span>
                             </td>
                             {{-- ความคิดเห็น --}}
-                            <td data-label="ความคิดเห็น" style="font-size:13px; color:var(--ink);">
+                            <td class="text-sm text-tr-ink" data-label="ความคิดเห็น">
                                 @if($rating->feedback)
                                     {{ Str::limit($rating->feedback, 50) }}
                                 @else
-                                    <span style="color:var(--ink2); font-style:italic;">ไม่มีความคิดเห็น</span>
+                                    <span class="text-tr-muted italic">ไม่มีความคิดเห็น</span>
                                 @endif
                             </td>
                             {{-- วันที่ --}}
                             <td data-label="วันที่">
-                                <div style="font-size:13px; color:var(--ink);">{{ $rating->created_at->format('d/m/Y') }}</div>
-                                <div style="font-size:11.5px; color:var(--ink2);">{{ $rating->created_at->format('H:i') }} น.</div>
+                                <div class="text-sm text-tr-ink">{{ $rating->created_at->format('d/m/Y') }}</div>
+                                <div class="text-xs text-tr-muted">{{ $rating->created_at->format('H:i') }} น.</div>
                             </td>
                         </tr>
                     @empty
                         <tr>
                             <td class="full" colspan="8">
-                                <div style="text-align:center; color:var(--ink2); padding:44px 0;">
-                                    <i class="fas fa-star" style="font-size:34px; display:block; margin-bottom:10px; opacity:.5;"></i>
-                                    <div style="font-size:14px; font-weight:600;">ยังไม่มีรีวิว</div>
-                                    <div style="font-size:12px; margin-top:4px;">คะแนนจะแสดงที่นี่เมื่อลูกค้าให้ความคิดเห็น</div>
+                                <div class="text-center text-tr-muted py-11 px-0">
+                                    <i class="fas fa-star text-4xl block mb-2.5 opacity-50"></i>
+                                    <div class="text-sm font-semibold">ยังไม่มีรีวิว</div>
+                                    <div class="text-xs mt-1">คะแนนจะแสดงที่นี่เมื่อลูกค้าให้ความคิดเห็น</div>
                                 </div>
                             </td>
                         </tr>

@@ -60,36 +60,36 @@
                            >
                             {{-- หัวข้อ --}}
                             <td data-label="หัวข้อ">
-                                <div style="font-size:13.5px; font-weight:700; color:var(--ink);">{{ $response->title }}</div>
-                                <div style="font-size:11.5px; color:var(--ink2); margin-top:2px;">{{ $response->created_at?->format('d/m/Y') }}</div>
+                                <div class="text-sm font-bold text-tr-ink">{{ $response->title }}</div>
+                                <div class="text-xs text-tr-muted mt-0.5">{{ $response->created_at?->format('d/m/Y') }}</div>
                             </td>
                             {{-- ชอร์ตโค้ด --}}
                             <td data-label="ชอร์ตโค้ด">
-                                <span class="tp-pill tp-pill-gold" style="font-family:monospace;">{{ $response->shortcode }}</span>
+                                <span class="tr-pill is-warning font-mono">{{ $response->shortcode }}</span>
                             </td>
                             {{-- หมวดหมู่ --}}
                             <td data-label="หมวดหมู่">
                                 @if($response->category)
-                                    <span class="tp-pill tp-pill-soft">{{ $response->category->name }}</span>
+                                    <span class="tr-pill">{{ $response->category->name }}</span>
                                 @else
-                                    <span style="color:var(--ink2); font-size:12px;">ทุกหมวด</span>
+                                    <span class="text-tr-muted text-xs">ทุกหมวด</span>
                                 @endif
                             </td>
                             {{-- แท็ก --}}
-                            <td data-label="แท็ก" style="font-size:12.5px; color:var(--ink2);">
+                            <td class="text-xs text-tr-muted" data-label="แท็ก">
                                 @php $tags = is_array($response->tags) ? $response->tags : array_filter(explode(',', (string) $response->tags)); @endphp
                                 @forelse(array_slice($tags, 0, 3) as $tag)
-                                    <span class="tp-pill tp-pill-soft" style="margin-right:3px;">{{ trim($tag) }}</span>
+                                    <span class="tr-pill mr-0.5">{{ trim($tag) }}</span>
                                 @empty
-                                    <span style="color:var(--ink2);">—</span>
+                                    <span class="text-tr-muted">—</span>
                                 @endforelse
                             </td>
                             {{-- สาธารณะ --}}
                             <td data-label="สาธารณะ">
                                 @if($response->is_public)
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);"><i class="fas fa-globe"></i> ใช่</span>
+                                    <span class="tr-pill bg-tr-success-soft text-tr-success"><i class="fas fa-globe"></i> ใช่</span>
                                 @else
-                                    <span class="tp-pill" style="background:rgba(214,130,74,.18); color:#a4622f;"><i class="fas fa-lock"></i> ไม่</span>
+                                    <span class="tr-pill bg-tr-warning-soft text-tr-warning"><i class="fas fa-lock"></i> ไม่</span>
                                 @endif
                             </td>
                             {{-- สถานะ --}}
@@ -102,31 +102,33 @@
                             </td>
                             {{-- จัดการ --}}
                             <td class="act">
-                                <div style="display:inline-flex; gap:7px;">
-                                    <button type="button" class="tp-btn tp-btn-sm" title="ดูเนื้อหา" @click="openView({{ $response->id }})">
+                                <div class="inline-flex gap-1.5">
+                                    <button type="button" class="tr-btn tr-btn-sm" title="ดูเนื้อหา" @click="openView({{ $response->id }})">
                                         <i class="fas fa-eye"></i>
                                     </button>
-                                    <button type="button" class="tp-btn tp-btn-sm" title="แก้ไข" @click="openEdit({{ $response->id }})">
-                                        <i class="fas fa-pen"></i>
+                                    @component('admin.users._row-menu')
+                                        <button type="button" class="tr-btn tr-btn-sm tr-btn-ghost" title="แก้ไข" @click="openEdit({{ $response->id }})">
+                                        <i class="fas fa-pen"></i> แก้ไข
                                     </button>
-                                    <form action="{{ route('admin.tickets.canned-responses.destroy', $response->id) }}" method="POST" style="display:inline;"
+                                        <form action="{{ route('admin.tickets.canned-responses.destroy', $response->id) }}" method="POST"
                                           data-confirm="ลบข้อความ &quot;{{ $response->title }}&quot; ใช่หรือไม่?" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
-                                            <i class="fas fa-trash"></i>
+                                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost text-tr-danger">
+                                            <i class="fas fa-trash"></i> ลบ
                                         </button>
                                     </form>
+                                    @endcomponent
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
                             <td class="full" colspan="7">
-                                <div style="text-align:center; color:var(--ink2); padding:44px 0;">
-                                    <i class="fas fa-inbox" style="font-size:34px; display:block; margin-bottom:10px; opacity:.5;"></i>
-                                    <div style="font-size:14px; font-weight:600;">ยังไม่มีข้อความสำเร็จรูป</div>
-                                    <div style="font-size:12px; margin-top:4px;">สร้างเทมเพลตตอบกลับอันแรกของคุณ</div>
+                                <div class="text-center text-tr-muted py-11 px-0">
+                                    <i class="fas fa-inbox text-4xl block mb-2.5 opacity-50"></i>
+                                    <div class="text-sm font-semibold">ยังไม่มีข้อความสำเร็จรูป</div>
+                                    <div class="text-xs mt-1">สร้างเทมเพลตตอบกลับอันแรกของคุณ</div>
                                 </div>
                             </td>
                         </tr>
@@ -137,109 +139,79 @@
     </section>
 
     {{-- ===== โมดัลสร้าง/แก้ไข ===== --}}
-    <div x-show="open" x-cloak style="position:fixed; inset:0; z-index:50; overflow-y:auto;">
-        <div style="display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px;">
-            <div style="position:fixed; inset:0; background:rgba(0,0,0,.55);" @click="open = false"></div>
-
-            <div class="tp-card" style="position:relative; max-width:640px; width:100%; padding:0; overflow:hidden;">
+    <div class="tr-modal" x-show="open" x-cloak @click.self="open = false">
+        <div class="tr-modal-box w-[min(640px,100%)]" role="dialog" aria-modal="true">
                 <form :action="formAction" method="POST">
                     @csrf
                     <template x-if="editingId">
                         <input type="hidden" name="_method" value="PUT">
                     </template>
 
-                    <div style="padding:18px 20px; border-bottom:1px solid var(--tr-line); display:flex; align-items:center; justify-content:space-between; gap:12px;">
-                        <div class="tp-section-h" style="margin:0;">
-                            <i class="fas fa-comment-dots"></i>
-                            <span x-text="editingId ? 'แก้ไขข้อความสำเร็จรูป' : 'เพิ่มข้อความสำเร็จรูป'"></span>
-                        </div>
-                        <button type="button" class="tp-icon-btn" @click="open = false" title="ปิด"><i class="fas fa-times"></i></button>
-                    </div>
+                    <div class="tr-modal-h"><i class="fas fa-comment-dots" aria-hidden="true"></i><h2 x-text="editingId ? 'แก้ไขข้อความสำเร็จรูป' : 'เพิ่มข้อความสำเร็จรูป'"></h2><button type="button" class="tr-btn tr-btn-sm" @click="open = false" aria-label="ปิด"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
 
-                    <div style="padding:20px; display:flex; flex-direction:column; gap:16px;">
+                    <div class="tr-modal-b space-y-4">
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                หัวข้อ <span style="color:var(--tr-danger);">*</span>
+                            <label class="tr-label">
+                                หัวข้อ <span class="req">*</span>
                             </label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <input type="text" name="title" x-model="form.title" required
-                                       style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                            </div>
+                            <input class="tr-input" type="text" name="title" x-model="form.title" required>
                         </div>
 
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                ชอร์ตโค้ด <span style="color:var(--tr-danger);">*</span>
+                            <label class="tr-label">
+                                ชอร์ตโค้ด <span class="req">*</span>
                             </label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <input type="text" name="shortcode" x-model="form.shortcode" required placeholder="/greeting"
-                                       style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; font-family:monospace;">
-                            </div>
-                            <div style="font-size:11px; color:var(--ink2); margin-top:5px;">รูปแบบ: /shortcode (เช่น /greeting, /thanks)</div>
+                            <input class="tr-input" type="text" name="shortcode" x-model="form.shortcode" required placeholder="/greeting">
+                            <p class="tr-help">รูปแบบ: /shortcode (เช่น /greeting, /thanks)</p>
                         </div>
 
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                                เนื้อหา <span style="color:var(--tr-danger);">*</span>
+                            <label class="tr-label">
+                                เนื้อหา <span class="req">*</span>
                             </label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <textarea name="content" x-model="form.content" rows="6" required
-                                          style="width:100%; background:transparent; border:none; outline:none; padding:12px; color:var(--ink); font-size:14px; resize:vertical; font-family:inherit; line-height:1.6;"></textarea>
-                            </div>
-                            <div style="font-size:11px; color:var(--ink2); margin-top:5px;">ตัวแปรที่ใช้ได้: {user_name}, {ticket_number}, {agent_name}</div>
+                            <textarea class="tr-textarea" name="content" x-model="form.content" rows="6" required></textarea>
+                            <p class="tr-help">ตัวแปรที่ใช้ได้: {user_name}, {ticket_number}, {agent_name}</p>
                         </div>
 
                         <div>
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">หมวดหมู่ (ไม่บังคับ)</label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <select name="category_id" x-model="form.category_id"
-                                        style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
+                            <label class="tr-label">หมวดหมู่ (ไม่บังคับ)</label>
+                            <select class="tr-select" name="category_id" x-model="form.category_id">
                                     <option value="">ทุกหมวดหมู่</option>
                                     @foreach($categories as $category)
                                         <option value="{{ $category->id }}">{{ $category->name }}</option>
                                     @endforeach
                                 </select>
-                            </div>
                         </div>
 
-                        <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer;">
+                        <label class="flex items-center gap-2.5 p-3 rounded-lg border border-tr-border cursor-pointer">
                             {{-- ส่งค่า 0 เมื่อไม่ติ๊ก ไม่งั้นปิดตัวเลือกนี้ไม่ได้ --}}
                             <input type="hidden" name="is_public" value="0">
-                            <input type="checkbox" name="is_public" value="1" x-model="form.is_public"
-                                   style="accent-color:var(--tr-success); width:16px; height:16px; cursor:pointer;">
-                            <span style="font-size:13px; font-weight:600; color:var(--ink);">
-                                <i class="fas fa-globe" style="color:var(--tr-success); margin-right:5px;"></i>สาธารณะ (เจ้าหน้าที่ทุกคนเห็น)
+                            <input type="checkbox" name="is_public" value="1" x-model="form.is_public" class="tr-check">
+                            <span class="font-semibold">
+                                <i class="fas fa-globe"></i>สาธารณะ (เจ้าหน้าที่ทุกคนเห็น)
                             </span>
                         </label>
                     </div>
 
-                    <div style="padding:16px 20px; display:flex; justify-content:flex-end; gap:10px; box-shadow:var(--inset-sm);">
-                        <button type="button" class="tp-btn" @click="open = false">ยกเลิก</button>
-                        <button type="submit" class="tp-btn tp-btn-primary" style="font-weight:700;">
+                    <div class="tr-modal-f">
+                        <button type="button" class="tr-btn" @click="open = false">ยกเลิก</button>
+                        <button type="submit" class="tr-btn tr-btn-primary">
                             <i class="fas fa-save"></i> บันทึก
                         </button>
                     </div>
                 </form>
-            </div>
         </div>
     </div>
 
     {{-- ===== โมดัลดูเนื้อหา ===== --}}
-    <div x-show="viewOpen" x-cloak style="position:fixed; inset:0; z-index:50; overflow-y:auto;">
-        <div style="display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px;">
-            <div style="position:fixed; inset:0; background:rgba(0,0,0,.55);" @click="viewOpen = false"></div>
-
-            <div class="tp-card" style="position:relative; max-width:640px; width:100%; padding:0; overflow:hidden;">
-                <div style="padding:18px 20px; border-bottom:1px solid var(--tr-line); display:flex; align-items:center; justify-content:space-between; gap:12px;">
-                    <div class="tp-section-h" style="margin:0;"><i class="fas fa-eye"></i> <span x-text="viewTitle"></span></div>
-                    <button type="button" class="tp-icon-btn" @click="viewOpen = false" title="ปิด"><i class="fas fa-times"></i></button>
-                </div>
-                <div style="padding:20px;">
-                    <div class="tp-well" style="padding:14px;">
-                        <pre style="margin:0; font-size:13px; color:var(--ink); white-space:pre-wrap; font-family:monospace; line-height:1.65;" x-text="viewContent"></pre>
+    <div class="tr-modal" x-show="viewOpen" x-cloak @click.self="viewOpen = false">
+        <div class="tr-modal-box w-[min(640px,100%)]" role="dialog" aria-modal="true">
+                <div class="tr-modal-h"><i class="fas fa-eye" aria-hidden="true"></i><h2 x-text="viewTitle"></h2><button type="button" class="tr-btn tr-btn-sm" @click="viewOpen = false" aria-label="ปิด"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+                <div class="tr-modal-b space-y-4">
+                    <div class="rounded-lg border border-tr-border bg-tr-sunken p-3.5">
+                        <pre class="m-0 text-sm text-tr-ink whitespace-pre-wrap font-mono leading-relaxed" x-text="viewContent"></pre>
                     </div>
                 </div>
-            </div>
         </div>
     </div>
 </div>

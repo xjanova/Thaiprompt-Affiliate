@@ -60,7 +60,7 @@
                         <tr>
                             <td data-label="ผู้ใช้">
                                 <div class="flex items-center gap-3 min-w-0 text-left">
-                                    <span class="tr-page-ic hidden sm:grid" style="width:40px;height:40px;font-size:16px;" aria-hidden="true">{{ mb_strtoupper(mb_substr($u->name ?: '?', 0, 1)) }}</span>
+                                    <span class="tr-page-ic hidden sm:grid w-10 h-10 text-base" aria-hidden="true">{{ mb_strtoupper(mb_substr($u->name ?: '?', 0, 1)) }}</span>
                                     <div class="min-w-0">
                                         <a href="{{ route('admin.users.show', $u) }}" class="tr-link font-semibold">{{ $u->name }}</a>
                                         <span class="sub break-all">{{ $u->email }}</span>
@@ -92,23 +92,24 @@
                             <td data-label="สมัครเมื่อ" class="tr-num">{{ optional($u->created_at)->format('d/m/Y') }}</td>
                             <td class="act">
                                 <a href="{{ route('admin.users.show', $u) }}" class="tr-btn tr-btn-sm" title="ดูรายละเอียด"><i class="fas fa-id-card"></i><span class="md:sr-only">ดู</span></a>
-                                <a href="{{ route('admin.users.edit', $u) }}" class="tr-btn tr-btn-sm" title="แก้ไข"><i class="fas fa-pen"></i><span class="md:sr-only">แก้ไข</span></a>
+                                @component('admin.users._row-menu')
+                                    <a href="{{ route('admin.users.edit', $u) }}" class="tr-btn tr-btn-sm tr-btn-ghost" title="แก้ไข"><i class="fas fa-pen"></i><span>แก้ไข</span></a>
                                 @if(Route::has('admin.users.permissions'))
-                                    <a href="{{ route('admin.users.permissions', $u) }}" class="tr-btn tr-btn-sm" title="สิทธิ์"><i class="fas fa-key"></i><span class="md:sr-only">สิทธิ์</span></a>
+                                    <a href="{{ route('admin.users.permissions', $u) }}" class="tr-btn tr-btn-sm tr-btn-ghost" title="สิทธิ์"><i class="fas fa-key"></i><span>สิทธิ์</span></a>
                                 @endif
                                 @if(Route::has('admin.users.dashboard'))
-                                    <a href="{{ route('admin.users.dashboard', $u) }}" class="tr-btn tr-btn-sm" title="แดชบอร์ด"><i class="fas fa-gauge"></i><span class="md:sr-only">แดชบอร์ด</span></a>
+                                    <a href="{{ route('admin.users.dashboard', $u) }}" class="tr-btn tr-btn-sm tr-btn-ghost" title="แดชบอร์ด"><i class="fas fa-gauge"></i><span>แดชบอร์ด</span></a>
                                 @endif
                                 @unless($u->is_super_admin)
                                     {{-- 🔒 ระงับ (ย้อนกลับได้ — เด้งออกจากแอป/เว็บทันที) / ยกเลิกระงับ --}}
                                     @if($u->blocked_at)
                                         <form action="{{ route('admin.users.unsuspend', $u) }}" method="POST" class="inline" data-confirm="ยกเลิกการระงับบัญชีนี้?">
                                             @csrf
-                                            <button type="submit" class="tr-btn tr-btn-sm" title="ยกเลิกระงับ"><i class="fas fa-unlock"></i><span class="md:sr-only">ยกเลิกระงับ</span></button>
+                                            <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost" title="ยกเลิกระงับ"><i class="fas fa-unlock"></i><span>ยกเลิกระงับ</span></button>
                                         </form>
                                     @else
-                                        <button type="button" class="tr-btn tr-btn-sm" title="ระงับ"
-                                                @click="sel = @js(['suspendUrl' => route('admin.users.suspend', $u), 'name' => $u->name])"><i class="fas fa-ban"></i><span class="md:sr-only">ระงับ</span></button>
+                                        <button type="button" class="tr-btn tr-btn-sm tr-btn-ghost" title="ระงับ"
+                                                @click="sel = @js(['suspendUrl' => route('admin.users.suspend', $u), 'name' => $u->name])"><i class="fas fa-ban"></i><span>ระงับ</span></button>
                                     @endif
                                     {{-- 🗑️ ลบ = ปกปิดข้อมูลส่วนบุคคล + soft delete (ไม่ลบประวัติออเดอร์/การเงิน) บล็อกถ้ายังมีเงิน/ออเดอร์ค้าง --}}
                                     <form action="{{ route('admin.users.destroy', $u) }}" method="POST" class="inline"
@@ -116,10 +117,11 @@
                                           data-confirm-title="ลบบัญชี" data-confirm-ok="ลบบัญชี" data-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-danger-outline" title="ลบ"><i class="fas fa-trash"></i><span class="md:sr-only">ลบ</span></button>
+                                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost text-tr-danger" title="ลบ"><i class="fas fa-trash"></i><span>ลบ</span></button>
                                     </form>
                                 @endunless
-                            </td>
+                                @endcomponent
+</td>
                         </tr>
                     @empty
                         <tr><td colspan="6" class="full"><x-royal.empty title="ไม่พบผู้ใช้" text="ลองเปลี่ยนคำค้นหรือตัวกรอง" icon="fa-users-slash" /></td></tr>

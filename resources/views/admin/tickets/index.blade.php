@@ -65,7 +65,7 @@
                 <tbody>
                     @forelse($tickets as $ticket)
                         <tr>
-                            <td data-label="หมายเลข"><span class="whitespace-nowrap font-semibold" style="font-family:monospace;">{{ $ticket->ticket_number }}</span></td>
+                            <td data-label="หมายเลข"><span class="whitespace-nowrap font-semibold font-mono">{{ $ticket->ticket_number }}</span></td>
                             <td data-label="หัวข้อ">
                                 <div class="font-semibold">{{ Str::limit($ticket->subject, 50) }}</div>
                                 <div class="text-tr-muted text-xs">{{ Str::limit($ticket->description, 60) }}</div>
@@ -94,7 +94,7 @@
                                 @endif
                             </td>
                             <td data-label="สร้างเมื่อ"><span class="whitespace-nowrap">{{ $ticket->created_at->format('d/m/Y') }}<span class="sub">{{ $ticket->created_at->format('H:i') }} น.</span></span></td>
-                            <td class="act">
+                            <td class="act act">
                                 <a href="{{ route('admin.tickets.show', $ticket->id) }}" class="tr-btn tr-btn-sm tr-btn-primary">
                                     <i class="fas fa-eye"></i> ดู
                                 </a>

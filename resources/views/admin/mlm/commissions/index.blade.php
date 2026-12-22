@@ -36,19 +36,22 @@
         selected: [],
         pageIds: @js($pageIds),
         busy: false,
+        rejectIds: [],
+        rejectReason: '',
         urls: { approve: @js(route('admin.mlm.commissions.approve')), pay: @js(route('admin.mlm.commissions.pay')), bulk: @js(route('admin.mlm.commissions.bulk-action')) },
         get allChecked() { return this.pageIds.length > 0 && this.selected.length === this.pageIds.length; },
         toggleAll(on) { this.selected = on ? [...this.pageIds] : []; },
-        async run(action, ids) {
+        async run(action, ids, reason = null) {
             ids = ids || this.selected;
             if (!ids.length) { this.$dispatch('notify', { type: 'warning', message: 'กรุณาเลือกคอมมิชชั่นก่อน' }); return; }
-            let reason = null;
             if (action === 'reject') {
-                reason = prompt('เหตุผลที่ปฏิเสธ (' + ids.length + ' รายการ)');
-                if (!reason) return;
+                // ปฏิเสธต้องมีเหตุผล → เปิดกล่องกรอกก่อน แล้วค่อยยิงจากปุ่มในกล่อง
+                reason = (reason || '').trim();
+                if (!reason) { this.rejectIds = [...ids]; this.rejectReason = ''; this.$nextTick(() => this.$refs.rejectReason.focus()); return; }
+                this.rejectIds = [];
             } else {
                 const label = action === 'approve' ? 'อนุมัติ' : 'จ่ายเงิน';
-                if (!confirm(label + 'คอมมิชชั่น ' + ids.length + ' รายการ?' + (action === 'pay' ? ' (เงินเข้ากระเป๋าสมาชิกทันที)' : ''))) return;
+                if (!await trAsk(label + 'คอมมิชชั่น ' + ids.length + ' รายการ?' + (action === 'pay' ? ' (เงินเข้ากระเป๋าสมาชิกทันที)' : ''), { ok: label })) return;
             }
             const fd = new FormData();
             fd.append('_token', document.querySelector('meta[name=csrf-token]').content);
@@ -93,6 +96,15 @@
         ['label' => 'อนุมัติแล้ว (รอจ่าย)', 'value' => '฿'.number_format((float) ($stats['approved_amount'] ?? 0), 2), 'icon' => 'fa-hourglass-half', 'tone' => 'info', 'note' => number_format((int) ($stats['approved_count'] ?? 0)).' รายการ', 'href' => route('admin.mlm.commissions.index', ['status' => 'approved'])],
         ['label' => 'จ่ายแล้ว', 'value' => '฿'.number_format((float) ($stats['paid_amount'] ?? 0), 2), 'icon' => 'fa-circle-check', 'tone' => 'success', 'note' => number_format((int) ($stats['paid_count'] ?? 0)).' รายการ', 'href' => route('admin.mlm.commissions.index', ['status' => 'paid'])],
     ]" />
+
+    <section class="tr-card tr-card-body space-y-2" x-show="rejectIds.length" x-cloak>
+        <label class="tr-label" for="reject-reason" x-text="'เหตุผลที่ปฏิเสธ (' + rejectIds.length + ' รายการ)'"></label>
+        <input id="reject-reason" type="text" class="tr-input" x-ref="rejectReason" x-model="rejectReason" maxlength="500" @keydown.enter.prevent="rejectReason.trim() && run('reject', rejectIds, rejectReason)">
+        <div class="flex justify-end gap-2">
+            <button type="button" class="tr-btn" @click="rejectIds = []">ยกเลิก</button>
+            <button type="button" class="tr-btn tr-btn-danger" :disabled="busy || !rejectReason.trim()" @click="run('reject', rejectIds, rejectReason)"><i class="fas fa-ban" aria-hidden="true"></i> ยืนยันปฏิเสธ</button>
+        </div>
+    </section>
 
     <section class="tr-card">
         <x-royal.toolbar :action="route('admin.mlm.commissions.index')">

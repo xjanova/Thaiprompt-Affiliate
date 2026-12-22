@@ -7,25 +7,21 @@
 
 @section('title', 'PV สินค้า')
 
-@push('styles')
-    @include('admin.mlm.partials.styles')
-@endpush
-
 @php
     $fmt = fn ($n, $d = 2) => rtrim(rtrim(number_format((float) $n, $d), '0'), '.') ?: '0';
 @endphp
 
 @section('content')
-<div class="mld">
+<div class="min-w-0 space-y-4 md:space-y-5">
     <x-royal.page-header title="PV สินค้า" icon="fa-tags" class="!mb-0" :sub="'PV คือคะแนนของสินค้าที่ใช้คิดคอม PV ให้ผังผู้บริโภค — สินค้าที่ไม่ได้กำหนดที่นี่จะใช้ค่า PV ในข้อมูลสินค้าแทน · คอมต่อ PV กลางตอนนี้ ฿'.$fmt($globalRate)">
         <a href="{{ route('admin.mlm.product-pv.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> กำหนด PV สินค้า</a>
     </x-royal.page-header>
 
     <x-royal.stats :items="collect([
-        ['สินค้าที่กำหนด PV', number_format($stats['total']), 'fa-box', 'mld-tree-pv'],
-        ['PV เฉลี่ยต่อชิ้น', $fmt($stats['avg_pv']), 'fa-gem', 'mld-tc-info'],
-        ['ใช้คอมต่อ PV กลาง', number_format($stats['global']), 'fa-globe', 'mld-tc-warn'],
-        ['ตั้งคอมต่อ PV เอง', number_format($stats['custom']), 'fa-star', 'mld-tree-mg'],
+        ['สินค้าที่กำหนด PV', number_format($stats['total']), 'fa-box', '[--tc:var(--tr-success-fill)]'],
+        ['PV เฉลี่ยต่อชิ้น', $fmt($stats['avg_pv']), 'fa-gem', '[--tc:var(--tr-info-fill)]'],
+        ['ใช้คอมต่อ PV กลาง', number_format($stats['global']), 'fa-globe', '[--tc:var(--tr-warning)]'],
+        ['ตั้งคอมต่อ PV เอง', number_format($stats['custom']), 'fa-star', '[--tc:var(--tr-violet-fill)]'],
     ])->map(fn ($r) => ['label' => $r[0], 'value' => $r[1], 'icon' => $r[2]])->all()" />
 
     <section class="tr-card">
@@ -48,7 +44,7 @@
                                     @if($img)
                                         <img src="{{ $img }}" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0" loading="lazy">
                                     @else
-                                        <span class="tr-page-ic shrink-0" style="width:40px;height:40px;font-size:16px;" aria-hidden="true"><i class="fas fa-box"></i></span>
+                                        <span class="tr-page-ic shrink-0 w-10 h-10 text-base" aria-hidden="true"><i class="fas fa-box"></i></span>
                                     @endif
                                     <div class="min-w-0">
                                         <b>{{ $product?->name ?? 'สินค้าถูกลบแล้ว (#'.$row->product_id.')' }}</b>
@@ -75,7 +71,7 @@
                                     <span class="tr-pill is-info">แสดงค่าคอม</span>
                                 @endif
                             </td>
-                            <td class="act">
+                            <td class="act act">
                                 <div class="flex justify-end gap-2">
                                     <a href="{{ route('admin.mlm.product-pv.edit', $row) }}" class="tr-btn tr-btn-sm" title="แก้ไข"><i class="fas fa-pen"></i> แก้ไข</a>
                                     <form method="POST" action="{{ route('admin.mlm.product-pv.destroy', $row) }}"

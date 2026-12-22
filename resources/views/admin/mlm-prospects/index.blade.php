@@ -79,7 +79,7 @@
                                     @if($prospect->line_picture_url)
                                         <img src="{{ $prospect->line_picture_url }}" alt="" class="w-9 h-9 rounded-full object-cover shrink-0" loading="lazy" referrerpolicy="no-referrer">
                                     @else
-                                        <span class="tr-page-ic shrink-0" style="width:36px;height:36px;font-size:16px;" aria-hidden="true"><i class="fab fa-line"></i></span>
+                                        <span class="tr-page-ic shrink-0 w-9 h-9 text-base" aria-hidden="true"><i class="fab fa-line"></i></span>
                                     @endif
                                     <div class="min-w-0">
                                         <b>{{ $prospect->line_display_name ?: 'ยังไม่มีชื่อ LINE' }}</b>
@@ -108,7 +108,7 @@
                                     <span class="text-tr-muted">ยังไม่สมัคร</span>
                                 @endif
                             </td>
-                            <td class="act">
+                            <td data-label="ดู" class="act">
                                 <div class="flex justify-end">
                                     <a href="{{ route('admin.mlm-prospects.show', $prospect->id) }}" class="tr-btn tr-btn-sm"><i class="fas fa-eye"></i> ดู</a>
                                 </div>

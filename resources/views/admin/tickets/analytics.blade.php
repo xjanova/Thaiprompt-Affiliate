@@ -51,98 +51,98 @@
     <div class="grid lg:grid-cols-2 gap-4 md:gap-5">
 
         {{-- ตามสถานะ --}}
-        <div class="tr-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:16px;"><i class="fas fa-chart-pie"></i> แยกตามสถานะ</div>
+        <div class="tr-card p-5">
+            <div class="flex items-center gap-2 text-base font-bold [&>i]:text-tr-gold-ink mb-4"><i class="fas fa-chart-pie"></i> แยกตามสถานะ</div>
             @if(!empty($analytics['tickets_by_status']) && $analytics['tickets_by_status']->isNotEmpty())
-                <div style="display:flex; flex-direction:column; gap:13px;">
+                <div class="flex flex-col gap-3">
                     @foreach($analytics['tickets_by_status'] as $status => $count)
                         @php
                             $color = $statusColors[$status] ?? '#9a8f7c';
                             $pct = round(($count / $divisor) * 100);
                         @endphp
                         <div>
-                            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px;">
-                                <span style="font-size:13px; font-weight:600; color:var(--ink);">{{ $statusLabels[$status] ?? $status }}</span>
-                                <span style="font-size:12.5px; color:var(--ink2);">
-                                    <strong style="color:var(--ink);">{{ number_format($count) }}</strong> ({{ $pct }}%)
+                            <div class="flex justify-between items-center gap-2.5 mb-1.5">
+                                <span class="text-sm font-semibold text-tr-ink">{{ $statusLabels[$status] ?? $status }}</span>
+                                <span class="text-xs text-tr-muted">
+                                    <strong class="text-tr-ink">{{ number_format($count) }}</strong> ({{ $pct }}%)
                                 </span>
                             </div>
-                            <div class="tp-well" style="height:8px; border-radius:99px; overflow:hidden; padding:0;">
-                                <div style="height:100%; width:{{ $pct }}%; background:{{ $color }}; border-radius:99px;"></div>
+                            <div class="border border-tr-border bg-tr-sunken h-2 rounded-full overflow-hidden p-0">
+                                <div class="h-full rounded-full" style="width:{{ $pct }}%; background:{{ $color }}"></div>
                             </div>
                         </div>
                     @endforeach
                 </div>
             @else
-                <div style="text-align:center; color:var(--ink2); padding:28px 0; font-size:13px;">ไม่มีข้อมูลในช่วงนี้</div>
+                <div class="text-center text-tr-muted py-7 px-0 text-sm">ไม่มีข้อมูลในช่วงนี้</div>
             @endif
         </div>
 
         {{-- ตามความสำคัญ --}}
-        <div class="tr-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:16px;"><i class="fas fa-flag"></i> แยกตามความสำคัญ</div>
+        <div class="tr-card p-5">
+            <div class="flex items-center gap-2 text-base font-bold [&>i]:text-tr-gold-ink mb-4"><i class="fas fa-flag"></i> แยกตามความสำคัญ</div>
             @if(!empty($analytics['tickets_by_priority']) && $analytics['tickets_by_priority']->isNotEmpty())
-                <div style="display:flex; flex-direction:column; gap:13px;">
+                <div class="flex flex-col gap-3">
                     @foreach($analytics['tickets_by_priority'] as $priority => $count)
                         @php
                             $color = $priorityColors[$priority] ?? '#9a8f7c';
                             $pct = round(($count / $divisor) * 100);
                         @endphp
                         <div>
-                            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px;">
-                                <span style="font-size:13px; font-weight:600; color:var(--ink);">{{ $priorityLabels[$priority] ?? $priority }}</span>
-                                <span style="font-size:12.5px; color:var(--ink2);">
-                                    <strong style="color:var(--ink);">{{ number_format($count) }}</strong> ({{ $pct }}%)
+                            <div class="flex justify-between items-center gap-2.5 mb-1.5">
+                                <span class="text-sm font-semibold text-tr-ink">{{ $priorityLabels[$priority] ?? $priority }}</span>
+                                <span class="text-xs text-tr-muted">
+                                    <strong class="text-tr-ink">{{ number_format($count) }}</strong> ({{ $pct }}%)
                                 </span>
                             </div>
-                            <div class="tp-well" style="height:8px; border-radius:99px; overflow:hidden; padding:0;">
-                                <div style="height:100%; width:{{ $pct }}%; background:{{ $color }}; border-radius:99px;"></div>
+                            <div class="border border-tr-border bg-tr-sunken h-2 rounded-full overflow-hidden p-0">
+                                <div class="h-full rounded-full" style="width:{{ $pct }}%; background:{{ $color }}"></div>
                             </div>
                         </div>
                     @endforeach
                 </div>
             @else
-                <div style="text-align:center; color:var(--ink2); padding:28px 0; font-size:13px;">ไม่มีข้อมูลในช่วงนี้</div>
+                <div class="text-center text-tr-muted py-7 px-0 text-sm">ไม่มีข้อมูลในช่วงนี้</div>
             @endif
         </div>
     </div>
 
     {{-- ===== เจ้าหน้าที่ที่ปิดงานมากที่สุด ===== --}}
-    <div class="tr-card" style="padding:20px;">
-        <div class="tp-section-h" style="margin-bottom:16px;"><i class="fas fa-trophy"></i> เจ้าหน้าที่ที่ปิดงานมากที่สุด</div>
+    <div class="tr-card p-5">
+        <div class="flex items-center gap-2 text-base font-bold [&>i]:text-tr-gold-ink mb-4"><i class="fas fa-trophy"></i> เจ้าหน้าที่ที่ปิดงานมากที่สุด</div>
 
         @forelse($topAgents as $index => $agent)
             @php $performance = round(($agent->resolved_count / $maxResolved) * 100); @endphp
-            <div style="display:flex; align-items:center; gap:13px; padding:12px 0;{{ $index > 0 ? ' box-shadow:var(--inset-sm);' : '' }}">
+            <div class="flex items-center gap-3 py-3 px-0" style="{{ $index > 0 ? ' box-shadow:var(--inset-sm);' : '' }}">
                 {{-- อันดับ --}}
-                <span class="tp-tile" style="width:34px; height:34px; border-radius:50%; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0;{{ $index === 0 ? '' : ' background:var(--tr-muted);' }}">
+                <span class="border border-tr-border bg-tr-surface w-[34px] h-[34px] rounded-full text-sm font-bold flex items-center justify-center shrink-0" style="{{ $index === 0 ? '' : ' background:var(--tr-muted);' }}">
                     {{ $index + 1 }}
                 </span>
 
                 {{-- ชื่อ --}}
-                <div style="flex:1; min-width:0;">
-                    <div style="font-size:13.5px; font-weight:700; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                <div class="flex-1 min-w-0">
+                    <div class="text-sm font-bold text-tr-ink overflow-hidden text-ellipsis whitespace-nowrap">
                         {{ $agent->assignedTo->name ?? '—' }}
                     </div>
-                    <div style="font-size:11.5px; color:var(--ink2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                    <div class="text-xs text-tr-muted overflow-hidden text-ellipsis whitespace-nowrap">
                         {{ $agent->assignedTo->email ?? '' }}
                     </div>
-                    <div class="tp-well" style="height:6px; border-radius:99px; overflow:hidden; padding:0; margin-top:7px;">
-                        <div style="height:100%; width:{{ $performance }}%; background:var(--tr-violet-fill); border-radius:99px;"></div>
+                    <div class="border border-tr-border bg-tr-sunken h-1.5 rounded-full overflow-hidden p-0 mt-1.5">
+                        <div class="h-full bg-tr-violet-fill rounded-full" style="width:{{ $performance }}%"></div>
                     </div>
                 </div>
 
                 {{-- ตัวเลข --}}
-                <div style="text-align:right; white-space:nowrap;">
-                    <div class="tp-num" style="font-size:19px; font-weight:800; color:var(--ink);">{{ number_format($agent->resolved_count) }}</div>
-                    <div style="font-size:11.5px; color:var(--ink2);">{{ $performance }}%</div>
+                <div class="text-right whitespace-nowrap">
+                    <div class="tr-num text-lg font-bold text-tr-ink">{{ number_format($agent->resolved_count) }}</div>
+                    <div class="text-xs text-tr-muted">{{ $performance }}%</div>
                 </div>
             </div>
         @empty
-            <div style="text-align:center; color:var(--ink2); padding:36px 0;">
-                <i class="fas fa-trophy" style="font-size:30px; display:block; margin-bottom:10px; opacity:.5;"></i>
-                <div style="font-size:14px; font-weight:600;">ยังไม่มีข้อมูล</div>
-                <div style="font-size:12px; margin-top:4px;">สถิติเจ้าหน้าที่จะแสดงเมื่อมี Ticket ถูกปิดงาน</div>
+            <div class="text-center text-tr-muted py-9 px-0">
+                <i class="fas fa-trophy text-3xl block mb-2.5 opacity-50"></i>
+                <div class="text-sm font-semibold">ยังไม่มีข้อมูล</div>
+                <div class="text-xs mt-1">สถิติเจ้าหน้าที่จะแสดงเมื่อมี Ticket ถูกปิดงาน</div>
             </div>
         @endforelse
     </div>

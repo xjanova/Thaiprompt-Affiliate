@@ -15,12 +15,10 @@ class TicketAssignmentRule extends Model
         'description',
         'category_id',
         'priority',
-        'priority_filter',
         'keywords',
         'strategy',
         'assignable_users',
         'specific_user_id',
-        'assign_to_user_id',
         'last_assigned_index',
         'is_active',
         'sort_order',
@@ -51,14 +49,6 @@ class TicketAssignmentRule extends Model
     }
 
     /**
-     * Get the user to assign to
-     */
-    public function assignTo(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'assign_to_user_id');
-    }
-
-    /**
      * Scope: Active rules only
      */
     public function scopeActive($query)
@@ -67,11 +57,11 @@ class TicketAssignmentRule extends Model
     }
 
     /**
-     * Scope: Ordered by priority
+     * เรียงตามลำดับการตรวจ — เลขน้อยถูกตรวจก่อน ตรงกับที่หน้าตั้งกฎบอกไว้
      */
     public function scopeOrdered($query)
     {
-        return $query->orderBy('sort_order', 'desc'); // Higher sort_order = higher priority
+        return $query->orderBy('sort_order')->orderBy('id');
     }
 
     /**

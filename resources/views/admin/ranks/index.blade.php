@@ -71,22 +71,24 @@
                             <td data-label="สถานะ">
                                 <x-royal.status :tone="$rank->is_active ? 'success' : 'neutral'" :icon="$rank->is_active ? 'fa-circle-check' : 'fa-circle-pause'" :label="$rank->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'" />
                             </td>
-                            <td class="act">
+                            <td class="act act">
                                 <div class="flex flex-wrap justify-end gap-2">
                                     <a href="{{ route('admin.ranks.settings', $rank) }}" class="tr-btn tr-btn-sm" title="เงื่อนไข รางวัล และสิทธิพิเศษของยศนี้">
                                         <i class="fas fa-list-check"></i> เงื่อนไข · รางวัล
                                         <span class="tr-count">{{ (int) $rank->requirements_count }} · {{ (int) $rank->bonuses_count }}</span>
                                     </a>
-                                    <a href="{{ route('admin.ranks.edit', $rank) }}" class="tr-btn tr-btn-sm"><i class="fas fa-pen"></i> แก้ไข</a>
-                                    @if((int) $rank->users_count === 0)
+                                    @component('admin.users._row-menu')
+                                        <a href="{{ route('admin.ranks.edit', $rank) }}" class="tr-btn tr-btn-sm tr-btn-ghost"><i class="fas fa-pen"></i> แก้ไข</a>
+                                        @if((int) $rank->users_count === 0)
                                         <form method="POST" action="{{ route('admin.ranks.destroy', $rank) }}"
                                               x-data="{ busy: false }" @pageshow.window="busy = false"
                                               data-confirm="{{ 'ลบยศ '.$rankName.' ? ลบแล้วเงื่อนไขและรางวัลของยศนี้จะหายไปด้วย' }}" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="tr-btn tr-btn-sm" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> ลบ</button>
+                                            <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> ลบ</button>
                                         </form>
                                     @endif
+                                    @endcomponent
                                 </div>
                             </td>
                         </tr>

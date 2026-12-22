@@ -6,10 +6,6 @@
 
 @section('title', 'กำหนด PV สินค้า')
 
-@push('styles')
-    @include('admin.mlm.partials.styles')
-@endpush
-
 @php
     // สินค้าที่เลือกไว้ก่อนส่งฟอร์มไม่ผ่าน — ใส่หัวรายการถ้าไม่อยู่ในผลค้นหา
     $list = $products;
@@ -21,26 +17,26 @@
 @endphp
 
 @section('content')
-<div class="mld">
+<div class="min-w-0 space-y-4 md:space-y-5">
     <x-royal.page-header title="กำหนด PV สินค้า" icon="fa-tags" class="!mb-0" sub="เลือกสินค้าที่ยังไม่ได้กำหนด PV แล้วใส่ค่า PV ต่อชิ้น — สินค้าหนึ่งชิ้นมี PV ได้ค่าเดียว ใช้กับทั้งระบบ" :back="route('admin.mlm.product-pv.index')" />
 
     @unless($hasPlan)
-        <div class="mld-alert mld-alert--warn"><i class="fas fa-triangle-exclamation"></i><div>ยังไม่มีแผนคอมมิชชันในระบบ — <a class="mld-link" href="{{ route('admin.mlm.settings.index') }}">ตั้งค่าสายงาน</a> ก่อน</div></div>
+        <div class="tr-alert is-warning"><i class="fas fa-triangle-exclamation"></i><div>ยังไม่มีแผนคอมมิชชันในระบบ — <a class="tr-link inline-flex items-center gap-1.5 min-h-[32px] font-semibold" href="{{ route('admin.mlm.settings.index') }}">ตั้งค่าสายงาน</a> ก่อน</div></div>
     @endunless
 
     {{-- ===== ค้นหาสินค้า (ฟอร์ม GET แยก ไม่ซ้อนในฟอร์มบันทึก) ===== --}}
-    <div class="tp-card mld-card">
-        <div class="mld-h"><span><i class="fas fa-magnifying-glass"></i> 1. เลือกสินค้า</span><small>แสดง 30 รายการล่าสุดที่ยังไม่มี PV</small></div>
-        <form method="GET" action="{{ route('admin.mlm.product-pv.create') }}" class="mld-form">
-            <label class="mld-field">
-                <span class="mld-label">ค้นหาสินค้า</span>
-                <input type="search" name="q" value="{{ $q }}" class="mld-input" placeholder="ชื่อสินค้า · SKU · รหัสสินค้า">
+    <div class="tr-card tr-card-body">
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-magnifying-glass"></i> 1. เลือกสินค้า</span><small>แสดง 30 รายการล่าสุดที่ยังไม่มี PV</small></div>
+        <form method="GET" action="{{ route('admin.mlm.product-pv.create') }}" class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]">
+            <label class="flex flex-col gap-1.5 min-w-0">
+                <span class="tr-label">ค้นหาสินค้า</span>
+                <input type="search" name="q" value="{{ $q }}" class="tr-input" placeholder="ชื่อสินค้า · SKU · รหัสสินค้า">
             </label>
-            <div class="mld-actions"><button type="submit" class="tp-btn"><i class="fas fa-magnifying-glass"></i> ค้นหา</button></div>
+            <div class="flex flex-wrap gap-2"><button type="submit" class="tr-btn"><i class="fas fa-magnifying-glass"></i> ค้นหา</button></div>
         </form>
     </div>
 
-    <form method="POST" action="{{ route('admin.mlm.product-pv.store') }}" class="mld-panel"
+    <form method="POST" action="{{ route('admin.mlm.product-pv.store') }}" class="space-y-4"
           x-data="mldPvForm(@js([
               'pv' => old('pv_value', ''),
               'useGlobal' => (bool) old('use_global_rate', true),
@@ -51,16 +47,16 @@
           @submit="if (busy) { $event.preventDefault(); return; } busy = true">
         @csrf
 
-        <div class="tp-card mld-card">
-            @error('product_id')<p class="mld-err">{{ $message }}</p>@enderror
+        <div class="tr-card tr-card-body">
+            @error('product_id')<p class="tr-error">{{ $message }}</p>@enderror
             @if($list->isEmpty())
-                <p class="mld-empty">
+                <p class="text-center text-tr-muted py-4 px-2">
                     {{ $q !== '' ? 'ไม่พบสินค้าที่ยังไม่มี PV ตรงกับ “'.$q.'”' : 'สินค้าทุกชิ้นกำหนด PV แล้ว' }}
                 </p>
             @else
-                <div class="mld-radio-cards">
+                <div class="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]">
                     @foreach($list as $product)
-                        <label class="mld-radio-card">
+                        <label class="flex gap-2.5 items-start p-3 rounded-lg border border-tr-border cursor-pointer has-[:checked]:border-tr-gold-line has-[:checked]:bg-tr-raised has-[:disabled]:opacity-50 [&_input]:mt-1 [&_b]:block [&_small]:block [&_small]:text-xs [&_small]:text-tr-muted">
                             <input type="radio" name="product_id" value="{{ $product->id }}" @checked($oldId === (int) $product->id)
                                    @change="price = {{ (float) $product->price }}" required>
                             <span>

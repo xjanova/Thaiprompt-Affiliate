@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'รายละเอียด Ticket #' . $ticket->ticket_number)
 
@@ -26,41 +26,41 @@
     [$statTone, $statLabel] = $statusMeta[$ticket->status] ?? ['neutral', $ticket->status];
 @endphp
 
-<div style="display:flex; flex-direction:column; gap:18px;">
+<div class="flex flex-col gap-4">
 
     {{-- ===== Header ===== --}}
     <x-royal.page-header :title="$ticket->subject" icon="fa-ticket" :back="route('admin.tickets.index')"
         :sub="'สร้างโดย '.($ticket->user?->name ?: 'ไม่ระบุชื่อ').' · '.$ticket->created_at->format('d/m/Y H:i').' · '.$ticket->created_at->diffForHumans()">
-        <span class="tr-pill" style="font-family:monospace;">#{{ $ticket->ticket_number }}</span>
+        <span class="tr-pill font-mono">#{{ $ticket->ticket_number }}</span>
         <span class="tr-pill is-{{ $prioTone }}">ความสำคัญ: {{ $prioLabel }}</span>
         <span class="tr-pill is-{{ $statTone }}">สถานะ: {{ $statLabel }}</span>
     </x-royal.page-header>
 
-    <div class="grid xl:grid-cols-3 items-start" style="gap:18px;">
+    <div class="grid xl:grid-cols-3 items-start gap-4">
 
 
         {{-- ===================== คอลัมน์ซ้าย: บทสนทนา ===================== --}}
-        <div class="xl:col-span-2" style="display:flex; flex-direction:column; gap:16px; min-width:0;">
+        <div class="xl:col-span-2 flex flex-col gap-4 min-w-0">
 
             {{-- ข้อความต้นเรื่อง --}}
-            <div class="tp-card" style="padding:20px; border-left:4px solid var(--tr-info);">
-                <div style="display:flex; align-items:flex-start; gap:14px;">
-                    <span class="tp-tile" style="width:48px; height:48px; border-radius:50%; font-size:19px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--tr-info-fill);">
+            <div class="tr-card tr-card-body p-5" style="border-left:4px solid var(--tr-info)">
+                <div class="flex items-start gap-3.5">
+                    <span class="border border-tr-border w-12 h-12 rounded-full text-lg font-bold flex items-center justify-center shrink-0 bg-tr-info-fill text-white">
                         {{ mb_strtoupper(mb_substr($ticket->user?->name ?: '?', 0, 1)) }}
                     </span>
-                    <div style="flex:1; min-width:0;">
-                        <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:8px;">
+                    <div class="flex-1 min-w-0">
+                        <div class="flex flex-wrap items-start justify-between gap-2.5 mb-2">
                             <div>
-                                <div style="font-size:15px; font-weight:800; color:var(--ink);">{{ $ticket->user?->name ?: 'ไม่ระบุชื่อ' }}</div>
-                                <div style="font-size:12px; color:var(--ink2);">{{ $ticket->user?->email ?: '-' }}</div>
+                                <div class="text-base font-bold text-tr-ink">{{ $ticket->user?->name ?: 'ไม่ระบุชื่อ' }}</div>
+                                <div class="text-xs text-tr-muted">{{ $ticket->user?->email ?: '-' }}</div>
                             </div>
-                            <div style="text-align:right; white-space:nowrap;">
-                                <div style="font-size:11.5px; color:var(--ink2);">{{ $ticket->created_at->format('d/m/Y') }}</div>
-                                <div style="font-size:11.5px; color:var(--ink2); opacity:.8;">{{ $ticket->created_at->format('H:i') }}</div>
+                            <div class="text-right whitespace-nowrap">
+                                <div class="text-xs text-tr-muted">{{ $ticket->created_at->format('d/m/Y') }}</div>
+                                <div class="text-xs text-tr-muted opacity-80">{{ $ticket->created_at->format('H:i') }}</div>
                             </div>
                         </div>
-                        <div class="tp-well" style="padding:14px;">
-                            <p style="margin:0; font-size:13.5px; color:var(--ink); white-space:pre-wrap; line-height:1.7;">{{ $ticket->description }}</p>
+                        <div class="rounded-lg border border-tr-border bg-tr-sunken p-3.5">
+                            <p class="m-0 text-sm text-tr-ink whitespace-pre-wrap leading-relaxed">{{ $ticket->description }}</p>
                         </div>
                     </div>
                 </div>
@@ -72,45 +72,45 @@
                     $isStaff = $reply->isFromStaff();
                     $accent = $reply->is_internal_note ? '#e0a52e' : ($isStaff ? '#b79ae8' : '#5aa07e');
                 @endphp
-                <div class="tp-card" style="padding:20px; border-left:4px solid {{ $accent }};">
+                <div class="tr-card tr-card-body p-5" style="border-left:4px solid {{ $accent }}">
                     @if($reply->is_internal_note)
-                        <div style="margin-bottom:12px;">
-                            <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning); font-weight:700;">
+                        <div class="mb-3">
+                            <span class="tr-pill bg-tr-warning-soft text-tr-warning font-bold">
                                 <i class="fa-solid fa-lock"></i> บันทึกภายใน (เฉพาะพนักงาน)
                             </span>
                         </div>
                     @endif
 
-                    <div style="display:flex; align-items:flex-start; gap:14px;">
-                        <span class="tp-tile" style="width:48px; height:48px; border-radius:50%; font-size:19px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:{{ $isStaff ? '#b79ae8' : '#5aa07e' }};">
+                    <div class="flex items-start gap-3.5">
+                        <span class="border border-tr-border bg-tr-surface w-12 h-12 rounded-full text-lg font-bold flex items-center justify-center shrink-0" style="background:{{ $isStaff ? '#b79ae8' : '#5aa07e' }}">
                             {{ mb_strtoupper(mb_substr($reply->user?->name ?: '?', 0, 1)) }}
                         </span>
-                        <div style="flex:1; min-width:0;">
-                            <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:8px;">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex flex-wrap items-start justify-between gap-2.5 mb-2">
                                 <div>
-                                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-                                        <span style="font-size:15px; font-weight:800; color:var(--ink);">{{ $reply->user?->name ?: 'ไม่ระบุชื่อ' }}</span>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-base font-bold text-tr-ink">{{ $reply->user?->name ?: 'ไม่ระบุชื่อ' }}</span>
                                         @if($isStaff)
-                                            <span class="tp-pill" style="background:rgba(183,154,232,.18); color:var(--tr-violet); font-weight:700;">
+                                            <span class="tr-pill text-tr-violet font-bold" style="background:rgba(183,154,232,.18)">
                                                 <i class="fa-solid fa-shield-halved"></i> พนักงาน
                                             </span>
                                         @else
-                                            <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success); font-weight:700;">
+                                            <span class="tr-pill bg-tr-success-soft text-tr-success font-bold">
                                                 <i class="fa-solid fa-user"></i> ลูกค้า
                                             </span>
                                         @endif
                                     </div>
-                                    <div style="font-size:12px; color:var(--ink2); margin-top:3px;">{{ $reply->user?->email ?: '-' }}</div>
+                                    <div class="text-xs text-tr-muted mt-0.5">{{ $reply->user?->email ?: '-' }}</div>
                                 </div>
-                                <div style="text-align:right; white-space:nowrap;">
-                                    <div style="font-size:11.5px; color:var(--ink2);">{{ $reply->created_at->format('d/m/Y') }}</div>
-                                    <div style="font-size:11.5px; color:var(--ink2); opacity:.8;">{{ $reply->created_at->format('H:i') }}</div>
+                                <div class="text-right whitespace-nowrap">
+                                    <div class="text-xs text-tr-muted">{{ $reply->created_at->format('d/m/Y') }}</div>
+                                    <div class="text-xs text-tr-muted opacity-80">{{ $reply->created_at->format('H:i') }}</div>
                                 </div>
                             </div>
-                            <div class="tp-well" style="padding:14px;">
-                                <p style="margin:0; font-size:13.5px; color:var(--ink); white-space:pre-wrap; line-height:1.7;">{{ $reply->message }}</p>
+                            <div class="rounded-lg border border-tr-border bg-tr-sunken p-3.5">
+                                <p class="m-0 text-sm text-tr-ink whitespace-pre-wrap leading-relaxed">{{ $reply->message }}</p>
                             </div>
-                            <div style="font-size:11.5px; color:var(--ink2); margin-top:7px;">{{ $reply->created_at->diffForHumans() }}</div>
+                            <div class="text-xs text-tr-muted mt-1.5">{{ $reply->created_at->diffForHumans() }}</div>
                         </div>
                     </div>
                 </div>
@@ -118,119 +118,104 @@
 
             {{-- ฟอร์มตอบกลับ --}}
             @if(!$ticket->isClosed())
-                <div class="tp-card" style="padding:20px;">
-                    <div class="tp-section-h" style="margin-bottom:14px;"><i class="fa-solid fa-reply"></i> ตอบกลับ Ticket</div>
+                <div class="tr-card tr-card-body p-5">
+                    <div class="flex items-center gap-2 text-base font-bold [&>i]:text-tr-gold-ink mb-3.5"><i class="fa-solid fa-reply"></i> ตอบกลับ Ticket</div>
 
                     <form method="POST" action="{{ route('admin.tickets.reply', $ticket->id) }}">
                         @csrf
-                        <div style="margin-bottom:14px;">
-                            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">ข้อความ</label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <textarea name="message" rows="6" required placeholder="พิมพ์ข้อความตอบกลับ..."
-                                          style="width:100%; background:transparent; border:none; outline:none; padding:12px; color:var(--ink); font-size:14px; resize:vertical; font-family:inherit; line-height:1.6;"></textarea>
-                            </div>
+                        <div class="mb-3.5">
+                            <label class="block text-xs text-tr-muted font-semibold mb-1.5">ข้อความ</label>
+                            <textarea class="tr-textarea" name="message" rows="6" required placeholder="พิมพ์ข้อความตอบกลับ..."></textarea>
                         </div>
 
-                        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
-                            <label class="tp-well" style="display:flex; align-items:center; gap:9px; padding:9px 14px; cursor:pointer;">
-                                <input type="checkbox" name="is_internal_note" value="1" style="accent-color:var(--tr-warning); width:15px; height:15px; cursor:pointer;">
-                                <span style="font-size:12.5px; font-weight:600; color:var(--tr-warning);">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <label class="rounded-lg border border-tr-border bg-tr-sunken flex items-center gap-2 py-2 px-3.5 cursor-pointer">
+                                <input class="w-[15px] h-[15px] cursor-pointer" type="checkbox" name="is_internal_note" value="1" style="accent-color:var(--tr-warning)">
+                                <span class="text-xs font-semibold text-tr-warning">
                                     <i class="fa-solid fa-lock"></i> บันทึกภายใน (เฉพาะพนักงานเห็น)
                                 </span>
                             </label>
-                            <button type="submit" class="tp-btn tp-btn-primary" style="font-weight:700;">
+                            <button type="submit" class="tr-btn tr-btn-primary font-bold">
                                 <i class="fa-solid fa-paper-plane"></i> ส่งข้อความ
                             </button>
                         </div>
                     </form>
                 </div>
             @else
-                <div class="tp-card" style="padding:40px 20px; text-align:center;">
-                    <i class="fa-solid fa-lock" style="font-size:40px; color:var(--ink2); opacity:.5; display:block; margin-bottom:14px;"></i>
-                    <div style="font-size:17px; font-weight:800; color:var(--ink); margin-bottom:6px;">Ticket นี้ถูกปิดแล้ว</div>
-                    <p style="margin:0; font-size:13px; color:var(--ink2);">ไม่สามารถตอบกลับได้ กรุณาเปิด Ticket ใหม่หากต้องการติดต่อ</p>
+                <div class="tr-card tr-card-body py-10 px-5 text-center">
+                    <i class="fa-solid fa-lock text-4xl text-tr-muted opacity-50 block mb-3.5"></i>
+                    <div class="text-base font-bold text-tr-ink mb-1.5">Ticket นี้ถูกปิดแล้ว</div>
+                    <p class="m-0 text-sm text-tr-muted">ไม่สามารถตอบกลับได้ กรุณาเปิด Ticket ใหม่หากต้องการติดต่อ</p>
                 </div>
             @endif
         </div>
 
         {{-- ===================== คอลัมน์ขวา: แผงควบคุม ===================== --}}
-        <div style="display:flex; flex-direction:column; gap:16px; min-width:0;">
+        <div class="flex flex-col gap-4 min-w-0">
 
             {{-- ข้อมูล Ticket + ฟอร์มเปลี่ยนค่า (auto-submit ตอน change เหมือนเดิม) --}}
-            <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:16px;"><i class="fa-solid fa-circle-info"></i> ข้อมูล Ticket</div>
+            <div class="tr-card tr-card-body p-5">
+                <div class="flex items-center gap-2 text-base font-bold [&>i]:text-tr-gold-ink mb-4"><i class="fa-solid fa-circle-info"></i> ข้อมูล Ticket</div>
 
-                <div style="display:flex; flex-direction:column; gap:14px;">
+                <div class="flex flex-col gap-3.5">
                     {{-- สถานะ --}}
                     <div>
-                        <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">สถานะ</label>
+                        <label class="block text-xs text-tr-muted font-semibold mb-1.5">สถานะ</label>
                         <form method="POST" action="{{ route('admin.tickets.update-status', $ticket->id) }}" x-data="{}">
                             @csrf
                             @method('PUT')
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <select name="status" @change="$el.form.submit()"
-                                        style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; font-weight:600;">
+                            <select class="tr-select" name="status" @change="$el.form.submit()">
                                     @foreach($statusMeta as $key => [$tone, $label])
                                         <option value="{{ $key }}" {{ $ticket->status === $key ? 'selected' : '' }}>{{ $label }}</option>
                                     @endforeach
                                 </select>
-                            </div>
                         </form>
                     </div>
 
                     {{-- ความสำคัญ --}}
                     <div>
-                        <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">ความสำคัญ</label>
+                        <label class="block text-xs text-tr-muted font-semibold mb-1.5">ความสำคัญ</label>
                         <form method="POST" action="{{ route('admin.tickets.update-priority', $ticket->id) }}" x-data="{}">
                             @csrf
                             @method('PUT')
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <select name="priority" @change="$el.form.submit()"
-                                        style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; font-weight:600;">
+                            <select class="tr-select" name="priority" @change="$el.form.submit()">
                                     @foreach(['low','medium','high','critical'] as $key)
                                         <option value="{{ $key }}" {{ $ticket->priority === $key ? 'selected' : '' }}>{{ $prioMeta[$key][1] }}</option>
                                     @endforeach
                                 </select>
-                            </div>
                         </form>
                     </div>
 
                     {{-- หมวดหมู่ --}}
                     <div>
-                        <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">หมวดหมู่</label>
+                        <label class="block text-xs text-tr-muted font-semibold mb-1.5">หมวดหมู่</label>
                         <form method="POST" action="{{ route('admin.tickets.update-category', $ticket->id) }}" x-data="{}">
                             @csrf
                             @method('PUT')
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <select name="category_id" @change="$el.form.submit()"
-                                        style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; font-weight:600;">
+                            <select class="tr-select" name="category_id" @change="$el.form.submit()">
                                     <option value="">เลือกหมวดหมู่</option>
                                     @foreach($categories as $category)
                                         <option value="{{ $category->id }}" {{ (int) $ticket->category_id === (int) $category->id ? 'selected' : '' }}>{{ $category->name }}</option>
                                     @endforeach
                                 </select>
-                            </div>
                         </form>
                     </div>
 
                     {{-- มอบหมายให้ --}}
                     <div>
-                        <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">มอบหมายให้</label>
+                        <label class="block text-xs text-tr-muted font-semibold mb-1.5">มอบหมายให้</label>
                         <form method="POST" action="{{ route('admin.tickets.assign', $ticket->id) }}" x-data="{}">
                             @csrf
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <select name="assigned_to" @change="$el.form.submit()"
-                                        style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; font-weight:600;">
+                            <select class="tr-select" name="assigned_to" @change="$el.form.submit()">
                                     <option value="">ไม่มอบหมาย</option>
                                     @foreach($staffUsers as $staff)
                                         <option value="{{ $staff->id }}" {{ (int) $ticket->assigned_to === (int) $staff->id ? 'selected' : '' }}>{{ $staff->name }}</option>
                                     @endforeach
                                 </select>
-                            </div>
                         </form>
                     </div>
 
-                    <div class="tp-divider" style="margin:2px 0;"></div>
+                    <div class="tr-divider my-0.5 mx-0"></div>
 
                     {{-- ไทม์ไลน์ --}}
                     @php
@@ -243,16 +228,16 @@
                             $timeline[] = ['fa-circle-check', '#b79ae8', 'แก้ไขเมื่อ', $ticket->resolved_at];
                         }
                     @endphp
-                    <div style="display:flex; flex-direction:column; gap:12px;">
+                    <div class="flex flex-col gap-3">
                         @foreach($timeline as [$icon, $color, $label, $when])
-                            <div style="display:flex; align-items:center; gap:11px;">
-                                <span class="tp-tile" style="width:32px; height:32px; border-radius:10px; font-size:13px; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:{{ $color }};">
-                                    <i class="fa-solid {{ $icon }}" style="color:#fff;"></i>
+                            <div class="flex items-center gap-2.5">
+                                <span class="rounded-lg border border-tr-border bg-tr-surface w-8 h-8 text-sm flex items-center justify-center shrink-0" style="background:{{ $color }}">
+                                    <i class="fa-solid {{ $icon }} text-white"></i>
                                 </span>
-                                <div style="min-width:0;">
-                                    <div style="font-size:11px; font-weight:700; color:var(--ink2);">{{ $label }}</div>
-                                    <div style="font-size:13px; font-weight:700; color:var(--ink);">{{ $when->format('d/m/Y H:i') }}</div>
-                                    <div style="font-size:11px; color:var(--ink2);">{{ $when->diffForHumans() }}</div>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-bold text-tr-muted">{{ $label }}</div>
+                                    <div class="text-sm font-bold text-tr-ink">{{ $when->format('d/m/Y H:i') }}</div>
+                                    <div class="text-xs text-tr-muted">{{ $when->diffForHumans() }}</div>
                                 </div>
                             </div>
                         @endforeach
@@ -261,36 +246,36 @@
             </div>
 
             {{-- ข้อมูลผู้ใช้ --}}
-            <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:16px;"><i class="fa-solid fa-user"></i> ข้อมูลผู้ใช้</div>
+            <div class="tr-card tr-card-body p-5">
+                <div class="flex items-center gap-2 text-base font-bold [&>i]:text-tr-gold-ink mb-4"><i class="fa-solid fa-user"></i> ข้อมูลผู้ใช้</div>
 
-                <div style="display:flex; align-items:center; gap:14px; margin-bottom:16px;">
-                    <span class="tp-tile" style="width:54px; height:54px; border-radius:50%; font-size:21px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--tr-info-fill);">
+                <div class="flex items-center gap-3.5 mb-4">
+                    <span class="border border-tr-border w-[54px] h-[54px] rounded-full text-xl font-bold flex items-center justify-center shrink-0 bg-tr-info-fill text-white">
                         {{ mb_strtoupper(mb_substr($ticket->user?->name ?: '?', 0, 1)) }}
                     </span>
-                    <div style="min-width:0;">
-                        <div style="font-size:15px; font-weight:800; color:var(--ink);">{{ $ticket->user?->name ?: 'ไม่ระบุชื่อ' }}</div>
-                        <div style="font-size:12px; color:var(--ink2); word-break:break-all;">{{ $ticket->user?->email ?: '-' }}</div>
+                    <div class="min-w-0">
+                        <div class="text-base font-bold text-tr-ink">{{ $ticket->user?->name ?: 'ไม่ระบุชื่อ' }}</div>
+                        <div class="text-xs text-tr-muted break-all">{{ $ticket->user?->email ?: '-' }}</div>
                     </div>
                 </div>
 
                 @if($ticket->user && Route::has('admin.users.show'))
-                    <a href="{{ route('admin.users.show', $ticket->user->id) }}" class="tp-btn"
-                       style="width:100%; justify-content:center; font-weight:700;">
+                    <a href="{{ route('admin.users.show', $ticket->user->id) }}" class="tr-btn w-full justify-center font-bold"
+                      >
                         <i class="fa-solid fa-up-right-from-square"></i> ดูโปรไฟล์ผู้ใช้
                     </a>
                 @endif
             </div>
 
             {{-- การดำเนินการ --}}
-            <div class="tp-card" style="padding:20px; border-left:4px solid var(--tr-danger);">
-                <div class="tp-section-h" style="margin-bottom:14px;"><i class="fa-solid fa-bolt"></i> การดำเนินการ</div>
+            <div class="tr-card tr-card-body p-5" style="border-left:4px solid var(--tr-danger)">
+                <div class="flex items-center gap-2 text-base font-bold [&>i]:text-tr-gold-ink mb-3.5"><i class="fa-solid fa-bolt"></i> การดำเนินการ</div>
                 <form method="POST" action="{{ route('admin.tickets.destroy', $ticket->id) }}"
                       data-confirm="คุณแน่ใจหรือไม่ว่าต้องการลบ Ticket นี้?" data-confirm-tone="danger" data-confirm-ok="ลบ">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="tp-btn"
-                            style="width:100%; justify-content:center; background:var(--tr-danger-fill); color:#fff; border-color:var(--tr-danger); font-weight:700;">
+                    <button type="submit" class="tr-btn w-full justify-center bg-tr-danger-fill text-white font-bold"
+                            style="border-color:var(--tr-danger)">
                         <i class="fa-solid fa-trash"></i> ลบ Ticket
                     </button>
                 </form>

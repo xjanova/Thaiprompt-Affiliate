@@ -25,12 +25,12 @@
         <a href="{{ route('user.two-factor.setup') }}" class="tr-btn"><i class="fas fa-user-shield"></i> หน้าตั้งค่า 2FA ของผู้ใช้</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ระบบ 2FA" :value="$settings->enabled ? 'เปิดใช้' : 'ปิดอยู่'" icon="fa-power-off" :tone="$settings->enabled ? 'success' : 'danger'" />
-        <x-royal.kpi label="ช่องทางเริ่มต้น" :value="$methodName[$settings->default_method] ?? $settings->default_method" icon="fa-star" />
-        <x-royal.kpi label="ไม่ถามซ้ำภายใน" :value="number_format($settings->grace_period_minutes)" unit="นาที" icon="fa-clock" tone="info" />
-        <x-royal.kpi label="จำอุปกรณ์" :value="number_format($settings->remember_device_days)" unit="วัน" icon="fa-laptop" tone="info" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ระบบ 2FA', 'value' => $settings->enabled ? 'เปิดใช้' : 'ปิดอยู่', 'icon' => 'fa-power-off', 'tone' => $settings->enabled ? 'success' : 'danger'],
+        ['label' => 'ช่องทางเริ่มต้น', 'value' => $methodName[$settings->default_method] ?? $settings->default_method, 'icon' => 'fa-star'],
+        ['label' => 'ไม่ถามซ้ำภายใน', 'value' => number_format($settings->grace_period_minutes), 'icon' => 'fa-clock', 'tone' => 'info', 'unit' => 'นาที'],
+        ['label' => 'จำอุปกรณ์', 'value' => number_format($settings->remember_device_days), 'icon' => 'fa-laptop', 'tone' => 'info', 'unit' => 'วัน'],
+    ]" />
 
     <form action="{{ route('admin.two-factor.settings') }}" method="POST" class="space-y-4" data-once>
         @csrf

@@ -1,6 +1,7 @@
 {{-- ช่องข้อมูลบทบาท (ใช้ร่วม สร้าง / แก้ไข) · $role = null ตอนสร้าง --}}
 @php $system = (bool) ($role->is_system_role ?? false); @endphp
-<x-royal.card title="ข้อมูลบทบาท" icon="fa-pen-to-square">
+<section class="tr-card">
+<x-royal.section title="ข้อมูลบทบาท" icon="fa-pen-to-square">
     <div class="grid md:grid-cols-2 gap-4">
         <div>
             <label for="name" class="tr-label">ชื่อบทบาท (ภาษาอังกฤษ) <span class="req">*</span></label>
@@ -23,4 +24,5 @@
             @error('description')<p class="tr-error">{{ $message }}</p>@enderror
         </div>
     </div>
-</x-royal.card>
+</x-royal.section>
+</section>

@@ -2,10 +2,6 @@
 
 @section('title', $lesson ? 'ข้อแบบฝึกหัด: '.$lesson->title : 'คลังข้อสอบ'.($course->isRoleTraining() ? $course->roleLabel() : ''))
 
-@push('styles')
-    @include('admin.classroom.partials.styles')
-@endpush
-
 @section('content')
 {{-- ════════════════════════════════════════════════════════════
      หน้า: คลังข้อสอบของคอร์ส (หลังบ้านห้องเรียน)
@@ -19,7 +15,7 @@
     $listParams = $lesson ? [$course, 'lesson' => $lesson->id] : [$course];
     $noun = $lesson ? 'ข้อแบบฝึกหัด' : 'ข้อสอบ';
 @endphp
-<div class="ac-scope">
+<div class="min-w-0 space-y-4 md:space-y-5">
     <x-royal.page-header icon="fa-list-check" :back="route('admin.classroom.courses.edit', $course)" class="!mb-0" :title="$lesson ? 'ข้อแบบฝึกหัด: '.$lesson->title : 'คลังข้อสอบท้ายคอร์ส'">
         <x-slot:sub>{{ $courseKind }} · {{ $course->title }} —
             @if($lesson)
@@ -35,77 +31,79 @@
     </x-royal.page-header>
 
     @if(! $lesson && $course->isRoleTraining() && $activeCount < $course->question_count)
-        <div class="tp-card ac-flash-bad"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ข้อสอบที่เปิดใช้ ({{ $activeCount }}) น้อยกว่าจำนวนที่สุ่มต่อครั้ง ({{ $course->question_count }}) — ระบบจะสุ่มเท่าที่มีและลดเกณฑ์ผ่านตามสัดส่วน</div>
+        <div class="tr-card tr-card-body border-l-4 border-l-tr-danger"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ข้อสอบที่เปิดใช้ ({{ $activeCount }}) น้อยกว่าจำนวนที่สุ่มต่อครั้ง ({{ $course->question_count }}) — ระบบจะสุ่มเท่าที่มีและลดเกณฑ์ผ่านตามสัดส่วน</div>
     @elseif(! $lesson && ! $course->isRoleTraining() && $activeCount === 0)
-        <div class="tp-card ac-flash">ℹ️ หลักสูตรนี้ยังไม่มีข้อสอบท้ายหลักสูตร — ผู้เรียนเรียนครบทุกบทก็จบหลักสูตร (เพิ่มข้อสอบเมื่อต้องการให้สอบก่อนรับใบประกาศ)</div>
+        <div class="tr-card tr-card-body border-l-4 border-l-tr-success">ℹ️ หลักสูตรนี้ยังไม่มีข้อสอบท้ายหลักสูตร — ผู้เรียนเรียนครบทุกบทก็จบหลักสูตร (เพิ่มข้อสอบเมื่อต้องการให้สอบก่อนรับใบประกาศ)</div>
     @elseif($lesson && $activeCount === 0)
-        <div class="tp-card ac-flash-bad"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> บทแบบฝึกหัดนี้ยังไม่มีข้อที่เปิดใช้ — ผู้เรียนจะยังทำบทนี้ไม่ได้</div>
+        <div class="tr-card tr-card-body border-l-4 border-l-tr-danger"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> บทแบบฝึกหัดนี้ยังไม่มีข้อที่เปิดใช้ — ผู้เรียนจะยังทำบทนี้ไม่ได้</div>
     @endif
 
     @if($exerciseLessons->isNotEmpty())
-        <div class="ac-row" style="gap:6px;">
-            <span class="tp-muted" style="font-size:.78rem;">บทแบบฝึกหัดในคอร์สนี้:</span>
+        <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-tr-muted text-xs">บทแบบฝึกหัดในคอร์สนี้:</span>
             @foreach($exerciseLessons as $ex)
-                <a href="{{ route('admin.classroom.questions.index', [$course, 'lesson' => $ex->id]) }}" class="tp-pill {{ $lesson && (int) $lesson->id === (int) $ex->id ? 'ac-pill-navy' : '' }}" style="text-decoration:none;">{{ $ex->title }}</a>
+                <a href="{{ route('admin.classroom.questions.index', [$course, 'lesson' => $ex->id]) }}" class="tr-pill {{ $lesson && (int) $lesson->id === (int) $ex->id ? 'is-info' : '' }} no-underline">{{ $ex->title }}</a>
             @endforeach
         </div>
     @endif
 
-    <form method="GET" class="tp-card ac-row">
+    <form method="GET" class="tr-card tr-card-body flex flex-wrap items-center gap-2.5">
         @if($lesson)
             <input type="hidden" name="lesson" value="{{ $lesson->id }}">
         @endif
-        <input name="q" value="{{ $search }}" class="tp-input" style="flex:1; min-width:200px;" placeholder="ค้นหาคำถาม">
-        <select name="status" class="tp-input" style="width:auto; min-width:150px;">
+        <input name="q" value="{{ $search }}" class="tr-input flex-1 min-w-[200px]" placeholder="ค้นหาคำถาม">
+        <select name="status" class="tr-select w-auto min-w-[150px]">
             <option value="">ทุกสถานะ</option>
             <option value="active" @selected($status === 'active')>เปิดใช้</option>
             <option value="inactive" @selected($status === 'inactive')>ปิดอยู่</option>
         </select>
-        <button type="submit" class="tp-btn"><i class="fas fa-magnifying-glass"></i> ค้นหา</button>
+        <button type="submit" class="tr-btn"><i class="fas fa-magnifying-glass"></i> ค้นหา</button>
     </form>
 
-    <div style="display:flex; flex-direction:column; gap:12px;">
+    <div class="flex flex-col gap-3">
         @forelse($questions as $question)
-            <div class="tp-card" style="display:flex; flex-direction:column; gap:10px; @if(! $question->is_active) opacity:.62; @endif">
-                <div class="ac-row ac-between" style="align-items:flex-start;">
-                    <div style="flex:1; min-width:0; font-weight:700; color:var(--ink); line-height:1.5;">
-                        <span class="tp-muted" style="font-size:.75rem;">#{{ $question->id }} · {{ $question->typeLabel() }}</span> {{ $question->question }}
+            <div class="tr-card tr-card-body" style="display:flex; flex-direction:column; gap:10px; @if(! $question->is_active) opacity:.62; @endif">
+                <div class="flex flex-wrap gap-2.5 justify-between items-start">
+                    <div class="flex-1 min-w-0 font-bold text-tr-ink leading-normal">
+                        <span class="text-tr-muted text-xs">#{{ $question->id }} · {{ $question->typeLabel() }}</span> {{ $question->question }}
                     </div>
-                    <span class="tp-pill {{ $question->is_active ? 'ac-pill-ok' : 'ac-pill-off' }}">{{ $question->is_active ? 'เปิดใช้' : 'ปิดอยู่' }}</span>
+                    <span class="tr-pill {{ $question->is_active ? 'is-success' : '' }}">{{ $question->is_active ? 'เปิดใช้' : 'ปิดอยู่' }}</span>
                 </div>
                 @php $rightIndexes = $question->correctIndexes(); @endphp
-                <ol style="margin:0; padding-left:20px; font-size:.86rem; color:var(--ink); line-height:1.7;">
+                <ol class="m-0 pl-5 text-sm text-tr-ink leading-relaxed">
                     @foreach($question->choiceList() as $ci => $choice)
                         @php $isRight = in_array($ci, $rightIndexes, true); @endphp
-                        <li @if($isRight) style="font-weight:800; color:var(--tr-success);" @endif>
+                        <li class="{{ $isRight ? 'font-bold text-tr-success' : '' }}">
                             {{ $choice }} @if($isRight) <i class="fas fa-circle-check" aria-label="คำตอบที่ถูก"></i> @endif
                         </li>
                     @endforeach
                 </ol>
                 @unless($question->isUsable())
-                    <div class="tp-muted" style="font-size:.78rem; color:var(--tr-warning);"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ข้อนี้ยังใช้ไม่ได้ (ตัวเลือกไม่พอหรือไม่มีคำตอบที่ถูก) — ระบบจะข้ามข้อนี้</div>
+                    <div class="text-xs text-tr-warning"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ข้อนี้ยังใช้ไม่ได้ (ตัวเลือกไม่พอหรือไม่มีคำตอบที่ถูก) — ระบบจะข้ามข้อนี้</div>
                 @endunless
                 @if($question->explanation)
-                    <div class="tp-muted" style="font-size:.8rem;"><i class="fas fa-lightbulb"></i> {{ $question->explanation }}</div>
+                    <div class="text-tr-muted text-sm"><i class="fas fa-lightbulb"></i> {{ $question->explanation }}</div>
                 @endif
-                <div class="ac-row" style="justify-content:flex-end; gap:6px;">
-                    <a href="{{ route('admin.classroom.questions.edit', $question) }}" class="tp-btn tp-btn-sm"><i class="fas fa-pen"></i> แก้ไข</a>
-                    <form method="POST" action="{{ route('admin.classroom.questions.toggle', $question) }}">
+                <div class="flex flex-wrap items-center justify-end gap-1.5">
+                    <a href="{{ route('admin.classroom.questions.edit', $question) }}" class="tr-btn tr-btn-sm"><i class="fas fa-pen"></i> แก้ไข</a>
+                    @component('admin.users._row-menu')
+                        <form method="POST" action="{{ route('admin.classroom.questions.toggle', $question) }}">
                         @csrf
-                        <button type="submit" class="tp-btn tp-btn-sm">{{ $question->is_active ? 'ปิดข้อนี้' : 'เปิดใช้' }}</button>
+                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost">{{ $question->is_active ? 'ปิดข้อนี้' : 'เปิดใช้' }}</button>
                     </form>
                     <form method="POST" action="{{ route('admin.classroom.questions.destroy', $question) }}"
                           x-data data-confirm="ลบ{{ $noun }} #{{ $question->id }} ถาวร? (ถ้าแค่ไม่อยากให้ใช้ ใช้ปุ่มปิดข้อนี้แทน)" data-confirm-ok="ลบ" data-confirm-tone="danger" data-once>
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="tp-btn tp-btn-sm ac-danger"><i class="fas fa-trash"></i> ลบ</button>
+                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost text-tr-danger"><i class="fas fa-trash"></i> ลบ</button>
                     </form>
+                    @endcomponent
                 </div>
             </div>
         @empty
-            <div class="tp-card" style="text-align:center; padding:28px;">
-                <p class="tp-muted" style="margin:0 0 12px;">{{ $search !== '' || $status ? 'ไม่พบ'.$noun.'ตามเงื่อนไข' : ($lesson ? 'ยังไม่มีข้อแบบฝึกหัดในบทนี้' : 'ยังไม่มีข้อสอบในคอร์สนี้') }}</p>
-                <a href="{{ route('admin.classroom.questions.create', $listParams) }}" class="tp-btn tp-btn-primary tp-btn-sm"><i class="fas fa-plus"></i> เพิ่ม{{ $noun }}</a>
+            <div class="tr-card tr-card-body text-center p-7">
+                <p class="text-tr-muted mb-3">{{ $search !== '' || $status ? 'ไม่พบ'.$noun.'ตามเงื่อนไข' : ($lesson ? 'ยังไม่มีข้อแบบฝึกหัดในบทนี้' : 'ยังไม่มีข้อสอบในคอร์สนี้') }}</p>
+                <a href="{{ route('admin.classroom.questions.create', $listParams) }}" class="tr-btn tr-btn-primary tr-btn-sm"><i class="fas fa-plus"></i> เพิ่ม{{ $noun }}</a>
             </div>
         @endforelse
     </div>

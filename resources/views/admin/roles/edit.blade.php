@@ -18,10 +18,7 @@
         @method('PUT')
         @include('admin.roles._form')
         @include('admin.roles._permission-picker', ['selected' => old('permissions', $rolePermissions)])
-        <div class="flex flex-wrap justify-end gap-2">
-            <a href="{{ route('admin.roles.index') }}" class="tr-btn">ยกเลิก</a>
-            <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk"></i> บันทึกการแก้ไข</button>
-        </div>
+                <x-royal.savebar label="บันทึกการแก้ไข" :cancel="route('admin.roles.index')" />
     </form>
 </div>
 @endsection

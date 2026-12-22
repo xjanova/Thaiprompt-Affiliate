@@ -16,10 +16,6 @@
 
 @section('title', 'แก้ไขแม่แบบ · '.$template->title)
 
-@push('styles')
-    @include('admin.mlm.partials.styles')
-@endpush
-
 @php
     // รายการประโยชน์/ฟีเจอร์ — ส่งไม่ผ่านแล้วกลับมา ใช้ค่าที่กรอกไว้ (ล้างหมดแล้วส่ง = ไม่มีรายการ)
     $listFrom = fn ($items) => array_values(array_map(fn ($v) => is_scalar($v) ? (string) $v : '', (array) $items));
@@ -30,7 +26,7 @@
 @endphp
 
 @section('content')
-<div class="mld">
+<div class="min-w-0 space-y-4 md:space-y-5">
     <x-royal.page-header icon="fa-file-lines" :back="route('admin.recruit-templates.index')" class="!mb-0" title="แก้ไขแม่แบบ">
         <x-slot:sub>{{ $template->title }} · แก้แล้วมีผลกับหน้ารับสมัครของแม่ทีมที่ใช้แม่แบบนี้ทุกคน ({{ number_format($usedCount) }} คน)</x-slot:sub>
             <a href="{{ route('admin.recruit-templates.preview', $template) }}" target="_blank" rel="noopener" class="tr-btn"><i class="fas fa-eye"></i> ดูตัวอย่าง</a>
@@ -38,52 +34,52 @@
     </x-royal.page-header>
 
     @if($errors->any())
-        <div class="mld-alert mld-alert--bad" role="alert">
+        <div class="tr-alert is-danger" role="alert">
             <i class="fas fa-circle-exclamation"></i>
             <div>บันทึกไม่สำเร็จ — ตรวจช่องที่มีข้อความสีแดง<ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
         </div>
     @endif
 
-    <form method="POST" action="{{ route('admin.recruit-templates.update', $template) }}" class="mld-panel"
+    <form method="POST" action="{{ route('admin.recruit-templates.update', $template) }}" class="space-y-4"
           x-data="mldRecruitForm(@js(['benefits' => $benefits, 'features' => $features]))"
           @pageshow.window="busy = false"
           @submit="if (busy) { $event.preventDefault(); return; } busy = true">
         @csrf
         @method('PUT')
 
-        <div class="mld-gp">
-            <div class="mld-col">
+        <div class="grid gap-4 md:gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start">
+            <div class="flex flex-col gap-4 min-w-0">
                 <section class="tr-card">
                 {{-- ===== ข้อมูลแม่แบบ ===== --}}
                 <x-royal.section title="ข้อมูลแม่แบบ" icon="fa-file-lines">
-                    <div class="mld-form">
-                        <label class="mld-field mld-field--full">
-                            <span class="mld-label">ชื่อแม่แบบ *</span>
-                            <input type="text" name="title" value="{{ old('title', $template->title) }}" class="mld-input" maxlength="255" required>
-                            @error('title')<span class="mld-err">{{ $message }}</span>@enderror
+                    <div class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]">
+                        <label class="flex flex-col gap-1.5 min-w-0 col-span-full">
+                            <span class="tr-label">ชื่อแม่แบบ *</span>
+                            <input type="text" name="title" value="{{ old('title', $template->title) }}" class="tr-input" maxlength="255" required>
+                            @error('title')<span class="tr-error">{{ $message }}</span>@enderror
                         </label>
-                        <label class="mld-field mld-field--full">
-                            <span class="mld-label">คำอธิบาย (แอดมินเห็นเท่านั้น)</span>
-                            <textarea name="description" rows="2" class="mld-input mld-input--area">{{ old('description', $template->description) }}</textarea>
-                            @error('description')<span class="mld-err">{{ $message }}</span>@enderror
+                        <label class="flex flex-col gap-1.5 min-w-0 col-span-full">
+                            <span class="tr-label">คำอธิบาย (แอดมินเห็นเท่านั้น)</span>
+                            <textarea name="description" rows="2" class="tr-textarea">{{ old('description', $template->description) }}</textarea>
+                            @error('description')<span class="tr-error">{{ $message }}</span>@enderror
                         </label>
                     </div>
                 </x-royal.section>
 
                 {{-- ===== ข้อความ ===== --}}
                 <x-royal.section title="ข้อความบนหน้ารับสมัคร" icon="fa-comment-dots">
-                    <div class="mld-form">
-                        <label class="mld-field mld-field--full">
-                            <span class="mld-label">ข้อความต้อนรับ *</span>
-                            <textarea name="welcome_message" rows="5" class="mld-input mld-input--area" required>{{ old('welcome_message', $template->welcome_message) }}</textarea>
-                            <span class="mld-hint">ข้อความแรกที่ผู้มุ่งหวังเห็นเมื่อเปิดหน้ารับสมัคร</span>
-                            @error('welcome_message')<span class="mld-err">{{ $message }}</span>@enderror
+                    <div class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]">
+                        <label class="flex flex-col gap-1.5 min-w-0 col-span-full">
+                            <span class="tr-label">ข้อความต้อนรับ *</span>
+                            <textarea name="welcome_message" rows="5" class="tr-textarea" required>{{ old('welcome_message', $template->welcome_message) }}</textarea>
+                            <span class="tr-help">ข้อความแรกที่ผู้มุ่งหวังเห็นเมื่อเปิดหน้ารับสมัคร</span>
+                            @error('welcome_message')<span class="tr-error">{{ $message }}</span>@enderror
                         </label>
-                        <label class="mld-field mld-field--full">
-                            <span class="mld-label">ข้อความชักชวน</span>
-                            <textarea name="pitch_message" rows="5" class="mld-input mld-input--area">{{ old('pitch_message', $template->pitch_message) }}</textarea>
-                            <span class="mld-hint">เหตุผลที่ควรสมัคร · ขึ้นบรรทัดใหม่ได้</span>
-                            @error('pitch_message')<span class="mld-err">{{ $message }}</span>@enderror
+                        <label class="flex flex-col gap-1.5 min-w-0 col-span-full">
+                            <span class="tr-label">ข้อความชักชวน</span>
+                            <textarea name="pitch_message" rows="5" class="tr-textarea">{{ old('pitch_message', $template->pitch_message) }}</textarea>
+                            <span class="tr-help">เหตุผลที่ควรสมัคร · ขึ้นบรรทัดใหม่ได้</span>
+                            @error('pitch_message')<span class="tr-error">{{ $message }}</span>@enderror
                         </label>
                     </div>
                 </x-royal.section>
@@ -94,20 +90,20 @@
                     'features' => ['ฟีเจอร์ที่ได้รับ', 'fa-wand-magic-sparkles', 'เช่น รับ QR Code และลิงก์ส่วนตัว', 'ฟีเจอร์'],
                 ] as $listKey => [$listTitle, $listIcon, $listPlaceholder, $listNoun])
                     <x-royal.section :title="$listTitle" :icon="$listIcon" hint="ข้อที่เว้นว่างจะไม่ถูกบันทึก">
-                        <div class="mld-items">
+                        <div class="flex flex-col gap-2.5">
                             <template x-for="(item, i) in {{ $listKey }}" :key="i">
-                                <div class="mld-actions">
-                                    <input type="text" class="mld-input mld-grow" x-model="{{ $listKey }}[i]"
+                                <div class="flex flex-wrap gap-2">
+                                    <input type="text" class="tr-input flex-1 min-w-0" x-model="{{ $listKey }}[i]"
                                            placeholder="{{ $listPlaceholder }}" :aria-label="'{{ $listNoun }}ข้อที่ ' + (i + 1)">
-                                    <button type="button" class="tp-btn" @click="remove('{{ $listKey }}', i)" :aria-label="'ลบ{{ $listNoun }}ข้อที่ ' + (i + 1)"><i class="fas fa-xmark"></i></button>
+                                    <button type="button" class="tr-btn" @click="remove('{{ $listKey }}', i)" :aria-label="'ลบ{{ $listNoun }}ข้อที่ ' + (i + 1)"><i class="fas fa-xmark"></i></button>
                                 </div>
                             </template>
                         </div>
-                        <div class="mld-actions mld-gap-t">
-                            <button type="button" class="tp-btn" @click="add('{{ $listKey }}')"><i class="fas fa-plus"></i> เพิ่ม{{ $listNoun }}</button>
+                        <div class="flex flex-wrap gap-2 mt-3">
+                            <button type="button" class="tr-btn" @click="add('{{ $listKey }}')"><i class="fas fa-plus"></i> เพิ่ม{{ $listNoun }}</button>
                         </div>
-                        @error($listKey)<p class="mld-err">{{ $message }}</p>@enderror
-                        @error($listKey.'.*')<p class="mld-err">{{ $message }}</p>@enderror
+                        @error($listKey)<p class="tr-error">{{ $message }}</p>@enderror
+                        @error($listKey.'.*')<p class="tr-error">{{ $message }}</p>@enderror
                         {{-- ส่งเฉพาะข้อที่มีข้อความ · ว่างทั้งหมด = ส่งค่าว่าง (ล้างรายการเดิม) --}}
                         <template x-for="value in filled('{{ $listKey }}')"><input type="hidden" name="{{ $listKey }}[]" :value="value"></template>
                         <template x-if="filled('{{ $listKey }}').length === 0"><input type="hidden" name="{{ $listKey }}" value=""></template>
@@ -116,55 +112,55 @@
                 </section>
             </div>
 
-            <div class="mld-col">
+            <div class="flex flex-col gap-4 min-w-0">
                 {{-- ===== การตั้งค่าหน้า ===== --}}
-                <div class="tp-card mld-card">
-                    <div class="mld-h"><span><i class="fas fa-sliders"></i> การตั้งค่าหน้า</span></div>
+                <div class="tr-card tr-card-body">
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-sliders"></i> การตั้งค่าหน้า</span></div>
                     @foreach([
                         'require_line_friend' => 'บังคับเพิ่มเพื่อน LINE OA ก่อนสมัคร',
                         'show_team_leader_info' => 'แสดงข้อมูลแม่ทีม',
                         'show_statistics' => 'แสดงสถิติ',
                     ] as $field => $fieldLabel)
                         <input type="hidden" name="{{ $field }}" value="0">
-                        <label class="mld-check">
+                        <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]">
                             <input type="checkbox" name="{{ $field }}" value="1" @checked(old($field, $template->{$field}))>
                             <span>{{ $fieldLabel }}</span>
                         </label>
-                        @error($field)<p class="mld-err">{{ $message }}</p>@enderror
+                        @error($field)<p class="tr-error">{{ $message }}</p>@enderror
                     @endforeach
                 </div>
 
                 {{-- ===== สถานะ ===== --}}
-                <div class="tp-card mld-card">
-                    <div class="mld-h"><span><i class="fas fa-toggle-on"></i> สถานะ</span></div>
+                <div class="tr-card tr-card-body">
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-toggle-on"></i> สถานะ</span></div>
                     <input type="hidden" name="is_active" value="0">
-                    <label class="mld-check">
+                    <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]">
                         <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $template->is_active))>
                         <span>เปิดใช้งานแม่แบบนี้</span>
                     </label>
                     @if($usedCount > 0)
-                        <p class="mld-muted">ปิดแล้ว แม่ทีม {{ number_format($usedCount) }} คนที่ใช้อยู่จะเห็นแม่แบบหลักแทน</p>
+                        <p class="text-xs text-tr-muted">ปิดแล้ว แม่ทีม {{ number_format($usedCount) }} คนที่ใช้อยู่จะเห็นแม่แบบหลักแทน</p>
                     @endif
-                    @error('is_active')<p class="mld-err">{{ $message }}</p>@enderror
+                    @error('is_active')<p class="tr-error">{{ $message }}</p>@enderror
 
-                    <div class="tp-divider mld-gap-t"></div>
+                    <div class="tr-divider mt-3"></div>
                     @if($template->is_default)
-                        <div class="mld-chips"><span class="mld-tag mld-tag--warn"><i class="fas fa-star"></i> แม่แบบหลัก</span></div>
-                        <p class="mld-muted mld-gap-t">ต้องมีแม่แบบหลักเสมอ — เปลี่ยนได้โดยกด “ตั้งเป็นหลัก” ที่แม่แบบอื่นในหน้ารายการ</p>
+                        <div class="flex flex-wrap gap-2 mt-2.5"><span class="tr-pill is-warning"><i class="fas fa-star"></i> แม่แบบหลัก</span></div>
+                        <p class="text-xs text-tr-muted mt-3">ต้องมีแม่แบบหลักเสมอ — เปลี่ยนได้โดยกด “ตั้งเป็นหลัก” ที่แม่แบบอื่นในหน้ารายการ</p>
                     @else
-                        <label class="mld-check mld-gap-t">
+                        <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px] mt-3">
                             <input type="checkbox" name="is_default" value="1" @checked(old('is_default'))>
                             <span>ตั้งเป็นแม่แบบหลัก</span>
                         </label>
-                        <p class="mld-muted">ติ๊กแล้วแม่แบบหลักเดิมจะถูกยกเลิก · แม่ทีมใหม่เริ่มด้วยแม่แบบหลัก</p>
+                        <p class="text-xs text-tr-muted">ติ๊กแล้วแม่แบบหลักเดิมจะถูกยกเลิก · แม่ทีมใหม่เริ่มด้วยแม่แบบหลัก</p>
                     @endif
-                    @error('is_default')<p class="mld-err">{{ $message }}</p>@enderror
+                    @error('is_default')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
 
                 {{-- ===== สรุป ===== --}}
-                <div class="tp-card mld-card">
-                    <div class="mld-h"><span><i class="fas fa-circle-info"></i> แม่แบบนี้ตอนนี้</span></div>
-                    <ul class="mld-rows">
+                <div class="tr-card tr-card-body">
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-circle-info"></i> แม่แบบนี้ตอนนี้</span></div>
+                    <ul class="list-none m-0 p-0 divide-y divide-tr-border [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:py-2 [&>li.is-stack]:flex-col [&>li.is-stack]:items-stretch [&_.amt]:font-bold [&_.amt]:whitespace-nowrap [&_.amt]:text-right [&_.amt_small]:block [&_.amt_small]:text-xs [&_.amt_small]:text-tr-muted">
                         <li><span>แม่ทีมที่ใช้</span><span class="amt">{{ number_format($usedCount) }} คน</span></li>
                         <li><span>สร้างเมื่อ</span><span class="amt">{{ $template->created_at?->locale('th')->translatedFormat('j M Y H:i') ?? '-' }}</span></li>
                         <li><span>แก้ไขล่าสุด</span><span class="amt">{{ $template->updated_at?->locale('th')->translatedFormat('j M Y H:i') ?? '-' }}</span></li>

@@ -32,7 +32,7 @@
         showReject: false,
         async run(action) {
             const label = action === 'approve' ? 'อนุมัติ' : 'จ่ายเงิน';
-            if (!confirm(label + 'คอมมิชชั่นนี้?' + (action === 'pay' ? ' (เงินเข้ากระเป๋าสมาชิกทันที)' : ''))) return;
+            if (!await trAsk(label + 'คอมมิชชั่นนี้?' + (action === 'pay' ? ' (เงินเข้ากระเป๋าสมาชิกทันที)' : ''), { ok: label })) return;
             const fd = new FormData();
             fd.append('_token', document.querySelector('meta[name=csrf-token]').content);
             fd.append('commission_ids[]', {{ (int) $commission->id }});

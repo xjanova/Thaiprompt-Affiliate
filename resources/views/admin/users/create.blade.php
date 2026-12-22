@@ -7,9 +7,10 @@
     <x-royal.page-header title="สร้างผู้ใช้ใหม่" icon="fa-user-plus" sub="เพิ่มผู้ใช้งานเข้าสู่ระบบ" :back="route('admin.users.index')" />
 
     <div class="grid xl:grid-cols-3 gap-4 items-start">
-        <x-royal.card title="ข้อมูลผู้ใช้" icon="fa-pen-to-square" class="xl:col-span-2">
-            <form action="{{ route('admin.users.store') }}" method="POST" class="space-y-5" data-once>
+        <form action="{{ route('admin.users.store') }}" method="POST" class="xl:col-span-2 min-w-0" data-once>
                 @csrf
+            <section class="tr-card">
+            <x-royal.section title="ข้อมูลผู้ใช้" icon="fa-pen-to-square">
                 <div class="grid md:grid-cols-2 gap-4">
                     <div>
                         <label for="name" class="tr-label">ชื่อ <span class="req">*</span></label>
@@ -38,13 +39,10 @@
                     <i class="fas fa-circle-info" aria-hidden="true"></i>
                     <div>ผู้ใช้ที่สร้างขึ้นจะต้องยืนยันอีเมลก่อนใช้งานระบบบางส่วน</div>
                 </div>
-
-                <div class="flex flex-wrap justify-end gap-2 pt-4 border-t border-tr-line">
-                    <a href="{{ route('admin.users.index') }}" class="tr-btn">ยกเลิก</a>
-                    <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-user-plus"></i> สร้างผู้ใช้</button>
-                </div>
+            </x-royal.section>
+            </section>
+                <x-royal.savebar label="สร้างผู้ใช้" :cancel="route('admin.users.index')" />
             </form>
-        </x-royal.card>
 
         <x-royal.card title="เคล็ดลับ" icon="fa-lightbulb">
             <ul class="space-y-3 text-tr-muted">
