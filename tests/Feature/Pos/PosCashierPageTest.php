@@ -321,6 +321,53 @@ class PosCashierPageTest extends TestCase
     }
 
     /**
+     * ชื่อที่แสดง เลขผู้เสียภาษี และข้อความท้ายใบเสร็จ ต้องมาจากหน้าตั้งค่า POS ของร้าน (pos_settings)
+     */
+    public function test_receipt_shows_the_name_tax_id_and_footer_from_pos_settings(): void
+    {
+        $this->store->update(['store_name' => 'ชื่อร้านในระบบ', 'tax_id' => '1111111111111']);
+        PosSetting::create([
+            'store_id' => $this->store->id,
+            'store_display_name' => "ครัวป้า'แดง <สาขา 2>",
+            'tax_id_number' => '2222222222222',
+            'receipt_footer' => 'เปลี่ยนสินค้าได้ใน 7 วัน <b>',
+        ]);
+        $transaction = $this->makeTransaction($this->makeDevice($this->store));
+
+        $this->actingAs($this->seller)->get(route('pos.receipt', $transaction))
+            ->assertOk()
+            ->assertSee("ครัวป้า'แดง <สาขา 2>")
+            ->assertDontSee('ชื่อร้านในระบบ')
+            ->assertSee('เลขประจำตัวผู้เสียภาษี: 2222222222222')
+            ->assertDontSee('1111111111111')
+            ->assertSee('เปลี่ยนสินค้าได้ใน 7 วัน <b>')
+            ->assertDontSee('ขอบคุณที่ใช้บริการ');
+    }
+
+    public function test_receipt_falls_back_to_store_info_without_pos_settings(): void
+    {
+        $this->store->update(['store_name' => 'ชื่อร้านในระบบ', 'tax_id' => '1111111111111']);
+        $transaction = $this->makeTransaction($this->makeDevice($this->store));
+        $assertDefaults = fn () => $this->actingAs($this->seller)->get(route('pos.receipt', $transaction))
+            ->assertOk()
+            ->assertSee('ชื่อร้านในระบบ')
+            ->assertSee('เลขประจำตัวผู้เสียภาษี: 1111111111111')
+            ->assertSee('ขอบคุณที่ใช้บริการ')
+            ->assertSee('โปรดเก็บใบเสร็จไว้เป็นหลักฐาน');
+
+        $this->assertDatabaseMissing('pos_settings', ['store_id' => $this->store->id]);
+        $assertDefaults();
+
+        // มีแถวตั้งค่าแล้วแต่ร้านยังไม่ได้กรอก → ใช้ค่าเริ่มต้นเหมือนกัน
+        PosSetting::create(['store_id' => $this->store->id]);
+        $assertDefaults();
+
+        // ไม่มีเลขผู้เสียภาษีเลย → ไม่แสดงบรรทัดนี้
+        $this->store->update(['tax_id' => null]);
+        $this->get(route('pos.receipt', $transaction))->assertOk()->assertDontSee('เลขประจำตัวผู้เสียภาษี');
+    }
+
+    /**
      * มีระบบ PIN จริงแล้ว (PosStaffClockTest) → ปุ่มลงเวลากลับมา · ร้านที่ไม่ใช้พนักงานยังขายได้ตามเดิม
      */
     public function test_staff_pin_clock_is_shown_and_selling_works_without_staff(): void

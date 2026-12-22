@@ -160,16 +160,19 @@
         @endif
 
         <!-- Store Header -->
+        {{-- ชื่อและเลขผู้เสียภาษีที่ร้านตั้งในหน้าตั้งค่า POS มาก่อนข้อมูลร้าน (เหมือน seller/pos/receipt) --}}
+        @php($storeTitle = $settings?->store_display_name ?: ($transaction->store?->store_name ?: 'ร้านค้า'))
+        @php($storeTaxId = $settings?->tax_id_number ?: $transaction->store?->tax_id)
         <div class="text-center mb-2">
-            <div class="large bold">{{ $transaction->store->store_name ?? 'ร้านค้า' }}</div>
+            <div class="large bold">{{ $storeTitle }}</div>
             @if($transaction->store->store_address ?? false)
                 <div class="small">{{ $transaction->store->store_address }}</div>
             @endif
             @if($transaction->store->store_phone ?? false)
                 <div class="small">โทร: {{ $transaction->store->store_phone }}</div>
             @endif
-            @if($transaction->store->tax_id ?? false)
-                <div class="small">เลขประจำตัวผู้เสียภาษี: {{ $transaction->store->tax_id }}</div>
+            @if($storeTaxId)
+                <div class="small">เลขประจำตัวผู้เสียภาษี: {{ $storeTaxId }}</div>
             @endif
         </div>
 
@@ -357,8 +360,8 @@
 
         <!-- Footer Message -->
         <div class="text-center small mt-2">
-            @if($settings && $settings->receipt_footer_message)
-                <div class="mb-1">{{ $settings->receipt_footer_message }}</div>
+            @if($settings?->receipt_footer)
+                <div class="mb-1">{{ $settings->receipt_footer }}</div>
             @else
                 <div class="mb-1">ขอบคุณที่ใช้บริการ</div>
                 <div class="mb-1">โปรดเก็บใบเสร็จไว้เป็นหลักฐาน</div>
