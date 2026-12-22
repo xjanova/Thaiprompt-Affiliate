@@ -445,7 +445,10 @@ input.tr-switch:not(:checked), input.tr-switch:not(:checked):hover, input.tr-swi
 .tr-divider { height: 1px; border: 0; margin: 18px 0; background: var(--tr-line); }
 
 /* แท็บ */
-.tr-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--tr-border); }
+.tr-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--tr-border); }
+.tr-tabs::-webkit-scrollbar { display: none; }
+/* แท็บล้นการ์ด: จางขอบขวาให้รู้ว่าเลื่อนต่อได้ (components/royal/tabs ใส่ data-more ให้) */
+.tr-tabs[data-more] { mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
 .tr-tab { flex: none; min-height: 44px; padding: 9px 16px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--tr-muted); font-family: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
 .tr-tab:hover { color: var(--tr-ink); }
 .tr-tab.is-active, .tr-tab[aria-selected="true"], .tr-tab[aria-current="page"] { border-color: var(--tr-gold-line); color: var(--tr-ink); font-weight: 600; }
@@ -506,7 +509,7 @@ a.tr-stat:hover { background: var(--tr-raised); }
 .tr-stat-t { flex: 1; min-width: 0; }
 .tr-stat-l { display: block; font-size: 13.5px; color: var(--tr-muted); }
 .tr-stat-v { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
-.tr-stat b { font-family: var(--tr-font-num); font-variant-numeric: tabular-nums; font-size: 21px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+.tr-stat b { font-family: var(--tr-font-num); font-variant-numeric: tabular-nums; font-size: 21px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 .tr-stat small { font-family: var(--tr-font); font-size: 12.5px; font-weight: 500; }
 .tr-stat.is-success > i { color: var(--tr-success); }
 .tr-stat.is-warning > i { color: var(--tr-warning); }
@@ -516,7 +519,7 @@ a.tr-stat:hover { background: var(--tr-raised); }
   .tr-stats { grid-template-columns: 1fr 1fr; }
   .tr-stat { gap: 10px; padding: 11px 12px; }
   .tr-stat > i { width: 18px; font-size: 15px; }
-  .tr-stat b { font-size: 17px; white-space: normal; overflow-wrap: anywhere; }
+  .tr-stat b { font-size: 17px; }
 }
 
 /* จำนวนในแท็บ */
