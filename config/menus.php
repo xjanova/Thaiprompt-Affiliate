@@ -204,6 +204,7 @@ return [
                 ['label' => '⏳ รออนุมัติ', 'route' => 'admin.riders.pending', 'description' => 'ใบสมัครไรเดอร์ที่รอตรวจเอกสาร'],
                 ['label' => '🛵 ไรเดอร์ทั้งหมด', 'route' => 'admin.riders.index'],
                 ['label' => '📦 งานไรเดอร์', 'route' => 'admin.rider-jobs.index'],
+                ['label' => '🛍️ ฝากซื้อร้านแบรนด์', 'route' => 'admin.brand-errands.index', 'description' => 'รายการฝากซื้อ และตัดสินงานที่ส่งไม่สำเร็จ'],
                 ['label' => '📡 มอนิเตอร์สด', 'route' => 'admin.riders.monitor', 'description' => 'งานรอไรเดอร์ + ไรเดอร์ออนไลน์บนแผนที่ รีเฟรชทุก 15 วินาที'],
                 ['label' => '🗺️ แผนที่ไรเดอร์', 'route' => 'admin.riders.map'],
                 ['label' => '📈 สถิติงาน', 'route' => 'admin.rider-jobs.statistics'],

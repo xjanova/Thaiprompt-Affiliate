@@ -101,6 +101,16 @@ class RiderController extends Controller
         'weight_free_kg' => ['key' => 'rider.weight_free_kg', 'type' => 'float', 'min' => 0, 'max' => 50, 'label' => 'น้ำหนักที่ไม่คิดค่าของหนัก', 'unit' => 'กก.'],
         'weight_fee_per_kg' => ['key' => 'rider.weight_fee_per_kg', 'type' => 'float', 'min' => 0, 'max' => 500, 'label' => 'ค่าของหนักต่อกิโลที่เกิน', 'unit' => 'บาท/กก.'],
         'weight_max_kg' => ['key' => 'rider.weight_max_kg', 'type' => 'float', 'min' => 1, 'max' => 500, 'label' => 'น้ำหนักสูงสุดที่มอเตอร์ไซค์รับได้', 'unit' => 'กก.'],
+        // ===== ฝากซื้อจากสาขาแบรนด์ (2026-12-22) =====
+        'errand_enabled' => ['key' => 'rider.errand_enabled', 'type' => 'boolean', 'label' => 'เปิดให้ฝากไรเดอร์ซื้อจากสาขาแบรนด์'],
+        'errand_min_fee' => ['key' => 'rider.errand_min_fee', 'type' => 'float', 'min' => 0, 'max' => 1000, 'label' => 'ค่าส่งขั้นต่ำของงานฝากซื้อ', 'unit' => 'บาท'],
+        'errand_detour_free_km' => ['key' => 'rider.errand_detour_free_km', 'type' => 'float', 'min' => 0, 'max' => 50, 'label' => 'อ้อมไปร้านฟรี', 'unit' => 'กม.'],
+        'errand_detour_per_km' => ['key' => 'rider.errand_detour_per_km', 'type' => 'float', 'min' => 0, 'max' => 200, 'label' => 'ค่าอ้อมส่วนที่เกิน', 'unit' => 'บาท/กม.'],
+        'errand_max_budget' => ['key' => 'rider.errand_max_budget', 'type' => 'float', 'min' => 1, 'max' => 50000, 'label' => 'งบค่าสินค้าสูงสุดต่อครั้ง', 'unit' => 'บาท'],
+        'errand_max_km' => ['key' => 'rider.errand_max_km', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'ฝากซื้อได้ไกลสุด', 'unit' => 'กม.'],
+        'errand_far_min_tip' => ['key' => 'rider.errand_far_min_tip', 'type' => 'float', 'min' => 0, 'max' => 1000, 'label' => 'ทิปขั้นต่ำเมื่อเกินระยะปกติ', 'unit' => 'บาท'],
+        'errand_approve_minutes' => ['key' => 'rider.errand_approve_minutes', 'type' => 'integer', 'min' => 1, 'max' => 120, 'label' => 'รอลูกค้ายืนยันราคาไม่เกิน', 'unit' => 'นาที'],
+        'errand_cancel_percent' => ['key' => 'rider.errand_cancel_percent', 'type' => 'float', 'min' => 0, 'max' => 100, 'label' => 'ค่าเสียเวลาไรเดอร์เมื่อยกเลิก', 'unit' => '%'],
     ];
 
     public function __construct(

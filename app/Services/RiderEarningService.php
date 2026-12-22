@@ -146,7 +146,7 @@ class RiderEarningService
                     $wallet,
                     $locked,
                     round($earnings - $halfPaid, 2),
-                    'ค่าส่งไรเดอร์ งาน #'.$locked->job_number.($bonus > 0 ? ' (รวมโบนัสจากร้าน ฿'.number_format($bonus, 2).')' : ''),
+                    'ค่าส่งไรเดอร์ งาน #'.$locked->job_number.($bonus > 0 ? ' (รวม'.($locked->job_type === \App\Models\BrandErrand::JOB_TYPE ? 'ทิปจากผู้ซื้อ' : 'โบนัสจากร้าน').' ฿'.number_format($bonus, 2).')' : ''),
                     $bonus
                 );
 
