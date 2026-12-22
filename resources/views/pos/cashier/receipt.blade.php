@@ -366,12 +366,6 @@
                 <div class="mb-1">ขอบคุณที่ใช้บริการ</div>
                 <div class="mb-1">โปรดเก็บใบเสร็จไว้เป็นหลักฐาน</div>
             @endif
-
-            @if($settings && $settings->return_policy_days)
-                <div class="mt-2">
-                    สามารถเปลี่ยน/คืนสินค้าภายใน {{ $settings->return_policy_days }} วัน
-                </div>
-            @endif
         </div>
 
         <!-- Barcode -->

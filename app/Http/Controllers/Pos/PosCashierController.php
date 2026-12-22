@@ -754,7 +754,6 @@ class PosCashierController extends Controller
                     'address' => $device->store->store_address ?? null,
                 ],
                 'settings' => [
-                    'customer_display_message' => $settings->customer_display_message ?? null,
                     'customer_display_ads_enabled' => $settings->customer_display_ads_enabled ?? false,
                     'ad_rotation_seconds' => $settings->ad_rotation_seconds ?? 10,
                     'tax_enabled' => $vatConfig['tax_enabled'],
