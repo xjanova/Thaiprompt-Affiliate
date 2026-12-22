@@ -9,8 +9,12 @@ use App\Models\CryptoWithdrawalRequest;
 use App\Models\KycVerification;
 use App\Models\MlmCommission;
 use App\Models\MlmMember;
+use App\Models\PaymentMethod;
+use App\Models\PaymentTransaction;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Models\WithdrawalRequest;
+use App\Services\PaymentGatewayService;
 use Illuminate\Support\Facades\Cache;
 
 class DashboardController extends Controller
@@ -61,7 +65,7 @@ class DashboardController extends Controller
             ->get();
 
         // Get recent commissions
-        $recentCommissions = MlmCommission::with(['mlmMember.user'])
+        $recentCommissions = MlmCommission::with(['member.user'])
             ->latest()
             ->limit(10)
             ->get();
@@ -132,6 +136,18 @@ class DashboardController extends Controller
             'unassigned' => Ticket::open()->whereNull('assigned_to')->count(),
         ];
 
+        // งานที่ต้องทำ — นับอย่างเดียว เงื่อนไขเดียวกับหน้าคิวของแต่ละเรื่อง
+        $workQueue = [
+            'withdrawals' => WithdrawalRequest::pending()->count(),
+            'topup_slips' => PaymentTransaction::where('type', 'wallet_topup')
+                ->where('payment_method', PaymentGatewayService::BANK_SLIP_METHOD)
+                ->whereIn('status', ['pending', 'processing'])
+                ->count(),
+            'payout_accounts' => PaymentMethod::pendingVerification()->count(),
+            'kyc' => $kycStats['pending'],
+            'tickets' => $ticketStats['open'],
+        ];
+
         // Recent tickets
         $recentTickets = Ticket::with(['user', 'category'])
             ->latest()
@@ -146,7 +162,7 @@ class DashboardController extends Controller
             $pageViewStats = $this->cachedPageViewStats();
         }
 
-        // ใช้ dashboard view (ธีม V4 นวลทองคำ) — เดิมชี้ dashboard-v3 (Arrow X)
+        // ใช้ dashboard view (แนว C กรมท่า-ทอง: layouts/admin-royal)
         return view('admin.dashboard', compact(
             'stats',
             'monthlyRevenue',
@@ -162,6 +178,7 @@ class DashboardController extends Controller
             'cryptoTransactionsCount',
             'kycStats',
             'ticketStats',
+            'workQueue',
             'recentTickets',
             'pageViewStats'
         ));

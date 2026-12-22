@@ -8,6 +8,13 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      // สีหลังบ้านแนว C — ค่าจริงอยู่ใน resources/css/admin-royal.css (สลับมืด/สว่างเอง)
+      colors: {
+        tr: Object.fromEntries([
+          'page', 'surface', 'raised', 'sunken', 'border', 'line', 'ink', 'muted', 'primary', 'link', 'gold', 'gold-line', 'gold-ink',
+          'success', 'success-soft', 'warning', 'warning-soft', 'danger', 'danger-soft', 'info', 'info-soft', 'neutral-soft',
+        ].map((name) => [name, `var(--tr-${name})`])),
+      },
       fontFamily: {
         sans: ['Kanit', 'sans-serif'],
       },
