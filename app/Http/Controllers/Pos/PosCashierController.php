@@ -12,11 +12,14 @@ use App\Models\PosCategory;
 use App\Models\PosDevice;
 use App\Models\PosSession;
 use App\Models\PosSetting;
+use App\Models\PosStaffAssignment;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionItem;
 use App\Models\Product;
 use App\Services\Pos\PosPlatformVatService;
+use App\Services\Pos\PosStaffClockService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -71,6 +74,9 @@ class PosCashierController extends Controller
             ->with('store')
             ->firstOrFail();
 
+        // เปิดหน้าขายได้เฉพาะเครื่องของร้านตัวเอง — กติกาเดียวกับ checkout / ใบเสร็จ / เซสชัน
+        abort_unless($this->callerOwnsStore($request, $device->store_id), 403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้');
+
         // Check if device can operate
         if (! $device->canOperate()) {
             abort(403, 'Device is not active or subscription has expired');
@@ -88,8 +94,8 @@ class PosCashierController extends Controller
         // Get POS settings
         $settings = PosSetting::where('store_id', $device->store_id)->first();
 
-        // If session required but none exists, redirect to open session
-        if (! $activeSession && $settings?->require_cash_management) {
+        // ต้องมีเซสชันก่อนขาย — ร้านที่ยังไม่มีแถวตั้งค่าใช้ค่าเริ่มต้นของคอลัมน์ (true) ไม่งั้นเปิดหน้าได้แต่ชำระเงินไม่ได้
+        if (! $activeSession && ($settings?->require_cash_management ?? true)) {
             return redirect()->route('pos.session.open', ['device_code' => $deviceCode]);
         }
 
@@ -105,18 +111,181 @@ class PosCashierController extends Controller
             }])
             ->get();
 
+        // พนักงานที่ลงเวลาบนเครื่องนี้ได้ + คนที่กำลังใช้เครื่องอยู่
+        $staffState = $this->staffState($request, $device);
+
         return view('pos.cashier.index', compact(
             'device',
             'activeSession',
             'settings',
-            'categories'
+            'categories',
+            'staffState'
         ));
+    }
+
+    /**
+     * ลงเวลาเข้า-ออกงานด้วย PIN ของพนักงาน (ตั้ง PIN ที่ /seller/staff)
+     *
+     * action=in ตอนที่เข้างานอยู่แล้ว = สลับมาเป็นผู้ใช้เครื่องนี้ (ไม่ลงเวลาซ้ำ)
+     */
+    public function clockStaff(Request $request, PosStaffClockService $clock): JsonResponse
+    {
+        $validated = $request->validate([
+            'device_id' => 'required|integer',
+            'staff_id' => 'required|integer',
+            'action' => 'required|in:in,out',
+            'pin' => 'required|digits_between:4,6',
+        ], [
+            'pin.*' => 'กรุณาใส่ PIN เป็นตัวเลข 4-6 หลัก',
+        ]);
+
+        $device = PosDevice::findOrFail($validated['device_id']);
+        abort_unless($this->callerOwnsStore($request, $device->store_id), 403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้');
+        abort_unless($device->canOperate(), 403, 'เครื่องนี้ถูกปิดใช้งานหรือหมดอายุการใช้งาน');
+
+        $staff = $clock->staffForDevice($device)->firstWhere('id', (int) $validated['staff_id']);
+        $error = $staff
+            ? $clock->pinError($staff, (string) $validated['pin'], $device)
+            : 'ไม่พบพนักงานคนนี้ในร้าน หรือยังไม่ได้ตั้ง PIN กรุณารีเฟรชหน้านี้';
+
+        if ($error) {
+            return response()->json(['success' => false, 'message' => $error], 422);
+        }
+
+        $name = $staff->staff_name_th;
+        $sessionKey = $this->currentStaffKey($device);
+
+        if ($validated['action'] === 'in') {
+            $session = PosSession::forDevice($device->id)->forUser($request->user()->id)->open()->first();
+            [$record, $created] = $clock->clockIn($staff, $device, $session);
+            $request->session()->put($sessionKey, $staff->id);
+            $time = $record->clock_in_at->format('H:i');
+
+            $message = match (true) {
+                ! $created => "สลับมาเป็น {$name} แล้ว (เข้างานตั้งแต่ {$time} น.)",
+                $record->wasRecentlyCreated => "{$name} ลงเวลาเข้างาน {$time} น.",
+                default => "{$name} กลับเข้างานแล้ว (เข้างานครั้งแรก {$time} น.)",
+            };
+        } else {
+            $record = $clock->clockOut($staff, $device);
+
+            if ((int) $request->session()->get($sessionKey) === $staff->id) {
+                $request->session()->forget($sessionKey);
+            }
+
+            if (! $record) {
+                return response()->json([
+                    'success' => false,
+                    // เน็ตช้าแล้วกดซ้ำ — บอกว่าออกไปแล้วจริง ไม่ใช่ลงเวลาไม่สำเร็จ
+                    'message' => ($last = $clock->lastClockOut($staff))
+                        ? "{$name} ลงเวลาออกงานไปแล้ว {$last->format('H:i')} น."
+                        : "{$name} ไม่ได้ลงเวลาเข้างานอยู่",
+                    'state' => $this->staffState($request, $device),
+                ], 422);
+            }
+
+            $message = sprintf(
+                '%s ลงเวลาออกงาน %s น. (ทำงาน %d ชม. %d นาที)',
+                $name, $record->clock_out_at->format('H:i'), intdiv($record->worked_minutes, 60), $record->worked_minutes % 60,
+            );
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'state' => $this->staffState($request, $device),
+        ]);
+    }
+
+    /**
+     * คีย์ใน session ที่จำว่าพนักงานคนไหนกำลังใช้เครื่องนี้
+     */
+    private function currentStaffKey(PosDevice $device): string
+    {
+        return 'pos_current_staff.'.$device->id;
+    }
+
+    /**
+     * พนักงานที่กำลังใช้เครื่องนี้ — ต้องยังเข้างานอยู่และร้านยังไม่ได้ปิดสิทธิ์ (null = ยังไม่มีใครลงเวลา)
+     */
+    private function currentStaff(Request $request, PosDevice $device): ?PosStaffAssignment
+    {
+        $id = (int) $request->session()->get($this->currentStaffKey($device));
+        if (! $id) {
+            return null;
+        }
+
+        $clock = app(PosStaffClockService::class);
+        $staff = $clock->staffForDevice($device)->firstWhere('id', $id);
+
+        return $staff && $clock->openRecords([$id])->isNotEmpty() ? $staff : null;
+    }
+
+    /**
+     * สิทธิ์ขาย/ให้ส่วนลดของพนักงานที่ใช้เครื่องอยู่ — คืนข้อความถ้าทำรายการนี้ไม่ได้
+     *
+     * ยังไม่มีใครลงเวลา = ไม่ตรวจ (ร้านไม่ได้ถูกบังคับให้ลงเวลาก่อนขาย)
+     */
+    private function staffCheckoutError(Request $request, PosDevice $device, array $sale): ?string
+    {
+        $staff = $this->currentStaff($request, $device);
+        if (! $staff) {
+            return null;
+        }
+
+        if (! $staff->hasPermission('sales')) {
+            return "{$staff->staff_name_th} ไม่มีสิทธิ์ขายสินค้า กรุณาเปลี่ยนคนใช้เครื่อง หรือให้ร้านเพิ่มสิทธิ์";
+        }
+
+        $hasDiscount = ($sale['discount_percentage'] ?? 0) > 0
+            || ($sale['discount_amount'] ?? 0) > 0
+            || collect($sale['items'])->contains(fn ($item) => ($item['discount_percentage'] ?? 0) > 0);
+
+        return $hasDiscount && ! $staff->hasPermission('discount')
+            ? "{$staff->staff_name_th} ไม่มีสิทธิ์ให้ส่วนลด กรุณาเปลี่ยนคนใช้เครื่อง หรือให้ร้านเพิ่มสิทธิ์"
+            : null;
+    }
+
+    /**
+     * ข้อมูลพนักงานสำหรับหน้าแคชเชียร์: รายชื่อ · คนที่ใช้เครื่องอยู่ · สิทธิ์เมนูที่มีผลตอนนี้
+     *
+     * สิทธิ์: มีคนลงเวลาใช้เครื่องอยู่ = ตามที่ร้านตั้งให้คนนั้น · ยังไม่มีใครลงเวลา = ขายกับลงเวลาเท่านั้น
+     * ร้านที่ยังไม่มีพนักงานตั้ง PIN เลย = เจ้าของใช้เครื่องเอง ไม่ล็อกเมนู
+     */
+    private function staffState(Request $request, PosDevice $device): array
+    {
+        $clock = app(PosStaffClockService::class);
+        $staff = $clock->staffForDevice($device);
+        $open = $clock->openRecords($staff->modelKeys());
+
+        $current = $this->currentStaff($request, $device);
+
+        return [
+            'staff' => $staff->map(fn ($s) => [
+                'id' => $s->id,
+                'name' => $s->staff_name_th,
+                'code' => $s->staff_code,
+                'since' => $open->get($s->id)?->clock_in_at->format('H:i'),
+            ])->values()->all(),
+            'current_id' => $current?->id,
+            'permissions' => match (true) {
+                $current !== null => array_values($current->pos_permissions ?? []),
+                $staff->isEmpty() => ['all'],
+                default => ['sales', 'clock'],
+            },
+        ];
     }
 
     public function openSession(Request $request)
     {
         $deviceCode = $request->get('device_code');
-        $device = PosDevice::where('device_code', $deviceCode)->firstOrFail();
+        $device = PosDevice::where('device_code', $deviceCode)->with('store')->firstOrFail();
+
+        // เปิดเซสชันได้เฉพาะเครื่องของร้านตัวเอง — กติกาเดียวกับ index()
+        abort_unless($this->callerOwnsStore($request, $device->store_id), 403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้');
+
+        // เซสชันผูกกับ "เครื่อง + แคชเชียร์" เหมือนที่ index() ค้น — มีเปิดค้างอยู่แล้วต้องใช้อันเดิม
+        $findOpenSession = fn () => PosSession::forDevice($device->id)->forUser(auth()->id())->open()->first();
 
         if ($request->isMethod('post')) {
             $validated = $request->validate([
@@ -124,19 +293,46 @@ class PosCashierController extends Controller
                 'opening_notes' => 'nullable|string|max:500',
             ]);
 
-            $session = PosSession::create([
-                'pos_device_id' => $device->id,
-                'user_id' => auth()->id(),
-                'opening_cash' => $validated['opening_cash'],
-                'opening_notes' => $validated['opening_notes'] ?? null,
-                'opened_at' => now(),
-            ]);
+            // ล็อกแถวเครื่องก่อนเช็ก — กดปุ่มซ้ำ/เปิดสองแท็บพร้อมกันต้องได้เซสชันเดียว
+            [$session, $created] = DB::transaction(function () use ($device, $validated, $findOpenSession) {
+                PosDevice::whereKey($device->id)->lockForUpdate()->first();
 
-            return redirect()->route('pos.cashier', ['device_code' => $deviceCode])
-                ->with('success', 'Session opened successfully!');
+                if ($existing = $findOpenSession()) {
+                    return [$existing, false];
+                }
+
+                return [PosSession::create([
+                    'pos_device_id' => $device->id,
+                    'user_id' => auth()->id(),
+                    'opening_cash' => $validated['opening_cash'],
+                    'opening_notes' => $validated['opening_notes'] ?? null,
+                    'opened_at' => now(),
+                ]), true];
+            });
+
+            return $created
+                ? redirect()->route('pos.cashier', ['device_code' => $deviceCode])
+                    ->with('success', 'เปิดเซสชันการขายแล้ว')
+                : $this->redirectToOpenSession($deviceCode, $session);
+        }
+
+        if ($existing = $findOpenSession()) {
+            return $this->redirectToOpenSession($deviceCode, $existing);
         }
 
         return view('pos.cashier.open-session', compact('device'));
+    }
+
+    /**
+     * พากลับหน้าขายพร้อมบอกว่าใช้เซสชันเดิมอยู่ (ยอดเงินสดเริ่มต้นเดิมไม่ถูกแก้)
+     */
+    private function redirectToOpenSession(string $deviceCode, PosSession $session): RedirectResponse
+    {
+        return redirect()->route('pos.cashier', ['device_code' => $deviceCode])->with('info', sprintf(
+            'มีเซสชันเปิดอยู่แล้วตั้งแต่ %s เงินสดเริ่มต้น ฿%s — ใช้เซสชันเดิมต่อ',
+            $session->opened_at->format('d/m/Y H:i'),
+            number_format((float) $session->opening_cash, 2),
+        ));
     }
 
     public function closeSession(Request $request, PosSession $session)
@@ -178,10 +374,13 @@ class PosCashierController extends Controller
     public function searchProducts(Request $request)
     {
         $search = $request->get('q');
-        $storeId = $request->get('store_id');
+        // ผู้ขายค้นได้เฉพาะสินค้าร้านตัวเอง (ไม่สนใจ store_id ที่ส่งมา · ไม่มีร้าน = 0 → ไม่พบสินค้า)
+        // แอดมินค้นได้ทุกร้าน และเลือกร้านด้วย store_id ได้
+        $callerStoreId = $this->callerStoreId($request);
+        $storeId = $callerStoreId ?? ($request->integer('store_id') ?: null);
 
         $products = Product::where('is_active', true)
-            ->when($storeId, fn ($q) => $q->where('store_id', $storeId))
+            ->when($storeId !== null, fn ($q) => $q->where('store_id', $storeId))
             ->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('sku', 'like', "%{$search}%")
@@ -255,10 +454,14 @@ class PosCashierController extends Controller
             }
         }
 
+        $device = PosDevice::findOrFail($validated['device_id']);
+        if ($error = $this->staffCheckoutError($request, $device, $validated)) {
+            return response()->json(['success' => false, 'code' => 'STAFF_NOT_ALLOWED', 'message' => $error], 403);
+        }
+
         try {
             DB::beginTransaction();
 
-            $device = PosDevice::findOrFail($validated['device_id']);
             $session = PosSession::findOrFail($validated['session_id']);
             $settings = PosSetting::where('store_id', $device->store_id)->first();
 
@@ -544,7 +747,7 @@ class PosCashierController extends Controller
                 ],
                 'store' => [
                     'id' => $device->store->id ?? null,
-                    'name' => $device->store->name ?? 'ร้านค้า',
+                    'name' => $device->store->store_name ?? 'ร้านค้า',
                     'logo' => $device->store->logo ? asset($device->store->logo) : null,
                     'phone' => $device->store->phone ?? null,
                     'address' => $device->store->address ?? null,

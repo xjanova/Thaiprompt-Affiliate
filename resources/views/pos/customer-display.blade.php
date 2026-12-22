@@ -629,7 +629,7 @@
                 },
                 store: {
                     id: {{ $device->store->id ?? 'null' }},
-                    name: '{{ $device->store->name ?? "ร้านค้า" }}',
+                    name: @js($device->store->store_name ?? 'ร้านค้า'),
                     logo: '{{ $device->store->logo ? asset($device->store->logo) : "" }}',
                     phone: '{{ $device->store->phone ?? "" }}',
                     address: '{{ $device->store->address ?? "" }}',

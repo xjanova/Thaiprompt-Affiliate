@@ -69,6 +69,9 @@ class PosStaffAssignment extends Model
         'last_transaction_at',
     ];
 
+    /** แม้เป็น hash ก็ห้ามหลุดไปกับ JSON */
+    protected $hidden = ['pin_code'];
+
     protected $casts = [
         'pos_permissions' => 'array',
         'working_days' => 'array',
