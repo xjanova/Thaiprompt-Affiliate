@@ -4,15 +4,20 @@ namespace Tests\Feature\Mlm;
 
 use App\Http\Controllers\Api\V1\MobileLineAuthController;
 use App\Http\Middleware\VerifyCloudfareTurnstile;
+use App\Models\FortuneReading;
+use App\Models\FortuneTellingSetting;
 use App\Models\MlmGlobalSetting;
 use App\Models\MlmMember;
 use App\Models\MlmPlan;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\FortuneAffiliateService;
+use App\Services\LineFortuneService;
 use App\Services\MlmBinaryService;
 use App\Services\ReferralShareService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -175,5 +180,52 @@ class SignupEnrollAtomicityTest extends TestCase
 
         $this->assertDatabaseMissing('mlm_members', ['user_id' => $user->id]);
         $this->assertSame((int) $sponsor->user_id, (int) $user->fresh()->sponsor_id);
+    }
+
+    /**
+     * 📨 (2026-12-22) รับ SMS โอนเงินแล้วฐานข้อมูลชนล็อก = ทั้งก้อนเริ่มใหม่ → ข้อความต้อนรับต้องไม่ออกจากรอบที่ถูกย้อน
+     */
+    public function test_line_join_messages_are_sent_once_with_the_saved_member_code(): void
+    {
+        FortuneTellingSetting::getSettings()->forceFill(['fortune_affiliate_enabled' => true])->save();
+        FortuneTellingSetting::clearSettingsCache();
+        $this->makeMember('MLMJOIN0001');
+        Setting::set('default_sponsor_member_code', 'MLMJOIN0001');
+
+        $lineId = 'U'.str_repeat('ab12cd34', 4);
+        $reading = FortuneReading::create([
+            'facebook_user_id' => $lineId, 'facebook_user_name' => 'ลูกค้า', 'platform' => 'line', 'platform_user_id' => $lineId,
+            'questions' => [], 'reading_type' => FortuneReading::READING_TYPE_DEEP, 'conversation_status' => FortuneReading::STATUS_COMPLETED,
+            'response_type' => 'private_message', 'ai_response' => 'x', 'ai_provider' => 'x', 'is_paid' => true, 'amount_paid' => 39,
+        ]);
+
+        $sent = [];
+        $line = \Mockery::mock(LineFortuneService::class);
+        $line->shouldReceive('getUserProfile')->andReturn(['displayName' => 'ลูกค้า']);
+        $line->shouldReceive('sendRichMessage')->andReturnUsing(function (string $to, array $message) use (&$sent) {
+            $sent[] = json_encode($message, JSON_UNESCAPED_UNICODE);
+
+            return true;
+        });
+
+        $register = function (bool $rollBack) use ($reading, $lineId, $line, &$sent) {
+            DB::transaction(function () use ($rollBack, $reading, $lineId, $line, &$sent) {
+                (new FortuneAffiliateService(FortuneTellingSetting::getSettings()))->autoRegisterFromFortune($reading->fresh(), $lineId, $line, 'line');
+                $this->assertDatabaseHas('users', ['line_user_id' => $lineId]);
+                $this->assertSame([], $sent, 'ยังไม่บันทึกจริง ห้ามส่ง');
+                throw_if($rollBack, new \RuntimeException('จำลองฐานข้อมูลชนล็อก'));
+            });
+        };
+
+        try {
+            $register(true);
+        } catch (\RuntimeException) {
+            // รอบแรกถูกย้อน
+        }
+        $register(false);
+
+        $code = MlmMember::where('user_id', User::where('line_user_id', $lineId)->value('id'))->value('member_code');
+        $this->assertCount(2, $sent, 'ต้อนรับ + ชวนเพื่อน อย่างละครั้งเดียว');
+        $this->assertStringContainsString((string) $code, $sent[0]);
     }
 }
