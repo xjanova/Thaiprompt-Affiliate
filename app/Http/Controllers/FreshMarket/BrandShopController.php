@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * หน้า "สาขาแบรนด์ดังใกล้คุณ" — แสดงตำแหน่งสาขาเท่านั้น ยังไม่รับออเดอร์และไม่เก็บเงิน
+ * หน้า "สาขาแบรนด์ดังใกล้คุณ" — แสดงตำแหน่งสาขา (การสั่งอยู่ที่ BrandErrandController เปิดด้วย rider.errand_enabled)
  */
 class BrandShopController extends Controller
 {
@@ -36,7 +36,9 @@ class BrandShopController extends Controller
             ->orderBy('province')
             ->pluck('total', 'province');
 
-        return view('taladsod.brand', compact('brands', 'brand', 'provinces'));
+        $errandEnabled = app(\App\Services\BrandErrandService::class)->enabled();
+
+        return view('taladsod.brand', compact('brands', 'brand', 'provinces', 'errandEnabled'));
     }
 
     /**

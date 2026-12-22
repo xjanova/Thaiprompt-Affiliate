@@ -50,6 +50,7 @@ import { useTheme, radii, spacing, typography } from '@/theme';
 const JOB_TYPES: Array<{ value: RiderJobType; label: string; icon: IconName }> = [
   { value: 'delivery', label: 'ส่งของทุกประเภท', icon: 'package' },
   { value: 'fresh_market', label: 'ส่งของตลาดสด', icon: 'basket' },
+  { value: 'brand_errand', label: 'ฝากซื้อร้านแบรนด์', icon: 'storefront' },
   { value: 'shop_delivery', label: 'ส่งสินค้าร้านค้า', icon: 'storefront' },
   { value: 'food', label: 'ส่งอาหาร', icon: 'bowl-food' },
   { value: 'document', label: 'ส่งเอกสาร', icon: 'file-text' },

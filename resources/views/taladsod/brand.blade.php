@@ -10,7 +10,7 @@
 @section('meta_description', 'ดูตำแหน่งสาขา '.$brand->name.' ใกล้บ้านบนแผนที่ เรียงตามระยะทาง พร้อมปุ่มนำทาง')
 
 @php
-    $brandCfg = ['url' => route('taladsod.brands.branches', $brand->slug)];
+    $brandCfg = ['url' => route('taladsod.brands.branches', $brand->slug), 'orderUrl' => route('taladsod.errands.create', ['branch' => '0000'])];
 @endphp
 
 @section('content')
@@ -37,11 +37,19 @@
                 @endforeach
             </nav>
 
+            @if($errandEnabled)
+            <div class="tp-card ts-row" style="padding:14px 16px;" role="note">
+                <span class="ts-pill ts-tone-ok"><i class="fas fa-motorcycle" aria-hidden="true"></i> ฝากซื้อได้</span>
+                <span class="ts-small" style="flex:1; min-width:220px;">เลือกสาขาแล้วกด "ฝากไรเดอร์ซื้อ" จ่ายผ่านกระเป๋าเงิน ระบบพักเงินไว้จนของถึงมือคุณ</span>
+                <a href="{{ route('taladsod.errands.index') }}" class="ts-link ts-small">รายการฝากซื้อของฉัน <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+            </div>
+            @else
             <div class="tp-card ts-row" style="padding:14px 16px;" role="note">
                 <span class="ts-pill ts-tone-warn"><i class="fas fa-clock" aria-hidden="true"></i> เร็ว ๆ นี้</span>
                 <span class="ts-small" style="flex:1; min-width:220px;">บริการให้ไรเดอร์ซื้อจาก {{ $brand->name }} แล้วส่งถึงบ้านกำลังเตรียมเปิด ตอนนี้ดูตำแหน่งสาขาได้ แต่ยังสั่งผ่านเราไม่ได้</span>
                 <a href="{{ route('taladsod.search') }}" class="ts-link ts-small">ดูร้านที่สั่งได้ตอนนี้ <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
             </div>
+            @endif
 
             <div class="tp-card ts-stack" style="padding:14px;">
                 <div class="ts-row">
@@ -74,6 +82,9 @@
                                         <span class="ts-pill ts-tone-muted" x-show="b.hours" x-text="b.hours"></span>
                                     </span>
                                     <span class="ts-row">
+                                        @if($errandEnabled)
+                                            <a class="tp-btn tp-btn-sm tp-btn-primary" :href="cfg.orderUrl.replace('0000', b.id)"><i class="fas fa-bag-shopping" aria-hidden="true"></i> ฝากไรเดอร์ซื้อ</a>
+                                        @endif
                                         <button type="button" class="tp-btn tp-btn-sm" x-on:click="focusOn(b)"><i class="fas fa-map-pin" aria-hidden="true"></i> ดูบนแผนที่</button>
                                         <a class="tp-btn tp-btn-sm" target="_blank" rel="noopener" :href="'https://www.google.com/maps/dir/?api=1&destination=' + b.lat + ',' + b.lng"><i class="fas fa-route" aria-hidden="true"></i> นำทาง</a>
                                     </span>
@@ -102,7 +113,7 @@
         const markers = {};
 
         return {
-            busy: false, loaded: false, error: '', province: '', me: null, branches: [],
+            cfg: cfg, busy: false, loaded: false, error: '', province: '', me: null, branches: [],
 
             async init() {
                 // เคยอนุญาตตำแหน่งแล้ว → ค้นหาให้เลยโดยไม่ต้องกด

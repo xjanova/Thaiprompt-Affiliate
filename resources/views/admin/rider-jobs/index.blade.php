@@ -31,6 +31,7 @@
         'document' => 'ส่งเอกสาร',
         'service' => 'ให้บริการ',
         'pickup' => 'รับของ',
+        'brand_errand' => 'ฝากซื้อของ',
     ];
     $hasFilter = request()->hasAny(['search', 'status', 'manual_needed', 'handover_review', 'disputed', 'job_type', 'rider_id', 'date_from', 'date_to']);
 @endphp

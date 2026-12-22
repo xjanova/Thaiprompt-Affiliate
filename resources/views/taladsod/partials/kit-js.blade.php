@@ -202,7 +202,7 @@
                 }
                 var has = this.lat !== null && this.lng !== null;
                 var c = has ? [this.lat, this.lng] : [toNum(cfg.defaultLat) || 13.7563, toNum(cfg.defaultLng) || 100.5018];
-                map = window.tpMap.create(this.$refs.map, c[0], c[1], has ? 16 : 11);
+                map = window.tpMap.create(this.$refs.map, c[0], c[1], has ? 16 : (cfg.defaultZoom || 11));
                 if (!map) { return; }
                 if (has) { this.placeMarker(this.lat, this.lng); }
                 var self = this;

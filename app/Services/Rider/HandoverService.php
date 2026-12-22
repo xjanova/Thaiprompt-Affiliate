@@ -4,6 +4,7 @@ namespace App\Services\Rider;
 
 use App\Exceptions\HandoverException;
 use App\Exceptions\RiderJobException;
+use App\Models\BrandErrand;
 use App\Models\DeliveryHandover;
 use App\Models\EarningsLedger;
 use App\Models\FreshMarketOrder;
@@ -81,6 +82,9 @@ class HandoverService
     public const SOURCE_SHOP = 'shop';
 
     public const SOURCE_FRESH_MARKET = 'fresh-market';
+
+    /** ฝากซื้อจากสาขาแบรนด์ (BrandErrand) */
+    public const SOURCE_BRAND_ERRAND = 'brand-errand';
 
     public const DISPUTE_REASONS = ['not_received', 'wrong_item', 'damaged', 'other'];
 
@@ -1055,6 +1059,8 @@ class HandoverService
                 } elseif ($source instanceof FreshMarketOrder) {
                     // ออเดอร์ตลาดสดเป็น delivery_failed แล้ว (hook ของงาน) → cancelOrder ไม่คืนสต็อกเอง
                     app(FreshMarketService::class)->cancelOrder($source->fresh(), $reason, 'admin', $admin);
+                } elseif ($source instanceof BrandErrand) {
+                    app(\App\Services\BrandErrandService::class)->resolveReview($source, 'refund', $admin, $note);
                 }
             });
         });
@@ -1781,13 +1787,14 @@ class HandoverService
     /**
      * ออเดอร์ของผู้ซื้อคนนี้ + งานไรเดอร์ล่าสุดของออเดอร์
      *
-     * @return array{0: Order|FreshMarketOrder, 1: RiderJob}
+     * @return array{0: Order|FreshMarketOrder|BrandErrand, 1: RiderJob}
      */
     private function resolveBuyerJob(User $buyer, string $source, int $orderId): array
     {
         $order = match ($source) {
             self::SOURCE_SHOP => Order::whereKey($orderId)->where('user_id', $buyer->id)->first(),
             self::SOURCE_FRESH_MARKET => FreshMarketOrder::whereKey($orderId)->where('buyer_id', $buyer->id)->first(),
+            self::SOURCE_BRAND_ERRAND => BrandErrand::whereKey($orderId)->where('buyer_id', $buyer->id)->first(),
             default => null,
         };
 
@@ -2027,6 +2034,10 @@ class HandoverService
             ->sum('amount'), 2);
         $bonus = $this->riderBonus($job);
 
+        if ($order instanceof BrandErrand) {
+            return $this->errandSettlement($order, $riderAmount);
+        }
+
         if ($order instanceof FreshMarketOrder) {
             $sellerUserId = (int) ($order->seller?->user_id ?? 0);
             $totalPaid = $order->payment_method === 'cod' ? $order->grand_total : $order->walletPaidAmount();
@@ -2101,6 +2112,33 @@ class HandoverService
     }
 
     /**
+     * สรุปเงินของงานฝากซื้อ: ไม่มีร้านในระบบ ค่าสินค้าคืนให้ไรเดอร์ที่ออกเงินซื้อ
+     *
+     * @return array<string, mixed>
+     */
+    private function errandSettlement(BrandErrand $errand, float $riderAmount): array
+    {
+        $item = round((float) $errand->item_price, 2);
+        $paid = round($errand->paid_amount - max(0.0, $errand->budget_amount - $item), 2);
+        $riderTotal = round($riderAmount + $item, 2);
+        $platform = round($paid - $riderTotal, 2);
+
+        return [
+            'total_paid' => $paid,
+            'seller_amount' => 0.0,
+            'rider_amount' => $riderTotal,
+            'referrer_amount' => 0.0,
+            'platform_amount' => $platform,
+            'lines' => [
+                ['key' => 'items', 'label' => 'ค่าสินค้า', 'amount' => $item, 'note' => 'ราคาที่คุณยืนยัน'],
+                ['key' => 'delivery', 'label' => 'ค่าส่งที่คุณจ่าย', 'amount' => $errand->delivery_fee, 'note' => null],
+                ['key' => 'rider', 'label' => 'ไรเดอร์ได้รับ', 'amount' => $riderTotal, 'note' => 'รวมค่าสินค้าที่ออกเงินซื้อให้'.($errand->rider_bonus_amount > 0 ? ' และทิป' : '')],
+                ['key' => 'platform', 'label' => 'ค่าบริการแพลตฟอร์ม', 'amount' => $platform, 'note' => null],
+            ],
+        ];
+    }
+
+    /**
      * โบนัสที่ร้านเติมให้ไรเดอร์ของงานนี้ (ค่าบนงาน → ไม่มีให้ดูค่าที่ล็อกไว้บนออเดอร์)
      */
     public function riderBonus(RiderJob $job): float
@@ -2139,7 +2177,7 @@ class HandoverService
     {
         return [
             'source' => RiderNotificationService::sourceKey($job),
-            'order_id' => $job->source_id ? (int) $job->source_id : null,
+            'order_id' => RiderNotificationService::appOrderId($job),
             'job_id' => (int) $job->id,
         ];
     }
@@ -2219,6 +2257,12 @@ class HandoverService
             $status = FreshMarketOrder::whereKey($source->id)->when($lock, fn ($q) => $q->lockForUpdate())->value('order_status');
 
             return in_array($status, FreshMarketOrder::TERMINAL_STATUSES, true);
+        }
+
+        if ($source instanceof BrandErrand) {
+            $status = BrandErrand::whereKey($source->id)->when($lock, fn ($q) => $q->lockForUpdate())->value('status');
+
+            return in_array($status, BrandErrand::TERMINAL_STATUSES, true);
         }
 
         return false;

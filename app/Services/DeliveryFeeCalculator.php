@@ -138,6 +138,19 @@ class DeliveryFeeCalculator
         'rider.weight_free_kg' => 1.0,
         'rider.weight_fee_per_kg' => 5.0,
         'rider.weight_max_kg' => 20.0,
+        // ===== ฝากซื้อจากสาขาแบรนด์ (2026-12-22) — ปิดไว้จนกว่าแอปไรเดอร์รุ่นที่แจ้งราคาได้จะขึ้นสโตร์ =====
+        'rider.errand_enabled' => false,
+        'rider.errand_min_fee' => 20.0,
+        // ค่าอ้อมไปร้าน (เจ้าของตัดสิน 2026-12-22): ฟรี 2 กม.แรก ที่เกินกิโลละ 10
+        'rider.errand_detour_free_km' => 2.0,
+        'rider.errand_detour_per_km' => 10.0,
+        'rider.errand_max_budget' => 3000.0,
+        // เกิน rider.max_distance_km ต้องมีทิปขั้นต่ำ · เกิน errand_max_km สั่งไม่ได้
+        'rider.errand_max_km' => 30.0,
+        'rider.errand_far_min_tip' => 30.0,
+        'rider.errand_approve_minutes' => 10,
+        // ยกเลิกหลังไรเดอร์เดินทางแล้ว ไรเดอร์ได้กี่ % ของรายได้ค่าส่ง (หักจากผู้ซื้อ)
+        'rider.errand_cancel_percent' => 50.0,
     ];
 
     /**
