@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Log;
  * ผู้ขายได้อีเมลเพิ่มผ่าน NewOrderNotification (เข้าคิว)
  *
  * ห้ามโยน exception ออกไป — แจ้งเตือนล้มต้องไม่ทำให้ออเดอร์/การจ่ายเงินล้ม
+ * ส่งหลัง commit เสมอ (2026-12-22) — ถ้าส่งกลาง transaction แล้วชนล็อก การจ่ายเงินทั้งก้อนหาย
+ * หรือลองใหม่สำเร็จแต่ร้านไม่ได้รับแจ้ง เพราะคีย์กันซ้ำใน cache ไม่ได้ย้อนตามฐานข้อมูล
  */
 class ShopOrderNotifier
 {
@@ -112,6 +114,11 @@ class ShopOrderNotifier
      */
     public function notifySellers(Order $order, string $kind): void
     {
+        NotificationService::sendAfterCommit(fn () => $this->sendToSellers($order, $kind));
+    }
+
+    private function sendToSellers(Order $order, string $kind): void
+    {
         try {
             // new กับ paid คือเหตุการณ์เดียวกันสำหรับร้าน ("มีออเดอร์ให้ทำ") → ใช้คีย์เดียวกัน
             $dedupeKind = in_array($kind, ['new', 'paid'], true) ? 'actionable' : $kind;
@@ -186,6 +193,11 @@ class ShopOrderNotifier
      * @param  string  $event  paid | processing | shipped | delivered | cancelled | refunded | ready_for_pickup | picked_up
      */
     public function notifyBuyer(Order $order, string $event): void
+    {
+        NotificationService::sendAfterCommit(fn () => $this->sendToBuyer($order, $event));
+    }
+
+    private function sendToBuyer(Order $order, string $event): void
     {
         try {
             $buyer = $this->buyer($order);

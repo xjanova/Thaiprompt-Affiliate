@@ -653,8 +653,8 @@ class SmsPaymentController extends Controller
             ], 400);
         }
 
-        // ตรวจสอบ bank ที่รองรับจาก config
-        $supportedBanks = array_keys(config('smschecker.supported_banks', []));
+        // ตรวจสอบ bank ที่รองรับจาก config (ธนาคาร + แอปรับเงินอย่างเป๋าตัง/ถุงเงิน)
+        $supportedBanks = $this->acceptedBankCodes();
         $bankRule = ! empty($supportedBanks)
             ? 'required|string|in:'.implode(',', $supportedBanks)
             : 'required|string|max:20';
@@ -1826,28 +1826,7 @@ class SmsPaymentController extends Controller
             ], 422);
         }
 
-        // ยกเลิก UniquePaymentAmount เพื่อปลดปล่อย suffix
-        $uniqueAmount = UniquePaymentAmount::where('transaction_id', $model->id)
-            ->whereIn('status', ['reserved', 'expired'])
-            ->first();
-        if ($uniqueAmount) {
-            $uniqueAmount->cancel();
-        }
-
-        // ยกเลิก SMS notification ที่เชื่อมโยง (ถ้ามี)
-        $matchedNotification = SmsPaymentNotification::where('matched_transaction_id', $model->id)->first();
-        if ($matchedNotification) {
-            $matchedNotification->update(['status' => 'rejected']);
-        }
-
-        // ยกเลิก Order ที่เชื่อมโยง (ถ้ายัง pending)
-        if ($model->order_id && $model->order && $model->order->status === 'pending') {
-            $model->order->update([
-                'status' => 'cancelled',
-                'payment_status' => 'failed',
-                'cancellation_reason' => 'ปฏิเสธโดย SMS Checker: '.$reason,
-            ]);
-        }
+        $this->releaseRejectedBill($model, $reason);
 
         // ส่ง FCM push ให้แอพอัพเดทสถานะทันที
         try {
@@ -2384,7 +2363,7 @@ class SmsPaymentController extends Controller
                 'device_id' => $device->device_id,
                 'device_name' => $device->device_name,
                 'status' => $device->status,
-                'supported_banks' => array_keys(config('smschecker.supported_banks', [])),
+                'supported_banks' => $this->acceptedBankCodes(),
                 'auto_confirm' => config('smschecker.auto_confirm_matched', true),
                 'rate_limit_per_minute' => config('smschecker.rate_limit_per_minute', 30),
             ],
@@ -2755,18 +2734,18 @@ class SmsPaymentController extends Controller
 
             // 🩹 (2026-05-05) ปิดยอดจองทุกสถานะ (แอดมินตัดสินแล้วว่าได้รับเงินจริง)
             //    ไม่แตะยอดจองของดูดวง/จันทรา — transaction_id ของสองประเภทนั้นชี้ตารางอื่น เลขชนกันได้
-            $uniqueAmount = UniquePaymentAmount::where('transaction_id', $locked->id)
-                ->where(function ($q) {
-                    $q->whereNull('transaction_type')
-                        ->orWhereNotIn('transaction_type', ['fortune_reading', UniquePaymentAmount::TYPE_JUNTRAWEB_TOPUP]);
-                })
-                ->first();
+            $uniqueAmount = $this->amountsOfBill($locked)->first();
             if ($uniqueAmount && $uniqueAmount->status !== 'used') {
                 $uniqueAmount->update(['status' => 'used', 'matched_at' => now()]);
             }
 
             if ($notification) {
-                $notification->update([
+                // อ่านแถว SMS ใหม่พร้อมล็อกทุกรอบ — รอบก่อนอาจถูกย้อนเพราะชนล็อก แต่สำเนาในหน่วยความจำยังจำว่าผูกไปแล้ว
+                $evidence = SmsPaymentNotification::whereKey($notification->id)->lockForUpdate()->firstOrFail();
+                if ($evidence->matched_transaction_id !== null && (int) $evidence->matched_transaction_id !== (int) $locked->id) {
+                    throw new \RuntimeException('SMS แจ้งเงินเข้าใบนี้ถูกใช้ยืนยันบิลอื่นไปแล้ว — ไม่อนุมัติ');
+                }
+                $evidence->update([
                     'status' => 'confirmed',
                     'matched_transaction_id' => $locked->id,
                 ]);
@@ -2789,6 +2768,57 @@ class SmsPaymentController extends Controller
         $model->refresh();
 
         return $outcome;
+    }
+
+    /**
+     * รหัสธนาคาร/แอปรับเงินที่ /notify รับ
+     *
+     * @return array<int, string>
+     */
+    private function acceptedBankCodes(): array
+    {
+        $banks = array_keys(config('smschecker.supported_banks', []));
+
+        // ไม่ได้ตั้งรายชื่อธนาคาร = ไม่จำกัด (พฤติกรรมเดิม)
+        return $banks === [] ? [] : array_merge($banks, array_keys(config('smschecker.notify_wallets', [])));
+    }
+
+    /**
+     * ยอดจองของบิลนี้ — ไม่รวมของดูดวง/จันทรา (transaction_id ของสองประเภทนั้นชี้ตารางอื่น เลขชนกันได้)
+     */
+    private function amountsOfBill(PaymentTransaction $bill): \Illuminate\Database\Eloquent\Builder
+    {
+        return UniquePaymentAmount::where('transaction_id', $bill->id)
+            ->where(function ($q) {
+                $q->whereNull('transaction_type')
+                    ->orWhereNotIn('transaction_type', ['fortune_reading', UniquePaymentAmount::TYPE_JUNTRAWEB_TOPUP]);
+            });
+    }
+
+    /**
+     * 🚫 (2026-12-22) เก็บกวาดหลังปฏิเสธบิล: ปล่อยยอดจองของบิลนี้ · ปฏิเสธ SMS ที่ผูกไว้ · ยกเลิกออเดอร์ที่ยังรอจ่าย
+     *
+     * - เดิมหยิบยอดจองใบแรกที่เลขตรงโดยไม่ดูประเภท → ไปยกเลิกยอดของบิลดูดวงคนอื่นที่เลขชนกัน
+     *   ส่วนยอดของบิลที่ปฏิเสธยังค้าง ทำให้เงินที่โอนตามมาถูกเติมให้ทั้งที่ปฏิเสธไปแล้ว
+     * - ออเดอร์ยกเลิกผ่าน Order::cancel → คูปองได้คืน และบิล/หน้าจ่ายบัตรใบอื่นของออเดอร์ถูกปิดด้วย
+     */
+    private function releaseRejectedBill(PaymentTransaction $bill, string $reason): void
+    {
+        $this->amountsOfBill($bill)
+            ->whereIn('status', ['reserved', 'expired'])
+            ->get()
+            ->each(fn (UniquePaymentAmount $amount) => $amount->cancel());
+
+        SmsPaymentNotification::where('matched_transaction_id', $bill->id)->first()?->update(['status' => 'rejected']);
+
+        $order = $bill->order_id ? $bill->order : null;
+        if ($order && $order->status === 'pending' && $order->payment_status !== 'paid') {
+            $order->cancel('ปฏิเสธโดย SMS Checker: '.$reason, null, 'system');
+            Order::whereKey($order->id)
+                ->where('status', 'cancelled')
+                ->where('payment_status', 'pending')
+                ->update(['payment_status' => 'failed']);
+        }
     }
 
     /**
@@ -2946,28 +2976,7 @@ class SmsPaymentController extends Controller
             ], 422);
         }
 
-        // ยกเลิก UniquePaymentAmount
-        $uniqueAmount = UniquePaymentAmount::where('transaction_id', $txn->id)
-            ->whereIn('status', ['reserved', 'expired'])
-            ->first();
-        if ($uniqueAmount) {
-            $uniqueAmount->cancel();
-        }
-
-        // ยกเลิก SMS notification ที่เชื่อมโยง
-        $matchedNotification = SmsPaymentNotification::where('matched_transaction_id', $txn->id)->first();
-        if ($matchedNotification) {
-            $matchedNotification->update(['status' => 'rejected']);
-        }
-
-        // ยกเลิก Order ที่เชื่อมโยง
-        if ($txn->order_id && $txn->order && $txn->order->status === 'pending') {
-            $txn->order->update([
-                'status' => 'cancelled',
-                'payment_status' => 'failed',
-                'cancellation_reason' => 'ปฏิเสธโดย SMS Checker: '.$reason,
-            ]);
-        }
+        $this->releaseRejectedBill($txn, $reason);
 
         // ส่ง FCM push ให้แอพอัพเดทสถานะทันที
         try {

@@ -1193,7 +1193,7 @@ class Order extends Model implements RiderDeliverable
             app(\App\Services\Seller\ProductVariantService::class)->refreshParentsOf(array_keys($deductions));
 
             if ($shortages !== []) {
-                DB::afterCommit(fn () => app(\App\Services\NotificationService::class)->notifyOrderStockShort($fresh, $shortages));
+                \App\Services\NotificationService::sendAfterCommit(fn () => app(\App\Services\NotificationService::class)->notifyOrderStockShort($fresh, $shortages));
             }
 
             return true;

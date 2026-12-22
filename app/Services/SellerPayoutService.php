@@ -500,7 +500,7 @@ class SellerPayoutService
         }
 
         if ($notify !== null) {
-            $this->notifySeller(...$notify);
+            NotificationService::sendAfterCommit(fn () => $this->notifySeller(...$notify));
         }
 
         return $outcome;

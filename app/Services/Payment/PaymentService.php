@@ -417,6 +417,11 @@ class PaymentService
             //    ปิดพร้อมกันจะเข้าคิวทีละรายการ แล้วรายการหลังเห็นว่าออเดอร์จ่ายแล้ว
             $order = Order::whereKey($order->id)->lockForUpdate()->first() ?? $order;
 
+            // 💳 (2026-12-22) บิลบัตรถูกยืนยันด้วยทางอื่น (แอดมินกดเอง) ไม่ใช่จาก Stripe → ปิดหน้าจ่ายของบิลนี้ด้วย
+            if ($verifiedAmount === null) {
+                $transaction->closeCardPage();
+            }
+
             // 🛒 (2026-09-25) ออเดอร์ที่ถูกยกเลิกแล้วห้ามเปิดกลับเป็น "จ่ายแล้ว" — เงินที่เข้ามาหลังยกเลิกต้องให้แอดมินคืน
             if (in_array($order->status, ['cancelled', 'refunded'], true)) {
                 Log::critical('PaymentService: payment completed for a cancelled order — manual refund needed', [
@@ -559,7 +564,12 @@ class PaymentService
             }
         }
 
-        DB::afterCommit(fn () => app(NotificationService::class)
+        // ยังไม่คืน = บิลยังปิดอยู่เหมือนเดิม เงินก้อนนี้จะถูกพบซ้ำได้อีกหลายทาง → แจ้งแอดมินครั้งเดียว
+        if (! $credited && ! $transaction->claimMoneyReport((string) (data_get($transaction->metadata, 'stripe_payment_intent_id') ?: 'unverified'))) {
+            return;
+        }
+
+        NotificationService::sendAfterCommit(fn () => app(NotificationService::class)
             ->notifyUnusableOrderPayment($order, $transaction, $credited ? $amount : (float) $transaction->amount, $why, $credited));
     }
 
@@ -590,6 +600,7 @@ class PaymentService
             ->get();
 
         foreach ($pending as $other) {
+            // หน้าจ่ายบัตรที่เปิดค้างของบิลนี้ถูกสั่งปิดให้เอง (PaymentTransaction::closeCardPage)
             $other->update([
                 'status' => 'cancelled',
                 'notes' => $reason,
@@ -612,10 +623,6 @@ class PaymentService
                 'paid_transaction_id' => $exceptTransactionId,
             ]);
 
-            // 💳 (2026-12-22) หน้าจ่ายบัตรของ Stripe ที่ยังเปิดอยู่ต้องถูกปิดด้วย ไม่งั้นลูกค้ายังรูดบัตรให้ออเดอร์ที่ปิดแล้วได้อีก 31 นาที
-            if ($other->gateway === 'stripe' && filled($other->gateway_transaction_id)) {
-                \App\Jobs\CloseStripeCheckoutSessionJob::dispatch((string) $other->gateway_transaction_id)->afterCommit();
-            }
         }
 
         return $pending->count();

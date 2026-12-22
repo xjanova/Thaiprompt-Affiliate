@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\RiderR2;
 
+use App\Models\DeliveryHandover;
 use App\Models\PlatformWallet;
 use App\Models\Rider;
 use App\Models\RiderJob;
@@ -10,6 +11,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\RiderEarningService;
+use Illuminate\Http\UploadedFile;
 use Laravel\Sanctum\Sanctum;
 
 /**
@@ -34,13 +36,13 @@ class RiderHalfFeeCustomerCapTest extends HandoverTestCase
     }
 
     /** @param array{latitude: float, longitude: float}|null $gps พิกัดสดก่อนกดส่งไม่สำเร็จ */
-    private function reportFailure(Rider $rider, RiderJob $job, ?array $gps = null, string $reason = 'customer_unreachable'): RiderJob
+    private function reportFailure(Rider $rider, RiderJob $job, ?array $gps = null, string $reason = 'customer_unreachable', array $extra = []): RiderJob
     {
         if ($gps) {
             RiderLocation::create(['rider_id' => $rider->id, 'job_id' => $job->id, 'recorded_at' => now()->subMinute()] + $gps);
         }
         Sanctum::actingAs($rider->user);
-        $this->postJson('/api/v1/rider/jobs/'.$job->id.'/fail', ['reason_code' => $reason])->assertOk();
+        $this->postJson('/api/v1/rider/jobs/'.$job->id.'/fail', ['reason_code' => $reason] + $extra)->assertOk();
 
         return $job->fresh();
     }
@@ -72,8 +74,8 @@ class RiderHalfFeeCustomerCapTest extends HandoverTestCase
     {
         [$order, $buyer] = $this->makeDeferredShopOrder();
         $rider = $this->makeRider();
-        // ห่างจุดส่งราว 3.3 กม.
-        $job = $this->reportFailure($rider, $this->makeHandoverJob($order, $rider), ['latitude' => 13.7600, 'longitude' => self::DROP_LNG]);
+        $job = $this->reportFailure($rider, $this->makeHandoverJob($order, $rider), self::FAR);
+        $this->assertTrue($job->failure_gps_far);
 
         $this->assertSame(16.0, $this->halfFeeOf($job), 'ไรเดอร์ยังได้ตามกติกาเดิม');
         $this->cancelAsAdmin($order);
@@ -96,8 +98,8 @@ class RiderHalfFeeCustomerCapTest extends HandoverTestCase
     {
         [$order, $buyer] = $this->makeDeferredShopOrder();
         $rider = $this->makeRider();
-        $job = $this->reportFailure($rider, $this->makeHandoverJob($order, $rider), ['latitude' => 13.7600, 'longitude' => self::DROP_LNG]);
-        RiderJob::whereKey($job->id)->update(['failure_proof_image' => 'rider/proof.jpg']);
+        $job = $this->reportFailure($rider, $this->makeHandoverJob($order, $rider), self::FAR, 'customer_unreachable', ['photo' => UploadedFile::fake()->image('door.jpg', 640, 480)]);
+        $this->assertNotNull($job->failure_proof_image);
 
         $this->cancelAsAdmin($order);
 
@@ -115,5 +117,55 @@ class RiderHalfFeeCustomerCapTest extends HandoverTestCase
         $this->cancelAsAdmin($order);
 
         $this->assertEqualsWithDelta(124.0, $this->walletOf($buyer), 0.001);
+    }
+
+    public function test_rider_who_reached_the_door_and_rode_back_still_charges_half(): void
+    {
+        [$order, $buyer] = $this->makeDeferredShopOrder();
+        $rider = $this->makeRider();
+        $job = $this->makeHandoverJob($order, $rider);
+        // ไปถึงหน้าบ้านเมื่อ 15 นาทีก่อน แล้วขี่กลับร้านค่อยกดส่งไม่สำเร็จ
+        RiderLocation::create(['rider_id' => $rider->id, 'job_id' => $job->id, 'recorded_at' => now()->subMinutes(15), 'latitude' => self::DROP_LAT, 'longitude' => self::DROP_LNG]);
+        $job = $this->reportFailure($rider, $job, self::FAR);
+
+        $this->assertFalse($job->failure_gps_far);
+        $this->cancelAsAdmin($order);
+        $this->assertEqualsWithDelta(124.0, $this->walletOf($buyer), 0.001);
+    }
+
+    public function test_an_arrival_photo_at_the_door_counts_as_proof(): void
+    {
+        [$order, $buyer] = $this->makeDeferredShopOrder();
+        $rider = $this->makeRider();
+        $job = $this->makeHandoverJob($order, $rider);
+        (new DeliveryHandover)->forceFill(['rider_job_id' => $job->id, 'buyer_user_id' => $buyer->id, 'secret' => 'x', 'arrival_photo_at' => now()->subMinutes(5)])->save();
+
+        $this->assertFalse($this->reportFailure($rider, $job, self::FAR)->failure_gps_far);
+        $this->cancelAsAdmin($order);
+        $this->assertEqualsWithDelta(124.0, $this->walletOf($buyer), 0.001);
+    }
+
+    public function test_the_verdict_is_kept_after_the_gps_history_is_purged(): void
+    {
+        [$order, $buyer] = $this->makeDeferredShopOrder();
+        $rider = $this->makeRider();
+        $this->reportFailure($rider, $this->makeHandoverJob($order, $rider), self::FAR);
+
+        RiderLocation::query()->delete(); // rider:purge-locations ลบพิกัดเมื่อครบ 30 วัน
+        $this->cancelAsAdmin($order);
+
+        $this->assertEqualsWithDelta(140.0, $this->walletOf($buyer), 0.001, 'คืนช้าหรือเร็วต้องได้เท่ากัน');
+    }
+
+    public function test_a_job_that_failed_before_the_verdict_was_stored_is_checked_at_refund(): void
+    {
+        [$order, $buyer] = $this->makeDeferredShopOrder();
+        $rider = $this->makeRider();
+        $job = $this->reportFailure($rider, $this->makeHandoverJob($order, $rider), self::FAR);
+        RiderJob::whereKey($job->id)->update(['failure_gps_far' => null]);
+
+        $this->cancelAsAdmin($order);
+
+        $this->assertEqualsWithDelta(140.0, $this->walletOf($buyer), 0.001);
     }
 }

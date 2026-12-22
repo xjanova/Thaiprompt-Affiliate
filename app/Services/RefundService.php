@@ -213,7 +213,7 @@ class RefundService
         }, TransactionGuard::ATTEMPTS);
 
         if ($notifyCustomer !== null) {
-            $this->notifyCustomerRefunded(...$notifyCustomer);
+            NotificationService::sendAfterCommit(fn () => $this->notifyCustomerRefunded(...$notifyCustomer));
         }
 
         // 🔔 แจ้งผู้ขายที่รายได้ถูกยกเลิก/หักคืน (เดิมเงียบ) — หลัง commit · แจ้งไม่สำเร็จห้ามกระทบการคืนเงิน
@@ -769,7 +769,7 @@ class RefundService
             );
             $debtId = $debt->id;
             // แจ้งหลัง commit — การคืนเงินที่ถูกย้อนต้องไม่แจ้งหนี้ที่ไม่มีจริง
-            DB::afterCommit(fn () => $this->notifyDebtCreated($userId, $debt));
+            NotificationService::sendAfterCommit(fn () => $this->notifyDebtCreated($userId, $debt));
         }
 
         return ['deducted' => $deducted, 'debt_id' => $debtId];

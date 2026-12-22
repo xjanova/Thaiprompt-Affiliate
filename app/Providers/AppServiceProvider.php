@@ -2,14 +2,18 @@
 
 namespace App\Providers;
 
+use App\Database\GuardedMySqlConnection;
 use App\Events\NewTransactionCreated;
 use App\Http\Controllers\Auth\SocialAccessTokenController;
 use App\Http\Controllers\Auth\SocialOAuthController;
 use App\Http\Middleware\BindFreshSocialAuthorization;
 use App\Listeners\SendNewTransactionFcmNotification;
 use Carbon\Carbon;
+use Illuminate\Database\Connection;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
@@ -27,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // 🔒 (2026-12-22) ชนล็อก (deadlock) กลาง transaction แล้วห้ามเขียนต่อครึ่งๆ กลางๆ — ดู GuardedMySqlConnection
+        Connection::resolverFor('mysql', fn ($pdo, $database, $prefix, $config) => new GuardedMySqlConnection($pdo, $database, $prefix, $config));
+
         // Register WalletService as singleton
         $this->app->singleton(\App\Services\WalletService::class);
 
@@ -116,6 +123,15 @@ class AppServiceProvider extends ServiceProvider
         // 🛑 (2026-11-13) ด่านกันโพสต์ลงเพจ Facebook ที่เจ้าของสั่งหยุด — เช็คทุกคำขอก่อนออกจากเครื่อง
         //    (รวมรอบ retry และ worker ที่ถือค่าเก่า) ดู App\Support\FacebookPagePostingGuard
         \Illuminate\Support\Facades\Http::globalRequestMiddleware(new \App\Support\FacebookPagePostingGuard);
+
+        // 🧹 (2026-12-23) งานคิวก่อนหน้าลืมปิด transaction → ปิดก่อนหยิบงานถัดไป
+        //    ปล่อยค้างแล้วเคยชนล็อก = connection ปฏิเสธทุกงานหลังจากนั้นจนกว่า worker จะเริ่มใหม่ (GuardedMySqlConnection)
+        Event::listen(\Illuminate\Queue\Events\Looping::class, function () {
+            while (DB::transactionLevel() > 0) {
+                Log::error('Queue: งานก่อนหน้าเปิด transaction ค้างไว้ — ย้อนทิ้งก่อนทำงานถัดไป');
+                DB::rollBack();
+            }
+        });
 
         // ✅ ตรวจสอบและสร้าง storage directories ที่จำเป็น
         // แก้ปัญหา session storage error เมื่อ directory ไม่มีอยู่

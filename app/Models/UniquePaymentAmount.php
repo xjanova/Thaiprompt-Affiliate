@@ -299,8 +299,11 @@ class UniquePaymentAmount extends Model
             //
             //   ⚖️ ปลอดภัยเรื่องพูล: prod สร้างจริงสูงสุด ~11 ใบ/วัน/ราคา จากพูล 99
             //      กันไว้ 24 ชม. ใช้ราว 11% เท่านั้น
+            //
+            //   🔁 (2026-12-22) นับรวมช่วงผ่อนผันหลังหมดเวลาด้วย — ยอดที่จองไว้ 24 ชม. พอหมดเวลาก็พ้น 24 ชม. พอดี
+            //      แต่ยังรับเงินโอนช้าได้อีกช่วงหนึ่ง (stillOwned) จึงห้ามแจกให้คนอื่นก่อนพ้นช่วงนั้น
             $recentUnpaidSuffixes = static::where('base_amount', $intBaseAmount)
-                ->where('created_at', '>=', now()->subMinutes(self::SUFFIX_COOLDOWN_MINUTES))
+                ->stillOwned(now())
                 ->where('status', '!=', 'used')
                 ->pluck('decimal_suffix')
                 ->toArray();
@@ -454,6 +457,22 @@ class UniquePaymentAmount extends Model
         // FIFO — บิลที่สร้างเก่าสุด (แต่ยัง reserved) match ก่อน
         // กัน race condition เมื่อ generate() reuse suffix หลัง bill เก่า used แล้ว
         return $query->orderBy('created_at', 'asc')->lockForUpdate()->first();
+    }
+
+    /**
+     * ⏱️ (2026-12-22) ยอดที่ ณ เวลา $at ยัง "มีเจ้าของคนเดียว" (ห้ามแจกซ้ำ จึงชี้กลับไปที่บิลเดิมได้)
+     *
+     *   สร้างไม่เกิน 24 ชม. หรือหมดเวลาไปไม่เกินช่วงผ่อนผัน (smschecker.orphan.match_window_minutes)
+     *   ใช้เงื่อนไขเดียวกันทั้งตอนแจกยอดและตอนตามหาเจ้าของเงินที่โอนช้า — แก้ที่เดียว ไม่เหลื่อมกัน
+     */
+    public function scopeStillOwned($query, \Carbon\CarbonInterface $at)
+    {
+        $graceMinutes = (int) config('smschecker.orphan.match_window_minutes', 60);
+
+        return $query->where(function ($q) use ($at, $graceMinutes) {
+            $q->where('created_at', '>=', $at->copy()->subMinutes(self::SUFFIX_COOLDOWN_MINUTES))
+                ->orWhere('expires_at', '>', $at->copy()->subMinutes($graceMinutes));
+        });
     }
 
     /**

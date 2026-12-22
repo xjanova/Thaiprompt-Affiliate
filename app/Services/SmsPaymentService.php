@@ -22,6 +22,9 @@ use Illuminate\Support\Facades\Log;
  */
 class SmsPaymentService
 {
+    /** @var array<int, true> บิลดูดวงที่ส่งกล่อง "ตัดบิลเรียบร้อย" ไปแล้วในคำขอนี้ (ดู sendPaidBoxOnce) */
+    private array $paidBoxSent = [];
+
     /**
      * ประมวลผล SMS payment notification ที่ได้รับจาก Android App
      *
@@ -1697,11 +1700,11 @@ class SmsPaymentService
                     ."⏳ ใช้เวลา 1-3 นาที — ขอให้เจ้าชะตารอสักครู่\n"
                     .'จะส่งคำทำนายให้ทันทีเมื่อพร้อมนะคะ 🙏';
 
-                $pushSent = $channelManager->sendResponse($platform, $userId, [
+                $pushSent = $this->sendPaidBoxOnce($reading, fn () => $channelManager->sendResponse($platform, $userId, [
                     'action' => 'payment_confirmed_wait',
                     'message' => $paymentConfirmedMessage,
                     'reading' => $reading,
-                ], ['from_admin' => true, 'message_tag' => 'POST_PURCHASE_UPDATE']);
+                ], ['from_admin' => true, 'message_tag' => 'POST_PURCHASE_UPDATE']));
 
                 Log::info('SMS Payment: push แจ้ง "ชำระเงินเรียบร้อย" สำเร็จ', [
                     'reading_id' => $reading->id,
@@ -1796,6 +1799,8 @@ class SmsPaymentService
                 return true;
 
             } catch (\Exception $e) {
+                TransactionGuard::rethrowIfAborted($e);
+
                 Log::error('SMS Payment: dispatch job ล้มเหลว — ลอง sync fallback', [
                     'reading_id' => $reading->id,
                     'platform' => $platform,
@@ -1975,6 +1980,28 @@ class SmsPaymentService
     }
 
     /**
+     * ส่งกล่อง "ตัดบิลเรียบร้อย" ครั้งเดียวต่อบิลในคำขอนี้
+     *
+     * processNotification เริ่มใหม่ทั้งก้อนเมื่อฐานข้อมูลชนล็อก — ข้อความที่ส่งออกไปแล้วย้อนไม่ได้
+     * รอบถัดไปจึงบันทึกเงินใหม่อย่างเดียว ไม่ส่งข้อความซ้ำ (LINE push มีโควต้า)
+     *
+     * @param  callable(): mixed  $send
+     */
+    private function sendPaidBoxOnce(FortuneReading $reading, callable $send): bool
+    {
+        if (isset($this->paidBoxSent[$reading->id])) {
+            return true;
+        }
+
+        $sent = (bool) $send();
+        if ($sent) {
+            $this->paidBoxSent[$reading->id] = true;
+        }
+
+        return $sent;
+    }
+
+    /**
      * 🔮 จัดการ Celtic Cross payment matched — push "เริ่มเปิดไพ่ใบที่ 1/10" ทันที
      *
      * ต่างจาก 39฿ flow:
@@ -2049,7 +2076,7 @@ class SmsPaymentService
                 );
                 $pushSent = false;
             } else {
-                $pushSent = $channelManager->sendResponse($platform, $userId, $celticResponse, $celticSendOptions);
+                $pushSent = $this->sendPaidBoxOnce($reading, fn () => $channelManager->sendResponse($platform, $userId, $celticResponse, $celticSendOptions));
             }
 
             Log::info('SMS Payment (Celtic): push เริ่มเปิดไพ่ สำเร็จ', [
@@ -2088,6 +2115,9 @@ class SmsPaymentService
                     $channelManager
                 );
             } catch (\Throwable $affErr) {
+                // ชนล็อก = การยืนยันจ่ายเงินที่ทำไว้ข้างบนถูกย้อนไปด้วยแล้ว → ให้เริ่มใหม่ทั้งก้อน
+                TransactionGuard::rethrowIfAborted($affErr);
+
                 // ห้าม error กระทบการ push first card (ที่สำเร็จไปแล้ว)
                 Log::warning('SMS Payment (Celtic): auto-register + commission ล้มเหลว (ไม่ critical)', [
                     'reading_id' => $reading->id,
@@ -2098,6 +2128,9 @@ class SmsPaymentService
 
             return true;
         } catch (\Throwable $e) {
+            // ชนล็อก = is_paid ถูกย้อนไปแล้ว ห้ามตอบว่าจับคู่สำเร็จ
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::critical('SMS Payment (Celtic): handleCelticPaymentMatched ล้มเหลว', [
                 'reading_id' => $reading->id,
                 'platform' => $platform,
@@ -2239,7 +2272,7 @@ class SmsPaymentService
                     );
                     $deferredForTakeover = true;
                 } else {
-                    $pushSent = $channelManager->sendResponse($platform, $userId, $pushPayload, $payFirstSendOptions);
+                    $pushSent = $this->sendPaidBoxOnce($reading, fn () => $channelManager->sendResponse($platform, $userId, $pushPayload, $payFirstSendOptions));
                 }
             } catch (\Throwable $pushErr) {
                 Log::warning('SMS Payment (Pay-First): push inline fail — จะ dispatch async job', [
@@ -2309,6 +2342,9 @@ class SmsPaymentService
 
             return true;
         } catch (\Throwable $e) {
+            // ชนล็อก = is_paid ถูกย้อนไปแล้ว ห้ามตอบว่าจับคู่สำเร็จ
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::critical('SMS Payment (Pay-First Deep 39): handleDeepPayFirstPaymentMatched ล้มเหลว', [
                 'reading_id' => $reading->id,
                 'platform' => $platform,
