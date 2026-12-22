@@ -2,12 +2,26 @@
 
 namespace App\Services\Crypto;
 
+use App\Models\CryptoAddress;
 use App\Models\CryptoWithdrawalRequest;
+use App\Models\User;
+use App\Support\SafeLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * อนุมัติ ส่ง และปิดคำขอถอนคริปโต
+ *
+ * กติกาเงิน:
+ *   - ยอดที่หักจากกระเป๋าไปกันไว้ เก็บที่ `locked_amount` ของคำขอเอง คืนหรือตัดจ่ายแล้วเป็น 0 จึงคืนซ้ำไม่ได้และไม่ติดลบ
+ *   - ทุกการเปลี่ยนสถานะล็อกแถวคำขอแล้วอ่านสถานะใหม่ ไม่เชื่อโมเดลที่ผู้เรียกถือมา
+ *   - คืนยอดหลังเริ่มส่งได้เฉพาะเมื่อรู้แน่ว่าเหรียญไม่ได้ออกไป นอกนั้นพักที่ send_review ให้คนตรวจ
+ */
 class WithdrawalProcessingService
 {
+    /** ส่งนานเกินนี้ถือว่า worker ตายกลางทาง */
+    protected const SEND_STUCK_MINUTES = 15;
+
     protected BlockchainTransactionService $blockchainService;
 
     protected CryptoWalletService $walletService;
@@ -33,6 +47,8 @@ class WithdrawalProcessingService
             'errors' => 0,
         ];
 
+        $this->flagStuckSends();
+
         // Get pending withdrawal requests
         $withdrawals = CryptoWithdrawalRequest::where('status', 'pending')
             ->with(['user', 'cryptoWallet', 'currency'])
@@ -55,24 +71,25 @@ class WithdrawalProcessingService
                         }
                     }
                 } else {
-                    // Mark for manual review
-                    $withdrawal->update([
+                    // ส่งให้แอดมินตรวจ เฉพาะเมื่อยังรออยู่จริง (ผู้ใช้อาจเพิ่งยกเลิก)
+                    CryptoWithdrawalRequest::whereKey($withdrawal->id)->where('status', 'pending')->update([
                         'status' => 'reviewing',
-                        'reviewed_at' => now(),
                         'admin_note' => 'Flagged for manual review due to risk score: '.$withdrawal->risk_score,
                     ]);
                 }
 
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 $results['errors']++;
                 Log::error('Withdrawal processing failed', [
                     'withdrawal_id' => $withdrawal->id,
-                    'error' => $e->getMessage(),
+                    'error' => SafeLog::exceptionMessage($e),
                 ]);
 
-                $withdrawal->update([
+                // เฉพาะรายการที่ยังไม่ถูกหักยอด — ห้ามทับสถานะที่ worker อื่นอนุมัติหรือกำลังส่งอยู่
+                CryptoWithdrawalRequest::whereKey($withdrawal->id)->where('status', 'pending')->update([
                     'status' => 'failed',
-                    'error_message' => $e->getMessage(),
+                    'error_message' => SafeLog::exceptionMessage($e),
+                    'failed_at' => now(),
                 ]);
             }
         }
@@ -137,51 +154,55 @@ class WithdrawalProcessingService
     }
 
     /**
-     * Approve withdrawal request
+     * อนุมัติคำขอ: หักยอดจากกระเป๋ามากันไว้ในคำขอ
+     *
+     * @return bool false = ยอดไม่พอ (คำขอเป็น failed และไม่มีการหักยอด)
+     *
+     * @throws \RuntimeException คำขอถูกดำเนินการไปแล้ว
      */
     public function approveWithdrawal(CryptoWithdrawalRequest $withdrawal): bool
     {
         return DB::transaction(function () use ($withdrawal) {
-            $wallet = $withdrawal->cryptoWallet;
-            $currency = $withdrawal->currency;
+            $row = $this->lockRequest($withdrawal);
+            $this->assertStatus($row, ['pending', 'reviewing'], 'อนุมัติไม่ได้ เพราะสถานะคำขอเปลี่ยนไปแล้ว');
 
-            // Check balance
-            $balance = $this->walletService->getBalance($wallet, $currency);
+            $total = bcadd((string) $row->amount, (string) $row->total_fee, 18);
+            if (bccomp((string) $row->amount, '0', 18) <= 0 || bccomp($total, '0', 18) <= 0) {
+                throw new \RuntimeException('อนุมัติไม่ได้ เพราะจำนวนที่ถอนไม่ถูกต้อง');
+            }
 
-            $totalRequired = $withdrawal->amount + $withdrawal->total_fee;
+            // เหรียญออกได้จากที่อยู่เดียวต่อธุรกรรม จึงต้องมีแถวเดียวที่ยอดพอ
+            $address = CryptoAddress::where('crypto_wallet_id', $row->crypto_wallet_id)
+                ->where('crypto_currency_id', $row->crypto_currency_id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->first(fn (CryptoAddress $a) => bccomp((string) $a->balance, $total, 18) >= 0);
 
-            if ($balance < $totalRequired) {
-                $withdrawal->update([
+            if (! $address) {
+                $this->save($withdrawal, $row, [
                     'status' => 'failed',
                     'error_message' => 'Insufficient balance',
+                    'failed_at' => now(),
                 ]);
 
                 return false;
             }
 
-            // Lock the withdrawal amount
-            $balanceRecord = $wallet->balances()
-                ->where('crypto_currency_id', $currency->id)
-                ->first();
+            $address->decrement('balance', $total);
 
-            if (! $balanceRecord) {
-                throw new \Exception('Balance record not found');
-            }
-
-            $balanceRecord->decrement('balance', $totalRequired);
-            $balanceRecord->increment('locked_balance', $totalRequired);
-
-            // Update withdrawal status
-            $withdrawal->update([
+            $this->save($withdrawal, $row, [
                 'status' => 'approved',
                 'approved_at' => now(),
                 'approved_by' => auth()->id(), // null = ระบบอนุมัติอัตโนมัติ
+                'locked_amount' => $total,
+                'locked_address_id' => $address->id,
             ]);
 
             Log::info('Withdrawal approved', [
-                'withdrawal_id' => $withdrawal->id,
-                'amount' => $withdrawal->amount,
-                'currency' => $currency->code,
+                'withdrawal_id' => $row->id,
+                'amount' => $row->amount,
+                'crypto_currency_id' => $row->crypto_currency_id,
             ]);
 
             return true;
@@ -189,121 +210,350 @@ class WithdrawalProcessingService
     }
 
     /**
-     * Execute approved withdrawal
+     * ส่งคำขอที่อนุมัติแล้วขึ้นบล็อกเชน
+     *
+     * คืน true เฉพาะเมื่อส่งแล้วและบันทึกครบ ถ้าได้ false ให้ดู `$withdrawal->status`:
+     *   - failed       ยังไม่ได้ส่ง คืนยอดให้ผู้ใช้แล้ว
+     *   - send_review  ส่งแล้วหรืออาจส่งแล้ว ยอดยังกันไว้ รอคนตรวจ
+     *   - อื่น ๆ        คำขอนี้ไม่ได้อยู่ในสถานะที่ส่งได้ (มีคนอื่นทำอยู่หรือทำไปแล้ว)
      */
     public function executeWithdrawal(CryptoWithdrawalRequest $withdrawal): bool
     {
-        try {
-            $wallet = $withdrawal->cryptoWallet;
-            $currency = $withdrawal->currency;
-
-            // Send blockchain transaction
-            $result = $this->blockchainService->sendTransaction(
-                $wallet,
-                $withdrawal->to_address,
-                $withdrawal->amount,
-                $currency,
-                $withdrawal->network
-            );
-
-            if (! $result['success']) {
-                throw new \Exception($result['error'] ?? 'Transaction failed');
-            }
-
-            // Update withdrawal with transaction hash
-            $withdrawal->update([
-                'status' => 'processing',
-                'tx_hash' => $result['tx_hash'],
-                'processed_at' => now(),
-            ]);
-
-            // Unlock and remove from locked balance
-            $balanceRecord = $wallet->balances()
-                ->where('crypto_currency_id', $currency->id)
-                ->first();
-
-            if ($balanceRecord) {
-                $totalAmount = $withdrawal->amount + $withdrawal->total_fee;
-                $balanceRecord->decrement('locked_balance', $totalAmount);
-            }
-
-            Log::info('Withdrawal executed', [
+        // 1) จองสิทธิ์ส่งแล้ว commit ก่อน — ระหว่างเรียกบล็อกเชนไม่มี transaction ฐานข้อมูลค้าง
+        if (! $this->claimForSending($withdrawal)) {
+            Log::warning('Withdrawal send skipped: not in approved status', [
                 'withdrawal_id' => $withdrawal->id,
-                'tx_hash' => $result['tx_hash'],
-            ]);
-
-            // Notify user
-            $this->notifyUserOfWithdrawal($withdrawal);
-
-            return true;
-
-        } catch (\Exception $e) {
-            Log::error('Withdrawal execution failed', [
-                'withdrawal_id' => $withdrawal->id,
-                'error' => $e->getMessage(),
-            ]);
-
-            // Unlock balance on failure
-            $this->unlockWithdrawalBalance($withdrawal);
-
-            $withdrawal->update([
-                'status' => 'failed',
-                'error_message' => $e->getMessage(),
+                'status' => $withdrawal->status,
             ]);
 
             return false;
         }
+
+        // 2) ส่ง
+        $txHash = null;
+        $notSent = false;
+
+        try {
+            $wallet = $withdrawal->cryptoWallet;
+            $currency = $withdrawal->currency;
+
+            if (! $wallet || ! $currency) {
+                $notSent = true;
+                $error = 'Wallet or currency not found';
+            } else {
+                $result = $this->blockchainService->sendTransaction(
+                    $wallet,
+                    $withdrawal->to_address,
+                    (float) $withdrawal->amount,
+                    $currency,
+                    $withdrawal->network
+                );
+
+                $txHash = ($result['tx_hash'] ?? null) ?: null;
+                $error = (string) ($result['error'] ?? 'Transaction failed');
+                // ต้องบอกมาชัดเจนว่ายังไม่ส่งเท่านั้น คีย์หายหรือค่าแปลก = ไม่แน่ใจ
+                $notSent = $txHash === null
+                    && empty($result['success'])
+                    && ($result['broadcast'] ?? null) === BlockchainTransactionService::BROADCAST_NOT_SENT;
+            }
+        } catch (\Throwable $e) {
+            // หลุดออกมาจากขั้นส่ง (timeout ฯลฯ) = ไม่รู้ว่าเหรียญออกไปหรือยัง
+            $error = SafeLog::exceptionMessage($e);
+        }
+
+        // 3) บันทึกผล
+        if ($txHash !== null) {
+            return $this->recordSent($withdrawal, $txHash);
+        }
+
+        if ($notSent) {
+            $this->refundUnsent($withdrawal, $error);
+        } else {
+            $this->markForSendReview($withdrawal, $error);
+        }
+
+        return false;
     }
 
     /**
-     * Reject withdrawal request
+     * จองสิทธิ์ส่ง: approved → sending ภายใต้ล็อกแถว ผู้ที่มาทีหลังจะได้ false
+     */
+    protected function claimForSending(CryptoWithdrawalRequest $withdrawal): bool
+    {
+        return DB::transaction(function () use ($withdrawal) {
+            $row = $this->lockRequest($withdrawal);
+
+            // ไม่มียอดกันไว้ = ไม่เคยหักเงินผู้ใช้ ห้ามส่ง
+            $claimable = $row->status === 'approved' && bccomp((string) $row->locked_amount, '0', 18) > 0;
+
+            $this->save($withdrawal, $row, $claimable ? [
+                'status' => CryptoWithdrawalRequest::STATUS_SENDING,
+                'send_started_at' => now(),
+            ] : []);
+
+            return $claimable;
+        });
+    }
+
+    /**
+     * เหรียญออกไปแล้ว: เก็บ tx_hash ให้ได้ก่อนอย่างอื่น และไม่คืนยอดไม่ว่ากรณีใด
+     *
+     * ยอดที่กันไว้ยังอยู่จนกว่าเชนจะยืนยัน (updateWithdrawalConfirmations เป็นคนตัดจ่ายหรือคืน)
+     */
+    protected function recordSent(CryptoWithdrawalRequest $withdrawal, string $txHash): bool
+    {
+        try {
+            DB::transaction(function () use ($withdrawal, $txHash) {
+                $row = $this->lockRequest($withdrawal);
+                $this->assertStatus($row, [CryptoWithdrawalRequest::STATUS_SENDING, CryptoWithdrawalRequest::STATUS_SEND_REVIEW], 'สถานะคำขอเปลี่ยนระหว่างส่ง');
+
+                $this->save($withdrawal, $row, [
+                    'status' => 'processing',
+                    'tx_hash' => $txHash,
+                    'processed_at' => now(),
+                    'error_message' => null,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            // log ก่อนเสมอ: ถ้าฐานข้อมูลล่มทั้งตัว บรรทัดนี้คือที่เดียวที่มี tx_hash
+            Log::critical('Crypto withdrawal SENT but not recorded', [
+                'withdrawal_id' => $withdrawal->id,
+                'tx_hash' => $txHash,
+                'error' => SafeLog::exceptionMessage($e),
+            ]);
+            $this->markForSendReview($withdrawal, 'Sent but not recorded: '.SafeLog::exceptionMessage($e), $txHash);
+
+            return false;
+        }
+
+        Log::info('Withdrawal executed', [
+            'withdrawal_id' => $withdrawal->id,
+            'tx_hash' => $txHash,
+        ]);
+
+        $this->notifyUserOfWithdrawal($withdrawal);
+
+        return true;
+    }
+
+    /**
+     * รู้แน่ว่ายังไม่ได้ส่ง: คืนยอดแล้วปิดคำขอเป็น failed ใน transaction เดียว
+     */
+    protected function refundUnsent(CryptoWithdrawalRequest $withdrawal, string $error): void
+    {
+        Log::error('Withdrawal execution failed before broadcast', [
+            'withdrawal_id' => $withdrawal->id,
+            'error' => $error,
+        ]);
+
+        try {
+            DB::transaction(function () use ($withdrawal, $error) {
+                $row = $this->lockRequest($withdrawal);
+                $this->assertStatus($row, [CryptoWithdrawalRequest::STATUS_SENDING, CryptoWithdrawalRequest::STATUS_SEND_REVIEW], 'สถานะคำขอเปลี่ยนระหว่างส่ง');
+
+                $this->unlockWithdrawalBalance($row);
+                $this->save($withdrawal, $row, [
+                    'status' => 'failed',
+                    'error_message' => $error,
+                    'failed_at' => now(),
+                ]);
+            });
+        } catch (\Throwable $e) {
+            $this->markForSendReview($withdrawal, 'Not sent, refund failed: '.SafeLog::exceptionMessage($e));
+        }
+    }
+
+    /**
+     * พักคำขอให้คนตรวจบนเชน ยอดยังกันไว้
+     *
+     * ใช้คำสั่งเดียวตรงถึงตาราง ไม่ผ่าน event ของโมเดล เพราะมักถูกเรียกหลังการบันทึกปกติล้ม
+     * ถ้าบันทึกไม่ได้อีก แถวจะค้างที่ sending ซึ่งส่งซ้ำ/คืนยอดไม่ได้เหมือนกัน แล้ว flagStuckSends มาเก็บทีหลัง
+     */
+    protected function markForSendReview(CryptoWithdrawalRequest $withdrawal, string $error, ?string $txHash = null): void
+    {
+        Log::critical('Crypto withdrawal needs manual review', [
+            'withdrawal_id' => $withdrawal->id,
+            'tx_hash' => $txHash,
+            'error' => $error,
+        ]);
+
+        $values = ['status' => CryptoWithdrawalRequest::STATUS_SEND_REVIEW, 'error_message' => $error];
+        if ($txHash !== null) {
+            $values += ['tx_hash' => $txHash, 'processed_at' => now()];
+        }
+
+        try {
+            $updated = DB::table('crypto_withdrawal_requests')
+                ->where('id', $withdrawal->id)
+                ->whereIn('status', [CryptoWithdrawalRequest::STATUS_SENDING, CryptoWithdrawalRequest::STATUS_SEND_REVIEW])
+                ->update($values + ['updated_at' => now()]);
+
+            if ($updated > 0) {
+                $withdrawal->forceFill($values)->syncOriginal();
+            }
+        } catch (\Throwable $e) {
+            Log::critical('Crypto withdrawal review flag not saved', [
+                'withdrawal_id' => $withdrawal->id,
+                'tx_hash' => $txHash,
+                'error' => SafeLog::exceptionMessage($e),
+            ]);
+        }
+    }
+
+    /**
+     * worker ตายระหว่างส่ง (แถวค้างที่ sending) → ให้คนตรวจ ไม่ส่งซ้ำและไม่คืนยอดเอง
+     */
+    protected function flagStuckSends(): void
+    {
+        $stuck = CryptoWithdrawalRequest::where('status', CryptoWithdrawalRequest::STATUS_SENDING)
+            ->where('send_started_at', '<', now()->subMinutes(self::SEND_STUCK_MINUTES))
+            ->get();
+
+        foreach ($stuck as $withdrawal) {
+            $this->markForSendReview($withdrawal, 'Send started but no result was recorded');
+        }
+    }
+
+    /**
+     * แอดมินปิดคำขอที่ค้างตรวจ หลังตรวจบนบล็อกเชนด้วยตัวเองแล้ว
+     *
+     * @param  bool  $sent  true = ธุรกรรมสำเร็จบนเชน (ตัดยอดที่กันไว้ ไม่คืน) · false = เหรียญไม่ได้ออก (คืนยอดที่กันไว้)
+     * @param  string  $note  หลักฐานที่ตรวจพบ เก็บไว้กับคำขอพร้อมชื่อผู้ปิดและเวลา
+     * @param  string|null  $txHash  ต้องใส่เมื่อ $sent และระบบยังไม่มี tx hash (ค่าที่ระบบเก็บไว้แล้วจะไม่ถูกแทน)
+     *
+     * @throws \RuntimeException ปิดไม่ได้ (ข้อความไทย แสดงให้แอดมินได้)
+     */
+    public function resolveSendReview(CryptoWithdrawalRequest $withdrawal, bool $sent, User $admin, string $note, ?string $txHash = null): void
+    {
+        DB::transaction(function () use ($withdrawal, $sent, $admin, $note, $txHash) {
+            $row = $this->lockRequest($withdrawal);
+            $this->assertStatus($row, [CryptoWithdrawalRequest::STATUS_SEND_REVIEW], 'ปิดรายการไม่ได้ เพราะสถานะคำขอเปลี่ยนไปแล้ว');
+
+            // แยกหน้าที่เหมือนถอนเงินบาท: ห้ามตัดสินเงินของตัวเอง
+            if ((int) $row->user_id === (int) $admin->id) {
+                throw new \RuntimeException('ห้ามปิดคำขอถอนของตัวเอง');
+            }
+
+            if ($sent) {
+                $hash = $row->tx_hash ?: strtolower(trim((string) $txHash));
+                if ($hash === '') {
+                    throw new \RuntimeException('ต้องใส่ tx hash ของธุรกรรมที่ส่งสำเร็จ');
+                }
+                // เทียบทั้งแบบมีและไม่มี 0x เพราะเป็นธุรกรรมเดียวกัน
+                $bare = preg_replace('/^0x/i', '', $hash);
+                if (CryptoWithdrawalRequest::withTrashed()->whereIn('tx_hash', [$bare, '0x'.$bare])->whereKeyNot($row->id)->exists()) {
+                    throw new \RuntimeException('tx hash นี้เป็นของคำขออื่นแล้ว กรุณาตรวจอีกครั้ง');
+                }
+
+                $values = [
+                    'status' => 'completed',
+                    'tx_hash' => $hash,
+                    'locked_amount' => '0',
+                    'processed_at' => $row->processed_at ?? now(),
+                    'completed_at' => now(),
+                ];
+            } else {
+                $this->unlockWithdrawalBalance($row);
+                $values = ['status' => 'failed', 'failed_at' => now()];
+            }
+
+            $this->save($withdrawal, $row, $values + [
+                'metadata' => array_merge($row->metadata ?? [], ['send_review' => [
+                    'result' => $sent ? 'sent' : 'not_sent',
+                    'note' => $note,
+                    'admin_id' => $admin->id,
+                    'admin_name' => $admin->name,
+                    'at' => now()->toDateTimeString(),
+                ]]),
+            ]);
+        });
+
+        Log::warning('Crypto withdrawal send review closed', [
+            'withdrawal_id' => $withdrawal->id,
+            'result' => $sent ? 'sent' : 'not_sent',
+            'tx_hash' => $withdrawal->tx_hash,
+            'admin_id' => $admin->id,
+        ]);
+    }
+
+    /**
+     * ปฏิเสธคำขอที่ยังไม่ได้เริ่มส่ง และคืนยอดถ้าเคยกันไว้
+     *
+     * @throws \RuntimeException คำขอเริ่มส่งหรือปิดไปแล้ว
      */
     public function rejectWithdrawal(CryptoWithdrawalRequest $withdrawal, string $reason): bool
     {
-        return DB::transaction(function () use ($withdrawal, $reason) {
-            // Unlock balance if it was locked
-            if ($withdrawal->status === 'approved') {
-                $this->unlockWithdrawalBalance($withdrawal);
-            }
+        DB::transaction(function () use ($withdrawal, $reason) {
+            $row = $this->lockRequest($withdrawal);
+            $this->assertStatus($row, ['pending', 'verifying', 'reviewing', 'approved'], 'ไม่สามารถปฏิเสธคำขอนี้ได้ เพราะสถานะเปลี่ยนไปแล้ว');
 
-            $withdrawal->update([
+            $this->unlockWithdrawalBalance($row);
+            $this->save($withdrawal, $row, [
                 'status' => 'rejected',
                 'rejected_at' => now(),
                 'rejected_by' => auth()->id(),
                 'rejection_reason' => $reason,
             ]);
-
-            // Notify user
-            $this->notifyUserOfRejection($withdrawal, $reason);
-
-            Log::info('Withdrawal rejected', [
-                'withdrawal_id' => $withdrawal->id,
-                'reason' => $reason,
-            ]);
-
-            return true;
         });
+
+        // แจ้งหลัง commit — ถ้า transaction ถูกย้อน ผู้ใช้ต้องไม่ได้ข้อความว่าถูกปฏิเสธ
+        $this->notifyUserOfRejection($withdrawal, $reason);
+
+        Log::info('Withdrawal rejected', [
+            'withdrawal_id' => $withdrawal->id,
+            'reason' => $reason,
+        ]);
+
+        return true;
     }
 
     /**
-     * Unlock withdrawal balance
+     * คืนยอดที่กันไว้เข้ากระเป๋า — ต้องเรียกใน transaction และ $row ต้องล็อกแถวอยู่
+     *
+     * คืนเท่ากับ locked_amount แล้วตั้งเป็น 0 เรียกซ้ำจึงไม่คืนเพิ่ม
      */
-    protected function unlockWithdrawalBalance(CryptoWithdrawalRequest $withdrawal): void
+    protected function unlockWithdrawalBalance(CryptoWithdrawalRequest $row): void
     {
-        $wallet = $withdrawal->cryptoWallet;
-        $currency = $withdrawal->currency;
-
-        $balanceRecord = $wallet->balances()
-            ->where('crypto_currency_id', $currency->id)
-            ->first();
-
-        if ($balanceRecord) {
-            $totalAmount = $withdrawal->amount + $withdrawal->total_fee;
-
-            // Return locked balance to available balance
-            $balanceRecord->increment('balance', $totalAmount);
-            $balanceRecord->decrement('locked_balance', $totalAmount);
+        $held = (string) $row->locked_amount;
+        if (bccomp($held, '0', 18) <= 0) {
+            return;
         }
+
+        // withTrashed: ผู้ใช้ลบกระเป๋าที่ยอดเหลือ 0 ได้ทั้งที่ยังมีคำขอค้าง ยอดต้องกลับแถวเดิม
+        $address = CryptoAddress::withTrashed()->whereKey($row->locked_address_id)->lockForUpdate()->first();
+        if (! $address) {
+            throw new \RuntimeException('ไม่พบกระเป๋าที่หักยอดไว้ จึงยังคืนยอดไม่ได้');
+        }
+
+        $address->increment('balance', $held);
+        $row->forceFill(['locked_amount' => '0'])->save();
+    }
+
+    /**
+     * ล็อกแถวคำขอแล้วอ่านค่าล่าสุด
+     */
+    protected function lockRequest(CryptoWithdrawalRequest $withdrawal): CryptoWithdrawalRequest
+    {
+        return CryptoWithdrawalRequest::whereKey($withdrawal->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /**
+     * @param  string[]  $allowed
+     */
+    protected function assertStatus(CryptoWithdrawalRequest $row, array $allowed, string $message): void
+    {
+        if (! in_array($row->status, $allowed, true)) {
+            throw new \RuntimeException($message);
+        }
+    }
+
+    /**
+     * บันทึกแถวที่ล็อกไว้ แล้วให้โมเดลของผู้เรียกเห็นค่าเดียวกัน
+     */
+    protected function save(CryptoWithdrawalRequest $withdrawal, CryptoWithdrawalRequest $row, array $values): void
+    {
+        $row->forceFill($values)->save();
+        $withdrawal->setRawAttributes($row->getAttributes(), true);
     }
 
     /**
@@ -332,41 +582,56 @@ class WithdrawalProcessingService
                 );
 
                 if ($status['status'] === 'confirmed') {
-                    $withdrawal->update([
-                        'status' => 'completed',
-                        'completed_at' => now(),
-                        'confirmations' => $status['confirmations'] ?? 0,
-                    ]);
+                    // เชนยืนยันแล้ว ยอดที่กันไว้ถือว่าจ่ายออกไป
+                    if ($this->settleProcessing($withdrawal, 'completed', ['locked_amount' => '0', 'completed_at' => now()])) {
+                        $results['confirmed']++;
 
-                    $results['confirmed']++;
-
-                    Log::info('Withdrawal confirmed', [
-                        'withdrawal_id' => $withdrawal->id,
-                        'tx_hash' => $withdrawal->tx_hash,
-                    ]);
+                        Log::info('Withdrawal confirmed', [
+                            'withdrawal_id' => $withdrawal->id,
+                            'tx_hash' => $withdrawal->tx_hash,
+                        ]);
+                    }
 
                 } elseif ($status['status'] === 'failed') {
-                    // Transaction failed on blockchain
-                    $withdrawal->update([
-                        'status' => 'failed',
+                    // ธุรกรรมถูกบันทึกบนเชนแต่ล้มเหลว เหรียญไม่ได้ออก คืนยอดได้
+                    if ($this->settleProcessing($withdrawal, 'failed', [
                         'error_message' => 'Transaction failed on blockchain',
-                    ]);
-
-                    // Return balance to user
-                    $this->unlockWithdrawalBalance($withdrawal);
-
-                    $results['failed']++;
+                        'failed_at' => now(),
+                    ])) {
+                        $results['failed']++;
+                    }
                 }
 
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 Log::error('Failed to update withdrawal confirmation', [
                     'withdrawal_id' => $withdrawal->id,
-                    'error' => $e->getMessage(),
+                    'error' => SafeLog::exceptionMessage($e),
                 ]);
             }
         }
 
         return $results;
+    }
+
+    /**
+     * ปิดคำขอที่รอเชนยืนยัน ครั้งเดียว — cron ซ้อนกันสองตัว ตัวหลังได้ false
+     */
+    protected function settleProcessing(CryptoWithdrawalRequest $withdrawal, string $status, array $values): bool
+    {
+        return DB::transaction(function () use ($withdrawal, $status, $values) {
+            $row = $this->lockRequest($withdrawal);
+            if ($row->status !== 'processing') {
+                return false;
+            }
+
+            if ($status === 'failed') {
+                $this->unlockWithdrawalBalance($row);
+            }
+
+            $this->save($withdrawal, $row, ['status' => $status] + $values);
+
+            return true;
+        });
     }
 
     /**
@@ -378,7 +643,7 @@ class WithdrawalProcessingService
             $withdrawal->user->notify(
                 new \App\Notifications\CryptoWithdrawalProcessed($withdrawal)
             );
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::warning('Failed to send withdrawal notification', [
                 'withdrawal_id' => $withdrawal->id,
                 'error' => $e->getMessage(),
@@ -395,7 +660,7 @@ class WithdrawalProcessingService
             $withdrawal->user->notify(
                 new \App\Notifications\CryptoWithdrawalRejected($withdrawal, $reason)
             );
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::warning('Failed to send rejection notification', [
                 'withdrawal_id' => $withdrawal->id,
                 'error' => $e->getMessage(),
@@ -404,31 +669,27 @@ class WithdrawalProcessingService
     }
 
     /**
-     * Cancel withdrawal request
+     * ยกเลิกคำขอที่ยังไม่ได้เริ่มส่ง และคืนยอดถ้าเคยกันไว้
+     *
+     * @param  string[]  $allowed  สถานะที่ยอมให้ยกเลิก (ผู้ใช้ยกเลิกเองได้เฉพาะ pending)
+     *
+     * @throws \RuntimeException คำขอถูกดำเนินการไปแล้ว
      */
-    public function cancelWithdrawal(CryptoWithdrawalRequest $withdrawal): bool
+    public function cancelWithdrawal(CryptoWithdrawalRequest $withdrawal, array $allowed = ['pending', 'approved']): bool
     {
-        if (! in_array($withdrawal->status, ['pending', 'approved'])) {
-            throw new \Exception('Cannot cancel withdrawal in '.$withdrawal->status.' status');
-        }
+        DB::transaction(function () use ($withdrawal, $allowed) {
+            $row = $this->lockRequest($withdrawal);
+            $this->assertStatus($row, $allowed, 'ไม่สามารถยกเลิกได้ เนื่องจากคำขอถูกดำเนินการแล้ว');
 
-        return DB::transaction(function () use ($withdrawal) {
-            // Unlock balance if it was locked
-            if ($withdrawal->status === 'approved') {
-                $this->unlockWithdrawalBalance($withdrawal);
-            }
-
-            $withdrawal->update([
-                'status' => 'cancelled',
-                'cancelled_at' => now(),
-            ]);
-
-            Log::info('Withdrawal cancelled', [
-                'withdrawal_id' => $withdrawal->id,
-            ]);
-
-            return true;
+            $this->unlockWithdrawalBalance($row);
+            $this->save($withdrawal, $row, ['status' => 'cancelled']);
         });
+
+        Log::info('Withdrawal cancelled', [
+            'withdrawal_id' => $withdrawal->id,
+        ]);
+
+        return true;
     }
 
     /**
@@ -441,6 +702,7 @@ class WithdrawalProcessingService
             'reviewing' => CryptoWithdrawalRequest::where('status', 'reviewing')->count(),
             'approved' => CryptoWithdrawalRequest::where('status', 'approved')->count(),
             'processing' => CryptoWithdrawalRequest::where('status', 'processing')->count(),
+            'send_review' => CryptoWithdrawalRequest::where('status', CryptoWithdrawalRequest::STATUS_SEND_REVIEW)->count(),
             'completed_24h' => CryptoWithdrawalRequest::where('status', 'completed')
                 ->where('completed_at', '>=', now()->subHours(24))
                 ->count(),

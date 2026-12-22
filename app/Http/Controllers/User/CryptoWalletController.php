@@ -11,6 +11,7 @@ use App\Models\CryptoCurrency;
 use App\Models\CryptoWithdrawalRequest;
 use App\Services\Crypto\CryptoPriceService;
 use App\Services\Crypto\CryptoWalletService;
+use App\Services\Crypto\WithdrawalProcessingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -423,11 +424,12 @@ class CryptoWalletController extends Controller
         $withdrawal = CryptoWithdrawalRequest::where('user_id', $user->id)
             ->findOrFail($id);
 
-        if (! $withdrawal->isPending()) {
-            return back()->with('error', 'ไม่สามารถยกเลิกได้ เนื่องจากคำขอถูกดำเนินการแล้ว');
+        // ตรวจสถานะกับยกเลิกต้องเป็นขั้นเดียว ไม่งั้นทับคำขอที่ระบบเพิ่งอนุมัติหรือกำลังส่ง
+        try {
+            app(WithdrawalProcessingService::class)->cancelWithdrawal($withdrawal, ['pending']);
+        } catch (\RuntimeException $e) {
+            return back()->with('error', self::userMessage($e, 'ยกเลิกคำขอไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'));
         }
-
-        $withdrawal->update(['status' => 'cancelled']);
 
         return back()->with('success', 'ยกเลิกคำขอถอนเงินสำเร็จ');
     }

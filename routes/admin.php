@@ -1489,6 +1489,7 @@ Route::prefix('crypto')->name('crypto.')->group(function () {
     // Withdrawal actions
     Route::post('/withdrawals/{id}/approve', [CryptoManagementController::class, 'approveWithdrawal'])->name('withdrawals.approve');
     Route::post('/withdrawals/{id}/reject', [CryptoManagementController::class, 'rejectWithdrawal'])->name('withdrawals.reject');
+    Route::post('/withdrawals/{id}/resolve', [CryptoManagementController::class, 'resolveSendReview'])->whereNumber('id')->name('withdrawals.resolve');
 
     // Transaction Monitor
     Route::get('/transactions', [CryptoManagementController::class, 'transactions'])->name('transactions');
