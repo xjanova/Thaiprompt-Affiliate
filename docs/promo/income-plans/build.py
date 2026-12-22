@@ -1,0 +1,274 @@
+"""สร้างชุดภาพ "แผนรายได้ Thaiprompt" (A4 แนวตั้ง 1080x1528 @2x) + PDF รวมเล่ม
+
+ใช้: python docs/promo/income-plans/build.py   → docs/promo/income-plans/out/
+ค่าทั้งหมดในบล็อก "อัตรา" อ่านจาก production 22 ธ.ค. 2569 — แอดมินเปลี่ยนค่าเมื่อไร ให้แก้ที่นี่แล้วรันใหม่
+"""
+import math
+from pathlib import Path
+
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+OUT = HERE / "out"
+IMG = (ROOT / "public/images").as_uri()
+FONT = (ROOT / "thaiprompt/assets/fonts").as_uri()
+
+# ===== อัตรา (production 22 ธ.ค. 2569) =====
+BASE, PER_KM, FREE_KM, RIDER = 10, 10, 1, 80          # rider.*
+VAT = 7                                                # pricing.vat_rate
+PV_LEVELS = [5, 3, 2, 1, 1]                            # unilevel_levels (จ่ายไม่เกิน 5 ชั้น)
+MGMT = [16, 11, 8, 7, 6, 5, 5, 4, 4, 4] + [3] * 10     # gp_split.management_levels
+PLATFORM, KEYMEN, TREE = 30, 20, 50                    # GpSplitService (30 = ค่าบริหารระบบ)
+WD_PCT, WD_MIN, WD_MAX, TAX, TAX_FROM = 2.5, 10, 500, 3, 1000  # wallet_settings
+GP_DEMO = 10                                           # ตัวเลขสมมติ — ยังไม่ประกาศอัตราจริง
+assert sum(MGMT) == 100 and PLATFORM + KEYMEN + TREE == 100
+
+
+def b(v, d=None):
+    """จัดรูปตัวเลขบาท: จำนวนเต็มไม่โชว์ทศนิยม"""
+    v = round(v + 1e-9, 2)
+    return f"{v:,.0f}" if d is None and v == int(v) else f"{v:,.{2 if d is None else d}f}"
+
+
+def fee(km):
+    return math.ceil(max(BASE, BASE + max(0, km - FREE_KM) * PER_KM))
+
+
+def rider(km):
+    return fee(km) * RIDER / 100
+
+
+def withdraw(x):
+    f = max(WD_MIN, min(WD_MAX, x * WD_PCT / 100))
+    t = x * TAX / 100 if x >= TAX_FROM else 0
+    return f, t, x - f - t
+
+
+CSS = f"""
+@font-face{{font-family:A;font-weight:400;src:url({FONT}/Anuphan_400Regular.ttf)}}
+@font-face{{font-family:A;font-weight:600;src:url({FONT}/Anuphan_600SemiBold.ttf)}}
+@font-face{{font-family:A;font-weight:700;src:url({FONT}/Anuphan_700Bold.ttf)}}
+*{{box-sizing:border-box;margin:0;padding:0}}
+:root{{--n:#14274e;--o:#d95f0a;--g:#b87d14;--ink:#26324a;--mut:#5b6579;--line:#ecdcc0;--ok:#1b7a4b;--wait:#a86400;--off:#7a4150}}
+body{{width:1080px;height:1528px;font:400 25px/1.42 A;color:var(--ink);background:#fff6e8;overflow:hidden}}
+.pg{{width:1080px;height:1528px;padding:40px 52px 0;display:flex;flex-direction:column;position:relative}}
+.top{{display:flex;justify-content:space-between;align-items:center;height:92px}}
+.top img{{height:84px}}
+.no{{font-weight:600;color:var(--mut);font-size:23px}}
+h1{{font:700 54px/1.22 A;color:var(--n);margin-top:14px}}
+.sub{{font-size:27px;color:var(--mut);margin-top:6px}}
+.st{{display:inline-block;font-weight:600;font-size:22px;padding:5px 18px;border-radius:99px;white-space:nowrap}}
+.ok{{background:#dcf3e6;color:var(--ok)}}.wait{{background:#ffe9c2;color:var(--wait)}}.off{{background:#f3e1e5;color:var(--off)}}
+main{{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:18px;padding:16px 0;min-height:0}}
+.card{{background:#fff;border:1.5px solid var(--line);border-radius:22px;padding:24px 28px}}
+.navy{{background:var(--n);color:#fff;border-color:var(--n)}}.navy .m{{color:#c9d4ec}}
+h2{{font:700 31px/1.3 A;color:var(--n);margin-bottom:10px}}.navy h2{{color:#ffd68a}}
+.m{{color:var(--mut);font-size:23px}}
+table{{width:100%;border-collapse:collapse}}
+th{{font-weight:600;font-size:22px;color:var(--mut);text-align:right;padding:7px 10px;border-bottom:2px solid var(--line)}}
+td{{padding:7px 10px;text-align:right;border-bottom:1px solid #f3e8d3;font-variant-numeric:tabular-nums}}
+tr:last-child td{{border-bottom:0}}th:first-child,td:first-child{{text-align:left}}
+td b{{color:var(--o);font-size:28px}}.sum td{{font-weight:700;color:var(--n);border-top:2px solid var(--n)}}
+.row{{display:flex;gap:18px}}.row>*{{flex:1;min-width:0}}
+.big{{font:700 62px/1.1 A;color:var(--o)}}.navy .big{{color:#ffc65c}}
+.mid{{font:700 40px/1.2 A;color:var(--o)}}
+.c{{text-align:center}}
+.eq{{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;font-weight:600;font-size:29px;color:var(--n)}}
+.navy .eq{{color:#fff}}.eq i{{font-style:normal;background:#fff3dc;border-radius:12px;padding:6px 18px;color:var(--n)}}.eq em{{font-style:normal;background:var(--o);color:#fff;border-radius:12px;padding:6px 18px}}
+ul{{list-style:none}}li{{padding:5px 0 5px 34px;position:relative}}li:before{{content:"";position:absolute;left:6px;top:18px;width:12px;height:12px;border-radius:50%;background:var(--o)}}
+.navy li:before{{background:#ffc65c}}
+.art{{display:block}}
+.hero{{display:flex;align-items:center;gap:20px}}.hero .art{{height:248px;flex:none;border-radius:20px}}
+.bar{{display:flex;height:74px;border-radius:16px;overflow:hidden;font-weight:700;color:#fff}}.bar div{{display:flex;align-items:center;justify-content:center;font-size:26px}}
+footer{{margin:0 -52px;background:var(--n);color:#fff;padding:14px 52px;display:flex;justify-content:space-between;align-items:center;font-size:20px;line-height:1.4;height:86px}}
+footer b{{color:#ffd68a;font-size:23px;white-space:nowrap}}
+"""
+
+OK = '<span class="st ok">ใช้งานแล้ว</span>'
+WAIT = '<span class="st wait">เริ่มเมื่อเก็บ GP</span>'
+OFF = '<span class="st off">ยังไม่เปิดจ่าย</span>'
+SP = '<span class="st ok">ใช้งานแล้ว · เฉพาะสินค้าที่มี PV</span>'
+pages = []
+
+
+def page(slug, title, sub, body, status="", art=""):
+    head = f'<h1>{title}</h1><div class="sub">{sub}</div>'
+    if status:
+        head += f'<div style="margin-top:12px">{status}</div>'
+    if art:
+        head = f'<div class="hero"><div style="flex:1">{head}</div><img class="art" src="{IMG}/signup/{art}.webp"></div>'
+    pages.append((slug, head, body))
+
+
+def table(heads, rows, last=False):
+    h = "".join(f"<th>{x}</th>" for x in heads)
+    r = ""
+    for i, row in enumerate(rows):
+        cls = ' class="sum"' if last and i == len(rows) - 1 else ""
+        r += f"<tr{cls}>" + "".join(f"<td>{x}</td>" for x in row) + "</tr>"
+    return f"<table><tr>{h}</tr>{r}</table>"
+
+
+# ---------- 1 ภาพรวม ----------
+rows = [
+    ("ร้านค้า", "ได้ราคาร้านเต็ม", OK), ("ไรเดอร์", "80% ของค่าส่ง + โบนัส + ทิป", OK),
+    ("ชวนเพื่อนซื้อของ", "5 ชั้น จาก PV ของสินค้า", OK), ("แนะนำดูดวง", "5–10 บาทต่อบิล หรือ 10%", OK),
+    ("ไลฟ์ / ของขวัญ / งานบริการ", "80% / 85% ของยอด", OK),
+    ("นักธุรกิจ (สายงาน)", "50% ของ GP แบ่ง 20 ชั้น", WAIT), ("คีย์แมน", "20% ของ GP หารเท่ากัน", WAIT),
+]
+page("overview", "รายได้บนไทยพร้อม<br>มีกี่แบบ ได้จากไหน", "สรุปทุกแบบในหน้าเดียว รายละเอียดอยู่หน้าถัดไป",
+     f'<div class="card">{table(["คุณคือใคร", "ได้จากอะไร", "สถานะตอนนี้"], [(f"<strong>{a}</strong>", x, s) for a, x, s in rows])}</div>'
+     '<div class="card navy"><h2>จำ 3 ข้อนี้ก่อน</h2><ul><li>รายได้ทุกแบบมาจากการซื้อขายหรือใช้บริการจริง</li>'
+     '<li>สมัครฟรี อัปเกรดเป็นนักธุรกิจฟรี ไม่มีค่าหัวจากการชวนคน</li><li>คนเดียวเป็นได้หลายบทบาท รายได้เข้ากระเป๋าเดียวกัน</li></ul></div>', art="role-user")
+
+# ---------- 2 เงินหนึ่งออเดอร์ ----------
+goods, km = 200, 4
+f4, r4 = fee(km), rider(km)
+vat = (goods + f4) * VAT / 100
+total = goods + f4 + vat
+assert abs(goods + r4 + (f4 - r4) + vat - total) < 0.001
+page("one-order", "เงิน 1 ออเดอร์ ไปถึงใครบ้าง", f"ตัวอย่างช่วงเปิดตัว: อาหาร {goods} บาท ส่งไกล {km} กม.",
+     f'<div class="card navy c"><div class="m">ลูกค้าจ่ายทั้งหมด</div><div class="big">{b(total)} บาท</div><div class="m">อาหาร {goods} + ค่าส่ง {f4} + VAT 7% {b(vat)}</div></div>'
+     f'<div class="card"><h2>แบ่งไปที่</h2>{table(["ผู้รับ", "คิดจาก", "ได้รับ"], [("<strong>ร้านค้า</strong>", "ราคาร้านเต็ม ไม่หัก GP", f"<b>{b(goods)}</b>"), ("<strong>ไรเดอร์</strong>", f"80% ของค่าส่ง {f4}", f"<b>{b(r4)}</b>"), ("แพลตฟอร์ม", f"20% ของค่าส่ง {f4}", b(f4 - r4)), ("ภาษีมูลค่าเพิ่ม", "แพลตฟอร์มนำส่งสรรพากร", b(vat)), ("รวม", "", b(total) + " บาท")], True)}</div>'
+     '<div class="card"><h2>GP คืออะไร</h2>ค่าใช้แพลตฟอร์มที่บวกบนราคาร้าน <strong>ช่วงเปิดตัวเก็บ 0%</strong> ออเดอร์นี้จึงไม่มี GP ให้แบ่ง<br>วิธีแบ่งเมื่อเริ่มเก็บ ดูหน้า 8–10</div>', OK)
+
+# ---------- 3 ร้านค้า ----------
+gp = goods * GP_DEMO / 100
+page("shop", "ร้านค้า", "ขายเท่าไร ได้ราคาร้านเต็ม", 
+     f'<div class="card navy"><div class="eq"><i>ราคาร้าน</i> − <i>ส่วนที่ร้านเลือกออกเอง</i> = <em>ร้านได้</em></div></div>'
+     f'<div class="card"><h2>ตัวอย่าง: ตั้งราคาร้าน {goods} บาท</h2>{table(["กรณี", "ลูกค้าเห็นราคา", "ร้านได้"], [("ช่วงเปิดตัว GP 0%", b(goods), f"<b>{goods}</b>"), (f"สมมติเก็บ GP {GP_DEMO}%", b(goods + gp), f"<b>{goods}</b>"), ("ร้านให้โบนัสไรเดอร์ 20", b(goods), f"<b>{goods - 20}</b>"), ("ร้านตั้งค่าแนะนำ 10 PV", b(goods), f"<b>{goods - 10}</b>"), ("ลูกค้ามารับเอง (สินค้าไม่มี PV)", b(goods), f"<b>{goods}</b>"), ("ลูกค้ามารับเอง (สินค้ามี 10 PV)", b(goods), f"<b>{goods - 10}</b>"), ("ขายหน้าร้านผ่าน POS (หัก VAT)", b(goods), f"<b>{b(goods - goods * VAT / (100 + VAT))}</b>")])}<div class="m" style="margin-top:8px">ค่าแนะนำ (PV) หักเท่ากัน ทั้งส่งถึงบ้านและมารับเอง<br>สั่งผ่านแอป: ลูกค้าจ่าย VAT เพิ่ม และจ่ายค่าส่งถ้าให้ไปส่ง<br>ขาย POS: VAT รวมในราคาแล้ว แพลตฟอร์มนำส่งแทนร้าน (ตลาดสดไม่มี VAT)</div></div>'
+     '<div class="card"><h2>เงินเข้าเมื่อไร</h2><ul><li>ส่งด้วยไรเดอร์ หรือรับที่ร้าน: ปล่อยเงินหลังส่งมอบสำเร็จ</li><li>ส่งพัสดุ: หลังของถึง 7 วัน (ระยะคืนสินค้า)</li><li>ลูกค้าให้ทิปร้านได้ ร้านได้เต็ม 100%</li></ul></div>', OK, "role-shop")
+
+# ---------- 4 ไรเดอร์ ----------
+kms = [1, 2, 4, 6, 10, 15]
+bonus, tip = 20, 10
+page("rider", "ไรเดอร์", "ได้ 80% ของค่าส่ง ทุกงาน",
+     '<div class="card navy c"><div class="eq">ค่าส่ง = <i>10 บาท กม.แรก</i> + <i>10 บาท ต่อ กม.ถัดไป</i></div></div>'
+     f'<div class="row"><div class="card" style="flex:1.15">{table(["ระยะทาง", "ค่าส่ง", "ไรเดอร์ได้"], [(f"{k} กม.", b(fee(k)), f"<b>{b(rider(k))}</b>") for k in kms])}</div>'
+     f'<div class="card"><h2>ตัวอย่าง 1 งาน</h2>{table(["ส่ง 4 กม.", "บาท"], [("80% ของค่าส่ง", b(r4)), ("โบนัสจากร้าน", bonus), ("ทิปจากลูกค้า", tip), ("รวมได้", b(r4 + bonus + tip))], True)}<div class="m" style="margin-top:8px">โบนัสและทิปได้เต็ม ไม่หัก<br>แต่ไม่ได้มีทุกงาน</div></div></div>'
+     f'<div class="card"><h2>กรณีพิเศษ</h2><ul><li>ของหนักเกิน 1 กก. ร้านเพิ่มโบนัส 5 บาทต่อ กก. เช่น 4 กก. = เพิ่ม {3 * 5} บาท</li><li>รับของแล้วส่งไม่สำเร็จ ได้ครึ่งหนึ่ง เช่น งาน 4 กม. ได้ {b(r4 / 2)} บาท</li><li>ยอดนี้ยังไม่หักค่าน้ำมันและค่าดูแลรถของไรเดอร์เอง</li></ul></div>', OK, "role-rider")
+
+# ---------- 5 ค่าส่ง 20% ----------
+p4 = f4 - r4                                           # ส่วนแพลตฟอร์มจากงาน 4 กม.
+half4 = r4 / 2                                         # ค่าวิ่งครึ่งหนึ่งที่จ่ายเมื่องานล้มหลังรับของ
+assert half4 == 2 * p4                                 # ข้อความ "เท่ากับส่วน 20% ของ 2 งาน"
+page("delivery-share", "ค่าส่ง 20% ไปไหน", "ทำไมส่วนนี้ไม่แบ่งให้สายงานนักธุรกิจ",
+     f'<div class="card"><h2>ตัวอย่าง: งาน 4 กม. ค่าส่ง {b(f4)} บาท</h2><div class="bar" style="margin:6px 0 10px"><div style="width:80%;background:#d95f0a">ไรเดอร์ {b(r4)} บาท</div><div style="width:20%;background:#14274e">{b(p4)} บาท</div></div>ส่วน {b(p4)} บาท คือเงินดูแลแพลตฟอร์ม <strong>ไม่เข้าส่วนแบ่ง 20 ชั้น และไม่เข้ากองคีย์แมน</strong></div>'
+     f'<div class="card"><h2>{b(p4)} บาทนี้กันไว้ใช้อะไรบ้าง</h2><ul><li><strong>ประกันภัย</strong> กันไว้เป็นทุนทำประกันให้งานส่ง เพราะไรเดอร์เสี่ยงบนถนนทุกเที่ยว</li><li><strong>งานที่ส่งไม่สำเร็จ</strong> แพลตฟอร์มออกค่าวิ่งครึ่งหนึ่งให้ไรเดอร์ก่อน งาน 4 กม. = {b(half4)} บาท เท่ากับส่วน 20% ของ 2 งาน</li><li><strong>ระบบและทีมงาน</strong> แผนที่ เซิร์ฟเวอร์ รับจ่ายเงิน ตรวจเอกสาร ดูแลลูกค้า</li><li><strong>สวัสดิการและการท่องเที่ยว</strong> ทุนจัดสวัสดิการและทริปท่องเที่ยว</li><li><strong>โปรโมชันและการตลาดระยะยาว</strong> ให้มีลูกค้าใหม่และออเดอร์ต่อเนื่อง</li></ul></div>'
+     f'<div class="card"><h2>ถ้านำมาแบ่ง จะเกิดอะไรขึ้น</h2><ul><li>แบ่งครึ่งหนึ่ง ({b(p4 / 2)} บาท) ลง 20 ชั้น: ชั้น 1 ได้ {b(p4 / 2 * MGMT[0] / 100)} บาท ชั้น 20 ได้ {b(p4 / 2 * MGMT[19] / 100)} บาท</li><li>คนรับแทบไม่รู้สึก แต่เงินดูแลแพลตฟอร์มหายไปครึ่งหนึ่ง</li><li>ถ้าจะชดเชย ต้องขึ้นค่าส่งหรือลดเงินไรเดอร์ ลูกค้าสั่งน้อยลง ทุกฝ่ายเสียรายได้</li></ul></div>'
+     '<div class="card navy"><h2>นักธุรกิจได้จากอีกก้อนหนึ่ง</h2>รายได้สายงานมาจาก <strong>GP ของสินค้า</strong> เมื่อเริ่มเก็บ ไม่ใช่จากค่าส่ง เมื่อบริการดีและมีโปรโมชัน ลูกค้ากลับมาซื้อซ้ำ GP ของทีมก็มีโอกาสโตตาม</div>')
+
+# ---------- 6 ผังผู้บริโภค ----------
+pv = 100
+names = ["เพื่อนที่คุณชวน", "เพื่อนของเพื่อน", "ชั้นที่ 3", "ชั้นที่ 4", "ชั้นที่ 5"]
+page("consumer", "ชวนเพื่อนซื้อของ 5 ชั้น", "สมาชิกทุกคนได้สิทธิ์นี้ สมัครฟรี",
+     '<div class="card navy"><div class="eq"><i>PV ของสินค้า</i> × <i>% ของชั้น</i> = <em>คุณได้</em></div><div class="m c" style="margin-top:8px">PV คือค่าแนะนำที่ร้านตั้งไว้ต่อสินค้า · 1 PV = 1 บาท</div></div>'
+     f'<div class="card"><h2>ตัวอย่าง: คนในทีมซื้อของที่มี {pv} PV</h2>{table(["ใครเป็นคนซื้อ", "อัตรา", "คุณได้"], [(n, f"{p}%", f"<b>{b(pv * p / 100)}</b> บาท") for n, p in zip(names, PV_LEVELS)])}</div>'
+     f'<div class="card"><h2>รวมหลายคนในเดือนเดียว</h2>เพื่อน 3 คน ซื้อคนละ 200 PV = 600 × 5% = <strong>{b(600 * .05)} บาท</strong><br>เพื่อนของเพื่อน 5 คน คนละ 100 PV = 500 × 3% = <strong>{b(500 * .03)} บาท</strong> รวม <span class="mid">{b(600 * .05 + 500 * .03)} บาท</span></div>'
+     '<div class="card"><h2>เงื่อนไข</h2><ul><li>เดือนนั้นคุณมียอด 100 PV หรือมีบิลดูดวงที่จ่ายแล้ว (ผ่อนผัน 7 วันจากยอดล่าสุด)</li><li>สินค้าที่ไม่มี PV ไม่มีค่าแนะนำ · ทีมงานอนุมัติก่อนเงินเข้า</li></ul></div>', SP, "plan-consumer")
+
+# ---------- 7 ยศ ----------
+ranks = [("สำริด", 1, "เริ่มต้น", "–"), ("เงิน", 1.25, "5 คน", "10,000"), ("ทอง", 1.5, "20 คน", "50,000"), ("แพลตินัม", 2, "50 คน", "200,000"),
+         ("เพชร", 2.5, "100 คน", "1 ล้าน"), ("มงกุฎ", 3, "200 คน", "2.5 ล้าน"), ("รอยัล", 4, "350 คน", "5 ล้าน"), ("ตำนาน", 5, "500 คน", "10 ล้าน")]
+page("rank", "ยศสมาชิก คูณค่าแนะนำ", "ใช้กับค่าแนะนำสินค้า 5 ชั้น (หน้า 6) เท่านั้น",
+     f'<div class="card"><h2>ตัวอย่าง: เพื่อนชั้น 1 ซื้อ 100 PV (ปกติได้ 5 บาท)</h2>{table(["ยศ", "แนะนำตรง", "ยอดขาย (บาท)", "ตัวคูณ", "ได้"], [(f"<strong>{n}</strong>", r, s, f"×{m:g}", f"<b>{b(5 * m)}</b>") for n, m, r, s in ranks])}</div>'
+     '<div class="card navy"><h2>อ่านก่อนวางแผน</h2><ul><li>ตารางแสดงเงื่อนไขหลัก ยศสูงยังดูคะแนน ยอดทีม และจำนวนสมาชิกที่ใช้งานอยู่ด้วย</li><li>ค่าแนะนำรวมทุกชั้นต่อออเดอร์ไม่เกิน 50% ของ PV ถ้าเกิน ระบบลดลงตามสัดส่วน</li><li>เงินโบนัสเลื่อนยศและโบนัสยศรายเดือน ยังไม่เปิดจ่าย</li></ul></div>', SP)
+
+# ---------- 8 แบ่ง GP ----------
+page("gp-split", "GP 1 ก้อน แบ่งอย่างไร", "แพลตฟอร์มขอค่าบริหารระบบ 30% อีก 70% กลับสู่ชุมชน",
+     f'<div class="card"><div class="bar"><div style="width:30%;background:#5b6b8c">30%</div><div style="width:20%;background:#b87d14">20%</div><div style="width:50%;background:#d95f0a">50%</div></div>'
+     '<div class="row m c" style="margin-top:10px;gap:0"><div style="flex:3">ค่าบริหารระบบ</div><div style="flex:2">คีย์แมน</div><div style="flex:5">นักธุรกิจ 20 ชั้น</div></div></div>'
+     f'<div class="card"><h2>ตัวอย่าง: สินค้า {goods} บาท สมมติ GP {GP_DEMO}%</h2>{table(["ส่วน", "คิดจาก GP " + b(gp) + " บาท", "ได้รับ"], [("ค่าบริหารระบบ", f"{PLATFORM}%", b(gp * .3) + " บาท"), ("<strong>คีย์แมน (ทั้งกลุ่ม)</strong>", f"{KEYMEN}%", f"<b>{b(gp * .2)}</b> บาท"), ("<strong>นักธุรกิจ 20 ชั้น (รวม)</strong>", f"{TREE}%", f"<b>{b(gp * .5)}</b> บาท"), ("รวม", "100%", b(gp) + " บาท")], True)}<div class="m" style="margin-top:8px">ลูกค้าเห็นราคา {b(goods + gp)} บาท · ร้านยังได้ {goods} บาทเต็ม</div></div>'
+     f'<div class="card"><h2>ยอดซื้อมากขึ้น ก้อนก็ใหญ่ขึ้น</h2>{table(["ยอดขายราคาร้าน", f"GP {GP_DEMO}%", "คีย์แมน 20%", "นักธุรกิจ 50%"], [(b(s), b(s * .1), b(s * .02), b(s * .05)) for s in (1000, 10000, 100000)])}</div>'
+     f'<div class="card navy"><h2>สถานะวันนี้</h2>ช่วงเปิดตัวเก็บ GP 0% ก้อนนี้จึง <strong>ยังเป็น 0 บาท</strong> ระบบแบ่งพร้อมแล้ว จะเริ่มแบ่งเมื่อประกาศเก็บ GP (อัตรา {GP_DEMO}% เป็นตัวเลขสมมติ)</div>', WAIT)
+
+# ---------- 9 20 ชั้น ----------
+pool = 1000 * TREE / 100
+lv = [pool * w / 100 for w in MGMT]
+assert abs(sum(lv) - pool) < .001
+
+
+def half(a, z):
+    return table(["ชั้น", "ส่วนแบ่ง", "ได้ (บาท)"], [(str(i + 1), f"{MGMT[i]}%", f"<b>{b(lv[i])}</b>") for i in range(a, z)])
+
+
+page("business", "นักธุรกิจ: ส่วนแบ่ง 20 ชั้น", "ค่าบริหารสายงาน จาก 50% ของ GP ที่ทีมซื้อจริง",
+     f'<div class="card" style="padding-top:18px"><h2>ตัวอย่าง: คนในทีมสร้าง GP รวม 1,000 บาท → แบ่ง {b(pool)} บาท</h2><div class="row" style="gap:44px"><div class="tight">{half(0, 10)}</div><div class="tight">{half(10, 20)}</div></div></div>'
+     f'<div class="row"><div class="card"><h2>บิลเดียว</h2>ของ 200 บาท GP 10% = 20 บาท<br>คุณอยู่ชั้น 1 ได้ <strong>{b(10 * .16)} บาท</strong><br>คุณอยู่ชั้น 2 ได้ <strong>{b(10 * .11)} บาท</strong></div>'
+     '<div class="card navy"><h2>เงื่อนไข</h2><ul><li>อัปเกรดเป็นนักธุรกิจ ฟรี</li><li>ชั้น 1 คือนักธุรกิจคนแรกเหนือผู้ซื้อ</li><li>ชั้นที่ไม่มีคน เงินเข้ากองกลาง</li><li>ค่าส่งไม่อยู่ในส่วนแบ่งนี้ (หน้า 5)</li></ul></div></div>', WAIT, "plan-business")
+
+# ---------- 10 คีย์แมน ----------
+kp = 100000 * KEYMEN / 100
+page("keyman", "คีย์แมน", "กองกลาง 20% ของ GP ทั้งระบบ แบ่งเท่ากันทุกคน",
+     '<div class="card navy"><div class="eq"><i>GP รวม × 20%</i> ÷ <i>จำนวนคีย์แมน</i> = <em>ได้คนละ</em></div></div>'
+     f'<div class="card"><h2>ตัวอย่าง: GP รวมทั้งระบบ 100,000 บาท</h2><div class="m">กองคีย์แมน = {b(kp)} บาท</div>{table(["จำนวนคีย์แมน", "วิธีคิด", "ได้คนละ"], [(f"{n} คน", f"{b(kp)} ÷ {n}", f"<b>{b(kp / n)}</b> บาท") for n in (5, 10, 20, 50)])}</div>'
+     f'<div class="card"><h2>ถ้ามี 10 คน แต่ GP ต่างกัน</h2>{table(["GP รวม", "กอง 20%", "ได้คนละ"], [(b(g), b(g * .2), f"<b>{b(g * .02)}</b> บาท") for g in (10000, 50000, 100000)])}</div>'
+     '<div class="card"><h2>เรื่องที่มักเข้าใจผิด</h2><ul><li>คีย์แมนคือผู้ที่ทีมบริหารแต่งตั้ง ไม่ได้มาจากการซื้อแพ็กเกจ</li><li>ผู้จัดการเขตเป็นคนละตำแหน่ง ไม่ได้ส่วนแบ่งก้อนนี้โดยอัตโนมัติ</li><li>คนเพิ่มขึ้น ส่วนแบ่งต่อคนลดลง เพราะกองเท่าเดิม</li></ul></div>', WAIT)
+
+# ---------- 11 ดูดวง ----------
+page("fortune", "แนะนำเพื่อนดูดวง", "แม่หมอจันทรา: เพื่อนจ่ายบิล คุณได้ค่าแนะนำ",
+     f'<div class="card"><h2>อัตราต่อ 1 บิล</h2>{table(["บริการ", "ราคา", "ผู้แนะนำตรง", "ชั้นที่ 2"], [("ดูดวงเชิงลึก (แชต)", "39", "<b>5</b> บาท", "–"), ("ไพ่เซลติกครอส (แชต)", "99", "<b>10</b> บาท", "<b>2</b> บาท"), ("เว็บ / แอป จันทรา", "ตามบิล", "<b>10%</b>", "<b>5%</b>")])}</div>'
+     f'<div class="card"><h2>ตัวอย่าง</h2>{table(["เหตุการณ์", "วิธีคิด", "คุณได้"], [("เพื่อน 4 คน ดูเชิงลึก", "4 × 5", f"<b>{4 * 5}</b>"), ("เพื่อน 3 คน ดูเซลติกครอส", "3 × 10", f"<b>{3 * 10}</b>"), ("เพื่อนของเพื่อน 5 คน ดูเซลติกครอส", "5 × 2", f"<b>{5 * 2}</b>"), ("เพื่อนจ่ายบนเว็บจันทรา 200 บาท", "200 × 10%", f"<b>{20}</b>"), ("รวม", "", f"{20 + 30 + 10 + 20} บาท")], True)}</div>'
+     '<div class="card navy"><h2>เงื่อนไข</h2><ul><li>คุณต้องเคยมีบิลดูดวงที่จ่ายเงินแล้วอย่างน้อย 1 ครั้ง (ครั้งเดียวพอ)</li><li>เพื่อนต้องสมัครผ่านลิงก์ของคุณ และจ่ายครบราคา</li><li>บิลที่ยกเลิกหรือคืนเงิน ไม่ได้ค่าแนะนำ</li></ul></div>', OK)
+
+# ---------- 12 ไลฟ์/บริการ ----------
+page("creator", "ไลฟ์ ของขวัญ และงานบริการ", "รายได้จากผู้ชมและลูกค้าที่จ่ายให้คุณโดยตรง",
+     f'<div class="card"><h2>ทิปและของขวัญ</h2>{table(["ประเภท", "ผู้รับได้", "ตัวอย่างส่งมา 100"], [("ทิปเงินสด (ร้าน / ไรเดอร์)", "100%", "<b>100</b> บาท"), ("สติ๊กเกอร์", "80%", "<b>80</b> บาท"), ("ของขวัญและทิปในไลฟ์", "80%", "<b>80</b> บาท"), ("ของแต่งเกียรติยศ", "0%", "ได้ป้าย ไม่ใช่เงิน")])}<div class="m" style="margin-top:8px">ทิปขั้นต่ำ 10 บาท · ให้ทิปออเดอร์ได้ภายใน 7 วันหลังส่ง</div></div>'
+     f'<div class="card"><h2>ผู้ให้บริการ (รับจองงาน)</h2><div class="bar" style="margin:6px 0 10px"><div style="width:85%;background:#d95f0a">ผู้ให้บริการ 85%</div><div style="width:15%;background:#5b6b8c">15%</div></div>{table(["ยอดจองรวม", "ค่าแพลตฟอร์ม 10%", "ค่าการตลาด (PV) 5%", "คุณได้"], [(b(x), b(x * .1), b(x * .05), f"<b>{b(x * .85)}</b>") for x in (500, 1000, 3000)])}</div>'
+     f'<div class="card navy"><h2>ตัวอย่างรวม</h2>ไลฟ์ได้ของขวัญ 500 บาท → {b(400)} บาท และรับงานบริการ 1,000 บาท → {b(850)} บาท<div class="big" style="margin-top:8px">รวม {b(1250)} บาท</div></div>', OK)
+
+# ---------- 13 ถอนเงิน ----------
+xs = [100, 500, 1000, 3000, 10000, 30000]
+page("withdraw", "ถอนเงิน ได้เข้าบัญชีเท่าไร", "รายได้ทุกแบบเข้ากระเป๋าไทยพร้อมก่อน แล้วค่อยถอนเข้าธนาคาร",
+     '<div class="row c"><div class="card"><div class="m">ค่าธรรมเนียมถอน</div><div class="big">2.5%</div><div class="m">ต่ำสุด 10 · สูงสุด 500 บาท</div></div><div class="card"><div class="m">ภาษีที่หักตอนถอน</div><div class="big">3%</div><div class="m">เมื่อถอนครั้งละ 1,000 บาทขึ้นไป</div></div></div>'
+     f'<div class="card"><h2>ตัวอย่างต่อการถอน 1 ครั้ง</h2>{table(["ถอน", "ค่าธรรมเนียม", "ภาษี 3%", "เข้าบัญชี"], [(b(x), b(withdraw(x)[0]), b(withdraw(x)[1]) if withdraw(x)[1] else "–", f"<b>{b(withdraw(x)[2])}</b>") for x in xs])}</div>'
+     '<div class="card navy"><h2>ก่อนถอน</h2><ul><li>ขั้นต่ำ 100 บาท สูงสุด 100,000 บาทต่อครั้ง</li><li>ต้องยืนยันบัญชีธนาคารของตัวเองก่อน</li><li>ทีมงานตรวจและอนุมัติทุกรายการ</li><li>ถ้ามียอดค้างชำระ ระบบหักจากรายได้ที่เข้ามาก่อน</li></ul></div>', OK)
+
+# ---------- 14 สถานะ ----------
+page("status", "อะไรจ่ายแล้ว อะไรยังไม่จ่าย", "สถานะจริงในระบบ ณ 22 ธันวาคม 2569",
+     f'<div class="card"><h2>{OK}</h2><ul><li>รายได้ร้านค้า ไรเดอร์ ทิป ของขวัญ และงานบริการ</li><li>ค่าแนะนำดูดวง</li><li>ค่าแนะนำสินค้า 5 ชั้น เฉพาะสินค้าที่ร้านตั้ง PV ไว้</li></ul></div>'
+     f'<div class="card"><h2>{WAIT}</h2><ul><li>ส่วนแบ่งนักธุรกิจ 20 ชั้น (50% ของ GP)</li><li>ส่วนแบ่งคีย์แมน (20% ของ GP)</li></ul></div>'
+     f'<div class="card"><h2>{OFF}</h2><ul><li>ค่าแนะนำพิเศษจากออเดอร์แรกของเพื่อน</li><li>โบนัสเลื่อนยศ โบนัสยศรายเดือน และโบนัสกองกลาง (Pool)</li><li>แผนสองขา (Binary) และเงินคืนลูกค้า (Cashback)</li><li>ค่าแนะนำสินค้า Lazada: รอยืนยันว่า Lazada จ่ายค่าคอมจริงก่อน</li></ul></div>'
+     '<div class="card navy"><h2>ข้อควรทราบ</h2>ตัวอย่างทุกหน้าแสดงวิธีคิด ไม่ใช่การรับประกันรายได้ รายได้จริงขึ้นกับยอดซื้อขายจริง อัตราอาจเปลี่ยนตามประกาศของบริษัท</div>')
+
+CSS += ".tight td{padding:4px 10px}.tight td b{font-size:25px}.tight th{padding:4px 10px}"
+
+
+def html(i, head, body):
+    return (f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><div class="pg"><div class="top"><img src="{IMG}/brand/thaiprompt-logo-light.png">'
+            f'<span class="no">แผนรายได้ · หน้า {i}/{len(pages)}</span></div>{head}<main>{body}</main>'
+            '<footer><span>รายได้มาจากการซื้อขายจริงเท่านั้น · ไม่รับประกันรายได้<br>อัตรา ณ 22 ธ.ค. 2569 อาจเปลี่ยนตามประกาศ</span><b>thaiprompt.online · LINE @471wvwud</b></footer></div>')
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    files, bad = [], []
+    tmp = OUT / "_page.html"
+    with sync_playwright() as p:
+        br = p.chromium.launch(channel="chrome")
+        pg = br.new_page(viewport={"width": 1080, "height": 1528}, device_scale_factor=2)
+        for i, (slug, head, body) in enumerate(pages, 1):
+            tmp.write_text(html(i, head, body), encoding="utf-8")
+            pg.goto(tmp.as_uri())
+            pg.evaluate("document.fonts.ready")
+            # ตรวจล้น: เนื้อหาสูงเกินพื้นที่ / ตารางกว้างเกินการ์ด / รูปไม่โหลด
+            r = pg.evaluate("""()=>{const m=document.querySelector('main'),k=[...m.children],free=m.clientHeight-(k.at(-1).getBoundingClientRect().bottom-k[0].getBoundingClientRect().top);
+              const wide=[...document.querySelectorAll('.card,h1,.eq')].filter(e=>e.scrollWidth>e.clientWidth+1).length;
+              const img=[...document.images].filter(x=>!x.naturalWidth).length;return {over:m.scrollHeight-m.clientHeight,free:Math.round(free),wide,img}}""")
+            print(f"{i:02d} {slug:10s} {r}")
+            if r["over"] > 1 or r["free"] < 20 or r["wide"] or r["img"]:
+                bad.append(slug)
+            f = OUT / f"{i:02d}-{slug}.png"
+            pg.screenshot(path=str(f))
+            files.append(f)
+        br.close()
+    tmp.unlink()
+    ims = [Image.open(f).convert("RGB") for f in files]
+    ims[0].save(OUT / "thaiprompt-income-plans.pdf", save_all=True, append_images=ims[1:], resolution=200, quality=92)
+    print("OVERFLOW:", bad or "none")
+
+
+if __name__ == "__main__":
+    main()
