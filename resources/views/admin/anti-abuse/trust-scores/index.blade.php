@@ -2,67 +2,37 @@
     Trust Scores Index - รายการคะแนนความน่าเชื่อถือทั้งหมด
     แสดง User และ Provider Trust Scores พร้อมตัวกรอง
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการคะแนนความน่าเชื่อถือ')
 
 @section('content')
 <div class="" x-data="trustScoreManager()">
-    {{-- Page Header --}}
-    <div class="mb-8">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-bold text-tr-ink">
-                    <i class="fas fa-shield-alt text-tr-info mr-3"></i>
-                    จัดการคะแนนความน่าเชื่อถือ
-                </h1>
-                <p class="mt-2 text-tr-muted">
-                    ดูและจัดการ Trust Score ของผู้ใช้และผู้ให้บริการ
-                </p>
-            </div>
-            <a href="{{ route('admin.anti-abuse.dashboard') }}"
-               class="inline-flex items-center px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-                <i class="fas fa-arrow-left mr-2"></i>
-                กลับไป Dashboard
-            </a>
-        </div>
-    </div>
+    <x-royal.page-header title="คะแนนความน่าเชื่อถือ" icon="fa-shield-halved" sub="ดูและจัดการ Trust Score ของผู้ใช้และผู้ให้บริการ" :back="route('admin.anti-abuse.dashboard')" />
 
     {{-- Stats Summary --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-8">
-        @php
-            $trustLevels = [
-                'verified' => ['label' => 'ยืนยันแล้ว', 'color' => 'purple', 'icon' => 'fa-check-circle'],
-                'trusted' => ['label' => 'น่าเชื่อถือ', 'color' => 'green', 'icon' => 'fa-thumbs-up'],
-                'standard' => ['label' => 'ปกติ', 'color' => 'blue', 'icon' => 'fa-user'],
-                'new' => ['label' => 'ใหม่', 'color' => 'gray', 'icon' => 'fa-user-plus'],
-                'warning' => ['label' => 'เตือน', 'color' => 'yellow', 'icon' => 'fa-exclamation-triangle'],
-                'restricted' => ['label' => 'จำกัด', 'color' => 'orange', 'icon' => 'fa-ban'],
-            ];
-        @endphp
-        @foreach($trustLevels as $level => $config)
-            <div class="rounded-xl p-4 border-l-4 bg-tr-surface border-{{ $config['color'] }}-500 ">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs text-tr-muted">{{ $config['label'] }}</p>
-                        <p class="text-2xl font-bold text-tr-ink">
-                            {{ $trustScores->where('trust_level', $level)->count() }}
-                        </p>
-                    </div>
-                    <i class="fas {{ $config['icon'] }} text-2xl text-{{ $config['color'] }}-500 "></i>
-                </div>
-            </div>
+    <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3 md:gap-4 mb-5">
+        @foreach([
+            'verified' => ['ยืนยันแล้ว', 'fa-circle-check', 'success'],
+            'trusted' => ['น่าเชื่อถือ', 'fa-thumbs-up', 'success'],
+            'standard' => ['ปกติ', 'fa-user', 'info'],
+            'new' => ['ใหม่', 'fa-user-plus', 'gold'],
+            'warning' => ['เตือน', 'fa-triangle-exclamation', 'warning'],
+            'restricted' => ['จำกัด', 'fa-ban', 'danger'],
+        ] as $level => [$levelLabel, $levelIcon, $levelTone])
+            <x-royal.kpi :label="$levelLabel" :value="number_format($levelCounts[$level] ?? 0)" :icon="$levelIcon" :tone="$levelTone"
+                         :href="route('admin.anti-abuse.trust-scores', ['trust_level' => $level])" />
         @endforeach
     </div>
 
     {{-- Filters --}}
-    <div class="rounded-xl p-6 mb-8 bg-tr-surface">
+    <div class="tr-card tr-card-body mb-5">
         <form method="GET" action="{{ route('admin.anti-abuse.trust-scores') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
             {{-- Entity Type Filter --}}
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">ประเภท</label>
-                <select name="entity_type"
-                        class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line">
+                <label class="tr-label">ประเภท</label>
+                <select class="tr-select" name="entity_type"
+                       >
                     <option value="">ทั้งหมด</option>
                     <option value="user" {{ request('entity_type') === 'user' ? 'selected' : '' }}>ผู้ใช้</option>
                     <option value="provider" {{ request('entity_type') === 'provider' ? 'selected' : '' }}>ผู้ให้บริการ</option>
@@ -71,9 +41,9 @@
 
             {{-- Trust Level Filter --}}
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">ระดับความน่าเชื่อถือ</label>
-                <select name="trust_level"
-                        class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line">
+                <label class="tr-label">ระดับความน่าเชื่อถือ</label>
+                <select class="tr-select" name="trust_level"
+                       >
                     <option value="">ทั้งหมด</option>
                     @foreach($trustLevels as $level => $config)
                         <option value="{{ $level }}" {{ request('trust_level') === $level ? 'selected' : '' }}>
@@ -87,9 +57,9 @@
 
             {{-- Score Range Filter --}}
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">คะแนน</label>
-                <select name="score_range"
-                        class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line">
+                <label class="tr-label">คะแนน</label>
+                <select class="tr-select" name="score_range"
+                       >
                     <option value="">ทั้งหมด</option>
                     <option value="high" {{ request('score_range') === 'high' ? 'selected' : '' }}>สูง (80+)</option>
                     <option value="medium" {{ request('score_range') === 'medium' ? 'selected' : '' }}>กลาง (50-79)</option>
@@ -113,39 +83,39 @@
     </div>
 
     {{-- Trust Scores Table --}}
-    <div class="rounded-xl overflow-hidden bg-tr-surface">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-tr-line">
-                <thead class="bg-tr-sunken">
+    <div class="tr-card overflow-hidden">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead>
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             ผู้ใช้/ผู้ให้บริการ
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             Trust Score
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             ระดับ
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             การจอง
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             ข้อพิพาท
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             ข้อจำกัด
                         </th>
-                        <th class="px-6 py-3 text-right text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th class="act">
                             จัดการ
                         </th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-tr-line bg-tr-surface">
+                <tbody>
                     @forelse($trustScores as $score)
-                        <tr class="hover:bg-tr-sunken transition">
+                        <tr>
                             {{-- User/Provider Info --}}
-                            <td class="px-6 py-4 whitespace-nowrap">
+                            <td data-label="ผู้ใช้/ผู้ให้บริการ">
                                 <div class="flex items-center">
                                     <div class="flex-shrink-0 h-10 w-10">
                                         @if($score->entity_type === 'user' && $score->user)
@@ -181,12 +151,12 @@
                             </td>
 
                             {{-- Trust Score --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="Trust Score">
                                 <div class="flex flex-col items-center">
                                     <div class="relative w-16 h-16">
                                         <svg class="w-16 h-16 transform -rotate-90">
                                             <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="4" fill="none"
-                                                    class="text-tr-ink"/>
+                                                    class="text-tr-line"/>
                                             <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="4" fill="none"
                                                     stroke-dasharray="{{ 176 * ($score->trust_score / 100) }} 176"
                                                     class="{{ $score->trust_score >= 80 ? 'text-tr-success' : ($score->trust_score >= 60 ? 'text-tr-info' : ($score->trust_score >= 40 ? 'text-tr-warning' : 'text-tr-danger')) }}"/>
@@ -199,7 +169,7 @@
                             </td>
 
                             {{-- Trust Level --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="ระดับ">
                                 @php
                                     $levelColors = [
                                         'verified' => 'text-tr-gold-ink bg-tr-raised',
@@ -209,7 +179,7 @@
                                         'warning' => 'text-tr-warning bg-tr-warning-soft',
                                         'restricted' => 'text-tr-warning bg-tr-warning-soft',
                                         'suspended' => 'text-tr-danger bg-tr-danger-soft',
-                                        'banned' => 'text-white bg-tr-navy',
+                                        'banned' => 'text-tr-danger bg-tr-danger-soft',
                                     ];
                                 @endphp
                                 <span class="inline-flex px-3 py-1 rounded-full text-xs font-medium {{ $levelColors[$score->trust_level] ?? 'text-tr-ink bg-tr-sunken' }}">
@@ -218,7 +188,7 @@
                             </td>
 
                             {{-- Bookings --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="การจอง">
                                 <div class="text-sm text-tr-ink">
                                     {{ $score->completed_bookings ?? 0 }}/{{ $score->total_bookings ?? 0 }}
                                 </div>
@@ -228,7 +198,7 @@
                             </td>
 
                             {{-- Disputes --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="ข้อพิพาท">
                                 <div class="flex flex-col items-center space-y-1">
                                     @if(($score->dispute_count ?? 0) > 0)
                                         <span class="text-sm text-tr-danger font-medium">
@@ -246,7 +216,7 @@
                             </td>
 
                             {{-- Restrictions --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="ข้อจำกัด">
                                 <div class="flex flex-col items-center space-y-1 text-xs">
                                     @if($score->requires_prepayment)
                                         <span class="text-tr-warning">
@@ -277,7 +247,7 @@
                             </td>
 
                             {{-- Actions --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <td class="act">
                                 <div class="flex items-center justify-end space-x-2">
                                     <a href="{{ route('admin.anti-abuse.trust-scores.show', $score) }}"
                                        class="text-tr-info hover:text-tr-info"
@@ -285,12 +255,12 @@
                                         <i class="fas fa-eye"></i>
                                     </a>
                                     @if(!$score->banned_at)
-                                        <button @click="openSuspendModal({{ $score->id }}, '{{ $score->entity_type }}', '{{ $score->entity_type === 'user' ? ($score->user->name ?? 'User') : ($score->provider->name ?? 'Provider') }}')"
+                                        <button @click="openSuspendModal({{ $score->id }}, @js($score->entity_type), @js($score->entity_type === 'user' ? ($score->user->name ?? 'User') : ($score->provider->name ?? 'Provider')))"
                                                 class="text-tr-warning hover:text-tr-warning"
                                                 title="ระงับชั่วคราว">
                                             <i class="fas fa-pause-circle"></i>
                                         </button>
-                                        <button @click="openBanModal({{ $score->id }}, '{{ $score->entity_type }}', '{{ $score->entity_type === 'user' ? ($score->user->name ?? 'User') : ($score->provider->name ?? 'Provider') }}')"
+                                        <button @click="openBanModal({{ $score->id }}, @js($score->entity_type), @js($score->entity_type === 'user' ? ($score->user->name ?? 'User') : ($score->provider->name ?? 'Provider')))"
                                                 class="text-tr-danger hover:text-tr-danger"
                                                 title="แบน">
                                             <i class="fas fa-ban"></i>
@@ -301,7 +271,7 @@
                                             <button type="submit"
                                                     class="text-tr-success hover:text-tr-success"
                                                     title="ปลดแบน"
-                                                    onclick="return confirm('ยืนยันการปลดแบน?')">
+                                                    data-confirm="ยืนยันการปลดแบน?">
                                                 <i class="fas fa-unlock"></i>
                                             </button>
                                         </form>
@@ -311,7 +281,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-6 py-12 text-center">
+                            <td colspan="7" class="full">
                                 <div class="flex flex-col items-center">
                                     <i class="fas fa-shield-alt text-4xl text-tr-muted mb-4"></i>
                                     <p class="text-tr-muted">ไม่พบข้อมูล Trust Score</p>
@@ -346,7 +316,7 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-opacity-75 transition-opacity bg-tr-surface"
+                 class="fixed inset-0 bg-black/50 transition-opacity"
                  @click="showSuspendModal = false"></div>
 
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
@@ -374,11 +344,11 @@
 
                                 <div class="mt-4 space-y-4">
                                     <div>
-                                        <label class="block text-sm font-medium text-tr-ink mb-1">
+                                        <label class="tr-label">
                                             ระยะเวลา (วัน) <span class="text-tr-danger">*</span>
                                         </label>
-                                        <select name="days" required
-                                                class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line">
+                                        <select class="tr-select" name="days" required
+                                               >
                                             <option value="1">1 วัน</option>
                                             <option value="3">3 วัน</option>
                                             <option value="7" selected>7 วัน</option>
@@ -388,11 +358,11 @@
                                         </select>
                                     </div>
                                     <div>
-                                        <label class="block text-sm font-medium text-tr-ink mb-1">
+                                        <label class="tr-label">
                                             เหตุผล <span class="text-tr-danger">*</span>
                                         </label>
-                                        <textarea name="reason" rows="3" required
-                                                  class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line"
+                                        <textarea class="tr-textarea" name="reason" rows="3" required
+                                                 
                                                   placeholder="ระบุเหตุผลในการระงับ..."></textarea>
                                     </div>
                                 </div>
@@ -431,7 +401,7 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-opacity-75 transition-opacity bg-tr-surface"
+                 class="fixed inset-0 bg-black/50 transition-opacity"
                  @click="showBanModal = false"></div>
 
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
@@ -465,11 +435,11 @@
                                 </div>
 
                                 <div class="mt-4">
-                                    <label class="block text-sm font-medium text-tr-ink mb-1">
+                                    <label class="tr-label">
                                         เหตุผล <span class="text-tr-danger">*</span>
                                     </label>
-                                    <textarea name="reason" rows="3" required
-                                              class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-danger"
+                                    <textarea class="tr-textarea" name="reason" rows="3" required
+                                             
                                               placeholder="ระบุเหตุผลในการแบน..."></textarea>
                                 </div>
                             </div>

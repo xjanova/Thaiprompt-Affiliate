@@ -2,60 +2,29 @@
     Trust Score Show - รายละเอียด Trust Score
     แสดงข้อมูลละเอียดและปรับแต่งคะแนน
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'รายละเอียด Trust Score')
 
 @section('content')
 <div class="" x-data="trustScoreDetail()">
-    {{-- Page Header --}}
-    <div class="mb-8">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-                <nav class="flex mb-2" aria-label="Breadcrumb">
-                    <ol class="inline-flex items-center space-x-1 md:space-x-3 text-sm">
-                        <li>
-                            <a href="{{ route('admin.anti-abuse.dashboard') }}" class="text-tr-muted hover:text-tr-ink">
-                                Anti-Abuse
-                            </a>
-                        </li>
-                        <li><span class="mx-2 text-tr-muted">/</span></li>
-                        <li>
-                            <a href="{{ route('admin.anti-abuse.trust-scores') }}" class="text-tr-muted hover:text-tr-ink">
-                                Trust Scores
-                            </a>
-                        </li>
-                        <li><span class="mx-2 text-tr-muted">/</span></li>
-                        <li class="text-tr-ink">รายละเอียด</li>
-                    </ol>
-                </nav>
-                <h1 class="text-2xl font-bold text-tr-ink">
-                    รายละเอียด Trust Score
-                </h1>
-            </div>
-            <a href="{{ route('admin.anti-abuse.trust-scores') }}"
-               class="inline-flex items-center px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-                <i class="fas fa-arrow-left mr-2"></i>
-                กลับไปรายการ
-            </a>
-        </div>
-    </div>
+    <x-royal.page-header title="รายละเอียด Trust Score" icon="fa-shield-halved" :sub="$trustScore->user?->name ?? $trustScore->provider?->display_name" :back="route('admin.anti-abuse.trust-scores')" />
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {{-- Left Column - User Info & Score --}}
         <div class="lg:col-span-1 space-y-6">
             {{-- User/Provider Card --}}
-            <div class="rounded-xl p-6 bg-tr-surface">
+            <div class="tr-card tr-card-body">
                 <div class="text-center">
                     {{-- Avatar --}}
                     <div class="mb-4">
                         @if($trustScore->entity_type === 'user' && $trustScore->user)
                             {{-- ใช้ profile_picture_url ซึ่งเป็น accessor ที่ถูกต้องของ User model --}}
-                            <div class="mx-auto w-24 h-24 border-4 border-{{ $trustScore->getTrustLevelColor() }}-500 rounded-full overflow-hidden">
+                            <div class="mx-auto w-24 h-24 border-4 border-tr-gold-linerounded-full overflow-hidden">
                                 <x-user-avatar :user="$trustScore->user" size="2xl" :ring="false" class="w-full h-full" />
                             </div>
                         @elseif($trustScore->entity_type === 'provider' && $trustScore->provider)
-                            <img class="h-24 w-24 rounded-full object-cover mx-auto border-4 border-{{ $trustScore->getTrustLevelColor() }}-500 "
+                            <img class="h-24 w-24 rounded-full object-cover mx-auto border-4 border-tr-gold-line"
                                  src="{{ $trustScore->provider->logo_url ?? 'https://ui-avatars.com/api/?name=' . urlencode($trustScore->provider->name ?? 'P') . '&size=96' }}"
                                  alt="{{ $trustScore->provider->name ?? 'Provider' }}">
                         @else
@@ -84,21 +53,14 @@
 
                     {{-- Trust Level --}}
                     @php
-                        $levelColors = [
-                            'verified' => 'bg-tr-navy',
-                            'trusted' => 'bg-tr-success-fill',
-                            'standard' => 'bg-tr-info-fill',
-                            'new' => 'bg-tr-surface',
-                            'warning' => 'bg-tr-warning-fill',
-                            'restricted' => 'bg-tr-warning-fill',
-                            'suspended' => 'bg-tr-danger-fill',
-                            'banned' => 'bg-tr-navy',
+                        $levelTone = [
+                            'verified' => 'is-success', 'trusted' => 'is-success', 'standard' => 'is-info',
+                            'warning' => 'is-warning', 'restricted' => 'is-warning',
+                            'suspended' => 'is-danger', 'banned' => 'is-danger',
                         ];
                     @endphp
                     <div class="mt-4">
-                        <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-bold text-tr-ink {{ $levelColors[$trustScore->trust_level] ?? 'bg-tr-surface' }}">
-                            {{ $trustScore->getTrustLevelLabel() }}
-                        </span>
+                        <span class="tr-pill {{ $levelTone[$trustScore->trust_level] ?? '' }}">{{ $trustScore->getTrustLevelLabel() }}</span>
                     </div>
                 </div>
 
@@ -107,7 +69,7 @@
                     <div class="relative inline-block">
                         <svg class="w-32 h-32 transform -rotate-90">
                             <circle cx="64" cy="64" r="56" stroke="currentColor" stroke-width="8" fill="none"
-                                    class="text-tr-ink"/>
+                                    class="text-tr-line"/>
                             <circle cx="64" cy="64" r="56" stroke="currentColor" stroke-width="8" fill="none"
                                     stroke-dasharray="{{ 352 * ($trustScore->trust_score / 100) }} 352"
                                     class="{{ $trustScore->trust_score >= 80 ? 'text-tr-success' : ($trustScore->trust_score >= 60 ? 'text-tr-info' : ($trustScore->trust_score >= 40 ? 'text-tr-warning' : 'text-tr-danger')) }}"/>
@@ -167,7 +129,7 @@
                             @csrf
                             <button type="submit"
                                     class="w-full px-4 py-2 text-white rounded-lg hover:opacity-90 transition bg-tr-success-fill"
-                                    onclick="return confirm('ยืนยันการปลดแบน?')">
+                                    data-confirm="ยืนยันการปลดแบน?">
                                 <i class="fas fa-unlock mr-2"></i>
                                 ปลดแบน
                             </button>
@@ -177,7 +139,7 @@
             </div>
 
             {{-- Restrictions Card --}}
-            <div class="rounded-xl p-6 bg-tr-surface">
+            <div class="tr-card tr-card-body">
                 <h3 class="text-lg font-bold text-tr-ink mb-4">
                     <i class="fas fa-lock text-tr-muted mr-2"></i>
                     ข้อจำกัดการใช้งาน
@@ -218,7 +180,7 @@
         {{-- Right Column - Score Details --}}
         <div class="lg:col-span-2 space-y-6">
             {{-- Score Breakdown --}}
-            <div class="rounded-xl p-6 bg-tr-surface">
+            <div class="tr-card tr-card-body">
                 <h3 class="text-lg font-bold text-tr-ink mb-6">
                     <i class="fas fa-chart-pie text-tr-info mr-2"></i>
                     รายละเอียดคะแนน
@@ -227,11 +189,11 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     @php
                         $scoreCategories = [
-                            'payment_score' => ['label' => 'การชำระเงิน', 'icon' => 'fa-credit-card', 'color' => 'green', 'weight' => 30],
-                            'cancellation_score' => ['label' => 'การยกเลิก', 'icon' => 'fa-times-circle', 'color' => 'red', 'weight' => 25],
-                            'punctuality_score' => ['label' => 'ความตรงต่อเวลา', 'icon' => 'fa-clock', 'color' => 'blue', 'weight' => 15],
-                            'behavior_score' => ['label' => 'พฤติกรรม', 'icon' => 'fa-smile', 'color' => 'purple', 'weight' => 20],
-                            'verification_score' => ['label' => 'การยืนยันตัวตน', 'icon' => 'fa-id-card', 'color' => 'yellow', 'weight' => 10],
+                            'payment_score' => ['label' => 'การชำระเงิน', 'icon' => 'fa-credit-card', 'color' => 'bg-tr-success-fill', 'weight' => 30],
+                            'cancellation_score' => ['label' => 'การยกเลิก', 'icon' => 'fa-times-circle', 'color' => 'bg-tr-danger-fill', 'weight' => 25],
+                            'punctuality_score' => ['label' => 'ความตรงต่อเวลา', 'icon' => 'fa-clock', 'color' => 'bg-tr-info-fill', 'weight' => 15],
+                            'behavior_score' => ['label' => 'พฤติกรรม', 'icon' => 'fa-smile', 'color' => 'bg-tr-primary', 'weight' => 20],
+                            'verification_score' => ['label' => 'การยืนยันตัวตน', 'icon' => 'fa-id-card', 'color' => 'bg-tr-warning-fill', 'weight' => 10],
                         ];
                     @endphp
 
@@ -239,7 +201,7 @@
                         <div class="p-4 rounded-lg bg-tr-sunken">
                             <div class="flex items-center justify-between mb-2">
                                 <span class="flex items-center text-sm font-medium text-tr-ink">
-                                    <i class="fas {{ $config['icon'] }}  text-{{ $config['color'] }}-500 mr-2"></i>
+                                    <i class="fas {{ $config['icon'] }} text-tr-gold-ink mr-2"></i>
                                     {{ $config['label'] }}
                                 </span>
                                 <span class="text-xs text-tr-muted">
@@ -248,8 +210,8 @@
                             </div>
                             <div class="flex items-center">
                                 <div class="flex-1 mr-3">
-                                    <div class="w-full rounded-full h-3 bg-tr-sunken">
-                                        <div class=" bg-{{ $config['color'] }}-500 h-3 rounded-full transition-all duration-500"
+                                    <div class="w-full rounded-full h-3 bg-tr-surface border border-tr-line overflow-hidden">
+                                        <div class="{{ $config['color'] }} h-full"
                                              style="width: {{ $trustScore->$field ?? 100 }}%"></div>
                                     </div>
                                 </div>
@@ -263,7 +225,7 @@
             </div>
 
             {{-- Statistics --}}
-            <div class="rounded-xl p-6 bg-tr-surface">
+            <div class="tr-card tr-card-body">
                 <h3 class="text-lg font-bold text-tr-ink mb-6">
                     <i class="fas fa-chart-bar text-tr-success mr-2"></i>
                     สถิติการใช้งาน
@@ -308,41 +270,40 @@
                 </div>
             </div>
 
-            {{-- Recent Activity --}}
-            <div class="rounded-xl p-6 bg-tr-surface">
-                <h3 class="text-lg font-bold text-tr-ink mb-6">
-                    <i class="fas fa-history text-tr-gold-ink mr-2"></i>
-                    กิจกรรมล่าสุด
-                </h3>
+            {{-- ประวัติค่าปรับ / ข้อพิพาท / การจอง (20 รายการล่าสุด) --}}
+            <x-royal.card title="ข้อพิพาทล่าสุด" icon="fa-gavel" :flush="true">
+                @forelse($disputes as $dispute)
+                    <a href="{{ route('admin.anti-abuse.disputes.show', $dispute) }}" class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-tr-line hover:bg-tr-raised">
+                        <span class="min-w-0"><b class="tr-code">{{ $dispute->dispute_number }}</b> {{ $dispute->title }}</span>
+                        <span class="text-xs text-tr-muted">{{ $dispute->getStatusLabel() }} · {{ $dispute->created_at->format('d/m/Y') }}</span>
+                    </a>
+                @empty
+                    <x-royal.empty title="ไม่มีข้อพิพาท" icon="fa-gavel" />
+                @endforelse
+            </x-royal.card>
 
-                <div class="space-y-4">
-                    @forelse($recentActivities ?? [] as $activity)
-                        <div class="flex items-start space-x-3 p-3 rounded-lg bg-tr-sunken">
-                            <div class="flex-shrink-0">
-                                <div class="h-8 w-8 rounded-full bg-{{ $activity['color'] ?? 'gray' }}-100  dark:bg-{{ $activity['color'] ?? 'gray' }}-900 flex items-center justify-center">
-                                    <i class="fas {{ $activity['icon'] ?? 'fa-circle' }}  text-{{ $activity['color'] ?? 'gray' }}-500 text-xs"></i>
-                                </div>
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <p class="text-sm font-medium text-tr-ink">
-                                    {{ $activity['title'] ?? 'กิจกรรม' }}
-                                </p>
-                                <p class="text-xs text-tr-muted">
-                                    {{ $activity['description'] ?? '' }}
-                                </p>
-                                <p class="text-xs text-tr-muted mt-1">
-                                    {{ $activity['date'] ?? '' }}
-                                </p>
-                            </div>
-                        </div>
-                    @empty
-                        <div class="text-center py-8">
-                            <i class="fas fa-inbox text-4xl text-tr-muted mb-4"></i>
-                            <p class="text-tr-muted">ไม่มีกิจกรรมล่าสุด</p>
-                        </div>
-                    @endforelse
-                </div>
-            </div>
+            <x-royal.card title="ค่าปรับล่าสุด" icon="fa-coins" :flush="true">
+                @forelse($penalties as $penalty)
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-tr-line">
+                        <span class="min-w-0">{{ $penalty->getPenaltyTypeLabel() }}<span class="block text-xs text-tr-muted">{{ $penalty->reason }}</span></span>
+                        <span class="text-right"><b class="tr-num">฿{{ number_format($penalty->penalty_amount, 2) }}</b>
+                            <span class="block text-xs text-tr-muted">{{ ['pending' => 'รอดำเนินการ', 'charged' => 'หักเงินแล้ว', 'paid' => 'ชำระแล้ว', 'waived' => 'ยกเว้น'][$penalty->status] ?? $penalty->status }} · {{ $penalty->created_at->format('d/m/Y') }}</span></span>
+                    </div>
+                @empty
+                    <x-royal.empty title="ไม่มีค่าปรับ" icon="fa-coins" />
+                @endforelse
+            </x-royal.card>
+
+            <x-royal.card title="การจองล่าสุด" icon="fa-calendar-check" :flush="true">
+                @forelse($bookings as $booking)
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-tr-line">
+                        <span class="min-w-0"><b class="tr-code">{{ $booking->booking_number }}</b> {{ $booking->service?->name ?? '-' }}</span>
+                        <span class="text-xs text-tr-muted">{{ $booking->getStatusLabel() }} · {{ $booking->created_at->format('d/m/Y') }}</span>
+                    </div>
+                @empty
+                    <x-royal.empty title="ไม่มีการจอง" icon="fa-calendar-check" />
+                @endforelse
+            </x-royal.card>
         </div>
     </div>
 
@@ -361,7 +322,7 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-opacity-75 transition-opacity bg-tr-surface"
+                 class="fixed inset-0 bg-black/50 transition-opacity"
                  @click="showAdjustModal = false"></div>
 
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
@@ -384,11 +345,11 @@
 
                         <div class="space-y-4">
                             <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">
+                                <label class="tr-label">
                                     หมวดหมู่ที่ต้องการปรับ <span class="text-tr-danger">*</span>
                                 </label>
-                                <select name="category" required
-                                        class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line">
+                                <select class="tr-select" name="category" required
+                                       >
                                     <option value="payment_score">การชำระเงิน ({{ $trustScore->payment_score ?? 100 }})</option>
                                     <option value="cancellation_score">การยกเลิก ({{ $trustScore->cancellation_score ?? 100 }})</option>
                                     <option value="punctuality_score">ความตรงต่อเวลา ({{ $trustScore->punctuality_score ?? 100 }})</option>
@@ -398,28 +359,28 @@
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">
+                                <label class="tr-label">
                                     การปรับ <span class="text-tr-danger">*</span>
                                 </label>
                                 <div class="flex items-center space-x-4">
-                                    <select name="adjustment_type"
-                                            class="rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line">
+                                    <select class="tr-select" name="adjustment_type"
+                                           >
                                         <option value="add">+ เพิ่ม</option>
                                         <option value="subtract">- ลด</option>
                                         <option value="set">= ตั้งค่า</option>
                                     </select>
-                                    <input type="number" name="amount" min="0" max="100" step="0.1" required
-                                           class="flex-1 rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line"
+                                    <input class="tr-input" type="number" name="amount" min="0" max="100" step="0.1" required
+                                          
                                            placeholder="จำนวน">
                                 </div>
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">
+                                <label class="tr-label">
                                     เหตุผล <span class="text-tr-danger">*</span>
                                 </label>
-                                <textarea name="reason" rows="3" required
-                                          class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line"
+                                <textarea class="tr-textarea" name="reason" rows="3" required
+                                         
                                           placeholder="ระบุเหตุผลในการปรับคะแนน..."></textarea>
                             </div>
                         </div>
@@ -456,7 +417,7 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-opacity-75 transition-opacity bg-tr-surface"
+                 class="fixed inset-0 bg-black/50 transition-opacity"
                  @click="showSuspendModal = false"></div>
 
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
@@ -479,11 +440,11 @@
 
                         <div class="space-y-4">
                             <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">
+                                <label class="tr-label">
                                     ระยะเวลา (วัน) <span class="text-tr-danger">*</span>
                                 </label>
-                                <select name="days" required
-                                        class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line">
+                                <select class="tr-select" name="days" required
+                                       >
                                     <option value="1">1 วัน</option>
                                     <option value="3">3 วัน</option>
                                     <option value="7" selected>7 วัน</option>
@@ -493,11 +454,11 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">
+                                <label class="tr-label">
                                     เหตุผล <span class="text-tr-danger">*</span>
                                 </label>
-                                <textarea name="reason" rows="3" required
-                                          class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line"
+                                <textarea class="tr-textarea" name="reason" rows="3" required
+                                         
                                           placeholder="ระบุเหตุผลในการระงับ..."></textarea>
                             </div>
                         </div>
@@ -534,7 +495,7 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-opacity-75 transition-opacity bg-tr-surface"
+                 class="fixed inset-0 bg-black/50 transition-opacity"
                  @click="showBanModal = false"></div>
 
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
@@ -563,11 +524,11 @@
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-1">
+                            <label class="tr-label">
                                 เหตุผล <span class="text-tr-danger">*</span>
                             </label>
-                            <textarea name="reason" rows="3" required
-                                      class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-danger"
+                            <textarea class="tr-textarea" name="reason" rows="3" required
+                                     
                                       placeholder="ระบุเหตุผลในการแบน..."></textarea>
                         </div>
                     </div>

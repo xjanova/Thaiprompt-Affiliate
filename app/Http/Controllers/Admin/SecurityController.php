@@ -68,8 +68,8 @@ class SecurityController extends Controller
 
         $validated = $request->validate([
             'turnstile_enabled' => ['nullable'],
-            'turnstile_site_key' => ['nullable', 'string'],
-            'turnstile_secret_key' => ['nullable', 'string'],
+            'turnstile_site_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
+            'turnstile_secret_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
             'turnstile_bypass_admin' => ['nullable'],
             'turnstile_theme' => ['nullable', 'string', 'in:auto,light,dark'],
             'turnstile_size' => ['nullable', 'string', 'in:normal,compact'],
@@ -364,7 +364,8 @@ class SecurityController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการดู analytics
         $this->authorize('manage-analytics');
 
-        $days = $request->input('days', 30);
+        // กันค่า days แปลก ๆ จาก query string (เช่น ตัวอักษร) ทำให้หน้าล่ม
+        $days = max(1, min((int) $request->input('days', 30), 365));
 
         $analytics = SecurityLog::getAnalytics($days);
         $autoBanStats = AutoBanService::getStatistics();
@@ -396,7 +397,8 @@ class SecurityController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการดู analytics
         $this->authorize('manage-analytics');
 
-        $days = $request->input('days', 30);
+        // กันค่า days แปลก ๆ จาก query string (เช่น ตัวอักษร) ทำให้หน้าล่ม
+        $days = max(1, min((int) $request->input('days', 30), 365));
         $analytics = SecurityLog::getAnalytics($days);
 
         return response()->json($analytics);
@@ -432,7 +434,7 @@ class SecurityController extends Controller
             // Notifications
             'auto_ban_notifications_enabled' => ['nullable'],
             'auto_ban_email_enabled' => ['nullable'],
-            'auto_ban_email_recipients' => ['nullable', 'string'],
+            'auto_ban_email_recipients' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
         ]);
 
         // Update .env file
@@ -588,7 +590,8 @@ class SecurityController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการ export
         $this->authorize('manage-analytics');
 
-        $days = $request->input('days', 30);
+        // กันค่า days แปลก ๆ จาก query string (เช่น ตัวอักษร) ทำให้หน้าล่ม
+        $days = max(1, min((int) $request->input('days', 30), 365));
         $analytics = SecurityLog::getAnalytics($days);
         $autoBanStats = AutoBanService::getStatistics();
 
@@ -653,7 +656,7 @@ class SecurityController extends Controller
 
         // Sorting — ค่าเริ่มต้นใช้ id: last_seen ไม่มี index เดี่ยว ต้องเรียงทั้งตารางหลายล้านแถวทุกครั้งที่เปิดหน้า
         $sortBy = $request->input('sort_by', 'id');
-        $sortOrder = $request->input('sort_order', 'desc');
+        $sortOrder = $request->input('sort_order') === 'asc' ? 'asc' : 'desc';
 
         $allowedSortFields = ['id', 'ip_address', 'threat_type', 'source', 'confidence_score', 'last_seen', 'expires_at'];
         if (in_array($sortBy, $allowedSortFields)) {
@@ -793,8 +796,8 @@ class SecurityController extends Controller
             'threat_block_tor' => ['nullable'],
             'threat_block_abuse' => ['nullable'],
             'threat_confidence_threshold' => ['nullable', 'integer', 'min:0', 'max:100'],
-            'abuseipdb_api_key' => ['nullable', 'string'],
-            'ipqualityscore_api_key' => ['nullable', 'string'],
+            'abuseipdb_api_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
+            'ipqualityscore_api_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
             // Schedule settings
             'threat_auto_update_enabled' => ['nullable'],
             'threat_update_frequency' => ['nullable', 'string', 'in:hourly,daily,weekly,custom'],

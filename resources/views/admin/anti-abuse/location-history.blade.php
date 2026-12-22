@@ -2,81 +2,63 @@
     Location History Viewer - ดูประวัติตำแหน่ง GPS
     แสดงแผนที่และเส้นทางการเดินทางของผู้ใช้และผู้ให้บริการ
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'ประวัติตำแหน่ง GPS')
 
 @section('content')
 <div class="" x-data="locationHistoryViewer()">
-    {{-- Page Header --}}
-    <div class="mb-8">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-bold text-tr-ink">
-                    <i class="fas fa-map-marked-alt text-tr-success mr-3"></i>
-                    ประวัติตำแหน่ง GPS
-                </h1>
-                <p class="mt-2 text-tr-muted">
-                    ดูเส้นทางการเดินทางและตำแหน่งของผู้ใช้และผู้ให้บริการ
-                </p>
-            </div>
-            <a href="{{ route('admin.anti-abuse.dashboard') }}"
-               class="inline-flex items-center px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-                <i class="fas fa-arrow-left mr-2"></i>
-                กลับไป Dashboard
-            </a>
-        </div>
-    </div>
+    <x-royal.page-header title="ประวัติตำแหน่ง GPS" icon="fa-map-location-dot" sub="ดูเส้นทางการเดินทางและตำแหน่งของผู้ใช้และผู้ให้บริการ" :back="route('admin.anti-abuse.dashboard')" />
 
     {{-- Search & Filters --}}
-    <div class="rounded-xl p-6 mb-8 bg-tr-surface">
+    <div class="tr-card tr-card-body mb-5">
         <form method="GET" action="{{ route('admin.anti-abuse.location-history') }}" class="space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                 {{-- Booking ID --}}
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
+                    <label class="tr-label">
                         รหัสการจอง
                     </label>
-                    <input type="number" name="booking_id" value="{{ request('booking_id') }}"
-                           class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line"
+                    <input class="tr-input" type="number" name="booking_id" value="{{ request('booking_id') }}"
+                          
                            placeholder="เช่น 12345">
                 </div>
 
                 {{-- User ID --}}
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
+                    <label class="tr-label">
                         User ID
                     </label>
-                    <input type="number" name="user_id" value="{{ request('user_id') }}"
-                           class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line"
+                    <input class="tr-input" type="number" name="user_id" value="{{ request('user_id') }}"
+                          
                            placeholder="เช่น 123">
                 </div>
 
                 {{-- Provider ID --}}
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
+                    <label class="tr-label">
                         Provider ID
                     </label>
-                    <input type="number" name="provider_id" value="{{ request('provider_id') }}"
-                           class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line"
+                    <input class="tr-input" type="number" name="provider_id" value="{{ request('provider_id') }}"
+                          
                            placeholder="เช่น 456">
                 </div>
 
                 {{-- Date Range --}}
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
+                    <label class="tr-label">
                         วันที่
                     </label>
-                    <input type="date" name="date" value="{{ request('date', now()->format('Y-m-d')) }}"
-                           class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line">
+                    <input class="tr-input" type="date" name="date" value="{{ request('date', now()->format('Y-m-d')) }}"
+                          >
                 </div>
             </div>
 
             <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-4">
                     <label class="inline-flex items-center">
-                        <input type="checkbox" name="show_suspected" value="1" {{ request('show_suspected') ? 'checked' : '' }}
-                               class="rounded border-tr-field text-tr-success focus:ring-tr-gold-line">
+                        <input class="tr-check" type="checkbox" name="show_suspected" value="1" {{ request('show_suspected') ? 'checked' : '' }}
+                              >
                         <span class="ml-2 text-sm text-tr-ink">แสดงเฉพาะที่สงสัย GPS Spoofing</span>
                     </label>
                 </div>
@@ -99,7 +81,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {{-- Map View --}}
             <div class="lg:col-span-2">
-                <div class="rounded-xl overflow-hidden bg-tr-surface">
+                <div class="tr-card overflow-hidden">
                     <div class="p-4 border-b border-tr-border">
                         <h3 class="text-lg font-bold text-tr-ink">
                             <i class="fas fa-map text-tr-success mr-2"></i>
@@ -110,7 +92,7 @@
                 </div>
 
                 {{-- Map Legend --}}
-                <div class="mt-4 rounded-xl p-4 bg-tr-surface">
+                <div class="mt-4 tr-card p-4">
                     <h4 class="text-sm font-medium text-tr-ink mb-3">สัญลักษณ์</h4>
                     <div class="flex flex-wrap gap-4">
                         <div class="flex items-center">
@@ -139,7 +121,7 @@
 
             {{-- Location Log List --}}
             <div class="lg:col-span-1">
-                <div class="rounded-xl overflow-hidden bg-tr-surface">
+                <div class="tr-card overflow-hidden">
                     <div class="p-4 border-b border-tr-border">
                         <h3 class="text-lg font-bold text-tr-ink">
                             <i class="fas fa-history text-tr-info mr-2"></i>
@@ -154,7 +136,7 @@
                                     <div class="flex items-start space-x-3">
                                         {{-- Entity Icon --}}
                                         <div class="flex-shrink-0">
-                                            @if($log->entity_type === 'user')
+                                            @if($log->actor_type === 'user')
                                                 <div class="h-8 w-8 rounded-full flex items-center justify-center bg-tr-info-soft">
                                                     <i class="fas fa-user text-tr-info text-sm"></i>
                                                 </div>
@@ -168,8 +150,8 @@
                                         {{-- Info --}}
                                         <div>
                                             <div class="text-sm font-medium text-tr-ink">
-                                                {{ $log->entity_type === 'user' ? 'ผู้ใช้' : 'ผู้ให้บริการ' }}
-                                                #{{ $log->entity_type === 'user' ? $log->user_id : $log->provider_id }}
+                                                {{ $log->actor_type === 'user' ? 'ผู้ใช้' : 'ผู้ให้บริการ' }}
+                                                #{{ $log->actor_type === 'user' ? $log->user_id : $log->provider_id }}
                                             </div>
                                             <div class="text-xs text-tr-muted mt-1">
                                                 <i class="fas fa-map-marker-alt mr-1"></i>
@@ -182,7 +164,7 @@
                                             @endif
                                             @if($log->speed)
                                                 <div class="text-xs text-tr-muted">
-                                                    ความเร็ว: {{ number_format($log->speed * 3.6, 1) }} km/h
+                                                    ความเร็ว: {{ number_format($log->speed, 1) }} km/h
                                                 </div>
                                             @endif
                                         </div>
@@ -191,14 +173,8 @@
                                     {{-- Time & Flags --}}
                                     <div class="text-right">
                                         <div class="text-xs text-tr-muted">
-                                            {{ $log->created_at->format('H:i:s') }}
+                                            {{ $log->recorded_at?->format('H:i:s') }}
                                         </div>
-                                        @if($log->is_mock_location)
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium text-tr-danger mt-1 bg-tr-danger-soft">
-                                                <i class="fas fa-exclamation-triangle mr-1"></i>
-                                                Mock
-                                            </span>
-                                        @endif
                                         @if($log->suspected_spoofing)
                                             <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium text-tr-warning mt-1 bg-tr-warning-soft">
                                                 <i class="fas fa-question-circle mr-1"></i>
@@ -214,18 +190,18 @@
 
                 {{-- Stats Summary --}}
                 @if($locationLogs->count() > 0)
-                    <div class="mt-4 rounded-xl p-4 bg-tr-surface">
+                    <div class="mt-4 tr-card p-4">
                         <h4 class="text-sm font-medium text-tr-ink mb-3">สรุป</h4>
-                        <div class="grid grid-cols-2 gap-4 text-center">
+                        <div class="grid grid-cols-3 gap-4 text-center">
                             <div>
                                 <p class="text-2xl font-bold text-tr-info">
-                                    {{ $locationLogs->where('entity_type', 'user')->count() }}
+                                    {{ $locationLogs->where('actor_type', 'user')->count() }}
                                 </p>
                                 <p class="text-xs text-tr-muted">จุดตำแหน่งผู้ใช้</p>
                             </div>
                             <div>
                                 <p class="text-2xl font-bold text-tr-success">
-                                    {{ $locationLogs->where('entity_type', 'provider')->count() }}
+                                    {{ $locationLogs->where('actor_type', 'provider')->count() }}
                                 </p>
                                 <p class="text-xs text-tr-muted">จุดตำแหน่งผู้ให้บริการ</p>
                             </div>
@@ -234,12 +210,6 @@
                                     {{ $locationLogs->where('suspected_spoofing', true)->count() }}
                                 </p>
                                 <p class="text-xs text-tr-muted">สงสัย Spoofing</p>
-                            </div>
-                            <div>
-                                <p class="text-2xl font-bold text-tr-warning">
-                                    {{ $locationLogs->where('is_mock_location', true)->count() }}
-                                </p>
-                                <p class="text-xs text-tr-muted">Mock Location</p>
                             </div>
                         </div>
                     </div>
@@ -263,10 +233,9 @@ $mapLocations = $locationLogs->map(function($log) {
     return [
         'lat' => $log->latitude,
         'lng' => $log->longitude,
-        'type' => $log->entity_type,
-        'time' => $log->created_at->format('H:i:s'),
+        'type' => $log->actor_type,
+        'time' => $log->recorded_at?->format('H:i:s'),
         'suspected' => $log->suspected_spoofing,
-        'mock' => $log->is_mock_location,
         'accuracy' => $log->accuracy,
         'speed' => $log->speed,
     ];
@@ -310,7 +279,7 @@ function initMap() {
         bounds.extend(position);
 
         let iconColor = '#3B82F6'; // blue
-        if (loc.suspected || loc.mock) {
+        if (loc.suspected) {
             iconColor = '#EF4444'; // red
         }
 
@@ -335,9 +304,8 @@ function initMap() {
                     <strong>ผู้ใช้บริการ</strong><br>
                     <small>เวลา: ${loc.time}</small><br>
                     <small>ความแม่นยำ: ±${loc.accuracy || 'N/A'}m</small><br>
-                    ${loc.speed ? `<small>ความเร็ว: ${(loc.speed * 3.6).toFixed(1)} km/h</small><br>` : ''}
-                    ${loc.suspected ? '<span style="color:red">⚠️ สงสัย Spoofing</span><br>' : ''}
-                    ${loc.mock ? '<span style="color:red">⚠️ Mock Location</span>' : ''}
+                    ${loc.speed ? `<small>ความเร็ว: ${Number(loc.speed).toFixed(1)} km/h</small><br>` : ''}
+                    ${loc.suspected ? '<span style="color:red">สงสัย Spoofing</span><br>' : ''}
                 </div>
             `
         });
@@ -356,7 +324,7 @@ function initMap() {
         bounds.extend(position);
 
         let iconColor = '#10B981'; // green
-        if (loc.suspected || loc.mock) {
+        if (loc.suspected) {
             iconColor = '#EF4444'; // red
         }
 
@@ -381,9 +349,8 @@ function initMap() {
                     <strong>ผู้ให้บริการ</strong><br>
                     <small>เวลา: ${loc.time}</small><br>
                     <small>ความแม่นยำ: ±${loc.accuracy || 'N/A'}m</small><br>
-                    ${loc.speed ? `<small>ความเร็ว: ${(loc.speed * 3.6).toFixed(1)} km/h</small><br>` : ''}
-                    ${loc.suspected ? '<span style="color:red">⚠️ สงสัย Spoofing</span><br>' : ''}
-                    ${loc.mock ? '<span style="color:red">⚠️ Mock Location</span>' : ''}
+                    ${loc.speed ? `<small>ความเร็ว: ${Number(loc.speed).toFixed(1)} km/h</small><br>` : ''}
+                    ${loc.suspected ? '<span style="color:red">สงสัย Spoofing</span><br>' : ''}
                 </div>
             `
         });
@@ -440,6 +407,7 @@ function locationHistoryViewer() {
 
 // โหลด Google Maps
 document.addEventListener('DOMContentLoaded', function() {
+    if (!document.getElementById('location-map')) return;
     const script = document.createElement('script');
     script.src = `https://maps.googleapis.com/maps/api/js?key={{ config('services.google.maps_api_key', '') }}&callback=initMap`;
     script.async = true;

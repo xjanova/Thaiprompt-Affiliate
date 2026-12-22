@@ -1,37 +1,16 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'Cloudflare Settings')
 
 @section('content')
-<div class="container-fluid" x-data="cloudflareSettings()">
-    <!-- Header -->
-    <div class="relative mb-8 overflow-hidden rounded-xl p-8 bg-tr-navy">
-        <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAxMCAwIEwgMCAwIDAgMTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS1vcGFjaXR5PSIwLjEiIHN0cm9rZS13aWR0aD0iMSIvPjwvcGF0dGVybj48L2RlZnM+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0idXJsKCNncmlkKSIvPjwvc3ZnPg==')] opacity-30"></div>
-        <div class="relative flex items-center">
-            <a href="{{ route('admin.cloudflare.index') }}" class="w-10 h-10 rounded-lg flex items-center justify-center hover:bg-white/20 transition-colors mr-3 bg-white/15">
-                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                </svg>
-            </a>
-            <div class="w-14 h-14 rounded-xl flex items-center justify-center mr-4 bg-white/15">
-                <!-- Cloudflare Logo -->
-                <svg class="w-10 h-10" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M42.8 40.3l.5-1.7c.5-1.8.3-3.4-.6-4.5-.8-1-2.1-1.5-3.5-1.6l-16.6-.2c-.2 0-.4-.1-.5-.3-.1-.2-.1-.4 0-.5.1-.3.4-.5.7-.5l16.8.2c3.3-.1 6.9-2.7 8-5.9l1.4-4c.1-.2.1-.4 0-.5-1.2-5.5-6.2-9.6-12.1-9.6-5.5 0-10.2 3.5-11.9 8.5-.9-.7-2.1-1.1-3.4-1-2.3.2-4.1 2-4.4 4.3-.1.5-.1.9 0 1.4-4.2.4-7.5 4-7.5 8.4 0 .8.1 1.6.3 2.4.1.3.3.5.6.5h31.5c.3 0 .6-.2.7-.4z" fill="white"/>
-                    <path d="M48.4 24.4c-.2 0-.4 0-.6.1-.2.1-.3.2-.4.4l-1.1 3.8c-.5 1.8-.3 3.4.6 4.5.8 1 2.1 1.5 3.5 1.6l3.5.2c.2 0 .4.1.5.3.1.2.1.4 0 .5-.1.3-.4.5-.7.5l-3.7-.2c-3.3.1-6.9 2.7-8 5.9l-.4 1.3c-.1.3.1.6.4.6h14.4c.3 0 .5-.2.6-.4.5-1.5.7-3.1.7-4.7 0-7.7-6.2-14-13.8-14.4z" fill="#F6821F"/>
-                </svg>
-            </div>
-            <div>
-                <h1 class="text-2xl font-bold text-white mb-1">ตั้งค่า Cloudflare API</h1>
-                <p class="text-white/85">กรอก Zone ID และ API Token เพื่อเชื่อมต่อกับ Cloudflare</p>
-            </div>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5" x-data="cloudflareSettings()">
+    <x-royal.page-header title="ตั้งค่า Cloudflare API" icon="fa-key" sub="Zone ID และ API Token สำหรับเชื่อมต่อ" :back="route('admin.cloudflare.index')" />
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
         <!-- Settings Form -->
-        <div class="space-y-6">
+        <div class="space-y-4">
             <!-- Form Card -->
-            <div class="rounded-xl border border-tr-border p-6 bg-tr-surface">
+            <div class="tr-card p-5 md:p-6">
                 <div class="flex items-center mb-6">
                     <div class="w-10 h-10 rounded-lg flex items-center justify-center mr-3 bg-tr-warning-soft">
                         <svg class="w-5 h-5 text-tr-warning" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -39,7 +18,7 @@
                         </svg>
                     </div>
                     <div>
-                        <h3 class="text-lg font-semibold text-tr-ink">API Configuration</h3>
+                        <h2 class="text-base font-semibold text-tr-ink">API Configuration</h2>
                         <p class="text-sm text-tr-muted">กรอกข้อมูลการเชื่อมต่อ Cloudflare</p>
                     </div>
                 </div>
@@ -47,14 +26,14 @@
                 <form @submit.prevent="saveSettings" class="space-y-5">
                     <!-- Zone ID -->
                     <div>
-                        <label class="block text-sm font-medium text-tr-ink mb-2">
+                        <label class="tr-label">
                             Zone ID <span class="text-tr-danger">*</span>
                         </label>
                         <input type="text"
                                x-model="zoneId"
                                placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                                maxlength="32"
-                               class="w-full rounded-lg border border-tr-field px-4 py-3 text-tr-ink placeholder-tr-muted focus:ring-2 focus:ring-tr-gold-line focus:border-tr-gold-line transition font-mono text-sm bg-tr-surface"
+                               class="tr-input font-mono"
                                required>
                         <p class="mt-1 text-xs text-tr-muted">
                             Zone ID มี 32 ตัวอักษร (ดูวิธีหาได้จากคำแนะนำด้านขวา)
@@ -63,17 +42,17 @@
 
                     <!-- API Token -->
                     <div>
-                        <label class="block text-sm font-medium text-tr-ink mb-2">
+                        <label class="tr-label">
                             API Token <span class="text-tr-danger">*</span>
                         </label>
                         <div class="relative">
                             <input :type="showToken ? 'text' : 'password'"
                                    x-model="apiToken"
                                    placeholder="Enter your Cloudflare API Token"
-                                   class="w-full rounded-lg border border-tr-field px-4 py-3 pr-12 text-tr-ink placeholder-tr-muted focus:ring-2 focus:ring-tr-gold-line focus:border-tr-gold-line transition font-mono text-sm bg-tr-surface"
+                                   class="tr-input font-mono" style="padding-right:3rem"
                                    required>
                             <button type="button"
-                                    @click="showToken = !showToken"
+                                    @click="showToken = !showToken" aria-label="แสดง/ซ่อน Token"
                                     class="absolute right-3 top-1/2 -translate-y-1/2 text-tr-muted hover:text-tr-ink">
                                 <svg x-show="!showToken" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -93,7 +72,7 @@
                     <div class="pt-4">
                         <button type="submit"
                                 :disabled="saving"
-                                class="w-full px-6 py-3 text-white font-medium rounded-lg transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center bg-tr-warning-fill">
+                                class="tr-btn tr-btn-primary tr-btn-block">
                             <template x-if="saving">
                                 <svg class="animate-spin -ml-1 mr-2 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -142,8 +121,8 @@
             </div>
 
             <!-- Current Status -->
-            <div class="rounded-xl border border-tr-border p-6 bg-tr-surface">
-                <h3 class="text-lg font-semibold text-tr-ink mb-4">สถานะปัจจุบัน</h3>
+            <div class="tr-card p-5 md:p-6">
+                <h2 class="text-base font-semibold text-tr-ink mb-4">สถานะปัจจุบัน</h2>
 
                 <div class="space-y-4">
                     <!-- Database Settings -->
@@ -218,20 +197,20 @@
         </div>
 
         <!-- Instructions -->
-        <div class="space-y-6">
+        <div class="space-y-4">
             <!-- Step 1: Get Zone ID -->
-            <div class="rounded-xl border border-tr-border p-6 bg-tr-surface">
+            <div class="tr-card p-5 md:p-6">
                 <div class="flex items-center mb-4">
                     <div class="w-8 h-8 rounded-full flex items-center justify-center mr-3 text-tr-warning font-bold bg-tr-warning-soft">
                         1
                     </div>
-                    <h3 class="text-lg font-semibold text-tr-ink">วิธีหา Zone ID</h3>
+                    <h2 class="text-base font-semibold text-tr-ink">วิธีหา Zone ID</h2>
                 </div>
 
                 <div class="space-y-3 text-sm text-tr-muted">
                     <div class="flex items-start">
                         <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium mr-2 flex-shrink-0 bg-tr-sunken">1</span>
-                        <p>เปิด <a href="https://dash.cloudflare.com" target="_blank" class="text-tr-warning hover:underline font-medium">Cloudflare Dashboard</a></p>
+                        <p>เปิด <a href="https://dash.cloudflare.com" target="_blank" rel="noopener" class="text-tr-link underline font-medium">Cloudflare Dashboard</a></p>
                     </div>
                     <div class="flex items-start">
                         <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium mr-2 flex-shrink-0 bg-tr-sunken">2</span>
@@ -246,33 +225,22 @@
                         <p>คัดลอก <strong>Zone ID</strong> (32 ตัวอักษร)</p>
                     </div>
                 </div>
-
-                <!-- Screenshot placeholder -->
-                <div class="mt-4 rounded-lg p-4 border-2 border-dashed border-tr-border bg-tr-raised">
-                    <div class="flex items-center justify-center">
-                        <div class="text-center">
-                            <svg class="w-12 h-12 mx-auto text-tr-muted mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                            </svg>
-                            <p class="text-sm text-tr-muted">Zone ID อยู่ในส่วน Overview > API</p>
-                        </div>
-                    </div>
-                </div>
+                <p class="mt-4 text-sm text-tr-muted">Zone ID อยู่ในส่วน Overview &gt; API</p>
             </div>
 
             <!-- Step 2: Create API Token -->
-            <div class="rounded-xl border border-tr-border p-6 bg-tr-surface">
+            <div class="tr-card p-5 md:p-6">
                 <div class="flex items-center mb-4">
                     <div class="w-8 h-8 rounded-full flex items-center justify-center mr-3 text-tr-warning font-bold bg-tr-warning-soft">
                         2
                     </div>
-                    <h3 class="text-lg font-semibold text-tr-ink">วิธีสร้าง API Token</h3>
+                    <h2 class="text-base font-semibold text-tr-ink">วิธีสร้าง API Token</h2>
                 </div>
 
                 <div class="space-y-3 text-sm text-tr-muted">
                     <div class="flex items-start">
                         <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium mr-2 flex-shrink-0 bg-tr-sunken">1</span>
-                        <p>ไปที่ <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" class="text-tr-warning hover:underline font-medium">My Profile → API Tokens</a></p>
+                        <p>ไปที่ <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener" class="text-tr-link underline font-medium">My Profile → API Tokens</a></p>
                     </div>
                     <div class="flex items-start">
                         <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium mr-2 flex-shrink-0 bg-tr-sunken">2</span>
@@ -351,24 +319,24 @@
             </div>
 
             <!-- Quick Actions -->
-            <div class="rounded-xl border border-tr-border p-6 bg-tr-raised">
-                <h3 class="text-lg font-semibold text-tr-ink mb-4">Quick Links</h3>
+            <div class="tr-card p-5 md:p-6">
+                <h2 class="text-base font-semibold text-tr-ink mb-4">Quick Links</h2>
                 <div class="grid grid-cols-2 gap-3">
-                    <a href="https://dash.cloudflare.com" target="_blank"
+                    <a href="https://dash.cloudflare.com" target="_blank" rel="noopener"
                        class="flex items-center p-3 rounded-lg border border-tr-border transition bg-tr-surface">
                         <svg class="w-5 h-5 text-tr-warning mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
                         </svg>
                         <span class="text-sm text-tr-ink">Dashboard</span>
                     </a>
-                    <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank"
+                    <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener"
                        class="flex items-center p-3 rounded-lg border border-tr-border transition bg-tr-surface">
                         <svg class="w-5 h-5 text-tr-warning mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
                         </svg>
                         <span class="text-sm text-tr-ink">API Tokens</span>
                     </a>
-                    <a href="https://developers.cloudflare.com/api" target="_blank"
+                    <a href="https://developers.cloudflare.com/api" target="_blank" rel="noopener"
                        class="flex items-center p-3 rounded-lg border border-tr-border transition bg-tr-surface">
                         <svg class="w-5 h-5 text-tr-warning mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
@@ -387,13 +355,12 @@
         </div>
     </div>
 </div>
-
 @push('scripts')
 <script>
 function cloudflareSettings() {
     return {
-        zoneId: '{{ $storedZoneId }}',
-        apiToken: '{{ $storedApiToken ? '' : '' }}', // ไม่แสดง token เดิมเพื่อความปลอดภัย
+        zoneId: @js($storedZoneId),
+        apiToken: '', // ไม่แสดง token เดิมเพื่อความปลอดภัย
         showToken: false,
         saving: false,
         message: '',

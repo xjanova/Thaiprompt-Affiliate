@@ -1,7 +1,7 @@
 {{--
     Admin - รายละเอียดข้อร้องเรียน
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'ข้อร้องเรียน #' . $dispute->dispute_number)
 
@@ -9,51 +9,22 @@
 
 @section('content')
 <div class="space-y-6" x-data="{ showResolveModal: {{ $errors->any() ? 'true' : 'false' }}, resolution: @js(old('resolution', '')), submitting: false }">
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-            <div class="flex items-center gap-3">
-                <h1 class="text-2xl font-bold text-tr-ink">
-                    ข้อร้องเรียน #{{ $dispute->dispute_number }}
-                </h1>
-                @switch($dispute->priority)
-                    @case('critical')
-                        <span class="px-3 py-1 text-sm font-bold text-tr-danger rounded-full animate-pulse bg-tr-danger-soft">
-                            <i class="fas fa-fire mr-1"></i>วิกฤต
-                        </span>
-                        @break
-                    @case('high')
-                        <span class="px-3 py-1 text-sm font-bold text-tr-warning rounded-full bg-tr-warning-soft">
-                            สูง
-                        </span>
-                        @break
-                @endswitch
-            </div>
-            <p class="text-sm text-tr-muted mt-1">
-                สร้างเมื่อ {{ $dispute->created_at->format('d/m/Y H:i') }}
-            </p>
-        </div>
-        <div class="flex gap-3">
-            <a href="{{ route('admin.anti-abuse.disputes') }}"
-               class="inline-flex items-center gap-2 px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition-colors bg-tr-sunken">
-                <i class="fas fa-arrow-left"></i>
-                กลับ
-            </a>
-            @if($dispute->isOpen())
-                <button @click="showResolveModal = true"
-                        class="inline-flex items-center gap-2 px-4 py-2 hover:opacity-90 text-white rounded-lg font-medium transition-colors bg-tr-success-fill">
-                    <i class="fas fa-gavel"></i>
-                    ตัดสิน
-                </button>
-            @endif
-        </div>
-    </div>
+    <x-royal.page-header :title="'ข้อร้องเรียน #'.$dispute->dispute_number" icon="fa-gavel" :sub="'สร้างเมื่อ '.$dispute->created_at->format('d/m/Y H:i')" :back="route('admin.anti-abuse.disputes')">
+        @if($dispute->priority === 'critical')
+            <span class="tr-pill is-danger"><i class="fas fa-fire" aria-hidden="true"></i> วิกฤต</span>
+        @elseif($dispute->priority === 'high')
+            <span class="tr-pill is-warning"><i class="fas fa-exclamation" aria-hidden="true"></i> สูง</span>
+        @endif
+        @if($dispute->isOpen())
+            <button type="button" @click="showResolveModal = true" class="tr-btn tr-btn-success"><i class="fas fa-gavel" aria-hidden="true"></i> ตัดสิน</button>
+        @endif
+    </x-royal.page-header>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {{-- Main Content --}}
         <div class="lg:col-span-2 space-y-6">
             {{-- Dispute Details --}}
-            <div class="rounded-xl p-6 bg-tr-surface">
+            <div class="tr-card tr-card-body">
                 <h2 class="text-lg font-bold text-tr-ink mb-4">
                     <i class="fas fa-file-alt text-tr-gold-ink mr-2"></i>
                     รายละเอียดข้อร้องเรียน
@@ -96,7 +67,7 @@
 
             {{-- Booking Info --}}
             @if($dispute->booking)
-                <div class="rounded-xl p-6 bg-tr-surface">
+                <div class="tr-card tr-card-body">
                     <h2 class="text-lg font-bold text-tr-ink mb-4">
                         <i class="fas fa-calendar-check text-tr-info mr-2"></i>
                         ข้อมูลการจอง
@@ -123,7 +94,7 @@
 
                     @if($dispute->booking->customer_latitude && $dispute->booking->customer_longitude)
                         <div class="mt-4">
-                            <a href="{{ route('admin.anti-abuse.location-history', $dispute->booking) }}"
+                            <a href="{{ route('admin.anti-abuse.location-history', ['booking_id' => $dispute->booking->id]) }}"
                                class="inline-flex items-center gap-2 px-4 py-2 text-tr-info rounded-lg hover:bg-tr-info-soft transition-colors bg-tr-info-soft">
                                 <i class="fas fa-map-marked-alt"></i>
                                 ดูประวัติตำแหน่ง GPS
@@ -180,7 +151,7 @@
         {{-- Sidebar --}}
         <div class="space-y-6">
             {{-- Status --}}
-            <div class="rounded-xl p-6 bg-tr-surface">
+            <div class="tr-card tr-card-body">
                 <h3 class="font-bold text-tr-ink mb-4">สถานะ</h3>
 
                 <div class="flex items-center gap-3 mb-4">
@@ -227,8 +198,8 @@
                 @if($dispute->isOpen())
                     <form action="{{ route('admin.anti-abuse.disputes.status', $dispute) }}" method="POST">
                         @csrf
-                        <select name="status" onchange="if (this.value) this.form.submit()"
-                                class="w-full px-4 py-2 rounded-lg border border-tr-field text-tr-ink bg-tr-surface">
+                        <select class="tr-select" name="status" onchange="if (this.value) this.form.submit()"
+                               >
                             <option value="">-- เปลี่ยนสถานะ --</option>
                             <option value="investigating">กำลังสอบสวน</option>
                             <option value="awaiting_response">รอคำชี้แจง</option>
@@ -238,7 +209,7 @@
             </div>
 
             {{-- Reporter --}}
-            <div class="rounded-xl p-6 bg-tr-surface">
+            <div class="tr-card tr-card-body">
                 <h3 class="font-bold text-tr-ink mb-4">
                     <i class="fas fa-user-edit text-tr-info mr-2"></i>
                     ผู้ร้องเรียน
@@ -247,7 +218,7 @@
                 @if($dispute->reporter_type === 'user' && $dispute->reporterUser)
                     <div class="flex items-center gap-3 mb-3">
                         <div class="w-12 h-12 rounded-full flex items-center justify-center text-tr-gold-ink font-bold text-lg bg-tr-raised border border-tr-gold-line">
-                            {{ substr($dispute->reporterUser->name, 0, 1) }}
+                            {{ mb_substr($dispute->reporterUser->name, 0, 1) }}
                         </div>
                         <div>
                             <p class="font-semibold text-tr-ink">{{ $dispute->reporterUser->name }}</p>
@@ -268,7 +239,7 @@
             </div>
 
             {{-- Accused --}}
-            <div class="rounded-xl p-6 bg-tr-surface">
+            <div class="tr-card tr-card-body">
                 <h3 class="font-bold text-tr-ink mb-4">
                     <i class="fas fa-user-times text-tr-danger mr-2"></i>
                     ผู้ถูกร้องเรียน
@@ -277,7 +248,7 @@
                 @if($dispute->accused_type === 'user' && $dispute->accusedUser)
                     <div class="flex items-center gap-3 mb-3">
                         <div class="w-12 h-12 rounded-full flex items-center justify-center text-tr-gold-ink font-bold text-lg bg-tr-raised border border-tr-gold-line">
-                            {{ substr($dispute->accusedUser->name, 0, 1) }}
+                            {{ mb_substr($dispute->accusedUser->name, 0, 1) }}
                         </div>
                         <div>
                             <p class="font-semibold text-tr-ink">{{ $dispute->accusedUser->name }}</p>
@@ -287,7 +258,7 @@
                 @elseif($dispute->accused_type === 'provider' && $dispute->accusedProvider)
                     <div class="flex items-center gap-3 mb-3">
                         <div class="w-12 h-12 rounded-full flex items-center justify-center text-tr-gold-ink font-bold text-lg bg-tr-raised border border-tr-gold-line">
-                            {{ substr($dispute->accusedProvider->display_name, 0, 1) }}
+                            {{ mb_substr($dispute->accusedProvider->display_name, 0, 1) }}
                         </div>
                         <div>
                             <p class="font-semibold text-tr-ink">{{ $dispute->accusedProvider->display_name }}</p>
@@ -319,7 +290,7 @@
          x-transition:enter-start="opacity-0"
          x-transition:enter-end="opacity-100">
         <div class="flex items-center justify-center min-h-screen px-4">
-            <div class="bg-black/50 fixed inset-0" @click="showResolveModal = false"></div>
+            <div class="fixed inset-0 bg-black/50" @click="showResolveModal = false"></div>
 
             <div class="relative rounded-xl max-w-lg w-full p-6 bg-tr-surface">
                 <h3 class="text-xl font-bold text-tr-ink mb-6">
@@ -338,9 +309,9 @@
 
                     <div class="space-y-4">
                         <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-1">ผลการตัดสิน</label>
-                            <select name="resolution" required x-model="resolution"
-                                    class="w-full px-4 py-2 rounded-lg border border-tr-field text-tr-ink bg-tr-surface">
+                            <label class="tr-label">ผลการตัดสิน</label>
+                            <select class="tr-select" name="resolution" required x-model="resolution"
+                                   >
                                 <option value="">-- เลือกผลการตัดสิน --</option>
                                 <option value="favor_reporter">ตัดสินให้ผู้ร้องเรียน (ผู้ถูกร้องผิด)</option>
                                 <option value="favor_accused">ตัดสินให้ผู้ถูกร้อง (ผู้ร้องกล่าวเท็จ)</option>
@@ -350,29 +321,29 @@
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-1">เหตุผลการตัดสิน</label>
-                            <textarea name="resolution_notes" rows="3" required maxlength="2000"
-                                      class="w-full px-4 py-2 rounded-lg border border-tr-field text-tr-ink bg-tr-surface"
+                            <label class="tr-label">เหตุผลการตัดสิน</label>
+                            <textarea class="tr-textarea" name="resolution_notes" rows="3" required maxlength="2000"
+                                     
                                       placeholder="บันทึกเหตุผลการตัดสิน...">{{ old('resolution_notes') }}</textarea>
                         </div>
 
                         <div class="grid grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">ยอดคืนเงิน (฿)</label>
+                                <label class="tr-label">ยอดคืนเงิน (฿)</label>
                                 <p class="text-xs text-tr-muted mb-1">บันทึกยอดเท่านั้น ต้องคืนเงินแยกต่างหาก</p>
-                                <input type="number" name="refund_amount" step="0.01" min="0" value="{{ old('refund_amount', 0) }}"
-                                       class="w-full px-4 py-2 rounded-lg border border-tr-field text-tr-ink bg-tr-surface">
+                                <input class="tr-input" type="number" name="refund_amount" step="0.01" min="0" value="{{ old('refund_amount', 0) }}"
+                                      >
                             </div>
                             <div x-show="resolution === 'favor_reporter'">
-                                <label class="block text-sm font-medium text-tr-ink mb-1">ค่าปรับ (฿)</label>
-                                <input type="number" name="penalty_amount" step="0.01" min="0" value="{{ old('penalty_amount', 0) }}"
-                                       class="w-full px-4 py-2 rounded-lg border border-tr-field text-tr-ink bg-tr-surface">
+                                <label class="tr-label">ค่าปรับ (฿)</label>
+                                <input class="tr-input" type="number" name="penalty_amount" step="0.01" min="0" value="{{ old('penalty_amount', 0) }}"
+                                      >
                             </div>
                         </div>
 
                         <div class="flex items-center gap-2" x-show="resolution === 'favor_reporter'">
-                            <input type="checkbox" name="resulted_in_ban" value="1" id="resulted_in_ban"
-                                   class="w-4 h-4 text-tr-danger rounded border-tr-field focus:ring-tr-gold-line">
+                            <input class="tr-check" type="checkbox" name="resulted_in_ban" value="1" id="resulted_in_ban"
+                                  >
                             <label for="resulted_in_ban" class="text-sm text-tr-ink">
                                 แบนผู้ถูกร้องเรียน
                             </label>

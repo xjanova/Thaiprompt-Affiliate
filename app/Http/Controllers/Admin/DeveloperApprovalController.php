@@ -22,7 +22,9 @@ class DeveloperApprovalController extends Controller
      */
     public function index(Request $request)
     {
-        $status = $request->get('status', 'all');
+        // เลือก "ทุกสถานะ" ส่งค่าว่างมา (กลายเป็น null) ต้องถือว่าไม่กรอง
+        $status = $request->get('status') ?: 'all';
+        $search = trim((string) $request->get('search'));
 
         $query = DeveloperProfile::with(['user', 'approver'])
             ->latest();
@@ -32,7 +34,17 @@ class DeveloperApprovalController extends Controller
             $query->where('status', $status);
         }
 
-        $developers = $query->paginate(20);
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $like = '%'.$search.'%';
+                $q->where('display_name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('line_id', 'like', $like)
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like));
+            });
+        }
+
+        $developers = $query->paginate(20)->withQueryString();
 
         // สถิติ
         $stats = [

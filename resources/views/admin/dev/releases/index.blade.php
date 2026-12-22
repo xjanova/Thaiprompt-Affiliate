@@ -1,246 +1,109 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
+
+@section('title', 'Developer Release Manager')
 
 @section('content')
-<div class="" x-data="devReleaseManager()">
-    <!-- Header -->
-    <div class="mb-8">
-        <div class="flex items-center justify-between">
-            <div>
-                <h1 class="text-2xl font-bold text-tr-ink mb-2">🛠️ Developer Release Manager</h1>
-                <p class="text-tr-muted">จัดการ Release และอนุมัติการปล่อยแพท (Developer Only)</p>
-            </div>
-            <div class="text-tr-danger px-4 py-2 rounded-xl font-semibold bg-tr-danger-soft">
-                🔒 Dev Mode: {{ $currentIp }}
-            </div>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5" x-data="devReleaseManager()">
+    <x-royal.page-header title="Developer Release Manager" icon="fa-code-branch" sub="จัดการ Release และอนุมัติการปล่อยแพท (Developer Only)">
+        <span class="px-3 py-2 rounded-lg text-sm font-semibold text-tr-danger bg-tr-danger-soft"><i class="fas fa-lock mr-1" aria-hidden="true"></i>Dev Mode: {{ $currentIp }}</span>
+    </x-royal.page-header>
 
-    <!-- Current Status -->
-    <div class="grid md:grid-cols-3 gap-6 mb-8">
-        <!-- Current Version -->
-        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="font-bold text-tr-ink">เวอร์ชันปัจจุบัน</h3>
-                <span class="text-2xl">📦</span>
-            </div>
-            <p class="text-3xl font-bold text-tr-info">{{ $currentVersion }}</p>
-        </div>
-
-        <!-- Git Status -->
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+        <x-royal.kpi label="เวอร์ชันปัจจุบัน" icon="fa-box" :value="$currentVersion ?: '-'" />
         @if($gitStatus)
-        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="font-bold text-tr-ink">Git Status</h3>
-                <span class="text-2xl">🌿</span>
-            </div>
-            <div class="space-y-2 text-sm">
-                <p><span class="font-medium">Branch:</span> <code class="px-2 py-1 rounded bg-tr-sunken">{{ $gitStatus['branch'] }}</code></p>
-                <p>
-                    <span class="font-medium">Status:</span>
-                    @if($gitStatus['has_changes'])
-                        <span class="text-tr-warning">⚠️ Uncommitted changes</span>
-                    @else
-                        <span class="text-tr-success">✓ Clean</span>
-                    @endif
-                </p>
-            </div>
-        </div>
+        <x-royal.kpi label="Git Branch" icon="fa-code-branch" :value="$gitStatus['branch'] ?: '-'" :note="$gitStatus['has_changes'] ? 'มีไฟล์ที่ยังไม่ commit' : 'ไม่มีไฟล์ค้าง'" />
         @endif
-
-        <!-- Release Stats -->
-        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="font-bold text-tr-ink">Release Stats</h3>
-                <span class="text-2xl">📊</span>
-            </div>
-            <div class="space-y-2 text-sm">
-                <p><span class="font-medium">Official:</span> <span class="text-tr-success font-bold">{{ $officialReleases->count() }}</span></p>
-                <p><span class="font-medium">Drafts:</span> <span class="text-tr-warning font-bold">{{ $draftReleases->count() }}</span></p>
-                <p><span class="font-medium">Pre-releases:</span> <span class="text-tr-info font-bold">{{ $preReleases->count() }}</span></p>
-            </div>
-        </div>
+        <x-royal.kpi label="Official" icon="fa-circle-check" tone="success" :value="number_format($officialReleases->count())" />
+        <x-royal.kpi label="Draft / Pre-release" icon="fa-pen" tone="warning" :value="$draftReleases->count().' / '.$preReleases->count()" />
     </div>
 
-    <!-- Recent Commits (Real-time view) -->
-    @if(!empty($recentCommits))
-    <div class="shadow mb-8 tr-card" border border-white/20 dark:border-white/10>
-        <div class="p-6 border-b border-tr-border">
-            <div class="flex items-center justify-between">
-                <h2 class="text-xl font-bold text-tr-ink">🔄 Recent Commits (Real-time)</h2>
-                <button @click="refreshInfo" class="text-sm text-tr-info hover:text-tr-info">
-                    <span x-show="!refreshing">🔄 Refresh</span>
-                    <span x-show="refreshing">⏳ Refreshing...</span>
-                </button>
-            </div>
-        </div>
-        <div class="divide-y divide-tr-line">
-            @foreach($recentCommits as $commit)
-            <div class="p-4 hover:bg-tr-sunken dark:bg-gray-800/50/50 transition">
-                <div class="flex items-start gap-4">
-                    <code class="px-2 py-1 rounded text-sm font-mono bg-tr-sunken">{{ $commit['hash'] }}</code>
-                    <div class="flex-1">
-                        <p class="text-tr-ink">{{ $commit['message'] }}</p>
-                        <p class="text-xs text-tr-muted mt-1">{{ $commit['author'] }} • {{ $commit['time'] }}</p>
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+        <x-royal.card title="สร้าง Release ใหม่" icon="fa-rocket">
+            <form @submit.prevent="createRelease" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="tr-label">Version</label>
+                        <input type="text" x-model="newRelease.version" placeholder="v1.2.0" class="tr-input" required>
+                    </div>
+                    <div>
+                        <label class="tr-label">Type</label>
+                        <select x-model="newRelease.type" class="tr-select" required>
+                            <option value="patch">Patch (แก้บัค/ปรับปรุง)</option>
+                            <option value="minor">Minor (ฟีเจอร์ใหม่)</option>
+                            <option value="major">Major (เปลี่ยนแปลงใหญ่)</option>
+                        </select>
                     </div>
                 </div>
-            </div>
-            @endforeach
-        </div>
-    </div>
-    @endif
-
-    <!-- Create New Release -->
-    <div class="rounded-xl p-6 mb-8 text-white bg-tr-navy">
-        <h2 class="text-2xl font-bold mb-4">✨ Create New Release</h2>
-
-        <form @submit.prevent="createRelease" class="space-y-4">
-            <div class="grid md:grid-cols-3 gap-4">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" x-model="newRelease.is_draft" class="tr-check">
+                    <span class="text-sm text-tr-ink">Create as Draft</span>
+                </label>
                 <div>
-                    <label class="block text-sm font-medium mb-2">Version</label>
-                    <input
-                        type="text"
-                        x-model="newRelease.version"
-                        placeholder="v1.2.0"
-                        class="w-full px-4 py-2 rounded-xl text-tr-ink"
-                        required
-                    >
+                    <label class="tr-label">Changelog (ภาษาไทยเท่านั้น)</label>
+                    <textarea x-model="newRelease.changelog" rows="3" class="tr-textarea" placeholder="เช่น: เพิ่มระบบติดตามผลแบบเรียลไทม์ พร้อมกราฟสถิติแบบโต้ตอบและรองรับหลายสกุลเงิน" required></textarea>
+                    <p class="text-xs mt-1 text-tr-muted">เน้นประโยชน์ที่ผู้ใช้ได้รับ ไม่ต้องระบุรายละเอียดเทคนิคหรือการแก้บัค</p>
                 </div>
-                <div>
-                    <label class="block text-sm font-medium mb-2">Type</label>
-                    <select x-model="newRelease.type" class="w-full px-4 py-2 rounded-xl text-tr-ink" required>
-                        <option value="patch">Patch (แก้บัค/ปรับปรุง)</option>
-                        <option value="minor">Minor (ฟีเจอร์ใหม่)</option>
-                        <option value="major">Major (เปลี่ยนแปลงใหญ่)</option>
-                    </select>
+                <button type="submit" :disabled="creating" class="tr-btn tr-btn-primary"><span x-text="creating ? 'กำลังสร้าง...' : 'Create Release'">Create Release</span></button>
+            </form>
+            <div x-show="createMessage" x-cloak class="mt-3 p-3 rounded-lg text-sm" :class="createSuccess ? 'bg-tr-success-soft text-tr-success' : 'bg-tr-danger-soft text-tr-danger'" x-text="createMessage"></div>
+        </x-royal.card>
+
+        @if(!empty($recentCommits))
+        <x-royal.card title="Commit ล่าสุด" icon="fa-clock-rotate-left">
+            <button type="button" @click="refreshInfo" class="tr-btn mb-2" :disabled="refreshing"><i class="fas fa-rotate" aria-hidden="true"></i>Refresh</button>
+            <div class="divide-y divide-tr-line max-h-96 overflow-y-auto">
+                @foreach($recentCommits as $commit)
+                <div class="py-2 flex items-start gap-3">
+                    <code class="px-2 py-1 rounded text-xs font-mono bg-tr-sunken">{{ $commit['hash'] }}</code>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-tr-ink break-words">{{ $commit['message'] }}</p>
+                        <p class="text-xs text-tr-muted">{{ $commit['author'] }} • {{ $commit['time'] }}</p>
+                    </div>
                 </div>
-                <div class="flex items-end">
-                    <label class="flex items-center space-x-2 cursor-pointer">
-                        <input type="checkbox" x-model="newRelease.is_draft" class="rounded">
-                        <span class="text-sm font-medium">Create as Draft</span>
-                    </label>
-                </div>
+                @endforeach
             </div>
-
-            <div>
-                <label class="block text-sm font-medium mb-2">Changelog (ภาษาไทยเท่านั้น)</label>
-                <textarea
-                    x-model="newRelease.changelog"
-                    rows="3"
-                    class="w-full px-4 py-2 rounded-xl text-tr-ink"
-                    placeholder="เช่น: เพิ่มระบบติดตามผลแบบเรียลไทม์ พร้อมกราฟสถิติแบบโต้ตอบและรองรับหลายสกุลเงิน"
-                    required
-                ></textarea>
-                <p class="text-xs mt-1 text-white/85">⚠️ เน้นประโยชน์ที่ผู้ใช้ได้รับ ไม่ต้องระบุรายละเอียดเทคนิคหรือการแก้บัค</p>
-            </div>
-
-            <div>
-                <button
-                    type="submit"
-                    :disabled="creating"
-                    class="text-tr-info px-6 py-3 font-bold hover:bg-tr-info-soft transition disabled:opacity-50 tr-card"
-                >
-                    <span x-show="!creating">🚀 Create Release</span>
-                    <span x-show="creating">⏳ Creating...</span>
-                </button>
-            </div>
-        </form>
-
-        <div x-show="createMessage" class="mt-4 p-4 rounded-xl" :class="createSuccess ? 'bg-tr-success-fill' : 'bg-tr-danger-fill'" x-text="createMessage"></div>
+        </x-royal.card>
+        @endif
     </div>
 
-    <!-- Tabs for different release types -->
-    <div class="mb-6">
-        <div class="flex space-x-2 border-b border-tr-border">
-            <button
-                @click="activeTab = 'official'"
-                :class="activeTab === 'official' ? 'border-b-2 border-tr-info text-tr-info' : 'text-tr-muted'"
-                class="px-4 py-2 font-medium"
-            >
-                ✅ Official Releases ({{ $officialReleases->count() }})
-            </button>
-            <button
-                @click="activeTab = 'draft'"
-                :class="activeTab === 'draft' ? 'border-b-2 border-tr-warning text-tr-warning' : 'text-tr-muted'"
-                class="px-4 py-2 font-medium"
-            >
-                📝 Drafts ({{ $draftReleases->count() }})
-            </button>
-            <button
-                @click="activeTab = 'prerelease'"
-                :class="activeTab === 'prerelease' ? 'border-b-2 border-tr-info text-tr-info' : 'text-tr-muted'"
-                class="px-4 py-2 font-medium"
-            >
-                ⚠️ Pre-releases ({{ $preReleases->count() }})
-            </button>
-            <button
-                @click="activeTab = 'all'"
-                :class="activeTab === 'all' ? 'border-b-2 border-tr-border text-tr-muted' : 'text-tr-muted'"
-                class="px-4 py-2 font-medium"
-            >
-                🗂️ All ({{ $allReleases->count() }})
-            </button>
-        </div>
+    <div class="tr-tabs" role="tablist">
+        <template x-for="tab in [['official', 'Official', {{ $officialReleases->count() }}], ['draft', 'Drafts', {{ $draftReleases->count() }}], ['prerelease', 'Pre-releases', {{ $preReleases->count() }}], ['all', 'All', {{ $allReleases->count() }}]]" :key="tab[0]">
+            <button type="button" role="tab" class="tr-tab" :class="{ 'is-active': activeTab === tab[0] }" :aria-selected="activeTab === tab[0]" @click="activeTab = tab[0]" x-text="tab[1] + ' (' + tab[2] + ')'"></button>
+        </template>
     </div>
 
-    <!-- Official Releases -->
-    <div x-show="activeTab === 'official'" class="space-y-4">
-        <div class="border-l-4 border-tr-success p-4 mb-4 bg-tr-success-soft">
-            <p class="text-sm text-tr-success">
-                <strong>✅ Official Releases:</strong> เหล่านี้คือเวอร์ชันที่ผู้ใช้เห็นในระบบอัพเดท
-            </p>
-        </div>
-
+    <div x-show="activeTab === 'official'" class="space-y-3">
+        <p class="rounded-lg p-3 text-sm text-tr-success bg-tr-success-soft">Official Releases: เวอร์ชันที่ผู้ใช้เห็นในระบบอัพเดท</p>
         @forelse($officialReleases as $release)
             @include('admin.dev.releases.partials.release-card', ['release' => $release, 'type' => 'official'])
         @empty
-            <div class="shadow p-12 text-center tr-card" border border-white/20 dark:border-white/10>
-                <p class="text-tr-muted">ยังไม่มี Official Release</p>
-            </div>
+            <div class="tr-card"><x-royal.empty icon="fa-box-open" title="ยังไม่มี Official Release" /></div>
         @endforelse
     </div>
 
-    <!-- Draft Releases -->
-    <div x-show="activeTab === 'draft'" class="space-y-4">
-        <div class="border-l-4 border-tr-warning p-4 mb-4 bg-tr-warning-soft">
-            <p class="text-sm text-tr-warning">
-                <strong>📝 Draft Releases:</strong> ยังไม่เผยแพร่ ผู้ใช้ไม่เห็น ใช้สำหรับทดสอบก่อนปล่อย
-            </p>
-        </div>
-
+    <div x-show="activeTab === 'draft'" class="space-y-3">
+        <p class="rounded-lg p-3 text-sm text-tr-warning bg-tr-warning-soft">Draft Releases: ยังไม่เผยแพร่ ผู้ใช้ไม่เห็น ใช้สำหรับทดสอบก่อนปล่อย</p>
         @forelse($draftReleases as $release)
             @include('admin.dev.releases.partials.release-card', ['release' => $release, 'type' => 'draft'])
         @empty
-            <div class="shadow p-12 text-center tr-card" border border-white/20 dark:border-white/10>
-                <p class="text-tr-muted">ไม่มี Draft Release</p>
-            </div>
+            <div class="tr-card"><x-royal.empty icon="fa-box-open" title="ไม่มี Draft Release" /></div>
         @endforelse
     </div>
 
-    <!-- Pre-releases -->
-    <div x-show="activeTab === 'prerelease'" class="space-y-4">
-        <div class="border-l-4 border-tr-info p-4 mb-4 bg-tr-info-soft">
-            <p class="text-sm text-tr-info">
-                <strong>⚠️ Pre-releases:</strong> เวอร์ชันทดสอบ (beta, alpha) ผู้ใช้ไม่เห็น
-            </p>
-        </div>
-
+    <div x-show="activeTab === 'prerelease'" class="space-y-3">
+        <p class="rounded-lg p-3 text-sm text-tr-info bg-tr-info-soft">Pre-releases: เวอร์ชันทดสอบ (beta, alpha) ผู้ใช้ไม่เห็น</p>
         @forelse($preReleases as $release)
             @include('admin.dev.releases.partials.release-card', ['release' => $release, 'type' => 'prerelease'])
         @empty
-            <div class="shadow p-12 text-center tr-card" border border-white/20 dark:border-white/10>
-                <p class="text-tr-muted">ไม่มี Pre-release</p>
-            </div>
+            <div class="tr-card"><x-royal.empty icon="fa-box-open" title="ไม่มี Pre-release" /></div>
         @endforelse
     </div>
 
-    <!-- All Releases -->
-    <div x-show="activeTab === 'all'" class="space-y-4">
+    <div x-show="activeTab === 'all'" class="space-y-3">
         @forelse($allReleases as $release)
             @include('admin.dev.releases.partials.release-card', ['release' => $release, 'type' => 'all'])
         @empty
-            <div class="shadow p-12 text-center tr-card" border border-white/20 dark:border-white/10>
-                <p class="text-tr-muted">ไม่มี Release</p>
-            </div>
+            <div class="tr-card"><x-royal.empty icon="fa-box-open" title="ไม่มี Release" /></div>
         @endforelse
     </div>
 </div>
@@ -260,6 +123,10 @@ function devReleaseManager() {
             type: 'patch',
             changelog: '',
             is_draft: false
+        },
+
+        notify(type, message) {
+            window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
         },
 
         async createRelease() {
@@ -302,10 +169,6 @@ function devReleaseManager() {
         },
 
         async publishRelease(tag) {
-            if (!confirm(`คุณแน่ใจหรือไม่ที่จะเผยแพร่ Release ${tag}?\n\nผู้ใช้จะเห็น Release นี้ในระบบอัพเดท`)) {
-                return;
-            }
-
             try {
                 const response = await fetch(`/admin/dev/releases/${tag}/publish`, {
                     method: 'POST',
@@ -317,21 +180,17 @@ function devReleaseManager() {
                 const data = await response.json();
 
                 if (data.success) {
-                    alert(data.message);
+                    this.notify('success', data.message);
                     window.location.reload();
                 } else {
-                    alert('เกิดข้อผิดพลาด: ' + data.message);
+                    this.notify('error', 'เกิดข้อผิดพลาด: ' + data.message);
                 }
             } catch (error) {
-                alert('เกิดข้อผิดพลาด: ' + error.message);
+                this.notify('error', 'เกิดข้อผิดพลาด: ' + error.message);
             }
         },
 
         async deleteRelease(tag) {
-            if (!confirm(`คุณแน่ใจหรือไม่ที่จะลบ Release ${tag}?\n\nการกระทำนี้ไม่สามารถย้อนกลับได้`)) {
-                return;
-            }
-
             try {
                 const response = await fetch(`/admin/dev/releases/${tag}/delete`, {
                     method: 'DELETE',
@@ -343,13 +202,13 @@ function devReleaseManager() {
                 const data = await response.json();
 
                 if (data.success) {
-                    alert(data.message);
+                    this.notify('success', data.message);
                     window.location.reload();
                 } else {
-                    alert('เกิดข้อผิดพลาด: ' + data.message);
+                    this.notify('error', 'เกิดข้อผิดพลาด: ' + data.message);
                 }
             } catch (error) {
-                alert('เกิดข้อผิดพลาด: ' + error.message);
+                this.notify('error', 'เกิดข้อผิดพลาด: ' + error.message);
             }
         },
 
@@ -363,7 +222,7 @@ function devReleaseManager() {
                 // Reload to show fresh data
                 window.location.reload();
             } catch (error) {
-                alert('เกิดข้อผิดพลาด: ' + error.message);
+                this.notify('error', 'เกิดข้อผิดพลาด: ' + error.message);
             }
 
             this.refreshing = false;

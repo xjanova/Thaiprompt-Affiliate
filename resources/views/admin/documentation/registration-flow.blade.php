@@ -8,7 +8,7 @@
     @version 1.0
 --}}
 
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'Documentation: ระบบการสมัครสมาชิก')
 
@@ -17,34 +17,16 @@
     <div class="">
 
         {{-- Header --}}
-        <div class="mb-8">
-            <div class="flex items-center mb-4">
-                <a href="{{ route('admin.dashboard') }}" class="text-tr-muted hover:text-tr-ink mr-4">
-                    <i class="fas fa-arrow-left"></i>
-                </a>
-                <h1 class="text-2xl font-bold text-tr-ink">
-                    <i class="fas fa-user-plus text-tr-gold-ink mr-3"></i>
-                    Documentation: ระบบการสมัครสมาชิก
-                </h1>
-            </div>
-            <p class="text-tr-muted">
-                เอกสารอธิบาย Flow การทำงานของระบบการสมัครสมาชิกทั้งหมด รวมถึง LINE OAuth, Network Member Creation, และ Middleware Protection
-            </p>
-            <div class="mt-4 flex flex-wrap gap-2">
-                <span class="px-3 py-1 text-tr-gold-ink rounded-full text-sm font-medium bg-tr-raised">
-                    <i class="fas fa-code-branch mr-1"></i> Version 3.0
-                </span>
-                <span class="px-3 py-1 text-tr-success rounded-full text-sm font-medium bg-tr-success-soft">
-                    <i class="fas fa-check-circle mr-1"></i> ใช้งานได้
-                </span>
-                <span class="px-3 py-1 text-tr-info rounded-full text-sm font-medium bg-tr-info-soft">
-                    <i class="fab fa-line mr-1"></i> LINE OAuth
-                </span>
+        <div class="mb-5">
+            <x-royal.page-header title="Documentation: ระบบการสมัครสมาชิก" icon="fa-user-plus" sub="Flow การสมัครสมาชิกทั้งหมด รวมถึง LINE OAuth, การสร้างสมาชิกเครือข่าย และ Middleware" :back="route('admin.dashboard')" />
+            <div class="mt-3 flex flex-wrap gap-2">
+                <span class="px-3 py-1 text-tr-gold-ink rounded-full text-sm font-medium bg-tr-raised"><i class="fas fa-code-branch mr-1"></i> Version 3.0</span>
+                <span class="px-3 py-1 text-tr-info rounded-full text-sm font-medium bg-tr-info-soft"><i class="fab fa-line mr-1"></i> LINE OAuth</span>
             </div>
         </div>
 
         {{-- Table of Contents --}}
-        <div class="rounded-xl p-6 mb-8 bg-tr-surface">
+        <div class="tr-card p-4 md:p-6 mb-5">
             <h2 class="text-xl font-bold text-tr-ink mb-4">
                 <i class="fas fa-list-ol text-tr-info mr-2"></i>
                 สารบัญ
@@ -86,8 +68,8 @@
         </div>
 
         {{-- Section 1: Overview --}}
-        <div id="overview" class="rounded-xl p-6 mb-8 bg-tr-surface">
-            <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center">
+        <div id="overview" class="tr-card p-4 md:p-6 mb-5">
+            <h2 class="text-xl font-bold text-tr-ink mb-5 flex items-center">
                 <div class="w-10 h-10 text-tr-gold-ink rounded-lg flex items-center justify-center mr-3 bg-tr-raised border border-tr-gold-line">
                     <i class="fas fa-eye"></i>
                 </div>
@@ -201,8 +183,8 @@
         </div>
 
         {{-- Section 2: Routes --}}
-        <div id="routes" class="rounded-xl p-6 mb-8 bg-tr-surface">
-            <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center">
+        <div id="routes" class="tr-card p-4 md:p-6 mb-5">
+            <h2 class="text-xl font-bold text-tr-ink mb-5 flex items-center">
                 <div class="w-10 h-10 text-tr-gold-ink rounded-lg flex items-center justify-center mr-3 bg-tr-raised border border-tr-gold-line">
                     <i class="fas fa-route"></i>
                 </div>
@@ -286,8 +268,8 @@
         </div>
 
         {{-- Section 3: Standard Registration Flow --}}
-        <div id="standard-flow" class="rounded-xl p-6 mb-8 bg-tr-surface">
-            <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center">
+        <div id="standard-flow" class="tr-card p-4 md:p-6 mb-5">
+            <h2 class="text-xl font-bold text-tr-ink mb-5 flex items-center">
                 <div class="w-10 h-10 text-tr-gold-ink rounded-lg flex items-center justify-center mr-3 bg-tr-raised border border-tr-gold-line">
                     <i class="fas fa-clipboard-list"></i>
                 </div>
@@ -370,7 +352,7 @@
                         </p>
                         <div class="rounded-lg p-4 border border-tr-border bg-tr-surface">
                             <h4 class="font-semibold text-tr-ink mb-2">Validation Rules:</h4>
-                            <pre class="text-xs text-tr-gold p-3 rounded-lg overflow-x-auto bg-tr-navy">
+                            <pre class="text-xs text-tr-gold p-3 rounded-lg overflow-x-auto max-w-full whitespace-pre-wrap break-words bg-tr-navy">
 $rules = [
     'name' => ['required', 'string', 'max:255'],
     'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
@@ -393,7 +375,7 @@ $rules = [
                             ระบบสร้าง record ในตาราง <code class="px-2 py-1 rounded bg-tr-sunken">users</code>
                         </p>
                         <div class="rounded-lg p-4 border border-tr-border bg-tr-surface">
-                            <pre class="text-xs text-tr-gold p-3 rounded-lg overflow-x-auto bg-tr-navy">
+                            <pre class="text-xs text-tr-gold p-3 rounded-lg overflow-x-auto max-w-full whitespace-pre-wrap break-words bg-tr-navy">
 $user = User::create([
     'name' => $validated['name'],
     'email' => $validated['email'],
@@ -404,7 +386,7 @@ $user = User::create([
     // ... theme settings
 ]);
 
-// ⚠️ CRITICAL: ตั้งค่า role หลัง create
+// CRITICAL: ตั้งค่า role หลัง create
 // เพราะ role อยู่ใน $guarded
 $user->role = 'user';
 $user->save();</pre>
@@ -455,7 +437,7 @@ $user->save();</pre>
                             ระบบ Login ให้ผู้ใช้อัตโนมัติและ Redirect ไปหน้า User Dashboard
                         </p>
                         <div class="rounded-lg p-4 border border-tr-border bg-tr-surface">
-                            <pre class="text-xs text-tr-gold p-3 rounded-lg overflow-x-auto bg-tr-navy">
+                            <pre class="text-xs text-tr-gold p-3 rounded-lg overflow-x-auto max-w-full whitespace-pre-wrap break-words bg-tr-navy">
 // Login user อัตโนมัติ
 Auth::login($user);
 
@@ -469,8 +451,8 @@ return redirect()->route('user.home')
         </div>
 
         {{-- Section 4: LINE OAuth Flow --}}
-        <div id="line-flow" class="rounded-xl p-6 mb-8 bg-tr-surface">
-            <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center">
+        <div id="line-flow" class="tr-card p-4 md:p-6 mb-5">
+            <h2 class="text-xl font-bold text-tr-ink mb-5 flex items-center">
                 <div class="w-10 h-10 text-tr-gold-ink rounded-lg flex items-center justify-center mr-3 bg-tr-raised border border-tr-gold-line">
                     <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
@@ -549,7 +531,7 @@ return redirect()->route('user.home')
                             <span>LINE Callback → พบ User ในระบบ</span>
                         </li>
                         <li class="flex items-start">
-                            <span class="flex-shrink-0 w-6 h-6 text-tr-gold-ink rounded-full flex items-center justify-center text-xs mr-3 bg-tr-raised border border-tr-gold-line">✓</span>
+                            <span class="flex-shrink-0 w-6 h-6 text-tr-gold-ink rounded-full flex items-center justify-center text-xs mr-3 bg-tr-raised border border-tr-gold-line"></span>
                             <span class="font-semibold text-tr-success">Login สำเร็จ → ไป Dashboard</span>
                         </li>
                     </ol>
@@ -593,7 +575,7 @@ return redirect()->route('user.home')
                             <span>กรอกข้อมูลเพิ่มเติม (Email, Password)</span>
                         </li>
                         <li class="flex items-start">
-                            <span class="flex-shrink-0 w-6 h-6 text-tr-gold-ink rounded-full flex items-center justify-center text-xs mr-3 bg-tr-raised border border-tr-gold-line">✓</span>
+                            <span class="flex-shrink-0 w-6 h-6 text-tr-gold-ink rounded-full flex items-center justify-center text-xs mr-3 bg-tr-raised border border-tr-gold-line"></span>
                             <span class="font-semibold text-tr-success">สมัครสำเร็จ + เชื่อมต่อ LINE</span>
                         </li>
                     </ol>
@@ -631,8 +613,8 @@ return redirect()->route('user.home')
         </div>
 
         {{-- Section 5: MLM Member Creation --}}
-        <div id="mlm-flow" class="rounded-xl p-6 mb-8 bg-tr-surface">
-            <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center">
+        <div id="mlm-flow" class="tr-card p-4 md:p-6 mb-5">
+            <h2 class="text-xl font-bold text-tr-ink mb-5 flex items-center">
                 <div class="w-10 h-10 text-tr-gold-ink rounded-lg flex items-center justify-center mr-3 bg-tr-raised border border-tr-gold-line">
                     <i class="fas fa-sitemap"></i>
                 </div>
@@ -769,8 +751,8 @@ return redirect()->route('user.home')
         </div>
 
         {{-- Section 6: Models & Database --}}
-        <div id="models" class="rounded-xl p-6 mb-8 bg-tr-surface">
-            <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center">
+        <div id="models" class="tr-card p-4 md:p-6 mb-5">
+            <h2 class="text-xl font-bold text-tr-ink mb-5 flex items-center">
                 <div class="w-10 h-10 text-tr-gold-ink rounded-lg flex items-center justify-center mr-3 bg-tr-raised border border-tr-gold-line">
                     <i class="fas fa-database"></i>
                 </div>
@@ -914,8 +896,8 @@ return redirect()->route('user.home')
         </div>
 
         {{-- Section 7: Middleware Protection --}}
-        <div id="middleware" class="rounded-xl p-6 mb-8 bg-tr-surface">
-            <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center">
+        <div id="middleware" class="tr-card p-4 md:p-6 mb-5">
+            <h2 class="text-xl font-bold text-tr-ink mb-5 flex items-center">
                 <div class="w-10 h-10 text-tr-gold-ink rounded-lg flex items-center justify-center mr-3 bg-tr-raised border border-tr-gold-line">
                     <i class="fas fa-shield-alt"></i>
                 </div>
@@ -947,7 +929,7 @@ return redirect()->route('user.home')
                             </span>
                         </div>
                         <div class="flex items-center p-3 rounded-lg bg-tr-success-soft">
-                            <div class="w-8 h-8 text-tr-gold-ink rounded-full flex items-center justify-center mr-3 bg-tr-raised border border-tr-gold-line">✓</div>
+                            <div class="w-8 h-8 text-tr-gold-ink rounded-full flex items-center justify-center mr-3 bg-tr-raised border border-tr-gold-line"></div>
                             <span class="text-tr-success font-medium">เข้าถึง Dashboard ได้</span>
                         </div>
                     </div>
@@ -963,7 +945,7 @@ return redirect()->route('user.home')
                         ไฟล์: <code class="px-2 py-1 rounded bg-tr-sunken">app/Http/Middleware/CheckRole.php</code>
                     </p>
                     <div class="rounded-lg p-4 border border-tr-border bg-tr-surface">
-                        <pre class="text-xs text-tr-gold p-3 rounded-lg overflow-x-auto bg-tr-navy">
+                        <pre class="text-xs text-tr-gold p-3 rounded-lg overflow-x-auto max-w-full whitespace-pre-wrap break-words bg-tr-navy">
 // ตรวจสอบ role ของ user
 if ($user->role === $role) {
     return $next($request);
@@ -984,8 +966,8 @@ return redirect()->route('login')
         </div>
 
         {{-- Section 8: Recent Fixes --}}
-        <div id="fixes" class="rounded-xl p-6 mb-8 bg-tr-surface">
-            <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center">
+        <div id="fixes" class="tr-card p-4 md:p-6 mb-5">
+            <h2 class="text-xl font-bold text-tr-ink mb-5 flex items-center">
                 <div class="w-10 h-10 text-tr-gold-ink rounded-lg flex items-center justify-center mr-3 bg-tr-raised border border-tr-gold-line">
                     <i class="fas fa-wrench"></i>
                 </div>
@@ -1016,10 +998,10 @@ return redirect()->route('login')
                             </div>
                             <div class="rounded-lg p-4 bg-tr-success-soft">
                                 <p class="text-sm font-semibold text-tr-success mb-2">วิธีแก้:</p>
-                                <pre class="text-xs text-tr-gold p-3 rounded-lg overflow-x-auto bg-tr-navy">
+                                <pre class="text-xs text-tr-gold p-3 rounded-lg overflow-x-auto max-w-full whitespace-pre-wrap break-words bg-tr-navy">
 $user = User::create($userData);
 
-// ⚠️ CRITICAL: ตั้งค่า role หลัง create
+// CRITICAL: ตั้งค่า role หลัง create
 $user->role = 'user';
 $user->save();</pre>
                             </div>

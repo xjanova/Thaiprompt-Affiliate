@@ -1,42 +1,26 @@
 {{--
     Admin - รายการข้อร้องเรียนทั้งหมด
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการข้อร้องเรียน')
 
 @section('content')
 <div class="space-y-6">
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink">
-                <i class="fas fa-exclamation-triangle text-tr-danger mr-2"></i>
-                จัดการข้อร้องเรียน
-            </h1>
-            <p class="text-sm text-tr-muted">
-                ตรวจสอบและแก้ไขข้อร้องเรียนจากผู้ใช้และผู้ให้บริการ
-            </p>
-        </div>
-        <a href="{{ route('admin.anti-abuse.dashboard') }}"
-           class="inline-flex items-center gap-2 px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition-colors bg-tr-sunken">
-            <i class="fas fa-arrow-left"></i>
-            กลับ Dashboard
-        </a>
-    </div>
+    <x-royal.page-header title="ข้อร้องเรียน" icon="fa-triangle-exclamation" sub="ตรวจสอบและแก้ไขข้อร้องเรียนจากผู้ใช้และผู้ให้บริการ" :back="route('admin.anti-abuse.dashboard')" />
 
     {{-- Filters --}}
-    <div class="rounded-xl p-6 bg-tr-surface">
-        <form method="GET" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+    <div class="tr-card tr-card-body">
+        <form method="GET" action="{{ route('admin.anti-abuse.disputes') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-1">ค้นหา</label>
-                <input type="text" name="search" value="{{ request('search') }}"
+                <label class="tr-label">ค้นหา</label>
+                <input class="tr-input" type="text" name="search" value="{{ request('search') }}"
                        placeholder="หมายเลข, หัวข้อ..."
-                       class="w-full px-4 py-2 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line bg-tr-surface">
+                      >
             </div>
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-1">สถานะ</label>
-                <select name="status" class="w-full px-4 py-2 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line bg-tr-surface">
+                <label class="tr-label">สถานะ</label>
+                <select class="tr-select" name="status">
                     <option value="">ทั้งหมด</option>
                     @foreach($statuses as $key => $label)
                         <option value="{{ $key }}" {{ request('status') === $key ? 'selected' : '' }}>{{ $label }}</option>
@@ -44,8 +28,8 @@
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-1">ประเภท</label>
-                <select name="dispute_type" class="w-full px-4 py-2 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line bg-tr-surface">
+                <label class="tr-label">ประเภท</label>
+                <select class="tr-select" name="dispute_type">
                     <option value="">ทั้งหมด</option>
                     @foreach($disputeTypes as $key => $label)
                         <option value="{{ $key }}" {{ request('dispute_type') === $key ? 'selected' : '' }}>{{ $label }}</option>
@@ -53,8 +37,8 @@
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-1">ความสำคัญ</label>
-                <select name="priority" class="w-full px-4 py-2 rounded-lg border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line bg-tr-surface">
+                <label class="tr-label">ความสำคัญ</label>
+                <select class="tr-select" name="priority">
                     <option value="">ทั้งหมด</option>
                     <option value="critical" {{ request('priority') === 'critical' ? 'selected' : '' }}>วิกฤต</option>
                     <option value="high" {{ request('priority') === 'high' ? 'selected' : '' }}>สูง</option>
@@ -74,31 +58,31 @@
     </div>
 
     {{-- Disputes Table --}}
-    <div class="rounded-xl overflow-hidden bg-tr-surface">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-tr-line">
-                <thead class="bg-tr-sunken">
+    <div class="tr-card overflow-hidden">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead>
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">หมายเลข</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">หัวข้อ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">ประเภท</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">ผู้ร้อง</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">ผู้ถูกร้อง</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase">ความสำคัญ</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase">สถานะ</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase">จัดการ</th>
+                        <th>หมายเลข</th>
+                        <th>หัวข้อ</th>
+                        <th>ประเภท</th>
+                        <th>ผู้ร้อง</th>
+                        <th>ผู้ถูกร้อง</th>
+                        <th>ความสำคัญ</th>
+                        <th>สถานะ</th>
+                        <th class="act">จัดการ</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-tr-line">
+                <tbody>
                     @forelse($disputes as $dispute)
-                        <tr class="hover:bg-tr-sunken">
-                            <td class="px-6 py-4 whitespace-nowrap">
+                        <tr>
+                            <td data-label="หมายเลข">
                                 <span class="font-mono text-sm text-tr-gold-ink">
                                     {{ $dispute->dispute_number }}
                                 </span>
                                 <p class="text-xs text-tr-muted">{{ $dispute->created_at->format('d/m/Y H:i') }}</p>
                             </td>
-                            <td class="px-6 py-4">
+                            <td data-label="หัวข้อ">
                                 <p class="text-sm font-medium text-tr-ink truncate max-w-xs">
                                     {{ $dispute->title }}
                                 </p>
@@ -108,12 +92,12 @@
                                     </p>
                                 @endif
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
+                            <td data-label="ประเภท">
                                 <span class="text-sm text-tr-muted">
                                     {{ $dispute->getDisputeTypeLabel() }}
                                 </span>
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
+                            <td data-label="ผู้ร้อง">
                                 @if($dispute->reporter_type === 'user')
                                     <span class="text-sm text-tr-ink">{{ $dispute->reporterUser?->name ?? '-' }}</span>
                                     <span class="text-xs text-tr-muted ml-1">(ลูกค้า)</span>
@@ -124,7 +108,7 @@
                                     <span class="text-sm text-tr-muted">ระบบ</span>
                                 @endif
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
+                            <td data-label="ผู้ถูกร้อง">
                                 @if($dispute->accused_type === 'user')
                                     <span class="text-sm text-tr-ink">{{ $dispute->accusedUser?->name ?? '-' }}</span>
                                     <span class="text-xs text-tr-muted ml-1">(ลูกค้า)</span>
@@ -133,7 +117,7 @@
                                     <span class="text-xs text-tr-muted ml-1">(ผู้ให้บริการ)</span>
                                 @endif
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="ความสำคัญ">
                                 @switch($dispute->priority)
                                     @case('critical')
                                         <span class="px-2 py-1 text-xs font-bold text-tr-danger rounded-full bg-tr-danger-soft">
@@ -156,7 +140,7 @@
                                         </span>
                                 @endswitch
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="สถานะ">
                                 @switch($dispute->status)
                                     @case('pending')
                                         <span class="px-2 py-1 text-xs text-tr-warning rounded-full bg-tr-warning-soft">
@@ -186,7 +170,7 @@
                                         </span>
                                 @endswitch
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td class="act">
                                 <a href="{{ route('admin.anti-abuse.disputes.show', $dispute) }}"
                                    class="inline-flex items-center gap-1 px-3 py-1 hover:bg-tr-primary-hover text-sm rounded-lg transition-colors bg-tr-primary text-tr-on-primary">
                                     <i class="fas fa-eye"></i>
@@ -196,7 +180,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-6 py-12 text-center text-tr-muted">
+                            <td colspan="8" class="full">
                                 <i class="fas fa-inbox text-4xl mb-2"></i>
                                 <p>ไม่พบข้อร้องเรียน</p>
                             </td>

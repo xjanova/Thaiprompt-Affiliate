@@ -2,96 +2,30 @@
     Penalties Index - รายการค่าปรับ/บทลงโทษ
     แสดงรายการค่าปรับทั้งหมดพร้อมการจัดการ
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการค่าปรับ/บทลงโทษ')
 
 @section('content')
 <div class="" x-data="penaltyManager()">
-    {{-- Page Header --}}
-    <div class="mb-8">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-bold text-tr-ink">
-                    <i class="fas fa-gavel text-tr-danger mr-3"></i>
-                    จัดการค่าปรับ/บทลงโทษ
-                </h1>
-                <p class="mt-2 text-tr-muted">
-                    รายการค่าปรับและบทลงโทษจากการละเมิดกฎ
-                </p>
-            </div>
-            <a href="{{ route('admin.anti-abuse.dashboard') }}"
-               class="inline-flex items-center px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-                <i class="fas fa-arrow-left mr-2"></i>
-                กลับไป Dashboard
-            </a>
-        </div>
-    </div>
+    <x-royal.page-header title="ค่าปรับ / บทลงโทษ" icon="fa-gavel" sub="รายการค่าปรับและบทลงโทษจากการละเมิดกฎ" :back="route('admin.anti-abuse.dashboard')" />
 
-    {{-- Summary Stats --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <div class="rounded-xl p-6 bg-tr-surface">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm text-tr-muted">รอดำเนินการ</p>
-                    <p class="text-3xl font-bold text-tr-warning">
-                        {{ $penalties->where('status', 'pending')->count() }}
-                    </p>
-                </div>
-                <div class="h-12 w-12 rounded-full flex items-center justify-center bg-tr-warning-soft">
-                    <i class="fas fa-clock text-tr-warning"></i>
-                </div>
-            </div>
-        </div>
-        <div class="rounded-xl p-6 bg-tr-surface">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm text-tr-muted">หักเงินแล้ว</p>
-                    <p class="text-3xl font-bold text-tr-info">
-                        {{ $penalties->where('status', 'charged')->count() }}
-                    </p>
-                </div>
-                <div class="h-12 w-12 rounded-full flex items-center justify-center bg-tr-info-soft">
-                    <i class="fas fa-money-bill-wave text-tr-info"></i>
-                </div>
-            </div>
-        </div>
-        <div class="rounded-xl p-6 bg-tr-surface">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm text-tr-muted">ชำระแล้ว</p>
-                    <p class="text-3xl font-bold text-tr-success">
-                        {{ $penalties->where('status', 'paid')->count() }}
-                    </p>
-                </div>
-                <div class="h-12 w-12 rounded-full flex items-center justify-center bg-tr-success-soft">
-                    <i class="fas fa-check-circle text-tr-success"></i>
-                </div>
-            </div>
-        </div>
-        <div class="rounded-xl p-6 bg-tr-surface">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm text-tr-muted">ยอดรวมค่าปรับ</p>
-                    <p class="text-2xl font-bold text-tr-danger">
-                        ฿{{ number_format($penalties->sum('penalty_amount'), 0) }}
-                    </p>
-                </div>
-                <div class="h-12 w-12 rounded-full flex items-center justify-center bg-tr-danger-soft">
-                    <i class="fas fa-coins text-tr-danger"></i>
-                </div>
-            </div>
-        </div>
+    {{-- Summary Stats (นับทั้งระบบ) --}}
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
+        <x-royal.kpi label="รอดำเนินการ" :value="number_format($statusCounts['pending'] ?? 0)" unit="รายการ" icon="fa-clock" tone="warning" />
+        <x-royal.kpi label="หักเงินแล้ว" :value="number_format($statusCounts['charged'] ?? 0)" unit="รายการ" icon="fa-money-bill-wave" tone="info" />
+        <x-royal.kpi label="ชำระแล้ว" :value="number_format($statusCounts['paid'] ?? 0)" unit="รายการ" icon="fa-circle-check" tone="success" />
+        <x-royal.kpi label="ยอดรวมค่าปรับ" :value="'฿'.number_format($totalAmount, 0)" icon="fa-coins" tone="danger" />
     </div>
 
     {{-- Filters --}}
-    <div class="rounded-xl p-6 mb-8 bg-tr-surface">
+    <div class="tr-card tr-card-body mb-5">
         <form method="GET" action="{{ route('admin.anti-abuse.penalties') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
             {{-- Status Filter --}}
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">สถานะ</label>
-                <select name="status"
-                        class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-danger">
+                <label class="tr-label">สถานะ</label>
+                <select class="tr-select" name="status"
+                       >
                     <option value="">ทั้งหมด</option>
                     <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>รอดำเนินการ</option>
                     <option value="charged" {{ request('status') === 'charged' ? 'selected' : '' }}>หักเงินแล้ว</option>
@@ -102,9 +36,9 @@
 
             {{-- Penalty Type Filter --}}
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">ประเภทค่าปรับ</label>
-                <select name="penalty_type"
-                        class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-danger">
+                <label class="tr-label">ประเภทค่าปรับ</label>
+                <select class="tr-select" name="penalty_type"
+                       >
                     <option value="">ทั้งหมด</option>
                     @foreach(\App\Models\ServiceBookingPenalty::PENALTY_TYPES as $type => $label)
                         <option value="{{ $type }}" {{ request('penalty_type') === $type ? 'selected' : '' }}>
@@ -116,9 +50,9 @@
 
             {{-- Penalized Type Filter --}}
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">ผู้ถูกปรับ</label>
-                <select name="penalized_type"
-                        class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-danger">
+                <label class="tr-label">ผู้ถูกปรับ</label>
+                <select class="tr-select" name="penalized_type"
+                       >
                     <option value="">ทั้งหมด</option>
                     <option value="user" {{ request('penalized_type') === 'user' ? 'selected' : '' }}>ผู้ใช้</option>
                     <option value="provider" {{ request('penalized_type') === 'provider' ? 'selected' : '' }}>ผู้ให้บริการ</option>
@@ -127,9 +61,9 @@
 
             {{-- Date Range --}}
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">ช่วงวันที่</label>
-                <input type="date" name="date_from" value="{{ request('date_from') }}"
-                       class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-danger">
+                <label class="tr-label">ตั้งแต่วันที่</label>
+                <input class="tr-input" type="date" name="date_from" value="{{ request('date_from') }}"
+                      >
             </div>
 
             {{-- Search & Buttons --}}
@@ -148,42 +82,42 @@
     </div>
 
     {{-- Penalties Table --}}
-    <div class="rounded-xl overflow-hidden bg-tr-surface">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-tr-line">
-                <thead class="bg-tr-sunken">
+    <div class="tr-card overflow-hidden">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead>
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             ผู้ถูกปรับ
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             ประเภท
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             จำนวนเงิน
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             หักคะแนน
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             สถานะ
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             การจอง
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             วันที่
                         </th>
-                        <th class="px-6 py-3 text-right text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th class="act">
                             จัดการ
                         </th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-tr-line bg-tr-surface">
+                <tbody>
                     @forelse($penalties as $penalty)
-                        <tr class="hover:bg-tr-sunken transition">
+                        <tr>
                             {{-- Penalized User/Provider --}}
-                            <td class="px-6 py-4 whitespace-nowrap">
+                            <td data-label="ผู้ถูกปรับ">
                                 <div class="flex items-center">
                                     <div class="flex-shrink-0 h-10 w-10">
                                         @if($penalty->penalized_type === 'user' && $penalty->user)
@@ -217,7 +151,7 @@
                             </td>
 
                             {{-- Penalty Type --}}
-                            <td class="px-6 py-4 whitespace-nowrap">
+                            <td data-label="ประเภท">
                                 <span class="text-sm text-tr-ink">
                                     {{ $penalty->getPenaltyTypeLabel() }}
                                 </span>
@@ -229,14 +163,14 @@
                             </td>
 
                             {{-- Amount --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="จำนวนเงิน">
                                 <span class="text-lg font-bold text-tr-danger">
                                     ฿{{ number_format($penalty->penalty_amount, 0) }}
                                 </span>
                             </td>
 
                             {{-- Trust Score Deduction --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="หักคะแนน">
                                 @if($penalty->trust_score_deduction > 0)
                                     <span class="text-sm font-medium text-tr-warning">
                                         -{{ number_format($penalty->trust_score_deduction, 1) }}
@@ -247,7 +181,7 @@
                             </td>
 
                             {{-- Status --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="สถานะ">
                                 @php
                                     $statusConfig = [
                                         'pending' => ['label' => 'รอดำเนินการ', 'class' => 'text-tr-warning bg-tr-warning-soft'],
@@ -262,7 +196,7 @@
                             </td>
 
                             {{-- Booking --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="การจอง">
                                 @if($penalty->booking)
                                     <a href="{{ route('admin.service-bookings.show', $penalty->booking) }}"
                                        class="text-tr-info hover:text-tr-info">
@@ -274,7 +208,7 @@
                             </td>
 
                             {{-- Date --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="วันที่">
                                 <div class="text-sm text-tr-ink">
                                     {{ $penalty->created_at->format('d/m/Y') }}
                                 </div>
@@ -284,14 +218,14 @@
                             </td>
 
                             {{-- Actions --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <td class="act">
                                 <div class="flex items-center justify-end space-x-2">
                                     {{-- View Details --}}
                                     <button @click="showPenaltyDetail({{ $penalty->id }}, {{ json_encode([
                                         'type' => $penalty->getPenaltyTypeLabel(),
                                         'amount' => $penalty->penalty_amount,
                                         'trust_deduction' => $penalty->trust_score_deduction,
-                                        'status' => $penalty->status,
+                                        'status' => ['pending' => 'รอดำเนินการ', 'charged' => 'หักเงินแล้ว', 'paid' => 'ชำระแล้ว', 'waived' => 'ยกเว้น'][$penalty->status] ?? $penalty->status,
                                         'reason' => $penalty->reason,
                                         'notes' => $penalty->notes,
                                         'charged_at' => $penalty->charged_at ? $penalty->charged_at->format('d/m/Y H:i') : null,
@@ -311,13 +245,13 @@
                                             <button type="submit"
                                                     class="text-tr-info hover:text-tr-info"
                                                     title="หักเงิน"
-                                                    onclick="return confirm('ยืนยันการหักเงินค่าปรับ ฿{{ number_format($penalty->penalty_amount) }}?')">
+                                                    data-confirm="ยืนยันการหักเงินค่าปรับ ฿{{ number_format($penalty->penalty_amount) }}?">
                                                 <i class="fas fa-credit-card"></i>
                                             </button>
                                         </form>
 
                                         {{-- Waive --}}
-                                        <button @click="openWaiveModal({{ $penalty->id }}, '{{ $penalty->getPenaltyTypeLabel() }}', {{ $penalty->penalty_amount }})"
+                                        <button @click="openWaiveModal({{ $penalty->id }}, @js($penalty->getPenaltyTypeLabel()), {{ (float) $penalty->penalty_amount }})"
                                                 class="text-tr-muted hover:text-tr-ink"
                                                 title="ยกเว้น">
                                             <i class="fas fa-times-circle"></i>
@@ -328,7 +262,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-6 py-12 text-center">
+                            <td colspan="8" class="full">
                                 <div class="flex flex-col items-center">
                                     <i class="fas fa-gavel text-4xl text-tr-muted mb-4"></i>
                                     <p class="text-tr-muted">ไม่พบรายการค่าปรับ</p>
@@ -363,7 +297,7 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-opacity-75 transition-opacity bg-tr-surface"
+                 class="fixed inset-0 bg-black/50 transition-opacity"
                  @click="showDetailModal = false"></div>
 
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
@@ -466,7 +400,7 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-opacity-75 transition-opacity bg-tr-surface"
+                 class="fixed inset-0 bg-black/50 transition-opacity"
                  @click="showWaiveModal = false"></div>
 
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
@@ -496,11 +430,11 @@
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-1">
+                            <label class="tr-label">
                                 เหตุผลในการยกเว้น <span class="text-tr-danger">*</span>
                             </label>
-                            <textarea name="reason" rows="3" required
-                                      class="w-full rounded-lg border-tr-field focus:ring-tr-border focus:border-tr-field"
+                            <textarea class="tr-textarea" name="reason" rows="3" required
+                                     
                                       placeholder="ระบุเหตุผลที่ยกเว้นค่าปรับนี้..."></textarea>
                         </div>
                     </div>

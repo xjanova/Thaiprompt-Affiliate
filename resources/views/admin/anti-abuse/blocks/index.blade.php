@@ -2,71 +2,38 @@
     User Blocks Index - รายการการ Block ระหว่างผู้ใช้
     แสดงรายการการ Block ทั้งหมด
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการการ Block')
 
 @section('content')
 <div class="" x-data="blockManager()">
-    {{-- Page Header --}}
-    <div class="mb-8">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-bold text-tr-ink">
-                    <i class="fas fa-user-slash text-tr-gold-ink mr-3"></i>
-                    จัดการการ Block
-                </h1>
-                <p class="mt-2 text-tr-muted">
-                    รายการการ Block ระหว่างผู้ใช้และผู้ให้บริการ
-                </p>
-            </div>
-            <a href="{{ route('admin.anti-abuse.dashboard') }}"
-               class="inline-flex items-center px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-                <i class="fas fa-arrow-left mr-2"></i>
-                กลับไป Dashboard
-            </a>
-        </div>
-    </div>
+    <x-royal.page-header title="จัดการการ Block" icon="fa-user-slash" sub="รายการการ Block ระหว่างผู้ใช้และผู้ให้บริการ" :back="route('admin.anti-abuse.dashboard')" />
 
-    {{-- Summary Stats --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        @php
-            $blockTypes = \App\Models\UserBlock::BLOCK_TYPES;
-        @endphp
+    {{-- Summary Stats (นับทั้งระบบ) --}}
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
         @foreach($blockTypes as $type => $label)
             @php
-                $typeColors = [
-                    'personal' => ['bg' => 'blue', 'icon' => 'fa-user-friends'],
-                    'safety' => ['bg' => 'red', 'icon' => 'fa-shield-alt'],
-                    'system_auto' => ['bg' => 'yellow', 'icon' => 'fa-robot'],
-                    'admin' => ['bg' => 'purple', 'icon' => 'fa-user-shield'],
-                ];
-                $config = $typeColors[$type] ?? ['bg' => 'gray', 'icon' => 'fa-ban'];
+                [$typeIcon, $typeTone] = [
+                    'personal' => ['fa-user-group', 'info'],
+                    'safety' => ['fa-shield-halved', 'danger'],
+                    'system_auto' => ['fa-robot', 'warning'],
+                    'admin' => ['fa-user-shield', 'gold'],
+                ][$type] ?? ['fa-ban', 'gold'];
             @endphp
-            <div class="rounded-xl p-6 bg-tr-surface">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-sm text-tr-muted">{{ $label }}</p>
-                        <p class="text-3xl font-bold text-{{ $config['bg'] }}-600  dark:text-{{ $config['bg'] }}-400 ">
-                            {{ $blocks->where('block_type', $type)->count() }}
-                        </p>
-                    </div>
-                    <div class="h-12 w-12 rounded-full bg-{{ $config['bg'] }}-100  dark:bg-{{ $config['bg'] }}-900 flex items-center justify-center">
-                        <i class="fas {{ $config['icon'] }}  text-{{ $config['bg'] }}-600  dark:text-{{ $config['bg'] }}-400 "></i>
-                    </div>
-                </div>
-            </div>
+            <x-royal.kpi :label="$label" :value="number_format($typeCounts[$type] ?? 0)" :icon="$typeIcon" :tone="$typeTone"
+                         :href="route('admin.anti-abuse.blocks', ['block_type' => $type])" />
         @endforeach
     </div>
 
     {{-- Filters --}}
-    <div class="rounded-xl p-6 mb-8 bg-tr-surface">
+    <div class="tr-card tr-card-body mb-5">
         <form method="GET" action="{{ route('admin.anti-abuse.blocks') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
             {{-- Block Type Filter --}}
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">ประเภท Block</label>
-                <select name="block_type"
-                        class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line">
+                <label class="tr-label">ประเภท Block</label>
+                <select class="tr-select" name="block_type"
+                       >
                     <option value="">ทั้งหมด</option>
                     @foreach($blockTypes as $type => $label)
                         <option value="{{ $type }}" {{ request('block_type') === $type ? 'selected' : '' }}>
@@ -78,9 +45,9 @@
 
             {{-- Blocker Type Filter --}}
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">ผู้ Block</label>
-                <select name="blocker_type"
-                        class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line">
+                <label class="tr-label">ผู้ Block</label>
+                <select class="tr-select" name="blocker_type"
+                       >
                     <option value="">ทั้งหมด</option>
                     <option value="user" {{ request('blocker_type') === 'user' ? 'selected' : '' }}>ผู้ใช้</option>
                     <option value="provider" {{ request('blocker_type') === 'provider' ? 'selected' : '' }}>ผู้ให้บริการ</option>
@@ -89,9 +56,9 @@
 
             {{-- Status Filter --}}
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">สถานะ</label>
-                <select name="status"
-                        class="w-full rounded-lg border-tr-field focus:ring-tr-gold-line focus:border-tr-gold-line">
+                <label class="tr-label">สถานะ</label>
+                <select class="tr-select" name="status"
+                       >
                     <option value="">ทั้งหมด</option>
                     <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>ยังมีผล</option>
                     <option value="expired" {{ request('status') === 'expired' ? 'selected' : '' }}>หมดอายุ</option>
@@ -114,42 +81,42 @@
     </div>
 
     {{-- Blocks Table --}}
-    <div class="rounded-xl overflow-hidden bg-tr-surface">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-tr-line">
-                <thead class="bg-tr-sunken">
+    <div class="tr-card overflow-hidden">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead>
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             ผู้ Block
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             <i class="fas fa-arrow-right"></i>
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             ผู้ถูก Block
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             ประเภท
                         </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             เหตุผล
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             สถานะ
                         </th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th>
                             วันที่
                         </th>
-                        <th class="px-6 py-3 text-right text-xs font-medium text-tr-muted uppercase tracking-wider">
+                        <th class="act">
                             จัดการ
                         </th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-tr-line bg-tr-surface">
+                <tbody>
                     @forelse($blocks as $block)
-                        <tr class="hover:bg-tr-sunken transition">
+                        <tr>
                             {{-- Blocker --}}
-                            <td class="px-6 py-4 whitespace-nowrap">
+                            <td data-label="ผู้ Block">
                                 <div class="flex items-center">
                                     <div class="flex-shrink-0 h-10 w-10">
                                         @if($block->blocker_type === 'user' && $block->blockerUser)
@@ -183,12 +150,12 @@
                             </td>
 
                             {{-- Arrow --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
-                                <i class="fas fa-long-arrow-alt-right text-2xl text-tr-danger"></i>
+                            <td>
+                                <i class="fas fa-arrow-right-long text-tr-danger"></i>
                             </td>
 
                             {{-- Blocked --}}
-                            <td class="px-6 py-4 whitespace-nowrap">
+                            <td data-label="ผู้ถูก Block">
                                 <div class="flex items-center">
                                     <div class="flex-shrink-0 h-10 w-10">
                                         @if($block->blocked_type === 'user' && $block->blockedUser)
@@ -222,7 +189,7 @@
                             </td>
 
                             {{-- Block Type --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="ประเภท">
                                 @php
                                     $typeConfig = [
                                         'personal' => ['class' => 'text-tr-info bg-tr-info-soft', 'icon' => 'fa-user-friends'],
@@ -239,7 +206,7 @@
                             </td>
 
                             {{-- Reason --}}
-                            <td class="px-6 py-4">
+                            <td data-label="เหตุผล">
                                 @if($block->reason)
                                     <p class="text-sm text-tr-ink max-w-xs truncate" title="{{ $block->reason }}">
                                         {{ Str::limit($block->reason, 40) }}
@@ -250,7 +217,7 @@
                             </td>
 
                             {{-- Status --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="สถานะ">
                                 @if($block->isActive())
                                     <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium text-tr-danger bg-tr-danger-soft">
                                         <i class="fas fa-ban mr-1"></i>
@@ -270,7 +237,7 @@
                             </td>
 
                             {{-- Date --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <td data-label="วันที่">
                                 <div class="text-sm text-tr-ink">
                                     {{ $block->created_at->format('d/m/Y') }}
                                 </div>
@@ -280,7 +247,7 @@
                             </td>
 
                             {{-- Actions --}}
-                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <td class="act">
                                 <div class="flex items-center justify-end space-x-2">
                                     {{-- View Details --}}
                                     <button @click="showBlockDetail({{ json_encode([
@@ -306,7 +273,7 @@
                                             <button type="submit"
                                                     class="text-tr-success hover:text-tr-success"
                                                     title="ยกเลิก Block"
-                                                    onclick="return confirm('ยืนยันการยกเลิก Block นี้?')">
+                                                    data-confirm="ยืนยันการยกเลิก Block นี้?">
                                                 <i class="fas fa-unlock"></i>
                                             </button>
                                         </form>
@@ -316,7 +283,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-6 py-12 text-center">
+                            <td colspan="8" class="full">
                                 <div class="flex flex-col items-center">
                                     <i class="fas fa-user-friends text-4xl text-tr-muted mb-4"></i>
                                     <p class="text-tr-muted">ไม่พบรายการ Block</p>
@@ -351,7 +318,7 @@
                  x-transition:leave="ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-opacity-75 transition-opacity bg-tr-surface"
+                 class="fixed inset-0 bg-black/50 transition-opacity"
                  @click="showDetailModal = false"></div>
 
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>

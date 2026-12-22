@@ -1,42 +1,24 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'Cloudflare Page Rules')
 
 @section('content')
-<div class="container-fluid">
-    <!-- Header -->
-    <div class="relative mb-8 overflow-hidden rounded-xl p-8 bg-tr-navy">
-        <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAxMCAwIEwgMCAwIDAgMTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS1vcGFjaXR5PSIwLjEiIHN0cm9rZS13aWR0aD0iMSIvPjwvcGF0dGVybj48L2RlZnM+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0idXJsKCNncmlkKSIvPjwvc3ZnPg==')] opacity-30"></div>
-        <div class="relative flex items-center">
-            <a href="{{ route('admin.cloudflare.index') }}" class="w-10 h-10 rounded-lg flex items-center justify-center hover:bg-white/20 transition-colors mr-3 bg-white/15">
-                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                </svg>
-            </a>
-            <div class="w-14 h-14 rounded-xl flex items-center justify-center mr-4 bg-white/15">
-                <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                </svg>
-            </div>
-            <div>
-                <h1 class="text-2xl font-bold text-white mb-1">Page Rules</h1>
-                <p class="text-white/85">กฎการทำงานเฉพาะ URL (ดูอย่างเดียว)</p>
-            </div>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="Page Rules" icon="fa-file-lines" sub="กฎการทำงานเฉพาะ URL (ดูอย่างเดียว)" :back="route('admin.cloudflare.index')" />
 
     @if(!$isConfigured)
-    <div class="mb-6 border-l-4 border-tr-warning p-4 rounded-xl bg-tr-warning-soft">
-        <p class="text-tr-warning">ยังไม่ได้ตั้งค่า Cloudflare API</p>
+    <div class="tr-alert is-warning">
+        <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+        <div>ยังไม่ได้ตั้งค่า Cloudflare API — <a href="{{ route('admin.cloudflare.settings') }}" class="underline font-medium">ไปหน้าตั้งค่า</a></div>
     </div>
     @endif
 
-    <!-- Page Rules Table -->
-    <div class="rounded-xl border border-tr-border overflow-hidden bg-tr-surface">
-        <div class="p-4 border-b border-tr-border">
-            <h3 class="text-lg font-semibold text-tr-ink">Page Rules ({{ count($pageRules) }})</h3>
+    <section class="tr-card">
+        <div class="tr-card-h">
+            <i class="fas fa-file-lines" aria-hidden="true"></i>
+            <h2>Page Rules ({{ count($pageRules) }})</h2>
         </div>
-
+        <div class="p-3 md:p-4">
         @if(count($pageRules) > 0)
         <div class="divide-y divide-tr-line">
             @foreach($pageRules as $rule)
@@ -58,13 +40,9 @@
             @endforeach
         </div>
         @else
-        <div class="p-12 text-center">
-            <svg class="w-12 h-12 mx-auto text-tr-muted mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-            <p class="text-tr-muted">ไม่มี Page Rules</p>
-        </div>
+        <x-royal.empty icon="fa-file-lines" title="ไม่มี Page Rules" />
         @endif
-    </div>
+        </div>
+    </section>
 </div>
 @endsection

@@ -1,136 +1,45 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'Cloudflare Analytics')
 
 @section('content')
-<div class="container-fluid">
-    <!-- Header -->
-    <div class="relative mb-8 overflow-hidden rounded-xl p-8 bg-tr-navy">
-        <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAxMCAwIEwgMCAwIDAgMTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS1vcGFjaXR5PSIwLjEiIHN0cm9rZS13aWR0aD0iMSIvPjwvcGF0dGVybj48L2RlZnM+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0idXJsKCNncmlkKSIvPjwvc3ZnPg==')] opacity-30"></div>
-        <div class="relative flex items-center">
-            <a href="{{ route('admin.cloudflare.index') }}" class="w-10 h-10 rounded-lg flex items-center justify-center hover:bg-white/20 transition-colors mr-3 bg-white/15">
-                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                </svg>
-            </a>
-            <div class="w-14 h-14 rounded-xl flex items-center justify-center mr-4 bg-white/15">
-                <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                </svg>
-            </div>
-            <div>
-                <h1 class="text-2xl font-bold text-white mb-1">Analytics</h1>
-                <p class="text-white/85">สถิติการใช้งาน Cloudflare (24 ชั่วโมงล่าสุด)</p>
-            </div>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="Cloudflare Analytics" icon="fa-chart-column" sub="สถิติ 24 ชั่วโมงล่าสุด" :back="route('admin.cloudflare.index')" />
 
+    @php
+        // ใช้ closure แทนประกาศ function ในวิว (render ซ้ำแล้วไม่ชน "Cannot redeclare")
+        $fmtBytes = function ($bytes, $precision = 2) {
+            $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+            $bytes = max($bytes, 0);
+            $pow = (int) min(floor(($bytes ? log($bytes) : 0) / log(1024)), count($units) - 1);
+
+            return round($bytes / pow(1024, $pow), $precision).' '.$units[$pow];
+        };
+    @endphp
     @if(!$isConfigured)
-    <div class="mb-6 border-l-4 border-tr-warning p-4 rounded-xl bg-tr-warning-soft">
-        <div class="flex items-start">
-            <svg class="h-6 w-6 text-tr-warning mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-            </svg>
-            <p class="text-tr-warning">ยังไม่ได้ตั้งค่า Cloudflare API</p>
-        </div>
-    </div>
-    @elseif($analytics)
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <!-- Total Requests -->
-        <div class="rounded-xl border border-tr-border p-6 bg-tr-surface">
-            <div class="flex items-center justify-between mb-4">
-                <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
-                    <svg class="w-6 h-6 text-tr-gold-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
-                    </svg>
-                </div>
-            </div>
-            <h3 class="text-sm font-medium text-tr-muted mb-1">Total Requests</h3>
-            <p class="text-2xl font-bold text-tr-ink">
-                {{ number_format($analytics['totals']['requests']['all'] ?? 0) }}
-            </p>
-        </div>
-
-        <!-- Cached Requests -->
-        <div class="rounded-xl border border-tr-border p-6 bg-tr-surface">
-            <div class="flex items-center justify-between mb-4">
-                <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
-                    <svg class="w-6 h-6 text-tr-gold-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                    </svg>
-                </div>
-            </div>
-            <h3 class="text-sm font-medium text-tr-muted mb-1">Cached Requests</h3>
-            <p class="text-2xl font-bold text-tr-ink">
-                {{ number_format($analytics['totals']['requests']['cached'] ?? 0) }}
-            </p>
-            @if(($analytics['totals']['requests']['all'] ?? 0) > 0)
-            <p class="text-sm text-tr-success">
-                {{ round((($analytics['totals']['requests']['cached'] ?? 0) / ($analytics['totals']['requests']['all'] ?? 1)) * 100, 1) }}% cache hit rate
-            </p>
-            @endif
-        </div>
-
-        <!-- Bandwidth -->
-        <div class="rounded-xl border border-tr-border p-6 bg-tr-surface">
-            <div class="flex items-center justify-between mb-4">
-                <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
-                    <svg class="w-6 h-6 text-tr-gold-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                    </svg>
-                </div>
-            </div>
-            <h3 class="text-sm font-medium text-tr-muted mb-1">Bandwidth</h3>
-            <p class="text-2xl font-bold text-tr-ink">
-                {{ formatBytes($analytics['totals']['bandwidth']['all'] ?? 0) }}
-            </p>
-        </div>
-
-        <!-- Threats Blocked -->
-        <div class="rounded-xl border border-tr-border p-6 bg-tr-surface">
-            <div class="flex items-center justify-between mb-4">
-                <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
-                    <svg class="w-6 h-6 text-tr-gold-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                    </svg>
-                </div>
-            </div>
-            <h3 class="text-sm font-medium text-tr-muted mb-1">Threats Blocked</h3>
-            <p class="text-2xl font-bold text-tr-ink">
-                {{ number_format($analytics['totals']['threats']['all'] ?? 0) }}
-            </p>
-        </div>
-    </div>
-
-    <!-- Unique Visitors -->
-    <div class="rounded-xl border border-tr-border p-6 mb-8 bg-tr-surface">
-        <h3 class="text-lg font-semibold text-tr-ink mb-4">Unique Visitors</h3>
-        <p class="text-4xl font-bold text-tr-ink">
-            {{ number_format($analytics['totals']['uniques']['all'] ?? 0) }}
-        </p>
-        <p class="text-sm text-tr-muted mt-2">ผู้เข้าชมที่ไม่ซ้ำกันใน 24 ชั่วโมงที่ผ่านมา</p>
-    </div>
-
-    @else
-    <div class="rounded-xl border border-tr-border p-12 text-center bg-tr-surface">
-        <svg class="w-16 h-16 mx-auto text-tr-muted mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-        </svg>
-        <h3 class="text-lg font-semibold text-tr-ink mb-2">ไม่สามารถดึงข้อมูล Analytics ได้</h3>
-        <p class="text-tr-muted">อาจเป็นเพราะ API Token ไม่มีสิทธิ์ดูข้อมูล Analytics หรือยังไม่มีข้อมูล</p>
+    <div class="tr-alert is-warning">
+        <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+        <div>ยังไม่ได้ตั้งค่า Cloudflare API — <a href="{{ route('admin.cloudflare.settings') }}" class="underline font-medium">ไปหน้าตั้งค่า</a></div>
     </div>
     @endif
-</div>
 
-@php
-function formatBytes($bytes, $precision = 2) {
-    $units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    $bytes = max($bytes, 0);
-    $pow = floor(($bytes ? log($bytes) : 0) / log(1024));
-    $pow = min($pow, count($units) - 1);
-    $bytes /= pow(1024, $pow);
-    return round($bytes, $precision) . ' ' . $units[$pow];
-}
-@endphp
+    @if($isConfigured && $analytics)
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+        <x-royal.kpi label="Requests ทั้งหมด" icon="fa-arrow-trend-up" :value="number_format($analytics['totals']['requests']['all'] ?? 0)" />
+        <x-royal.kpi label="Requests จาก Cache" icon="fa-check" tone="success" :value="number_format($analytics['totals']['requests']['cached'] ?? 0)"
+            :note="($analytics['totals']['requests']['all'] ?? 0) > 0 ? round((($analytics['totals']['requests']['cached'] ?? 0) / $analytics['totals']['requests']['all']) * 100, 1).'% cache hit rate' : null" />
+        <x-royal.kpi label="Bandwidth" icon="fa-download" tone="info" :value="$fmtBytes($analytics['totals']['bandwidth']['all'] ?? 0)" />
+        <x-royal.kpi label="Threats ที่บล็อก" icon="fa-shield-halved" tone="danger" :value="number_format($analytics['totals']['threats']['all'] ?? 0)" />
+    </div>
+
+    <x-royal.card title="ผู้เข้าชมไม่ซ้ำ" icon="fa-users">
+        <p class="text-4xl font-bold text-tr-ink">{{ number_format($analytics['totals']['uniques']['all'] ?? 0) }}</p>
+        <p class="text-sm text-tr-muted mt-2">ผู้เข้าชมที่ไม่ซ้ำกันใน 24 ชั่วโมงที่ผ่านมา</p>
+    </x-royal.card>
+    @else
+    <x-royal.card>
+        <x-royal.empty icon="fa-chart-column" title="ไม่สามารถดึงข้อมูล Analytics ได้" text="อาจเป็นเพราะ API Token ไม่มีสิทธิ์ดูข้อมูล Analytics หรือยังไม่มีข้อมูล" />
+    </x-royal.card>
+    @endif
+</div>
 @endsection

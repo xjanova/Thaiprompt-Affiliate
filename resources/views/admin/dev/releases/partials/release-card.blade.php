@@ -1,26 +1,26 @@
-<div class="rounded-lg shadow p-6 bg-tr-surface">
-    <div class="flex items-start justify-between">
-        <div class="flex-1">
+<div class="tr-card p-4 md:p-5">
+    <div class="flex flex-col md:flex-row items-start justify-between gap-4">
+        <div class="flex-1 min-w-0 w-full">
             <!-- Release Header -->
-            <div class="flex items-center gap-3 mb-3">
+            <div class="flex flex-wrap items-center gap-3 mb-3">
                 <h3 class="text-xl font-bold text-tr-ink">{{ $release['tag_name'] }}</h3>
 
                 <!-- Status Badges -->
                 @if($release['draft'])
                     <span class="px-3 py-1 rounded-full text-xs font-bold text-tr-warning bg-tr-warning-soft">
-                        📝 DRAFT
+                        DRAFT
                     </span>
                 @endif
 
                 @if($release['prerelease'])
                     <span class="px-3 py-1 rounded-full text-xs font-bold text-tr-info bg-tr-info-soft">
-                        ⚠️ PRE-RELEASE
+                        PRE-RELEASE
                     </span>
                 @endif
 
                 @if(!$release['draft'] && !$release['prerelease'])
                     <span class="px-3 py-1 rounded-full text-xs font-bold text-tr-success bg-tr-success-soft">
-                        ✅ OFFICIAL
+                        OFFICIAL
                     </span>
                 @endif
             </div>
@@ -38,11 +38,11 @@
             @endif
 
             <!-- Release Info -->
-            <div class="flex items-center gap-6 text-sm text-tr-muted mb-4">
-                <span>📅 {{ \Carbon\Carbon::parse($release['published_at'])->format('d M Y H:i') }}</span>
-                <span>👤 {{ $release['author'] }}</span>
+            <div class="flex flex-wrap items-center gap-4 text-sm text-tr-muted mb-4">
+                <span><i class="fas fa-calendar mr-1" aria-hidden="true"></i>{{ \Carbon\Carbon::parse($release['published_at'])->format('d M Y H:i') }}</span>
+                <span><i class="fas fa-user mr-1" aria-hidden="true"></i>{{ $release['author'] }}</span>
                 <a href="{{ $release['html_url'] }}" target="_blank" class="text-tr-info hover:text-tr-info">
-                    🔗 GitHub
+                    <i class="fas fa-arrow-up-right-from-square mr-1" aria-hidden="true"></i>GitHub
                 </a>
             </div>
 
@@ -59,17 +59,17 @@
                         <svg x-show="showFiles" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                         </svg>
-                        <span>📁 ไฟล์ที่เปลี่ยนแปลง ({{ $release['file_changes']['total'] }} ไฟล์)</span>
+                        <span><i class="fas fa-folder mr-1" aria-hidden="true"></i>ไฟล์ที่เปลี่ยนแปลง ({{ $release['file_changes']['total'] }} ไฟล์)</span>
 
                         @if($release['file_changes']['blocked_count'] > 0)
                             <span class="px-2 py-1 rounded-full text-xs font-bold text-tr-danger bg-tr-danger-soft">
-                                🚫 {{ $release['file_changes']['blocked_count'] }} ไฟล์ถูก Block
+                                {{ $release['file_changes']['blocked_count'] }} ไฟล์ถูก Block
                             </span>
                         @endif
 
                         @if($release['file_changes']['sensitive_count'] > 0)
                             <span class="px-2 py-1 rounded-full text-xs font-bold text-tr-warning bg-tr-warning-soft">
-                                ⚠️ {{ $release['file_changes']['sensitive_count'] }} ไฟล์ละเอียดอ่อน
+                                {{ $release['file_changes']['sensitive_count'] }} ไฟล์ละเอียดอ่อน
                             </span>
                         @endif
                     </button>
@@ -86,7 +86,7 @@
                                         </svg>
                                     </div>
                                     <div class="ml-3">
-                                        <h3 class="text-sm font-bold text-tr-danger">⚠️ มีไฟล์ที่ไม่ควรหลุดไปฝั่ง Production!</h3>
+                                        <h3 class="text-sm font-bold text-tr-danger">มีไฟล์ที่ไม่ควรหลุดไปฝั่ง Production!</h3>
                                         <p class="text-sm text-tr-danger mt-1">
                                             ไฟล์เหล่านี้ถูก Block โดย .gitattributes และจะไม่ปรากฏใน ZIP ที่ผู้ใช้ดาวน์โหลด
                                             <br>ตรวจสอบให้แน่ใจว่าไม่มีข้อมูลสำคัญหลุดไป!
@@ -98,11 +98,11 @@
 
                         <!-- Info about previous version -->
                         <p class="text-xs text-tr-muted mb-3">
-                            📊 เปรียบเทียบกับ: <code class="px-2 py-1 rounded bg-tr-sunken">{{ $release['file_changes']['previous_tag'] }}</code>
+                            เปรียบเทียบกับ: <code class="px-2 py-1 rounded bg-tr-sunken">{{ $release['file_changes']['previous_tag'] }}</code>
                         </p>
 
                         <!-- File List Table -->
-                        <div class="max-h-96 overflow-y-auto rounded-lg border bg-tr-sunken">
+                        <div class="max-h-96 overflow-auto rounded-lg border border-tr-border">
                             <table class="min-w-full divide-y divide-tr-line">
                                 <thead class="sticky top-0 bg-tr-sunken">
                                     <tr>
@@ -142,15 +142,15 @@
                                             <td class="px-4 py-2 whitespace-nowrap">
                                                 @if($file['is_blocked'])
                                                     <span class="px-2 py-1 rounded text-xs font-bold text-tr-danger bg-tr-danger-soft">
-                                                        🚫 BLOCKED
+                                                        BLOCKED
                                                     </span>
                                                 @elseif($file['is_sensitive'])
                                                     <span class="px-2 py-1 rounded text-xs font-bold text-tr-warning bg-tr-warning-soft">
-                                                        ⚠️ Sensitive
+                                                        Sensitive
                                                     </span>
                                                 @else
                                                     <span class="px-2 py-1 rounded text-xs font-medium text-tr-success bg-tr-success-soft">
-                                                        ✅ Safe
+                                                        Safe
                                                     </span>
                                                 @endif
                                             </td>
@@ -162,11 +162,11 @@
 
                         <!-- Legend -->
                         <div class="mt-4 p-3 rounded-lg bg-tr-info-soft">
-                            <p class="text-xs font-semibold text-tr-info mb-2">📌 คำอธิบาย:</p>
+                            <p class="text-xs font-semibold text-tr-info mb-2">คำอธิบาย:</p>
                             <div class="grid grid-cols-2 gap-2 text-xs text-tr-info">
-                                <div><span class="font-bold">🚫 BLOCKED:</span> ไฟล์จะไม่ถูกรวมใน production release (ตาม .gitattributes)</div>
-                                <div><span class="font-bold">⚠️ Sensitive:</span> ไฟล์ละเอียดอ่อน ให้ตรวจสอบความปลอดภัย</div>
-                                <div><span class="font-bold">✅ Safe:</span> ไฟล์ปลอดภัย จะถูกรวมใน production</div>
+                                <div><span class="font-bold">BLOCKED:</span> ไฟล์จะไม่ถูกรวมใน production release (ตาม .gitattributes)</div>
+                                <div><span class="font-bold">Sensitive:</span> ไฟล์ละเอียดอ่อน ให้ตรวจสอบความปลอดภัย</div>
+                                <div><span class="font-bold">Safe:</span> ไฟล์ปลอดภัย จะถูกรวมใน production</div>
                             </div>
                         </div>
                     </div>
@@ -175,44 +175,21 @@
         </div>
 
         <!-- Actions -->
-        <div class="ml-6 flex flex-col gap-2">
+        <div class="flex flex-row md:flex-col flex-wrap gap-2">
             @if($release['draft'])
                 <!-- Draft Actions -->
-                <button
-                    @click="publishRelease('{{ $release['tag_name'] }}')"
-                    class="px-4 py-2 text-white rounded-lg hover:opacity-90 transition text-sm font-medium bg-tr-success-fill"
-                >
-                    ✅ Publish
-                </button>
-                <button
-                    @click="deleteRelease('{{ $release['tag_name'] }}')"
-                    class="px-4 py-2 text-white rounded-lg hover:opacity-90 transition text-sm font-medium bg-tr-danger-fill"
-                >
-                    🗑️ Delete
-                </button>
+                <form data-confirm="เผยแพร่ Release {{ $release['tag_name'] }} ? ผู้ใช้จะเห็น Release นี้ในระบบอัพเดท" @submit.prevent="publishRelease(@js($release['tag_name']))">
+                    <button type="submit" class="tr-btn tr-btn-success w-full"><i class="fas fa-check" aria-hidden="true"></i>Publish</button>
+                </form>
             @else
                 <!-- Published Release Actions -->
-                <a
-                    href="{{ $release['html_url'] }}"
-                    target="_blank"
-                    class="px-4 py-2 rounded-lg hover:bg-tr-primary-hover transition text-sm font-medium text-center bg-tr-primary text-tr-on-primary"
-                >
-                    👁️ View
-                </a>
-                <a
-                    href="{{ $release['zipball_url'] }}"
-                    class="px-4 py-2 rounded-lg hover:bg-tr-primary-hover transition text-sm font-medium text-center bg-tr-primary text-tr-on-primary"
-                >
-                    📥 Download
-                </a>
-                @if($type !== 'official')
-                <button
-                    @click="deleteRelease('{{ $release['tag_name'] }}')"
-                    class="px-4 py-2 text-white rounded-lg hover:opacity-90 transition text-sm font-medium bg-tr-danger-fill"
-                >
-                    🗑️ Delete
-                </button>
-                @endif
+                <a href="{{ $release['html_url'] }}" target="_blank" rel="noopener" class="tr-btn tr-btn-primary"><i class="fas fa-eye" aria-hidden="true"></i>View</a>
+                <a href="{{ $release['zipball_url'] }}" class="tr-btn"><i class="fas fa-download" aria-hidden="true"></i>Download</a>
+            @endif
+            @if($release['draft'] || $type !== 'official')
+                <form data-confirm="ลบ Release {{ $release['tag_name'] }} ? การกระทำนี้ไม่สามารถย้อนกลับได้" data-confirm-tone="danger" data-confirm-ok="ลบ" @submit.prevent="deleteRelease(@js($release['tag_name']))">
+                    <button type="submit" class="tr-btn tr-btn-danger w-full"><i class="fas fa-trash" aria-hidden="true"></i>Delete</button>
+                </form>
             @endif
         </div>
     </div>
