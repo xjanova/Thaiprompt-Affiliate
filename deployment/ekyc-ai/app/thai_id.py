@@ -71,8 +71,8 @@ def id_checksum_ok(id13: str | None) -> bool:
 
 
 def normalize_text(text: str) -> str:
-    """NFC + เลขไทยเป็นเลขอารบิก + ช่องว่างซ้ำเหลือช่องเดียว"""
-    t = unicodedata.normalize('NFC', text or '').translate(THAI_DIGITS)
+    """NFC + เลขไทยเป็นเลขอารบิก + สระอำแบบแยกสองตัวรวมเป็นตัวเดียว + ช่องว่างซ้ำเหลือช่องเดียว"""
+    t = unicodedata.normalize('NFC', text or '').translate(THAI_DIGITS).replace('\u0e4d\u0e32', '\u0e33')
     return re.sub(r'\s+', ' ', t).strip()
 
 
@@ -243,6 +243,58 @@ def parse_thai_name_fuzzy(text: str, en_title: str | None) -> dict | None:
             if norm in allowed and len(want) >= 3 and _off_by_one(bare, want):
                 return {'title': norm, 'first': rest[0], 'last': ' '.join(rest[1:])}
     return None
+
+
+# พยัญชนะไทย → อักษรอังกฤษที่ใช้ถอดเสียงบนบัตร (ต้นคำ + ตัวสะกด)
+_LATIN_OF = {
+    **dict.fromkeys('ก', ('k', 'g')), **dict.fromkeys('ขฃคฅฆ', ('kh', 'k', 'g', 'c')), 'ง': ('ng', 'n'),
+    'จ': ('j', 'ch', 'c', 't'), **dict.fromkeys('ฉชฌ', ('ch', 'sh', 'c', 't')),
+    **dict.fromkeys('ซศษส', ('s', 'z', 't')), 'ญ': ('y', 'n'), **dict.fromkeys('ฎด', ('d', 't')),
+    **dict.fromkeys('ฏต', ('t', 'd')), **dict.fromkeys('ฐถท', ('th', 't')), **dict.fromkeys('ฑฒธ', ('th', 'dh', 't', 'd')),
+    **dict.fromkeys('ณน', ('n',)), 'บ': ('b', 'p'), 'ป': ('p', 'b'), **dict.fromkeys('ผพ', ('ph', 'p')),
+    'ภ': ('ph', 'bh', 'p', 'b'), **dict.fromkeys('ฝฟ', ('f', 'ph')), 'ม': ('m',), 'ย': ('y', 'i'),
+    'ร': ('rn', 'r', 'n', 'l'), **dict.fromkeys('ลฬ', ('l', 'n')), 'ว': ('w', 'v', 'u', 'o'), 'ห': ('h',), 'ฮ': ('h',),
+}
+# ลำดับอักษรที่เป็นไปไม่ได้ในภาษาไทย (OCR อ่านลายพื้นหลังเป็นสระ/วรรณยุกต์): สระลอยซ้อนกัน, สระหลังการันต์
+_RE_TH_BROKEN = re.compile(r'[ัิ-ฺ็][ัิ-ฺ็]|[็-๎][็-๎]|[่-๎][ัิ-ฺ]|(?:^|\s)[ะ-ฺ็-๎]|[เ-ไ](?:[^ก-ฮ]|$)')
+_TH_MAY_BE_SILENT = set('หอยวร')       # ห นำ, อ, ย/ว ที่เป็นสระ, รร/ร ควบไม่แท้
+
+
+def thai_matches_latin(thai: str, latin: str) -> bool:
+    """
+    ชื่อไทยกับชื่ออังกฤษบนบัตรเป็นชื่อเดียวกันไหม — เทียบ "พยัญชนะ" ตามลำดับ (สระถอดเสียงได้หลายแบบ ไม่ตรวจ)
+    'สมชาย' ~ 'Somchai' จริง · 'สบชาย' ~ 'Somchai' ไม่จริง (บ ≠ m)
+    ต้องตรงทุกตัว เกิน/ขาดได้เฉพาะตัวที่ไม่ออกเสียงตามหลักการถอดชื่อ — ชื่อที่ถอดแปลกไป = ไม่ผ่าน (แอดมินตรวจเหมือนเดิม)
+    """
+    if not re.fullmatch(r'[ก-ฮเ-ไ][ก-ฺเ-๎ ]*', thai or '') or _RE_TH_BROKEN.search(thai):
+        return False
+    # ตัวการันต์ไม่ออกเสียง: "ศักดิ์" → ศก, "พันธุ์" → พน, "จันทร์" → จน (ทร์)
+    t = re.sub(r'ทร์|[ก-ฮ][ิุ]?์', '', thai).replace('ำ', 'ม')
+    lat = re.sub(r'[^a-z]', '', (latin or '').lower())
+    # "ทร" ออกเสียงได้สองแบบ: ทรงพล = Song-, ภัทรา = -tra
+    return any(_consonants_align([ch for ch in v if 'ก' <= ch <= 'ฮ'], lat) for v in {t, t.replace('ทร', 'ซ')})
+
+
+def _consonants_align(cons: list[str], lat: str) -> bool:
+    if len(cons) < 1 or len(lat) < 2:
+        return False
+    n, m = len(cons), len(lat)
+    ok = [[False] * (m + 1) for _ in range(n + 1)]
+    ok[0][0] = True
+    for i in range(n + 1):
+        for j in range(m + 1):
+            if not ok[i][j]:
+                continue
+            # อักษรอังกฤษที่ไม่มีคู่ได้: สระ, y/w, พยัญชนะซ้ำ (tt)
+            if j < m and (lat[j] in 'aeiouyw' or lat[j] in (lat[j - 1:j], lat[j + 1:j + 2])):
+                ok[i][j + 1] = True
+            if i < n:
+                if cons[i] in _TH_MAY_BE_SILENT:
+                    ok[i + 1][j] = True
+                for o in _LATIN_OF.get(cons[i], ()):
+                    if lat.startswith(o, j):
+                        ok[i + 1][j + len(o)] = True
+    return ok[n][m]
 
 
 def _fuzzy_word(tok: str, word: str, cutoff: float = 0.75) -> bool:
@@ -421,21 +473,65 @@ def _overall(fc: dict) -> float:
     return round((fc['id_number'] + fc['name_th'] + fc['birth_date'] + fc['expiry_date']) / 4.0, 3)
 
 
-def with_name_row(res: dict, text: str, conf: float) -> dict | None:
+def with_english_name(res: dict, texts: list[tuple[str, float]]) -> dict:
+    """เติมเฉพาะส่วนของชื่ออังกฤษที่ยังขาด จากบรรทัด "Name ..." / "Last name ..." ที่อ่านซ้ำแยกต่างหาก"""
+    en = {'title': None, 'first': None, 'last': None, **((res['name_parts'] or {}).get('en') or {})}
+    confs = []
+    for text, conf in texts:
+        got = parse_english_name_line(text) if conf >= NAME_TH_MIN_CONF else None
+        for k, v in (got[1] if got else {}).items():
+            if v and not en.get(k):
+                en[k] = v
+                confs.append(conf)
+    if not confs:
+        return res
+    fc = dict(res['field_confidence'])
+    fc['name_en'] = round(min([c for c in (fc['name_en'], *confs) if c > 0]), 3)
+    name = ' '.join(x for x in (en['title'], en['first'], en['last']) if x)
+    return {**res, 'fields': {**res['fields'], 'name_en': name}, 'field_confidence': fc,
+            'name_parts': {**res['name_parts'], 'en': en}}
+
+
+def with_name_row(res: dict, words: list[list[tuple[str, float]]]) -> dict | None:
     """
-    เติมชื่อไทยจากข้อความของ "แถบชื่อ" ที่อ่านซ้ำแยกต่างหาก (res ต้องยังไม่มีชื่อไทย)
-    คืนผลชุดใหม่ หรือ None เมื่อความมั่นใจต่ำ / ไม่ครบชื่อ+นามสกุล / แยกคำนำหน้าไม่ได้ / ขัดกับคำนำหน้าอังกฤษ
+    เติมชื่อไทยจาก "แถบชื่อ" ที่อ่านซ้ำแยกต่างหาก (res ต้องยังไม่มีชื่อไทย)
+    words = ผลอ่านทุกครั้งของแต่ละคำตามลำดับ [[(ข้อความ, conf), ...] คำนำหน้า, ชื่อ, นามสกุล (อาจหลายคำ)]
+
+    ใช้ได้เมื่อชื่อและนามสกุลไทย "ออกเสียงตรง" กับชื่ออังกฤษที่อ่านได้บนบัตรใบเดียวกัน — ตัวคล้ายกัน (ม/บ ก/ภ ด/ถ)
+    tesseract มั่นใจเกิน 0.9 ได้ทั้งที่ผิด ความมั่นใจอย่างเดียวจึงไม่พอ · หลักฐานไม่ครบ = None (เว้นว่าง แอดมินตรวจ)
     """
-    if conf < NAME_TH_MIN_CONF:
+    en = (res['name_parts'] or {}).get('en') or {}
+    if len(words) < 3 or not (en.get('title') and en.get('first') and en.get('last')):
         return None
-    en_title = ((res['name_parts'] or {}).get('en') or {}).get('title')
-    parts = parse_thai_name(text)
-    if parts and en_title and parts['title'] not in EN_TO_TH_TITLES[en_title]:
-        parts = None
-    parts = parts or parse_thai_name_fuzzy(text, en_title)
-    if not parts or not parts['last'] or len(parts['first']) < 2:
+
+    def pick(cands: list[tuple[str, float]], ok) -> tuple[str, float] | None:
+        good: dict[str, list[float]] = {}
+        for text, conf in cands:
+            if conf >= NAME_TH_MIN_CONF and ok(text):
+                good.setdefault(text, []).append(conf)
+        # อ่านได้ซ้ำบ่อยสุดก่อน แล้วค่อยความมั่นใจ (สระ/วรรณยุกต์ตรวจกับอังกฤษไม่ได้)
+        best = max(good.items(), key=lambda kv: (len(kv[1]), max(kv[1])), default=None)
+        return (best[0], max(best[1])) if best else None
+
+    def title_of(text: str) -> str | None:
+        p = parse_thai_name(text + ' กก กก')
+        if p and p['first'] == 'กก' and p['title'] in EN_TO_TH_TITLES[en['title']]:
+            return p['title']
+        p = parse_thai_name_fuzzy(text + ' กก กก', en['title'])
+        return p['title'] if p and p['first'] == 'กก' else None
+
+    title = pick(words[0], title_of)
+    first = pick(words[1], lambda t: thai_matches_latin(t, en['first']))
+    if len(words) == 3:
+        last = pick(words[2], lambda t: thai_matches_latin(t, en['last']))
+    else:   # นามสกุลหลายคำ ("ณ อยุธยา") — ใช้ค่าที่มั่นใจสุดของแต่ละคำ แล้วเทียบทั้งก้อน
+        tops = [max(w, key=lambda r: r[1], default=('', 0.0)) for w in words[2:]]
+        last = pick([(' '.join(t for t, _ in tops), min(c for _, c in tops))],
+                    lambda t: thai_matches_latin(t, en['last']))
+    if not (title and first and last):
         return None
-    name, name_conf = _name_value(parts, conf)
+    parts = {'title': title_of(title[0]), 'first': first[0], 'last': last[0]}
+    name, name_conf = _name_value(parts, min(title[1], first[1], last[1]))
     fc = {**res['field_confidence'], 'name_th': round(name_conf, 3)}
     return {**res, 'fields': {**res['fields'], 'name_th': name}, 'field_confidence': fc,
             'ocr_confidence': _overall(fc), 'name_parts': {**res['name_parts'], 'th': parts}}
@@ -506,7 +602,8 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date, l
             if line.cy > 0.45 * H or weakest < NAME_TH_MIN_CONF:
                 continue
             p = parse_thai_name_fuzzy(line.text, en_title)
-            if p:
+            if p and thai_matches_latin(p['first'], en_parts.get('first')) \
+                    and thai_matches_latin(p['last'], en_parts.get('last')):
                 th_name, th_conf = p, weakest
                 break
     name_th, name_th_conf = _name_value(th_name, th_conf)

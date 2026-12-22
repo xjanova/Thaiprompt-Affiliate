@@ -14,7 +14,7 @@ import synth
 from app import card as C
 from app import service as S
 from app.config import load_settings
-from app.tess import Tesseract
+from app.tess import Tesseract, prep, word_spans
 
 TZ = Tesseract(threads=2, tessdata=os.environ.get('EKYC_TEST_TESSDATA') or None)
 needs_tess = pytest.mark.skipif(not TZ.available, reason='tesseract with tha+eng not installed')
@@ -79,52 +79,48 @@ class _GluedName(Tesseract):
         return out
 
 
+MALEE = dict(title_th='นาง', first_th='มาลี', last_th='ศรีสุข', title_en='Mrs.', first_en='Malee', last_en='Srisuk')
+SIRIPORN = dict(title_th='นางสาว', first_th='ศิริพร', last_th='แสงจันทร์', title_en='Miss', first_en='Siriporn',
+                last_en='Saengchan')
+
+
 @needs_tess
 @needs_font
 def test_glued_name_line_is_read_again_from_the_name_row():
     e = engine()
     e.tess = _GluedName(threads=2, tessdata=os.environ.get('EKYC_TEST_TESSDATA') or None)
-    spec = synth.CardSpec()
-    res, stats = e._read_thai(warp(J(synth.render_card(spec))), 'thai_id', True)
-    assert stats.get('name_row') and res['fields']['name_th'] == 'นาย สมชาย ใจดี'
+    res, stats = e._read_thai(warp(J(synth.render_card(synth.CardSpec(**MALEE)))), 'thai_id', True)
+    assert stats.get('name_row') and res['fields']['name_th'] == 'นาง มาลี ศรีสุข'
+    assert res['fields']['name_en'] == 'Mrs. Malee Srisuk'
     assert res['ocr_confidence'] >= 0.8
     assert e.ocr.called == 0                     # ชื่อครบจากแถบชื่อแล้ว ไม่ต้องรอ EasyOCR
 
 
-class _StubTess:
-    """คุมผลอ่านเอง: lines = ทั้งใบ (ไม่มีชื่อไทย), line_text = แถบชื่อ"""
-    available = True
-
-    def __init__(self, boxes, reads):
-        self.boxes, self.reads, self.langs_used = boxes, list(reads), []
-
-    def lines(self, *a, **k):
-        return self.boxes
-
-    def line_text(self, gray, lang, whitelist=None, psm=7):
-        self.langs_used.append(lang)
-        return self.reads.pop(0) if self.reads else ('', 0.0)
-
-
-def _boxes_without_thai_name():
-    from test_thai_id import _card_boxes
-    return [b for b in _card_boxes(synth.make_id('110370207181'))[0] if b.text != 'นาย สมชาย ใจดี']
-
-
-def test_name_row_stops_at_first_good_read_and_skips_easyocr():
+@needs_tess
+@needs_font
+def test_name_row_stays_blank_when_the_english_name_is_someone_else():
     e = engine()
-    e.tess = _StubTess(_boxes_without_thai_name(), [('นาย สมชาย', 0.9), ('นาย สมชาย ใจดี', 0.9)])
-    res, _ = e._read_thai(np.full((C.CARD_H, C.CARD_W, 3), 230, np.uint8), 'thai_id', True)
-    assert res['fields']['name_th'] == 'นาย สมชาย ใจดี' and e.ocr.called == 0
-    assert e.tess.langs_used == ['tha', 'tha']
+    spec = synth.CardSpec(**{**MALEE, 'first_en': 'Somying'})
+    named, words = e._read_name_row(warp(J(synth.render_card(spec))), S._empty_result())
+    assert named is None and len(words) == 3
 
 
-def test_weak_name_row_stays_blank_for_admin_review():
-    e = engine()
-    e.tess = _StubTess(_boxes_without_thai_name(), [('นาย สมชาย ใจดี', 0.3), ('กขค', 0.9)])
-    res, stats = e._read_thai(np.full((C.CARD_H, C.CARD_W, 3), 230, np.uint8), 'thai_id', True)
-    assert res['fields']['name_th'] is None and res['ocr_confidence'] <= 0.75
-    assert e.ocr.called == 1 and 'name_row' not in stats
+@needs_tess
+@needs_font
+@pytest.mark.parametrize('who', [MALEE, SIRIPORN])
+def test_word_spans_split_title_first_last(who):
+    img = warp(J(synth.render_card(synth.CardSpec(**who))))
+    x0, x1, y0, y1 = S.Engine.NAME_ZONE
+    zone = img[int(y0 * C.CARD_H):int(y1 * C.CARD_H), int(x0 * C.CARD_W):int(x1 * C.CARD_W)]
+    assert len(word_spans(prep(zone, target_h=140)[0])) == 3
+
+
+def test_word_spans_blank_or_even_gaps_is_empty():
+    img = np.full((140, 1200), 235, np.uint8)
+    assert word_spans(img) == []
+    for i in range(10):                          # ช่องว่างเท่ากันหมด = ไม่รู้ว่าคำจบตรงไหน
+        cv2.rectangle(img, (40 + i * 90, 40), (90 + i * 90, 100), 20, -1)
+    assert word_spans(img) == []
 
 
 @needs_tess
