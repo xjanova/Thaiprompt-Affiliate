@@ -32,7 +32,7 @@ class DebtController extends Controller
         $debts = $this->debtService->getDebts(
             $request->only(['user_id', 'status', 'source_type', 'date_from', 'date_to']),
             20
-        );
+        )->withQueryString();
 
         $stats = $this->debtService->getDebtStats();
 

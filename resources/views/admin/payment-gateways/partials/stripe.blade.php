@@ -1,5 +1,5 @@
 {{-- Stripe Configuration --}}
-<x-royal.card title="การตั้งค่า Stripe" icon="fa-credit-card">
+<x-royal.section title="การตั้งค่า Stripe" icon="fa-credit-card">
     <div class="space-y-4">
         <x-royal.alert tone="info">
             <strong>คำแนะนำ:</strong> Stripe เป็น Payment Gateway ระดับโลก รองรับบัตรเครดิต/เดบิตทั่วโลก
@@ -80,4 +80,4 @@
             </ol>
         </div>
     </div>
-</x-royal.card>
+</x-royal.section>

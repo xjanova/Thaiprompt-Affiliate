@@ -23,13 +23,47 @@
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="ยอดคงเหลือ" :value="'฿'.number_format($wallet->balance, 2)" :note="$wallet->currency" icon="fa-wallet" class="col-span-2 lg:col-span-1" />
-        <x-royal.kpi label="รายรับทั้งหมด" :value="'฿'.number_format($statistics['total_income'], 2)" :note="'30 วันล่าสุด: ฿'.number_format($statistics['last_30_days_income'], 2)" icon="fa-arrow-trend-up" tone="success" />
-        <x-royal.kpi label="รายจ่ายทั้งหมด" :value="'฿'.number_format($statistics['total_expense'], 2)" :note="'30 วันล่าสุด: ฿'.number_format($statistics['last_30_days_expense'], 2)" icon="fa-arrow-trend-down" tone="danger" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'รายรับทั้งหมด', 'value' => '฿'.number_format($statistics['total_income'], 2), 'icon' => 'fa-arrow-trend-up', 'tone' => 'success'],
+        ['label' => 'รายจ่ายทั้งหมด', 'value' => '฿'.number_format($statistics['total_expense'], 2), 'icon' => 'fa-arrow-trend-down', 'tone' => 'danger'],
+        ['label' => 'รายรับ 30 วันล่าสุด', 'value' => '฿'.number_format($statistics['last_30_days_income'], 2), 'icon' => 'fa-calendar', 'tone' => 'success'],
+        ['label' => 'รายจ่าย 30 วันล่าสุด', 'value' => '฿'.number_format($statistics['last_30_days_expense'], 2), 'icon' => 'fa-calendar', 'tone' => 'danger'],
+    ]" />
 
-    <div class="grid md:grid-cols-2 gap-4 md:gap-5 items-start">
+    <div class="tr-report">
+        {{-- ซ้าย: ธุรกรรมล่าสุด --}}
+        <div class="min-w-0">
+    <x-royal.card title="ธุรกรรมล่าสุด" icon="fa-clock-rotate-left" flush>
+        <x-slot:actions><a class="tr-link" href="{{ route('admin.wallet.transactions') }}">ดูทั้งหมด</a></x-slot:actions>
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead><tr><th>ประเภท</th><th class="num">จำนวน</th><th>รายละเอียด</th><th>สถานะ</th><th>วันที่</th></tr></thead>
+                <tbody>
+                    @forelse($recentTransactions as $transaction)
+                        <tr>
+                            <td data-label="ประเภท" class="whitespace-nowrap">
+                                <span><i class="fas {{ $typeIcons[$transaction->type] ?? 'fa-receipt' }} w-5 text-center text-tr-gold-ink" aria-hidden="true"></i> {{ $transaction->type_label }}</span>
+                            </td>
+                            <td data-label="จำนวน" class="num"><b class="{{ in_array($transaction->type, ['deposit', 'transfer_in', 'commission', 'bonus', 'refund', 'cashback']) ? 'text-tr-success' : 'text-tr-danger' }}">{{ $transaction->formatted_amount }}</b></td>
+                            <td data-label="รายละเอียด">{{ $transaction->description }}</td>
+                            <td data-label="สถานะ"><x-royal.status :value="$transaction->status" :label="$transaction->status_label" /></td>
+                            <td data-label="วันที่" class="whitespace-nowrap"><span>{{ $transaction->created_at->format('d/m/Y') }}<span class="sub">{{ $transaction->created_at->format('H:i') }} น.</span></span></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="full"><x-royal.empty icon="fa-receipt" title="ไม่มีธุรกรรม" /></td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </x-royal.card>
+        </div>
+
+        {{-- ขวา: สรุปยอด + โอนเงิน --}}
+        <div class="min-w-0 space-y-4 md:space-y-5">
+            <x-royal.card title="ยอดคงเหลือ" icon="fa-wallet">
+                <div class="tr-total"><span class="text-tr-muted">ยอดคงเหลือ ({{ $wallet->currency }})</span><b>฿{{ number_format($wallet->balance, 2) }}</b></div>
+            </x-royal.card>
+
         {{-- ฝากเงิน (แอดมินระดับสูง) --}}
         @if(auth()->user()->isSuperAdmin())
             <x-royal.card title="ฝากเงิน (Admin)" icon="fa-money-bill-wave">
@@ -71,41 +105,22 @@
                 </form>
             </div>
         </x-royal.card>
-    </div>
 
-    <x-royal.card title="ธุรกรรมล่าสุด" icon="fa-clock-rotate-left" flush>
-        <x-slot:actions><a class="tr-link" href="{{ route('admin.wallet.transactions') }}">ดูทั้งหมด</a></x-slot:actions>
-        <div class="tr-table-wrap">
-            <table class="tr-table">
-                <thead><tr><th>ประเภท</th><th class="num">จำนวน</th><th>รายละเอียด</th><th>สถานะ</th><th>วันที่</th></tr></thead>
-                <tbody>
-                    @forelse($recentTransactions as $transaction)
-                        <tr>
-                            <td data-label="ประเภท" class="whitespace-nowrap">
-                                <span><i class="fas {{ $typeIcons[$transaction->type] ?? 'fa-receipt' }} w-5 text-center text-tr-gold-ink" aria-hidden="true"></i> {{ $transaction->type_label }}</span>
-                            </td>
-                            <td data-label="จำนวน" class="num"><b class="{{ in_array($transaction->type, ['deposit', 'transfer_in', 'commission', 'bonus', 'refund', 'cashback']) ? 'text-tr-success' : 'text-tr-danger' }}">{{ $transaction->formatted_amount }}</b></td>
-                            <td data-label="รายละเอียด">{{ $transaction->description }}</td>
-                            <td data-label="สถานะ"><x-royal.status :value="$transaction->status" :label="$transaction->status_label" /></td>
-                            <td data-label="วันที่" class="whitespace-nowrap">{{ $transaction->created_at->format('d/m/Y H:i') }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="5" class="full"><x-royal.empty icon="fa-receipt" title="ไม่มีธุรกรรม" /></td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+            <section class="tr-card">
+                <ul class="tr-list">
+                    <li><a href="{{ route('admin.wallet.settings') }}">
+                        <i class="fas fa-gear" aria-hidden="true"></i>
+                        <span><b class="block">การตั้งค่า</b><small class="block tr-hint">จัดการ PIN, 2FA และความปลอดภัย</small></span>
+                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                    </a></li>
+                    <li><a href="{{ route('admin.wallet.logs') }}">
+                        <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                        <span><b class="block">ประวัติความปลอดภัย</b><small class="block tr-hint">ดูกิจกรรมและการแจ้งเตือน</small></span>
+                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                    </a></li>
+                </ul>
+            </section>
         </div>
-    </x-royal.card>
-
-    <div class="grid md:grid-cols-2 gap-3 md:gap-4">
-        <a href="{{ route('admin.wallet.settings') }}" class="tr-option" style="text-decoration:none; color:inherit; align-items:center;">
-            <i class="fas fa-gear text-tr-gold-ink text-xl w-7 text-center" aria-hidden="true"></i>
-            <span><b class="block">การตั้งค่า</b><span class="tr-hint">จัดการ PIN, 2FA และความปลอดภัย</span></span>
-        </a>
-        <a href="{{ route('admin.wallet.logs') }}" class="tr-option" style="text-decoration:none; color:inherit; align-items:center;">
-            <i class="fas fa-shield-halved text-tr-gold-ink text-xl w-7 text-center" aria-hidden="true"></i>
-            <span><b class="block">ประวัติความปลอดภัย</b><span class="tr-hint">ดูกิจกรรมและการแจ้งเตือน</span></span>
-        </a>
     </div>
 </div>
 @endsection

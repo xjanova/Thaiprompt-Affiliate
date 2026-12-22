@@ -6,46 +6,29 @@
 <x-royal.page-header title="กระเป๋าเงินทั้งหมด" icon="fa-wallet" sub="ภาพรวมกระเป๋าเงินทั้งหมดในระบบ" />
 
 <div class="space-y-4 md:space-y-5">
-    {{-- สถิติระบบ --}}
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="กระเป๋าทั้งหมด" :value="number_format($systemStats['total_wallets'])" unit="กระเป๋า" icon="fa-wallet" tone="info" />
-        <x-royal.kpi label="ยอดรวมทั้งหมด" :value="'฿'.number_format($systemStats['total_balance'], 2)" icon="fa-coins" />
-        <x-royal.kpi label="ธุรกรรมวันนี้" :value="number_format($systemStats['today_transactions'])" unit="รายการ" icon="fa-chart-column" tone="info" />
-        <x-royal.kpi label="ยอดประจำเดือน" :value="'฿'.number_format($systemStats['monthly_volume'], 2)" icon="fa-arrow-trend-up" />
-    </div>
-    <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="กระเป๋าใช้งานได้" :value="number_format($systemStats['active_wallets'] ?? 0)" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="กระเป๋าถูกล็อก" :value="number_format($systemStats['locked_wallets'] ?? 0)" icon="fa-lock" tone="danger" />
-        <x-royal.kpi label="ยอดเฉลี่ย/กระเป๋า" :value="'฿'.number_format($systemStats['average_balance'] ?? 0, 2)" icon="fa-money-bill-wave" class="col-span-2 lg:col-span-1" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'กระเป๋าทั้งหมด', 'value' => number_format($systemStats['total_wallets']), 'unit' => 'กระเป๋า', 'icon' => 'fa-wallet', 'note' => 'ใช้งานได้ '.number_format($systemStats['active_wallets'] ?? 0).' · ล็อก '.number_format($systemStats['locked_wallets'] ?? 0)],
+        ['label' => 'ยอดรวมทั้งหมด', 'value' => '฿'.number_format($systemStats['total_balance'], 2), 'icon' => 'fa-coins'],
+        ['label' => 'ยอดเฉลี่ย/กระเป๋า', 'value' => '฿'.number_format($systemStats['average_balance'] ?? 0, 2), 'icon' => 'fa-money-bill-wave'],
+        ['label' => 'ธุรกรรมวันนี้', 'value' => number_format($systemStats['today_transactions']), 'unit' => 'รายการ', 'icon' => 'fa-chart-column', 'tone' => 'info'],
+        ['label' => 'ยอดประจำเดือน', 'value' => '฿'.number_format($systemStats['monthly_volume'], 2), 'icon' => 'fa-arrow-trend-up'],
+    ]" />
 
-    {{-- กรองข้อมูล --}}
-    <form method="GET" action="{{ route('admin.wallet.all') }}" class="tr-card tr-filter grid-cols-1 sm:grid-cols-2 lg:grid-cols-5" aria-label="กรองข้อมูล">
-        <div>
-            <label for="f_search" class="tr-label">ค้นหา</label>
-            <input id="f_search" type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="ชื่อ, อีเมล, Wallet Address" class="tr-input">
-        </div>
-        <div>
-            <label for="f_status" class="tr-label">สถานะ</label>
-            <select id="f_status" name="status" class="tr-select">
-                <option value="">ทั้งหมด</option>
-                <option value="active" {{ ($filters['status'] ?? '') == 'active' ? 'selected' : '' }}>ใช้งานได้</option>
-                <option value="locked" {{ ($filters['status'] ?? '') == 'locked' ? 'selected' : '' }}>ถูกล็อก</option>
-                <option value="suspended" {{ ($filters['status'] ?? '') == 'suspended' ? 'selected' : '' }}>ระงับ</option>
-            </select>
-        </div>
-        <div>
-            <label for="f_min" class="tr-label">ยอดขั้นต่ำ</label>
-            <input id="f_min" type="number" name="min_balance" value="{{ $filters['min_balance'] ?? '' }}" step="0.01" class="tr-input tr-num">
-        </div>
-        <div>
-            <label for="f_max" class="tr-label">ยอดสูงสุด</label>
-            <input id="f_max" type="number" name="max_balance" value="{{ $filters['max_balance'] ?? '' }}" step="0.01" class="tr-input tr-num">
-        </div>
-        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-    </form>
+    @php
+        $status = (string) ($filters['status'] ?? '');
+        $keepQuery = request()->except(['status', 'page']);
+        $tabs = [['label' => 'ทั้งหมด', 'href' => route('admin.wallet.all', $keepQuery), 'active' => $status === '', 'count' => $statusCounts->sum(), 'icon' => 'fa-list']];
+        foreach (['active' => ['ใช้งานได้', 'fa-circle-check'], 'locked' => ['ถูกล็อก', 'fa-lock'], 'suspended' => ['ระงับ', 'fa-pause']] as $key => $meta) {
+            $tabs[] = ['label' => $meta[0], 'href' => route('admin.wallet.all', $keepQuery + ['status' => $key]), 'active' => $status === $key, 'count' => (int) ($statusCounts[$key] ?? 0), 'icon' => $meta[1]];
+        }
+    @endphp
 
     <section class="tr-card">
+        <x-royal.tabs label="สถานะกระเป๋า" :items="$tabs" />
+        <x-royal.toolbar :action="route('admin.wallet.all')" search="search" placeholder="ชื่อ, อีเมล, Wallet Address" :keep="['status']">
+            <input type="number" name="min_balance" value="{{ $filters['min_balance'] ?? '' }}" step="0.01" class="tr-input tr-num" placeholder="ยอดขั้นต่ำ" aria-label="ยอดขั้นต่ำ">
+            <input type="number" name="max_balance" value="{{ $filters['max_balance'] ?? '' }}" step="0.01" class="tr-input tr-num" placeholder="ยอดสูงสุด" aria-label="ยอดสูงสุด">
+        </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead><tr><th>ผู้ใช้</th><th>Wallet Address</th><th class="num">ยอดคงเหลือ</th><th>สถานะ</th><th>สร้างเมื่อ</th><th class="act">การจัดการ</th></tr></thead>
@@ -66,7 +49,7 @@
                                 @else <x-royal.status tone="warning" icon="fa-pause" label="ระงับ" />
                                 @endif
                             </td>
-                            <td data-label="สร้างเมื่อ" class="whitespace-nowrap">{{ $wallet->created_at->format('d/m/Y H:i') }}</td>
+                            <td data-label="สร้างเมื่อ" class="whitespace-nowrap"><span>{{ $wallet->created_at->format('d/m/Y') }}<span class="sub">{{ $wallet->created_at->format('H:i') }} น.</span></span></td>
                             <td class="act"><a href="{{ route('admin.wallet.show', $wallet->id) }}" class="tr-btn tr-btn-sm"><i class="fas fa-eye" aria-hidden="true"></i> ดูรายละเอียด</a></td>
                         </tr>
                     @empty
@@ -77,6 +60,6 @@
         </div>
     </section>
 
-    {{ $wallets->links('components.royal.pagination') }}
+    {{ $wallets->withQueryString()->links('components.royal.pagination') }}
 </div>
 @endsection

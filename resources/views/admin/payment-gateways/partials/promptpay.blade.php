@@ -1,5 +1,5 @@
 {{-- PromptPay Configuration --}}
-<x-royal.card title="การตั้งค่า PromptPay" icon="fa-qrcode">
+<x-royal.section title="การตั้งค่า PromptPay" icon="fa-qrcode">
     <div class="space-y-4">
         <x-royal.alert tone="info">
             <strong>คำแนะนำ:</strong> PromptPay เป็นระบบชำระเงินของธนาคารแห่งประเทศไทย สามารถรับเงินผ่าน QR Code โดยใช้เบอร์โทรศัพท์หรือเลขบัตรประชาชน
@@ -51,4 +51,4 @@
             </ol>
         </div>
     </div>
-</x-royal.card>
+</x-royal.section>

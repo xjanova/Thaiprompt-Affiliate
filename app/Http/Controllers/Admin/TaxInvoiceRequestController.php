@@ -32,6 +32,8 @@ class TaxInvoiceRequestController extends Controller
             'requests' => $query->paginate(20)->withQueryString(),
             'status' => $status,
             'pendingCount' => TaxInvoiceRequest::where('status', TaxInvoiceRequest::STATUS_PENDING)->count(),
+            // จำนวนต่อแท็บสถานะ
+            'statusCounts' => TaxInvoiceRequest::query()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status'),
         ]);
     }
 

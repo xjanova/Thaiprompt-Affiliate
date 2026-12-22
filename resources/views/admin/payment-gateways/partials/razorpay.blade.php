@@ -1,5 +1,5 @@
 {{-- Razorpay Configuration --}}
-<x-royal.card title="การตั้งค่า Razorpay" icon="fa-bolt">
+<x-royal.section title="การตั้งค่า Razorpay" icon="fa-bolt">
     <div class="space-y-4">
         <x-royal.alert tone="info">
             <strong>คำแนะนำ:</strong> Razorpay เป็น Payment Gateway ที่ได้รับความนิยมในอินเดีย รองรับหลายสกุลเงิน
@@ -55,4 +55,4 @@
             </ol>
         </div>
     </div>
-</x-royal.card>
+</x-royal.section>

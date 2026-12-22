@@ -8,54 +8,16 @@
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
-    {{-- สถิติ --}}
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="บัญชีทั้งหมด" :value="$stats['total']" icon="fa-building-columns" />
-        <x-royal.kpi label="เปิดใช้งาน" :value="$stats['active']" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="SMS Checker" :value="$stats['sms_enabled']" icon="fa-mobile-screen" tone="info" />
-        <x-royal.kpi label="PromptPay" :value="$stats['promptpay']" icon="fa-qrcode" />
-    </div>
-
-    {{-- อุปกรณ์ SMS Checker --}}
-    <x-royal.card title="อุปกรณ์ SMS Checker" icon="fa-mobile-screen">
-        <x-slot:actions>
-            <a href="{{ route('admin.smschecker.devices') }}" class="tr-btn tr-btn-sm">จัดการอุปกรณ์ <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
-        </x-slot:actions>
-
-        @if($smsDevices->count() > 0)
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                @foreach($smsDevices as $device)
-                    <div class="flex items-center gap-3 p-3 rounded-xl border border-tr-border">
-                        <i class="fas fa-mobile-screen text-xl text-tr-gold-ink" aria-hidden="true"></i>
-                        <div class="flex-1 min-w-0">
-                            <p class="m-0 font-medium truncate">{{ $device->device_name ?? $device->device_id }}</p>
-                            <p class="m-0 flex flex-wrap items-center gap-2 tr-hint">
-                                <x-royal.status tone="success" icon="fa-circle-check" label="ใช้งาน" />
-                                @if($device->last_active_at)
-                                    <span>{{ $device->last_active_at->diffForHumans() }}</span>
-                                @endif
-                            </p>
-                        </div>
-                        <a href="{{ route('admin.smschecker.device-show', $device) }}" class="tr-btn tr-btn-sm"><i class="fas fa-qrcode" aria-hidden="true"></i> QR</a>
-                    </div>
-                @endforeach
-            </div>
-        @else
-            <x-royal.empty icon="fa-mobile-screen" title="ยังไม่มีอุปกรณ์ SMS Checker ที่ active">
-                <a href="{{ route('admin.smschecker.device-create') }}" class="tr-btn"><i class="fas fa-plus" aria-hidden="true"></i> สร้างอุปกรณ์ใหม่</a>
-            </x-royal.empty>
-        @endif
-
-        {{-- คำอธิบาย SMS Checker --}}
-        <x-royal.alert class="mt-4" title="ทำไมต้องใช้ SMS Checker?">
-            SMS Checker เป็นแอพ Android ที่ตรวจจับ SMS จากธนาคาร เมื่อลูกค้าโอนเงินเข้าบัญชี
-            ระบบจะจับคู่ยอดเงินอัตโนมัติ ไม่ต้องรอแอดมินยืนยัน
-            ยอดโอนจะมีจุดทศนิยม (เช่น ฿500.37) เพื่อระบุรายการได้อย่างแม่นยำ
-        </x-royal.alert>
-    </x-royal.card>
+    <x-royal.stats :items="[
+        ['label' => 'บัญชีทั้งหมด', 'value' => $stats['total'], 'icon' => 'fa-building-columns'],
+        ['label' => 'เปิดใช้งาน', 'value' => $stats['active'], 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'SMS Checker', 'value' => $stats['sms_enabled'], 'icon' => 'fa-mobile-screen', 'tone' => 'info'],
+        ['label' => 'PromptPay', 'value' => $stats['promptpay'], 'icon' => 'fa-qrcode'],
+    ]" />
 
     {{-- รายการบัญชีธนาคาร --}}
-    <x-royal.card title="บัญชีรับชำระเงิน" icon="fa-building-columns" flush>
+    <section class="tr-card">
+        @include('admin.payment-gateways._tabs')
         <div class="tr-table-wrap">
             <table class="tr-table">
                 @if($accounts->count() > 0)
@@ -143,6 +105,44 @@
                 </tbody>
             </table>
         </div>
+    </section>
+
+    {{-- อุปกรณ์ SMS Checker --}}
+    <x-royal.card title="อุปกรณ์ SMS Checker" icon="fa-mobile-screen">
+        <x-slot:actions>
+            <a href="{{ route('admin.smschecker.devices') }}" class="tr-btn tr-btn-sm">จัดการอุปกรณ์ <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+        </x-slot:actions>
+
+        @if($smsDevices->count() > 0)
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                @foreach($smsDevices as $device)
+                    <div class="flex items-center gap-3 p-3 rounded-xl border border-tr-border">
+                        <i class="fas fa-mobile-screen text-xl text-tr-gold-ink" aria-hidden="true"></i>
+                        <div class="flex-1 min-w-0">
+                            <p class="m-0 font-medium truncate">{{ $device->device_name ?? $device->device_id }}</p>
+                            <p class="m-0 flex flex-wrap items-center gap-2 tr-hint">
+                                <x-royal.status tone="success" icon="fa-circle-check" label="ใช้งาน" />
+                                @if($device->last_active_at)
+                                    <span>{{ $device->last_active_at->diffForHumans() }}</span>
+                                @endif
+                            </p>
+                        </div>
+                        <a href="{{ route('admin.smschecker.device-show', $device) }}" class="tr-btn tr-btn-sm"><i class="fas fa-qrcode" aria-hidden="true"></i> QR</a>
+                    </div>
+                @endforeach
+            </div>
+        @else
+            <x-royal.empty icon="fa-mobile-screen" title="ยังไม่มีอุปกรณ์ SMS Checker ที่ active">
+                <a href="{{ route('admin.smschecker.device-create') }}" class="tr-btn"><i class="fas fa-plus" aria-hidden="true"></i> สร้างอุปกรณ์ใหม่</a>
+            </x-royal.empty>
+        @endif
+
+        {{-- คำอธิบาย SMS Checker --}}
+        <x-royal.alert class="mt-4" title="ทำไมต้องใช้ SMS Checker?">
+            SMS Checker เป็นแอพ Android ที่ตรวจจับ SMS จากธนาคาร เมื่อลูกค้าโอนเงินเข้าบัญชี
+            ระบบจะจับคู่ยอดเงินอัตโนมัติ ไม่ต้องรอแอดมินยืนยัน
+            ยอดโอนจะมีจุดทศนิยม (เช่น ฿500.37) เพื่อระบุรายการได้อย่างแม่นยำ
+        </x-royal.alert>
     </x-royal.card>
 
     {{-- คำอธิบายลูกค้า --}}

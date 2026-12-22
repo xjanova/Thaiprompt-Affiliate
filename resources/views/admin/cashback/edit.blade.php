@@ -6,20 +6,16 @@
 <x-royal.page-header title="แก้ไข Cashback Setting" icon="fa-rotate-left" sub="อัพเดตเงื่อนไขและอัตรา Cashback" :back="route('admin.cashback.index')" />
 
 <div class="space-y-4 md:space-y-5">
-    <x-royal.card>
-        <form action="{{ route('admin.cashback.update', $cashback) }}" method="POST" class="space-y-5" x-data="{ type: @js(old('type', $cashback->type)), valueType: @js(old('value_type', $cashback->value_type)) }">
-            @csrf
+    <form action="{{ route('admin.cashback.update', $cashback) }}" method="POST" x-data="{ type: @js(old('type', $cashback->type)), valueType: @js(old('value_type', $cashback->value_type)) }">
+        @csrf
             @method('PUT')
 
+        <section class="tr-card">
             @include('admin.cashback._form', ['cashback' => $cashback])
+        </section>
 
-            <hr class="tr-divider">
-            <div class="flex flex-wrap justify-end gap-3">
-                <a href="{{ route('admin.cashback.index') }}" class="tr-btn">ยกเลิก</a>
-                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการเปลี่ยนแปลง</button>
-            </div>
-        </form>
-    </x-royal.card>
+        <x-royal.savebar label="บันทึกการเปลี่ยนแปลง" :cancel="route('admin.cashback.index')" />
+    </form>
 
     <x-royal.alert tone="danger" icon="fa-triangle-exclamation" title="โซนอันตราย">
         <p class="mt-1 mb-3">การลบการตั้งค่านี้จะไม่สามารถกู้คืนได้</p>

@@ -13,42 +13,27 @@
 <x-royal.page-header title="ประวัติธุรกรรมทั้งหมด" icon="fa-receipt" :sub="'กระเป๋าเงิน: '.$wallet->wallet_address" :back="route('admin.wallet.index')" />
 
 <div class="space-y-4 md:space-y-5">
-    <form method="GET" class="tr-card tr-filter grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
-        <div>
-            <label for="f_type" class="tr-label">ประเภท</label>
-            <select id="f_type" name="type" class="tr-select">
-                <option value="">ทั้งหมด</option>
-                <option value="deposit" {{ request('type') == 'deposit' ? 'selected' : '' }}>ฝากเงิน</option>
-                <option value="withdrawal" {{ request('type') == 'withdrawal' ? 'selected' : '' }}>ถอนเงิน</option>
-                <option value="transfer_in" {{ request('type') == 'transfer_in' ? 'selected' : '' }}>รับโอน</option>
-                <option value="transfer_out" {{ request('type') == 'transfer_out' ? 'selected' : '' }}>โอนออก</option>
-                <option value="commission" {{ request('type') == 'commission' ? 'selected' : '' }}>คอมมิชชั่น</option>
-            </select>
-        </div>
-        <div>
-            <label for="f_status" class="tr-label">สถานะ</label>
-            <select id="f_status" name="status" class="tr-select">
-                <option value="">ทั้งหมด</option>
-                <option value="completed" {{ request('status') == 'completed' ? 'selected' : '' }}>สำเร็จ</option>
-                <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>รอดำเนินการ</option>
-                <option value="failed" {{ request('status') == 'failed' ? 'selected' : '' }}>ล้มเหลว</option>
-            </select>
-        </div>
-        <div>
-            <label for="f_from" class="tr-label">จากวันที่</label>
-            <input id="f_from" type="date" name="date_from" value="{{ request('date_from') }}" class="tr-input">
-        </div>
-        <div>
-            <label for="f_to" class="tr-label">ถึงวันที่</label>
-            <input id="f_to" type="date" name="date_to" value="{{ request('date_to') }}" class="tr-input">
-        </div>
-        <div class="flex gap-2">
-            <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-            <a href="{{ route('admin.wallet.transactions') }}" class="tr-btn">ล้างตัวกรอง</a>
-        </div>
-    </form>
+    @php
+        $status = (string) request('status');
+        $keepQuery = request()->except(['status', 'page']);
+        $tabs = [['label' => 'ทั้งหมด', 'href' => route('admin.wallet.transactions', $keepQuery), 'active' => $status === '', 'count' => $statusCounts->sum(), 'icon' => 'fa-list']];
+        foreach (['completed' => ['สำเร็จ', 'fa-circle-check'], 'pending' => ['รอดำเนินการ', 'fa-clock'], 'failed' => ['ล้มเหลว', 'fa-circle-xmark']] as $key => $meta) {
+            $tabs[] = ['label' => $meta[0], 'href' => route('admin.wallet.transactions', $keepQuery + ['status' => $key]), 'active' => $status === $key, 'count' => (int) ($statusCounts[$key] ?? 0), 'icon' => $meta[1]];
+        }
+    @endphp
 
     <section class="tr-card">
+        <x-royal.tabs label="สถานะธุรกรรม" :items="$tabs" />
+        <x-royal.toolbar :action="route('admin.wallet.transactions')" :keep="['status']">
+            <select name="type" class="tr-select" aria-label="ประเภท">
+                <option value="">ทุกประเภท</option>
+                @foreach(['deposit' => 'ฝากเงิน', 'withdrawal' => 'ถอนเงิน', 'transfer_in' => 'รับโอน', 'transfer_out' => 'โอนออก', 'commission' => 'คอมมิชชั่น'] as $key => $label)
+                    <option value="{{ $key }}" {{ request('type') == $key ? 'selected' : '' }}>{{ $label }}</option>
+                @endforeach
+            </select>
+            <input type="date" name="date_from" value="{{ request('date_from') }}" class="tr-input" aria-label="จากวันที่" title="จากวันที่">
+            <input type="date" name="date_to" value="{{ request('date_to') }}" class="tr-input" aria-label="ถึงวันที่" title="ถึงวันที่">
+        </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead><tr><th>ID ธุรกรรม</th><th>ประเภท</th><th class="num">จำนวน</th><th class="num">ยอดก่อน</th><th class="num">ยอดหลัง</th><th>รายละเอียด</th><th>สถานะ</th><th>วันที่</th></tr></thead>
@@ -73,7 +58,7 @@
                                 </span>
                             </td>
                             <td data-label="สถานะ"><x-royal.status :value="$transaction->status" :label="$transaction->status_label" /></td>
-                            <td data-label="วันที่" class="whitespace-nowrap">{{ $transaction->created_at->format('d/m/Y H:i:s') }}</td>
+                            <td data-label="วันที่" class="whitespace-nowrap"><span>{{ $transaction->created_at->format('d/m/Y') }}<span class="sub">{{ $transaction->created_at->format('H:i') }} น.</span></span></td>
                         </tr>
                     @empty
                         <tr><td colspan="8" class="full"><x-royal.empty icon="fa-inbox" title="ไม่พบธุรกรรม" /></td></tr>

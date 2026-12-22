@@ -31,25 +31,17 @@
 <div class="space-y-4 md:space-y-5">
 
     {{-- ── ราคาจริงตอนนี้ ── --}}
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ราคา TPIX ตอนนี้ (พูล DEX)" icon="fa-tag" :tone="$spot ? 'gold' : 'danger'"
-                     :value="$spot ? \App\Services\TpixPay\TpixPriceService::formatRate($spot['price_thb']) : 'ดึงราคาไม่ได้'">
-            @if($spot)
-                <span class="tr-kpi-note block tr-num">${{ $tpxFmt($spot['price_usd'], 6) }} × ฿{{ $tpxFmt($spot['usd_thb'], 4) }}/USD · {{ date('H:i:s', $spot['at']) }}</span>
-            @else
-                <span class="tr-kpi-note block">RPC ล่ม / พูลบางเกิน / ไม่มีอัตราแลกเปลี่ยน — ระบบซ่อนราคาและไม่ออกยอดใหม่</span>
-            @endif
-        </x-royal.kpi>
-        <x-royal.kpi :label="'ค่าเฉลี่ย '.config('tpix_pay.twap_minutes').' นาที (ใช้คิดเงินถ้าต่ำกว่า)'" icon="fa-chart-line"
-                     :value="$twap ? \App\Services\TpixPay\TpixPriceService::formatRate($twap) : '—'"
-                     note="กันการปั่นพูลบางให้ได้ยอดเหรียญน้อย" />
-        <x-royal.kpi label="สภาพคล่องในพูล" icon="fa-water"
-                     :value="$spot ? $tpxFmt($spot['reserve_tpix'], 2).' TPIX' : '—'"
-                     :note="$spot ? $tpxFmt($spot['reserve_usdt'], 2).' USDT' : null" />
-        <x-royal.kpi label="รับแล้ว 30 วัน" icon="fa-sack-dollar" tone="success"
-                     :value="'฿'.number_format($stats['paid_thb'], 2)"
-                     :note="$stats['paid_count'].' รายการ · '.$tpxFmt($stats['paid_tpix'] ?: '0', 2).' TPIX · เปิดอยู่ '.$stats['open_count']" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ราคา TPIX ตอนนี้ (พูล DEX)', 'icon' => 'fa-tag', 'tone' => $spot ? null : 'danger',
+            'value' => $spot ? \App\Services\TpixPay\TpixPriceService::formatRate($spot['price_thb']) : 'ดึงราคาไม่ได้',
+            'note' => $spot ? '$'.$tpxFmt($spot['price_usd'], 6).' × ฿'.$tpxFmt($spot['usd_thb'], 4).'/USD · '.date('H:i:s', $spot['at']) : 'RPC ล่ม / พูลบางเกิน / ไม่มีอัตราแลกเปลี่ยน — ระบบซ่อนราคาและไม่ออกยอดใหม่'],
+        ['label' => 'ค่าเฉลี่ย '.config('tpix_pay.twap_minutes').' นาที (ใช้คิดเงินถ้าต่ำกว่า)', 'icon' => 'fa-chart-line',
+            'value' => $twap ? \App\Services\TpixPay\TpixPriceService::formatRate($twap) : '—', 'note' => 'กันการปั่นพูลบางให้ได้ยอดเหรียญน้อย'],
+        ['label' => 'สภาพคล่องในพูล', 'icon' => 'fa-water',
+            'value' => $spot ? $tpxFmt($spot['reserve_tpix'], 2).' TPIX' : '—', 'note' => $spot ? $tpxFmt($spot['reserve_usdt'], 2).' USDT' : null],
+        ['label' => 'รับแล้ว 30 วัน', 'icon' => 'fa-sack-dollar', 'tone' => 'success', 'value' => '฿'.number_format($stats['paid_thb'], 2),
+            'note' => $stats['paid_count'].' รายการ · '.$tpxFmt($stats['paid_tpix'] ?: '0', 2).' TPIX · เปิดอยู่ '.$stats['open_count']],
+    ]" />
 
     @if($stats['review_count'] > 0)
         <x-royal.alert tone="warning" role="alert">
@@ -65,11 +57,12 @@
     @endif
 
     {{-- ── ตั้งค่า ── --}}
-    <x-royal.card title="ตั้งค่า" icon="fa-gear">
-        <form method="POST" action="{{ route('admin.tpix-pay.update') }}" class="space-y-4">
-            @csrf
+    <form method="POST" action="{{ route('admin.tpix-pay.update') }}">
+        @csrf
 
-            <div class="grid md:grid-cols-2 gap-3">
+        <section class="tr-card">
+            <x-royal.section title="การเปิดใช้" icon="fa-toggle-on">
+            <div class="grid gap-3">
                 <label class="tr-option items-center">
                     <input type="checkbox" class="tr-switch" name="enabled" value="1" @checked(old('enabled', $settings['enabled']))>
                     <span>เปิดรับชำระด้วยเหรียญ TPIX (ร้านค้า · แอป · เติมเงินเข้ากระเป๋า)</span>
@@ -79,7 +72,6 @@
                     <span>แสดงราคาเป็น TPIX บนหน้าสินค้าทุกหน้า (เว็บ + แอป)</span>
                 </label>
             </div>
-
             <div>
                 <label for="tpx-addr" class="tr-label">กระเป๋ารับเงิน TPIX (บนเชน TPIX {{ config('tpix_pay.chain_id') }})</label>
                 <input id="tpx-addr" name="receive_address" type="text" class="tr-input tr-num" maxlength="42"
@@ -87,8 +79,10 @@
                 <p class="tr-help">ใช้กระเป๋าที่คุณถือคีย์เอง (เช่น MetaMask / กระเป๋าคลัง) — ระบบไม่เก็บคีย์ส่วนตัว และไม่โอนออกจากกระเป๋านี้</p>
                 @error('receive_address')<p class="tr-error">{{ $message }}</p>@enderror
             </div>
+            </x-royal.section>
 
-            <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <x-royal.section title="ยืนยันยอดและเพดาน" icon="fa-gauge-high">
+            <div class="grid sm:grid-cols-2 gap-4">
                 <div>
                     <label for="tpx-conf" class="tr-label">จำนวน confirmation</label>
                     <input id="tpx-conf" name="confirmations" type="number" min="1" max="64" class="tr-input tr-num" value="{{ old('confirmations', $settings['confirmations']) }}">
@@ -115,32 +109,26 @@
                     </p>
                 </div>
             </div>
-
             <p class="tr-hint m-0">
                 ราคา: พูล TPIX DEX (WTPIX/USDT {{ config('tpix_pay.dex.pair') }}) × อัตรา USD/THB · ใบเสนอยอดใช้ราคาที่ต่ำกว่าระหว่างราคาตอนนี้กับค่าเฉลี่ย {{ config('tpix_pay.twap_minutes') }} นาที ·
                 ยอดมีเลขท้ายเฉพาะใบ (ทศนิยม 5–8) · หมดเวลา {{ config('tpix_pay.quote_ttl_minutes') }} นาที · ตัวสแกน <code class="tr-code">tpix:pay-scan</code> ทำงานทุกนาที
             </p>
+            </x-royal.section>
+        </section>
 
-            <div><button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button></div>
-        </form>
-    </x-royal.card>
+        <x-royal.savebar label="บันทึก" />
+    </form>
 
     {{-- ── รายการชำระ ── --}}
     <x-royal.card title="รายการชำระด้วย TPIX" icon="fa-receipt" flush>
-        <form method="GET" class="flex flex-wrap items-center gap-3 px-4 md:px-5 pb-4">
-            <div class="w-full sm:w-52">
-                <select name="status" class="tr-select" aria-label="กรองตามสถานะ">
-                    <option value="">ทุกสถานะ</option>
-                    @foreach($statuses as $st)
-                        <option value="{{ $st }}" @selected($status === $st)>{{ $tpxBadge[$st][2] ?? $st }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="flex-1 min-w-[240px]">
-                <input type="search" name="q" value="{{ $search }}" placeholder="รหัส / tx hash / กระเป๋า / เลขคำสั่งซื้อ" aria-label="ค้นหารายการ" class="tr-input">
-            </div>
-            <button type="submit" class="tr-btn tr-btn-primary w-full sm:w-auto"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-        </form>
+        <x-royal.toolbar :action="route('admin.tpix-pay.index')" search="q" placeholder="รหัส / tx hash / กระเป๋า / เลขคำสั่งซื้อ" class="mt-2">
+            <select name="status" class="tr-select" aria-label="กรองตามสถานะ">
+                <option value="">ทุกสถานะ</option>
+                @foreach($statuses as $st)
+                    <option value="{{ $st }}" @selected($status === $st)>{{ $tpxBadge[$st][2] ?? $st }}</option>
+                @endforeach
+            </select>
+        </x-royal.toolbar>
 
         <div class="tr-table-wrap">
             <table class="tr-table">
@@ -201,8 +189,8 @@
                             </td>
                             <td data-label="เวลา" class="whitespace-nowrap">
                                 <span class="block text-tr-muted">
-                                    {{ $p->created_at?->format('d/m H:i') }}
-                                    @if($p->paid_at)<span class="sub">จ่าย {{ $p->paid_at->format('d/m H:i') }}</span>@endif
+                                    {{ $p->created_at?->format('d/m/Y H:i') }}
+                                    @if($p->paid_at)<span class="sub">จ่าย {{ $p->paid_at->format('d/m/Y H:i') }}</span>@endif
                                 </span>
                             </td>
                             <td class="act">

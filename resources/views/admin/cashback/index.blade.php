@@ -4,47 +4,32 @@
 
 @section('content')
 <x-royal.page-header title="จัดการ Cashback" icon="fa-rotate-left" sub="ตั้งค่าและจัดการระบบคืนเงินสำหรับลูกค้า">
+    <a href="{{ route('admin.cashback.statistics') }}" class="tr-btn"><i class="fas fa-chart-line" aria-hidden="true"></i> รายงานสถิติ Cashback</a>
     <a href="{{ route('admin.cashback.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่ม Cashback Setting</a>
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
-    {{-- ตัวเลขสรุป --}}
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="Cashback ทั้งหมด" icon="fa-coins" :value="'฿'.number_format($stats['total_cashback'] ?? 0, 2)" />
-        <x-royal.kpi label="คำสั่งซื้อที่ได้ Cashback" icon="fa-bag-shopping" tone="info" :value="number_format($stats['total_orders'] ?? 0)" unit="คำสั่งซื้อ" />
-        <x-royal.kpi label="การตั้งค่าที่ใช้งาน" icon="fa-gear" tone="success" :value="number_format($stats['active_settings'] ?? 0)" unit="รายการ" />
-        <x-royal.kpi label="Cashback เฉลี่ย" icon="fa-chart-simple" :value="'฿'.number_format($stats['average_cashback'] ?? 0, 2)" unit="/คำสั่งซื้อ" />
-    </div>
-
-    {{-- ตัวกรอง --}}
-    <section class="tr-card">
-        <form method="GET" action="{{ route('admin.cashback.index') }}" class="tr-filter grid-cols-1 md:grid-cols-4">
-            <div>
-                <label class="tr-label" for="cb-search">ค้นหา</label>
-                <input type="text" id="cb-search" name="search" value="{{ request('search') }}" placeholder="ค้นหา..." class="tr-input">
-            </div>
-            <div>
-                <label class="tr-label" for="cb-type">ประเภท</label>
-                <select id="cb-type" name="type" class="tr-select">
-                    <option value="">ทั้งหมด</option>
-                    <option value="global" {{ request('type') === 'global' ? 'selected' : '' }}>Global</option>
-                    <option value="product" {{ request('type') === 'product' ? 'selected' : '' }}>Product-specific</option>
-                </select>
-            </div>
-            <div>
-                <label class="tr-label" for="cb-status">สถานะ</label>
-                <select id="cb-status" name="status" class="tr-select">
-                    <option value="">ทั้งหมด</option>
-                    <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>เปิดใช้งาน</option>
-                    <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>ปิดใช้งาน</option>
-                </select>
-            </div>
-            <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-        </form>
-    </section>
+    <x-royal.stats :items="[
+        ['label' => 'Cashback ทั้งหมด', 'value' => '฿'.number_format($stats['total_cashback'] ?? 0, 2), 'icon' => 'fa-coins'],
+        ['label' => 'คำสั่งซื้อที่ได้ Cashback', 'value' => number_format($stats['total_orders'] ?? 0), 'unit' => 'คำสั่งซื้อ', 'icon' => 'fa-bag-shopping', 'tone' => 'info'],
+        ['label' => 'การตั้งค่าที่ใช้งาน', 'value' => number_format($stats['active_settings'] ?? 0), 'unit' => 'รายการ', 'icon' => 'fa-gear', 'tone' => 'success'],
+        ['label' => 'Cashback เฉลี่ย', 'value' => '฿'.number_format($stats['average_cashback'] ?? 0, 2), 'unit' => '/คำสั่งซื้อ', 'icon' => 'fa-chart-simple'],
+    ]" />
 
     {{-- รายการตั้งค่า --}}
     <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.cashback.index')" search="search">
+            <select name="type" class="tr-select" aria-label="ประเภท">
+                <option value="">ทุกประเภท</option>
+                <option value="global" {{ request('type') === 'global' ? 'selected' : '' }}>Global</option>
+                <option value="product" {{ request('type') === 'product' ? 'selected' : '' }}>Product-specific</option>
+            </select>
+            <select name="status" class="tr-select" aria-label="สถานะ">
+                <option value="">ทุกสถานะ</option>
+                <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>เปิดใช้งาน</option>
+                <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>ปิดใช้งาน</option>
+            </select>
+        </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead>
@@ -133,15 +118,5 @@
     </section>
 
     {{ $settings->links('components.royal.pagination') }}
-
-    {{-- ลิงก์ไปหน้าสถิติ --}}
-    <a href="{{ route('admin.cashback.statistics') }}" class="tr-option items-center" style="text-decoration:none; color:inherit;">
-        <i class="fas fa-chart-line text-tr-gold-ink text-2xl w-8 text-center" aria-hidden="true"></i>
-        <span class="flex-1 min-w-0">
-            <b class="block">รายงานสถิติ Cashback</b>
-            <span class="tr-hint block">ดูรายงานและการวิเคราะห์แบบละเอียด</span>
-        </span>
-        <i class="fas fa-chevron-right text-tr-muted" aria-hidden="true"></i>
-    </a>
 </div>
 @endsection

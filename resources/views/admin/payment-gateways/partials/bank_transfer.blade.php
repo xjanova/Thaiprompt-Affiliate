@@ -1,5 +1,5 @@
 {{-- Bank Transfer Configuration --}}
-<x-royal.card title="การตั้งค่าโอนผ่านธนาคาร" icon="fa-building-columns">
+<x-royal.section title="การตั้งค่าโอนผ่านธนาคาร" icon="fa-building-columns">
     <div class="space-y-4">
         <x-royal.alert tone="info">
             <strong>คำแนะนำ:</strong> กำหนดบัญชีธนาคารที่ใช้รับเงินจากลูกค้า ลูกค้าจะโอนเงินและอัพโหลดสลิปเพื่อยืนยัน
@@ -58,4 +58,4 @@
             </ol>
         </div>
     </div>
-</x-royal.card>
+</x-royal.section>

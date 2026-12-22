@@ -57,15 +57,7 @@
 <div class="ps-page" x-data="pricingSettings()" style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · การเงินแพลตฟอร์ม · ส่วนแบ่งรายได้</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ส่วนแบ่งรายได้ &amp; GP</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px; max-width:680px;">
-                ตั้งว่าเงินทุกออเดอร์แบ่งให้ร้านค้า ไรเดอร์ และแพลตฟอร์มอย่างไร — มีผลกับออเดอร์ใหม่ทันทีหลังบันทึก ออเดอร์เก่าใช้ตัวเลข ณ ตอนสั่งซื้อ
-            </div>
-        </div>
-        <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
+    <x-royal.page-header title="ส่วนแบ่งรายได้ & GP" icon="fa-percent" sub="ตั้งว่าเงินทุกออเดอร์แบ่งให้ร้านค้า ไรเดอร์ และแพลตฟอร์มอย่างไร — มีผลกับออเดอร์ใหม่ทันทีหลังบันทึก ออเดอร์เก่าใช้ตัวเลข ณ ตอนสั่งซื้อ">
             <span class="tp-pill" x-cloak x-show="result.effective.promo_active"
                   style="display:none; padding:8px 12px; font-size:12px; color:var(--ps-on); background:var(--tr-gold);">
                 <i class="fas fa-gift"></i>
@@ -74,11 +66,8 @@
             <span class="tp-pill tp-pill-soft" x-cloak x-show="!result.effective.promo_active" style="display:none; padding:8px 12px; font-size:12px;">
                 <i class="fas fa-percent"></i> <span x-text="'เก็บ GP ' + fmtRate(result.effective.shop_gp_rate) + '%'"></span>
             </span>
-            <a href="{{ $riderSettingsUrl }}" class="tp-btn tp-btn-sm" style="min-height:44px;">
-                <i class="fas fa-motorcycle" style="color:var(--accent2);"></i> ตั้งค่าไรเดอร์
-            </a>
-        </div>
-    </div>
+            <a href="{{ $riderSettingsUrl }}" class="tr-btn"><i class="fas fa-motorcycle" aria-hidden="true"></i> ตั้งค่าไรเดอร์</a>
+    </x-royal.page-header>
 
     {{-- ===== ข้อผิดพลาดจากการส่งฟอร์มแบบไม่มี JS ===== --}}
     @if($errors->any())
@@ -93,47 +82,34 @@
     @endif
 
     {{-- ===== KPI ===== --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px;">
-        <div class="tp-card ps-3d" style="padding:18px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:44px; height:44px; font-size:18px;"><i class="fas fa-store"></i></div>
-                <div>
-                    <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;"><span x-text="fmtRate(result.effective.shop_gp_rate)">{{ rtrim(rtrim(number_format($sample['effective']['shop_gp_rate'], 2), '0'), '.') }}</span>%</div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:3px;">GP อีคอมเมิร์ซที่ใช้ตอนนี้</div>
-                </div>
-            </div>
+    <div class="tr-card tr-stats">
+        <div class="tr-stat">
+            <i class="fas fa-store" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">GP อีคอมเมิร์ซที่ใช้ตอนนี้</span>
+                <span class="tr-stat-v"><b><span x-text="fmtRate(result.effective.shop_gp_rate)">{{ rtrim(rtrim(number_format($sample['effective']['shop_gp_rate'], 2), '0'), '.') }}</span>%</b></span>
+            </span>
         </div>
-        <div class="tp-card ps-3d" style="padding:18px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:44px; height:44px; font-size:18px;"><i class="fas fa-carrot"></i></div>
-                <div>
-                    <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;"><span x-text="fmtRate(result.effective.fresh_gp_rate)">{{ rtrim(rtrim(number_format($sample['effective']['fresh_gp_rate'], 2), '0'), '.') }}</span>%</div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:3px;">GP ตลาดสดที่ใช้ตอนนี้</div>
-                </div>
-            </div>
+        <div class="tr-stat">
+            <i class="fas fa-carrot" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">GP ตลาดสดที่ใช้ตอนนี้</span>
+                <span class="tr-stat-v"><b><span x-text="fmtRate(result.effective.fresh_gp_rate)">{{ rtrim(rtrim(number_format($sample['effective']['fresh_gp_rate'], 2), '0'), '.') }}</span>%</b></span>
+            </span>
         </div>
-        <div class="tp-card ps-3d" style="padding:18px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:44px; height:44px; font-size:18px;"><i class="fas fa-motorcycle"></i></div>
-                <div>
-                    <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;"><span x-text="fmtRate(form.rider_share_percent)">{{ rtrim(rtrim(number_format($settings['rider_share_percent'], 2), '0'), '.') }}</span>%</div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:3px;">ไรเดอร์ได้จากค่าส่ง</div>
-                </div>
-            </div>
+        <div class="tr-stat">
+            <i class="fas fa-motorcycle" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">ไรเดอร์ได้จากค่าส่ง</span>
+                <span class="tr-stat-v"><b><span x-text="fmtRate(form.rider_share_percent)">{{ rtrim(rtrim(number_format($settings['rider_share_percent'], 2), '0'), '.') }}</span>%</b></span>
+            </span>
         </div>
-        <div class="tp-card ps-3d" style="padding:18px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:44px; height:44px; font-size:18px;"><i class="fas fa-flag-checkered"></i></div>
-                <div style="flex:1; min-width:0;">
-                    <div class="tp-num" style="font-size:22px; font-weight:800; line-height:1;">
-                        {{ number_format($advice['milestone']['completed']) }}<span style="font-size:13px; color:var(--ink2); font-weight:600;"> / {{ number_format($advice['milestone']['target']) }}</span>
-                    </div>
-                    <div style="font-size:12px; color:var(--ink2); margin:3px 0 6px;">ออเดอร์สำเร็จ (เป้าก่อนเริ่มเก็บ GP)</div>
-                    <div class="ps-seg" style="height:8px;">
-                        <i style="width:{{ max(2, $advice['milestone']['percent']) }}%; background:var(--tr-gold);"></i>
-                    </div>
-                </div>
-            </div>
+        <div class="tr-stat">
+            <i class="fas fa-flag-checkered" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">ออเดอร์สำเร็จ (เป้าก่อนเริ่มเก็บ GP)</span>
+                <span class="tr-stat-v"><b>{{ number_format($advice['milestone']['completed']) }} <small>/ {{ number_format($advice['milestone']['target']) }}</small></b><span class="tr-hint">{{ $advice['milestone']['percent'] }}%</span></span>
+            </span>
         </div>
     </div>
 

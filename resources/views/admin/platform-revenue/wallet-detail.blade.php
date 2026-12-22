@@ -1,86 +1,49 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', "Wallet: {$wallet->name}")
+@section('title', "กระเป๋า: {$wallet->name}")
 
 @section('content')
-<div class="">
-    <div class="">
-        {{-- Header --}}
-        <div class="mb-8">
-            <a href="{{ route('admin.platform-revenue.index') }}" class="text-tr-gold hover:text-white/85 mb-4 inline-block">
-                <i class="fas fa-arrow-left mr-2"></i>กลับ Dashboard
-            </a>
-            <h1 class="text-2xl font-bold text-white flex items-center gap-3">
-                <i class="fas fa-wallet text-tr-gold"></i>
-                {{ $wallet->name }}
-            </h1>
-            <p class="text-white/60">{{ $wallet->description }}</p>
-        </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header :title="$wallet->name" icon="fa-wallet" :sub="$wallet->description" :back="route('admin.platform-revenue.wallets.index')" />
 
-        {{-- Stats Cards --}}
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            <div class="rounded-xl p-6 border border-tr-success bg-white/15">
-                <div class="text-white/60 text-sm mb-1">ยอดคงเหลือ</div>
-                <div class="text-3xl font-bold text-tr-gold">฿{{ number_format($stats['balance'], 2) }}</div>
-            </div>
-            <div class="rounded-xl p-6 border border-tr-success bg-white/15">
-                <div class="text-white/60 text-sm mb-1">รายได้สะสม</div>
-                <div class="text-3xl font-bold text-tr-gold">฿{{ number_format($stats['total_income'], 2) }}</div>
-            </div>
-            <div class="rounded-xl p-6 border border-tr-danger bg-white/15">
-                <div class="text-white/60 text-sm mb-1">รายจ่ายสะสม</div>
-                <div class="text-3xl font-bold text-tr-gold">฿{{ number_format($stats['total_expense'], 2) }}</div>
-            </div>
-            <div class="rounded-xl p-6 border border-tr-info bg-white/15">
-                <div class="text-white/60 text-sm mb-1">รายได้วันนี้</div>
-                <div class="text-3xl font-bold text-tr-gold">+฿{{ number_format($stats['today_income'], 2) }}</div>
-            </div>
-        </div>
-
-        {{-- Transactions --}}
-        <div class="rounded-xl border border-white/20 overflow-hidden bg-white/15">
-            <div class="p-4 border-b border-white/10">
-                <h2 class="text-xl font-bold text-white">ประวัติธุรกรรม</h2>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full">
-                    <thead>
-                        <tr class="text-white/60 text-left text-sm bg-white/15">
-                            <th class="p-4 font-medium">ID</th>
-                            <th class="p-4 font-medium">ประเภท</th>
-                            <th class="p-4 font-medium">จำนวน</th>
-                            <th class="p-4 font-medium">ยอดหลัง</th>
-                            <th class="p-4 font-medium">รายละเอียด</th>
-                            <th class="p-4 font-medium">เวลา</th>
-                        </tr>
-                    </thead>
-                    <tbody class="text-white">
-                        @forelse($transactions as $tx)
-                        <tr class="border-t border-white/10">
-                            <td class="p-4 font-mono text-sm">#{{ $tx->id }}</td>
-                            <td class="p-4">
-                                <span class="px-2 py-1 rounded-lg text-sm {{ $tx->type === 'income' ? 'text-tr-success bg-tr-success-soft' : 'text-tr-danger bg-tr-danger-soft' }}">
-                                    {{ $tx->type }}
-                                </span>
-                            </td>
-                            <td class="p-4 font-mono {{ $tx->type === 'income' ? 'text-tr-gold' : 'text-tr-gold' }}">
-                                {{ $tx->type === 'income' ? '+' : '-' }}฿{{ number_format(abs($tx->amount), 2) }}
-                            </td>
-                            <td class="p-4 font-mono text-white/60">฿{{ number_format($tx->balance_after, 2) }}</td>
-                            <td class="p-4 text-white/60 text-sm">{{ $tx->description }}</td>
-                            <td class="p-4 text-white/40 text-sm">{{ $tx->created_at->format('d/m/Y H:i') }}</td>
-                        </tr>
-                        @empty
-                        <tr>
-                            <td colspan="6" class="p-8 text-center text-white/40">ไม่มีรายการ</td>
-                        </tr>
-                        @endforelse
+    <div class="grid xl:grid-cols-3 gap-4 md:gap-5 items-start">
+        <div class="xl:col-span-2 min-w-0 space-y-4 md:space-y-5">
+    <x-royal.card title="ประวัติธุรกรรม" icon="fa-list" :flush="true">
+        @if($transactions->isEmpty())
+            <x-royal.empty title="ไม่มีรายการ" />
+        @else
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>ID</th><th>ประเภท</th><th class="num">จำนวน</th><th class="num">ยอดหลังรายการ</th><th>รายละเอียด</th><th>เวลา</th></tr></thead>
+                    <tbody>
+                        @foreach($transactions as $tx)
+                            <tr>
+                                <td data-label="ID" class="tr-num">#{{ $tx->id }}</td>
+                                <td data-label="ประเภท">@include('admin.platform-revenue.partials.type')</td>
+                                <td data-label="จำนวน" class="num">@include('admin.platform-revenue.partials.amount')</td>
+                                <td data-label="ยอดหลังรายการ" class="num">฿{{ number_format($tx->balance_after, 2) }}</td>
+                                <td data-label="รายละเอียด">{{ $tx->description }}</td>
+                                <td data-label="เวลา" class="whitespace-nowrap"><span>{{ $tx->created_at->format('d/m/Y') }}<span class="sub">{{ $tx->created_at->format('H:i') }} น.</span></span></td>
+                            </tr>
+                        @endforeach
                     </tbody>
                 </table>
             </div>
-            <div class="p-4 border-t border-white/10">
-                {{ $transactions->links('components.royal.pagination') }}
-            </div>
+        @endif
+    </x-royal.card>
+
+    {{ $transactions->links('components.royal.pagination') }}
+        </div>
+
+        <div class="min-w-0">
+            <x-royal.card title="สรุปกระเป๋า" icon="fa-circle-info">
+                <div class="tr-total mb-3"><span class="text-tr-muted">ยอดคงเหลือ</span><b>฿{{ number_format($stats['balance'], 2) }}</b></div>
+                <dl class="tr-dl">
+                    <div><dt>รายได้สะสม</dt><dd class="tr-num text-tr-success">฿{{ number_format($stats['total_income'], 2) }}</dd></div>
+                    <div><dt>รายจ่ายสะสม</dt><dd class="tr-num text-tr-danger">฿{{ number_format($stats['total_expense'], 2) }}</dd></div>
+                    <div><dt>รายได้วันนี้</dt><dd class="tr-num">+฿{{ number_format($stats['today_income'], 2) }}</dd></div>
+                </dl>
+            </x-royal.card>
         </div>
     </div>
 </div>

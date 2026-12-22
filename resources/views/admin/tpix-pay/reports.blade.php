@@ -28,26 +28,14 @@
 <div class="space-y-4 md:space-y-5">
 
     {{-- ── ตัวเลขสรุป ── --}}
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="รับแล้ววันนี้" icon="fa-calendar-day" tone="success" :value="'฿'.number_format($k['today']['thb'], 2)"
-                     :note="$tpx($k['today']['tpix']).' TPIX · '.number_format($k['today']['count']).' รายการ'" />
-        <x-royal.kpi label="รับแล้ว 7 วัน" icon="fa-calendar-week" tone="success" :value="'฿'.number_format($k['d7']['thb'], 2)"
-                     :note="$tpx($k['d7']['tpix']).' TPIX · '.number_format($k['d7']['count']).' รายการ'" />
-        <x-royal.kpi label="รับแล้ว 30 วัน" icon="fa-sack-dollar" tone="success" data-kpi="thb30" :value="'฿'.number_format($k['d30']['thb'], 2)"
-                     :note="$tpx($k['d30']['tpix']).' TPIX · '.number_format($k['d30']['count']).' รายการ'" />
-        <x-royal.kpi label="ยอดเฉลี่ยต่อรายการ (30 วัน)" icon="fa-divide" :value="'฿'.number_format($k['avg_ticket_thb'], 2)"
-                     note="จากรายการที่ได้รับเงินแล้ว" />
-        <x-royal.kpi label="อัตราแปลง (30 วัน)" icon="fa-percent" :value="$k['conversion_pct'] === null ? '—' : number_format($k['conversion_pct'], 1).'%'"
-                     :note="'ได้รับเงิน '.number_format($k['quotes_settled']).' จาก '.number_format($k['quotes_issued']).' ใบที่ออก'" />
-        <x-royal.kpi label="ใบเสนอยอดที่ยังเปิด" icon="fa-file-invoice" tone="info" :value="number_format($k['open_count'])"
-                     note="รอโอน / รอยืนยันบนเชน (ยังไม่หมดเวลา)" />
-        <x-royal.kpi label="รอแอดมินอนุมัติ" icon="fa-user-check" :tone="$k['review_count'] > 0 ? 'warning' : 'gold'" :value="number_format($k['review_count'])"
-                     note="เหรียญเข้าแล้วแต่ติดเพดาน → ตรวจในรายการ" :href="route('admin.tpix-pay.index', ['status' => 'late'])" />
-        <x-royal.kpi label="ได้เหรียญแต่เติมเข้ากระเป๋าแทน (30 วัน)" icon="fa-wallet" :value="'฿'.number_format($k['credited_wallet']['thb'], 2)"
-                     :note="$tpx($k['credited_wallet']['tpix']).' TPIX · '.number_format($k['credited_wallet']['count']).' รายการ'"
-                     :href="route('admin.tpix-pay.index', ['status' => 'credited_wallet'])" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'รับแล้ววันนี้', 'value' => '฿'.number_format($k['today']['thb'], 2), 'icon' => 'fa-calendar-day', 'tone' => 'success', 'note' => $tpx($k['today']['tpix']).' TPIX · '.number_format($k['today']['count']).' รายการ'],
+        ['label' => 'รับแล้ว 7 วัน', 'value' => '฿'.number_format($k['d7']['thb'], 2), 'icon' => 'fa-calendar-week', 'tone' => 'success', 'note' => $tpx($k['d7']['tpix']).' TPIX · '.number_format($k['d7']['count']).' รายการ'],
+        ['label' => 'อัตราแปลง (30 วัน)', 'value' => $k['conversion_pct'] === null ? '—' : number_format($k['conversion_pct'], 1).'%', 'icon' => 'fa-percent', 'note' => 'ได้รับเงิน '.number_format($k['quotes_settled']).' จาก '.number_format($k['quotes_issued']).' ใบที่ออก'],
+        ['label' => 'รอแอดมินอนุมัติ', 'value' => number_format($k['review_count']), 'icon' => 'fa-user-check', 'tone' => $k['review_count'] > 0 ? 'warning' : null, 'note' => 'เหรียญเข้าแล้วแต่ติดเพดาน → ตรวจในรายการ', 'href' => route('admin.tpix-pay.index', ['status' => 'late'])],
+    ]" />
 
+    <div class="tr-report">
     {{-- ── ยอดรับรายวัน ── --}}
     <x-royal.card title="ยอดรับรายวัน 30 วัน" hint="(แยกตามประเภท)" icon="fa-chart-column">
         <x-slot:actions>
@@ -56,12 +44,23 @@
                 <button type="button" class="tr-btn tr-btn-sm" data-unit="tpix" aria-pressed="false">TPIX</button>
             </div>
         </x-slot:actions>
+        <p class="tr-hero"><span>รับแล้ว 30 วัน · {{ $tpx($k['d30']['tpix']) }} TPIX · {{ number_format($k['d30']['count']) }} รายการ</span><b data-kpi="thb30">฿{{ number_format($k['d30']['thb'], 2) }}</b></p>
         @if($hasDaily)
             <div class="relative h-60 sm:h-72"><canvas id="trpDaily" role="img" aria-label="กราฟยอดรับรายวัน"></canvas></div>
         @else
             <x-royal.empty icon="fa-chart-column" title="ยังไม่มีรายการที่ได้รับเงินใน 30 วัน" />
         @endif
     </x-royal.card>
+
+    {{-- ── สรุปยอด ── --}}
+    <x-royal.card title="สรุปยอด" icon="fa-coins" flush>
+        <ul class="tr-list">
+            <li><div><i class="fas fa-divide" aria-hidden="true"></i><span>ยอดเฉลี่ยต่อรายการ (30 วัน)<small class="block tr-hint">จากรายการที่ได้รับเงินแล้ว</small></span><b>฿{{ number_format($k['avg_ticket_thb'], 2) }}</b></div></li>
+            <li><div><i class="fas fa-file-invoice" aria-hidden="true"></i><span>ใบเสนอยอดที่ยังเปิด<small class="block tr-hint">รอโอน / รอยืนยันบนเชน (ยังไม่หมดเวลา)</small></span><b>{{ number_format($k['open_count']) }}</b></div></li>
+            <li><a href="{{ route('admin.tpix-pay.index', ['status' => 'credited_wallet']) }}"><i class="fas fa-wallet" aria-hidden="true"></i><span>ได้เหรียญแต่เติมเข้ากระเป๋าแทน (30 วัน)<small class="block tr-hint">{{ $tpx($k['credited_wallet']['tpix']) }} TPIX · {{ number_format($k['credited_wallet']['count']) }} รายการ</small></span><b>฿{{ number_format($k['credited_wallet']['thb'], 2) }}</b><i class="fas fa-chevron-right" aria-hidden="true"></i></a></li>
+        </ul>
+    </x-royal.card>
+    </div>
 
     <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
         {{-- ── ราคา (บาทกับ USD แยกคนละกราฟ แกนเดียว) ── --}}
@@ -141,7 +140,7 @@
                             <td data-label="รายการ" class="num">{{ number_format($row['count']) }}</td>
                             <td data-label="บาท" class="num"><b>฿{{ number_format($row['thb'], 2) }}</b></td>
                             <td data-label="TPIX" class="num">{{ $tpx($row['tpix'], 4) }}</td>
-                            <td data-label="จ่ายล่าสุด" class="whitespace-nowrap">{{ $row['last_paid'] ? \Illuminate\Support\Carbon::parse($row['last_paid'])->format('d/m H:i') : '—' }}</td>
+                            <td data-label="จ่ายล่าสุด" class="whitespace-nowrap">{{ $row['last_paid'] ? \Illuminate\Support\Carbon::parse($row['last_paid'])->format('d/m/Y H:i') : '—' }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="6" class="full"><x-royal.empty icon="fa-trophy" title="ยังไม่มีผู้จ่ายใน 30 วัน" /></td></tr>

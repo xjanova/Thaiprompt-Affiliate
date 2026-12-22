@@ -15,7 +15,15 @@
     calculating: false
 }" class="space-y-4 md:space-y-5">
 
-    {{-- แท็บ --}}
+    <x-royal.stats :items="[
+        ['label' => 'กระเป๋าทั้งหมด', 'value' => number_format($walletStats['total_wallets']), 'icon' => 'fa-wallet', 'note' => 'ใช้งาน '.number_format($walletStats['active_wallets'])],
+        ['label' => 'กระเป๋าถูกล็อก', 'value' => number_format($walletStats['locked_wallets']), 'icon' => 'fa-lock', 'tone' => 'warning'],
+        ['label' => 'ยอดเงินรวมทั้งระบบ', 'value' => '฿'.number_format($walletStats['total_balance'], 2), 'icon' => 'fa-coins'],
+        ['label' => 'รายรับรวมทั้งหมด', 'value' => '฿'.number_format($walletStats['total_income'], 2), 'icon' => 'fa-arrow-up', 'tone' => 'success'],
+        ['label' => 'รายจ่ายรวมทั้งหมด', 'value' => '฿'.number_format($walletStats['total_expense'], 2), 'icon' => 'fa-arrow-down', 'tone' => 'danger'],
+    ]" />
+
+    <section class="tr-card">
     <div class="tr-tabs" role="tablist">
         <button type="button" role="tab" class="tr-tab" :aria-selected="activeTab === 'wallets'" @click="activeTab = 'wallets'">
             <i class="fas fa-users" aria-hidden="true"></i> กระเป๋าเงินผู้ใช้
@@ -30,50 +38,20 @@
     </div>
 
     {{-- แท็บ 1: กระเป๋าเงินผู้ใช้ทุกคน --}}
-    <div x-show="activeTab === 'wallets'" role="tabpanel" class="space-y-4 md:space-y-5">
-
-        <div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
-            <x-royal.kpi label="กระเป๋าทั้งหมด" :value="number_format($walletStats['total_wallets'])" icon="fa-wallet" />
-            <x-royal.kpi label="กระเป๋าที่ใช้งาน" :value="number_format($walletStats['active_wallets'])" icon="fa-circle-check" tone="success" />
-            <x-royal.kpi label="กระเป๋าถูกล็อก" :value="number_format($walletStats['locked_wallets'])" icon="fa-lock" tone="warning" />
-            <x-royal.kpi label="ยอดเงินรวมทั้งระบบ" :value="'฿'.number_format($walletStats['total_balance'], 2)" icon="fa-coins" />
-            <x-royal.kpi label="รายรับรวมทั้งหมด" :value="'฿'.number_format($walletStats['total_income'], 2)" icon="fa-arrow-up" tone="success" />
-            <x-royal.kpi label="รายจ่ายรวมทั้งหมด" :value="'฿'.number_format($walletStats['total_expense'], 2)" icon="fa-arrow-down" tone="danger" />
-        </div>
-
-        <x-royal.card title="กระเป๋าเงินผู้ใช้ทั้งหมด" icon="fa-wallet" flush>
-            {{-- ค้นหาและกรอง --}}
-            <form method="GET" action="{{ route('admin.wallet-settings.index') }}" class="tr-filter sm:grid-cols-2 xl:grid-cols-[1fr_180px_200px_auto]">
-                <div>
-                    <label class="tr-label" for="f_search">ค้นหา</label>
-                    <input type="text" id="f_search" name="search" value="{{ request('search') }}" placeholder="ค้นหาชื่อ, อีเมล, เบอร์..." class="tr-input">
-                </div>
-                <div>
-                    <label class="tr-label" for="f_status">สถานะ</label>
-                    <select id="f_status" name="status" class="tr-select">
-                        <option value="">ทุกสถานะ</option>
-                        <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>ใช้งาน</option>
-                        <option value="locked" {{ request('status') == 'locked' ? 'selected' : '' }}>ล็อก</option>
-                        <option value="suspended" {{ request('status') == 'suspended' ? 'selected' : '' }}>ระงับ</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="tr-label" for="f_sort">เรียงตาม</label>
-                    <select id="f_sort" name="sort_by" class="tr-select">
-                        <option value="balance" {{ request('sort_by') == 'balance' ? 'selected' : '' }}>ยอดเงิน</option>
-                        <option value="created_at" {{ request('sort_by') == 'created_at' ? 'selected' : '' }}>วันที่สร้าง</option>
-                        <option value="last_transaction_at" {{ request('sort_by') == 'last_transaction_at' ? 'selected' : '' }}>ทำรายการล่าสุด</option>
-                    </select>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-filter" aria-hidden="true"></i> กรอง</button>
-                    @if(request()->hasAny(['search', 'status', 'sort_by']))
-                        <a href="{{ route('admin.wallet-settings.index') }}" class="tr-btn">ล้าง</a>
-                    @endif
-                </div>
-            </form>
-
-            <p class="tr-hint px-4 md:px-[18px] pb-2 m-0">จัดการและตรวจสอบกระเป๋าเงินของสมาชิกทุกคน</p>
+    <div x-show="activeTab === 'wallets'" role="tabpanel">
+            <x-royal.toolbar :action="route('admin.wallet-settings.index')" search="search" placeholder="ค้นหาชื่อ, อีเมล, เบอร์...">
+                <select name="status" class="tr-select" aria-label="สถานะ">
+                    <option value="">ทุกสถานะ</option>
+                    <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>ใช้งาน</option>
+                    <option value="locked" {{ request('status') == 'locked' ? 'selected' : '' }}>ล็อก</option>
+                    <option value="suspended" {{ request('status') == 'suspended' ? 'selected' : '' }}>ระงับ</option>
+                </select>
+                <select name="sort_by" class="tr-select" aria-label="เรียงตาม">
+                    <option value="balance" {{ request('sort_by') == 'balance' ? 'selected' : '' }}>เรียงตามยอดเงิน</option>
+                    <option value="created_at" {{ request('sort_by') == 'created_at' ? 'selected' : '' }}>เรียงตามวันที่สร้าง</option>
+                    <option value="last_transaction_at" {{ request('sort_by') == 'last_transaction_at' ? 'selected' : '' }}>เรียงตามทำรายการล่าสุด</option>
+                </select>
+            </x-royal.toolbar>
 
             <div class="tr-table-wrap">
                 <table class="tr-table">
@@ -146,15 +124,10 @@
                     </tbody>
                 </table>
             </div>
-        </x-royal.card>
-
-        @if($wallets->hasPages())
-            {{ $wallets->links('components.royal.pagination') }}
-        @endif
     </div>
 
     {{-- แท็บ 2: ตั้งค่าระบบ --}}
-    <div x-show="activeTab === 'settings'" x-cloak role="tabpanel" class="space-y-4 md:space-y-5">
+    <div x-show="activeTab === 'settings'" x-cloak role="tabpanel">
 
         @php
             $groupIcons = [
@@ -168,7 +141,7 @@
 
         @foreach($groups as $groupKey => $groupName)
             @if(isset($settings[$groupKey]) && $settings[$groupKey]->count() > 0)
-                <x-royal.card :title="$groupName" :icon="$groupIcons[$groupKey] ?? 'fa-gear'" :hint="$settings[$groupKey]->count().' รายการตั้งค่า'">
+                <x-royal.section :title="$groupName" :icon="$groupIcons[$groupKey] ?? 'fa-gear'" :hint="$settings[$groupKey]->count().' รายการตั้งค่า'">
                     <div class="divide-y divide-tr-border">
                         @foreach($settings[$groupKey] as $setting)
                             <form action="{{ route('admin.wallet-settings.update', $setting->key) }}" method="POST" class="py-4 first:pt-0 last:pb-0">
@@ -218,16 +191,14 @@
                             </form>
                         @endforeach
                     </div>
-                </x-royal.card>
+                </x-royal.section>
             @endif
         @endforeach
     </div>
 
     {{-- แท็บ 3: เครื่องมือ --}}
     <div x-show="activeTab === 'tools'" x-cloak role="tabpanel">
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4 items-start">
-            <x-royal.card title="คำนวณค่าธรรมเนียม" icon="fa-calculator">
-                <p class="tr-help mt-0 mb-3">คำนวณค่าธรรมเนียมและภาษี</p>
+            <x-royal.section title="คำนวณค่าธรรมเนียม" icon="fa-calculator" hint="คำนวณค่าธรรมเนียมและภาษี">
                 <div class="space-y-4" x-data="feeCalculator()">
                     <div>
                         <label class="tr-label" for="calc_type">ประเภทธุรกรรม</label>
@@ -264,9 +235,9 @@
                         </div>
                     </dl>
                 </div>
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="รีเซ็ตค่าเริ่มต้น" icon="fa-rotate-left">
+            <x-royal.section title="รีเซ็ตค่าเริ่มต้น" icon="fa-rotate-left">
                 <p class="mt-0 mb-3">การดำเนินการนี้จะคืนค่าการตั้งค่าทั้งหมดกลับเป็นค่าเริ่มต้นของระบบ
                     <strong class="text-tr-danger">ไม่สามารถยกเลิกได้</strong></p>
                 <x-royal.alert tone="danger" class="mb-4">ต้องเป็น Super Admin เท่านั้นที่สามารถรีเซ็ตได้</x-royal.alert>
@@ -276,21 +247,25 @@
 
 การดำเนินการนี้ไม่สามารถยกเลิกได้!">
                     @csrf
-                    <button type="submit" class="tr-btn tr-btn-danger tr-btn-block"><i class="fas fa-rotate-left" aria-hidden="true"></i> รีเซ็ตทั้งหมด</button>
+                    <button type="submit" class="tr-btn tr-btn-danger"><i class="fas fa-rotate-left" aria-hidden="true"></i> รีเซ็ตทั้งหมด</button>
                 </form>
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="คู่มือการใช้งาน" icon="fa-book">
-                <p class="tr-help mt-0 mb-3">คำอธิบายการตั้งค่า</p>
+            <x-royal.section title="คู่มือการใช้งาน" icon="fa-book" hint="คำอธิบายการตั้งค่า">
                 <ol class="list-decimal pl-5 space-y-3 m-0">
                     <li><b class="block">ข้อจำกัดและขีดจำกัด</b><span class="text-tr-muted">กำหนดจำนวนเงินขั้นต่ำและสูงสุดในการถอน</span></li>
                     <li><b class="block">ค่าธรรมเนียม</b><span class="text-tr-muted">กำหนดค่าธรรมเนียมแบบ % หรือคงที่</span></li>
                     <li><b class="block">ภาษี</b><span class="text-tr-muted">กำหนด % ภาษีที่หักจากการถอน</span></li>
                     <li><b class="block">ช่องทางชำระเงิน</b><span class="text-tr-muted">เปิด/ปิดช่องทางแต่ละประเภท</span></li>
                 </ol>
-            </x-royal.card>
-        </div>
+            </x-royal.section>
     </div>
+    </section>
+
+    {{-- เลขหน้าของตารางกระเป๋า (อยู่นอกการ์ด) --}}
+    @if($wallets->hasPages())
+        <div x-show="activeTab === 'wallets'">{{ $wallets->links('components.royal.pagination') }}</div>
+    @endif
 </div>
 
 @push('scripts')

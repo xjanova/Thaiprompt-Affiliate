@@ -3,19 +3,24 @@
 @section('title', 'คำขอใบกำกับภาษี')
 
 {{-- แอดมิน: รายการคำขอใบกำกับภาษีของร้านที่จด VAT (2026-12-19) — ตัวแปร $requests, $status, $pendingCount --}}
-@php($tone = ['pending' => ['warning', 'fa-clock'], 'issued' => ['success', 'fa-circle-check'], 'rejected' => ['danger', 'fa-circle-xmark'], 'cancelled' => ['neutral', 'fa-ban']])
+@php
+    $tone = ['pending' => ['warning', 'fa-clock'], 'issued' => ['success', 'fa-circle-check'], 'rejected' => ['danger', 'fa-circle-xmark'], 'cancelled' => ['neutral', 'fa-ban']];
+@endphp
 
 @section('content')
 <x-royal.page-header title="คำขอใบกำกับภาษี" icon="fa-file-invoice" sub="VAT ที่แพลตฟอร์มชำระแทนร้าน — 1 รายการ VAT ผูกได้กับคำขอเดียว (กันเคลมซ้ำ)" />
 
-<div class="space-y-5">
-    <nav class="tr-tabs" aria-label="กรองตามสถานะ">
-        @foreach(['pending' => 'รอตรวจสอบ ('.$pendingCount.')', 'issued' => 'ออกแล้ว', 'rejected' => 'ไม่อนุมัติ', 'cancelled' => 'ยกเลิก', 'all' => 'ทั้งหมด'] as $key => $label)
-            <a href="{{ route('admin.tax-invoices.index', ['status' => $key]) }}" class="tr-tab no-underline{{ $status === $key ? ' is-active' : '' }}" @if($status === $key) aria-current="page" @endif>{{ $label }}</a>
-        @endforeach
-    </nav>
+<div class="space-y-4 md:space-y-5">
+    @php
+        $tabs = [];
+        foreach (['pending' => ['รอตรวจสอบ', 'fa-clock'], 'issued' => ['ออกแล้ว', 'fa-circle-check'], 'rejected' => ['ไม่อนุมัติ', 'fa-circle-xmark'], 'cancelled' => ['ยกเลิก', 'fa-ban'], 'all' => ['ทั้งหมด', 'fa-list']] as $key => $meta) {
+            $tabs[] = ['label' => $meta[0], 'href' => route('admin.tax-invoices.index', ['status' => $key]), 'active' => $status === $key, 'icon' => $meta[1],
+                'count' => $key === 'all' ? $statusCounts->sum() : (int) ($statusCounts[$key] ?? 0), 'hot' => $key === 'pending'];
+        }
+    @endphp
 
-    <x-royal.card flush>
+    <section class="tr-card">
+        <x-royal.tabs label="กรองตามสถานะ" :items="$tabs" />
         @if($requests->count())
             <div class="tr-table-wrap">
                 <table class="tr-table">
@@ -38,7 +43,7 @@
         @else
             <x-royal.empty title="ไม่มีคำขอ" icon="fa-file-invoice" />
         @endif
-    </x-royal.card>
+    </section>
 
     {{ $requests->links('components.royal.pagination') }}
 </div>

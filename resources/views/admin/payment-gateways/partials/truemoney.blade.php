@@ -1,5 +1,5 @@
 {{-- TrueMoney Configuration --}}
-<x-royal.card title="การตั้งค่า TrueMoney Wallet" icon="fa-wallet">
+<x-royal.section title="การตั้งค่า TrueMoney Wallet" icon="fa-wallet">
     <div class="space-y-4">
         <x-royal.alert tone="info">
             <strong>คำแนะนำ:</strong> TrueMoney Wallet เป็นกระเป๋าเงินอิเล็กทรอนิกส์ที่ได้รับความนิยมในไทย
@@ -45,4 +45,4 @@
             </ol>
         </div>
     </div>
-</x-royal.card>
+</x-royal.section>

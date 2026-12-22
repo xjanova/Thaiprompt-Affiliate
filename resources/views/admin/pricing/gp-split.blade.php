@@ -42,14 +42,13 @@
 @section('content')
 <div x-data="gpSplitForm()" style="display:flex; flex-direction:column; gap:18px;">
 
-    <div>
-        <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · การเงินแพลตฟอร์ม · แบ่งค่า GP</div>
-        <h1 style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">แบ่งค่า GP</h1>
-        <div style="font-size:12.5px; color:var(--ink2); margin-top:4px; max-width:720px;">
-            GP คือค่าที่ร้านจ่าย (อยู่ในราคาสินค้า ลูกค้าไม่เห็น) — เมื่อออเดอร์ส่งสำเร็จและพ้นระยะคืนสินค้าแล้ว (วันเดียวกับที่ปล่อยเงินร้าน) ระบบแบ่ง GP ตามสัดส่วนนี้แล้วโอนเข้ากระเป๋าผู้รับ
-            ส่วนที่ไม่มีผู้รับคืนแพลตฟอร์มผ่านกระเป๋ากลาง · ผังบริหารสายงานแยกจากผังบริโภค (ที่คิดจาก PV ที่ร้านตั้ง)
-        </div>
-    </div>
+    <x-royal.page-header title="แบ่งค่า GP" icon="fa-chart-pie" sub="แบ่ง GP ของออเดอร์ที่ส่งสำเร็จให้แพลตฟอร์ม CEO คีย์แมน และค่าบริหารสายงาน">
+        <a href="{{ route('admin.pricing.gp-split.payouts') }}" class="tr-btn"><i class="fas fa-list" aria-hidden="true"></i> ประวัติส่วนแบ่ง</a>
+    </x-royal.page-header>
+    <p class="tr-hint m-0">
+        GP คือค่าที่ร้านจ่าย (อยู่ในราคาสินค้า ลูกค้าไม่เห็น) — เมื่อออเดอร์ส่งสำเร็จและพ้นระยะคืนสินค้าแล้ว (วันเดียวกับที่ปล่อยเงินร้าน) ระบบแบ่ง GP ตามสัดส่วนนี้แล้วโอนเข้ากระเป๋าผู้รับ
+        ส่วนที่ไม่มีผู้รับคืนแพลตฟอร์มผ่านกระเป๋ากลาง · ผังบริหารสายงานแยกจากผังบริโภค (ที่คิดจาก PV ที่ร้านตั้ง)
+    </p>
 
     @if(session('success'))
         <div class="tp-card" style="padding:12px 16px; color:var(--tr-success); font-weight:700;"><i class="fas fa-check-circle"></i> {{ session('success') }}</div>
@@ -69,26 +68,21 @@
     @endforeach
 
     {{-- สรุปยอด --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px;">
-        <div class="tp-card" style="padding:16px;">
-            <div style="font-size:12px; color:var(--ink2);">กระเป๋ากลาง (GP ไม่มีผู้รับ)</div>
-            <div style="font-size:22px; font-weight:800;">฿{{ number_format($centralBalance, 2) }}</div>
-        </div>
-        @foreach(['ceo', 'keyman', 'management', 'platform'] as $role)
-            <div class="tp-card" style="padding:16px;">
-                <div style="font-size:12px; color:var(--ink2);">จ่าย{{ $roleLabels[$role] }}แล้ว</div>
-                <div style="font-size:22px; font-weight:800;">฿{{ number_format((float) ($totals[$role]->total ?? 0), 2) }}</div>
-                <div style="font-size:11.5px; color:var(--ink2);">{{ number_format((int) ($totals[$role]->orders ?? 0)) }} ออเดอร์</div>
-            </div>
-        @endforeach
-    </div>
+    @php
+        $gsStats = [['label' => 'กระเป๋ากลาง (GP ไม่มีผู้รับ)', 'value' => '฿'.number_format($centralBalance, 2), 'icon' => 'fa-inbox']];
+        foreach (['ceo' => 'fa-user-tie', 'keyman' => 'fa-key', 'management' => 'fa-sitemap', 'platform' => 'fa-building'] as $role => $icon) {
+            $gsStats[] = ['label' => 'จ่าย'.$roleLabels[$role].'แล้ว', 'value' => '฿'.number_format((float) ($totals[$role]->total ?? 0), 2), 'icon' => $icon,
+                'note' => number_format((int) ($totals[$role]->orders ?? 0)).' ออเดอร์'];
+        }
+    @endphp
+    <x-royal.stats :items="$gsStats" />
 
     <form method="POST" action="{{ route('admin.pricing.gp-split.update') }}" style="display:flex; flex-direction:column; gap:18px;">
         @csrf
 
         {{-- สัดส่วน --}}
-        <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-chart-pie" style="color:var(--accent2);"></i> สัดส่วนการแบ่ง GP (รวมต้องได้ 100%)</div>
+        <section class="tr-card">
+            <x-royal.section title="สัดส่วนการแบ่ง GP (รวมต้องได้ 100%)" icon="fa-chart-pie">
 
             <label style="display:inline-flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; margin-bottom:10px;">
                 <input type="hidden" name="enabled" value="0">
@@ -108,14 +102,16 @@
             <div style="margin-top:10px; font-size:13px; font-weight:700;" :style="{ color: Math.abs(partsSum() - 100) < 0.001 ? 'var(--tr-success)' : 'var(--tr-danger)' }">
                 รวม <span x-text="fmt(partsSum())"></span>% <span x-show="Math.abs(partsSum() - 100) >= 0.001">— ต้องรวมได้ 100%</span>
             </div>
-        </div>
+            </x-royal.section>
+        </section>
 
         {{-- ตารางบทบาท (2026-12-20) แทนช่องเลือก CEO / คีย์แมน / ผู้จัดการเขต ที่เคยแยก 3 ช่อง — รายชื่อยังเก็บแยกเหมือนเดิม --}}
         @include('admin.pricing.partials.gp-roles-table')
 
         {{-- รากกลางผังผู้บริหาร --}}
-        <div class="tp-card" style="padding:20px;">
-            <label for="gs-root" class="tp-section-h" style="display:block; margin-bottom:6px;"><i class="fas fa-seedling" style="color:var(--accent2);"></i> รากกลางผังผู้บริหาร (รหัสสมาชิก)</label>
+        <section class="tr-card">
+            <x-royal.section title="รากกลางผังผู้บริหาร" icon="fa-seedling">
+            <label for="gs-root" class="tr-label">รากกลางผังผู้บริหาร (รหัสสมาชิก)</label>
             <input id="gs-root" type="text" name="management_root_code" maxlength="64" class="tp-input" value="{{ old('management_root_code', $rootMember?->member_code) }}" placeholder="เช่น AB12CD34" style="width:100%; max-width:420px; min-height:44px;">
             <div style="font-size:11.5px; color:var(--ink2); margin-top:6px;">
                 @if($rootMember)
@@ -126,10 +122,10 @@
                 @endif
                 · นักธุรกิจใหม่ที่สายผู้แนะนำไม่มีนักธุรกิจเลย (หรืออัปเกรดโดยไม่กรอกรหัส) ต่อใต้คนนี้ · ถ้าคนนี้ยังเป็นผู้บริโภค ระบบตั้งเป็นนักธุรกิจให้ตอนบันทึก
             </div>
-        </div>
+            </x-royal.section>
+
         {{-- ผังบริหารสายงาน --}}
-        <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:6px;"><i class="fas fa-sitemap" style="color:var(--accent2);"></i> ผังบริหารสายงาน (สัดส่วนต่อชั้น)</div>
+            <x-royal.section title="ผังบริหารสายงาน (สัดส่วนต่อชั้น)" icon="fa-sitemap">
             <div style="font-size:12px; color:var(--ink2); margin-bottom:14px;">
                 ไล่ผังผู้บริหาร (เฉพาะสมาชิกนักธุรกิจ) เหนือผู้ซื้อขึ้นไปทีละชั้น ไม่เกิน {{ $maxLevels }} ชั้น · ผู้ซื้อเป็นผู้บริโภค → ชั้น 1 = นักธุรกิจคนแรกบนสายผู้แนะนำ · ระบบแบ่งก้อนค่าบริหารสายงานตามสัดส่วนนี้ (หารด้วยผลรวม) ทุกชั้นมีคน = จ่ายครบก้อน · ชั้นที่ไม่มีคน → กระเป๋ากลาง
             </div>
@@ -157,11 +153,13 @@
             <div style="margin-top:6px; font-size:12px; color:var(--ink2);">
                 ตัวอย่าง GP 100 บาท: ค่าบริหารสายงาน <span x-text="fmt(parts.management_percent || 0)"></span> บาท → ชั้น 1 ได้ <span x-text="fmt(levelsSum() > 0 ? (parts.management_percent || 0) * (levels[0] || 0) / levelsSum() : 0)"></span> บาท
             </div>
-        </div>
+            </x-royal.section>
+        </section>
 
-        <div style="position:sticky; bottom:12px; z-index:20;">
-            <button type="submit" class="tp-btn tp-btn-primary" style="min-height:48px; width:100%;" :disabled="Math.abs(partsSum() - 100) >= 0.001 || (levelsSum() <= 0 && !clearLevels)">
-                <i class="fas fa-save"></i> บันทึกการแบ่งค่า GP
+        <div class="tr-savebar">
+            <span class="tr-hint flex-1 min-w-0">บันทึกได้เมื่อสัดส่วนรวม 100% และตารางชั้นมีค่า (หรือเลือกล้างตารางชั้น)</span>
+            <button type="submit" class="tr-btn tr-btn-primary" :disabled="Math.abs(partsSum() - 100) >= 0.001 || (levelsSum() <= 0 && !clearLevels)">
+                <i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการแบ่งค่า GP
             </button>
         </div>
     </form>
@@ -173,31 +171,31 @@
             <div style="font-size:12px; color:var(--ink2); margin-bottom:12px;">
                 ระบบลองแบ่งใหม่ทุกรอบ cron · ล้มครบ {{ \App\Services\GpSplitService::ATTEMPT_BACKOFF_AFTER }} ครั้งขึ้นไป → เว้นช่วง (จำนวนครั้ง × 1 ชั่วโมง) ก่อนลองใหม่ ไม่ให้ค้างหัวคิว
             </div>
-            <div style="overflow-x:auto;">
-                <table style="width:100%; border-collapse:collapse; font-size:13px; min-width:640px;">
+            <div class="tr-table-wrap">
+                <table class="tr-table">
                     <thead>
-                        <tr style="text-align:left; color:var(--ink2);">
-                            <th style="padding:8px;">ออเดอร์</th>
-                            <th style="padding:8px; text-align:right;">ล้ม (ครั้ง)</th>
-                            <th style="padding:8px;">ลองล่าสุด</th>
-                            <th style="padding:8px;">ลองใหม่ได้</th>
-                            <th style="padding:8px;">ข้อผิดพลาดล่าสุด</th>
+                        <tr>
+                            <th>ออเดอร์</th>
+                            <th class="num">ล้ม (ครั้ง)</th>
+                            <th>ลองล่าสุด</th>
+                            <th>ลองใหม่ได้</th>
+                            <th>ข้อผิดพลาดล่าสุด</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($stuckOrders as $stuck)
-                            <tr style="border-top:1px dashed color-mix(in srgb, var(--ink2) 22%, transparent);">
-                                <td style="padding:8px;">
+                            <tr>
+                                <td data-label="ออเดอร์">
                                     @if($stuck->order_number && \Illuminate\Support\Facades\Route::has('admin.ecommerce.orders.show'))
                                         <a href="{{ route('admin.ecommerce.orders.show', $stuck->order_id) }}" style="color:var(--accent2); font-weight:700;">#{{ $stuck->order_number }}</a>
                                     @else
                                         #{{ $stuck->order_number ?? $stuck->order_id }}
                                     @endif
                                 </td>
-                                <td style="padding:8px; text-align:right; font-weight:700;">{{ number_format((int) $stuck->attempts) }}</td>
-                                <td style="padding:8px;">{{ $stuck->last_attempt_at ? \Illuminate\Support\Carbon::parse($stuck->last_attempt_at)->format('d/m/Y H:i') : '—' }}</td>
-                                <td style="padding:8px;">{{ $stuck->next_attempt_at ? \Illuminate\Support\Carbon::parse($stuck->next_attempt_at)->format('d/m/Y H:i') : 'รอบถัดไป' }}</td>
-                                <td style="padding:8px; font-size:12px; color:var(--ink2); overflow-wrap:anywhere; max-width:420px;">{{ \Illuminate\Support\Str::limit((string) $stuck->last_error, 200) }}</td>
+                                <td data-label="ล้ม (ครั้ง)" class="num" style="font-weight:700;">{{ number_format((int) $stuck->attempts) }}</td>
+                                <td data-label="ลองล่าสุด">{{ $stuck->last_attempt_at ? \Illuminate\Support\Carbon::parse($stuck->last_attempt_at)->format('d/m/Y H:i') : '—' }}</td>
+                                <td data-label="ลองใหม่ได้">{{ $stuck->next_attempt_at ? \Illuminate\Support\Carbon::parse($stuck->next_attempt_at)->format('d/m/Y H:i') : 'รอบถัดไป' }}</td>
+                                <td data-label="ข้อผิดพลาดล่าสุด" style="font-size:12px; color:var(--ink2); overflow-wrap:anywhere; max-width:420px;">{{ \Illuminate\Support\Str::limit((string) $stuck->last_error, 200) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -212,27 +210,27 @@
             <div class="tp-section-h"><i class="fas fa-list" style="color:var(--accent2);"></i> ส่วนแบ่งล่าสุด</div>
             <a href="{{ route('admin.pricing.gp-split.payouts') }}" class="tp-btn tp-btn-sm" style="min-height:44px;"><i class="fas fa-magnifying-glass"></i> ดูทั้งหมด / กรอง / ส่งออก CSV</a>
         </div>
-        <div style="overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse; font-size:13px; min-width:640px;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
-                    <tr style="text-align:left; color:var(--ink2);">
-                        <th style="padding:8px;">ออเดอร์</th>
-                        <th style="padding:8px;">ส่วน</th>
-                        <th style="padding:8px;">ผู้รับ</th>
-                        <th style="padding:8px; text-align:right;">GP ออเดอร์</th>
-                        <th style="padding:8px; text-align:right;">จำนวนเงิน</th>
-                        <th style="padding:8px;">สถานะ</th>
+                    <tr>
+                        <th>ออเดอร์</th>
+                        <th>ส่วน</th>
+                        <th>ผู้รับ</th>
+                        <th class="num">GP ออเดอร์</th>
+                        <th class="num">จำนวนเงิน</th>
+                        <th>สถานะ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($recent as $row)
-                        <tr style="border-top:1px dashed color-mix(in srgb, var(--ink2) 22%, transparent);">
-                            <td style="padding:8px;">#{{ $row->order->order_number ?? $row->order_id ?? '—' }}</td>
-                            <td style="padding:8px;">{{ $row->roleLabel() }}</td>
-                            <td style="padding:8px;">{{ $row->user ? '#'.$row->user_id.' '.$row->user->name : '—' }}</td>
-                            <td style="padding:8px; text-align:right;">฿{{ number_format((float) $row->gp_amount, 2) }}</td>
-                            <td style="padding:8px; text-align:right; font-weight:700;">฿{{ number_format((float) $row->amount, 2) }}</td>
-                            <td style="padding:8px;">
+                        <tr>
+                            <td data-label="ออเดอร์">#{{ $row->order->order_number ?? $row->order_id ?? '—' }}</td>
+                            <td data-label="ส่วน">{{ $row->roleLabel() }}</td>
+                            <td data-label="ผู้รับ">{{ $row->user ? '#'.$row->user_id.' '.$row->user->name : '—' }}</td>
+                            <td data-label="GP ออเดอร์" class="num">฿{{ number_format((float) $row->gp_amount, 2) }}</td>
+                            <td data-label="จำนวนเงิน" class="num" style="font-weight:700;">฿{{ number_format((float) $row->amount, 2) }}</td>
+                            <td data-label="สถานะ">
                                 {{ ['paid' => 'โอนแล้ว', 'retained' => 'แพลตฟอร์มเก็บ', 'central' => 'กระเป๋ากลาง', 'reversed' => 'ดึงคืนแล้ว'][$row->status] ?? $row->status }}
                             </td>
                         </tr>

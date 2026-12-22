@@ -19,10 +19,32 @@
         @csrf
         @method('PUT')
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 md:gap-4 items-start">
-            <div class="lg:col-span-2 space-y-4 md:space-y-5 min-w-0">
+        <section class="tr-card">
+                <x-royal.section title="สถานะ" icon="fa-chart-simple" hint="ข้อมูลปัจจุบัน">
+                    <dl class="tr-dl">
+                        <div><dt>รหัสช่องทาง</dt><dd class="tr-code">{{ $paymentGateway->code }}</dd></div>
+                        <div><dt>สถานะ</dt><dd>
+                            @if($paymentGateway->is_active)
+                                <x-royal.status tone="success" icon="fa-circle-check" label="เปิดใช้งาน" />
+                            @else
+                                <x-royal.status tone="danger" icon="fa-circle-xmark" label="ปิดใช้งาน" />
+                            @endif
+                        </dd></div>
+                        <div><dt>การตั้งค่า</dt><dd>
+                            @if($paymentGateway->isConfigured())
+                                <x-royal.status tone="success" icon="fa-circle-check" label="ครบถ้วน" />
+                            @else
+                                <x-royal.status tone="warning" icon="fa-triangle-exclamation" label="ไม่ครบ" />
+                            @endif
+                        </dd></div>
+                        @if($paymentGateway->last_tested_at)
+                            <div><dt>ทดสอบล่าสุด</dt><dd>{{ $paymentGateway->last_tested_at->diffForHumans() }}</dd></div>
+                        @endif
+                    </dl>
+                    <button type="button" onclick="testConnection()" class="tr-btn"><i class="fas fa-vial" aria-hidden="true"></i> ทดสอบการเชื่อมต่อ</button>
+                </x-royal.section>
 
-                <x-royal.card title="การควบคุมระบบ" icon="fa-power-off">
+                <x-royal.section title="การควบคุมระบบ" icon="fa-power-off">
                     <div class="space-y-4">
                         <div class="flex items-center justify-between gap-4">
                             <label for="is_active" class="flex-1">
@@ -53,7 +75,7 @@
                             </label>
                         </div>
                     </div>
-                </x-royal.card>
+                </x-royal.section>
 
                 {{-- ฟอร์มเฉพาะของแต่ละเกตเวย์ --}}
                 @if(view()->exists('admin.payment-gateways.partials.' . $paymentGateway->code))
@@ -62,7 +84,7 @@
                     @include('admin.payment-gateways.partials.default')
                 @endif
 
-                <x-royal.card title="ค่าธรรมเนียม" icon="fa-percent">
+                <x-royal.section title="ค่าธรรมเนียม" icon="fa-percent">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="tr-label" for="deposit_fee_type">ค่าธรรมเนียมการฝาก</label>
@@ -89,9 +111,9 @@
                             </div>
                         </div>
                     </div>
-                </x-royal.card>
+                </x-royal.section>
 
-                <x-royal.card title="ขีดจำกัด" icon="fa-gauge-high">
+                <x-royal.section title="ขีดจำกัด" icon="fa-gauge-high">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         @foreach([
                             'min_deposit' => ['ฝากขั้นต่ำ (บาท)', 1],
@@ -107,56 +129,22 @@
                             </div>
                         @endforeach
                     </div>
-                </x-royal.card>
-            </div>
-
-            {{-- คอลัมน์ขวา: สถานะ คู่มือ ความช่วยเหลือ --}}
-            <div class="space-y-4 md:space-y-5 min-w-0">
-                <x-royal.card title="สถานะ" icon="fa-chart-simple" hint="ข้อมูลปัจจุบัน">
-                    <dl class="tr-dl">
-                        <div><dt>รหัสช่องทาง</dt><dd class="tr-code">{{ $paymentGateway->code }}</dd></div>
-                        <div><dt>สถานะ</dt><dd>
-                            @if($paymentGateway->is_active)
-                                <x-royal.status tone="success" icon="fa-circle-check" label="เปิดใช้งาน" />
-                            @else
-                                <x-royal.status tone="danger" icon="fa-circle-xmark" label="ปิดใช้งาน" />
-                            @endif
-                        </dd></div>
-                        <div><dt>การตั้งค่า</dt><dd>
-                            @if($paymentGateway->isConfigured())
-                                <x-royal.status tone="success" icon="fa-circle-check" label="ครบถ้วน" />
-                            @else
-                                <x-royal.status tone="warning" icon="fa-triangle-exclamation" label="ไม่ครบ" />
-                            @endif
-                        </dd></div>
-                        @if($paymentGateway->last_tested_at)
-                            <div><dt>ทดสอบล่าสุด</dt><dd>{{ $paymentGateway->last_tested_at->diffForHumans() }}</dd></div>
-                        @endif
-                    </dl>
-                    <button type="button" onclick="testConnection()" class="tr-btn tr-btn-block mt-4"><i class="fas fa-vial" aria-hidden="true"></i> ทดสอบการเชื่อมต่อ</button>
-                </x-royal.card>
+                </x-royal.section>
 
                 @if($paymentGateway->instructions)
-                    <x-royal.card title="คู่มือการตั้งค่า" icon="fa-book">
+                    <x-royal.section title="คู่มือการตั้งค่า" icon="fa-book">
                         <div class="break-words">{!! nl2br(e($paymentGateway->instructions)) !!}</div>
-                    </x-royal.card>
+                    </x-royal.section>
                 @endif
 
                 @if($paymentGateway->help_url)
-                    <x-royal.card title="ความช่วยเหลือ" icon="fa-circle-question">
-                        <a href="{{ $paymentGateway->help_url }}" target="_blank" class="tr-btn tr-btn-block"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> เอกสารประกอบ</a>
-                    </x-royal.card>
+                    <x-royal.section title="ความช่วยเหลือ" icon="fa-circle-question">
+                        <a href="{{ $paymentGateway->help_url }}" target="_blank" class="tr-btn"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> เอกสารประกอบ</a>
+                    </x-royal.section>
                 @endif
-            </div>
-        </div>
+        </section>
 
-        {{-- แถบบันทึก ติดขอบล่างจอ --}}
-        <p class="tr-hint sm:hidden mt-4 mb-0"><i class="fas fa-circle-info" aria-hidden="true"></i> ตรวจสอบให้แน่ใจว่าข้อมูลถูกต้องก่อนบันทึก</p>
-        <div class="tr-bulk">
-            <span class="hidden sm:block flex-1 min-w-[180px]"><i class="fas fa-circle-info" aria-hidden="true"></i> ตรวจสอบให้แน่ใจว่าข้อมูลถูกต้องก่อนบันทึก</span>
-            <a href="{{ route('admin.payment-gateways.index') }}" class="tr-btn flex-1 sm:flex-none">ยกเลิก</a>
-            <button type="submit" class="tr-btn tr-btn-gold flex-1 sm:flex-none"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการตั้งค่า</button>
-        </div>
+        <x-royal.savebar hint="ตรวจสอบให้แน่ใจว่าข้อมูลถูกต้องก่อนบันทึก" :cancel="route('admin.payment-gateways.index')" />
     </form>
 </div>
 

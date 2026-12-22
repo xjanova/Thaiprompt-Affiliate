@@ -11,52 +11,21 @@
 @endphp
 
 @section('content')
-<x-royal.page-header title="รายละเอียดกระเป๋าเงิน" icon="fa-wallet" :back="route('admin.wallet.all')">
-    <span class="tr-code text-tr-muted">{{ $wallet->wallet_address }}</span>
+<x-royal.page-header :title="$wallet->user->name" icon="fa-wallet" sub="รายละเอียดกระเป๋าเงิน" :back="route('admin.wallet.all')">
+    @if($wallet->isActive())
+        <x-royal.status tone="success" icon="fa-circle-check" label="ใช้งานได้" />
+    @elseif($wallet->isLocked())
+        <x-royal.status tone="danger" icon="fa-lock" label="ถูกล็อก" />
+    @elseif($wallet->status == 'suspended')
+        <x-royal.status tone="danger" icon="fa-pause" label="ระงับชั่วคราว" />
+    @else
+        <x-royal.status tone="neutral" icon="fa-circle-question" :label="$wallet->status" />
+    @endif
+    <a href="{{ route('admin.users.show', $wallet->user->id) }}" class="tr-btn"><i class="fas fa-user" aria-hidden="true"></i> ดูโปรไฟล์ผู้ใช้</a>
 </x-royal.page-header>
 
 {{-- ผลการทำรายการเงิน (success/info/error และ validation) แสดงค้างไว้ที่ layout --}}
 <div class="space-y-4 md:space-y-5">
-
-    {{-- เจ้าของกระเป๋า + ยอดคงเหลือ + สถานะ --}}
-    <x-royal.card>
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div class="flex items-center gap-3 min-w-0">
-                <span class="flex-none w-12 h-12 rounded-full grid place-items-center text-lg font-bold bg-tr-sunken text-tr-gold-ink" aria-hidden="true">{{ mb_substr($wallet->user->name, 0, 1) }}</span>
-                <div class="min-w-0">
-                    <p class="m-0 text-lg font-semibold">{{ $wallet->user->name }}</p>
-                    <p class="m-0 text-tr-muted break-all">{{ $wallet->user->email }}</p>
-                    <a href="{{ route('admin.users.show', $wallet->user->id) }}" class="tr-link">ดูโปรไฟล์ผู้ใช้</a>
-                </div>
-            </div>
-            <div class="tr-total md:text-right md:min-w-[260px]">
-                <span class="tr-hint">ยอดคงเหลือ ({{ $wallet->currency }})</span>
-                <b>฿{{ number_format($wallet->balance, 2) }}</b>
-                <span class="inline-flex items-center gap-2">
-                    <span class="tr-hint">สถานะ:</span>
-                    @if($wallet->isActive())
-                        <x-royal.status tone="success" icon="fa-circle-check" label="ใช้งานได้" />
-                    @elseif($wallet->isLocked())
-                        <x-royal.status tone="danger" icon="fa-lock" label="ถูกล็อก" />
-                    @elseif($wallet->status == 'suspended')
-                        <x-royal.status tone="danger" icon="fa-pause" label="ระงับชั่วคราว" />
-                    @else
-                        <x-royal.status tone="neutral" icon="fa-circle-question" :label="$wallet->status" />
-                    @endif
-                </span>
-            </div>
-        </div>
-    </x-royal.card>
-
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="รายรับทั้งหมด" :value="'฿'.number_format($statistics['total_income'] ?? 0, 2)" icon="fa-arrow-trend-up" tone="success"
-                     :note="'30 วันล่าสุด: ฿'.number_format($statistics['last_30_days_income'] ?? 0, 2)" />
-        <x-royal.kpi label="รายจ่ายทั้งหมด" :value="'฿'.number_format($statistics['total_expense'] ?? 0, 2)" icon="fa-arrow-trend-down" tone="danger"
-                     :note="'30 วันล่าสุด: ฿'.number_format($statistics['last_30_days_expense'] ?? 0, 2)" />
-        <x-royal.kpi label="ธุรกรรมทั้งหมด" :value="number_format($statistics['transactions_count'] ?? 0)" unit="รายการ" icon="fa-list" tone="info" />
-        <x-royal.kpi label="PIN กระเป๋า" :value="$wallet->hasPIN() ? 'ตั้งแล้ว' : 'ยังไม่ตั้ง'" icon="fa-key" :tone="$wallet->hasPIN() ? 'success' : 'warning'" />
-    </div>
-
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start">
         {{-- ประวัติ (ซ้าย) --}}
         <div class="xl:col-span-2 space-y-4 md:space-y-5 min-w-0">
@@ -139,15 +108,25 @@
                     <x-royal.empty icon="fa-clipboard-list" title="ไม่มีบันทึกกิจกรรม" />
                 @endforelse
             </x-royal.card>
+        </div>
 
-            <x-royal.card title="ข้อมูลกระเป๋าเงิน" icon="fa-circle-info">
+        {{-- แผงดำเนินการ (ขวา) --}}
+        <div class="space-y-4 md:space-y-5 min-w-0">
+            {{-- สรุปกระเป๋า --}}
+            <x-royal.card title="สรุปกระเป๋า" icon="fa-circle-info">
+                <div class="tr-total mb-3">
+                    <span class="text-tr-muted">ยอดคงเหลือ ({{ $wallet->currency }})</span>
+                    <b>฿{{ number_format($wallet->balance, 2) }}</b>
+                </div>
                 <dl class="tr-dl">
+                    <div><dt>อีเมลเจ้าของ</dt><dd>{{ $wallet->user->email }}</dd></div>
                     <div><dt>Wallet Address</dt><dd class="tr-code">{{ $wallet->wallet_address }}</dd></div>
-                    <div><dt>สกุลเงิน</dt><dd>{{ $wallet->currency }}</dd></div>
-                    <div>
-                        <dt>มี PIN</dt>
-                        <dd class="{{ $wallet->hasPIN() ? 'text-tr-success' : 'text-tr-danger' }}">{{ $wallet->hasPIN() ? 'ตั้งแล้ว' : 'ยังไม่ตั้ง' }}</dd>
-                    </div>
+                    <div><dt>รายรับทั้งหมด</dt><dd class="tr-num text-tr-success">฿{{ number_format($statistics['total_income'] ?? 0, 2) }}</dd></div>
+                    <div><dt>รายรับ 30 วัน</dt><dd class="tr-num">฿{{ number_format($statistics['last_30_days_income'] ?? 0, 2) }}</dd></div>
+                    <div><dt>รายจ่ายทั้งหมด</dt><dd class="tr-num text-tr-danger">฿{{ number_format($statistics['total_expense'] ?? 0, 2) }}</dd></div>
+                    <div><dt>รายจ่าย 30 วัน</dt><dd class="tr-num">฿{{ number_format($statistics['last_30_days_expense'] ?? 0, 2) }}</dd></div>
+                    <div><dt>ธุรกรรมทั้งหมด</dt><dd class="tr-num">{{ number_format($statistics['transactions_count'] ?? 0) }} รายการ</dd></div>
+                    <div><dt>PIN กระเป๋า</dt><dd class="{{ $wallet->hasPIN() ? 'text-tr-success' : 'text-tr-danger' }}">{{ $wallet->hasPIN() ? 'ตั้งแล้ว' : 'ยังไม่ตั้ง' }}</dd></div>
                     <div><dt>สร้างเมื่อ</dt><dd>{{ $wallet->created_at->format('d/m/Y H:i') }}</dd></div>
                     <div><dt>อัปเดตล่าสุด</dt><dd>{{ $wallet->updated_at->format('d/m/Y H:i') }}</dd></div>
                     @if($wallet->two_factor_enabled)
@@ -155,10 +134,7 @@
                     @endif
                 </dl>
             </x-royal.card>
-        </div>
 
-        {{-- แผงดำเนินการ (ขวา) --}}
-        <div class="space-y-4 md:space-y-5 min-w-0">
             <script>
                 // 🛡️ คอมโพเนนต์จัดการเงินโดยแอดมิน — ประกาศก่อน element (สคริปต์ inline รันก่อน Alpine เริ่ม)
                 window.walletAdminActions = window.walletAdminActions || function (opts) {

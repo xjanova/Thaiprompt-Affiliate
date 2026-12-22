@@ -15,7 +15,7 @@
 <form method="GET" action="{{ $action }}" {{ $attributes->merge(['class' => 'tr-toolbar']) }}>
     @foreach($trKept as $trK => $trV)<input type="hidden" name="{{ $trK }}" value="{{ $trV }}">@endforeach
     @if($search)
-        <label class="tr-find"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="search" name="{{ $search }}" value="{{ is_scalar(request($search)) ? request($search) : '' }}" class="tr-input" placeholder="{{ $placeholder }}" aria-label="{{ $placeholder }}"></label>
+        <label class="tr-find"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="search" maxlength="100" name="{{ $search }}" value="{{ is_scalar(request($search)) ? request($search) : '' }}" class="tr-input" placeholder="{{ $placeholder }}" aria-label="{{ $placeholder }}"></label>
     @endif
     {{ $slot }}
     <button type="submit" class="tr-btn tr-btn-primary"><i class="fas {{ $search ? 'fa-magnifying-glass' : 'fa-filter' }}" aria-hidden="true"></i> {{ $search ? 'ค้นหา' : 'กรอง' }}</button>

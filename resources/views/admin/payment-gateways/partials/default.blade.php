@@ -1,5 +1,5 @@
 {{-- Default Gateway Configuration --}}
-<x-royal.card :title="'การตั้งค่า '.$paymentGateway->name" icon="fa-gear">
+<x-royal.section :title="'การตั้งค่า '.$paymentGateway->name" icon="fa-gear">
     <div class="space-y-4">
         <x-royal.alert tone="info">
             <strong>คำแนะนำ:</strong> กำหนดค่าสำหรับ {{ $paymentGateway->name }}
@@ -32,4 +32,4 @@
                    placeholder="https://...">
         </div>
     </div>
-</x-royal.card>
+</x-royal.section>

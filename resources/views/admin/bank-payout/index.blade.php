@@ -9,18 +9,12 @@
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
-    {{-- สถานะรวม --}}
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="สถานะระบบ"
-                     :value="$settings->isReady() ? 'เปิดใช้งาน' : ($settings->is_enabled ? 'ข้อมูลไม่ครบ' : 'ปิดอยู่')"
-                     :tone="$settings->isReady() ? 'success' : ($settings->is_enabled ? 'warning' : 'gold')"
-                     icon="fa-power-off"
-                     :note="$settings->isSandbox() ? 'Sandbox (ทดสอบ ไม่มีเงินจริง)' : 'Production (เงินจริง)'" />
-        <x-royal.kpi label="รอผลจากธนาคาร" :value="number_format($stats['open'])" icon="fa-clock" tone="warning" />
-        <x-royal.kpi label="โอนสำเร็จวันนี้" :value="number_format($stats['completed_today'])" icon="fa-circle-check" tone="success"
-                     :note="number_format($stats['completed_amount_today'], 2).' บาท'" />
-        <x-royal.kpi label="โอนไม่สำเร็จวันนี้" :value="number_format($stats['failed_today'])" icon="fa-circle-xmark" tone="danger" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'สถานะระบบ', 'value' => $settings->isReady() ? 'เปิดใช้งาน' : ($settings->is_enabled ? 'ข้อมูลไม่ครบ' : 'ปิดอยู่'), 'icon' => 'fa-power-off', 'tone' => $settings->isReady() ? 'success' : ($settings->is_enabled ? 'warning' : null), 'note' => $settings->isSandbox() ? 'Sandbox (ทดสอบ ไม่มีเงินจริง)' : 'Production (เงินจริง)'],
+        ['label' => 'รอผลจากธนาคาร', 'value' => number_format($stats['open']), 'icon' => 'fa-clock', 'tone' => 'warning'],
+        ['label' => 'โอนสำเร็จวันนี้', 'value' => number_format($stats['completed_today']), 'icon' => 'fa-circle-check', 'tone' => 'success', 'note' => number_format($stats['completed_amount_today'], 2).' บาท'],
+        ['label' => 'โอนไม่สำเร็จวันนี้', 'value' => number_format($stats['failed_today']), 'icon' => 'fa-circle-xmark', 'tone' => 'danger'],
+    ]" />
 
     @if($missing !== [])
         <x-royal.alert tone="warning" title="ยังกรอกไม่ครบ: {{ implode(' · ', $missing) }}">
@@ -32,10 +26,11 @@
         {{-- ฟอร์มตั้งค่า --}}
         <form action="{{ route('admin.bank-payout.update') }}" method="POST" enctype="multipart/form-data"
               x-data="{ env: @js(old('environment', $settings->environment ?: 'sandbox')), enabled: @js((bool) old('is_enabled', $settings->is_enabled)), auto: @js((bool) old('auto_payout_on_approve', $settings->auto_payout_on_approve)) }"
-              class="lg:col-span-2 min-w-0 space-y-4 md:space-y-5">
+              class="lg:col-span-2 min-w-0">
             @csrf
 
-            <x-royal.card title="การใช้งานและสภาพแวดล้อม" icon="fa-toggle-on">
+            <section class="tr-card">
+            <x-royal.section title="การใช้งานและสภาพแวดล้อม" icon="fa-toggle-on">
                 <div class="space-y-4">
                     <label class="tr-option">
                         <input type="hidden" name="is_enabled" value="0">
@@ -64,9 +59,9 @@
                         </x-royal.alert>
                     </div>
                 </div>
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="ข้อมูลจาก SCB (คีย์ API)" icon="fa-key">
+            <x-royal.section title="ข้อมูลจาก SCB (คีย์ API)" icon="fa-key">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label for="api_key" class="tr-label">API Key (Application Key)</label>
@@ -89,9 +84,9 @@
                         <p class="tr-help">เว้นว่าง = ใช้ค่ามาตรฐาน · กรอกเมื่อ SCB ให้ URL อื่น</p>
                     </div>
                 </div>
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="ใบรับรอง SSL" icon="fa-certificate" hint="(production บังคับ · sandbox ไม่ต้อง)">
+            <x-royal.section title="ใบรับรอง SSL" icon="fa-certificate" hint="(production บังคับ · sandbox ไม่ต้อง)">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label for="cert_file" class="tr-label">ใบรับรอง (.pem / .crt)</label>
@@ -115,9 +110,9 @@
                         </label>
                     @endif
                 </div>
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="บัญชีบริษัทที่ใช้จ่ายเงิน" icon="fa-money-check">
+            <x-royal.section title="บัญชีบริษัทที่ใช้จ่ายเงิน" icon="fa-money-check">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label for="payer_account_no" class="tr-label">เลขบัญชี SCB ของบริษัท (10 หลัก)</label>
@@ -128,9 +123,9 @@
                         <input id="payer_tax_id" name="payer_tax_id" type="text" inputmode="numeric" maxlength="13" class="tr-input tr-num" value="{{ old('payer_tax_id', $settings->payer_tax_id) }}" placeholder="0675563000120">
                     </div>
                 </div>
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="เพดานโอนอัตโนมัติ" icon="fa-gauge-high">
+            <x-royal.section title="เพดานโอนอัตโนมัติ" icon="fa-gauge-high">
                 <div class="space-y-4">
                     <label class="tr-option" :class="enabled ? '' : 'opacity-50'">
                         <input type="hidden" name="auto_payout_on_approve" value="0">
@@ -153,9 +148,10 @@
                         <p class="tr-help md:col-span-2">ต้องตั้งทั้งสองช่อง · ยอดเกินเพดานใดเพดานหนึ่ง = รอแอดมินกดปุ่ม "โอนผ่าน SCB" เอง</p>
                     </div>
                 </div>
-            </x-royal.card>
+            </x-royal.section>
+            </section>
 
-            <button type="submit" class="tr-btn tr-btn-primary w-full sm:w-auto"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button>
+            <x-royal.savebar label="บันทึก" />
         </form>
 
         {{-- ทดสอบ + วิธีใช้ --}}
@@ -203,7 +199,7 @@
                 <tbody>
                     @forelse($recent as $p)
                         <tr>
-                            <td data-label="เวลา" class="whitespace-nowrap">{{ $p->created_at->format('d/m H:i') }}</td>
+                            <td data-label="เวลา" class="whitespace-nowrap"><span>{{ $p->created_at->format('d/m/Y') }}<span class="sub">{{ $p->created_at->format('H:i') }} น.</span></span></td>
                             <td data-label="คำขอ">
                                 <span>
                                     @if($p->withdrawalRequest)

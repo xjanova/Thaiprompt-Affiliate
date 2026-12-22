@@ -201,7 +201,7 @@ class PlatformRevenueController extends Controller
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
-        $transactions = $query->latest()->paginate(30);
+        $transactions = $query->latest()->paginate(30)->withQueryString();
 
         $wallets = PlatformWallet::all();
 

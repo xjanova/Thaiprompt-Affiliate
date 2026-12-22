@@ -16,35 +16,22 @@
 <x-royal.page-header title="ประวัติความปลอดภัย" icon="fa-shield-halved" sub="บันทึกกิจกรรมและการแจ้งเตือนด้านความปลอดภัย" :back="route('admin.wallet.index')" />
 
 <div class="space-y-4 md:space-y-5">
-    <form method="GET" class="tr-card tr-filter grid-cols-1 sm:grid-cols-3">
-        <div>
-            <label for="f_action" class="tr-label">การกระทำ</label>
-            <select id="f_action" name="action" class="tr-select">
-                <option value="">ทั้งหมด</option>
-                <option value="transaction_success" {{ request('action') == 'transaction_success' ? 'selected' : '' }}>ธุรกรรมสำเร็จ</option>
-                <option value="transaction_failed" {{ request('action') == 'transaction_failed' ? 'selected' : '' }}>ธุรกรรมล้มเหลว</option>
-                <option value="pin_changed" {{ request('action') == 'pin_changed' ? 'selected' : '' }}>เปลี่ยน PIN</option>
-                <option value="pin_failed" {{ request('action') == 'pin_failed' ? 'selected' : '' }}>PIN ไม่ถูกต้อง</option>
-                <option value="wallet_locked" {{ request('action') == 'wallet_locked' ? 'selected' : '' }}>ล็อกกระเป๋าเงิน</option>
-                <option value="suspicious_activity" {{ request('action') == 'suspicious_activity' ? 'selected' : '' }}>กิจกรรมน่าสงสัย</option>
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.wallet.logs')">
+            <select name="action" class="tr-select" aria-label="การกระทำ">
+                <option value="">ทุกการกระทำ</option>
+                @foreach(['transaction_success' => 'ธุรกรรมสำเร็จ', 'transaction_failed' => 'ธุรกรรมล้มเหลว', 'pin_changed' => 'เปลี่ยน PIN', 'pin_failed' => 'PIN ไม่ถูกต้อง', 'wallet_locked' => 'ล็อกกระเป๋าเงิน', 'suspicious_activity' => 'กิจกรรมน่าสงสัย'] as $key => $label)
+                    <option value="{{ $key }}" {{ request('action') == $key ? 'selected' : '' }}>{{ $label }}</option>
+                @endforeach
             </select>
-        </div>
-        <div>
-            <label for="f_severity" class="tr-label">ระดับความสำคัญ</label>
-            <select id="f_severity" name="severity" class="tr-select">
-                <option value="">ทั้งหมด</option>
-                <option value="info" {{ request('severity') == 'info' ? 'selected' : '' }}>ทั่วไป</option>
-                <option value="warning" {{ request('severity') == 'warning' ? 'selected' : '' }}>คำเตือน</option>
-                <option value="critical" {{ request('severity') == 'critical' ? 'selected' : '' }}>ร้ายแรง</option>
+            <select name="severity" class="tr-select" aria-label="ระดับความสำคัญ">
+                <option value="">ทุกระดับ</option>
+                @foreach(['info' => 'ทั่วไป', 'warning' => 'คำเตือน', 'critical' => 'ร้ายแรง'] as $key => $label)
+                    <option value="{{ $key }}" {{ request('severity') == $key ? 'selected' : '' }}>{{ $label }}</option>
+                @endforeach
             </select>
-        </div>
-        <div class="flex gap-2">
-            <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-            <a href="{{ route('admin.wallet.logs') }}" class="tr-btn">ล้างตัวกรอง</a>
-        </div>
-    </form>
-
-    <x-royal.card>
+        </x-royal.toolbar>
+        <div class="px-4 md:px-[22px]">
         @forelse($logs as $log)
             <div class="flex items-start gap-3 py-4 {{ $loop->first ? '' : 'border-t border-tr-border' }}">
                 <i class="fas {{ $actionIcons[$log->action] ?? 'fa-circle-info' }} mt-1 w-5 text-center text-tr-gold-ink" aria-hidden="true"></i>
@@ -71,7 +58,8 @@
         @empty
             <x-royal.empty icon="fa-clipboard-list" title="ไม่พบบันทึก" />
         @endforelse
-    </x-royal.card>
+        </div>
+    </section>
 
     {{ $logs->links('components.royal.pagination') }}
 </div>

@@ -1,5 +1,5 @@
 {{-- Omise Configuration --}}
-<x-royal.card title="การตั้งค่า Omise" icon="fa-credit-card">
+<x-royal.section title="การตั้งค่า Omise" icon="fa-credit-card">
     <div class="space-y-4">
         <x-royal.alert tone="info">
             <strong>คำแนะนำ:</strong> Omise เป็น Payment Gateway ที่ได้รับความนิยมในเอเชียตะวันออกเฉียงใต้
@@ -43,4 +43,4 @@
             </ol>
         </div>
     </div>
-</x-royal.card>
+</x-royal.section>

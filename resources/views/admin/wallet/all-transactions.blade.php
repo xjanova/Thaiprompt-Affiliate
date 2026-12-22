@@ -15,55 +15,37 @@
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ธุรกรรมวันนี้" :value="number_format($stats['total_today'])" icon="fa-chart-column" tone="info" />
-        <x-royal.kpi label="ยอดวันนี้" :value="'฿'.number_format($stats['volume_today'], 2)" icon="fa-coins" tone="success" />
-        <x-royal.kpi label="รอดำเนินการ" :value="number_format($stats['total_pending'])" icon="fa-clock" tone="warning" />
-        <x-royal.kpi label="ล้มเหลว" :value="number_format($stats['total_failed'])" icon="fa-circle-xmark" tone="danger" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ธุรกรรมวันนี้', 'value' => number_format($stats['total_today']), 'unit' => 'รายการ', 'icon' => 'fa-chart-column', 'tone' => 'info'],
+        ['label' => 'ยอดวันนี้', 'value' => '฿'.number_format($stats['volume_today'], 2), 'icon' => 'fa-coins', 'tone' => 'success'],
+        ['label' => 'รอดำเนินการ', 'value' => number_format($stats['total_pending']), 'unit' => 'รายการ', 'icon' => 'fa-clock', 'tone' => 'warning'],
+        ['label' => 'ล้มเหลว', 'value' => number_format($stats['total_failed']), 'unit' => 'รายการ', 'icon' => 'fa-circle-xmark', 'tone' => 'danger'],
+    ]" />
 
-    <form method="GET" action="{{ route('admin.wallet.all-transactions') }}" class="tr-card tr-filter grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6" aria-label="กรองข้อมูล">
-        @if(request('wallet_id')){{-- มาจากหน้ากระเป๋าใบเดียว: กรองซ้ำแล้วยังอยู่ที่ใบเดิม --}}
-            <input type="hidden" name="wallet_id" value="{{ request('wallet_id') }}">
-        @endif
-        <div>
-            <label for="f_search" class="tr-label">ค้นหา</label>
-            <input id="f_search" type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="รหัส, ชื่อ, อีเมล..." class="tr-input">
-        </div>
-        <div>
-            <label for="f_type" class="tr-label">ประเภท</label>
-            <select id="f_type" name="type" class="tr-select">
-                <option value="">ทั้งหมด</option>
+    @php
+        $status = (string) ($filters['status'] ?? '');
+        $keepQuery = request()->except(['status', 'page']);
+        $tabs = [['label' => 'ทั้งหมด', 'href' => route('admin.wallet.all-transactions', $keepQuery), 'active' => $status === '', 'count' => $statusCounts->sum(), 'icon' => 'fa-list']];
+        foreach (['completed' => ['สำเร็จ', 'fa-circle-check'], 'pending' => ['รอดำเนินการ', 'fa-clock'], 'processing' => ['กำลังดำเนินการ', 'fa-spinner'], 'failed' => ['ล้มเหลว', 'fa-circle-xmark'], 'cancelled' => ['ยกเลิก', 'fa-ban']] as $key => $meta) {
+            $tabs[] = ['label' => $meta[0], 'href' => route('admin.wallet.all-transactions', $keepQuery + ['status' => $key]), 'active' => $status === $key, 'count' => (int) ($statusCounts[$key] ?? 0), 'icon' => $meta[1]];
+        }
+    @endphp
+
+    <section class="tr-card">
+        <x-royal.tabs label="สถานะธุรกรรม" :items="$tabs" />
+        <x-royal.toolbar :action="route('admin.wallet.all-transactions')" search="search" placeholder="รหัส, ชื่อ, อีเมล..." :keep="['status']">
+            {{-- มาจากหน้ากระเป๋าใบเดียว: กรองซ้ำแล้วยังอยู่ที่ใบเดิม --}}
+            @if(request('wallet_id'))<input type="hidden" name="wallet_id" value="{{ request('wallet_id') }}">@endif
+            @if(request('user_id'))<input type="hidden" name="user_id" value="{{ request('user_id') }}">@endif
+            <select name="type" class="tr-select" aria-label="ประเภท">
+                <option value="">ทุกประเภท</option>
                 @foreach($transactionTypes as $key => $label)
                     <option value="{{ $key }}" {{ ($filters['type'] ?? '') == $key ? 'selected' : '' }}>{{ $label }}</option>
                 @endforeach
             </select>
-        </div>
-        <div>
-            <label for="f_status" class="tr-label">สถานะ</label>
-            <select id="f_status" name="status" class="tr-select">
-                <option value="">ทั้งหมด</option>
-                <option value="completed" {{ ($filters['status'] ?? '') == 'completed' ? 'selected' : '' }}>สำเร็จ</option>
-                <option value="pending" {{ ($filters['status'] ?? '') == 'pending' ? 'selected' : '' }}>รอดำเนินการ</option>
-                <option value="failed" {{ ($filters['status'] ?? '') == 'failed' ? 'selected' : '' }}>ล้มเหลว</option>
-                <option value="cancelled" {{ ($filters['status'] ?? '') == 'cancelled' ? 'selected' : '' }}>ยกเลิก</option>
-            </select>
-        </div>
-        <div>
-            <label for="f_from" class="tr-label">จากวันที่</label>
-            <input id="f_from" type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}" class="tr-input">
-        </div>
-        <div>
-            <label for="f_to" class="tr-label">ถึงวันที่</label>
-            <input id="f_to" type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}" class="tr-input">
-        </div>
-        <div class="flex gap-2">
-            <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-            <a href="{{ route('admin.wallet.all-transactions') }}" class="tr-btn">ล้าง</a>
-        </div>
-    </form>
-
-    <section class="tr-card">
+            <input type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}" class="tr-input" aria-label="จากวันที่" title="จากวันที่">
+            <input type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}" class="tr-input" aria-label="ถึงวันที่" title="ถึงวันที่">
+        </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead><tr><th>รหัสธุรกรรม</th><th>ผู้ใช้</th><th>ประเภท</th><th class="num">จำนวนเงิน</th><th class="num">ยอดก่อน/หลัง</th><th>สถานะ</th><th>วันที่</th><th class="act">การจัดการ</th></tr></thead>
@@ -84,7 +66,7 @@
                                 <span><span class="sub">฿{{ number_format($transaction->balance_before, 2) }}</span>→ ฿{{ number_format($transaction->balance_after, 2) }}</span>
                             </td>
                             <td data-label="สถานะ"><x-royal.status :value="$transaction->status" :label="$transaction->status_label" /></td>
-                            <td data-label="วันที่" class="whitespace-nowrap">{{ $transaction->created_at->format('d/m/Y H:i') }}</td>
+                            <td data-label="วันที่" class="whitespace-nowrap"><span>{{ $transaction->created_at->format('d/m/Y') }}<span class="sub">{{ $transaction->created_at->format('H:i') }} น.</span></span></td>
                             <td class="act"><a href="{{ route('admin.wallet.show', $transaction->wallet_id) }}" class="tr-btn tr-btn-sm"><i class="fas fa-wallet" aria-hidden="true"></i> ดูกระเป๋า</a></td>
                         </tr>
                     @empty

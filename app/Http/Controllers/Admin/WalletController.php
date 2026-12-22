@@ -65,7 +65,10 @@ class WalletController extends Controller
         $wallets = $this->walletService->getAllWallets($filters, 20);
         $systemStats = $this->walletService->getSystemStatistics();
 
-        return view('admin.wallet.all', compact('wallets', 'systemStats', 'filters'));
+        // จำนวนต่อแท็บสถานะ
+        $statusCounts = Wallet::query()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return view('admin.wallet.all', compact('wallets', 'systemStats', 'filters', 'statusCounts'));
     }
 
     /**
@@ -381,7 +384,10 @@ class WalletController extends Controller
 
         $transactions = $query->latest()->paginate(20)->withQueryString();
 
-        return view('admin.wallet.transactions', compact('wallet', 'transactions'));
+        // จำนวนต่อแท็บสถานะ
+        $statusCounts = $wallet->transactions()->reorder()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return view('admin.wallet.transactions', compact('wallet', 'transactions', 'statusCounts'));
     }
 
     /**
@@ -798,7 +804,13 @@ class WalletController extends Controller
             'bonus' => 'โบนัส',
         ];
 
-        return view('admin.wallet.all-transactions', compact('transactions', 'filters', 'stats', 'transactionTypes'));
+        // จำนวนต่อแท็บสถานะ (นับภายในกระเป๋า/ผู้ใช้ที่เลือกดูอยู่)
+        $statusCounts = WalletTransaction::query()
+            ->when($filters['wallet_id'], fn ($q, $id) => $q->where('wallet_id', $id))
+            ->when($filters['user_id'], fn ($q, $id) => $q->where('user_id', $id))
+            ->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return view('admin.wallet.all-transactions', compact('transactions', 'filters', 'stats', 'transactionTypes', 'statusCounts'));
     }
 
     /**
@@ -847,7 +859,12 @@ class WalletController extends Controller
             'warning_today' => \App\Models\WalletLog::whereDate('created_at', today())->where('severity', 'warning')->count(),
         ];
 
-        return view('admin.wallet.all-logs', compact('logs', 'filters', 'actionTypes', 'stats'));
+        // จำนวนต่อแท็บระดับความสำคัญ
+        $severityCounts = \App\Models\WalletLog::query()
+            ->when($filters['wallet_id'], fn ($q, $id) => $q->where('wallet_id', $id))
+            ->selectRaw('severity, COUNT(*) as total')->groupBy('severity')->pluck('total', 'severity');
+
+        return view('admin.wallet.all-logs', compact('logs', 'filters', 'actionTypes', 'stats', 'severityCounts'));
     }
 
     /**

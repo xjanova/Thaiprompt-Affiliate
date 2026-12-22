@@ -1,5 +1,6 @@
 {{-- ช่องกรอกร่วมของหน้าสร้าง/แก้ไข Cashback · $cashback = null ตอนสร้าง · ต้องอยู่ใน <form x-data="{ type, valueType }"> --}}
 
+<x-royal.section title="ประเภท Cashback" icon="fa-tags" hint="ใช้กับทุกสินค้า หรือเฉพาะสินค้า">
 {{-- ประเภท --}}
 <fieldset class="m-0 p-0 border-0">
     <legend class="tr-label">ประเภท Cashback <span class="req">*</span></legend>
@@ -36,6 +37,9 @@
     @error('product_id')<p class="tr-error">{{ $message }}</p>@enderror
 </div>
 
+</x-royal.section>
+
+<x-royal.section title="อัตราและเงื่อนไข" icon="fa-percent">
 {{-- ประเภทค่า --}}
 <fieldset class="m-0 p-0 border-0">
     <legend class="tr-label">ประเภทค่า Cashback <span class="req">*</span></legend>
@@ -91,6 +95,9 @@
     </div>
 </div>
 
+</x-royal.section>
+
+<x-royal.section title="รายละเอียดและสถานะ" icon="fa-circle-info">
 <div>
     <label class="tr-label" for="cb-desc">คำอธิบาย</label>
     <textarea id="cb-desc" name="description" rows="3" class="tr-textarea" placeholder="คำอธิบายเพิ่มเติมเกี่ยวกับ Cashback นี้" @error('description') aria-invalid="true" @enderror>{{ old('description', $cashback?->description) }}</textarea>
@@ -102,3 +109,4 @@
     <input type="checkbox" class="tr-switch" name="is_active" id="is_active" value="1" @checked(session()->hasOldInput() ? old('is_active') : ($cashback?->is_active ?? true))>
     <span class="font-semibold">{{ $cashback ? 'เปิดใช้งาน' : 'เปิดใช้งานทันทีหลังสร้าง' }}</span>
 </label>
+</x-royal.section>

@@ -1,5 +1,5 @@
 {{-- PayPal Configuration --}}
-<x-royal.card title="การตั้งค่า PayPal" icon="fa-wallet">
+<x-royal.section title="การตั้งค่า PayPal" icon="fa-wallet">
     <div class="space-y-4">
         <x-royal.alert tone="info">
             <strong>คำแนะนำ:</strong> PayPal เป็น Payment Gateway ที่ได้รับความนิยมทั่วโลก
@@ -57,4 +57,4 @@
             </ol>
         </div>
     </div>
-</x-royal.card>
+</x-royal.section>
