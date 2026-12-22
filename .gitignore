@@ -58,6 +58,8 @@ storage/app/rider_jobs
 storage/app/profile-photos
 # 📜 (2026-12-18) ลายเซ็น CEO สำหรับหนังสือแต่งตั้งผู้จัดการเขต — เหตุผลเดียวกัน
 storage/app/zone-appointments
+# 💼 (2026-12-22) รูปที่สมาชิกอัปโหลดเฉพาะบัตรแนะนำตัว + รูปพรีวิวลิงก์ — เหตุผลเดียวกัน
+storage/app/business-cards
 
 # Uploaded files (ป้องกันไฟล์อัปโหลดถูก track ใน git)
 storage/app/public/*

@@ -1,0 +1,72 @@
+/* =====================================================================
+   ธีมโนวา — บัตรแนะนำตัว (resources/views/user/business-card/index)
+   ทุกคลาสขึ้นต้นด้วย nvm-bc- · ใช้ตัวแปร --nvm-* (สว่าง/มืดสลับให้เองจาก html.dark)
+   ===================================================================== */
+.nvm-bc-work { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.nvm-bc-left { position: sticky; top: 84px; }
+.nvm-bc-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.nvm-bc-status { font-size: 12.5px; color: var(--nvm-ink-3); text-align: right; }
+.nvm-bc-status.is-bad { color: var(--nvm-bad); font-weight: 600; }
+
+/* ── บัตรตัวอย่าง + กรอบลากวาง ── */
+.nvm-bc-stage { position: relative; aspect-ratio: 90 / 54; border-radius: 12px; background: var(--nvm-track); box-shadow: var(--nvm-shadow-lg); -webkit-user-select: none; user-select: none; }
+.nvm-bc-stage canvas { display: block; width: 100%; height: 100%; border-radius: inherit; }
+.nvm-bc-hit { position: absolute; padding: 0; border: 0; border-radius: 4px; background: transparent; cursor: grab; touch-action: none; outline: 1.5px dashed transparent; outline-offset: 2px; }
+.nvm-bc-hit::before { content: ""; position: absolute; inset: -7px; } /* ขยายพื้นที่แตะบนมือถือ */
+.nvm-bc-hit:hover { outline-color: rgba(255, 255, 255, .75); }
+.nvm-bc-hit:active { cursor: grabbing; }
+.nvm-bc-hit.is-on { outline: 2px solid #2f7bff; box-shadow: 0 0 0 3.5px rgba(255, 255, 255, .85); }
+.nvm-bc-hit.is-crop { cursor: move; outline-style: dashed; }
+.nvm-bc-grip { position: absolute; right: -13px; bottom: -13px; width: 26px; height: 26px; border-radius: 50%; background: #2f7bff; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); cursor: nwse-resize; }
+.nvm-bc-tip { margin: 14px 0 0; text-align: center; font-size: 12.5px; color: var(--nvm-ink-3); }
+.nvm-bc-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.nvm-bc-acts > :first-child { grid-column: 1 / -1; }
+.nvm-bc-acts .nvm-btn { width: 100%; }
+
+/* ── เลือกแบบ ── */
+.nvm-bc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nvm-bc-opt { display: flex; flex-direction: column; min-width: 0; padding: 8px; border: 0; border-radius: 14px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); font: inherit; color: var(--nvm-ink); text-align: left; cursor: pointer; transition: box-shadow .2s, transform .2s; }
+.nvm-bc-opt:hover { transform: translateY(-2px); }
+.nvm-bc-opt.is-on { box-shadow: inset 0 0 0 2px var(--nv-gold-500), 0 10px 22px -14px rgba(200, 150, 50, .8); }
+.nvm-bc-opt canvas { display: block; width: 100%; aspect-ratio: 90 / 54; border-radius: 8px; background: var(--nvm-track); }
+.nvm-bc-opt b { display: flex; align-items: center; gap: 5px; margin: 8px 2px 0; font-size: 13.5px; }
+.nvm-bc-opt b .nvm-ico { width: 15px; height: 15px; color: var(--nvm-good); }
+.nvm-bc-opt small { display: block; margin: 1px 2px 2px; font-size: 11.5px; line-height: 1.45; color: var(--nvm-ink-3); }
+
+/* ── แผงปรับแต่ง ── */
+.nvm-bc-photo { display: flex; flex-wrap: wrap; gap: 8px; }
+.nvm-bc-tune { display: grid; gap: 14px; margin-top: 16px; }
+.nvm-bc-tune .nvm-seg { justify-self: start; }
+.nvm-bc-range { display: grid; grid-template-columns: 84px 1fr 48px; align-items: center; gap: 10px; font-size: 13px; color: var(--nvm-ink-2); }
+.nvm-bc-range input { width: 100%; height: 28px; accent-color: var(--nv-gold-500); }
+.nvm-bc-range output { text-align: right; font-weight: 600; }
+.nvm-bc-text { padding: 14px 0; border-top: 1px solid var(--nvm-line); }
+.nvm-bc-text textarea.nvm-input { height: auto; padding: 11px 14px; resize: vertical; line-height: 1.5; }
+.nvm-bc-text__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.nvm-bc-text__row .nvm-bc-range { flex: 1 1 220px; grid-template-columns: 44px 1fr 36px; }
+.nvm-bc-dot { width: 32px; height: 32px; padding: 0; border: 3px solid var(--nvm-paper); border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 1px var(--nvm-line-2); cursor: pointer; }
+.nvm-bc-dot.is-on { box-shadow: 0 0 0 2.5px var(--nv-gold-500); }
+.nvm-bc-prefs { margin-top: 4px; }
+.nvm-bc-prefs .nvm-pref__t b { overflow-wrap: anywhere; }
+.nvm-bc-in { padding: 0 4px 14px 62px; }
+.nvm-bc-share { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 14px; }
+.nvm-bc-share .nvm-filter__btns { flex-wrap: wrap; }
+.nvm-bc-share .nvm-filter__btns > * { flex: 1 1 130px; }
+.nvm-bc-files { display: grid; gap: 10px; }
+.nvm-bc-files .nvm-note { margin-top: 0; }
+.nvm-modal__box > .nvm-bc-ready { width: 100%; height: auto; margin: 0; border-radius: 10px; -webkit-touch-callout: default; }
+.nvm-bc-wrap { flex-wrap: wrap; }
+.nvm-filter__btns.nvm-bc-wrap > * { flex: 1 1 140px; }
+.nvm-bc-page .nvm-err { display: block; margin-top: 6px; }
+
+@media (max-width: 1099px) {
+    .nvm-bc-work { grid-template-columns: minmax(0, 1fr); }
+    .nvm-bc-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .nvm-bc-left { position: static; }
+}
+@media (max-width: 767px) {
+    /* แถบเลื่อนแนวนอนใต้ตัวอย่าง เลือกแบบแล้วเห็นบัตรเปลี่ยนโดยไม่ต้องเลื่อนหน้ากลับขึ้นไป */
+    .nvm-bc-grid { display: flex; gap: 10px; margin: 0 -16px; padding: 4px 16px 8px; overflow-x: auto; scroll-snap-type: x proximity; }
+    .nvm-bc-opt { flex: 0 0 168px; scroll-snap-align: center; }
+    .nvm-bc-in { padding-left: 4px; }
+}

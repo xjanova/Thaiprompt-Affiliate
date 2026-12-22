@@ -14,9 +14,9 @@
     <title>{{ $displayName }} แนะนำสมาชิก - {{ $appName }}</title>
 
     <!-- SEO Meta Tags -->
-    <meta name="description" content="ร่วมเป็นส่วนหนึ่งกับทีมของ {{ $displayName }} - สร้างรายได้แบบไม่จำกัด">
+    <meta name="description" content="ร่วมเป็นส่วนหนึ่งกับทีมของ {{ $displayName }} - ดูข้อมูลและสมัครสมาชิกได้ที่นี่">
     <meta property="og:title" content="{{ $displayName }} แนะนำสมาชิก">
-    <meta property="og:description" content="ร่วมเป็นส่วนหนึ่งกับทีมของ {{ $displayName }} - สร้างรายได้แบบไม่จำกัด">
+    <meta property="og:description" content="ร่วมเป็นส่วนหนึ่งกับทีมของ {{ $displayName }} - ดูข้อมูลและสมัครสมาชิกได้ที่นี่">
     <meta property="og:image" content="{{ $customization->getDisplayImage() }}">
 
     <!-- Tailwind CSS -->
@@ -376,7 +376,7 @@
 
             <!-- Footer Info -->
             <div class="text-center text-white/80 text-sm">
-                <p>© {{ date('Y') }} {{ $appName }} - สร้างโอกาสไม่จำกัด</p>
+                <p>© {{ date('Y') }} {{ $appName }}</p>
                 <p class="mt-2">
                     Powered by <strong>{{ $appName }}</strong> Network System
                 </p>
@@ -649,7 +649,7 @@
                 async shareRecruitPage() {
                     const shareData = {
                         title: 'มาร่วมทีมกับฉัน!',
-                        text: 'สร้างรายได้แบบไม่จำกัด ร่วมเป็นส่วนหนึ่งของทีม 🚀',
+                        text: 'ร่วมเป็นส่วนหนึ่งของทีม 🚀',
                         url: this.recruitUrl
                     };
 
@@ -673,7 +673,7 @@
                  * แชร์ผ่าน Social Media
                  */
                 shareVia(platform) {
-                    const message = encodeURIComponent('มาร่วมเป็นส่วนหนึ่งกับทีมของฉัน! สร้างรายได้แบบไม่จำกัด 🚀');
+                    const message = encodeURIComponent('มาร่วมเป็นส่วนหนึ่งกับทีมของฉัน! 🚀');
                     const url = encodeURIComponent(this.recruitUrl);
 
                     let shareUrl = '';

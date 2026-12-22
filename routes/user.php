@@ -453,6 +453,17 @@ Route::prefix('email')->name('email.')->group(function () {
     Route::post('/preferences/enable-all', [EmailPreferenceController::class, 'enableAll'])->name('preferences.enable-all');
 });
 
+// 💼 บัตรแนะนำตัวอิเล็กทรอนิกส์ (นามบัตร + QR ต่อสายงาน) — ทำงานกับบัตรของตัวเองเท่านั้น
+Route::prefix('business-card')->name('business-card.')->controller(\App\Http\Controllers\User\BusinessCardController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::put('/', 'update')->middleware('throttle:60,1')->name('update');
+    Route::get('/photo', 'photo')->middleware('throttle:60,1')->name('photo');
+    Route::post('/photo', 'uploadPhoto')->middleware('throttle:20,1')->name('photo.store');
+    Route::delete('/photo', 'removePhoto')->middleware('throttle:20,1')->name('photo.destroy');
+    Route::post('/preview', 'preview')->middleware('throttle:30,1')->name('preview');
+    Route::post('/reset-link', 'resetLink')->middleware('throttle:10,1')->name('reset-link');
+});
+
 // MLM System (User)
 Route::prefix('mlm')->name('mlm.')->group(function () {
     Route::get('/dashboard', [\App\Http\Controllers\User\MlmDashboardController::class, 'index'])->name('dashboard');

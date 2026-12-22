@@ -34,7 +34,7 @@ const PRECACHE_ASSETS = [
  * SW คุม scope '/' ทั้งเว็บ — ถ้าไม่กันไว้ หน้าแอดมินที่เปิดสำเร็จจะถูก cache แล้วโผล่ตอนออฟไลน์ให้คนที่ใช้เครื่องต่อเห็น
  * หน้าพวกนี้ยังได้ network-first + หน้า /offline เหมือนเดิม แค่ไม่ cache.put / ไม่ดึงจาก cache
  */
-const PRIVATE_PAGE_PREFIXES = ['/admin', '/login', '/register', '/logout', '/password', '/two-factor'];
+const PRIVATE_PAGE_PREFIXES = ['/admin', '/login', '/register', '/logout', '/password', '/two-factor', '/business-card', '/user/business-card'];
 
 /** URL patterns สำหรับ API caching */
 const API_PATTERNS = [

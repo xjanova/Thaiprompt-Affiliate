@@ -626,6 +626,11 @@ class AccountDeletionService
             ]);
         }
 
+        // บัตรแนะนำตัว + สำเนารูปที่ย่อไว้ — ลิงก์ที่แชร์ไปแล้วต้องเปิดไม่ได้
+        if ($this->hasTable('member_business_cards')) {
+            app(BusinessCardService::class)->purge($userId);
+        }
+
         // กล่องแจ้งเตือน (เว็บ + แอป) — ไม่ใช่เอกสารการเงิน ลบทิ้งได้
         foreach (['notifications', 'user_notifications'] as $table) {
             if ($this->hasTable($table)) {
