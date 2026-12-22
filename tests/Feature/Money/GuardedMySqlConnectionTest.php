@@ -208,6 +208,50 @@ class GuardedMySqlConnectionTest extends MoneyTestCase
         $this->assertSame(0, $this->db->transactionLevel());
     }
 
+    /** การเชื่อมต่อถูกตัดกลางทาง (kill / รีสตาร์ต) = งานก่อนหน้าหายหมด → ห้ามต่อใหม่แล้วเขียนส่วนที่เหลือ */
+    public function test_a_connection_dropped_inside_leaves_nothing_behind(): void
+    {
+        $this->guarded(0);
+        $this->db->statement('create table if not exists guard_drop_rows (name varchar(50)) engine=InnoDB');
+        $this->db->table('guard_drop_rows')->delete();
+        $add = fn (string $name) => $this->db->table('guard_drop_rows')->insert(['name' => $name]);
+        $drop = function () {
+            DB::connection()->statement('KILL '.$this->db->selectOne('select connection_id() as id')->id);
+            usleep(200_000);
+        };
+
+        try {
+            foreach ([true, false] as $queryFailsFirst) {
+                $error = null;
+                try {
+                    $this->db->transaction(function () use ($add, $drop, $queryFailsFirst) {
+                        $add('เงินออก');
+                        $this->swallow(fn () => $this->db->transaction(function () use ($add, $drop, $queryFailsFirst) {
+                            $drop();
+                            $queryFailsFirst ? $add('งานรอง') : throw new \RuntimeException('งานรองล้มเอง');
+                        }));
+                        $this->swallow(fn () => $add('เขียนหลังหลุด'));
+
+                        return 'สำเร็จ';
+                    }, TransactionGuard::ATTEMPTS);
+                } catch (\Throwable $e) {
+                    $error = $e;
+                }
+
+                $this->assertNotNull($error, 'ห้ามตอบว่าสำเร็จทั้งที่งานหายไปแล้ว');
+                $this->assertSame([], $this->db->table('guard_drop_rows')->pluck('name')->all());
+                $this->assertSame(0, $this->db->transactionLevel());
+
+                // จบก้อนแล้วต่อใหม่และใช้งานได้ตามปกติ
+                $this->db->transaction(fn () => $add('งานถัดไป'));
+                $this->assertSame(['งานถัดไป'], $this->db->table('guard_drop_rows')->pluck('name')->all());
+                $this->db->table('guard_drop_rows')->delete();
+            }
+        } finally {
+            $this->db->statement('drop table if exists guard_drop_rows');
+        }
+    }
+
     public function test_ordinary_errors_may_still_be_swallowed(): void
     {
         $this->guarded(0);

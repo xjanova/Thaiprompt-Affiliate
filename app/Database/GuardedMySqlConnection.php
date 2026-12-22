@@ -17,6 +17,7 @@ use Throwable;
  *
  * ชนล็อกแล้ว connection นี้ปฏิเสธทุกคำสั่งต่อจากนั้น จนกว่า transaction ชั้นนอกสุดจะจบ (แบบเดียวกับ PostgreSQL)
  * → ทั้งก้อนล้มหรือลองใหม่พร้อมกันเสมอ ไม่ว่าจุดไหนจะกลืน exception ไว้
+ * การเชื่อมต่อหลุดกลาง transaction ใช้กติกาเดียวกัน แต่ไม่ลองใหม่ให้ (ทั้งก้อนล้ม)
  *
  * ลงทะเบียนที่ AppServiceProvider::register()
  */
@@ -74,7 +75,8 @@ class GuardedMySqlConnection extends MySqlConnection
         try {
             return parent::run($query, $bindings, $callback);
         } catch (Throwable $e) {
-            if ($this->transactions > 0 && $this->causedByConcurrencyError($e)) {
+            // การเชื่อมต่อหลุดกลางทาง (kill / รีสตาร์ต) ฐานข้อมูลก็ย้อนทั้งก้อนเหมือนกัน — ถ้าปล่อยผ่าน คำสั่งถัดไปจะต่อใหม่แล้วเขียนแบบ autocommit
+            if ($this->transactions > 0 && ($this->causedByConcurrencyError($e) || $this->causedByLostConnection($e))) {
                 $this->abortedBy ??= $e;
             }
 
@@ -92,8 +94,8 @@ class GuardedMySqlConnection extends MySqlConnection
         try {
             parent::performRollBack($toLevel);
         } catch (Throwable $e) {
-            // 1305 SAVEPOINT ... does not exist = ฐานข้อมูลปิด transaction ไปแล้วโดยที่เราไม่รู้
-            if ($toLevel > 0 && str_contains($e->getMessage(), '1305 SAVEPOINT')) {
+            // 1305 SAVEPOINT ... does not exist / การเชื่อมต่อหลุด = ฐานข้อมูลปิด transaction ไปแล้วโดยที่เราไม่รู้
+            if ($toLevel > 0 && (str_contains($e->getMessage(), '1305 SAVEPOINT') || $this->causedByLostConnection($e))) {
                 $this->abortedBy = $e;
 
                 return;
