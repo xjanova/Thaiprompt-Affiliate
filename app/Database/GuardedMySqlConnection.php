@@ -76,7 +76,9 @@ class GuardedMySqlConnection extends MySqlConnection
             return parent::run($query, $bindings, $callback);
         } catch (Throwable $e) {
             // การเชื่อมต่อหลุดกลางทาง (kill / รีสตาร์ต) ฐานข้อมูลก็ย้อนทั้งก้อนเหมือนกัน — ถ้าปล่อยผ่าน คำสั่งถัดไปจะต่อใหม่แล้วเขียนแบบ autocommit
-            if ($this->transactions > 0 && ($this->causedByConcurrencyError($e) || $this->causedByLostConnection($e))) {
+            // เฉพาะ error จากฐานข้อมูลจริง (PDOException) — โค้ดที่ดักก่อนส่งคำสั่งล้มเอง ฐานข้อมูลยังไม่ได้ย้อนอะไร
+            if ($this->transactions > 0 && $e instanceof PDOException
+                && ($this->causedByConcurrencyError($e) || $this->causedByLostConnection($e))) {
                 $this->abortedBy ??= $e;
             }
 
