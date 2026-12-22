@@ -15,6 +15,15 @@
  *   - ไม่ทำตามสักพัก → น้อง Eve เตือน · มีปุ่ม ยกเลิกการสอน ตลอด (ปุ่มย้อนกลับของ Android ก็ออกได้)
  *   - ระหว่างสอน ปุ่มน้อง Eve ถูกซ่อน ไม่บังจุดที่สอน
  *
+ * เจ้าของสั่ง 2026-12-22
+ *   - เปิด/ปิดได้: ตั้งค่า > ระบบสอนน้อง Eve (ปิด = ไม่มีปุ่ม "สอน" และไม่เริ่มสอนเอง) — stores/eveTourPrefsStore
+ *   - ห้ามข้ามขั้น: ไม่มีปุ่ม "ข้ามขั้นนี้" อีกแล้ว · ขั้นที่ต้องแตะ = ต้องแตะจุดจริงเท่านั้น
+ *     ปุ่ม ถัดไป กดได้เมื่อน้อง Eve อ่านจบ (เปิดเสียง) หรือครบเวลาอ่านขั้นต่ำ (ปิดเสียง)
+ *   - ขั้นต้องตรงกับหน้าจอเสมอ (กติกาอยู่ใน tourLogic.ts): ออกจากหน้าที่สอน / หาจุดที่ต้องสอนไม่เจอ / จุดหายไป
+ *     = หยุดการสอนเอง แล้วน้อง Eve บอกเหตุผล · ขั้นที่ต้องแตะ แตะแล้วจอไม่เปลี่ยนจริง (ฟอร์มยังไม่ผ่าน) = อยู่ขั้นเดิม
+ *   - ตัวน้อง Eve เป็นตัวเดียวกับบนเว็บ (components/eve/EveAvatar) — แสดงหรือซ่อนได้ในตั้งค่า
+ *   - มีเสียงเหมือนเว็บ: อ่านชื่อขั้น + คำอธิบายด้วยเสียงเดียวกับเว็บ (services/eveVoice → /eve/tts) · ปุ่ม เสียง เปิด/ปิด บนการ์ด
+ *
  * ⚠️ ห้ามมีอีโมจิในข้อความใดๆ ของโหมดนี้ (เจ้าของสั่ง)
  */
 
@@ -29,9 +38,12 @@ import React, {
 } from 'react';
 import {
   Animated,
+  AppState,
   BackHandler,
   Dimensions,
   Easing,
+  type GestureResponderEvent,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -42,12 +54,40 @@ import {
   type ViewProps,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useSegments } from 'expo-router';
+import { useFocusEffect, usePathname, useSegments } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadEveTours, toursForScreen, type Tour, type TourStep } from '@/services/api/eveTourApi';
+import { minReadMs, onVoicePlaying, speak, stopSpeaking } from '@/services/eveVoice';
+import { useEveTourPrefs } from '@/stores/eveTourPrefsStore';
+import { EveAvatar } from '../EveAvatar';
+import type { EveEmotion } from '../eveFace';
+import {
+  clickOutcome,
+  type HasTarget,
+  isTourScreen,
+  nextIndex,
+  prevIndex,
+  restIsOptional,
+  stopMessage,
+  type StopReason,
+  teachableTours,
+} from './tourLogic';
 
 const IDLE_MS = 9000;
 const PAD = 8;
+/** หาเป้าทุกกี่ ms */
+const SEEK_MS = 280;
+/** หาไม่เจอกี่รอบถึงตัดสิน: ขั้น optional ~1.4 วิ (เพิ่งแตะ/จอกำลังโหลด ~4.5 วิ) · ขั้นที่ต้องมี ~4 วิ · เคยเจอแล้วหาย ~6 วิ */
+const SEEK_OPTIONAL = 5;
+const SEEK_AFTER_CLICK = 16;
+const SEEK_REQUIRED = 14;
+const SEEK_LOST = 22;
+/** แตะแล้วรอดูว่าจอเปลี่ยนจริงไหม (ครั้งละ 200 ms สูงสุด ~4 วิ) */
+const VERIFY_MS = 200;
+const VERIFY_TRIES = 20;
+/** นิ้วขยับเกินนี้ = เลื่อนจอ ไม่ใช่แตะ */
+const TAP_SLOP = 12;
+const NOTICE_MS = 10000;
 const C = {
   dim: 'rgba(10,8,24,0.74)',
   purple: '#7a5cff',
@@ -66,18 +106,35 @@ const HIDE_LAUNCHER_ON = ['intro-video', 'webview', 'live', 'ekyc', 'handover', 
 
 type Rect = { x: number; y: number; w: number; h: number };
 type TargetEntry = { ref: React.RefObject<View | null>; filled?: boolean; scroller?: ScrollerApi | null };
+type Active = {
+  tour: Tour;
+  index: number;
+  /** เส้นทางของจอตอนเริ่มสอน — เปลี่ยนไป = คนละหน้าแล้ว */
+  path: string;
+  /** ขั้นที่แล้วเป็นแบบแตะ → จอกำลังเปลี่ยน/โหลด ให้เวลาหาเป้านานขึ้น */
+  afterClick: boolean;
+};
+type Notice = { reason: StopReason; stepTitle: string };
 type ScrollerApi = { reveal: (ref: React.RefObject<View | null>) => void };
 
 interface Ctx {
   tours: Tour[];
   screen: string;
-  active: { tour: Tour; index: number } | null;
+  active: Active | null;
+  /** เหตุผลที่น้อง Eve หยุดสอนเองล่าสุด (null = ไม่มีอะไรต้องบอก) */
+  notice: Notice | null;
+  clearNotice: () => void;
+  /** แตะตามที่สอนแล้วแต่จอยังไม่ไปต่อ (นับครั้ง) */
+  blockedTaps: number;
   start: (tourId: string) => boolean;
   /** เริ่มสอนเองครั้งเดียว (เช่นหน้าสมัครจากลิงก์แนะนำ) — ผู้ใช้เคยยกเลิก/เรียนจบแล้วจะไม่เริ่มซ้ำ */
   autoStart: (tourId: string) => Promise<void>;
   stop: (finished?: boolean) => void;
-  /** ไปขั้นที่กำหนดของบทสอนที่กำลังสอน (เกินขั้นสุดท้าย = จบ) */
-  goTo: (index: number) => void;
+  /** หยุดสอนเองเพราะหน้าจอไม่ตรงกับขั้นที่สอน */
+  autoStop: (reason: StopReason) => void;
+  /** ไปขั้นถัดไป/ก่อนหน้าที่สอนได้จริงบนจอนี้ (เกินขั้นสุดท้าย = จบ) */
+  move: (dir: 1 | -1, skipping?: boolean) => void;
+  has: HasTarget;
   register: (id: string, entry: TargetEntry) => () => void;
   update: (id: string, patch: Partial<TargetEntry>) => void;
   pressed: (id: string) => void;
@@ -99,36 +156,87 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
   const segments = useSegments() as string[];
   const screen = screenName(segments);
   const [tours, setTours] = useState<Tour[]>([]);
-  const [active, setActive] = useState<{ tour: Tour; index: number } | null>(null);
+  const pathname = usePathname();
+  const [active, setActive] = useState<Active | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [blockedTaps, setBlockedTaps] = useState(0);
   const [version, setVersion] = useState(0);
   const targets = useRef(new Map<string, TargetEntry>());
   const activeRef = useRef(active);
   activeRef.current = active;
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
+  /** กำลังรอดูผลของการแตะ */
+  const tapPending = useRef(false);
+  const verifyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const has = useCallback<HasTarget>((step) => {
+    const e = step.target ? targets.current.get(step.target) : undefined;
+    // ขั้นที่ต้องแตะ แต่ปุ่มยังกดไม่ได้ (filled = false เช่นสินค้าหมด) = สอนขั้นนี้ไม่ได้
+    return !!e && !(step.action === 'click' && e.filled === false);
+  }, []);
+
+  const endTap = useCallback(() => {
+    tapPending.current = false;
+    if (verifyTimer.current) clearTimeout(verifyTimer.current);
+    verifyTimer.current = null;
+  }, []);
 
   useEffect(() => {
     let alive = true;
     loadEveTours()
       .then((t) => { if (alive) setTours(t); })
       .catch(() => undefined);
-    return () => { alive = false; };
-  }, []);
+    useEveTourPrefs.getState().load().catch(() => undefined);
+    return () => { alive = false; endTap(); stopSpeaking(); };
+  }, [endTap]);
 
   const seenKey = (id: string) => `eve_tour_seen:${id}`;
 
   const stop = useCallback((finished = false) => {
     const cur = activeRef.current;
     if (cur) AsyncStorage.setItem(seenKey(cur.tour.id), finished ? 'done' : 'cancel').catch(() => undefined);
+    endTap();
+    stopSpeaking();
     setActive(null);
-  }, []);
+  }, [endTap]);
+
+  // หยุดเอง = ไม่บันทึกว่าเรียนจบ/ยกเลิก (ผู้ใช้ไม่ได้เลือก) — เริ่มใหม่ได้เสมอ
+  const autoStop = useCallback((reason: StopReason) => {
+    const cur = activeRef.current;
+    if (!cur) return;
+    endTap();
+    stopSpeaking();
+    activeRef.current = null;
+    setActive(null);
+    const stepTitle = cur.tour.steps[cur.index]?.title ?? '';
+    setNotice({ reason, stepTitle });
+    if (useEveTourPrefs.getState().sound) {
+      const msg = stopMessage(reason, stepTitle, false);
+      speak(`${msg.title}\n${msg.body}`).catch(() => undefined);
+    }
+  }, [endTap]);
 
   const start = useCallback((tourId: string) => {
     const tour = tours.find((t) => t.id === tourId);
-    if (!tour) return false;
-    setActive({ tour, index: 0 });
+    // เปิดผิดจอ (เช่นกดแล้วจอเปลี่ยนก่อน) = ไม่เริ่ม
+    if (!tour || !isTourScreen(tour, screenRef.current)) return false;
+    const index = nextIndex(tour.steps, -1, has);
+    if (index >= tour.steps.length) return false;
+    endTap();
+    setNotice(null);
+    setBlockedTaps(0);
+    setActive({ tour, index, path: pathRef.current, afterClick: false });
     return true;
-  }, [tours]);
+  }, [tours, has, endTap]);
 
   const autoStart = useCallback(async (tourId: string) => {
+    // ผู้ใช้ปิดระบบสอนไว้ = ไม่เริ่มสอนเอง (ค่าตั้งอาจยังโหลดไม่เสร็จตอนเปิดแอป → รอโหลดก่อน)
+    const prefs = useEveTourPrefs.getState();
+    if (!prefs.loaded) await prefs.load().catch(() => undefined);
+    if (!useEveTourPrefs.getState().enabled) return;
     try {
       if (await AsyncStorage.getItem(seenKey(tourId))) return;
     } catch { /* อ่านไม่ได้ = ถือว่ายังไม่เคย */ }
@@ -151,31 +259,68 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
     setVersion((v) => v + 1);
   }, []);
 
-  const goTo = useCallback((index: number) => {
-    setActive((cur) => {
-      if (!cur || index < 0) return cur;
-      if (index >= cur.tour.steps.length) {
-        AsyncStorage.setItem(seenKey(cur.tour.id), 'done').catch(() => undefined);
-        return null;
-      }
-      return { tour: cur.tour, index };
-    });
-  }, []);
-
-  const next = useCallback(() => {
+  const move = useCallback((dir: 1 | -1, skipping = false) => {
     const cur = activeRef.current;
-    if (cur) goTo(cur.index + 1);
-  }, [goTo]);
+    if (!cur) return;
+    const { steps } = cur.tour;
+    const step = steps[cur.index];
+    let to: number;
+    if (dir < 0) {
+      to = prevIndex(steps, cur.index, has);
+      if (to < 0) { if (skipping) autoStop('target-missing'); return; }
+    } else {
+      // เพิ่งแตะ/กรอก = จออาจยังเปลี่ยนไม่เสร็จ → ไม่ตัดขั้น optional ทิ้งทันที ให้ตัวหาเป้ารอก่อน
+      to = nextIndex(steps, cur.index, has, !skipping && step.action !== 'info');
+      if (to >= steps.length) { stop(true); return; }
+    }
+    endTap();
+    const nextActive = { ...cur, index: to, afterClick: dir > 0 && !skipping && step.action === 'click' };
+    activeRef.current = nextActive;
+    setBlockedTaps(0);
+    setActive(nextActive);
+  }, [has, stop, autoStop, endTap]);
 
+  // แตะจุดที่สอน → ไปต่อเมื่อเห็นว่าจอเปลี่ยนตามจริงแล้วเท่านั้น
   const pressed = useCallback((id: string) => {
     const cur = activeRef.current;
     const step = cur?.tour.steps[cur.index];
-    if (step && step.action === 'click' && step.target === id) setTimeout(next, 60);
-  }, [next]);
+    if (!cur || !step || step.action !== 'click' || step.target !== id) return;
+    endTap();
+    tapPending.current = true;
+    let tries = 0;
+    const check = () => {
+      const now = activeRef.current;
+      if (!now || now.tour !== cur.tour || now.index !== cur.index) { endTap(); return; }
+      if (clickOutcome(now.tour.steps, now.index, has) === 'pass') { move(1); return; }
+      tries += 1;
+      if (tries < VERIFY_TRIES) { verifyTimer.current = setTimeout(check, VERIFY_MS); return; }
+      endTap();
+      if (restIsOptional(now.tour.steps, now.index)) autoStop('target-missing');
+      else setBlockedTaps((n) => n + 1);
+    };
+    // รอบแรกเผื่อให้การเปลี่ยนจอเกิดก่อน (ตัวเฝ้าจอด้านล่างจะจัดการเอง)
+    verifyTimer.current = setTimeout(check, 250);
+  }, [has, move, autoStop, endTap]);
+
+  // เฝ้าหน้าจอ: ออกจากหน้าที่สอน = หยุดเอง (แตะขั้นสุดท้ายแล้วเปิดหน้าใหม่ = เรียนจบตามปกติ)
+  useEffect(() => {
+    const cur = activeRef.current;
+    if (!cur || (isTourScreen(cur.tour, screen) && pathname === cur.path)) return;
+    if (tapPending.current && cur.index >= cur.tour.steps.length - 1) { stop(true); return; }
+    autoStop(tapPending.current ? 'screen-opened' : 'screen-left');
+  }, [screen, pathname, stop, autoStop]);
+
+  // พับแอป/ล็อกจอ → น้อง Eve หยุดพูด
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'background') stopSpeaking(); });
+    return () => sub.remove();
+  }, []);
+
+  const clearNotice = useCallback(() => { setNotice(null); if (!activeRef.current) stopSpeaking(); }, []);
 
   const value = useMemo<Ctx>(() => ({
-    tours, screen, active, start, autoStart, stop, goTo, register, update, pressed, version, targets,
-  }), [tours, screen, active, start, autoStart, stop, goTo, register, update, pressed, version]);
+    tours, screen, active, notice, clearNotice, blockedTaps, start, autoStart, stop, autoStop, move, has, register, update, pressed, version, targets,
+  }), [tours, screen, active, notice, clearNotice, blockedTaps, start, autoStart, stop, autoStop, move, has, register, update, pressed, version]);
 
   return <TourCtx.Provider value={value}>{children}</TourCtx.Provider>;
 }
@@ -184,12 +329,13 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
  * จุดที่น้อง Eve ชี้ได้ — ครอบส่วนของจอที่จะสอน
  * filled: ช่องกรอก/ตัวเลือกที่บังคับ ส่งค่าว่ากรอกแล้วหรือยัง (ปุ่ม ถัดไป จะกดได้เมื่อเป็น true)
  */
-export function TourTarget({ id, filled, children, style, onTouchEnd, ...rest }: ViewProps & { id: string; filled?: boolean }) {
+export function TourTarget({ id, filled, children, style, onTouchStart, onTouchEnd, ...rest }: ViewProps & { id: string; filled?: boolean }) {
   const ctx = useContext(TourCtx);
   const scroller = useContext(ScrollerCtx);
   const ref = useRef<View | null>(null);
   const filledRef = useRef(filled);
   filledRef.current = filled;
+  const touch = useRef<{ x: number; y: number } | null>(null);
 
   // ลงทะเบียนเฉพาะตอนจอนี้อยู่หน้าสุด — จอที่ค้างอยู่ข้างหลัง (แท็บอื่น/จอก่อนหน้า) ต้องไม่ถูกชี้
   const register = ctx?.register;
@@ -211,7 +357,18 @@ export function TourTarget({ id, filled, children, style, onTouchEnd, ...rest }:
       collapsable={false}
       style={style}
       {...rest}
-      onTouchEnd={(e) => { ctx?.pressed(id); onTouchEnd?.(e); }}
+      onTouchStart={(e: GestureResponderEvent) => {
+        touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+        onTouchStart?.(e);
+      }}
+      onTouchEnd={(e: GestureResponderEvent) => {
+        const from = touch.current;
+        touch.current = null;
+        // ลากนิ้วเลื่อนจอผ่านจุดนี้ ไม่นับว่าแตะ
+        const moved = from ? Math.hypot(e.nativeEvent.pageX - from.x, e.nativeEvent.pageY - from.y) : 0;
+        if (moved <= TAP_SLOP) ctx?.pressed(id);
+        onTouchEnd?.(e);
+      }}
     >
       {children}
     </View>
@@ -273,6 +430,7 @@ export function EveTourHost() {
   return (
     <>
       {!ctx.active && <EveTourLauncher />}
+      {!ctx.active && ctx.notice && <StopNotice notice={ctx.notice} />}
       {ctx.active && <TourOverlay />}
     </>
   );
@@ -282,10 +440,18 @@ function EveTourLauncher() {
   const ctx = useContext(TourCtx)!;
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
+  const enabled = useEveTourPrefs((p) => p.enabled);
+  const setEnabled = useEveTourPrefs((p) => p.setEnabled);
+  const avatar = useEveTourPrefs((p) => p.avatar);
+  const setAvatar = useEveTourPrefs((p) => p.setAvatar);
+  // ผู้ใช้ปิดระบบสอนไว้ (ตั้งค่า > ระบบสอนน้อง Eve) = ไม่มีปุ่มข้างจอ
+  if (!enabled) return null;
   if (HIDE_LAUNCHER_ON.some((s) => ctx.screen === s || ctx.screen.startsWith(s + '/'))) return null;
   if (!ctx.tours.length) return null;
 
-  const here = toursForScreen(ctx.tours, ctx.screen);
+  // เฉพาะบทที่จุดชี้อยู่บนจอจริง (เช่นไรเดอร์ที่สมัครแล้วไม่เห็นบทสมัคร)
+  const here = teachableTours(ctx.tours, ctx.screen, (id) => ctx.targets.current.has(id));
+  const notReady = !here.length && toursForScreen(ctx.tours, ctx.screen).length > 0;
   const top = Dimensions.get('window').height * 0.58;
 
   return (
@@ -294,15 +460,16 @@ function EveTourLauncher() {
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel="ให้น้อง Eve สอนการใช้งานหน้านี้"
-        style={[s.launcher, { top, right: Math.max(0, insets.right) }]}
+        style={[s.launcher, avatar && s.launcherAva, { top, right: Math.max(0, insets.right) }]}
       >
-        <Text style={s.launcherTxt}>สอน</Text>
+        {avatar && <EveAvatar size={42} crop />}
+        <Text style={[s.launcherTxt, avatar && s.launcherTxtAva]}>สอน</Text>
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={s.sheetBackdrop} onPress={() => setOpen(false)}>
           <Pressable style={[s.sheet, { paddingBottom: 16 + insets.bottom }]} onPress={() => undefined}>
             <View style={s.sheetHead}>
-              <View style={s.ava}><Text style={s.avaTxt}>Eve</Text></View>
+              {avatar && <EveAvatar size={60} crop emotion={here.length ? 'happy' : 'idle'} />}
               <Text style={s.sheetTitle}>
                 {here.length ? 'อยากให้น้อง Eve สอนเรื่องไหนคะ' : 'ตอนนี้หน้านี้ น้อง Eve ยังสอนไม่ได้ค่ะ'}
               </Text>
@@ -320,11 +487,23 @@ function EveTourLauncher() {
               ))
             ) : (
               <Text style={s.sheetNote}>
-                ไปที่หน้าสมัคร หน้าสินค้า ตะกร้า หน้าร้านค้า หรือหน้าไรเดอร์ แล้วกดปุ่ม สอน อีกครั้ง น้อง Eve จะพาทำทีละขั้นค่ะ
+                {notReady
+                  ? 'หน้านี้มีบทเรียน แต่ยังไม่มีข้อมูลบนจอให้สอนค่ะ รอให้หน้าโหลดเสร็จหรือเข้าสู่ระบบก่อน แล้วกดปุ่ม สอน อีกครั้ง'
+                  : 'ไปที่หน้าสมัคร หน้าสินค้า ตะกร้า หน้าร้านค้า หรือหน้าไรเดอร์ แล้วกดปุ่ม สอน อีกครั้ง น้อง Eve จะพาทำทีละขั้นค่ะ'}
               </Text>
             )}
             <Pressable style={s.sheetClose} onPress={() => setOpen(false)}>
               <Text style={s.sheetCloseTxt}>ปิด</Text>
+            </Pressable>
+            <Pressable style={s.sheetOff} onPress={() => setAvatar(!avatar)} accessibilityRole="switch" accessibilityState={{ checked: avatar }}>
+              <Text style={s.sheetOffTxt}>{avatar ? 'ซ่อนตัวน้อง Eve' : 'แสดงตัวน้อง Eve'}</Text>
+            </Pressable>
+            <Pressable
+              style={s.sheetOff}
+              onPress={() => { setOpen(false); setEnabled(false); }}
+              accessibilityRole="button"
+            >
+              <Text style={s.sheetOffTxt}>ซ่อนปุ่มสอน (เปิดคืนได้ที่ ตั้งค่า &gt; ระบบสอนน้อง Eve)</Text>
             </Pressable>
           </Pressable>
         </Pressable>
@@ -343,13 +522,64 @@ function measure(ref: React.RefObject<View | null>): Promise<Rect | null> {
   });
 }
 
+/** น้อง Eve บอกว่าทำไมถึงหยุดสอน — ไม่บังการใช้งานจอ ปิดเองใน 10 วิ */
+function StopNotice({ notice }: { notice: Notice }) {
+  const ctx = useContext(TourCtx)!;
+  const insets = useSafeAreaInsets();
+  const avatar = useEveTourPrefs((p) => p.avatar);
+  const enabled = useEveTourPrefs((p) => p.enabled);
+  const talking = useVoicePlaying();
+  const more = enabled && teachableTours(ctx.tours, ctx.screen, (id) => ctx.targets.current.has(id)).length > 0;
+  const msg = stopMessage(notice.reason, notice.stepTitle, more);
+  const { clearNotice } = ctx;
+
+  useEffect(() => {
+    const t = setTimeout(clearNotice, NOTICE_MS);
+    return () => clearTimeout(t);
+  }, [notice, clearNotice]);
+
+  return (
+    <View style={[s.notice, { bottom: insets.bottom + 84 }]} accessibilityLiveRegion="polite">
+      {avatar && <EveAvatar size={56} crop emotion={talking ? 'talking' : 'idle'} />}
+      <View style={{ flex: 1 }}>
+        <Text style={s.title}>{msg.title}</Text>
+        <Text style={s.noticeBody}>{msg.body}</Text>
+      </View>
+      <Pressable style={[s.btn, s.btnSoft]} onPress={clearNotice} accessibilityRole="button">
+        <Text style={s.btnSoftTxt}>รับทราบ</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** เสียงน้อง Eve กำลังออกลำโพงอยู่ไหม (ไว้ขยับปาก) */
+function useVoicePlaying(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => onVoicePlaying(setOn), []);
+  return on;
+}
+
+/** ความสูงคีย์บอร์ดที่เปิดอยู่ (0 = ปิด) — การ์ดสอนต้องไม่จมอยู่ใต้คีย์บอร์ด */
+function useKeyboardHeight(): number {
+  const [h, setH] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setH(e.endCoordinates?.height ?? 0));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setH(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return h;
+}
+
 function TourOverlay() {
   const ctx = useContext(TourCtx)!;
   const insets = useSafeAreaInsets();
-  const { tour, index } = ctx.active!;
+  const { tour, index, afterClick } = ctx.active!;
+  const stepKey = `${tour.id}:${index}`;
   const step: TourStep = tour.steps[index];
   const [rect, setRect] = useState<Rect | null>(null);
-  const [missing, setMissing] = useState(false);
+  // เจอจุดที่จะสอนบนจอแล้ว (ของขั้นไหน) — ยังไม่เจอ = ยังไม่แสดง/ไม่อ่านคำอธิบาย กันสอนผิดหน้า
+  const [locatedFor, setLocatedFor] = useState('');
+  const located = !step.target || locatedFor === stepKey;
   // เป้าอยู่นอกจอ (จอที่เลื่อนเองไม่ได้ เช่นรายการยาว) → ปล่อยให้ผู้ใช้เลื่อนเอง แล้วค่อยสปอตไลต์
   const [offscreen, setOffscreen] = useState(false);
   const [hint, setHint] = useState('');
@@ -358,11 +588,61 @@ function TourOverlay() {
   const shakeX = useRef(new Animated.Value(0)).current;
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const win = Dimensions.get('window');
+  const sound = useEveTourPrefs((p) => p.sound);
+  const setSound = useEveTourPrefs((p) => p.setSound);
+  const avatar = useEveTourPrefs((p) => p.avatar);
+  const talking = useVoicePlaying();
+  const keyboard = useKeyboardHeight();
+  // บางเครื่องย่อจอให้เองตอนคีย์บอร์ดเปิด → หักส่วนที่ย่อไปแล้ว ไม่งั้นการ์ดลอยสูงซ้ำสองเท่า
+  const fullH = useRef(0);
+  const [shrunk, setShrunk] = useState(0);
+  const kb = Math.max(0, keyboard - shrunk);
+  // อ่าน/ฟังคำอธิบายจบแล้วหรือยัง (ของขั้นไหน) — ยังไม่จบ = กด ถัดไป ไม่ได้ (ห้ามข้ามขั้น)
+  const [readFor, setReadFor] = useState('');
+  const readDone = readFor === stepKey;
+  const speakingRef = useRef(false);
+  const stepText = `${step.title}\n${step.body}`;
 
   const entry = step.target ? ctx.targets.current.get(step.target) : undefined;
   const filled = entry?.filled;
-  const needsValue = step.require && (step.action === 'input' || step.action === 'select');
-  const canNext = !needsValue || missing || filled !== false;
+  // จอส่ง filled = false มา = ช่องนี้ยังไม่ผ่าน (บังคับแต่ยังว่าง หรือกรอกผิดรูปแบบ) → ยังไปต่อไม่ได้
+  const valueOk = !(step.action === 'input' || step.action === 'select') || filled !== false;
+  // จุดที่สอนต้องอยู่บนจอจริงตอนกดไปต่อ
+  const onSpot = !step.target || !!rect;
+  const canNext = valueOk && readDone && onSpot;
+
+  // เปลี่ยนขั้น: น้อง Eve อ่านออกเสียง (ถ้าเปิดเสียง) + นับเวลาอ่านขั้นต่ำ → ครบทั้งสองอย่างจึงปลดล็อก ถัดไป
+  //   ปิดเสียงกลางคัน = เสียงหยุด แต่ยังต้องครบเวลาอ่านขั้นต่ำ · เสียงโหลดไม่ได้ = ไม่ค้าง (speak resolve เสมอ)
+  useEffect(() => {
+    speakingRef.current = false;
+    if (!located) { stopSpeaking(); return undefined; }
+    let alive = true;
+    let timerDone = false;
+    let voiceDone = !useEveTourPrefs.getState().sound;
+    const check = () => { if (alive && timerDone && voiceDone) setReadFor(stepKey); };
+    const timer = setTimeout(() => { timerDone = true; check(); }, minReadMs(stepText));
+    if (!voiceDone) {
+      speakingRef.current = true;
+      speak(stepText).finally(() => {
+        if (alive) speakingRef.current = false;
+        voiceDone = true;
+        check();
+      });
+    } else {
+      stopSpeaking();
+    }
+    return () => { alive = false; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepKey, located]);
+
+  const toggleSound = () => {
+    const next = !sound;
+    setSound(next);
+    if (!next) { stopSpeaking(); return; }
+    // เปิดเสียงกลางขั้น = อ่านขั้นนี้ให้ฟังใหม่ (ไม่ล็อกปุ่มซ้ำ)
+    speakingRef.current = true;
+    speak(stepText).finally(() => { speakingRef.current = false; });
+  };
 
   const shake = useCallback(() => {
     shakeX.setValue(0);
@@ -374,53 +654,64 @@ function TourOverlay() {
     ]).start();
   }, [shakeX]);
 
-  // เปลี่ยนขั้น: หาเป้า (รอโผล่สูงสุด ~4 วิ เผื่อเพิ่งเปลี่ยนจอ) แล้วเลื่อนให้เห็น
+  // ทิศที่ผู้ใช้กำลังไป — ขั้น optional ที่ไม่แสดงจริงให้เลยไปทางเดียวกัน
+  const lastIndex = useRef(index);
+  const dir = useRef<1 | -1>(1);
+  if (index !== lastIndex.current) {
+    dir.current = index < lastIndex.current ? -1 : 1;
+    lastIndex.current = index;
+  }
+
+  // เปลี่ยนขั้น: หาเป้าบนจอแล้วเลื่อนให้เห็น · หาไม่เจอ/หายไป = หน้าจอไม่ตรงกับขั้น → หยุดสอนเอง
+  const { move, autoStop } = ctx;
   useEffect(() => {
     let alive = true;
-    setRect(null); setMissing(false); setOffscreen(false); setHint('');
-    if (!step.target) { setMissing(false); return undefined; }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    setRect(null); setOffscreen(false); setHint('');
+    if (!step.target) return undefined;
     let tries = 0;
-    let revealed = false;
+    let found = false;
+    const limit = step.optional ? (afterClick ? SEEK_AFTER_CLICK : SEEK_OPTIONAL) : SEEK_REQUIRED;
     const tick = async () => {
       if (!alive) return;
       const e = ctx.targets.current.get(step.target!);
       // ไม่มีเป้า หรือมีแต่ขนาดเป็นศูนย์ (ของข้างในไม่แสดง) = ยังหาไม่เจอ
       const r = e ? await measure(e.ref) : null;
       if (!alive) return;
-      if (e && !revealed) { revealed = true; e.scroller?.reveal(e.ref); }
-      if (r) {
+      if (e && r) {
+        if (!found) { found = true; e.scroller?.reveal(e.ref); setLocatedFor(stepKey); }
         tries = 0;
         setRect(r);
-        setMissing(false);
         setOffscreen(r.y + r.h < 0 || r.y > win.height);
       } else {
-        // เป้าหายไป (เช่นเปลี่ยนจอ) — อย่าค้างกรอบเก่าไว้
-        if (tries > 1) setRect(null);
-        // optional ข้ามเร็ว (~1.4 วิ) · ขั้นปกติรอนานกว่าเผื่อจอเพิ่งเปิด (~3.4 วิ)
-        if (++tries > (step.optional ? 5 : 12)) {
-          if (step.optional) { skipRef.current(); return; }
-          setMissing(true);
+        tries += 1;
+        if (tries > 1) setRect(null);   // เป้าหายไป — อย่าค้างกรอบเก่าไว้
+        // แตะแล้วจอเพิ่งเปลี่ยนตามมาทีหลัง (เน็ตช้าเกินเวลารอ) = ทำถูกแล้ว ไปต่อ
+        if (found && tries > 1 && step.action === 'click' && clickOutcome(tour.steps, index, ctx.has) === 'pass'
+          && index < tour.steps.length - 1) { move(1); return; }
+        if (found && tries > SEEK_LOST) { autoStop('target-lost'); return; }
+        if (!found && tries > limit) {
+          if (step.optional) move(dir.current, true);
+          else autoStop('target-missing');
+          return;
         }
       }
-      setTimeout(tick, 280);
+      timer = setTimeout(tick, SEEK_MS);
     };
     tick();
-    return () => { alive = false; };
+    return () => { alive = false; if (timer) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tour.id, index]);
+  }, [stepKey]);
 
-  // ขั้นที่ไม่มีบนจอนี้ (optional) → ข้ามไปทางเดียวกับที่ผู้ใช้กำลังไป (กด ย้อนกลับ ก็ย้อนต่อ)
-  const lastIndex = useRef(index);
-  const dir = useRef(1);
-  if (index !== lastIndex.current) {
-    dir.current = index < lastIndex.current ? -1 : 1;
-    lastIndex.current = index;
-  }
-  const skipRef = useRef<() => void>(() => undefined);
-  skipRef.current = () => {
-    if (dir.current < 0 && index > 0) ctx.goTo(index - 1);
-    else advance(true);
-  };
+  // แตะปุ่มแล้วแต่จอไม่ไปต่อ (ฟอร์มยังไม่ผ่าน) — อยู่ขั้นเดิม บอกวิธีแก้
+  useEffect(() => {
+    if (!ctx.blockedTaps) return;
+    setHint(prevIndex(tour.steps, index, ctx.has) >= 0
+      ? 'หน้ายังไม่ไปต่อค่ะ ถ้ามีข้อความสีแดง กด ย้อนกลับ ในการ์ดนี้เพื่อกลับไปแก้ช่องนั้น แล้วแตะปุ่มนี้อีกครั้ง'
+      : 'หน้ายังไม่ไปต่อค่ะ ลองแตะปุ่มที่ไฮไลต์อีกครั้ง หรือกด ยกเลิกการสอน เพื่อแก้ข้อมูลก่อน');
+    shake();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx.blockedTaps, shake]);
 
   // กรอบกระพริบเมื่อต้องแตะ
   useEffect(() => {
@@ -444,6 +735,8 @@ function TourOverlay() {
         : 'อ่านจบแล้วกด ถัดไป ได้เลยค่ะ หรือกด ยกเลิกการสอน เพื่อออก';
       setHint(msg);
       shake();
+      // พูดเตือนด้วย — แต่ห้ามพูดทับคำอธิบายที่ยังอ่านไม่จบ (เหมือนเว็บ)
+      if (useEveTourPrefs.getState().sound && !speakingRef.current) speak(msg).catch(() => undefined);
       armIdle();
     }, IDLE_MS);
   }, [step.action, filled, shake]);
@@ -459,16 +752,27 @@ function TourOverlay() {
     return () => sub.remove();
   }, [ctx]);
 
-  function advance(skipping = false) {
-    if (!skipping && needsValue && !canNext) {
+  function advance() {
+    if (!onSpot) {
+      setHint('รอสักครู่นะคะ น้อง Eve กำลังหาจุดที่สอนบนหน้าจอ');
+      return;
+    }
+    if (!readDone) {
+      setHint(sound ? 'ฟังน้อง Eve อธิบายให้จบก่อนนะคะ แล้วค่อยกด ถัดไป' : 'อ่านคำอธิบายให้จบก่อนนะคะ แล้วค่อยกด ถัดไป');
+      shake();
+      return;
+    }
+    if (!valueOk) {
       setHint(step.action === 'input' ? 'กรอกข้อมูลในช่องที่ไฮไลต์ก่อนนะคะ แล้วค่อยกด ถัดไป' : 'เลือกตัวเลือกในกรอบที่ไฮไลต์ก่อนนะคะ');
       shake();
       return;
     }
-    ctx.goTo(index + 1);
+    Keyboard.dismiss();
+    move(1);
   }
 
   const outside = (insideInfo = false) => {
+    Keyboard.dismiss();
     setHint(insideInfo ? 'ขั้นนี้ให้ดูก่อนค่ะ อ่านแล้วกด ถัดไป'
       : step.action === 'click' ? 'ระหว่างสอนแตะได้เฉพาะในกรอบที่กระพริบค่ะ'
       : step.action === 'info' ? 'ระหว่างสอนแตะนอกกรอบไม่ได้ค่ะ กด ถัดไป เพื่อไปต่อ หรือ ยกเลิกการสอน'
@@ -478,20 +782,34 @@ function TourOverlay() {
   };
 
   // ── วาด ──
-  const hole = rect && !missing && !offscreen
+  const hole = rect && !offscreen
     ? {
       x: Math.max(0, rect.x - PAD), y: Math.max(0, rect.y - PAD),
       x2: Math.min(win.width, rect.x + rect.w + PAD), y2: Math.min(win.height, rect.y + rect.h + PAD),
     }
     : null;
-  const cardAtTop = !!hole && (hole.y + hole.y2) / 2 > win.height * 0.55;
+  // การ์ดอยู่ล่าง ยกเว้นเป้าอยู่ครึ่งล่าง หรือคีย์บอร์ดเปิดแล้วการ์ดจะทับช่องที่กำลังพิมพ์
+  const cardAtTop = !!hole && ((hole.y + hole.y2) / 2 > win.height * 0.55
+    || (keyboard > 0 && hole.y2 > win.height - keyboard - cardH - 20));
   const cardTop = cardAtTop ? insets.top + 56 : undefined;
-  const cardBottom = cardAtTop ? undefined : 12 + insets.bottom;
+  const cardBottom = cardAtTop ? undefined : 12 + Math.max(insets.bottom, kb);
   const n = tour.steps.length;
-  const nextLabel = index === n - 1 ? 'เสร็จสิ้น' : step.action === 'click' ? 'ข้ามขั้นนี้' : 'ถัดไป';
+  // ห้ามข้ามขั้น (เจ้าของสั่ง 2026-12-22): ขั้นที่ต้องแตะไม่มีปุ่มไปต่อ — ต้องแตะจุดจริง
+  const showNext = step.action !== 'click';
+  const canPrev = prevIndex(tour.steps, index, ctx.has) >= 0;
+  const emotion: EveEmotion = talking ? 'talking' : !located ? 'thinking' : index === n - 1 && readDone ? 'happy' : 'idle';
+  const nextLabel = index === n - 1 ? 'เสร็จสิ้น' : 'ถัดไป';
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View
+      style={StyleSheet.absoluteFill}
+      pointerEvents="box-none"
+      onLayout={(e) => {
+        const h = e.nativeEvent.layout.height;
+        fullH.current = Math.max(fullH.current, h);
+        setShrunk(fullH.current - h);
+      }}
+    >
       {hole ? (
         <>
           <Pressable style={[s.pane, { left: 0, top: 0, width: win.width, height: hole.y }]} onPress={() => outside()} />
@@ -533,34 +851,54 @@ function TourOverlay() {
         }]}
       >
         <View style={s.cardHead}>
-          <View style={s.ava}><Text style={s.avaTxt}>Eve</Text></View>
+          {avatar && <EveAvatar size={60} crop emotion={emotion} />}
           <View style={{ flex: 1 }}>
             <Text style={s.tourName} numberOfLines={1}>{tour.title}</Text>
             <Text style={s.count}>{`ขั้นที่ ${index + 1} จาก ${n}`}</Text>
           </View>
+          <Pressable
+            style={s.sound}
+            onPress={toggleSound}
+            hitSlop={6}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: sound }}
+            accessibilityLabel="เสียงน้อง Eve"
+          >
+            <Text style={[s.soundTxt, !sound && s.soundOffTxt]}>{sound ? 'เสียง: เปิด' : 'เสียง: ปิด'}</Text>
+          </Pressable>
         </View>
         <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(((index + 1) / n) * 100)}%` }]} /></View>
-        <Text style={s.title}>{step.title}</Text>
-        <Text style={s.body}>{step.body}</Text>
-        {offscreen && !missing && (
+        {located ? (
+          <>
+            <Text style={s.title}>{step.title}</Text>
+            <Text style={s.body}>{step.body}</Text>
+          </>
+        ) : (
+          <Text style={s.body}>น้อง Eve กำลังพาไปจุดถัดไปค่ะ</Text>
+        )}
+        {offscreen && (
           <Text style={s.hint}>{rect && rect.y < 0 ? 'เลื่อนหน้าจอขึ้นอีกนิด จุดที่จะสอนอยู่ด้านบนค่ะ' : 'เลื่อนหน้าจอลงอีกนิด จุดที่จะสอนอยู่ด้านล่างค่ะ'}</Text>
         )}
-        {missing && <Text style={s.hint}>จุดนี้ไม่ได้แสดงอยู่บนหน้าจอตอนนี้ค่ะ อ่านคำอธิบายแล้วกด ถัดไป ได้เลย</Text>}
         {!!hint && <Text style={s.hint}>{hint}</Text>}
         <View style={s.foot}>
           <Pressable onPress={() => ctx.stop(false)} hitSlop={8}><Text style={s.cancel}>ยกเลิกการสอน</Text></Pressable>
           <View style={{ flex: 1 }} />
-          {index > 0 && (
-            <Pressable style={[s.btn, s.btnSoft]} onPress={() => ctx.goTo(index - 1)}>
+          {canPrev && (
+            <Pressable style={[s.btn, s.btnSoft]} onPress={() => { Keyboard.dismiss(); move(-1); }}>
               <Text style={s.btnSoftTxt}>ย้อนกลับ</Text>
             </Pressable>
           )}
-          <Pressable
-            style={[s.btn, step.action === 'click' ? s.btnSoft : s.btnMain, !canNext && { opacity: 0.45 }]}
-            onPress={() => advance()}
-          >
-            <Text style={step.action === 'click' ? s.btnSoftTxt : s.btnMainTxt}>{nextLabel}</Text>
-          </Pressable>
+          {showNext ? (
+            <Pressable
+              style={[s.btn, s.btnMain, !canNext && { opacity: 0.45 }]}
+              onPress={() => advance()}
+              accessibilityState={{ disabled: !canNext }}
+            >
+              <Text style={s.btnMainTxt}>{nextLabel}</Text>
+            </Pressable>
+          ) : located && (
+            <Text style={s.tapNote}>แตะในกรอบที่กระพริบเพื่อไปต่อ</Text>
+          )}
         </View>
       </Animated.View>
     </View>
@@ -580,8 +918,6 @@ const s = StyleSheet.create({
     shadowColor: '#140a3c', shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 12,
   },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  ava: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.purple, alignItems: 'center', justifyContent: 'center' },
-  avaTxt: { color: '#fff', fontWeight: '800', fontSize: 13 },
   tourName: { color: C.purple, fontWeight: '700', fontSize: 12 },
   count: { color: C.muted, fontSize: 11 },
   bar: { height: 4, borderRadius: 4, backgroundColor: '#ece5fa', marginVertical: 10, overflow: 'hidden' },
@@ -605,6 +941,14 @@ const s = StyleSheet.create({
     shadowColor: '#140a3c', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 8,
   },
   launcherTxt: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  launcherAva: { width: 52, height: 64, borderTopLeftRadius: 26, borderBottomLeftRadius: 26, opacity: 1 },
+  launcherTxtAva: { fontSize: 11, lineHeight: 15 },
+  notice: {
+    position: 'absolute', left: 10, right: 10, flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: C.card, borderRadius: 18, padding: 12,
+    shadowColor: '#140a3c', shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 12,
+  },
+  noticeBody: { color: C.body, fontSize: 13, lineHeight: 19 },
   sheetBackdrop: { flex: 1, backgroundColor: 'rgba(10,8,24,0.5)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, gap: 8 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
@@ -615,4 +959,13 @@ const s = StyleSheet.create({
   topicSum: { color: C.muted, fontSize: 12.5, marginTop: 2 },
   sheetClose: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 24 },
   sheetCloseTxt: { color: C.muted, fontWeight: '700' },
+  tapNote: { color: C.hintInk, fontSize: 12, fontWeight: '700', maxWidth: 150, textAlign: 'right' },
+  sheetOff: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 12 },
+  sheetOffTxt: { color: C.muted, fontSize: 12, textDecorationLine: 'underline', textAlign: 'center' },
+  sound: {
+    borderWidth: 1, borderColor: '#e2d7f7', backgroundColor: '#fff', borderRadius: 999,
+    paddingHorizontal: 10, paddingVertical: 5,
+  },
+  soundTxt: { color: C.purple, fontSize: 11, fontWeight: '700' },
+  soundOffTxt: { color: C.muted },
 });

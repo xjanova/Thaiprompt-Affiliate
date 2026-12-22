@@ -109,6 +109,8 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/profile-photo',
   '/ekyc',
   '/taladsod',
+  // 🗺️ แผนที่ผู้จัดการเขต + แชท (ทำในแอปตั้งแต่ 2026-12-22)
+  '/zone-map',
   '/merchant',
   '/classroom',
   '/services',
