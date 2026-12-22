@@ -1,6 +1,6 @@
 {{--
  | แถบเมนูตลาดสด (หน้าผู้ซื้อ/หน้าสาธารณะ) — ใต้ส่วนหัวสาธารณะ
- | ใช้: @include('taladsod.partials.nav', ['active' => 'home|search|cart|orders|shop'])
+ | ใช้: @include('taladsod.partials.nav', ['active' => 'home|search|brands|cart|orders|shop'])
  | ป้ายจำนวนในตะกร้าอัปเดตสดเมื่อมีอีเวนต์ ts-cart-count {count}
  --}}
 @php
@@ -21,6 +21,7 @@
     $tnItems = [
         ['key' => 'home', 'label' => 'ตลาดสด', 'icon' => 'fa-carrot', 'href' => route('taladsod.home')],
         ['key' => 'search', 'label' => 'ค้นหา', 'icon' => 'fa-magnifying-glass', 'href' => route('taladsod.search')],
+        ['key' => 'brands', 'label' => 'สาขาแบรนด์ดัง', 'icon' => 'fa-map-location-dot', 'href' => route('taladsod.brands.show', 'kfc')],
         ['key' => 'cart', 'label' => 'ตะกร้า', 'icon' => 'fa-basket-shopping', 'href' => route('taladsod.cart'), 'badge' => true],
         ['key' => 'orders', 'label' => 'ออเดอร์ของฉัน', 'icon' => 'fa-receipt', 'href' => route('taladsod.orders')],
     ];

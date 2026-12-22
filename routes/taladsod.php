@@ -37,6 +37,13 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
     // whereNumber: กัน /seller/orders, /seller/profile ถูกจับเป็นโปรไฟล์ร้าน
     Route::get('/seller/{id}', [HomeController::class, 'seller'])->whereNumber('id')->name('seller');
 
+    // สาขาแบรนด์ดังใกล้คุณ — แสดงตำแหน่งเท่านั้น ยังไม่รับออเดอร์ (2026-12-22)
+    Route::redirect('/brands', '/taladsod/brands/kfc')->name('brands.index');
+    Route::get('/brands/{slug}', [\App\Http\Controllers\FreshMarket\BrandShopController::class, 'show'])->name('brands.show');
+    Route::get('/brands/{slug}/branches', [\App\Http\Controllers\FreshMarket\BrandShopController::class, 'branches'])
+        ->middleware('throttle:60,1,web-fm-brand-branches')
+        ->name('brands.branches');
+
     // ===== AJAX Endpoints (ไม่ต้อง login) =====
     Route::get('/api/nearby', [HomeController::class, 'nearby'])->name('api.nearby');
     Route::get('/api/listings', [HomeController::class, 'apiListings'])->name('api.listings');

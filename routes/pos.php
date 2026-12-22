@@ -155,6 +155,12 @@ Route::middleware(['auth'])->prefix('api')->name('api.')->group(function () {
     });
 
     // ============================================
+    // Staff API
+    // ============================================
+    // ลงเวลาเข้า-ออกงานด้วย PIN ของพนักงาน
+    Route::post('/staff/clock', [PosCashierController::class, 'clockStaff'])->name('staff.clock');
+
+    // ============================================
     // Reports API
     // ============================================
     Route::prefix('reports')->name('reports.')->group(function () {

@@ -160,7 +160,7 @@
 
         <!-- Store Header -->
         <div class="text-center mb-2">
-            <div class="large bold">{{ $transaction->store->name ?? 'ร้านค้า' }}</div>
+            <div class="large bold">{{ $transaction->store->store_name ?? 'ร้านค้า' }}</div>
             @if($transaction->store->address ?? false)
                 <div class="small">{{ $transaction->store->address }}</div>
             @endif
