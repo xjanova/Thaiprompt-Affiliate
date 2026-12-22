@@ -9,6 +9,7 @@ use App\Models\MlmProspect;
 use App\Models\MlmTeamTransferRequest;
 use App\Models\RecruitCustomization;
 use App\Models\RecruitPageVisit;
+use App\Models\RecruitTemplate;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -340,6 +341,32 @@ class NovaTeamRecruitPagesTest extends TestCase
         $this->assertStringContainsString('name="_method" value="PUT"', $html);
         $this->assertStringContainsString('<input type="hidden" name="is_active" value="0">', $html);
         $this->assertStringContainsString($member->member_code, $html);
+    }
+
+    /**
+     * หน้าชวนสมัครต้องไม่สัญญารายได้ ทั้งข้อความในหน้าและเทมเพลตเดิมที่อยู่ในฐานข้อมูล
+     */
+    public function test_public_recruit_page_makes_no_income_promise(): void
+    {
+        $member = $this->mlm($this->member());
+        $template = RecruitTemplate::query()->create([
+            'title' => 'เทมเพลตเดิม',
+            'welcome_message' => "🎯 ยินดีต้อนรับสู่โอกาสทองในการสร้างรายได้!\n\nพร้อมระบบสนับสนุนที่ครบครัน และโอกาสในการสร้างรายได้แบบไม่จำกัด!",
+            'pitch_message' => 'ข้อความ',
+            'benefits' => ['รายได้ไม่จำกัด - สร้างทีมได้เท่าไหร่ รายได้เท่านั้น', 'ข้อความที่แอดมินเขียนเอง'],
+            'instructions' => [],
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+
+        (require database_path('migrations/2026_12_22_220000_soften_income_wording_in_recruit_templates.php'))->up();
+
+        $this->assertSame('ข้อความที่แอดมินเขียนเอง', $template->fresh()->benefits[1]);
+        $this->get(route('recruit.show', $member->member_code))->assertOk()
+            ->assertSee('ยินดีต้อนรับสู่ทีมของเรา!')
+            ->assertSee('ข้อความที่แอดมินเขียนเอง')
+            ->assertDontSee('ไม่จำกัด')
+            ->assertDontSee('โอกาสทอง');
     }
 
     public function test_recruit_update_can_switch_page_off(): void
