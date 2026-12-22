@@ -73,7 +73,7 @@ class FortuneAstrologyController extends Controller
 
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => 'คำนวณดวงไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่',
             ], 500);
         }
     }
@@ -265,7 +265,7 @@ class FortuneAstrologyController extends Controller
 
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => 'คำนวณดวงไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่',
             ], 500);
         }
     }

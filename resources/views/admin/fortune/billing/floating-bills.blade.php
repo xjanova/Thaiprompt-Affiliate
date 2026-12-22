@@ -71,12 +71,22 @@
                                           data-confirm="จับคู่บิลนี้กับผู้ใช้ที่เลือก? จับคู่แล้วบิลจะออกจากรายการบิลลอย"
                                           data-confirm-ok="จับคู่" data-confirm-amount="฿{{ number_format($bill->amount_paid, 2) }}">
                                         @csrf
-                                        <select name="user_id" required class="tr-select" style="width:15rem; max-width:100%;" aria-label="เลือกผู้ใช้สำหรับบิลนี้">
-                                            <option value="">เลือกผู้ใช้...</option>
-                                            @foreach($users as $user)
-                                                <option value="{{ $user->id }}">{{ $user->name }} ({{ $user->email }})</option>
-                                            @endforeach
-                                        </select>
+                                        <div class="w-60 max-w-full" x-data="billUserPicker" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                            <input type="hidden" name="user_id" :value="picked?.id">
+                                            <input type="text" x-model="q" required autocomplete="off" class="tr-input"
+                                                   placeholder="พิมพ์ชื่อ อีเมล หรือรหัส" aria-label="ค้นหาผู้ใช้สำหรับบิลนี้"
+                                                   @input.debounce.300ms="search()" @focus="open = rows.length > 0"
+                                                   x-effect="$el.setCustomValidity(picked ? '' : 'เลือกผู้ใช้จากรายการที่ค้นพบ')">
+                                            <div x-show="open" x-cloak class="mt-1 max-h-56 overflow-y-auto rounded-lg border border-tr-border bg-tr-surface">
+                                                <template x-for="u in rows" :key="u.id">
+                                                    <button type="button" class="block w-full px-3 py-2 text-left hover:bg-tr-sunken" @click="pick(u)">
+                                                        <span class="block font-semibold" x-text="u.name"></span>
+                                                        <span class="block text-xs text-tr-muted" x-text="[u.member_number, u.email].filter(Boolean).join(' · ')"></span>
+                                                    </button>
+                                                </template>
+                                                <p x-show="!rows.length" class="px-3 py-2 text-sm text-tr-muted" x-text="failed ? 'ค้นหาไม่สำเร็จ ลองใหม่อีกครั้ง' : 'ไม่พบผู้ใช้'"></p>
+                                            </div>
+                                        </div>
                                         <button type="submit" class="tr-btn tr-btn-primary tr-btn-sm">
                                             <i class="fas fa-user-check" aria-hidden="true"></i> จับคู่
                                         </button>
@@ -93,3 +103,26 @@
     {{ $floatingBills->appends(request()->query())->links('components.royal.pagination') }}
 </div>
 @endsection
+
+@push('scripts')
+<script>
+// ค้นหาผู้ใช้ฝั่งเซิร์ฟเวอร์ — เดิมโหลดมาแค่ 500 ชื่อแรก สมาชิกที่เหลือเลือกไม่ได้
+document.addEventListener('alpine:init', () => Alpine.data('billUserPicker', () => ({
+    q: '', rows: [], picked: null, open: false, failed: false, turn: 0,
+    async search() {
+        this.picked = null;
+        const turn = ++this.turn, q = this.q.trim();
+        if (q.length < 2) { this.rows = []; this.open = false; return; }
+        let rows = [], failed = false;
+        try {
+            const res = await fetch(@js(route('admin.fortune.billing.search-users')) + '?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } });
+            if (!res.ok) throw new Error(res.status);
+            rows = await res.json();
+        } catch (e) { failed = true; }
+        if (turn !== this.turn) return;
+        this.rows = rows; this.failed = failed; this.open = true;
+    },
+    pick(u) { this.turn++; this.picked = u; this.q = u.name; this.open = false; },
+})));
+</script>
+@endpush

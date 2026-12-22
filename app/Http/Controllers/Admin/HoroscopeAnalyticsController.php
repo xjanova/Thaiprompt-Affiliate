@@ -84,10 +84,10 @@ class HoroscopeAnalyticsController extends Controller
             ->get();
 
         // === กราฟ 7 วัน ===
-        $chartData = $this->buildChartData($weekAgo, $today);
+        $chartData = $this->buildChartData($today->copy()->subDays(6), $today);
 
         return view('admin.fortune.horoscope-public.analytics', [
-            'pageTitle' => '📊 สถิติระบบดูดวงสาธารณะ',
+            'pageTitle' => 'สถิติระบบดูดวงสาธารณะ',
             'dailyStats' => $dailyStats,
             'dreamStats' => $dreamStats,
             'numerologyStats' => $numerologyStats,
@@ -102,11 +102,11 @@ class HoroscopeAnalyticsController extends Controller
      */
     public function getData(Request $request): JsonResponse
     {
-        $days = $request->input('days', 7);
-        $days = min($days, 90); // จำกัดไม่เกิน 90 วัน
+        // 1–90 วัน นับรวมวันนี้ · ค่าที่ไม่ใช่ตัวเลขใช้ 7 วัน
+        $days = min(max($request->integer('days') ?: 7, 1), 90);
 
-        $startDate = Carbon::now()->subDays($days);
         $endDate = Carbon::today();
+        $startDate = $endDate->copy()->subDays($days - 1);
 
         $chartData = $this->buildChartData($startDate, $endDate);
 

@@ -26,9 +26,6 @@ use Illuminate\Support\Facades\Log;
  */
 class HoroscopeDailyPredictionController extends Controller
 {
-    /**
-     * @var HoroscopeDailyService
-     */
     protected HoroscopeDailyService $dailyService;
 
     /**
@@ -42,7 +39,6 @@ class HoroscopeDailyPredictionController extends Controller
     /**
      * แสดงรายการดวงรายวันทั้งหมด
      *
-     * @param Request $request
      * @return \Illuminate\View\View
      */
     public function index(Request $request)
@@ -83,7 +79,6 @@ class HoroscopeDailyPredictionController extends Controller
      *
      * idempotent — ใบที่ status=generated อยู่แล้วจะถูกข้าม ไม่ยิง AI ซ้ำ
      *
-     * @param Request $request
      * @return \Illuminate\Http\RedirectResponse
      */
     public function generate(Request $request)
@@ -115,14 +110,13 @@ class HoroscopeDailyPredictionController extends Controller
 
             return redirect()
                 ->route('admin.fortune.horoscope-public.daily.index')
-                ->with('error', '❌ เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->with('error', 'สร้างคำทำนายไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
     }
 
     /**
      * ลบ prediction (ใบที่พัง — ลบแล้วรอบถัดไปจะสร้างใหม่ให้)
      *
-     * @param HoroscopeDailyPrediction $prediction
      * @return \Illuminate\Http\RedirectResponse
      */
     public function destroy(HoroscopeDailyPrediction $prediction)

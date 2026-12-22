@@ -2590,7 +2590,6 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
     Route::post('/settings/run-migrations', [FortuneSettingsController::class, 'runMigrations'])->name('settings.run-migrations');
     if (config('app.debug')) {
         Route::get('/settings/debug-engagement', [FortuneSettingsController::class, 'debugEngagement'])->name('settings.debug-engagement');
-        Route::get('/settings/debug-webhook-ai', [FortuneSettingsController::class, 'debugWebhookAI'])->name('settings.debug-webhook-ai');
     }
 
     // Affiliate Commission Preview (AJAX)
@@ -2921,6 +2920,7 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
         //    (config/menus.php, dashboard, settings, floating-bills, sidebar) ถ้าลบชื่อจะพังหมด
         //    status key ตรงกันอยู่แล้ว: paid / pending / floating / free
         Route::get('/', fn () => redirect()->route('admin.fortune.bills.index', request()->query()))->name('index');
+        Route::get('/search-users', [FortuneBillingController::class, 'searchUsers'])->name('search-users');
         Route::get('/floating-bills', [FortuneBillingController::class, 'floatingBills'])->name('floating-bills');
         Route::post('/{reading}/assign', [FortuneBillingController::class, 'assignToUser'])->name('assign');
         Route::post('/{reading}/manual-confirm', [FortuneBillingController::class, 'manualConfirm'])->name('manual-confirm');

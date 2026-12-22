@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ProcessDeepFortuneReadingJob;
 use App\Models\FortuneReading;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -43,12 +44,6 @@ class FortuneBillingController extends Controller
 
         $floatingBills = $query->paginate(20);
 
-        // รายชื่อ users สำหรับ assign
-        $users = User::select('id', 'name', 'email')
-            ->orderBy('name')
-            ->limit(500)
-            ->get();
-
         // สถิติบิลลอย
         $floatingStats = [
             'total_count' => FortuneReading::where('is_floating', true)->count(),
@@ -59,10 +54,28 @@ class FortuneBillingController extends Controller
 
         return view('admin.fortune.billing.floating-bills', [
             'floatingBills' => $floatingBills,
-            'users' => $users,
             'stats' => $floatingStats,
             'pageTitle' => 'จัดการบิลลอย',
         ]);
+    }
+
+    /**
+     * ค้นหาผู้ใช้เพื่อจับคู่บิล — ชื่อ อีเมล หรือรหัสสมาชิก (ไม่เกิน 20 คน)
+     */
+    public function searchUsers(Request $request): JsonResponse
+    {
+        $request->validate(['q' => 'required|string|min:2|max:100']);
+        $like = '%'.addcslashes($request->string('q')->trim()->value(), '%_\\').'%';
+
+        return response()->json(
+            User::where('name', 'like', $like)
+                ->orWhere('email', 'like', $like)
+                ->orWhere('member_number', 'like', $like)
+                ->orderBy('name')
+                ->limit(20)
+                ->get(['id', 'name', 'email', 'member_number'])
+                ->map(fn (User $user) => $user->only(['id', 'name', 'email', 'member_number']))
+        );
     }
 
     /**
