@@ -26,7 +26,7 @@
 <div class="space-y-4 md:space-y-5"
      @click="const d = $event.target.closest('[data-detail]'); if (d) { const u = new URL(location); u.searchParams.set('open', d.dataset.detail); history.replaceState(null, '', u); }">
     @unless($requireVerifiedBank)
-        <x-royal.alert tone="warning">ตอนนี้ปิดการบังคับอยู่ (withdraw_require_verified_bank) — ผู้ใช้ถอนเข้าบัญชีที่ยังไม่ยืนยันได้</x-royal.alert>
+        <x-royal.alert tone="warning">ตอนนี้ปิดการบังคับอยู่ (withdraw_require_verified_bank) — ผู้ใช้ยื่นคำขอด้วยบัญชีที่ยังไม่ยืนยันได้ แต่จะอนุมัติได้หลังยืนยันบัญชีแล้วเท่านั้น</x-royal.alert>
     @endunless
 
     <x-royal.stats :items="[

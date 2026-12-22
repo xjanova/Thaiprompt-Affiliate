@@ -114,9 +114,14 @@ class ScbWithdrawalPayoutTest extends TestCase
             'bank_name' => 'ธนาคารกสิกรไทย',
         ], $details);
 
+        // บัญชีรับเงินที่ยืนยันแล้ว ข้อมูลชุดเดียวกับคำขอ (กฎ 2026-12-22: บัญชีไม่ยืนยันอนุมัติไม่ได้)
+        $method = $user->paymentMethods()->create(collect($details)->only(['type', 'name', 'account_name', 'account_number', 'bank_name'])->all() + ['is_active' => true]);
+        $method->forceFill(['is_verified' => true, 'verified_at' => now(), 'verification_status' => 'verified'])->save();
+
         return WithdrawalRequest::create([
             'user_id' => $user->id,
             'wallet_id' => $wallet->id,
+            'payment_method_id' => $method->id,
             'amount' => 500,
             'fee' => 10,
             'tax' => 0,

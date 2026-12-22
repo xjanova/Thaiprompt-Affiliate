@@ -209,7 +209,9 @@ class WithdrawalService
             );
 
             // Check if auto-approve is enabled
-            if (! WalletSetting::withdrawalRequiresApproval($amount)) {
+            //    บัญชียังไม่ยืนยัน (ยื่นได้เพราะปิดสวิตช์ไว้) → ระบบอนุมัติเองไม่ได้ ส่งเข้าคิวแอดมินแทน
+            if (! WalletSetting::withdrawalRequiresApproval($amount)
+                && PayoutAccountVerificationService::approvalBlockedReason($paymentMethod, $request) === null) {
                 $this->approveWithdrawal($request, null);
             } else {
                 // Notify user
@@ -258,6 +260,12 @@ class WithdrawalService
             // 🧾 F14/M7: หนี้เกิดหลังยื่นคำขอ (ถูกดึงคืนคอมระหว่างรออนุมัติ) → ห้ามอนุมัติ ให้ปฏิเสธเพื่อคืนเงินเข้ากระเป๋า
             if (DebtCollectionService::hasActiveDebt((int) $locked->user_id)) {
                 throw new Exception('อนุมัติไม่ได้: ผู้ใช้มียอดค้างชำระ '.number_format((float) WalletDebt::getTotalDebtForUser((int) $locked->user_id), 2).' บาท กรุณาปฏิเสธคำขอนี้ (เงินจะคืนเข้ากระเป๋า)');
+            }
+
+            // 🏦 (2026-12-22) กฎเจ้าของ: บัญชีปลายทางยังไม่ยืนยัน = ห้ามอนุมัติ (lock แถวบัญชี กันถูกเพิกถอน/แก้ระหว่างกดอนุมัติ)
+            $method = $locked->payment_method_id ? PaymentMethod::whereKey($locked->payment_method_id)->lockForUpdate()->first() : null;
+            if ($reason = PayoutAccountVerificationService::approvalBlockedReason($method, $locked)) {
+                throw new Exception('อนุมัติไม่ได้: '.$reason);
             }
 
             $request->update([

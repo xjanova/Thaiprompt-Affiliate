@@ -187,13 +187,18 @@
             @if($withdrawal->isPending())
                 <x-royal.card title="การจัดการ" icon="fa-gavel">
                     <div class="space-y-3">
+                        @if($approveBlocked)
+                            <x-royal.alert tone="danger" title="อนุมัติรายการนี้ไม่ได้">{{ $approveBlocked }}
+                                @if($withdrawal->paymentMethod && ! $withdrawal->paymentMethod->is_verified)<a href="{{ route('admin.payout-accounts.index', ['q' => $withdrawal->paymentMethod->account_number, 'status' => ['needs_proof' => 'needs_proof', 'rejected' => 'rejected'][$withdrawal->paymentMethod->verification_state] ?? 'pending']) }}" class="tr-link block mt-1"><i class="fas fa-user-check" aria-hidden="true"></i> ไปยืนยันบัญชีนี้</a>@endif
+                            </x-royal.alert>
+                        @endif
                         <form action="{{ route('admin.withdrawals.approve', $withdrawal->id) }}" method="POST" data-once
                               data-confirm-title="อนุมัติคำขอ {{ $withdrawal->request_id }}"
                               data-confirm-amount="฿{{ number_format($withdrawal->net_amount, 2) }}"
                               data-confirm="ผู้ขอ: {{ $withdrawal->user->name ?? '-' }} · ตรวจบัญชีปลายทางแล้วใช่ไหม"
                               data-confirm-ok="อนุมัติ">
                             @csrf
-                            <button type="submit" class="tr-btn tr-btn-success tr-btn-block"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติคำขอ</button>
+                            <button type="submit" class="tr-btn tr-btn-success tr-btn-block" @disabled($approveBlocked)><i class="fas fa-check" aria-hidden="true"></i> อนุมัติคำขอ</button>
                         </form>
                         <button type="button" x-data x-on:click="$dispatch('show-reject-modal')" class="tr-btn tr-btn-danger-outline tr-btn-block"><i class="fas fa-ban" aria-hidden="true"></i> ปฏิเสธคำขอ</button>
                     </div>

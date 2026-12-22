@@ -7,6 +7,7 @@ use App\Models\KycVerification;
 use App\Models\PaymentMethod;
 use App\Models\User;
 use App\Models\WalletSetting;
+use App\Models\WithdrawalRequest;
 use App\Services\Kyc\KycDocumentStorage;
 use Exception;
 use Illuminate\Http\UploadedFile;
@@ -88,6 +89,32 @@ class PayoutAccountVerificationService
             (int) $method->id,
             $method->rejection_reason
         );
+    }
+
+    /**
+     * กฎเจ้าของ (2026-12-22): ห้ามอนุมัติถอนเงินถ้าบัญชีปลายทางยังไม่ยืนยัน — คืนเหตุผลที่อนุมัติไม่ได้ หรือ null ถ้าผ่าน
+     *
+     * ไม่ขึ้นกับสวิตช์ withdraw_require_verified_bank (สวิตช์นั้นคุมแค่การยื่นคำขอ)
+     * เงินโอนตามข้อมูลที่บันทึกไว้ตอนยื่น (payment_details) จึงต้องเป็นบัญชีเดียวกับที่ยืนยันอยู่ตอนนี้ด้วย
+     */
+    public static function approvalBlockedReason(?PaymentMethod $method, WithdrawalRequest $request): ?string
+    {
+        if (! $method || (int) $method->user_id !== (int) $request->user_id) {
+            return 'ไม่พบบัญชีรับเงินของคำขอนี้ ยืนยันบัญชีไม่ได้ ให้ปฏิเสธเพื่อคืนเงินเข้ากระเป๋า';
+        }
+        if (! $method->is_verified) {
+            return 'บัญชีรับเงินยังไม่ยืนยัน ต้องยืนยันบัญชีก่อนจึงจะอนุมัติได้';
+        }
+
+        $details = is_array($request->payment_details) ? $request->payment_details : [];
+        $clean = fn ($v) => mb_strtolower((string) preg_replace('/[\s\-]+/u', '', (string) $v));
+        foreach (['account_number', 'bank_name', 'paypal_email'] as $key) {
+            if (filled($details[$key] ?? null) && $clean($details[$key]) !== $clean($method->{$key})) {
+                return 'บัญชีรับเงินถูกแก้หลังยื่นคำขอ ไม่ตรงกับบัญชีที่ยืนยันแล้ว ให้ปฏิเสธเพื่อคืนเงินเข้ากระเป๋า แล้วให้ผู้ใช้ยื่นใหม่';
+            }
+        }
+
+        return null;
     }
 
     /**

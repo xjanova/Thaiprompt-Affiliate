@@ -8,6 +8,7 @@ use App\Models\WithdrawalPayout;
 use App\Models\WithdrawalRequest;
 use App\Services\DebtCollectionService;
 use App\Services\Payout\WithdrawalPayoutService;
+use App\Services\PayoutAccountVerificationService;
 use App\Services\WithdrawalService;
 use Exception;
 use Illuminate\Http\Request;
@@ -64,15 +65,25 @@ class WithdrawalController extends Controller
         ];
         $statusCounts = $this->statusCounts();
 
-        // เหตุผลที่กฎฝั่งเซิร์ฟเวอร์ (WithdrawalService::approveWithdrawal) จะไม่ให้อนุมัติ → ปิดปุ่มไว้ก่อน ไม่ต้องกดแล้วเจอ error
-        $debtors = $withdrawals->pluck('user_id')->unique()->filter(fn ($userId) => DebtCollectionService::hasActiveDebt((int) $userId));
-        $blocked = $withdrawals->mapWithKeys(fn ($w) => [$w->id => match (true) {
-            (int) $w->user_id === (int) auth()->id() => 'เป็นคำขอของคุณเอง ต้องให้แอดมินคนอื่นอนุมัติ',
-            $debtors->contains($w->user_id) => 'ผู้ใช้มียอดค้างชำระ อนุมัติไม่ได้ ให้ปฏิเสธเพื่อคืนเงินเข้ากระเป๋า',
-            default => null,
-        }])->filter()->all();
+        $blocked = $this->blockedReasons($withdrawals->getCollection());
 
         return view('admin.withdrawals.pending', compact('withdrawals', 'summary', 'statusCounts', 'blocked'));
+    }
+
+    /**
+     * เหตุผลที่กฎฝั่งเซิร์ฟเวอร์ (WithdrawalService::approveWithdrawal) จะไม่ให้อนุมัติ → ปิดปุ่มไว้ก่อน ไม่ต้องกดแล้วเจอ error
+     *
+     * @return array<int, string>
+     */
+    private function blockedReasons(\Illuminate\Support\Collection $withdrawals): array
+    {
+        $debtors = $withdrawals->pluck('user_id')->unique()->filter(fn ($userId) => DebtCollectionService::hasActiveDebt((int) $userId));
+
+        return $withdrawals->mapWithKeys(fn ($w) => [$w->id => match (true) {
+            (int) $w->user_id === (int) auth()->id() => 'เป็นคำขอของคุณเอง ต้องให้แอดมินคนอื่นอนุมัติ',
+            $debtors->contains($w->user_id) => 'ผู้ใช้มียอดค้างชำระ อนุมัติไม่ได้ ให้ปฏิเสธเพื่อคืนเงินเข้ากระเป๋า',
+            default => PayoutAccountVerificationService::approvalBlockedReason($w->paymentMethod, $w),
+        }])->filter()->all();
     }
 
     /**
@@ -109,7 +120,9 @@ class WithdrawalController extends Controller
         $bankPayoutSettings = BankPayoutSetting::current();
         $bankPayoutStuckMinutes = WithdrawalPayoutService::STUCK_MINUTES;
 
-        return view('admin.withdrawals.show', compact('withdrawal', 'bankPayouts', 'bankPayoutSettings', 'bankPayoutStuckMinutes'));
+        $approveBlocked = $withdrawal->isPending() ? ($this->blockedReasons(collect([$withdrawal]))[$withdrawal->id] ?? null) : null;
+
+        return view('admin.withdrawals.show', compact('withdrawal', 'approveBlocked', 'bankPayouts', 'bankPayoutSettings', 'bankPayoutStuckMinutes'));
     }
 
     /**

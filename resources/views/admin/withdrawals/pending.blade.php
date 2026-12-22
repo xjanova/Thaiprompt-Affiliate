@@ -8,11 +8,9 @@
 </x-royal.page-header>
 
 @php
-    // จุดที่ต้องระวังต่อรายการ: ใช้เตือนในหน้าต่างยืนยันตอนอนุมัติหลายรายการ
+    // จุดที่ต้องระวังต่อรายการ: ใช้เตือนในหน้าต่างยืนยันตอนอนุมัติหลายรายการ (บัญชีไม่ยืนยัน = เลือกไม่ได้อยู่แล้ว ดู $blocked)
     $risks = $withdrawals->mapWithKeys(function ($w) {
         $why = array_filter([
-            $w->paymentMethod ? null : 'ไม่มีข้อมูลบัญชี',
-            $w->paymentMethod && ! $w->paymentMethod->is_verified ? 'บัญชียังไม่ยืนยัน' : null,
             match ($w->accountNameCheck()['matched']) { false => 'ชื่อบัญชีไม่ตรงกับ KYC', null => 'เทียบชื่อกับ KYC ไม่ได้', default => null },
         ]);
 
@@ -105,12 +103,9 @@
                         </div>
 
                         @if(isset($blocked[$withdrawal->id]))
-                            <x-royal.alert tone="danger" title="อนุมัติรายการนี้ไม่ได้">{{ $blocked[$withdrawal->id] }}</x-royal.alert>
-                        @endif
-                        @if(! $pm)
-                            <x-royal.alert tone="danger" title="ไม่มีข้อมูลบัญชี">คำขอนี้ไม่มีบัญชีรับเงินผูกอยู่ ตรวจสอบก่อนอนุมัติ</x-royal.alert>
-                        @elseif(! $pm->is_verified)
-                            <x-royal.alert tone="warning" title="บัญชีนี้ยังไม่ยืนยัน">ตรวจข้อมูลบัญชีและเอกสารก่อนอนุมัติ</x-royal.alert>
+                            <x-royal.alert tone="danger" title="อนุมัติรายการนี้ไม่ได้">{{ $blocked[$withdrawal->id] }}
+                                @if($pm && ! $pm->is_verified)<a href="{{ route('admin.payout-accounts.index', ['q' => $pm->account_number, 'status' => ['needs_proof' => 'needs_proof', 'rejected' => 'rejected'][$pm->verification_state] ?? 'pending']) }}" class="tr-link block mt-1"><i class="fas fa-user-check" aria-hidden="true"></i> ไปยืนยันบัญชีนี้</a>@endif
+                            </x-royal.alert>
                         @endif
 
                         <div class="tr-total">
@@ -158,7 +153,7 @@
                               data-confirm-title="อนุมัติคำขอ {{ $withdrawal->request_id }}"
                               data-confirm-amount="฿{{ number_format($withdrawal->net_amount, 2) }}"
                               data-confirm="ผู้ขอ: {{ $withdrawal->user->name ?? '—' }}
-บัญชีรับเงิน: {{ $pm ? trim(($pm->bank_name ?? $pm->type_label).' '.$pm->masked_account_number.' '.$pm->account_name) : 'ไม่มีข้อมูลบัญชี' }}{{ $pm && ! $pm->is_verified ? "\nคำเตือน: บัญชีนี้ยังไม่ผ่านการยืนยัน" : '' }}{{ $check['matched'] === false ? "\nคำเตือน: ชื่อบัญชีไม่ตรงกับ KYC" : '' }}"
+บัญชีรับเงิน: {{ $pm ? trim(($pm->bank_name ?? $pm->type_label).' '.$pm->masked_account_number.' '.$pm->account_name) : 'ไม่มีข้อมูลบัญชี' }}{{ $check['matched'] === false ? "\nคำเตือน: ชื่อบัญชีไม่ตรงกับ KYC" : '' }}"
                               data-confirm-ok="อนุมัติ">
                             @csrf
                             <input type="hidden" name="return" value="queue">
