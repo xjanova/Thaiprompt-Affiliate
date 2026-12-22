@@ -12,6 +12,7 @@
     <x-royal.page-header :title="$token->name" icon="fa-cubes" :sub="$token->symbol" :back="route('admin.tokens.index')" class="!mb-0">
         @include('admin.tokens._status')
         @if($token->is_verified)<x-royal.status tone="success" icon="fa-shield-halved" label="ยืนยันแล้ว" />@endif
+        <a href="{{ route('admin.tokens.edit', $token->id) }}" class="tr-btn"><i class="fas fa-pen" aria-hidden="true"></i> แก้ไขข้อมูล</a>
     </x-royal.page-header>
 
     <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
@@ -92,6 +93,29 @@
                                     <td data-label="ถึง"><span class="tr-code" title="{{ $transfer->to_address }}">{{ substr($transfer->to_address, 0, 10) }}...</span></td>
                                     <td data-label="จำนวน" class="num">{{ number_format($transfer->amount, 4) }}</td>
                                     <td data-label="เวลา" class="whitespace-nowrap">{{ $transfer->created_at->diffForHumans() }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table></div>
+                @endif
+            </x-royal.card>
+
+            <x-royal.card title="ประวัติคำสั่งควบคุมเหรียญ" icon="fa-clock-rotate-left" flush>
+                @if($controlActions->isEmpty())
+                    <x-royal.empty icon="fa-clock-rotate-left" title="ยังไม่มีคำสั่งควบคุม" text="การสร้างเพิ่ม เผา อายัด หรือหยุดเหรียญจะแสดงที่นี่" />
+                @else
+                    <div class="tr-table-wrap"><table class="tr-table">
+                        <thead><tr><th>คำสั่ง</th><th class="num">จำนวน</th><th>เหตุผล</th><th>ผู้ดูแล</th><th>สถานะ</th><th>เวลา</th></tr></thead>
+                        <tbody>
+                            @foreach($controlActions as $action)
+                                @php($actionLabel = ['mint' => 'สร้างเพิ่ม', 'burn' => 'เผา', 'freeze_address' => 'อายัดที่อยู่', 'unfreeze_address' => 'ปลดอายัดที่อยู่', 'pause' => 'หยุดเหรียญ', 'unpause' => 'เปิดเหรียญ'][$action->action_type] ?? $action->action_type)
+                                <tr>
+                                    <td data-label="คำสั่ง">{{ $actionLabel }}@if($action->target_address)<span class="sub tr-code">{{ \Illuminate\Support\Str::limit($action->target_address, 14) }}</span>@endif</td>
+                                    <td data-label="จำนวน" class="num">{{ $action->amount !== null ? number_format((float) $action->amount, 4) : '-' }}</td>
+                                    <td data-label="เหตุผล">{{ $action->reason ?: '-' }}</td>
+                                    <td data-label="ผู้ดูแล">{{ $action->admin->name ?? 'ไม่ระบุ' }}</td>
+                                    <td data-label="สถานะ"><x-royal.status :tone="['success' => 'success', 'failed' => 'danger'][$action->status] ?? 'warning'" :label="['success' => 'สำเร็จ', 'failed' => 'ไม่สำเร็จ'][$action->status] ?? 'รอดำเนินการ'" /></td>
+                                    <td data-label="เวลา" class="whitespace-nowrap">{{ $action->created_at->format('d/m/Y H:i') }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

@@ -229,22 +229,6 @@ class TokenManagementController extends Controller
     }
 
     /**
-     * Coin Control Page
-     */
-    public function coinControl($id)
-    {
-        $token = TPIXToken::findOrFail($id);
-
-        // Get control actions history
-        $actions = $token->controlActions()
-            ->with('admin')
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
-
-        return view('admin.tokens.coin-control', compact('token', 'actions'));
-    }
-
-    /**
      * Mint Tokens (Admin Action)
      */
     public function mint(Request $request, $id)
@@ -401,16 +385,6 @@ class TokenManagementController extends Controller
     }
 
     /**
-     * CMC Integration Page
-     */
-    public function cmcIntegration()
-    {
-        $tokens = TPIXToken::whereNotNull('cmc_id')->with('creator')->paginate(20);
-
-        return view('admin.tokens.cmc-integration', compact('tokens'));
-    }
-
-    /**
      * แสดงฟอร์ม Import จาก CoinMarketCap
      *
      * @return \Illuminate\View\View
@@ -488,50 +462,6 @@ class TokenManagementController extends Controller
     }
 
     /**
-     * แสดง CMC Sync Logs
-     *
-     * แสดง logs การ sync ข้อมูลกับ CoinMarketCap
-     *
-     * @param  int  $id  Token ID
-     * @return \Illuminate\View\View
-     */
-    public function cmcLogs($id)
-    {
-        $token = TPIXToken::findOrFail($id);
-
-        // ดึง logs จาก activity log
-        $logs = activity()
-            ->performedOn($token)
-            ->where('description', 'like', '%CMC%')
-            ->orWhere('description', 'like', '%sync%')
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
-
-        return view('admin.tokens.cmc-logs', compact('token', 'logs'));
-    }
-
-    /**
-     * แสดง Control Actions History
-     *
-     * แสดงประวัติการควบคุม token (mint, burn, freeze, pause)
-     *
-     * @param  int  $id  Token ID
-     * @return \Illuminate\View\View
-     */
-    public function controlActions($id)
-    {
-        $token = TPIXToken::findOrFail($id);
-
-        // ดึง control actions จาก activity log
-        $actions = activity()
-            ->performedOn($token)
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
-
-        return view('admin.tokens.control-actions', compact('token', 'actions'));
-    }
-
-    /**
      * แสดงฟอร์มแก้ไข Token
      *
      * แสดงหน้าแก้ไขข้อมูล token
@@ -557,15 +487,15 @@ class TokenManagementController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'name' => 'required|string|max:255',
-            'symbol' => 'required|string|max:10',
+            'name' => 'required|string|max:100',
+            'symbol' => 'required|string|max:20',
             'description' => 'nullable|string',
             'website' => 'nullable|url|max:255',
             'whitepaper_url' => 'nullable|url|max:255',
             'is_verified' => 'boolean',
             'is_listed' => 'boolean',
             'is_featured' => 'boolean',
-            'status' => 'in:draft,deploying,deployed,verified,active,paused,suspended',
+            'status' => 'in:draft,deploying,deployed,verified,active,paused,suspended,failed',
         ]);
 
         $token = TPIXToken::findOrFail($id);
@@ -589,24 +519,5 @@ class TokenManagementController extends Controller
 
         return redirect()->route('admin.tokens.show', $token->id)
             ->with('success', 'อัพเดทข้อมูล Token สำเร็จ!');
-    }
-
-    /**
-     * Update Token Settings
-     */
-    public function updateSettings(Request $request, $id)
-    {
-        $request->validate([
-            'is_verified' => 'boolean',
-            'is_listed' => 'boolean',
-            'is_featured' => 'boolean',
-            'status' => 'in:draft,deploying,deployed,verified,active,paused,suspended',
-        ]);
-
-        $token = TPIXToken::findOrFail($id);
-
-        $token->update($request->only(['is_verified', 'is_listed', 'is_featured', 'status']));
-
-        return redirect()->back()->with('success', 'Token settings updated!');
     }
 }

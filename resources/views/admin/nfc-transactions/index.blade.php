@@ -8,7 +8,7 @@
         <a href="{{ route('admin.nfc.dashboard') }}" class="tr-btn"><i class="fas fa-gauge-high" aria-hidden="true"></i> แดชบอร์ด NFC</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
+    <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3 md:gap-4">
         <x-royal.kpi label="ธุรกรรมทั้งหมด" :value="number_format($statistics['total_transactions'])" icon="fa-receipt" />
         <x-royal.kpi label="ธุรกรรมวันนี้" :value="number_format($statistics['today_transactions'])" icon="fa-calendar-day" />
         <x-royal.kpi label="สำเร็จ" :value="number_format($statistics['completed_transactions'])" icon="fa-circle-check" tone="success" />
@@ -53,7 +53,7 @@
             <input type="date" name="date_from" value="{{ request('date_from') }}" class="tr-input"></label>
         <label class="block"><span class="tr-label"><i class="fas fa-calendar-check" aria-hidden="true"></i> วันที่สิ้นสุด</span>
             <input type="date" name="date_to" value="{{ request('date_to') }}" class="tr-input"></label>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
             <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
             <a href="{{ route('admin.nfc-transactions.index') }}" class="tr-btn"><i class="fas fa-rotate" aria-hidden="true"></i> รีเซ็ต</a>
             <a href="{{ route('admin.nfc-transactions.export', request()->only(['status', 'type', 'date_from', 'date_to'])) }}" class="tr-btn"><i class="fas fa-file-csv" aria-hidden="true"></i> ส่งออก CSV</a>
