@@ -419,7 +419,7 @@ class SmsPaymentNotification extends Model
             }
 
             // ขั้นที่ 4 (2026-12-18): ยอดจองของ QR เก่าที่ถูกยกเลิก (แอพ/เว็บออก QR ใหม่ให้ออเดอร์เดียวกัน)
-            //   ยอดที่ถูกปล่อยห้ามแจกซ้ำ 24 ชม. (generate) → ยอดนี้ชี้ได้แค่บิลเดียว
+            //   ยอดที่ถูกปล่อยห้ามแจกซ้ำช่วงหนึ่ง (UniquePaymentAmount::stillOwned) → ยอดนี้ชี้ได้แค่บิลเดียว
             //   ออเดอร์ยังรอจ่ายและยังไม่มีบิลไหนจ่ายสำเร็จ → รับเงินเข้าออเดอร์ (ไม่งั้นเงินตกคิวคืนเงิน + ออเดอร์ถูกยกเลิกใน 24 ชม.)
             $supersededQuery = UniquePaymentAmount::where('unique_amount', $this->amount)
                 ->whereIn('status', ['cancelled', 'expired', 'reserved'])
@@ -429,7 +429,7 @@ class SmsPaymentNotification extends Model
                 })
                 ->whereNotNull('transaction_id')
                 ->where('created_at', '<=', $smsTimestamp)
-                ->where('created_at', '>=', now()->subMinutes(UniquePaymentAmount::SUFFIX_COOLDOWN_MINUTES))
+                ->stillOwned(now())
                 ->orderBy('created_at', 'desc')
                 ->lockForUpdate();
 
@@ -678,7 +678,7 @@ class SmsPaymentNotification extends Model
      *
      * เกณฑ์ (ยอมไม่เจอ ดีกว่าชี้ผิดใบ):
      *   - ยอดเท่ากันเป๊ะ · ยอดจองยังไม่ถูกใช้ (status != used) · เป็นบิล PaymentTransaction (ไม่ใช่ดูดวง/จันทรา)
-     *   - ยอดจองเกิด "ก่อน" SMS และไม่เกิน 24 ชม. (ช่วงที่ generate() ห้ามแจกทศนิยมนี้ซ้ำ → ยอดนี้มีเจ้าของคนเดียว)
+     *   - ยอดจองเกิด "ก่อน" SMS และยังอยู่ในช่วงที่ห้ามแจกทศนิยมนี้ซ้ำ (stillOwned → ยอดนี้มีเจ้าของคนเดียว)
      *   - เครื่องร้านค้าเห็นเฉพาะบิลของร้านตัวเอง (เหมือน attemptMatch)
      *
      * ⚠️ เรียกหลังด่านดูดวงทุกด่าน (ไม่แย่งเงินที่บิลดูดวงรับได้) — ไม่ผูกบิล ไม่แตะยอดจอง แค่ปักธง + แจ้งแอดมิน
@@ -707,7 +707,7 @@ class SmsPaymentNotification extends Model
                     ->orWhereNotIn('transaction_type', self::NON_PAYMENT_TRANSACTION_TYPES);
             })
             ->where('created_at', '<=', $smsTimestamp)
-            ->where('created_at', '>=', $smsTimestamp->copy()->subMinutes(UniquePaymentAmount::SUFFIX_COOLDOWN_MINUTES))
+            ->stillOwned($smsTimestamp)
             ->orderByDesc('created_at')
             ->limit(5)
             ->get();

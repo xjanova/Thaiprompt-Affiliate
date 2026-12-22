@@ -729,13 +729,7 @@ class SmsCheckerAdminController extends Controller
             }
             $order->setRawAttributes($locked->getAttributes(), true);
 
-            // อัปเดตสถานะ order
-            $order->update([
-                'payment_status' => 'failed',
-                'status' => 'cancelled',
-            ]);
-
-            // อัปเดต transaction ถ้ามี
+            // อัปเดต transaction ถ้ามี (ก่อนยกเลิกออเดอร์ — ให้บิลใบนี้จบเป็น failed พร้อมเหตุผล)
             if ($order->paymentTransaction) {
                 $order->paymentTransaction->update([
                     'status' => 'failed',
@@ -752,6 +746,13 @@ class SmsCheckerAdminController extends Controller
             if ($uniqueAmountId) {
                 UniquePaymentAmount::find($uniqueAmountId)?->cancel();
             }
+
+            // 🚫 (2026-12-22) ยกเลิกผ่านทางปกติ → คูปองได้คืน งานไรเดอร์ถูกปิด และบิล/หน้าจ่ายบัตรใบอื่นของออเดอร์ถูกปิดด้วย
+            $order->cancel($validated['reason'] ?? 'ปฏิเสธการชำระเงินโดยแอดมิน', auth()->id(), 'admin');
+            Order::whereKey($order->id)
+                ->where('status', 'cancelled')
+                ->where('payment_status', 'pending')
+                ->update(['payment_status' => 'failed']);
 
             DB::commit();
 

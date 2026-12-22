@@ -7,6 +7,7 @@ use App\Models\CryptoTransaction;
 use App\Models\Notification;
 use App\Models\User;
 use Exception;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class NotificationService
@@ -44,6 +45,19 @@ class NotificationService
         } finally {
             self::$mutedUserIds = $previous;
         }
+    }
+
+    /**
+     * ส่งแจ้งเตือนหลัง transaction ชั้นนอกสุด commit แล้ว (ไม่มี transaction = ส่งทันที)
+     *
+     * จำผู้ใช้ที่ถูกปิดแจ้งเตือน "ตอนนี้" ไว้ด้วย — muteUsersDuring จบไปก่อน commit ได้
+     * (เช่น ยกเลิกออเดอร์ค้างเก่าแบบเงียบ) ใช้ DB::afterCommit ตรงๆ แล้วแจ้งเตือนที่ตั้งใจปิดจะหลุดออกไป
+     */
+    public static function sendAfterCommit(callable $send): void
+    {
+        $muted = array_keys(self::$mutedUserIds);
+
+        DB::afterCommit(fn () => self::muteUsersDuring($muted, $send));
     }
 
     /**

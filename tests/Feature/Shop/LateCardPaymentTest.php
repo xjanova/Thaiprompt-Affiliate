@@ -214,4 +214,175 @@ class LateCardPaymentTest extends TestCase
         $this->assertTrue($deadBill->fresh()->metadata['stripe_session_expired']);
         $this->assertCount(2, Http::recorded(), 'ถามแต่ละหน้าจ่ายครั้งเดียว');
     }
+
+    // =====================================================
+    // หน้าจ่ายบัตรต้องปิดทุกทางที่บิลจบ
+    // =====================================================
+
+    private function closed(string $sessionId): int
+    {
+        return Queue::pushed(CloseStripeCheckoutSessionJob::class, fn ($job) => $job->sessionId === $sessionId)->count();
+    }
+
+    private function adminAlerts(): int
+    {
+        return InboxNotification::where('user_id', $this->admin->id)->where('type', 'order_payment_review')->count();
+    }
+
+    public function test_every_way_a_card_bill_ends_closes_its_page(): void
+    {
+        [, $timedOut] = $this->cardOrder('cs_timeout');
+        $timedOut->markAsFailed('หมดเวลา');
+        $this->assertSame(1, $this->closed('cs_timeout'), 'บิลหมดเวลา');
+
+        [$byHand] = $this->cardOrder('cs_admin_paid');
+        $this->admin->forceFill(['is_super_admin' => true])->save();
+        $this->actingAs($this->admin)->post(route('admin.ecommerce.orders.payment-status.update', $byHand), [
+            'payment_status' => 'paid', 'reason' => 'ตรวจสลิปแล้ว', 'payment_reference' => 'SLIP-1',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('paid', $byHand->fresh()->payment_status);
+        $this->assertSame(1, $this->closed('cs_admin_paid'), 'แอดมินเปลี่ยนเป็นชำระแล้ว');
+
+        [$rejected, $rejectedBill] = $this->cardOrder('cs_reject');
+        $this->actingAs($this->admin)->post(route('admin.smschecker.order-reject', $rejected), ['reason' => 'ไม่พบเงินเข้า']);
+        $this->assertSame('cancelled', $rejected->fresh()->status);
+        $this->assertSame('failed', $rejected->fresh()->payment_status);
+        $this->assertSame('failed', $rejectedBill->fresh()->status);
+        $this->assertGreaterThanOrEqual(1, $this->closed('cs_reject'), 'แอดมินปฏิเสธ');
+
+        [, $confirmed] = $this->cardOrder('cs_confirmed');
+        app(PaymentService::class)->completePayment($confirmed); // ไม่มียอดยืนยันจาก Stripe = คนกดเอง
+        $this->assertSame(1, $this->closed('cs_confirmed'), 'แอดมินยืนยันบิลด้วยมือ');
+
+        [$paid, $paidBill] = $this->cardOrder('cs_paid_ok');
+        $this->stripe()->completeOrderFromSession($this->paidSession($paid, $paidBill, 'pi_ok', 'cs_paid_ok'));
+        $this->assertSame(0, $this->closed('cs_paid_ok'), 'จ่ายผ่านหน้านั้นเองสำเร็จ ไม่ต้องสั่งปิด');
+    }
+
+    public function test_closing_a_page_retries_only_when_stripe_is_unreachable(): void
+    {
+        Http::fake(['*' => Http::sequence()->push('', 503)->push(['error' => 'not open'], 400)->push(['error' => 'no such session'], 404)]);
+        $job = new CloseStripeCheckoutSessionJob('cs_x');
+        $this->assertGreaterThan(1, $job->tries);
+
+        try {
+            $job->handle($this->stripe());
+            $this->fail('Stripe ขัดข้อง ต้องโยนให้คิวลองใหม่');
+        } catch (\RuntimeException) {
+            // ถูกต้อง
+        }
+        $job->handle($this->stripe());
+        $job->handle($this->stripe());
+
+        Http::fake(['*' => fn () => throw new \Illuminate\Http\Client\ConnectionException('timeout')]);
+        $this->stripe()->expireSession('cs_x'); // เรียกจากหน้าเว็บ = ห้ามพัง
+        $this->assertTrue(true);
+    }
+
+    // =====================================================
+    // ออเดอร์ที่ปิดแล้วเปิดหน้าจ่ายไม่ได้
+    // =====================================================
+
+    public function test_a_cancelled_order_cannot_open_a_card_page(): void
+    {
+        [$order, $bill, $buyer] = $this->cardOrder();
+        $order->cancel('เปลี่ยนใจ', null, 'buyer');
+        Http::fake();
+
+        $this->assertFalse($this->stripe()->createCheckoutSession($order->fresh(), $bill->fresh())['success']);
+        Http::assertNothingSent();
+
+        foreach (['checkout.payment', 'checkout.processing', 'checkout.stripe.cancel'] as $page) {
+            $this->actingAs($buyer)->get(route($page, $order->id))->assertRedirect(route('orders.show', $order->id));
+        }
+        $this->actingAs($buyer)->post(route('checkout.payment.process', $order->id))->assertRedirect(route('orders.show', $order->id));
+        $this->assertSame(1, PaymentTransaction::where('order_id', $order->id)->count(), 'ห้ามออกบิลใหม่ให้ออเดอร์ที่ยกเลิกแล้ว');
+    }
+
+    public function test_an_order_cancelled_while_the_page_is_being_created_gets_its_page_closed(): void
+    {
+        [$order, $bill] = $this->cardOrder('');
+        Http::fake(function (Request $request) use ($order) {
+            if (str_ends_with($request->url(), '/checkout/sessions')) {
+                $order->fresh()->cancel('เปลี่ยนใจ', null, 'buyer'); // ลูกค้ายกเลิกจากอีกแท็บระหว่างรอ Stripe
+
+                return Http::response(['id' => 'cs_race', 'url' => 'https://checkout.stripe.com/c/cs_race']);
+            }
+
+            return Http::response(['id' => 'cs_race', 'status' => 'expired']);
+        });
+
+        $this->assertFalse($this->stripe()->createCheckoutSession($order, $bill)['success']);
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/cs_race/expire'));
+    }
+
+    // =====================================================
+    // เงินที่คืนเองไม่ได้: แจ้งแอดมินครั้งเดียว
+    // =====================================================
+
+    public function test_card_money_on_a_bill_confirmed_by_hand_is_reported_once(): void
+    {
+        [$order, $bill, $buyer] = $this->cardOrder('cs_hand');
+        app(PaymentService::class)->completePayment($bill);
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        Http::fake(['*' => Http::response($this->paidSession($order, $bill, 'pi_hand', 'cs_hand'))]);
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->stripe()->pollPendingSessions();
+        }
+        $this->stripe()->completeOrderFromSession($this->paidSession($order, $bill, 'pi_hand', 'cs_hand'));
+
+        $this->assertSame(1, $this->adminAlerts());
+        $this->assertSame(0.0, $this->walletBalance($buyer), 'อาจเป็นเงินก้อนที่แอดมินเห็นแล้ว ห้ามคืนเอง');
+    }
+
+    public function test_money_that_cannot_be_credited_is_reported_once_however_often_it_is_found(): void
+    {
+        [$order, $bill] = $this->cardOrder('cs_old');
+        Order::withoutEvents(fn () => $order->update(['payment_status' => 'paid', 'status' => 'paid', 'paid_at' => now()]));
+        PaymentTransaction::whereKey($bill->id)->update(['status' => 'failed']);
+        Http::fake(['*' => Http::response($this->paidSession($order, $bill, 'pi_old', 'cs_old'))]);
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->stripe()->pollPendingSessions();
+        }
+        $this->stripe()->completeOrderFromSession($this->paidSession($order, $bill, 'pi_old', 'cs_old'));
+
+        $this->assertSame(1, $this->adminAlerts());
+    }
+
+    public function test_poll_closes_a_page_still_open_for_a_cancelled_bill(): void
+    {
+        [$order, $bill] = $this->cardOrder('cs_left_open');
+        $order->cancel('เปลี่ยนใจ', null, 'buyer');
+        Http::fake(['*' => Http::response(['id' => 'cs_left_open', 'status' => 'open', 'payment_status' => 'unpaid', 'metadata' => ['order_id' => (string) $order->id, 'transaction_id' => (string) $bill->id]])]);
+
+        $this->stripe()->pollPendingSessions();
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/cs_left_open/expire'));
+    }
+
+    // =====================================================
+    // หน้ากลับจากบัตรต้องพูดตามจริง
+    // =====================================================
+
+    public function test_return_page_says_what_really_happened_to_the_money(): void
+    {
+        FortuneTellingSetting::query()->delete();
+        $this->app->bind(OrderStripeService::class, fn () => $this->stripe());
+        [$order, $bill, $buyer] = $this->cardOrder('cs_back');
+        $order->cancel('เปลี่ยนใจ', null, 'buyer');
+        $url = route('checkout.stripe.return', ['orderId' => $order->id]).'?session_id=cs_back';
+
+        $session = $this->paidSession($order, $bill, 'pi_back', 'cs_back');
+        Http::fake(['*' => Http::sequence()->push(['status' => 'open', 'payment_status' => 'unpaid'] + $session)->push($session)]);
+
+        $this->actingAs($buyer)->get($url)->assertRedirect(route('orders.show', $order->id));
+        $this->assertStringNotContainsString('คืนเงินที่จ่ายด้วยบัตรเข้ากระเป๋าเงิน', (string) session('info'));
+
+        $this->actingAs($buyer)->get($url)->assertRedirect(route('orders.show', $order->id));
+        $this->assertStringContainsString('คืนเงินที่จ่ายด้วยบัตรเข้ากระเป๋าเงิน', (string) session('info'));
+        $this->assertSame((float) $order->total_amount, $this->walletBalance($buyer));
+    }
 }

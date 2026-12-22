@@ -7,6 +7,7 @@ use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\UserCoupon;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -239,6 +240,8 @@ class CouponService
                 }
             }
         } catch (\Throwable $e) {
+            TransactionGuard::rethrowIfAborted($e);
+
             // คืนสิทธิ์คูปองไม่ได้ต้องไม่ทำให้การยกเลิก/คืนเงินล้ม
             Log::warning('CouponService: release usage failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }

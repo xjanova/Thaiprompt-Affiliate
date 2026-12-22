@@ -7,6 +7,7 @@ use App\Models\MlmCommission;
 use App\Models\MlmGlobalSetting;
 use App\Models\MlmMember;
 use App\Models\Order;
+use App\Support\TransactionGuard;
 use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -154,20 +155,10 @@ class MlmCommissionService
             ];
 
         } catch (\Throwable $e) {
-            try {
-                DB::rollBack();
-            } catch (\Throwable $rollbackError) {
-                // deadlock: InnoDB ย้อนทั้ง transaction ไปแล้ว savepoint ไม่มีให้ย้อน
-                // rollBack() ที่ล้มแบบนี้ไม่ได้ลดตัวนับชั้น transaction ของ Laravel → ตัวนับค้างสูงกว่าความจริง
-                // ออเดอร์ถัดไปใน process เดียวกัน (cron ที่วนหลายออเดอร์ / queue worker) จะเข้าใจว่ายังอยู่ใน transaction
-                // ทั้งที่ฐานข้อมูลไม่มีแล้ว = เขียนเงินแบบ autocommit ย้อนไม่ได้เมื่อพลาดกลางทาง
-                // → ย้อนทั้งก้อนให้ตัวนับกลับเป็น 0 ตรงกับฐานข้อมูล (transaction ชั้นนอกรับ error ต่อและลองใหม่ได้ตามปกติ)
-                try {
-                    DB::rollBack(0);
-                } catch (\Throwable $resetError) {
-                    Log::warning('Commission calculation: reset transaction level failed', ['error' => $resetError->getMessage()]);
-                }
-            }
+            // deadlock ย้อนทั้ง transaction ไปแล้ว savepoint ไม่มีให้ย้อน — GuardedMySqlConnection ลดตัวนับชั้นให้ถูก
+            // และไม่ยอมให้เขียนต่อจนกว่าชั้นนอกสุดจะเริ่มใหม่
+            // ❌ ห้ามใช้ rollBack(0) ตรงนี้: ผู้เรียกอาจอยู่ใน transaction ของการจ่ายเงิน ตัวนับจะเป็น 0 ทั้งที่ชั้นนอกยังทำงานอยู่
+            DB::rollBack();
 
             // deadlock / lock wait → ให้ทั้งการแบ่งเงินของออเดอร์ล้มแล้วลองใหม่ทั้งก้อน (ไม่บันทึกครึ่งๆ กลางๆ)
             if ($this->causedByConcurrencyError($e)) {
@@ -833,6 +824,8 @@ class MlmCommissionService
                     $result['direct_referral'] = (new MlmReferralBonusService)->calculateReferralBonus($order, $orderBudget);
                 }
             } catch (\Throwable $referralError) {
+                TransactionGuard::rethrowIfAborted($referralError);
+
                 Log::error('Direct referral bonus failed, continuing with PV commissions', [
                     'order_id' => $order->id,
                     'error' => $referralError->getMessage(),

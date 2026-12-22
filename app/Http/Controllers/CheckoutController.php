@@ -697,6 +697,11 @@ class CheckoutController extends Controller
             return redirect()->route('checkout.success', $order->id);
         }
 
+        // 🔒 (2026-12-22) ออเดอร์ที่ยกเลิก/คืนเงินแล้วห้ามแสดงปุ่มจ่าย
+        if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return $this->redirectClosedOrder($order);
+        }
+
         // 🪙 TPIX → หน้าจ่ายเหรียญ (ใช้ใบที่ยังเปิดอยู่ หรือออกใบใหม่ตามราคาปัจจุบัน)
         if (PaymentMethod::normalize((string) $order->payment_method) === PaymentMethod::TPIX) {
             return $this->redirectToTpix($order);
@@ -718,10 +723,10 @@ class CheckoutController extends Controller
             }
         }
 
-        // ถ้า transaction หมดอายุ หรือ failed → สร้าง transaction ใหม่อัตโนมัติ
-        if ($transaction->isExpired() || $transaction->status === 'failed') {
+        // ถ้า transaction หมดอายุ หรือถูกปิดไปแล้ว → สร้าง transaction ใหม่อัตโนมัติ
+        if ($transaction->isExpired() || in_array($transaction->status, ['failed', 'cancelled'], true)) {
             if ($order->canRetryPayment()) {
-                if ($transaction->status !== 'failed') {
+                if (! in_array($transaction->status, ['failed', 'cancelled'], true)) {
                     $transaction->markAsFailed('หมดอายุ - สร้างรายการใหม่อัตโนมัติ');
                 }
 
@@ -761,6 +766,11 @@ class CheckoutController extends Controller
             return redirect()->route('checkout.success', $order->id);
         }
 
+        // 🔒 (2026-12-22) แท็บเก่าที่ค้างอยู่กดจ่ายออเดอร์ที่ยกเลิกแล้วไม่ได้
+        if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return $this->redirectClosedOrder($order);
+        }
+
         $transaction = $order->paymentTransaction;
 
         if (! $transaction) {
@@ -770,6 +780,12 @@ class CheckoutController extends Controller
         // 💳 บัตรเครดิต/เดบิต → ใช้ Stripe Checkout (บัญชีเดียวกับดูดวง)
         //    redirect ไปหน้าจ่ายของ Stripe (hosted, PCI-safe) แล้วกลับมาที่ stripe.return
         if ($order->payment_method === 'credit_card') {
+            // บิลหมดเวลา/ถูกปิดแล้ว → กลับไปหน้าชำระเงินซึ่งออกบิลใหม่ให้
+            if ($transaction->isExpired() || ! in_array($transaction->status, ['pending', 'processing'], true)) {
+                return redirect()->route('checkout.payment', $order->id)
+                    ->with('info', 'รายการชำระเงินเดิมหมดเวลาแล้ว ระบบออกรายการใหม่ให้ กรุณากดชำระอีกครั้ง');
+            }
+
             $stripe = app(OrderStripeService::class);
 
             if (! $stripe->isEnabled()) {
@@ -825,6 +841,17 @@ class CheckoutController extends Controller
     }
 
     /**
+     * ออเดอร์ที่จ่ายไม่ได้แล้ว → หน้ารายละเอียดออเดอร์ พร้อมบอกเหตุผล
+     */
+    private function redirectClosedOrder(Order $order)
+    {
+        return redirect()->route('orders.show', $order->id)
+            ->with('error', in_array($order->status, ['cancelled', 'refunded'], true)
+                ? 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว ชำระเงินไม่ได้'
+                : 'คำสั่งซื้อนี้ไม่ได้รอชำระเงินแล้ว');
+    }
+
+    /**
      * 🪙 ออเดอร์ที่เลือกจ่าย TPIX → หน้าจ่ายเหรียญ
      */
     private function redirectToTpix(Order $order)
@@ -851,6 +878,11 @@ class CheckoutController extends Controller
         // ถ้าชำระแล้ว → redirect ไปหน้า success
         if ($order->payment_status === 'paid') {
             return redirect()->route('checkout.success', $order->id);
+        }
+
+        // 🔒 (2026-12-22) ยกเลิกไปแล้ว → ห้ามแสดง QR/ยอดโอนค้างไว้ให้จ่ายต่อ
+        if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return $this->redirectClosedOrder($order);
         }
 
         // 🪙 TPIX มีหน้าจ่ายของตัวเอง
@@ -978,6 +1010,8 @@ class CheckoutController extends Controller
         }
 
         $sessionId = $request->query('session_id');
+        $cardCharged = false;
+        $cardReturned = false;
         if ($sessionId) {
             try {
                 $stripe = app(OrderStripeService::class);
@@ -986,6 +1020,15 @@ class CheckoutController extends Controller
                 // ตรวจว่า session นี้เป็นของออเดอร์นี้จริง ก่อน complete (กันสลับ)
                 if ($session && (string) ($session['metadata']['order_id'] ?? '') === (string) $order->id) {
                     $stripe->completeOrderFromSession($session);
+
+                    // เงินก้อนของหน้าจ่ายนี้ถูกคืนเข้ากระเป๋าแล้วจริงไหม (ไม่ดูแค่ว่าออเดอร์เคยมีเงินคืน)
+                    $cardCharged = ($session['payment_status'] ?? null) === 'paid';
+                    $cardReturned = $cardCharged && filled($session['payment_intent'] ?? null)
+                        && PaymentTransaction::whereKey((int) ($session['metadata']['transaction_id'] ?? 0))
+                            ->where('order_id', $order->id)
+                            ->where('status', 'refunded')
+                            ->where('metadata->stripe_payment_intent_id', $session['payment_intent'])
+                            ->exists();
                 }
             } catch (\Exception $e) {
                 \Log::error('Stripe return verify failed: '.$e->getMessage());
@@ -1000,15 +1043,12 @@ class CheckoutController extends Controller
 
         // 💳 (2026-12-22) จ่ายบัตรหลังออเดอร์ถูกยกเลิก → เงินคืนเข้ากระเป๋าแล้ว ห้ามบอกว่า "กำลังตรวจสอบ"
         if (in_array($order->status, ['cancelled', 'refunded'], true)) {
-            $returned = PaymentTransaction::where('order_id', $order->id)
-                ->where('status', 'refunded')
-                ->where('gateway', 'stripe')
-                ->exists();
-
             return redirect()->route('orders.show', $order->id)
-                ->with('info', $returned
-                    ? 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว ระบบคืนเงินที่จ่ายด้วยบัตรเข้ากระเป๋าเงินของคุณให้เต็มจำนวน'
-                    : 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว หากถูกตัดเงินจากบัตร ระบบจะคืนเข้ากระเป๋าเงินให้อัตโนมัติ');
+                ->with('info', match (true) {
+                    $cardReturned => 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว ระบบคืนเงินที่จ่ายด้วยบัตรเข้ากระเป๋าเงินของคุณให้เต็มจำนวน',
+                    $cardCharged => 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว แต่มีเงินจากบัตรเข้ามา เจ้าหน้าที่ได้รับแจ้งแล้วและจะตรวจสอบเพื่อคืนเงินให้คุณ',
+                    default => 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว ถ้าบัตรถูกตัดเงิน ระบบจะตรวจพบภายในไม่กี่นาทีและแจ้งให้คุณทราบ',
+                });
         }
 
         // ยังไม่ยืนยัน (async / ปิดแท็บ) → ระบบ webhook+poll จะตามอัปเดตให้
@@ -1024,6 +1064,12 @@ class CheckoutController extends Controller
         $order = Order::where('id', $orderId)
             ->where('user_id', auth()->id())
             ->firstOrFail();
+
+        if (! $order->canRetryPayment()) {
+            return $order->payment_status === 'paid'
+                ? redirect()->route('checkout.success', $order->id)
+                : $this->redirectClosedOrder($order);
+        }
 
         return redirect()->route('checkout.payment', $order->id)
             ->with('error', 'ยกเลิกการชำระด้วยบัตรแล้ว — ลองใหม่อีกครั้ง หรือเลือกวิธีชำระเงินอื่นได้');

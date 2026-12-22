@@ -197,16 +197,18 @@ class WalletDebt extends Model
 
             $this->save();
 
-            // ส่ง Notification เมื่อชำระหนี้ครบ
+            // ส่ง Notification เมื่อชำระหนี้ครบ — หลัง commit (การหักหนี้อยู่ใน transaction ของการจ่ายเงิน)
             if ($this->remaining_amount <= 0) {
-                try {
-                    $user = $this->user;
-                    if ($user) {
-                        app(\App\Services\NotificationService::class)->notifyDebtFullyPaid($user, $this);
+                \App\Services\NotificationService::sendAfterCommit(function () {
+                    try {
+                        $user = $this->user;
+                        if ($user) {
+                            app(\App\Services\NotificationService::class)->notifyDebtFullyPaid($user, $this);
+                        }
+                    } catch (\Exception $e) {
+                        \Illuminate\Support\Facades\Log::warning('ส่ง Notification ชำระหนี้ครบล้มเหลว', ['debt_id' => $this->id]);
                     }
-                } catch (\Exception $e) {
-                    \Illuminate\Support\Facades\Log::warning('ส่ง Notification ชำระหนี้ครบล้มเหลว', ['debt_id' => $this->id]);
-                }
+                });
             }
 
             return $actualDeduction;

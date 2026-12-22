@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\DeliveryHandover;
 use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
 use App\Models\Rider;
@@ -500,7 +501,11 @@ class RiderEarningService
         $left = round(min($left, max(0.0, (float) $jobs->max(fn (RiderJob $job) => (float) $job->total_fee))), 2);
 
         foreach ($jobs as $job) {
-            if (! self::failedHalfFeeApplies($job) || $left <= 0 || $this->customerFaultContradictedByGps($job)) {
+            if (! self::failedHalfFeeApplies($job) || $left <= 0) {
+                continue;
+            }
+            // ตัดสินไว้แล้วตอนงานล้ม · null = งานที่ล้มก่อนมีการบันทึก → ตรวจจากพิกัดที่ยังเหลืออยู่
+            if ($job->failure_gps_far ?? $this->customerFaultContradictedByGps($job)) {
                 continue;
             }
 
@@ -537,33 +542,48 @@ class RiderEarningService
     /**
      * 🛡️ (2026-12-22) ไรเดอร์แจ้งว่าส่งไม่สำเร็จเพราะลูกค้า แต่หลักฐานตำแหน่งขัดกันไหม
      *
-     * true เฉพาะเมื่อ "มีพิกัดสด" ว่าอยู่ห่างจุดส่งเกินกำหนด และไม่ได้แนบรูปหลักฐาน
-     * ไม่มีพิกัด / งานไม่มีพิกัดจุดส่ง / แนบรูปมา = เชื่อตามที่แจ้ง (กติกาเดิมของเจ้าของ 2026-12-19 ข้อ 9)
+     * true เฉพาะเมื่อครบทุกข้อ (ไม่ครบ = เชื่อตามที่แจ้ง ตามกติกาเจ้าของ 2026-12-19 ข้อ 9):
+     *   - ไม่ได้แนบรูปหลักฐาน และไม่เคยถ่ายรูปที่จุดส่ง
+     *   - มีพิกัดสดก่อนกด (GPS ไม่ได้ปิดอยู่)
+     *   - ตลอดเที่ยวตั้งแต่รับของ ไม่มีพิกัดไหนเข้าใกล้จุดส่งเลย (ไปถึงแล้วขี่กลับร้านค่อยกด = ไปมาแล้วจริง)
+     *
+     * เรียกครั้งเดียวตอนงานล้ม แล้วเก็บผลไว้ที่ rider_jobs.failure_gps_far
      */
-    private function customerFaultContradictedByGps(RiderJob $job): bool
+    public function customerFaultContradictedByGps(RiderJob $job): bool
     {
-        if (filled($job->failure_proof_image) || $job->failed_at === null
+        if (filled($job->failure_proof_image) || $job->failed_at === null || $job->picked_up_at === null
             || $job->delivery_latitude === null || $job->delivery_longitude === null) {
             return false;
         }
 
-        $last = RiderLocation::where('job_id', $job->id)
-            ->whereBetween('recorded_at', [$job->failed_at->copy()->subMinutes(self::CUSTOMER_FAULT_GPS_FRESH_MINUTES), $job->failed_at])
-            ->orderByDesc('recorded_at')
-            ->orderByDesc('id')
-            ->first(['id', 'latitude', 'longitude']);
-        if (! $last) {
+        $wasAtDoor = DeliveryHandover::where('rider_job_id', $job->id)
+            ->where(fn ($q) => $q->whereNotNull('arrival_photo_at')->orWhereNotNull('waited_photo_at'))
+            ->exists();
+        if ($wasAtDoor) {
             return false;
         }
 
-        $meters = DeliveryFeeCalculator::haversineKm(
-            (float) $last->latitude,
-            (float) $last->longitude,
-            (float) $job->delivery_latitude,
-            (float) $job->delivery_longitude
-        ) * 1000;
+        $freshSince = $job->failed_at->copy()->subMinutes(self::CUSTOMER_FAULT_GPS_FRESH_MINUTES);
+        $hasFresh = false;
+        $nearest = null;
 
-        if ($meters <= self::CUSTOMER_FAULT_MAX_DISTANCE_M) {
+        // พิกัดของคนขับเอง (ไม่กรองด้วย job_id — ไปถึงจุดส่งจริงนับทั้งนั้น) · เผื่อความคลาดเคลื่อนของ GPS ให้ไรเดอร์
+        $points = RiderLocation::where('rider_id', $job->rider_id)
+            ->whereBetween('recorded_at', [$job->picked_up_at->min($freshSince), $job->failed_at])
+            ->toBase()
+            ->get(['latitude', 'longitude', 'accuracy', 'recorded_at']);
+        foreach ($points as $point) {
+            $hasFresh = $hasFresh || $freshSince->lte($point->recorded_at);
+            $meters = DeliveryFeeCalculator::haversineKm(
+                (float) $point->latitude,
+                (float) $point->longitude,
+                (float) $job->delivery_latitude,
+                (float) $job->delivery_longitude
+            ) * 1000 - max(0.0, (float) $point->accuracy);
+            $nearest = $nearest === null ? $meters : min($nearest, $meters);
+        }
+
+        if (! $hasFresh || $nearest === null || $nearest <= self::CUSTOMER_FAULT_MAX_DISTANCE_M) {
             return false;
         }
 
@@ -571,7 +591,7 @@ class RiderEarningService
             'job_id' => $job->id,
             'rider_id' => $job->rider_id,
             'reason' => $job->failure_reason,
-            'distance_m' => (int) round($meters),
+            'nearest_m' => (int) round($nearest),
         ]);
 
         return true;

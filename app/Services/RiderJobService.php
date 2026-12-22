@@ -1205,6 +1205,11 @@ class RiderJobService
                     'failure_proof_image' => $photoPath,
                     'tracking_expires_at' => now()->addMinutes($graceMinutes),
                 ], $this->stopCustomerSharing()));
+
+                // 🛡️ (2026-12-22) อ้างว่าเป็นเพราะลูกค้า → เทียบกับ GPS ตอนนี้เลย (พิกัดและรูปจุดส่งถูกลบ/ล้างทีหลังได้)
+                $locked->failure_gps_far = $actor !== null && $locked->failedByCustomer()
+                    ? app(RiderEarningService::class)->customerFaultContradictedByGps($locked)
+                    : null;
             },
             null,
             $notifySource,

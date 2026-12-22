@@ -982,6 +982,16 @@ class ECommerceController extends Controller
                 if ($newStatus === 'paid') {
                     $locked->deductStockOnce(false);
                 }
+
+                // 💳 (2026-12-22) แอดมินตัดสินการชำระเงินแล้ว → ปิดบิลบัตรที่ยังเปิดอยู่ (พร้อมหน้าจ่าย) กันลูกค้ารูดบัตรซ้ำ
+                if (in_array($newStatus, ['paid', 'failed'], true)) {
+                    app(\App\Services\Payment\PaymentService::class)->cancelOtherPendingOrderPayments(
+                        $locked,
+                        null,
+                        'แอดมินเปลี่ยนสถานะการชำระเงินด้วยมือ - ปิดบิลบัตรอัตโนมัติ',
+                        ['credit_card']
+                    );
+                }
                 $order->setRawAttributes($locked->getAttributes(), true);
             });
         } catch (\DomainException $e) {
