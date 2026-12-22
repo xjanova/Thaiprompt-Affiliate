@@ -1393,8 +1393,7 @@
 
         {{-- ===== 🎼 Voice Library (2026-05-08) — ตั้งค่า/ทดสอบ/อิมพอตเสียง ===== --}}
         <div class="tr-card p-6 mb-6" data-fortune-tab="tts"
-             x-data="voiceLibrary()"
-             x-init="init()">
+             x-data="voiceLibrary()">
             <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
                 <h3 class="text-xl font-bold text-tr-ink flex items-center gap-2">
                     <i class="fas fa-headphones" aria-hidden="true"></i> Voice Library

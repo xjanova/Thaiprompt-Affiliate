@@ -25,8 +25,7 @@
         extendUrl: @js(route('admin.fortune.takeover.extend', $reading)),
         sendMessageUrl: @js(route('admin.fortune.takeover.send-message', $reading)),
         csrfToken: @js(csrf_token()),
-     })"
-     x-init="init()">
+     })">
 
 <x-royal.page-header :title="$reading->facebook_user_name ?? 'ไม่ระบุชื่อ'" icon="fa-headset" :back="route('admin.fortune.takeover.index')"
                      :sub="$tpPfName.' · '.$tpUid.($reading->bill_reference ? ' · บิล '.$reading->bill_reference : '')" />
