@@ -5,9 +5,9 @@
 @section('content')
 <x-royal.page-header title="สร้าง Cashback Setting ใหม่" icon="fa-rotate-left" sub="กำหนดเงื่อนไขและอัตรา Cashback" :back="route('admin.cashback.index')" />
 
-<div class="space-y-4 md:space-y-5 max-w-4xl">
+<div class="space-y-4 md:space-y-5">
     <x-royal.card>
-        <form action="{{ route('admin.cashback.store') }}" method="POST" class="space-y-5" x-data="{ type: 'global', valueType: 'percentage' }">
+        <form action="{{ route('admin.cashback.store') }}" method="POST" class="space-y-5" x-data="{ type: @js(old('type', 'global')), valueType: @js(old('value_type', 'percentage')) }">
             @csrf
 
             @include('admin.cashback._form', ['cashback' => null])

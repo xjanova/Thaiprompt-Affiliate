@@ -84,7 +84,7 @@
                             <td data-label="ประเภท" class="whitespace-nowrap">
                                 <span><i class="fas {{ $typeIcons[$transaction->type] ?? 'fa-receipt' }} w-5 text-center text-tr-gold-ink" aria-hidden="true"></i> {{ $transaction->type_label }}</span>
                             </td>
-                            <td data-label="จำนวน" class="num"><b class="{{ in_array($transaction->type, ['deposit', 'transfer_in', 'commission', 'bonus']) ? 'text-tr-success' : 'text-tr-danger' }}">{{ $transaction->formatted_amount }}</b></td>
+                            <td data-label="จำนวน" class="num"><b class="{{ in_array($transaction->type, ['deposit', 'transfer_in', 'commission', 'bonus', 'refund', 'cashback']) ? 'text-tr-success' : 'text-tr-danger' }}">{{ $transaction->formatted_amount }}</b></td>
                             <td data-label="รายละเอียด">{{ $transaction->description }}</td>
                             <td data-label="สถานะ"><x-royal.status :value="$transaction->status" :label="$transaction->status_label" /></td>
                             <td data-label="วันที่" class="whitespace-nowrap">{{ $transaction->created_at->format('d/m/Y H:i') }}</td>

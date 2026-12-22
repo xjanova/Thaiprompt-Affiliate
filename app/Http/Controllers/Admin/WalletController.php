@@ -379,7 +379,7 @@ class WalletController extends Controller
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
-        $transactions = $query->latest()->paginate(20);
+        $transactions = $query->latest()->paginate(20)->withQueryString();
 
         return view('admin.wallet.transactions', compact('wallet', 'transactions'));
     }
@@ -404,7 +404,7 @@ class WalletController extends Controller
             $query->where('severity', $request->severity);
         }
 
-        $logs = $query->latest()->paginate(20);
+        $logs = $query->latest()->paginate(20)->withQueryString();
 
         return view('admin.wallet.logs', compact('wallet', 'logs'));
     }

@@ -6,7 +6,7 @@
 <x-royal.page-header :title="isset($account) ? 'แก้ไขบัญชีธนาคาร' : 'เพิ่มบัญชีธนาคาร'" icon="fa-building-columns"
                      sub="กรอกข้อมูลบัญชีธนาคารสำหรับรับชำระเงิน" :back="route('admin.payment-bank-accounts.index')" />
 
-<div class="max-w-3xl mx-auto">
+<div>
     <form method="POST"
           action="{{ isset($account) ? route('admin.payment-bank-accounts.update', $account) : route('admin.payment-bank-accounts.store') }}"
           enctype="multipart/form-data"

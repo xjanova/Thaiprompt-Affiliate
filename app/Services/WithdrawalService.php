@@ -496,7 +496,7 @@ class WithdrawalService
         return WithdrawalRequest::where('user_id', $user->id)
             ->with(['paymentMethod', 'approvedBy', 'rejectedBy'])
             ->orderBy('created_at', 'desc')
-            ->paginate($perPage);
+            ->paginate($perPage)->withQueryString();
     }
 
     /**
@@ -507,7 +507,7 @@ class WithdrawalService
         return WithdrawalRequest::pending()
             ->with(['user', 'wallet', 'paymentMethod'])
             ->orderBy('created_at', 'asc')
-            ->paginate($perPage);
+            ->paginate($perPage)->withQueryString();
     }
 
     /**
@@ -538,7 +538,7 @@ class WithdrawalService
             $query->where('payment_type', $filters['payment_type']);
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage);
+        return $query->orderBy('created_at', 'desc')->paginate($perPage)->withQueryString();
     }
 
     /**

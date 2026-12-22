@@ -11,7 +11,7 @@
         <div>
             <label class="tr-label" for="cred_api_key">Publishable Key <span class="req">*</span></label>
             <input type="text" id="cred_api_key" name="credentials[api_key]"
-                   value="{{ old('credentials.api_key', $paymentGateway->getCredential('api_key')) }}"
+                   value="{{ old('credentials.api_key', data_get($paymentGateway->credentials, 'api_key')) }}"
                    class="tr-input tr-code"
                    placeholder="pk_live_..."
                    required>
@@ -23,7 +23,7 @@
         <div>
             <label class="tr-label" for="cred_secret_key">Secret Key <span class="req">*</span></label>
             <input type="password" id="cred_secret_key" name="credentials[secret_key]"
-                   value="{{ old('credentials.secret_key', $paymentGateway->getCredential('secret_key')) }}"
+                   value="{{ old('credentials.secret_key', data_get($paymentGateway->credentials, 'secret_key')) }}"
                    class="tr-input tr-code"
                    placeholder="sk_live_..."
                    required>
@@ -35,7 +35,7 @@
         <div>
             <label class="tr-label" for="cred_webhook_secret">Webhook Secret</label>
             <input type="password" id="cred_webhook_secret" name="credentials[webhook_secret]"
-                   value="{{ old('credentials.webhook_secret', $paymentGateway->getCredential('webhook_secret')) }}"
+                   value="{{ old('credentials.webhook_secret', data_get($paymentGateway->credentials, 'webhook_secret')) }}"
                    class="tr-input tr-code"
                    placeholder="whsec_...">
             <p class="tr-help">
@@ -43,7 +43,7 @@
             </p>
             <div class="mt-2 tr-help break-all">
                 <strong>Webhook URL:</strong>
-                <code class="tr-code">{{ url('/api/webhooks/stripe') }}</code>
+                <code class="tr-code">{{ url('/api/webhook/stripe') }}</code>
             </div>
         </div>
 
@@ -76,7 +76,7 @@
                 <li>คลิกที่ Developers → API Keys</li>
                 <li>คัดลอก Publishable key และ Secret key</li>
                 <li>สำหรับ Webhook: Developers → Webhooks → Add endpoint</li>
-                <li>ใส่ URL: <code class="tr-code">{{ url('/api/webhooks/stripe') }}</code></li>
+                <li>ใส่ URL: <code class="tr-code">{{ url('/api/webhook/stripe') }}</code></li>
             </ol>
         </div>
     </div>

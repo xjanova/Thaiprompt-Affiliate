@@ -11,7 +11,7 @@
         <div>
             <label class="tr-label" for="cred_client_id">Client ID <span class="req">*</span></label>
             <input type="text" id="cred_client_id" name="credentials[client_id]"
-                   value="{{ old('credentials.client_id', $paymentGateway->getCredential('client_id')) }}"
+                   value="{{ old('credentials.client_id', data_get($paymentGateway->credentials, 'client_id')) }}"
                    class="tr-input tr-code"
                    placeholder="AYourClientID..."
                    required>
@@ -23,7 +23,7 @@
         <div>
             <label class="tr-label" for="cred_client_secret">Client Secret <span class="req">*</span></label>
             <input type="password" id="cred_client_secret" name="credentials[client_secret]"
-                   value="{{ old('credentials.client_secret', $paymentGateway->getCredential('client_secret')) }}"
+                   value="{{ old('credentials.client_secret', data_get($paymentGateway->credentials, 'client_secret')) }}"
                    class="tr-input tr-code"
                    placeholder="EYourClientSecret..."
                    required>
@@ -36,10 +36,10 @@
             <label class="tr-label" for="cred_mode">โหมด</label>
             <select id="cred_mode" name="credentials[mode]"
                     class="tr-select">
-                <option value="sandbox" {{ old('credentials.mode', $paymentGateway->getCredential('mode', 'sandbox')) === 'sandbox' ? 'selected' : '' }}>
+                <option value="sandbox" {{ old('credentials.mode', data_get($paymentGateway->credentials, 'mode', 'sandbox')) === 'sandbox' ? 'selected' : '' }}>
                     Sandbox (ทดสอบ)
                 </option>
-                <option value="live" {{ old('credentials.mode', $paymentGateway->getCredential('mode', 'sandbox')) === 'live' ? 'selected' : '' }}>
+                <option value="live" {{ old('credentials.mode', data_get($paymentGateway->credentials, 'mode', 'sandbox')) === 'live' ? 'selected' : '' }}>
                     Live (จริง)
                 </option>
             </select>

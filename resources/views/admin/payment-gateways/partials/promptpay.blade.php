@@ -8,7 +8,7 @@
         <div>
             <label class="tr-label" for="cred_promptpay_id">PromptPay ID <span class="req">*</span></label>
             <input type="text" id="cred_promptpay_id" name="credentials[promptpay_id]"
-                   value="{{ old('credentials.promptpay_id', $paymentGateway->getCredential('promptpay_id')) }}"
+                   value="{{ old('credentials.promptpay_id', data_get($paymentGateway->credentials, 'promptpay_id')) }}"
                    class="tr-input"
                    placeholder="0812345678 หรือ 1234567890123"
                    required>
@@ -18,7 +18,7 @@
         <div>
             <label class="tr-label" for="cred_promptpay_name">ชื่อบัญชี PromptPay <span class="req">*</span></label>
             <input type="text" id="cred_promptpay_name" name="credentials[promptpay_name]"
-                   value="{{ old('credentials.promptpay_name', $paymentGateway->getCredential('promptpay_name')) }}"
+                   value="{{ old('credentials.promptpay_name', data_get($paymentGateway->credentials, 'promptpay_name')) }}"
                    class="tr-input"
                    placeholder="นายสมชาย ใจดี"
                    required>
@@ -29,13 +29,13 @@
             <label class="tr-label" for="cred_promptpay_type">ประเภท PromptPay</label>
             <select id="cred_promptpay_type" name="credentials[promptpay_type]"
                     class="tr-select">
-                <option value="phone" {{ old('credentials.promptpay_type', $paymentGateway->getCredential('promptpay_type', 'phone')) === 'phone' ? 'selected' : '' }}>
+                <option value="phone" {{ old('credentials.promptpay_type', data_get($paymentGateway->credentials, 'promptpay_type', 'phone')) === 'phone' ? 'selected' : '' }}>
                     เบอร์โทรศัพท์
                 </option>
-                <option value="citizen_id" {{ old('credentials.promptpay_type', $paymentGateway->getCredential('promptpay_type', 'phone')) === 'citizen_id' ? 'selected' : '' }}>
+                <option value="citizen_id" {{ old('credentials.promptpay_type', data_get($paymentGateway->credentials, 'promptpay_type', 'phone')) === 'citizen_id' ? 'selected' : '' }}>
                     เลขบัตรประชาชน
                 </option>
-                <option value="ewallet" {{ old('credentials.promptpay_type', $paymentGateway->getCredential('promptpay_type', 'phone')) === 'ewallet' ? 'selected' : '' }}>
+                <option value="ewallet" {{ old('credentials.promptpay_type', data_get($paymentGateway->credentials, 'promptpay_type', 'phone')) === 'ewallet' ? 'selected' : '' }}>
                     E-Wallet Tax ID
                 </option>
             </select>

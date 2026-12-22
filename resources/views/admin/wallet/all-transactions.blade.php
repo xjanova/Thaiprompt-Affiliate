@@ -23,6 +23,9 @@
     </div>
 
     <form method="GET" action="{{ route('admin.wallet.all-transactions') }}" class="tr-card tr-filter grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6" aria-label="กรองข้อมูล">
+        @if(request('wallet_id')){{-- มาจากหน้ากระเป๋าใบเดียว: กรองซ้ำแล้วยังอยู่ที่ใบเดิม --}}
+            <input type="hidden" name="wallet_id" value="{{ request('wallet_id') }}">
+        @endif
         <div>
             <label for="f_search" class="tr-label">ค้นหา</label>
             <input id="f_search" type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="รหัส, ชื่อ, อีเมล..." class="tr-input">
@@ -75,7 +78,7 @@
                                 <span><i class="fas {{ $typeIcons[$transaction->type] ?? 'fa-receipt' }} w-5 text-center text-tr-gold-ink" aria-hidden="true"></i> {{ $transaction->type_label }}</span>
                             </td>
                             <td data-label="จำนวนเงิน" class="num">
-                                <b class="{{ in_array($transaction->type, ['deposit', 'transfer_in', 'commission', 'bonus', 'refund']) ? 'text-tr-success' : 'text-tr-danger' }}">{{ in_array($transaction->type, ['deposit', 'transfer_in', 'commission', 'bonus', 'refund']) ? '+' : '-' }}฿{{ number_format($transaction->amount, 2) }}</b>
+                                <b class="{{ in_array($transaction->type, ['deposit', 'transfer_in', 'commission', 'bonus', 'refund', 'cashback']) ? 'text-tr-success' : 'text-tr-danger' }}">{{ in_array($transaction->type, ['deposit', 'transfer_in', 'commission', 'bonus', 'refund', 'cashback']) ? '+' : '-' }}฿{{ number_format($transaction->amount, 2) }}</b>
                             </td>
                             <td data-label="ยอดก่อน/หลัง" class="num">
                                 <span><span class="sub">฿{{ number_format($transaction->balance_before, 2) }}</span>→ ฿{{ number_format($transaction->balance_after, 2) }}</span>

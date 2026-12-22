@@ -5,9 +5,9 @@
 @section('content')
 <x-royal.page-header title="แก้ไข Cashback Setting" icon="fa-rotate-left" sub="อัพเดตเงื่อนไขและอัตรา Cashback" :back="route('admin.cashback.index')" />
 
-<div class="space-y-4 md:space-y-5 max-w-4xl">
+<div class="space-y-4 md:space-y-5">
     <x-royal.card>
-        <form action="{{ route('admin.cashback.update', $cashback) }}" method="POST" class="space-y-5" x-data="{ type: '{{ $cashback->type }}', valueType: '{{ $cashback->value_type }}' }">
+        <form action="{{ route('admin.cashback.update', $cashback) }}" method="POST" class="space-y-5" x-data="{ type: @js(old('type', $cashback->type)), valueType: @js(old('value_type', $cashback->value_type)) }">
             @csrf
             @method('PUT')
 

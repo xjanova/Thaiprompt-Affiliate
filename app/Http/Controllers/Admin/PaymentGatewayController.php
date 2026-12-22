@@ -136,15 +136,15 @@ class PaymentGatewayController extends Controller
 
             // Update credentials based on gateway type
             $credentials = $this->buildCredentials($request, $paymentGateway->code);
-            if (! empty($credentials)) {
-                $data['credentials'] = $credentials;
+            if (! empty($credentials) && $request->has('credentials')) {
+                $data['credentials'] = $this->keepUnsentKeys($request, 'credentials', $credentials, $paymentGateway->credentials);
             }
 
             // Update test credentials if in test mode
             if ($request->boolean('test_mode')) {
                 $testCredentials = $this->buildTestCredentials($request, $paymentGateway->code);
-                if (! empty($testCredentials)) {
-                    $data['test_credentials'] = $testCredentials;
+                if (! empty($testCredentials) && $request->has('test_credentials')) {
+                    $data['test_credentials'] = $this->keepUnsentKeys($request, 'test_credentials', $testCredentials, $paymentGateway->test_credentials);
                 }
             }
 
@@ -266,6 +266,27 @@ class PaymentGatewayController extends Controller
         } catch (Exception $e) {
             return response()->json(['error' => $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * คงค่าคีย์เดิมของช่องที่ฟอร์มไม่ได้ส่งมา
+     *
+     * เดิมช่องที่ไม่มีในฟอร์ม (เช่น bank_code หรือเกตเวย์ที่ใช้ฟอร์มกลาง) ถูกเขียนทับเป็น null ทุกครั้งที่กดบันทึก
+     * ช่องที่ส่งมาเป็นค่าว่างยังถือว่าตั้งใจลบ
+     *
+     * @param  array<string, mixed>  $built  ค่าที่สร้างจากฟอร์ม
+     * @param  array<string, mixed>|null  $existing  ค่าที่บันทึกไว้
+     * @return array<string, mixed>
+     */
+    protected function keepUnsentKeys(Request $request, string $group, array $built, ?array $existing): array
+    {
+        foreach ($built as $key => $value) {
+            if (! $request->has("{$group}.{$key}") && isset($existing[$key])) {
+                $built[$key] = $existing[$key];
+            }
+        }
+
+        return $built;
     }
 
     /**

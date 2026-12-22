@@ -13,6 +13,9 @@
     </div>
 
     <form method="GET" action="{{ route('admin.wallet.all-logs') }}" class="tr-card tr-filter grid-cols-1 sm:grid-cols-2 lg:grid-cols-5" aria-label="กรองข้อมูล">
+        @if(request('wallet_id')){{-- มาจากหน้ากระเป๋าใบเดียว: กรองซ้ำแล้วยังอยู่ที่ใบเดิม --}}
+            <input type="hidden" name="wallet_id" value="{{ request('wallet_id') }}">
+        @endif
         <div>
             <label for="f_search" class="tr-label">ค้นหา</label>
             <input id="f_search" type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="ค้นหา..." class="tr-input">

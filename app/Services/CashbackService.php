@@ -316,10 +316,44 @@ class CashbackService
         $totalTransactions = $query->count();
         $averageCashback = $totalTransactions > 0 ? $totalCashback / $totalTransactions : 0;
 
+        // แนวโน้มรายเดือน และผู้ใช้ที่ได้รับสูงสุด (หน้าสถิติอ่านคีย์เหล่านี้ แต่เดิมไม่เคยส่งไป)
+        $monthlyTrend = (clone $query)
+            ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) as count, SUM(amount) as total")
+            ->groupBy('month')
+            ->orderByDesc('month')
+            ->limit(12)
+            ->get()
+            ->mapWithKeys(fn ($row) => [$row->month => [
+                'count' => (int) $row->count,
+                'total' => (float) $row->total,
+                'average' => $row->count > 0 ? $row->total / $row->count : 0,
+            ]])
+            ->all();
+
+        $topUsers = (clone $query)
+            ->with('user:id,name,email')
+            ->selectRaw('user_id, COUNT(*) as count, SUM(amount) as total')
+            ->groupBy('user_id')
+            ->orderByDesc('total')
+            ->limit(10)
+            ->get()
+            ->map(fn ($row) => [
+                'name' => $row->user?->name,
+                'email' => $row->user?->email,
+                'count' => (int) $row->count,
+                'total' => (float) $row->total,
+            ])
+            ->values()
+            ->all();
+
         return [
             'total_cashback' => $totalCashback,
             'total_transactions' => $totalTransactions,
+            'total_orders' => (clone $query)->distinct()->count('reference_id'),
+            'active_settings' => CashbackSetting::where('is_active', true)->count(),
             'average_cashback' => round($averageCashback, 2),
+            'monthly_trend' => $monthlyTrend,
+            'top_users' => $topUsers,
             'formatted_total' => '฿'.number_format($totalCashback, 2),
             'formatted_average' => '฿'.number_format($averageCashback, 2),
         ];

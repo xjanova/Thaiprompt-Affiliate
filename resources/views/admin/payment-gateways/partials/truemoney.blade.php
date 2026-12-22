@@ -8,7 +8,7 @@
         <div>
             <label class="tr-label" for="cred_app_id">App ID <span class="req">*</span></label>
             <input type="text" id="cred_app_id" name="credentials[app_id]"
-                   value="{{ old('credentials.app_id', $paymentGateway->getCredential('app_id')) }}"
+                   value="{{ old('credentials.app_id', data_get($paymentGateway->credentials, 'app_id')) }}"
                    class="tr-input tr-code"
                    placeholder="Your App ID..."
                    required>
@@ -20,7 +20,7 @@
         <div>
             <label class="tr-label" for="cred_app_secret">App Secret <span class="req">*</span></label>
             <input type="password" id="cred_app_secret" name="credentials[app_secret]"
-                   value="{{ old('credentials.app_secret', $paymentGateway->getCredential('app_secret')) }}"
+                   value="{{ old('credentials.app_secret', data_get($paymentGateway->credentials, 'app_secret')) }}"
                    class="tr-input tr-code"
                    placeholder="Your App Secret..."
                    required>
@@ -29,7 +29,7 @@
         <div>
             <label class="tr-label" for="cred_app_token">App Token</label>
             <input type="password" id="cred_app_token" name="credentials[app_token]"
-                   value="{{ old('credentials.app_token', $paymentGateway->getCredential('app_token')) }}"
+                   value="{{ old('credentials.app_token', data_get($paymentGateway->credentials, 'app_token')) }}"
                    class="tr-input tr-code"
                    placeholder="Optional App Token...">
         </div>

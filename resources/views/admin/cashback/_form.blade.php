@@ -5,14 +5,14 @@
     <legend class="tr-label">ประเภท Cashback <span class="req">*</span></legend>
     <div class="grid md:grid-cols-2 gap-3">
         <label class="tr-option">
-            <input type="radio" class="tr-check" name="type" value="global" x-model="type" @checked($cashback?->type === 'global') required>
+            <input type="radio" class="tr-check" name="type" value="global" x-model="type" @checked(old('type', $cashback?->type ?? 'global') === 'global') required>
             <span>
                 <b class="block"><i class="fas fa-globe text-tr-gold-ink" aria-hidden="true"></i> Global Cashback</b>
                 <span class="tr-hint">ใช้กับทุกสินค้าในระบบ</span>
             </span>
         </label>
         <label class="tr-option">
-            <input type="radio" class="tr-check" name="type" value="product" x-model="type" @checked($cashback?->type === 'product') required>
+            <input type="radio" class="tr-check" name="type" value="product" x-model="type" @checked(old('type', $cashback?->type) === 'product') required>
             <span>
                 <b class="block"><i class="fas fa-box text-tr-gold-ink" aria-hidden="true"></i> Product-specific Cashback</b>
                 <span class="tr-hint">ใช้กับสินค้าเฉพาะ</span>
@@ -41,14 +41,14 @@
     <legend class="tr-label">ประเภทค่า Cashback <span class="req">*</span></legend>
     <div class="grid md:grid-cols-2 gap-3">
         <label class="tr-option">
-            <input type="radio" class="tr-check" name="value_type" value="percentage" x-model="valueType" @checked($cashback?->value_type === 'percentage') required>
+            <input type="radio" class="tr-check" name="value_type" value="percentage" x-model="valueType" @checked(old('value_type', $cashback?->value_type ?? 'percentage') === 'percentage') required>
             <span>
                 <b class="block"><i class="fas fa-percent text-tr-gold-ink" aria-hidden="true"></i> เปอร์เซ็นต์ (%)</b>
                 <span class="tr-hint">คิดจากยอดคำสั่งซื้อ</span>
             </span>
         </label>
         <label class="tr-option">
-            <input type="radio" class="tr-check" name="value_type" value="fixed" x-model="valueType" @checked($cashback?->value_type === 'fixed') required>
+            <input type="radio" class="tr-check" name="value_type" value="fixed" x-model="valueType" @checked(old('value_type', $cashback?->value_type) === 'fixed') required>
             <span>
                 <b class="block"><i class="fas fa-baht-sign text-tr-gold-ink" aria-hidden="true"></i> จำนวนคงที่ (THB)</b>
                 <span class="tr-hint">Cashback เท่ากันทุกครั้ง</span>
@@ -66,7 +66,7 @@
         <span class="req">*</span>
     </label>
     <div class="tr-affix">
-        <input id="cb-value" type="number" name="value" value="{{ old('value', $cashback?->value) }}" step="0.01" min="0" max="100" required class="tr-input tr-num" placeholder="0.00" @error('value') aria-invalid="true" @enderror>
+        <input id="cb-value" type="number" name="value" value="{{ old('value', $cashback?->value) }}" step="0.01" min="0" max="100" :max="valueType === 'percentage' ? 100 : 999999" required class="tr-input tr-num" placeholder="0.00" @error('value') aria-invalid="true" @enderror>
         <span x-text="valueType === 'percentage' ? '%' : 'THB'"></span>
     </div>
     <p class="tr-help">
@@ -99,6 +99,6 @@
 
 {{-- สถานะเปิดใช้: ตอนสร้างติ๊กไว้เสมอ --}}
 <label class="flex items-center gap-3" for="is_active">
-    <input type="checkbox" class="tr-switch" name="is_active" id="is_active" value="1" @checked($cashback ? old('is_active', $cashback->is_active) : true)>
+    <input type="checkbox" class="tr-switch" name="is_active" id="is_active" value="1" @checked(session()->hasOldInput() ? old('is_active') : ($cashback?->is_active ?? true))>
     <span class="font-semibold">{{ $cashback ? 'เปิดใช้งาน' : 'เปิดใช้งานทันทีหลังสร้าง' }}</span>
 </label>

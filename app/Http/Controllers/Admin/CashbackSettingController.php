@@ -50,7 +50,7 @@ class CashbackSettingController extends Controller
             });
         }
 
-        $settings = $query->orderBy('created_at', 'desc')->paginate(20);
+        $settings = $query->orderBy('created_at', 'desc')->paginate(20)->withQueryString();
 
         // Get statistics
         $stats = $this->cashbackService->getCashbackStatistics();
@@ -182,8 +182,14 @@ class CashbackSettingController extends Controller
      */
     public function statistics(Request $request)
     {
+        $request->validate([
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+        ]);
+
         $startDate = $request->input('start_date') ? new \DateTime($request->input('start_date')) : null;
-        $endDate = $request->input('end_date') ? new \DateTime($request->input('end_date')) : null;
+        // นับรวมทั้งวันสุดท้าย (เดิมตัดที่ 00:00 ทำให้รายการของวันนั้นหาย)
+        $endDate = $request->input('end_date') ? (new \DateTime($request->input('end_date')))->setTime(23, 59, 59) : null;
 
         $stats = $this->cashbackService->getCashbackStatistics($startDate, $endDate);
 

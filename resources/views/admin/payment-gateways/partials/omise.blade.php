@@ -11,7 +11,7 @@
         <div>
             <label class="tr-label" for="cred_public_key">Public Key <span class="req">*</span></label>
             <input type="text" id="cred_public_key" name="credentials[public_key]"
-                   value="{{ old('credentials.public_key', $paymentGateway->getCredential('public_key')) }}"
+                   value="{{ old('credentials.public_key', data_get($paymentGateway->credentials, 'public_key')) }}"
                    class="tr-input tr-code"
                    placeholder="pkey_..."
                    required>
@@ -23,7 +23,7 @@
         <div>
             <label class="tr-label" for="cred_secret_key">Secret Key <span class="req">*</span></label>
             <input type="password" id="cred_secret_key" name="credentials[secret_key]"
-                   value="{{ old('credentials.secret_key', $paymentGateway->getCredential('secret_key')) }}"
+                   value="{{ old('credentials.secret_key', data_get($paymentGateway->credentials, 'secret_key')) }}"
                    class="tr-input tr-code"
                    placeholder="skey_..."
                    required>

@@ -11,7 +11,7 @@
         <div>
             <label class="tr-label" for="cred_key_id">Key ID <span class="req">*</span></label>
             <input type="text" id="cred_key_id" name="credentials[key_id]"
-                   value="{{ old('credentials.key_id', $paymentGateway->getCredential('key_id')) }}"
+                   value="{{ old('credentials.key_id', data_get($paymentGateway->credentials, 'key_id')) }}"
                    class="tr-input tr-code"
                    placeholder="rzp_live_..."
                    required>
@@ -23,7 +23,7 @@
         <div>
             <label class="tr-label" for="cred_key_secret">Key Secret <span class="req">*</span></label>
             <input type="password" id="cred_key_secret" name="credentials[key_secret]"
-                   value="{{ old('credentials.key_secret', $paymentGateway->getCredential('key_secret')) }}"
+                   value="{{ old('credentials.key_secret', data_get($paymentGateway->credentials, 'key_secret')) }}"
                    class="tr-input tr-code"
                    placeholder="Your Key Secret..."
                    required>
@@ -35,12 +35,12 @@
         <div>
             <label class="tr-label" for="cred_webhook_secret">Webhook Secret</label>
             <input type="password" id="cred_webhook_secret" name="credentials[webhook_secret]"
-                   value="{{ old('credentials.webhook_secret', $paymentGateway->getCredential('webhook_secret')) }}"
+                   value="{{ old('credentials.webhook_secret', data_get($paymentGateway->credentials, 'webhook_secret')) }}"
                    class="tr-input tr-code"
                    placeholder="Webhook Secret...">
             <div class="mt-2 tr-help break-all">
                 <strong>Webhook URL:</strong>
-                <code class="tr-code">{{ url('/api/webhooks/razorpay') }}</code>
+                <code class="tr-code">{{ url('/api/webhook/razorpay') }}</code>
             </div>
         </div>
 
