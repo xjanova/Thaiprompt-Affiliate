@@ -264,6 +264,110 @@ class PosCashierPageTest extends TestCase
     }
 
     /**
+     * โลโก้ ที่อยู่ เบอร์ร้าน ต้องอ่านจาก store_logo / store_address / store_phone (ไม่มีคอลัมน์ logo/address/phone)
+     */
+    public function test_receipt_and_customer_display_show_the_store_contact_info(): void
+    {
+        // เครื่องหมายคำพูด ขึ้นบรรทัดใหม่ และ </script> ต้องไม่ทำให้สคริปต์ของจอลูกค้าพัง
+        $address = "99/1 ซอยป้า'แดง \\ ชั้น 2\nเขตบางรัก </script><b>";
+        $this->store->update([
+            'store_logo' => 'storage/stores/logos/shop.webp',
+            'store_address' => $address,
+            'store_phone' => '02-123-4567',
+        ]);
+        $logoUrl = url('/storage/stores/logos/shop.webp');
+        $device = $this->makeDevice($this->store, "เครื่อง 'หน้าร้าน'");
+        $transaction = $this->makeTransaction($device);
+
+        $this->actingAs($this->seller)->get(route('pos.receipt', $transaction))
+            ->assertOk()
+            ->assertSee('<img src="'.$logoUrl.'"', false)
+            ->assertSee($address)
+            ->assertSee('โทร: 02-123-4567');
+
+        $this->get(route('pos.customer-display', ['device_code' => $device->device_code]))
+            ->assertOk()
+            ->assertSee('logo: '.Js::from($logoUrl).',', false)
+            ->assertSee('phone: '.Js::from('02-123-4567').',', false)
+            ->assertSee('address: '.Js::from($address).',', false)
+            ->assertSee('name: '.Js::from("เครื่อง 'หน้าร้าน'").',', false)
+            ->assertDontSee('</script><b>', false);
+
+        $this->getJson(route('pos.api.display.settings', ['device_code' => $device->device_code]))
+            ->assertOk()
+            ->assertJsonPath('data.store.logo', $logoUrl)
+            ->assertJsonPath('data.store.phone', '02-123-4567')
+            ->assertJsonPath('data.store.address', $address);
+    }
+
+    public function test_receipt_and_customer_display_open_when_store_info_is_missing(): void
+    {
+        $this->store->update(['store_logo' => null, 'store_address' => null, 'store_phone' => null]);
+        $device = $this->makeDevice($this->store);
+        $transaction = $this->makeTransaction($device);
+
+        $this->actingAs($this->seller)->get(route('pos.receipt', $transaction))
+            ->assertOk()
+            ->assertSee($this->store->store_name)
+            ->assertDontSee('class="logo"', false)
+            ->assertDontSee('โทร:');
+        $this->assertDisplayHasNoStoreInfo($device);
+
+        // เครื่องที่ยังไม่ผูกร้าน หรือร้านถูกลบไปแล้ว → จอลูกค้าต้องยังเปิดได้
+        $device->update(['store_id' => null]);
+        $this->assertDisplayHasNoStoreInfo($device);
+        $this->get(route('pos.customer-display', ['device_code' => $device->device_code]))
+            ->assertOk()->assertSee('name: '.Js::from('ร้านค้า').',', false);
+    }
+
+    /**
+     * ชื่อที่แสดง เลขผู้เสียภาษี และข้อความท้ายใบเสร็จ ต้องมาจากหน้าตั้งค่า POS ของร้าน (pos_settings)
+     */
+    public function test_receipt_shows_the_name_tax_id_and_footer_from_pos_settings(): void
+    {
+        $this->store->update(['store_name' => 'ชื่อร้านในระบบ', 'tax_id' => '1111111111111']);
+        PosSetting::create([
+            'store_id' => $this->store->id,
+            'store_display_name' => "ครัวป้า'แดง <สาขา 2>",
+            'tax_id_number' => '2222222222222',
+            'receipt_footer' => 'เปลี่ยนสินค้าได้ใน 7 วัน <b>',
+        ]);
+        $transaction = $this->makeTransaction($this->makeDevice($this->store));
+
+        $this->actingAs($this->seller)->get(route('pos.receipt', $transaction))
+            ->assertOk()
+            ->assertSee("ครัวป้า'แดง <สาขา 2>")
+            ->assertDontSee('ชื่อร้านในระบบ')
+            ->assertSee('เลขประจำตัวผู้เสียภาษี: 2222222222222')
+            ->assertDontSee('1111111111111')
+            ->assertSee('เปลี่ยนสินค้าได้ใน 7 วัน <b>')
+            ->assertDontSee('ขอบคุณที่ใช้บริการ');
+    }
+
+    public function test_receipt_falls_back_to_store_info_without_pos_settings(): void
+    {
+        $this->store->update(['store_name' => 'ชื่อร้านในระบบ', 'tax_id' => '1111111111111']);
+        $transaction = $this->makeTransaction($this->makeDevice($this->store));
+        $assertDefaults = fn () => $this->actingAs($this->seller)->get(route('pos.receipt', $transaction))
+            ->assertOk()
+            ->assertSee('ชื่อร้านในระบบ')
+            ->assertSee('เลขประจำตัวผู้เสียภาษี: 1111111111111')
+            ->assertSee('ขอบคุณที่ใช้บริการ')
+            ->assertSee('โปรดเก็บใบเสร็จไว้เป็นหลักฐาน');
+
+        $this->assertDatabaseMissing('pos_settings', ['store_id' => $this->store->id]);
+        $assertDefaults();
+
+        // มีแถวตั้งค่าแล้วแต่ร้านยังไม่ได้กรอก → ใช้ค่าเริ่มต้นเหมือนกัน
+        PosSetting::create(['store_id' => $this->store->id]);
+        $assertDefaults();
+
+        // ไม่มีเลขผู้เสียภาษีเลย → ไม่แสดงบรรทัดนี้
+        $this->store->update(['tax_id' => null]);
+        $this->get(route('pos.receipt', $transaction))->assertOk()->assertDontSee('เลขประจำตัวผู้เสียภาษี');
+    }
+
+    /**
      * มีระบบ PIN จริงแล้ว (PosStaffClockTest) → ปุ่มลงเวลากลับมา · ร้านที่ไม่ใช้พนักงานยังขายได้ตามเดิม
      */
     public function test_staff_pin_clock_is_shown_and_selling_works_without_staff(): void
@@ -334,10 +438,34 @@ class PosCashierPageTest extends TestCase
         return json_decode($match[1], true, flags: JSON_THROW_ON_ERROR);
     }
 
-    private function makeDevice(VendorStore $store): PosDevice
+    private function assertDisplayHasNoStoreInfo(PosDevice $device): void
+    {
+        $this->get(route('pos.customer-display', ['device_code' => $device->device_code]))
+            ->assertOk()
+            ->assertSee("logo: '',", false)
+            ->assertSee("phone: '',", false)
+            ->assertSee("address: '',", false);
+
+        $this->getJson(route('pos.api.display.settings', ['device_code' => $device->device_code]))
+            ->assertOk()
+            ->assertJsonPath('data.store.logo', null)
+            ->assertJsonPath('data.store.phone', null)
+            ->assertJsonPath('data.store.address', null);
+    }
+
+    private function makeTransaction(PosDevice $device): PosTransaction
+    {
+        return PosTransaction::create([
+            'pos_device_id' => $device->id, 'pos_session_id' => $this->openSession($device, $this->seller)->id,
+            'store_id' => $this->store->id, 'user_id' => $this->seller->id, 'subtotal' => 100, 'total_amount' => 100,
+            'amount_paid' => 100, 'payment_method' => 'cash',
+        ]);
+    }
+
+    private function makeDevice(VendorStore $store, string $name = 'เครื่องหน้าร้าน'): PosDevice
     {
         return PosDevice::create([
-            'store_id' => $store->id, 'device_name' => 'เครื่องหน้าร้าน', 'device_type' => 'web',
+            'store_id' => $store->id, 'device_name' => $name, 'device_type' => 'web',
             'subscription_status' => 'active', 'is_active' => true,
         ]);
     }

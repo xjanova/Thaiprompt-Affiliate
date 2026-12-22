@@ -18,6 +18,7 @@ use App\Models\PosTransactionItem;
 use App\Models\Product;
 use App\Services\Pos\PosPlatformVatService;
 use App\Services\Pos\PosStaffClockService;
+use App\Services\Shop\ShopPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -748,12 +749,11 @@ class PosCashierController extends Controller
                 'store' => [
                     'id' => $device->store->id ?? null,
                     'name' => $device->store->store_name ?? 'ร้านค้า',
-                    'logo' => $device->store->logo ? asset($device->store->logo) : null,
-                    'phone' => $device->store->phone ?? null,
-                    'address' => $device->store->address ?? null,
+                    'logo' => ShopPresenter::imageUrl($device->store?->store_logo),
+                    'phone' => $device->store->store_phone ?? null,
+                    'address' => $device->store->store_address ?? null,
                 ],
                 'settings' => [
-                    'customer_display_message' => $settings->customer_display_message ?? null,
                     'customer_display_ads_enabled' => $settings->customer_display_ads_enabled ?? false,
                     'ad_rotation_seconds' => $settings->ad_rotation_seconds ?? 10,
                     'tax_enabled' => $vatConfig['tax_enabled'],

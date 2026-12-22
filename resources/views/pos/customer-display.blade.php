@@ -345,12 +345,6 @@
                             </div>
                             <h2 class="text-responsive-2xl font-bold mb-4">ยินดีต้อนรับ</h2>
                             <p class="text-xl md:text-2xl text-white/80">กรุณารอสักครู่ พนักงานกำลังให้บริการ</p>
-
-                            <template x-if="settings.customer_display_message">
-                                <div class="mt-8 md:mt-12 glass-card rounded-2xl p-6 md:p-8 max-w-2xl mx-auto">
-                                    <p class="text-lg md:text-xl" x-text="settings.customer_display_message"></p>
-                                </div>
-                            </template>
                         </div>
                     </template>
                 </div>
@@ -621,23 +615,22 @@
                 // ========================================
 
                 // Device & Store Info
-                deviceCode: '{{ $device->device_code }}',
+                deviceCode: @js($device->device_code),
                 device: {
                     id: {{ $device->id }},
-                    name: '{{ $device->device_name }}',
-                    code: '{{ $device->device_code }}',
+                    name: @js($device->device_name),
+                    code: @js($device->device_code),
                 },
                 store: {
                     id: {{ $device->store->id ?? 'null' }},
                     name: @js($device->store->store_name ?? 'ร้านค้า'),
-                    logo: '{{ $device->store->logo ? asset($device->store->logo) : "" }}',
-                    phone: '{{ $device->store->phone ?? "" }}',
-                    address: '{{ $device->store->address ?? "" }}',
+                    logo: @js(\App\Services\Shop\ShopPresenter::imageUrl($device->store?->store_logo) ?? ''),
+                    phone: @js($device->store->store_phone ?? ''),
+                    address: @js($device->store->store_address ?? ''),
                 },
 
                 // Settings
                 settings: {
-                    customer_display_message: '{{ $settings->customer_display_message ?? "" }}',
                     customer_display_ads_enabled: {{ ($settings->customer_display_ads_enabled ?? false) ? 'true' : 'false' }},
                     ad_rotation_seconds: {{ $settings->ad_rotation_seconds ?? 10 }},
                     tax_enabled: {{ ($settings->tax_enabled ?? false) ? 'true' : 'false' }},
