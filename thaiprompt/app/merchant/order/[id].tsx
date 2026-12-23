@@ -3,7 +3,8 @@
  *
  * - แสดงปุ่มเฉพาะที่อยู่ใน allowed_actions จาก server เท่านั้น:
  *     confirm (ยืนยันรับออเดอร์) · request_rider (เรียกไรเดอร์) · ship (เลขพัสดุ + ขนส่ง)
- *     deliver (ยืนยันส่งถึง) · cancel (ต้องระบุเหตุผล)
+ *     deliver (ยืนยันส่งถึง) · cancel (ต้องเลือกเหตุผล — DeclineReasonSheet)
+ * - ออเดอร์ที่จ่ายแล้วแต่ร้านยกเลิกหรือไม่กดรับ = มีลิงก์ไปเรื่องที่แอดมินตรวจ
  * - 409 ACTION_NOT_ALLOWED → แจ้งแล้วโหลดใหม่ (มีคนกดไปก่อน/สถานะเปลี่ยน)
  * - รีเฟรชอัตโนมัติ (ไรเดอร์กำลังวิ่ง 15 วินาที, ปกติ 30 วินาที) + ดึงลงเพื่อรีเฟรช
  * - ค่าธรรมเนียม GP และรายรับสุทธิของร้านมาจาก server
@@ -63,7 +64,12 @@ import { IconTile, NoticeBanner, RiderBoostSheet, type RiderBoostChoice } from '
 import { QrScannerSheet } from '@/components/handover/QrScannerSheet';
 import { looksLikePickupQr, normalizeSellerPickup, pickupLockMinutesLeft } from '@/utils/storePickup';
 import { RiderPickupQrCard } from '@/components/merchant/RiderPickupQrCard';
+import { DeclineReasonSheet } from '@/components/merchant/DeclineReasonSheet';
+import { OrderCaseLink } from '@/components/merchant/OrderCaseKit';
+import { useOrderCases } from '@/components/merchant/useOrderCases';
+import type { DeclinePayload } from '@/services/api/orderCasesApi';
 import { stopOrderAlarm } from '@/components/alerts/orderAlarmService';
+import { addNotificationReceivedListener } from '@/services/notifications';
 import { parsePickOutcome, pickOutcomeTitle } from '@/components/merchant/riderPickText';
 import { riderEtaText } from '@/components/rider/riderEtaText';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
@@ -74,7 +80,6 @@ import { normalizeCustomerLock } from '@/services/api/riderSocialApi';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
-const CANCEL_REASONS = ['สินค้าหมด', 'ส่งไม่ได้ในพื้นที่นี้', 'ลูกค้าขอยกเลิก', 'ราคา/ข้อมูลสินค้าผิด'];
 const RIDER_POLL_MS = 15000;
 const POLL_MS = 30000;
 
@@ -170,8 +175,6 @@ export default function MerchantOrderDetailScreen() {
   const [cancelOpen, setCancelOpen] = useState(false);
   /** แผ่นขนาดของ/โบนัส: request = ตอนเรียกไรเดอร์ · boost = เพิ่มโบนัสระหว่างรอ */
   const [boostSheet, setBoostSheet] = useState<'request' | 'boost' | null>(null);
-  const [cancelReason, setCancelReason] = useState<string | null>(null);
-  const [cancelOther, setCancelOther] = useState('');
 
   // รับที่ร้าน: แผ่นสแกน QR ของลูกค้า (+ กรอกรหัส 6 หลักสำรอง)
   const [pickupScanOpen, setPickupScanOpen] = useState(false);
@@ -235,6 +238,27 @@ export default function MerchantOrderDetailScreen() {
   const rider = detail?.rider ?? null;
   const riderActive = !!rider && ACTIVE_RIDER_STATUSES.includes(rider.status);
   const isOpen = !!order && !['completed', 'cancelled', 'refunded'].includes(order.status);
+
+  // เรื่องที่แอดมินตรวจของออเดอร์นี้ (จ่ายแล้วเท่านั้น) — โหลดใหม่เมื่อสถานะเปลี่ยน
+  const orderStatus = order?.status;
+  const { caseOf, refresh: refreshCase } = useOrderCases('shop', isAuthenticated && orderId ? orderId : null);
+  const caseStatusRef = useRef(orderStatus);
+  useEffect(() => {
+    // ครั้งแรกที่ออเดอร์โหลดเสร็จ useOrderCases โหลดให้แล้ว
+    if (caseStatusRef.current && orderStatus && caseStatusRef.current !== orderStatus) refreshCase();
+    caseStatusRef.current = orderStatus;
+  }, [orderStatus, refreshCase]);
+
+  // ร้านไม่กดรับ = มีเรื่องใหม่โดยสถานะออเดอร์ไม่เปลี่ยน → ฟังแจ้งเตือนระหว่างเปิดหน้านี้อยู่
+  useFocusEffect(
+    useCallback(() => {
+      const sub = addNotificationReceivedListener((notification) => {
+        const data = notification?.request?.content?.data as Record<string, unknown> | undefined;
+        if (data?.type === 'shop_order_case') refreshCase();
+      });
+      return () => sub.remove();
+    }, [refreshCase])
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -407,14 +431,34 @@ export default function MerchantOrderDetailScreen() {
     submitPickupCode(data);
   };
 
-  const submitCancel = async () => {
-    const reason = cancelReason === 'other' ? cancelOther.trim() : cancelReason;
-    if (!reason) {
-      Alert.alert('ระบุเหตุผลก่อนนะ', 'ลูกค้าจะเห็นเหตุผลนี้');
-      return;
+  /** ยกเลิกออเดอร์ — ส่งไม่สำเร็จ = คืนข้อความให้แผ่นเหตุผลแสดง ของที่กรอกไว้ไม่หาย */
+  const submitCancel = async (payload: DeclinePayload): Promise<string | null> => {
+    if (actingRef.current) return 'กำลังทำรายการอื่นอยู่ รอสักครู่แล้วลองใหม่';
+    actingRef.current = true;
+    setActing('cancel');
+    const res = await sellerOrderAction(orderId, { action: 'cancel', ...payload });
+    actingRef.current = false;
+    if (res.success) stopOrderAlarm('shop', orderId);
+    if (!mountedRef.current) return null;
+    setActing(null);
+
+    if (res.success) {
+      resultHaptic('success');
+      if (res.data) setDetail(res.data);
+      else load('silent');
+      setCancelOpen(false);
+      Alert.alert('เรียบร้อย', res.message || ACTION_SUCCESS.cancel);
+      return null;
     }
-    const ok = await perform({ action: 'cancel', reason: reason.slice(0, 500) });
-    if (ok && mountedRef.current) setCancelOpen(false);
+    resultHaptic('error');
+    if (res.code === 'ACTION_NOT_ALLOWED') {
+      // ออเดอร์เปลี่ยนสถานะไปแล้ว กรอกเหตุผลต่อไม่มีประโยชน์
+      setCancelOpen(false);
+      Alert.alert('ทำรายการนี้ไม่ได้แล้ว', `${res.message}\nสถานะออเดอร์อาจเปลี่ยนไป กำลังโหลดใหม่ให้`);
+      load('silent');
+      return null;
+    }
+    return res.message;
   };
 
   // ---------- render ----------
@@ -476,7 +520,7 @@ export default function MerchantOrderDetailScreen() {
   const payout = detail.totals.payout ?? null;
   const payoutRows = payout
     ? [
-        { label: 'ค่าธรรมเนียม GP', amount: -toNumber(payout.platform_fee) },
+        { label: 'ค่า GP', amount: -toNumber(payout.platform_fee) },
         { label: 'ภาษีมูลค่าเพิ่ม (VAT)', amount: -toNumber(payout.vat_amount) },
         { label: 'ค่าแนะนำ', amount: -toNumber(payout.referral_amount) },
         { label: 'ค่าส่งพัสดุที่ร้านได้รับ', amount: toNumber(payout.shipping_income) },
@@ -530,7 +574,15 @@ export default function MerchantOrderDetailScreen() {
         : { icon: 'hourglass', text: 'รอขั้นตอนถัดไป ระบบจะอัปเดตให้อัตโนมัติ' };
 
   return (
-    <Screen title="ออเดอร์" subtitle={order.order_number} refreshing={refreshing} onRefresh={() => load('refresh')}>
+    <Screen
+      title="ออเดอร์"
+      subtitle={order.order_number}
+      refreshing={refreshing}
+      onRefresh={() => {
+        load('refresh');
+        refreshCase();
+      }}
+    >
       <TourTarget id="shop.order-app.tabs">{tabs}</TourTarget>
 
       {/* ---------- 💬📞 แชท + โทรกับลูกค้า/ไรเดอร์ในระบบ (เฉพาะออเดอร์ส่งด้วยไรเดอร์ — server ตัดสิน) ---------- */}
@@ -583,6 +635,7 @@ export default function MerchantOrderDetailScreen() {
         </View>
       </Card3D>
       </TourTarget>
+      <OrderCaseLink item={caseOf(order.id)} style={styles.block} />
 
       {/* ---------- ข้อความใหม่จากลูกค้า ---------- */}
       {chatUnread > 0 && (
@@ -671,11 +724,7 @@ export default function MerchantOrderDetailScreen() {
                 fullWidth
                 disabled={!!acting}
                 textStyle={{ color: colors.danger }}
-                onPress={() => {
-                  setCancelReason(null);
-                  setCancelOther('');
-                  setCancelOpen(true);
-                }}
+                onPress={() => setCancelOpen(true)}
               />
             )}
           </View>
@@ -953,7 +1002,7 @@ export default function MerchantOrderDetailScreen() {
               <PriceText amount={totals.items_total} size="sm" tone="strong" />
             </View>
             <View style={[styles.rowBetween, styles.gapTopSm]}>
-              <Text style={[typography.body, { color: colors.text }]}>ค่าธรรมเนียม GP</Text>
+              <Text style={[typography.body, { color: colors.text }]}>ค่า GP</Text>
               <PriceText amount={-toNumber(totals.gp_amount)} size="sm" tone="default" />
             </View>
             {totals.shipping_fee !== null && totals.shipping_fee !== undefined && (
@@ -963,7 +1012,7 @@ export default function MerchantOrderDetailScreen() {
               </View>
             )}
             <View style={[styles.rowBetween, styles.total, { borderTopColor: colors.divider }]}>
-              <Text style={[typography.h3, styles.flex, { color: colors.textStrong }]}>ค่าสินค้าหลังหัก GP</Text>
+              <Text style={[typography.h3, styles.flex, { color: colors.textStrong }]}>ค่าสินค้าส่วนของร้าน</Text>
               <PriceText amount={totals.seller_earning} size="lg" tone="success" />
             </View>
           </>
@@ -1068,9 +1117,9 @@ export default function MerchantOrderDetailScreen() {
         onClose={() => setBoostSheet(null)}
       />
 
-      <FormSheet
+      <DeclineReasonSheet
         visible={cancelOpen}
-        icon="x-circle"
+        targetKey={order.id}
         title="ยกเลิกออเดอร์"
         description={
           order.payment_status === 'paid'
@@ -1078,23 +1127,10 @@ export default function MerchantOrderDetailScreen() {
             : 'ลูกค้าจะได้รับแจ้งเตือนพร้อมเหตุผลที่คุณเลือก'
         }
         submitLabel="ยืนยันยกเลิกออเดอร์"
-        submitVariant="danger"
-        submitDisabled={!cancelReason || (cancelReason === 'other' && cancelOther.trim().length < 2)}
+        isPaid={order.payment_status === 'paid'}
         onSubmit={submitCancel}
-        busy={acting === 'cancel'}
-        cancelLabel="ไม่ยกเลิก"
         onClose={() => setCancelOpen(false)}
-      >
-        <View style={styles.chipWrap}>
-          {CANCEL_REASONS.map((r) => (
-            <Chip key={r} label={r} size="sm" selected={cancelReason === r} onPress={() => setCancelReason(r)} />
-          ))}
-          <Chip label="อื่นๆ" size="sm" selected={cancelReason === 'other'} onPress={() => setCancelReason('other')} />
-        </View>
-        {cancelReason === 'other' && (
-          <Field label="เหตุผล" value={cancelOther} onChangeText={setCancelOther} multiline maxLength={500} placeholder="บอกเหตุผลให้ลูกค้าทราบ" />
-        )}
-      </FormSheet>
+      />
 
       {/* รับที่ร้าน: สแกน QR ของลูกค้า (ตัวสแกนเดียวกับที่ใช้ส่งมอบกับไรเดอร์) + กรอกรหัส 6 หลักสำรอง */}
       <QrScannerSheet

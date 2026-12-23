@@ -22,6 +22,9 @@
  *   - service_booking_* {booking_id}          → ลูกค้า /services/bookings/{id}
  *   - service_provider_approved / _rejected {provider_id} → /provider
  *   - seller_application                      → /merchant
+ *   - seller_gp_free_ending {shop_type}       → ตลาดสด (fresh) /merchant/taladsod/earnings · ร้านออนไลน์ (store) /merchant/products
+ *       (ใกล้หมดเดือนฟรีค่า GP — url จาก server เป็นหน้าเว็บ จึงเลือกหน้าในแอปเอง · แพ็กเกจแบบจ่ายเงินไม่มีขายในแอป)
+ *   - shop_order_case {role, source, order_id, case_id} → เรื่องที่แอดมินตรวจของออเดอร์นั้น /merchant/order-cases (เฉพาะร้าน · role admin ไม่มีหน้าในแอปนี้)
  *   - 💬📞 order_chat_message / order_call_missed {order_type, order_id} → ห้องแชท /order-chat/{type}/{id}
  *   - 💬📞 order_call {event: ringing, call_id, order_type, order_id}   → ห้องแชท + จอรับสาย ?call={id}
  *
@@ -328,9 +331,27 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       // รายได้ร้านถูกยกเลิก/หักคืน → หน้าร้านของฉัน (เว็บส่ง url=/seller/dashboard)
       path = '/merchant';
       break;
+    case 'shop_order_case':
+      // ร้านต้องแจ้งเหตุผล / แอดมินพิจารณาแล้ว → เปิดตรงเรื่องนั้น · admin ใช้แอปคนละตัว
+      if (recipient === 'seller' || recipient === '') {
+        const caseSource = sourceOf(data);
+        const caseId = toId(data.case_id);
+        path =
+          caseSource && orderId
+            ? `/merchant/order-cases?source=${caseSource}&order_id=${orderId}${caseId ? `&case=${caseId}` : ''}`
+            : '/merchant/order-cases';
+      }
+      break;
     case 'seller_application':
       // ผลคำขอเปิดร้าน → หน้าร้านของฉัน (หน้านี้พาไปสมัคร/ดูสถานะเอง)
       path = '/merchant';
+      break;
+    case 'seller_gp_free_ending':
+      // ใกล้หมดช่วงฟรีค่า GP (NotifyGpFreeEnding) — ไม่บอกชนิดร้าน: มีแต่ seller_id = ร้านตลาดสด
+      path =
+        data.shop_type === 'fresh' || (data.shop_type !== 'store' && toId(data.seller_id) !== null && toId(data.store_id) === null)
+          ? '/merchant/taladsod/earnings'
+          : '/merchant/products';
       break;
     case 'gift_received': {
       // 🎁 ได้รับทิป/ของขวัญ (GiftService::afterSent — data.screen) · 🏅 ของแต่ง → ตู้ของแต่ง (เลือกสวม)

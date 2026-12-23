@@ -4,6 +4,7 @@
  * GET /fresh-market/seller/earnings → ตัวเลขชุดเดียวกับหน้าเว็บ (server คำนวณจาก service เดียวกัน)
  *   - รายรับสุทธิ = seller_earning ของออเดอร์ที่ "สำเร็จ" · ยอดขาย = total_amount (ไม่รวมค่าส่ง) · GP = platform_fee
  *   - เงินที่กำลังจะได้: จ่ายผ่านกระเป๋าแล้ว (ระบบถือไว้) · เงินสดเก็บปลายทางแสดงเฉพาะเมื่อยังมียอดค้าง
+ *   - สถานะค่า GP (GpStateNote): ฟรีถึงเมื่อไร / อัตราหลังจากนั้น — GP บวกเพิ่มบนราคาร้าน ไม่ได้ตัดจากเงินร้าน
  * แอปไม่คำนวณเงินเอง (ยกเว้นผลรวมกราฟ 14 วันจากตัวเลขของ server เพื่อแสดงหัวกราฟ)
  *
  * หน้าตา: การ์ดน้ำเงินลายกนก (ตัวเลขทอง) + ชิปเลือกช่วงเวลา → กราฟแท่ง 14 วัน → เงินที่กำลังจะได้
@@ -28,7 +29,7 @@ import {
   formatBaht,
   selectionHaptic,
 } from '@/components/ui';
-import { HeroCard, IconTile, NoticeBanner } from '@/components/merchant';
+import { GpStateNote, HeroCard, IconTile, NoticeBanner } from '@/components/merchant';
 import { SkeletonBlock, SkeletonCard } from '@/components/merchant/SkeletonBlock';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -195,13 +196,7 @@ export default function TaladsodSellerEarningsScreen() {
           ))}
         </View>
 
-        {data.gp_free && (
-          <NoticeBanner
-            tone="success"
-            text={`ฟรี GP ช่วงเปิดตัว${data.gp_free_until ? ` ถึง ${thaiDate(data.gp_free_until, false)}` : ''} — ออเดอร์ใหม่ไม่ถูกหักค่าธรรมเนียม`}
-            style={styles.gapTop}
-          />
-        )}
+        <GpStateNote state={data.gp} style={styles.gapTop} />
 
         {noSales ? (
           <EmptyState
@@ -294,18 +289,11 @@ export default function TaladsodSellerEarningsScreen() {
               <PriceText amount={data.pending.cod_to_collect} size="md" tone="strong" decimals={2} />
             </View>
           )}
-          <View style={[styles.row, { borderTopColor: colors.divider }, styles.rowBorder]}>
-            <IconTile icon="percent" />
-            <Text style={[typography.body, styles.flex, { color: colors.text }]}>อัตรา GP ตอนนี้</Text>
-            <Text style={[typography.bodyStrong, { color: data.gp_free ? colors.success : colors.textStrong }]}>
-              {data.gp_free ? 'ฟรี' : `${data.gp_rate}%`}
-            </Text>
-          </View>
         </Card3D>
         {data.gp_debt > 0 && (
           <NoticeBanner
             tone="warning"
-            text={`GP ค้างชำระ ${formatBaht(data.gp_debt, { decimals: 2 })} (จากออเดอร์เก็บเงินปลายทาง) — หักจากรายได้ออเดอร์ถัดไปอัตโนมัติ`}
+            text={`ค่า GP รอส่งให้ระบบ ${formatBaht(data.gp_debt, { decimals: 2 })} จากออเดอร์ที่ร้านรับเงินสดเอง ระบบจะเก็บจากเงินออเดอร์ถัดไปให้เอง`}
             style={styles.gapTop}
           />
         )}

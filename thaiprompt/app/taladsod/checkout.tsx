@@ -502,7 +502,7 @@ export default function TaladsodCheckoutScreen() {
         promptProfilePhoto('checkout');
         return;
       case 'KYC_REQUIRED':
-        // ยังไม่ยืนยันตัวตน (แอป build ≥ 44) → sheet "ยืนยันตัวตนก่อนสั่งซื้อ" แล้วกลับมาหน้านี้
+        // ผู้ซื้อไม่ต้องยืนยันตัวตนแล้ว (2026-12-23) — รับไว้เผื่อ server รุ่นเก่า: เปิด sheet แล้วกลับมาหน้านี้
         // ส่ง data ด้วย: data.kyc_status = pending → sheet บอก "กำลังตรวจสอบ" แทนปุ่มเริ่มยืนยันตัวตน
         guardKycRequired({ success: false, code, message, data }, 'checkout');
         return;

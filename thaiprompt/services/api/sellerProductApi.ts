@@ -11,6 +11,7 @@
  */
 
 import { apiDelete, apiGet, apiPost, apiPut, apiUpload, fileFromUri, num, type ApiResult, type Pagination } from './client';
+import { gpRateText, normalizeGpState, type GpState } from './gpState';
 
 // =====================================================
 // ชนิดข้อมูล
@@ -99,7 +100,15 @@ export interface SellerCategory {
 
 export interface SellerProductMeta {
   categories: SellerCategory[];
-  gp: { rate: number | null; label: string; source: string; promo_active: boolean };
+  gp: {
+    rate: number | null;
+    label: string;
+    source: string;
+    /** true = ตอนนี้ร้านนี้ฟรีค่า GP */
+    promo_active: boolean;
+    /** สถานะค่า GP ของร้าน: ฟรีถึงเมื่อไร / อัตราหลังจากนั้น (null = ไม่รู้) */
+    state: GpState | null;
+  };
   vat_registered: boolean;
   /** VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ไม่ถอด 7/107 จากเงินร้าน · server รุ่นเก่าไม่ส่ง = false */
   buyer_vat_enabled: boolean;
@@ -286,7 +295,7 @@ const emptyCounts = (): SellerProductCounts => ({
   blocked: 0,
 });
 
-const normalizeMeta = (raw: any): SellerProductMeta => ({
+export const normalizeSellerProductMeta = (raw: any): SellerProductMeta => ({
   categories: (Array.isArray(raw?.categories) ? raw.categories : [])
     .map((c: any) => ({ id: num(c?.id), name: typeof c?.name === 'string' ? c.name : '', parent_id: numOrNull(c?.parent_id) }))
     .filter((c: SellerCategory) => c.id > 0 && c.name !== ''),
@@ -295,6 +304,8 @@ const normalizeMeta = (raw: any): SellerProductMeta => ({
     label: typeof raw?.gp?.label === 'string' ? raw.gp.label : '',
     source: typeof raw?.gp?.source === 'string' ? raw.gp.source : 'unknown',
     promo_active: raw?.gp?.promo_active === true,
+    // อัตราของสินค้ามาในช่อง rate · server รุ่นเก่าไม่มี gp_free → ใช้ promo_active แทน
+    state: normalizeGpState({ gp_free: raw?.gp?.promo_active, ...raw?.gp, gp_rate: raw?.gp?.rate }),
   },
   vat_registered: raw?.vat_registered === true,
   buyer_vat_enabled: raw?.buyer_vat_enabled === true,
@@ -309,6 +320,25 @@ const normalizeMeta = (raw: any): SellerProductMeta => ({
     image_types: Array.isArray(raw?.limits?.image_types) ? raw.limits.image_types : ['jpg', 'png', 'webp', 'gif'],
   },
 });
+
+/**
+ * ข้อความเสริมใต้สถานะ GP ของร้านในฟอร์มสินค้า — null = ไม่มีอะไรต้องบอกเพิ่ม
+ * - สินค้านี้มีอัตราของตัวเอง (แอดมินกำหนดรายสินค้า) ไม่ตรงกับอัตราของร้าน → บอกอัตราที่ใช้จริง
+ * - server รุ่นเก่าไม่มี gp_note → บอกที่มาของอัตราแทน (ยกเว้นตอนฟรี)
+ */
+export const productGpText = (
+  gp: SellerProductMeta['gp'] | undefined,
+  quote: Pick<SellerProductQuote, 'gp_rate' | 'gp_label'> | null
+): string | null => {
+  const state = gp?.state ?? null;
+  const storeRate = state ? (state.free ? 0 : state.rate) : null;
+  // อัตรา 0 ที่ไม่มีคำอธิบาย = อาจแค่ server ไม่ได้ส่งมา → ไม่บอกว่าสินค้านี้ฟรี
+  const known = !!quote && (quote.gp_rate > 0 || quote.gp_label !== '');
+  if (quote && known && storeRate !== null && Math.abs(quote.gp_rate - storeRate) >= 0.005) {
+    return `สินค้านี้ใช้ค่า GP ${gpRateText(quote.gp_rate)}${quote.gp_label ? ` (${quote.gp_label})` : ''}`;
+  }
+  return gp?.label && !state?.note && !state?.free ? gp.label : null;
+};
 
 const mapDetail = (result: ApiResult<any>): ApiResult<SellerProductDetail> =>
   result.success ? { ...result, data: normalizeSellerProduct(result.data) } : result;
@@ -353,7 +383,7 @@ export const getSellerProductMeta = async (): Promise<ApiResult<SellerProductMet
   const result = await apiGet<any>('/seller/products/meta', undefined, {
     fallbackMessage: 'โหลดข้อมูลฟอร์มสินค้าไม่สำเร็จ ลองใหม่อีกครั้งนะ',
   });
-  return result.success ? { ...result, data: normalizeMeta(result.data) } : result;
+  return result.success ? { ...result, data: normalizeSellerProductMeta(result.data) } : result;
 };
 
 export const getSellerProduct = async (id: number): Promise<ApiResult<SellerProductDetail>> =>
