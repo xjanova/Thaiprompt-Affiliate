@@ -75,7 +75,22 @@ class DashboardController extends Controller
             ]);
         }
 
-        $referrals = $mlmMember->directReferrals()->with('user')->get();
+        // 🔒 แก้ 2026-12-23: เดิมส่งแถว users ของคนที่ถูกชวนทั้งแถว (เบอร์ ที่อยู่ เลขบัญชี วันเกิด LINE ID)
+        //    → ส่งเฉพาะช่องที่หน้ารายชื่อต้องใช้ ระบุทีละช่อง (คอลัมน์ใหม่ในอนาคตจะไม่หลุดตามไปด้วย)
+        $referrals = $mlmMember->directReferrals()->with('user')->get()
+            ->map(fn (\App\Models\MlmMember $child) => [
+                'id' => $child->id,
+                'user_id' => $child->user_id,
+                'member_code' => $child->member_code,
+                'status' => $child->status,
+                'joined_at' => ($child->joined_at ?? $child->created_at)?->toIso8601String(),
+                'user' => $child->user ? [
+                    'id' => $child->user->id,
+                    'name' => $child->user->name,
+                    'avatar' => $child->user->avatar,
+                ] : null,
+            ])
+            ->values();
         $referralLink = url('/register?ref='.$mlmMember->member_code);
 
         return response()->json([
