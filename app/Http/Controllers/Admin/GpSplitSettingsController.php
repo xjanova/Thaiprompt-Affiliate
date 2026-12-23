@@ -12,6 +12,7 @@ use App\Models\ZoneClaim;
 use App\Models\ZoneManagerAppointment;
 use App\Models\ZoneManagerProfile;
 use App\Services\GpSplitService;
+use App\Services\KeymanZoneReport;
 use App\Services\ManagementTreeService;
 use App\Services\SettingAuditService;
 use App\Services\ZoneMapService;
@@ -218,6 +219,24 @@ class GpSplitSettingsController extends Controller
             ? 'ย้าย '.count($moved).' อำเภอให้ '.$to->name.' แล้ว'
             : 'ปล่อย '.count($moved).' อำเภอแล้ว')
             .($left > 0 ? " (อีก {$left} อำเภอไม่ได้อยู่กับคนนี้แล้ว)" : ''));
+    }
+
+    /**
+     * กองคีย์แมนรายอำเภอ — ออเดอร์ในเขตมาก ผู้ดูแลเขตได้มาก ไม่หารจำนวนคน (?month=YYYY-MM)
+     */
+    public function zoneTotals(Request $request, KeymanZoneReport $report)
+    {
+        $month = KeymanZoneReport::month($request->query('month'));
+        $data = $report->forMonth($month);
+
+        return view('admin.pricing.gp-split-zone-totals', [
+            'report' => $data,
+            'month' => $month->format('Y-m'),
+            'months' => KeymanZoneReport::months(),
+            'percent' => $this->service->config()['keymen_percent'],
+            'people' => User::withTrashed()->whereIn('id', array_filter(array_column($data['rows'], 'user_id')))->get(['id', 'name', 'deleted_at'])->keyBy('id'),
+            'pageTitle' => 'กองคีย์แมนรายอำเภอ',
+        ]);
     }
 
     /**

@@ -321,11 +321,12 @@ class GpSplitService
             // กันซ้ำระดับฐานข้อมูล: แถวหัวของออเดอร์ (order_id unique) — ใส่ไม่ได้ = มีคนแบ่งไปแล้ว
             //    (unique ของ gp_split_payouts มี user_id ที่เป็น NULL ในแถวแพลตฟอร์ม/กระเป๋ากลาง จึงกันซ้ำไม่ได้เอง)
             //    insertOrIgnore ไม่โยน error → transaction ไม่พัง · ล้มทีหลัง = rollback แถวหัวไปด้วย
-            if (DB::table('gp_split_orders')->insertOrIgnore(['order_id' => (int) $locked->id, 'created_at' => now()]) === 0) {
+            $zone = $this->zones()->forOrder($locked, $config['keymen_user_ids']);
+            $plan = $this->plan($locked, $gp, $config, $zone);
+            if (DB::table('gp_split_orders')->insertOrIgnore(['order_id' => (int) $locked->id, 'created_at' => now()] + $this->zoneLedger($gp, $config, $zone, $plan)) === 0) {
                 return $result + ['reason' => 'already_split'];
             }
 
-            $plan = $this->plan($locked, $gp, $config);
             $this->execute($locked, $gp, $plan);
 
             Log::info('GpSplit: order split', ['order_id' => $locked->id, 'gp' => $gp]);
@@ -338,16 +339,47 @@ class GpSplitService
      * แผนการแบ่ง (ยังไม่ย้ายเงิน) — คิดเป็นสตางค์ ปัดลง เศษตกแพลตฟอร์ม
      *
      * @param  array<string, mixed>  $config
+     * @param  array{amp_code: ?string, label: ?string, user_id: ?int, problem: ?string}|null  $zone  null = หาเขตจากออเดอร์ให้
      * @return array<int, array{role: string, level: int, user_id: ?int, mlm_member_id: ?int, percentage: float, amount: float, status: string, note: ?string}>
      */
-    public function plan(Order $order, float $gp, array $config): array
+    public function plan(Order $order, float $gp, array $config, ?array $zone = null): array
     {
         return $this->planForBuyer(
             $order->user_id ? (int) $order->user_id : null,
             $gp,
             $config,
-            $this->zones()->forOrder($order, $config['keymen_user_ids'])
+            $zone ?? $this->zones()->forOrder($order, $config['keymen_user_ids'])
         );
+    }
+
+    /**
+     * ส่วนแบ่งเป็นสตางค์ ปัดลง
+     */
+    private static function shareCents(float $percent, int $cents): int
+    {
+        return (int) floor($cents * $percent / 100 + 1e-9);
+    }
+
+    /**
+     * ก้อนคีย์แมนของออเดอร์นี้ จำไว้กับอำเภอที่แถวหัว — ใช้รวมยอดรายอำเภอ (KeymanZoneReport)
+     *
+     * แถวกระเป๋ากลางรวมหลายก้อนไว้ด้วยกัน จึงแยกจากแถวจ่ายเงินไม่ได้ว่ากองคีย์แมนของอำเภอไหนเข้ากระเป๋ากลางเท่าไร
+     *
+     * @param  array<string, mixed>  $config
+     * @param  array{amp_code: ?string, label: ?string, user_id: ?int, problem: ?string}  $zone
+     * @param  array<int, array<string, mixed>>  $plan
+     * @return array{zone_amp_code: ?string, zone_user_id: ?int, zone_gp: float, zone_amount: float}
+     */
+    private function zoneLedger(float $gp, array $config, array $zone, array $plan): array
+    {
+        $paid = collect($plan)->firstWhere('role', GpSplitPayout::ROLE_KEYMAN);
+
+        return [
+            'zone_amp_code' => $zone['amp_code'],
+            'zone_user_id' => $paid['user_id'] ?? null,
+            'zone_gp' => $gp,
+            'zone_amount' => self::shareCents((float) $config['keymen_percent'], (int) round($gp * 100)) / 100,
+        ];
     }
 
     /**
@@ -360,7 +392,7 @@ class GpSplitService
     public function planForBuyer(?int $buyerUserId, float $gp, array $config, array $zone): array
     {
         $cents = (int) round($gp * 100);
-        $share = fn (float $pct, int $base) => (int) floor($base * $pct / 100 + 1e-9);
+        $share = self::shareCents(...);
 
         $ceoCents = $share($config['ceo_percent'], $cents);
         $keymenCents = $share($config['keymen_percent'], $cents);
@@ -599,6 +631,7 @@ class GpSplitService
         GpSplitPayout::where('order_id', $order->id)
             ->where('status', GpSplitPayout::STATUS_RETAINED)
             ->update(['status' => GpSplitPayout::STATUS_REVERSED, 'reversed_at' => now()]);
+        DB::table('gp_split_orders')->where('order_id', $order->id)->update(['zone_reversed_at' => now()]);
 
         $report['recovered'] = round($report['recovered'], 2);
         $report['central_returned'] = round($report['central_returned'], 2);
@@ -834,12 +867,12 @@ class GpSplitService
             }
 
             // กันซ้ำระดับฐานข้อมูล (เหมือน gp_split_orders)
-            if (DB::table('fresh_market_gp_split_orders')->insertOrIgnore(['fresh_market_order_id' => (int) $locked->id, 'created_at' => now()]) === 0) {
+            $zone = $this->zones()->forFreshMarketOrder($locked, $config['keymen_user_ids']);
+            $plan = $this->planForBuyer($locked->buyer_id ? (int) $locked->buyer_id : null, $gp, $config, $zone);
+            if (DB::table('fresh_market_gp_split_orders')->insertOrIgnore(['fresh_market_order_id' => (int) $locked->id, 'created_at' => now()] + $this->zoneLedger($gp, $config, $zone, $plan)) === 0) {
                 return $result + ['reason' => 'already_split'];
             }
 
-            $buyerId = $locked->buyer_id ? (int) $locked->buyer_id : null;
-            $plan = $this->planForBuyer($buyerId, $gp, $config, $this->zones()->forFreshMarketOrder($locked, $config['keymen_user_ids']));
             $this->executeShares(
                 FreshMarketOrder::class,
                 FreshMarketOrder::class,

@@ -598,6 +598,10 @@
             </div>
         </aside>
     </div>
+
+    @if ($isKeyman)
+        @include('user.zone-map.partials.income')
+    @endif
 </div>
 @endsection
 

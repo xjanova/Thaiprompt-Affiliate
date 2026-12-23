@@ -46,6 +46,7 @@
 <div class="flex flex-col gap-4" x-data="gpSplitForm()">
 
     <x-royal.page-header title="แบ่งค่า GP" icon="fa-chart-pie" sub="แบ่ง GP ของออเดอร์ที่ส่งสำเร็จให้แพลตฟอร์ม CEO คีย์แมน และค่าบริหารสายงาน">
+        <a href="{{ route('admin.pricing.gp-split.zone-totals') }}" class="tr-btn"><i class="fas fa-map-location-dot" aria-hidden="true"></i> กองคีย์แมนรายอำเภอ</a>
         <a href="{{ route('admin.pricing.gp-split.payouts') }}" class="tr-btn"><i class="fas fa-list" aria-hidden="true"></i> ประวัติส่วนแบ่ง</a>
     </x-royal.page-header>
     <p class="tr-hint m-0">
