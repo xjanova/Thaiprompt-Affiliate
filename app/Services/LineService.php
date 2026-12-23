@@ -55,8 +55,10 @@ class LineService
 
     /**
      * Get LINE Login authorization URL
+     *
+     * @param  array<string, string|int>  $extraParams  พารามิเตอร์เพิ่ม เช่น prompt, nonce, max_age (ทับค่าหลักไม่ได้)
      */
-    public function getAuthorizationUrl(string $state, ?string $redirectUri = null): string
+    public function getAuthorizationUrl(string $state, ?string $redirectUri = null, array $extraParams = []): string
     {
         if (! $this->settings) {
             throw new Exception('LINE OA settings not configured');
@@ -90,7 +92,7 @@ class LineService
             'has_bot_prompt' => $withBotPrompt,
         ]);
 
-        return self::LINE_OAUTH_BASE.'/authorize?'.http_build_query($params);
+        return self::LINE_OAUTH_BASE.'/authorize?'.http_build_query($params + $extraParams);
     }
 
     /**
@@ -153,6 +155,29 @@ class LineService
         }
 
         return $response->json();
+    }
+
+    /**
+     * ให้ LINE ตรวจ ID token (ลายเซ็น อายุ ช่อง และ nonce) แล้วคืนข้อมูลข้างใน — null = ใช้ไม่ได้
+     *
+     * @return array<string, mixed>|null sub, amr, auth_time ฯลฯ
+     */
+    public function verifyIdToken(string $idToken, string $nonce): ?array
+    {
+        if (! $this->settings || $idToken === '' || $nonce === '') {
+            return null;
+        }
+
+        $response = Http::asForm()->timeout(10)->post(self::LINE_TOKEN_API.'/verify', [
+            'id_token' => $idToken,
+            'client_id' => $this->settings->login_channel_id,
+            'nonce' => $nonce,
+        ]);
+
+        $claims = $response->successful() ? $response->json() : null;
+
+        // ตรวจ nonce ซ้ำเอง: ห้ามพึ่งว่า LINE จะปฏิเสธให้ทุกกรณี
+        return is_array($claims) && hash_equals($nonce, (string) ($claims['nonce'] ?? '')) ? $claims : null;
     }
 
     /**

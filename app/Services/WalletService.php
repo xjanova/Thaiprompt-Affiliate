@@ -10,6 +10,7 @@ use App\Models\WalletAdminAdjustment;
 use App\Models\WalletLog;
 use App\Models\WalletSetting;
 use App\Models\WalletTransaction;
+use App\Services\Pos\PosCurrentStaffService;
 use App\Services\Rider\RiderDepositService;
 use App\Services\Wallet\WalletFeeLedger;
 use Exception;
@@ -559,6 +560,45 @@ class WalletService
     }
 
     /**
+     * ตรวจ PIN แล้วคืนข้อความที่แสดงผู้ใช้ได้ (null = ถูกต้อง) — นับครั้งที่ผิดและล็อกเหมือน verifyPinOrCountFailure
+     *
+     * ⚠️ ต้องเรียกนอก DB transaction (เหตุผลเดียวกัน: ตัวนับจะถูก rollback)
+     *
+     * @throws Exception เมื่อระบบขัดข้อง (ไม่ใช่ใส่ PIN ผิดหรือกระเป๋าถูกล็อก)
+     */
+    public function pinError(Wallet $wallet, #[\SensitiveParameter] string $pin, string $logDescription): ?string
+    {
+        try {
+            $this->verifyPinOrCountFailure($wallet, mb_substr($pin, 0, 20), $logDescription);
+
+            return null;
+        } catch (Exception $e) {
+            $wallet->refresh();
+            if ($wallet->isActive() && $e->getMessage() !== 'Invalid PIN') {
+                throw $e;
+            }
+
+            return $wallet->lockMessage()
+                ?? 'PIN กระเป๋าเงินไม่ถูกต้อง ใส่ผิดได้อีก '.max(0, Wallet::MAX_PIN_ATTEMPTS - (int) $wallet->failed_attempts).' ครั้ง';
+        }
+    }
+
+    /**
+     * PIN แรกที่ตั้งบนเว็บยังโอนเงินออกไม่ได้ช่วงแรก (null = ใช้ได้แล้ว)
+     *
+     * กลไกช่วงรอเดียวกับเครื่องขายหน้าร้าน (PosCurrentStaffService::rememberWebPin)
+     */
+    public function webPinWaitMessage(Wallet $wallet): ?string
+    {
+        $usableAt = app(PosCurrentStaffService::class)->webPinUsableAt($wallet);
+
+        return $usableAt
+            ? 'PIN ที่เพิ่งตั้งบนเว็บใช้โอนเงินได้ตั้งแต่ '.PosCurrentStaffService::webPinTimeText($usableAt)
+                .' ถ้าต้องการใช้ทันที ให้ยืนยันตัวที่หน้าโอนเงินบนเว็บ หรือเปลี่ยน PIN ในแอป'
+            : null;
+    }
+
+    /**
      * ไรเดอร์ที่ถือเงินเก็บปลายทาง (COD) ของลูกค้าอยู่ ถอน/โอนออกได้ไม่เกินยอดที่ไม่ติดภาระนำส่ง
      *
      * ภาระ = RiderJob::codReserveForUser() (งาน COD ที่ยังวิ่งอยู่ + ส่งแล้วแต่ยังหักไม่ได้)
@@ -939,6 +979,11 @@ class WalletService
         //    ใครได้เครื่อง/เซสชันที่ล็อกอินค้างไว้ก็โอนเงินออกหมดได้เลย
         if (! $fromWallet->hasPIN()) {
             throw new Exception(self::PIN_NOT_SET_MESSAGE);
+        }
+
+        // 🔐 (2026-12-23) PIN แรกที่ตั้งบนเว็บต้องรอ หรือยืนยันตัวก่อน จึงโอนออกได้
+        if ($wait = $this->webPinWaitMessage($fromWallet)) {
+            throw new Exception($wait);
         }
 
         // 🐛 แก้ 2026-12-18: ตรวจ PIN + นับครั้งที่ผิด "ก่อน" เปิด DB transaction
@@ -1638,10 +1683,7 @@ class WalletService
      */
     public function suspendWallet(Wallet $wallet, string $reason, User $admin): Wallet
     {
-        $wallet->update([
-            'status' => 'suspended',
-            'locked_until' => null,
-        ]);
+        $wallet->update(['status' => 'suspended']);
 
         $this->logAction(
             $wallet,
@@ -1663,11 +1705,7 @@ class WalletService
      */
     public function unsuspendWallet(Wallet $wallet, string $reason, User $admin): Wallet
     {
-        $wallet->update([
-            'status' => 'active',
-            'locked_until' => null,
-            'failed_attempts' => 0,
-        ]);
+        $wallet->unlock(keepPinLock: (int) $wallet->user_id === (int) $admin->id);
 
         $this->logAction(
             $wallet,

@@ -160,6 +160,18 @@ Route::middleware('auth')->group(function () {
     Route::post('/auth/line/unlink', [LineLoginController::class, 'unlink'])->name('line.unlink');
 });
 
+// 🔒 (2026-12-23) ยืนยันตัวเจ้าของบัญชี ก่อนใช้ PIN ที่เพิ่งตั้งบนเว็บ หรือเปลี่ยน LINE ที่ใช้เข้าสู่ระบบ
+Route::middleware('auth')
+    ->prefix('account/confirm/{purpose}')
+    ->whereIn('purpose', \App\Services\Security\OwnerConfirmationService::PURPOSES)
+    ->controller(\App\Http\Controllers\OwnerConfirmationController::class)
+    ->group(function () {
+        Route::get('/', 'show')->name('account.confirm');
+        Route::post('/', 'confirm')->middleware('throttle:10,1,web-owner-confirm')->name('account.confirm.submit');
+        Route::post('/code', 'sendCode')->middleware('throttle:5,10,web-owner-confirm-code')->name('account.confirm.code');
+        Route::post('/line', 'line')->middleware('throttle:10,1,web-owner-confirm-line')->name('account.confirm.line');
+    });
+
 // Mobile App Web-Based Login (PKCE Authentication)
 // สำหรับ mobile app login ผ่านเว็บอย่างปลอดภัย
 Route::prefix('mobile-login')->name('mobile-login.')->group(function () {

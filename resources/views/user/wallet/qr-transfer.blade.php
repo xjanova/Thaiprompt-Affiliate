@@ -45,6 +45,8 @@
     <div class="nvm-stack">
         @if(! $hasPin)
             @include('user.wallet.partials.pin-setup')
+        @elseif($pinWait)
+            @include('user.wallet.partials.pin-wait')
         @else
         {{-- ── ขั้น 1: หาผู้รับ ── --}}
         <section class="nvm-card nvm-box" x-show="! who" aria-labelledby="nvm-qps-h">

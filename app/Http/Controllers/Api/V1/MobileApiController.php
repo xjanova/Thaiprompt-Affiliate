@@ -3102,6 +3102,11 @@ class MobileApiController extends Controller
             ], 403);
         }
 
+        // PIN แรกที่ตั้งบนเว็บยังโอนไม่ได้ช่วงแรก (เปลี่ยน PIN ในแอปแล้วใช้ได้ทันที)
+        if ($wait = $walletService->webPinWaitMessage($senderWallet)) {
+            return response()->json(['success' => false, 'code' => 'PIN_WAITING', 'message' => $wait], 403);
+        }
+
         // กระเป๋าถูกระงับ หรือถูกล็อกชั่วคราวเพราะกรอก PIN ผิดหลายครั้ง
         if (! $senderWallet->isActive()) {
             return response()->json([

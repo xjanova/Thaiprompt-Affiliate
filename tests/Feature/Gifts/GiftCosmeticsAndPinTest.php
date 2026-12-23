@@ -16,6 +16,7 @@ use App\Services\Gifts\CosmeticService;
 use App\Services\Gifts\GiftService;
 use App\Services\Gifts\GiftSettings;
 use App\Services\Live\LiveSettings;
+use App\Services\Pos\PosCurrentStaffService;
 use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -154,7 +155,7 @@ class GiftCosmeticsAndPinTest extends TestCase
         $this->assertGreaterThanOrEqual(6, $kinds['badge'] ?? 0);
         $this->assertGreaterThanOrEqual(6, $kinds['frame'] ?? 0);
         $this->assertSame(0.0, $catalog['fee']['cosmetic_recipient_percent']);
-        $this->assertSame(['required' => false, 'min_amount' => 0.0, 'has_pin' => false, 'wallet_locked' => false], $catalog['pin']);
+        $this->assertSame(['required' => false, 'min_amount' => 0.0, 'has_pin' => false, 'wait_note' => null, 'wallet_locked' => false], $catalog['pin']);
     }
 
     public function test_cosmetic_gift_goes_to_receiver_wardrobe_and_platform_keeps_money(): void
@@ -368,9 +369,15 @@ class GiftCosmeticsAndPinTest extends TestCase
         // ตั้ง PIN ผ่านเว็บ (ครั้งแรกเท่านั้น · PIN ง่ายเกินไม่รับ)
         $this->actingAs($buyer)->postJson(route('gifts.pin'), ['pin' => '111111', 'pin_confirmation' => '111111'])
             ->assertStatus(422)->assertJsonPath('code', 'PIN_TOO_WEAK');
-        $this->actingAs($buyer)->postJson(route('gifts.pin'), ['pin' => '482916', 'pin_confirmation' => '482916'])->assertOk();
+        $this->actingAs($buyer)->postJson(route('gifts.pin'), ['pin' => '482916', 'pin_confirmation' => '482916'])->assertOk()
+            ->assertJsonPath('data.has_pin', true)->assertJsonStructure(['data' => ['wait_note']]);
         $this->actingAs($buyer)->postJson(route('gifts.pin'), ['pin' => '777123', 'pin_confirmation' => '777123'])
             ->assertStatus(409)->assertJsonPath('code', 'PIN_ALREADY_SET');
+
+        // PIN แรกที่ตั้งบนเว็บยังส่งของขวัญไม่ได้ จนกว่าครบเวลาหรือเจ้าของยืนยันตัว
+        $this->expectGiftError('PIN_WAITING', fn () => $this->gifts()->send($buyer, $sticker(['pin' => '482916'])));
+        $this->assertNotNull($this->gifts()->pinStatus($buyer)['wait_note']);
+        app(PosCurrentStaffService::class)->confirmWebPin(Wallet::where('user_id', $buyer->id)->firstOrFail());
 
         $this->expectGiftError('PIN_REQUIRED', fn () => $this->gifts()->send($buyer, $sticker()));
 

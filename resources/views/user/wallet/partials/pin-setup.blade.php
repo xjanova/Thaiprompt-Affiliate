@@ -19,6 +19,7 @@
             <a href="{{ route('user.wallet.index') }}" class="nvm-btn nvm-btn--line">ไว้ทีหลัง</a>
             <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="busy ? 'กำลังบันทึก…' : 'ตั้ง PIN'">ตั้ง PIN</span></button>
         </div>
+        <p class="nvm-help">PIN ที่ตั้งบนเว็บใช้โอนเงินได้หลัง {{ \App\Services\Pos\PosCurrentStaffService::WEB_PIN_WAIT_HOURS }} ชั่วโมง หรือยืนยันตัวเพื่อใช้ทันที</p>
         <p class="nvm-help">อย่าใช้เลขเรียงหรือเลขซ้ำ · ไม่มีใครขอ PIN จากคุณ รวมถึงทีมงาน</p>
     </form>
 </section>

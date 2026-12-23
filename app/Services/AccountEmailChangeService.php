@@ -126,7 +126,8 @@ class AccountEmailChangeService
     {
         if ($mode === self::MODE_NEW_EMAIL_CODE) {
             // กรอกรหัสที่ส่งไปอีเมลใหม่ถูกแล้ว = เป็นเจ้าของกล่องนี้จริง
-            $user->forceFill(['email_verified_at' => now()])->save();
+            // แต่ยังไม่รู้ว่าเป็นเจ้าของบัญชี (ไม่มีอีเมลเดิมให้ยืนยัน) → ช่วงแรกใช้อีเมลนี้ยืนยันตัวเรื่องเงินไม่ได้
+            $user->forceFill(['email_verified_at' => now(), 'email_added_at' => now()])->save();
         } else {
             // ยังไม่ได้พิสูจน์กล่องใหม่ — ต้องไม่ถือว่ายืนยันแล้ว (Google login ผูกบัญชีจากอีเมลที่ยืนยันแล้วเท่านั้น)
             $user->forceFill(['email_verified_at' => null])->save();

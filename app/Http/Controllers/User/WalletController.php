@@ -596,7 +596,9 @@ class WalletController extends Controller
         // โทเคนใช้ครั้งเดียวต่อฟอร์ม — กดยืนยันซ้ำ/กดย้อนกลับแล้วส่งใหม่ จะไม่โอนซ้ำ
         $transferToken = (string) Str::uuid();
 
-        return view('user.wallet.transfer', compact('wallet', 'feePolicy', 'transferToken'));
+        $pinWait = $this->walletService->webPinWaitMessage($wallet);
+
+        return view('user.wallet.transfer', compact('wallet', 'feePolicy', 'transferToken', 'pinWait'));
     }
 
     /**
@@ -610,6 +612,11 @@ class WalletController extends Controller
         if (! $fromWallet->hasPIN()) {
             return redirect()->route('user.wallet.transfer')->withInput($request->except('pin'))
                 ->with('error', WalletService::PIN_NOT_SET_MESSAGE);
+        }
+
+        // PIN แรกที่ตั้งบนเว็บยังโอนไม่ได้ — หน้าโอนแสดงเวลาที่ใช้ได้กับปุ่มยืนยันตัวแทนฟอร์ม
+        if ($wait = $this->walletService->webPinWaitMessage($fromWallet)) {
+            return redirect()->route('user.wallet.transfer')->withInput($request->except('pin'))->with('error', $wait);
         }
 
         // 🐛 แก้ 2026-12-18: decimal:0,2 — เดิมโอน 1.005 หักผู้โอน 1.00 แต่เข้าผู้รับ 1.01
@@ -1139,6 +1146,7 @@ class WalletController extends Controller
             'transferFeeType' => $transferFeeType,
             'minTransferAmount' => $minTransferAmount,
             'feePolicy' => $this->transferFeePolicy($wallet),
+            'pinWait' => $this->walletService->webPinWaitMessage($wallet),
         ]);
     }
 
@@ -1157,12 +1165,18 @@ class WalletController extends Controller
     public function processQrTransfer(Request $request)
     {
         // 🔐 (2026-12-22) โอนเงินต้องมี PIN ทุกกระเป๋า (WalletService::transferWithFee ตรวจซ้ำอีกชั้น)
-        if (! optional(Wallet::where('user_id', auth()->id())->first())->hasPIN()) {
+        $senderWallet = Wallet::where('user_id', auth()->id())->first();
+        if (! $senderWallet?->hasPIN()) {
             return response()->json([
                 'success' => false,
                 'code' => 'PIN_NOT_SET',
                 'message' => WalletService::PIN_NOT_SET_MESSAGE,
             ], 422);
+        }
+
+        // PIN แรกที่ตั้งบนเว็บยังโอนไม่ได้ช่วงแรก (transferWithFee ตรวจซ้ำอีกชั้น)
+        if ($wait = $this->walletService->webPinWaitMessage($senderWallet)) {
+            return response()->json(['success' => false, 'code' => 'PIN_WAITING', 'message' => $wait], 422);
         }
 
         // 🐛 แก้ 2026-12-18: decimal:0,2 — ไม่รับทศนิยมเกิน 2 ตำแหน่ง (เหมือนหน้าโอนปกติ)

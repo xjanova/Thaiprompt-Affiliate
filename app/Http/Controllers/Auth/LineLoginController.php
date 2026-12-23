@@ -3,14 +3,16 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\OwnerConfirmationController;
 use App\Models\LineLoginLog;
 use App\Models\MlmMember;
 use App\Models\User;
+use App\Services\Auth\LineAccountLink;
 use App\Services\Auth\MobileAppLogin;
 use App\Services\LineService;
 use App\Services\LineTokenService;
 use App\Services\ReferralShareService;
-use App\Support\AccountEmail;
+use App\Services\Security\OwnerConfirmationService;
 use App\Support\LocalRedirect;
 use App\Support\PendingReferral;
 use Illuminate\Http\RedirectResponse;
@@ -34,6 +36,11 @@ class LineLoginController extends Controller
      * อายุ state ของแอป — นานพอให้ผู้ใช้ล็อกอิน LINE / กดยินยอมเสร็จ
      */
     public const MOBILE_STATE_TTL_MINUTES = 15;
+
+    /**
+     * ยืนยันตัวแล้วต้องเลือกบัญชี LINE ให้เสร็จภายในกี่นาที
+     */
+    private const LINK_CONFIRM_MINUTES = 15;
 
     protected LineService $lineService;
 
@@ -139,6 +146,7 @@ class LineLoginController extends Controller
      *    (เมื่อ link() redirect ไป LINE OAuth แล้ว LINE redirect กลับมาที่นี่)
      * 3. Mobile app flow — แอปขอ URL จาก API (MobileApiController::getLineLoginUrl)
      *    แอปใช้ callback เดียวกับเว็บ (LINE ลงทะเบียน callback ไว้แค่ตัวนี้) → ส่งต่อเข้าแอปผ่าน deep link
+     * 4. ยืนยันตัวเจ้าของด้วย LINE ที่ผูกไว้ (OwnerConfirmationService)
      */
     public function callback(Request $request): RedirectResponse|View
     {
@@ -147,6 +155,11 @@ class LineLoginController extends Controller
         $state = (string) $request->get('state', '');
         if ($state !== '' && Cache::has(self::MOBILE_STATE_CACHE_PREFIX.$state)) {
             return $this->mobileCallback($request);
+        }
+
+        // 🔒 ยืนยันตัวเจ้าของด้วย LINE ที่ผูกไว้ — เช็คก่อน link mode ที่อาจค้างอยู่ (ดูจาก state จึงไม่ปนกัน)
+        if (Auth::check() && $state !== '' && app(OwnerConfirmationService::class)->isLineReturn($state)) {
+            return app(OwnerConfirmationController::class)->lineReturn($request);
         }
 
         // ✅ ตรวจสอบว่าเป็น link mode หรือไม่ (มาจาก line-required page → link())
@@ -435,41 +448,15 @@ class LineLoginController extends Controller
     }
 
     /**
-     * Unlink LINE account
+     * ขอยกเลิกการเชื่อมต่อ LINE — ต้องยืนยันตัวเจ้าของก่อนเสมอ (ยกเลิกจริงที่ OwnerConfirmationController)
      */
     public function unlink(Request $request): RedirectResponse
     {
-        $user = $request->user();
-
-        if (! $user->line_user_id) {
-            return back()->with('error', 'บัญชี LINE ไม่ได้เชื่อมต่ออยู่');
+        if ($blocked = app(LineAccountLink::class)->unlinkBlocked($request->user())) {
+            return back()->with('error', $blocked);
         }
 
-        // 🔒 แก้ 2026-12-18: บัญชีที่สมัครด้วย LINE ได้อีเมลที่ระบบตั้งให้ (…@line.user / line_…@line.local) กับรหัสผ่านสุ่ม
-        //    ที่เจ้าของไม่เคยรู้ — ยกเลิกเชื่อมต่อ LINE แล้วไม่เหลือทางเข้าสู่ระบบเลย (รีเซ็ตรหัสผ่านทางอีเมลก็ไม่ได้)
-        //    ยอมให้ยกเลิกเมื่อมีอีเมลจริง หรือยังเข้าด้วย Google / Facebook ที่ผูกไว้ได้
-        if (! AccountEmail::isDeliverable($user->email) && ! $user->google_id && ! $user->facebook_user_id) {
-            return back()->with('error', 'บัญชีนี้เข้าสู่ระบบด้วย LINE เท่านั้น กรุณาเปลี่ยนเป็นอีเมลจริงของคุณในหน้าโปรไฟล์ก่อน แล้วค่อยยกเลิกการเชื่อมต่อ LINE');
-        }
-
-        $lineUserId = $user->line_user_id;
-
-        // Log action
-        LineLoginLog::logAction($lineUserId, 'unlink', $user->id);
-
-        // Revoke access token securely
-        $this->tokenService->revokeAccessToken($user);
-
-        // Unlink LINE account
-        $user->update([
-            'line_user_id' => null,
-            'line_display_name' => null,
-            'line_picture_url' => null,
-            'line_linked_at' => null,
-            'line_verified' => false,
-        ]);
-
-        return back()->with('success', 'ยกเลิกการเชื่อมต่อบัญชี LINE เรียบร้อยแล้ว');
+        return redirect()->route('account.confirm', OwnerConfirmationService::LINE_UNLINK);
     }
 
     /**
@@ -481,10 +468,21 @@ class LineLoginController extends Controller
             return back()->with('error', 'LINE Login is not configured.');
         }
 
+        // 🔒 (2026-12-23) บัญชีที่มีเจ้าของใช้อยู่แล้ว ต้องยืนยันตัวก่อนผูกหรือเปลี่ยน LINE
+        //    (LINE ที่ผูกใช้เข้าสู่ระบบบัญชีนี้ได้ · สมัครใหม่ผ่าน LINE ไม่ผ่านที่นี่)
+        $user = $request->user();
+        $confirm = app(OwnerConfirmationService::class);
+        $confirmed = $confirm->takeGrant($user, OwnerConfirmationService::LINE_LINK);
+        if (! $confirmed && $confirm->needed($user, OwnerConfirmationService::LINE_LINK)) {
+            return redirect()->route('account.confirm', OwnerConfirmationService::LINE_LINK);
+        }
+
         // Generate state
         $state = Str::random(40);
         Session::put('line_link_state', $state);
         Session::put('line_link_mode', true);
+        // ผลยืนยันผูกกับ state รอบนี้เท่านั้น (linkCallback ตรวจซ้ำ)
+        Session::put('line_link_confirmed', $confirmed ? ['state' => $state, 'user_id' => $user->id, 'at' => now()->getTimestamp()] : null);
 
         $authUrl = $this->lineService->getAuthorizationUrl($state);
 
@@ -510,6 +508,10 @@ class LineLoginController extends Controller
 
         Session::forget('line_link_state');
         Session::forget('line_link_mode');
+        $confirmation = (array) Session::pull('line_link_confirmed', []);
+        $confirmed = ($confirmation['state'] ?? null) === $state
+            && (int) ($confirmation['user_id'] ?? 0) === (int) Auth::id()
+            && (int) ($confirmation['at'] ?? 0) >= now()->subMinutes(self::LINK_CONFIRM_MINUTES)->getTimestamp();
 
         $code = $request->get('code');
         if (! $code) {
@@ -554,6 +556,15 @@ class LineLoginController extends Controller
 
             // Link LINE account
             $user = Auth::user();
+            $previousLineId = $user->line_user_id;
+
+            // 🔒 ตรวจซ้ำก่อนบันทึก: บัญชีอาจเพิ่งตั้ง PIN หรือผูก LINE ระหว่างนี้ · LINE เดิมของบัญชีผ่านได้ (ไม่ได้เปลี่ยนใคร)
+            if (! $confirmed && $previousLineId !== $lineUserId
+                && app(OwnerConfirmationService::class)->needed($user, OwnerConfirmationService::LINE_LINK)) {
+                return redirect()->route('account.confirm', OwnerConfirmationService::LINE_LINK)
+                    ->with('error', 'กรุณายืนยันตัวก่อนเชื่อมต่อบัญชี LINE');
+            }
+
             $user->update([
                 'line_user_id' => $lineUserId,
                 'line_display_name' => $displayName,
@@ -575,6 +586,11 @@ class LineLoginController extends Controller
             LineLoginLog::logAction($lineUserId, 'link', $user->id, [
                 'display_name' => $displayName,
             ]);
+
+            // แจ้งเจ้าของ: LINE นี้เข้าบัญชีได้แล้ว
+            if ($previousLineId !== $lineUserId) {
+                app(LineAccountLink::class)->notifyLinked($user, (bool) $previousLineId);
+            }
 
             // ✅ Redirect กลับไปหน้าที่ผู้ใช้ต้องการ (เช่น wallet)
             // RequireLineUid middleware เก็บ URL ไว้ใน 'line_redirect_after'
