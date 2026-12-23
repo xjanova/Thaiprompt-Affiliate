@@ -269,10 +269,13 @@ class ShopOrderNotifier
 
     /**
      * ร้านเป็นคนยกเลิกออเดอร์ที่จ่ายแล้ว → บอกลูกค้าด้วยว่าร้านให้เหตุผลอะไร (ยกเลิกจากทางอื่น = ค่าว่าง)
+     *
+     * อ่านจากฐานข้อมูลใหม่: ข้อความนี้ถูกตั้งคิวตอน RefundService คืนเงิน ซึ่ง Order::cancel ยังไม่ได้บันทึกเหตุผลลงแถว
+     * (ส่งจริงหลัง commit — ตอนนั้นเหตุผลอยู่ในฐานข้อมูลแล้ว แต่ $order ที่ถืออยู่ยังเป็นค่าเก่า)
      */
     private function shopDeclineReason(Order $order): string
     {
-        $reason = (string) $order->cancellation_reason;
+        $reason = (string) Order::withTrashed()->whereKey($order->id)->value('cancellation_reason');
 
         return str_starts_with($reason, SellerOrderService::CANCEL_PREFIX)
             ? ' เหตุผลจากร้าน: '.mb_substr($reason, mb_strlen(SellerOrderService::CANCEL_PREFIX))

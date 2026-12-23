@@ -2,6 +2,8 @@
 
 namespace App\Support\Shop;
 
+use Illuminate\Validation\Rule;
+
 /**
  * เหตุผลที่ร้านปฏิเสธ/ยกเลิก/ไม่รับออเดอร์ — รายการเดียวที่ทุกช่องทางใช้ร่วมกัน
  * (เว็บร้านค้า · เว็บตลาดสด · แอป · LINE · หน้าแอดมิน)
@@ -200,7 +202,9 @@ final class ShopDeclineReasons
     {
         return [
             'reason_code' => ['nullable', 'string', 'in:'.implode(',', self::codes())],
-            'reason' => [...($required ? ['required_without:reason_code', 'required_if:reason_code,'.self::OTHER] : []), 'nullable', 'string', 'max:'.self::MAX_TEXT],
+            'reason' => [...($required ? ['required_without:reason_code', 'required_if:reason_code,'.self::OTHER] : []), 'nullable', 'string', 'max:'.self::MAX_TEXT,
+                // เลือก "เหตุผลอื่น" แล้วพิมพ์สั้นไป → ฟ้องที่ช่องนี้ ฟอร์มบนเว็บจะได้เก็บค่าที่กรอกไว้
+                Rule::when(fn ($input) => $input->reason_code === self::OTHER, ['min:'.self::MIN_TEXT])],
         ];
     }
 
@@ -213,6 +217,7 @@ final class ShopDeclineReasons
             'reason_code.*' => 'เหตุผลที่เลือกไม่ถูกต้อง กรุณาเลือกใหม่',
             'reason.required_without' => 'กรุณาระบุเหตุผลที่ยกเลิก',
             'reason.required_if' => 'กรุณาพิมพ์เหตุผลอย่างน้อย '.self::MIN_TEXT.' ตัวอักษร',
+            'reason.min' => 'กรุณาพิมพ์เหตุผลอย่างน้อย '.self::MIN_TEXT.' ตัวอักษร',
             'reason.string' => 'เหตุผลต้องเป็นข้อความ',
             'reason.max' => 'เหตุผลยาวได้ไม่เกิน '.self::MAX_TEXT.' ตัวอักษร',
         ];
