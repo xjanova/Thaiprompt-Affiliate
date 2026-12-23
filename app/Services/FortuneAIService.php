@@ -4893,6 +4893,8 @@ PROMPT;
                 $commissionText = $lo == $hi
                     ? number_format($hi, 0).' บาท'
                     : number_format($lo, 0).'-'.number_format($hi, 0).' บาท (ตามแพคเกจ)';
+            } elseif ($this->settings->isFortunePercentRates()) {
+                $commissionText = $this->settings->fortuneLevel1Text(true);
             }
         } else {
             $preview = $this->settings->calculateFortuneCommissionPreview();
@@ -5048,6 +5050,22 @@ PROMPT;
             $lines .= '- ชั้น 1 (สายตรง) = เพื่อนที่ลูกค้าชวนเอง / ชั้น 2 (ชั้นหลาน) = คนที่สายตรงชวนต่อ — มีแค่ 2 ชั้น';
 
             return $lines;
+        }
+
+        // อัตราเดียวแบบเปอร์เซ็นต์ — จำนวนบาทต่างกันตามราคา จึงให้ทั้ง % และตัวอย่างรายแพคเกจ
+        if ($mode === 'static' && $this->settings->isFortunePercentRates()) {
+            $level2On = $this->settings->isFortuneLevel2Enabled();
+            $lines = '- ชั้น 1 (สายตรง): ได้ '.$this->settings->fortunePercentText(1)." ของค่าดูดวงที่เพื่อนจ่าย ทุกครั้ง\n";
+            if ($level2On) {
+                $lines .= '- ชั้น 2 (ชั้นหลาน): ได้ '.$this->settings->fortunePercentText(2)." ของค่าดูดวงที่คนของสายตรงจ่าย ทุกครั้ง\n";
+            }
+            foreach (['ดูพื้นดวง' => $this->settings->deep_reading_price ?? 39, 'Celtic Cross' => $this->settings->celtic_cross_price ?? 99] as $label => $price) {
+                $lines .= "- ตัวอย่าง {$label} ".number_format((float) $price, 0).' บาท → สายตรงได้ '
+                    .number_format($this->settings->getFortuneLevel1Amount((float) $price), 2).' บาท'
+                    .($level2On ? ', ชั้นหลานได้ '.number_format($this->settings->getFortuneLevel2Amount((float) $price), 2).' บาท' : '')."\n";
+            }
+
+            return $lines.'- ค่าแนะนำมีไม่เกิน 2 ชั้น';
         }
 
         // โหมดเดิม — อัตราเดียวทุกแพคเกจ

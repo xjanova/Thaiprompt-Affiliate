@@ -2818,6 +2818,10 @@ PROMPT;
             $text = $deep == $celtic
                 ? number_format($celtic, 0)
                 : number_format(min($deep, $celtic), 0).'-'.number_format(max($deep, $celtic), 0);
+        } elseif ($this->isFortunePercentRates()) {
+            $text = $this->fortunePercentText(1);
+
+            return $withUnit ? $text.' ของค่าดูดวง' : $text;
         } else {
             $text = number_format(
                 $this->getFortuneLevel1Amount((float) ($this->deep_reading_price ?? 0)),
@@ -2826,6 +2830,26 @@ PROMPT;
         }
 
         return $withUnit ? $text.' บาท' : $text;
+    }
+
+    /**
+     * ใช้อัตราเดียวแบบเปอร์เซ็นต์อยู่ไหม — ข้อความชวนต้องพูดเป็น % เพราะจำนวนบาทต่างกันตามราคาแพคเกจ
+     */
+    public function isFortunePercentRates(): bool
+    {
+        return ! $this->isFortunePackageRatesEnabled() && $this->getFortuneLevel1CommissionType() === 'percent';
+    }
+
+    /**
+     * อัตรา % ของชั้นนั้นสำหรับโชว์ เช่น "10%" หรือ "2.5%"
+     */
+    public function fortunePercentText(int $level): string
+    {
+        $rate = (float) ($level === 1
+            ? ($this->fortune_level1_commission_amount ?? 10)
+            : ($this->fortune_level2_commission_amount ?? 5));
+
+        return rtrim(rtrim(number_format($rate, 2), '0'), '.').'%';
     }
 
     /**

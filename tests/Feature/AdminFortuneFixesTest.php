@@ -92,7 +92,7 @@ class AdminFortuneFixesTest extends TestCase
     {
         $plan = MlmPlan::create(['name' => 'แผนทดสอบ', 'slug' => 'qa-plan', 'type' => 'unilevel', 'is_active' => true]);
         $member = fn (?int $sponsor) => MlmMember::create([
-            'user_id' => User::factory()->create()->id, 'mlm_plan_id' => $plan->id, 'original_sponsor_id' => $sponsor,
+            'user_id' => User::factory()->create()->id, 'mlm_plan_id' => $plan->id, 'unilevel_sponsor_id' => $sponsor,
             'member_code' => 'QA'.Str::random(8), 'status' => 'active', 'joined_at' => now(),
         ]);
         $root = $member(null);
