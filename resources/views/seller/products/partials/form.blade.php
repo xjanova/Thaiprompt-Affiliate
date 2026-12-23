@@ -593,7 +593,7 @@
                             </template>
                         </div>
                         <template x-if="quote.gp_promo_active">
-                            <div class="sv4-note" style="margin-top:10px; --c:{{ $ui::OK }};">🎉 ช่วงเปิดตัวไม่เก็บค่า GP — ร้านได้เต็มยอดขาย</div>
+                            <div class="sv4-note" style="margin-top:10px; --c:{{ $ui::OK }};">🎉 ตอนนี้ฟรีค่า GP — ไม่มีส่วนที่บวกเพิ่มบนราคาร้าน</div>
                         </template>
                         <template x-for="w in quote.warnings" :key="w.code">
                             <div class="sv4-note" style="margin-top:10px; --c:{{ $ui::BAD }};" x-text="'⚠️ ' + w.message"></div>
