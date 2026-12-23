@@ -14,6 +14,7 @@ use App\Models\Rider;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\Ekyc\EkycGate;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -30,6 +31,12 @@ use Illuminate\Support\Str;
  */
 class FreshMarketChannelManager
 {
+    /** คำลงท้ายสุภาพท้ายข้อความ (ต่อกันได้หลายคำ เช่น "นะคะ") */
+    private const POLITE_ENDINGS = '(?:\s*(?:ค่ะ|คะ่|คะ|ค่า|ครับผม|ครับ|คร้าบ|คับ|ฮะ|จ้ะ|จ๊ะ|จ้า|นะ|น้า|เลย|ๆ))+';
+
+    /** คำที่ใช้แก้ใบสรุปคำสั่งซื้อ */
+    private const EDIT_REVIEW_WORDS = ['แก้ไข', 'edit', 'เปลี่ยนจำนวน'];
+
     protected FreshMarketSetting $settings;
 
     protected FreshMarketAIService $aiService;
@@ -68,15 +75,18 @@ class FreshMarketChannelManager
             return $timeoutResult;
         }
 
+        // 1.5 ตอบคำถาม "ยืนยันยกเลิกออเดอร์ไหมคะ?" ด้วยการพิมพ์ (มาก่อนใบสรุปที่ค้างอยู่ — ไม่งั้น "ยืนยัน" กลายเป็นสั่งของอีกอย่าง)
+        if ($answer = $this->answerCancelQuestion($conversation, $message)) {
+            if ($replyToken) {
+                $this->sendReply($replyToken, $answer);
+            }
+
+            return $answer;
+        }
+
         // 2. เช็คคำสั่ง "ยกเลิก" (ทุกสถานะ)
         if ($this->isCancel($message)) {
-            $wasInFlow = $conversation->conversation_state !== FreshMarketConversation::STATE_IDLE;
-            $conversation->resetToIdle();
-            $result = [
-                'text' => $wasInFlow
-                    ? "❌ ยกเลิกแล้วค่ะ\n\nมีอะไรให้พี่ตลาดช่วยพิมพ์มาได้เลยนะคะ 😊"
-                    : 'มีอะไรให้พี่ตลาดช่วยค่ะ? 😊',
-            ];
+            $result = $this->cancelByText($conversation, $message);
             if ($replyToken) {
                 $this->sendReply($replyToken, $result);
             }
@@ -102,9 +112,15 @@ class FreshMarketChannelManager
             FreshMarketConversation::STATE_ORDER_TRACKING,
         ]);
 
-        if ($isCommandAllowed) {
+        // ระหว่างสั่งซื้อ รับเฉพาะ "สถานะ" (ดูออเดอร์ก่อนหน้าได้ ใบที่กำลังสั่งไม่หาย)
+        $isOrdering = in_array($conversation->conversation_state, [
+            FreshMarketConversation::STATE_ORDER_QUANTITY,
+            FreshMarketConversation::STATE_ORDER_REVIEW,
+        ], true);
+
+        if ($isCommandAllowed || $isOrdering) {
             $command = $this->detectCommand($message);
-            if ($command) {
+            if ($command && ($isCommandAllowed || $command === 'track_order')) {
                 // ล้าง AI chat context เมื่อเปลี่ยนคำสั่ง
                 $conversation->clearFlowContext('ai_chat');
 
@@ -125,7 +141,8 @@ class FreshMarketChannelManager
 
         // 7. บันทึกคำตอบ + ส่งกลับ
         if (! empty($result['text'])) {
-            $conversation->addMessage('assistant', $result['text'], $result['metadata'] ?? []);
+            // log_text = ฉบับไม่มีที่อยู่/พิกัด (ประวัติแชทถูกส่งให้ AI ภายนอกอ่านต่อ)
+            $conversation->addMessage('assistant', $result['log_text'] ?? $result['text'], $result['metadata'] ?? []);
         }
 
         if ($replyToken) {
@@ -152,6 +169,8 @@ class FreshMarketChannelManager
 
             return $timeoutResult;
         }
+
+        $this->forgetCancelQuestion($conversation);
 
         // ดาวน์โหลดรูปจาก LINE
         $imageContent = $this->lineService->getMessageContent($messageId);
@@ -202,6 +221,8 @@ class FreshMarketChannelManager
 
             return $timeoutResult;
         }
+
+        $this->forgetCancelQuestion($conversation);
 
         // อัพเดทพิกัดเฉพาะ state ที่เกี่ยวข้องกับการค้นหา (ป้องกัน context pollution)
         $searchStates = [
@@ -362,6 +383,19 @@ class FreshMarketChannelManager
         parse_str($data, $params);
         $action = $params['action'] ?? '';
 
+        // ปุ่มบนใบสรุปหมดเวลาเท่ากับการพิมพ์ตอบ (เดิมกดการ์ดค้างข้ามวันก็ยังสั่งได้)
+        if (in_array($action, ['confirm_order', 'edit_order'], true)
+            && $conversation->conversation_state === FreshMarketConversation::STATE_ORDER_REVIEW
+            && ($expired = $this->checkAndHandleTimeout($conversation))) {
+            if ($replyToken) {
+                $this->sendReply($replyToken, $expired);
+            }
+
+            return;
+        }
+
+        $this->forgetCancelQuestion($conversation);
+
         $result = match ($action) {
             'menu' => $this->handleMenuPostback($lineUserId, $params, $conversation),
             'order' => $this->handleOrderSelectPostback($lineUserId, $params, $conversation),
@@ -396,9 +430,10 @@ class FreshMarketChannelManager
             'buy' => $this->handleCommand('buy', $lineUserId, $conversation, []),
             'sell' => $this->handleCommand('sell', $lineUserId, $conversation, []),
             'rider' => $this->handleCommand('rider', $lineUserId, $conversation, []),
-            'chat_ai' => $this->enterAIChatMode($conversation),
+            // โหมดคุยกับ AI ทำงานในสถานะ idle เท่านั้น → ใช้ทางเดียวกับการพิมพ์ (เดิมกดตอนติดตามออเดอร์แล้วถามอะไรก็ได้แต่สถานะออเดอร์)
+            'chat_ai' => $this->handleCommand('chat_ai', $lineUserId, $conversation, []),
             'help' => $this->handleCommand('help', $lineUserId, $conversation, []),
-            'back_to_menu' => $this->buildGreetingWithButtons($conversation),
+            'back_to_menu' => $this->backToMenu($conversation),
 
             // ===== Rider Registration: ประเภทไรเดอร์ =====
             'rider_type_delivery' => $this->handleRiderRegister_Text($conversation, '1', []),
@@ -413,6 +448,18 @@ class FreshMarketChannelManager
 
             default => $this->buildGreetingWithButtons($conversation),
         };
+    }
+
+    /**
+     * ปุ่ม "กลับเมนู" — ออกจากโหมดคุยกับ AI ด้วย (เท่ากับการพิมพ์ "กลับเมนู")
+     */
+    protected function backToMenu(FreshMarketConversation $conversation): array
+    {
+        if ($conversation->getFlowContext('ai_chat') !== []) {
+            $conversation->clearFlowContext('ai_chat');
+        }
+
+        return $this->buildGreetingWithButtons($conversation);
     }
 
     /**
@@ -488,7 +535,7 @@ class FreshMarketChannelManager
             'order_quantity:image' => $this->handleWrongInputType($conversation, 'image'),
             'order_review:text' => $this->handleOrderReview_Text($conversation, $inputData, $extra),
             'order_review:image' => $this->handleWrongInputType($conversation, 'image'),
-            'order_review:location' => $this->handleWrongInputType($conversation, 'location'),
+            'order_review:location' => $this->handleOrderReview_Location($conversation, $inputData['lat'], $inputData['lng'], $extra),
             'order_tracking:text' => $this->handleOrderTracking_Text($conversation, $inputData, $extra),
             'order_tracking:image' => $this->handleWrongInputType($conversation, 'image'),
             'order_tracking:location' => $this->handleWrongInputType($conversation, 'location'),
@@ -1476,13 +1523,13 @@ class FreshMarketChannelManager
             if (isset($listingIds[$index])) {
                 $listing = FreshMarketListing::find($listingIds[$index]);
                 if ($listing && $listing->isAvailableForPurchase()) {
-                    // 🪪 ยังไม่ยืนยันตัวตน → บอกตั้งแต่ตอนเลือกสินค้า
-                    if ($blocked = $this->buyerKycBlockReply($conversation)) {
+                    // 🪪 ยังไม่ยืนยันตัวตน / ร้านปิดอยู่ → บอกตั้งแต่ตอนเลือกสินค้า
+                    if ($blocked = $this->buyerKycBlockReply($conversation) ?? $this->shopClosedReply($listing)) {
                         return $blocked;
                     }
 
                     // เริ่ม order flow เหมือน postback
-                    $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY, [
+                    $conversation->startFlow(FreshMarketConversation::STATE_ORDER_QUANTITY, [
                         'order' => [
                             'listing_id' => $listing->id,
                             'listing_title' => $listing->title,
@@ -1496,7 +1543,7 @@ class FreshMarketChannelManager
                     $progress = $conversation->getProgressText();
 
                     return [
-                        'text' => "{$progress}\n\n🛒 {$listing->title}\n💰 ฿".number_format($listing->price, 0)." / {$listing->unit}\n\nจะสั่งกี่ {$listing->unit} คะ?\nนัดรับเองหรือให้ส่ง?",
+                        'text' => "{$progress}\n\n🛒 {$listing->title}\n💰 ".FreshMarketLineService::baht($listing->price)." / {$listing->unit}\n\nจะสั่งกี่ {$listing->unit} คะ?\nนัดรับเองหรือให้ส่ง?",
                     ];
                 }
             }
@@ -1534,6 +1581,15 @@ class FreshMarketChannelManager
             $quantity = (int) $parsed['quantity'];
             $deliveryType = $parsed['delivery_type'] ?? 'pickup';
 
+            // เขียนได้เฉพาะเมื่อยังเป็นสินค้าที่กำลังคิดราคาอยู่ — ลูกค้ากดเลือกสินค้าอื่นระหว่างนี้ ใบสรุปจะเป็นของชิ้นใหม่ในราคาชิ้นเก่า
+            $sameItem = ['listing_id' => $ctx['listing_id'] ?? null, 'started_at' => $ctx['started_at'] ?? null];
+
+            // จำวิธีรับไว้ก่อนเสมอ — ขั้นถัดไปอาจหยุดกลางทาง (เงินไม่พอ/จำนวนผิด) แล้วลูกค้าตอบใหม่แค่ "2"
+            // 🐛 เดิมบอกให้เติมเงิน พอเติมแล้วพิมพ์ "2" ออเดอร์ส่งถึงบ้านกลายเป็นนัดรับเอง
+            if (! $conversation->setFlowContext('order', ['delivery_type' => $deliveryType], $sameItem)) {
+                return $this->itemChangedReply($conversation);
+            }
+
             // ราคาจริงจากตัวคำนวณเดียวกับตอนสร้างออเดอร์ (LINE ยังเลือกตัวเลือกไม่ได้ → กลุ่มบังคับใช้ตัวเลือกที่ถูกที่สุด)
             // ยอดที่ผู้ซื้อกด "ยืนยัน" ต้องตรงกับยอดที่ถูกเก็บจริง
             $pricedListing = FreshMarketListing::with('seller')->find($ctx['listing_id'] ?? 0);
@@ -1542,6 +1598,13 @@ class FreshMarketChannelManager
                 $conversation->resetToIdle();
 
                 return ['text' => 'ขอโทษค่ะ สินค้านี้ไม่พร้อมขายแล้วค่ะ 😅'];
+            }
+
+            // ร้านเพิ่งปิด → จบตรงนี้ (เดิมแนะนำให้ไปรับเองที่ร้านที่ปิดอยู่)
+            if ($closed = $this->shopClosedReply($pricedListing)) {
+                $conversation->resetToIdle();
+
+                return $closed;
             }
 
             try {
@@ -1553,21 +1616,24 @@ class FreshMarketChannelManager
                 return ['text' => '⚠️ '.$e->getMessage()."\n\nพิมพ์จำนวนใหม่ หรือสั่งผ่านแอป/เว็บเพื่อเลือกตัวเลือกเองได้ค่ะ"];
             }
 
+            $conversation->setFlowContext('order', ['quantity' => $quantity], $sameItem);
+
             $unitPrice = (float) $priced['unit_price'];
             $totalAmount = (float) $priced['line_total'];
             $optionsLabel = collect($priced['selected_options'])
-                ->map(fn (array $o) => $o['group_name'].': '.$o['name'].($o['price_delta'] > 0 ? ' (+฿'.number_format($o['price_delta'], 0).')' : ''))
+                ->map(fn (array $o) => $o['group_name'].': '.$o['name'].($o['price_delta'] > 0 ? ' (+'.FreshMarketLineService::baht($o['price_delta']).')' : ''))
                 ->implode(', ');
 
             // ค่าส่งไรเดอร์คำนวณฝั่งเซิร์ฟเวอร์จากร้าน → ตำแหน่งผู้ซื้อ (ตัวเลขเดียวกับตอนสร้างออเดอร์)
             $deliveryFee = 0;
+            $dropOff = [];
             if ($deliveryType === 'rider') {
-                $buyerLat = $ctx['buyer_latitude'] ?? $conversation->last_search_latitude;
-                $buyerLng = $ctx['buyer_longitude'] ?? $conversation->last_search_longitude;
+                // จุดส่ง = ตำแหน่งที่ส่งมาในขั้นสั่งซื้อ หรือพิกัดค้นหาที่เพิ่งส่ง (พิกัดเก่าห้ามใช้ — ของจะไปผิดที่)
+                [$buyerLat, $buyerLng] = isset($ctx['buyer_latitude'], $ctx['buyer_longitude'])
+                    ? [$ctx['buyer_latitude'], $ctx['buyer_longitude']]
+                    : ($conversation->recentSearchPin() ?? [null, null]);
 
                 if (! $buyerLat || ! $buyerLng) {
-                    $conversation->setFlowContext('order', ['quantity' => $quantity, 'delivery_type' => 'rider']);
-
                     return [
                         'text' => "📍 ให้ไรเดอร์ไปส่งที่ไหนคะ?\n\nกดปุ่ม \"+\" → \"ส่งตำแหน่ง\" เพื่อปักหมุดจุดส่งของค่ะ",
                     ];
@@ -1581,7 +1647,7 @@ class FreshMarketChannelManager
                     : ['available' => false, 'message' => 'ไม่พบสินค้านี้แล้วค่ะ'];
 
                 if (! $quote['available']) {
-                    $conversation->setFlowContext('order', ['quantity' => $quantity, 'delivery_type' => 'pickup']);
+                    $conversation->setFlowContext('order', ['delivery_type' => 'pickup'], $sameItem);
 
                     return [
                         'text' => '⚠️ '.($quote['message'] ?? 'ส่งด้วยไรเดอร์ไม่ได้ในขณะนี้')."\n\nพิมพ์ \"{$quantity} นัดรับ\" เพื่อไปรับเองที่ร้านได้ค่ะ",
@@ -1590,10 +1656,12 @@ class FreshMarketChannelManager
 
                 // ไรเดอร์รอบ 2: ผู้ซื้อจ่าย fee (= buyer_fee) — ร้านเลือกส่งฟรีได้
                 $deliveryFee = (float) ($quote['fee'] ?? $quote['total_fee']);
-                $conversation->setFlowContext('order', [
+                $dropOff = [
                     'buyer_latitude' => (float) $buyerLat,
                     'buyer_longitude' => (float) $buyerLng,
-                ]);
+                    'buyer_address' => $ctx['buyer_address'] ?? null,
+                ];
+                $conversation->setFlowContext('order', $dropOff, $sameItem);
             }
 
             // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — LINE หัก Wallet เสมอ ทั้งนัดรับและส่งด้วยไรเดอร์ (แสดงในสรุปก่อนกดยืนยัน)
@@ -1614,20 +1682,22 @@ class FreshMarketChannelManager
                 return ['text' => $prepaidProblem];
             }
 
-            $conversation->setFlowContext('order', [
+            // ใบสรุป + ไปขั้นตอน review ในก้อนเดียว (สินค้า จุดส่ง ราคา ต้องเป็นชุดเดียวกับที่คิดไว้ข้างบน)
+            $reviewReady = DB::transaction(fn () => $conversation->setFlowContext('order', $dropOff + [
                 'quantity' => $quantity,
                 'delivery_type' => $deliveryType,
                 'payment_method' => $paymentMethod,
                 'unit_price' => $unitPrice,
                 'options_label' => $optionsLabel !== '' ? $optionsLabel : null,
+                // ตัวเลือกที่ระบบเลือกให้ในใบนี้ — ตอนสั่งต้องได้ตัวเดียวกับที่ผู้ซื้อเห็น (ห้ามเลือกใหม่เงียบ ๆ)
+                'option_ids' => $priced['option_ids'],
                 'total_amount' => $totalAmount,
                 'delivery_fee' => $deliveryFee,
-            ]);
+                // ใบสรุปใหม่ = รหัสใหม่ (ใบก่อนหน้าใช้ไม่ได้ทันที)
+                'review_token' => Str::random(16),
+            ], $sameItem) && $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_REVIEW));
 
-            // ไปขั้นตอน review
-            $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_REVIEW);
-
-            return $this->showOrderReview($conversation);
+            return $reviewReady ? $this->showOrderReview($conversation) : $this->itemChangedReply($conversation);
         }
 
         // parse ไม่ได้ → ถามใหม่
@@ -1641,16 +1711,34 @@ class FreshMarketChannelManager
     }
 
     /**
+     * ระหว่างคิดราคา ลูกค้ากดเลือกสินค้าอื่น/ยกเลิกไปแล้ว → ไม่ออกใบสรุปของชิ้นเก่า ถามต่อจากสิ่งที่เลือกล่าสุด
+     */
+    protected function itemChangedReply(FreshMarketConversation $conversation): array
+    {
+        $conversation->refresh();
+        $ctx = $conversation->getFlowContext('order');
+
+        if ($conversation->conversation_state !== FreshMarketConversation::STATE_ORDER_QUANTITY || empty($ctx['listing_title'])) {
+            return ['text' => "รายการก่อนหน้านี้เปลี่ยนไปแล้วค่ะ ยังไม่ได้สั่งซื้อจากข้อความล่าสุด\n\nมีอะไรให้พี่ตลาดช่วยพิมพ์มาได้เลยนะคะ 😊"];
+        }
+
+        $unit = $ctx['listing_unit'] ?? 'ชิ้น';
+
+        return ['text' => "🛒 ตอนนี้เลือก {$ctx['listing_title']} อยู่ค่ะ\n\nจะสั่งกี่ {$unit} คะ?\nนัดรับเองหรือให้ส่ง?"];
+    }
+
+    /**
      * order_quantity + location → บันทึกเป็นที่อยู่จัดส่ง
      */
     protected function handleOrderQuantity_Location(FreshMarketConversation $conversation, float $lat, float $lng, array $extra): array
     {
-        $conversation->setFlowContext('order', array_filter([
+        // หมุดใหม่ไม่มีที่อยู่ = ล้างที่อยู่เดิมด้วย (ไม่งั้นไรเดอร์ได้หมุดใหม่คู่กับที่อยู่เก่า)
+        $conversation->setFlowContext('order', [
             'buyer_latitude' => $lat,
             'buyer_longitude' => $lng,
             'buyer_address' => ! empty($extra['address']) ? mb_substr((string) $extra['address'], 0, 500) : null,
             'delivery_type' => 'rider',
-        ], fn ($v) => $v !== null));
+        ]);
 
         $ctx = $conversation->getFlowContext('order');
 
@@ -1673,13 +1761,13 @@ class FreshMarketChannelManager
      */
     protected function handleOrderReview_Text(FreshMarketConversation $conversation, string $message, array $extra): array
     {
-        $msg = mb_strtolower(trim($message));
+        $msg = $this->plainAnswer($message);
 
-        if (in_array($msg, ['ยืนยัน', 'ตกลง', 'ok', 'confirm', 'ใช่', 'โอเค', 'สั่ง'])) {
+        if (in_array($msg, ['ยืนยัน', 'ยืนยันสั่งซื้อ', 'ยืนยันคำสั่งซื้อ', 'ตกลง', 'ok', 'confirm', 'ใช่', 'โอเค', 'สั่ง', 'สั่งซื้อ'], true)) {
             return $this->createOrderFromContext($conversation);
         }
 
-        if (in_array($msg, ['แก้ไข', 'edit', 'เปลี่ยนจำนวน'])) {
+        if (in_array($msg, self::EDIT_REVIEW_WORDS, true)) {
             $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY);
             $ctx = $conversation->getFlowContext('order');
             $title = $ctx['listing_title'] ?? 'สินค้า';
@@ -1698,15 +1786,37 @@ class FreshMarketChannelManager
     }
 
     /**
+     * order_review + location → เปลี่ยนจุดส่ง: ใบเดิมใช้ไม่ได้ทันที แล้วออกใบสรุปใหม่ของจุดใหม่
+     */
+    protected function handleOrderReview_Location(FreshMarketConversation $conversation, float $lat, float $lng, array $extra): array
+    {
+        if (($conversation->getFlowContext('order')['delivery_type'] ?? null) !== 'rider') {
+            return $this->handleWrongInputType($conversation, 'location');
+        }
+
+        if ($this->claimReview($conversation) === null) {
+            $this->dropDeadReview($conversation);
+
+            return $this->staleReviewReply();
+        }
+
+        $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY);
+        $reply = $this->handleOrderQuantity_Location($conversation, $lat, $lng, $extra);
+        $reply['text'] = "📍 ได้รับจุดส่งใหม่แล้วค่ะ\n\n".($reply['text'] ?? '');
+
+        return $reply;
+    }
+
+    /**
      * order_tracking + text → แสดงสถานะ
      */
     protected function handleOrderTracking_Text(FreshMarketConversation $conversation, string $message, array $extra): array
     {
         $ctx = $conversation->getFlowContext('order');
-        $orderId = $ctx['order_id'] ?? null;
 
-        // ดึงสถานะล่าสุดจาก database (ไม่ใช่จาก context เก่า)
-        $order = $orderId ? FreshMarketOrder::find($orderId) : null;
+        // ดึงสถานะล่าสุดจาก database (ไม่ใช่จาก context เก่า) — ออเดอร์ที่จำไว้จบแล้วแต่มีใบใหม่กว่าค้างอยู่ = ใบที่ค้าง
+        $order = $this->orderToTrack($conversation);
+        $orderId = $order?->id ?? $ctx['order_id'] ?? null;
         $orderNumber = $order?->order_number ?? $ctx['order_number'] ?? '-';
         $orderStatus = $order?->order_status ?? $ctx['order_status'] ?? 'pending';
 
@@ -1751,7 +1861,7 @@ class FreshMarketChannelManager
             ];
         }
 
-        $text = "📦 ออเดอร์ #{$orderNumber}\n\nสถานะ: {$statusText}";
+        $text = "📦 ออเดอร์ #{$orderNumber}\n\nสถานะ: {$statusText}".($order ? $this->cancelledNote($order) : '');
         if ($order && $order->updated_at) {
             $text .= "\n\n🕐 อัพเดทล่าสุด: {$order->updated_at->diffForHumans()}";
         }
@@ -1781,13 +1891,13 @@ class FreshMarketChannelManager
             return ['text' => 'ขอโทษค่ะ สินค้านี้ไม่พร้อมขายแล้วค่ะ 😅'];
         }
 
-        // 🪪 ยังไม่ยืนยันตัวตน → บอกตั้งแต่ตอนเลือกสินค้า
-        if ($blocked = $this->buyerKycBlockReply($conversation)) {
+        // 🪪 ยังไม่ยืนยันตัวตน / ร้านปิดอยู่ → บอกตั้งแต่ตอนเลือกสินค้า
+        if ($blocked = $this->buyerKycBlockReply($conversation) ?? $this->shopClosedReply($listing)) {
             return $blocked;
         }
 
         // เริ่ม order flow
-        $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY, [
+        $conversation->startFlow(FreshMarketConversation::STATE_ORDER_QUANTITY, [
             'order' => [
                 'listing_id' => $listing->id,
                 'listing_title' => $listing->title,
@@ -1801,7 +1911,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         return [
-            'text' => "{$progress}\n\n🛒 {$listing->title}\n💰 ฿".number_format($listing->price, 0)." / {$listing->unit}\n🏪 ".($listing->seller?->shop_name ?? 'ร้านค้า')."\n\nจะสั่งกี่ {$listing->unit} คะ?\nนัดรับเองหรือให้ส่ง?\n\nเช่น \"3 {$listing->unit} นัดรับ\"",
+            'text' => "{$progress}\n\n🛒 {$listing->title}\n💰 ".FreshMarketLineService::baht($listing->price)." / {$listing->unit}\n🏪 ".($listing->seller?->shop_name ?? 'ร้านค้า')."\n\nจะสั่งกี่ {$listing->unit} คะ?\nนัดรับเองหรือให้ส่ง?\n\nเช่น \"3 {$listing->unit} นัดรับ\"",
         ];
     }
 
@@ -1831,7 +1941,289 @@ class FreshMarketChannelManager
      */
     protected function handleConfirmOrderPostback(string $lineUserId, array $params, FreshMarketConversation $conversation): array
     {
-        return $this->createOrderFromContext($conversation);
+        return $this->createOrderFromContext($conversation, (string) ($params['r'] ?? ''));
+    }
+
+    /**
+     * ถือสิทธิ์ใบสรุปคำสั่งซื้อที่รอยืนยันอยู่ (ใช้ได้ครั้งเดียว) — คืนข้อมูลที่ผู้ซื้อเห็นในใบนั้น · null = ใช้ไม่ได้แล้ว
+     *
+     * 🔒 (2026-12-22) ล็อกแถวบทสนทนา: กดยืนยันรัว/กดพร้อมพิมพ์ "ยืนยัน" มาคนละคำขอ → สั่งได้ใบเดียว ตัดเงินครั้งเดียว
+     *    และการ์ดเก่าในแชทต้องไม่ไปสั่ง/ยกเลิกสินค้าอื่นที่เพิ่งเลือก
+     *
+     * @param  string|null  $token  รหัสบนการ์ดที่กด (null = พิมพ์ตอบ → ใบปัจจุบัน)
+     */
+    protected function claimReview(FreshMarketConversation $conversation, ?string $token = null): ?array
+    {
+        $ctx = DB::transaction(function () use ($conversation, $token) {
+            $row = FreshMarketConversation::whereKey($conversation->id)->lockForUpdate()->first();
+            $ctx = $row?->getFlowContext('order') ?? [];
+            $current = (string) ($ctx['review_token'] ?? '');
+
+            if (! $row || $row->conversation_state !== FreshMarketConversation::STATE_ORDER_REVIEW
+                || $current === '' || ($token !== null && ! hash_equals($current, $token))) {
+                return null;
+            }
+
+            $row->setFlowContext('order', ['review_token' => null, 'review_claimed_at' => now()->toIso8601String()]);
+
+            return $ctx;
+        }, TransactionGuard::ATTEMPTS);
+
+        $conversation->refresh();
+
+        return $ctx;
+    }
+
+    /**
+     * ใบสรุปที่ไม่มีวันยืนยันได้อีก (ใบก่อนมีระบบรหัส หรือกดยืนยันแล้วโปรแกรมล้มกลางทาง) → พาแชทกลับ idle
+     *
+     * ใบที่เพิ่งถูกยืนยันและกำลังสร้างออเดอร์อยู่ (ไม่ถึง 2 นาที) ไม่แตะ
+     */
+    protected function dropDeadReview(FreshMarketConversation $conversation): bool
+    {
+        $ctx = $conversation->getFlowContext('order');
+        $claimedAt = $ctx['review_claimed_at'] ?? null;
+
+        if ($conversation->conversation_state !== FreshMarketConversation::STATE_ORDER_REVIEW
+            || ! empty($ctx['review_token'])
+            || ($claimedAt && now()->subMinutes(2)->lt($claimedAt))) {
+            return false;
+        }
+
+        $conversation->resetToIdle();
+
+        return true;
+    }
+
+    /**
+     * คำตอบเมื่อกดการ์ดสรุปที่ใช้ไม่ได้แล้ว (สั่งไปแล้ว / แก้ไข / เลือกสินค้าใหม่ / ยกเลิกไปแล้ว)
+     */
+    protected function staleReviewReply(): array
+    {
+        return [
+            'text' => "⚠️ ใบสรุปคำสั่งซื้อนี้ใช้ไม่ได้แล้วค่ะ\nระบบไม่ได้สั่งเพิ่มและไม่ได้หักเงินเพิ่มค่ะ\n\nกด \"เช็คสถานะ\" เพื่อดูออเดอร์ล่าสุด หรือ \"ซื้อของ\" เพื่อเลือกสินค้าใหม่ได้เลยค่ะ",
+            'quick_replies' => [
+                ['label' => '📦 เช็คสถานะ', 'postback' => 'action=track_order', 'display_text' => 'สถานะ'],
+                ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+            ],
+        ];
+    }
+
+    /**
+     * ออเดอร์ตลาดสดของผู้ซื้อที่ยังไม่จบ (ใหม่สุดก่อน)
+     *
+     * @return \Illuminate\Support\Collection<int, FreshMarketOrder>
+     */
+    protected function openBuyerOrders(FreshMarketConversation $conversation, int $limit = 5): \Illuminate\Support\Collection
+    {
+        $buyer = $this->lineBuyerFor($conversation);
+
+        return $buyer
+            ? FreshMarketOrder::where('buyer_id', $buyer->id)
+                ->whereNotIn('order_status', [FreshMarketOrder::STATUS_DELIVERED, FreshMarketOrder::STATUS_COMPLETED, FreshMarketOrder::STATUS_CANCELLED])
+                ->latest('id')->limit($limit)->get()
+            : collect();
+    }
+
+    /**
+     * ออเดอร์ที่ผู้ซื้อน่าจะถามถึงเมื่อพิมพ์/กด "สถานะ" (null = ไม่มีออเดอร์เลยในช่วงนี้)
+     *
+     * ออเดอร์ที่แชทจำไว้และยังไม่จบ → ออเดอร์ค้างใบล่าสุด → ออเดอร์ล่าสุดใน 7 วัน
+     * 🐛 เดิมออเดอร์ที่ระบบยกเลิกและคืนเงินให้แล้ว ลูกค้าถามแล้วได้ "ไม่พบข้อมูลออเดอร์" ไม่รู้ว่าเงินกลับมาหรือยัง
+     */
+    protected function orderToTrack(FreshMarketConversation $conversation): ?FreshMarketOrder
+    {
+        $buyer = $this->lineBuyerFor($conversation);
+        if (! $buyer) {
+            return null;
+        }
+
+        $rememberedId = $conversation->getFlowContext('order')['order_id'] ?? null;
+        $remembered = $rememberedId ? FreshMarketOrder::where('buyer_id', $buyer->id)->find($rememberedId) : null;
+        $finished = [FreshMarketOrder::STATUS_DELIVERED, FreshMarketOrder::STATUS_COMPLETED, FreshMarketOrder::STATUS_CANCELLED];
+
+        if ($remembered && ! in_array($remembered->order_status, $finished, true)) {
+            return $remembered;
+        }
+
+        return $this->openBuyerOrders($conversation, 1)->first()
+            ?? FreshMarketOrder::where('buyer_id', $buyer->id)->where('created_at', '>=', now()->subDays(7))->latest('id')->first()
+            ?? $remembered;
+    }
+
+    /**
+     * ออเดอร์ที่ถูกยกเลิก: บอกเหตุผลและเงินที่คืนแล้ว ('' = ไม่ได้ถูกยกเลิก)
+     */
+    protected function cancelledNote(FreshMarketOrder $order, bool $forBuyer = true): string
+    {
+        if ($order->order_status !== FreshMarketOrder::STATUS_CANCELLED) {
+            return '';
+        }
+
+        $reason = trim((string) $order->cancel_reason);
+        $refund = (float) $order->refunded_amount;
+
+        return ($reason !== '' ? "\nเหตุผล: {$reason}" : '')
+            .($refund > 0 ? "\n💰 คืนเงิน ฿".number_format($refund, 2).($forBuyer ? ' เข้า Wallet แล้ว' : ' ให้ผู้ซื้อแล้ว') : '');
+    }
+
+    /**
+     * ร้านปิดอยู่ → บอกตามจริงก่อนถามจำนวน/ออกใบสรุป (null = ร้านเปิด)
+     */
+    protected function shopClosedReply(FreshMarketListing $listing): ?array
+    {
+        $shop = $listing->seller;
+        if (! $shop || $shop->isOpenNow()) {
+            return null;
+        }
+
+        return [
+            'text' => "🏪 ร้าน{$shop->shop_name} ปิดอยู่ตอนนี้ค่ะ สั่งได้อีกครั้งเมื่อร้านเปิดนะคะ",
+            'quick_replies' => [
+                ['label' => '🛒 ดูสินค้าอื่น', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+                ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
+            ],
+        ];
+    }
+
+    /**
+     * ผู้ซื้อพิมพ์ตอบคำถาม "ยืนยันยกเลิกออเดอร์ไหมคะ?" (null = ไม่ได้ถามไว้ หรือพิมพ์เรื่องอื่น)
+     *
+     * ถามหนึ่งครั้งตอบได้หนึ่งครั้ง · ถามไว้เกิน 5 นาทีแล้วเพิ่งตอบ หรือตอบกำกวม = ถามซ้ำก่อน (ยกเลิกแล้วย้อนไม่ได้)
+     */
+    protected function answerCancelQuestion(FreshMarketConversation $conversation, string $message): ?array
+    {
+        $asked = $conversation->getFlowContext('cancel_order');
+        if (empty($asked['order_id'])) {
+            return null;
+        }
+
+        $this->forgetCancelQuestion($conversation);
+        $answer = str_replace(' ', '', $this->plainAnswer($message));
+
+        if (in_array($answer, ['ไม่', 'ไม่ยกเลิก', 'ไม่ใช่', 'ไม่ต้อง', 'ไม่ต้องยกเลิก', 'ไม่ต้องการยกเลิก', 'ไม่อยากยกเลิก', 'ยังไม่ยกเลิก', 'ไม่เป็นไร', 'no'], true)) {
+            $reply = $this->handleTrackOrderPostback((string) $conversation->line_user_id, ['order_id' => $asked['order_id']], $conversation);
+        } elseif (preg_match('/^(?:ยืนยัน|ใช่|ตกลง|โอเค|ok|yes|confirm|(?:ยืนยัน|ใช่|ตกลง|ยืนยันการ)ยกเลิก(?:ออเดอร์|คำสั่งซื้อ)?)$/u', $answer)) {
+            $fresh = now()->subMinutes(5)->lt($asked['asked_at'] ?? '2000-01-01');
+            $reply = $this->handleBuyerCancelOrderPostback(['order_id' => $asked['order_id'], 'confirm' => $fresh ? '1' : ''], $conversation);
+        } elseif ($this->isUnclearCancelAnswer($conversation, $message, $answer)) {
+            // ห้ามปล่อยผ่าน: เดิมบอทเงียบเรื่องยกเลิก แล้ว "ยืนยัน" คำถัดไปกลายเป็นซื้อของอีกอย่าง
+            $reply = $this->handleBuyerCancelOrderPostback(['order_id' => $asked['order_id']], $conversation);
+        } else {
+            return null;
+        }
+
+        return $this->withOpenReviewNote($conversation, $reply);
+    }
+
+    /**
+     * น่าจะกำลังตอบคำถามยกเลิกอยู่แต่ไม่ชัด ("ขอยกเลิกค่ะ", "ได้ค่ะ", "ยืนยันยกเลิก?") → ต้องถามซ้ำ
+     *
+     * มีใบสรุปอีกใบรออยู่ = ถือว่าตอบเรื่องยกเลิกไว้ก่อนเสมอ ยกเว้นคำสั่งของใบสรุปเอง (เดาผิดทางนี้แค่ถูกถามซ้ำ อีกทางคือเสียเงิน)
+     */
+    protected function isUnclearCancelAnswer(FreshMarketConversation $conversation, string $message, string $answer): bool
+    {
+        if (preg_match('/ยกเลิก|คืนเงิน|cancel|refund/u', $answer)) {
+            return true;
+        }
+
+        // พูดถึงการสั่งซื้อ/จำนวน ("ยืนยันสั่งซื้อ", "โอเค 2 นัดรับ") หรือเลิกทำรายการในแชท = ไม่ใช่คำตอบเรื่องยกเลิกออเดอร์
+        if (preg_match('/สั่ง|\p{N}|^ref_/u', $answer) || $this->isCancel($message)) {
+            return false;
+        }
+
+        if (preg_match('/^(?:ยืนยัน|ใช่|ตกลง|โอเค|ok|yes|confirm|ได้|แน่ใจ|ไม่เอา|ไม่ต้องการ)/u', $answer)
+            || preg_match('/^'.self::POLITE_ENDINGS.'$/u', $answer)) {
+            return true;
+        }
+
+        return $conversation->conversation_state === FreshMarketConversation::STATE_ORDER_REVIEW
+            && ! in_array($answer, self::EDIT_REVIEW_WORDS, true)
+            && $this->detectCommand($message) !== 'track_order';
+    }
+
+    /**
+     * ลืมคำถามยกเลิกออเดอร์ที่ถามไว้ — ลูกค้าตอบแล้ว หรือไปทำอย่างอื่นต่อ (กดปุ่ม/ส่งรูป/ส่งตำแหน่ง)
+     *
+     * "ยืนยัน" ต้องตอบสิ่งที่บอทถามล่าสุดเสมอ ไม่งั้นลูกค้ายืนยันสั่งของใหม่แต่ออเดอร์เก่าที่จ่ายแล้วถูกยกเลิก
+     */
+    protected function forgetCancelQuestion(FreshMarketConversation $conversation): void
+    {
+        if ($conversation->getFlowContext('cancel_order') !== []) {
+            $conversation->clearFlowContext('cancel_order');
+        }
+    }
+
+    /**
+     * ตอบเรื่องยกเลิกจบแล้วแต่ยังมีใบสรุปของอีกรายการรออยู่ → บอกไว้ เพราะ "ยืนยัน" คำถัดไปคือสั่งซื้อใบนั้น
+     */
+    protected function withOpenReviewNote(FreshMarketConversation $conversation, array $reply): array
+    {
+        $ctx = $conversation->getFlowContext('order');
+
+        if ($conversation->conversation_state === FreshMarketConversation::STATE_ORDER_REVIEW
+            && ! empty($ctx['review_token'])
+            && $conversation->getFlowContext('cancel_order') === []) {
+            $reply['text'] = ($reply['text'] ?? '')."\n\n🛒 ใบสรุป ".($ctx['listing_title'] ?? 'สินค้า')." ยังรออยู่ค่ะ\nพิมพ์ \"ยืนยัน\" เพื่อสั่งซื้อ หรือ \"ยกเลิก\" ถ้าไม่เอาแล้ว";
+        }
+
+        return $reply;
+    }
+
+    /**
+     * ผู้ซื้อบอก "ยกเลิก" หลังสั่งและจ่ายเงินไปแล้ว → ถามยืนยันยกเลิกออเดอร์จริง (null = ไม่มีออเดอร์ค้าง)
+     *
+     * 🐛 (2026-12-22) เดิมตอบ "ยกเลิกแล้ว" แต่ล้างแค่บทสนทนา ออเดอร์ยังอยู่และเงินยังถูกหัก
+     */
+    protected function cancelPlacedOrderReply(FreshMarketConversation $conversation): ?array
+    {
+        $orders = $this->openBuyerOrders($conversation);
+
+        if ($orders->count() <= 1) {
+            return $orders->isEmpty() ? null : $this->handleBuyerCancelOrderPostback(['order_id' => $orders->first()->id], $conversation);
+        }
+
+        return [
+            'text' => "คุณมีออเดอร์ที่ยังไม่จบ {$orders->count()} รายการค่ะ ต้องการยกเลิกออเดอร์ไหนคะ?\n\n"
+                .$orders->map(fn (FreshMarketOrder $o) => "• #{$o->order_number} ฿".number_format($o->grand_total, 2)." ({$o->status_label})")->implode("\n"),
+            'quick_replies' => $orders->map(fn (FreshMarketOrder $o) => [
+                'label' => '❌ #'.$o->order_number,
+                'postback' => "action=buyer_cancel_order&order_id={$o->id}",
+                'display_text' => 'ยกเลิก #'.$o->order_number,
+            ])->push(['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'])->all(),
+        ];
+    }
+
+    /**
+     * พิมพ์ "ยกเลิก" / "เริ่มใหม่" — ยกเลิกสิ่งที่กำลังทำในแชท · ไม่มีอะไรค้างในแชทแต่มีออเดอร์จริง = ถามยกเลิกออเดอร์
+     */
+    protected function cancelByText(FreshMarketConversation $conversation, string $message): array
+    {
+        $state = $conversation->conversation_state;
+        $cancelWord = in_array($this->plainAnswer($message), ['ยกเลิก', 'cancel'], true);
+
+        // ใบสรุปถูกยืนยันไปแล้วจากอีกคำขอหนึ่ง (กดปุ่มพร้อมพิมพ์) → ห้ามตอบว่ายกเลิกแล้ว
+        if ($state === FreshMarketConversation::STATE_ORDER_REVIEW && $this->claimReview($conversation) === null
+            && ! $this->dropDeadReview($conversation)) {
+            return ($cancelWord ? $this->cancelPlacedOrderReply($conversation) : null) ?? $this->staleReviewReply();
+        }
+
+        $nothingInChat = in_array($state, [FreshMarketConversation::STATE_IDLE, FreshMarketConversation::STATE_ORDER_TRACKING], true)
+            && empty($conversation->getFlowContext('ai_chat')['active']);
+        if ($nothingInChat && $cancelWord && ($placed = $this->cancelPlacedOrderReply($conversation))) {
+            return $placed;
+        }
+
+        $conversation->resetToIdle();
+        if ($nothingInChat) {
+            return ['text' => 'มีอะไรให้พี่ตลาดช่วยค่ะ? 😊'];
+        }
+
+        $stillOpen = $this->openBuyerOrders($conversation, 1)->isNotEmpty()
+            ? "\n(ออเดอร์ที่สั่งไปแล้วยังอยู่ค่ะ ถ้าต้องการยกเลิกออเดอร์ พิมพ์ \"ยกเลิก\" อีกครั้ง)"
+            : '';
+
+        return ['text' => "❌ ยกเลิกแล้วค่ะ{$stillOpen}\n\nมีอะไรให้พี่ตลาดช่วยพิมพ์มาได้เลยนะคะ 😊"];
     }
 
     /**
@@ -1839,6 +2231,18 @@ class FreshMarketChannelManager
      */
     protected function handleCancelOrderPostback(string $lineUserId, array $params, FreshMarketConversation $conversation): array
     {
+        // ยกเลิกได้เฉพาะใบสรุปที่ยังไม่ได้สั่ง — ใบที่สั่งไปแล้วต้องยกเลิกออเดอร์จริงของใบนั้น (ถามยืนยัน + คืนเงิน)
+        // การ์ดเก่ากว่านั้น = บอกว่าใช้ไม่ได้แล้ว ห้ามชวนยกเลิกออเดอร์อื่นที่ลูกค้าไม่ได้พูดถึง
+        $token = (string) ($params['r'] ?? '');
+        if ($this->claimReview($conversation, $token) === null) {
+            $this->dropDeadReview($conversation);
+            $ctx = $conversation->getFlowContext('order');
+
+            return $token !== '' && ! empty($ctx['placed_order_id']) && hash_equals((string) ($ctx['placed_token'] ?? ''), $token)
+                ? $this->handleBuyerCancelOrderPostback(['order_id' => $ctx['placed_order_id']], $conversation)
+                : $this->staleReviewReply();
+        }
+
         $conversation->resetToIdle();
 
         return [
@@ -1855,6 +2259,10 @@ class FreshMarketChannelManager
      */
     protected function handleEditOrderPostback(FreshMarketConversation $conversation): array
     {
+        if ($conversation->conversation_state !== FreshMarketConversation::STATE_ORDER_REVIEW) {
+            return $this->staleReviewReply();
+        }
+
         $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY);
         $ctx = $conversation->getFlowContext('order');
         $title = $ctx['listing_title'] ?? 'สินค้า';
@@ -1902,7 +2310,7 @@ class FreshMarketChannelManager
                     'delivery_failed' => '⚠️ จัดส่งไม่สำเร็จ ทีมงานกำลังติดต่อกลับ',
                 ];
                 $statusText = $statusLabels[$order->order_status] ?? "📋 สถานะ: {$order->order_status}";
-                $text = "📦 ออเดอร์ #{$order->order_number}\n\n{$statusText}\n\n🕐 อัพเดทล่าสุด: {$order->updated_at->diffForHumans()}";
+                $text = "📦 ออเดอร์ #{$order->order_number}\n\n{$statusText}".$this->cancelledNote($order, $isOrderBuyer)."\n\n🕐 อัพเดทล่าสุด: {$order->updated_at->diffForHumans()}";
                 $quickReplies = [
                     ['label' => '🔄 เช็คอีกครั้ง', 'postback' => "action=track_order&order_id={$orderId}", 'display_text' => 'สถานะ'],
                     ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
@@ -1926,10 +2334,9 @@ class FreshMarketChannelManager
             }
         }
 
-        // ไม่มี order_id → ดึงจาก context
-        $ctx = $conversation->getFlowContext('order');
-        if (! empty($ctx['order_id'])) {
-            return $this->handleTrackOrderPostback($lineUserId, ['order_id' => $ctx['order_id']], $conversation);
+        // ไม่ได้ระบุออเดอร์ → ออเดอร์ที่ลูกค้าน่าจะถามถึง
+        if (! $orderId && ($order = $this->orderToTrack($conversation))) {
+            return $this->handleTrackOrderPostback($lineUserId, ['order_id' => $order->id], $conversation);
         }
 
         return [
@@ -1968,8 +2375,11 @@ class FreshMarketChannelManager
                 ? "\n💰 ระบบจะคืนเงิน ฿".number_format($order->grand_total, 2).' เข้า Wallet ทันที'
                 : '';
 
+            // จำไว้ว่าถามถึงออเดอร์ไหน — ลูกค้าพิมพ์ตอบได้ (answerCancelQuestion)
+            $conversation->setFlowContext('cancel_order', ['order_id' => $order->id, 'asked_at' => now()->toIso8601String()]);
+
             return [
-                'text' => "❓ ยืนยันยกเลิกออเดอร์ #{$order->order_number} ไหมคะ?{$refundText}\n\nยกเลิกแล้วย้อนกลับไม่ได้นะคะ",
+                'text' => "❓ ยืนยันยกเลิกออเดอร์ #{$order->order_number} ไหมคะ?{$refundText}\n\nยกเลิกแล้วย้อนกลับไม่ได้นะคะ\nกดปุ่มด้านล่าง หรือพิมพ์ \"ยืนยันยกเลิก\" / \"ไม่ยกเลิก\"",
                 'quick_replies' => [
                     ['label' => '✅ ยืนยันยกเลิก', 'postback' => "action=buyer_cancel_order&order_id={$order->id}&confirm=1", 'display_text' => 'ยืนยันยกเลิก'],
                     ['label' => '↩️ ไม่ยกเลิก', 'postback' => "action=track_order&order_id={$order->id}", 'display_text' => 'ไม่ยกเลิก'],
@@ -2546,15 +2956,24 @@ class FreshMarketChannelManager
             $text .= "🔸 ตัวเลือก: {$optionsLabel}\n";
             $text .= "   (ระบบเลือกให้อัตโนมัติ — อยากเลือกเองสั่งผ่านแอป/เว็บได้ค่ะ)\n";
         }
-        $text .= '💰 ฿'.number_format($unitPrice, 0)." x {$quantity} = ฿".number_format($total, 0)."\n";
+        // ยอดในใบสรุปต้องตรงกับยอดที่หักจริงทุกสตางค์
+        $baht = FreshMarketLineService::baht(...);
+        $text .= '💰 '.$baht($unitPrice)." x {$quantity} = ".$baht($total)."\n";
         if ($deliveryFee > 0) {
-            $text .= '🚗 ค่าส่ง: ฿'.number_format($deliveryFee, 0)."\n";
-            $text .= '💵 รวมทั้งหมด: ฿'.number_format($total + $deliveryFee, 0)."\n";
+            $text .= '🚗 ค่าส่ง: '.$baht($deliveryFee)."\n";
+            $text .= '💵 รวมทั้งหมด: '.$baht($total + $deliveryFee)."\n";
         }
         $text .= "📍 {$deliveryLabel}\n";
+        // บอกจุดส่งให้ตรวจก่อนจ่ายเงินเสมอ (ที่อยู่ + ลิงก์แผนที่ของหมุด)
+        if (($ctx['delivery_type'] ?? null) === 'rider' && isset($ctx['buyer_latitude'], $ctx['buyer_longitude'])) {
+            $dropOff = '🏠 ส่งที่: '.($ctx['buyer_address'] ?? 'หมุดที่คุณส่งมา')."\n"
+                .'🗺️ https://maps.google.com/?q='.round((float) $ctx['buyer_latitude'], 6).','.round((float) $ctx['buyer_longitude'], 6)."\n"
+                ."   (จุดส่งไม่ถูก ส่งตำแหน่งใหม่มาได้เลย)\n";
+            $text .= $dropOff;
+        }
         if ($paymentMethod) {
             // 🚫 ไม่มีเก็บเงินปลายทางแล้ว — หัก Wallet เสมอ
-            $text .= '💳 หักจาก Wallet ฿'.number_format($total + $deliveryFee, 0)." (ระบบถือเงินไว้จนคุณได้รับของ)\n";
+            $text .= '💳 หักจาก Wallet '.$baht($total + $deliveryFee)." (ระบบถือเงินไว้จนคุณได้รับของ)\n";
         }
         $text .= "━━━━━━━━━━━━━━━\n\n";
         $text .= "พิมพ์ \"ยืนยัน\" เพื่อสั่งซื้อ\n";
@@ -2572,9 +2991,10 @@ class FreshMarketChannelManager
             'total' => $total + $deliveryFee,
             'delivery_type_label' => $deliveryLabel,
             'id' => 0,
+            'review_token' => $ctx['review_token'] ?? '',
         ]);
 
-        $result = ['text' => $text];
+        $result = ['text' => $text, 'log_text' => str_replace($dropOff ?? '', '', $text)];
         if ($flex) {
             $result['flex'] = $flex;
             $result['flex_alt_text'] = "สรุปคำสั่งซื้อ: {$title}";
@@ -2658,15 +3078,24 @@ class FreshMarketChannelManager
     }
 
     /**
-     * สร้าง order จาก context
+     * สร้าง order จากใบสรุปที่ผู้ซื้อยืนยัน
+     *
+     * @param  string|null  $token  รหัสบนการ์ดที่กด (null = พิมพ์ "ยืนยัน")
      */
-    protected function createOrderFromContext(FreshMarketConversation $conversation): array
+    protected function createOrderFromContext(FreshMarketConversation $conversation, ?string $token = null): array
     {
-        $ctx = $conversation->getFlowContext('order');
+        $ctx = $this->claimReview($conversation, $token);
+        if ($ctx === null) {
+            $this->dropDeadReview($conversation);
+
+            return $this->staleReviewReply();
+        }
 
         try {
             $listing = FreshMarketListing::find($ctx['listing_id'] ?? 0);
             if (! $listing) {
+                $conversation->resetToIdle();
+
                 return ['text' => '⚠️ ไม่พบสินค้านี้แล้วค่ะ กรุณาค้นหาใหม่'];
             }
 
@@ -2679,15 +3108,21 @@ class FreshMarketChannelManager
                 : User::where('line_user_id', $conversation->line_user_id)->first();
 
             if (! $buyer) {
+                $conversation->resetToIdle();
+
                 return ['text' => '⚠️ กรุณาลงทะเบียนก่อนสั่งซื้อค่ะ'];
             }
 
-            $buyerLat = $ctx['buyer_latitude'] ?? $conversation->last_search_latitude;
-            $buyerLng = $ctx['buyer_longitude'] ?? $conversation->last_search_longitude;
+            // จุดส่ง = จุดที่แสดงในใบสรุปเท่านั้น
+            $buyerLat = $ctx['buyer_latitude'] ?? null;
+            $buyerLng = $ctx['buyer_longitude'] ?? null;
 
             // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — LINE ไม่มีขั้นเลือกวิธีจ่าย → หัก Wallet เสมอ
+            // หักได้ไม่เกินยอดในใบสรุป — ราคา/ค่าส่งขึ้นหลังจากนั้น = PRICE_CHANGED (ให้ตรวจยอดใหม่ก่อน)
             $order = $this->marketService->createOrder($buyer, $listing, [
                 'quantity' => $quantity,
+                // ตัวเลือกที่แสดงในใบสรุป (null = ใบเก่าก่อนมีข้อมูลนี้ → ระบบเลือกให้)
+                'option_ids' => $ctx['option_ids'] ?? null,
                 'delivery_type' => $deliveryType,
                 'buyer_latitude' => $buyerLat,
                 'buyer_longitude' => $buyerLng,
@@ -2695,7 +3130,7 @@ class FreshMarketChannelManager
                     ?? ($buyerLat && $buyerLng ? 'พิกัดที่ส่งผ่าน LINE ('.round((float) $buyerLat, 5).', '.round((float) $buyerLng, 5).')' : null),
                 'default_payment_method' => 'wallet',
                 'channel' => 'line',
-            ]);
+            ], round((float) ($ctx['total_amount'] ?? 0) + (float) ($ctx['delivery_fee'] ?? 0), 2));
 
             $totalAmount = (float) $order->total_amount;
 
@@ -2705,6 +3140,9 @@ class FreshMarketChannelManager
                     'order_id' => $order->id,
                     'order_number' => $order->order_number,
                     'order_status' => 'pending',
+                    // รหัสของใบสรุปที่กลายเป็นออเดอร์นี้ — กด "ยกเลิก" บนการ์ดใบนั้น = ยกเลิกออเดอร์นี้
+                    'placed_token' => $ctx['review_token'] ?? null,
+                    'placed_order_id' => $order->id,
                 ],
             ]);
 
@@ -2740,6 +3178,16 @@ class FreshMarketChannelManager
             ];
 
         } catch (FreshMarketException $e) {
+            // ราคา/ค่าส่งขึ้น หรือตัวเลือกหมด/ถูกแก้หลังใบสรุป → ยังไม่สั่ง ยังไม่หักเงิน แสดงใบสรุปใหม่ให้ยืนยันอีกครั้ง
+            $optionChanged = in_array($e->errorCode(), ['OPTION_UNAVAILABLE', 'INVALID_OPTION', 'OPTION_REQUIRED', 'OPTION_LIMIT'], true);
+            if ($optionChanged || $e->errorCode() === 'PRICE_CHANGED') {
+                $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY);
+                $review = $this->handleOrderQuantity_Text($conversation, $quantity.($deliveryType === 'rider' ? ' ส่ง' : ' นัดรับ'), []);
+                $review['text'] = '⚠️ '.($optionChanged ? 'ตัวเลือกของสินค้านี้' : 'ราคาหรือค่าส่ง')."เปลี่ยนหลังจากใบสรุปก่อนหน้า ยังไม่ได้สั่งและยังไม่หักเงินค่ะ กรุณาตรวจใบใหม่\n\n".($review['text'] ?? '');
+
+                return $review;
+            }
+
             // ข้อผิดพลาดที่ผู้ซื้อต้องรู้ (ของหมด / ซื้อของร้านตัวเอง / เงินไม่พอ / นอกพื้นที่ส่ง)
             $conversation->resetToIdle();
 
@@ -2793,7 +3241,7 @@ class FreshMarketChannelManager
 
         if ($listings->isEmpty()) {
             $radius = $this->settings->default_search_radius_km;
-            $conversation->transitionTo(FreshMarketConversation::STATE_SEARCH_BROWSING);
+            $conversation->startFlow(FreshMarketConversation::STATE_SEARCH_BROWSING);
 
             return [
                 'text' => "📍 ได้รับตำแหน่งแล้วค่ะ\n\nยังไม่มีสินค้าในรัศมี {$radius} กม. ค่ะ 😅\nลองบอกพี่ตลาดว่าอยากได้อะไร จะช่วยหาให้ค่ะ!",
@@ -2816,7 +3264,7 @@ class FreshMarketChannelManager
 
         $flexCarousel = $this->lineService->buildListingsCarousel($listingData);
 
-        $conversation->transitionTo(FreshMarketConversation::STATE_SEARCH_BROWSING, [
+        $conversation->startFlow(FreshMarketConversation::STATE_SEARCH_BROWSING, [
             'search' => [
                 'latitude' => $lat,
                 'longitude' => $lng,
@@ -2847,6 +3295,11 @@ class FreshMarketChannelManager
 
         $state = $conversation->conversation_state;
         $conversation->resetToIdle();
+
+        // เลิกติดตามในแชทเฉย ๆ — ออเดอร์จ่ายเงินแล้วไม่มีวัน "หมดเวลา" (เดิมบอกว่าหมดเวลาแล้วชวนสั่งใหม่ ทั้งที่ร้านกำลังทำอยู่)
+        if ($state === FreshMarketConversation::STATE_ORDER_TRACKING) {
+            return null;
+        }
 
         $flowName = match (true) {
             str_starts_with($state, 'seller_') => 'การยืนยันตัวตน',
@@ -2898,6 +3351,9 @@ class FreshMarketChannelManager
             'ออเดอร์' => 'my_orders',
             'คำสั่งซื้อ' => 'my_orders',
             'ดูออเดอร์' => 'my_orders',
+            'สถานะ' => 'track_order',
+            'เช็คสถานะ' => 'track_order',
+            'สถานะออเดอร์' => 'track_order',
             'ออเดอร์ร้าน' => 'seller_orders',
             'ออเดอร์ขาย' => 'seller_orders',
             'จัดการออเดอร์' => 'seller_orders',
@@ -2964,6 +3420,23 @@ class FreshMarketChannelManager
     }
 
     /**
+     * คำตอบสั้น ๆ ที่ตัดคำลงท้ายสุภาพออกแล้ว: "ยืนยันค่ะ" → "ยืนยัน", "ยกเลิกเลยครับ" → "ยกเลิก", "ใช่ๆ" → "ใช่"
+     *
+     * ลงท้ายด้วยเครื่องหมายคำถาม = ถาม ไม่ใช่ตอบ ("ยืนยัน?") → คืนข้อความเดิม จะได้ไม่ตรงกับคำสั่งไหน (ห้ามสั่งซื้อ/ยกเลิก/คืนเงิน)
+     */
+    protected function plainAnswer(string $message): string
+    {
+        if (preg_match('/[?？❓❔⁉⁈][^\p{L}\p{N}]*$/u', $message)) {
+            return mb_strtolower(trim($message));
+        }
+
+        $text = $this->normalizeCommandText($message);
+        $plain = preg_replace('/'.self::POLITE_ENDINGS.'$/u', '', $text);
+
+        return is_string($plain) && trim($plain) !== '' ? trim($plain) : $text;
+    }
+
+    /**
      * จัดการคำสั่งพิเศษ
      */
     protected function handleCommand(string $command, string $lineUserId, FreshMarketConversation $conversation, array $extra): array
@@ -3006,7 +3479,7 @@ class FreshMarketChannelManager
 
                 if ($seller->phone_verified_at) {
                     // ยืนยันแล้ว → ไปลงขายเลย
-                    $conversation->transitionTo(FreshMarketConversation::STATE_LISTING_PHOTOS, [
+                    $conversation->startFlow(FreshMarketConversation::STATE_LISTING_PHOTOS, [
                         'listing' => [
                             'images' => [],
                             'image_count' => 0,
@@ -3022,7 +3495,7 @@ class FreshMarketChannelManager
                 }
 
                 // ยังไม่ verify → ต้อง OTP ก่อน
-                $conversation->transitionTo(FreshMarketConversation::STATE_SELLER_PHONE);
+                $conversation->startFlow(FreshMarketConversation::STATE_SELLER_PHONE);
 
                 return [
                     'text' => "🏷️ ลงขายสินค้า\n\n📱 ก่อนเริ่มลงขาย กรุณายืนยันเบอร์โทรศัพท์ค่ะ\n\nพิมพ์เบอร์โทรมาเลยค่ะ เช่น 0812345678\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
@@ -3030,7 +3503,7 @@ class FreshMarketChannelManager
 
             case 'buy':
             case 'search':
-                $conversation->transitionTo(FreshMarketConversation::STATE_SEARCH_LOCATION, [
+                $conversation->startFlow(FreshMarketConversation::STATE_SEARCH_LOCATION, [
                     'search' => ['started_at' => now()->toIso8601String()],
                 ]);
 
@@ -3039,6 +3512,9 @@ class FreshMarketChannelManager
                 return [
                     'text' => "🛒 ค้นหาสินค้า\n\n{$progress}\n\n📍 ส่งตำแหน่งมาให้พี่ตลาดเลยค่ะ\nจะได้หาของใกล้บ้านให้นะคะ\n\nกดปุ่ม \"+\" → \"ส่งตำแหน่ง\" ใน LINE",
                 ];
+
+            case 'track_order':
+                return $this->handleTrackOrderPostback($lineUserId, [], $conversation);
 
             case 'my_orders':
                 $myOrdersReply = [
@@ -3079,9 +3555,7 @@ class FreshMarketChannelManager
      */
     protected function isCancel(string $message): bool
     {
-        $msg = mb_strtolower(trim($message));
-
-        return in_array($msg, ['ยกเลิก', 'cancel', 'เริ่มใหม่', 'reset', 'หยุด']);
+        return in_array($this->plainAnswer($message), ['ยกเลิก', 'cancel', 'เริ่มใหม่', 'reset', 'หยุด'], true);
     }
 
     /**
@@ -3108,7 +3582,8 @@ class FreshMarketChannelManager
             'listing_location' => "📍 ตอนนี้รอพิกัดร้านค่ะ\n\n• กดปุ่ม \"+\" ด้านล่าง → \"ส่งตำแหน่ง\"\n• หรือพิมพ์ \"ข้าม\" ใช้พิกัดเดิม",
             'listing_review' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้รอยืนยันการลงขายค่ะ",
             'order_quantity' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้รอจำนวนสินค้าค่ะ\n\nเช่น \"3 กก. นัดรับ\" หรือ \"2 ถุง ส่งให้\"",
-            'order_review' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้รอยืนยันคำสั่งซื้อค่ะ",
+            'order_review' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้รอยืนยันคำสั่งซื้อค่ะ"
+                .($inputType === 'location' ? "\n\nใบนี้เป็นแบบนัดรับเอง ถ้าต้องการให้ส่ง กด \"แก้ไข\" แล้วพิมพ์จำนวนพร้อมคำว่า \"ส่ง\"" : ''),
             'order_tracking' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้กำลังติดตามออเดอร์ค่ะ\n\nพิมพ์ \"สถานะ\" เพื่อเช็คสถานะล่าสุด",
             'search_location' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้รอตำแหน่งค่ะ\n\n• กดปุ่ม \"+\" ด้านล่าง → \"ส่งตำแหน่ง\"\nเพื่อค้นหาสินค้าใกล้ตัวค่ะ",
             'search_browsing' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้กำลังดูรายการสินค้าค่ะ\n\nพิมพ์ชื่อสินค้าเพื่อค้นหา หรือส่งตำแหน่งมาใหม่ค่ะ",
@@ -3117,17 +3592,20 @@ class FreshMarketChannelManager
             default => 'ขอโทษค่ะ พี่ตลาดไม่เข้าใจค่ะ 🤔',
         };
 
-        // Quick replies ตาม state เพื่อช่วยนำทาง
+        // ปุ่มของใบสรุปต้องมีรหัสใบเดียวกับการ์ด
+        $review = '&r='.urlencode((string) ($conversation->getFlowContext('order')['review_token'] ?? ''));
+
+        // Quick replies ตาม state เพื่อช่วยนำทาง (ปุ่ม "ยกเลิก" ส่งเป็นข้อความ = ยกเลิกขั้นตอนจริง ไม่ใช่แค่เปิดเมนู)
         $quickReplies = match ($state) {
             'listing_review' => [
                 ['label' => '✅ ยืนยัน', 'postback' => 'action=confirm_listing', 'display_text' => 'ยืนยัน'],
                 ['label' => '✏️ แก้ไข', 'postback' => 'action=edit_listing', 'display_text' => 'แก้ไข'],
-                ['label' => '❌ ยกเลิก', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'ยกเลิก'],
+                ['label' => '❌ ยกเลิก', 'text' => 'ยกเลิก'],
             ],
             'order_review' => [
-                ['label' => '✅ ยืนยัน', 'postback' => 'action=confirm_order', 'display_text' => 'ยืนยัน'],
+                ['label' => '✅ ยืนยัน', 'postback' => 'action=confirm_order'.$review, 'display_text' => 'ยืนยัน'],
                 ['label' => '✏️ แก้ไข', 'postback' => 'action=edit_order', 'display_text' => 'แก้ไข'],
-                ['label' => '❌ ยกเลิก', 'postback' => 'action=cancel_order', 'display_text' => 'ยกเลิก'],
+                ['label' => '❌ ยกเลิก', 'postback' => 'action=cancel_order'.$review, 'display_text' => 'ยกเลิก'],
             ],
             'order_tracking' => [
                 ['label' => '📦 เช็คสถานะ', 'postback' => 'action=track_order', 'display_text' => 'สถานะ'],
@@ -3143,7 +3621,7 @@ class FreshMarketChannelManager
                 ['label' => '🚚 ส่งของ', 'postback' => 'action=menu&choice=rider_type_delivery', 'display_text' => '1'],
                 ['label' => '🔧 บริการ', 'postback' => 'action=menu&choice=rider_type_service', 'display_text' => '2'],
                 ['label' => '🚚🔧 ทั้งสอง', 'postback' => 'action=menu&choice=rider_type_both', 'display_text' => '3'],
-                ['label' => '❌ ยกเลิก', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'ยกเลิก'],
+                ['label' => '❌ ยกเลิก', 'text' => 'ยกเลิก'],
             ],
             'rider_category' => [
                 ['label' => '🥬 ตลาดสด', 'postback' => 'action=menu&choice=rider_cat_fresh', 'display_text' => '1'],
@@ -3152,7 +3630,7 @@ class FreshMarketChannelManager
                 ['label' => '📦 ทั่วไป', 'postback' => 'action=menu&choice=rider_cat_all', 'display_text' => '4'],
             ],
             default => [
-                ['label' => '❌ ยกเลิก', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'ยกเลิก'],
+                ['label' => '❌ ยกเลิก', 'text' => 'ยกเลิก'],
             ],
         };
 
@@ -3175,6 +3653,7 @@ class FreshMarketChannelManager
     {
         // ลอง parse ด้วย regex ก่อน (เร็วกว่า AI)
         $quantity = null;
+        // ไม่ได้บอกวิธีรับ = ใช้ที่เลือกไว้แล้ว (เช่นส่งตำแหน่งจัดส่งมาก่อน แล้วตอบแค่จำนวน)
         $deliveryType = null;
 
         // หาตัวเลข
@@ -3193,7 +3672,7 @@ class FreshMarketChannelManager
         if ($quantity && $quantity > 0) {
             return [
                 'quantity' => $quantity,
-                'delivery_type' => $deliveryType ?? 'pickup',
+                'delivery_type' => $deliveryType ?? $orderCtx['delivery_type'] ?? 'pickup',
             ];
         }
 

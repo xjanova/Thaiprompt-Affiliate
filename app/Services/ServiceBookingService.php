@@ -838,6 +838,10 @@ class ServiceBookingService
 
         if ($amount > 0 && $booking->user) {
             $wallet = $this->walletService->getOrCreateWallet($booking->user);
+            if (! $wallet->canReceiveRefund()) {
+                throw new \DomainException('กระเป๋าเงินของผู้จองถูกระงับอยู่ กรุณาติดต่อเจ้าหน้าที่เพื่อปลดระงับก่อนคืนเงิน');
+            }
+
             $this->walletService->deposit(
                 $wallet,
                 $amount,
@@ -850,7 +854,8 @@ class ServiceBookingService
                     'original_payment_method' => $booking->payment_method,
                     'cancellation_fee_deducted' => $deducted,
                 ],
-                'refund'
+                'refund',
+                true // ล็อก PIN ชั่วคราวรับเงินคืนได้ (ตรวจ canReceiveRefund แล้ว)
             );
         }
 

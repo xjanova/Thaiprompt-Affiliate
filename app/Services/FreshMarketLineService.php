@@ -284,6 +284,16 @@ class FreshMarketLineService
     // ===== Flex Message Builders =====
 
     /**
+     * จำนวนเงินที่แสดงให้ผู้ซื้อ — มีเศษสตางค์ต้องเห็นสตางค์ (ยอดที่กดยืนยันต้องเท่ากับยอดที่หักจริง)
+     */
+    public static function baht(float|int|string|null $amount): string
+    {
+        $satang = (int) round((float) $amount * 100);
+
+        return '฿'.number_format($satang / 100, $satang % 100 === 0 ? 0 : 2);
+    }
+
+    /**
      * สร้าง Flex Message สินค้า
      */
     public function buildListingFlex(array $listing): array
@@ -292,7 +302,7 @@ class FreshMarketLineService
         $distance = $listing['distance'] ?? '?';
         $shopName = mb_substr($listing['shop_name'] ?? 'ร้านค้า', 0, 20);
         $title = mb_substr($listing['title'] ?? 'สินค้า', 0, 30);
-        $priceText = '฿' . number_format($listing['price'] ?? 0, 0) . '/' . ($listing['unit'] ?? 'ชิ้น');
+        $priceText = self::baht($listing['price'] ?? 0) . '/' . ($listing['unit'] ?? 'ชิ้น');
 
         return [
             'type' => 'bubble',
@@ -431,16 +441,18 @@ class FreshMarketLineService
         $total = $order['total'] ?? ($subtotal + $deliveryFee);
         $deliveryLabel = $order['delivery_type_label'] ?? '🏪 นัดรับเอง';
         $unit = $order['unit'] ?? 'ชิ้น';
+        // รหัสของใบสรุปนี้ — ปุ่มใช้ได้เฉพาะใบล่าสุดที่ยังไม่ได้กด (การ์ดเก่าในแชทกดแล้วไม่สั่ง/ไม่ยกเลิกอย่างอื่น)
+        $reviewToken = '&r='.urlencode((string) ($order['review_token'] ?? ''));
 
         // สร้างรายละเอียดราคา
         $priceRows = [
             $this->buildFlexRow("📦 {$title}", "x{$quantity} {$unit}"),
-            $this->buildFlexRow('💵 ราคา/หน่วย', '฿' . number_format($unitPrice, 0)),
-            $this->buildFlexRow('🛒 ค่าสินค้า', '฿' . number_format($subtotal, 0)),
+            $this->buildFlexRow('💵 ราคา/หน่วย', self::baht($unitPrice)),
+            $this->buildFlexRow('🛒 ค่าสินค้า', self::baht($subtotal)),
         ];
 
         if ($deliveryFee > 0) {
-            $priceRows[] = $this->buildFlexRow('🚚 ค่าจัดส่ง', '฿' . number_format($deliveryFee, 0));
+            $priceRows[] = $this->buildFlexRow('🚚 ค่าจัดส่ง', self::baht($deliveryFee));
         }
 
         $priceRows[] = ['type' => 'separator', 'margin' => 'md'];
@@ -450,7 +462,7 @@ class FreshMarketLineService
             'margin' => 'md',
             'contents' => [
                 ['type' => 'text', 'text' => '💰 รวมทั้งหมด', 'weight' => 'bold', 'size' => 'md', 'flex' => 0],
-                ['type' => 'text', 'text' => '฿' . number_format($total, 0), 'weight' => 'bold', 'size' => 'lg', 'color' => $primaryColor, 'align' => 'end'],
+                ['type' => 'text', 'text' => self::baht($total), 'weight' => 'bold', 'size' => 'lg', 'color' => $primaryColor, 'align' => 'end'],
             ],
         ];
         $priceRows[] = [
@@ -497,7 +509,7 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '✅ ยืนยันสั่งซื้อ',
-                            'data' => 'action=confirm_order&order_id=' . ($order['id'] ?? 0),
+                            'data' => 'action=confirm_order&order_id=' . ($order['id'] ?? 0) . $reviewToken,
                             'displayText' => 'ยืนยัน',
                         ],
                     ],
@@ -508,7 +520,7 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '❌ ยกเลิก',
-                            'data' => 'action=cancel_order&order_id=' . ($order['id'] ?? 0),
+                            'data' => 'action=cancel_order&order_id=' . ($order['id'] ?? 0) . $reviewToken,
                             'displayText' => 'ยกเลิก',
                         ],
                     ],
@@ -565,7 +577,7 @@ class FreshMarketLineService
                 'spacing' => 'md',
                 'contents' => [
                     $this->buildFlexRow("📦 {$title}", "x{$quantity} {$unit}"),
-                    $this->buildFlexRow('💰 ยอดรวม', '฿' . number_format($total, 0)),
+                    $this->buildFlexRow('💰 ยอดรวม', self::baht($total)),
                     $this->buildFlexRow('📍 วิธีรับ', $deliveryLabel),
                     ['type' => 'separator', 'margin' => 'md'],
                     [

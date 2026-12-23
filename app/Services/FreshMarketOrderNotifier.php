@@ -205,6 +205,24 @@ class FreshMarketOrderNotifier
     }
 
     /**
+     * (2026-12-22) อาหารพร้อมแล้วแต่ไม่มีงานไรเดอร์เกินเวลา ระบบยกเลิก + คืนเงิน → แจ้งแอดมิน
+     * (ผู้ซื้อ/ร้านได้แจ้งเตือนการยกเลิกจาก statusChanged แล้ว)
+     */
+    public function noRiderCancelled(FreshMarketOrder $order, int $minutes): void
+    {
+        $order->loadMissing(['seller']);
+        $shop = $order->seller?->shop_name ?? 'ร้านค้า';
+        $refund = (float) ($order->refunded_amount ?? 0);
+
+        $this->toAdmins(
+            $order,
+            "ตลาดสด: ยกเลิกออเดอร์ #{$order->order_number} อัตโนมัติ (ไม่มีไรเดอร์)",
+            "{$shop} ทำอาหารเสร็จแล้วแต่ไม่มีไรเดอร์มารับนาน {$minutes} นาที ระบบยกเลิกและคืนเงินผู้ซื้อ"
+                .($refund > 0 ? ' ฿'.number_format($refund, 2) : '').' แล้ว'
+        );
+    }
+
+    /**
      * แจ้งร้านเรื่องสถานะร้าน (ยืนยัน/ระงับ/เปิดใช้งาน)
      */
     public function sellerAccountEvent(FreshMarketSeller $seller, string $title, string $message): void

@@ -10,7 +10,7 @@
  |   coupon_code, customer_notes, idempotency_key (+ turnstile ถ้าเปิด)
  |   - wallet/promptpay/tpix = กฎเดียวกับแอป (ShopCheckoutService) · ไรเดอร์ต้องปักหมุดที่อยู่
  |   - 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — เซิร์ฟเวอร์ปฏิเสธ cod / cash_on_delivery
- |   - credit_card/bank_transfer = เส้นทางเดิม (ส่งพัสดุเท่านั้น ไม่มีคูปอง)
+ |   - credit_card/bank_transfer = จ่ายต่อที่หน้าชำระเงิน แยกออเดอร์ตามร้านเหมือนวิธีอื่น (ส่งพัสดุเท่านั้น ไม่มีคูปอง)
  | JSON: GET checkout.quote?address_id&delivery_method&coupon_code · POST checkout.address-location {address_id, latitude, longitude}
  --}}
 @extends('layouts.frontend-v4')

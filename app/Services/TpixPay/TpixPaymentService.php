@@ -142,6 +142,11 @@ class TpixPaymentService
             return ['reference' => $open->reference, 'error' => null];
         }
 
+        // 📦 ของหมดระหว่างที่ยังไม่จ่าย → ไม่ออกใบเสนอยอดใหม่
+        if ($soldOut = $order->paymentStockProblem()) {
+            return ['reference' => null, 'error' => $soldOut];
+        }
+
         try {
             if (\App\Support\Shop\PaymentMethod::normalize($order->payment_method) !== 'tpix') {
                 $order->suppressStatusNotification = true;

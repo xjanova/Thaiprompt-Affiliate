@@ -212,6 +212,14 @@ class PaymentTransaction extends Model
     }
 
     /**
+     * ยอดบิลก่อนเติมเศษสตางค์ของ SMS Checker (ใช้เทียบยอดต่ำสุด/สูงสุด — เศษสตางค์ที่ระบบเติมเองต้องไม่ทำให้บิลพอดีเพดานจ่ายไม่ได้)
+     */
+    public function billAmount(): float
+    {
+        return round((float) data_get($this->metadata, 'original_amount', $this->amount), 2);
+    }
+
+    /**
      * Get the user that owns the transaction
      */
     public function user()

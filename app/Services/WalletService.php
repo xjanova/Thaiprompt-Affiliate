@@ -247,7 +247,8 @@ class WalletService
         ?string $referenceType = null,
         ?int $referenceId = null,
         array $metadata = [],
-        string $type = 'fee'
+        string $type = 'fee',
+        bool $allowPinLocked = false
     ): WalletTransaction {
         if ($amount <= 0) {
             throw new Exception('Amount must be greater than 0');
@@ -257,7 +258,8 @@ class WalletService
             throw new Exception('Invalid debit transaction type');
         }
 
-        if (! $wallet->isActive()) {
+        // $allowPinLocked = ระบบเรียกเงินคืนเอง (คืนเงินออเดอร์) — ล็อก PIN กันเจ้าของถอน/จ่าย ไม่ใช่กันระบบหักกลับ
+        if (! ($allowPinLocked ? $wallet->status === 'active' : $wallet->isActive())) {
             throw new Exception('Wallet is not active');
         }
 

@@ -89,6 +89,18 @@ class Wallet extends Model
     }
 
     /**
+     * รับเงินคืนได้ไหม (เงินเข้าอย่างเดียว)
+     *
+     * 🔐 (2026-12-22) ล็อกชั่วคราว 30 นาทีเพราะใส่ PIN ผิด กันคนถอน/จ่ายเงินออก ไม่ใช่กันเงินเข้า
+     *    เดิมใช้ isActive() → ร้านยกเลิกออเดอร์ไม่ได้ (409) จนกว่ากระเป๋าผู้ซื้อจะปลดล็อก
+     *    กระเป๋าที่แอดมินระงับ/ล็อกถาวร (status ไม่ใช่ active) ยังต้องให้แอดมินปลดก่อนเหมือนเดิม
+     */
+    public function canReceiveRefund(): bool
+    {
+        return $this->status === 'active';
+    }
+
+    /**
      * Check if wallet is locked
      */
     public function isLocked(): bool

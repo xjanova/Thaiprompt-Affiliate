@@ -463,7 +463,7 @@ class ShopPresenter
             'buyer_can_cancel' => $canCancel,
             'buyer_cancel_note' => $order->buyerCancelNote($canCancel),
             'can_pay' => $order->canRetryPayment() && ! $order->isCod(),
-            'can_confirm_received' => $order->status === 'delivered',
+            'can_confirm_received' => $order->canConfirmReceived(),
             'cancellation_reason' => $order->cancellation_reason,
             'created_at' => $order->created_at?->toISOString(),
             'paid_at' => $order->paid_at?->toISOString(),

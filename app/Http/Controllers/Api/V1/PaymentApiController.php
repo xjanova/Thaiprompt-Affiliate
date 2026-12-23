@@ -220,6 +220,15 @@ class PaymentApiController extends Controller
                     ]);
                 }
 
+                // 📦 ของหมดระหว่างที่ยังไม่จ่าย → ไม่ออกบิลใหม่ ไม่ตัดกระเป๋า
+                if ($soldOut = $order->paymentStockProblem()) {
+                    return response()->json([
+                        'success' => false,
+                        'code' => 'OUT_OF_STOCK',
+                        'message' => $soldOut,
+                    ], 409);
+                }
+
                 // เปลี่ยนวิธีชำระของออเดอร์ให้ตรงกับที่ผู้ซื้อเลือกจริง
                 if (PaymentMethod::normalize($order->payment_method) !== $method) {
                     $order->suppressStatusNotification = true;
