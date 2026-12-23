@@ -3728,12 +3728,26 @@ class FortuneReading extends Model
     }
 
     /**
+     * 🔧 (2026-12-23) ดึงค่าแนะนำที่จ่ายแล้วของบิลนี้คืนทั้งหมด เพื่อจ่ายใหม่ให้ถูกคน/ถูกอัตรา — บิลยังชำระอยู่ตามเดิม
+     *
+     * ⚠️ เรียกภายใน DB::transaction เดียวกับการจ่ายใหม่ (fortune:repair-payouts)
+     */
+    public function reverseCommissionsForRepair(string $why): void
+    {
+        FortuneCommission::where('fortune_reading_id', $this->id)
+            ->where('status', FortuneCommission::STATUS_PAID)
+            ->orderBy('id')
+            ->get()
+            ->each(fn (FortuneCommission $row) => $this->reverseCommissionRow($row, null, $why));
+    }
+
+    /**
      * 🔁 (2026-06-08) Reverse 1 commission row + ดึงเงินคืนจาก wallet
      *
      * mirror ของ FortuneCommissionService::depositToWallet (ทำกลับด้าน)
-     * ⚠️ เรียกภายใน DB::transaction จาก voidApproval เท่านั้น
+     * ⚠️ เรียกภายใน DB::transaction จาก voidApproval / reverseCommissionsForRepair เท่านั้น
      */
-    protected function reverseCommissionRow(FortuneCommission $comm, ?int $adminId = null): void
+    protected function reverseCommissionRow(FortuneCommission $comm, ?int $adminId = null, string $why = 'ถูกยกเลิกการอนุมัติ'): void
     {
         // ดึงเงินคืนจาก wallet (ถ้าเคยจ่ายเข้า wallet จริง)
         // 🔒 (2026-09-21) lockForUpdate แบบเดียวกับฝั่งจ่าย (depositToWallet) — เดิมอ่านยอดโดยไม่ล็อก
@@ -3758,7 +3772,7 @@ class FortuneReading extends Model
                     'balance_before' => $before,
                     'balance_after' => $after,
                     'currency' => $wallet->currency,
-                    'description' => "ดึงคืนค่าแนะนำดูดวง — บิล #{$this->id} ถูกยกเลิกการอนุมัติ",
+                    'description' => "ดึงคืนค่าแนะนำดูดวง — บิล #{$this->id} {$why}",
                     'reference_type' => FortuneCommission::class,
                     'reference_id' => $comm->id,
                     'status' => 'completed',
@@ -3786,7 +3800,7 @@ class FortuneReading extends Model
                 $debtAmount,
                 'FortuneClawback',
                 (int) $comm->id,
-                "ดึงคืนค่าแนะนำดูดวงไม่ครบ — บิล #{$this->id} ถูกยกเลิกการอนุมัติ",
+                "ดึงคืนค่าแนะนำดูดวงไม่ครบ — บิล #{$this->id} {$why}",
                 $adminId,
                 1,
                 [

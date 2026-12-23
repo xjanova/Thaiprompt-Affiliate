@@ -54,6 +54,7 @@ class NovaFortuneReferralPagesTest extends TestCase
             'mlm_plan_id' => $this->plan->id,
             'member_code' => 'M'.str_pad((string) $user->id, 7, '0', STR_PAD_LEFT),
             'original_sponsor_id' => $sponsor?->id,
+            'unilevel_sponsor_id' => $sponsor?->id,
             'status' => 'active',
         ]);
     }
@@ -264,6 +265,21 @@ class NovaFortuneReferralPagesTest extends TestCase
             ->assertJsonPath('data.children.0.name', 'ลูกทีม')
             ->assertJsonPath('data.children.0.children.0.name', 'หลานทีม');
         $this->assertStringNotContainsString('สายอื่น', $json->getContent());
+    }
+
+    public function test_tree_follows_the_line_that_pays_commission(): void
+    {
+        $user = $this->member();
+        $root = $this->mlm($user);
+        $inviter = $this->mlm($this->member());
+        // คนอื่นชวน แต่ตำแหน่งในผังที่ใช้จ่ายค่าแนะนำอยู่ใต้เรา → ต้องอยู่ในผังของเรา
+        $this->mlm($this->member(['name' => 'สายที่จ่ายจริง']), $inviter)->update(['unilevel_sponsor_id' => $root->id]);
+        // เราชวน แต่ถูกย้ายไปสายอื่นแล้ว → บิลไม่ปันมาถึงเรา ไม่อยู่ในผัง
+        $this->mlm($this->member(['name' => 'ย้ายสายแล้ว']), $root)->update(['unilevel_sponsor_id' => $inviter->id]);
+
+        $json = $this->actingAs($user)->getJson(route('user.fortune-referral.tree-data'));
+        $json->assertOk()->assertJsonCount(1, 'data.children')->assertJsonPath('data.children.0.name', 'สายที่จ่ายจริง');
+        $this->get(route('user.fortune-referral.tree'))->assertViewHas('stats', fn ($s) => $s['referral_count'] === 1);
     }
 
     public function test_tree_data_returns_404_json_without_mlm_membership(): void

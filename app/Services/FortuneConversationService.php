@@ -28967,10 +28967,7 @@ PROMPT;
                         ? number_format($celticL1, 0).' บาท'
                         : number_format(min($deepL1, $celticL1), 0).'-'.number_format(max($deepL1, $celticL1), 0).' บาท (ตามแพคเกจที่เพื่อนเลือก)';
                 } else {
-                    $amount = $this->settings->getFortuneLevel1Amount(
-                        (float) ($this->settings->deep_reading_price ?? 0)
-                    );
-                    $commissionText = number_format($amount, 0).' บาท';
+                    $commissionText = $this->settings->fortuneLevel1Text(true);
                 }
             } else {
                 $preview = $this->settings->calculateFortuneCommissionPreview();
@@ -29229,7 +29226,7 @@ PROMPT;
                 if ($totalReferrals === 0) {
                     $message .= "💡 ยังไม่มีสมาชิก — เริ่มสร้างทีม!\n"
                         ."พิมพ์ \"แชร์\" เพื่อรับลิงก์เชิญเพื่อน\n"
-                        ."💰 ค่าแนะนำ: {$commissionAmount} บาท/ครั้ง ตลอดไป!";
+                        ."💰 ค่าแนะนำ: {$commissionAmount}/ครั้ง ตลอดไป!";
                 } else {
                     $message .= 'กดปุ่มด้านล่างเพื่อดูรายละเอียด 👇';
                 }
@@ -29355,7 +29352,7 @@ PROMPT;
                         .'💰 Wallet: '.number_format($walletBalance, 2)." บาท\n\n"
                         ."💡 ยังไม่มีรายได้ — เริ่มสร้างรายได้!\n"
                         ."พิมพ์ \"แชร์\" ส่งลิงก์ให้เพื่อน\n"
-                        ."💰 ค่าแนะนำ: {$commissionAmount} บาท/ครั้ง";
+                        ."💰 ค่าแนะนำ: {$commissionAmount}/ครั้ง";
                 }
 
                 Log::info('Fortune: แสดงรายได้', [
@@ -29533,15 +29530,23 @@ PROMPT;
                 $level2Amount = number_format($this->settings->getFortuneLevel2Amount($readingPrice), 0);
                 $level2Enabled = $this->settings->fortune_level2_enabled ?? true;
                 $exampleMonthly = 10 * 3 * $this->settings->getFortuneLevel1Amount($readingPrice);
+                $level1Rate = "{$level1Amount} บาท";
+                $level2Rate = "{$level2Amount} บาท";
+                if ($this->settings->isFortunePercentRates()) {
+                    // อัตรา % — บอกเป็น % แล้วยกตัวอย่างเป็นบาทจากราคาดูพื้นดวง
+                    $level1Rate = $this->settings->fortunePercentText(1).' ของค่าดูดวง';
+                    $level2Rate = $this->settings->fortunePercentText(2).' ของค่าดูดวง';
+                    $level1Amount = number_format($this->settings->getFortuneLevel1Amount($readingPrice), 2);
+                }
 
                 $message .= "📌 {$packageLabel}\n\n"
                     ."🏆 ค่าแนะนำ 2 ชั้น:\n"
-                    ."┌─ ชั้น 1 (สายตรง): {$level1Amount} บาท/ครั้ง\n"
+                    ."┌─ ชั้น 1 (สายตรง): {$level1Rate}/ครั้ง\n"
                     ."│  เธอแนะนำเพื่อน → เพื่อนดูดวง → เธอได้ค่าแนะนำ\n"
                     ."│\n";
 
                 if ($level2Enabled) {
-                    $message .= "└─ ชั้น 2 (ชั้นหลาน): {$level2Amount} บาท/ครั้ง\n"
+                    $message .= "└─ ชั้น 2 (ชั้นหลาน): {$level2Rate}/ครั้ง\n"
                         ."   เพื่อนแนะนำต่อ → คนนั้นดูดวง → เธอยังได้ค่าแนะนำ\n\n";
                 } else {
                     $message .= "└─ (ค่าแนะนำชั้นเดียว)\n\n";
@@ -29646,22 +29651,8 @@ PROMPT;
      */
     protected function getLevel1CommissionText(): string
     {
-        // 📦 (2026-07-15) โหมดแยกอัตราตามแพคเกจ → ห้ามคืนเลขเดียว
-        //    ใช้ในคำสั่ง "สายงาน"/"รายได้" — ถ้าคืน 10 ทั้งที่ deep จ่าย 5
-        //    บอทตัวเดียวกันจะบอกลูกค้าคนละเลขกับตอนพิมพ์ "แชร์"
-        if ($this->settings->isFortunePackageRatesEnabled()) {
-            $deepL1 = $this->settings->getFortuneLevel1Amount(0, FortuneReading::READING_TYPE_DEEP);
-            $celticL1 = $this->settings->getFortuneLevel1Amount(0, FortuneReading::READING_TYPE_CELTIC_CROSS);
-
-            return $deepL1 == $celticL1
-                ? number_format($celticL1, 0)
-                : number_format(min($deepL1, $celticL1), 0).'-'.number_format(max($deepL1, $celticL1), 0);
-        }
-
-        $readingPrice = (float) ($this->settings->deep_reading_price ?? 0);
-        $amount = $this->settings->getFortuneLevel1Amount($readingPrice);
-
-        return number_format($amount, 0);
+        // จุดเดียวกับข้อความชวนทุกที่ (แยกแพคเกจ / อัตราเดียว / เปอร์เซ็นต์) — รวมหน่วยมาแล้ว
+        return $this->settings->fortuneLevel1Text(true);
     }
 
     // ============================================================

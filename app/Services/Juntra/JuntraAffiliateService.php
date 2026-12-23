@@ -600,7 +600,8 @@ class JuntraAffiliateService
         }
 
         return [
-            $this->affiliate->defaultSponsor(),
+            // ผู้แนะนำตั้งต้นตัวเดียวกับทุกช่องทาง (ตั้งค่า default_sponsor_member_code)
+            $this->affiliate->signupDefaultSponsor(),
             ['code' => $code, 'applied' => false, 'reason_code' => $reason],
             null,
         ];

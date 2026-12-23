@@ -36,6 +36,7 @@ class FortuneReferralController extends Controller
             'level1_display' => '',
             'level2_display' => '',
             'has_level2' => false,
+            'example_price' => null,
         ];
 
         if (! $settings || ! ($settings->fortune_affiliate_enabled ?? false)) {
@@ -43,27 +44,30 @@ class FortuneReferralController extends Controller
         }
 
         $info['enabled'] = true;
+        $examplePrice = (float) ($settings->deep_reading_price ?? 0);
 
         // Level 1 commission
         $l1Type = $settings->fortune_level1_commission_type ?? 'fixed';
         $l1Amount = $settings->fortune_level1_commission_amount ?? 0;
         if ($l1Type === 'percent') {
-            $info['level1_display'] = number_format($l1Amount, 0).'%';
+            $info['level1_display'] = $settings->fortunePercentText(1).' ของค่าดูดวง';
+            $info['example_price'] = $examplePrice;
         } else {
             $info['level1_display'] = number_format($l1Amount, 0).' บาท';
         }
-        $info['level1'] = $l1Amount;
+        // จำนวนบาทต่อครั้งสำหรับตัวอย่าง — อัตรา % คิดจากราคาดูพื้นดวง (เดิมเอาเลข % ไปคูณเป็นบาท)
+        $info['level1'] = $settings->getFortuneLevel1Amount($examplePrice);
 
         // Level 2 commission
         if ($settings->fortune_level2_enabled ?? false) {
             $l2Type = $settings->fortune_level2_commission_type ?? 'fixed';
             $l2Amount = $settings->fortune_level2_commission_amount ?? 0;
             if ($l2Type === 'percent') {
-                $info['level2_display'] = number_format($l2Amount, 0).'%';
+                $info['level2_display'] = $settings->fortunePercentText(2).' ของค่าดูดวง';
             } else {
                 $info['level2_display'] = number_format($l2Amount, 0).' บาท';
             }
-            $info['level2'] = $l2Amount;
+            $info['level2'] = $settings->getFortuneLevel2Amount($examplePrice);
             $info['has_level2'] = true;
         }
 

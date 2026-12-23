@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\FortuneCommission;
 use App\Models\FortuneTellingSetting;
 use App\Models\MlmMember;
+use App\Services\FortuneTreeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -147,7 +148,7 @@ class FortuneReferralDashboardController extends Controller
             'level1' => FortuneCommission::forUser($user->id)->earned()->level1()->sum('amount'),
             'level2' => FortuneCommission::forUser($user->id)->earned()->level2()->sum('amount'),
             'referral_count' => $currentMember
-                ? MlmMember::where('original_sponsor_id', $currentMember->id)->count()
+                ? MlmMember::where('unilevel_sponsor_id', $currentMember->id)->count()
                 : 0,
         ];
 
@@ -180,7 +181,7 @@ class FortuneReferralDashboardController extends Controller
         }
 
         try {
-            $treeData = $this->buildFortuneTree($currentMember, $maxDepth);
+            $treeData = app(FortuneTreeService::class)->build($currentMember, $maxDepth);
 
             return response()->json([
                 'success' => true,
@@ -197,52 +198,5 @@ class FortuneReferralDashboardController extends Controller
                 'message' => 'เกิดข้อผิดพลาดในการโหลดผังสายงาน',
             ], 500);
         }
-    }
-
-    /**
-     * สร้าง tree data สำหรับผังสายงานดูดวง (User)
-     *
-     * @param  MlmMember  $member  root member
-     * @param  int  $maxDepth  ความลึกสูงสุด
-     * @param  int  $currentDepth  ความลึกปัจจุบัน
-     */
-    private function buildFortuneTree(MlmMember $member, int $maxDepth, int $currentDepth = 0): array
-    {
-        // 🐛 Fix 2026-07-24: เดิมอ่าน field ที่ไม่มีจริงบน MlmMember
-        // (personal_pv → PV โชว์ 0 เสมอ, rank_name → โชว์ '-' เสมอ)
-        // คอลัมน์จริงคือ total_pv และ rank ต้องอ่านผ่าน user->currentRank
-        $member->loadMissing('user.currentRank');
-
-        // ดึงสรุปคอมมิชชั่นดูดวงของสมาชิกคนนี้ (ไม่รวมรายการที่ถูกยกเลิก/ดึงคืน)
-        $commissionStats = FortuneCommission::earned()->where('user_id', $member->user_id)
-            ->selectRaw('COUNT(*) as total_count, COALESCE(SUM(amount), 0) as total_amount')
-            ->first();
-
-        $node = [
-            'id' => $member->id,
-            'name' => $member->user?->name ?? 'Unknown',
-            'code' => $member->member_code ?? '-',
-            'avatar' => $member->user?->profile_picture_url,
-            'status' => $member->status ?? 'active',
-            'rank' => $member->user?->currentRank?->name ?? '-',
-            'pv' => (float) ($member->total_pv ?? 0),
-            'total_earnings' => (float) ($commissionStats->total_amount ?? 0),
-            'commission_count' => (int) ($commissionStats->total_count ?? 0),
-            'children' => [],
-        ];
-
-        // ดึง children ถ้ายังไม่เกิน depth
-        if ($currentDepth < $maxDepth) {
-            $children = MlmMember::with('user.currentRank')
-                ->where('original_sponsor_id', $member->id)
-                ->orderBy('created_at', 'asc')
-                ->get();
-
-            foreach ($children as $child) {
-                $node['children'][] = $this->buildFortuneTree($child, $maxDepth, $currentDepth + 1);
-            }
-        }
-
-        return $node;
     }
 }
