@@ -277,7 +277,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::put('/items/{itemId}', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'updateItem'])->whereNumber('itemId')->name('api.v1.cart.items.update');
             Route::delete('/items/{itemId}', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'removeItem'])->whereNumber('itemId')->name('api.v1.cart.items.destroy');
             Route::post('/promo', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'applyPromo'])->middleware('throttle:20,1,api-cart-promo')->name('api.v1.cart.promo');
-            Route::post('/checkout', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'checkout'])->middleware(['throttle:10,1,api-cart-checkout', 'profile.photo', 'ekyc.verified'])->name('api.v1.cart.checkout');
+            Route::post('/checkout', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'checkout'])->middleware(['throttle:10,1,api-cart-checkout', 'profile.photo'])->name('api.v1.cart.checkout');
             // เส้นทางเดิมของแอปรุ่นก่อน (ชี้ไปตัวเดียวกัน — ใช้ตัวนับเดียวกับ /items)
             Route::post('/add', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'addItem'])->middleware('throttle:60,1,api-cart-add')->name('api.v1.cart.add');
             Route::delete('/clear', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'clear'])->name('api.v1.cart.clear-legacy');
@@ -855,7 +855,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::get('/delivery-quote', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'deliveryQuote'])->middleware('throttle:30,1,api-fm-delivery-quote')->name('delivery-quote');
 
             // ผู้ซื้อ
-            Route::post('/orders', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'storeOrder'])->middleware(['throttle:10,1,api-fm-order-store', 'profile.photo', 'ekyc.verified'])->name('orders.store');
+            Route::post('/orders', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'storeOrder'])->middleware(['throttle:10,1,api-fm-order-store', 'profile.photo'])->name('orders.store');
             Route::get('/orders', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'orders'])->name('orders');
             Route::get('/orders/{id}', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'showOrder'])->whereNumber('id')->name('orders.show');
             Route::put('/orders/{id}/status', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'updateOrderStatus'])->whereNumber('id')->name('orders.status');
@@ -864,8 +864,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/orders/{id}/review', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'reviewOrder'])->whereNumber('id')->name('orders.review');
 
             // ผู้ขาย
-            // 🪪 (2026-10-13) สมัครร้านตลาดสดได้ทุกช่องทางโดยไม่ต้องยืนยันตัวตนก่อน (เจ้าของสั่ง)
-            //    แต่ร้าน "ขายได้" เมื่อเจ้าของร้านยืนยันตัวตนแล้ว — ดู FreshMarketSeller::initialVerifiedFor / promoteAfterOwnerKyc
+            // 🪪 (2026-12-23) ร้านตลาดสดไม่ต้องยืนยันตัวตนก่อนสมัครและก่อนขาย ยืนยันเฉพาะตอนถอนเงิน (เจ้าของสั่ง)
             Route::post('/seller/register', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'registerSeller'])->name('seller.register');
             Route::get('/seller/profile', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerProfile'])->name('seller.profile');
             Route::put('/seller/profile', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'updateSellerProfile'])->name('seller.profile.update');

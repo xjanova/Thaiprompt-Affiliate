@@ -3,7 +3,6 @@
 namespace Tests\Feature\FreshMarket;
 
 use App\Exceptions\FreshMarketException;
-use App\Http\Middleware\EnsureEkycVerified;
 use App\Models\FreshMarketConversation;
 use App\Models\FreshMarketListing;
 use App\Models\FreshMarketOrder;
@@ -16,7 +15,6 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
-use App\Services\Ekyc\EkycGate;
 use App\Services\FreshMarketCartService;
 use App\Services\FreshMarketChannelManager;
 use App\Services\FreshMarketService;
@@ -28,11 +26,11 @@ use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
 /**
- * 🪪 ด่านเปิดตัว (2026-10-13) — ต้องใช้ MySQL (RefreshDatabase)
+ * 🪪 กติกายืนยันตัวตนของตลาดสด (เปิด ekyc.enforce ไว้ตลอด) — ต้องใช้ MySQL (RefreshDatabase)
  *
- * 1. ผู้ซื้อต้องยืนยันตัวตน (eKYC) ก่อนสั่งซื้อทุกช่องทาง: เว็บ / ตะกร้าเว็บ / API (ไม่ส่ง header ก็โดน) / LINE
- *    ยกเว้น POS หน้าร้าน (ลูกค้า walk-in)
- * 2. ร้านตลาดสดสมัครได้ทุกช่องทางโดยไม่ต้องยืนยันตัวตนก่อน แต่ผู้ซื้อมองไม่เห็น/สั่งไม่ได้จนเจ้าของร้านยืนยันตัวตน
+ * เจ้าของสั่ง 2026-12-23: "ผู้ซื้อและตลาดสด ไม่ต้อง eKYC ยกเว้นการถอน" (เลิกด่านเดิมของ 2026-10-13)
+ * 1. ผู้ซื้อที่ยังไม่ยืนยันตัวตนสั่งได้ทุกช่องทาง: เว็บ / ตะกร้าเว็บ / API / LINE / ร้านค้าออนไลน์
+ * 2. ร้านตลาดสดสมัครแล้วขายได้เลย (เปิดอนุมัติอัตโนมัติ) · ปิดอนุมัติอัตโนมัติ = รอแอดมินเหมือนเดิม
  * 3. ร้านที่ถูกระงับ: รับ/จัดการออเดอร์ + แก้สินค้าไม่ได้ · ผู้ซื้อยืนยันรับของ/ระบบปิดเอง = ไม่โอนเงินให้ร้าน (รอแอดมิน)
  */
 class FreshMarketEkycLaunchGateTest extends TestCase
@@ -117,45 +115,35 @@ class FreshMarketEkycLaunchGateTest extends TestCase
     }
 
     // =====================================================
-    // 1. ผู้ซื้อ: eKYC ทุกช่องทาง
+    // 1. ผู้ซื้อ: ไม่ต้องยืนยันตัวตนทุกช่องทาง (เจ้าของสั่ง 2026-12-23)
     // =====================================================
 
-    public function test_web_fresh_market_order_requires_buyer_ekyc(): void
+    public function test_web_fresh_market_order_needs_no_buyer_ekyc(): void
     {
-        $payload = [
-            'listing_id' => $this->listing->id,
-            'quantity' => 1,
-            'delivery_type' => 'pickup',
-            'payment_method' => 'wallet',
-        ];
-
-        // ยังไม่ยืนยัน → ไม่สร้างออเดอร์ + ข้อความไทยพร้อมลิงก์ดาวน์โหลดแอป + ธงแสดงแถบปุ่ม
         $this->actingAs($this->buyer)
             ->from(route('taladsod.listing', $this->listing->slug))
-            ->post(route('taladsod.order.store'), $payload)
-            ->assertRedirect(route('taladsod.listing', $this->listing->slug))
-            ->assertSessionHas(EkycGate::FLASH_KEY, true)
-            ->assertSessionHas('error', EkycGate::buyerWebMessage());
-        $this->assertStringContainsString('/app/download', EkycGate::buyerWebMessage());
-        $this->assertSame(0, FreshMarketOrder::where('buyer_id', $this->buyer->id)->count());
-        $this->assertSame(1000.0, $this->balanceOf($this->buyer));
-
-        // ยืนยันแล้ว → สั่งได้ตามปกติ
-        $this->actingAs($this->verifiedBuyer)
-            ->post(route('taladsod.order.store'), $payload)
+            ->post(route('taladsod.order.store'), [
+                'listing_id' => $this->listing->id,
+                'quantity' => 1,
+                'delivery_type' => 'pickup',
+                'payment_method' => 'wallet',
+            ])
             ->assertSessionHasNoErrors()
-            ->assertSessionMissing(EkycGate::FLASH_KEY);
-        $this->assertSame(1, FreshMarketOrder::where('buyer_id', $this->verifiedBuyer->id)->count());
+            ->assertSessionMissing('error');
 
-        // ปิดสวิตช์ ekyc.enforce (ฉุกเฉิน) → กลับเป็นแบบเดิม
-        config(['ekyc.enforce' => false]);
-        $this->actingAs($this->buyer)->post(route('taladsod.order.store'), $payload);
-        $this->assertSame(1, FreshMarketOrder::where('buyer_id', $this->buyer->id)->count());
+        $order = FreshMarketOrder::where('buyer_id', $this->buyer->id)->sole();
+        $this->assertSame(1000.0 - (float) $order->grand_total, $this->balanceOf($this->buyer), 'หักเงินจากกระเป๋าตามยอดจริง');
     }
 
-    public function test_web_cart_checkout_requires_buyer_ekyc(): void
+    public function test_web_cart_checkout_needs_no_buyer_ekyc(): void
     {
         app(FreshMarketCartService::class)->addItem($this->buyer, $this->listing->id, 1);
+
+        // หน้าชำระเงินไม่มีแถบเตือนให้ยืนยันตัวตนแล้ว
+        $this->actingAs($this->buyer)
+            ->get(route('taladsod.checkout', $this->seller->id))
+            ->assertOk()
+            ->assertDontSee('ยืนยันตัวตนก่อนสั่งซื้อ');
 
         $this->actingAs($this->buyer)
             ->postJson(route('taladsod.checkout.store'), [
@@ -163,15 +151,13 @@ class FreshMarketEkycLaunchGateTest extends TestCase
                 'delivery_type' => 'pickup',
                 'payment_method' => 'wallet',
             ])
-            ->assertStatus(422)
-            ->assertJsonPath('success', false)
-            ->assertJsonPath('code', 'KYC_REQUIRED')
-            ->assertJsonPath('app_download_url', EkycGate::downloadUrl());
+            ->assertSuccessful()
+            ->assertJsonPath('success', true);
 
-        $this->assertSame(0, FreshMarketOrder::where('buyer_id', $this->buyer->id)->count());
+        $this->assertSame(1, FreshMarketOrder::where('buyer_id', $this->buyer->id)->count());
     }
 
-    public function test_api_orders_without_app_header_require_ekyc(): void
+    public function test_api_orders_need_no_ekyc_on_any_app_build(): void
     {
         Sanctum::actingAs($this->buyer);
         $body = [
@@ -181,52 +167,38 @@ class FreshMarketEkycLaunchGateTest extends TestCase
             'payment_method' => 'wallet',
         ];
 
-        // ไม่ส่ง X-App-Build (เว็บ/สคริปต์/แอปเก่ามาก) → ถูกบล็อกเหมือนแอปใหม่ (เดิมหลุดด่าน)
-        $this->postJson('/api/v1/fresh-market/orders', $body)
-            ->assertStatus(422)
-            ->assertJsonPath('success', false)
-            ->assertJsonPath('code', 'KYC_REQUIRED')
-            ->assertJsonPath('message', EnsureEkycVerified::MESSAGE)
-            ->assertJsonPath('data.kyc_status', 'none');
-
-        $this->postJson('/api/v1/cart/checkout', ['payment_method' => 'wallet'])
-            ->assertStatus(422)
-            ->assertJsonPath('code', 'KYC_REQUIRED');
-
-        // แอปรุ่นเก่ากว่า min_build (ยังไม่มีหน้า eKYC) → บอกให้อัปเดตแอปก่อน
-        $this->postJson('/api/v1/fresh-market/orders', $body, ['X-App-Build' => '43'])
-            ->assertStatus(422)
-            ->assertJsonPath('code', 'KYC_REQUIRED')
-            ->assertJsonPath('message', EkycGate::UPDATE_APP_MESSAGE);
-
-        $this->assertSame(0, FreshMarketOrder::where('buyer_id', $this->buyer->id)->count());
-
-        // ยืนยันแล้ว → สั่งได้ (ไม่ต้องส่ง header)
-        Sanctum::actingAs($this->verifiedBuyer);
-        $this->postJson('/api/v1/fresh-market/orders', $body)
-            ->assertCreated()
-            ->assertJsonPath('success', true);
-    }
-
-    public function test_service_layer_refuses_unverified_buyer_on_every_channel(): void
-    {
-        foreach (['web', 'api', 'line'] as $channel) {
-            try {
-                $this->service->createOrder($this->buyer, $this->listing->fresh(), [
-                    'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet', 'channel' => $channel,
-                ]);
-                $this->fail("ช่องทาง {$channel} ต้องถูกบล็อก");
-            } catch (FreshMarketException $e) {
-                $this->assertSame('KYC_REQUIRED', $e->errorCode());
-                $this->assertSame(EkycGate::BUYER_MESSAGE, $e->getMessage());
-            }
+        // เว็บ/สคริปต์ (ไม่ส่ง header) · แอปรุ่นเก่า · แอปรุ่นใหม่ → สั่งได้เหมือนกัน
+        foreach ([[], ['X-App-Build' => '43'], ['X-App-Build' => '60']] as $headers) {
+            $this->postJson('/api/v1/fresh-market/orders', $body, $headers)
+                ->assertCreated()
+                ->assertJsonPath('success', true);
         }
+        $this->assertSame(3, FreshMarketOrder::where('buyer_id', $this->buyer->id)->count());
 
-        $this->assertSame(0, FreshMarketOrder::count());
-        $this->assertSame(10, (int) $this->listing->fresh()->quantity_available, 'ไม่ตัดสต็อกเมื่อถูกบล็อก');
+        // ร้านค้าออนไลน์: ไม่ติดด่านยืนยันตัวตน (ตะกร้าว่างจึงไปเจอข้อความอื่น)
+        $this->assertNotSame('KYC_REQUIRED', $this->postJson('/api/v1/cart/checkout', ['payment_method' => 'wallet'])->json('code'));
     }
 
-    public function test_line_order_path_replies_with_app_download_link_for_unverified_buyer(): void
+    public function test_shop_checkout_creates_the_order_for_a_buyer_without_ekyc(): void
+    {
+        [$shopSeller, $store] = $this->makeSellerWithStore();
+        $product = $this->makeProduct($shopSeller, $store, ['price' => 100, 'stock_quantity' => 5]);
+        $address = $this->makeAddress($this->buyer);
+
+        Sanctum::actingAs($this->buyer);
+        $this->postJson('/api/v1/cart/items', ['product_id' => $product->id, 'quantity' => 1])->assertOk();
+        $this->postJson('/api/v1/cart/checkout', [
+            'shipping_address_id' => $address->id,
+            'delivery_method' => 'parcel',
+            'payment_method' => 'wallet',
+        ])
+            ->assertSuccessful()
+            ->assertJsonPath('success', true);
+
+        $this->assertSame(1, \App\Models\Order::where('user_id', $this->buyer->id)->count());
+    }
+
+    public function test_line_order_path_works_for_a_buyer_without_ekyc(): void
     {
         $lineUserId = 'U'.str_repeat('a', 32);
         $this->buyer->forceFill(['line_user_id' => $lineUserId])->save();
@@ -235,42 +207,15 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         $conversation->update(['user_id' => $this->buyer->id]);
         $manager = new FreshMarketChannelManager;
 
-        // เลือกสินค้า (postback) → บอกตั้งแต่ขั้นแรก ไม่ให้เสียเวลากรอกจำนวน/ที่อยู่
+        // เลือกสินค้า → เข้าขั้นใส่จำนวนเลย ไม่ถูกส่งไปยืนยันตัวตน
         $reply = $this->invoke($manager, 'handleOrderSelectPostback', [$lineUserId, ['listing_id' => $this->listing->id], $conversation]);
-        $this->assertStringContainsString(EkycGate::BUYER_MESSAGE, $reply['text']);
-        $this->assertStringContainsString(EkycGate::downloadUrl(), $reply['text']);
+        $this->assertStringNotContainsString('ยืนยันตัวตน', $reply['text']);
+        $this->assertSame(FreshMarketConversation::STATE_ORDER_QUANTITY, $conversation->fresh()->conversation_state);
 
-        // ข้ามไปยืนยันคำสั่งซื้อตรงๆ (context ค้างจากก่อนเปิดด่าน) → ด่านในเซอร์วิสยังกันไว้
-        $this->putInOrderReview($conversation);
-        $reply = $this->invoke($manager, 'createOrderFromContext', [$conversation->fresh()]);
-        $this->assertStringContainsString(EkycGate::BUYER_MESSAGE, $reply['text']);
-        $this->assertStringContainsString('/app/download', $reply['text']);
-
-        $this->assertSame(0, FreshMarketOrder::count());
-        // ตอบผ่าน reply ของ event เท่านั้น — ระหว่างตัดสินไม่มีการยิง LINE API (ไม่มี push)
-        Http::assertNothingSent();
-
-        // ยืนยันตัวตนแล้ว → สั่งผ่าน LINE ได้
-        $this->kycApproved($this->buyer);
         $this->putInOrderReview($conversation);
         $reply = $this->invoke($manager, 'createOrderFromContext', [$conversation->fresh()]);
         $this->assertStringContainsString('สั่งซื้อสำเร็จ', $reply['text']);
         $this->assertSame(1, FreshMarketOrder::where('buyer_id', $this->buyer->id)->count());
-    }
-
-    public function test_web_shop_checkout_requires_buyer_ekyc(): void
-    {
-        $this->actingAs($this->buyer)
-            ->from(route('checkout.index'))
-            ->post(route('checkout.process'), ['payment_method' => 'wallet'])
-            ->assertRedirect(route('checkout.index'))
-            ->assertSessionHas(EkycGate::FLASH_KEY, true)
-            ->assertSessionHas('error', EkycGate::buyerWebMessage());
-
-        // เส้นเดิม (บัตร/โอน) ก็โดนด่านเดียวกัน
-        $this->actingAs($this->buyer)
-            ->post(route('checkout.process'), ['payment_method' => 'bank_transfer'])
-            ->assertSessionHas(EkycGate::FLASH_KEY, true);
     }
 
     public function test_pos_cashier_checkout_is_not_gated_by_buyer_ekyc(): void
@@ -300,14 +245,13 @@ class FreshMarketEkycLaunchGateTest extends TestCase
     }
 
     // =====================================================
-    // 2. ร้านตลาดสด: สมัครได้ แต่ขายได้เมื่อยืนยันตัวตน
+    // 2. ร้านตลาดสด: สมัครแล้วขายได้เลย ไม่ต้องยืนยันตัวตน
     // =====================================================
 
-    public function test_seller_registered_without_ekyc_is_hidden_until_owner_passes_ekyc(): void
+    public function test_seller_without_ekyc_sells_right_after_registering_on_web(): void
     {
         $owner = User::factory()->create(['name' => 'แม่ค้าใหม่']);
 
-        // สมัครผ่านเว็บได้ทันที (ไม่ต้องยืนยันตัวตนก่อน)
         $this->actingAs($owner)->post(route('taladsod.register-seller.store'), [
             'shop_name' => 'ร้านแม่ค้าใหม่',
             'phone' => '0898765432',
@@ -318,58 +262,24 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         ])->assertRedirect(route('taladsod.seller.dashboard'));
 
         $shop = FreshMarketSeller::where('user_id', $owner->id)->firstOrFail();
-        $this->assertFalse((bool) $shop->is_verified);
-        $this->assertTrue($shop->needsOwnerKyc());
-        $this->assertStringContainsString(EkycGate::SELLER_PENDING_KYC_MESSAGE, (string) $shop->sellingStatusMessage());
-        $this->assertStringContainsString('ยืนยันตัวตน', (string) session('success'));
-        // มีทางยืนยันบนเว็บด้วย (ผู้ใช้ iPhone ไม่มีแอป) — ทั้งข้อความหลังสมัครและปุ่มบนแดชบอร์ดร้าน
-        $this->assertStringContainsString(route('user.kyc.index'), (string) session('success'));
-        $this->actingAs($owner)->get(route('taladsod.seller.dashboard'))
-            ->assertOk()->assertSee('ยืนยันบนเว็บ')->assertSee(route('user.kyc.index'), false);
-
-        // ลงสินค้าเตรียมไว้ได้ แต่ผู้ซื้อมองไม่เห็นและสั่งไม่ได้
-        $listing = $this->service->createListing($shop, [
-            'title' => 'มะม่วงน้ำดอกไม้', 'price' => 80, 'unit' => 'กก.', 'quantity_available' => 5,
-        ]);
-        $this->assertFalse($shop->fresh()->isVisibleToBuyers());
-        $this->assertNull(FreshMarketListing::visibleToBuyers()->find($listing->id));
-        $this->assertFalse($listing->fresh()->sellerIsVisible());
-
-        try {
-            $this->service->createOrder($this->verifiedBuyer, $listing->fresh(), ['quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet']);
-            $this->fail('ร้านที่เจ้าของยังไม่ยืนยันตัวตนต้องรับออเดอร์ไม่ได้');
-        } catch (FreshMarketException $e) {
-            $this->assertSame('LISTING_UNAVAILABLE', $e->errorCode());
-        }
-
-        // แอปเห็นสถานะร้าน (ฟิลด์เดิมยังอยู่ + ฟิลด์ใหม่)
-        Sanctum::actingAs($owner);
-        $this->getJson('/api/v1/fresh-market/seller/profile')
-            ->assertOk()
-            ->assertJsonPath('data.is_verified', false)
-            ->assertJsonPath('data.is_visible_to_buyers', false)
-            ->assertJsonPath('data.status', 'unverified')
-            ->assertJsonPath('data.kyc_required', true)
-            ->assertJsonPath('data.can_operate', true);
-        $this->assertStringContainsString(
-            EkycGate::SELLER_PENDING_KYC_MESSAGE,
-            (string) $this->getJson('/api/v1/fresh-market/seller/profile')->json('data.status_message')
-        );
-
-        // ยืนยันตัวตนผ่าน (ทางไหนก็ได้ที่ตั้ง kyc_status = approved) → ร้านเปิดขายเองอัตโนมัติ
-        $this->kycApproved($owner);
-
-        $shop->refresh();
+        $this->assertFalse($owner->fresh()->isKycVerified());
         $this->assertTrue((bool) $shop->is_verified);
         $this->assertTrue($shop->isVisibleToBuyers());
         $this->assertNull($shop->sellingStatusMessage());
-        $this->assertNotNull(FreshMarketListing::visibleToBuyers()->find($listing->id));
+        $this->assertStringNotContainsString('ยืนยันตัวตน', (string) session('success'));
+        $this->actingAs($owner)->get(route('taladsod.seller.dashboard'))
+            ->assertOk()->assertDontSee('ลูกค้ายังไม่เห็นร้านของคุณ')->assertDontSee('ยืนยันบนเว็บ');
 
-        $order = $this->service->createOrder($this->verifiedBuyer, $listing->fresh(), ['quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet']);
+        // ลงสินค้าแล้วผู้ซื้อที่ไม่ได้ยืนยันตัวตนก็สั่งได้
+        $listing = $this->service->createListing($shop, [
+            'title' => 'มะม่วงน้ำดอกไม้', 'price' => 80, 'unit' => 'กก.', 'quantity_available' => 5,
+        ]);
+        $this->assertNotNull(FreshMarketListing::visibleToBuyers()->find($listing->id));
+        $order = $this->service->createOrder($this->buyer, $listing->fresh(), ['quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet']);
         $this->assertSame((int) $shop->id, (int) $order->seller_id);
     }
 
-    public function test_api_seller_registration_no_longer_requires_ekyc_and_reports_status(): void
+    public function test_api_seller_registration_opens_the_shop_unless_admin_approval_is_on(): void
     {
         $owner = User::factory()->create();
         Sanctum::actingAs($owner);
@@ -383,21 +293,43 @@ class FreshMarketEkycLaunchGateTest extends TestCase
             'agree_terms' => true,
         ])
             ->assertCreated()
-            ->assertJsonPath('data.is_verified', false)
-            ->assertJsonPath('data.kyc_required', true);
+            ->assertJsonPath('data.is_verified', true)
+            ->assertJsonPath('data.is_visible_to_buyers', true)
+            // คีย์เดิมยังอยู่ให้แอปรุ่นที่ปล่อยไปแล้วอ่าน (false เสมอ)
+            ->assertJsonPath('data.kyc_required', false)
+            ->assertJsonPath('data.status_message', null);
 
-        // เจ้าของที่ยืนยันตัวตนแล้วสมัคร → ขายได้ทันที (เปิดอนุมัติอัตโนมัติ)
-        $verifiedOwner = $this->kycApproved(User::factory()->create());
-        $shop = $this->service->registerSeller($verifiedOwner, ['shop_name' => 'ร้านพร้อมขาย']);
-        $this->assertTrue((bool) $shop->is_verified);
-
-        // ปิดอนุมัติอัตโนมัติ → ยืนยันตัวตนแล้วก็ยังต้องรอแอดมิน (แอดมินกดยืนยันร้านเองได้เสมอ)
+        // ปิดอนุมัติอัตโนมัติ → รอแอดมินยืนยันร้าน และยืนยันตัวตนผ่านก็ไม่ข้ามแอดมิน
         Setting::set('fresh_market.auto_approve_sellers', '0', 'boolean', 'fresh_market');
         Cache::flush();
-        $other = $this->kycApproved(User::factory()->create());
+        $other = User::factory()->create();
         $pending = $this->service->registerSeller($other, ['shop_name' => 'ร้านรอแอดมิน']);
         $this->assertFalse((bool) $pending->is_verified);
-        $this->assertFalse($pending->needsOwnerKyc());
+        $this->assertStringContainsString('รอแอดมินยืนยัน', (string) $pending->sellingStatusMessage());
+        $this->kycApproved($other);
+        $this->assertFalse((bool) $pending->fresh()->is_verified);
+    }
+
+    public function test_migration_opens_only_shops_that_waited_for_ekyc(): void
+    {
+        $waiting = $this->unverifiedShop('ร้านรอยืนยันตัวตน', User::factory()->create());
+        $rejected = $this->unverifiedShop('ร้านเอกสารไม่ผ่าน', User::factory()->create()->forceFill(['kyc_status' => 'rejected']));
+        // เจ้าของยืนยันตัวตนแล้วแต่ร้านยังไม่เปิด = ค้างด้วยเหตุอื่น (แอดมินดูแล) → ไม่แตะ
+        $heldByAdmin = $this->unverifiedShop('ร้านแอดมินพักไว้', $this->kycApproved(User::factory()->create()));
+
+        Setting::set('fresh_market.auto_approve_sellers', '0', 'boolean', 'fresh_market');
+        Cache::flush();
+        $this->runEkycShopMigration();
+        $this->assertFalse((bool) $waiting->fresh()->is_verified, 'ปิดอนุมัติอัตโนมัติ = รอแอดมิน ไม่เปิดให้เอง');
+
+        Setting::set('fresh_market.auto_approve_sellers', '1', 'boolean', 'fresh_market');
+        Cache::flush();
+        $this->runEkycShopMigration();
+        $this->runEkycShopMigration();
+
+        $this->assertTrue($waiting->fresh()->isVisibleToBuyers());
+        $this->assertTrue((bool) $rejected->fresh()->is_verified);
+        $this->assertFalse((bool) $heldByAdmin->fresh()->is_verified);
     }
 
     // =====================================================
@@ -505,6 +437,21 @@ class FreshMarketEkycLaunchGateTest extends TestCase
     // =====================================================
     // Helpers
     // =====================================================
+
+    protected function unverifiedShop(string $name, User $owner): FreshMarketSeller
+    {
+        $owner->save();
+
+        return FreshMarketSeller::create([
+            'user_id' => $owner->id, 'shop_name' => $name, 'phone' => '0812345678', 'address' => 'ตลาดทดสอบ',
+            'is_active' => true, 'is_suspended' => false, 'is_verified' => false, 'subscription_type' => 'free',
+        ]);
+    }
+
+    protected function runEkycShopMigration(): void
+    {
+        (require database_path('migrations/2026_12_23_191000_open_fresh_market_shops_waiting_for_ekyc.php'))->up();
+    }
 
     protected function kycApproved(User $user): User
     {

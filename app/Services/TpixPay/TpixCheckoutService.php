@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Log;
  *  - การจองบริการมีสถานะรอจ่ายอยู่แล้ว (สร้างการจองก่อน ชำระทีหลัง) → ผูกใบกับการจองโดยตรง
  *
  * ลำดับ:
- *  1. quoteFreshMarket()/quoteServiceBooking() — คำนวณยอดจริงด้วยตรรกะเดียวกับตอนสั่ง (ด่านครบ: eKYC/ร้านเปิด/สต็อก/ค่าส่ง)
+ *  1. quoteFreshMarket()/quoteServiceBooking() — คำนวณยอดจริงด้วยตรรกะเดียวกับตอนสั่ง (ด่านครบ: ร้านเปิด/สต็อก/ค่าส่ง)
  *     แล้วออกใบเสนอยอด (ยอด wei ตรงตัว · เพดานต่อรายการ/ต่อวัน/สภาพคล่องพูล · ราคา TWAP)
  *  2. ได้เหรียญ → TpixPaymentService::settle() เติม amount_thb เข้ากระเป๋า (ในธุรกรรมเดียวกับการผูกเลขธุรกรรม) + fulfilment = pending
  *  3. fulfil() (หลัง commit) — จองสิทธิ์ทำครั้งเดียว (pending → processing) แล้วเรียกเส้นจ่ายด้วยกระเป๋าของแต่ละระบบ
@@ -61,7 +61,7 @@ class TpixCheckoutService
      * @param  array<int, int>  $cartItemIds  รายการตะกร้าที่ต้องลบเมื่อสั่งสำเร็จ (ว่าง = สั่งตรงจากหน้าสินค้า)
      *
      * @throws TpixPayException ปิดรับ / ราคาไม่พร้อม / เกินเพดาน
-     * @throws FreshMarketException สั่งไม่ได้ (ร้านปิด / ของหมด / ยังไม่ยืนยันตัวตน ฯลฯ) — ตรวจก่อนให้โอนเหรียญ
+     * @throws FreshMarketException สั่งไม่ได้ (ร้านปิด / ของหมด ฯลฯ) — ตรวจก่อนให้โอนเหรียญ
      */
     public function quoteFreshMarket(User $buyer, int $sellerId, array $items, array $data, array $cartItemIds = []): TpixPayment
     {

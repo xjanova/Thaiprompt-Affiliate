@@ -23,7 +23,6 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletTransaction;
-use App\Services\Ekyc\EkycGate;
 use App\Services\Marketplace\MarketTimeouts;
 use App\Services\Pricing\PricingEngine;
 use App\Services\ProductSafety\ProductContentGuard;
@@ -142,10 +141,9 @@ class FreshMarketService
             'line_display_name' => $data['line_display_name'] ?? $user->line_display_name ?? null,
             'is_active' => true,
             'is_suspended' => false,
-            // 🪪 สมัครได้ทุกช่องทาง แต่ขายได้เมื่อเปิดอนุมัติอัตโนมัติ + เจ้าของร้านยืนยันตัวตน (eKYC) แล้ว
-            //    ยังไม่ยืนยัน → is_verified = false จนกว่ายืนยันตัวตนผ่าน (FreshMarketSeller::promoteAfterOwnerKyc) หรือแอดมินยืนยันร้าน
-            //    ปิดอนุมัติอัตโนมัติ → รอแอดมินยืนยันเหมือนเดิม
-            'is_verified' => FreshMarketSeller::initialVerifiedFor($user),
+            // 🪪 (2026-12-23 เจ้าของสั่ง) ร้านตลาดสดไม่ต้องยืนยันตัวตน (eKYC) ก่อนขาย — เปิดอนุมัติอัตโนมัติ = ขายได้ทันทีที่สมัคร
+            //    ยืนยันตัวตนเฉพาะตอนถอนเงิน · ปิดอนุมัติอัตโนมัติ → รอแอดมินยืนยันร้าน
+            'is_verified' => FreshMarketListing::autoApproveSellers(),
         ], $this->initialSubscription());
 
         try {
@@ -974,7 +972,7 @@ class FreshMarketService
     /**
      * คำนวณยอดของคำสั่งซื้อแบบเดียวกับตอนสั่งจริง โดยไม่สร้างออเดอร์ (ไม่ตัดสต็อก ไม่หักเงิน ไม่แจ้งร้าน)
      *
-     * ผ่านด่านเดียวกันทั้งหมด: eKYC · ร้านเปิด · สต็อก · ตัวเลือก · ค่าส่งไรเดอร์ (จำกัดเพดานร้านแล้ว) · กติกา COD
+     * ผ่านด่านเดียวกันทั้งหมด: ร้านเปิด · สต็อก · ตัวเลือก · ค่าส่งไรเดอร์ (จำกัดเพดานร้านแล้ว) · กติกา COD
      * ใช้ออกยอดเหรียญ TPIX ก่อนจ่าย — ยอดที่ได้ตรงกับยอดที่ createOrderFromItems จะเก็บจริง
      *
      * @return array{total_amount: float, delivery_fee: float, grand_total: float, lines: int, seller_id: int, shop_name: string, payment_method: string}
@@ -995,13 +993,6 @@ class FreshMarketService
      */
     protected function buildOrderFromItems(User $buyer, int $sellerId, array $items, array $data, bool $preview, ?float $maxGrandTotal): FreshMarketOrder|array
     {
-        // 🪪 ผู้ซื้อต้องยืนยันตัวตน (AI eKYC ในแอป) ก่อนสั่งซื้อ — ด่านเดียวของทุกช่องทาง (เว็บ / ตะกร้า / API / LINE)
-        //    ทุกผู้เรียกเมธอดนี้เป็นผู้ซื้อสั่งเอง (POS/แอดมินไม่ใช้เส้นนี้) จึงไม่มีทางข้าม
-        //    ถ้าวันหนึ่งต้องให้แอดมิน/ระบบสร้างออเดอร์ผ่านเส้นนี้ → เพิ่มพารามิเตอร์แยก ห้ามรับธงจาก $data (มาจาก input ผู้ใช้)
-        if (EkycGate::buyerBlocked($buyer)) {
-            throw EkycGate::freshMarketException();
-        }
-
         $lines = $this->normalizeOrderLines($items);
 
         $deliveryType = $data['delivery_type'] ?? 'pickup';

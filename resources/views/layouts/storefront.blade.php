@@ -480,9 +480,6 @@
     @if (session('warning'))
         <div x-data x-init="$dispatch('notify', { type: 'warning', message: '{{ session('warning') }}' })"></div>
     @endif
-    {{-- 🪪 ผู้ซื้อยังไม่ยืนยันตัวตน → แถบปุ่มดาวน์โหลดแอปไปยืนยัน (EkycGate::FLASH_KEY) --}}
-    <x-ekyc-required-banner />
-
     @stack('scripts')
 
     {{-- Modal/Drawer Container - สำหรับ components ที่ต้องการ render นอก container (หลีกเลี่ยง backdrop-blur issues) --}}

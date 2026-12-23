@@ -48,7 +48,7 @@
     if (($thisMonthCommission ?? 0) > 0 && $growth > 0) {
         $lead = 'เดือนนี้รายได้โตขึ้น '.number_format($growth, 1).'% จากเดือนก่อน'.($nextTh && $rankPct >= 75 ? ' — อีกนิดเดียวก็ถึงระดับ'.$nextTh : '');
     } elseif ($kyc !== 'approved' && ($stats['total_earnings'] ?? 0) <= 0) {
-        $lead = 'ยินดีต้อนรับสู่ Thai Prompt — เริ่มจากยืนยันตัวตน แล้วชวนเพื่อนคนแรกกัน';
+        $lead = 'ยินดีต้อนรับสู่ Thai Prompt — เริ่มสั่งของชิ้นแรก แล้วชวนเพื่อนคนแรกกัน';
     } elseif ($nextTh && ! $rankReached) {
         $lead = 'อีก '.number_format($pointsNeeded ?? 0).' คะแนนก็ถึงระดับ'.$nextTh;
     } else {

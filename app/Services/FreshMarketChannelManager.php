@@ -13,7 +13,6 @@ use App\Models\FreshMarketSetting;
 use App\Models\Rider;
 use App\Models\User;
 use App\Models\Wallet;
-use App\Services\Ekyc\EkycGate;
 use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -1523,8 +1522,8 @@ class FreshMarketChannelManager
             if (isset($listingIds[$index])) {
                 $listing = FreshMarketListing::find($listingIds[$index]);
                 if ($listing && $listing->isAvailableForPurchase()) {
-                    // 🪪 ยังไม่ยืนยันตัวตน / ร้านปิดอยู่ → บอกตั้งแต่ตอนเลือกสินค้า
-                    if ($blocked = $this->buyerKycBlockReply($conversation) ?? $this->shopClosedReply($listing)) {
+                    // ร้านปิดอยู่ → บอกตั้งแต่ตอนเลือกสินค้า
+                    if ($blocked = $this->shopClosedReply($listing)) {
                         return $blocked;
                     }
 
@@ -1891,8 +1890,8 @@ class FreshMarketChannelManager
             return ['text' => 'ขอโทษค่ะ สินค้านี้ไม่พร้อมขายแล้วค่ะ 😅'];
         }
 
-        // 🪪 ยังไม่ยืนยันตัวตน / ร้านปิดอยู่ → บอกตั้งแต่ตอนเลือกสินค้า
-        if ($blocked = $this->buyerKycBlockReply($conversation) ?? $this->shopClosedReply($listing)) {
+        // ร้านปิดอยู่ → บอกตั้งแต่ตอนเลือกสินค้า
+        if ($blocked = $this->shopClosedReply($listing)) {
             return $blocked;
         }
 
@@ -2475,9 +2474,9 @@ class FreshMarketChannelManager
         $webUrl = url('/taladsod/seller/orders');
         $header = $notice ? "{$notice}\n\n" : '';
 
-        // 🪪 สถานะร้านที่ผู้ซื้อยังมองไม่เห็น (ถูกระงับ / รอยืนยันตัวตน / รอแอดมิน) — บอกทุกครั้งที่ดูออเดอร์ร้าน
+        // สถานะร้านที่ผู้ซื้อยังมองไม่เห็น (ถูกระงับ / ปิดใช้งาน / รอแอดมิน) — บอกทุกครั้งที่ดูออเดอร์ร้าน
         if ($statusMessage = $seller->sellingStatusMessage()) {
-            $header .= "⏳ {$statusMessage}".($seller->needsOwnerKyc() ? "\n📲 ยืนยันตัวตนในแอป: ".EkycGate::downloadUrl() : '')."\n\n";
+            $header .= "⏳ {$statusMessage}\n\n";
         }
 
         if ($orders->isEmpty()) {
@@ -2816,13 +2815,10 @@ class FreshMarketChannelManager
             // Reset กลับ idle
             $conversation->resetToIdle();
 
-            // 🪪 ร้านยังขายไม่ได้ (เจ้าของยังไม่ยืนยันตัวตน / รอแอดมิน) → บอกสถานะร้านพร้อมทางไปต่อ
+            // ร้านยังขายไม่ได้ (รอแอดมิน / ถูกระงับ) → บอกสถานะร้าน
             $statusNote = '';
             if ($statusMessage = $seller->fresh()?->sellingStatusMessage()) {
                 $statusNote = "\n\n⏳ {$statusMessage}";
-                if ($seller->needsOwnerKyc()) {
-                    $statusNote .= "\n📲 ดาวน์โหลดแอปแล้วกดยืนยันตัวตน: ".EkycGate::downloadUrl();
-                }
             }
 
             return [
@@ -3041,43 +3037,6 @@ class FreshMarketChannelManager
     }
 
     /**
-     * 🪪 ผู้ซื้อใน LINE ยังไม่ยืนยันตัวตน → คำตอบที่ส่งกลับ (null = สั่งต่อได้ / ยังไม่มีบัญชี ให้ขั้นยืนยันคำสั่งซื้อแจ้งเอง)
-     *
-     * ตรวจตั้งแต่ตอนเลือกสินค้า (ไม่ให้เสียเวลากรอกจำนวน/ที่อยู่ก่อนแล้วค่อยรู้) — ด่านจริงอยู่ที่ FreshMarketService::createOrderFromItems
-     */
-    protected function buyerKycBlockReply(FreshMarketConversation $conversation): ?array
-    {
-        if (! EkycGate::enforced()) {
-            return null;
-        }
-
-        $buyer = $conversation->user_id
-            ? User::find($conversation->user_id)
-            : User::where('line_user_id', $conversation->line_user_id)->first();
-
-        if (! $buyer || ! EkycGate::buyerBlocked($buyer)) {
-            return null;
-        }
-
-        $conversation->resetToIdle();
-
-        return $this->buyerKycRequiredReply();
-    }
-
-    /**
-     * ข้อความ "กรุณายืนยันตัวตนในแอปก่อนสั่งซื้อ" + ลิงก์ดาวน์โหลดแอป (LINE ทำลิงก์ให้กดได้เอง)
-     */
-    protected function buyerKycRequiredReply(): array
-    {
-        return [
-            'text' => EkycGate::buyerLineMessage(),
-            'quick_replies' => [
-                ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
-            ],
-        ];
-    }
-
-    /**
      * สร้าง order จากใบสรุปที่ผู้ซื้อยืนยัน
      *
      * @param  string|null  $token  รหัสบนการ์ดที่กด (null = พิมพ์ "ยืนยัน")
@@ -3190,11 +3149,6 @@ class FreshMarketChannelManager
 
             // ข้อผิดพลาดที่ผู้ซื้อต้องรู้ (ของหมด / ซื้อของร้านตัวเอง / เงินไม่พอ / นอกพื้นที่ส่ง)
             $conversation->resetToIdle();
-
-            // 🪪 ยังไม่ยืนยันตัวตน → บอกให้ไปยืนยันในแอป (reply ใน event นี้เท่านั้น — ห้าม push)
-            if ($e->errorCode() === EkycGate::CODE) {
-                return $this->buyerKycRequiredReply();
-            }
 
             $hint = $e->errorCode() === 'INSUFFICIENT_BALANCE'
                 ? "\n\nเติมเงินเข้า Wallet แล้วสั่งใหม่ได้ค่ะ".$this->walletTopupLinkLine()

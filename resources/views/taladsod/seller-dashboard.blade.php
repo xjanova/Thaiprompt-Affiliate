@@ -77,13 +77,10 @@
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'dashboard'])
 
 @if(! $visible)
-    {{-- สถานะร้าน: ถูกระงับ / รอเจ้าของร้านยืนยันตัวตน (ในแอปหรือบนเว็บ) / รอแอดมินยืนยัน — ข้อความเดียวกับแอปและ LINE --}}
+    {{-- สถานะร้าน: ถูกระงับ / ปิดใช้งาน / รอแอดมินยืนยัน — ข้อความเดียวกับแอปและ LINE --}}
     <section class="nvm-card nvm-alert" role="status">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
         <div class="nvm-alert__txt"><b>ลูกค้ายังไม่เห็นร้านของคุณ</b><p>{{ $seller->sellingStatusMessage() }}</p></div>
-        @if($seller->needsOwnerKyc())
-            <x-ekyc-verify-actions />
-        @endif
     </section>
 @endif
 
