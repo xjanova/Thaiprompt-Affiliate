@@ -39,6 +39,8 @@ class MarketingLibraryTest extends TestCase
         parent::setUp();
         Storage::fake('local');
         Http::preventStrayRequests();
+        // CI โหลดฐานข้อมูลจาก schema dump (มีแต่โครงตาราง) คลิปที่ migration ใส่ให้จึงไม่มี ต้องใส่เอง
+        $this->library()->seedClips();
     }
 
     private function library(): MarketingLibraryService
