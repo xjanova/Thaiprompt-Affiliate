@@ -338,33 +338,53 @@ class FreshMarketSellerAppApiTest extends TestCase
             ->assertOk();
     }
 
-    public function test_create_listing_over_quota_is_refused_before_storing_images(): void
+    /**
+     * ตลาดสดไม่ขายแพ็กเกจแล้ว → ค่าตั้งโควต้า/โหมดสมาชิกเก่าจำกัดการลงขายไม่ได้ · ร้านที่ถูกระงับยังลงไม่ได้
+     */
+    public function test_old_subscription_quota_no_longer_limits_listings_but_suspension_does(): void
     {
         FreshMarketSetting::getSettings()->update(['fee_mode' => 'subscription', 'max_listings_free' => 0]);
         FreshMarketSetting::clearCache();
 
-        [$user] = $this->makeShop();
+        [$user, $shop] = $this->makeShop();
         $category = $this->category();
         Sanctum::actingAs($user);
 
-        $this->post('/api/v1/fresh-market/listings', [
+        $payload = [
             'title' => 'ผักบุ้ง',
+            'description' => 'ผักสดจากสวน',
             'category_id' => $category->id,
             'price' => '30',
             'unit' => 'กำ',
-            'images' => [UploadedFile::fake()->image('a.jpg')],
-        ], ['Accept' => 'application/json'])
-            ->assertStatus(403)
-            ->assertJsonPath('code', 'LISTING_LIMIT');
+            'track_stock' => '0',
+            'is_organic' => '0',
+        ];
 
-        $this->assertSame([], Storage::disk('public')->allFiles());
-        $this->assertSame(0, FreshMarketListing::count());
+        $this->getJson('/api/v1/fresh-market/seller/listing-form')
+            ->assertOk()
+            ->assertJsonPath('data.can_create_listing', true)
+            ->assertJsonPath('data.limit_message', null)
+            ->assertJsonPath('data.gp_rate', 10);
+
+        $this->post('/api/v1/fresh-market/listings', $payload + ['images' => [UploadedFile::fake()->image('a.jpg')]], ['Accept' => 'application/json'])
+            ->assertStatus(201);
+        $this->assertSame(1, FreshMarketListing::count());
+        $files = Storage::disk('public')->allFiles();
+
+        $shop->update(['is_suspended' => true]);
+
+        $this->post('/api/v1/fresh-market/listings', $payload + ['images' => [UploadedFile::fake()->image('b.jpg')]], ['Accept' => 'application/json'])
+            ->assertStatus(403)
+            ->assertJsonPath('code', 'SELLER_SUSPENDED');
+
+        $this->assertSame($files, Storage::disk('public')->allFiles(), 'ปฏิเสธก่อนเก็บรูป');
+        $this->assertSame(1, FreshMarketListing::count());
 
         // ฟอร์มในแอปรู้ล่วงหน้าว่าลงขายเพิ่มไม่ได้
         $this->getJson('/api/v1/fresh-market/seller/listing-form')
             ->assertOk()
             ->assertJsonPath('data.can_create_listing', false)
-            ->assertJsonPath('data.limit_message', app(FreshMarketService::class)->listingLimitMessage());
+            ->assertJsonPath('data.limit_message', 'ร้านของคุณถูกระงับหรือปิดอยู่ ไม่สามารถลงขายได้');
     }
 
     public function test_update_listing_details_and_compare_price_rule(): void

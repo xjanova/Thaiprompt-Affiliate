@@ -324,17 +324,17 @@ class PricingEngineTest extends TestCase
     }
 
     // ------------------------------------------------------------------
-    // โปรฯ GP ฟรีช่วงเปิดตัว (คำสั่งเจ้าของ 2026-09-25)
+    // แคมเปญพิเศษ: ฟรีค่า GP ทุกร้าน (สวิตช์ทั้งระบบ ปิดเป็นค่าเริ่มต้นตั้งแต่ 2026-12-23)
     // ------------------------------------------------------------------
 
-    public function test_launch_promo_makes_gp_free_for_package_stores_but_keeps_admin_override(): void
+    public function test_campaign_makes_gp_free_for_package_stores_but_keeps_admin_override(): void
     {
         $engine = $this->engine(['pricing.gp_free' => '1', 'pricing.min_gp_rate' => '5']);
 
         $info = $engine->gpRateInfoForProduct($this->product([], $this->store([], $this->package(15))));
-        $this->assertSame(0.0, $info['rate'], 'แพ็กเกจฟรี 15% ต้องไม่ถูกเก็บ GP ช่วงโปรฯ');
+        $this->assertSame(0.0, $info['rate'], 'แพ็กเกจฟรี 15% ต้องไม่ถูกเก็บ GP ช่วงแคมเปญ');
         $this->assertSame(PricingEngine::GP_SOURCE_PROMO, $info['source']);
-        $this->assertFalse($info['clamped'], 'ช่วงโปรฯ ต้องไม่ถูกบีบขึ้นเป็นอัตราขั้นต่ำ');
+        $this->assertFalse($info['clamped'], 'ช่วงแคมเปญต้องไม่ถูกบีบขึ้นเป็นอัตราขั้นต่ำ');
 
         $storeOnly = $engine->gpRateInfoForProduct($this->product([], $this->store(['commission_rate' => 10])));
         $this->assertSame(0.0, $storeOnly['rate']);
@@ -343,11 +343,11 @@ class PricingEngineTest extends TestCase
         $this->assertSame(8.0, $engine->gpRateForProduct($this->product(['admin_gp_rate' => 8], $this->store([], $this->package(15)))));
 
         $listing = new FreshMarketListing;
-        $this->assertSame(0.0, $this->engine(['pricing.gp_free' => '1', 'pricing.fresh_market_gp_rate' => '5'])->gpRateForFreshListing($listing));
-        $this->assertSame(5.0, $this->engine(['pricing.gp_free' => '0', 'pricing.fresh_market_gp_rate' => '5'])->gpRateForFreshListing($listing));
+        $this->assertSame(0.0, $this->engine(['pricing.gp_free' => '1'])->gpRateForFreshListing($listing));
+        $this->assertSame(10.0, $this->engine(['pricing.gp_free' => '0'])->gpRateForFreshListing($listing));
     }
 
-    public function test_launch_promo_end_date_is_inclusive_of_the_whole_day(): void
+    public function test_campaign_end_date_is_inclusive_of_the_whole_day(): void
     {
         $engine = $this->engine(['pricing.gp_free' => '1', 'pricing.gp_free_until' => '2026-10-31']);
 
@@ -364,28 +364,38 @@ class PricingEngineTest extends TestCase
     // ตลาดสด
     // ------------------------------------------------------------------
 
-    public function test_fresh_market_gp_rate_resolution(): void
+    /**
+     * ตลาดสด 10% คงที่ — ค่าตั้งเก่าทุกตัว (อัตราตลาดสด, โหมดค่าธรรมเนียม, เปอร์เซ็นต์ค่าธรรมเนียม) เปลี่ยนอัตราไม่ได้แล้ว
+     */
+    public function test_fresh_market_gp_rate_is_fixed_whatever_the_old_settings_say(): void
     {
         $listing = new FreshMarketListing;
         $listing->forceFill(['price' => 50, 'commission_rate' => 0]);
 
-        $this->assertSame(3.0, $this->engine(['fresh:platform_fee_percentage' => '3.00', 'fresh:fee_mode' => 'both'])->gpRateForFreshListing($listing));
-        $this->assertSame(0.0, $this->engine(['fresh:platform_fee_percentage' => '3.00', 'fresh:fee_mode' => 'subscription'])->gpRateForFreshListing($listing), 'เก็บแต่ค่าสมาชิก = ไม่มี GP ต่อออเดอร์');
-        $this->assertSame(4.5, $this->engine(['pricing.fresh_market_gp_rate' => '4.5', 'fresh:platform_fee_percentage' => '3'])->gpRateForFreshListing($listing));
+        $this->assertSame(10.0, PricingEngine::FRESH_MARKET_GP_RATE);
+
+        foreach ([
+            [],
+            ['fresh:platform_fee_percentage' => '3.00', 'fresh:fee_mode' => 'both'],
+            ['fresh:platform_fee_percentage' => '3.00', 'fresh:fee_mode' => 'subscription'],
+            ['pricing.fresh_market_gp_rate' => '4.5', 'pricing.min_gp_rate' => '15', 'pricing.default_gp_rate' => '20'],
+        ] as $settings) {
+            $this->assertSame(10.0, $this->engine($settings)->gpRateForFreshListing($listing), json_encode($settings));
+        }
     }
 
     public function test_fresh_market_quote_has_no_vat_and_no_referral(): void
     {
         $listing = new FreshMarketListing;
-        $engine = $this->engine(['fresh:platform_fee_percentage' => '3', 'mlm:mlm_enabled' => '1']);
+        $engine = $this->engine(['mlm:mlm_enabled' => '1']);
 
-        // ยอด 250 = ราคาออนไลน์ที่บวก GP 3% แล้ว → GP = 250 × 3/103
+        // ยอด 250 = ราคาออนไลน์ที่บวก GP 10% แล้ว → GP = 250 × 10/110
         $b = $engine->quoteFreshListing($listing, 250.0);
 
-        $this->assertSame(7.28, $b->gp_amount);
+        $this->assertSame(22.73, $b->gp_amount);
         $this->assertSame(0.0, $b->vat_amount);
         $this->assertSame(0.0, $b->referral_pool_amount);
-        $this->assertSame(242.72, $b->seller_net);
+        $this->assertSame(227.27, $b->seller_net);
     }
 
     // ------------------------------------------------------------------

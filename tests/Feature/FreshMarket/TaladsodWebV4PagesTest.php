@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Services\FreshMarketCartService;
 use App\Services\FreshMarketService;
+use App\Services\Pricing\NewShopGpFree;
 use App\Services\RiderDispatchService;
 use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -284,10 +285,10 @@ class TaladsodWebV4PagesTest extends TestCase
         $this->assertV4Page($this->get(route('taladsod.landing.seller')), ['เปิดร้าน', 'banner-merchant.webp', 'เปิดร้านที่นี่วันนี้']);
         $this->assertV4Page($this->get(route('taladsod.landing.rider')), ['มาเป็นไรเดอร์', 'banner-rider.webp', 'สมัครเป็นไรเดอร์']);
 
-        // โปรฯ GP ฟรีช่วงเปิดตัว → หน้าผู้ขายต้องบอกชัดๆ
-        Setting::set('pricing.gp_free', '1', 'boolean', 'pricing');
-        Setting::set('pricing.gp_free_until', '', 'string', 'pricing');
-        $this->get(route('taladsod.landing.seller'))->assertOk()->assertSee('ฟรี GP ช่วงเปิดตัว');
+        // คนที่ยังไม่มีร้านต้องเห็นกติกาจริง: ฟรีเดือนแรก แล้ว 10% (ไม่ใช่ฟรีตลอด)
+        $this->get(route('taladsod.landing.seller'))->assertOk()
+            ->assertSee(NewShopGpFree::freshRuleText())
+            ->assertDontSee('ช่วงเปิดตัว');
     }
 
     // =====================================================
@@ -477,7 +478,9 @@ class TaladsodWebV4PagesTest extends TestCase
         $this->assertSame('/storage/fresh-market/old2.jpg', $fresh->images[0]);
         $this->assertStringStartsWith('/storage/fresh-market/', $fresh->images[1]);
         $this->assertSame('/storage/fresh-market/old2.jpg', $fresh->main_image_url);
-        $this->assertEquals(55, (float) $fresh->price);
+        // ร้านกรอกราคาร้าน 55 · ลูกค้าเห็นราคาบวก GP ตลาดสด 10%
+        $this->assertEquals(55, (float) $fresh->store_price);
+        $this->assertEquals(60.5, (float) $fresh->price);
         Storage::disk('public')->assertMissing('fresh-market/old1.jpg');
         Storage::disk('public')->assertExists(substr($fresh->images[1], strlen('/storage/')));
         // ไม่ได้ส่งส่วนตัวเลือกมา → ตัวเลือกเดิมอยู่ครบ

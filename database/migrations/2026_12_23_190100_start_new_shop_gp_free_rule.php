@@ -64,7 +64,11 @@ return new class extends Migration
                 continue;
             }
 
-            $hasProducts = DB::table('products')->where('seller_id', $store->user_id)->whereNull('deleted_at')->exists();
+            // สินค้าผูกกับร้านได้สองทาง (เจ้าของร้าน หรือร้านโดยตรง) — ทางใดทางหนึ่งก็นับว่าร้านขายอยู่
+            $hasProducts = DB::table('products')
+                ->where(fn ($q) => $q->where('seller_id', $store->user_id)->orWhere('store_id', $store->id))
+                ->whereNull('deleted_at')
+                ->exists();
             if (! $hasProducts && ! app(SellerPanelGate::class)->ownerMaySell($owner)) {
                 continue;
             }
