@@ -5,6 +5,7 @@
  | ตัวแผนที่/ตรรกะอยู่ที่ resources/js/zone-map.js (D3 + Alpine) · API อยู่ที่ ZoneMapController
  | สิทธิ์ (2026-12-18): $isKeyman = คีย์แมนที่แอดมินกำหนด → สมัคร/จอง/ปักหมุดออฟฟิศได้
  |   คนอื่นเห็นแค่รายละเอียดเขต + ปุ่มแชทหาผู้จัดการเขต (server ปฏิเสธ 403 ด้วย ไม่ใช่แค่ซ่อนปุ่ม)
+ |   (2026-12-23) $isSuperAdmin → จองให้สมาชิกคนอื่น / ยกเลิกการจองของใครก็ได้ (ZoneMapAdminController)
  --}}
 @extends('layouts.user-nova')
 
@@ -22,7 +23,12 @@
             'office' => route('user.zone-map.office'),
             'chat' => url('/user/zone-map/chat'),
         ],
+        'superAdmin' => $isSuperAdmin,
     ];
+    if ($isSuperAdmin) {
+        $zmCfg['urls']['adminMembers'] = route('user.zone-map.admin.members');
+        $zmCfg['urls']['adminClaims'] = route('user.zone-map.admin.claim');
+    }
     // กล่องกระจกนีออน (ใช้ซ้ำทุกแผง)
     $glass = 'rounded-2xl bg-[#140a35]/80 ring-1 ring-fuchsia-400/30 shadow-[0_0_28px_-8px_rgba(192,132,252,.6)] backdrop-blur-xl';
     $goldBtn = 'bg-gradient-to-b from-amber-200 via-amber-400 to-amber-500 font-bold text-indigo-950 shadow-[0_0_22px_-4px_rgba(251,191,36,.75)] ring-1 ring-amber-200/70 transition hover:-translate-y-0.5 hover:shadow-[0_0_30px_-2px_rgba(251,191,36,.9)]';
@@ -81,6 +87,9 @@
                     <p class="text-sm text-indigo-100/75">จองพื้นที่ดูแล · ปักหมุดออฟฟิศ · บริหารเครือข่าย · ขยายตลาดไทยพร้อม</p>
                 @else
                     <p class="text-sm text-indigo-100/75">ดูเขตและผู้จัดการเขตทั่วประเทศ · แชทติดต่อผู้จัดการเขตในพื้นที่ที่คุณสนใจ</p>
+                @endif
+                @if ($isSuperAdmin)
+                    <p class="mt-1 inline-block rounded-full bg-amber-400/15 px-3 py-0.5 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/40">🛡️ ผู้ดูแลระบบสูงสุด: จองแทนสมาชิกและยกเลิกการจองของใครก็ได้</p>
                 @endif
             </div>
         </div>
@@ -350,6 +359,10 @@
                                 <button type="button" x-show="selectedInfo.mine" @click="releaseSelected()" :disabled="busy" class="min-h-[50px] rounded-xl bg-rose-500/10 font-bold text-rose-300 ring-1 ring-rose-400/50 transition hover:bg-rose-500/20 disabled:opacity-60">✖ ยกเลิกการจอง</button>
                                 @endif
                                 <button type="button" x-show="selectedInfo.owner && !selectedInfo.mine" @click="openChat(selectedInfo.owner.id, selectedInfo.code); $refs.chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[50px] rounded-xl {{ $violetBtn }}">💬 {{ $isKeyman ? 'แชทหาเจ้าของพื้นที่' : 'แชทหาผู้จัดการเขต' }}</button>
+                                @if ($isSuperAdmin)
+                                <button type="button" x-show="!selectedInfo.owner" @click="openAssignSelected()" :disabled="busy" class="min-h-[46px] rounded-xl bg-amber-400/10 font-semibold text-amber-200 ring-1 ring-amber-300/50 transition hover:bg-amber-400/20 disabled:opacity-60">🛡️ จองให้สมาชิกคนอื่น</button>
+                                <button type="button" x-show="selectedInfo.owner && !selectedInfo.mine" @click="adminReleaseSelected()" :disabled="busy" class="min-h-[46px] rounded-xl bg-rose-500/10 font-semibold text-rose-300 ring-1 ring-rose-400/50 transition hover:bg-rose-500/20 disabled:opacity-60">🛡️ ยกเลิกการจองของคนนี้</button>
+                                @endif
                             </div>
                         </div>
                     </template>
@@ -376,6 +389,10 @@
                             @else
                             <p class="text-sm text-indigo-100/70">คลิกอำเภอบนแผนที่เพื่อดูผู้จัดการเขตที่ดูแล แล้วกดแชทติดต่อได้เลย</p>
                             @endif
+                            @if ($isSuperAdmin)
+                            <button type="button" x-show="provinceInfo.free > 0" @click="openAssignProvince()" :disabled="busy" class="min-h-[46px] w-full rounded-xl bg-amber-400/10 font-semibold text-amber-200 ring-1 ring-amber-300/50 transition hover:bg-amber-400/20 disabled:opacity-60">🛡️ จองอำเภอที่ว่างทั้งจังหวัดให้สมาชิก</button>
+                            <button type="button" x-show="provinceInfo.count - provinceInfo.free - provinceInfo.mine > 0" @click="adminReleaseProvince()" :disabled="busy" class="min-h-[46px] w-full rounded-xl bg-rose-500/10 font-semibold text-rose-300 ring-1 ring-rose-400/50 transition hover:bg-rose-500/20 disabled:opacity-60">🛡️ ยกเลิกการจองของคนอื่นในจังหวัดนี้</button>
+                            @endif
                         </div>
                     </template>
 
@@ -401,6 +418,33 @@
                             @endif
                         </div>
                     </template>
+
+                    @if ($isSuperAdmin)
+                    {{-- ---- เลือกสมาชิกที่จะจองให้ (ซูเปอร์แอดมิน) ---- --}}
+                    <div x-show="assign.open" x-cloak x-ref="assignBox" class="mt-3 space-y-2 rounded-xl bg-amber-400/10 p-3 ring-1 ring-amber-300/40">
+                        <div class="flex items-start gap-2">
+                            <div class="flex-1 text-sm font-bold text-amber-200" x-text="'จอง ' + assign.label + ' ให้ใคร?'"></div>
+                            <button type="button" @click="closeAssign()" class="-mt-1 h-8 w-8 shrink-0 rounded-lg hover:bg-white/10" aria-label="ปิด">✕</button>
+                        </div>
+                        <input type="search" x-model="assign.q" @input="assignTyped()" placeholder="ชื่อ เบอร์โทร อีเมล หรือรหัสสมาชิก" class="{{ $input }} px-3 py-2.5">
+                        <p x-show="assign.loading" class="text-xs text-indigo-100/70">กำลังค้นหา…</p>
+                        <p x-show="assign.searched && !assign.loading && !assign.results.length" class="text-xs text-indigo-100/70">ไม่พบสมาชิกที่ตรงกับคำค้น</p>
+                        <p x-show="!assign.searched && !assign.loading && assignChoices.length" class="text-xs text-indigo-100/70">ผู้จัดการเขตบนแผนที่ (พิมพ์เพื่อหาสมาชิกคนอื่น)</p>
+                        <div class="max-h-60 space-y-1 overflow-y-auto">
+                            <template x-for="u in assignChoices" :key="u.id">
+                                <button type="button" @click="assignTo(u)" :disabled="busy || !u.eligible" class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition hover:bg-white/10 disabled:opacity-50">
+                                    <img x-show="u.photo" :src="u.photo || null" alt="" class="h-9 w-9 shrink-0 rounded-full object-cover">
+                                    <span x-show="!u.photo" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10">👤</span>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block truncate text-sm font-semibold" x-text="u.name"></span>
+                                        <span class="block truncate text-xs text-indigo-100/60" x-text="u.hint"></span>
+                                    </span>
+                                    <span class="shrink-0 text-right text-xs text-indigo-100/70" x-text="u.eligible ? u.count + ' อำเภอ' : 'ยังไม่อยู่ในรายชื่อ'"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                    @endif
                 </div>
 
                 {{-- ---- ดูออฟฟิศของคนอื่น (จอเล็ก) ---- --}}
