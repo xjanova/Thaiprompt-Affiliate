@@ -949,7 +949,7 @@ print_info "Removing untracked files and directories..."
 #                                    ของจริงย้ายออกนอก git tree ที่ STEP 4.5.2 (บรรทัดนี้กันรอบแรกที่ยังเป็นโฟลเดอร์จริง)
 #   ⚠️ โฟลเดอร์ private ใหม่ใต้ storage/app ต้องใส่ 3 ที่: -e บรรทัดนี้ · persist_private_storage_dir (STEP 4.5.2) · .gitignore
 #      tests/Unit/DeployPrivateStorageTest.php เช็คให้ครบทั้ง 3 ที่
-git clean -fdx -e 'storage/framework/down' -e 'storage/framework/maintenance.php' -e '.env*' -e 'storage/app/public/*' -e 'public/storage' -e 'storage/app/fortune' -e 'storage/app/ekyc' -e 'storage/app/profile-photos' -e 'storage/app/kyc-private' -e 'storage/app/riders' -e 'storage/app/rider_jobs' -e 'storage/app/zone-appointments' -e 'storage/app/business-cards' -e 'storage/app/firebase-credentials.json' -e 'storage/app/google-credentials.json' -e 'storage/oauth-private.key' -e 'storage/oauth-public.key' -e 'backups/' -e 'vendor/' -e '.composer.lock.checksum' -e 'storage/logs/laravel-*.log' -e 'storage/logs/deployment.log' -e '.seeder_checksums' || print_warning "Git clean failed (continuing anyway)"
+git clean -fdx -e 'storage/framework/down' -e 'storage/framework/maintenance.php' -e '.env*' -e 'storage/app/public/*' -e 'public/storage' -e 'storage/app/fortune' -e 'storage/app/ekyc' -e 'storage/app/profile-photos' -e 'storage/app/kyc-private' -e 'storage/app/riders' -e 'storage/app/rider_jobs' -e 'storage/app/zone-appointments' -e 'storage/app/business-cards' -e 'storage/app/bank-transfer-slips' -e 'storage/app/brand_errands' -e 'storage/app/providers' -e 'storage/app/order-chat' -e 'storage/app/firebase-credentials.json' -e 'storage/app/google-credentials.json' -e 'storage/oauth-private.key' -e 'storage/oauth-public.key' -e 'backups/' -e 'vendor/' -e '.composer.lock.checksum' -e 'storage/logs/laravel-*.log' -e 'storage/logs/deployment.log' -e '.seeder_checksums' || print_warning "Git clean failed (continuing anyway)"
 
 # Step 4.5: Restore Critical Files (PREVENT DATA LOSS!)
 print_info "Restoring critical files (.env, uploads)..."
@@ -1029,6 +1029,15 @@ persist_private_storage_dir "storage/app/rider_jobs" "$(dirname "$SCRIPT_DIR")/r
 persist_private_storage_dir "storage/app/zone-appointments" "$(dirname "$SCRIPT_DIR")/zone_appointment_data"
 # 💼 (2026-12-22) รูปที่สมาชิกอัปโหลดเฉพาะบัตรแนะนำตัว + รูปพรีวิวลิงก์ — App\Services\BusinessCardService::DIR
 persist_private_storage_dir "storage/app/business-cards" "$(dirname "$SCRIPT_DIR")/business_card_data"
+# 🧾 (2026-12-23) ไฟล์ส่วนตัวที่ตกหล่นจากรายการนี้ — ตรวจ prod แล้วยังไม่มีไฟล์หาย (ยังไม่มีใครใช้) แต่ใช้เมื่อไรหายทุก deploy
+#   สลิปโอนเติมกระเป๋า (หลักฐานการเงิน) — App\Services\PaymentGatewayService → bank-transfer-slips/{ปี}/{เดือน}
+persist_private_storage_dir "storage/app/bank-transfer-slips" "$(dirname "$SCRIPT_DIR")/bank_transfer_slip_data"
+#   รูปหลักฐานงานฝากซื้อ — App\Services\BrandErrandService::PHOTO_DISK
+persist_private_storage_dir "storage/app/brand_errands" "$(dirname "$SCRIPT_DIR")/brand_errand_data"
+#   บัตรประชาชนผู้ให้บริการ — ServiceProviderApiController / Provider\RegistrationController → providers/id-cards
+persist_private_storage_dir "storage/app/providers" "$(dirname "$SCRIPT_DIR")/provider_data"
+#   รูป/เสียงในแชทออเดอร์เมื่อยังไม่ได้ตั้ง bucket R2 — App\Services\OrderChat\OrderChatMediaStorage
+persist_private_storage_dir "storage/app/order-chat" "$(dirname "$SCRIPT_DIR")/order_chat_data"
 
 # Step 4.6: Smart ENV Sync - Auto-update .env with new variables
 print_substep "4.6" "Syncing .env with .env.example..."
