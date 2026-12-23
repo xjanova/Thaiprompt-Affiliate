@@ -9,7 +9,9 @@ use App\Models\OrderItem;
 use App\Models\OrderMessage;
 use App\Models\OrderTrackingHistory;
 use App\Models\ShippingProvider;
+use App\Models\ShopOrderCase;
 use App\Services\Shop\SellerOrderService;
+use App\Services\Shop\ShopOrderCaseService;
 use App\Services\Shop\ShopPresenter;
 use App\Support\Shop\PaymentMethod;
 use App\Support\Shop\ShopDeclineReasons;
@@ -99,9 +101,12 @@ class OrderManagementController extends Controller
         $shippingProviders = ShippingProvider::active()->ordered()->get();
         $riderSummary = ShopPresenter::riderSummary($order);
         $paymentMethodLabel = PaymentMethod::labelTh($order->payment_method);
+        // ⚖️ เรื่องที่ร้านปฏิเสธ/ไม่กดรับออเดอร์ใบนี้ (ลิงก์ไปหน้าชี้แจง)
+        $orderCases = app(ShopOrderCaseService::class)->casesForOrder(ShopOrderCase::SOURCE_ORDER, (int) $order->id, (int) auth()->id());
 
         return view('seller.orders.show', compact(
             'order',
+            'orderCases',
             'sellerItems',
             'sellerTotal',
             'sellerCommission',

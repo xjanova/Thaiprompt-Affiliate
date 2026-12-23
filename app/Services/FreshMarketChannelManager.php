@@ -2730,13 +2730,22 @@ class FreshMarketChannelManager
             return null;
         }
 
-        if ($this->isCancel($message) || in_array(str_replace(' ', '', $this->plainAnswer($message)), ['ไม่', 'ไม่ปฏิเสธ', 'ไม่ใช่', 'ไม่ต้อง', 'ไม่เป็นไร', 'กลับ', 'no'], true)) {
+        $answer = str_replace(' ', '', $this->plainAnswer($message));
+        if ($this->isCancel($message) || in_array($answer, ['ไม่', 'ไม่ปฏิเสธ', 'ไม่ใช่', 'ไม่ต้อง', 'ไม่เป็นไร', 'กลับ', 'no'], true)) {
             return $this->buildSellerOrdersReply($conversation, '👌 ยังไม่ได้ปฏิเสธออเดอร์ค่ะ');
         }
 
         $code = ShopDeclineReasons::codeFor($message);
         $typing = ! empty($asked['typing']);
         $params = ['op' => 'cancel', 'order_id' => $asked['order_id']];
+
+        // LINE บนคอมไม่มีปุ่มลัด ร้านพิมพ์ป้ายปุ่มมาเอง → ต้องได้ผลเหมือนกด ไม่ใช่เก็บป้ายปุ่มเป็นเหตุผล
+        if ($answer === 'เลือกจากรายการ') {
+            return $this->handleSellerOrderPostback($params, $conversation);
+        }
+        if (in_array($answer, array_map(fn (string $label) => str_replace(' ', '', $label), ShopDeclineReasons::otherLabels()), true)) {
+            return $this->handleSellerOrderPostback($params + ['reason' => ShopDeclineReasons::OTHER], $conversation);
+        }
 
         if ($code !== ShopDeclineReasons::OTHER) {
             $params['reason'] = $code;
@@ -2748,7 +2757,7 @@ class FreshMarketChannelManager
 
         // ยังไม่ได้กด "พิมพ์เหตุผลเอง" แต่พิมพ์ข้อความอื่นมา → บอกวิธีตอบ
         if (! isset($params['reason']) && $conversation->getFlowContext('seller_decline') !== []) {
-            $reply['text'] = '⚠️ ยังไม่ได้ปฏิเสธออเดอร์ค่ะ ถ้าจะพิมพ์เหตุผลเอง กด "'.ShopDeclineReasons::lineLabel(ShopDeclineReasons::OTHER)."\" ก่อนนะคะ\n\n".$reply['text'];
+            $reply['text'] = '⚠️ ยังไม่ได้ปฏิเสธออเดอร์ค่ะ ถ้าจะพิมพ์เหตุผลเอง กดหรือพิมพ์ "'.ShopDeclineReasons::lineLabel(ShopDeclineReasons::OTHER)."\" ก่อนนะคะ\n\n".$reply['text'];
         }
 
         return $reply;

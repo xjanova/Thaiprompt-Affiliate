@@ -32,21 +32,27 @@ class SellerOrderCaseApiController extends Controller
     }
 
     /**
-     * GET /api/v1/seller/order-cases?filter=all|needs_reason|reviewing|decided&page=&per_page=
+     * GET /api/v1/seller/order-cases?filter=all|needs_reason|reviewing|decided&source=shop|fresh-market&order_id=&page=&per_page=
+     * source + order_id = เรื่องของออเดอร์ใบเดียว (หน้ารายละเอียดออเดอร์ในแอป)
      */
     public function index(Request $request): JsonResponse
     {
         $data = $this->validateOrFail($request, [
             'filter' => 'nullable|in:all,needs_reason,reviewing,decided',
+            'source' => 'nullable|required_with:order_id|in:shop,fresh-market',
+            'order_id' => 'nullable|integer|min:1',
             'page' => 'nullable|integer|min:1',
             'per_page' => 'nullable|integer|min:1|max:50',
-        ], ['filter.in' => 'ตัวกรองไม่ถูกต้อง']);
+        ], ['filter.in' => 'ตัวกรองไม่ถูกต้อง', 'source.*' => 'ชนิดร้านไม่ถูกต้อง', 'order_id.*' => 'เลขออเดอร์ไม่ถูกต้อง']);
         if ($data instanceof JsonResponse) {
             return $data;
         }
 
         $userId = (int) $request->user()->id;
-        $page = $this->cases->sellerQuery($userId, $data['filter'] ?? null)->paginate((int) ($data['per_page'] ?? 20));
+        $page = $this->cases->sellerQuery($userId, $data['filter'] ?? null)
+            ->when($data['source'] ?? null, fn ($query, $source) => $query->where('source_type', $source === 'shop' ? ShopOrderCase::SOURCE_ORDER : ShopOrderCase::SOURCE_FRESH))
+            ->when($data['order_id'] ?? null, fn ($query, $orderId) => $query->where('source_id', (int) $orderId))
+            ->paginate((int) ($data['per_page'] ?? 20));
 
         return $this->ok([
             'cases' => $page->getCollection()->map(fn (ShopOrderCase $case) => $this->present($case))->all(),

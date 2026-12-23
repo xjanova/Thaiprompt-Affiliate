@@ -114,6 +114,18 @@ final class ShopDeclineReasons
     }
 
     /**
+     * ชื่อเรียกทั้งหมดของข้อ "เหตุผลอื่น" — เป็นแค่ป้าย ไม่ใช่เหตุผล
+     *
+     * @return array<int, string>
+     */
+    public static function otherLabels(): array
+    {
+        $row = self::CATALOGUE[self::OTHER];
+
+        return [$row['label'], $row['line'], ...$row['aliases']];
+    }
+
+    /**
      * ข้อความตรงกับตัวเลือกไหน (ตรงทั้งข้อความเท่านั้น — "ของหมดเพราะ..." คือเหตุผลที่ร้านพิมพ์เอง)
      */
     public static function codeFor(string $text): string
@@ -157,7 +169,7 @@ final class ShopDeclineReasons
         $label = (string) self::label($code);
 
         if ($code === self::OTHER) {
-            if (mb_strlen($text) < self::MIN_TEXT || in_array($text, [$label, ...self::CATALOGUE[$code]['aliases']], true)) {
+            if (mb_strlen($text) < self::MIN_TEXT || in_array($text, self::otherLabels(), true)) {
                 return self::invalid('กรุณาพิมพ์เหตุผลอย่างน้อย '.self::MIN_TEXT.' ตัวอักษร');
             }
 

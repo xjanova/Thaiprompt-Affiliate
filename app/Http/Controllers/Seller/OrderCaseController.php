@@ -32,13 +32,13 @@ class OrderCaseController extends Controller
     /** หน้าในแผงร้านค้าออนไลน์ (seller.order-cases.index) */
     public function index(Request $request): View
     {
-        return $this->page($request, 'seller.order-cases.index', []);
+        return $this->page($request, 'seller.order-cases.index', 'seller.order-cases.reason', null);
     }
 
-    /** หน้าเดียวกันในธีมตลาดสด (taladsod.seller.order-cases) */
+    /** หน้าเดียวกันในเมนูร้านตลาดสด (taladsod.seller.order-cases) */
     public function freshMarketIndex(Request $request): View
     {
-        return $this->page($request, 'taladsod.seller-order-cases', ['seller' => $this->freshMarketSeller($request)]);
+        return $this->page($request, 'taladsod.seller.order-cases', 'taladsod.seller.order-cases.reason', $this->freshMarketSeller($request));
     }
 
     /** ส่งเหตุผล (seller.order-cases.reason) */
@@ -56,20 +56,23 @@ class OrderCaseController extends Controller
     }
 
     /**
-     * @param  array<string, mixed>  $extra
+     * หน้าเดียวกันทั้งสองทาง: $seller มีค่า = เปิดจากเมนูร้านตลาดสด (เปลือกสมาชิก + แถบเมนูร้านตลาดสด)
      */
-    private function page(Request $request, string $view, array $extra): View
+    private function page(Request $request, string $listRoute, string $reasonRoute, ?FreshMarketSeller $seller): View
     {
         $filter = $request->query('filter');
         $filter = is_string($filter) && isset(self::FILTERS[$filter]) ? $filter : 'all';
         $userId = (int) $request->user()->id;
 
-        return view($view, $extra + [
+        return view('seller.order-cases.index', [
+            'layout' => $seller ? 'layouts.user-nova' : 'layouts.seller-nova',
+            'seller' => $seller,
+            'listRoute' => $listRoute,
+            'reasonRoute' => $reasonRoute,
             'cases' => $this->cases->sellerQuery($userId, $filter)->paginate(15)->withQueryString(),
             'filter' => $filter,
             'filters' => self::FILTERS,
             'needsReason' => $this->cases->needsReasonCount($userId),
-            'reasons' => ShopDeclineReasons::options(),
             'pageTitle' => 'ออเดอร์ที่ต้องชี้แจง',
         ]);
     }

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -795,14 +796,20 @@ class FreshMarketSeller extends Model
     public function updateRating(): void
     {
         // ล็อกแถวร้านก่อนนับ: รีวิวใหม่กับแอดมินลดดาวพร้อมกัน ต้องคำนวณทีละฝั่ง ไม่เขียนทับกัน
-        static::withTrashed()->whereKey($this->id)->lockForUpdate()->value('id');
+        // (ต้องอยู่ใน transaction — ไม่งั้นล็อกหลุดทันทีที่ query จบ)
+        DB::transaction(function () {
+            $locked = static::withTrashed()->whereKey($this->id)->lockForUpdate()->first();
 
-        $totals = $this->ratingTotals(true);
+            $totals = $this->ratingTotals(true);
+            $rating = [
+                'rating_average' => ShopOrderCase::averageOf($totals['sum'], $totals['count']),
+                'rating_count' => $totals['count'],
+            ];
 
-        $this->update([
-            'rating_average' => ShopOrderCase::averageOf($totals['sum'], $totals['count']),
-            'rating_count' => $totals['count'],
-        ]);
+            // บันทึกผ่านแถวที่เพิ่งล็อก — ตัว $this อาจถือค่าเก่า แล้ว Eloquent คิดว่าไม่มีอะไรเปลี่ยน
+            $locked?->forceFill($rating)->save();
+            $this->forceFill($rating)->syncOriginalAttributes(array_keys($rating));
+        });
     }
 
     /**

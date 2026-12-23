@@ -209,29 +209,36 @@ class StoreRating extends Model
     public static function updateStoreAverages(VendorStore $store): void
     {
         // ล็อกแถวร้านก่อนนับ: รีวิวใหม่กับแอดมินลดดาวพร้อมกัน ต้องคำนวณทีละฝั่ง ไม่เขียนทับกัน
-        VendorStore::withTrashed()->whereKey($store->id)->lockForUpdate()->value('id');
+        // (ต้องอยู่ใน transaction — ไม่งั้นล็อกหลุดทันทีที่ query จบ)
+        DB::transaction(function () use ($store) {
+            $locked = VendorStore::withTrashed()->whereKey($store->id)->lockForUpdate()->first();
 
-        $stats = static::where('store_id', $store->id)
-            ->approved()
-            ->selectRaw('
-                AVG(service_rating) as avg_service,
-                AVG(shipping_rating) as avg_shipping,
-                AVG(communication_rating) as avg_communication
-            ')
-            ->toBase()
-            ->first();
-        $totals = static::storeTotals((int) $store->id, true);
+            $stats = static::where('store_id', $store->id)
+                ->approved()
+                ->selectRaw('
+                    AVG(service_rating) as avg_service,
+                    AVG(shipping_rating) as avg_shipping,
+                    AVG(communication_rating) as avg_communication
+                ')
+                ->toBase()
+                ->first();
+            $totals = static::storeTotals((int) $store->id, true);
 
-        // forceFill: คอลัมน์คะแนนแยกด้านกับ store_rating_count ไม่อยู่ใน $fillable — update() ทิ้งเงียบๆ
-        // rating_count (หน้าร้าน/แอปอ่าน) กับ store_rating_count ต้องเท่ากันเสมอ
-        $store->forceFill([
-            'rating_average' => ShopOrderCase::averageOf($totals['sum'], $totals['count']),
-            'service_rating_average' => round((float) ($stats->avg_service ?? 0), 2),
-            'shipping_rating_average' => round((float) ($stats->avg_shipping ?? 0), 2),
-            'communication_rating_average' => round((float) ($stats->avg_communication ?? 0), 2),
-            'rating_count' => $totals['count'],
-            'store_rating_count' => $totals['count'],
-        ])->save();
+            // rating_count (หน้าร้าน/แอปอ่าน) กับ store_rating_count ต้องเท่ากันเสมอ
+            $rating = [
+                'rating_average' => ShopOrderCase::averageOf($totals['sum'], $totals['count']),
+                'service_rating_average' => round((float) ($stats->avg_service ?? 0), 2),
+                'shipping_rating_average' => round((float) ($stats->avg_shipping ?? 0), 2),
+                'communication_rating_average' => round((float) ($stats->avg_communication ?? 0), 2),
+                'rating_count' => $totals['count'],
+                'store_rating_count' => $totals['count'],
+            ];
+
+            // forceFill: คอลัมน์คะแนนแยกด้านกับ store_rating_count ไม่อยู่ใน $fillable — update() ทิ้งเงียบๆ
+            // บันทึกผ่านแถวที่เพิ่งล็อก — $store ที่ส่งมาอาจถือค่าเก่า แล้ว Eloquent คิดว่าไม่มีอะไรเปลี่ยน
+            $locked?->forceFill($rating)->save();
+            $store->forceFill($rating)->syncOriginalAttributes(array_keys($rating));
+        });
     }
 
     /**

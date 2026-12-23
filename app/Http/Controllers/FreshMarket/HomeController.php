@@ -11,10 +11,12 @@ use App\Models\FreshMarketReferral;
 use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketSetting;
 use App\Models\Setting;
+use App\Models\ShopOrderCase;
 use App\Services\AppBannerService;
 use App\Services\Ekyc\EkycGate;
 use App\Services\FreshMarketService;
 use App\Services\FreshMarketShopPresenceService;
+use App\Services\Shop\ShopOrderCaseService;
 use App\Support\Shop\ShopDeclineReasons;
 use App\Support\TaladsodWebUi;
 use Illuminate\Http\JsonResponse;
@@ -945,8 +947,10 @@ class HomeController extends Controller
         $order->load(['buyer', 'listing', 'riderJob.rider', 'items']);
         $allowedActions = $order->allowedActions('seller');
         $actionLabels = collect($allowedActions)->mapWithKeys(fn ($a) => [$a => FreshMarketOrder::actionLabel($a)])->all();
+        // ⚖️ เรื่องที่ร้านปฏิเสธ/ไม่กดรับออเดอร์ใบนี้ (ลิงก์ไปหน้าชี้แจง)
+        $orderCases = app(ShopOrderCaseService::class)->casesForOrder(ShopOrderCase::SOURCE_FRESH, (int) $order->id, (int) $seller->user_id);
 
-        return view('taladsod.seller-order-detail', compact('seller', 'order', 'allowedActions', 'actionLabels'));
+        return view('taladsod.seller-order-detail', compact('seller', 'order', 'allowedActions', 'actionLabels', 'orderCases'));
     }
 
     /**
