@@ -30,7 +30,7 @@ class PricingSettingsAdminTest extends TestCase
         $this->withoutVite();
         // ค่า pricing เริ่มต้น (แคมเปญฟรีทั้งระบบปิด ตลาดสด 10%) มาจาก data migration — CI โหลด schema dump ที่ข้ามมันไป ต้องใส่เอง
         $this->runDataMigration('2026_09_25_120000_add_admin_gp_rate_and_pricing_settings.php');
-        $this->runDataMigration('2026_12_23_190100_start_new_shop_gp_free_rule.php');
+        $this->runDataMigration('2026_12_23_191200_start_new_shop_gp_free_rule.php');
         $this->admin = User::factory()->create(['role' => 'admin']);
     }
 

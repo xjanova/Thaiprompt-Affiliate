@@ -234,10 +234,10 @@ class SellerAppShopToolsTest extends TestCase
     }
 
     // =====================================================
-    // ร้านใหม่ที่ยังไม่ยืนยันตัวตน
+    // ร้านใหม่ที่แอดมินยังไม่ยืนยัน (ตลาดสดไม่ต้องยืนยันตัวตนก่อนขาย)
     // =====================================================
 
-    public function test_new_food_shop_waiting_for_identity_check_tells_the_owner_what_to_do(): void
+    public function test_new_food_shop_waits_for_the_admin_and_is_never_told_to_verify_identity(): void
     {
         config(['ekyc.enforce' => true]);
         [$owner, $shop] = $this->foodShop();
@@ -247,8 +247,10 @@ class SellerAppShopToolsTest extends TestCase
         foreach (['/api/v1/fresh-market/seller/profile', '/api/v1/fresh-market/seller/dashboard'] as $url) {
             $res = $this->getJson($url)->assertOk()
                 ->assertJsonPath('data.is_visible_to_buyers', false)
-                ->assertJsonPath('data.kyc_required', true);
-            $this->assertStringContainsString('ยืนยันตัวตน', (string) $res->json('data.status_message'));
+                ->assertJsonPath('data.kyc_required', false);
+            $message = (string) $res->json('data.status_message');
+            $this->assertStringContainsString('รอแอดมินยืนยัน', $message);
+            $this->assertStringNotContainsString('ยืนยันตัวตน', $message);
         }
     }
 

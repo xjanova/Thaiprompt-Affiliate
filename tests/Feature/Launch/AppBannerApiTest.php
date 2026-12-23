@@ -31,7 +31,7 @@ class AppBannerApiTest extends TestCase
         // แบนเนอร์เปิดตัวมาจาก data migration — CI โหลด schema dump ที่ข้ามมันไป ต้องใส่เอง
         $this->runDataMigration(self::LAUNCH_BANNERS_MIGRATION);
         // ข้อความฟรี GP ทุกร้าน → ฟรีเดือนแรกของร้านใหม่
-        $this->runDataMigration('2026_12_23_190100_start_new_shop_gp_free_rule.php');
+        $this->runDataMigration('2026_12_23_191200_start_new_shop_gp_free_rule.php');
     }
 
     public function test_launch_banners_are_seeded_once_with_absolute_images(): void
