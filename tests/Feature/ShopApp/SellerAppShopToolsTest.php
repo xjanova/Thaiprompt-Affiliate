@@ -312,7 +312,7 @@ class SellerAppShopToolsTest extends TestCase
         [$seller, $store] = $this->makeSellerWithStore();
         $seller->forceFill(['kyc_status' => 'approved'])->save();
 
-        return [$seller->fresh(), $store];
+        return [$seller->fresh(), $this->endFreeGpMonth($store)];
     }
 
     /**
