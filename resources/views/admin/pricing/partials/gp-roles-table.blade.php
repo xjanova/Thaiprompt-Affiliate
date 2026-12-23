@@ -53,7 +53,9 @@
             <li>เขตของร้านนับตอนลูกค้าสั่งซื้อ ร้านแก้ที่อยู่ทีหลังไม่เปลี่ยนคนรับเงิน</li>
             <li>เขตที่ไม่มีผู้ดูแล ยังไม่อนุมัติ หรือร้านที่ไม่รู้เขต ส่วนนี้เข้ากระเป๋ากลาง</li>
         </ul>
-        @if(! empty($shopsWithoutZone))
+        @if($shopsWithoutZone === null)
+            <div class="mt-2.5 text-xs"><b class="text-tr-warning"><i class="fas fa-triangle-exclamation"></i> อ่านไฟล์แผนที่อำเภอไม่ได้</b> <span class="text-tr-muted">การแบ่งเงินของออเดอร์ที่ต้องหาเขตจะรอไว้ก่อนจนกว่าไฟล์จะกลับมา ไม่เข้ากระเป๋ากลาง</span></div>
+        @elseif($shopsWithoutZone !== [])
             <div class="mt-2.5 text-xs">
                 <b class="text-tr-warning"><i class="fas fa-triangle-exclamation"></i> ร้านที่ยังไม่รู้เขต{{ count($shopsWithoutZone) >= 20 ? ' (แสดง 20 ร้านแรก)' : '' }}:</b>
                 <ul class="list-disc pl-5 mt-1 leading-relaxed">

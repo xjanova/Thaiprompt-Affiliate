@@ -100,6 +100,17 @@ class KeymanZoneSnapshotTest extends TestCase
         ]);
     }
 
+    /** งานไรเดอร์ที่รับของจากจุดนี้ */
+    private function riderJob(FreshMarketOrder $order, float $lat, float $lng): void
+    {
+        RiderJob::withoutEvents(fn () => (new RiderJob)->forceFill([
+            'job_number' => 'KZ'.Str::random(6), 'job_type' => 'fresh_market', 'customer_id' => $order->buyer_id, 'status' => 'completed',
+            'source_type' => $order->getMorphClass(), 'source_id' => $order->id,
+            'rider_id' => $this->rider()->id, 'title' => 'ส่งอาหาร', 'pickup_address' => 'จุดขาย', 'pickup_latitude' => $lat, 'pickup_longitude' => $lng,
+            'delivery_address' => 'บ้านลูกค้า', 'delivery_latitude' => $lat + 0.01, 'delivery_longitude' => $lng + 0.01,
+        ])->save());
+    }
+
     private function breakTheIndex(): void
     {
         $this->app->bind(ZoneMapService::class, fn () => new class extends ZoneMapService
@@ -176,6 +187,41 @@ class KeymanZoneSnapshotTest extends TestCase
         $store->update(['store_city' => 'หางดง']);
         $order->fresh()->update(['status' => 'completed']);
         $this->assertSame(self::SARAPHI, $this->savedCode($order));
+    }
+
+    public function test_a_shop_cannot_choose_the_payee_by_filling_its_address_after_the_order(): void
+    {
+        $manager = $this->managerOf(self::SARAPHI);
+        $this->approveManagers([$manager->id]);
+        $store = $this->store(['store_city' => null, 'store_state' => null]);
+
+        // รู้ร้านตั้งแต่สั่ง แต่ร้านยังไม่มีที่อยู่ → จำว่าไม่รู้เขต
+        $order = $this->placeOrder($store);
+        $this->assertSame(OrderZoneService::UNKNOWN, $this->savedCode($order));
+
+        // รู้ร้านจากรายการสินค้าตอนจ่ายเงิน → สรุปตอนนั้น
+        $product = $this->makeProduct(User::findOrFail($store->user_id), null);
+        $unlinked = $this->makeOrder(User::factory()->create(), [['product' => $product, 'qty' => 1]]);
+        $unlinked->update(['payment_status' => 'paid']);
+        $this->assertSame(OrderZoneService::UNKNOWN, $this->savedCode($unlinked));
+
+        $store->update(['store_city' => 'สารภี', 'store_state' => 'เชียงใหม่']);
+        $order->fresh()->update(['payment_status' => 'paid', 'status' => 'processing']);
+
+        $zones = app(OrderZoneService::class);
+        foreach ([$order, $unlinked] as $late) {
+            $this->assertSame(OrderZoneService::UNKNOWN, $this->savedCode($late));
+            $zone = $zones->forOrder($late->fresh(), []);
+            $this->assertNull($zone['user_id']);
+            $this->assertNull($zone['amp_code']);
+            $this->assertStringContainsString('ไม่รู้เขตของร้านตอนสั่งซื้อ', $zone['problem']);
+        }
+        $this->assertSame($manager->id, $zones->forOrder($this->placeOrder($store->fresh())->fresh(), [])['user_id'], 'ออเดอร์หลังแก้ที่อยู่ได้ตามปกติ');
+
+        // แบ่งเงินจริง → กระเป๋ากลาง
+        $paid = $this->paidOrder($store->fresh());
+        DB::table('orders')->where('id', $paid->id)->update(['zone_amp_code' => OrderZoneService::UNKNOWN]);
+        $this->assertSame([], $this->split($paid->fresh())['keyman']);
     }
 
     public function test_an_old_order_of_a_seller_with_shops_in_two_districts_is_not_guessed(): void
@@ -314,6 +360,18 @@ class KeymanZoneSnapshotTest extends TestCase
         $this->assertDatabaseHas('gp_split_payouts', ['order_id' => $waiting->id, 'role' => 'keyman', 'user_id' => $manager->id]);
     }
 
+    public function test_the_gp_page_still_opens_when_the_map_file_is_unreadable(): void
+    {
+        $this->store(['store_city' => null, 'store_state' => null, 'pickup_latitude' => 13.7466, 'pickup_longitude' => 100.5347]);
+        DB::table('vendor_stores')->update(['zone_amp_code' => null]);
+        $admin = $this->admin();
+        Exceptions::fake();
+        $this->breakTheIndex();
+
+        $this->actingAs($admin)->get(route('admin.pricing.gp-split'))->assertOk()->assertSee('อ่านไฟล์แผนที่อำเภอไม่ได้');
+        Exceptions::assertReported(\RuntimeException::class);
+    }
+
     // ===== ร้านอาหาร/ตลาดสด =====
 
     public function test_a_mobile_shop_uses_where_it_was_when_the_order_was_placed(): void
@@ -334,6 +392,29 @@ class KeymanZoneSnapshotTest extends TestCase
         $this->assertSame(self::PATHUMWAN, app(OrderZoneService::class)->forFreshMarketOrder($order->fresh(), [])['amp_code']);
     }
 
+    public function test_a_mobile_shop_outside_the_map_does_not_pay_its_home_district(): void
+    {
+        $zones = app(OrderZoneService::class);
+        $codeAt = function (FreshMarketSeller $seller, float $lat, float $lng) use ($zones): array {
+            FreshMarketSeller::whereKey($seller->id)->update(['current_latitude' => $lat, 'current_longitude' => $lng]);
+            $pickup = $this->foodOrder($seller);
+            // งานไรเดอร์: ตอนสั่งยังจำบ้าน (ไม่มีตำแหน่ง) แล้วไรเดอร์ไปรับที่จุดจริง
+            FreshMarketSeller::whereKey($seller->id)->update(['current_latitude' => null, 'current_longitude' => null]);
+            $ride = $this->foodOrder($seller, 'rider');
+            $this->riderJob($ride, $lat, $lng);
+
+            return [$this->savedCode($pickup), $zones->forFreshMarketOrder($pickup->fresh(), [])['amp_code'], $zones->forFreshMarketOrder($ride->fresh(), [])['amp_code']];
+        };
+
+        // เมืองคลองใหญ่ไม่มีในไฟล์แผนที่ — บ้านอยู่เมืองตราด (คนละอำเภอ) → ไม่รู้เขต
+        $trat = ['is_mobile' => true, 'latitude' => 12.2428, 'longitude' => 102.5175, 'province' => 'ตราด'];
+        $this->assertSame([OrderZoneService::UNKNOWN, null, null], $codeAt($this->seller($trat + ['district' => 'เมืองตราด']), 11.7780, 102.8860));
+
+        // บ้านอยู่คลองใหญ่เอง → ใช้ได้
+        $local = $this->seller(['latitude' => 11.7780, 'longitude' => 102.8860, 'district' => 'คลองใหญ่'] + $trat);
+        $this->assertSame(['2302', '2302', '2302'], $codeAt($local, 11.7790, 102.8850));
+    }
+
     public function test_the_riders_real_pickup_pin_beats_the_registered_home_district(): void
     {
         $seller = $this->seller(['is_mobile' => true]);
@@ -341,12 +422,7 @@ class KeymanZoneSnapshotTest extends TestCase
         $this->assertSame(self::BANGRAK, $this->savedCode($order));
 
         // สยามอยู่ห่างบางรักไม่ถึง 3 กม. — เดิมเชื่อที่อยู่บ้าน จึงจ่ายผิดเขต
-        RiderJob::withoutEvents(fn () => (new RiderJob)->forceFill([
-            'job_number' => 'KZ'.Str::random(6), 'job_type' => 'fresh_market', 'customer_id' => $order->buyer_id, 'status' => 'completed',
-            'source_type' => $order->getMorphClass(), 'source_id' => $order->id,
-            'rider_id' => $this->rider()->id, 'title' => 'ส่งอาหาร', 'pickup_address' => 'สยาม', 'pickup_latitude' => 13.7466, 'pickup_longitude' => 100.5347,
-            'delivery_address' => 'สยาม', 'delivery_latitude' => 13.75, 'delivery_longitude' => 100.54,
-        ])->save());
+        $this->riderJob($order, 13.7466, 100.5347);
 
         $zones = app(OrderZoneService::class);
         $this->assertSame(self::PATHUMWAN, $zones->forFreshMarketOrder($order->fresh(), [])['amp_code']);
@@ -395,8 +471,33 @@ class KeymanZoneSnapshotTest extends TestCase
         $this->assertNull($this->savedCode($unknown));
     }
 
+    public function test_migration_keeps_the_district_of_orders_waiting_for_their_split(): void
+    {
+        $store = $this->store();
+        $fixed = $this->seller();
+        $mobile = $this->seller(['is_mobile' => true]);
+        $recent = $this->placeOrder($store);
+        $old = $this->placeOrder($store);
+        $blank = $this->placeOrder($this->store(['store_city' => null, 'store_state' => null]));
+        $food = $this->foodOrder($fixed);
+        $moving = $this->foodOrder($mobile);
+        DB::table('orders')->update(['zone_amp_code' => null, 'updated_at' => '2026-01-01 00:00:00']);
+        DB::table('fresh_market_orders')->update(['zone_amp_code' => null]);
+        DB::table('orders')->where('id', $old->id)->update(['created_at' => now()->subDays(120)]);
+
+        (require database_path('migrations/2026_12_23_180000_add_zone_amp_code_to_orders_and_shops.php'))->up();
+
+        $this->assertSame(self::SARAPHI, $this->savedCode($recent));
+        $this->assertSame('2026-01-01 00:00:00', (string) DB::table('orders')->where('id', $recent->id)->value('updated_at'), 'เวลาแก้ไขล่าสุดของออเดอร์ไม่เปลี่ยน');
+        $this->assertSame(self::BANGRAK, $this->savedCode($food));
+        foreach ([$old, $blank, $moving] as $untouched) {
+            $this->assertNull($this->savedCode($untouched));
+        }
+    }
+
     public function test_shops_without_a_district_are_listed_with_the_real_reason(): void
     {
+        $far = $this->store(['pickup_latitude' => 10.0956, 'pickup_longitude' => 99.8404]);
         $blank = $this->store(['store_city' => null, 'store_state' => null]);
         $typo = $this->store(['store_city' => 'สารพี']);
         $sea = $this->store(['store_city' => null, 'store_state' => null, 'pickup_latitude' => 12.9200, 'pickup_longitude' => 100.7800]);
@@ -419,6 +520,7 @@ class KeymanZoneSnapshotTest extends TestCase
         $this->assertStringNotContainsString('ยังไม่ได้เลือก', $reasons['shop'.$typo->id], 'ไม่บอกให้เลือกอำเภอที่เลือกไปแล้ว');
         $this->assertStringContainsString('หมุดร้านอยู่นอกแผนที่อำเภอ', $reasons['shop'.$sea->id], 'เกาะล้าน: มีหมุดแต่ไม่รู้เขต ต้องอยู่ในรายการ');
         $this->assertStringContainsString('ยังไม่ได้เลือกอำเภอ', $reasons['food'.$food->id]);
+        $this->assertStringContainsString('หมุดร้านอยู่ไกลจากที่อยู่ที่กรอก', $reasons['shop'.$far->id], 'หมุดเกาะเต่า แต่กรอกสารภี');
         foreach ([$known, $closed, $lazada, $healed] as $shop) {
             $this->assertArrayNotHasKey('shop'.$shop->id, $reasons);
         }

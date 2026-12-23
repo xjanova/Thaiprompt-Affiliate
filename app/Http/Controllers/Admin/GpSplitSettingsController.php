@@ -120,6 +120,14 @@ class GpSplitSettingsController extends Controller
         $zoneMap = app(ZoneMapService::class);
         $unapprovedZones = $zoneMap->unapprovedHoldings();
 
+        // ไฟล์แผนที่อำเภออ่านไม่ได้ → หน้านี้ต้องยังเปิดได้ (เป็นที่ปิดระบบแบ่งเงินและดูออเดอร์ที่ค้าง)
+        try {
+            $shopsWithoutZone = app(\App\Services\OrderZoneService::class)->shopsWithoutZone();
+        } catch (\RuntimeException $e) {
+            report($e);
+            $shopsWithoutZone = null;
+        }
+
         return view('admin.pricing.gp-split', [
             'config' => $config,
             'rootMember' => $rootMember,
@@ -133,7 +141,8 @@ class GpSplitSettingsController extends Controller
             'stuckOrders' => $this->service->stuckOrders(),
             'configErrors' => GpSplitService::validateConfig($config),
             // ร้านที่ยังไม่รู้ว่าอยู่อำเภอไหน — ส่วนแบ่งกองคีย์แมนของร้านพวกนี้ไม่มีผู้ดูแลเขตได้รับ
-            'shopsWithoutZone' => app(\App\Services\OrderZoneService::class)->shopsWithoutZone(),
+            // null = อ่านไฟล์แผนที่อำเภอไม่ได้
+            'shopsWithoutZone' => $shopsWithoutZone,
             // เขตที่คนยังไม่ได้รับอนุมัติถืออยู่ + คนที่รับเขตต่อได้ (อนุมัติแล้วและบัญชีไม่ถูกระงับ)
             'unapprovedZones' => $unapprovedZones,
             'zoneRecipients' => $unapprovedZones === [] ? collect()

@@ -190,6 +190,25 @@ class ThaiAmphoeLocatorTest extends TestCase
         $this->assertSame([], $wrong);
     }
 
+    public function test_an_unmapped_pin_far_from_the_typed_district_is_not_trusted(): void
+    {
+        $locator = $this->locator();
+
+        // หมุดเกาะเต่า/เสม็ด/พีพี ที่ไม่มีในไฟล์แผนที่ แต่กรอกที่อยู่คนละภาค → ไม่รู้เขต ไม่ใช่เขตที่กรอก
+        foreach ([[10.0956, 99.8404, 'สารภี', 'เชียงใหม่'], [12.5700, 101.4600, 'บางรัก', 'กรุงเทพมหานคร'], [7.7400, 98.7700, 'สารภี', 'เชียงใหม่'], [1.0, 1.0, 'สารภี', 'เชียงใหม่']] as [$lat, $lng, $district, $province]) {
+            $this->assertNull($locator->locate($lat, $lng, $district, $province), $lat.','.$lng);
+        }
+
+        // เกาะที่ไกลฝั่งที่สุด (สิมิลัน) กับที่อยู่ของตัวเองยังใช้ได้
+        $this->assertSame('8206', $locator->locate(8.4700, 97.6500, 'คุระบุรี', 'พังงา'));
+
+        // จุดหลุดแผนที่: ยอมรับเฉพาะอำเภอที่ใกล้ที่สุด อำเภออื่นในจังหวัดเดียวกันก็ไม่ได้
+        $this->assertNull($locator->fromPoint(11.7780, 102.8860));
+        $this->assertSame('2302', $locator->confirmNearest(11.7780, 102.8860, '2302'));
+        $this->assertNull($locator->confirmNearest(11.7780, 102.8860, '2301'));
+        $this->assertNull($locator->confirmNearest(11.7780, 102.8860, null));
+    }
+
     public function test_well_known_towns_resolve_from_the_pin_alone(): void
     {
         $locator = $this->locator();

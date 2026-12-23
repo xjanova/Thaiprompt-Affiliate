@@ -12,7 +12,7 @@
       $recent          ส่วนแบ่งล่าสุด (paginate) · ดูทั้งหมด/กรอง/CSV ที่ admin.pricing.gp-split.payouts
       $stuckOrders     ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) [{order_id, order_number, attempts, last_error, last_attempt_at, next_attempt_at}]
       $configErrors    ข้อผิดพลาดของค่าตั้งปัจจุบัน
-      $shopsWithoutZone ร้านที่ยังไม่รู้ว่าอยู่อำเภอไหน [{type: shop|food, id, name, reason}] (ออเดอร์ของร้านพวกนี้ไม่มีผู้ดูแลเขตได้ส่วนแบ่ง)
+      $shopsWithoutZone ร้านที่ยังไม่รู้ว่าอยู่อำเภอไหน [{type: shop|food, id, name, reason}] (ออเดอร์ของร้านพวกนี้ไม่มีผู้ดูแลเขตได้ส่วนแบ่ง) · null = อ่านไฟล์แผนที่อำเภอไม่ได้
       $unapprovedZones เขตที่คนยังไม่ได้รับอนุมัติถืออยู่ [{user_id, name, count, areas: [{code, label}]}]
       $zoneRecipients  คนที่รับเขตต่อได้ (อนุมัติแล้ว) — ว่างถ้าไม่มีเขตต้องจัดการ
       $maxLevels       จำนวนชั้นสูงสุดของผังบริหารสายงาน

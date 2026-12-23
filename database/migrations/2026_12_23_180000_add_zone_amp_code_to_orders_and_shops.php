@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
  * ถ้าอ่านที่อยู่ร้านตอนแบ่ง ร้านที่แก้ที่อยู่ก่อนถึงวันแบ่งจะเปลี่ยนคนรับเงินได้
  *
  *  - ร้าน (vendor_stores / fresh_market_sellers): เขตของที่อยู่ร้านปัจจุบัน คิดใหม่เฉพาะตอนที่อยู่/หมุดเปลี่ยน
- *  - ออเดอร์ (orders / fresh_market_orders): คัดลอกจากร้านตอนสั่ง · null = ออเดอร์เก่า/ไม่รู้เขตตอนสั่ง
+ *  - ออเดอร์ (orders / fresh_market_orders): คัดลอกจากร้านตอนสั่ง · 0000 = ตอนสั่งไม่รู้เขต · null = ออเดอร์เก่า
  */
 return new class extends Migration
 {
@@ -34,6 +34,7 @@ return new class extends Migration
         try {
             $this->fillShops('vendor_stores', ['pickup_latitude', 'pickup_longitude', 'store_city', 'store_state']);
             $this->fillShops('fresh_market_sellers', ['latitude', 'longitude', 'district', 'province']);
+            $this->fillRecentOrders();
         } catch (\Throwable $e) {
             report($e);
         }
@@ -63,6 +64,23 @@ return new class extends Migration
                     }
                 }
             });
+    }
+
+    /**
+     * ออเดอร์ที่สั่งก่อน deploy และอาจยังไม่ได้แบ่งเงิน: จำเขตของร้านวันนี้ไว้เลย ร้านแก้ที่อยู่หลังจากนี้เงินจะได้ไม่ย้ายเขต
+     *
+     * ร้านที่ยังไม่รู้เขตปล่อยว่างไว้ · ร้านอาหารเคลื่อนที่ใช้จุดรับของจริงตอนแบ่งเงิน ไม่ใช้ที่อยู่ที่ลงทะเบียน
+     */
+    private function fillRecentOrders(): void
+    {
+        foreach ([['orders', 'vendor_stores', 'store_id'], ['fresh_market_orders', 'fresh_market_sellers', 'seller_id']] as [$orders, $shops, $key]) {
+            DB::table($orders)->join($shops, $shops.'.id', '=', $orders.'.'.$key)
+                ->whereNull($orders.'.zone_amp_code')
+                ->whereNotNull($shops.'.zone_amp_code')
+                ->where($orders.'.created_at', '>=', now()->subDays(90))
+                ->when($shops === 'fresh_market_sellers', fn ($q) => $q->where($shops.'.is_mobile', false))
+                ->update([$orders.'.zone_amp_code' => DB::raw($shops.'.zone_amp_code')]);
+        }
     }
 
     public function down(): void

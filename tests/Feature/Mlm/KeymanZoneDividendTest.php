@@ -179,7 +179,7 @@ class KeymanZoneDividendTest extends TestCase
 
         $got = $this->split($this->paidOrder($this->store(['store_city' => null, 'store_state' => null])));
         $this->assertSame([], $got['keyman']);
-        $this->assertStringContainsString('ยังไม่รู้เขตของร้าน', $got['note']);
+        $this->assertStringContainsString('ไม่รู้เขตของร้านตอนสั่งซื้อ', $got['note']);
 
         // ออเดอร์เก่าที่ไม่มีร้านเลย
         $this->assertSame([], $this->split($this->paidOrder(null))['keyman']);

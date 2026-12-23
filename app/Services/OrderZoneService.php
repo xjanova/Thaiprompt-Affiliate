@@ -18,11 +18,15 @@ use Illuminate\Database\Eloquent\Model;
  *  - เขตของออเดอร์ = อำเภอของร้านตอนสั่งซื้อ (GP มาจากร้าน และผู้จัดการเขตมีหน้าที่ดูแลร้านในเขต)
  *    จำไว้ใน zone_amp_code ตั้งแต่สร้างออเดอร์ — ร้านแก้ที่อยู่หรือปิดร้านก่อนถึงวันแบ่งเงิน ไม่ทำให้คนรับเงินเปลี่ยน
  *    ร้านเคลื่อนที่ = จุดที่ไรเดอร์ไปรับของจริง · ผู้ซื้อมารับเอง = ตำแหน่งร้านตอนสั่ง
+ *    ตอนสั่งหาเขตไม่ได้ = จำว่า "ไม่รู้เขต" (UNKNOWN) → กระเป๋ากลาง ร้านมากรอกที่อยู่ทีหลังเพื่อเลือกคนรับเงินไม่ได้
  *  - ผู้ดูแล = คนที่จองอำเภอนั้นอยู่ ณ เวลาสั่งซื้อ (ZoneMapService::responsibleAt)
  *  - ต้องอยู่ในรายชื่อที่แอดมินอนุมัติ (ZoneMapService::isApproved) — เปิดให้ทุกคนจองเขตได้ การจองอย่างเดียวจึงไม่พอ
  */
 class OrderZoneService
 {
+    /** ค่าใน orders/fresh_market_orders.zone_amp_code: ตอนสั่งหาเขตของร้านไม่ได้ (null = ยังไม่ได้หา/ออเดอร์เก่า) */
+    public const UNKNOWN = '0000';
+
     /** ช่องที่บอกตำแหน่งร้านค้า */
     private const STORE_LOCATION = ['pickup_latitude', 'pickup_longitude', 'store_city', 'store_state'];
 
@@ -42,7 +46,7 @@ class OrderZoneService
      */
     public function forOrder(Order $order, array $keymenIds): array
     {
-        // null = ออเดอร์เก่าก่อนมีคอลัมน์นี้ หรือตอนสั่งยังไม่รู้เขต → ดูจากร้านตอนนี้
+        // null = ออเดอร์เก่าก่อนมีคอลัมน์นี้ หรือตอนสั่งไฟล์แผนที่อ่านไม่ได้ → ดูจากร้านตอนนี้
         $code = $order->zone_amp_code ?? $this->orderShopAmphoe($order);
 
         return $this->resolve($code, $order->created_at, $keymenIds);
@@ -59,8 +63,8 @@ class OrderZoneService
         // ร้านที่ลบไปแล้วก่อนถึงวันแบ่งเงินยังต้องรู้เขต
         $seller = $order->seller ?? ($order->seller_id ? FreshMarketSeller::withTrashed()->find($order->seller_id) : null);
 
-        // ร้านเคลื่อนที่: ใช้จุดที่ไรเดอร์รับของจริงอย่างเดียว ที่อยู่ที่ลงทะเบียน (มักเป็นบ้านเจ้าของร้าน) ไม่เกี่ยว
-        $code = $seller?->is_mobile ? $this->riderPickupAmphoe($order) : null;
+        // ร้านเคลื่อนที่: มีจุดที่ไรเดอร์รับของจริงแล้วใช้จุดนั้นอย่างเดียว ที่อยู่ที่ลงทะเบียน (มักเป็นบ้านเจ้าของร้าน) ไม่เกี่ยว
+        $code = $seller?->is_mobile ? $this->riderPickupAmphoe($order, $seller) : null;
         $code ??= $order->zone_amp_code ?? ($seller ? $this->sellerAmphoe($seller) : null);
 
         return $this->resolve($code, $order->created_at, $keymenIds);
@@ -80,7 +84,14 @@ class OrderZoneService
             return;
         }
 
-        $this->stamp($order, fn () => $order->exists || $order->store_id ? $this->orderShopAmphoe($order, true) : null);
+        $this->stamp($order, function () use ($order) {
+            // ยังไม่รู้ว่าร้านไหนขาย (ไม่ผูกร้าน และรายการสินค้ายังไม่ถูกบันทึก) → รอรอบหน้า ยังสรุปว่าไม่รู้เขตไม่ได้
+            if (! $order->store_id && (! $order->exists || ! $order->items()->exists())) {
+                return null;
+            }
+
+            return $this->orderShopAmphoe($order, true) ?? self::UNKNOWN;
+        });
     }
 
     /**
@@ -94,11 +105,9 @@ class OrderZoneService
                 return null;
             }
 
-            $code = $seller->isMobileShop() && $seller->hasCurrentLocation()
-                ? $this->locator->fromPoint((float) $seller->current_latitude, (float) $seller->current_longitude)
-                : null;
-
-            return $code ?? $seller->zone_amp_code ?? $this->sellerAmphoe($seller);
+            return ($seller->isMobileShop() && $seller->hasCurrentLocation()
+                ? $this->mobileShopAmphoe($seller, (float) $seller->current_latitude, (float) $seller->current_longitude)
+                : $seller->zone_amp_code ?? $this->sellerAmphoe($seller)) ?? self::UNKNOWN;
         });
     }
 
@@ -127,7 +136,7 @@ class OrderZoneService
     /**
      * ใส่เขตลงแถวที่กำลังจะบันทึก — หาเขตไม่ได้ต้องไม่ทำให้การสั่งซื้อ/บันทึกร้านล้ม (ปล่อยว่างไว้ให้หาใหม่ตอนแบ่งเงิน)
      *
-     * @param  callable(): ?string  $find
+     * @param  callable(): ?string  $find  ออเดอร์: UNKNOWN = หาแล้วไม่รู้เขต (ไม่หาใหม่อีก) · null = ยังหาไม่ได้ในรอบนี้
      */
     private function stamp(Model $row, callable $find): void
     {
@@ -184,14 +193,26 @@ class OrderZoneService
     }
 
     /**
-     * อำเภอของจุดที่ไรเดอร์รับของ (หมุดอย่างเดียว ไม่เทียบกับที่อยู่ที่ลงทะเบียน)
+     * อำเภอของจุดที่ไรเดอร์รับของ (null = ออเดอร์นี้ไม่มีจุดรับของ · UNKNOWN = มีจุดแต่ไม่รู้ว่าเขตไหน)
      */
-    private function riderPickupAmphoe(FreshMarketOrder $order): ?string
+    private function riderPickupAmphoe(FreshMarketOrder $order, FreshMarketSeller $seller): ?string
     {
         $job = RiderJob::forSource($order)->whereNotNull('pickup_latitude')->whereNotNull('pickup_longitude')
             ->latest('id')->first(['id', 'pickup_latitude', 'pickup_longitude']);
 
-        return $job ? $this->locator->fromPoint((float) $job->pickup_latitude, (float) $job->pickup_longitude) : null;
+        return $job
+            ? $this->mobileShopAmphoe($seller, (float) $job->pickup_latitude, (float) $job->pickup_longitude) ?? self::UNKNOWN
+            : null;
+    }
+
+    /**
+     * อำเภอของร้านเคลื่อนที่จากจุดที่อยู่จริง — จุดหลุดแผนที่ (เกาะ/ชายแดน) ใช้อำเภอที่ลงทะเบียนได้
+     * เฉพาะเมื่อเป็นอำเภอที่ใกล้จุดนั้นที่สุดด้วย ไม่งั้นผู้ดูแลเขตบ้านเจ้าของร้านจะได้เงินของเขตอื่น
+     */
+    private function mobileShopAmphoe(FreshMarketSeller $seller, float $lat, float $lng): ?string
+    {
+        return $this->locator->fromPoint($lat, $lng)
+            ?? $this->locator->confirmNearest($lat, $lng, $seller->zone_amp_code ?? $this->sellerAmphoe($seller));
     }
 
     /**
@@ -273,7 +294,7 @@ class OrderZoneService
     }
 
     /**
-     * ทำไมร้านนี้ยังไม่รู้เขต และต้องแก้อะไร (ชื่ออำเภอ/จังหวัดที่ระบบรู้จักจะได้เขตเสมอ → มาถึงตรงนี้ = ชื่อใช้ไม่ได้)
+     * ทำไมร้านนี้ยังไม่รู้เขต และต้องแก้อะไร
      */
     private function unknownReason(bool $hasPin, ?string $district, ?string $province): string
     {
@@ -285,6 +306,7 @@ class OrderZoneService
             $district === '' && $province === '' => $pin.' และยังไม่ได้เลือกอำเภอ/จังหวัด',
             $district === '' => $pin.' และเลือกจังหวัดแล้วแต่ยังไม่ได้เลือกอำเภอ',
             $province === '' => $pin.' และกรอกอำเภอแล้วแต่ยังไม่ได้เลือกจังหวัด',
+            $this->locator->fromNames($district, $province) !== null => 'หมุดร้านอยู่ไกลจากที่อยู่ที่กรอก ("'.$district.' / '.$province.'") — ต้องปักหมุดใหม่ หรือแก้อำเภอ/จังหวัดให้ตรงกับหมุด',
             default => $pin.' และระบบไม่รู้จักชื่อ "'.$district.' / '.$province.'" — ต้องแก้ชื่ออำเภอ/จังหวัดให้ตรงกับรายการ หรือปักหมุดร้านใหม่',
         };
     }
@@ -295,8 +317,8 @@ class OrderZoneService
      */
     private function resolve(?string $code, ?\DateTimeInterface $orderedAt, array $keymenIds): array
     {
-        if ($code === null) {
-            return ['amp_code' => null, 'label' => null, 'user_id' => null, 'problem' => 'ยังไม่รู้เขตของร้าน (ร้านยังไม่ได้ตั้งอำเภอ/จุดรับของ หรือระบบไม่รู้จักชื่ออำเภอที่กรอก)'];
+        if ($code === null || $code === self::UNKNOWN) {
+            return ['amp_code' => null, 'label' => null, 'user_id' => null, 'problem' => 'ไม่รู้เขตของร้านตอนสั่งซื้อ (ร้านยังไม่ได้ตั้งอำเภอ/จุดรับของ ชื่ออำเภอใช้ไม่ได้ หรือหมุดอยู่นอกแผนที่)'];
         }
 
         $label = $this->locator->label($code);

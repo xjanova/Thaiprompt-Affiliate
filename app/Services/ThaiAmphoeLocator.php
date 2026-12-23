@@ -26,6 +26,12 @@ class ThaiAmphoeLocator
     /** พิกัดหลุดขอบแผนที่ (ริมทะเล/เกาะ/ชายแดน) → ใช้อำเภอที่ใกล้ที่สุดในระยะนี้ */
     private const OUTSIDE_KM = 5.0;
 
+    /**
+     * หมุดหลุดแผนที่และห่างอำเภอที่กรอกเกินนี้ = หมุดกับที่อยู่ไม่ตรงกัน ไม่เชื่อทั้งคู่
+     * (เกาะที่ไกลที่สุดที่ไม่มีในไฟล์คือสิมิลันด้านใต้ ห่างอำเภอคุระบุรีของตัวเองราว 90 กม.)
+     */
+    private const FAR_KM = 95.0;
+
     private const KM_PER_DEGREE = 111.32;
 
     /** ชื่ออำเภอที่ตัวเลือกที่อยู่ของเว็บ/คนทั่วไปสะกดต่างจากไฟล์แผนที่ */
@@ -64,6 +70,7 @@ class ThaiAmphoeLocator
      * - มีแต่ที่อยู่ → ใช้ที่อยู่ · มีแต่พิกัด → ใช้พิกัด
      * - มีทั้งคู่ → ใช้ที่อยู่ เว้นแต่พิกัดอยู่ห่างเขตนั้นชัดเจน (ร้านย้าย/กรอกผิด) → ใช้พิกัด
      * - พิกัดหลุดแผนที่ (เกาะ/ริมทะเลที่ไม่มีในไฟล์) → ใช้ที่อยู่ ถ้าไม่มีอำเภออื่นอยู่ใกล้กว่าในระยะ OUTSIDE_KM
+     *   และที่อยู่นั้นห่างหมุดไม่เกิน FAR_KM
      */
     public function locate(?float $lat, ?float $lng, ?string $district = null, ?string $province = null): ?string
     {
@@ -83,7 +90,19 @@ class ThaiAmphoeLocator
 
         [$code, $inside] = $this->nearest($lat, $lng);
 
-        return $code === null || (! $inside && $km <= self::OUTSIDE_KM) ? $byName : $code;
+        if ($code === null) {
+            return $km <= self::FAR_KM ? $byName : null;
+        }
+
+        return ! $inside && $km <= self::OUTSIDE_KM ? $byName : $code;
+    }
+
+    /**
+     * พิกัดหลุดแผนที่ แต่อำเภอที่ใกล้ที่สุดคืออำเภอนี้จริงหรือไม่ (ไม่ใช่ = null)
+     */
+    public function confirmNearest(float $lat, float $lng, ?string $code): ?string
+    {
+        return $code !== null && self::isPoint($lat, $lng) && $this->nearest($lat, $lng, self::FAR_KM)[0] === $code ? $code : null;
     }
 
     /**
@@ -105,15 +124,15 @@ class ThaiAmphoeLocator
     }
 
     /**
-     * อำเภอที่พิกัดตกอยู่ หรือที่ใกล้ที่สุดในระยะ OUTSIDE_KM ถ้าหลุดขอบแผนที่
+     * อำเภอที่พิกัดตกอยู่ หรือที่ใกล้ที่สุดในระยะ $withinKm ถ้าหลุดขอบแผนที่
      *
      * @return array{0: ?string, 1: bool} [รหัสอำเภอ, จุดอยู่ข้างในเขตจริงหรือไม่]
      */
-    private function nearest(float $lat, float $lng): array
+    private function nearest(float $lat, float $lng, float $withinKm = self::OUTSIDE_KM): array
     {
-        $pad = self::OUTSIDE_KM / self::KM_PER_DEGREE * 1.1;
+        $pad = $withinKm / self::KM_PER_DEGREE * 1.1;
         $nearest = null;
-        $nearestKm = self::OUTSIDE_KM;
+        $nearestKm = $withinKm;
 
         foreach (self::shapes() as $code => $shape) {
             [$minX, $minY, $maxX, $maxY] = $shape['box'];
