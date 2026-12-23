@@ -107,6 +107,59 @@ class ZoneClaimApprovalTest extends TestCase
         $this->assertSame($manager->id, $this->holderOf(self::SARAPHI));
     }
 
+    // ===== เวลาดูแลเขตเริ่มนับจากวันที่ได้รับอนุมัติ (เจ้าของสั่ง 2026-12-23) =====
+
+    /** บันทึกรายชื่อคีย์แมน/ผู้จัดการเขตผ่านหน้าแอดมินจริง */
+    private function saveLists(User $admin, array $keymen, array $managers = []): void
+    {
+        $this->actingAs($admin)->post(route('admin.pricing.gp-split.update'), [
+            'enabled' => '1', 'platform_percent' => '20', 'ceo_percent' => '10', 'keymen_percent' => '20', 'management_percent' => '50',
+            'keymen_user_ids' => implode(',', $keymen), 'zone_manager_user_ids' => implode(',', $managers),
+            'levels' => array_column(GpSplitService::defaultLevels(), 'percentage'),
+        ])->assertSessionHasNoErrors()->assertSessionHas('success');
+    }
+
+    public function test_orders_before_the_approval_day_never_reach_someone_who_only_booked_the_area(): void
+    {
+        $person = $this->withProfile();
+        $admin = $this->admin();
+        $store = $this->store();
+        $this->openToAll(true);
+
+        $this->travelTo(now()->subDays(60));
+        $this->assertSame([self::SARAPHI], (new ZoneMapService)->claim($person, [self::SARAPHI])['claimed']);
+        $this->travelBack();
+
+        // จองไว้ 60 วันก่อน สั่งซื้อ 31 วันก่อน เพิ่งได้รับอนุมัติวันนี้ → ไม่ได้
+        $early = $this->paidOrder($store, 100.0, now()->subDays(31));
+        $this->saveLists($admin, [$person->id]);
+        $got = $this->split($early);
+        $this->assertSame([], $got['keyman']);
+        $this->assertStringContainsString('ไม่มีผู้ดูแลเขตตอนสั่งซื้อ', $got['note']);
+        $this->assertSame($person->id, $this->holderOf(self::SARAPHI), 'เขตที่จองไว้ยังเป็นของคนเดิม');
+
+        // ออเดอร์หลังอนุมัติ → ได้
+        $this->travel(1)->hours();
+        $approvedOrder = $this->paidOrder($store, 100.0, now());
+
+        // บันทึกหน้าเดิมซ้ำ / ย้ายจากคีย์แมนไปเป็นผู้จัดการเขต = ยังได้รับอนุมัติต่อเนื่อง ไม่เริ่มนับใหม่
+        $this->travel(1)->hours();
+        $this->saveLists($admin, [], [$person->id]);
+        $this->assertSame(1, ZoneClaimPeriod::where('user_id', $person->id)->count());
+
+        // ถูกถอด → ออเดอร์ช่วงนั้นไม่นับ แม้ได้รับอนุมัติกลับมาก่อนแบ่งเงิน · ออเดอร์ช่วงที่เคยอนุมัติยังได้
+        $this->travel(1)->hours();
+        $this->saveLists($admin, []);
+        $this->travel(1)->hours();
+        $removedOrder = $this->paidOrder($store, 100.0, now());
+        $this->travel(1)->hours();
+        $this->saveLists($admin, [$person->id]);
+
+        $this->assertSame([$person->id => 20.0], $this->split($approvedOrder)['keyman']);
+        $this->assertSame([], $this->split($removedOrder)['keyman']);
+        $this->assertSame(20.0, $this->balance($person));
+    }
+
     // ===== แอดมินย้าย/ปล่อยเขต =====
 
     public function test_admin_hands_the_areas_of_an_unapproved_holder_to_an_approved_person(): void

@@ -440,6 +440,40 @@ class ZoneMapService
     }
 
     /**
+     * รายชื่อที่อนุมัติเปลี่ยน → เวลาดูแลเขตเริ่มนับจากวันที่ได้รับอนุมัติ (เรียกใน transaction ที่บันทึกรายชื่อ)
+     *
+     * เจ้าของสั่ง 2026-12-23: คนที่จองเขตไว้เฉย ๆ ไม่มีสิทธิ์ในกองคีย์แมน ต้องถูกตั้งเป็นคีย์แมนก่อน
+     *  - เพิ่งได้รับอนุมัติ: ช่วงที่จองค้างไว้เริ่มนับใหม่ตั้งแต่ตอนนี้ → ออเดอร์ก่อนวันอนุมัติเข้ากระเป๋ากลาง
+     *  - ถูกถอดจากรายชื่อ: ปิดช่วงที่ได้รับอนุมัติไว้ แล้วเปิดช่วงใหม่ของการจองที่ค้างอยู่
+     *    → ได้รับอนุมัติอีกครั้งเมื่อไร ออเดอร์ในช่วงแรกยังเป็นของคนเดิม ส่วนช่วงที่ถูกถอดไม่นับ
+     *
+     * @param  array<int, int>  $before  ไอดีที่อนุมัติก่อนบันทึก (คีย์แมน GP + ผู้จัดการเขต)
+     * @param  array<int, int>  $after  ไอดีที่อนุมัติหลังบันทึก
+     */
+    public function approvalChanged(array $before, array $after): void
+    {
+        $this->keymen = null;
+        $now = now();
+        $approved = array_values(array_diff($after, $before));
+        $changed = array_merge($approved, array_values(array_diff($before, $after)));
+        if ($changed === []) {
+            return;
+        }
+
+        foreach (ZoneClaim::query()->whereIn('user_id', $changed)->orderBy('id')->lockForUpdate()->get()->groupBy('user_id') as $userId => $claims) {
+            $codes = $claims->pluck('amp_code')->all();
+
+            if (in_array((int) $userId, $approved, true)) {
+                // ลบช่วงที่ค้างตอนยังไม่อนุมัติ แล้วเริ่มใหม่ (รวมการจองเก่าที่ไม่มีช่วงบันทึกไว้)
+                ZoneClaimPeriod::query()->where('user_id', $userId)->whereIn('amp_code', $codes)->whereNull('ended_at')->delete();
+            } else {
+                $this->closePeriods($claims, $now);
+            }
+            $this->openPeriods((int) $userId, $codes, $now);
+        }
+    }
+
+    /**
      * เขตที่คนยังไม่ได้รับอนุมัติจองไว้ แยกตามคนที่ถือ (มากสุดก่อน)
      *
      * เปิดให้ทุกคนจองได้ → คนที่ไม่อยู่ในรายชื่อจองไว้ได้ แต่ส่วนแบ่งกองคีย์แมนของเขตนั้นเข้ากระเป๋ากลาง
