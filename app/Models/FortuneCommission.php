@@ -46,6 +46,16 @@ class FortuneCommission extends Model
     const STATUS_REJECTED = 'rejected';
 
     /**
+     * สถานะที่นับเป็นรายได้ — rejected = ถูกดึงคืน/ยกเลิกแล้ว เงินไม่อยู่ในกระเป๋า
+     * ทุกหน้าที่รวมยอด "รายได้" ต้องใช้ชุดนี้ (ผ่าน scopeEarned) ตัวเลขทุกที่จึงตรงกัน
+     */
+    const EARNED_STATUSES = [
+        self::STATUS_PENDING,
+        self::STATUS_APPROVED,
+        self::STATUS_PAID,
+    ];
+
+    /**
      * ♻️ (F24) ข้อความที่ FortuneReading::reverseCommissionRow ใส่ใน notes ตอนดึงค่าแนะนำคืนเพราะ void บิล
      * ใช้แยก "ถูกดึงคืนตอน void" ออกจาก "แอดมินกดปฏิเสธเอง" (reject ตั้ง rejected_at — void ไม่ตั้ง)
      * ⚠️ ห้ามเปลี่ยนข้อความ — แถวเก่าบน prod ใช้ข้อความนี้อยู่แล้ว
@@ -188,6 +198,14 @@ class FortuneCommission extends Model
     public function scopeForUser($query, int $userId)
     {
         return $query->where('user_id', $userId);
+    }
+
+    /**
+     * กรองเฉพาะรายการที่นับเป็นรายได้ (ไม่รวมที่ถูกดึงคืน/ยกเลิก)
+     */
+    public function scopeEarned($query)
+    {
+        return $query->whereIn('status', self::EARNED_STATUSES);
     }
 
     /**
@@ -343,7 +361,7 @@ class FortuneCommission extends Model
      * คำนวณสถิติคอมมิชชั่นดูดวง
      *
      * @param  array  $filters  ตัวกรอง (date_from, date_to, status, level)
-     * @return array สถิติรวม
+     * @return array สถิติรวม — ยอดเงินรวมและยอดราย level ไม่นับรายการที่ถูกปฏิเสธ/ดึงคืน (total_count นับทุกสถานะ)
      */
     public static function getStats(array $filters = []): array
     {
@@ -362,13 +380,13 @@ class FortuneCommission extends Model
 
         return [
             'total_count' => $baseQuery->clone()->count(),
-            'total_amount' => (float) $baseQuery->clone()->sum('amount'),
+            'total_amount' => (float) $baseQuery->clone()->earned()->sum('amount'),
 
-            'l1_count' => $baseQuery->clone()->where('level', 1)->count(),
-            'l1_amount' => (float) $baseQuery->clone()->where('level', 1)->sum('amount'),
+            'l1_count' => $baseQuery->clone()->earned()->where('level', 1)->count(),
+            'l1_amount' => (float) $baseQuery->clone()->earned()->where('level', 1)->sum('amount'),
 
-            'l2_count' => $baseQuery->clone()->where('level', 2)->count(),
-            'l2_amount' => (float) $baseQuery->clone()->where('level', 2)->sum('amount'),
+            'l2_count' => $baseQuery->clone()->earned()->where('level', 2)->count(),
+            'l2_amount' => (float) $baseQuery->clone()->earned()->where('level', 2)->sum('amount'),
 
             'pending_count' => $baseQuery->clone()->where('status', self::STATUS_PENDING)->count(),
             'pending_amount' => (float) $baseQuery->clone()->where('status', self::STATUS_PENDING)->sum('amount'),
@@ -380,6 +398,7 @@ class FortuneCommission extends Model
             'paid_amount' => (float) $baseQuery->clone()->where('status', self::STATUS_PAID)->sum('amount'),
 
             'rejected_count' => $baseQuery->clone()->where('status', self::STATUS_REJECTED)->count(),
+            'rejected_amount' => (float) $baseQuery->clone()->where('status', self::STATUS_REJECTED)->sum('amount'),
         ];
     }
 }

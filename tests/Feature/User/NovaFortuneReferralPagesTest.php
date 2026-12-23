@@ -117,6 +117,36 @@ class NovaFortuneReferralPagesTest extends TestCase
         $l2->assertSee('หลานดูดวง')->assertDontSee('เพื่อนสายตรง');
     }
 
+    public function test_income_totals_exclude_reversed_commissions_everywhere(): void
+    {
+        $user = $this->member();
+        $friend = $this->member();
+        $this->mlm($user);
+        $this->commission($user, $friend, ['amount' => 12.5]);
+        $this->commission($user, $friend, ['level' => 2, 'amount' => 4, 'status' => 'pending']);
+        $this->commission($user, $friend, ['amount' => 700, 'status' => 'rejected']);
+        $this->commission($user, $friend, ['level' => 2, 'amount' => 80, 'status' => 'rejected']);
+
+        $page = $this->actingAs($user)->get(route('user.fortune-referral.commissions'));
+        $page->assertOk()->assertViewHas('stats', fn ($s) => (float) $s['total'] === 16.5
+            && (float) $s['level1'] === 12.5 && (float) $s['level2'] === 4.0 && (float) $s['this_month'] === 16.5);
+        // รายการที่ถูกยกเลิกยังอยู่ในประวัติ แค่ไม่ถูกนับเป็นรายได้
+        $page->assertSee('700.00');
+
+        $this->get(route('user.fortune-referral.tree'))->assertOk()
+            ->assertViewHas('stats', fn ($s) => (float) $s['total'] === 16.5);
+        $this->getJson(route('user.fortune-referral.tree-data'))->assertOk()
+            ->assertJsonPath('data.total_earnings', 16.5)
+            ->assertJsonPath('data.commission_count', 2);
+
+        // หลังบ้านสองทาง (ทั้งระบบ / กรองตาม query) ต้องได้ตัวเลขเดียวกัน
+        $all = FortuneCommission::getStats();
+        $this->assertSame([16.5, 12.5, 4.0, 780.0, 4], [
+            $all['total_amount'], $all['l1_amount'], $all['l2_amount'], $all['rejected_amount'], $all['total_count'],
+        ]);
+        $this->assertSame($all, app(\App\Services\FortuneCommissionAdminService::class)->statsFor(FortuneCommission::query()));
+    }
+
     public function test_recruit_page_renders_with_and_without_mlm_membership(): void
     {
         $user = $this->member();
