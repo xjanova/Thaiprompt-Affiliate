@@ -29,7 +29,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * หน้าแอดมิน "แบ่งค่า GP" (admin.pricing.gp-split)
  *
  * ตั้ง % ของ แพลตฟอร์ม / CEO / ฝ่ายบริหาร / ค่าบริหารสายงาน (รวม 100%),
- * ไอดี CEO, ไอดีฝ่ายบริหาร (แบ่งเท่ากัน), % ต่อชั้นของผังบริหารสายงาน (ไม่เกิน 20 ชั้น เป็นสัดส่วน ระบบหารด้วยผลรวม)
+ * ไอดี CEO, ไอดีคีย์แมน (ได้เฉพาะออเดอร์ในเขตที่ดูแล), % ต่อชั้นของผังบริหารสายงาน (ไม่เกิน 20 ชั้น เป็นสัดส่วน ระบบหารด้วยผลรวม)
  * ทุกการแก้บันทึกประวัติผ่าน SettingAuditService
  *
  * (2026-12-18) เลือก CEO / ฝ่ายบริหารด้วยช่องค้นหา (searchUsers) แทนการพิมพ์ไอดีเอง
@@ -128,6 +128,8 @@ class GpSplitSettingsController extends Controller
             // ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) — ให้แอดมินเห็นว่าค้างตรงไหน
             'stuckOrders' => $this->service->stuckOrders(),
             'configErrors' => GpSplitService::validateConfig($config),
+            // ร้านที่ยังไม่รู้ว่าอยู่อำเภอไหน — ส่วนแบ่งกองคีย์แมนของร้านพวกนี้ไม่มีผู้ดูแลเขตได้รับ
+            'shopsWithoutZone' => app(\App\Services\OrderZoneService::class)->shopsWithoutZone(),
             'maxLevels' => GpSplitService::MAX_LEVELS,
             'pageTitle' => 'แบ่งค่า GP',
         ]);
@@ -172,7 +174,7 @@ class GpSplitSettingsController extends Controller
         return [
             GpSplitPayout::ROLE_PLATFORM => 'แพลตฟอร์ม',
             GpSplitPayout::ROLE_CEO => 'CEO',
-            GpSplitPayout::ROLE_KEYMAN => 'คีย์แมน (ฝ่ายบริหาร)',
+            GpSplitPayout::ROLE_KEYMAN => 'คีย์แมน / ผู้จัดการเขต',
             GpSplitPayout::ROLE_MANAGEMENT => 'ค่าบริหารสายงาน',
             GpSplitPayout::ROLE_CENTRAL => 'กระเป๋ากลาง',
         ];
@@ -576,8 +578,8 @@ class GpSplitSettingsController extends Controller
             'platform_percent' => [GpSplitService::KEY_PLATFORM_PERCENT, 'float', 'ส่วนแบ่ง GP แพลตฟอร์ม'],
             'ceo_percent' => [GpSplitService::KEY_CEO_PERCENT, 'float', 'ส่วนแบ่ง GP CEO'],
             'ceo_user_id' => [GpSplitService::KEY_CEO_USER_ID, 'integer', 'ไอดี CEO'],
-            'keymen_percent' => [GpSplitService::KEY_KEYMEN_PERCENT, 'float', 'ส่วนแบ่ง GP ฝ่ายบริหาร'],
-            'keymen_user_ids' => [GpSplitService::KEY_KEYMEN_USER_IDS, 'json', 'ไอดีฝ่ายบริหาร'],
+            'keymen_percent' => [GpSplitService::KEY_KEYMEN_PERCENT, 'float', 'ส่วนแบ่ง GP คีย์แมน/ผู้จัดการเขต'],
+            'keymen_user_ids' => [GpSplitService::KEY_KEYMEN_USER_IDS, 'json', 'ไอดีคีย์แมน GP'],
             'management_percent' => [GpSplitService::KEY_MANAGEMENT_PERCENT, 'float', 'ส่วนแบ่ง GP ค่าบริหารสายงาน'],
             'management_levels' => [GpSplitService::KEY_MANAGEMENT_LEVELS, 'json', '% ต่อชั้นผังบริหารสายงาน'],
             'management_root_member_id' => [ManagementTreeService::KEY_ROOT_MEMBER_ID, 'integer', 'รากกลางผังผู้บริหาร'],

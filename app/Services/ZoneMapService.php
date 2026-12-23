@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\ZoneClaim;
+use App\Models\ZoneClaimPeriod;
 use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
 use Illuminate\Support\Facades\Cache;
@@ -56,6 +57,7 @@ class ZoneMapService
      * คนอื่นเห็นแค่รายละเอียดเขต + แชทติดต่อผู้จัดการเขต
      * เจ้าของตัดสิน 2026-12-19 (ข้อ 5): แยกจากรายชื่อคีย์แมน GP (gp_split.keymen_user_ids) — ตั้งเป็นผู้จัดการเขตเพิ่ม
      * ไม่ทำให้คีย์แมนได้ GP น้อยลงอีกต่อไป · ชื่อเมธอดยังเป็น keyman* เพื่อไม่ต้องแก้ผู้เรียกทุกจุด
+     * เจ้าของสั่ง 2026-12-23: ทั้งสองรายชื่อได้ส่วนแบ่งกองคีย์แมน เฉพาะออเดอร์ในเขตของตัวเอง (OrderZoneService)
      *
      * @return array<int, int>
      */
@@ -272,9 +274,13 @@ class ZoneMapService
                 // อำเภอที่ค้างอยู่กับคนที่ไม่ใช่คีย์แมนแล้ว (จองไว้ก่อนจำกัดสิทธิ์ / ถูกถอดจากคีย์แมน)
                 // ไม่แสดงบนแผนที่ → ปล่อยให้คีย์แมนที่จองตอนนี้ได้ไป แทนที่จะขึ้นว่า "มีผู้จองแล้ว" ทั้งที่ดูว่างอยู่
                 // เปิดให้ทุกคนอยู่ → ทุกการจองแสดงบนแผนที่ ห้ามยึดของใคร
-                ZoneClaim::query()->whereIn('amp_code', $wanted)
+                $stale = ZoneClaim::query()->whereIn('amp_code', $wanted)
                     ->whereNotIn('user_id', $this->keymanIds())
-                    ->delete();
+                    ->lockForUpdate()->get();
+                if ($stale->isNotEmpty()) {
+                    $this->closePeriods($stale);
+                    ZoneClaim::query()->whereKey($stale->modelKeys())->delete();
+                }
             }
 
             if ($wanted !== []) {
@@ -291,9 +297,23 @@ class ZoneMapService
             }
 
             $mineNow = ZoneClaim::query()->where('user_id', $user->id)->whereIn('amp_code', $codes)->pluck('amp_code')->all();
+            $claimed = array_values(array_intersect($wanted, $mineNow));
+
+            // เริ่มนับช่วงที่ดูแลเขต — ส่วนแบ่งกองคีย์แมนดูว่าใครดูแล ณ วันที่สั่งซื้อ (responsibleAt)
+            if ($claimed !== []) {
+                $now = now();
+                ZoneClaimPeriod::query()->insert(array_map(fn ($c) => [
+                    'amp_code' => $c,
+                    'user_id' => $user->id,
+                    'started_at' => $now,
+                    'ended_at' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ], $claimed));
+            }
 
             return [
-                'claimed' => array_values(array_intersect($wanted, $mineNow)),
+                'claimed' => $claimed,
                 'taken' => array_values(array_diff($wanted, $mineNow)),
                 'limited' => $limited,
             ];
@@ -314,11 +334,67 @@ class ZoneMapService
         }
 
         return DB::transaction(function () use ($user, $codes) {
-            $mine = ZoneClaim::query()->where('user_id', $user->id)->whereIn('amp_code', $codes)->lockForUpdate()->pluck('amp_code')->all();
-            ZoneClaim::query()->where('user_id', $user->id)->whereIn('amp_code', $mine)->delete();
+            $claims = ZoneClaim::query()->where('user_id', $user->id)->whereIn('amp_code', $codes)->lockForUpdate()->get();
+            if ($claims->isEmpty()) {
+                return [];
+            }
 
-            return $mine;
+            $this->closePeriods($claims);
+            ZoneClaim::query()->whereKey($claims->modelKeys())->delete();
+
+            return $claims->pluck('amp_code')->all();
         });
+    }
+
+    /**
+     * ปิดช่วงดูแลเขตของการจองที่กำลังจะถูกลบ (เรียกก่อนลบ ใน transaction เดียวกัน)
+     *
+     * การจองที่ไม่มีช่วงเปิดอยู่ (จองก่อนมีตารางนี้/ถูกใส่ตรง) → บันทึกช่วงย้อนหลังจากวันที่จองให้ ไม่ให้ประวัติหาย
+     *
+     * @param  \Illuminate\Support\Collection<int, ZoneClaim>  $claims
+     */
+    private function closePeriods(\Illuminate\Support\Collection $claims): void
+    {
+        $now = now();
+        foreach ($claims as $claim) {
+            $closed = ZoneClaimPeriod::query()
+                ->where('amp_code', $claim->amp_code)
+                ->where('user_id', $claim->user_id)
+                ->whereNull('ended_at')
+                ->update(['ended_at' => $now, 'updated_at' => $now]);
+
+            if ($closed === 0) {
+                ZoneClaimPeriod::create([
+                    'amp_code' => $claim->amp_code,
+                    'user_id' => $claim->user_id,
+                    'started_at' => $claim->created_at ?? $now,
+                    'ended_at' => $now,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * ใครดูแลอำเภอนี้อยู่ ณ เวลานั้น (null = ไม่มีคนดูแลตอนนั้น)
+     *
+     * ใช้กับส่วนแบ่ง GP กองคีย์แมน: เงินแบ่งหลังสั่งซื้อหลายวัน คนที่มาจองเขตทีหลังต้องไม่ได้เงินของออเดอร์ก่อนหน้า
+     * ยังไม่ดูว่าแอดมินอนุมัติแล้วหรือยัง — ผู้เรียกเช็คเอง (OrderZoneService)
+     */
+    public function responsibleAt(string $ampCode, \DateTimeInterface $at): ?int
+    {
+        $userId = ZoneClaimPeriod::query()
+            ->where('amp_code', $ampCode)
+            ->where('started_at', '<=', $at)
+            ->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>', $at))
+            ->orderByDesc('started_at')->orderByDesc('id')
+            ->value('user_id');
+
+        // อำเภอที่ไม่มีประวัติเลย → ใช้การจองปัจจุบัน ถ้าจองไว้ก่อนสั่งซื้อ
+        if ($userId === null && ! ZoneClaimPeriod::query()->where('amp_code', $ampCode)->exists()) {
+            $userId = ZoneClaim::query()->where('amp_code', $ampCode)->where('created_at', '<=', $at)->value('user_id');
+        }
+
+        return $userId !== null ? (int) $userId : null;
     }
 
     /**

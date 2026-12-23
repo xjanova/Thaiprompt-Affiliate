@@ -114,7 +114,7 @@
                     <span class="tr-pill is-info"><i class="fas fa-star"></i> CEO</span>
                 @endif
                 @if($appointed['keyman'])
-                    <span class="tr-pill is-info"><i class="fas fa-user-tie"></i> คีย์แมน</span>
+                    <span class="tr-pill is-info"><i class="fas fa-user-tie"></i> คีย์แมน / ผู้จัดการเขต</span>
                 @endif
                 @if($isRoot)
                     <span class="tr-pill is-warning"><i class="fas fa-house"></i> รากกลางผังผู้บริหาร</span>
@@ -373,14 +373,14 @@
                     </span>
                 </li>
                 <li>
-                    <span><i class="fas fa-user-tie text-tr-muted"></i> คีย์แมน (โบนัสผู้บริหาร)</span>
+                    <span><i class="fas fa-user-tie text-tr-muted"></i> คีย์แมน / ผู้จัดการเขต</span>
                     <span class="amt">
                         {{ $appointed['keyman'] ? 'ใช่' : 'ไม่ใช่' }}
                         @if(($gpByRole['keyman'] ?? 0) > 0)<small>ได้รับรวม {{ $baht($gpByRole['keyman']) }}</small>@endif
                     </span>
                 </li>
             </ul>
-            <p class="text-xs text-tr-muted mt-3">CEO และคีย์แมนเป็นโบนัสแยกจากผัง ไม่ใช่ตำแหน่งในผัง · ยอดเป็นยอดที่จ่ายแล้วจากตารางแบ่งค่า GP</p>
+            <p class="text-xs text-tr-muted mt-3">CEO และคีย์แมนเป็นโบนัสแยกจากผัง ไม่ใช่ตำแหน่งในผัง · คีย์แมนได้เฉพาะออเดอร์ของร้านในเขตที่ดูแล · ยอดเป็นยอดที่จ่ายแล้วจากตารางแบ่งค่า GP</p>
         </section>
 
         {{-- ===== รักษายอด PV ===== --}}

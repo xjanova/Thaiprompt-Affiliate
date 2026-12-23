@@ -12,6 +12,7 @@
       $recent          ส่วนแบ่งล่าสุด (paginate) · ดูทั้งหมด/กรอง/CSV ที่ admin.pricing.gp-split.payouts
       $stuckOrders     ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) [{order_id, order_number, attempts, last_error, last_attempt_at, next_attempt_at}]
       $configErrors    ข้อผิดพลาดของค่าตั้งปัจจุบัน
+      $shopsWithoutZone ร้านที่ยังไม่รู้ว่าอยู่อำเภอไหน [{type: shop|food, id, name}] (ออเดอร์ของร้านพวกนี้ไม่มีผู้ดูแลเขตได้ส่วนแบ่ง)
       $maxLevels       จำนวนชั้นสูงสุดของผังบริหารสายงาน
 --}}
 @extends('layouts.admin-v4')
@@ -33,7 +34,7 @@
     $roleLabels = [
         'platform' => 'แพลตฟอร์ม',
         'ceo' => 'CEO',
-        'keyman' => 'คีย์แมน (ฝ่ายบริหาร)',
+        'keyman' => 'คีย์แมน / ผู้จัดการเขต',
         'management' => 'ค่าบริหารสายงาน',
         'central' => 'กระเป๋ากลาง',
     ];
@@ -91,7 +92,7 @@
             </label>
 
             <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5">
-                @foreach(['platform_percent' => 'แพลตฟอร์ม', 'ceo_percent' => 'CEO', 'keymen_percent' => 'คีย์แมน (ฝ่ายบริหาร)', 'management_percent' => 'ค่าบริหารสายงาน'] as $field => $label)
+                @foreach(['platform_percent' => 'แพลตฟอร์ม', 'ceo_percent' => 'CEO', 'keymen_percent' => 'คีย์แมน / ผู้จัดการเขต', 'management_percent' => 'ค่าบริหารสายงาน'] as $field => $label)
                     <div>
                         <label class="block text-xs font-bold mb-1.5" for="gs-{{ $field }}">{{ $label }} (%)</label>
                         <input id="gs-{{ $field }}" type="number" step="0.01" min="0" max="100" name="{{ $field }}" class="tr-input w-full min-h-[44px]"
@@ -451,8 +452,8 @@
             loseText(role) {
                 return {
                     ceo: 'จะไม่ได้ส่วน CEO ของ GP อีก (ส่วนนี้เข้ากระเป๋ากลางถ้าไม่มี CEO)',
-                    keyman: 'จะไม่ได้ส่วนแบ่งคีย์แมนของ GP อีก',
-                    zone: 'จะจองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
+                    keyman: 'จะไม่ได้ส่วนแบ่ง GP ของเขตที่ดูแลอีก (ยกเว้นยังติ๊กผู้จัดการเขตอยู่)',
+                    zone: 'จะไม่ได้ส่วนแบ่ง GP ของเขตที่ดูแลอีก (ยกเว้นยังติ๊กคีย์แมนอยู่) จะจองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
                 }[role] || '';
             },
             removeRow(r) {
@@ -485,22 +486,21 @@
             // บทบาทที่บันทึกอยู่ของแต่ละไอดี (ไว้คืนค่า saved ตอนลบแถวแล้วเพิ่มกลับ)
             savedOf: Object.fromEntries(@js($roleRows).map(r => [r.id, r.saved])),
 
-            perKeymanPercent() {
-                const n = this.countRole('keyman');
-                return n ? (Number(this.parts.keymen_percent) || 0) / n : 0;
-            },
+            // กองคีย์แมน (2026-12-23): ทั้งก้อนให้ผู้ดูแลเขตของร้านที่เกิดออเดอร์ — ติ๊กคีย์แมนหรือผู้จัดการเขต = อนุมัติแล้ว
+            approved(r) { return !!(r.roles.keyman || r.roles.zone); },
+            areaHolders() { return this.rows.filter(r => this.approved(r) && r.zone_claims > 0).length; },
             // คอลัมน์ "ได้อะไรตอนนี้" — คิดสดจากที่ติ๊กอยู่ + % ที่กรอกอยู่ในฟอร์ม
             gets(r) {
                 const out = [];
                 if (r.found === false) out.push({ icon: 'fa-triangle-exclamation', text: 'ไม่พบผู้ใช้ — ลบแถวนี้ก่อนบันทึก', tone: 'bad' });
                 if (r.blocked && (r.roles.ceo || r.roles.keyman || r.roles.zone)) out.push({ icon: 'fa-ban', text: 'บัญชีถูกระงับ — บันทึกไม่ได้ เอาติ๊กออกก่อน', tone: 'bad' });
-                let pct = 0;
-                if (r.roles.ceo) pct += Number(this.parts.ceo_percent) || 0;
-                if (r.roles.keyman) pct += this.perKeymanPercent();
-                if (r.roles.ceo || r.roles.keyman) {
-                    const why = [r.roles.ceo ? 'CEO ' + this.fmt(this.parts.ceo_percent) + '%' : null,
-                        r.roles.keyman ? 'คีย์แมน ' + this.fmt(this.perKeymanPercent()) + '%' : null].filter(Boolean).join(' + ');
-                    out.push({ icon: 'fa-coins', text: 'ได้ ' + this.fmt(pct) + '% ของ GP ทุกออเดอร์ (' + why + ')', tone: 'ok' });
+                if (r.roles.ceo) out.push({ icon: 'fa-coins', text: 'ได้ ' + this.fmt(this.parts.ceo_percent) + '% ของ GP ทุกออเดอร์ (CEO)', tone: 'ok' });
+                if (this.approved(r)) {
+                    out.push(r.zone_claims > 0
+                        ? { icon: 'fa-coins', text: 'ได้ ' + this.fmt(this.parts.keymen_percent) + '% ของ GP เฉพาะออเดอร์ของร้านใน ' + r.zone_claims + ' อำเภอที่ดูแล', tone: 'ok' }
+                        : { icon: 'fa-triangle-exclamation', text: 'ยังไม่ได้จองเขต — ยังไม่ได้ส่วนแบ่งกองคีย์แมน', tone: 'warn' });
+                } else if (r.zone_claims > 0) {
+                    out.push({ icon: 'fa-coins', text: 'ยังไม่อนุมัติ — ส่วนแบ่งของ ' + r.zone_claims + ' อำเภอที่จองไว้เข้ากระเป๋ากลาง', tone: 'warn' });
                 }
                 const canZone = r.roles.zone || this.zoneOpen;
                 if (r.roles.zone) {

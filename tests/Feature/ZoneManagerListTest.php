@@ -12,18 +12,19 @@ use App\Services\ZoneMapService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Tests\Concerns\PlacesOrdersInZones;
 use Tests\TestCase;
 
 /**
  * 🗺️ (เจ้าของตัดสิน 2026-12-19 ข้อ 5) รายชื่อผู้จัดการเขตแยกจากคีย์แมน GP
  *
  * - แผนที่เขตอ่านรายชื่อผู้จัดการเขตของตัวเอง ไม่ใช่รายชื่อคีย์แมน
- * - ตั้งผู้จัดการเขตเพิ่ม ไม่ทำให้คีย์แมนได้ GP น้อยลง
+ * - ตั้งผู้จัดการเขตเพิ่ม ไม่ทำให้คีย์แมนได้ GP น้อยลง (2026-12-23: ได้ทั้งก้อนตามเขตของร้าน ไม่หารกัน)
  * - แอดมินบันทึกรายชื่อผู้จัดการเขตได้จากหน้าแบ่งค่า GP · ฟอร์มที่ไม่มีช่องนี้ไม่ล้างรายชื่อเดิม
  */
 class ZoneManagerListTest extends TestCase
 {
-    use RefreshDatabase;
+    use PlacesOrdersInZones, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -79,13 +80,17 @@ class ZoneManagerListTest extends TestCase
 
         $svc = app(GpSplitService::class);
         $config = array_merge($svc->config(), ['keymen_user_ids' => [$k1->id, $k2->id]]);
-        $order = (new Order)->forceFill(['id' => 999501, 'user_id' => User::factory()->create()->id]);
+        $this->claimZone($k1);
+        $this->claimZone($extraZone, '5015');
+        $order = (new Order)->forceFill(['id' => 999501, 'user_id' => User::factory()->create()->id, 'store_id' => 990001, 'created_at' => now()])
+            ->setRelation('store', $this->storeInZone());
 
         $keymanRows = array_values(array_filter($svc->plan($order, 100.0, $config), fn ($r) => $r['role'] === 'keyman'));
 
-        // คีย์แมน 20% ของ 100 บาท หาร 2 คน = คนละ 10 บาท (ผู้จัดการเขตคนที่ 3 ไม่ได้หารด้วย)
-        $this->assertCount(2, $keymanRows);
-        $this->assertEqualsWithDelta(10.0, (float) $keymanRows[0]['amount'], 0.001);
+        // คีย์แมน 20% ของ 100 บาท ให้ผู้ดูแลเขตของร้านคนเดียว = 20 บาท (มีคนอื่นในรายชื่อกี่คนก็ไม่หาร)
+        $this->assertCount(1, $keymanRows);
+        $this->assertSame($k1->id, $keymanRows[0]['user_id']);
+        $this->assertEqualsWithDelta(20.0, (float) $keymanRows[0]['amount'], 0.001);
     }
 
     public function test_admin_saves_the_zone_manager_list_separately(): void

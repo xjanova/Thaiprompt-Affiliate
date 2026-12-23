@@ -138,7 +138,9 @@ class MlmMemberController extends Controller
         $config = $gp->config();
         $appointed = [
             'ceo' => $config['ceo_user_id'] !== null && (int) $config['ceo_user_id'] === (int) $member->user_id,
-            'keyman' => in_array((int) $member->user_id, $config['keymen_user_ids'], true),
+            // คีย์แมน GP หรือผู้จัดการเขตที่อนุมัติแล้ว — ได้ส่วนแบ่งกองคีย์แมนเฉพาะออเดอร์ในเขตที่ดูแล (2026-12-23)
+            'keyman' => in_array((int) $member->user_id, $config['keymen_user_ids'], true)
+                || in_array((int) $member->user_id, \App\Services\ZoneMapService::configuredManagerIds(), true),
         ];
         $gpByRole = GpSplitPayout::query()
             ->where('user_id', $member->user_id)

@@ -23,11 +23,12 @@ use Illuminate\Support\Facades\Log;
  * เมื่อออเดอร์ส่งสำเร็จ (ลูกค้ารับของ / ไรเดอร์สแกนปิดงาน → orders.status = delivered|completed) แบ่ง GP เป็น:
  *  - แพลตฟอร์ม 20% → อยู่ในกระเป๋า fee ต่อ
  *  - CEO 10% → กระเป๋าเงินของผู้ใช้ที่ตั้งไว้ (gp_split.ceo_user_id)
- *  - ฝ่ายบริหาร/คีย์แมน 20% → แบ่งเท่ากันทุกคนใน gp_split.keymen_user_ids
+ *  - คีย์แมน/ผู้จัดการเขต 20% → ทั้งก้อนให้ผู้ดูแลเขตของร้านที่เกิดออเดอร์คนเดียว (เจ้าของสั่ง 2026-12-23 — OrderZoneService)
+ *    ต้องอยู่ในรายชื่อที่แอดมินอนุมัติ และดูแลเขตนั้นอยู่ ณ วันที่สั่งซื้อ · เดิมหารเท่ากันทุกคนโดยไม่ดูเขต
  *  - ค่าบริหารสายงาน 50% → ผังผู้บริหาร (เฉพาะสมาชิกนักธุรกิจ ไม่เกิน 20 ชั้น — ManagementTreeService)
  *    สัดส่วนต่อชั้นตั้งที่ gp_split.management_levels (หารด้วยผลรวม → ทุกชั้นมีคน = จ่ายครบก้อน 50%
  *    แยกจากผังบริโภคที่คิดจาก PV)
- * เงินที่ไม่มีผู้รับ (ไม่ได้ตั้ง CEO/คีย์แมน, ชั้นไม่มีคน) → คืนแพลตฟอร์มโดยย้ายไปกระเป๋ากลาง (gp_central)
+ * เงินที่ไม่มีผู้รับ (ไม่ได้ตั้ง CEO, เขตไม่มีผู้ดูแล, ชั้นไม่มีคน) → คืนแพลตฟอร์มโดยย้ายไปกระเป๋ากลาง (gp_central)
  *
  * ⏳ จังหวะแบ่ง (เจ้าของตัดสิน 2026-12-19 ข้อ 1): แบ่งหลังพ้นระยะคืนสินค้า "เหมือนเงินร้าน"
  *    = เงื่อนไขเดียวกับ SellerPayoutService::isOrderReleasable (ส่งถึง + ครบวันพักเงิน / ส่งมอบด้วยไรเดอร์สำเร็จ /
@@ -111,7 +112,16 @@ class GpSplitService
         private readonly WalletService $wallets,
         private readonly ManagementTreeService $tree,
         private readonly ?SellerPayoutService $payouts = null,
+        private readonly ?OrderZoneService $zones = null,
     ) {}
+
+    /**
+     * ตัวหาเขตของออเดอร์และผู้ดูแลเขต (กองคีย์แมน)
+     */
+    private function zones(): OrderZoneService
+    {
+        return $this->zones ?? app(OrderZoneService::class);
+    }
 
     /**
      * ตัวตัดสินว่าพ้นระยะคืนสินค้าแล้วหรือยัง (กติกาเดียวกับการปล่อยเงินร้าน)
@@ -332,16 +342,22 @@ class GpSplitService
      */
     public function plan(Order $order, float $gp, array $config): array
     {
-        return $this->planForBuyer($order->user_id ? (int) $order->user_id : null, $gp, $config);
+        return $this->planForBuyer(
+            $order->user_id ? (int) $order->user_id : null,
+            $gp,
+            $config,
+            $this->zones()->forOrder($order, $config['keymen_user_ids'])
+        );
     }
 
     /**
-     * แผนการแบ่งตามผู้ซื้อ — ใช้ร่วมกันระหว่างออเดอร์ร้านค้าและออเดอร์ตลาดสด
+     * แผนการแบ่งตามผู้ซื้อ (สายงาน) และเขตของร้าน (กองคีย์แมน) — ใช้ร่วมกันระหว่างออเดอร์ร้านค้าและออเดอร์ตลาดสด
      *
      * @param  array<string, mixed>  $config
+     * @param  array{amp_code: ?string, label: ?string, user_id: ?int, problem: ?string}  $zone  จาก OrderZoneService
      * @return array<int, array{role: string, level: int, user_id: ?int, mlm_member_id: ?int, percentage: float, amount: float, status: string, note: ?string}>
      */
-    public function planForBuyer(?int $buyerUserId, float $gp, array $config): array
+    public function planForBuyer(?int $buyerUserId, float $gp, array $config, array $zone): array
     {
         $cents = (int) round($gp * 100);
         $share = fn (float $pct, int $base) => (int) floor($base * $pct / 100 + 1e-9);
@@ -366,31 +382,14 @@ class GpSplitService
             }
         }
 
-        // ฝ่ายบริหาร/คีย์แมน — แบ่งเท่ากัน เศษสตางค์ตกแพลตฟอร์ม
-        $keymen = $config['keymen_user_ids'] === []
-            ? collect()
-            // withTrashed: คีย์แมนที่ถูกลบยังนับเป็นตัวหาร (ส่วนของเขาไปกระเป๋ากลางผ่าน canReceive) — คนอื่นได้เท่าเดิม
-            : User::withTrashed()->whereIn('id', $config['keymen_user_ids'])->orderBy('id')->get(['id']);
+        // คีย์แมน/ผู้จัดการเขต — ทั้งก้อนให้ผู้ดูแลเขตของร้านที่เกิดออเดอร์ (เจ้าของสั่ง 2026-12-23)
+        // ไม่มีผู้ดูแล / ยังไม่อนุมัติ / ไม่รู้เขตของร้าน → กระเป๋ากลาง ไม่ยกให้คีย์แมนเขตอื่น
         if ($keymenCents > 0) {
-            if ($keymen->isEmpty()) {
-                $central += $keymenCents;
-                $centralNotes[] = 'ยังไม่ได้ตั้งฝ่ายบริหาร';
+            if ($zone['user_id'] !== null && $this->canReceive($zone['user_id'])) {
+                $rows[] = $this->row(GpSplitPayout::ROLE_KEYMAN, 0, $zone['user_id'], null, $config['keymen_percent'], $keymenCents, GpSplitPayout::STATUS_PAID, $zone['label']);
             } else {
-                $each = intdiv($keymenCents, $keymen->count());
-                $platformCents += $keymenCents - $each * $keymen->count();
-                $eachPct = round($config['keymen_percent'] / $keymen->count(), 4);
-                foreach ($keymen as $user) {
-                    if ($each <= 0) {
-                        continue;
-                    }
-                    if ($this->canReceive((int) $user->id)) {
-                        $rows[] = $this->row(GpSplitPayout::ROLE_KEYMAN, 0, (int) $user->id, null, $eachPct, $each);
-                    } else {
-                        // ส่วนของคนที่รับเงินไม่ได้ → กระเป๋ากลาง (คนอื่นได้เท่าเดิม ไม่ใช่หารใหม่)
-                        $central += $each;
-                        $centralNotes[] = 'บัญชี/กระเป๋าคีย์แมนถูกระงับ';
-                    }
-                }
+                $central += $keymenCents;
+                $centralNotes[] = $zone['problem'] ?? 'บัญชี/กระเป๋าผู้ดูแลเขตถูกระงับ ('.$zone['label'].')';
             }
         }
 
@@ -545,9 +544,8 @@ class GpSplitService
      * หลังจากนั้น RefundService ย้อน order_fee ทั้งก้อนออกจากกระเป๋า fee ตามปกติ
      *
      * @param  callable(int $userId, float $amount, GpSplitPayout $row): float  $recover  หักเงินผู้ใช้ คืนยอดที่หักได้จริง
-     * 🐛 Fix 2026-12-18: กระเป๋ากลางมีไม่พอดึงคืน → บันทึกยอดที่ขาด (central_shortfall) ในรายงานและหมายเหตุของแถว
-     *    ไม่ให้แถวขึ้น "ดึงคืนแล้ว" เงียบๆ ทั้งที่ดึงได้ไม่ครบ
-     *
+     *                                                                                    🐛 Fix 2026-12-18: กระเป๋ากลางมีไม่พอดึงคืน → บันทึกยอดที่ขาด (central_shortfall) ในรายงานและหมายเหตุของแถว
+     *                                                                                    ไม่ให้แถวขึ้น "ดึงคืนแล้ว" เงียบๆ ทั้งที่ดึงได้ไม่ครบ
      * @return array{recovered: float, central_returned: float, central_shortfall: float, rows: int}
      */
     public function reverseOrder(Order $order, callable $recover): array
@@ -841,7 +839,7 @@ class GpSplitService
             }
 
             $buyerId = $locked->buyer_id ? (int) $locked->buyer_id : null;
-            $plan = $this->planForBuyer($buyerId, $gp, $config);
+            $plan = $this->planForBuyer($buyerId, $gp, $config, $this->zones()->forFreshMarketOrder($locked, $config['keymen_user_ids']));
             $this->executeShares(
                 FreshMarketOrder::class,
                 FreshMarketOrder::class,
@@ -982,7 +980,7 @@ class GpSplitService
     {
         $label = match ($share['role']) {
             GpSplitPayout::ROLE_CEO => 'ส่วนแบ่ง GP (CEO)',
-            GpSplitPayout::ROLE_KEYMAN => 'ส่วนแบ่ง GP (ฝ่ายบริหาร)',
+            GpSplitPayout::ROLE_KEYMAN => 'ส่วนแบ่ง GP ผู้ดูแลเขต'.($share['note'] ? ' '.$share['note'] : ''),
             GpSplitPayout::ROLE_MANAGEMENT => 'ค่าบริหารสายงาน ชั้น '.$share['level'],
             default => 'ส่วนแบ่ง GP',
         };
