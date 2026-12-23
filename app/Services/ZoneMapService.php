@@ -453,8 +453,10 @@ class ZoneMapService
         }
 
         $rows = DB::transaction(function () use ($codes, $owners) {
-            $match = ZoneClaim::query()->whereIn('amp_code', $codes)->lockForUpdate()->get(['id', 'user_id', 'amp_code'])
+            $match = ZoneClaim::query()->whereIn('amp_code', $codes)->lockForUpdate()->get(['id', 'user_id', 'amp_code', 'created_at'])
                 ->filter(fn (ZoneClaim $c) => (int) $owners[$c->amp_code] === (int) $c->user_id);
+            // ปิดช่วงดูแลเขตด้วย ไม่งั้นคนที่ถูกยกเลิกยังได้ส่วนแบ่งกองคีย์แมนของออเดอร์ใหม่ในเขตนั้น
+            $this->closePeriods($match);
             ZoneClaim::query()->whereIn('id', $match->pluck('id')->all())->delete();
 
             return $match->values();

@@ -13,6 +13,7 @@ use App\Services\OrderZoneService;
 use App\Services\SettingAuditService;
 use App\Services\ZoneMapService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\PlacesOrdersInZones;
 use Tests\Concerns\SplitsGpByZone;
 use Tests\TestCase;
@@ -158,6 +159,31 @@ class ZoneClaimApprovalTest extends TestCase
         $this->assertSame([$person->id => 20.0], $this->split($approvedOrder)['keyman']);
         $this->assertSame([], $this->split($removedOrder)['keyman']);
         $this->assertSame(20.0, $this->balance($person));
+    }
+
+    // ===== ซูเปอร์แอดมินจอง/ยกเลิกแทนสมาชิกจากหน้าแผนที่ =====
+
+    public function test_an_area_cancelled_by_a_super_admin_stops_paying_from_that_moment(): void
+    {
+        Queue::fake(); // ไม่ยิงแจ้งเตือนจริง
+        $person = User::factory()->create();
+        $this->approveKeymen([$person->id]);
+        $admin = $this->admin();
+        $store = $this->store();
+
+        $this->travelTo(now()->subDays(60));
+        $this->assertSame([self::SARAPHI], (new ZoneMapService)->claimFor($admin, $person, [self::SARAPHI])['claimed']);
+        $this->travelBack();
+        $before = $this->paidOrder($store, 100.0, now()->subDays(31));
+
+        $this->assertSame([self::SARAPHI], (new ZoneMapService)->releaseByAdmin($admin, [self::SARAPHI => $person->id])['released']);
+        $this->assertNotNull(ZoneClaimPeriod::where('user_id', $person->id)->sole()->ended_at);
+
+        $this->travel(1)->hours();
+        $after = $this->paidOrder($store, 100.0, now());
+
+        $this->assertSame([$person->id => 20.0], $this->split($before)['keyman'], 'ออเดอร์ตอนที่ยังดูแลเขตอยู่ยังเป็นของคนเดิม');
+        $this->assertSame([], $this->split($after)['keyman'], 'ออเดอร์หลังถูกยกเลิกเขตต้องไม่ได้');
     }
 
     // ===== แอดมินย้าย/ปล่อยเขต =====
