@@ -28,6 +28,7 @@ class DeployPrivateStorageTest extends TestCase
         'storage/app/rider_jobs' => 'App\Services\Rider\HandoverService::PHOTO_DISK',
         'storage/app/zone-appointments' => 'App\Services\ZoneAppointmentService::DISK',
         'storage/app/business-cards' => 'App\Services\BusinessCardService::DIR',
+        'storage/app/marketing-library' => 'config marketing_library.directory',
     ];
 
     public function test_every_runtime_private_dir_is_persisted_by_deploy(): void

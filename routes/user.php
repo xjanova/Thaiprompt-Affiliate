@@ -642,6 +642,13 @@ Route::prefix('marketing')->name('marketing.')->group(function () {
         Route::get('/leads', [\App\Http\Controllers\User\RecruitPageController::class, 'leads'])->name('leads');
         Route::get('/analytics', [\App\Http\Controllers\User\RecruitPageController::class, 'analytics'])->name('analytics');
     });
+
+    // คลังเอกสารและคลิป (2026-12-23) — ทุกไฟล์ตรวจสิทธิ์ใหม่ตอนโหลด
+    Route::controller(\App\Http\Controllers\User\MarketingLibraryController::class)->prefix('library')->name('library.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{material}/cover', 'cover')->whereNumber('material')->middleware('throttle:240,1,marketing-cover')->name('cover');
+        Route::get('/{material}/{key}', 'file')->whereNumber('material')->where('key', '[a-z0-9]{12}')->middleware('throttle:60,1,marketing-file')->name('file');
+    });
 });
 
 // Team Transfer System (User - MLM)

@@ -86,7 +86,7 @@
 
                 {{-- ===== รายการประโยชน์ / ฟีเจอร์ ===== --}}
                 @foreach([
-                    'benefits' => ['ประโยชน์ที่ได้รับ', 'fa-gift', 'เช่น รายได้ไม่จำกัด', 'ประโยชน์'],
+                    'benefits' => ['ประโยชน์ที่ได้รับ', 'fa-gift', 'เช่น สมัครฟรี ไม่มีค่าแรกเข้า', 'ประโยชน์'],
                     'features' => ['ฟีเจอร์ที่ได้รับ', 'fa-wand-magic-sparkles', 'เช่น รับ QR Code และลิงก์ส่วนตัว', 'ฟีเจอร์'],
                 ] as $listKey => [$listTitle, $listIcon, $listPlaceholder, $listNoun])
                     <x-royal.section :title="$listTitle" :icon="$listIcon" hint="ข้อที่เว้นว่างจะไม่ถูกบันทึก">
