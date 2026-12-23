@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
@@ -586,17 +587,18 @@ class SmsPaymentController extends Controller
         // ตรวจสอบ rate limit ต่ออุปกรณ์
         $rateLimitKey = 'smschecker:rate:'.$device->device_id;
         $rateLimit = config('smschecker.rate_limit_per_minute', 30);
-        $currentCount = (int) Cache::get($rateLimitKey, 0);
 
-        if ($currentCount >= $rateLimit) {
+        // 🐛 (2026-12-23) เดิม Cache::put(count+1, 60) ต่ออายุตัวนับใหม่ทุก SMS → ตัวนับไม่เคยรีเซ็ตถ้า SMS มาห่างกันไม่ถึง 60 วินาที
+        //    (แค่ 10 SMS/นาที ก็ชนเพดาน 120 ใน 12 นาที แล้ว SMS เงินเข้าถูกปฏิเสธ) และอ่านแล้วค่อยเขียนทำให้นับตกเมื่อมาพร้อมกัน
+        //    RateLimiter = หน้าต่าง 60 วินาทีนับจาก SMS แรก + เพิ่มค่าแบบ atomic
+        if (RateLimiter::tooManyAttempts($rateLimitKey, (int) $rateLimit)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Rate limit exceeded. Max '.$rateLimit.' requests per minute.',
-            ], 429);
+            ], 429, ['Retry-After' => max(1, RateLimiter::availableIn($rateLimitKey))]);
         }
 
-        // เพิ่ม counter (หมดอายุ 60 วินาที)
-        Cache::put($rateLimitKey, $currentCount + 1, 60);
+        RateLimiter::hit($rateLimitKey, 60);
 
         // ตรวจสอบ security headers ที่จำเป็น
         $signature = $request->header('X-Signature');
