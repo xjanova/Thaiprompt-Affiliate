@@ -12,6 +12,7 @@ use App\Models\PlatformWallet;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -319,7 +320,7 @@ class GpSplitService
             Log::info('GpSplit: order split', ['order_id' => $locked->id, 'gp' => $gp]);
 
             return ['order_id' => (int) $locked->id, 'status' => 'split', 'gp' => $gp, 'shares' => $plan];
-        });
+        }, TransactionGuard::ATTEMPTS);
     }
 
     /**
@@ -511,6 +512,9 @@ class GpSplitService
                 try {
                     (new DebtCollectionService)->collectFromWalletIncome((int) $user->id, $amount, $walletSource, $sourceId, 'ส่วนแบ่ง GP '.$orderLabel.' #'.$orderNumber);
                 } catch (\Throwable $e) {
+                    // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+                    TransactionGuard::rethrowIfAborted($e);
+
                     Log::warning('GpSplit: debt collection failed', ['source' => $walletSource, 'order_id' => $sourceId, 'user_id' => $user->id, 'error' => $e->getMessage()]);
                 }
             } elseif ($share['status'] === GpSplitPayout::STATUS_CENTRAL && $amount > 0) {
@@ -823,7 +827,7 @@ class GpSplitService
             Log::info('GpSplit: fresh market order split', ['fresh_market_order_id' => $locked->id, 'gp' => $gp]);
 
             return ['order_id' => (int) $locked->id, 'status' => 'split', 'gp' => $gp, 'shares' => $plan];
-        });
+        }, TransactionGuard::ATTEMPTS);
     }
 
     /**

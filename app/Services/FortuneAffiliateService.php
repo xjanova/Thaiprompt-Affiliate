@@ -45,6 +45,33 @@ class FortuneAffiliateService
     // ============================================================
 
     /**
+     * ข้อความต้อนรับ + ชวนเพื่อนทาง LINE — ส่งหลังบันทึกข้อมูลจริงแล้วเท่านั้น
+     *
+     * 🐛 (2026-12-22) ตอนรับ SMS โอนเงิน ขั้นนี้อยู่ในธุรกรรมใหญ่ที่ลองใหม่ได้เมื่อฐานข้อมูลชนล็อก
+     *    ส่งทันที = ลูกค้าได้ข้อความซ้ำ (กินโควตา push) และรหัสสมาชิกใบแรกเป็นของแถวที่ถูกย้อนไปแล้ว
+     */
+    private function sendJoinMessagesAfterCommit(string $platformUserId, User $user, MlmMember $member, LineFortuneService $lineService): void
+    {
+        DB::afterCommit(function () use ($platformUserId, $user, $member, $lineService) {
+            try {
+                // Flex #1: ข้อความต้อนรับ + รหัสสมาชิก + ปุ่ม LINE Login
+                $this->sendWelcomeFlexMessage($platformUserId, $user, $member, $lineService);
+
+                usleep(100000); // เว้น 100ms ให้ข้อความเรียงลำดับ
+
+                // Flex #2: ชวนเพื่อน + ตัวอย่างรายได้ + ลิงก์เชิญ
+                $referralLink = $this->generateReferralLink($user, $member);
+                $this->sendAffiliateInviteFlexMessage($platformUserId, $user, $referralLink, $lineService);
+            } catch (\Throwable $flexErr) {
+                Log::warning('Fortune Affiliate: ส่ง Flex Message ไม่สำเร็จ', [
+                    'user_id' => $user->id,
+                    'error' => $flexErr->getMessage(),
+                ]);
+            }
+        });
+    }
+
+    /**
      * ลงทะเบียนลูกค้าดูดวงเป็นสมาชิก Thaiprompt + MLM อัตโนมัติ
      *
      * รองรับทุก platform: LINE, Facebook, และอื่นๆ
@@ -101,17 +128,7 @@ class FortuneAffiliateService
 
                     // ส่ง Flex Messages ถ้าเป็น LINE
                     if ($platform === 'line' && $lineService && $existingMember) {
-                        try {
-                            $this->sendWelcomeFlexMessage($platformUserId, $existingUser, $existingMember, $lineService);
-                            usleep(100000);
-                            $referralLink = $this->generateReferralLink($existingUser, $existingMember);
-                            $this->sendAffiliateInviteFlexMessage($platformUserId, $existingUser, $referralLink, $lineService);
-                        } catch (\Exception $flexErr) {
-                            Log::warning('Fortune Affiliate: ส่ง Flex Message ไม่สำเร็จ (existing user)', [
-                                'user_id' => $existingUser->id,
-                                'error' => $flexErr->getMessage(),
-                            ]);
-                        }
+                        $this->sendJoinMessagesAfterCommit($platformUserId, $existingUser, $existingMember, $lineService);
                     }
                 } else {
                     Log::info('Fortune Affiliate: User มีอยู่แล้ว + มี MlmMember แล้ว', [
@@ -152,22 +169,7 @@ class FortuneAffiliateService
 
             // ส่ง Flex Messages (เฉพาะ LINE — นอก transaction เพื่อไม่ rollback ถ้าส่งไม่ได้)
             if ($platform === 'line' && $lineService && $member) {
-                try {
-                    // Flex #1: ข้อความต้อนรับ + รหัสสมาชิก + ปุ่ม LINE Login
-                    $this->sendWelcomeFlexMessage($platformUserId, $user, $member, $lineService);
-
-                    // delay เล็กน้อย
-                    usleep(100000); // 100ms
-
-                    // Flex #2: ชวนเพื่อน + ตัวอย่างรายได้ + ลิงก์เชิญ
-                    $referralLink = $this->generateReferralLink($user, $member);
-                    $this->sendAffiliateInviteFlexMessage($platformUserId, $user, $referralLink, $lineService);
-                } catch (\Exception $flexErr) {
-                    Log::warning('Fortune Affiliate: ส่ง Flex Message ไม่สำเร็จ', [
-                        'user_id' => $user->id,
-                        'error' => $flexErr->getMessage(),
-                    ]);
-                }
+                $this->sendJoinMessagesAfterCommit($platformUserId, $user, $member, $lineService);
             }
 
             Log::info('Fortune Affiliate: ลงทะเบียนสมาชิกอัตโนมัติสำเร็จ', [

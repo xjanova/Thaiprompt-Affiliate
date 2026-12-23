@@ -9,6 +9,7 @@ use App\Services\Marketplace\MarketTimeouts;
 use App\Services\Shop\CouponService;
 use App\Services\Shop\ShopOrderNotifier;
 use App\Support\Shop\PaymentMethod;
+use App\Support\TransactionGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -671,6 +672,10 @@ class Order extends Model implements RiderDeliverable
         $noRiderCancel = null;
 
         $result = DB::transaction(function () use ($reason, $adminId, $cancelledBy, &$notifySellers, &$noRiderCancel) {
+            // ลองใหม่หลังชนล็อก → ตัดสินใหม่จากสถานะล่าสุด
+            $notifySellers = false;
+            $noRiderCancel = null;
+
             /** @var Order|null $order */
             $order = static::whereKey($this->getKey())->lockForUpdate()->first();
 
@@ -741,6 +746,9 @@ class Order extends Model implements RiderDeliverable
                 try {
                     app(\App\Services\RefundService::class)->processFullRefund($order, $adminId, $reason);
                 } catch (\Throwable $e) {
+                    // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+                    TransactionGuard::rethrowIfAborted($e);
+
                     Log::error('Order cancel refund failed', [
                         'order_id' => $order->id,
                         'error' => $e->getMessage(),
@@ -797,7 +805,7 @@ class Order extends Model implements RiderDeliverable
             $this->setRawAttributes($order->getAttributes(), true);
 
             return ['cancelled' => true, 'refunded' => $wasPaid, 'already' => false];
-        });
+        }, TransactionGuard::ATTEMPTS);
 
         if ($notifySellers && ! $result['already']) {
             try {

@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\WalletDebt;
 use App\Models\WalletTransaction;
 use App\Services\Wallet\WalletTopupPackageService;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -78,6 +79,8 @@ class RefundService
         $notifyCustomer = null;
 
         $report = DB::transaction(function () use ($order, $adminId, $reason, &$notifyCustomer) {
+            $notifyCustomer = null; // ลองใหม่หลังชนล็อก → เริ่มนับใหม่
+
             /** @var Order|null $locked */
             $locked = Order::whereKey($order->id)->lockForUpdate()->first();
             if (! $locked) {
@@ -207,10 +210,10 @@ class RefundService
             }
 
             return $report;
-        });
+        }, TransactionGuard::ATTEMPTS);
 
         if ($notifyCustomer !== null) {
-            $this->notifyCustomerRefunded(...$notifyCustomer);
+            NotificationService::sendAfterCommit(fn () => $this->notifyCustomerRefunded(...$notifyCustomer));
         }
 
         // 🔔 แจ้งผู้ขายที่รายได้ถูกยกเลิก/หักคืน (เดิมเงียบ) — หลัง commit · แจ้งไม่สำเร็จห้ามกระทบการคืนเงิน
@@ -658,6 +661,9 @@ class RefundService
                     ]);
                     $row['reversed_amount'] = $take;
                 } catch (\Throwable $e) {
+                    // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+                    TransactionGuard::rethrowIfAborted($e);
+
                     Log::warning('Refund: platform wallet reversal failed', [
                         'order_id' => $order->id,
                         'wallet' => $wallet->slug,
@@ -736,6 +742,9 @@ class RefundService
                     $this->wallets->deductForService($wallet, $take, $walletDescription, $walletRefType, $walletRefId, $metadata);
                     $deducted = $take;
                 } catch (\Throwable $e) {
+                    // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+                    TransactionGuard::rethrowIfAborted($e);
+
                     Log::warning('Refund clawback: wallet deduction failed, converting to debt', [
                         'user_id' => $userId,
                         'amount' => $take,
@@ -758,7 +767,8 @@ class RefundService
                 array_merge($metadata, ['partial_deducted' => $deducted])
             );
             $debtId = $debt->id;
-            $this->notifyDebtCreated($userId, $debt);
+            // แจ้งหลัง commit — การคืนเงินที่ถูกย้อนต้องไม่แจ้งหนี้ที่ไม่มีจริง
+            NotificationService::sendAfterCommit(fn () => $this->notifyDebtCreated($userId, $debt));
         }
 
         return ['deducted' => $deducted, 'debt_id' => $debtId];

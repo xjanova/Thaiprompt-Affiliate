@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Support\TransactionGuard;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -231,7 +232,7 @@ class CashbackService
                 ]);
 
                 return $transaction;
-            });
+            }, TransactionGuard::ATTEMPTS);
         } catch (Exception $e) {
             Log::error('Failed to process cashback', [
                 'order_id' => $order->id,

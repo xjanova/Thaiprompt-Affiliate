@@ -6,6 +6,7 @@ use App\Models\FortuneTellingSetting;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Services\CashbackService;
+use App\Services\NotificationService;
 use App\Services\WalletService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -63,6 +64,11 @@ class OrderStripeService
     {
         if (! $this->isEnabled()) {
             return ['success' => false, 'error' => 'ยังไม่ได้เปิดใช้งานการชำระด้วยบัตร (Stripe)'];
+        }
+
+        // 🔒 (2026-12-22) ออเดอร์ยกเลิก/จ่ายแล้ว หรือบิลปิดไปแล้ว ห้ามเปิดหน้าจ่ายใหม่ — ลูกค้าจะถูกตัดบัตรโดยไม่มีของ
+        if (! $order->canRetryPayment() || ! in_array($transaction->status, ['pending', 'processing'], true)) {
+            return ['success' => false, 'error' => 'คำสั่งซื้อนี้ไม่ได้รอชำระเงินแล้ว'];
         }
 
         try {
@@ -128,11 +134,20 @@ class OrderStripeService
             // เก็บ session id ไว้ใน transaction เพื่อใช้ verify/poll/webhook
             $metadata = $transaction->metadata ?? [];
             $metadata['stripe_session_id'] = $sessionId;
+            unset($metadata['stripe_session_expired']); // หน้าจ่ายใหม่ → ให้ตัวสำรองกลับมาตามดูอีกครั้ง
             $transaction->update([
                 'gateway' => 'stripe',
                 'gateway_transaction_id' => $sessionId,
                 'metadata' => $metadata,
             ]);
+
+            // ออเดอร์/บิลถูกปิดระหว่างที่คุยกับ Stripe (คนปิดยังไม่เห็นเลขหน้าจ่ายใหม่) → ปิดหน้านี้เอง
+            $billStatus = PaymentTransaction::whereKey($transaction->id)->value('status');
+            if (! $order->fresh()?->canRetryPayment() || ! in_array($billStatus, ['pending', 'processing'], true)) {
+                $this->expireSession($sessionId);
+
+                return ['success' => false, 'error' => 'คำสั่งซื้อนี้ไม่ได้รอชำระเงินแล้ว'];
+            }
 
             Log::info('OrderStripeService: created checkout session', [
                 'order_id' => $order->id, 'session_id' => $sessionId, 'amount' => $totalSatang,
@@ -202,16 +217,39 @@ class OrderStripeService
 
     /**
      * สั่งปิด checkout session ที่ยังเปิดอยู่ (ลูกค้าจ่ายผ่านหน้านั้นไม่ได้อีก) — ล้ม = log เฉยๆ
+     *
+     * จ่ายไปก่อนแล้ว/หมดอายุแล้ว Stripe จะตอบ error เอง ไม่มีผลเสีย (เงินที่จ่ายแล้วคืนผ่าน completePayment)
+     *
+     * @param  bool  $throwIfRetryable  true = ต่อไม่ได้/Stripe ขัดข้องชั่วคราวให้โยน เพื่อให้งานคิวลองใหม่
      */
-    private function expireSession(string $sessionId): void
+    public function expireSession(string $sessionId, bool $throwIfRetryable = false): void
     {
+        if (! $this->isEnabled() || $sessionId === '') {
+            return;
+        }
+
         try {
-            Http::withBasicAuth($this->secretKey(), '')
+            $response = Http::withBasicAuth($this->secretKey(), '')
                 ->asForm()
                 ->timeout(20)
                 ->post("https://api.stripe.com/v1/checkout/sessions/{$sessionId}/expire");
+
+            // 400 = หน้านั้นไม่ได้เปิดอยู่แล้ว (จ่ายไปแล้ว/หมดอายุ) ถือว่าจบ
+            if ($response->successful() || $response->status() === 400) {
+                return;
+            }
+
+            if ($response->status() === 429 || $response->serverError()) {
+                throw new \RuntimeException('Stripe ตอบ HTTP '.$response->status());
+            }
+
+            Log::error('OrderStripeService: expire session refused', ['session_id' => $sessionId, 'http' => $response->status()]);
         } catch (\Throwable $e) {
             Log::warning('OrderStripeService: expire session failed', ['session_id' => $sessionId, 'error' => $e->getMessage()]);
+
+            if ($throwIfRetryable) {
+                throw $e;
+            }
         }
     }
 
@@ -308,8 +346,20 @@ class OrderStripeService
             return false;
         }
 
-        if ($transaction->isCompleted()) {
-            return true; // ตัดไปแล้ว (idempotent)
+        if ($transaction->isCompleted() || $transaction->status === 'refunded') {
+            // 💳 (2026-12-22) เลขรับเงินของ Stripe ไม่ใช่ก้อนที่ปิดบิลนี้ = เงินอีกก้อน
+            //    - รูดบัตรสำเร็จสองครั้ง (หน้าจ่ายเดิมปิดไม่ทัน) หรือแอดมินยืนยันบิลด้วยมือไปก่อน (บิลไม่มีเลขรับเงิน)
+            //    ไม่คืนเอง (อาจเป็นก้อนที่แอดมินเห็นแล้วจึงยืนยันให้) แต่ต้องมีคนรู้ — แจ้งครั้งเดียวต่อก้อน
+            $paidIntent = (string) ($transaction->metadata['stripe_payment_intent_id'] ?? '');
+            $thisIntent = (string) ($session['payment_intent'] ?? '');
+            if ($thisIntent !== '' && $paidIntent !== $thisIntent && $transaction->order && $transaction->claimMoneyReport($thisIntent)) {
+                Log::critical('OrderStripeService: card money on a bill that was settled without it — check and refund by hand', [
+                    'order_id' => $orderId, 'transaction_id' => $transaction->id, 'session_id' => $session['id'] ?? null,
+                ]);
+                app(NotificationService::class)->notifyUnusableOrderPayment($transaction->order, $transaction, round($amountTotal / 100, 2), 'duplicate', false);
+            }
+
+            return true; // ตัดไปแล้ว / คืนเข้ากระเป๋าลูกค้าไปแล้ว (idempotent)
         }
 
         $order = $transaction->order;
@@ -336,7 +386,8 @@ class OrderStripeService
         ]);
 
         // complete: mark paid + ตัดสต็อก + status paid รอร้านยืนยัน (ตรรกะกลางที่มีอยู่แล้ว)
-        app(PaymentService::class)->completePayment($transaction);
+        //   ส่งยอดที่ Stripe ยืนยันว่าเก็บได้จริงไปด้วย — ออเดอร์ถูกยกเลิก/จ่ายไปแล้ว = คืนยอดนี้เข้ากระเป๋าลูกค้า
+        app(PaymentService::class)->completePayment($transaction, round($amountTotal / 100, 2));
 
         // cashback (เหมือน flow ปกติ)
         try {
@@ -366,11 +417,20 @@ class OrderStripeService
             return 0;
         }
 
+        // 💳 (2026-12-22) ดูบิลที่ถูกปิดไปแล้วด้วย (ออเดอร์ยกเลิก/จ่ายด้วยบิลอื่น/บิลหมดเวลา) — ลูกค้าอาจรูดบัตรทันก่อนหน้าจ่ายถูกปิด
+        //    webhook หลุดครั้งเดียว = เงินลูกค้าหายเงียบ · session ที่ยืนยันแล้วว่าหมดอายุจะถูกจดไว้ ไม่ถามซ้ำ
         $pending = PaymentTransaction::where('type', 'order_payment')
             ->where('gateway', 'stripe')
-            ->where('status', 'pending')
+            ->where(function ($q) {
+                $q->whereIn('status', ['pending', 'processing', 'cancelled', 'failed'])
+                    // แอดมินยืนยันบิลด้วยมือโดยไม่มีเลขรับเงินของ Stripe → ถ้าบัตรถูกตัดด้วย ต้องมีคนรู้
+                    ->orWhere(fn ($q2) => $q2->where('status', 'completed')->whereNull('metadata->stripe_payment_intent_id'));
+            })
             ->whereNotNull('gateway_transaction_id')
+            ->whereNull('metadata->stripe_session_expired')
+            ->whereNull('metadata->reported_payments') // เงินที่ต้องให้คนตรวจ แจ้งแอดมินไปแล้ว ไม่ต้องวนถามอีก
             ->where('created_at', '>=', now()->subMinutes($lookbackMinutes))
+            ->orderBy('id')
             ->limit(100)
             ->get();
 
@@ -379,6 +439,13 @@ class OrderStripeService
             $session = $this->retrieveSession($transaction->gateway_transaction_id);
             if ($session && $this->completeOrderFromSession($session)) {
                 $completed++;
+            } elseif (($session['status'] ?? null) === 'expired') {
+                // เขียนเฉพาะช่องนี้ และเฉพาะเมื่อบิลยังชี้หน้าจ่ายเดิม — ลูกค้าอาจเพิ่งเปิดหน้าใหม่ระหว่างที่ถาม Stripe
+                PaymentTransaction::whereKey($transaction->id)
+                    ->where('gateway_transaction_id', $transaction->gateway_transaction_id)
+                    ->update(['metadata->stripe_session_expired' => true]);
+            } elseif (($session['status'] ?? null) === 'open' && in_array($transaction->status, ['cancelled', 'failed'], true)) {
+                $this->expireSession((string) $transaction->gateway_transaction_id); // งานปิดหน้าจ่ายล้มครบทุกครั้ง → ปิดซ้ำที่นี่
             }
         }
 

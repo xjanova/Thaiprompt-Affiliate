@@ -13,6 +13,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Models\WalletTransaction;
+use App\Support\TransactionGuard;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -485,8 +486,11 @@ class SellerPayoutService
                 }
 
                 return $this->outcome('credited', 'ok', $credit, $debtCollected, $riderShipping, $walletTx?->id);
-            });
+            }, TransactionGuard::ATTEMPTS);
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::error('SellerPayout: release ledger failed', [
                 'ledger_id' => $ledgerId,
                 'error' => $e->getMessage(),
@@ -496,7 +500,7 @@ class SellerPayoutService
         }
 
         if ($notify !== null) {
-            $this->notifySeller(...$notify);
+            NotificationService::sendAfterCommit(fn () => $this->notifySeller(...$notify));
         }
 
         return $outcome;
@@ -541,6 +545,9 @@ class SellerPayoutService
                     ]);
                     $reversed = $amount;
                 } catch (\Throwable $e) {
+                    // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+                    TransactionGuard::rethrowIfAborted($e);
+
                     // escrow ไม่มีเงินก้อนนี้ (ledger เก่าก่อนมีระบบพักเงิน) → แพลตฟอร์มออกส่วนต่างเอง
                     $shortfall = $amount;
                     Log::warning('SellerPayout: escrow reversal shortfall', [

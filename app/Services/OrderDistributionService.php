@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\Pricing\PriceBreakdown;
 use App\Services\Pricing\PricingEngine;
+use App\Support\TransactionGuard;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -255,7 +256,7 @@ class OrderDistributionService
             ]);
 
             return $results;
-        });
+        }, TransactionGuard::ATTEMPTS);
     }
 
     /**
@@ -296,6 +297,9 @@ class OrderDistributionService
                 $order->paid_at ?? $order->created_at ?? now()
             );
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::warning('Buyer VAT record failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
     }
@@ -643,6 +647,8 @@ class OrderDistributionService
             try {
                 MlmCommissionFailure::record($order, $pvData, $e->getMessage());
             } catch (\Throwable $recordError) {
+                TransactionGuard::rethrowIfAborted($recordError);
+
                 Log::critical('Could not record MLM commission failure for retry', [
                     'order_id' => $order->id,
                     'error' => $recordError->getMessage(),
