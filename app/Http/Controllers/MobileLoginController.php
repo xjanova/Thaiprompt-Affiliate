@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\MobileAuthToken;
+use App\Models\User;
 use App\Services\Auth\MobileAppLogin;
+use App\Services\Security\AccountSecurityNotice;
+use App\Services\Security\OwnerConfirmationService;
 use App\Support\InAppBrowser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +27,13 @@ class MobileLoginController extends Controller
      * Auth code expiry (seconds)
      */
     private const AUTH_CODE_EXPIRY = 60;
+
+    /** สถานะปุ่มบนหน้าอนุญาต (ดู approvalState) */
+    private const APPROVAL_READY = 'ready';
+
+    private const APPROVAL_CONFIRM = 'confirm';
+
+    private const APPROVAL_SIGN_IN = 'sign-in';
 
     /**
      * แสดงหน้า Mobile Login
@@ -72,6 +82,7 @@ class MobileLoginController extends Controller
                 'token' => $loginToken,
                 'state' => $state,
                 'deviceName' => $mobileAuthToken->device_name,
+                'approval' => $this->approvalState(Auth::user()),
             ]);
         }
 
@@ -156,12 +167,15 @@ class MobileLoginController extends Controller
         // Regenerate session to prevent session fixation
         $request->session()->regenerate();
 
-        // Authorize app
-        return $this->authorizeApp($request);
+        // เพิ่งใส่รหัสผ่านถูก จึงไม่ต้องยืนยันตัวซ้ำ
+        return $this->issueAuthCode($request, $mobileAuthToken, app(OwnerConfirmationService::class)
+            ->provesOwner(Auth::user(), OwnerConfirmationService::PASSWORD));
     }
 
     /**
-     * อนุมัติให้แอพเข้าถึง (หลัง login หรือถ้า login อยู่แล้ว)
+     * อนุมัติให้แอพเข้าถึง จากเบราว์เซอร์ที่ login อยู่แล้ว
+     *
+     * 🔒 บัญชีที่ไม่ได้เพิ่งสมัคร ต้องยืนยันตัวเจ้าของก่อน (OwnerConfirmationService)
      *
      * 🩹 (2026-05-08) เปลี่ยนชื่อ authorize() → authorizeApp()
      *   เหตุผล: PHP Fatal Error — signature ขัดกับ Controller::authorize($ability, $arguments)
@@ -215,6 +229,57 @@ class MobileLoginController extends Controller
             ]);
         }
 
+        /** @var User $user */
+        $user = Auth::user();
+        $approval = $this->approvalState($user);
+
+        if ($approval === self::APPROVAL_CONFIRM) {
+            return redirect()->route('account.confirm', [
+                'purpose' => OwnerConfirmationService::APP_LOGIN,
+                'back' => route('mobile-login.show', ['token' => $loginToken, 'state' => $state], false),
+            ]);
+        }
+
+        // บัญชีนี้ไม่มีอะไรให้ยืนยัน → หน้าเดิมบอกให้เข้าสู่ระบบใหม่
+        if ($approval === self::APPROVAL_SIGN_IN) {
+            return redirect()->route('mobile-login.show', ['token' => $loginToken, 'state' => $state]);
+        }
+
+        $confirmed = app(OwnerConfirmationService::class)->takeGrant($user, OwnerConfirmationService::APP_LOGIN);
+        $response = $this->issueAuthCode($request, $mobileAuthToken, true);
+
+        // ผู้ใช้ที่เพิ่งสมัครไม่ต้องแจ้ง (กำลังเข้าแอปครั้งแรก)
+        if ($confirmed) {
+            $device = Str::limit(trim((string) $mobileAuthToken->device_name), 40);
+            app(AccountSecurityNotice::class)->send($user, 'แอปเข้าสู่ระบบบัญชีของคุณ',
+                'มีการอนุญาตให้แอปเข้าสู่ระบบจากเว็บ'.($device !== '' ? ' (เครื่อง '.$device.')' : ''));
+        }
+
+        return $response;
+    }
+
+    /**
+     * หน้าอนุญาตของบัญชีนี้ทำอะไรได้ตอนนี้: อนุญาตได้เลย / ต้องยืนยันตัวก่อน / ต้องเข้าสู่ระบบใหม่
+     */
+    private function approvalState(User $user): string
+    {
+        $confirm = app(OwnerConfirmationService::class);
+
+        return match (true) {
+            ! $confirm->needed($user, OwnerConfirmationService::APP_LOGIN),
+            $confirm->hasGrant($user, OwnerConfirmationService::APP_LOGIN) => self::APPROVAL_READY,
+            $confirm->methods($user, OwnerConfirmationService::APP_LOGIN) !== [] => self::APPROVAL_CONFIRM,
+            default => self::APPROVAL_SIGN_IN,
+        };
+    }
+
+    /**
+     * ออก auth_code ให้แอปแลก token แล้วพากลับแอป
+     */
+    private function issueAuthCode(Request $request, MobileAuthToken $mobileAuthToken, bool $ownerProven): View
+    {
+        $state = $request->state;
+
         // สร้าง auth_code
         $authCode = Str::random(64);
 
@@ -223,6 +288,7 @@ class MobileLoginController extends Controller
             'auth_code' => hash('sha256', $authCode),
             'auth_code_expires_at' => now()->addSeconds(self::AUTH_CODE_EXPIRY),
             'user_id' => Auth::id(),
+            'owner_proven' => $ownerProven,
         ]);
 
         Log::info('Mobile login authorized successfully', [

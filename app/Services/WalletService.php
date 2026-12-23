@@ -584,7 +584,7 @@ class WalletService
     }
 
     /**
-     * PIN แรกที่ตั้งบนเว็บยังโอนเงินออกไม่ได้ช่วงแรก (null = ใช้ได้แล้ว)
+     * PIN แรกที่ตั้งบนเว็บ หรือในแอปที่ยังไม่พิสูจน์ตัวเจ้าของ ยังโอนเงินออกไม่ได้ช่วงแรก (null = ใช้ได้แล้ว)
      *
      * กลไกช่วงรอเดียวกับเครื่องขายหน้าร้าน (PosCurrentStaffService::rememberWebPin)
      */
@@ -593,8 +593,8 @@ class WalletService
         $usableAt = app(PosCurrentStaffService::class)->webPinUsableAt($wallet);
 
         return $usableAt
-            ? 'PIN ที่เพิ่งตั้งบนเว็บใช้โอนเงินได้ตั้งแต่ '.PosCurrentStaffService::webPinTimeText($usableAt)
-                .' ถ้าต้องการใช้ทันที ให้ยืนยันตัวที่หน้าโอนเงินบนเว็บ หรือเปลี่ยน PIN ในแอป'
+            ? 'PIN ที่เพิ่งตั้งใช้โอนเงินได้ตั้งแต่ '.PosCurrentStaffService::webPinTimeText($usableAt)
+                .' ถ้าต้องการใช้ทันที ให้ยืนยันตัวที่หน้าโอนเงินบนเว็บ'
             : null;
     }
 

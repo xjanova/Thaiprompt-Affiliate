@@ -9,6 +9,7 @@ use App\Rules\NotReservedEmailDomain;
 use App\Services\ImageUploadService;
 use App\Services\Kyc\KycDocumentStorage;
 use App\Services\ReferralShareService;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -717,7 +718,8 @@ class MobileApiController extends Controller
                 $tokenService->storeAccessToken($user, $accessToken, $expiresIn);
 
                 // สร้าง API token
-                $apiToken = $user->createToken('mobile-app-line')->plainTextToken;
+                $proven = app(OwnerConfirmationService::class)->provesOwner($user, OwnerConfirmationService::lineLoginVia($tokenData['id_token'] ?? null));
+                $apiToken = $user->createToken('mobile-app-line', OwnerConfirmationService::tokenAbilities($proven))->plainTextToken;
 
                 return response()->json([
                     'success' => true,
@@ -3102,7 +3104,7 @@ class MobileApiController extends Controller
             ], 403);
         }
 
-        // PIN แรกที่ตั้งบนเว็บยังโอนไม่ได้ช่วงแรก (เปลี่ยน PIN ในแอปแล้วใช้ได้ทันที)
+        // PIN แรกที่ยังอยู่ในช่วงรอ โอนไม่ได้
         if ($wait = $walletService->webPinWaitMessage($senderWallet)) {
             return response()->json(['success' => false, 'code' => 'PIN_WAITING', 'message' => $wait], 403);
         }

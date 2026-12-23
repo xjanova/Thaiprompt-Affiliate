@@ -280,7 +280,7 @@ class LineLoginController extends Controller
                     // 📱 (2026-09-27) ไม่ล็อกอินเว็บในเบราว์เซอร์ของมือถือ — แอปใช้แค่ auth code
                     //    (Custom Tab แชร์ cookie กับ Chrome — ไม่ทิ้ง session เว็บค้างไว้ให้คนหยิบมือถือไปใช้ต่อ)
                     //    ผู้ใช้ LINE ใหม่ที่ต้องไปหน้าสมัคร ไม่ผ่านจุดนี้ (อยู่ด้านล่าง ใช้ session ตามเดิม)
-                    return $this->authorizeMobileApp($user, $mobileToken, $mobileState);
+                    return $this->authorizeMobileApp($user, $mobileToken, $mobileState, $tokenData['id_token'] ?? null);
                 }
 
                 // Login user
@@ -698,9 +698,10 @@ class LineLoginController extends Controller
      * @param  User  $user  ผู้ใช้ที่ login สำเร็จ
      * @param  string  $mobileToken  login_token จาก mobile app (raw, unhashed)
      * @param  string  $mobileState  state จาก mobile app
+     * @param  string|null  $idToken  id_token ที่ LINE ออกให้ครั้งนี้ (บอกว่าล็อกอินด้วยวิธีไหน)
      */
-    protected function authorizeMobileApp(User $user, string $mobileToken, string $mobileState): RedirectResponse|View
+    protected function authorizeMobileApp(User $user, string $mobileToken, string $mobileState, ?string $idToken = null): RedirectResponse|View
     {
-        return app(MobileAppLogin::class)->authorize($user, $mobileToken, $mobileState, 'line');
+        return app(MobileAppLogin::class)->authorize($user, $mobileToken, $mobileState, 'line', OwnerConfirmationService::lineLoginVia($idToken));
     }
 }

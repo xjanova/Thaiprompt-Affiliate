@@ -21,8 +21,9 @@ use Illuminate\Support\Str;
  * 🔒 ยืนยันว่าคนที่ใช้เครื่องอยู่เป็นเจ้าของบัญชีจริง ก่อนทำเรื่องที่ทำให้คนอื่นเข้าถึงบัญชีหรือเงินได้ (2026-12-23)
  *
  * เครื่องหน้าร้านมักล็อกอินบัญชีเจ้าของค้างไว้ แค่ล็อกอินอยู่จึงไม่พอสำหรับ
- *   - ใช้ PIN แรกที่เพิ่งตั้งบนเว็บโอนเงินทันที (WALLET_PIN — ไม่ยืนยันก็รอครบเวลาได้)
+ *   - ใช้ PIN แรกที่เพิ่งตั้งโอนเงินทันที (WALLET_PIN — ไม่ยืนยันก็รอครบเวลาได้)
  *   - ผูก เปลี่ยน หรือยกเลิกบัญชี LINE ที่ใช้เข้าสู่ระบบ (LINE_LINK, LINE_UNLINK)
+ *   - ให้แอปเข้าบัญชีจากเบราว์เซอร์ที่ล็อกอินอยู่แล้ว (APP_LOGIN)
  *
  * หลักฐานที่ใช้ได้ (แสดงเฉพาะที่บัญชีนั้นมี):
  *   pin      PIN กระเป๋าเงินที่พ้นช่วงรอแล้ว
@@ -40,7 +41,9 @@ class OwnerConfirmationService
 
     public const WALLET_PIN = 'wallet-pin';
 
-    public const PURPOSES = [self::LINE_LINK, self::LINE_UNLINK, self::WALLET_PIN];
+    public const APP_LOGIN = 'app-login';
+
+    public const PURPOSES = [self::LINE_LINK, self::LINE_UNLINK, self::WALLET_PIN, self::APP_LOGIN];
 
     public const PIN = 'pin';
 
@@ -49,6 +52,15 @@ class OwnerConfirmationService
     public const EMAIL = 'email';
 
     public const LINE = 'line';
+
+    /** เข้าแอปผ่านเบราว์เซอร์ที่บอกไม่ได้ว่าคนล็อกอินใส่ความลับอะไรไหม (Facebook, Google, LINE ที่ค้างอยู่) */
+    public const BROWSER = 'browser';
+
+    /**
+     * ability ของ token แอปที่ยังไม่พิสูจน์ตัวเจ้าของ — ใช้แอปได้ตามปกติ แต่ PIN แรกที่ตั้งต้องรอก่อนโอนเงิน
+     * (เก็บใน token เอง จึงติดไปตลอดอายุ token ไม่หายตอนล้างแคช)
+     */
+    private const UNPROVEN_TOKEN = 'first-pin-wait';
 
     /** บัญชี อีเมล หรือ LINE ที่อายุยังไม่ถึงเท่านี้ ถือว่าเพิ่งเพิ่ม */
     private const RECENT_HOURS = 24;
@@ -67,8 +79,11 @@ class OwnerConfirmationService
     /** วิธีล็อกอิน LINE ที่คนล็อกอินต้องมีความลับหรือโทรศัพท์ของเจ้าของ */
     private const STRONG_LINE_METHODS = ['pwd', 'lineqr'];
 
-    /** วิธีที่กดผ่านได้จากเซสชัน LINE ที่ค้างอยู่ในเครื่อง */
-    private const WEAK_LINE_METHODS = ['linesso', 'lineautologin'];
+    /** ล็อกอินผ่านแอป LINE ในเครื่องเดียวกัน — พอสำหรับเข้าแอป แต่ไม่พอสำหรับยืนยันตัว */
+    private const LINE_APP_LOGIN = 'lineautologin';
+
+    /** กดต่อจากเซสชัน LINE ที่ค้างอยู่ในเบราว์เซอร์ */
+    private const LINE_BROWSER_SESSION = 'linesso';
 
     private const LINE_SESSION = 'owner_confirm.line';
 
@@ -88,7 +103,61 @@ class OwnerConfirmationService
             self::WALLET_PIN => $this->webPinWaiting($user),
             self::LINE_UNLINK => (bool) $user->line_user_id,
             self::LINE_LINK => $this->lineLinkNeedsConfirm($user),
+            self::APP_LOGIN => ! $this->isRecent($user->created_at),
         };
+    }
+
+    // ── เข้าแอป ─────────────────────────────────────────────
+
+    /**
+     * การเข้าแอปครั้งนี้พิสูจน์ตัวเจ้าของแล้วไหม (ไม่ = token ที่ออกให้ ตั้ง PIN แรกแล้วต้องรอ)
+     *
+     * บัญชีที่เพิ่งสมัครผ่านเสมอ: ผู้ใช้ใหม่ตั้ง PIN ในแอปแล้วใช้ได้ทันที
+     *
+     * @param  string  $via  self::PASSWORD | self::LINE | self::BROWSER
+     */
+    public function provesOwner(User $user, string $via): bool
+    {
+        return $this->isRecent($user->created_at) || match ($via) {
+            // รหัสผ่านรีเซ็ตผ่านอีเมลที่เพิ่งเพิ่มได้
+            self::PASSWORD => ! $this->isRecent($user->email_added_at),
+            self::LINE => ! $this->lineJustLinked($user),
+            default => false,
+        };
+    }
+
+    /**
+     * ล็อกอิน LINE ผ่านเบราว์เซอร์ครั้งนี้ ใช้รหัส, QR หรือแอป LINE ในเครื่อง (ไม่ใช่เซสชัน LINE ที่ค้างในเบราว์เซอร์)
+     *
+     * @param  mixed  $idToken  id_token ที่ได้จากการแลก code กับ LINE โดยตรงเท่านั้น (จึงไม่ต้องตรวจลายเซ็นซ้ำ)
+     */
+    public static function lineLoginVia(mixed $idToken): string
+    {
+        $payload = is_string($idToken) ? (explode('.', $idToken)[1] ?? '') : '';
+        $claims = json_decode((string) base64_decode(strtr($payload, '-_', '+/')), true);
+        $amr = (array) ($claims['amr'] ?? []);
+
+        return array_intersect($amr, [...self::STRONG_LINE_METHODS, self::LINE_APP_LOGIN]) !== []
+            && ! in_array(self::LINE_BROWSER_SESSION, $amr, true)
+                ? self::LINE
+                : self::BROWSER;
+    }
+
+    /**
+     * abilities ของ token แอปที่จะออกให้
+     *
+     * @param  list<string>  $abilities
+     * @return list<string>
+     */
+    public static function tokenAbilities(bool $ownerProven, array $abilities = ['*']): array
+    {
+        return $ownerProven ? $abilities : [...$abilities, self::UNPROVEN_TOKEN];
+    }
+
+    /** คำขอนี้มาจาก token แอปที่ยังไม่พิสูจน์ตัวเจ้าของไหม */
+    public static function tokenUnproven(User $user): bool
+    {
+        return in_array(self::UNPROVEN_TOKEN, (array) ($user->currentAccessToken()?->abilities ?? []), true);
     }
 
     /**
@@ -133,7 +202,7 @@ class OwnerConfirmationService
     }
 
     /**
-     * เวลาที่ PIN ซึ่งเพิ่งตั้งบนเว็บจะใช้ได้เองโดยไม่ต้องยืนยัน (null = ไม่ได้รออยู่)
+     * เวลาที่ PIN ซึ่งเพิ่งตั้งจะใช้ได้เองโดยไม่ต้องยืนยัน (null = ไม่ได้รออยู่)
      */
     public function webPinUsableText(User $user): ?string
     {
@@ -206,7 +275,8 @@ class OwnerConfirmationService
     public function label(string $purpose): string
     {
         return match ($purpose) {
-            self::WALLET_PIN => 'ใช้ PIN ที่เพิ่งตั้งบนเว็บทันที',
+            self::WALLET_PIN => 'ใช้ PIN ที่เพิ่งตั้งทันที',
+            self::APP_LOGIN => 'ให้แอปเข้าสู่ระบบบัญชีนี้',
             self::LINE_UNLINK => 'ยกเลิกการเชื่อมต่อ LINE',
             self::LINE_LINK => 'เชื่อมต่อหรือเปลี่ยนบัญชี LINE',
         };
@@ -290,7 +360,7 @@ class OwnerConfirmationService
         $amr = array_map('strval', (array) ($claims['amr'] ?? []));
         $freshLogin = (int) ($claims['auth_time'] ?? 0) >= $startedAt - 30 // เผื่อนาฬิกาเครื่องต่างกันเล็กน้อย
             && array_intersect($amr, self::STRONG_LINE_METHODS) !== []
-            && array_intersect($amr, self::WEAK_LINE_METHODS) === [];
+            && array_intersect($amr, [self::LINE_APP_LOGIN, self::LINE_BROWSER_SESSION]) === [];
 
         if (! $freshLogin) {
             Log::warning('Owner confirm via LINE: not a fresh login', ['user_id' => $user->id, 'amr' => $amr, 'has_auth_time' => isset($claims['auth_time'])]);
@@ -313,7 +383,16 @@ class OwnerConfirmationService
 
     public function takeGrant(User $user, string $purpose): bool
     {
-        $grant = (array) Session::pull('owner_confirm.grant.'.$purpose, []);
+        $granted = $this->hasGrant($user, $purpose);
+        Session::forget('owner_confirm.grant.'.$purpose);
+
+        return $granted;
+    }
+
+    /** ยืนยันไว้แล้วและยังไม่ได้ใช้ (ดูเฉยๆ ไม่ใช้สิทธิ์) */
+    public function hasGrant(User $user, string $purpose): bool
+    {
+        $grant = (array) Session::get('owner_confirm.grant.'.$purpose, []);
 
         return (int) ($grant['user_id'] ?? 0) === (int) $user->id
             && (int) ($grant['until'] ?? 0) >= now()->getTimestamp();

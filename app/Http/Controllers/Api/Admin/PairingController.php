@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\AdminUserResource;
 use App\Models\MobileAuthToken;
 use App\Models\User;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -218,7 +219,8 @@ class PairingController extends Controller
         if ($request->filled('device_name')) {
             $tokenName .= ' ('.Str::limit((string) $request->device_name, 24, '').')';
         }
-        $apiToken = $admin->createToken($tokenName, ['admin'])->plainTextToken;
+        // จับคู่จากเว็บที่ล็อกอินอยู่โดยไม่มี 2FA = ยังไม่พิสูจน์ตัวเจ้าของ
+        $apiToken = $admin->createToken($tokenName, OwnerConfirmationService::tokenAbilities((bool) $token->two_factor_passed, ['admin']))->plainTextToken;
 
         Log::info('Admin pair claim success', [
             'admin_id' => $admin->id,

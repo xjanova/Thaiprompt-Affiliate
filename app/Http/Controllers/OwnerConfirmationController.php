@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * 🔒 หน้ายืนยันตัวเจ้าของบัญชี ก่อนใช้ PIN ที่เพิ่งตั้งบนเว็บ หรือเปลี่ยน LINE ที่ใช้เข้าสู่ระบบ
+ * 🔒 หน้ายืนยันตัวเจ้าของบัญชี ก่อนใช้ PIN ที่เพิ่งตั้ง เปลี่ยน LINE ที่ใช้เข้าสู่ระบบ หรือให้แอปเข้าบัญชี
  *
  * @see OwnerConfirmationService กติกาว่าเมื่อไรต้องยืนยัน และใช้หลักฐานอะไรได้
  */
@@ -129,6 +129,13 @@ class OwnerConfirmationController extends Controller
 
         $back = redirect($this->back($request, $purpose));
 
+        // กลับไปหน้าอนุญาตของแอป ให้เจ้าของเห็นชื่อเครื่องแล้วกดอนุญาตเอง
+        if ($purpose === OwnerConfirmationService::APP_LOGIN) {
+            $this->confirm->grant($user, $purpose);
+
+            return $back;
+        }
+
         // อีกแท็บทำไปแล้ว หรือครบเวลารอพอดี
         if (! $this->confirm->needed($user, $purpose)) {
             return $back;
@@ -145,7 +152,7 @@ class OwnerConfirmationController extends Controller
         }
 
         app(PosCurrentStaffService::class)->confirmWebPin(app(WalletService::class)->getOrCreateWallet($user));
-        app(AccountSecurityNotice::class)->send($user, 'PIN กระเป๋าเงินใช้ได้แล้ว', 'มีการยืนยันตัวเจ้าของ ให้ใช้ PIN ที่ตั้งบนเว็บโอนเงินได้ทันที');
+        app(AccountSecurityNotice::class)->send($user, 'PIN กระเป๋าเงินใช้ได้แล้ว', 'มีการยืนยันตัวเจ้าของ ให้ใช้ PIN ที่เพิ่งตั้งโอนเงินได้ทันที');
 
         return $back->with('success', 'ยืนยันตัวแล้ว ใช้ PIN กระเป๋าเงินได้ทันที');
     }
