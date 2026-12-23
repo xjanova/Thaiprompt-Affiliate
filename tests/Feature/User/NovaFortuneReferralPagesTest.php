@@ -54,6 +54,7 @@ class NovaFortuneReferralPagesTest extends TestCase
             'mlm_plan_id' => $this->plan->id,
             'member_code' => 'M'.str_pad((string) $user->id, 7, '0', STR_PAD_LEFT),
             'original_sponsor_id' => $sponsor?->id,
+            'unilevel_sponsor_id' => $sponsor?->id,
             'status' => 'active',
         ]);
     }
@@ -115,6 +116,36 @@ class NovaFortuneReferralPagesTest extends TestCase
         $l2 = $this->actingAs($user)->get(route('user.fortune-referral.commissions', ['level' => '2']));
         $this->assertNovaShell($l2);
         $l2->assertSee('หลานดูดวง')->assertDontSee('เพื่อนสายตรง');
+    }
+
+    public function test_income_totals_exclude_reversed_commissions_everywhere(): void
+    {
+        $user = $this->member();
+        $friend = $this->member();
+        $this->mlm($user);
+        $this->commission($user, $friend, ['amount' => 12.5]);
+        $this->commission($user, $friend, ['level' => 2, 'amount' => 4, 'status' => 'pending']);
+        $this->commission($user, $friend, ['amount' => 700, 'status' => 'rejected']);
+        $this->commission($user, $friend, ['level' => 2, 'amount' => 80, 'status' => 'rejected']);
+
+        $page = $this->actingAs($user)->get(route('user.fortune-referral.commissions'));
+        $page->assertOk()->assertViewHas('stats', fn ($s) => (float) $s['total'] === 16.5
+            && (float) $s['level1'] === 12.5 && (float) $s['level2'] === 4.0 && (float) $s['this_month'] === 16.5);
+        // รายการที่ถูกยกเลิกยังอยู่ในประวัติ แค่ไม่ถูกนับเป็นรายได้
+        $page->assertSee('700.00');
+
+        $this->get(route('user.fortune-referral.tree'))->assertOk()
+            ->assertViewHas('stats', fn ($s) => (float) $s['total'] === 16.5);
+        $this->getJson(route('user.fortune-referral.tree-data'))->assertOk()
+            ->assertJsonPath('data.total_earnings', 16.5)
+            ->assertJsonPath('data.commission_count', 2);
+
+        // หลังบ้านสองทาง (ทั้งระบบ / กรองตาม query) ต้องได้ตัวเลขเดียวกัน
+        $all = FortuneCommission::getStats();
+        $this->assertSame([16.5, 12.5, 4.0, 780.0, 4], [
+            $all['total_amount'], $all['l1_amount'], $all['l2_amount'], $all['rejected_amount'], $all['total_count'],
+        ]);
+        $this->assertSame($all, app(\App\Services\FortuneCommissionAdminService::class)->statsFor(FortuneCommission::query()));
     }
 
     public function test_recruit_page_renders_with_and_without_mlm_membership(): void
@@ -234,6 +265,21 @@ class NovaFortuneReferralPagesTest extends TestCase
             ->assertJsonPath('data.children.0.name', 'ลูกทีม')
             ->assertJsonPath('data.children.0.children.0.name', 'หลานทีม');
         $this->assertStringNotContainsString('สายอื่น', $json->getContent());
+    }
+
+    public function test_tree_follows_the_line_that_pays_commission(): void
+    {
+        $user = $this->member();
+        $root = $this->mlm($user);
+        $inviter = $this->mlm($this->member());
+        // คนอื่นชวน แต่ตำแหน่งในผังที่ใช้จ่ายค่าแนะนำอยู่ใต้เรา → ต้องอยู่ในผังของเรา
+        $this->mlm($this->member(['name' => 'สายที่จ่ายจริง']), $inviter)->update(['unilevel_sponsor_id' => $root->id]);
+        // เราชวน แต่ถูกย้ายไปสายอื่นแล้ว → บิลไม่ปันมาถึงเรา ไม่อยู่ในผัง
+        $this->mlm($this->member(['name' => 'ย้ายสายแล้ว']), $root)->update(['unilevel_sponsor_id' => $inviter->id]);
+
+        $json = $this->actingAs($user)->getJson(route('user.fortune-referral.tree-data'));
+        $json->assertOk()->assertJsonCount(1, 'data.children')->assertJsonPath('data.children.0.name', 'สายที่จ่ายจริง');
+        $this->get(route('user.fortune-referral.tree'))->assertViewHas('stats', fn ($s) => $s['referral_count'] === 1);
     }
 
     public function test_tree_data_returns_404_json_without_mlm_membership(): void

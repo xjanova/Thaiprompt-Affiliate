@@ -14,7 +14,7 @@
     $baht = fn ($n) => '฿'.number_format((float) $n, 2);
 
     $kpis = [
-        ['รวมทั้งหมด', 'Total', $baht($stats['total']), 'images/nova/deco/coins.webp', 'ทุกชั้นทุกสถานะ'],
+        ['รวมทั้งหมด', 'Total', $baht($stats['total']), 'images/nova/deco/coins.webp', 'ไม่รวมรายการที่ถูกปฏิเสธ'],
         ['Level 1 สายตรง', 'Direct', $baht($stats['level1']), 'images/nova/deco/crystal.webp', 'เพื่อนที่คุณชวนเอง'],
         ['Level 2 ชั้นหลาน', 'Second level', $baht($stats['level2']), 'images/nova/deco/lotus.webp', 'เพื่อนของเพื่อน'],
         ['เดือนนี้', 'This month', $baht($stats['this_month']), 'images/nova/deco/scroll.webp', now()->locale('th')->translatedFormat('F Y')],

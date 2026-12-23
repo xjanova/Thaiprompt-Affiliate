@@ -75,25 +75,24 @@ class FortuneCommissionAdminService
     /**
      * สถิติรูปเดียวกับ FortuneCommission::getStats แต่นับจาก query ที่ส่งมา
      *   (หลังบ้านจันทราเห็นเฉพาะค่าแนะนำจากบิลจันทรา — getStats นับทั้งระบบ)
+     *   ยอดเงินรวมและยอดราย level ไม่นับรายการที่ถูกปฏิเสธ/ดึงคืน · total_count นับทุกสถานะ
      */
     public function statsFor(Builder $base): array
     {
-        $sum = fn (?string $status = null, ?int $level = null) => (float) (clone $base)
+        $sum = fn (string $status) => (float) (clone $base)->where('status', $status)->sum('amount');
+        $count = fn (?string $status = null) => (clone $base)
             ->when($status, fn ($q) => $q->where('status', $status))
-            ->when($level, fn ($q) => $q->where('level', $level))
-            ->sum('amount');
-        $count = fn (?string $status = null, ?int $level = null) => (clone $base)
-            ->when($status, fn ($q) => $q->where('status', $status))
-            ->when($level, fn ($q) => $q->where('level', $level))
             ->count();
+
+        $earned = (clone $base)->earned();
 
         return [
             'total_count' => $count(),
-            'total_amount' => $sum(),
-            'l1_count' => $count(null, 1),
-            'l1_amount' => $sum(null, 1),
-            'l2_count' => $count(null, 2),
-            'l2_amount' => $sum(null, 2),
+            'total_amount' => (float) (clone $earned)->sum('amount'),
+            'l1_count' => (clone $earned)->level1()->count(),
+            'l1_amount' => (float) (clone $earned)->level1()->sum('amount'),
+            'l2_count' => (clone $earned)->level2()->count(),
+            'l2_amount' => (float) (clone $earned)->level2()->sum('amount'),
             'pending_count' => $count(FortuneCommission::STATUS_PENDING),
             'pending_amount' => $sum(FortuneCommission::STATUS_PENDING),
             'approved_count' => $count(FortuneCommission::STATUS_APPROVED),
@@ -101,6 +100,7 @@ class FortuneCommissionAdminService
             'paid_count' => $count(FortuneCommission::STATUS_PAID),
             'paid_amount' => $sum(FortuneCommission::STATUS_PAID),
             'rejected_count' => $count(FortuneCommission::STATUS_REJECTED),
+            'rejected_amount' => $sum(FortuneCommission::STATUS_REJECTED),
         ];
     }
 

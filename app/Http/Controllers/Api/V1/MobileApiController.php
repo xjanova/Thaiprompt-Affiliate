@@ -2271,7 +2271,8 @@ class MobileApiController extends Controller
                     return [
                         'id' => $referral->id,
                         'name' => $referral->name,
-                        'email' => $referral->email,
+                        // ปกปิดอีเมลบางส่วน (คนชวนไม่จำเป็นต้องเห็นอีเมลเต็ม)
+                        'email' => \App\Support\WebSessionRedirect::maskEmail($referral->email) ?: null,
                         'avatar' => $referral->avatar,
                         'rank' => $referral->currentRank ? [
                             'name' => $referral->currentRank->name,
@@ -2322,7 +2323,8 @@ class MobileApiController extends Controller
                     return [
                         'id' => $child->user_id,
                         'name' => $childUser->name ?? 'Unknown',
-                        'email' => $childUser->email ?? null,
+                        // ปกปิดอีเมลแบบเดียวกับผลค้นหาทีม (คนชวนไม่จำเป็นต้องเห็นอีเมลเต็ม)
+                        'email' => \App\Support\WebSessionRedirect::maskEmail($childUser?->email) ?: null,
                         'avatar' => $childUser->avatar ?? null,
                         'rank' => $rank ? [
                             'name' => $rank->name,
@@ -2706,15 +2708,10 @@ class MobileApiController extends Controller
             ->limit($limit)
             ->get()
             ->map(function ($member) {
-                // ปกปิดอีเมลบางส่วนในผลค้นหา (ลด PII รั่ว)
-                $maskedEmail = $member->email
-                    ? \Illuminate\Support\Str::mask($member->email, '*', 2, max(1, strpos($member->email, '@') - 4))
-                    : null;
-
                 return [
                     'id' => $member->id,
                     'name' => $member->name,
-                    'email' => $maskedEmail,
+                    'email' => \App\Support\WebSessionRedirect::maskEmail($member->email) ?: null,
                     'avatar' => $member->avatar,
                     'profile_picture_url' => $member->profile_picture_url,
                     'rank' => $member->currentRank ? [

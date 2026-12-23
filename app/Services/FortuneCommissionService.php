@@ -130,6 +130,9 @@ class FortuneCommissionService
         //   บิลปกติ = $readingPrice เดิม (ตัดค่าธรรมเนียมบัตรออกแล้ว)
         $revenueBase = $this->hasPartialCredit($reading) ? max($readingPrice, $amountPaid) : $readingPrice;
 
+        // 💰 (2026-12-23) อัตราเป็น % ต้องคิดจากเงินที่รับทั้งบิล — บิลโอนหลายก้อน amount_paid เป็นแค่ก้อนหลัง
+        $readingPrice = $revenueBase;
+
         // 🐛 Fix 2026-06-12: เช็คจ่ายซ้ำแยกราย level (เดิมเช็ครวมทั้งบิล —
         // ถ้า L1 สำเร็จแต่ L2 fail การ retry จะถูกข้ามทั้งบิล L2 ไม่มีวันได้จ่าย)
         // + แยก try/catch ราย level — L1 ล้มเหลวต้องไม่บล็อก L2

@@ -416,7 +416,7 @@ class FortuneCommissionController extends Controller
         $maxDepth = min((int) $request->get('depth', 5), 10);
 
         try {
-            $treeData = $this->buildFortuneTree($member, $maxDepth);
+            $treeData = app(\App\Services\FortuneTreeService::class)->build($member, $maxDepth);
 
             return response()->json([
                 'success' => true,
@@ -433,63 +433,6 @@ class FortuneCommissionController extends Controller
                 'message' => 'เกิดข้อผิดพลาดในการโหลดผังสายงาน',
             ], 500);
         }
-    }
-
-    /**
-     * สร้าง tree data สำหรับผังสายงานดูดวง
-     *
-     * ดึงสมาชิกทีละชั้น และรวมค่าคอมมิชชันครั้งเดียว — เดิมยิง query 2 ครั้งต่อสมาชิก 1 คน
-     *
-     * @param  MlmMember  $root  สมาชิกตั้งต้น
-     * @param  int  $maxDepth  ความลึกสูงสุด
-     */
-    private function buildFortuneTree(MlmMember $root, int $maxDepth): array
-    {
-        $root->loadMissing('user.currentRank');
-
-        $members = collect([$root->id => $root]);
-        $childrenOf = [];
-        $level = [$root->id];
-
-        for ($depth = 0; $depth < $maxDepth && $level; $depth++) {
-            $children = MlmMember::with('user.currentRank')
-                ->whereIn('original_sponsor_id', $level)
-                ->whereNotIn('id', $members->keys())
-                ->orderBy('created_at')
-                ->get();
-
-            foreach ($children as $child) {
-                $members->put($child->id, $child);
-                $childrenOf[$child->original_sponsor_id][] = $child->id;
-            }
-            $level = $children->pluck('id')->all();
-        }
-
-        $stats = FortuneCommission::whereIn('user_id', $members->pluck('user_id')->filter()->unique())
-            ->groupBy('user_id')
-            ->selectRaw('user_id, COUNT(*) as total_count, COALESCE(SUM(amount), 0) as total_amount')
-            ->get()
-            ->keyBy('user_id');
-
-        $node = function (int $id) use (&$node, $members, $childrenOf, $stats): array {
-            $member = $members[$id];
-            $stat = $stats->get($member->user_id);
-
-            return [
-                'id' => $member->id,
-                'name' => $member->user?->name ?? 'Unknown',
-                'code' => $member->member_code ?? '-',
-                'avatar' => $member->user?->profile_picture_url,
-                'status' => $member->status ?? 'active',
-                'rank' => $member->user?->currentRank?->name ?? '-',
-                'pv' => (float) ($member->total_pv ?? 0),
-                'total_earnings' => (float) ($stat->total_amount ?? 0),
-                'commission_count' => (int) ($stat->total_count ?? 0),
-                'children' => array_map($node, $childrenOf[$id] ?? []),
-            ];
-        };
-
-        return $node($root->id);
     }
 
     // ===== Private Methods =====

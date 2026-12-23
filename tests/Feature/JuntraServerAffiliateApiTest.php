@@ -103,6 +103,11 @@ class JuntraServerAffiliateApiTest extends TestCase
             ->assertJsonPath('data.sponsor.member_code', 'ROOT0001')
             ->assertJsonPath('data.referral.applied', false)
             ->assertJsonPath('data.referral.reason_code', 'invalid_code');
+
+        // ตั้งหัวสายไว้ → เว็บจันทราต้องใช้คนเดียวกับทุกช่องทาง
+        $this->activeMember('HEAD0001');
+        \App\Models\Setting::set('default_sponsor_member_code', 'HEAD0001');
+        $this->ensure(520, 'ไม่มีคนชวน 2')->assertStatus(201)->assertJsonPath('data.sponsor.member_code', 'HEAD0001');
     }
 
     public function test_linked_customer_uses_their_own_thaiprompt_account(): void

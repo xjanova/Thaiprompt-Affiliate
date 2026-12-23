@@ -39,6 +39,8 @@ class ZoneMapController extends Controller
 
         return view('user.zone-map.index', [
             'isKeyman' => $isKeyman,
+            // ซูเปอร์แอดมินเห็นปุ่มจอง/ยกเลิกแทนสมาชิก (server ตรวจซ้ำใน ZoneMapAdminController)
+            'isSuperAdmin' => $request->user()->isSuperAdmin(),
             // คนทั่วไปไม่มีแท็บออฟฟิศ → ไม่ต้องส่งคีย์ Google Maps ลงหน้า
             'mapsKey' => $isKeyman ? $mapsKey : '',
             'topoUrl' => asset('data/thailand-zones.topo.json').'?v='.(@filemtime(public_path('data/thailand-zones.topo.json')) ?: 1),

@@ -72,6 +72,19 @@ class PosApiController extends Controller
     }
 
     /**
+     * รายการขาย POS ที่ผู้เรียก API มีสิทธิ์ดู — ผู้ขายได้เฉพาะร้านตัวเอง (กติกาเดียวกับ scopedStoreId())
+     *
+     * 🔒 แก้ 2026-12-23: เดิมสรุปยอดวันนี้และรายการขายล่าสุดไม่กรองร้าน
+     *    → ผู้ขายทุกคนเห็นยอดขาย ชื่อ และเบอร์ลูกค้าของทุกร้าน
+     */
+    private function scopedTransactions(Request $request): Builder
+    {
+        $storeId = $this->scopedStoreId($request);
+
+        return PosTransaction::query()->when($storeId !== null, fn ($q) => $q->where('store_id', $storeId));
+    }
+
+    /**
      * ปรับสต็อกสินค้า 1 รายการ — ล็อกแถวสินค้าไว้จนจบธุรกรรม (กันปรับพร้อมกันแล้วสต็อกเพี้ยน)
      *
      * ใช้ decreaseStock()/increaseStock() ของโมเดล Product: ข้ามสินค้าที่ไม่ได้ติดตามสต็อก (track_inventory)
@@ -1017,19 +1030,19 @@ class PosApiController extends Controller
     public function getTodaySummary(Request $request): JsonResponse
     {
         try {
-            $deviceId = $request->input('device_id');
-            $sessionId = $request->input('session_id');
+            $deviceId = $request->integer('device_id');
+            $sessionId = $request->integer('session_id');
 
-            $query = PosTransaction::query()
+            $query = $this->scopedTransactions($request)
                 ->whereDate('created_at', today())
                 ->where('status', 'completed');
 
             if ($deviceId) {
-                $query->where('device_id', $deviceId);
+                $query->where('pos_device_id', $deviceId);
             }
 
             if ($sessionId) {
-                $query->where('session_id', $sessionId);
+                $query->where('pos_session_id', $sessionId);
             }
 
             $transactions = $query->get();
@@ -1072,19 +1085,22 @@ class PosApiController extends Controller
     public function getRecentTransactions(Request $request): JsonResponse
     {
         try {
-            $deviceId = $request->input('device_id');
-            $limit = $request->input('limit', 20);
+            $deviceId = $request->integer('device_id');
+            $limit = min(100, max(1, $request->integer('limit', 20)));
 
-            $query = PosTransaction::query()
+            $query = $this->scopedTransactions($request)
                 ->with('items')
-                ->orderBy('created_at', 'desc')
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
                 ->limit($limit);
 
             if ($deviceId) {
-                $query->where('device_id', $deviceId);
+                $query->where('pos_device_id', $deviceId);
             }
 
-            $transactions = $query->get();
+            // ข้อมูลติดต่อลูกค้าไม่จำเป็นต่อรายการขายล่าสุด (ดูได้จากใบเสร็จของร้านเอง)
+            $transactions = $query->get()
+                ->makeHidden(['customer_phone', 'customer_email', 'customer_address']);
 
             return response()->json([
                 'success' => true,

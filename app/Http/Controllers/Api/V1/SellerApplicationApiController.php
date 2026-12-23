@@ -68,7 +68,9 @@ class SellerApplicationApiController extends Controller
         return $this->ok(
             $this->payload($user->fresh()),
             ! empty($result['auto_approved'])
-                ? 'เปิดร้านเรียบร้อยแล้ว ยืนยันตัวตน (KYC) แล้วเริ่มลงสินค้าได้เลย'
+                ? (! empty($result['kyc_approved'])
+                    ? 'เปิดร้านเรียบร้อยแล้ว เริ่มลงสินค้าได้เลย'
+                    : 'เปิดร้านเรียบร้อยแล้ว ยืนยันตัวตน (KYC) แล้วเริ่มลงสินค้าได้เลย')
                 : ($result['resubmitted']
                     ? 'ส่งคำขอเปิดร้านใหม่เรียบร้อย ทีมงานจะตรวจสอบโดยเร็ว'
                     : 'ส่งคำขอเปิดร้านเรียบร้อย ทีมงานจะตรวจสอบและแจ้งผลทางการแจ้งเตือน'),
