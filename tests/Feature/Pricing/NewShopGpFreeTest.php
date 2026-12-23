@@ -603,6 +603,37 @@ class NewShopGpFreeTest extends TestCase
             ->assertJsonPath('data.gp_free', false);
     }
 
+    public function test_seller_pages_show_this_shops_state_and_public_pages_show_the_rule(): void
+    {
+        $store = $this->openedStore();
+        $shop = $this->openedFreshShop();
+
+        foreach (['seller.packages', 'seller.pricing.planner'] as $route) {
+            $this->actingAs($store->user->fresh())->get(route($route))->assertOk()
+                ->assertSee('28/02/2027')->assertSee('15%')->assertDontSee('ช่วงเปิดตัว');
+        }
+        foreach (['taladsod.seller.dashboard', 'taladsod.seller.earnings'] as $route) {
+            $this->actingAs($shop->user)->get(route($route))->assertOk()
+                ->assertSee('ฟรีค่า GP ถึง')->assertSee('จากนั้น 10%')->assertDontSee('ช่วงเปิดตัว');
+        }
+
+        $newSeller = $this->member(true);
+        $newSeller->forceFill(['role' => 'seller'])->save();
+        $this->actingAs($newSeller->fresh())->get(route('seller.onboarding.index'))->assertOk()
+            ->assertSee('เดือนแรกฟรี')->assertDontSee('ช่วงเปิดตัว');
+
+        // หน้าสาธารณะบอกอัตราจริง ไม่ใช่ขั้นค่าคอมที่แต่งขึ้น
+        auth()->logout();
+        $wiki = (string) $this->getJson(route('wiki.content', ['category' => 'vendor']))->assertOk()->json('content');
+        $this->assertStringContainsString(NewShopGpFree::storeRuleText(), $wiki);
+        $this->assertStringContainsString('ร้านออนไลน์ แพ็กเกจ แพ็กเกจ premium', $wiki);
+        $this->assertStringNotContainsString('Silver Tier - 12% commission', $wiki);
+        $this->assertStringContainsString(NewShopGpFree::storeRuleText(), view('frontend.platform-wiki', ['stats' => [
+            'version' => '1', 'last_updated' => '2027-01-31', 'total_users' => 1, 'total_affiliates' => 1, 'total_commissions' => 1, 'database_tables' => 1,
+            'database_models' => 1, 'http_controllers' => 1, 'migrations_count' => 1, 'services_count' => 1, 'api_endpoints' => 1,
+        ]])->render());
+    }
+
     public function test_buyers_never_see_a_shops_free_month(): void
     {
         $shop = $this->openedFreshShop();
