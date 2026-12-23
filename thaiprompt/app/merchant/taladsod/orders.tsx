@@ -446,7 +446,11 @@ export default function TaladsodSellerOrdersScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => load('refresh', filter, 1)}
+            onRefresh={() => {
+              load('refresh', filter, 1);
+              refreshCases();
+              refreshFocusCase();
+            }}
             tintColor={colors.gold}
             colors={[colors.gold]}
             progressBackgroundColor={colors.card}

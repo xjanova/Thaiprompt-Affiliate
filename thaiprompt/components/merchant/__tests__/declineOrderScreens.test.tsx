@@ -44,7 +44,13 @@ jest.mock('@/stores/authStore', () => ({
     getState: () => mockAuth,
   }),
 }));
-jest.mock('@/services/notifications', () => ({ addNotificationReceivedListener: () => ({ remove: () => undefined }) }));
+const mockPushListeners = new Set<(n: unknown) => void>();
+jest.mock('@/services/notifications', () => ({
+  addNotificationReceivedListener: (cb: (n: unknown) => void) => {
+    mockPushListeners.add(cb);
+    return { remove: () => mockPushListeners.delete(cb) };
+  },
+}));
 jest.mock('@/hooks/useSensitiveScreen', () => ({ useSensitiveScreen: () => undefined }));
 const mockStopAlarm = jest.fn();
 jest.mock('@/components/alerts/orderAlarmService', () => ({ stopOrderAlarm: (...a: unknown[]) => mockStopAlarm(...a) }));
@@ -205,6 +211,37 @@ describe('ร้านออนไลน์', () => {
     expect(byLabel(r, 'ยืนยันยกเลิกออเดอร์')).toBeUndefined();
     await press(r, 'เรื่องที่แอดมินตรวจ: รอแอดมินพิจารณา');
     expect(mockPush).toHaveBeenCalledWith('/merchant/order-cases?source=shop&order_id=88&case=12');
+  });
+
+  it('มีเรื่องใหม่ระหว่างเปิดหน้าอยู่ (สถานะออเดอร์ไม่เปลี่ยน) → ลิงก์ขึ้นจากแจ้งเตือน หรือจากการดึงลงรีเฟรช', async () => {
+    const link = 'แอดมินรอเหตุผลจากร้าน แตะเพื่อชี้แจง';
+    const opened = casesOf([{ id: 12, source: 'shop', order_id: 88, status: 'waiting_reason', status_label: 'รอร้านชี้แจง', can_give_reason: true }]);
+    const push = (type: string) =>
+      act(async () => {
+        [...mockPushListeners].forEach((cb) => cb({ request: { content: { data: { type } } } }));
+      });
+    const r = await render(<MerchantOrderScreen />);
+    expect(byLabel(r, link)).toBeUndefined();
+    mockApi.getOrderCases.mockResolvedValue(opened);
+    await push('shop_order');
+    expect(byLabel(r, link)).toBeUndefined();
+    await push('shop_order_case');
+    expect(byLabel(r, link)).toBeDefined();
+
+    mockApi.getOrderCases.mockResolvedValue(casesOf([]));
+    const refresh = () =>
+      act(async () => {
+        r.root.findAll((n) => typeof n.props.onRefresh === 'function')[0].props.onRefresh();
+      });
+    await refresh();
+    expect(byLabel(r, link)).toBeUndefined();
+    mockApi.getOrderCases.mockResolvedValue(opened);
+    await refresh();
+    expect(byLabel(r, link)).toBeDefined();
+
+    await act(async () => r.unmount());
+    expect(mockPushListeners.size).toBe(0);
+    tree = null;
   });
 
   it('ยังไม่จ่าย = ไม่มีคำเตือน · สถานะเปลี่ยนไปแล้ว = ปิดแผ่นและโหลดใหม่', async () => {

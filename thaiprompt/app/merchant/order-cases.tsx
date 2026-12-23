@@ -4,6 +4,7 @@
  * - GET /seller/order-cases + POST /seller/order-cases/{id}/reason
  * - ตัวกรอง: ทั้งหมด / รอเหตุผล / รอแอดมินพิจารณา / มีผลแล้ว · ดึงลงเพื่อรีเฟรช · เลื่อนโหลดเพิ่ม
  * - ?source=shop|fresh-market&order_id=<ออเดอร์>&case=<เรื่อง> (จากแจ้งเตือนหรือจากออเดอร์) = แสดงเฉพาะเรื่องของออเดอร์นั้น
+ *   แจ้งเตือนหนึ่งข้อความอาจรวมหลายออเดอร์แต่พามาแค่ใบแรก → บอกจำนวนเรื่องอื่นที่ยังรอเหตุผลด้วย
  * - เหตุผลส่งได้ครั้งเดียว · เรื่องเปลี่ยนไปแล้วระหว่างกรอก (ส่งไปแล้ว / ปิดแล้ว) → ปิดฟอร์มแล้วโหลดใหม่
  * - server รุ่นเก่ายังไม่มีระบบนี้ → บอกสั้นๆ ไม่ใช่ข้อผิดพลาด
  */
@@ -285,7 +286,10 @@ export default function MerchantOrderCasesScreen() {
     if (res.success) {
       resultHaptic('success');
       const updated = res.data;
-      if (updated) setCases((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+      if (updated) {
+        setCases((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+        if (!updated.can_give_reason) setNeedsReason((n) => Math.max(0, n - 1));
+      }
       setReasonFor(null);
       Alert.alert('ส่งเหตุผลแล้ว', res.message || 'แอดมินจะพิจารณาและแจ้งผลให้ทราบ');
       loadRef.current('silent', 1);
@@ -319,14 +323,34 @@ export default function MerchantOrderCasesScreen() {
     );
   }
 
+  /** เรื่องของออเดอร์อื่นที่ยังรอเหตุผล (ออเดอร์นี้ยังโหลดไม่ได้ = ไม่รู้ ไม่บอกตัวเลข) */
+  const knowsTarget = !initialLoading && (!error || cases.length > 0);
+  const otherNeedsReason =
+    target && knowsTarget ? Math.max(0, needsReason - cases.filter((c) => c.can_give_reason).length) : 0;
+
+  const showOtherNeedsReason = () => {
+    setFilter('needs_reason');
+    setTarget(null);
+  };
+
   const header = (
     <View>
       {target ? (
         <NoticeBanner
-          tone="info"
-          text="กำลังดูเฉพาะเรื่องของออเดอร์ที่เลือก"
+          tone={otherNeedsReason > 0 ? 'warning' : 'info'}
+          text={
+            otherNeedsReason > 0
+              ? `กำลังดูเฉพาะเรื่องของออเดอร์ที่เลือก ยังมีอีก ${otherNeedsReason.toLocaleString('th-TH')} เรื่องที่รอเหตุผลจากร้าน`
+              : 'กำลังดูเฉพาะเรื่องของออเดอร์ที่เลือก'
+          }
           actionBelow
-          action={<Button3D title="ดูทุกเรื่องของร้าน" icon="list" variant="secondary" size="sm" onPress={() => setTarget(null)} />}
+          action={
+            otherNeedsReason > 0 ? (
+              <Button3D title="ดูเรื่องที่รอเหตุผลทั้งหมด" icon="note-pencil" variant="primary" size="sm" onPress={showOtherNeedsReason} />
+            ) : (
+              <Button3D title="ดูทุกเรื่องของร้าน" icon="list" variant="secondary" size="sm" onPress={() => setTarget(null)} />
+            )
+          }
           style={styles.banner}
         />
       ) : (

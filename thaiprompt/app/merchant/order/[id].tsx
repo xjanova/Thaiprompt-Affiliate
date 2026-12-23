@@ -69,6 +69,7 @@ import { OrderCaseLink } from '@/components/merchant/OrderCaseKit';
 import { useOrderCases } from '@/components/merchant/useOrderCases';
 import type { DeclinePayload } from '@/services/api/orderCasesApi';
 import { stopOrderAlarm } from '@/components/alerts/orderAlarmService';
+import { addNotificationReceivedListener } from '@/services/notifications';
 import { parsePickOutcome, pickOutcomeTitle } from '@/components/merchant/riderPickText';
 import { riderEtaText } from '@/components/rider/riderEtaText';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
@@ -247,6 +248,17 @@ export default function MerchantOrderDetailScreen() {
     if (caseStatusRef.current && orderStatus && caseStatusRef.current !== orderStatus) refreshCase();
     caseStatusRef.current = orderStatus;
   }, [orderStatus, refreshCase]);
+
+  // ร้านไม่กดรับ = มีเรื่องใหม่โดยสถานะออเดอร์ไม่เปลี่ยน → ฟังแจ้งเตือนระหว่างเปิดหน้านี้อยู่
+  useFocusEffect(
+    useCallback(() => {
+      const sub = addNotificationReceivedListener((notification) => {
+        const data = notification?.request?.content?.data as Record<string, unknown> | undefined;
+        if (data?.type === 'shop_order_case') refreshCase();
+      });
+      return () => sub.remove();
+    }, [refreshCase])
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -562,7 +574,15 @@ export default function MerchantOrderDetailScreen() {
         : { icon: 'hourglass', text: 'รอขั้นตอนถัดไป ระบบจะอัปเดตให้อัตโนมัติ' };
 
   return (
-    <Screen title="ออเดอร์" subtitle={order.order_number} refreshing={refreshing} onRefresh={() => load('refresh')}>
+    <Screen
+      title="ออเดอร์"
+      subtitle={order.order_number}
+      refreshing={refreshing}
+      onRefresh={() => {
+        load('refresh');
+        refreshCase();
+      }}
+    >
       <TourTarget id="shop.order-app.tabs">{tabs}</TourTarget>
 
       {/* ---------- 💬📞 แชท + โทรกับลูกค้า/ไรเดอร์ในระบบ (เฉพาะออเดอร์ส่งด้วยไรเดอร์ — server ตัดสิน) ---------- */}

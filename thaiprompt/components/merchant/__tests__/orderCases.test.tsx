@@ -316,6 +316,33 @@ describe('หน้าเรื่องที่แอดมินตรวจ'
     expect(mockApi.getOrderCases).toHaveBeenLastCalledWith({ filter: 'all', page: 1, per_page: 20 });
   });
 
+  it('แจ้งเตือนเดียวรวมหลายออเดอร์ → บอกว่ายังมีเรื่องอื่นรอเหตุผล และพาไปดูได้', async () => {
+    mockParams.value = { source: 'shop', order_id: '88', case: '12' };
+    mockApi.getOrderCases.mockResolvedValue(listOf([RAW], 3));
+    const r = await render(<MerchantOrderCasesScreen />);
+    expect(texts(r)).toContain('ยังมีอีก 2 เรื่องที่รอเหตุผลจากร้าน');
+
+    // ส่งเหตุผลของใบนี้แล้วโหลดใหม่ไม่ได้ → จำนวนเรื่องอื่นยังถูก
+    await press(r, 'แจ้งเหตุผล');
+    await press(r, 'สินค้าหมด');
+    const done = normalizeOrderCases({ cases: [{ ...RAW, status: 'open', status_label: 'รอแอดมินพิจารณา', can_give_reason: false }] }).cases[0];
+    mockApi.giveOrderCaseReason.mockResolvedValue({ success: true, status: 200, message: '', data: done });
+    mockApi.getOrderCases.mockResolvedValue(failure(0, 'NETWORK_ERROR', 'ไม่มีอินเทอร์เน็ต'));
+    await press(r, 'ส่งเหตุผล');
+    expect(texts(r)).toContain('ยังมีอีก 2 เรื่องที่รอเหตุผลจากร้าน');
+
+    await press(r, 'ดูเรื่องที่รอเหตุผลทั้งหมด');
+    expect(mockApi.getOrderCases).toHaveBeenLastCalledWith({ filter: 'needs_reason', page: 1, per_page: 20 });
+  });
+
+  it('โหลดเรื่องของออเดอร์ที่เลือกไม่ได้ → ไม่เดาจำนวนเรื่องอื่น', async () => {
+    mockParams.value = { source: 'shop', order_id: '88', case: '12' };
+    mockApi.getOrderCases.mockResolvedValue(failure(0, 'NETWORK_ERROR', 'ไม่มีอินเทอร์เน็ต'));
+    const r = await render(<MerchantOrderCasesScreen />);
+    expect(texts(r)).toContain('กำลังดูเฉพาะเรื่องของออเดอร์ที่เลือก');
+    expect(texts(r)).not.toContain('ยังมีอีก');
+  });
+
   it('โหลดไม่สำเร็จ → ลองใหม่ได้ · server เก่า → ไม่ใช่ข้อผิดพลาด', async () => {
     mockApi.getOrderCases.mockResolvedValueOnce(failure(0, 'NETWORK_ERROR', 'ไม่มีอินเทอร์เน็ต'));
     const r = await render(<MerchantOrderCasesScreen />);
