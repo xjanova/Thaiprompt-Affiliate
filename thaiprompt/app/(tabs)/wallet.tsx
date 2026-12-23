@@ -3,7 +3,7 @@
  *
  * - หัวน้ำเงินลายกนก + บัตร TP Wallet แบบบัตรโลหะ: ยอดคงเหลือ (ทอง) · พร้อมใช้ · รอดำเนินการ
  * - ปุ่มลัด: เติมเงิน · ถอนเงิน (ต้องยืนยันตัวตนก่อน) · โอนเงิน (PLAY-18: ปิดใน build สโตร์) · ประวัติ
- * - รายรับ/รายจ่ายเดือนนี้ · เตือนยืนยันตัวตน (KYC) · ธุรกรรมล่าสุด 10 รายการ
+ * - รายรับ/รายจ่ายเดือนนี้ · ชวนยืนยันตัวตนไว้ถอนเงิน (สั่งซื้อ/เติมเงินไม่ต้องยืนยัน) · ธุรกรรมล่าสุด 10 รายการ
  * - QR รับเงินระหว่างผู้ใช้ (P2P) render เฉพาะเมื่อเปิดฟีเจอร์เท่านั้น (PLAY-18)
  * - นโยบาย Google Play: รายได้จากระบบเครือข่ายแสดงเป็น "ค่าแนะนำ" (walletTransactionTitle)
  */
@@ -272,8 +272,9 @@ export default function WalletScreen() {
   };
 
   const handleWithdraw = () => {
-    if (kycStatus !== 'approved') {
-      Alert.alert('ต้องยืนยันตัวตน', 'กรุณายืนยันตัวตน (KYC) ก่อนทำการถอนเงิน', [
+    // ยังไม่รู้สถานะ (โหลดไม่เสร็จ/ไม่สำเร็จ) → เข้าหน้าถอนได้เลย หน้านั้นตรวจกับ server เอง
+    if (kycStatus !== null && kycStatus !== 'approved') {
+      Alert.alert('ยืนยันตัวตนก่อนถอนเงิน', 'ทำครั้งเดียว ครั้งต่อไปถอนได้เลย', [
         { text: 'ยกเลิก', style: 'cancel' },
         { text: 'ยืนยันตัวตน', onPress: () => router.push('/ekyc?from=withdraw' as never) },
       ]);
@@ -494,12 +495,12 @@ export default function WalletScreen() {
             </Text>
           )}
 
-          {/* เตือนยืนยันตัวตน */}
-          {kycStatus !== 'approved' && (
+          {/* ยืนยันตัวตนใช้เฉพาะตอนถอนเงิน (ยังไม่รู้สถานะ = ไม่แสดง) */}
+          {kycStatus !== null && kycStatus !== 'approved' && (
             <Pressable
               onPress={() => router.push('/ekyc?from=withdraw' as never)}
               accessibilityRole="button"
-              accessibilityLabel="ยืนยันตัวตนเพื่อปลดล็อคการถอนเงิน"
+              accessibilityLabel="ยืนยันตัวตนไว้สำหรับถอนเงิน"
               style={({ pressed }) => [
                 styles.kyc,
                 { backgroundColor: colors.warningSoft, borderColor: colors.warning, opacity: pressed ? 0.8 : 1 },
@@ -509,13 +510,13 @@ export default function WalletScreen() {
                 <Icon name="identification-card" size={22} color={colors.warning} />
               </View>
               <View style={styles.flex}>
-                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ยืนยันตัวตน</Text>
+                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ยืนยันตัวตนไว้สำหรับถอนเงิน</Text>
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
                   {kycStatus === 'pending'
-                    ? 'รอการตรวจสอบเอกสาร'
+                    ? 'เจ้าหน้าที่กำลังตรวจเอกสาร ตรวจเสร็จแล้วถอนเงินได้'
                     : kycStatus === 'rejected'
                       ? 'เอกสารถูกปฏิเสธ กรุณาส่งใหม่'
-                      : 'กรุณายืนยันตัวตนเพื่อปลดล็อคการถอนเงิน'}
+                      : 'ใช้เฉพาะตอนถอนเงิน สั่งซื้อและเติมเงินได้ตามปกติ'}
                 </Text>
               </View>
               <Icon name="caret-right" size={18} color={colors.warning} weight="bold" />

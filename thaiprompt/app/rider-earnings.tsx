@@ -5,6 +5,7 @@
  * - ประวัติงานแบ่งหน้า → GET /rider/jobs/history (โหลดเพิ่มเมื่อเลื่อนถึงท้าย)
  * - เปลี่ยนแท็บระหว่างโหลด → ทิ้งผลลัพธ์เก่า (requestId)
  * - ถอนเงินทำที่แท็บกระเป๋าเงิน · รายงานละเอียดดูบนเว็บไซต์
+ * - RiderTaxNote: ตอนถอนถูกหักภาษีเท่าไร แพลตฟอร์มออกให้เท่าไร (อัตราจาก server · ไม่มีข้อมูล = ไม่แสดง)
  * - ไรเดอร์รอบ 2: งานที่วางของด้วยทางสำรอง (รูป 2 รอบ) = "รอปลดเงิน" แสดงยอด + จำนวนงานแยก (pending_release_*)
  *   + รายการงานรอปลดเงินจากประวัติ (status awaiting_release — §A7) พร้อมสถานะ รอ 24 ชม. / ลูกค้าแจ้งปัญหา
  *     งานเหล่านี้แสดงเฉพาะในส่วน "รอปลดเงิน" ไม่ซ้ำในประวัติงานด้านล่าง (B8)
@@ -48,6 +49,7 @@ import {
 } from '@/services/api/riderApi';
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE, failedHalfFeeOf, formatThaiDateTime, riderTotalOf } from '@/components/rider/riderHelpers';
 import { IconTile, NavyCard, NoticeCard, type TileTone } from '@/components/rider/RiderVisuals';
+import { RiderTaxNote } from '@/components/rider/RiderTaxNote';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { TourTarget } from '@/components/eve/tour/EveTour';
 import { ReceivedGiftsCard } from '@/components/gifts';
@@ -293,7 +295,7 @@ export default function RiderEarningsScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  /** เพิ่มทุกครั้งที่ดึงลงรีเฟรช → การ์ดทิปโหลดใหม่ด้วย */
+  /** เพิ่มทุกครั้งที่ดึงลงรีเฟรช → การ์ดทิปและข้อความภาษีโหลดใหม่ด้วย */
   const [giftsRefreshKey, setGiftsRefreshKey] = useState(0);
   /** งานรอปลดเงิน (วางของแล้ว รอ 24 ชม. / ลูกค้าแจ้งปัญหา) — §A7 */
   const [awaitingJobs, setAwaitingJobs] = useState<RiderJobSummary[]>([]);
@@ -546,6 +548,9 @@ export default function RiderEarningsScreen() {
 
       {/* ---------- ทิปและของขวัญจากลูกค้า ---------- */}
       <ReceivedGiftsCard title="ทิปและของขวัญที่ได้รับ" refreshKey={giftsRefreshKey} style={styles.block} />
+
+      {/* ---------- ภาษีตอนถอน (ก่อนปุ่มถอนเงิน) ---------- */}
+      <RiderTaxNote refreshKey={giftsRefreshKey} style={styles.block} />
 
       <View style={styles.links}>
         <Button3D

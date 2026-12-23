@@ -11,6 +11,14 @@ export const toMoney = (value: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/** แปลงตัวเลขจาก server แบบแยก "ไม่ได้ส่งมา/อ่านไม่ออก" (null) ออกจาก 0 */
+export const readMoney = (value: unknown): number | null => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  const n = Number(value.replace(/,/g, ''));
+  return Number.isFinite(n) ? n : null;
+};
+
 /**
  * ปัดเป็น 2 ตำแหน่งแบบเดียวกับ round() ของ server
  *
@@ -120,6 +128,46 @@ export const withdrawalBreakdown = (
     ...(fee > 0 ? [`ค่าธรรมเนียม ${baht(fee)}`] : []),
     ...(tax > 0 ? [`ภาษี ${baht(tax)}`] : []),
   ].join(' · ');
+};
+
+// =====================================================
+// ภาษีหัก ณ ที่จ่ายตอนถอน — จัดข้อความจากตัวเลขของ server เท่านั้น ห้ามคำนวณภาษีเองในแอป
+// =====================================================
+
+/**
+ * อัตราภาษีเป็นข้อความ
+ *
+ * @example formatTaxRate(1.5) // '1.5%' · formatTaxRate(3) // '3%'
+ */
+export const formatTaxRate = (rate: number): string => `${Number(rate.toFixed(2))}%`;
+
+/** ป้ายสั้นของอัตรา (0 = ไม่หัก) */
+export const taxRateLabel = (rate: number): string => (rate > 0 ? `หัก ${formatTaxRate(rate)}` : 'ไม่หักภาษี');
+
+/** ภาษีของเงินส่วนหนึ่ง: หักเท่าไร แพลตฟอร์มออกให้เท่าไร */
+export const taxLineDetail = (
+  line: { rate: number | null; tax: number; platform_share: number },
+  baht: (n: number) => string
+): string =>
+  [
+    line.tax > 0
+      ? `${line.rate !== null && line.rate > 0 ? `หัก ${formatTaxRate(line.rate)} = ` : 'หัก '}${baht(line.tax)}`
+      : line.rate !== null && line.rate > 0
+        ? // ยอดน้อยจนภาษีปัดเป็นศูนย์
+          `หัก ${formatTaxRate(line.rate)} = ${baht(0)}`
+        : 'ไม่หักภาษี',
+    ...(line.platform_share > 0 ? [`แพลตฟอร์มออกให้ ${baht(line.platform_share)}`] : []),
+  ].join(' · ');
+
+/** เหตุผลของกติกาภาษี — ใช้ข้อความจาก server ก่อน ไม่มีจึงเขียนจากอัตราที่ server ส่งมา */
+export const taxRuleReason = (rule: { rate: number; platform_rate: number; reason: string }): string => {
+  if (rule.reason) return rule.reason;
+  if (rule.platform_rate > 0) {
+    return rule.rate > 0
+      ? `คุณจ่าย ${formatTaxRate(rule.rate)} แพลตฟอร์มออกให้อีก ${formatTaxRate(rule.platform_rate)}`
+      : `แพลตฟอร์มออกภาษีให้ทั้งหมด ${formatTaxRate(rule.platform_rate)}`;
+  }
+  return rule.rate > 0 ? `หักภาษี ณ ที่จ่าย ${formatTaxRate(rule.rate)} ทุกครั้งที่ถอน` : 'ไม่หักภาษีตอนถอน';
 };
 
 /** กลับมาที่หน้าแล้วควรโหลดใหม่ไหม (เพิ่งโหลดไม่กี่วินาทีก่อน = ไม่ต้อง) */

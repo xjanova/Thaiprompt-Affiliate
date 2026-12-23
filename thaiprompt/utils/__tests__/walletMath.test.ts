@@ -3,8 +3,12 @@ import {
   FALLBACK_PAYOUT_BANKS,
   exceedsBalance,
   payoutBankNames,
+  readMoney,
   roundSatang,
   shouldReloadOnFocus,
+  taxLineDetail,
+  taxRateLabel,
+  taxRuleReason,
   toMoney,
   topupCredit,
   transferFee,
@@ -101,5 +105,38 @@ describe('shouldReloadOnFocus', () => {
     expect(shouldReloadOnFocus(1000, 2000)).toBe(false);
     expect(shouldReloadOnFocus(1000, 4000)).toBe(true);
     expect(shouldReloadOnFocus(9000, 1000)).toBe(true);
+  });
+});
+
+describe('ข้อความภาษีตอนถอน (ตัวเลขมาจาก server)', () => {
+  const baht = (n: number) => `฿${n.toFixed(2)}`;
+
+  it('อัตราเป็นข้อความ ไม่มีเศษทศนิยมลอย · 0 = ไม่หักภาษี', () => {
+    expect(taxRateLabel(3)).toBe('หัก 3%');
+    expect(taxRateLabel(1.5)).toBe('หัก 1.5%');
+    expect(taxRateLabel(0.1 + 0.2)).toBe('หัก 0.3%');
+    expect(taxRateLabel(0)).toBe('ไม่หักภาษี');
+  });
+
+  it('รายละเอียดต่อส่วน: หักเท่าไร แพลตฟอร์มออกให้เท่าไร', () => {
+    expect(taxLineDetail({ rate: 1.5, tax: 6, platform_share: 6 }, baht)).toBe('หัก 1.5% = ฿6.00 · แพลตฟอร์มออกให้ ฿6.00');
+    expect(taxLineDetail({ rate: 0, tax: 0, platform_share: 0 }, baht)).toBe('ไม่หักภาษี');
+    // ยอดน้อยจนภาษีปัดเป็นศูนย์ ≠ ไม่หักภาษี
+    expect(taxLineDetail({ rate: 3, tax: 0, platform_share: 0 }, baht)).toBe('หัก 3% = ฿0.00');
+    // server ไม่บอกอัตรา → บอกแค่ยอดที่หัก
+    expect(taxLineDetail({ rate: null, tax: 15, platform_share: 0 }, baht)).toBe('หัก ฿15.00');
+  });
+
+  it('เหตุผล: ใช้ของ server ก่อน · ไม่มีจึงเขียนจากอัตรา', () => {
+    expect(taxRuleReason({ rate: 3, platform_rate: 0, reason: 'จาก server' })).toBe('จาก server');
+    expect(taxRuleReason({ rate: 1.5, platform_rate: 1.5, reason: '' })).toBe('คุณจ่าย 1.5% แพลตฟอร์มออกให้อีก 1.5%');
+    expect(taxRuleReason({ rate: 0, platform_rate: 3, reason: '' })).toBe('แพลตฟอร์มออกภาษีให้ทั้งหมด 3%');
+    expect(taxRuleReason({ rate: 0, platform_rate: 0, reason: '' })).toBe('ไม่หักภาษีตอนถอน');
+  });
+
+  it('readMoney แยก "ไม่ได้ส่งมา" ออกจาก 0', () => {
+    expect(readMoney('1,234.50')).toBe(1234.5);
+    expect(readMoney(0)).toBe(0);
+    for (const bad of [undefined, null, '', ' ', 'abc', NaN, true, {}]) expect(readMoney(bad)).toBeNull();
   });
 });
