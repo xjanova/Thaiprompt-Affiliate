@@ -796,7 +796,7 @@ Route::prefix('rider')->name('rider.')->controller(\App\Http\Controllers\User\Ri
 // ========================================
 Route::prefix('store-rating')->name('store-rating.')->group(function () {
     // ให้คะแนนร้านค้า
-    Route::post('/{store}', [\App\Http\Controllers\User\StoreRatingController::class, 'store'])->name('store');
+    Route::post('/{store}', [\App\Http\Controllers\User\StoreRatingController::class, 'store'])->middleware('throttle:20,1,web-store-rating')->name('store');
 
     // ลบคะแนน
     Route::delete('/{rating}', [\App\Http\Controllers\User\StoreRatingController::class, 'destroy'])->name('destroy');

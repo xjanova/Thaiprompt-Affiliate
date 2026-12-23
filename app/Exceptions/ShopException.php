@@ -73,6 +73,9 @@ class ShopException extends RuntimeException
     /** 🕘 ร้านพักรับออเดอร์ หรือ นอกเวลาเปิด (vendor_stores.accepting_orders / opening_hours) */
     public const STORE_CLOSED = 'STORE_CLOSED';
 
+    /** 🚫 ซื้อสินค้าของร้านตัวเอง (รหัสเดียวกับตลาดสด) */
+    public const SELF_PURCHASE = 'SELF_PURCHASE';
+
     /** ไรเดอร์รอบ 2: เงินพักรอแอดมินตัดสินการส่งมอบ — ยกเลิก/คืนเงินทางปกติไม่ได้ */
     public const HANDOVER_PENDING = 'HANDOVER_PENDING';
 
