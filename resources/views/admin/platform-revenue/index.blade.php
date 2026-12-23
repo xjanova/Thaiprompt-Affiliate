@@ -3,7 +3,7 @@
 @section('title', 'รายได้แพลตฟอร์ม')
 
 @section('content')
-@php($trWalletIcon = ['fee' => 'fa-coins', 'vat' => 'fa-receipt', 'mlm_pool' => 'fa-users', 'admin_shop' => 'fa-store', 'admin_services' => 'fa-bell-concierge', 'refund_pool' => 'fa-rotate-left'])
+@php($trWalletIcon = ['fee' => 'fa-coins', 'vat' => 'fa-receipt', 'mlm_pool' => 'fa-users', 'admin_shop' => 'fa-store', 'admin_services' => 'fa-bell-concierge', 'refund_pool' => 'fa-rotate-left', 'withholding_tax' => 'fa-landmark'])
 <div class="space-y-4 md:space-y-5">
     <x-royal.page-header title="รายได้แพลตฟอร์ม" icon="fa-chart-pie" sub="ภาพรวมรายได้และการเงินของแพลตฟอร์ม">
         <a href="{{ route('admin.platform-revenue.wallets.index') }}" class="tr-btn"><i class="fas fa-wallet" aria-hidden="true"></i>กระเป๋าเงิน</a>
@@ -16,6 +16,7 @@
         ['label' => 'ค่า Fee เดือนนี้', 'value' => '฿'.number_format($monthlyStats['by_wallet']['fee'] ?? 0, 2), 'icon' => 'fa-coins'],
         ['label' => 'VAT เดือนนี้', 'value' => '฿'.number_format($monthlyStats['by_wallet']['vat'] ?? 0, 2), 'icon' => 'fa-receipt'],
         ['label' => 'กองทุนสายงานเดือนนี้', 'value' => '฿'.number_format($monthlyStats['by_wallet']['mlm_pool'] ?? 0, 2), 'icon' => 'fa-users'],
+        ['label' => 'ภาษีหัก ณ ที่จ่ายเดือนนี้ (รอนำส่ง ไม่ใช่รายได้)', 'value' => '฿'.number_format($monthlyStats['withheld_tax'], 2), 'icon' => 'fa-landmark'],
     ]" />
 
     <div class="tr-report">
@@ -29,7 +30,7 @@
                 @foreach($wallets as $wallet)
                     <li><a href="{{ route('admin.platform-revenue.wallets.show', $wallet) }}">
                         <i class="fas {{ $trWalletIcon[$wallet->slug] ?? 'fa-piggy-bank' }}" aria-hidden="true"></i>
-                        <span>{{ $wallet->name }}<small class="block tr-hint">วันนี้ +฿{{ number_format($todayStats['by_wallet'][$wallet->slug] ?? 0, 2) }}</small></span>
+                        <span>{{ $wallet->name }}<small class="block tr-hint">วันนี้ +฿{{ number_format($wallet->slug === \App\Models\PlatformWallet::SLUG_WITHHOLDING_TAX ? $todayStats['withheld_tax'] : ($todayStats['by_wallet'][$wallet->slug] ?? 0), 2) }}</small></span>
                         <b>฿{{ number_format($wallet->balance, 2) }}</b><i class="fas fa-chevron-right" aria-hidden="true"></i>
                     </a></li>
                 @endforeach

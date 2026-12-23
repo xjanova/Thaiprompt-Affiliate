@@ -721,71 +721,20 @@ class PaymentService
     }
 
     /**
-     * Complete withdrawal
+     * บิลชำระเงินประเภท 'withdrawal' — ปิดไม่ได้ ต้องถอนผ่านคำขอถอนเงินเท่านั้น
      *
-     * บันทึกสถานะและหักเงินจาก wallet ของผู้ใช้
-     * การโอนเงินจริงไปบัญชีธนาคารต้อง admin ดำเนินการแยก
+     * 🔒 (2026-12-23) เดิมหักกระเป๋าตรงนี้ได้เลย โดยไม่ผ่าน KYC บัญชีที่ยืนยัน ค่าธรรมเนียม และภาษี
+     *    ไม่มีโค้ดไหนสร้างบิลประเภทนี้ ถ้าโผล่มาคือผิดปกติ → หยุดทั้งรายการ (สถานะบิลและกระเป๋าไม่ขยับ)
      */
-    protected function completeWithdrawal(PaymentTransaction $transaction)
+    protected function completeWithdrawal(PaymentTransaction $transaction): never
     {
-        $user = $transaction->user;
-        if (! $user) {
-            Log::error('completeWithdrawal: ไม่พบ user', [
-                'transaction_id' => $transaction->id,
-            ]);
-
-            return;
-        }
-
-        $wallet = Wallet::where('user_id', $user->id)->first();
-        if (! $wallet) {
-            Log::error('completeWithdrawal: ไม่พบ wallet', [
-                'transaction_id' => $transaction->id,
-                'user_id' => $user->id,
-            ]);
-
-            return;
-        }
-
-        // ตรวจสอบยอดเงินเพียงพอ
-        if ($wallet->balance < $transaction->amount) {
-            Log::error('completeWithdrawal: ยอดเงินไม่เพียงพอ', [
-                'transaction_id' => $transaction->id,
-                'wallet_balance' => $wallet->balance,
-                'withdraw_amount' => $transaction->amount,
-            ]);
-
-            return;
-        }
-
-        // สร้าง wallet transaction
-        WalletTransaction::create([
-            'wallet_id' => $wallet->id,
-            'user_id' => $user->id,
-            'type' => 'withdrawal',
-            'amount' => $transaction->amount,
-            'balance_before' => $wallet->balance,
-            'balance_after' => $wallet->balance - $transaction->amount,
-            'description' => 'ถอนเงินผ่าน '.$transaction->payment_method,
-            'reference_type' => 'PaymentTransaction',
-            'reference_id' => $transaction->id,
-            'status' => 'completed',
-            'completed_at' => now(),
-        ]);
-
-        // หักเงินจาก wallet
-        $wallet->update([
-            'balance' => $wallet->balance - $transaction->amount,
-            'total_expense' => ($wallet->total_expense ?? 0) + $transaction->amount,
-            'last_transaction_at' => now(),
-        ]);
-
-        Log::info('completeWithdrawal: ถอนเงินสำเร็จ', [
+        Log::critical('PaymentService: withdrawal payment transaction refused — withdrawals must use WithdrawalService', [
             'transaction_id' => $transaction->id,
-            'user_id' => $user->id,
+            'user_id' => $transaction->user_id,
             'amount' => $transaction->amount,
-            'new_balance' => $wallet->fresh()->balance,
         ]);
+
+        throw new \RuntimeException('ปิดรายการถอนเงินจากหน้านี้ไม่ได้ กรุณาใช้คำขอถอนเงิน');
     }
 
     /**

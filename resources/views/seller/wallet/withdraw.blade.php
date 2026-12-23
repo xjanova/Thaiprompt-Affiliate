@@ -110,6 +110,8 @@
                   x-ref="form" x-data="sellerWithdraw(@js(['url' => route('seller.wallet.withdraw.preview'), 'amount' => (string) old('amount', ''), 'max' => (float) $maxWithdraw]))"
                   @submit.prevent="ask()">
                 @csrf
+                {{-- ยอดที่ร้านเห็นตอนกดยืนยัน — ถ้าเงินในกระเป๋าหรืออัตราเปลี่ยนไปแล้ว ระบบจะให้ดูยอดใหม่ก่อน --}}
+                <input type="hidden" name="expected_net_amount" :value="result ? result.net_amount : ''">
 
                 <div data-tour="shop.withdraw.method">
                     <label style="display:block; font-size:13px; font-weight:700; color:var(--ink); margin-bottom:7px;">เลือกช่องทางรับเงิน</label>
@@ -163,6 +165,13 @@
                         <dt class="font-extrabold">ได้รับเข้าบัญชี</dt>
                         <dd class="tp-num m-0 text-right text-lg font-extrabold text-emerald-700 dark:text-emerald-300" x-text="baht(result?.net_amount)"></dd>
                     </dl>
+                    {{-- ภาษีแยกตามที่มาของเงิน + เหตุผลของอัตรา --}}
+                    <div class="mt-2 text-xs" style="color:var(--ink2);" x-show="result && lines.length">
+                        <p class="m-0" x-text="result?.tax_note"></p>
+                        <template x-for="line in (lines.length > 1 || result?.tax_platform_share > 0 ? lines : [])" :key="line.source">
+                            <p class="tp-num m-0 mt-1" x-text="lineText(line)"></p>
+                        </template>
+                    </div>
                     <p class="m-0 text-sm" style="color:var(--ink2);" x-show="loading && !result">กำลังคำนวณยอดที่จะได้รับ…</p>
                     <p class="m-0 mt-2 text-sm font-bold text-red-600 dark:text-red-400" x-show="error" x-text="error" role="alert"></p>
                 </div>
@@ -189,8 +198,15 @@
                     <ul style="margin:0; padding-left:16px; color:var(--ink2); font-size:13px; display:flex; flex-direction:column; gap:4px;">
                         <li>จำนวนเงินขั้นต่ำในการถอนคือ {{ number_format($withdrawalSettings['min_amount']) }} บาท</li>
                         <li>{{ $withdrawalSettings['fee_text'] }}</li>
-                        @if($withdrawalSettings['tax_text'])
-                            <li>{{ $withdrawalSettings['tax_text'] }}</li>
+                        @if($withdrawalSettings['tax_policy'])
+                            <li>ภาษีดูจากที่มาของเงินในกระเป๋า
+                                <ul style="margin:4px 0 0; padding-left:16px; display:flex; flex-direction:column; gap:4px;">
+                                    @foreach($withdrawalSettings['tax_policy'] as $rule)
+                                        <li><b style="color:var(--ink);">{{ $rule['label'] }}@if($rule['is_yours']) (มีในกระเป๋าคุณ)@endif</b> — {{ $rule['reason'] }}</li>
+                                    @endforeach
+                                </ul>
+                                {{ $withdrawalSettings['tax_mixed_note'] }}
+                            </li>
                         @endif
                         <li>ตรวจและโอนเข้าบัญชีเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน</li>
                         <li>กรุณาตรวจสอบข้อมูลบัญชีให้ถูกต้อง</li>
@@ -282,6 +298,12 @@
                 if (this.amount !== '') this.load();
                 // กดย้อนกลับมาหน้านี้ → ปุ่มต้องกดได้อีกครั้ง
                 window.addEventListener('pageshow', (e) => { if (e.persisted) this.busy = false; });
+            },
+            get lines() { return (this.result && this.result.tax_breakdown) || []; },
+            lineText(l) {
+                return l.label + ' ' + this.baht(l.amount)
+                    + (l.rate > 0 ? ' หักภาษี ' + l.rate + '% = ' + this.baht(l.tax) : ' ไม่หักภาษี')
+                    + (l.platform_share > 0 ? ' (แพลตฟอร์มออกให้อีก ' + this.baht(l.platform_share) + ')' : '');
             },
             baht(n) { return '฿' + Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
             queue() {

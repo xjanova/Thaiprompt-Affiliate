@@ -15,6 +15,7 @@ use App\Services\AccountEmailChangeService;
 use App\Services\ImageUploadService;
 use App\Services\SellerPayoutService;
 use App\Services\Shop\SellerOrderService;
+use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
 use Illuminate\Http\Request;
@@ -533,14 +534,17 @@ class DashboardController extends Controller
             ->get();
 
         // ค่าธรรมเนียมและขั้นต่ำในการถอน (ค่าเดียวกับที่ WithdrawalService ใช้ตรวจจริง)
+        $taxes = app(WithdrawalTaxService::class);
         $withdrawalSettings = [
             'min_amount' => (float) WalletSetting::get('withdrawal_min_amount', 0),
             'max_amount' => (float) WalletSetting::get('withdrawal_max_amount', 999999999),
             'fee_type' => (string) WalletSetting::get('withdrawal_fee_type', 'percentage'),
             'fee_amount' => (float) WalletSetting::get('withdrawal_fee_amount', 0),
             // ข้อความกติกาค่าธรรมเนียม/ภาษี (ตัวเลขจริงต่อยอดถอนมาจาก withdrawPreview ที่เดียว)
-            'fee_text' => $this->withdrawFeeText(),
-            'tax_text' => $this->withdrawTaxText(),
+            'fee_text' => app(WithdrawalService::class)->feeText(),
+            // กติกาภาษีตามที่มาของเงิน (ที่มาที่ร้านมีเงินอยู่จริงขึ้นก่อน · ว่าง = ปิดการหักภาษี)
+            'tax_policy' => $taxes->policy($user),
+            'tax_mixed_note' => $taxes->mixedNote(),
             'requires_pin' => $wallet->hasPIN(),
             'kyc_verified' => $user->isKycVerified(),
             // 🏦 (2026-12-21) เปิดอยู่ = ถอนได้เฉพาะบัญชีที่แอดมินยืนยันหน้าสมุดบัญชีแล้ว (ตรวจจริงใน WithdrawalService)
@@ -564,7 +568,7 @@ class DashboardController extends Controller
     /**
      * ค่าธรรมเนียม ภาษี และยอดที่จะได้รับจริงของยอดถอนที่กรอก (JSON) — GET /seller/wallet/withdraw/preview?amount=
      *
-     * ใช้สูตรเดียวกับ WithdrawalService ตอนสร้างคำขอจริง (WalletSetting) หน้าเว็บไม่คิดเลขเอง
+     * ใช้สูตรเดียวกับตอนสร้างคำขอจริง (WithdrawalService) หน้าเว็บไม่คิดเลขเอง
      */
     public function withdrawPreview(Request $request): \Illuminate\Http\JsonResponse
     {
@@ -578,78 +582,7 @@ class DashboardController extends Controller
 
         $amount = round((float) $request->input('amount'), 2);
 
-        return response()->json(['success' => true, 'data' => $this->withdrawBreakdown($amount)]);
-    }
-
-    /**
-     * ยอดถอน → ค่าธรรมเนียม/ภาษี/ยอดโอนจริง + เหตุผลที่ยังถอนไม่ได้
-     *
-     * @return array{amount: float, fee: float, tax: float, net_amount: float, can_submit: bool, errors: array<int, string>}
-     */
-    private function withdrawBreakdown(float $amount): array
-    {
-        $fee = round((float) WalletSetting::calculateWithdrawalFee($amount), 2);
-        $tax = round((float) WalletSetting::calculateWithdrawalTax($amount), 2);
-        $net = round($amount - $fee - $tax, 2);
-
-        $errors = WalletSetting::validateWithdrawalAmount($amount);
-        if ($net <= 0) {
-            $errors[] = 'ยอดถอนน้อยเกินไป หลังหักค่าธรรมเนียมและภาษีแล้วไม่เหลือยอดโอน';
-        }
-
-        $wallet = app(WalletService::class)->getOrCreateWallet(Auth::user());
-        if ($amount > round((float) $wallet->balance, 2)) {
-            $errors[] = 'ยอดเงินในกระเป๋าไม่เพียงพอ';
-        }
-
-        // มียอดค้างชำระ = ถอนไม่ได้ทุกยอด → ขึ้นเป็นเหตุผลแรก
-        if ($debtMessage = \App\Services\DebtCollectionService::withdrawalBlockedMessage((int) Auth::id())) {
-            array_unshift($errors, $debtMessage);
-        }
-
-        return [
-            'amount' => $amount,
-            'fee' => $fee,
-            'tax' => $tax,
-            'net_amount' => $net,
-            'can_submit' => $errors === [],
-            'errors' => array_values($errors),
-        ];
-    }
-
-    /** กติกาค่าธรรมเนียมถอนเงินเป็นข้อความสั้น */
-    private function withdrawFeeText(): string
-    {
-        $number = fn ($value): string => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
-        $amount = (float) WalletSetting::get('withdrawal_fee_amount', 0);
-        $min = (float) WalletSetting::get('withdrawal_fee_min', 0);
-        $max = (float) WalletSetting::get('withdrawal_fee_max', 999999);
-
-        if ($amount <= 0 && $min <= 0) {
-            return 'ไม่มีค่าธรรมเนียมการถอน';
-        }
-
-        if ((string) WalletSetting::get('withdrawal_fee_type', 'percentage') !== 'percentage') {
-            return 'ค่าธรรมเนียม '.$number(max($min, min($max, $amount))).' บาทต่อครั้ง';
-        }
-
-        return 'ค่าธรรมเนียม '.$number($amount).'% ของยอดถอน'
-            .($min > 0 ? ' ขั้นต่ำ '.$number($min).' บาท' : '')
-            .($max > 0 && $max < 999999 ? ' สูงสุด '.$number($max).' บาท' : '');
-    }
-
-    /** กติกาภาษีหัก ณ ที่จ่ายของการถอน (null = ไม่หัก) */
-    private function withdrawTaxText(): ?string
-    {
-        $percent = (float) WalletSetting::get('tax_percentage', 0);
-        if (! (bool) WalletSetting::get('tax_enabled', false) || $percent <= 0) {
-            return null;
-        }
-
-        $number = fn ($value): string => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
-        $threshold = (float) WalletSetting::get('tax_threshold', 0);
-
-        return 'หักภาษี '.$number($percent).'% '.($threshold > 0 ? 'เมื่อถอนตั้งแต่ '.$number($threshold).' บาทขึ้นไป' : 'ของยอดถอน');
+        return response()->json(['success' => true, 'data' => app(WithdrawalService::class)->preview(Auth::user(), $amount)]);
     }
 
     /** @return array<string, string> */
@@ -686,15 +619,17 @@ class DashboardController extends Controller
                     ->whereNull('deleted_at'),
             ],
             'user_note' => 'nullable|string|max:500',
+            'expected_net_amount' => 'nullable|numeric',
             'pin' => $wallet->hasPIN() ? 'required|string|max:20' : 'nullable|string|max:20',
         ], $this->withdrawAmountMessages() + [
             'payment_method_id.required' => 'กรุณาเลือกช่องทางรับเงิน',
             'payment_method_id.exists' => 'ไม่พบช่องทางรับเงินที่เลือก',
             'pin.required' => 'กรุณากรอก PIN กระเป๋าเงิน',
+            'expected_net_amount.numeric' => WithdrawalService::AMOUNTS_CHANGED_MESSAGE,
         ]);
 
         // 🔐 PIN และโทเคนตรวจบอทห้ามถูกเก็บลง session ตอนส่งไม่ผ่าน
-        $keepInput = $request->except(['pin', 'cf-turnstile-response']);
+        $keepInput = $request->except(['pin', 'cf-turnstile-response', 'expected_net_amount']);
 
         $amount = round((float) $request->input('amount'), 2);
 
@@ -710,7 +645,8 @@ class DashboardController extends Controller
                 $amount,
                 (int) $request->input('payment_method_id'),
                 $request->input('user_note'),
-                $request->input('pin')
+                $request->input('pin'),
+                $request->filled('expected_net_amount') ? (float) $request->input('expected_net_amount') : null
             );
 
             $withdrawal->update([

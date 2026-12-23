@@ -159,6 +159,8 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
 
     // Withdrawal Routes
     Route::get('/withdraw', [WalletController::class, 'withdraw'])->name('withdraw');
+    // ค่าธรรมเนียม/ภาษี/ยอดโอนจริงของยอดที่กรอก (JSON) — หน้าเว็บไม่คิดเลขเอง
+    Route::get('/withdraw/preview', [WalletController::class, 'withdrawPreview'])->middleware('throttle:60,1,user-withdraw-preview')->name('withdraw.preview');
     Route::post('/withdraw', [WalletController::class, 'submitWithdrawal'])
         ->middleware(['turnstile:withdrawal_request', 'two-factor:withdrawal'])
         ->name('withdraw.submit');
