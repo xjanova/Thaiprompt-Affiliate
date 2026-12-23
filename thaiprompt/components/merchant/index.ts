@@ -35,6 +35,9 @@ export { useShopLocationConsent, hasShopLocationConsent } from './useShopLocatio
 export { IconTile, HeroCard, NoticeBanner } from './MerchantUi';
 export type { IconTileProps, IconTileTone, HeroCardProps, NoticeBannerProps } from './MerchantUi';
 
+export { GpStateNote } from './GpStateNote';
+export type { GpStateNoteProps } from './GpStateNote';
+
 export * from './fmHelpers';
 
 export { RiderBoostSheet } from './RiderBoostSheet';

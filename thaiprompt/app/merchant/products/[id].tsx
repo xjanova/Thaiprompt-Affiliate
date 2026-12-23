@@ -6,7 +6,7 @@
  *   รายละเอียดเพิ่มเติม (แบรนด์ น้ำหนัก ขนาด SKU) · ตรวจในจอก่อนส่ง ข้อความไทยรายช่อง
  * - รูป: เพิ่มใหม่ = เลือกในเครื่องแล้วส่งพร้อมฟอร์ม · แก้ไข = อัปโหลด/ตั้งรูปหลัก/เรียง/ลบทันที
  * - เงินที่ร้านได้รับ: คำนวณจาก PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง (หน่วง 600ms หลังพิมพ์ราคา)
- * - GP/VAT แสดงอย่างเดียว (ผู้ขายตั้ง GP เองไม่ได้) · PV/เงินคืนลูกค้า เป็นฟีเจอร์บนเว็บ (คงค่าเดิม)
+ * - GP/VAT แสดงอย่างเดียว (ผู้ขายตั้ง GP เองไม่ได้ · ฟรีเดือนแรก/อัตราหลังจากนั้นมาจาก server) · PV/เงินคืนลูกค้า เป็นฟีเจอร์บนเว็บ (คงค่าเดิม)
  * - ตัวเลือกสินค้า (สี/ขนาด): ตั้งได้ในแอปแล้ว (ProductOptionsEditor → variants_json) · สต็อกรวม = ผลรวมแบบที่เปิดขาย
  *   ส่งตัวเลือกเฉพาะเมื่อแก้จริง · ปิดตัวเลือกเดิม = ถามยืนยันก่อนลบ (remove_variants)
  * - สินค้าถูกระงับ / ตัวเลือกแบบเก่าที่นำเข้ามา → อ่านอย่างเดียว + ปุ่มแก้บนเว็บ
@@ -32,6 +32,7 @@ import {
   deleteSellerProductImage,
   getSellerProduct,
   getSellerProductMeta,
+  productGpText,
   quoteSellerProduct,
   reorderSellerProductImages,
   setSellerProductActive,
@@ -44,7 +45,7 @@ import {
 } from '@/services/api/sellerProductApi';
 import { Button3D, Card3D, Chip, EmptyState, Icon, Pill, PriceText, Screen, WebsiteButton, resultHaptic } from '@/components/ui';
 import { Field, FormSheet, SearchField, StickyBar } from '@/components/shop';
-import { IconTile, NoticeBanner } from '@/components/merchant';
+import { GpStateNote, IconTile, NoticeBanner } from '@/components/merchant';
 import {
   EMPTY_PRODUCT_FORM,
   ErrorNote,
@@ -658,6 +659,7 @@ export default function SellerProductEditorScreen() {
   const compareWarn =
     compareValue !== null && !Number.isNaN(compareValue) && priceValue !== null && !Number.isNaN(priceValue) && compareValue > 0 && compareValue <= priceValue;
   const gp = meta?.gp;
+  const gpExtraText = productGpText(gp, quote);
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -832,15 +834,12 @@ export default function SellerProductEditorScreen() {
 
           {/* GP / VAT (อ่านอย่างเดียว) */}
           <TourTarget id="shop.product-app.fees">
+          <GpStateNote state={gp?.state} style={styles.gpNote} />
           <View style={[styles.gpRow, { backgroundColor: colors.inset }]}>
             <Icon name="lock" size={15} color={colors.textMuted} />
             <View style={styles.flex}>
-              <Text style={[typography.caption, { color: colors.textStrong }]}>
-                ค่า GP แพลตฟอร์ม {gp?.rate !== null && gp?.rate !== undefined ? `${gp.rate.toLocaleString('th-TH')}%` : ''}
-                {gp?.promo_active ? ' · โปรฯ GP ฟรีช่วงเปิดตัว' : ''}
-              </Text>
-              {!!gp?.label && <Text style={[typography.micro, { color: colors.textMuted }]}>{gp.label}</Text>}
-              <Text style={[typography.micro, { color: colors.textMuted }]}>
+              {!!gpExtraText && <Text style={[typography.caption, { color: colors.textStrong }]}>{gpExtraText}</Text>}
+              <Text style={[typography.caption, { color: colors.textMuted }]}>
                 {meta?.buyer_vat_enabled
                   ? 'VAT 7% ลูกค้าจ่ายบวกเพิ่มตอนชำระ — ไม่หักจากเงินร้าน'
                   : meta?.vat_registered
@@ -1216,6 +1215,9 @@ const styles = StyleSheet.create({
   fieldRow: {
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  gpNote: {
+    marginTop: spacing.md,
   },
   gpRow: {
     flexDirection: 'row',
