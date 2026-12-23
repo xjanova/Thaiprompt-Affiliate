@@ -75,10 +75,12 @@ class SellerApplicationController extends Controller
                 ->with('info', $this->applications->stateMessage($result['state']));
         }
 
-        // โหมดอนุมัติอัตโนมัติ: เปิดร้านให้เลย (ยังต้องยืนยันตัวตน KYC ก่อนลงสินค้า)
+        // อนุมัติทันที (โหมดอัตโนมัติ หรือผ่าน KYC แล้ว) — คนที่ยังไม่ผ่าน KYC ต้องยืนยันตัวตนก่อนลงสินค้า
         if (! empty($result['auto_approved'])) {
             return redirect()->route('user.seller-apply.index')
-                ->with('success', 'เปิดร้านเรียบร้อยแล้ว 🎉 ยืนยันตัวตน (KYC) แล้วเริ่มลงสินค้าได้เลย');
+                ->with('success', ! empty($result['kyc_approved'])
+                    ? 'เปิดร้านเรียบร้อยแล้ว 🎉 เริ่มลงสินค้าได้เลย'
+                    : 'เปิดร้านเรียบร้อยแล้ว 🎉 ยืนยันตัวตน (KYC) แล้วเริ่มลงสินค้าได้เลย');
         }
 
         return redirect()->route('user.seller-apply.index')
