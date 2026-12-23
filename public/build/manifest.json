@@ -22,7 +22,7 @@
     "isEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-UM2aiWcF.css",
+    "file": "assets/app-BpXkiAtE.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
@@ -67,12 +67,6 @@
     "file": "assets/mlm-genealogy-v3-BiF61naR.js",
     "name": "mlm-genealogy-v3",
     "src": "resources/js/mlm-genealogy-v3.js",
-    "isEntry": true
-  },
-  "resources/js/pos/app.js": {
-    "file": "assets/app-BrSLy6d4.js",
-    "name": "app",
-    "src": "resources/js/pos/app.js",
     "isEntry": true
   },
   "resources/js/service-worker-register.js": {
