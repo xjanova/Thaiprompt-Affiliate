@@ -101,6 +101,13 @@ Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\U
     Route::post('/chat/{user}', 'send')->whereNumber('user')->middleware('throttle:30,1')->name('chat.send');
 });
 
+// 🛡️ ซูเปอร์แอดมินจอง/ยกเลิกเขตแทนสมาชิก (2026-12-23) — เช็คสิทธิ์ใน controller
+Route::prefix('zone-map/admin')->name('zone-map.admin.')->controller(\App\Http\Controllers\User\ZoneMapAdminController::class)->group(function () {
+    Route::get('/members', 'members')->middleware('throttle:60,1,zone-admin-members')->name('members');
+    Route::post('/claims', 'claim')->middleware('throttle:30,1,zone-admin-claim')->name('claim');
+    Route::delete('/claims', 'release')->middleware('throttle:30,1,zone-admin-release')->name('release');
+});
+
 // 📜 หนังสือแต่งตั้งผู้จัดการเขต + ใบประกาศ (2026-12-18) — เฉพาะ CEO และซูเปอร์แอดมิน (เช็คใน controller)
 Route::prefix('zone-appointments')->name('zone-appointments.')->controller(\App\Http\Controllers\User\ZoneAppointmentController::class)->group(function () {
     Route::get('/', 'index')->name('index');

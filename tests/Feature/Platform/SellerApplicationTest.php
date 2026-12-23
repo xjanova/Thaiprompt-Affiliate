@@ -2,9 +2,14 @@
 
 namespace Tests\Feature\Platform;
 
+use App\Models\KycVerification;
+use App\Models\Notification;
 use App\Models\User;
 use App\Models\VendorStore;
+use App\Services\Seller\SellerApplicationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -231,6 +236,108 @@ class SellerApplicationTest extends TestCase
             ->assertSessionHasErrors(['store_name', 'store_phone', 'company_name', 'tax_id', 'accept_terms']);
 
         $this->assertSame(0, VendorStore::where('user_id', $member->id)->count());
+    }
+
+    /**
+     * ปุ่มโหมดส่งค่าผ่านตัวปุ่มเอง — ถ้าตั้ง disabled ให้ปุ่มตอน submit เบราว์เซอร์จะไม่ส่งค่า
+     * แล้วขึ้น "กรุณาเลือกโหมดการอนุมัติ" ทุกครั้ง (อาการบนเครื่องจริง 2026-12-23)
+     */
+    public function test_mode_buttons_keep_their_value_on_submit(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $html = $this->actingAs($admin, 'web')->get(route('admin.seller-applications.index'))->assertOk()->getContent();
+
+        $this->assertSame(1, preg_match('#<form[^>]+seller-applications/settings.*?</form>#s', $html, $match));
+        $this->assertStringContainsString('name="auto_approve" value="0"', $match[0]);
+        $this->assertStringContainsString('name="auto_approve" value="1"', $match[0]);
+        $this->assertStringContainsString('data-once', $match[0]);
+        $this->assertStringNotContainsString(':disabled', $match[0]);
+        $this->assertStringNotContainsString('@submit', $match[0]);
+    }
+
+    public function test_kyc_approved_member_is_approved_at_once_even_in_manual_mode(): void
+    {
+        $member = User::factory()->create(['role' => 'user']);
+        $member->forceFill(['kyc_status' => 'approved'])->save();
+
+        $this->actingAs($member->fresh(), 'web')->post(route('user.seller-apply.store'), $this->form())
+            ->assertRedirect(route('user.seller-apply.index'))
+            ->assertSessionHas('success', 'เปิดร้านเรียบร้อยแล้ว 🎉 เริ่มลงสินค้าได้เลย');
+
+        $store = VendorStore::where('user_id', $member->id)->sole();
+        $this->assertSame('active', $store->status);
+        $this->assertTrue((bool) $store->is_active);
+        $this->assertSame('seller', $member->fresh()->role);
+        $this->assertFalse(app(SellerApplicationService::class)->autoApproveEnabled(), 'ต้องไม่ไปเปลี่ยนโหมด');
+    }
+
+    public function test_pending_application_is_approved_when_admin_approves_kyc(): void
+    {
+        Storage::fake('local');
+        Http::fake();
+        $member = User::factory()->create(['role' => 'user']);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($member, 'web')->post(route('user.seller-apply.store'), $this->form());
+        $store = VendorStore::where('user_id', $member->id)->sole();
+        $this->assertSame('pending', $store->status);
+
+        $kyc = KycVerification::create([
+            'user_id' => $member->id,
+            'id_card_image' => 'kyc/test-card.webp',
+            'selfie_image' => 'kyc/test-selfie.webp',
+            'status' => 'pending',
+            'submitted_at' => now(),
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->from(route('admin.kyc.index'))
+            ->post(route('admin.kyc.approve', $kyc))
+            ->assertSessionHas('success');
+
+        $this->assertSame('approved', $member->fresh()->kyc_status);
+        $this->assertSame('active', $store->fresh()->status);
+        $this->assertTrue((bool) $store->fresh()->is_active);
+        $this->assertSame('seller', $member->fresh()->role);
+        $this->assertTrue(
+            Notification::where('user_id', $admin->id)->where('title', 'เปิดร้านค้าใหม่ (อนุมัติอัตโนมัติ)')->exists(),
+            'แอดมินต้องรู้ว่าคำขอที่ค้างถูกอนุมัติไปแล้ว'
+        );
+    }
+
+    public function test_kyc_result_does_not_open_rejected_blocked_or_unverified_applications(): void
+    {
+        $make = function (string $status): array {
+            $user = User::factory()->create(['role' => 'user']);
+            $store = VendorStore::create([
+                'user_id' => $user->id,
+                'store_name' => 'ร้าน '.$status.' '.$user->id,
+                'store_slug' => 'kyc-'.$user->id,
+                'business_type' => 'individual',
+                'status' => $status,
+                'is_active' => false,
+            ]);
+
+            return [$user, $store];
+        };
+
+        // ปฏิเสธไปแล้ว → KYC ผ่านทีหลังต้องไม่ฟื้นคำขอเอง
+        [$rejected, $rejectedStore] = $make('closed');
+        $rejected->forceFill(['kyc_status' => 'approved'])->save();
+        $this->assertSame('closed', $rejectedStore->fresh()->status);
+
+        // KYC ไม่ผ่าน → คำขอยังรอแอดมิน
+        [$failed, $failedStore] = $make('pending');
+        $failed->forceFill(['kyc_status' => 'rejected'])->save();
+        $this->assertSame('pending', $failedStore->fresh()->status);
+
+        // บัญชีถูกระงับ → ไม่อนุมัติ
+        [$blocked, $blockedStore] = $make('pending');
+        $blocked->forceFill(['blocked_at' => now()])->save();
+        $blocked->forceFill(['kyc_status' => 'approved'])->save();
+        $this->assertSame('pending', $blockedStore->fresh()->status);
+        $this->assertSame('user', $blocked->fresh()->role);
     }
 
     private function form(array $overrides = []): array

@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * audit: ร้านใหม่ทุกร้านต้องรอแอดมินอนุมัติ · หน้ารออนุมัติ (ไม่ใช่ 403 ระงับ) · อนุมัติแล้วคงสิทธิ์ทดลองเดิม
+ * audit: ผ่าน KYC = ร้านอนุมัติทันที · หน้ารออนุมัติ (ไม่ใช่ 403 ระงับ) · อนุมัติแล้วคงสิทธิ์ทดลองเดิม
  *        · "ร้านปัจจุบัน" ตัวเดียว · ยกเลิกแพ็กเกจฟรีไม่ 404 · อนุมัติโดยยังไม่ผ่าน KYC = เตือนแอดมิน
  */
 class SellerStoreApprovalAuditTest extends TestCase
@@ -60,7 +60,7 @@ class SellerStoreApprovalAuditTest extends TestCase
         return $admin->fresh();
     }
 
-    public function test_store_created_from_onboarding_waits_for_admin_approval(): void
+    public function test_store_created_from_onboarding_opens_immediately_for_kyc_owner(): void
     {
         $admin = $this->admin();
         $this->freePackage();
@@ -70,9 +70,23 @@ class SellerStoreApprovalAuditTest extends TestCase
             ->assertRedirect(route('seller.dashboard'));
 
         $store = VendorStore::where('user_id', $user->id)->sole();
-        $this->assertSame('pending', $store->status);
-        $this->assertFalse((bool) $store->is_active);
+        $this->assertSame('active', $store->status);
+        $this->assertTrue((bool) $store->is_active);
+        $this->assertTrue(app(SellerPanelGate::class)->check($user->fresh())['ok']);
         $this->assertTrue(Notification::where('user_id', $admin->id)->where('type', 'seller_application')->exists(), 'ต้องแจ้งแอดมิน');
+    }
+
+    public function test_pending_store_shows_waiting_page_until_admin_approves(): void
+    {
+        $admin = $this->admin();
+        $free = $this->freePackage();
+        $user = $this->kycSeller();
+
+        // คำขอค้างจากก่อนหน้านี้ (สร้างตรงๆ — ไม่ผ่านฟอร์มที่อนุมัติทันที)
+        $store = VendorStore::create([
+            'user_id' => $user->id, 'store_name' => 'ร้านค้าง', 'store_slug' => 'w-'.$user->id,
+            'status' => 'pending', 'is_active' => false, 'package_id' => $free->id, 'subscription_status' => 'active',
+        ]);
 
         // หลังร้าน → หน้ารออนุมัติ ไม่ใช่หน้า "ถูกระงับ"
         $this->actingAs($user)->get(route('seller.dashboard'))
@@ -95,7 +109,7 @@ class SellerStoreApprovalAuditTest extends TestCase
         $this->assertTrue(app(SellerPanelGate::class)->check($user->fresh())['ok']);
     }
 
-    public function test_create_store_with_trial_is_pending_and_approval_keeps_the_trial(): void
+    public function test_create_store_with_trial_opens_immediately_and_keeps_the_trial(): void
     {
         $package = $this->package();
         $user = $this->kycSeller();
@@ -105,17 +119,11 @@ class SellerStoreApprovalAuditTest extends TestCase
         ])->assertRedirect(route('seller.dashboard'));
 
         $store = VendorStore::where('user_id', $user->id)->sole();
-        $this->assertSame('pending', $store->status);
-        $trialEnds = $store->trial_ends_at;
-        $this->assertSame('trial', $store->subscription_status);
-
-        app(SellerApplicationService::class)->approve($store);
-
-        $fresh = $store->fresh();
-        $this->assertSame('active', $fresh->status);
-        $this->assertSame('trial', $fresh->subscription_status, 'อนุมัติต้องไม่เปลี่ยนสิทธิ์ทดลองเป็นแพ็กเกจถาวร');
-        $this->assertTrue($trialEnds->equalTo($fresh->trial_ends_at));
-        $this->assertSame($package->id, (int) $fresh->package_id);
+        $this->assertSame('active', $store->status);
+        $this->assertSame('trial', $store->subscription_status, 'อนุมัติต้องไม่เปลี่ยนสิทธิ์ทดลองเป็นแพ็กเกจถาวร');
+        $this->assertNotNull($store->trial_ends_at);
+        $this->assertTrue($store->trial_ends_at->isFuture());
+        $this->assertSame($package->id, (int) $store->package_id);
     }
 
     public function test_existing_active_store_is_untouched(): void

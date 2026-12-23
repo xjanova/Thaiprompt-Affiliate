@@ -737,6 +737,12 @@ class GpSplitSettingsController extends Controller
                     );
                     $changed++;
                 }
+
+                // เวลาดูแลเขตเริ่มนับจากวันที่ได้รับอนุมัติ ไม่ใช่วันที่จอง
+                app(ZoneMapService::class)->approvalChanged(
+                    array_merge($current['keymen_user_ids'], $current['zone_manager_user_ids']),
+                    array_merge($new['keymen_user_ids'], $new['zone_manager_user_ids']),
+                );
             });
         } catch (\Throwable $e) {
             Log::error('GpSplitSettings: save failed', ['admin_id' => $request->user()?->id, 'error' => $e->getMessage()]);
