@@ -327,6 +327,9 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         // เจ้าของยืนยันตัวตนแล้วแต่ร้านยังไม่เปิด = ค้างด้วยเหตุอื่น (แอดมินดูแล) → ไม่แตะ
         $heldByAdmin = $this->unverifiedShop('ร้านแอดมินพักไว้', $this->kycApproved(User::factory()->create()));
 
+        $openedByOwner = $this->unverifiedShop('ร้านที่เจ้าของเคยกดเปิด', User::factory()->create());
+        $openedByOwner->update(['is_open' => true, 'opened_at' => now()->subHour()]);
+
         Setting::set('fresh_market.auto_approve_sellers', '0', 'boolean', 'fresh_market');
         Cache::flush();
         $this->runEkycShopMigration();
@@ -339,6 +342,17 @@ class FreshMarketEkycLaunchGateTest extends TestCase
 
         $this->assertTrue($waiting->fresh()->isVisibleToBuyers());
         $this->assertTrue((bool) $rejected->fresh()->is_verified);
+
+        // เจ้าของยังไม่เคยกดเปิดร้าน → ลูกค้าสั่งไม่ได้จนกว่าจะกดเอง · เคยกดเปิดเองแล้ว → เปิดตามที่ตั้งไว้
+        $this->assertFalse($waiting->fresh()->acceptsOrders());
+        $this->assertTrue($openedByOwner->fresh()->acceptsOrders());
+
+        // แจ้งในแอปร้านละครั้งเดียว (รันซ้ำไม่แจ้งซ้ำ) และบอกตรงกับสถานะร้าน
+        foreach ([[$waiting, 'กด "เปิดร้าน"'], [$openedByOwner, 'สั่งซื้อได้แล้ว']] as [$shop, $text]) {
+            $notices = \App\Models\Notification::where('user_id', $shop->user_id)->where('title', 'ร้านของคุณเริ่มขายได้แล้ว')->get();
+            $this->assertCount(1, $notices);
+            $this->assertStringContainsString($text, $notices->first()->message);
+        }
         $this->assertFalse((bool) $heldByAdmin->fresh()->is_verified);
     }
 
