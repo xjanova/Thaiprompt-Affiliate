@@ -111,7 +111,7 @@ class ZoneMapAdminController extends Controller
             $parts[] = "ยกเลิกการจอง {$n} อำเภอแล้ว";
         }
         if ($result['changed'] !== []) {
-            $parts[] = count($result['changed']).' อำเภอเปลี่ยนผู้จองไปแล้ว (ไม่ได้ยกเลิก)';
+            $parts[] = count($result['changed']).' อำเภอเปลี่ยนผู้จองหรือถูกยกเลิกไปก่อนแล้ว (ไม่ได้แตะ)';
         }
 
         return response()->json(['success' => $n > 0, 'message' => implode(' · ', $parts)] + $result);
