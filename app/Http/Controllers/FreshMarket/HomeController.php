@@ -12,7 +12,6 @@ use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketSetting;
 use App\Models\Setting;
 use App\Services\AppBannerService;
-use App\Services\Ekyc\EkycGate;
 use App\Services\FreshMarketService;
 use App\Services\FreshMarketShopPresenceService;
 use App\Support\TaladsodWebUi;
@@ -115,7 +114,7 @@ class HomeController extends Controller
         // ผู้ขายแนะนำ — เฉพาะร้านที่มีสินค้าจริงและผู้ซื้อเห็นได้
         $topSellers = FreshMarketSeller::active()
             ->where('total_listings', '>', 0)
-            ->where('is_verified', true) // ร้านต้องยืนยันแล้วเสมอ (เจ้าของยืนยันตัวตน / แอดมินยืนยันร้าน)
+            ->where('is_verified', true) // ร้านที่ปิดอนุมัติอัตโนมัติต้องรอแอดมินยืนยันก่อน
             ->orderByDesc('rating_average')
             ->limit(6)
             ->get();
@@ -648,11 +647,6 @@ class HomeController extends Controller
                 ->route('taladsod.orders.show', $order)
                 ->with('success', 'สั่งซื้อสำเร็จ! หมายเลข: '.$order->order_number);
         } catch (FreshMarketException $e) {
-            // 🪪 ยังไม่ยืนยันตัวตน → บอกให้ไปยืนยันในแอป (ข้อความมีลิงก์ + แถบปุ่มดาวน์โหลดใน layout)
-            if ($e->errorCode() === EkycGate::CODE) {
-                return back()->withInput()->with('error', EkycGate::buyerWebMessage())->with(EkycGate::FLASH_KEY, true);
-            }
-
             return back()->withInput()->with('error', $e->getMessage());
         } catch (\App\Services\TpixPay\TpixPayException $e) {
             return back()->withInput()->with('error', $e->getMessage());
@@ -810,9 +804,6 @@ class HomeController extends Controller
 
         $message = match (true) {
             (bool) $seller->is_verified => 'สมัครเป็นผู้ขายสำเร็จ! 🎉',
-            // 🪪 สมัครได้ทุกช่องทาง แต่ขายได้เมื่อเจ้าของร้านยืนยันตัวตนแล้ว (ในแอปหรือบนเว็บ)
-            $seller->needsOwnerKyc() => 'สมัครเป็นผู้ขายสำเร็จ! '.EkycGate::SELLER_PENDING_KYC_MESSAGE
-                .' ทำในแอป (Android) ที่ '.EkycGate::downloadUrl().' หรือส่งเอกสารบนเว็บที่ '.EkycGate::webVerifyUrl(),
             default => 'สมัครเป็นผู้ขายสำเร็จ! ร้านของคุณรอแอดมินยืนยันก่อนสินค้าจะแสดงต่อผู้ซื้อ',
         };
 
@@ -1591,7 +1582,7 @@ class HomeController extends Controller
             $viewer = auth()->user();
 
             $shops = FreshMarketSeller::active()
-                ->where('is_verified', true) // ร้านต้องยืนยันแล้วเสมอ (เจ้าของยืนยันตัวตน / แอดมินยืนยันร้าน)
+                ->where('is_verified', true) // ร้านที่ปิดอนุมัติอัตโนมัติต้องรอแอดมินยืนยันก่อน
                 ->where('total_listings', '>', 0)
                 ->where('is_open', true)
                 ->where(fn ($q) => $q->whereNull('closes_at')->orWhere('closes_at', '>', now()))

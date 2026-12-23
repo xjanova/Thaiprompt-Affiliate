@@ -793,10 +793,9 @@ class FreshMarketApiController extends Controller
         return $this->handle(function () use ($request, $data) {
             $seller = $this->marketService->registerSeller($request->user(), $data);
 
-            // 🪪 สมัครได้เลย (ไม่ต้องยืนยันตัวตนก่อน) แต่ร้านขายได้เมื่อยืนยันตัวตนแล้ว — แอปดู kyc_required / status_message
+            // 🪪 (2026-12-23) ไม่ต้องยืนยันตัวตนก่อนขาย — ยืนยันเฉพาะตอนถอนเงิน (แอปดู status_message ว่าร้านรออะไร)
             $message = match (true) {
                 (bool) $seller->is_verified => 'สมัครเป็นผู้ขายสำเร็จ',
-                $seller->needsOwnerKyc() => 'สมัครเป็นผู้ขายสำเร็จ '.\App\Services\Ekyc\EkycGate::SELLER_PENDING_KYC_MESSAGE,
                 default => 'สมัครเป็นผู้ขายสำเร็จ รอแอดมินยืนยันร้านก่อนสินค้าจะแสดง',
             };
 
@@ -1393,8 +1392,8 @@ class FreshMarketApiController extends Controller
             'status_label' => $seller->status_label,
             'is_verified' => (bool) $seller->is_verified,
             'is_visible_to_buyers' => $seller->isVisibleToBuyers(),
-            // 🪪 (2026-10-13) ร้านขายได้เมื่อเจ้าของร้านยืนยันตัวตนแล้ว — true = แอปพาไปหน้ายืนยันตัวตน
-            'kyc_required' => $seller->needsOwnerKyc(),
+            // 🪪 (2026-12-23) ร้านตลาดสดไม่ต้องยืนยันตัวตนก่อนขายแล้ว — คงคีย์ไว้ให้แอปรุ่นที่ปล่อยไปแล้วอ่านได้ (false เสมอ)
+            'kyc_required' => false,
             // ข้อความสถานะร้านภาษาไทยเมื่อผู้ซื้อยังมองไม่เห็นร้าน (null = ขายได้ตามปกติ)
             'status_message' => $seller->sellingStatusMessage(),
             // ร้านจัดการออเดอร์/สินค้าได้ไหม (ถูกระงับ/ปิดใช้งาน = false)
