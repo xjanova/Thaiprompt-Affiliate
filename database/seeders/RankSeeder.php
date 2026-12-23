@@ -242,7 +242,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 100 Points', 'name_th' => 'รับคะแนน 100 แต้ม', 'target' => 100, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '5 Referrals', 'name_th' => 'แนะนำ 5 คน', 'target' => 5, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿10,000 Sales', 'name_th' => 'ยอดขาย 10,000 บาท', 'target' => 10000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿10,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 10,000 บาท', 'target' => 10000, 'unit' => 'บาท'],
                 ],
                 'bonuses' => [
                     ['type' => 'one_time', 'name' => 'Silver Promotion Bonus', 'name_th' => 'โบนัสเลื่อนระดับเงิน', 'amount' => 500, 'auto_apply' => true],
@@ -282,7 +282,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 500 Points', 'name_th' => 'รับคะแนน 500 แต้ม', 'target' => 500, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '20 Referrals', 'name_th' => 'แนะนำ 20 คน', 'target' => 20, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿50,000 Sales', 'name_th' => 'ยอดขาย 50,000 บาท', 'target' => 50000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿50,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 50,000 บาท', 'target' => 50000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '10 Active Members', 'name_th' => 'สมาชิกที่ Active 10 คน', 'target' => 10, 'unit' => 'คน'],
                 ],
                 'bonuses' => [
@@ -324,7 +324,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 2000 Points', 'name_th' => 'รับคะแนน 2,000 แต้ม', 'target' => 2000, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '50 Referrals', 'name_th' => 'แนะนำ 50 คน', 'target' => 50, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿200,000 Sales', 'name_th' => 'ยอดขาย 200,000 บาท', 'target' => 200000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿200,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 200,000 บาท', 'target' => 200000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '25 Active Members', 'name_th' => 'สมาชิกที่ Active 25 คน', 'target' => 25, 'unit' => 'คน'],
                     ['type' => 'team_sales', 'name' => '฿500,000 Team Sales', 'name_th' => 'ยอดขายทีม 500,000 บาท', 'target' => 500000, 'unit' => 'บาท'],
                 ],
@@ -368,7 +368,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 10,000 Points', 'name_th' => 'รับคะแนน 10,000 แต้ม', 'target' => 10000, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '100 Referrals', 'name_th' => 'แนะนำ 100 คน', 'target' => 100, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿1,000,000 Sales', 'name_th' => 'ยอดขาย 1,000,000 บาท', 'target' => 1000000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿1,000,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 1,000,000 บาท', 'target' => 1000000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '50 Active Members', 'name_th' => 'สมาชิกที่ Active 50 คน', 'target' => 50, 'unit' => 'คน'],
                     ['type' => 'team_sales', 'name' => '฿2,000,000 Team Sales', 'name_th' => 'ยอดขายทีม 2,000,000 บาท', 'target' => 2000000, 'unit' => 'บาท'],
                 ],
@@ -413,7 +413,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 25,000 Points', 'name_th' => 'รับคะแนน 25,000 แต้ม', 'target' => 25000, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '200 Referrals', 'name_th' => 'แนะนำ 200 คน', 'target' => 200, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿2,500,000 Sales', 'name_th' => 'ยอดขาย 2,500,000 บาท', 'target' => 2500000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿2,500,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 2,500,000 บาท', 'target' => 2500000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '100 Active Members', 'name_th' => 'สมาชิกที่ Active 100 คน', 'target' => 100, 'unit' => 'คน'],
                     ['type' => 'team_sales', 'name' => '฿5,000,000 Team Sales', 'name_th' => 'ยอดขายทีม 5,000,000 บาท', 'target' => 5000000, 'unit' => 'บาท'],
                     ['type' => 'diamond_legs', 'name' => '2 Diamond Legs', 'name_th' => 'มีลูกทีมระดับเพชร 2 คน', 'target' => 2, 'unit' => 'คน'],
@@ -458,7 +458,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 50,000 Points', 'name_th' => 'รับคะแนน 50,000 แต้ม', 'target' => 50000, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '350 Referrals', 'name_th' => 'แนะนำ 350 คน', 'target' => 350, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿5,000,000 Sales', 'name_th' => 'ยอดขาย 5,000,000 บาท', 'target' => 5000000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿5,000,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 5,000,000 บาท', 'target' => 5000000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '200 Active Members', 'name_th' => 'สมาชิกที่ Active 200 คน', 'target' => 200, 'unit' => 'คน'],
                     ['type' => 'team_sales', 'name' => '฿10,000,000 Team Sales', 'name_th' => 'ยอดขายทีม 10,000,000 บาท', 'target' => 10000000, 'unit' => 'บาท'],
                     ['type' => 'crown_legs', 'name' => '3 Crown Legs', 'name_th' => 'มีลูกทีมระดับมงกุฎ 3 คน', 'target' => 3, 'unit' => 'คน'],
@@ -515,7 +515,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 100,000 Points', 'name_th' => 'รับคะแนน 100,000 แต้ม', 'target' => 100000, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '500 Referrals', 'name_th' => 'แนะนำ 500 คน', 'target' => 500, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿10,000,000 Sales', 'name_th' => 'ยอดขาย 10,000,000 บาท', 'target' => 10000000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿10,000,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 10,000,000 บาท', 'target' => 10000000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '300 Active Members', 'name_th' => 'สมาชิกที่ Active 300 คน', 'target' => 300, 'unit' => 'คน'],
                     ['type' => 'team_sales', 'name' => '฿25,000,000 Team Sales', 'name_th' => 'ยอดขายทีม 25,000,000 บาท', 'target' => 25000000, 'unit' => 'บาท'],
                     ['type' => 'royal_legs', 'name' => '3 Royal Legs', 'name_th' => 'มีลูกทีมระดับรอยัล 3 คน', 'target' => 3, 'unit' => 'คน'],

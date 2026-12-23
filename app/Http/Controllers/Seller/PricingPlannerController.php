@@ -393,7 +393,7 @@ class PricingPlannerController extends Controller
 
     private function storeFor(int $userId): ?VendorStore
     {
-        return VendorStore::where('user_id', $userId)->orderBy('id')->first();
+        return VendorStore::currentFor($userId);
     }
 
     /**

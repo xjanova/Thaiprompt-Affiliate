@@ -86,10 +86,13 @@ class WithdrawalRequest extends Model
 
     /**
      * Get the payment method
+     *
+     * withTrashed: ผู้ใช้ลบบัญชีรับเงินได้หลังรายการจบ — ประวัติ/หน้าแอดมินยังต้องเห็นว่าโอนไปบัญชีไหน
+     * (คำขอที่ยังไม่จบใช้บัญชีที่ถูกลบไม่ได้ — PayoutAccountVerificationService::approvalBlockedReason)
      */
     public function paymentMethod()
     {
-        return $this->belongsTo(PaymentMethod::class);
+        return $this->belongsTo(PaymentMethod::class)->withTrashed();
     }
 
     /**
@@ -224,6 +227,19 @@ class WithdrawalRequest extends Model
     public function getTransferSlipUrlAttribute(): ?string
     {
         return $this->transfer_slip ? asset('storage/'.$this->transfer_slip) : null;
+    }
+
+    /**
+     * สถานะ "ยังไม่จบ" — หักเงินออกจากกระเป๋าแล้ว แต่ยังไม่โอน/ยังไม่คืน
+     */
+    public const OPEN_STATUSES = ['pending', 'approved', 'processing'];
+
+    /**
+     * เฉพาะคำขอที่ยังไม่จบ (รอตรวจ / อนุมัติแล้วรอโอน / กำลังโอน)
+     */
+    public function scopeOpen($query)
+    {
+        return $query->whereIn('status', self::OPEN_STATUSES);
     }
 
     /**

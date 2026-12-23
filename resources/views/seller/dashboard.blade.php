@@ -122,6 +122,25 @@
 
 <div class="nvm-stack">
 
+{{-- ════════ ร้านหยุดรับออเดอร์อยู่ (พักร้านเอง / นอกเวลาเปิด) ════════ --}}
+@if($store->accepting_orders === false)
+    <section class="nvm-card nvm-alert" role="status">
+        <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
+        <div class="nvm-alert__txt"><b>หยุดรับออเดอร์ชั่วคราว</b><p>ลูกค้าสั่งซื้อไม่ได้จนกว่าคุณจะเปิดร้าน{{ $store->closed_message ? ' · ข้อความที่ลูกค้าเห็น: '.$store->closed_message : '' }}</p></div>
+        <form method="POST" action="{{ route('seller.store.accepting-orders') }}" x-data="{ sending: false }" x-on:submit="sending = true" @pageshow.window="sending = false">
+            @csrf
+            <input type="hidden" name="accepting_orders" value="1">
+            <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--sm" :disabled="sending">เปิดรับออเดอร์</button>
+        </form>
+    </section>
+@elseif($store->orderBlockReason() !== null)
+    <section class="nvm-card nvm-alert" role="status">
+        <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
+        <div class="nvm-alert__txt"><b>อยู่นอกเวลาเปิดร้าน</b><p>{{ $store->orderBlockReason() }} · ลูกค้าสั่งซื้อไม่ได้ตอนนี้</p></div>
+        <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('seller.store.settings') }}#opening">แก้เวลาเปิดร้าน</a>
+    </section>
+@endif
+
 {{-- ════════ หัวร้าน ════════ --}}
 <section class="nvm-card nvm-sd-head" aria-labelledby="sd-store-h" data-tour="shop.dashboard.head">
     @if($store->store_logo && $store->logo_url)
@@ -149,6 +168,14 @@
         </div>
     </div>
     <div class="nvm-sd-head__acts" data-tour="shop.dashboard.actions">
+        @if($store->accepting_orders !== false)
+            <form method="POST" action="{{ route('seller.store.accepting-orders') }}" x-data="{ sending: false }" @pageshow.window="sending = false"
+                  x-on:submit="if (! confirm('พักร้านชั่วคราวใช่ไหม ลูกค้าจะสั่งซื้อไม่ได้จนกว่าคุณจะเปิดอีกครั้ง')) { $event.preventDefault(); return; } sending = true">
+                @csrf
+                <input type="hidden" name="accepting_orders" value="0">
+                <button type="submit" class="nvm-btn nvm-btn--line nvm-btn--sm" :disabled="sending"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>พักร้าน</button>
+            </form>
+        @endif
         <a href="{{ route('seller.store.settings') }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>ตั้งค่าร้าน</a>
         <a href="{{ $store->store_url }}" target="_blank" rel="noopener" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-sd-i-eye"/></svg>ดูหน้าร้าน</a>
         <a href="{{ route('seller.products.create') }}" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เพิ่มสินค้า</a>

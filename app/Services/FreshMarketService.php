@@ -146,6 +146,9 @@ class FreshMarketService
             //    ยังไม่ยืนยัน → is_verified = false จนกว่ายืนยันตัวตนผ่าน (FreshMarketSeller::promoteAfterOwnerKyc) หรือแอดมินยืนยันร้าน
             //    ปิดอนุมัติอัตโนมัติ → รอแอดมินยืนยันเหมือนเดิม
             'is_verified' => FreshMarketSeller::initialVerifiedFor($user),
+            // 🚪 (2026-12-23) ร้านใหม่เริ่มแบบปิดทุกช่องทาง จนกว่าเจ้าของกดเปิดร้านเอง (FreshMarketSeller::START_CLOSED_MESSAGE)
+            //    เดิมเปิดทันที → ลูกค้าจ่ายเงินสั่งได้ทั้งที่เจ้าของยังไม่พร้อม · ร้านที่มีอยู่แล้วไม่ถูกแตะ
+            'is_open' => false,
         ], $this->initialSubscription());
 
         try {
@@ -473,6 +476,50 @@ class FreshMarketService
     }
 
     /**
+     * กันร้านเขียนทับสต็อกที่ขายไประหว่างเปิดหน้าแก้ (แอปและเว็บใช้ร่วมกัน — เรียกใน transaction, ล็อกแถวสินค้าก่อนเทียบ)
+     *
+     * - จำนวนที่ส่งมา = ที่ร้านเห็นตอนเปิดหน้า → ร้านไม่ได้แก้สต็อก ไม่แตะจำนวน (คงยอดที่ขายไปแล้ว)
+     * - แก้จำนวน แต่ของจริงไม่ตรงที่เห็น → STOCK_CHANGED (409) ไม่บันทึกอะไร พร้อมจำนวนตอนนี้
+     * - ไม่ส่งค่าที่เห็นมา (แอปรุ่นเก่า/ฟอร์มที่เปิดค้างไว้) / สินค้าไม่ได้นับสต็อกอยู่ → ตั้งค่าตามเดิม
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     *
+     * @throws FreshMarketException STOCK_CHANGED
+     */
+    public static function guardListingStock(FreshMarketListing $listing, array $data, ?int $expected): array
+    {
+        if ($expected === null || ! array_key_exists('quantity_available', $data)) {
+            return $data;
+        }
+
+        $locked = FreshMarketListing::whereKey($listing->id)->lockForUpdate()->firstOrFail();
+
+        if (! $locked->tracksStock()) {
+            return $data;
+        }
+
+        $current = (int) $locked->quantity_available;
+
+        if ((int) $data['quantity_available'] === $expected) {
+            unset($data['quantity_available']);
+
+            return $data;
+        }
+
+        if ($current !== $expected) {
+            throw FreshMarketException::make(
+                'STOCK_CHANGED',
+                'สต็อกเปลี่ยนไปแล้ว (ตอนนี้เหลือ '.number_format($current).') กรุณาตรวจสอบแล้วบันทึกอีกครั้ง',
+                409,
+                ['stock_quantity' => $current, 'quantity_available' => $current]
+            );
+        }
+
+        return $data;
+    }
+
+    /**
      * ราคาออนไลน์ (ส่งไรเดอร์) ของสินค้า = ราคาร้าน × (1 + GP% ของร้านนี้) — GP 0 (โปรฯ/สมาชิก) = ราคาร้าน
      */
     public function onlinePriceFor(FreshMarketListing $listing): float
@@ -687,6 +734,11 @@ class FreshMarketService
             'distance_km' => null,
             'total_fee' => 0.0,
             'estimated_duration_minutes' => null,
+            // ⏱️ (2026-12-23) ช่วงเวลาที่ลูกค้าจะได้ของ (นาที) = เตรียมของ + ไรเดอร์ไปร้าน + วิ่งส่ง
+            'prep_minutes' => null,
+            'rider_to_shop_minutes' => null,
+            'eta_min_minutes' => null,
+            'eta_max_minutes' => null,
             'max_distance_km' => $maxKm,
             // ===== ไรเดอร์รอบ 2 (คีย์เดียวกับ rider ของตะกร้าร้านค้า) =====
             'fee' => 0.0,
@@ -721,7 +773,7 @@ class FreshMarketService
 
         // ร้านปิดอยู่ (รวมร้านเคลื่อนที่ที่ยังไม่ได้เปิดร้านวันนี้) → ยังไม่รู้จุดรับของ และสั่งไม่ได้
         if ($seller && ! $seller->isOpenNow()) {
-            return array_merge($result, ['code' => 'SHOP_CLOSED', 'message' => 'ร้าน'.FreshMarketSeller::CLOSED_MESSAGE]);
+            return array_merge($result, ['code' => 'SHOP_CLOSED', 'message' => 'ร้าน'.($seller->closedMessage() ?? FreshMarketSeller::CLOSED_MESSAGE)]);
         }
 
         // จุดรับของ: ร้านเคลื่อนที่ = ตำแหน่งที่เปิดร้านตอนนี้ / ร้านประจำ = พิกัดร้าน / ไม่มีทั้งคู่ = พิกัดสินค้า
@@ -757,6 +809,9 @@ class FreshMarketService
         $result['distance_km'] = $distance;
         $result['total_fee'] = round((float) ($quote['total_fee'] ?? 0), 2);
         $result['estimated_duration_minutes'] = isset($quote['estimated_duration_minutes']) ? (int) $quote['estimated_duration_minutes'] : null;
+        foreach (['prep_minutes', 'rider_to_shop_minutes', 'eta_min_minutes', 'eta_max_minutes'] as $etaKey) {
+            $result[$etaKey] = isset($quote[$etaKey]) ? (int) $quote[$etaKey] : null;
+        }
         $result = array_merge($result, $this->riderQuoteFields($quote));
 
         $outOfArea = array_key_exists('within_service_area', $quote)
@@ -1022,9 +1077,9 @@ class FreshMarketService
             throw FreshMarketException::make('LISTING_UNAVAILABLE', 'ร้านนี้ไม่พร้อมรับออเดอร์ในขณะนี้', 409);
         }
 
-        // ร้านปิดอยู่ (กดปิดร้าน / เลยเวลาปิด / ร้านเคลื่อนที่ยังไม่เปิดวันนี้) → เห็นร้านได้แต่สั่งไม่ได้
+        // ร้านปิดอยู่ (กดปิดร้าน / เลยเวลาปิด / นอกเวลาเปิดที่ตั้งไว้ / ร้านเคลื่อนที่ยังไม่เปิดวันนี้) → เห็นร้านได้แต่สั่งไม่ได้
         if (! $seller->isOpenNow()) {
-            throw FreshMarketException::make('SHOP_CLOSED', 'ร้าน'.FreshMarketSeller::CLOSED_MESSAGE, 409);
+            throw FreshMarketException::make('SHOP_CLOSED', 'ร้าน'.($seller->closedMessage() ?? FreshMarketSeller::CLOSED_MESSAGE), 409);
         }
 
         // ห้ามซื้อสินค้าร้านตัวเอง (กันปั่น escrow/แคชแบ็ค)

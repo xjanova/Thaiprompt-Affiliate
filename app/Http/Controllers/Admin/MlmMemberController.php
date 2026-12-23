@@ -15,6 +15,7 @@ use App\Services\ManagementTreeService;
 use App\Services\MlmCalculationService;
 use App\Services\MlmGenealogyService;
 use App\Services\ReferralShareService;
+use App\Support\GpPayoutLedger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -122,12 +123,11 @@ class MlmMemberController extends Controller
         $management = $tree->summaryFor($member);
 
         // ผู้บริโภค: แม่ที่ระบบจะต่อให้จริงถ้าเลื่อนเป็นนักธุรกิจโดยเว้นรหัสว่าง — กติกาเดียวกับ ManagementTreeService::linkAsBusiness
-        // (นักธุรกิจคนแรกบนสายผู้แนะนำจริง ไม่ดูสถานะ → รากกลาง) · ไม่ใช้ suggestedSponsorCode เพราะตัวนั้นนับเฉพาะคนที่ active
-        // ผู้บริโภคไม่มีลูกในผังผู้บริหาร คนที่เจอจึงไม่มีทางอยู่ใต้ตัวเขา (เงื่อนไขกันวนของ linkAsBusiness ผ่านเสมอ)
+        // (นักธุรกิจที่ active คนแรกบนสายผู้แนะนำจริง → รากกลาง) — ตัวช่วยเดียวกับ linkAsBusiness / upgradeToBusiness (2026-12-23)
         $root = $tree->rootMember()?->loadMissing('user:id,name');
         $suggestedParent = null;
         if (! $member->isBusiness()) {
-            $nearest = $tree->nearestBusinessInReferrerChain($member);
+            $nearest = $tree->nearestLinkableBusiness($member);
             $suggestedParent = $nearest
                 ? MlmMember::with('user:id,name')->find($nearest->id, ['id', 'user_id', 'member_code', 'status'])
                 : null;
@@ -140,10 +140,11 @@ class MlmMemberController extends Controller
             'ceo' => $config['ceo_user_id'] !== null && (int) $config['ceo_user_id'] === (int) $member->user_id,
             'keyman' => in_array((int) $member->user_id, $config['keymen_user_ids'], true),
         ];
-        $gpByRole = GpSplitPayout::query()
+        // รวมออเดอร์ร้านค้า + ออเดอร์อาหาร (GpPayoutLedger)
+        $gpByRole = GpPayoutLedger::query(fn ($q) => $q
             ->where('user_id', $member->user_id)
             ->where('status', GpSplitPayout::STATUS_PAID)
-            ->whereIn('role', [GpSplitPayout::ROLE_CEO, GpSplitPayout::ROLE_KEYMAN])
+            ->whereIn('role', [GpSplitPayout::ROLE_CEO, GpSplitPayout::ROLE_KEYMAN]))
             ->selectRaw('role, SUM(amount) as total')
             ->groupBy('role')
             ->pluck('total', 'role')
@@ -151,8 +152,9 @@ class MlmMemberController extends Controller
             ->all();
         // รายได้จาก GP ทุกบทบาท (ผังผู้บริหาร + CEO + คีย์แมน) — คนละก้อนกับคอม PV (total_earnings)
         $gpIncome = $member->user_id
-            ? round((float) GpSplitPayout::where('user_id', $member->user_id)
-                ->where('status', GpSplitPayout::STATUS_PAID)
+            ? round((float) GpPayoutLedger::query(fn ($q) => $q
+                ->where('user_id', $member->user_id)
+                ->where('status', GpSplitPayout::STATUS_PAID))
                 ->sum('amount'), 2)
             : 0.0;
 

@@ -10,6 +10,7 @@ use App\Models\FreshMarketShopFollower;
 use App\Models\RiderJob;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\Shop\StoreHours;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Log;
  *   - open()            "เปิดร้านที่นี่วันนี้" — ตั้งตำแหน่ง + เปิดร้าน (+ ส่งตำแหน่งสดได้) → แจ้งผู้ติดตาม
  *   - updateLocation()  ตำแหน่งสดจากเครื่องร้าน (~ทุก 30 วินาที ระหว่างเปิด) → ย้ายจุดรับของของงานไรเดอร์ที่ยังไม่รับของ
  *   - close()           "ปิดร้าน"
- *   - closeStaleShops() คำสั่งกวาด: เลยเวลาปิด / ตำแหน่งสดเงียบเกิน 30 นาที → ปิดร้านให้อัตโนมัติ
+ *   - closeStaleShops() คำสั่งกวาด: เลยเวลาปิด / ตำแหน่งสดเงียบเกิน 30 นาทีระหว่างเวลาเปิด → ปิดร้านให้อัตโนมัติ
  *
  * ผู้ซื้อ:
  *   - follow()/unfollow() ติดตามร้าน → ร้านเปิดเมื่อไรได้แจ้งเตือน (ในแอป + Expo push)
@@ -34,6 +35,9 @@ class FreshMarketShopPresenceService
 {
     /** ร้านเคลื่อนที่ที่ไม่ได้ตั้งเวลาปิด → ปิดให้อัตโนมัติหลังกี่ชั่วโมง (กันลืมกดปิดแล้วค้างเปิดข้ามวัน) */
     public const DEFAULT_MOBILE_OPEN_HOURS = 12;
+
+    /** แคช: เครื่องที่ร้านเลือกให้ส่งตำแหน่งสด (ต่อท้ายด้วย id ร้าน) */
+    private const LIVE_SHARER_KEY = 'fm_shop_live_sharer:';
 
     /** ตั้งเวลาปิดล่วงหน้าได้ไม่เกินกี่ชั่วโมง */
     public const MAX_OPEN_HOURS = 24;
@@ -96,7 +100,8 @@ class FreshMarketShopPresenceService
         [$fresh, $justOpened] = DB::transaction(function () use ($seller, $hasPoint, $lat, $lng, $closesAt, $label, $live) {
             /** @var FreshMarketSeller $locked */
             $locked = FreshMarketSeller::whereKey($seller->id)->lockForUpdate()->firstOrFail();
-            $wasOpen = $locked->isOpenNow();
+            // ดูสวิตช์ร้าน ไม่ดูเวลาเปิดรายวัน: ร้านที่เปิดค้างไว้แล้วกดซ้ำนอกเวลา ต้องไม่เสียเวลาปิดที่ตั้งไว้
+            $wasOpen = $locked->isSwitchedOpen();
             $now = now();
 
             // ร้านไม่มีที่อยู่ประจำ + ส่งพิกัดมา = ร้านเคลื่อนที่โดยปริยาย
@@ -130,7 +135,10 @@ class FreshMarketShopPresenceService
 
             $locked->fill($updates)->save();
 
-            return [$locked->fresh(), ! $wasOpen];
+            $opened = $locked->fresh();
+
+            // กดเปิดนอกเวลาเปิดที่ตั้งไว้ = ลูกค้ายังสั่งไม่ได้ → ยังไม่บอกผู้ติดตามว่าร้านเปิด
+            return [$opened, ! $wasOpen && $opened->isOpenNow()];
         });
 
         $pickups = $fresh->isMobileShop() ? $this->syncRiderPickups($fresh) : 0;
@@ -183,18 +191,43 @@ class FreshMarketShopPresenceService
         }
 
         // อัปเดตแบบมีเงื่อนไข (ไม่ lock แถวทุก 30 วินาที) — ร้านต้องเปิดอยู่และยังไม่เลยเวลาปิด
-        $updated = FreshMarketSeller::whereKey($seller->id)
+        $open = fn () => FreshMarketSeller::whereKey($seller->id)
             ->where('is_open', true)
-            ->where(fn ($q) => $q->whereNull('closes_at')->orWhere('closes_at', '>', now()))
-            ->update($updates);
+            ->where(fn ($q) => $q->whereNull('closes_at')->orWhere('closes_at', '>', now()));
 
-        if ($updated === 0) {
+        // 0 แถว = ร้านปิด หรือส่งจุดเดิมซ้ำในวินาทีเดียวกัน (MySQL นับเฉพาะแถวที่ค่าเปลี่ยน)
+        if ($open()->update($updates) === 0 && ! $open()->exists()) {
             throw FreshMarketException::make('SHOP_CLOSED', 'ร้านปิดอยู่ กรุณากด "เปิดร้าน" ก่อนส่งตำแหน่ง', 409);
         }
 
         $fresh = $seller->fresh();
 
         return ['seller' => $fresh, 'pickups_updated' => $this->syncRiderPickups($fresh)];
+    }
+
+    /**
+     * จำว่าเครื่องไหนเป็นเครื่องส่งตำแหน่งสดของร้าน (เบราว์เซอร์ส่งรหัสของตัวเอง · แอป = 'app')
+     *
+     * เครื่องที่เลือกทีหลังแทนเครื่องเดิมเสมอ → คอมที่บ้านที่เคยเลือกไว้ไม่ส่งตำแหน่งทับรถเข็น
+     */
+    public function claimLiveSharing(FreshMarketSeller $seller, string $device): void
+    {
+        Cache::put(self::LIVE_SHARER_KEY.$seller->id, $device, now()->addDays(30));
+    }
+
+    /**
+     * เบราว์เซอร์นี้ยังเป็นเครื่องที่ส่งตำแหน่งสดอยู่ไหม — ยังไม่มีใครเลือก (เช่นแคชถูกล้าง) = เครื่องที่ส่งก่อนได้ไป
+     *
+     * @throws FreshMarketException NOT_SHARING_DEVICE
+     */
+    public function assertLiveSharer(FreshMarketSeller $seller, string $device): void
+    {
+        $key = self::LIVE_SHARER_KEY.$seller->id;
+        Cache::add($key, $device, now()->addDays(30));
+
+        if (Cache::get($key, $device) !== $device) {
+            throw FreshMarketException::make('NOT_SHARING_DEVICE', 'เครื่องอื่นกำลังส่งตำแหน่งร้านอยู่ เครื่องนี้จึงหยุดส่ง', 409);
+        }
     }
 
     /**
@@ -228,7 +261,8 @@ class FreshMarketShopPresenceService
      * สลับร้านประจำที่ ↔ ร้านเคลื่อนที่ (จากหน้าตั้งค่าร้าน)
      *
      * - เป็นร้านเคลื่อนที่ → ปิดร้านไว้ก่อน รอกด "เปิดร้านที่นี่วันนี้" พร้อมตำแหน่ง
-     * - กลับเป็นร้านประจำ → ลบตำแหน่งปัจจุบันทิ้ง แล้วเปิดตามที่อยู่ร้าน (ร้านประจำเปิดเป็นค่าเริ่มต้น)
+     * - กลับเป็นร้านประจำ → ลบตำแหน่งปัจจุบันทิ้ง สถานะเปิด/ปิดคงเดิม
+     *   (2026-12-23 เดิมเปิดร้านให้เอง → ร้านใหม่ที่ยังไม่เคยกดเปิดกลายเป็นรับออเดอร์ทันที)
      */
     public function setMobile(FreshMarketSeller $seller, bool $mobile): FreshMarketSeller
     {
@@ -245,7 +279,7 @@ class FreshMarketShopPresenceService
             ]
             : [
                 'is_mobile' => false,
-                'is_open' => true,
+                'is_open' => $seller->isSwitchedOpen(),
                 'closes_at' => null,
                 'live_location_sharing' => false,
                 'current_latitude' => null,
@@ -263,7 +297,7 @@ class FreshMarketShopPresenceService
      * ปิดร้านอัตโนมัติ (fresh-market:close-stale-shops ทุก 5 นาที)
      *
      * - เลยเวลาปิดที่ตั้งไว้ (closes_at)
-     * - ร้านเคลื่อนที่ที่เปิดตำแหน่งสดไว้ แต่ตำแหน่งเงียบเกิน 30 นาที
+     * - ร้านเคลื่อนที่ที่เปิดตำแหน่งสดไว้ แต่ตำแหน่งเงียบเกิน 30 นาที — นับเฉพาะช่วงที่อยู่ในเวลาเปิด (ดู isLiveLocationStale)
      *
      * @return int จำนวนร้านที่ปิดรอบนี้
      */
@@ -275,8 +309,11 @@ class FreshMarketShopPresenceService
         $staleCondition = function ($q) use ($now, $staleCutoff) {
             $q->where(function ($q) use ($now) {
                 $q->whereNotNull('closes_at')->where('closes_at', '<=', $now);
-            })->orWhere(function ($q) use ($staleCutoff) {
-                $q->where('is_mobile', true)
+            })->orWhere(function ($q) use ($now, $staleCutoff) {
+                // เปิดอยู่ตอนนี้ และเมื่อ 30 นาทีก่อนก็เปิดอยู่ (ร้านที่รอเวลาเปิด/เพิ่งถึงเวลาเปิด ไม่ต้องดึงมา)
+                $q->whereRaw(StoreHours::openNowSql('opening_hours', $now))
+                    ->whereRaw(StoreHours::openNowSql('opening_hours', $staleCutoff))
+                    ->where('is_mobile', true)
                     ->where('live_location_sharing', true)
                     ->where(function ($q) use ($staleCutoff) {
                         $q->whereNull('location_updated_at')->orWhere('location_updated_at', '<', $staleCutoff);
@@ -295,6 +332,11 @@ class FreshMarketShopPresenceService
         foreach ($candidates as $seller) {
             try {
                 $reason = ($seller->closes_at && $seller->closes_at->lte($now)) ? 'time_up' : 'location_stale';
+
+                // SQL ดูแค่สองจุดเวลา → ตรวจกติกาเต็มอีกครั้ง (เช่น ปิดพักสั้นๆ แล้วเพิ่งเปิดใหม่)
+                if ($reason === 'location_stale' && ! $seller->isLiveLocationStale()) {
+                    continue;
+                }
 
                 // ปิดแบบมีเงื่อนไขเดิม → ร้านที่เพิ่งส่งตำแหน่งใหม่/เลื่อนเวลาปิดระหว่างนี้ไม่ถูกปิด
                 $updated = FreshMarketSeller::whereKey($seller->id)
@@ -655,6 +697,7 @@ class FreshMarketShopPresenceService
             ->where('is_verified', true) // ร้านต้องยืนยันแล้วเสมอ (เจ้าของยืนยันตัวตน / แอดมินยืนยันร้าน)
             ->where('is_open', true)
             ->where(fn ($q) => $q->whereNull('closes_at')->orWhere('closes_at', '>', $now))
+            ->whereRaw(StoreHours::openNowSql('opening_hours', $now)) // เวลาเปิดรายวัน (กติกาเดียวกับ isOpenNow)
             ->where(function ($q) use ($lat, $lng, $dLat, $dLng) {
                 // ร้านเคลื่อนที่: ตำแหน่งปัจจุบัน
                 $q->where(fn ($m) => $m->where('is_mobile', true)

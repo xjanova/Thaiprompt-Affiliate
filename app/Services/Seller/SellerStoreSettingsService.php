@@ -3,6 +3,7 @@
 namespace App\Services\Seller;
 
 use App\Models\AccountingActivityLog;
+use App\Models\FreshMarketSeller;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\DeliveryFeeCalculator;
@@ -29,6 +30,9 @@ class SellerStoreSettingsService
 {
     /** ยอดเงินสูงสุดที่รับ (คอลัมน์ decimal(10,2)) */
     private const MAX_AMOUNT = 10000000;
+
+    /** โฟลเดอร์รูปร้านอาหาร/ตลาดสด (public disk) — ลบไฟล์เก่าได้เฉพาะในโฟลเดอร์นี้ */
+    private const FOOD_SHOP_IMAGE_DIR = 'fresh-market/shops';
 
     /** ช่องที่แก้จากแอปได้ (อื่นๆ เช่น สีร้าน/เลย์เอาต์ อยู่บนเว็บ) */
     private const EDITABLE = [
@@ -341,9 +345,100 @@ class SellerStoreSettingsService
             throw $e;
         }
 
-        $this->deleteOldFile($old, $directory);
+        $this->deleteOldFile($old, $directory, fn (): bool => VendorStore::withTrashed()
+            // ร้านอื่นใช้ไฟล์เดียวกันอยู่ (ข้อมูลที่คัดลอกมา) → ไม่ลบ
+            ->where(fn ($q) => $q->where('store_logo', $old)->orWhere('store_banner', $old))
+            ->exists());
 
         return $store->fresh();
+    }
+
+    /**
+     * กติการูปร้านอาหาร/ตลาดสด — แอปและเว็บใช้ช่องเดียวกัน (shop_image)
+     *
+     * @return array<string, string>
+     */
+    public static function foodShopImageRules(bool $required = true): array
+    {
+        return ['shop_image' => ($required ? 'required' : 'nullable').'|image|mimes:jpg,jpeg,png,webp|max:5120'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function foodShopImageMessages(): array
+    {
+        return [
+            'shop_image.required' => 'กรุณาเลือกรูปร้าน',
+            'shop_image.uploaded' => 'อัปโหลดรูปร้านไม่สำเร็จ รูปต้องไม่เกิน 5MB',
+            'shop_image.image' => 'รูปร้านต้องเป็นไฟล์รูปภาพ',
+            'shop_image.mimes' => 'รูปร้านต้องเป็น JPG, PNG หรือ WebP',
+            'shop_image.max' => 'รูปร้านต้องไม่เกิน 5MB',
+        ];
+    }
+
+    /**
+     * เวลาเปิด-ปิดจากฟอร์มเว็บ <x-seller.opening-hours> (ร้านค้าและร้านอาหารใช้ฟอร์มเดียวกัน)
+     *
+     * ไม่ส่ง opening_mode = [] (ไม่แตะค่าเดิม) · always = null (เปิดตลอด) · custom = ต้องมีวันเปิดอย่างน้อย 1 วัน
+     *
+     * @return array{opening_hours?: array<string, mixed>|null}
+     *
+     * @throws \Illuminate\Validation\ValidationException
+     */
+    public function openingHoursFromForm(\Illuminate\Http\Request $request): array
+    {
+        if (! $request->has('opening_mode')) {
+            return [];
+        }
+
+        $rules = array_filter($this->rules(), fn (string $key) => str_starts_with($key, 'opening_hours'), ARRAY_FILTER_USE_KEY);
+        $data = $request->validate(['opening_mode' => 'required|in:always,custom'] + $rules, [
+            'opening_mode.required' => 'กรุณาเลือกเวลาเปิดร้าน',
+            'opening_mode.in' => 'รูปแบบเวลาเปิด-ปิดไม่ถูกต้อง',
+        ] + $this->messages());
+
+        if ($data['opening_mode'] === 'always') {
+            return ['opening_hours' => null];
+        }
+
+        $hours = \App\Support\Shop\StoreHours::normalize($data['opening_hours'] ?? null);
+        if ($hours === null || ! in_array(true, array_column($hours, 'open'), true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'opening_hours' => 'เลือกวันเปิดร้านอย่างน้อย 1 วัน (ถ้าจะหยุดขายชั่วคราวให้ปิดรับออเดอร์แทน)',
+            ]);
+        }
+
+        return ['opening_hours' => $hours];
+    }
+
+    /**
+     * ตั้งรูปร้านอาหาร/ตลาดสด 1 รูป (แปลง WebP) แล้วลบไฟล์เดิมหลังบันทึกสำเร็จเท่านั้น
+     *
+     * เก็บเป็น /storage/... เหมือนรูปเมนู (เว็บใช้เป็น src ตรงๆ · แอปเติมโดเมนให้)
+     * ล็อกแถวร้านก่อนอ่านรูปเดิม — อัปโหลดพร้อมกันสองเครื่อง ไฟล์ของรอบก่อนถูกลบ ไม่ค้างบนดิสก์
+     */
+    public function uploadFoodShopImage(FreshMarketSeller $shop, UploadedFile $file): FreshMarketSeller
+    {
+        $path = $this->convertAndSaveAsWebP($file, self::FOOD_SHOP_IMAGE_DIR, 800, 800);
+
+        try {
+            $old = DB::transaction(function () use ($shop, $path): ?string {
+                $locked = FreshMarketSeller::whereKey($shop->id)->lockForUpdate()->firstOrFail();
+                $old = $locked->getRawOriginal('shop_image');
+                $locked->forceFill(['shop_image' => '/storage/'.$path])->save();
+
+                return $old;
+            });
+        } catch (\Throwable $e) {
+            Storage::disk('public')->delete($path);
+
+            throw $e;
+        }
+
+        $this->deleteOldFile($old, self::FOOD_SHOP_IMAGE_DIR, fn (): bool => FreshMarketSeller::withTrashed()->where('shop_image', $old)->exists());
+
+        return $shop->fresh();
     }
 
     /**
@@ -439,9 +534,11 @@ class SellerStoreSettingsService
     }
 
     /**
-     * ลบไฟล์โลโก้/แบนเนอร์เดิม — เฉพาะไฟล์ในโฟลเดอร์ของร้านเท่านั้น (กันลบไฟล์อื่นจากค่าที่ถูกแก้ใน DB)
+     * ลบไฟล์รูปเดิมของร้าน — เฉพาะไฟล์ในโฟลเดอร์ของร้านเท่านั้น (กันลบไฟล์อื่นจากค่าที่ถูกแก้ใน DB)
+     *
+     * @param  \Closure(): bool  $inUse  ยังมีร้านใช้ไฟล์นี้อยู่ไหม (ใช้อยู่ = ไม่ลบ)
      */
-    private function deleteOldFile(?string $old, string $directory): void
+    private function deleteOldFile(?string $old, string $directory, \Closure $inUse): void
     {
         if ($old === null || $old === '' || filter_var($old, FILTER_VALIDATE_URL)) {
             return;
@@ -453,12 +550,7 @@ class SellerStoreSettingsService
         }
 
         try {
-            // ร้านอื่นใช้ไฟล์เดียวกันอยู่ (ข้อมูลที่คัดลอกมา) → ไม่ลบ
-            $inUse = VendorStore::withTrashed()
-                ->where(fn ($q) => $q->where('store_logo', $old)->orWhere('store_banner', $old))
-                ->exists();
-
-            if (! $inUse) {
+            if (! $inUse()) {
                 Storage::disk('public')->delete($relative);
             }
         } catch (\Throwable $e) {

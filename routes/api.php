@@ -869,6 +869,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/seller/register', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'registerSeller'])->name('seller.register');
             Route::get('/seller/profile', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerProfile'])->name('seller.profile');
             Route::put('/seller/profile', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'updateSellerProfile'])->name('seller.profile.update');
+            // 🖼️ (2026-12-23) รูปร้าน 1 รูป (multipart: shop_image)
+            Route::post('/seller/image', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'uploadSellerImage'])
+                ->middleware('throttle:10,1,api-fm-seller-image')
+                ->name('seller.image');
             Route::post('/seller/subscribe', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'subscribe'])->name('seller.subscribe');
             Route::get('/seller/orders', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerOrders'])->name('seller.orders');
             Route::get('/seller/orders/{id}', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerOrderShow'])->whereNumber('id')->name('seller.orders.show');

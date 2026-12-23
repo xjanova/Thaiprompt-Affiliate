@@ -142,13 +142,19 @@ class ReferralShareService
     }
 
     /**
-     * รหัสนี้เป็นของสมาชิกที่ถูกระงับ — ใช้แยกข้อความ "ใช้ไม่ได้แล้ว" ออกจาก "ไม่พบรหัส" ในฟอร์มที่กรอกเอง
+     * รหัสนี้เป็นของสมาชิกที่ถูกระงับ หรือบัญชีที่ถูกบล็อก/ลบไปแล้ว — ใช้แยกข้อความ "ใช้ไม่ได้แล้ว" ออกจาก "ไม่พบรหัส" ในฟอร์มที่กรอกเอง
      */
     public function isBlockedCode(?string $code): bool
     {
         $member = $this->memberFromCode($code);
+        if ($member !== null) {
+            return ! $member->canSponsorNewMembers();
+        }
 
-        return $member !== null && ! $member->canSponsorNewMembers();
+        // รหัสเก่าของบัญชีที่ยังไม่เป็นสมาชิกสายงาน — ถูกบล็อกแล้วก็ใช้ชวนไม่ได้เหมือนกัน (2026-12-23)
+        $code = trim((string) $code);
+
+        return $code !== '' && User::where('referral_code', $code)->whereNotNull('blocked_at')->exists();
     }
 
     /**
@@ -190,8 +196,25 @@ class ReferralShareService
      * สมาชิกเจ้าของรหัส (member_code / users.referral_code รหัสเก่า / รหัสแบบตัด "MLM" ที่แอปแสดง) ไม่สนสถานะ
      *
      * ลำดับ: ตรงตัวก่อนเสมอ (รหัสเดิมทุกตัวได้ผลเหมือนเดิม) → ค่อยลองเติมคำนำหน้า
+     *
+     * (2026-12-23) รหัสของบัญชีเงาจันทราที่รวมเข้าบัญชีจริงแล้ว → คืนสมาชิกของบัญชีจริง (คนเดียวกัน)
+     * กติกาเดียวกับ JuntraAffiliateService::pickSponsor — ไม่งั้นคนที่สมัครจากลิงก์เก่าไปอยู่ใต้ตำแหน่งที่ปิดแล้ว
      */
     private function memberFromCode(?string $code): ?MlmMember
+    {
+        $member = $this->rawMemberFromCode($code);
+        if (! $member || $member->status === 'active') {
+            return $member;
+        }
+
+        $mergedInto = Juntra\JuntraAffiliateService::mergedIntoUserId((int) $member->user_id);
+
+        return $mergedInto !== null
+            ? (MlmMember::where('user_id', $mergedInto)->first() ?? $member)
+            : $member;
+    }
+
+    private function rawMemberFromCode(?string $code): ?MlmMember
     {
         $code = trim((string) $code);
         if ($code === '') {

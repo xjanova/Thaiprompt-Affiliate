@@ -15,7 +15,8 @@
 @php
     $ui = \App\Support\TaladsodWebUi::class;
     $open = (bool) ($presence['is_open'] ?? false);
-    $live = (bool) ($presence['live_location_sharing'] ?? false);
+    // เจ้าของที่รอเวลาเปิดเห็นค่าที่ตั้งไว้ใน payload — หน้านี้แสดงแบบที่ลูกค้าเห็นเท่านั้น
+    $live = $open && (bool) ($presence['live_location_sharing'] ?? false);
     $location = $presence['location'] ?? null;
     $mobile = $seller->isMobileShop();
 

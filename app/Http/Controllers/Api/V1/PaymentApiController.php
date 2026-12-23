@@ -560,6 +560,8 @@ class PaymentApiController extends Controller
                     'status' => $transaction->status,
                     'status_label' => $this->getStatusLabel($transaction->status),
                     'amount' => $transaction->amount,
+                    // 💰 (2026-12-23) ยอดที่เข้ากระเป๋าจริง — amount มีเศษสตางค์ไว้จับคู่ยอดโอน (เช่น 500.37 เข้า 500.00)
+                    'credit_amount' => $this->topupCreditAmount($transaction),
                     'currency' => $transaction->currency,
                     'payment_method' => $transaction->payment_method,
                     'type' => $transaction->type,
@@ -649,6 +651,14 @@ class PaymentApiController extends Controller
     // =====================================================
 
     /**
+     * ยอดที่จะเข้ากระเป๋าของบิลเติมเงิน (ค่าเดียวกับที่ PaymentService::completeWalletTopup เติมให้) · บิลอื่น = null
+     */
+    private function topupCreditAmount(PaymentTransaction $transaction): ?float
+    {
+        return $transaction->type === 'wallet_topup' ? $transaction->billAmount() : null;
+    }
+
+    /**
      * สร้าง response สำหรับ payment
      */
     protected function buildPaymentResponse(PaymentTransaction $transaction, array $paymentData): array
@@ -662,6 +672,7 @@ class PaymentApiController extends Controller
             'transaction_id' => $transaction->transaction_id,
             'status' => $transaction->status,
             'amount' => $transaction->amount,
+            'credit_amount' => $this->topupCreditAmount($transaction),
             'currency' => $transaction->currency,
             'payment_method' => $transaction->payment_method,
             'expired_at' => $transaction->expired_at?->toISOString(),

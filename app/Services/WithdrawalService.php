@@ -29,6 +29,49 @@ class WithdrawalService
     /** ข้อความเมื่อยังไม่มีอีเมลจริง — API จับคำว่า "อีเมล" เป็นรหัส EMAIL_REQUIRED */
     public const EMAIL_REQUIRED_MESSAGE = 'กรุณาเพิ่มอีเมลจริงของคุณก่อนถอนเงิน — ไปที่หน้าโปรไฟล์ แล้วเปลี่ยนอีเมล';
 
+    /** ข้อความเมื่อหักค่าธรรมเนียม/ภาษีแล้วไม่เหลือยอดโอน — API ใช้ตรวจก่อนถึงขั้นตอน PIN ด้วย */
+    public const AMOUNT_TOO_SMALL_MESSAGE = 'ยอดถอนน้อยเกินไป หลังหักค่าธรรมเนียมและภาษีแล้วไม่เหลือยอดโอน';
+
+    /** ข้อความเมื่อลบบัญชีรับเงินที่ยังมีคำขอถอนค้างอยู่ */
+    public const PAYOUT_ACCOUNT_IN_USE_MESSAGE = 'บัญชีนี้มีคำขอถอนเงินที่ยังไม่เสร็จ ลบได้หลังโอนเงินเสร็จ';
+
+    /**
+     * 🏦 (2026-12-23) ลบบัญชีรับเงิน — กติกาเดียวของเว็บและแอป
+     *
+     * มีคำขอถอนที่ยังไม่จบใช้บัญชีนี้ → ไม่ลบ (ลบแล้วแอดมินอนุมัติไม่ได้ ต้องปฏิเสธคำขอ)
+     * ล็อกแถวบัญชีก่อนตรวจ: createWithdrawalRequest ล็อกแถวเดียวกัน → ลบกับยื่นถอนพร้อมกันไม่หลุด
+     *
+     * @return bool false = ยังลบไม่ได้เพราะมีคำขอค้าง
+     */
+    public function deletePayoutAccount(PaymentMethod $method): bool
+    {
+        return DB::transaction(function () use ($method) {
+            $locked = PaymentMethod::whereKey($method->id)->lockForUpdate()->first();
+            if (! $locked) {
+                return true; // ถูกลบไปแล้ว (กดซ้ำ)
+            }
+
+            $inUse = WithdrawalRequest::where('user_id', $locked->user_id)
+                ->where('payment_method_id', $locked->id)
+                ->open()
+                ->exists();
+            if ($inUse) {
+                return false;
+            }
+
+            $wasDefault = (bool) $locked->is_default;
+            $locked->delete();
+
+            // ลบบัญชีหลัก → ยกบัญชีล่าสุดที่ยังใช้งานขึ้นแทน (หน้าถอนจะได้มีบัญชีเลือกไว้เสมอ)
+            if ($wasDefault) {
+                PaymentMethod::where('user_id', $locked->user_id)->where('is_active', true)
+                    ->latest('id')->first()?->update(['is_default' => true]);
+            }
+
+            return true;
+        });
+    }
+
     /**
      * 📧 (2026-12-18) ต้องมีอีเมลจริงก่อนถอนเงิน (Admin/Super Admin ข้าม)
      *
@@ -110,7 +153,7 @@ class WithdrawalService
 
         // ค่าธรรมเนียมขั้นต่ำ/แบบคงที่สูงกว่ายอดถอน → ยอดโอนจริงติดลบหรือเป็นศูนย์ ห้ามสร้างคำขอ
         if (round($netAmount, 2) <= 0) {
-            throw new Exception('ยอดถอนน้อยเกินไป หลังหักค่าธรรมเนียมและภาษีแล้วไม่เหลือยอดโอน');
+            throw new Exception(self::AMOUNT_TOO_SMALL_MESSAGE);
         }
 
         // Check balance

@@ -137,6 +137,10 @@
         </div>
     </div>
 
+    @if($ownerConfirm ?? null)
+        @include('seller.staff.partials.owner-pin', ['id' => 'sf-owner-pin', 'required' => false])
+    @endif
+
     <div style="display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap;">
         <a href="{{ $isEdit ? route('seller.staff.show', $e) : route('seller.staff.index') }}" class="tp-btn">ยกเลิก</a>
         <button type="submit" class="tp-btn tp-btn-primary" data-tour="shop.staff-form.submit" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">

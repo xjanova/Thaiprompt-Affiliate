@@ -407,6 +407,8 @@ class ShopCartService
             'shop_bonus' => null, 'shop_subsidy' => null, 'rider_total' => null, 'surcharge' => null,
             'free_delivery' => DeliveryFeeCalculator::storeFreeDelivery($store),
             'subsidy_capped' => false, 'bonus_capped' => false,
+            // ⏱️ (2026-12-23) ช่วงเวลาที่ลูกค้าจะได้ของ (นาที) = เตรียมของ + ไรเดอร์ไปร้าน + วิ่งส่ง
+            'prep_minutes' => null, 'rider_to_shop_minutes' => null, 'eta_min_minutes' => null, 'eta_max_minutes' => null,
         ];
 
         if (! $group['has_physical']) {
@@ -429,6 +431,9 @@ class ShopCartService
 
                 $rider['distance_km'] = (float) $quote['distance_km'];
                 $rider['estimated_minutes'] = (int) $quote['estimated_duration_minutes'];
+                foreach (['prep_minutes', 'rider_to_shop_minutes', 'eta_min_minutes', 'eta_max_minutes'] as $etaKey) {
+                    $rider[$etaKey] = isset($quote[$etaKey]) ? (int) $quote[$etaKey] : null;
+                }
                 $rider['distance_source'] = $quote['distance_source'];
                 $rider['route_polyline'] = $quote['route_polyline'];
 

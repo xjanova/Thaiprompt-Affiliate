@@ -1042,9 +1042,10 @@ Schedule::command('brand-errand:sweep')
     ->name('brand-errand-sweep')
     ->runInBackground();
 
-// 🔊 เสียงน้องพร้อม (2026-12-19): ร้านยังไม่กดรับออเดอร์ → เตือนร้านเป็นระยะ, ใกล้/ครบเวลาแจ้งผู้ซื้อ
-//    (รอบละขั้นเดียวต่อออเดอร์ กันซ้ำด้วยแคช — ดู OrderVoiceAlertService)
-Schedule::command('voice-alerts:remind-unaccepted --limit=200')
+// 🔊 เสียงน้องพร้อม (2026-12-19): ร้านยังไม่กดรับออเดอร์ → เตือนร้านซ้ำ, ใกล้/ครบเวลาแจ้งผู้ซื้อ
+//    (2026-12-23) ร้านเปิดอยู่: ทุกนาทีใน 15 นาทีแรก แล้วทุก 3 นาที จนครบ 2 ชั่วโมง จากนั้นทุก 60 นาที · ต้องรันทุกนาที
+//    (ร้านละครั้งต่อนาที กันซ้ำด้วยแคช — ดู OrderVoiceAlertService)
+Schedule::command('voice-alerts:remind-unaccepted --limit=2000')
     ->everyMinute()
     ->withoutOverlapping(5)
     ->onOneServer()

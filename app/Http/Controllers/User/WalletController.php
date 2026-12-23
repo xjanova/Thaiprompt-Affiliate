@@ -514,7 +514,10 @@ class WalletController extends Controller
             'tax_percentage' => (float) \App\Models\WalletSetting::get('tax_percentage', 0),
         ];
 
-        return view('user.wallet.withdraw', compact('wallet', 'paymentMethods', 'feePolicy', 'requireVerifiedBank'));
+        // 🧾 (2026-12-23) มียอดค้างชำระ → บอกก่อนกรอกฟอร์ม (null = ไม่มี)
+        $debtMessage = \App\Services\DebtCollectionService::withdrawalBlockedMessage((int) $user->id);
+
+        return view('user.wallet.withdraw', compact('wallet', 'paymentMethods', 'feePolicy', 'requireVerifiedBank', 'debtMessage'));
     }
 
     /**
@@ -781,14 +784,13 @@ class WalletController extends Controller
      */
     public function deletePaymentMethod($id)
     {
-        try {
-            $paymentMethod = auth()->user()->paymentMethods()->findOrFail($id);
-            $wasDefault = (bool) $paymentMethod->is_default;
-            $paymentMethod->delete();
+        // เลขบัญชีของคนอื่น/ลบไปแล้ว = 404
+        $paymentMethod = auth()->user()->paymentMethods()->findOrFail($id);
 
-            // ลบบัญชีค่าเริ่มต้น → ยกบัญชีล่าสุดที่ยังใช้งานขึ้นแทน (หน้าถอนจะได้มีบัญชีเลือกไว้เสมอ)
-            if ($wasDefault) {
-                auth()->user()->paymentMethods()->active()->latest()->first()?->update(['is_default' => true]);
+        try {
+            // 🏦 (2026-12-23) กติกาเดียวกับแอป: มีคำขอถอนที่ยังไม่จบใช้บัญชีนี้ → ลบไม่ได้
+            if (! $this->withdrawalService->deletePayoutAccount($paymentMethod)) {
+                return redirect()->back()->with('error', \App\Services\WithdrawalService::PAYOUT_ACCOUNT_IN_USE_MESSAGE);
             }
 
             return redirect()->back()->with('success', 'ลบช่องทางการรับเงินเรียบร้อยแล้ว');
@@ -1448,16 +1450,8 @@ class WalletController extends Controller
      */
     private function transferFeePolicy(?Wallet $wallet = null): array
     {
-        return [
-            // เพดานโอนต่อวัน (null = ไม่จำกัด) — ใช้เตือนก่อนกด ตัวจริงตรวจใน WalletService
-            'daily_limit' => WalletSetting::transferDailyLimit() ?: null,
-            'daily_remaining' => $wallet ? $this->walletService->transferRemainingToday($wallet) : null,
-            'fee_type' => WalletSetting::get('transfer_fee_type', 'fixed'),
-            'fee_amount' => (float) WalletSetting::get('transfer_fee_amount', 0),
-            'fee_min' => (float) WalletSetting::get('transfer_fee_min', 0),
-            'fee_max' => (float) WalletSetting::get('transfer_fee_max', 999999),
-            'min_amount' => (float) WalletSetting::get('transfer_min_amount', 0),
-        ];
+        // ชุดเดียวกับที่ส่งให้แอป (WalletService)
+        return $this->walletService->transferFeePolicy($wallet);
     }
 
     /**

@@ -141,11 +141,10 @@ class LineRegistrationSession extends Model
 
         if ($referralCode) {
             // ค้นหาจาก MlmMember.member_code
-            $member = MlmMember::where('member_code', $referralCode)
-                ->where('status', 'active')
-                ->first();
+            // กติกาเดียวกับทุกช่องทาง (2026-12-23): ระงับ / บัญชีถูกบล็อกหรือลบ = ใช้ไม่ได้ · inactive ปกติยังชวนได้
+            $member = MlmMember::where('member_code', $referralCode)->first();
 
-            if ($member) {
+            if ($member && $member->canSponsorNewMembers()) {
                 $sponsorMlmMemberId = $member->id;
                 $sponsorUserId = $member->user_id;
             } else {
@@ -156,9 +155,8 @@ class LineRegistrationSession extends Model
                 } else {
                     // (2026-12-18) ลิงก์ชวนเพื่อนจากแอปส่งรหัสแบบตัดคำนำหน้า "MLM" (ReferralShareService::displayCode)
                     $member = MlmMember::where('member_code', \App\Services\ReferralShareService::MEMBER_CODE_PREFIX.strtoupper($referralCode))
-                        ->where('status', 'active')
                         ->first();
-                    if ($member) {
+                    if ($member && $member->canSponsorNewMembers()) {
                         $sponsorMlmMemberId = $member->id;
                         $sponsorUserId = $member->user_id;
                     }
@@ -261,10 +259,13 @@ class LineRegistrationSession extends Model
                 return null;
             }
 
-            // ค้นหา MLM member ของ user นี้
-            $mlmMemberId = MlmMember::where('user_id', $affiliate->user_id)->value('id');
+            // ค้นหา MLM member ของ user นี้ — สมาชิกถูกระงับ / บัญชีถูกบล็อกหรือลบ = ใช้รหัสเก่าไม่ได้เหมือนรหัสสมาชิก (2026-12-23)
+            $member = MlmMember::where('user_id', $affiliate->user_id)->first();
+            $canInvite = $member
+                ? $member->canSponsorNewMembers()
+                : User::whereKey($affiliate->user_id)->whereNull('blocked_at')->exists();
 
-            return [(int) $affiliate->user_id, $mlmMemberId ? (int) $mlmMemberId : null];
+            return $canInvite ? [(int) $affiliate->user_id, $member ? (int) $member->id : null] : null;
         } catch (QueryException $e) {
             Log::warning('LineRegistrationSession: legacy affiliate lookup failed', [
                 'error' => $e->getMessage(),

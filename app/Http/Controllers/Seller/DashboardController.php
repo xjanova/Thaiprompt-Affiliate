@@ -14,6 +14,7 @@ use App\Models\WithdrawalRequest;
 use App\Services\AccountEmailChangeService;
 use App\Services\ImageUploadService;
 use App\Services\SellerPayoutService;
+use App\Services\Shop\SellerOrderService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
 use Illuminate\Http\Request;
@@ -34,8 +35,8 @@ class DashboardController extends Controller
         $user = Auth::user();
         $sellerId = $user->id;
 
-        // ดึง vendor store ที่มีอยู่ (middleware รับประกันว่าจะมี)
-        $store = VendorStore::where('user_id', $sellerId)->first();
+        // ดึง vendor store ที่มีอยู่ (middleware รับประกันว่าจะมี) — ร้านปัจจุบันตัวเดียวกับ EnsureHasVendorStore
+        $store = VendorStore::currentFor($sellerId);
 
         // ถ้าไม่มี store (ไม่ควรเกิดขึ้นเพราะมี middleware) ให้ redirect ไป onboarding
         if (! $store) {
@@ -46,14 +47,14 @@ class DashboardController extends Controller
         // Get package information
         $package = $store->package;
 
-        // Sales statistics
-        $totalSales = OrderItem::where('seller_id', $sellerId)->count();
-        $pendingSales = OrderItem::where('seller_id', $sellerId)
-            ->whereIn('status', ['pending', 'processing'])
-            ->count();
-        $completedSales = OrderItem::where('seller_id', $sellerId)
-            ->where('status', 'completed')
-            ->count();
+        // จำนวนออเดอร์ (นับออเดอร์ไม่ซ้ำ — เดิมนับจำนวนบรรทัดสินค้า ออเดอร์ 3 สินค้าจึงขึ้นเป็น 3 ออเดอร์)
+        $orderCount = fn (?array $statuses = null): int => (int) OrderItem::where('seller_id', $sellerId)
+            ->when($statuses !== null, fn ($q) => $q->whereIn('status', $statuses))
+            ->distinct()
+            ->count('order_id');
+        $totalSales = $orderCount();
+        $pendingSales = $orderCount(['pending', 'processing']);
+        $completedSales = $orderCount(['completed']);
 
         // Revenue statistics
         $totalRevenue = OrderItem::where('seller_id', $sellerId)
@@ -267,7 +268,8 @@ class DashboardController extends Controller
                 ->whereNull('seller_response')
                 ->withComment()
                 ->count()),
-            'chats' => $count('chats', fn () => $sellerOrders()->where('has_unread_messages', true)->count()),
+            // นับเฉพาะข้อความ "จากลูกค้า" ที่ร้านยังไม่อ่าน — ธง has_unread_messages รวมข้อความของร้านที่ลูกค้ายังไม่อ่านด้วย
+            'chats' => $count('chats', fn () => SellerOrderService::whereCustomerUnread($sellerOrders())->count()),
         ];
     }
 
@@ -438,16 +440,31 @@ class DashboardController extends Controller
         $user = Auth::user();
         $sellerId = $user->id;
 
-        // Get sales report data
-        $salesData = OrderItem::where('seller_id', $sellerId)
+        // เงื่อนไขเดียวใช้ทั้งรายการและยอดรวม
+        $base = OrderItem::where('seller_id', $sellerId)
             ->whereHas('order', function ($q) {
                 $q->where('payment_status', 'paid');
-            })
+            });
+
+        $salesData = (clone $base)
             ->with('order', 'product')
             ->latest()
             ->paginate(20);
 
-        return view('seller.reports.sales', compact('user', 'salesData'));
+        // ยอดรวมของทุกหน้า (เดิมบวกเฉพาะ 20 แถวในหน้านั้น — เปลี่ยนหน้าแล้วยอดรวมเปลี่ยน)
+        $totals = (clone $base)
+            ->selectRaw("COUNT(*) as line_count, COALESCE(SUM(seller_earning), 0) as earning_total, COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as completed_count")
+            ->toBase()
+            ->first();
+        $lineCount = (int) ($totals->line_count ?? 0);
+        $salesTotals = [
+            'line_count' => $lineCount,
+            'earning_total' => round((float) ($totals->earning_total ?? 0), 2),
+            'average' => $lineCount > 0 ? round((float) $totals->earning_total / $lineCount, 2) : 0.0,
+            'completed_count' => (int) ($totals->completed_count ?? 0),
+        ];
+
+        return view('seller.reports.sales', compact('user', 'salesData', 'salesTotals'));
     }
 
     /**
@@ -471,9 +488,9 @@ class DashboardController extends Controller
             ->take(10)
             ->get();
 
-        // ดึงคำขอถอนเงินที่รอดำเนินการ
+        // ดึงคำขอถอนเงินที่ยังไม่จบ (รวม "อนุมัติแล้วรอโอน" — เงินออกจากกระเป๋าไปแล้ว ชุดสถานะเดียวกับ API แอป)
         $pendingWithdrawals = WithdrawalRequest::where('user_id', $user->id)
-            ->whereIn('status', ['pending', 'processing'])
+            ->whereIn('status', ['pending', 'approved', 'processing'])
             ->sum('amount');
 
         // รายได้จากการขาย (รอโอน / โอนแล้ว)
@@ -521,11 +538,17 @@ class DashboardController extends Controller
             'max_amount' => (float) WalletSetting::get('withdrawal_max_amount', 999999999),
             'fee_type' => (string) WalletSetting::get('withdrawal_fee_type', 'percentage'),
             'fee_amount' => (float) WalletSetting::get('withdrawal_fee_amount', 0),
+            // ข้อความกติกาค่าธรรมเนียม/ภาษี (ตัวเลขจริงต่อยอดถอนมาจาก withdrawPreview ที่เดียว)
+            'fee_text' => $this->withdrawFeeText(),
+            'tax_text' => $this->withdrawTaxText(),
             'requires_pin' => $wallet->hasPIN(),
             'kyc_verified' => $user->isKycVerified(),
             // 🏦 (2026-12-21) เปิดอยู่ = ถอนได้เฉพาะบัญชีที่แอดมินยืนยันหน้าสมุดบัญชีแล้ว (ตรวจจริงใน WithdrawalService)
             'require_verified_bank' => \App\Services\PayoutAccountVerificationService::requiredForWithdrawal(),
         ];
+
+        // 🧾 มียอดค้างชำระ → บอกก่อนกรอกฟอร์ม (null = ไม่มี) ข้อความเดียวกับหน้าถอนเงินของสมาชิก
+        $debtMessage = \App\Services\DebtCollectionService::withdrawalBlockedMessage((int) $user->id);
 
         return view('seller.wallet.withdraw', compact(
             'user',
@@ -533,13 +556,114 @@ class DashboardController extends Controller
             'balance',
             'paymentMethods',
             'recentWithdrawals',
-            'withdrawalSettings'
+            'withdrawalSettings',
+            'debtMessage'
         ));
     }
 
     /**
-     * ส่งคำขอถอนเงินของร้านค้า
+     * ค่าธรรมเนียม ภาษี และยอดที่จะได้รับจริงของยอดถอนที่กรอก (JSON) — GET /seller/wallet/withdraw/preview?amount=
+     *
+     * ใช้สูตรเดียวกับ WithdrawalService ตอนสร้างคำขอจริง (WalletSetting) หน้าเว็บไม่คิดเลขเอง
      */
+    public function withdrawPreview(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'amount' => 'required|numeric|min:0.01|max:99999999|decimal:0,2',
+        ], $this->withdrawAmountMessages());
+
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first('amount')], 422);
+        }
+
+        $amount = round((float) $request->input('amount'), 2);
+
+        return response()->json(['success' => true, 'data' => $this->withdrawBreakdown($amount)]);
+    }
+
+    /**
+     * ยอดถอน → ค่าธรรมเนียม/ภาษี/ยอดโอนจริง + เหตุผลที่ยังถอนไม่ได้
+     *
+     * @return array{amount: float, fee: float, tax: float, net_amount: float, can_submit: bool, errors: array<int, string>}
+     */
+    private function withdrawBreakdown(float $amount): array
+    {
+        $fee = round((float) WalletSetting::calculateWithdrawalFee($amount), 2);
+        $tax = round((float) WalletSetting::calculateWithdrawalTax($amount), 2);
+        $net = round($amount - $fee - $tax, 2);
+
+        $errors = WalletSetting::validateWithdrawalAmount($amount);
+        if ($net <= 0) {
+            $errors[] = 'ยอดถอนน้อยเกินไป หลังหักค่าธรรมเนียมและภาษีแล้วไม่เหลือยอดโอน';
+        }
+
+        $wallet = app(WalletService::class)->getOrCreateWallet(Auth::user());
+        if ($amount > round((float) $wallet->balance, 2)) {
+            $errors[] = 'ยอดเงินในกระเป๋าไม่เพียงพอ';
+        }
+
+        // มียอดค้างชำระ = ถอนไม่ได้ทุกยอด → ขึ้นเป็นเหตุผลแรก
+        if ($debtMessage = \App\Services\DebtCollectionService::withdrawalBlockedMessage((int) Auth::id())) {
+            array_unshift($errors, $debtMessage);
+        }
+
+        return [
+            'amount' => $amount,
+            'fee' => $fee,
+            'tax' => $tax,
+            'net_amount' => $net,
+            'can_submit' => $errors === [],
+            'errors' => array_values($errors),
+        ];
+    }
+
+    /** กติกาค่าธรรมเนียมถอนเงินเป็นข้อความสั้น */
+    private function withdrawFeeText(): string
+    {
+        $number = fn ($value): string => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
+        $amount = (float) WalletSetting::get('withdrawal_fee_amount', 0);
+        $min = (float) WalletSetting::get('withdrawal_fee_min', 0);
+        $max = (float) WalletSetting::get('withdrawal_fee_max', 999999);
+
+        if ($amount <= 0 && $min <= 0) {
+            return 'ไม่มีค่าธรรมเนียมการถอน';
+        }
+
+        if ((string) WalletSetting::get('withdrawal_fee_type', 'percentage') !== 'percentage') {
+            return 'ค่าธรรมเนียม '.$number(max($min, min($max, $amount))).' บาทต่อครั้ง';
+        }
+
+        return 'ค่าธรรมเนียม '.$number($amount).'% ของยอดถอน'
+            .($min > 0 ? ' ขั้นต่ำ '.$number($min).' บาท' : '')
+            .($max > 0 && $max < 999999 ? ' สูงสุด '.$number($max).' บาท' : '');
+    }
+
+    /** กติกาภาษีหัก ณ ที่จ่ายของการถอน (null = ไม่หัก) */
+    private function withdrawTaxText(): ?string
+    {
+        $percent = (float) WalletSetting::get('tax_percentage', 0);
+        if (! (bool) WalletSetting::get('tax_enabled', false) || $percent <= 0) {
+            return null;
+        }
+
+        $number = fn ($value): string => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
+        $threshold = (float) WalletSetting::get('tax_threshold', 0);
+
+        return 'หักภาษี '.$number($percent).'% '.($threshold > 0 ? 'เมื่อถอนตั้งแต่ '.$number($threshold).' บาทขึ้นไป' : 'ของยอดถอน');
+    }
+
+    /** @return array<string, string> */
+    private function withdrawAmountMessages(): array
+    {
+        return [
+            'amount.required' => 'กรุณาระบุจำนวนเงิน',
+            'amount.numeric' => 'จำนวนเงินต้องเป็นตัวเลข',
+            'amount.min' => 'จำนวนเงินต้องมากกว่า 0',
+            'amount.max' => 'จำนวนเงินสูงเกินไป',
+            'amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
+        ];
+    }
+
     /**
      * ส่งคำขอถอนเงินของร้านค้า
      *
@@ -553,7 +677,7 @@ class DashboardController extends Controller
         $wallet = app(WalletService::class)->getOrCreateWallet($user);
 
         $request->validate([
-            'amount' => 'required|numeric|min:1',
+            'amount' => 'required|numeric|min:1|max:99999999|decimal:0,2',
             'payment_method_id' => [
                 'required',
                 \Illuminate\Validation\Rule::exists('payment_methods', 'id')
@@ -563,21 +687,21 @@ class DashboardController extends Controller
             ],
             'user_note' => 'nullable|string|max:500',
             'pin' => $wallet->hasPIN() ? 'required|string|max:20' : 'nullable|string|max:20',
-        ], [
-            'amount.required' => 'กรุณาระบุจำนวนเงิน',
-            'amount.numeric' => 'จำนวนเงินต้องเป็นตัวเลข',
-            'amount.min' => 'จำนวนเงินต้องมากกว่า 0',
+        ], $this->withdrawAmountMessages() + [
             'payment_method_id.required' => 'กรุณาเลือกช่องทางรับเงิน',
             'payment_method_id.exists' => 'ไม่พบช่องทางรับเงินที่เลือก',
             'pin.required' => 'กรุณากรอก PIN กระเป๋าเงิน',
         ]);
+
+        // 🔐 PIN และโทเคนตรวจบอทห้ามถูกเก็บลง session ตอนส่งไม่ผ่าน
+        $keepInput = $request->except(['pin', 'cf-turnstile-response']);
 
         $amount = round((float) $request->input('amount'), 2);
 
         // กันกดส่งซ้ำ: คำขอเดียวกันภายใน 10 วินาที
         $lock = \Illuminate\Support\Facades\Cache::lock('seller-withdraw:'.$user->id, 10);
         if (! $lock->get()) {
-            return back()->withErrors(['amount' => 'กำลังส่งคำขอถอนเงินก่อนหน้า กรุณารอสักครู่'])->withInput();
+            return back()->withErrors(['amount' => 'กำลังส่งคำขอถอนเงินก่อนหน้า กรุณารอสักครู่'])->withInput($keepInput);
         }
 
         try {
@@ -592,7 +716,7 @@ class DashboardController extends Controller
             $withdrawal->update([
                 'metadata' => array_merge($withdrawal->metadata ?? [], [
                     'source' => 'seller_dashboard',
-                    'store_id' => VendorStore::where('user_id', $user->id)->value('id'),
+                    'store_id' => VendorStore::currentQuery($user)->value('id'),
                 ]),
             ]);
 
@@ -600,7 +724,7 @@ class DashboardController extends Controller
                 ->route('seller.wallet.withdrawals')
                 ->with('success', 'ส่งคำขอถอนเงินสำเร็จ รหัสคำขอ '.$withdrawal->request_id.' กรุณารอการอนุมัติ');
         } catch (\Throwable $e) {
-            return back()->withErrors(['amount' => $this->withdrawErrorMessage($e)])->withInput();
+            return back()->withErrors(['amount' => $this->withdrawErrorMessage($e)])->withInput($keepInput);
         } finally {
             $lock->release();
         }
@@ -678,7 +802,7 @@ class DashboardController extends Controller
     public function settings()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         return view('seller.settings', compact('user', 'store'));
     }

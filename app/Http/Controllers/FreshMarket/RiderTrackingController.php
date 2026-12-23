@@ -117,6 +117,9 @@ class RiderTrackingController extends Controller
             'job_status_text' => $job->status_text,
             'gps_active' => (bool) $job->gps_active,
             'is_active' => $job->isTrackable(),
+            // ⏱️ (2026-12-23) เวลาถึงโดยประมาณ: pickup = ถึงร้าน · dropoff = ถึงจุดส่ง (null = ยังบอกไม่ได้)
+            'eta_minutes' => $location['eta_minutes'] ?? null,
+            'eta_target' => $location['eta_target'] ?? null,
         ]);
     }
 

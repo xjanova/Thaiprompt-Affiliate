@@ -37,7 +37,7 @@ class SmsGatewaySellerController extends Controller
      */
     private function getStore(): ?VendorStore
     {
-        return VendorStore::where('user_id', Auth::id())->with('package')->first();
+        return VendorStore::currentQuery((int) Auth::id())->with('package')->first();
     }
 
     /**

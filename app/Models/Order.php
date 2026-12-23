@@ -1348,7 +1348,7 @@ class Order extends Model implements RiderDeliverable
             return null;
         }
 
-        return VendorStore::where('user_id', $sellerIds[0])->orderBy('id')->first();
+        return VendorStore::currentFor((int) $sellerIds[0]);
     }
 
     /**

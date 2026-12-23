@@ -99,7 +99,8 @@ class PayoutAccountVerificationService
      */
     public static function approvalBlockedReason(?PaymentMethod $method, WithdrawalRequest $request): ?string
     {
-        if (! $method || (int) $method->user_id !== (int) $request->user_id) {
+        // บัญชีที่ผู้ใช้ลบแล้ว (WithdrawalRequest::paymentMethod โหลด withTrashed) = ห้ามอนุมัติเหมือนไม่มีบัญชี
+        if (! $method || $method->trashed() || (int) $method->user_id !== (int) $request->user_id) {
             return 'ไม่พบบัญชีรับเงินของคำขอนี้ ยืนยันบัญชีไม่ได้ ให้ปฏิเสธเพื่อคืนเงินเข้ากระเป๋า';
         }
         if (! $method->is_verified) {

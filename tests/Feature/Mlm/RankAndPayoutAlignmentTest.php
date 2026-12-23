@@ -132,6 +132,31 @@ class RankAndPayoutAlignmentTest extends MoneyTestCase
 
     // ─── A. ยอดทีม / เดือนต่อเนื่อง ───────────────────────────────
 
+    /** (2026-12-23) เงื่อนไขชนิด sales คิดจากคอมมิชชัน → ป้ายที่คนเห็นต้องไม่เขียนว่ายอดขาย (รวมชื่อเก่าในฐานข้อมูล) */
+    public function test_sales_requirement_is_labelled_as_commission_everywhere_it_is_shown(): void
+    {
+        $rank = $this->rank(2, 'Silver');
+        $sales = \App\Models\RankRequirement::create([
+            'rank_id' => $rank->id, 'requirement_type' => 'sales', 'name' => '฿10,000 Sales', 'name_th' => 'ยอดขาย 10,000 บาท',
+            'target_value' => 10000, 'operator' => '>=', 'unit' => 'บาท', 'is_required' => true, 'is_active' => true,
+        ]);
+        $team = \App\Models\RankRequirement::create([
+            'rank_id' => $rank->id, 'requirement_type' => 'team_sales', 'name' => 'Team', 'name_th' => 'ยอดขายทีม 500 บาท',
+            'target_value' => 500, 'operator' => '>=', 'unit' => 'บาท', 'is_required' => true, 'is_active' => true,
+        ]);
+
+        $this->assertSame('คอมมิชชันสะสม 10,000 บาท', $sales->fresh()->thai_label);
+        $this->assertSame('ยอดขาย 10,000 บาท', $sales->fresh()->name_th, 'ข้อมูลเดิมไม่ถูกแก้');
+        $this->assertSame('ยอดขายทีม 500 บาท', $team->thai_label);
+
+        $user = $this->makeUser('สมาชิกดูยศ');
+        $this->member($user);
+        $this->actingAs($user->fresh())->get(route('user.ranks.progress'))->assertOk()
+            ->assertSee('คอมมิชชันสะสม 10,000 บาท')->assertDontSee('ยอดขาย 10,000 บาท');
+        $this->actingAs($this->admin())->get(route('admin.ranks.settings', $rank))->assertOk()
+            ->assertSee('คอมมิชชันสะสม (อนุมัติแล้ว)')->assertDontSee('ยอดขายส่วนตัว');
+    }
+
     public function test_team_sales_is_live_downline_pv_within_five_levels(): void
     {
         $rootUser = $this->makeUser('หัวสาย');

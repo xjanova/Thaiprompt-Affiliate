@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\RiderJobException;
+use App\Models\FreshMarketSeller;
 use App\Models\Setting;
 use App\Services\Routing\RouteResult;
 use App\Services\Routing\RouteService;
@@ -45,6 +46,9 @@ class DeliveryFeeCalculator
 
     /** เขตเวลาที่ใช้ตัดสินกลางคืน/ชั่วโมงเร่งด่วน */
     public const TIMEZONE = 'Asia/Bangkok';
+
+    /** เวลารับของ/ส่งมอบที่บวกในเวลาวิ่งส่ง (นาที) */
+    private const PICKUP_BUFFER_MINUTES = 5;
 
     /** โบนัสไรเดอร์ที่ร้านตั้งได้สูงสุด (บาท/ออเดอร์) — ตรงกับ validation ของ PUT /seller/rider-pay */
     public const MAX_SHOP_BONUS = 100.0;
@@ -309,7 +313,7 @@ class DeliveryFeeCalculator
      *
      * @param  Model|null  $store  ร้านต้นทาง (VendorStore / FreshMarketSeller) — อ่าน rider_bonus, rider_bonus_peak, rider_free_delivery
      * @param  CarbonInterface|null  $at  เวลาที่ใช้ตัดสินกลางคืน/ชั่วโมงเร่งด่วน (null = ตอนนี้)
-     * @return array{distance_km: float, base_fee: float, distance_fee: float, total_fee: float, rider_earnings: float, platform_fee: float, estimated_duration_minutes: int, within_service_area: bool, max_distance_km: float, distance_source: string, route_polyline: ?string, surcharge: float, shop_bonus: float, shop_subsidy: float, free_delivery: bool, buyer_fee: float, rider_total: float, subsidy_capped: bool, bonus_capped: bool}
+     * @return array{distance_km: float, base_fee: float, distance_fee: float, total_fee: float, rider_earnings: float, platform_fee: float, estimated_duration_minutes: int, prep_minutes: int, rider_to_shop_minutes: int, eta_min_minutes: int, eta_max_minutes: int, within_service_area: bool, max_distance_km: float, distance_source: string, route_polyline: ?string, surcharge: float, shop_bonus: float, shop_subsidy: float, free_delivery: bool, buyer_fee: float, rider_total: float, subsidy_capped: bool, bonus_capped: bool}
      *
      * @throws RiderJobException INVALID_LOCATION เมื่อพิกัดไม่ถูกต้อง
      */
@@ -355,7 +359,7 @@ class DeliveryFeeCalculator
      *
      * @param  Model|null  $store  ร้านต้นทาง (อ่าน rider_bonus, rider_bonus_peak, rider_free_delivery)
      * @param  RouteResult|null  $route  ผลเส้นทาง (ให้ distance_source, route_polyline, เวลาเดินทางจริง)
-     * @return array{distance_km: float, base_fee: float, distance_fee: float, total_fee: float, rider_earnings: float, platform_fee: float, estimated_duration_minutes: int, within_service_area: bool, max_distance_km: float, distance_source: string, route_polyline: ?string, surcharge: float, shop_bonus: float, shop_subsidy: float, free_delivery: bool, buyer_fee: float, rider_total: float, subsidy_capped: bool, bonus_capped: bool}
+     * @return array{distance_km: float, base_fee: float, distance_fee: float, total_fee: float, rider_earnings: float, platform_fee: float, estimated_duration_minutes: int, prep_minutes: int, rider_to_shop_minutes: int, eta_min_minutes: int, eta_max_minutes: int, within_service_area: bool, max_distance_km: float, distance_source: string, route_polyline: ?string, surcharge: float, shop_bonus: float, shop_subsidy: float, free_delivery: bool, buyer_fee: float, rider_total: float, subsidy_capped: bool, bonus_capped: bool}
      */
     public function quoteForDistance(float $distanceKm, ?Model $store = null, ?CarbonInterface $at = null, ?RouteResult $route = null): array
     {
@@ -385,6 +389,10 @@ class DeliveryFeeCalculator
         $shopBonus = $this->shopBonusFor($store, $at);
         $freeDelivery = self::storeFreeDelivery($store);
 
+        $durationMinutes = $route !== null
+            ? $route->duration_minutes + self::PICKUP_BUFFER_MINUTES
+            : $this->estimateDurationMinutes($distanceKm);
+
         return [
             'distance_km' => $distanceKm,
             'base_fee' => $baseFee,
@@ -392,9 +400,10 @@ class DeliveryFeeCalculator
             'total_fee' => $totalFee,
             'rider_earnings' => $split['rider_earnings'],
             'platform_fee' => $split['platform_fee'],
-            'estimated_duration_minutes' => $route !== null
-                ? $route->duration_minutes + 5
-                : $this->estimateDurationMinutes($distanceKm),
+            // เวลาวิ่งส่งอย่างเดียว (ร้าน → ลูกค้า + รับของ 5 นาที) — ไม่ใช่เวลาที่ลูกค้าจะได้ของ
+            'estimated_duration_minutes' => $durationMinutes,
+            // ⏱️ (2026-12-23) ช่วงเวลาที่ลูกค้าจะได้ของ: เตรียมของ + ไรเดอร์ไปร้าน + วิ่งส่ง
+            ...$this->etaRange($durationMinutes, $store),
             'within_service_area' => $this->isWithinServiceArea($distanceKm, $store),
             'max_distance_km' => round($this->maxDistanceKmFor($store), 2),
             // ===== ไรเดอร์รอบ 2 =====
@@ -693,7 +702,50 @@ class DeliveryFeeCalculator
     {
         $speed = max(5.0, $this->floatSetting('rider.avg_speed_kmh'));
 
-        return (int) ceil($distanceKm / $speed * 60) + 5;
+        return (int) ceil($distanceKm / $speed * 60) + self::PICKUP_BUFFER_MINUTES;
+    }
+
+    /**
+     * ⏱️ ช่วงเวลาที่ลูกค้าจะได้ของนับจากกดสั่ง (นาที) — หน้าชำระเงินแสดงเป็นช่วง ห้ามแปลงเป็นเวลานาฬิกา
+     *
+     * เดิมแอปบอก "ส่งถึงราว 12:15" จากเวลาวิ่งส่งอย่างเดียว ไม่รวมร้านทำอาหาร/หาไรเดอร์ → ดูเหมือนส่งช้าทุกออเดอร์
+     *
+     * - เร็วสุด = ร้านเตรียมของไปพร้อมกับที่ไรเดอร์วิ่งมา (นับอันที่นานกว่า) + เวลาวิ่งส่ง
+     * - ช้าสุด  = เตรียมของ + ไรเดอร์ไปร้าน + เวลาวิ่งส่ง + รับของ 5 นาที
+     * - ปัดเป็นช่วงละ 5 นาที (เร็วสุดปัดลง ช้าสุดปัดขึ้น) เพราะเป็นค่าประมาณ
+     *
+     * เวลาเผื่อแก้ได้ที่ config/rider.php → eta (ร้านตลาดสด/อาหารใช้เวลาเตรียมคนละค่ากับร้านค้าทั่วไป)
+     *
+     * @param  int  $durationMinutes  เวลาวิ่งส่ง + รับของ (estimated_duration_minutes)
+     * @return array{prep_minutes: int, rider_to_shop_minutes: int, eta_min_minutes: int, eta_max_minutes: int}
+     */
+    public function etaRange(int $durationMinutes, ?Model $store = null): array
+    {
+        $prep = $store instanceof FreshMarketSeller
+            ? $this->etaAllowance('prep_minutes_food', 15)
+            : $this->etaAllowance('prep_minutes_parcel', 10);
+        $toShop = $this->etaAllowance('rider_to_shop_minutes', 10);
+        $drive = max(1, $durationMinutes - self::PICKUP_BUFFER_MINUTES);
+
+        $min = max($prep, $toShop) + $drive;
+        $max = $prep + $toShop + $drive + self::PICKUP_BUFFER_MINUTES;
+
+        return [
+            'prep_minutes' => $prep,
+            'rider_to_shop_minutes' => $toShop,
+            'eta_min_minutes' => max(5, intdiv($min, 5) * 5),
+            'eta_max_minutes' => (int) ceil($max / 5) * 5,
+        ];
+    }
+
+    /**
+     * เวลาเผื่อ 1 ค่าจาก config/rider.php → eta (โหมด overrides ของเทสต์ไม่มี config → ใช้ค่าเริ่มต้น)
+     */
+    private function etaAllowance(string $key, int $default): int
+    {
+        $value = $this->overrides === null ? config('rider.eta.'.$key, $default) : ($this->overrides['rider.eta.'.$key] ?? $default);
+
+        return max(0, min(240, is_numeric($value) ? (int) $value : $default));
     }
 
     /**

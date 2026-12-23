@@ -726,6 +726,84 @@ class SellerOrderService
     }
 
     /**
+     * กรองเฉพาะออเดอร์ที่มีข้อความ "จากลูกค้า" ที่ร้านยังไม่อ่าน
+     *
+     * orders.has_unread_messages เป็นธงรวมสองฝั่ง (ข้อความร้านที่ลูกค้ายังไม่เปิดก็เป็น true) → ใช้บอกงานค้างของร้านไม่ได้
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<Order>  $query
+     * @return \Illuminate\Database\Eloquent\Builder<Order>
+     */
+    public static function whereCustomerUnread($query)
+    {
+        return $query->whereHas('unreadMessages', fn ($q) => $q->where('sender_type', 'customer'));
+    }
+
+    /**
+     * จำนวนข้อความจากลูกค้าที่ร้านยังไม่อ่าน ต่อออเดอร์ → $order->unread_customer_messages_count (ชื่อเดียวกับ API แอป)
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<Order>  $query
+     * @return \Illuminate\Database\Eloquent\Builder<Order>
+     */
+    public static function withCustomerUnreadCount($query)
+    {
+        return $query->withCount(['unreadMessages as unread_customer_messages_count' => fn ($q) => $q->where('sender_type', 'customer')]);
+    }
+
+    /**
+     * ยอดที่ร้านได้รับจริงของออเดอร์ (สูตรเดียวกับแอปและการแบ่งเงินจริง) — คำนวณไม่ได้ = null ไม่ให้หน้าออเดอร์พัง
+     *
+     * @return array<string, mixed>|null
+     */
+    public function payoutFor(Order $order, int $sellerId): ?array
+    {
+        try {
+            return app(\App\Services\OrderDistributionService::class)->sellerPayoutFor($order, $sellerId);
+        } catch (\Throwable $e) {
+            Log::warning('Seller order payout preview failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * ยอดที่ร้านได้รับของหลายออเดอร์ (หน้ารายการ)
+     *
+     * แบ่งเงินแล้ว = อ่านแถวรายได้ทีเดียวทั้งหน้า · ยังไม่แบ่ง (ไรเดอร์ยังไม่ส่งมอบ/ยังไม่จ่าย) = ประมาณการทีละออเดอร์ · ยกเลิก/คืนเงิน = null
+     *
+     * @param  iterable<Order>  $orders
+     * @return array<int, array{net: float, final: bool}|null>
+     */
+    public function payoutsFor(iterable $orders, int $sellerId): array
+    {
+        $orders = collect($orders);
+
+        $ledgers = \App\Models\EarningsLedger::query()
+            ->where('source_type', 'Order')
+            ->whereIn('source_id', $orders->pluck('id'))
+            ->where('user_id', $sellerId)
+            ->where('earning_type', \App\Models\EarningsLedger::TYPE_SELLER_SALE)
+            ->where('status', '!=', \App\Models\EarningsLedger::STATUS_CANCELLED)
+            ->orderBy('id')
+            ->pluck('net_amount', 'source_id'); // แถวล่าสุดชนะ (ลำดับเดียวกับ sellerPayoutFor)
+
+        $out = [];
+        foreach ($orders as $order) {
+            $id = (int) $order->id;
+
+            if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+                $out[$id] = null;
+            } elseif ($ledgers->has($id)) {
+                $out[$id] = ['net' => round((float) $ledgers->get($id), 2), 'final' => true];
+            } else {
+                $payout = $this->payoutFor($order, $sellerId);
+                $out[$id] = $payout ? ['net' => (float) $payout['net_payout'], 'final' => (bool) $payout['final']] : null;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * สรุปงานของร้าน (หน้าแรกฝั่งร้านในแอป)
      *
      * @return array<string, mixed>
@@ -746,7 +824,8 @@ class SellerOrderService
         $paidItems = fn () => OrderItem::where('seller_id', $sellerId)
             ->whereHas('order', fn ($q) => $q->where('payment_status', 'paid')->whereNotIn('status', ['cancelled', 'refunded']));
 
-        $store = \App\Models\VendorStore::where('user_id', $sellerId)->orderBy('id')->first();
+        // ร้านปัจจุบันตัวเดียวกับหน้าสินค้า/ตั้งค่าร้าน (เดิมหยิบร้านแรกสุด — คนที่มีร้านเก่าค้างเห็นข้อมูลผิดร้าน)
+        $store = VendorStore::currentFor($sellerId);
 
         return [
             'store' => $store ? ShopPresenter::storeBrief($store) + [

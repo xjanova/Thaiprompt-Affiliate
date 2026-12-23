@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Shop\StoreHours;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -38,6 +39,7 @@ use Illuminate\Support\Str;
  * @property int $rating_count
  * @property int|null $mlm_member_id
  * @property string|null $referral_code
+ * @property array|null $opening_hours เวลาเปิด-ปิดรายวัน (null = ไม่จำกัดเวลา)
  */
 class FreshMarketSeller extends Model
 {
@@ -89,6 +91,7 @@ class FreshMarketSeller extends Model
         'opened_at',
         'closes_at',
         'live_location_sharing',
+        'opening_hours',  // เวลาเปิด-ปิดรายวัน (2026-12-23) null = ไม่จำกัดเวลา
     ];
 
     /**
@@ -97,7 +100,7 @@ class FreshMarketSeller extends Model
      */
     public const PRESENCE_COLUMNS = [
         'is_mobile', 'is_open', 'opened_at', 'closes_at', 'location_label',
-        'current_latitude', 'current_longitude', 'location_updated_at', 'live_location_sharing',
+        'current_latitude', 'current_longitude', 'location_updated_at', 'live_location_sharing', 'opening_hours',
     ];
 
     /**
@@ -105,10 +108,13 @@ class FreshMarketSeller extends Model
      * ใช้: ->with('seller:'.FreshMarketSeller::SUMMARY_COLUMNS)
      */
     public const SUMMARY_COLUMNS = 'id,user_id,shop_name,shop_image,rating_average,is_active,is_suspended,is_verified,latitude,longitude,'
-        .'is_mobile,is_open,opened_at,closes_at,location_label,current_latitude,current_longitude,location_updated_at,live_location_sharing';
+        .'is_mobile,is_open,opened_at,closes_at,location_label,current_latitude,current_longitude,location_updated_at,live_location_sharing,opening_hours';
 
     /** ข้อความตอนร้านปิด (เว็บ/แอปใช้ข้อความเดียวกัน) */
     public const CLOSED_MESSAGE = 'ปิดอยู่ — ติดตามร้านเพื่อรับแจ้งเตือนเมื่อเปิด';
+
+    /** ร้านใหม่เริ่มต้นแบบปิดไว้ทุกช่องทาง (เว็บ/แอป/LINE) จนกว่าเจ้าของกดเปิดเอง */
+    public const START_CLOSED_MESSAGE = 'ร้านยังปิดอยู่ กด "เปิดร้าน" เมื่อพร้อม ลูกค้าจึงจะสั่งได้';
 
     /** ร้านถูกระงับ/ปิดใช้งาน ทำรายการออเดอร์/สินค้าไม่ได้ (เว็บ/แอป/LINE ใช้ข้อความเดียวกัน) */
     public const SUSPENDED_ACTION_MESSAGE = 'ร้านของคุณถูกระงับหรือปิดใช้งานอยู่ ไม่สามารถจัดการออเดอร์หรือสินค้าได้ กรุณาติดต่อทีมงาน';
@@ -143,6 +149,7 @@ class FreshMarketSeller extends Model
         'opened_at' => 'datetime',
         'closes_at' => 'datetime',
         'live_location_sharing' => 'boolean',
+        'opening_hours' => 'array',
     ];
 
     /**
@@ -445,7 +452,10 @@ class FreshMarketSeller extends Model
                 app(\App\Services\FreshMarketOrderNotifier::class)->sellerAccountEvent(
                     $seller,
                     'ร้านของคุณเริ่มขายได้แล้ว',
-                    'ยืนยันตัวตนเรียบร้อย ลูกค้าเห็นร้าน '.$seller->shop_name.' และสั่งซื้อได้แล้ว'
+                    // ร้านใหม่เริ่มแบบปิดไว้ (2026-12-23) → บอกให้กดเปิดร้านก่อน ลูกค้าจึงสั่งได้
+                    $seller->isOpenNow()
+                        ? 'ยืนยันตัวตนเรียบร้อย ลูกค้าเห็นร้าน '.$seller->shop_name.' และสั่งซื้อได้แล้ว'
+                        : 'ยืนยันตัวตนเรียบร้อย ลูกค้าเห็นร้าน '.$seller->shop_name.' แล้ว '.$seller->ownerClosedMessage()
                 );
             }
         }
@@ -496,26 +506,69 @@ class FreshMarketSeller extends Model
 
     /**
      * เปิดส่งตำแหน่งสดไว้ แต่ตำแหน่งเงียบเกิน 30 นาที (ร้านน่าจะปิดไปแล้วแต่ลืมกดปิด)
+     *
+     * แอป/เว็บไม่ส่งตำแหน่งนอกเวลาเปิดที่ตั้งไว้ → นอกเวลาเปิดไม่นับว่าเงียบ
+     * และหลังถึงเวลาเปิดนับจากเวลาเปิดของวันนี้ (ถ้าหลังกว่าตำแหน่งล่าสุด) — กดเปิดไว้ก่อนเวลาต้องไม่ถูกปิดตอนถึงเวลาเปิดพอดี
      */
     public function isLiveLocationStale(): bool
     {
-        if (! $this->rawAttribute('live_location_sharing')) {
+        if (! $this->rawAttribute('live_location_sharing') || ! $this->isWithinOpeningHours()) {
             return false;
         }
 
-        return ! $this->location_updated_at
-            || $this->location_updated_at->lt(now()->subMinutes(self::LIVE_LOCATION_STALE_MINUTES));
+        $cutoff = now()->subMinutes(self::LIVE_LOCATION_STALE_MINUTES);
+        $openSince = StoreHours::openSince($this->rawAttribute('opening_hours') === null ? null : $this->opening_hours);
+
+        if ($openSince !== null && $openSince->greaterThanOrEqualTo($cutoff)) {
+            return false;
+        }
+
+        return ! $this->location_updated_at || $this->location_updated_at->lt($cutoff);
     }
 
     /**
-     * ร้านเปิดรับออเดอร์อยู่ตอนนี้หรือไม่
+     * เวลาเปิด-ปิดรายวัน (รูปแบบเดียวกับ VendorStore::opening_hours) — null = ไม่จำกัดเวลา
+     *
+     * บันทึกผ่านโมเดลเสมอ = ถูกทำให้เป็นรูปแบบมาตรฐาน (เงื่อนไข SQL ของผลค้นหาใกล้ฉันอ่านรูปแบบนี้)
+     */
+    public function setOpeningHoursAttribute(mixed $value): void
+    {
+        $hours = StoreHours::normalize(is_string($value) ? json_decode($value, true) : $value);
+
+        $this->attributes['opening_hours'] = $hours === null ? null : json_encode($hours);
+    }
+
+    /**
+     * อยู่ในเวลาเปิดที่ตั้งไว้ไหม (ไม่ได้ตั้ง / ไม่ได้โหลดคอลัมน์มา = ไม่จำกัดเวลา)
+     */
+    public function isWithinOpeningHours(): bool
+    {
+        if (! array_key_exists('opening_hours', $this->getAttributes())) {
+            return true;
+        }
+
+        return StoreHours::isOpenAt($this->opening_hours);
+    }
+
+    /**
+     * ร้านเปิดรับออเดอร์อยู่ตอนนี้หรือไม่ — จุดตรวจเดียวของทุกช่องทาง (เว็บ/แอป/ตะกร้า/ชำระเงิน/LINE/การเตือนร้าน)
+     *
+     * = เจ้าของกดเปิดร้านไว้ (isSwitchedOpen) + อยู่ในเวลาเปิดที่ตั้งไว้ (opening_hours — ไม่ได้ตั้ง = ไม่จำกัด)
+     */
+    public function isOpenNow(): bool
+    {
+        return $this->isSwitchedOpen() && $this->isWithinOpeningHours();
+    }
+
+    /**
+     * สวิตช์ร้านเปิดอยู่ (ยังไม่ดูเวลาเปิด-ปิดรายวัน)
      *
      * - is_open = false → ปิด
      * - เลยเวลาปิดที่ตั้งไว้ (closes_at) → ปิด (คำสั่งกวาดจะตั้ง is_open = false ให้ภายหลัง)
      * - ร้านเคลื่อนที่: ต้องมีตำแหน่งปัจจุบัน และถ้าเปิดตำแหน่งสดไว้ ตำแหน่งต้องไม่เงียบเกิน 30 นาที
      * - ไม่ได้โหลดคอลัมน์ is_open มา (eager load แบบเลือกคอลัมน์ / แถวที่เพิ่งสร้าง) → ถือว่าเปิดตามพฤติกรรมเดิม
      */
-    public function isOpenNow(): bool
+    public function isSwitchedOpen(): bool
     {
         if (! array_key_exists('is_open', $this->getAttributes())) {
             return true;
@@ -534,6 +587,40 @@ class FreshMarketSeller extends Model
         }
 
         return true;
+    }
+
+    /**
+     * ข้อความบอกผู้ซื้อตอนร้านปิด (null = เปิดอยู่) — ปิดเพราะนอกเวลาเปิด = บอกเวลาเปิดครั้งถัดไป
+     *
+     * เจ้าของกดปิดร้านเอง = ไม่บอกเวลาเปิด (ร้านจะไม่เปิดเองจนกว่ากดเปิด)
+     */
+    public function closedMessage(): ?string
+    {
+        if ($this->isOpenNow()) {
+            return null;
+        }
+
+        $next = $this->isSwitchedOpen() ? StoreHours::nextOpenText($this->opening_hours) : null;
+
+        return $next ? 'ปิดอยู่ '.$next : self::CLOSED_MESSAGE;
+    }
+
+    /**
+     * ข้อความบอกเจ้าของร้านว่าทำไมลูกค้ายังสั่งไม่ได้ (null = เปิดอยู่)
+     */
+    public function ownerClosedMessage(): ?string
+    {
+        if ($this->isOpenNow()) {
+            return null;
+        }
+
+        if ($this->isSwitchedOpen()) {
+            $next = StoreHours::nextOpenText($this->opening_hours);
+
+            return 'ตอนนี้อยู่นอกเวลาเปิดที่ตั้งไว้'.($next ? ' '.$next : '').' แก้เวลาได้ที่หน้าตั้งค่าร้าน';
+        }
+
+        return self::START_CLOSED_MESSAGE;
     }
 
     /**
@@ -620,7 +707,8 @@ class FreshMarketSeller extends Model
     /**
      * สถานะหน้าร้าน (เปิด/ปิด + ตำแหน่ง) สำหรับ API และหน้าเว็บ
      *
-     * @param  bool  $forOwner  เจ้าของร้านเห็นตำแหน่ง/ชื่อจุดล่าสุดแม้ร้านปิด
+     * @param  bool  $forOwner  เจ้าของร้านเห็นตำแหน่ง/ชื่อจุดล่าสุดแม้ร้านปิด และเห็นว่าเลือกส่งตำแหน่งสดไว้
+     *                          แม้ยังไม่ถึงเวลาเปิด (outside_hours) — แอป/เว็บเริ่มส่งเองเมื่อ is_open เป็น true เท่านั้น
      * @return array<string, mixed>
      */
     public function presencePayload(bool $forOwner = false): array
@@ -647,15 +735,21 @@ class FreshMarketSeller extends Model
             'is_open' => $open,
             'status' => $open ? 'open' : 'closed',
             'status_text' => $open ? 'เปิดอยู่' : 'ปิดอยู่',
-            'closed_message' => $open ? null : self::CLOSED_MESSAGE,
+            'closed_message' => $this->closedMessage(),
             'can_order' => $open && (! $visibilityLoaded || $this->isVisibleToBuyers()),
             'opened_at' => $open ? $this->opened_at?->toIso8601String() : null,
             'closes_at' => $open ? $this->closes_at?->toIso8601String() : null,
             'location_label' => ($open || $forOwner) ? $this->location_label : null,
-            'live_location_sharing' => $open && (bool) $this->rawAttribute('live_location_sharing'),
+            'live_location_sharing' => ($open || ($forOwner && $this->isSwitchedOpen())) && (bool) $this->rawAttribute('live_location_sharing'),
             'location_updated_at' => ($mobile && ($open || $forOwner)) ? $this->location_updated_at?->toIso8601String() : null,
             'location' => $location,
-        ];
+            // 🕘 (2026-12-23) เวลาเปิด-ปิดรายวัน (null = ไม่จำกัดเวลา) · outside_hours = เจ้าของเปิดร้านไว้แต่ยังไม่ถึงเวลาเปิด
+            'opening_hours' => array_key_exists('opening_hours', $this->getAttributes()) ? $this->opening_hours : null,
+            'outside_hours' => ! $open && $this->isSwitchedOpen(),
+        ] + ($forOwner ? [
+            'switched_open' => $this->isSwitchedOpen(),
+            'owner_message' => $this->ownerClosedMessage(),
+        ] : []);
     }
 
     /**

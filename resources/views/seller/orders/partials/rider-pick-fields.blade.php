@@ -8,6 +8,10 @@
  |
  | ส่งไปกับฟอร์ม: rider_pick = nearby | rider · pick_rider_id
  | ไรเดอร์ที่เลือกได้สิทธิ์รับก่อนช่วงสั้นๆ (lock_seconds) ไม่รับ/ไม่ว่าง → ระบบยิงหาไรเดอร์ว่างใกล้ร้านทุกคนต่ออัตโนมัติ
+ |
+ | ⏱️ (2026-12-23) แต่ละคนบอกเวลาถึงร้านโดยประมาณ (eta_to_pickup_minutes) · ป้าย "ใกล้ที่สุด" (is_nearest)
+ |   · เตือนเมื่อตำแหน่งเก่าเกิน 5 นาที (location_age_minutes) · คนโปรดที่ติดงานบอกว่าจะว่างเมื่อไหร่ (free_in_minutes)
+ |   รายชื่อโหลดใหม่ทุกครั้งที่กดเปิด + ทุก 30 วินาทีระหว่างเปิดดู + มีปุ่มอัปเดต
  --}}
 @php
     $compact = $compact ?? false;
@@ -38,7 +42,7 @@
             <div class="font-bold">📡 ทุกคนที่ว่างใกล้ร้าน</div>
             <div style="color:var(--ink2); font-size:11px;">ใครกดรับก่อนได้งาน เร็วที่สุด</div>
         </button>
-        <button type="button" @click="mode = 'rider'; load()"
+        <button type="button" @click="open()"
                 class="rounded-xl border px-3 py-2 text-left transition"
                 :class="mode === 'rider' ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/30' : 'border-gray-200 dark:border-gray-700'">
             <div class="font-bold">⭐ เลือกไรเดอร์เอง</div>
@@ -47,6 +51,15 @@
     </div>
 
     <div x-show="mode === 'rider'" x-cloak class="flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+            <span style="color:var(--ink2); font-size:11.5px;">ระยะและเวลาเป็นค่าประมาณ</span>
+            <button type="button" @click="load(true)" :disabled="busy"
+                    class="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-gray-200 px-3 py-1 text-xs font-bold hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:hover:bg-gray-800"
+                    x-text="busy ? 'กำลังอัปเดต…' : '🔄 อัปเดตรายชื่อ'"></button>
+        </div>
+        <template x-if="lostPick">
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-200" x-text="lostPick"></div>
+        </template>
         <template x-if="loading">
             <div class="animate-pulse rounded-xl border border-gray-200 p-3 dark:border-gray-700" style="color:var(--ink2);">กำลังหาไรเดอร์ใกล้ร้าน…</div>
         </template>
@@ -66,7 +79,7 @@
                         picked && picked.id === r.id ? 'border-emerald-500 ring-2 ring-emerald-500/30' : 'border-gray-200 dark:border-gray-700',
                         r.selectable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800' : 'opacity-60'
                      ]"
-                     @click="if (r.selectable) picked = r">
+                     @click="choose(r)">
                     <template x-if="r.photo_url">
                         <img :src="r.photo_url" alt="" class="h-11 w-11 flex-none rounded-full object-cover" loading="lazy">
                     </template>
@@ -78,13 +91,21 @@
                             <x-gifts.alpine-name name="r.display_name" cosmetics="r.cosmetics" />
                             <span x-show="r.verified" title="ยืนยันตัวตนแล้ว">✅</span>
                             <span x-show="r.is_favorite" title="ไรเดอร์คนโปรด">💛</span>
+                            <span x-show="r.is_nearest" class="flex-none rounded-full bg-emerald-600 px-2 py-0.5 text-white dark:bg-emerald-500" style="font-size:10.5px;">ใกล้ที่สุด</span>
                         </div>
                         <div class="flex flex-wrap gap-x-2" style="color:var(--ink2); font-size:11.5px;">
                             <span x-text="r.rating !== null ? ('⭐ ' + r.rating.toFixed(1) + ' (' + r.rating_count + ')') : '⭐ ยังไม่มีคะแนน'"></span>
                             <span x-text="'🏁 ' + r.completed_jobs + ' งาน'"></span>
                             <span x-text="'❤️ ' + r.hearts_total"></span>
-                            <span x-show="r.distance_km !== null" x-text="'📍 ' + r.distance_km + ' กม.'"></span>
+                            <span x-show="r.distance_km !== null" x-text="'📍 ~' + r.distance_km + ' กม.'"></span>
                         </div>
+                        <div class="font-bold text-emerald-700 dark:text-emerald-300" style="font-size:12px;"
+                             x-show="r.eta_to_pickup_minutes" x-text="'⏱️ ถึงร้านประมาณ ' + r.eta_to_pickup_minutes + ' นาที'"></div>
+                        <div class="font-bold text-amber-700 dark:text-amber-300" style="font-size:12px;"
+                             x-show="r.free_in_minutes" x-text="'⏳ ว่างในประมาณ ' + r.free_in_minutes + ' นาที'"></div>
+                        <div class="text-amber-700 dark:text-amber-300" style="font-size:11.5px;"
+                             x-show="r.location_age_minutes !== null && r.location_age_minutes !== undefined && r.location_age_minutes >= {{ \App\Support\RiderEta::STALE_MINUTES }}"
+                             x-text="'⚠️ ตำแหน่งเมื่อ ' + r.location_age_minutes + ' นาทีก่อน อาจไม่ตรงตอนนี้'"></div>
                         <div class="mt-0.5 flex flex-wrap items-center gap-1" style="font-size:11px;">
                             <span class="rounded-full px-2 py-0.5"
                                   :class="r.selectable ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'"
@@ -124,34 +145,65 @@
 @once
     @push('scripts')
         <script>
-            // หน้าต่างเลือกไรเดอร์ของร้าน — โหลดรายชื่อครั้งแรกที่เปิด "เลือกไรเดอร์เอง" (ไม่โหลดทุกครั้งที่เปิดหน้า)
+            // หน้าต่างเลือกไรเดอร์ของร้าน — โหลดรายชื่อเมื่อกด "เลือกไรเดอร์เอง" และโหลดใหม่ทุก 30 วินาทีระหว่างที่ยังเปิดดูอยู่
             function riderPicker(cfg) {
                 return {
                     mode: 'nearby',
-                    loading: false,
+                    loading: false,  // โหลดครั้งแรก (ยังไม่มีรายชื่อให้ดู)
+                    busy: false,     // กำลังคุยกับเซิร์ฟเวอร์ (รวมรอบที่โหลดใหม่เงียบๆ)
                     loaded: false,
+                    lostPick: '',
+                    seq: 0,
+                    timer: null,
                     error: null,
                     riders: [],
                     picked: null,
                     lockSeconds: 60,
+                    init() {
+                        this.timer = setInterval(() => {
+                            // โหลดใหม่เฉพาะตอนที่ร้านเห็นรายชื่ออยู่จริง (แท็บเปิดอยู่ + กล่องไม่ถูกซ่อน)
+                            if (this.mode === 'rider' && !document.hidden && this.$root.offsetParent !== null) this.load(true);
+                        }, 30000);
+                    },
+                    destroy() { clearInterval(this.timer); },
+                    open() {
+                        this.mode = 'rider';
+                        this.load(true);
+                    },
+                    // force = โหลดใหม่แม้มีรายชื่อแล้ว (คงรายชื่อเดิมไว้บนจอจนกว่าจะได้ชุดใหม่ ไม่กะพริบ)
                     async load(force = false) {
-                        if ((this.loaded && !force) || this.loading) return;
-                        this.loading = true;
-                        this.error = null;
+                        if ((this.loaded && !force) || this.busy) return;
+                        const seq = ++this.seq;
+                        this.busy = true;
+                        this.loading = !this.loaded;
                         try {
                             const res = await fetch(cfg.url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
                             const json = await res.json().catch(() => ({}));
                             if (!res.ok || !json.success) throw new Error(json.message || 'โหลดรายชื่อไรเดอร์ไม่สำเร็จ');
+                            if (seq !== this.seq) return; // ระหว่างโหลดร้านกดแบน/แก้คนโปรด → ทิ้งชุดเก่า รอบหน้าค่อยโหลดใหม่
                             this.riders = json.data.riders || [];
                             this.lockSeconds = json.data.lock_seconds || 60;
                             this.loaded = true;
-                            // ไรเดอร์ที่เลือกไว้ไม่ว่างแล้ว → ล้างการเลือก
-                            if (this.picked && !this.riders.some(r => r.id === this.picked.id && r.selectable)) this.picked = null;
+                            this.error = null;
+                            this.keepPick();
                         } catch (e) {
                             this.error = e.message || 'โหลดรายชื่อไรเดอร์ไม่สำเร็จ ลองใหม่อีกครั้ง';
                         } finally {
+                            this.busy = false;
                             this.loading = false;
                         }
+                    },
+                    // คนที่เลือกไว้ยังว่าง → คงการเลือก (ข้อมูลชุดใหม่) · ไม่ว่างแล้ว → ล้างและบอกร้าน
+                    keepPick() {
+                        if (!this.picked) return;
+                        const still = this.riders.find(r => r.id === this.picked.id && r.selectable);
+                        this.lostPick = still ? '' : this.picked.display_name + ' ไม่ว่างแล้ว กรุณาเลือกคนอื่น หรือเลือก "ทุกคนที่ว่างใกล้ร้าน"';
+                        this.picked = still || null;
+                    },
+                    choose(r) {
+                        if (!r.selectable) return;
+                        this.picked = r;
+                        this.lostPick = '';
                     },
                     async post(url, body) {
                         const res = await fetch(url, {
@@ -165,6 +217,7 @@
                     },
                     async toggleFavorite(r) {
                         const next = !r.is_favorite;
+                        this.seq++;
                         r.is_favorite = next; // แสดงผลทันที ถ้าพลาดค่อยย้อน
                         try {
                             await this.post(cfg.favUrl.replace('__ID__', r.id), { favorite: next });
@@ -178,6 +231,7 @@
                         if (reason === null) return;
                         try {
                             await this.post(cfg.banUrl.replace('__ID__', r.id), { banned: true, reason: reason || null });
+                            this.seq++;
                             this.riders = this.riders.filter(x => x.id !== r.id);
                             if (this.picked && this.picked.id === r.id) this.picked = null;
                         } catch (e) {

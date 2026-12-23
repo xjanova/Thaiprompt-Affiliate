@@ -248,6 +248,74 @@ class PosStaffClockTest extends TestCase
         $this->assertEquals(1.0, $attendance->overtime_hours);
     }
 
+    /**
+     * กะ 08:00-17:00 พัก 60 นาที ไม่มีใครลงเวลาพัก → ต้องได้ 8 ชม. ไม่ใช่ 9 (pos-15)
+     *
+     * @return array<string, array{0: string, 1: string, 2: int, 3: int}>
+     */
+    public static function shiftBreakCases(): array
+    {
+        return [
+            'ครบกะพอดี' => ['08:00', '17:00', 480, 60],
+            'ครบกะ + OT 1 ชม.' => ['08:00', '18:00', 540, 60],
+            'มาสาย 5 นาที ต้องไม่ได้มากกว่าคนตรงเวลา' => ['08:05', '17:00', 480, 55],
+            'ครึ่งวัน ไม่หักพัก' => ['08:00', '12:00', 240, 0],
+            'ทำเท่าชั่วโมงงานพอดี ไม่หัก' => ['08:00', '16:00', 480, 0],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('shiftBreakCases')]
+    public function test_shift_break_is_taken_off_worked_hours_when_none_was_recorded(string $in, string $out, int $worked, int $break): void
+    {
+        $shift = $this->makeShift('08:00', '17:00');
+        $shift->update(['break_duration_minutes' => 60]);
+        $staff = $this->makeStaff('สมชาย', '4821', ['assignment' => ['work_shift_id' => $shift->id]]);
+
+        $this->travelTo("2026-12-22 {$in}:00");
+        $this->clock($staff, 'in', '4821')->assertOk();
+        $this->travelTo("2026-12-22 {$out}:00");
+        $message = $this->clock($staff, 'out', '4821')->assertOk()->json('message');
+
+        $record = PosClockRecord::sole();
+        $this->assertSame([$worked, $break, 0], [$record->worked_minutes, $record->break_taken_minutes, $record->break_minutes]);
+        $attendance = AttendanceRecord::sole();
+        $this->assertEqualsWithDelta($worked / 60, (float) $attendance->work_hours, 0.01);
+        $this->assertEqualsWithDelta($break / 60, (float) $attendance->break_hours, 0.01);
+
+        // ร้านและพนักงานเห็นว่าหักพักไปกี่นาที
+        $page = $this->actingAs($this->seller)->get(route('seller.staff.show', $staff->employee_id))->assertOk();
+        if ($break > 0) {
+            $page->assertSee("หักพัก {$break} นาที");
+            $this->assertStringContainsString("หักพัก {$break} นาที", $message);
+        } else {
+            $page->assertDontSee('หักพัก');
+            $this->assertStringNotContainsString('หักพัก', $message);
+        }
+    }
+
+    public function test_new_staff_keeps_shift_and_permissions_without_a_pin(): void
+    {
+        $shift = $this->makeShift('08:00', '17:00');
+        $form = ['last_name' => 'ใจดี', 'hire_date' => '2026-12-22', 'employment_type' => 'full_time'];
+
+        $this->actingAs($this->seller)->post(route('seller.staff.store'), $form + [
+            'first_name' => 'สมชาย', 'work_shift_id' => $shift->id, 'pos_permissions' => ['sales', 'discount'],
+        ])->assertRedirect(route('seller.staff.index'))->assertSessionHasNoErrors()
+            ->assertSessionHas('success', fn ($text) => str_contains($text, 'ยังไม่ได้ตั้ง PIN'));
+
+        $assignment = PosStaffAssignment::sole();
+        $this->assertSame([$shift->id, ['sales', 'discount'], null], [(int) $assignment->work_shift_id, $assignment->pos_permissions, $assignment->pin_code]);
+
+        // ไม่มี PIN = ยังไม่ขึ้นบนเครื่อง และหน้ารายชื่อต้องไม่บอกว่ามี PIN
+        $this->assertCount(0, $this->cashierState()['staff']);
+        $this->actingAs($this->seller)->get(route('seller.staff.index'))->assertOk()
+            ->assertSee('ยังไม่ตั้ง PIN')->assertDontSee('มี PIN</', false);
+
+        // ไม่เลือกอะไรเลย = ไม่สร้างแถวเปล่า
+        $this->actingAs($this->seller)->post(route('seller.staff.store'), $form + ['first_name' => 'สมหญิง'])->assertSessionHasNoErrors();
+        $this->assertSame(1, PosStaffAssignment::count());
+    }
+
     public function test_night_shift_belongs_to_the_day_it_started(): void
     {
         $shift = $this->makeShift('22:00', '06:00', true);
@@ -279,7 +347,8 @@ class PosStaffClockTest extends TestCase
 
         $record = PosClockRecord::sole();
         $this->assertSame('2026-12-22', $record->work_date->toDateString());
-        $this->assertSame([0, 515, 30], [$record->late_minutes, $record->worked_minutes, $record->overtime_minutes]);
+        // อยู่ 515 นาที หักพักของกะ 60
+        $this->assertSame([0, 455, 30], [$record->late_minutes, $record->worked_minutes, $record->overtime_minutes]);
         $this->assertSame('2026-12-22', AttendanceRecord::sole()->date->toDateString());
     }
 
@@ -328,8 +397,9 @@ class PosStaffClockTest extends TestCase
         $senior = $this->makeStaff('ให้ส่วนลดได้', '2222', ['permissions' => ['sales', 'discount']]);
         $stock = $this->makeStaff('ดูแลสต็อก', '3333', ['permissions' => ['inventory']]);
 
-        // ยังไม่มีใครลงเวลา → ร้านขายและให้ส่วนลดได้ตามเดิม
-        $sell(['discount_percentage' => 10])->assertOk();
+        // ยังไม่มีใครลงเวลา → ขายได้ แต่ส่วนลดต้องให้คนที่มีสิทธิ์ลงเวลาก่อน (ไม่งั้นแค่กดออกงานก็ให้ส่วนลดได้)
+        $sell()->assertOk();
+        $sell(['discount_percentage' => 10])->assertForbidden()->assertJsonPath('code', 'STAFF_NOT_ALLOWED');
 
         $this->clock($cashier, 'in', '1111')->assertOk();
         $sell()->assertOk();
@@ -362,7 +432,7 @@ class PosStaffClockTest extends TestCase
             ->assertRedirect($page)->assertSessionHasNoErrors();
 
         $record->refresh();
-        $this->assertSame([570, 30, 'clocked_out', 'manual', 'pin'], [
+        $this->assertSame([510, 30, 'clocked_out', 'manual', 'pin'], [
             $record->worked_minutes, $record->overtime_minutes, $record->status, $record->clock_out_method, $record->clock_in_method,
         ]);
         $this->assertTrue($record->is_modified);
@@ -372,7 +442,7 @@ class PosStaffClockTest extends TestCase
         // แก้ซ้ำ → ประวัติครั้งก่อนไม่หาย
         $this->correct($staff, $record, '2026-12-22T08:10', '2026-12-22T17:00', 'ดูกล้องแล้ว')->assertSessionHasNoErrors();
         $record->refresh();
-        $this->assertSame([530, 10], [$record->worked_minutes, $record->late_minutes]);
+        $this->assertSame([480, 10], [$record->worked_minutes, $record->late_minutes]);
         $this->assertStringContainsString('ออก ไม่มี → 22/12/2026 17:30', $record->notes);
         $this->assertStringContainsString('ออก 22/12/2026 17:30 → 22/12/2026 17:00', $record->notes);
 

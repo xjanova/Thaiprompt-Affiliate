@@ -119,6 +119,20 @@ class RiderJob extends Model
     }
 
     /**
+     * ค่าวิ่งครึ่งหนึ่งที่เข้ากระเป๋าไรเดอร์แล้วจริงของงานนี้ (อ่านจากรายการกระเป๋า ไม่ใช่ยอดคำนวณ)
+     *
+     * งานที่ภายหลังปิดเป็นส่งสำเร็จ = 0 (เงินครึ่งนั้นรวมอยู่ในรายได้เต็มของงานแล้ว)
+     */
+    public function failedHalfFeePaid(): float
+    {
+        if ($this->status !== 'failed' || $this->picked_up_at === null || ! $this->rider_id) {
+            return 0.0;
+        }
+
+        return app(\App\Services\RiderEarningService::class)->failedHalfPaid($this);
+    }
+
+    /**
      * งานล้มเพราะฝั่งลูกค้า (ติดต่อไม่ได้/ที่อยู่ผิด/ปฏิเสธรับ)
      */
     public function failedByCustomer(): bool
@@ -1313,6 +1327,8 @@ class RiderJob extends Model
             'total_fee' => (float) $this->total_fee,
             'platform_fee' => (float) $this->platform_fee,
             'rider_earnings' => (float) $this->rider_earnings,
+            // 🛵 (2026-12-23) ค่าวิ่งครึ่งหนึ่งที่เข้ากระเป๋าแล้วของงานที่ส่งไม่สำเร็จ (0 = ไม่ได้) — เห็นเฉพาะไรเดอร์เจ้าของงาน/แอดมิน
+            'failed_half_fee' => $viewer === null || $isMine ? $this->failedHalfFeePaid() : 0.0,
             'cod_amount' => (float) $this->cod_amount,
             'is_cod' => (float) $this->cod_amount > 0,
             // ===== ไรเดอร์รอบ 2 (เลน pricing): รายได้แยกส่วน + ระยะตามถนน — เส้นทางเปิดเผยเท่าที่เปิดจุดส่ง (เส้นทางชี้บ้านผู้ซื้อ) =====

@@ -245,11 +245,13 @@ class SellerProductApiController extends Controller
             return $variants;
         }
 
-        // 🐛 แก้ 2026-12-23: แอปรุ่น 3.402.0 ลงไปอ่านตัวเลือกเดิมไม่ได้ จึงส่ง {"enabled":false} มาทุกครั้งที่กดบันทึก
-        //    → ตัวเลือก (สี/ขนาด) ของสินค้าถูกลบหมดทั้งที่ร้านแก้แค่รายละเอียด
-        //    ปิดตัวเลือกผ่านแอปได้เฉพาะเมื่อส่ง remove_variants มายืนยันชัดเจน ไม่งั้นคงตัวเลือกและสต็อกเดิมไว้
-        if ($variants !== null && ! $variants['enabled'] && $product->hasVariantOptions() && ! $request->boolean('remove_variants')) {
+        // 🛡️ (2026-12-23) แอปรุ่น 3.402.0 และเก่ากว่าไม่ได้อ่านตัวเลือกเดิม แล้วส่ง enabled=false ทุกครั้งที่บันทึก
+        //    → สี/ขนาดของสินค้าหายทั้งหมด · ปิดตัวเลือกได้เฉพาะเมื่อส่ง remove_variants=true (ผู้ขายกดยืนยันแล้ว)
+        //    null = ไม่แตะตัวเลือก: service บันทึกช่องอื่น ไม่เขียนสต็อกหลัก แล้วรวมสต็อกจากตัวเลือกให้ใหม่
+        $optionsKept = false;
+        if (is_array($variants) && ! $variants['enabled'] && ! $request->boolean('remove_variants')) {
             $variants = null;
+            $optionsKept = $product->hasVariantOptions();
         }
 
         // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือกเปลี่ยน
@@ -270,7 +272,10 @@ class SellerProductApiController extends Controller
             return $this->fail('SERVER_ERROR', 'บันทึกการแก้ไขสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 500);
         }
 
-        return $this->ok($this->presentFresh($user, $product), 'บันทึกสินค้าเรียบร้อยแล้ว');
+        return $this->ok(
+            $this->presentFresh($user, $product),
+            $optionsKept ? 'บันทึกสินค้าเรียบร้อยแล้ว ตัวเลือกสินค้าเดิมยังอยู่ครบ' : 'บันทึกสินค้าเรียบร้อยแล้ว'
+        );
     }
 
     public function setActive(Request $request, int $id): JsonResponse

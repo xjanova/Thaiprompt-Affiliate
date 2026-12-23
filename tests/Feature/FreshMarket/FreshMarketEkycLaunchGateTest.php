@@ -365,6 +365,15 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         $this->assertNull($shop->sellingStatusMessage());
         $this->assertNotNull(FreshMarketListing::visibleToBuyers()->find($listing->id));
 
+        // (2026-12-23) ร้านใหม่เริ่มแบบปิด → เห็นร้านแล้วแต่ยังสั่งไม่ได้จนกว่าเจ้าของกดเปิดเอง
+        try {
+            $this->service->createOrder($this->verifiedBuyer, $listing->fresh(), ['quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet']);
+            $this->fail('ร้านใหม่ที่เจ้าของยังไม่กดเปิดต้องรับออเดอร์ไม่ได้');
+        } catch (FreshMarketException $e) {
+            $this->assertSame('SHOP_CLOSED', $e->errorCode());
+        }
+        app(\App\Services\FreshMarketShopPresenceService::class)->open($shop, []);
+
         $order = $this->service->createOrder($this->verifiedBuyer, $listing->fresh(), ['quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet']);
         $this->assertSame((int) $shop->id, (int) $order->seller_id);
     }

@@ -184,7 +184,7 @@
                                     <template x-for="s in quote.stores" :key="s.key">
                                         <div class="sf-row" style="font-size:12.5px;">
                                             <span><i class="fas fa-store"></i> <span x-text="s.store_name"></span>
-                                                <template x-if="s.rider && s.rider.distance_km"><span x-text="' · ' + Number(s.rider.distance_km).toFixed(1) + ' กม. · ~' + (s.rider.estimated_minutes || '-') + ' นาที'"></span></template>
+                                                <template x-if="s.rider && s.rider.distance_km"><span x-text="' · ' + Number(s.rider.distance_km).toFixed(1) + ' กม. · ' + (s.rider.eta_max_minutes ? 'ได้ของประมาณ ' + s.rider.eta_min_minutes + '–' + s.rider.eta_max_minutes + ' นาที' : 'ช่วงส่ง ~' + (s.rider.estimated_minutes || '-') + ' นาที')"></span></template>
                                             </span>
                                             <strong class="tp-num" x-text="money(s.shipping_fee)"></strong>
                                         </div>

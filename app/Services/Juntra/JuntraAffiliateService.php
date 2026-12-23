@@ -583,7 +583,8 @@ class JuntraAffiliateService
                 $reason = 'invalid_code';
             } elseif ((int) $sponsor->user_id === (int) $user->id) {
                 $reason = 'self_referral';
-            } elseif ($sponsor->status !== 'active') {
+            } elseif ($sponsor->status !== 'active' || ! $sponsor->canSponsorNewMembers()) {
+                // 🔒 (2026-12-23) บัญชีผู้เชิญถูกบล็อก/ลบ = ใช้รหัสไม่ได้เหมือนถูกระงับ (enrollUserUnderSponsor ไม่ต่อใต้คนนี้อยู่แล้ว)
                 $reason = 'sponsor_inactive';
             } else {
                 return [$sponsor, ['code' => $code, 'applied' => true, 'reason_code' => null], null];
@@ -621,7 +622,7 @@ class JuntraAffiliateService
                 $referral = FortuneReferral::findActiveByPlatformUserId($platformUserId);
                 $sponsor = $referral?->referrerMlmMember;
 
-                if ($sponsor && $sponsor->status === 'active' && (int) $sponsor->user_id !== (int) $user->id) {
+                if ($sponsor && $sponsor->status === 'active' && $sponsor->canSponsorNewMembers() && (int) $sponsor->user_id !== (int) $user->id) {
                     Log::info('Juntra affiliate: พบผู้เชิญจากลิงก์ของบอท', [
                         'user_id' => $user->id,
                         'referral_id' => $referral->id,

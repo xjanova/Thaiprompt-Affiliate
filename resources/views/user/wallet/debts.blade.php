@@ -1,6 +1,6 @@
 {{--
     หนี้ค้างชำระ — ยอดคงเหลือ ความคืบหน้า และประวัติการหักอัตโนมัติ (ธีมโนวาเต็ม)
-    ระบบหักหนี้จากรายได้ใหม่สูงสุด 50% ต่อยอด (DebtCollectionService::collectDebtFromEarning)
+    ระบบหักหนี้จากรายได้ใหม่ตามอัตรา DebtCollectionService::INCOME_COLLECTION_RATE (ตอนนี้หักจนครบก่อน)
 --}}
 @extends('layouts.user-nova')
 
@@ -21,6 +21,7 @@
         'cancelled' => ['ยกเลิก', 'info'],
     ];
     $filter = request('status');
+    $deductPercent = (int) round(\App\Services\DebtCollectionService::INCOME_COLLECTION_RATE * 100);
 @endphp
 
 @section('content')
@@ -65,8 +66,8 @@
     <div class="nvm-card nvm-kpi">
         <img class="nvm-kpi__img" src="{{ asset('images/nova/deco/scroll.webp') }}" alt="" width="48" height="48" loading="lazy">
         <div class="nvm-kpi__lbl">วิธีหักชำระ <span class="nvm-kpi__en nvm-latin">Auto-deduct</span></div>
-        <div class="nvm-kpi__val">50%</div>
-        <div class="nvm-kpi__foot"><span class="nvm-chip nvm-chip--gold">สูงสุดของรายได้แต่ละยอด</span></div>
+        <div class="nvm-kpi__val nvm-num">{{ $deductPercent }}%</div>
+        <div class="nvm-kpi__foot"><span class="nvm-chip nvm-chip--gold">{{ $deductPercent >= 100 ? 'หักจากรายได้ใหม่จนครบ' : 'สูงสุดของรายได้แต่ละยอด' }}</span></div>
     </div>
 </div>
 
@@ -75,7 +76,7 @@
         <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="56" height="56" loading="lazy">
         <div class="nvm-alert__txt">
             <b>หักชำระอัตโนมัติจากรายได้ใหม่</b>
-            <p>ทุกครั้งที่มีรายได้เข้ากระเป๋า ระบบหักชำระหนี้ไม่เกิน 50% ของยอดนั้น จนกว่าจะครบ ส่วนที่เหลือเข้ากระเป๋าตามปกติ</p>
+            <p>ทุกครั้งที่มีรายได้เข้ากระเป๋า {{ $deductPercent >= 100 ? 'ระบบหักชำระหนี้ก่อนจนครบ' : "ระบบหักชำระหนี้ไม่เกิน {$deductPercent}% ของยอดนั้น จนกว่าจะครบ" }} ส่วนที่เหลือเข้ากระเป๋าตามปกติ</p>
         </div>
     </section>
 @endif

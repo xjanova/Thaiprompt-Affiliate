@@ -2,8 +2,9 @@
     หน้าแอดมิน "ประวัติส่วนแบ่ง GP" (ธีม V4) — admin.pricing.gp-split.payouts
 
     ตัวแปรจาก Admin\GpSplitSettingsController::payouts():
-      $filters       {order, user, role, status, from, to} (สตริง · ว่าง = ไม่กรอง)
-      $payouts       GpSplitPayout (paginate 50 · withQueryString) โหลด order:id,order_number + user (รวมที่ถูกลบ)
+      $filters       {source, order, user, role, status, from, to} (สตริง · ว่าง = ไม่กรอง)
+      $payouts       GpSplitPayout จาก GpPayoutLedger (ร้านค้า + อาหาร · paginate 50 · withQueryString) โหลด order / foodOrder + user (รวมที่ถูกลบ)
+      $sourceLabels  [source => ชื่อไทย] (shop = ร้านค้า, food = อาหาร)
       $sum           ยอดรวมตามตัวกรอง (ไม่รวมแถวที่ดึงคืนแล้ว)
       $roleLabels    [role => ชื่อไทย]
       $statusLabels  [status => ชื่อไทย]
@@ -34,6 +35,12 @@
     <section class="tr-card">
         <x-royal.toolbar :action="route('admin.pricing.gp-split.payouts')" search="user" placeholder="ผู้รับ (ไอดี/ชื่อ/อีเมล/เบอร์)">
             <input type="text" name="order" maxlength="64" value="{{ $filters['order'] }}" class="tr-input" placeholder="ออเดอร์ (ไอดี/เลข)" aria-label="ออเดอร์ (ไอดี/เลขออเดอร์)">
+            <select name="source" class="tr-select" aria-label="ที่มา">
+                <option value="">ทุกที่มา</option>
+                @foreach($sourceLabels as $value => $label)
+                    <option value="{{ $value }}" @selected($filters['source'] === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
             <select name="role" class="tr-select" aria-label="ส่วน">
                 <option value="">ทุกส่วน</option>
                 @foreach($roleLabels as $value => $label)
@@ -65,11 +72,12 @@
                                 <td data-label="ออเดอร์">
                                     @if($row->order_id && $row->order && $orderRoute)
                                         <a href="{{ route('admin.ecommerce.orders.show', $row->order_id) }}" class="tr-link">#{{ $row->order->order_number ?? $row->order_id }}</a>
-                                    @elseif($row->order_id)
-                                        #{{ $row->order->order_number ?? $row->order_id }}
+                                    @elseif($row->displayOrderNumber())
+                                        #{{ $row->displayOrderNumber() }}
                                     @else
                                         <span class="tr-hint">ออเดอร์ถูกลบ</span>
                                     @endif
+                                    <span class="sub">{{ $sourceLabels[$row->source] ?? $row->source }}</span>
                                 </td>
                                 <td data-label="ส่วน">{{ $row->roleLabel() }}</td>
                                 <td data-label="ผู้รับ">

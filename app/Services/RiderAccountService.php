@@ -670,6 +670,17 @@ class RiderAccountService
             );
         }
 
+        // 📍 (2026-12-23) เครื่องส่งได้แต่ตำแหน่งโดยประมาณ (คลาดเคลื่อนเกิน 1 กม.) → ร้านเห็นระยะผิด สแกนหน้าร้านไม่ผ่าน
+        //    มีพิกัดแม่นที่ยังสดอยู่ = เปิดได้ตามปกติ · แอปที่ไม่ส่ง accuracy มา ไม่เข้าเงื่อนไขนี้
+        if ($availability === 'online' && ! $rider->hasFreshLocation() && RiderGpsTrackingService::sendsCoarseLocation($rider)) {
+            throw new RiderJobException(
+                'LOCATION_NOT_PRECISE',
+                'แอปได้ตำแหน่งแบบคร่าว ๆ เท่านั้น กรุณาเปิด "ตำแหน่งที่แม่นยำ" ให้แอปในตั้งค่าเครื่อง แล้วกดเปิดรับงานอีกครั้ง',
+                422,
+                ['require_permission' => 'precise_location']
+            );
+        }
+
         $rider->setAvailability($availability);
 
         Log::info('Rider: availability changed', ['rider_id' => $rider->id, 'availability' => $availability]);

@@ -191,11 +191,16 @@ class SellerOrderApiController extends Controller
 
             $fresh = $this->findForSeller((int) $seller->id, $updated->id) ?? $updated;
 
+            // 🛵 (2026-12-23) บอกร้านตรงๆ ว่างานไปหาไรเดอร์ที่เลือกจริงไหม (null = ไม่ได้เลือกไรเดอร์)
+            $pickOutcome = $request->input('action') === 'request_rider'
+                ? app(\App\Services\RiderDispatchService::class)->storePickOutcome($fresh, $request->input('rider_pick'), $request->input('pick_rider_id'))
+                : null;
+
             return response()->json([
                 'success' => true,
                 'message' => match ((string) $request->input('action')) {
                     'confirm' => 'ยืนยันคำสั่งซื้อแล้ว',
-                    'request_rider' => 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
+                    'request_rider' => $pickOutcome['message'] ?? 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
                     'boost_rider' => 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์ใกล้ร้านอีกรอบ',
                     'ship' => 'บันทึกการจัดส่งแล้ว',
                     'deliver' => 'ยืนยันส่งถึงแล้ว',
@@ -204,7 +209,8 @@ class SellerOrderApiController extends Controller
                     'cancel' => 'ยกเลิกคำสั่งซื้อแล้ว',
                     default => 'ดำเนินการแล้ว',
                 },
-                'data' => $this->presentDetail($fresh, (int) $seller->id),
+                'pick_outcome' => $pickOutcome,
+                'data' => $this->presentDetail($fresh, (int) $seller->id) + ['pick_outcome' => $pickOutcome],
             ]);
         } catch (ShopException $e) {
             return $e->toJsonResponse();

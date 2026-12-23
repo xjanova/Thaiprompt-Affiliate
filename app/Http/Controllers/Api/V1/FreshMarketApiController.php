@@ -800,6 +800,9 @@ class FreshMarketApiController extends Controller
                 default => 'สมัครเป็นผู้ขายสำเร็จ รอแอดมินยืนยันร้านก่อนสินค้าจะแสดง',
             };
 
+            // 🚪 (2026-12-23) ร้านใหม่เริ่มแบบปิด เจ้าของต้องกดเปิดร้านเอง (แอปดู is_open / presence.owner_message)
+            $message .= ' '.FreshMarketSeller::START_CLOSED_MESSAGE;
+
             return $this->ok($this->sellerProfileData($seller), $message, 201);
         });
     }
@@ -841,10 +844,21 @@ class FreshMarketApiController extends Controller
             'longitude' => 'required_with:latitude|numeric|between:-180,180',
             // ร้านเคลื่อนที่ (รถเข็น/ตลาดนัด) — สลับแล้วต้องกด "เปิดร้านที่นี่วันนี้" ใหม่
             'is_mobile' => 'sometimes|boolean',
+            // 🕘 (2026-12-23) เวลาเปิด-ปิดรายวัน — รูปแบบ/กติกาเดียวกับร้านค้า (SellerStoreSettingsService) · null = ไม่จำกัดเวลา
+            'opening_hours' => 'sometimes|nullable|array',
+            'opening_hours.*' => 'array',
+            'opening_hours.*.open' => 'sometimes|boolean',
+            'opening_hours.*.from' => ['sometimes', 'nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'opening_hours.*.to' => ['sometimes', 'nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
         ], [
             'phone.regex' => 'รูปแบบเบอร์โทรไม่ถูกต้อง',
             'latitude.required_with' => 'กรุณาปักหมุดตำแหน่งร้าน',
             'longitude.required_with' => 'กรุณาปักหมุดตำแหน่งร้าน',
+            'opening_hours.array' => 'รูปแบบเวลาเปิด-ปิดไม่ถูกต้อง',
+            'opening_hours.*.array' => 'รูปแบบเวลาเปิด-ปิดไม่ถูกต้อง',
+            'opening_hours.*.open.boolean' => 'ค่าสวิตช์ไม่ถูกต้อง',
+            'opening_hours.*.from.regex' => 'เวลาเปิดต้องเป็นรูปแบบ ชั่วโมง:นาที เช่น 08:00',
+            'opening_hours.*.to.regex' => 'เวลาปิดต้องเป็นรูปแบบ ชั่วโมง:นาที เช่น 20:00',
         ] + FreshMarketValidationText::messages(), FreshMarketValidationText::attributes());
 
         $mobile = array_key_exists('is_mobile', $data) ? (bool) $data['is_mobile'] : null;
@@ -857,6 +871,36 @@ class FreshMarketApiController extends Controller
         }
 
         return $this->ok($this->sellerProfileData($seller->fresh()), 'บันทึกข้อมูลร้านเรียบร้อยแล้ว');
+    }
+
+    /**
+     * POST /api/v1/fresh-market/seller/image (multipart: shop_image ≤5MB) — ตั้งรูปร้าน 1 รูป แทนรูปเดิม
+     */
+    public function uploadSellerImage(Request $request): JsonResponse
+    {
+        $seller = $this->sellerOf($request);
+
+        if (! $seller) {
+            return $this->error('NOT_SELLER', 'คุณยังไม่ได้สมัครเป็นผู้ขาย', 403);
+        }
+
+        // ร้านถูกระงับ → เปลี่ยนรูปที่ลูกค้าเห็นไม่ได้ (ตอบก่อนเก็บไฟล์)
+        if (! $seller->canOperate()) {
+            return $this->error('SELLER_SUSPENDED', FreshMarketSeller::SUSPENDED_ACTION_MESSAGE, 403);
+        }
+
+        $this->validateRequest(
+            $request,
+            \App\Services\Seller\SellerStoreSettingsService::foodShopImageRules(),
+            \App\Services\Seller\SellerStoreSettingsService::foodShopImageMessages()
+        );
+
+        return $this->handle(function () use ($request, $seller) {
+            $updated = app(\App\Services\Seller\SellerStoreSettingsService::class)
+                ->uploadFoodShopImage($seller, $request->file('shop_image'));
+
+            return $this->ok($this->sellerProfileData($updated), 'เปลี่ยนรูปร้านเรียบร้อยแล้ว');
+        });
     }
 
     /**
@@ -1029,6 +1073,8 @@ class FreshMarketApiController extends Controller
             'unit' => 'sometimes|string|max:50',
             'track_stock' => 'sometimes|boolean',
             'quantity_available' => 'sometimes|integer|min:0|max:100000',
+            // (2026-12-23) สต็อกที่ร้านเห็นตอนเปิดหน้าแก้ (ไม่บังคับ — ชื่อเดียวกับสินค้าร้านค้า) · แอปรุ่นเก่าไม่ส่ง = ตั้งค่าตามเดิม
+            'expected_stock_quantity' => 'nullable|integer',
             'is_organic' => 'boolean',
             'is_available' => 'boolean',
             'freshness_level' => 'nullable|string|in:สด,สดมาก,ผลิตวันนี้',
@@ -1065,7 +1111,8 @@ class FreshMarketApiController extends Controller
         // ส่ง option_groups มา = แทนที่ตัวเลือกทั้งชุด (ไม่ส่ง = ไม่แตะ, [] = ลบทั้งหมด)
         $hasGroups = $request->has('option_groups');
         $optionGroups = $data['option_groups'] ?? [];
-        unset($data['option_groups']);
+        $expectedStock = isset($data['expected_stock_quantity']) ? (int) $data['expected_stock_quantity'] : null;
+        unset($data['option_groups'], $data['expected_stock_quantity']);
 
         if ($listing->status === 'suspended') {
             unset($data['is_available']);
@@ -1074,13 +1121,14 @@ class FreshMarketApiController extends Controller
         // ราคาที่กรอก = ราคาร้าน → store_price (price = ราคาออนไลน์ ซิงก์หลังบันทึก)
         $data = FreshMarketService::normalizePriceUpdate($data);
 
-        return $this->handle(function () use ($seller, $listing, $data, $hasGroups, $optionGroups, $request) {
+        return $this->handle(function () use ($seller, $listing, $data, $hasGroups, $optionGroups, $request, $expectedStock) {
             $optionService = app(\App\Services\FreshMarketOptionService::class);
 
             // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือก/รูปเปลี่ยน
             $this->marketService->assertListingContent($seller, 'api', $data, [], $hasGroups ? (array) $optionGroups : null, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')), $listing);
 
-            \Illuminate\Support\Facades\DB::transaction(function () use ($listing, $data, $hasGroups, $optionGroups, $request, $optionService) {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($listing, $data, $hasGroups, $optionGroups, $request, $optionService, $expectedStock) {
+                $data = FreshMarketService::guardListingStock($listing, $data, $expectedStock);
                 $listing->update($data);
                 $this->marketService->syncListingPrice($listing);
 
@@ -1188,7 +1236,15 @@ class FreshMarketApiController extends Controller
                 'package_weight_kg' => $data['package_weight_kg'] ?? null,
             ]);
 
-            return $this->ok($updated->toApiArray('seller'), FreshMarketOrder::actionLabel($data['action']).'เรียบร้อยแล้ว');
+            // 🛵 (2026-12-23) บอกร้านตรงๆ ว่างานไปหาไรเดอร์ที่เลือกจริงไหม (null = ไม่ได้เลือกไรเดอร์)
+            $pickOutcome = in_array($data['action'], ['ready', 'call_rider'], true)
+                ? app(\App\Services\RiderDispatchService::class)->storePickOutcome($updated, $data['rider_pick'] ?? null, $data['pick_rider_id'] ?? null)
+                : null;
+
+            return $this->ok(
+                $updated->toApiArray('seller') + ['pick_outcome' => $pickOutcome],
+                FreshMarketOrder::actionLabel($data['action']).'เรียบร้อยแล้ว'.($pickOutcome ? ' · '.$pickOutcome['message'] : '')
+            );
         });
     }
 
@@ -1354,6 +1410,8 @@ class FreshMarketApiController extends Controller
             // ร้านรถเข็น/ตลาดนัด: เปิด/ปิด + ตำแหน่งวันนี้ (จัดการที่ POST /seller/open|location|close)
             'is_mobile' => $seller->isMobileShop(),
             'is_open' => $seller->isOpenNow(),
+            // 🕘 เวลาเปิด-ปิดรายวัน (null = ไม่จำกัดเวลา)
+            'opening_hours' => $seller->opening_hours,
             'presence' => $seller->presencePayload(true),
         ];
     }
@@ -1409,7 +1467,7 @@ class FreshMarketApiController extends Controller
         try {
             return $callback();
         } catch (FreshMarketException $e) {
-            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus());
+            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus(), $e->data());
         } catch (HttpResponseException $e) {
             throw $e;
         } catch (\Throwable $e) {
@@ -1432,13 +1490,16 @@ class FreshMarketApiController extends Controller
         ], $status);
     }
 
-    protected function error(string $code, string $message, int $status): JsonResponse
+    /**
+     * @param  array<string, mixed>  $data  ข้อมูลประกอบ (ว่าง = ไม่ส่งคีย์ data)
+     */
+    protected function error(string $code, string $message, int $status, array $data = []): JsonResponse
     {
         return response()->json([
             'success' => false,
             'message' => $message,
             'code' => $code,
-        ], $status);
+        ] + ($data !== [] ? ['data' => $data] : []), $status);
     }
 
     /**

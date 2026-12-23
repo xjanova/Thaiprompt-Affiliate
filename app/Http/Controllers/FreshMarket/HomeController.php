@@ -816,6 +816,9 @@ class HomeController extends Controller
             default => 'สมัครเป็นผู้ขายสำเร็จ! ร้านของคุณรอแอดมินยืนยันก่อนสินค้าจะแสดงต่อผู้ซื้อ',
         };
 
+        // 🚪 (2026-12-23) ร้านใหม่เริ่มแบบปิด เจ้าของต้องกดเปิดร้านเอง
+        $message .= ' '.FreshMarketSeller::START_CLOSED_MESSAGE;
+
         return redirect()->route('taladsod.seller.dashboard')->with('success', $message);
     }
 
@@ -990,6 +993,13 @@ class HomeController extends Controller
 
             $message = FreshMarketOrder::actionLabel($validated['action']).'เรียบร้อยแล้ว';
 
+            // 🛵 (2026-12-23) บอกร้านตรงๆ ว่างานไปหาไรเดอร์ที่เลือกจริงไหม
+            if (in_array($validated['action'], ['ready', 'call_rider'], true)) {
+                $pickOutcome = app(\App\Services\RiderDispatchService::class)
+                    ->storePickOutcome($order, $validated['rider_pick'] ?? null, $validated['pick_rider_id'] ?? null);
+                $message .= $pickOutcome ? ' · '.$pickOutcome['message'] : '';
+            }
+
             if (($validated['return_to'] ?? null) === 'list') {
                 $status = FreshMarketOrder::normalizeStatus($validated['return_status'] ?? null);
 
@@ -1149,13 +1159,31 @@ class HomeController extends Controller
             'sub_district' => 'nullable|string|max:100',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-        ], [
+        ] + \App\Services\Seller\SellerStoreSettingsService::foodShopImageRules(false), [
             'latitude.required' => 'กรุณาปักหมุดตำแหน่งร้าน',
             'longitude.required' => 'กรุณาปักหมุดตำแหน่งร้าน',
             'phone.regex' => 'รูปแบบเบอร์โทรไม่ถูกต้อง',
-        ] + $this->thaiRuleMessages(), $this->thaiAttributes());
+        ] + \App\Services\Seller\SellerStoreSettingsService::foodShopImageMessages() + $this->thaiRuleMessages(), $this->thaiAttributes());
 
-        $seller->update($validated);
+        // 🕘 เวลาเปิด-ปิดรายวัน + 🖼️ รูปร้าน — กติกา/ตัวบันทึกเดียวกับแอป
+        $settings = app(\App\Services\Seller\SellerStoreSettingsService::class);
+        $hours = $settings->openingHoursFromForm($request);
+        unset($validated['shop_image']);
+        $seller->update($validated + $hours);
+
+        if ($request->hasFile('shop_image')) {
+            if (! $seller->canOperate()) {
+                return redirect()->route('taladsod.seller.profile')->with('error', FreshMarketSeller::SUSPENDED_ACTION_MESSAGE);
+            }
+
+            try {
+                $settings->uploadFoodShopImage($seller, $request->file('shop_image'));
+            } catch (\Throwable $e) {
+                Log::warning('Fresh market shop image upload failed', ['seller_id' => $seller->id, 'error' => $e->getMessage()]);
+
+                return redirect()->route('taladsod.seller.profile')->with('error', 'บันทึกข้อมูลร้านแล้ว แต่เปลี่ยนรูปร้านไม่สำเร็จ กรุณาลองใหม่');
+            }
+        }
 
         return redirect()->route('taladsod.seller.profile')->with('success', 'บันทึกข้อมูลร้านเรียบร้อยแล้ว');
     }
@@ -1361,6 +1389,8 @@ class HomeController extends Controller
             'unit' => 'required|string|max:50',
             'track_stock' => 'nullable|boolean',
             'quantity_available' => ($tracksStock ? 'required' : 'nullable').'|integer|min:0|max:100000',
+            // จำนวนที่ร้านเห็นตอนเปิดฟอร์ม (กติกาเดียวกับแอป — FreshMarketService::guardListingStock)
+            'expected_stock_quantity' => 'nullable|integer',
             'is_organic' => 'boolean',
             'is_available' => 'boolean',
             'freshness_level' => 'nullable|string|in:สด,สดมาก,ผลิตวันนี้',
@@ -1384,7 +1414,8 @@ class HomeController extends Controller
 
         $syncGroups = $request->has('option_groups') || $request->boolean('option_groups_present');
         $optionGroups = $validated['option_groups'] ?? [];
-        unset($validated['option_groups'], $validated['option_groups_present']);
+        $expectedStock = isset($validated['expected_stock_quantity']) ? (int) $validated['expected_stock_quantity'] : null;
+        unset($validated['option_groups'], $validated['option_groups_present'], $validated['expected_stock_quantity']);
         $validated['track_stock'] = $tracksStock;
 
         // รูปสินค้า: รูปเดิมที่เหลือ + รูปใหม่ (ลบได้เฉพาะรูปของสินค้านี้เอง)
@@ -1428,7 +1459,9 @@ class HomeController extends Controller
                 default => $finalImages[0] ?? null,
             };
 
-            DB::transaction(function () use ($listing, $validated, $syncGroups, $optionGroups, $request) {
+            DB::transaction(function () use ($listing, $validated, $syncGroups, $optionGroups, $request, $expectedStock) {
+                $validated = FreshMarketService::guardListingStock($listing, $validated, $expectedStock);
+
                 // ราคาที่ร้านกรอก = ราคาร้าน → store_price แล้วซิงก์ราคาออนไลน์ (ราคาร้าน + GP)
                 // ออเดอร์ที่สั่งไปแล้วใช้ราคาที่ล็อกไว้บนรายการออเดอร์ ไม่เปลี่ยนตาม
                 $listing->update(FreshMarketService::normalizePriceUpdate($validated));
@@ -1440,6 +1473,15 @@ class HomeController extends Controller
             });
         } catch (FreshMarketException $e) {
             $this->deletePublicImages($uploaded);
+
+            // สต็อกเปลี่ยนระหว่างแก้ → เก็บทุกช่องที่กรอก ยกเว้นจำนวน เพื่อให้ฟอร์มแสดงและส่งจำนวนล่าสุด
+            // จำนวนที่กรอกไว้บอกใต้ช่อง (ไม่งั้นร้านกดบันทึกซ้ำโดยไม่รู้ว่ายอดที่เติมหายไป)
+            if ($e->errorCode() === 'STOCK_CHANGED') {
+                return back()
+                    ->withInput($request->except(['quantity_available', 'quantity', 'expected_stock_quantity']))
+                    ->with('unsaved_quantity', (int) $validated['quantity_available'])
+                    ->with('error', 'สต็อกเปลี่ยนไปแล้ว (ตอนนี้เหลือ '.number_format((int) $listing->fresh()?->quantity_available).') จำนวนที่กรอกไว้ยังไม่ได้บันทึก กรุณากรอกจำนวนใหม่');
+            }
 
             return back()->withInput()->with('error', $e->getMessage());
         } catch (\Throwable $e) {
@@ -1553,6 +1595,7 @@ class HomeController extends Controller
                 ->where('total_listings', '>', 0)
                 ->where('is_open', true)
                 ->where(fn ($q) => $q->whereNull('closes_at')->orWhere('closes_at', '>', now()))
+                ->whereRaw(\App\Support\Shop\StoreHours::openNowSql('opening_hours')) // เวลาเปิดรายวันของร้าน
                 ->orderByDesc('live_location_sharing')
                 ->orderByDesc('opened_at')
                 ->limit($limit * 2)

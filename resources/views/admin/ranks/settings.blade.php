@@ -111,7 +111,7 @@
                             <div class="flex-none w-11 h-11 rounded-lg grid place-items-center text-xl bg-tr-sunken" aria-hidden="true">{{ $type['icon'] ?? '📌' }}</div>
                             <div class="flex-1 min-w-[180px] [&>b]:block [&>small]:block [&>small]:text-xs [&>small]:text-tr-muted">
                                 <b>
-                                    {{ $req->name_th ?: $req->name }}
+                                    {{ $req->thai_label }}
                                     @if($req->is_required)<span class="tr-pill is-warning">บังคับ</span>@endif
                                 </b>
                                 <small>{{ $type['name'] ?? $req->requirement_type }} {{ $opSymbol[$req->operator] ?? $req->operator }} {{ $fmt($req->target_value) }} {{ $req->unit }}</small>

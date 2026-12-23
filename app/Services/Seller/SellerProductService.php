@@ -165,6 +165,9 @@ class SellerProductService
         } else {
             // สต็อกที่ผู้ขายเห็นตอนเปิดหน้าแก้ไข (ไม่บังคับ) — ชื่อเดียวกับ endpoint ปรับสต็อก · ดู update()
             $rules['expected_stock_quantity'] = 'nullable|integer';
+            // 🛡️ (2026-12-23) ยืนยันลบตัวเลือกทั้งหมด — แอปส่ง true หลังผู้ขายกดยืนยันเท่านั้น
+            //    ไม่ส่งมา = ห้ามลบตัวเลือกเดิม (แอปรุ่นที่ติดตั้งไปแล้วส่ง enabled=false ทั้งที่ร้านไม่ได้ปิด)
+            $rules['remove_variants'] = 'nullable|boolean';
         }
 
         return $rules;

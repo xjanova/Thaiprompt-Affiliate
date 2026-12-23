@@ -130,6 +130,74 @@ class StoreHours
         return null;
     }
 
+    /**
+     * ช่วงเปิดปัจจุบันเริ่มเมื่อไร (null = ไม่ได้ตั้งเวลา หรือตอนนี้อยู่นอกเวลาเปิด)
+     *
+     * ใช้นับเวลาเตือนร้านใหม่หลังร้านเปิดตามตารางอีกครั้ง — ช่วงที่ต่อเนื่องข้ามเที่ยงคืน (23:59 → 00:00) นับเป็นช่วงเดียวกัน
+     */
+    public static function openSince(?array $hours, ?CarbonInterface $at = null): ?Carbon
+    {
+        $hours = self::normalize($hours);
+        if ($hours === null) {
+            return null;
+        }
+
+        $now = Carbon::instance($at ?? now())->setTimezone(self::TZ);
+        if (! self::isOpenAt($hours, $now)) {
+            return null;
+        }
+
+        $minute = (int) $now->format('H') * 60 + (int) $now->format('i');
+        $day = $now->copy()->startOfDay();
+        $today = $hours[self::DAYS[$day->dayOfWeekIso - 1]];
+
+        // เปิดอยู่จากช่วงของวันนี้ หรือช่วงข้ามเที่ยงคืนของเมื่อวาน
+        $fromToday = $today['open'] && $minute >= self::minutes($today['from'])
+            && (self::minutes($today['to']) < self::minutes($today['from'])
+                || $minute < self::minutes($today['to'])
+                || self::minutes($today['to']) === 1439);
+
+        if (! $fromToday) {
+            $day->subDay();
+        }
+
+        $start = $day->copy()->addMinutes(self::minutes($hours[self::DAYS[$day->dayOfWeekIso - 1]]['from']));
+
+        // เปิดต่อเนื่องจากวันก่อน (วันก่อนปิด 23:59 หรือข้ามเที่ยงคืนพอดี) → ไล่ย้อนหาจุดเริ่มจริง ไม่เกิน 7 วัน
+        for ($i = 0; $i < 7 && $start->format('H:i') === '00:00'; $i++) {
+            $previous = $hours[self::DAYS[$start->copy()->subDay()->dayOfWeekIso - 1]];
+            if (! $previous['open'] || ! in_array($previous['to'], ['23:59', '00:00'], true)) {
+                break;
+            }
+            $start = $start->copy()->subDay()->addMinutes(self::minutes($previous['from']));
+        }
+
+        return $start;
+    }
+
+    /**
+     * เงื่อนไข SQL ของ "อยู่ในเวลาเปิด" (กติกาเดียวกับ isOpenAt) สำหรับกรอง/เรียงในฐานข้อมูล
+     *
+     * ไม่มีค่าจากผู้ใช้ในข้อความ SQL: ชื่อคอลัมน์มาจากโค้ด วัน/เวลามาจากนาฬิกาเซิร์ฟเวอร์ (เวลาไทย)
+     * ข้อมูลในคอลัมน์ต้องผ่าน normalize() ก่อนบันทึก (null = เปิดตลอด)
+     */
+    public static function openNowSql(string $column, ?CarbonInterface $at = null): string
+    {
+        $now = Carbon::instance($at ?? now())->setTimezone(self::TZ);
+        $time = $now->format('H:i');
+        $today = self::DAYS[$now->dayOfWeekIso - 1];
+        $yesterday = self::DAYS[($now->dayOfWeekIso + 5) % 7];
+
+        $value = fn (string $day, string $key): string => "JSON_UNQUOTE(JSON_EXTRACT({$column}, '$.{$day}.{$key}'))";
+
+        $todayRange = "({$value($today, 'open')} = 'true' AND {$value($today, 'from')} <= '{$time}'"
+            ." AND ({$value($today, 'to')} < {$value($today, 'from')} OR {$value($today, 'to')} > '{$time}' OR {$value($today, 'to')} = '23:59'))";
+        $overnight = "({$value($yesterday, 'open')} = 'true' AND {$value($yesterday, 'to')} < {$value($yesterday, 'from')}"
+            ." AND {$value($yesterday, 'to')} > '{$time}')";
+
+        return "({$column} IS NULL OR {$todayRange} OR {$overnight})";
+    }
+
     private static function time(mixed $value): ?string
     {
         if (! is_string($value) || ! preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $value)) {

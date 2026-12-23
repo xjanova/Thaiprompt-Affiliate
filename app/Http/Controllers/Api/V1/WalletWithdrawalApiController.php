@@ -9,10 +9,12 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletSetting;
 use App\Models\WithdrawalRequest;
+use App\Services\DebtCollectionService;
 use App\Services\NotificationService;
 use App\Services\PayoutAccountVerificationService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
+use App\Support\ThaiBankCodes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -50,6 +52,13 @@ class WalletWithdrawalApiController extends Controller
             'currency' => $wallet->currency ?? 'THB',
             'has_pin' => $wallet->hasPIN(),
             'wallet_locked' => ! $wallet->isActive(),
+            // 🔒 (2026-12-23) สาเหตุที่ล็อก: pin_locked (ปลดเองตาม locked_until) | suspended (ต้องติดต่อทีมงาน) | null
+            'lock_reason' => $wallet->lockReason(),
+            'lock_message' => $wallet->lockMessage(),
+            'locked_until' => $wallet->lockReason() === 'pin_locked' ? $wallet->locked_until?->toIso8601String() : null,
+            // 🧾 (2026-12-23) ยอดค้างชำระที่ทำให้ยังถอนไม่ได้ (0 = ถอนได้) — แอปแสดงก่อนกรอกยอด
+            'blocking_debt_amount' => DebtCollectionService::blockingDebtTotal((int) $user->id),
+            'blocking_debt_message' => DebtCollectionService::withdrawalBlockedMessage((int) $user->id),
             'kyc_verified' => $user->isKycVerified(),
             // 📧 (2026-12-18) ต้องมีอีเมลจริงก่อนถอน — false = แอปพาไปหน้าแก้อีเมล
             'email_ready' => WithdrawalService::hasRequiredEmail($user),
@@ -65,10 +74,10 @@ class WalletWithdrawalApiController extends Controller
                 'min' => (float) WalletSetting::get('withdrawal_fee_min', 0),
                 'max' => (float) WalletSetting::get('withdrawal_fee_max', 999999),
             ],
-            'pending_withdrawal_amount' => round((float) WithdrawalRequest::where('user_id', $user->id)
-                ->whereIn('status', ['pending', 'processing', 'approved'])
-                ->sum('amount'), 2),
+            'pending_withdrawal_amount' => $wallet->pendingWithdrawalAmount(),
             'payment_methods' => $this->paymentMethodsFor($user),
+            // ธนาคารที่เลือกได้ตอนเพิ่มบัญชี (ชุดเดียวกับเว็บ)
+            'banks' => collect(ThaiBankCodes::PAYOUT_BANKS)->map(fn ($name, $code) => ['code' => $code, 'name' => $name])->values()->all(),
         ]);
     }
 
@@ -91,13 +100,24 @@ class WalletWithdrawalApiController extends Controller
         $amount = round((float) $request->input('amount'), 2);
         $fee = (float) WalletSetting::calculateWithdrawalFee($amount);
         $tax = (float) WalletSetting::calculateWithdrawalTax($amount);
+        $net = round($amount - $fee - $tax, 2);
+
+        // บอกเหตุผลที่ถอนไม่ได้ให้ครบตั้งแต่ตอนกรอกยอด — ไม่ต้องใส่ PIN ก่อนแล้วค่อยรู้
+        $errors = array_values(WalletSetting::validateWithdrawalAmount($amount));
+        $balance = $this->wallets->getOrCreateWallet($request->user())->availableAmount();
+        if ($amount > $balance) {
+            $errors[] = 'ยอดเงินในกระเป๋าไม่เพียงพอ (มี '.number_format($balance, 2).' บาท)';
+        }
+        if ($errors === [] && $net <= 0) {
+            $errors[] = WithdrawalService::AMOUNT_TOO_SMALL_MESSAGE;
+        }
 
         return $this->ok('คำนวณยอดถอนสำเร็จ', [
             'amount' => $amount,
             'fee' => round($fee, 2),
             'tax' => round($tax, 2),
-            'net_amount' => round($amount - $fee - $tax, 2),
-            'errors' => WalletSetting::validateWithdrawalAmount($amount),
+            'net_amount' => $net,
+            'errors' => $errors,
         ]);
     }
 
@@ -138,6 +158,11 @@ class WalletWithdrawalApiController extends Controller
             return $this->error('กรุณายืนยันตัวตน (KYC) ก่อนถอนเงิน', 'KYC_REQUIRED', 403);
         }
 
+        // 🧾 (2026-12-23) มียอดค้างชำระ → บอกเหตุผลก่อนตรวจ PIN (WithdrawalService ตรวจซ้ำอีกชั้น)
+        if ($debtMessage = DebtCollectionService::withdrawalBlockedMessage((int) $user->id)) {
+            return $this->debtError($debtMessage, (int) $user->id);
+        }
+
         $wallet = $this->wallets->getOrCreateWallet($user);
 
         if ($blocked = $this->walletGuard($wallet)) {
@@ -163,6 +188,10 @@ class WalletWithdrawalApiController extends Controller
         $rangeErrors = WalletSetting::validateWithdrawalAmount($amount);
         if (! empty($rangeErrors)) {
             return $this->error(implode(', ', $rangeErrors), 'AMOUNT_OUT_OF_RANGE', 422);
+        }
+
+        if (round($amount - WalletSetting::calculateWithdrawalFee($amount) - WalletSetting::calculateWithdrawalTax($amount), 2) <= 0) {
+            return $this->error(WithdrawalService::AMOUNT_TOO_SMALL_MESSAGE, 'AMOUNT_OUT_OF_RANGE', 422);
         }
 
         if ((float) $wallet->balance < $amount) {
@@ -198,7 +227,7 @@ class WalletWithdrawalApiController extends Controller
 
             return $this->ok('ส่งคำขอถอนเงินสำเร็จ รอการอนุมัติภายใน 1-3 วันทำการ', $this->serializeWithdrawal($withdrawal->fresh(['paymentMethod'])), 201);
         } catch (\Throwable $e) {
-            return $this->mapWithdrawError($e);
+            return $this->mapWithdrawError($e, (int) $user->id);
         } finally {
             $lock->release();
         }
@@ -414,20 +443,8 @@ class WalletWithdrawalApiController extends Controller
             return $pinError;
         }
 
-        $inUse = WithdrawalRequest::where('user_id', $user->id)
-            ->where('payment_method_id', $method->id)
-            ->whereIn('status', ['pending', 'processing', 'approved'])
-            ->exists();
-        if ($inUse) {
-            return $this->error('บัญชีนี้มีคำขอถอนเงินที่ยังไม่เสร็จ ลบได้หลังโอนเงินเสร็จ', 'IN_USE', 409);
-        }
-
-        $wasDefault = (bool) $method->is_default;
-        $method->delete();
-
-        if ($wasDefault) {
-            $next = PaymentMethod::where('user_id', $user->id)->where('is_active', true)->latest('id')->first();
-            $next?->update(['is_default' => true]);
+        if (! $this->withdrawals->deletePayoutAccount($method)) {
+            return $this->error(WithdrawalService::PAYOUT_ACCOUNT_IN_USE_MESSAGE, 'IN_USE', 409);
         }
 
         $this->notifySecurityChange($user, 'ลบบัญชีรับเงิน', 'มีการลบบัญชีรับเงินลงท้าย '.substr((string) $method->account_number, -4).' ถ้าไม่ใช่คุณ กรุณาติดต่อทีมงานทันที');
@@ -494,6 +511,7 @@ class WalletWithdrawalApiController extends Controller
 
         $wallet->setPIN($pin);
         $wallet->resetFailedAttempts();
+        $this->wallets->logAction($wallet, 'pin_changed', $hadPin ? 'เปลี่ยน PIN ในแอป' : 'ตั้ง PIN ครั้งแรกในแอป');
 
         $this->notifySecurityChange($user, $hadPin ? 'เปลี่ยน PIN กระเป๋าเงินแล้ว' : 'ตั้ง PIN กระเป๋าเงินแล้ว',
             'PIN กระเป๋าเงินของคุณถูก'.($hadPin ? 'เปลี่ยน' : 'ตั้ง').'เมื่อ '.now()->format('d/m/Y H:i').' ถ้าไม่ใช่คุณ กรุณาติดต่อทีมงานทันที');
@@ -511,8 +529,10 @@ class WalletWithdrawalApiController extends Controller
     private function walletGuard(Wallet $wallet, bool $requirePin = true): ?JsonResponse
     {
         if (! $wallet->isActive()) {
-            return $this->error('กระเป๋าเงินถูกล็อกชั่วคราว (กรอก PIN ผิดหลายครั้งหรือถูกระงับ) กรุณาลองใหม่ภายหลัง', 'WALLET_LOCKED', 403, [
-                'locked_until' => $wallet->locked_until?->toIso8601String(),
+            // แยกสาเหตุ: ล็อกเพราะ PIN (ปลดเองตามเวลา) กับถูกทีมงานระงับ (รอเฉย ๆ ไม่หาย)
+            return $this->error($wallet->lockMessage() ?? 'กระเป๋าเงินใช้งานไม่ได้ชั่วคราว กรุณาลองใหม่', 'WALLET_LOCKED', 403, [
+                'lock_reason' => $wallet->lockReason(),
+                'locked_until' => $wallet->lockReason() === 'pin_locked' ? $wallet->locked_until?->toIso8601String() : null,
             ]);
         }
 
@@ -536,7 +556,7 @@ class WalletWithdrawalApiController extends Controller
 
         $wallet->incrementFailedAttempts();
         $wallet->refresh();
-        $remaining = max(0, 5 - (int) $wallet->failed_attempts);
+        $remaining = max(0, Wallet::MAX_PIN_ATTEMPTS - (int) $wallet->failed_attempts);
 
         return $this->error(
             $remaining > 0 ? "PIN ไม่ถูกต้อง (เหลือ {$remaining} ครั้ง)" : 'PIN ไม่ถูกต้องเกินกำหนด กระเป๋าถูกล็อก 30 นาที',
@@ -659,7 +679,17 @@ class WalletWithdrawalApiController extends Controller
         ];
     }
 
-    private function mapWithdrawError(\Throwable $e): JsonResponse
+    /**
+     * ถอนไม่ได้เพราะมียอดค้างชำระ — ส่งยอดไปด้วยให้แอปแสดง
+     */
+    private function debtError(string $message, int $userId): JsonResponse
+    {
+        return $this->error($message, 'OUTSTANDING_DEBT', 422, [
+            'blocking_debt_amount' => DebtCollectionService::blockingDebtTotal($userId),
+        ]);
+    }
+
+    private function mapWithdrawError(\Throwable $e, int $userId): JsonResponse
     {
         $message = $e->getMessage();
         Log::warning('API withdraw failed', ['error' => $message]);
@@ -670,6 +700,10 @@ class WalletWithdrawalApiController extends Controller
 
         return match (true) {
             $message === WithdrawalService::EMAIL_REQUIRED_MESSAGE => $this->error($message, 'EMAIL_REQUIRED', 403),
+            // หนี้เพิ่งเกิดระหว่างส่งคำขอ
+            str_contains($message, 'ยอดค้างชำระ') => $this->debtError($message, $userId),
+            $message === WithdrawalService::AMOUNT_TOO_SMALL_MESSAGE => $this->error($message, 'AMOUNT_OUT_OF_RANGE', 422),
+            str_contains($message, 'ไม่พบบัญชีรับเงินที่เลือก') => $this->error($message, 'PAYMENT_METHOD_REQUIRED', 422),
             str_contains($message, 'KYC') => $this->error('กรุณายืนยันตัวตน (KYC) ก่อนถอนเงิน', 'KYC_REQUIRED', 403),
             str_contains($message, 'PIN') => $this->error('PIN ไม่ถูกต้อง', 'INVALID_PIN', 403),
             str_contains($message, 'ไม่เพียงพอ'), $message === 'Insufficient balance' => $this->error('ยอดเงินในกระเป๋าไม่เพียงพอ', 'INSUFFICIENT_BALANCE', 422),

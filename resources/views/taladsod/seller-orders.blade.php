@@ -236,3 +236,8 @@
     };
 </script>
 @endpush
+
+{{-- 🔔 เสียงเตือนออเดอร์ใหม่/ไรเดอร์ถึง --}}
+@push('scripts')
+    <x-seller.order-alert />
+@endpush

@@ -11,6 +11,7 @@ use App\Models\PlatformWallet;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\Pricing\PricingEngine;
+use App\Support\GpPayoutLedger;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -161,10 +162,11 @@ class MlmAdminOverviewService
         $monthStart = Carbon::now()->startOfMonth();
         $received = [];
         if ($ids !== []) {
-            $rows = GpSplitPayout::query()
+            // รวมออเดอร์ร้านค้า + ออเดอร์อาหาร (GpPayoutLedger) ทุกจุดในไฟล์นี้
+            $rows = GpPayoutLedger::query(fn ($q) => $q
                 ->whereIn('role', [GpSplitPayout::ROLE_CEO, GpSplitPayout::ROLE_KEYMAN])
                 ->where('status', GpSplitPayout::STATUS_PAID)
-                ->whereIn('user_id', $ids)
+                ->whereIn('user_id', $ids))
                 ->selectRaw('role, user_id, SUM(amount) as total, SUM(CASE WHEN created_at >= ? THEN amount ELSE 0 END) as month', [$monthStart])
                 ->groupBy('role', 'user_id')
                 ->get();
@@ -223,8 +225,7 @@ class MlmAdminOverviewService
     {
         $monthStart = Carbon::now()->startOfMonth();
 
-        $byRole = GpSplitPayout::query()
-            ->where('status', '!=', GpSplitPayout::STATUS_REVERSED)
+        $byRole = GpPayoutLedger::query(fn ($q) => $q->where('status', '!=', GpSplitPayout::STATUS_REVERSED))
             ->selectRaw('role, SUM(amount) as total, SUM(CASE WHEN created_at >= ? THEN amount ELSE 0 END) as month', [$monthStart])
             ->groupBy('role')
             ->get()
@@ -245,7 +246,7 @@ class MlmAdminOverviewService
             'errors' => GpSplitService::validateConfig($config),
             'gp_free' => $promoActive,
             'gp_free_until' => $promoActive ? $this->pricing->gpPromoEndsAt() : null,
-            'orders_split' => (int) GpSplitPayout::query()->distinct()->count('order_id'),
+            'orders_split' => (int) GpPayoutLedger::query()->selectRaw(GpPayoutLedger::DISTINCT_ORDER_SQL.' as n')->value('n'),
             'central_balance' => round($central, 2),
             'roles' => [
                 GpSplitPayout::ROLE_PLATFORM => $role(GpSplitPayout::ROLE_PLATFORM),
@@ -382,10 +383,11 @@ class MlmAdminOverviewService
         $weights = collect($config['management_levels'])->keyBy('level')->map(fn ($r) => (float) $r['percentage']);
         $wSum = (float) $weights->sum();
 
-        $paid = GpSplitPayout::query()
+        $managementThisMonth = fn () => GpPayoutLedger::query(fn ($q) => $q
             ->where('role', GpSplitPayout::ROLE_MANAGEMENT)
             ->where('status', GpSplitPayout::STATUS_PAID)
-            ->where('created_at', '>=', $monthStart)
+            ->where('created_at', '>=', $monthStart));
+        $paid = $managementThisMonth()
             ->selectRaw('level, COUNT(*) as c, SUM(amount) as s')
             ->groupBy('level')
             ->get()
@@ -435,10 +437,7 @@ class MlmAdminOverviewService
             'levels' => $levels,
             'levels_set' => $weights->filter(fn ($w) => $w > 0)->count(),
             'paid_month' => round((float) $paid->sum('s'), 2),
-            'earners_month' => (int) GpSplitPayout::query()
-                ->where('role', GpSplitPayout::ROLE_MANAGEMENT)
-                ->where('status', GpSplitPayout::STATUS_PAID)
-                ->where('created_at', '>=', $monthStart)
+            'earners_month' => (int) $managementThisMonth()
                 ->distinct()
                 ->count('user_id'),
             'recent' => $recent,
@@ -804,11 +803,11 @@ class MlmAdminOverviewService
         $children = $this->businessChildrenOf($ids);
 
         $userIds = $rows->pluck('user_id')->filter()->unique()->values()->all();
-        $paid = $userIds === [] ? collect() : GpSplitPayout::query()
+        $paid = $userIds === [] ? collect() : GpPayoutLedger::query(fn ($q) => $q
             ->where('role', GpSplitPayout::ROLE_MANAGEMENT)
             ->where('status', GpSplitPayout::STATUS_PAID)
             ->where('created_at', '>=', Carbon::now()->startOfMonth())
-            ->whereIn('user_id', $userIds)
+            ->whereIn('user_id', $userIds))
             ->selectRaw('user_id, SUM(amount) as s')
             ->groupBy('user_id')
             ->pluck('s', 'user_id');

@@ -1,6 +1,6 @@
 {{--
     การ์ด "งานที่กำลังทำ" (แดชบอร์ด + แท็บงานปัจจุบัน) — อ่านอย่างเดียว · ธีมโนวา
-    ตัวแปร: $jobData (JobDetail จาก RiderJob::toApiDetail ของไรเดอร์เจ้าของงาน)
+    ตัวแปร: $jobData (JobDetail จาก RiderJob::toApiDetail ของไรเดอร์เจ้าของงาน) · $rider (จากหน้าที่เรียก — เลือกโหมดนำทางตามพาหนะ)
     (2026-10-13) อัปเดตสถานะ/ส่งมอบ/ส่ง GPS ทำในแอป Thai Prompt APP เท่านั้น — เว็บมีแค่ลิงก์รายละเอียด + นำทาง
 --}}
 @php
@@ -11,9 +11,10 @@
     $cjDrop = $jobData['dropoff'] ?? [];
     $cjSteps = $ui::progressSteps($cjStatus, $jobData['timeline'] ?? []);
     $cjBeforePickup = in_array($cjStatus, ['accepted', 'picking_up'], true);
+    $cjVehicle = $rider->vehicle_type ?? null;
     $cjNavTarget = $cjBeforePickup
-        ? $ui::directionsUrl($cjPickup['latitude'] ?? null, $cjPickup['longitude'] ?? null, $cjPickup['address'] ?? null)
-        : $ui::directionsUrl($cjDrop['latitude'] ?? null, $cjDrop['longitude'] ?? null, $cjDrop['address'] ?? null);
+        ? $ui::directionsUrl($cjPickup['latitude'] ?? null, $cjPickup['longitude'] ?? null, $cjPickup['address'] ?? null, $cjVehicle)
+        : $ui::directionsUrl($cjDrop['latitude'] ?? null, $cjDrop['longitude'] ?? null, $cjDrop['address'] ?? null, $cjVehicle);
 @endphp
 <section class="nvm-card nvm-box nvm-rd-live nvm-rd-job" aria-labelledby="nvm-rd-cj-{{ $cjId }}" data-tour="rider.current-job">
     <div class="nvm-sec-h">

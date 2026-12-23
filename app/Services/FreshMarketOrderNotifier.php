@@ -134,44 +134,19 @@ class FreshMarketOrderNotifier
     /**
      * เหตุการณ์จากงานไรเดอร์ (เรียกจาก FreshMarketOrder::onRiderJobStatusChanged)
      *
+     * (2026-12-23) ผู้ซื้อ/ร้านได้แจ้งเตือนของเหตุการณ์เดียวกันจาก RiderNotificationService::notifyParties อยู่แล้ว
+     * (RiderJobService เรียกทุกครั้งที่สถานะงานเปลี่ยน พร้อมเสียงน้องพร้อม) → ที่นี่ไม่แจ้งซ้ำ เหลือแค่เรื่องที่แอดมินต้องตัดสินใจ
+     *
      * @param  string  $event  rider_accepted|rider_released|delivering|delivered|delivery_failed|rider_job_cancelled
      */
     public function riderEvent(FreshMarketOrder $order, string $event): void
     {
-        $order->loadMissing(['seller.user', 'buyer']);
-        $buyer = $order->buyer;
-        $sellerUser = $order->seller?->user;
-        $num = $order->order_number;
-
-        switch ($event) {
-            case 'rider_accepted':
-                $this->toBuyer($order, $buyer, "ไรเดอร์รับงาน #{$num} แล้ว", 'ไรเดอร์กำลังไปรับสินค้าที่ร้าน');
-                $this->toSeller($order, $sellerUser, "ไรเดอร์กำลังมารับสินค้า #{$num}", 'กรุณาเตรียมสินค้าให้พร้อมส่งมอบไรเดอร์');
-                break;
-
-            case 'rider_released':
-                $this->toSeller($order, $sellerUser, "ไรเดอร์คืนงาน #{$num}", 'ระบบกำลังหาไรเดอร์คนใหม่ให้อัตโนมัติ');
-                break;
-
-            case 'delivering':
-                $this->toBuyer($order, $buyer, "ออเดอร์ #{$num} กำลังจัดส่ง", 'ไรเดอร์รับสินค้าแล้ว กำลังเดินทางไปหาคุณ');
-                break;
-
-            case 'delivered':
-                $this->toBuyer($order, $buyer, "ส่งสินค้า #{$num} ถึงแล้ว", 'กรุณากดยืนยันรับสินค้าและให้คะแนนร้าน/ไรเดอร์');
-                $this->toSeller($order, $sellerUser, "ส่งสินค้า #{$num} ถึงลูกค้าแล้ว", 'รอลูกค้ายืนยันรับสินค้า ระบบจะโอนเงินให้หลังยืนยัน');
-                break;
-
-            case 'delivery_failed':
-                $this->toBuyer($order, $buyer, "จัดส่ง #{$num} ไม่สำเร็จ", 'ทีมงานจะติดต่อกลับเพื่อจัดการออเดอร์นี้');
-                $this->toSeller($order, $sellerUser, "จัดส่ง #{$num} ไม่สำเร็จ", 'ไรเดอร์แจ้งส่งไม่สำเร็จ ทีมงานกำลังตรวจสอบ');
-                $this->toAdmins($order, "ตลาดสด: จัดส่ง #{$num} ไม่สำเร็จ", 'ต้องตัดสินใจ: เรียกไรเดอร์ใหม่ หรือยกเลิกพร้อมคืนเงิน');
-                break;
-
-            case 'rider_job_cancelled':
-                $this->toSeller($order, $sellerUser, "งานไรเดอร์ #{$num} ถูกยกเลิก", 'ทีมงานจะเรียกไรเดอร์ให้ใหม่');
-                break;
+        if ($event !== 'delivery_failed') {
+            return;
         }
+
+        $num = $order->order_number;
+        $this->toAdmins($order, "ตลาดสด: จัดส่ง #{$num} ไม่สำเร็จ", 'ต้องตัดสินใจ: เรียกไรเดอร์ใหม่ หรือยกเลิกพร้อมคืนเงิน');
     }
 
     /**

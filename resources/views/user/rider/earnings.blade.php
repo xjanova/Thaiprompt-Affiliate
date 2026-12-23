@@ -103,6 +103,18 @@
         </a>
     @endif
 
+    {{-- 🛵 ค่าวิ่งครึ่งหนึ่งของงานที่ส่งไม่สำเร็จ — เข้ากระเป๋าแล้ว แยกจากรายได้ด้านบน (ห้ามบวกรวม) --}}
+    @if((float) ($summary['failed_half_total'] ?? 0) > 0)
+        <section class="nvm-card nvm-alert nvm-alert--ok" aria-label="ค่าวิ่งงานที่ส่งไม่สำเร็จ">
+            <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg></span>
+            <div class="nvm-alert__txt">
+                <b>ค่าวิ่งงานที่ส่งไม่สำเร็จ ({{ $periodLabel }})</b>
+                <p>{{ number_format((int) ($summary['failed_half_jobs'] ?? 0)) }} งาน · ได้ครึ่งหนึ่งของค่าส่ง เข้ากระเป๋าแล้ว (แยกจากรายได้ด้านบน)</p>
+            </div>
+            <div class="nvm-alert__side"><b class="nvm-num">฿{{ $ui::money($summary['failed_half_total']) }}</b></div>
+        </section>
+    @endif
+
     @if((int) ($summary['unsettled_jobs'] ?? 0) > 0)
         <section class="nvm-card nvm-alert" role="status" data-tour="rider.earnings.unsettled">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>

@@ -391,7 +391,7 @@ class Product extends Model
             return null;
         }
 
-        return VendorStore::where('user_id', $this->seller_id)->orderBy('id')->first();
+        return VendorStore::currentFor((int) $this->seller_id);
     }
 
     /**
@@ -609,6 +609,50 @@ class Product extends Model
                 $q->orWhere('seller_id', $viewer->id);
             }
         });
+    }
+
+    /**
+     * Scope: แถวที่หยิบขายได้ตรง ๆ (หน้าขายหน้าร้าน) = ไม่รวมสินค้าหลักที่มีตัวเลือก สี/ขนาด
+     *
+     * เงื่อนไขเดียวกับ hasVariantOptions() — แถวตัวเลือกยังอยู่ในผลลัพธ์ (ชื่อมีตัวเลือกต่อท้าย)
+     * ยกเว้นตัวเลือกของสินค้าที่ร้านปิดขายหรือลบแล้ว (กติกาเดียวกับหน้าร้านออนไลน์)
+     */
+    public function scopeSellableRows($query)
+    {
+        return $query->where(fn ($q) => $q
+            ->whereHas('parentProduct', fn ($parent) => $parent->where('is_active', true))
+            ->orWhere(fn ($own) => $own->whereNull('parent_product_id')
+                ->where(fn ($options) => $options->whereNull('variant_options')->orWhereJsonLength('variant_options', 0))));
+    }
+
+    /**
+     * Scope: ค้นสินค้าที่หน้าขายหน้าร้าน — ชื่อ / SKU / บาร์โค้ด รวมรหัสของสินค้าหลัก
+     *
+     * ป้ายบาร์โค้ดมักติดรหัสสินค้าหลัก ยิงแล้วต้องได้ตัวเลือก (สี/ขนาด) ของสินค้านั้นมาให้เลือก
+     */
+    public function scopePosSearch($query, ?string $search)
+    {
+        $like = '%'.$search.'%';
+
+        return $query->where(fn ($q) => $q->where('name', 'like', $like)
+            ->orWhere('sku', 'like', $like)
+            ->orWhere('barcode', 'like', $like)
+            ->orWhereHas('parentProduct', fn ($parent) => $parent->where('sku', 'like', $like)->orWhere('barcode', 'like', $like)));
+    }
+
+    /**
+     * รหัสของสินค้าหลัก (SKU / บาร์โค้ด ตัวพิมพ์เล็ก) สำหรับแถวตัวเลือก — หน้าขายใช้จับคู่ตอนยิงบาร์โค้ด
+     *
+     * @return array<int, string>
+     */
+    public function parentCodes(): array
+    {
+        $parent = $this->variantParent();
+
+        return array_values(array_unique(array_filter([
+            mb_strtolower((string) $parent?->sku),
+            mb_strtolower((string) $parent?->barcode),
+        ])));
     }
 
     /**

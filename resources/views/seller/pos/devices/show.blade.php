@@ -15,7 +15,6 @@
     $row = 'border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);';
     $features = [
         ['🖥️', 'จอฝั่งลูกค้า (Dual Screen)', $device->dual_screen_enabled],
-        ['📡', 'ใช้งานออฟไลน์', $device->offline_mode_enabled],
         ['🖨️', 'เครื่องพิมพ์ใบเสร็จ', $device->receipt_printer_enabled],
     ];
 @endphp
@@ -24,6 +23,7 @@
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     <x-seller-kit.header :title="$device->device_name" icon="📱" crumb="ร้านค้า · POS · อุปกรณ์" :subtitle="'รหัสอุปกรณ์ '.($device->device_code ?? '—')">
+        @if($device->canOperate())<a href="{{ route('pos.cashier', ['device_code' => $device->device_code]) }}" class="tp-btn tp-btn-primary tp-btn-sm">🛒 เปิดหน้าแคชเชียร์</a>@endif
         <a href="{{ route('seller.pos.devices') }}" class="tp-btn tp-btn-sm">← อุปกรณ์ทั้งหมด</a>
     </x-seller-kit.header>
 
@@ -87,6 +87,7 @@
                         พนักงาน {{ $activeSession->user->name ?? '-' }} · เริ่ม {{ optional($activeSession->opened_at)->format('d/m/Y H:i') }}
                     </div>
                 </div>
+                <a href="{{ route('pos.session.close', array_filter(['session' => $activeSession, 'from' => $device->device_type === 'web' ? 'terminal' : null])) }}" class="tp-btn tp-btn-primary tp-btn-sm">🔒 ปิดกะ</a>
                 <a href="{{ route('seller.pos.sessions.show', $activeSession) }}" class="tp-btn tp-btn-sm">ดูเซสชัน →</a>
             </div>
         </div>

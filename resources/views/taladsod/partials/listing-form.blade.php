@@ -5,7 +5,7 @@
  | ฟิลด์ (ตรงกับ HomeController@storeListing / @updateListing):
  |   title*, description, category_id*, price* (= ราคาร้าน → store_price · ราคาออนไลน์ระบบบวก GP เอง), compare_at_price (ราคาร้านก่อนลด), unit*, track_stock (0|1), quantity_available (บังคับเมื่อตัดสต็อก),
  |   is_organic (0|1), freshness_level, cashback_percentage (≤ max), images[] (≤ 5 รูป)
- |   แก้ไขเพิ่ม: is_available (0|1), remove_images[], main_image, option_groups_present=1
+ |   แก้ไขเพิ่ม: is_available (0|1), remove_images[], main_image, option_groups_present=1, expected_stock_quantity (จำนวนที่เห็นตอนเปิดฟอร์ม)
  |   กลุ่มตัวเลือก: option_groups[k][id?|name|selection_type|is_required|min_select|max_select|options[j][id?|name|price_delta|is_available|image]]
  |   (ตัวเลือกเดิมที่ไม่ได้ส่งรูปใหม่ = ใช้รูปเดิม)
  --}}
@@ -205,6 +205,13 @@
                            value="{{ old('quantity_available', $lf ? (int) $lf->quantity_available : '') }}">
                     <span>{{ $lf->unit ?? 'ชิ้น' }}</span>
                 </div>
+                @if($isEdit)
+                    {{-- จำนวนที่ร้านเห็นตอนเปิดหน้านี้ → ระหว่างแก้มีคนซื้อ ระบบไม่เขียนทับยอดที่ขายไป --}}
+                    <input type="hidden" name="expected_stock_quantity" value="{{ old('expected_stock_quantity', (int) $lf->quantity_available) }}" :disabled="!trackStock">
+                    @if(session()->has('unsaved_quantity'))
+                        <span class="nvm-err" role="alert">ระหว่างแก้มีคนซื้อ ตอนนี้เหลือ {{ number_format((int) $lf->quantity_available) }} · จำนวน {{ number_format((int) session('unsaved_quantity')) }} ที่กรอกไว้ยังไม่ได้บันทึก กรุณากรอกจำนวนใหม่แล้วกดบันทึก</span>
+                    @endif
+                @endif
                 @error('quantity_available')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
 

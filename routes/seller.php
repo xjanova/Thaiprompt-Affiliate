@@ -126,7 +126,12 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     Route::prefix('wallet')->name('wallet.')->group(function () {
         Route::get('/', [DashboardController::class, 'walletIndex'])->name('index');
         Route::get('/withdraw', [DashboardController::class, 'walletWithdraw'])->name('withdraw');
-        Route::post('/withdraw', [DashboardController::class, 'submitWithdrawal'])->name('withdraw.submit');
+        // ค่าธรรมเนียม/ภาษี/ยอดโอนจริงของยอดที่กรอก (JSON) — หน้าเว็บไม่คิดเลขเอง
+        Route::get('/withdraw/preview', [DashboardController::class, 'withdrawPreview'])->middleware('throttle:60,1,seller-withdraw-preview')->name('withdraw.preview');
+        // 🔐 ตรวจบอท + 2FA ชุดเดียวกับหน้าถอนเงินของสมาชิก (user.wallet.withdraw.submit)
+        Route::post('/withdraw', [DashboardController::class, 'submitWithdrawal'])
+            ->middleware(['turnstile:withdrawal_request', 'two-factor:withdrawal'])
+            ->name('withdraw.submit');
         Route::get('/withdrawals', [DashboardController::class, 'withdrawals'])->name('withdrawals');
         Route::delete('/withdrawal/{id}/cancel', [DashboardController::class, 'cancelWithdrawal'])->name('withdrawal.cancel');
     });
@@ -220,6 +225,8 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     Route::prefix('store')->name('store.')->group(function () {
         Route::get('/settings', [StoreController::class, 'settings'])->name('settings');
         Route::put('/settings', [StoreController::class, 'update'])->name('update');
+        // พัก/เปิดรับออเดอร์จากแดชบอร์ด
+        Route::post('/accepting-orders', [StoreController::class, 'toggleAcceptingOrders'])->middleware('throttle:30,1,seller-accepting-orders')->name('accepting-orders');
 
         // ========================================
         // STORE LAYOUT CUSTOMIZATION

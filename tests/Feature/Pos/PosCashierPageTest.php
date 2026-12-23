@@ -73,6 +73,8 @@ class PosCashierPageTest extends TestCase
             ->get(route('pos.cashier', ['device_code' => $device->device_code]))
             ->assertOk()
             ->assertSee('COF-001')
+            // การขายหน้าร้านไม่ให้ PV/คะแนนจริง → หน้าจอต้องไม่สัญญาไว้ (เดิมข้อมูลสินค้ามี pv/points)
+            ->assertDontSee('คะแนนที่จะได้')->assertDontSee('PV รายการนี้')
             ->assertSee(route('pos.cashier', ['device_code' => $device->device_code]), false);
 
         $rows = collect($this->scannableProducts($response->getContent()));
@@ -88,8 +90,7 @@ class PosCashierPageTest extends TestCase
             'image' => 'images/coffee.png',
             'stock_quantity' => 7,
             'track_inventory' => true,
-            'pv' => 0,
-            'points' => 1,
+            'parent_codes' => [],
         ], $rows->firstWhere('id', $product->id));
         $this->assertEquals(
             app(PosPlatformVatService::class)->unitPrice($product->fresh()),
@@ -422,11 +423,6 @@ class PosCashierPageTest extends TestCase
             // PIN ตัวอย่างต้องไม่ฝังอยู่ในหน้า
             ->assertDontSee("pin === '", false)
             ->assertSee('checkout()', false);
-
-        $this->actingAs($this->seller)->get(route('pos.app'))
-            ->assertOk()
-            ->assertDontSee('Clock-In')
-            ->assertDontSee('ลงเวลา');
 
         $this->actingAs($this->seller)->postJson(route('pos.checkout'), [
             'device_id' => $device->id,

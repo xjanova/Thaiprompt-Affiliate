@@ -115,7 +115,7 @@ class SellerLabelController extends Controller
     public function getProducts(Request $request): JsonResponse
     {
         // ✅ หา store_id จาก VendorStore ที่ user_id = auth user
-        $storeId = \App\Models\VendorStore::where('user_id', auth()->id())->value('id');
+        $storeId = \App\Models\VendorStore::currentQuery((int) auth()->id())->value('id');
 
         if (! $storeId) {
             return response()->json([
@@ -181,7 +181,7 @@ class SellerLabelController extends Controller
         $query = $request->input('q', '');
 
         // ✅ หา store_id จาก VendorStore ที่ user_id = auth user
-        $storeId = \App\Models\VendorStore::where('user_id', auth()->id())->value('id');
+        $storeId = \App\Models\VendorStore::currentQuery((int) auth()->id())->value('id');
 
         if (! $storeId) {
             return response()->json([
@@ -283,7 +283,7 @@ class SellerLabelController extends Controller
             $template = LabelTemplate::find($validated['template_id']);
 
             // ✅ หา store_id จาก VendorStore ที่ user_id = auth user
-            $storeId = \App\Models\VendorStore::where('user_id', auth()->id())->value('id');
+            $storeId = \App\Models\VendorStore::currentQuery((int) auth()->id())->value('id');
 
             if (! $storeId) {
                 throw new \DomainException('ไม่พบร้านค้าของคุณ');
@@ -512,7 +512,7 @@ class SellerLabelController extends Controller
         ]);
 
         // ✅ หา store_id จาก VendorStore
-        $storeId = \App\Models\VendorStore::where('user_id', auth()->id())->value('id');
+        $storeId = \App\Models\VendorStore::currentQuery((int) auth()->id())->value('id');
 
         if (! $storeId) {
             abort(403, 'ไม่พบร้านค้าของคุณ');

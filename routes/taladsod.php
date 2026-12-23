@@ -122,6 +122,10 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
             ->middleware('throttle:60,1,web-fm-seller-orders-poll')
             ->name('seller.orders.poll');
         // สินค้าทั้งหมดของร้าน + รายได้ร้าน (2026-09-26)
+        // 🔔 เรื่องที่ต้องส่งเสียงบนเว็บร้าน (ออเดอร์ใหม่/ไรเดอร์ถึง) — ใช้ทั้งหน้าร้านค้าและร้านอาหาร จึงอยู่กลุ่มที่ล็อกอินแล้วเข้าได้ทุกบทบาท
+        Route::get('/seller/order-alerts', [\App\Http\Controllers\Seller\OrderAlertController::class, 'index'])
+            ->middleware('throttle:60,1,web-seller-order-alerts')
+            ->name('seller.order-alerts');
         Route::get('/seller/listings', [HomeController::class, 'sellerListings'])->name('seller.listings');
         Route::get('/seller/earnings', [HomeController::class, 'sellerEarnings'])->name('seller.earnings');
         Route::get('/seller/orders/{order}', [HomeController::class, 'sellerOrderShow'])->name('seller.orders.show');

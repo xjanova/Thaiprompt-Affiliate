@@ -409,6 +409,7 @@ class FreshMarketChannelManager
             'sell_more' => $this->handleSellMorePostback($conversation),
             'seller_orders' => $this->buildSellerOrdersReply($conversation),
             'seller_order' => $this->handleSellerOrderPostback($params, $conversation),
+            'shop_open' => $this->handleShopOpenPostback($conversation),
             'rider_accept_job' => $this->handleRiderAcceptJobPostback($lineUserId, $params),
             'rider_reject_job' => $this->handleRiderRejectJobPostback($lineUserId, $params),
             default => $this->buildGreetingWithButtons($conversation),
@@ -2480,10 +2481,18 @@ class FreshMarketChannelManager
             $header .= "⏳ {$statusMessage}".($seller->needsOwnerKyc() ? "\n📲 ยืนยันตัวตนในแอป: ".EkycGate::downloadUrl() : '')."\n\n";
         }
 
+        // 🚪 ร้านปิดอยู่ → บอกเจ้าของ + ปุ่มเปิดร้าน
+        $closedNote = $seller->canOperate() ? $seller->ownerClosedMessage() : null;
+        $showOpenButton = $closedNote !== null && ! $seller->isSwitchedOpen();
+        if ($closedNote) {
+            $header .= "🚪 {$closedNote}\n\n";
+        }
+
         if ($orders->isEmpty()) {
             return [
                 'text' => "{$header}🏪 ตอนนี้ไม่มีออเดอร์ที่ต้องจัดการค่ะ\n\nดูออเดอร์ทั้งหมด: {$webUrl}",
                 'quick_replies' => [
+                    ...($showOpenButton ? [self::SHOP_OPEN_BUTTON] : []),
                     ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
                 ],
             ];
@@ -2516,13 +2525,43 @@ class FreshMarketChannelManager
             }
         }
 
-        $quickReplies = array_slice($quickReplies, 0, 12);
+        $quickReplies = array_slice($quickReplies, 0, $showOpenButton ? 11 : 12); // LINE รับได้ 13 ปุ่ม
+        if ($showOpenButton) {
+            $quickReplies[] = self::SHOP_OPEN_BUTTON;
+        }
         $quickReplies[] = ['label' => '🔄 รีเฟรช', 'postback' => 'action=seller_orders', 'display_text' => 'ออเดอร์ร้าน'];
 
         return [
             'text' => $header."🏪 ออเดอร์ที่ต้องจัดการ\n\n".implode("\n\n", $lines)."\n\nจัดการทั้งหมดบนเว็บ: {$webUrl}",
             'quick_replies' => $quickReplies,
         ];
+    }
+
+    /** ปุ่มเปิดร้านในแชท (แสดงเฉพาะตอนร้านปิดอยู่) */
+    protected const SHOP_OPEN_BUTTON = ['label' => '🟢 เปิดร้าน', 'postback' => 'action=shop_open', 'display_text' => 'เปิดร้าน'];
+
+    /**
+     * ผู้ขายกด "เปิดร้าน" ใน LINE (ร้านใหม่เริ่มแบบปิด 2026-12-23) — กติกาเดียวกับปุ่มเปิดร้านบนเว็บ/แอป ตอบกลับอย่างเดียว
+     */
+    protected function handleShopOpenPostback(FreshMarketConversation $conversation): array
+    {
+        $seller = $conversation->seller_id
+            ? FreshMarketSeller::find($conversation->seller_id)
+            : FreshMarketSeller::findByLineUserId($conversation->line_user_id);
+
+        if (! $seller) {
+            return $this->buildSellerOrdersReply($conversation);
+        }
+
+        try {
+            $opened = app(FreshMarketShopPresenceService::class)->open($seller, [])['seller'];
+
+            // นอกเวลาเปิด / ยังไม่ยืนยันตัวตน → หัวข้อความบอกเหตุผลให้อยู่แล้ว ไม่บอกว่าสั่งได้
+            return $this->buildSellerOrdersReply($conversation, '✅ เปิดร้านแล้วค่ะ'.($opened->acceptsOrders() ? ' ลูกค้าสั่งได้เลย' : ''));
+        } catch (FreshMarketException $e) {
+            // เช่น ร้านรถเข็นต้องเปิดพร้อมตำแหน่ง → เปิดบนเว็บ/แอป
+            return $this->buildSellerOrdersReply($conversation, '⚠️ '.$e->getMessage()."\nเปิดร้านบนเว็บ: ".url('/taladsod/seller-dashboard'));
+        }
     }
 
     /**
@@ -2825,9 +2864,16 @@ class FreshMarketChannelManager
                 }
             }
 
+            // 🚪 (2026-12-23) ร้านใหม่เริ่มแบบปิด → บอกเจ้าของ + ปุ่มเปิดร้านในแชท (ตอบกลับฟรี ไม่ใช้ push)
+            $shopNow = $seller->fresh();
+            if ($closedNote = $shopNow?->ownerClosedMessage()) {
+                $statusNote .= "\n\n🚪 {$closedNote}";
+            }
+
             return [
                 'text' => "{$progress}\n\n🎉 ลงขายสินค้าเรียบร้อยแล้วค่ะ!\n\n📦 {$ctx['title']}\n💰 ฿".number_format($ctx['price'], 0)."/{$ctx['unit']}\n\nดูรายการสินค้าของคุณได้ที่ แผงควบคุมผู้ขายค่ะ 😊".$statusNote,
                 'quick_replies' => [
+                    ...($shopNow && ! $shopNow->isSwitchedOpen() ? [self::SHOP_OPEN_BUTTON] : []),
                     ['label' => '🏷️ ลงขายเพิ่ม', 'postback' => 'action=sell_more', 'display_text' => 'ลงขาย'],
                     ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
                     ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],

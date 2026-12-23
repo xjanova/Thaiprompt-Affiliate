@@ -71,11 +71,11 @@ class PickupScanException extends HandoverException
         return new self(self::LOCATION_REQUIRED, 'ไม่พบตำแหน่งปัจจุบัน กรุณาเปิด GPS แล้วลองใหม่', 422);
     }
 
-    public static function tooFarFromPickup(int $distanceM, int $geofenceM): self
+    public static function tooFarFromPickup(int $distanceM, int $geofenceM, ?string $hint = null): self
     {
         return new self(
             self::TOO_FAR_FROM_PICKUP,
-            'คุณอยู่ห่างร้าน '.number_format($distanceM).' ม. ต้องอยู่ในระยะ '.number_format($geofenceM).' ม. จึงจะสแกนรับของได้',
+            'คุณอยู่ห่างร้าน '.number_format($distanceM).' ม. ต้องอยู่ในระยะ '.number_format($geofenceM).' ม. จึงจะสแกนรับของได้'.($hint ? ' · '.$hint : ''),
             422,
             ['distance_m' => $distanceM, 'geofence_m' => $geofenceM]
         );

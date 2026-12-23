@@ -10,6 +10,8 @@
     $maxAmount = min((float) $wallet->balance, (float) $feePolicy['max_amount']);
     // ยอดคงเหลือไม่ถึงขั้นต่ำ → ฟอร์มยังโชว์แต่กดส่งไม่ได้ พร้อมบอกเหตุผล
     $canWithdraw = $maxAmount >= $minAmount;
+    // 🧾 มียอดค้างชำระ → ถอนไม่ได้จนกว่าจะหักครบ บอกตั้งแต่ก่อนกรอกฟอร์ม
+    $debtMessage = $debtMessage ?? null;
     $turnstile = config('turnstile.enabled') && config('turnstile.site_key') && config('turnstile.points.withdrawal_request');
     $last4 = fn ($no) => substr(preg_replace('/[^0-9A-Za-z]/', '', (string) $no), -4);
     $pct = fn ($n) => rtrim(rtrim(number_format((float) $n, 2), '0'), '.');
@@ -53,6 +55,19 @@
         <img class="nvm-ph__art" src="{{ asset('images/nova/wallet/withdraw.webp') }}" alt="" width="200" height="200">
     </div>
 </section>
+
+@if($debtMessage)
+    <section class="nvm-card nvm-alert" role="status">
+        <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
+        <div class="nvm-alert__txt">
+            <b>มียอดค้างชำระ ยังถอนเงินไม่ได้</b>
+            <p>{{ $debtMessage }}</p>
+            @if($nvR('user.wallet.debts'))
+                <p><a class="nvm-link" href="{{ route('user.wallet.debts') }}">ดูรายการค้างชำระ →</a></p>
+            @endif
+        </div>
+    </section>
+@endif
 
 @if(! $canWithdraw && $paymentMethods->isNotEmpty())
     <section class="nvm-card nvm-alert" role="status">
@@ -105,7 +120,7 @@
         @else
             {{-- นโยบายค่าธรรมเนียม → Alpine ผ่าน Js::from (ห้าม @json กับ closure) --}}
             <form method="POST" action="{{ route('user.wallet.withdraw.submit') }}" class="nvm-form"
-                  x-data="nvmWithdraw({ policy: {{ \Illuminate\Support\Js::from($feePolicy) }}, amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canWithdraw && $hasUsable) })"
+                  x-data="nvmWithdraw({ policy: {{ \Illuminate\Support\Js::from($feePolicy) }}, amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canWithdraw && $hasUsable && ! $debtMessage) })"
                   @submit="busy = true" @pageshow.window="busy = false">
                 @csrf
 
@@ -254,16 +269,18 @@
                 max: o.max,
                 can: o.can,
                 busy: false,
+                // ปัดสตางค์แบบเดียวกับ PHP round() — Math.round(n * 100) เฉย ๆ ต่ำไป 0.01 บางยอด (เช่น ถอน 403 บาท ค่าธรรมเนียม 2.5%)
+                r2(n) { return Math.round(Number((n * 100).toFixed(6))) / 100; },
                 get amt() { var a = parseFloat(this.amount); return isNaN(a) || a <= 0 ? 0 : a; },
                 get fee() {
                     if (this.amt <= 0) return 0;
                     var f = this.policy.fee_type === 'percentage' ? this.amt * this.policy.fee_amount / 100 : this.policy.fee_amount;
                     f = Math.max(this.policy.fee_min, Math.min(this.policy.fee_max, f));
-                    return Math.round(f * 100) / 100;
+                    return this.r2(f);
                 },
                 get tax() {
                     if (! this.policy.tax_enabled || this.amt <= 0 || this.amt < this.policy.tax_threshold) return 0;
-                    return Math.round(this.amt * this.policy.tax_percentage) / 100;
+                    return this.r2(this.amt * this.policy.tax_percentage / 100);
                 },
                 get net() { return Math.max(0, Math.round((this.amt - this.fee - this.tax) * 100) / 100); },
                 fmt(n) { return n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },

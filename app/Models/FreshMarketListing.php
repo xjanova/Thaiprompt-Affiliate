@@ -283,7 +283,8 @@ class FreshMarketListing extends Model
                 'longitude as fm_shop_lng',
             ])
             ->selectRaw(
-                'CASE WHEN is_open = 1 AND (closes_at IS NULL OR closes_at > ?) THEN 1 ELSE 0 END AS fm_shop_open',
+                'CASE WHEN is_open = 1 AND (closes_at IS NULL OR closes_at > ?) AND '
+                    .\App\Support\Shop\StoreHours::openNowSql('opening_hours').' THEN 1 ELSE 0 END AS fm_shop_open',
                 [now()->toDateTimeString()]
             );
 

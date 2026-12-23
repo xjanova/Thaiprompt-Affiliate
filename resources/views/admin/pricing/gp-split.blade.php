@@ -225,7 +225,7 @@
                 <tbody>
                     @forelse($recent as $row)
                         <tr>
-                            <td data-label="ออเดอร์">#{{ $row->order->order_number ?? $row->order_id ?? '—' }}</td>
+                            <td data-label="ออเดอร์">#{{ $row->displayOrderNumber() ?? '—' }} <span class="sub">{{ $sourceLabels[$row->source] ?? $row->source }}</span></td>
                             <td data-label="ส่วน">{{ $row->roleLabel() }}</td>
                             <td data-label="ผู้รับ">{{ $row->user ? '#'.$row->user_id.' '.$row->user->name : '—' }}</td>
                             <td data-label="GP ออเดอร์" class="num">฿{{ number_format((float) $row->gp_amount, 2) }}</td>

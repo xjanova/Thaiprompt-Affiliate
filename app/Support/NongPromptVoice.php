@@ -16,6 +16,10 @@ use App\Models\Setting;
  *   → ใช้ช่องเสียงเฉพาะเครื่องที่แอปรุ่น ≥ MIN_APP_VERSION และผู้ใช้ไม่ได้ปิดเสียงน้องพร้อม (deviceSupports)
  *   เครื่องอื่นได้แจ้งเตือนข้อความตามช่องเดิม
  *
+ * 🚨 (2026-12-23) เสียงปลุก (ALARM_KEYS): ออเดอร์ของร้าน / ไรเดอร์ถึงร้าน / งานใหม่ของไรเดอร์ ต้องดังแม้เครื่องปิดเสียง
+ *   → แอปรุ่น ≥ ALARM_MIN_APP_VERSION มีช่อง al_{key} ที่เล่นผ่านเสียงปลุกของเครื่อง (ไฟล์เสียงเดิม np_{key}.wav)
+ *   สวิตช์เสียงน้องพร้อมในแอปปิดเสียงปลุกไม่ได้ · ร้านปิดอยู่ = ไม่ใช้ช่องเสียงปลุก (ตัดสินที่ OrderPushPolicy)
+ *
  * ต้องตรงกับ thaiprompt/constants/voiceAlerts.ts (มี test ตรวจ)
  * แก้บทพูด = ต้องสร้างไฟล์เสียงใหม่ + build แอปใหม่
  */
@@ -23,6 +27,23 @@ final class NongPromptVoice
 {
     /** แอปรุ่นแรกที่มีไฟล์เสียง + ช่องแจ้งเตือนน้องพร้อม */
     public const MIN_APP_VERSION = '3.401.0';
+
+    /** แอปรุ่นแรกที่มีช่องเสียงปลุก al_{key} (3.403.0 = versionCode 60) */
+    public const ALARM_MIN_APP_VERSION = '3.403.0';
+
+    /**
+     * คลิปที่ต้องดังเสมอแม้เครื่องปิดเสียง — ต้องตรงกับ ALARM_KEYS ใน thaiprompt/constants/voiceAlerts.ts (มี test ตรวจ)
+     *
+     * @var array<int, string>
+     */
+    public const ALARM_KEYS = [
+        'seller_new_order',
+        'seller_order_reminder',
+        'seller_order_urgent',
+        'seller_rider_near',
+        'seller_rider_arrived',
+        'rider_new_job',
+    ];
 
     /**
      * key => [role ผู้ฟัง, ชื่อช่องแจ้งเตือน (ผู้ใช้เห็นในตั้งค่า Android), บทพูด]
@@ -144,6 +165,18 @@ final class NongPromptVoice
         return 'np_'.$key;
     }
 
+    /** คลิปนี้เป็นเสียงปลุก (ดังแม้เครื่องปิดเสียง) ไหม */
+    public static function isAlarm(?string $key): bool
+    {
+        return is_string($key) && in_array($key, self::ALARM_KEYS, true);
+    }
+
+    /** ช่องเสียงปลุก Android ของคลิป (แอปรุ่น ≥ ALARM_MIN_APP_VERSION เท่านั้น) */
+    public static function alarmChannel(string $key): string
+    {
+        return 'al_'.$key;
+    }
+
     /** ชื่อไฟล์เสียงในแอป (Android res/raw + iOS bundle) */
     public static function sound(string $key): string
     {
@@ -186,23 +219,48 @@ final class NongPromptVoice
             return false;
         }
 
-        $version = trim((string) $appVersion);
-        if ($version === '' || ! preg_match('/^\d+(\.\d+){0,3}$/', $version)) {
-            return false;
-        }
+        return self::versionAtLeast($appVersion, self::minAppVersion());
+    }
 
-        return version_compare($version, self::minAppVersion(), '>=');
+    /**
+     * เครื่องนี้มีช่องเสียงปลุก al_{key} ไหม — ดูแค่รุ่นแอป (สวิตช์เสียงน้องพร้อมในแอปไม่มีผลกับเสียงปลุก)
+     */
+    public static function deviceSupportsAlarm(?string $appVersion): bool
+    {
+        return self::versionAtLeast($appVersion, self::alarmMinAppVersion());
     }
 
     /** รุ่นแอปต่ำสุด (แอดมินเลื่อนได้ผ่าน settings.voice_alerts.min_app_version ถ้าบิลด์ไหนพลาด) */
     public static function minAppVersion(): string
     {
+        return self::versionSetting('voice_alerts.min_app_version', self::MIN_APP_VERSION);
+    }
+
+    /** รุ่นแอปต่ำสุดของช่องเสียงปลุก (แอดมินเลื่อนได้ผ่าน settings.voice_alerts.alarm_min_app_version) */
+    public static function alarmMinAppVersion(): string
+    {
+        return self::versionSetting('voice_alerts.alarm_min_app_version', self::ALARM_MIN_APP_VERSION);
+    }
+
+    private static function versionSetting(string $key, string $default): string
+    {
         try {
-            $value = trim((string) Setting::get('voice_alerts.min_app_version', self::MIN_APP_VERSION));
+            $value = trim((string) Setting::get($key, $default));
         } catch (\Throwable) {
-            $value = self::MIN_APP_VERSION;
+            $value = $default;
         }
 
-        return preg_match('/^\d+(\.\d+){0,3}$/', $value) ? $value : self::MIN_APP_VERSION;
+        return preg_match('/^\d+(\.\d+){0,3}$/', $value) ? $value : $default;
+    }
+
+    /** รุ่นที่อ่านไม่ออก (ว่าง / dev build) = ถือว่าไม่รองรับ เพราะส่งไปช่องที่ไม่มี = ไม่เห็นแจ้งเตือนเลย */
+    private static function versionAtLeast(?string $appVersion, string $minimum): bool
+    {
+        $version = trim((string) $appVersion);
+        if ($version === '' || ! preg_match('/^\d+(\.\d+){0,3}$/', $version)) {
+            return false;
+        }
+
+        return version_compare($version, $minimum, '>=');
     }
 }

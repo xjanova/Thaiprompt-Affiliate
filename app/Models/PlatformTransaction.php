@@ -190,6 +190,7 @@ class PlatformTransaction extends Model
             'order_fee' => 'ค่าธรรมเนียมจากออเดอร์',
             'service_fee' => 'ค่าธรรมเนียมจากบริการ',
             'vat_collection' => 'เก็บภาษี VAT',
+            'pos_vat_refund' => 'คืน VAT ขายหน้าร้านให้ร้าน (บิลถูกยกเลิก)',
             'mlm_commission_pool' => 'กองทุนคอมมิชชันสายงาน',
             'seller_payout' => 'จ่ายให้ผู้ขาย',
             'mlm_payout' => 'จ่ายคอมมิชชันสายงาน',

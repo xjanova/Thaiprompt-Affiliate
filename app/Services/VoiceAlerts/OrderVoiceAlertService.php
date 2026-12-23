@@ -2,7 +2,9 @@
 
 namespace App\Services\VoiceAlerts;
 
+use App\Jobs\SendNotificationPush;
 use App\Models\FreshMarketOrder;
+use App\Models\Notification;
 use App\Models\Order;
 use App\Models\RiderJob;
 use App\Models\Setting;
@@ -10,6 +12,7 @@ use App\Models\User;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\NotificationService;
 use App\Services\RiderNotificationService;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -21,8 +24,13 @@ use Illuminate\Support\Facades\Log;
  *    ช่วงไปส่ง:     ใกล้ผู้ซื้อ → ผู้ซื้อ "เตรียมรับของ" + ไรเดอร์ "เตรียมปิดงาน (รหัส/QR)"
  *                   ถึงผู้ซื้อ → ผู้ซื้อ "สแกน QR ของไรเดอร์ / บอกรหัส 6 หลัก" (งานที่ต้องส่งมอบด้วยรหัส) หรือ "ออกไปรับของ"
  *
- * 2) ร้านยังไม่กดรับออเดอร์ (คำสั่ง voice-alerts:remind-unaccepted ทุกนาที)
- *    เตือนร้านเป็นระยะ → ใกล้หมดเวลา: เตือนด่วน + บอกผู้ซื้อว่ากำลังตามร้าน → ครบเวลา: แจ้งผู้ซื้อให้เลือกรอต่อ/ยกเลิก
+ * 2) ร้านยังไม่กดรับออเดอร์ที่จ่ายเงินแล้ว (คำสั่ง voice-alerts:remind-unaccepted ทุกนาที)
+ *    (2026-12-23) ร้านเปิดอยู่ → เตือนทุก 1 นาทีใน 15 นาทีแรก แล้วทุก 3 นาที จนครบ 2 ชั่วโมง หยุดทันทีเมื่อรับ/ปฏิเสธ/ยกเลิก
+ *    เกิน 2 ชั่วโมงแล้วยังไม่รับ → เตือนร้านละครั้งทุก 60 นาทีขณะร้านเปิด จนออเดอร์อายุ 72 ชั่วโมง
+ *    (ร้านที่ไม่เคยตั้งเวลาเปิด-ปิด = เปิดตลอด → ช่วงนี้เตือนเฉพาะ 08:00-20:00 เวลาไทย)
+ *    ร้านปิด/พัก/นอกเวลาเปิด → ไม่เตือน · กลับมาเปิดแล้วออเดอร์ยังรออยู่ → เริ่มเตือนใหม่
+ *    ร้านที่มีหลายออเดอร์รออยู่ = ดังครั้งเดียวต่อนาที (ออเดอร์ที่ด่วนสุด + บอกจำนวนที่รอ)
+ *    ใกล้หมดเวลา: เตือนด่วน + บอกผู้ซื้อว่ากำลังตามร้าน → ครบเวลา: แจ้งผู้ซื้อให้เลือกรอต่อ/ยกเลิก
  *    ตลาดสดมีระบบยกเลิกอัตโนมัติเมื่อครบเวลาอยู่แล้ว (fresh-market:sweep-orders) → ไม่มีขั้น "ครบเวลา" ซ้ำ
  *
  * ทุกข้อความไปทาง NotificationService::create (กล่องแจ้งเตือน + push ผ่าน SendNotificationPush)
@@ -43,15 +51,35 @@ class OrderVoiceAlertService
     /** ค่าเริ่มต้นเวลาที่ร้านต้องกดรับออเดอร์ร้านค้า (นาที) */
     public const DEFAULT_ACCEPT_DEADLINE_MINUTES = 15;
 
-    /** เตือนร้านเป็นระยะที่นาทีเหล่านี้ (นับจากจ่ายเงิน/สั่งแบบเก็บปลายทาง) */
-    public const REMINDER_MINUTES = [2, 5, 9];
+    /** เตือนร้านทุกนาทีในช่วงแรกนานเท่านี้ (นาที) */
+    public const EVERY_MINUTE_UNTIL = 15;
 
-    /** หลังครบเวลาแล้วเลิกตาม (นาที) — ออเดอร์ค้างเก่าไม่โดนเตือนรัว */
+    /** หลังจากนั้นเตือนทุกกี่นาที */
+    public const SLOW_INTERVAL_MINUTES = 3;
+
+    /** เลิกเตือนถี่หลังร้านเปิดรออยู่นานเท่านี้ (นาที) แล้วเปลี่ยนเป็นช่วงเตือนช้า — ร้านปิดแล้วเปิดใหม่ = นับใหม่ */
+    public const REMIND_WINDOW_MINUTES = 120;
+
+    /** ช่วงเตือนช้า (เกิน 2 ชั่วโมง): เตือนทุกกี่นาที — เครื่องที่เพิ่งกลับมาออนไลน์ต้องได้ยินเสมอ */
+    public const TAIL_INTERVAL_MINUTES = 60;
+
+    /** ร้านที่ไม่เคยตั้งเวลาเปิด-ปิด: ช่วงเตือนช้าทำงานเฉพาะเวลานี้ (ชั่วโมง เวลาไทย — ตั้งแต่ FROM ถึงก่อน TO) */
+    public const TAIL_DAY_FROM = 8;
+
+    public const TAIL_DAY_TO = 20;
+
+    /** ออเดอร์ที่จ่ายเงินมาเกินนี้ (ชั่วโมง) ไม่ตามแล้ว แม้ร้านเพิ่งกลับมาเปิด (ครอบคลุมร้านหยุดเสาร์-อาทิตย์) */
+    public const LOOKBACK_HOURS = 72;
+
+    /** หลังครบเวลาแล้วเลิกแจ้งผู้ซื้อ (นาที) — ออเดอร์ค้างเก่าไม่โดนแจ้งย้อนหลัง */
     public const FOLLOW_UP_WINDOW_MINUTES = 30;
 
     private const DEDUPE_HOURS = 12;
 
-    public function __construct(private readonly NotificationService $notifications) {}
+    public function __construct(
+        private readonly NotificationService $notifications,
+        private readonly ShopOpenState $shops,
+    ) {}
 
     // =====================================================
     // 1) ไรเดอร์ใกล้/ถึง
@@ -185,7 +213,7 @@ class OrderVoiceAlertService
      *
      * @return array{shop: int, fresh_market: int}
      */
-    public function remindUnacceptedOrders(int $limit = 200): array
+    public function remindUnacceptedOrders(int $limit = 500): array
     {
         $stats = ['shop' => 0, 'fresh_market' => 0];
         if (! $this->acceptRemindersEnabled()) {
@@ -208,45 +236,93 @@ class OrderVoiceAlertService
     }
 
     /**
-     * ขั้นปัจจุบันของการตามร้าน (ขั้นล่าสุดที่ถึงเวลาแล้ว) — ส่งรอบละขั้นเดียว ไม่ไล่ส่งขั้นที่ผ่านไปแล้ว
+     * นาทีที่ต้องเตือนร้านรอบปัจจุบัน — ทุกนาทีใน 15 นาทีแรก แล้วทุก 3 นาที จนครบ 2 ชั่วโมง จากนั้นทุก 60 นาที
      *
-     * @return array{stage: string, minute: int}|null null = ยังไม่ถึงขั้นแรก / เลยช่วงติดตามแล้ว
+     * คืน "ช่อง" ล่าสุดที่ถึงแล้ว (ไม่ใช่เฉพาะนาทีที่ตรงพอดี) → ตัวตั้งเวลาสะดุดไป 1 นาที รอบถัดไปยังเตือน
+     *
+     * @param  int  $minutes  นาทีที่ร้านเปิดรออยู่ (นับจากจ่ายเงิน หรือจากร้านกลับมาเปิด แล้วแต่อันไหนหลังกว่า)
+     * @param  bool  $reopened  ร้านเพิ่งกลับมาเปิด → เตือนทันทีตั้งแต่นาทีที่ 0
+     * @param  int|null  $tailFrom  ช่วงเตือนช้าเริ่มนับจากนาทีไหน (ดู tailFrom) · null = ตอนนี้งดเตือนช่วงช้า
      */
-    public static function acceptStage(int $elapsedMinutes, int $deadlineMinutes, bool $withTimeout): ?array
+    public static function reminderSlot(int $minutes, bool $reopened = false, ?int $tailFrom = self::REMIND_WINDOW_MINUTES): ?int
     {
-        $deadlineMinutes = max(4, $deadlineMinutes);
-        if ($elapsedMinutes < 0 || $elapsedMinutes > $deadlineMinutes + self::FOLLOW_UP_WINDOW_MINUTES) {
+        if ($minutes < 0 || ($minutes === 0 && ! $reopened)) {
             return null;
         }
 
-        $urgentAt = $deadlineMinutes - 3;
-        $stages = [];
-        foreach (self::REMINDER_MINUTES as $minute) {
-            if ($minute < $urgentAt) {
-                $stages[$minute] = 'reminder';
-            }
-        }
-        $stages[$urgentAt] = 'urgent';
-        if ($withTimeout) {
-            $stages[$deadlineMinutes] = 'timeout';
-        }
-        ksort($stages);
-
-        $current = null;
-        foreach ($stages as $minute => $stage) {
-            if ($elapsedMinutes >= $minute) {
-                $current = ['stage' => $stage, 'minute' => (int) $minute];
-            }
+        if ($minutes > self::REMIND_WINDOW_MINUTES) {
+            return $tailFrom === null || $minutes < $tailFrom || $minutes > self::LOOKBACK_HOURS * 60
+                ? null
+                : $tailFrom + intdiv($minutes - $tailFrom, self::TAIL_INTERVAL_MINUTES) * self::TAIL_INTERVAL_MINUTES;
         }
 
-        return $current;
+        return $minutes <= self::EVERY_MINUTE_UNTIL
+            ? $minutes
+            : self::EVERY_MINUTE_UNTIL + intdiv($minutes - self::EVERY_MINUTE_UNTIL, self::SLOW_INTERVAL_MINUTES) * self::SLOW_INTERVAL_MINUTES;
+    }
+
+    /**
+     * ช่วงเตือนช้าของรอบนี้เริ่มนับจากนาทีไหน (นาทีนับจาก $from) — null = ตอนนี้งดเตือน
+     *
+     * ร้านที่ไม่เคยตั้งเวลาเปิด-ปิดถือว่าเปิดตลอด 24 ชม. → เตือนเฉพาะ 08:00-20:00 และเริ่มนับใหม่ทุกเช้า 08:00
+     * (เครื่องที่ปิดไว้ข้ามคืนได้ยินตั้งแต่ 08:00 แล้วทุก 60 นาทีพอดี)
+     */
+    public static function tailFrom(CarbonInterface $from, bool $hasHours): ?int
+    {
+        if ($hasHours) {
+            return self::REMIND_WINDOW_MINUTES;
+        }
+
+        $now = now()->setTimezone('Asia/Bangkok');
+        if ($now->hour < self::TAIL_DAY_FROM || $now->hour >= self::TAIL_DAY_TO) {
+            return null;
+        }
+
+        $morning = (int) floor(($now->copy()->setTime(self::TAIL_DAY_FROM, 0)->getTimestamp() - $from->getTimestamp()) / 60);
+
+        // ช่วงเตือนถี่เพิ่งจบไม่ถึง 60 นาทีก่อน 08:00 → นับต่อจากช่วงเตือนถี่ ไม่ดังซ้อนตอน 08:00
+        return $morning >= self::REMIND_WINDOW_MINUTES + self::TAIL_INTERVAL_MINUTES ? $morning : self::REMIND_WINDOW_MINUTES;
+    }
+
+    /**
+     * ขั้นของการเตือนร้าน: reminder → urgent (3 นาทีสุดท้าย) → timeout (เพิ่งครบเวลา) → late (เลยเวลาแล้ว ลูกค้ายังรอ)
+     */
+    public static function sellerStage(int $waitedMinutes, int $deadlineMinutes): string
+    {
+        $deadlineMinutes = max(4, $deadlineMinutes);
+
+        return match (true) {
+            $waitedMinutes < $deadlineMinutes - 3 => 'reminder',
+            $waitedMinutes < $deadlineMinutes => 'urgent',
+            $waitedMinutes < $deadlineMinutes + self::SLOW_INTERVAL_MINUTES => 'timeout',
+            default => 'late',
+        };
+    }
+
+    /**
+     * ขั้นที่ต้องบอกผู้ซื้อ (ขั้นล่าสุดที่ถึงแล้ว): ใกล้หมดเวลา = urgent · ครบเวลา = timeout
+     *
+     * @param  bool  $withTimeout  false = ระบบยกเลิกเองเมื่อครบเวลา (ตลาดสด) ไม่มีขั้น timeout
+     * @return array{stage: string, minute: int}|null null = ยังไม่ถึง / เลยช่วงติดตามแล้ว
+     */
+    public static function buyerStage(int $waitedMinutes, int $deadlineMinutes, bool $withTimeout): ?array
+    {
+        $deadlineMinutes = max(4, $deadlineMinutes);
+        $giveUpAt = $withTimeout ? $deadlineMinutes + self::FOLLOW_UP_WINDOW_MINUTES : $deadlineMinutes - 1;
+
+        return match (true) {
+            $waitedMinutes < $deadlineMinutes - 3, $waitedMinutes > $giveUpAt => null,
+            $withTimeout && $waitedMinutes >= $deadlineMinutes => ['stage' => 'timeout', 'minute' => $deadlineMinutes],
+            default => ['stage' => 'urgent', 'minute' => $deadlineMinutes - 3],
+        };
     }
 
     private function remindShopOrders(int $limit): int
     {
         $deadline = $this->shopDeadline();
-        $since = now()->subMinutes($deadline + self::FOLLOW_UP_WINDOW_MINUTES);
+        $since = now()->subHours(self::LOOKBACK_HOURS);
 
+        // ใหม่สุดก่อน: ออเดอร์ค้างเก่าต้องไม่เบียดออเดอร์ที่เพิ่งเข้าออกจากโควต้ารอบนี้
         $orders = Order::query()
             ->whereIn('status', ['pending', 'paid'])
             ->where(fn ($q) => $q->where('payment_status', 'paid')->orWhere('payment_method', 'cod'))
@@ -254,85 +330,164 @@ class OrderVoiceAlertService
                 ->orWhere(fn ($q) => $q->whereNull('paid_at')->where('created_at', '>=', $since)))
             ->whereHas('items', fn ($q) => $q->where('status', 'pending'))
             ->with(['items' => fn ($q) => $q->select(['id', 'order_id', 'seller_id', 'status'])])
-            ->orderBy('id')
+            ->orderByDesc('id')
             ->limit($limit)
             ->get();
 
-        $sent = 0;
+        $waiting = [];
+        $states = [];
         foreach ($orders as $order) {
-            if (! $order->isReadyForFulfilment()) {
-                continue;
-            }
-
             $start = $order->paid_at ?? $order->created_at;
-            if (! $start) {
-                continue;
-            }
-
-            $stage = self::acceptStage($this->elapsedMinutes($start), $deadline, true);
-            if ($stage === null) {
+            if (! $start || ! $order->isReadyForFulfilment()) {
                 continue;
             }
 
             $sellerIds = $order->items->where('status', 'pending')->pluck('seller_id')->map(fn ($id) => (int) $id)->filter()->unique();
             foreach ($sellerIds as $sellerId) {
-                if ($this->claimKey("accept:shop:{$order->id}:{$sellerId}:{$stage['stage']}@{$stage['minute']}")) {
-                    $this->remindSeller('shop', $order->id, $order->order_number, $sellerId, $stage, $deadline, false);
-                    $sent++;
+                $shopKey = 'shop:'.($order->store_id ?: 0).':'.$sellerId;
+                $states[$shopKey] ??= $this->openState($shopKey, $this->shops->market($this->shops->storeOf($order, $sellerId)));
+                if ($states[$shopKey]['open']) {
+                    $waiting[$sellerId][] = $this->waitingRow($order->id, $order->order_number, $start, $states[$shopKey], $deadline);
                 }
             }
 
-            $this->tellBuyerIfDue('shop', $order->id, $order->order_number, (int) $order->user_id, $stage, $deadline, false);
+            $this->tellBuyerIfDue('shop', $order->id, $order->order_number, (int) $order->user_id,
+                self::buyerStage($this->elapsedMinutes($start), $deadline, true), $deadline, false);
         }
 
-        return $sent;
+        return $this->remindSellers('shop', $waiting, $deadline, false);
     }
 
     private function remindFreshMarketOrders(int $limit): int
     {
-        // ตรงกับ FreshMarketService::expirePendingOrders (ครบเวลา = ระบบยกเลิก + คืนเงินเอง)
+        // ตรงกับ FreshMarketService::expirePendingOrders (ครบเวลา = ระบบยกเลิก + คืนเงินเอง → หลังจากนั้นไม่ต้องเตือน)
         $deadline = max(5, (int) Setting::get('fresh_market.pending_expiry_minutes', 30));
-        $since = now()->subMinutes($deadline + self::FOLLOW_UP_WINDOW_MINUTES);
 
         $orders = FreshMarketOrder::query()
             ->where('order_status', FreshMarketOrder::STATUS_PENDING)
-            ->where('created_at', '>=', $since)
-            ->with('seller:id,user_id')
-            ->orderBy('id')
+            ->where(fn ($q) => $q->where('payment_status', 'paid')->orWhere('payment_method', 'cod'))
+            ->where('created_at', '>', now()->subMinutes($deadline))
+            // โหลดร้านทั้งแถว — เลือกบางคอลัมน์แล้ว isOpenNow() จะถือว่าเปิดเสมอ
+            ->with('seller')
+            ->orderByDesc('id')
             ->limit($limit)
             ->get();
 
-        $sent = 0;
+        $waiting = [];
+        $states = [];
         foreach ($orders as $order) {
-            $stage = self::acceptStage($this->elapsedMinutes($order->created_at), $deadline, false);
-            $sellerId = (int) ($order->seller?->user_id ?? 0);
-            if ($stage === null || $sellerId <= 0) {
+            $seller = $order->seller;
+            $sellerId = (int) ($seller?->user_id ?? 0);
+            if ($sellerId <= 0) {
                 continue;
             }
 
-            if ($this->claimKey("accept:fm:{$order->id}:{$stage['stage']}@{$stage['minute']}")) {
-                $this->remindSeller('fresh-market', $order->id, $order->order_number, $sellerId, $stage, $deadline, true);
-                $sent++;
+            $shopKey = 'fresh-market:'.$seller->id;
+            $states[$shopKey] ??= $this->openState($shopKey, $this->shops->food($seller));
+            if ($states[$shopKey]['open']) {
+                $waiting[$sellerId][] = $this->waitingRow($order->id, $order->order_number, $order->created_at, $states[$shopKey], $deadline);
             }
 
-            $this->tellBuyerIfDue('fresh-market', $order->id, $order->order_number, (int) $order->buyer_id, $stage, $deadline, true);
+            $this->tellBuyerIfDue('fresh-market', $order->id, $order->order_number, (int) $order->buyer_id,
+                self::buyerStage($this->elapsedMinutes($order->created_at), $deadline, false), $deadline, true);
+        }
+
+        return $this->remindSellers('fresh-market', $waiting, $deadline, true);
+    }
+
+    /**
+     * สถานะร้าน + เวลาที่ร้านกลับมาเปิด (ตามตาราง / กดเปิด / เลิกพักร้าน — เอาอันล่าสุด)
+     *
+     * @param  array{open: bool, since: ?CarbonInterface, has_hours: bool}  $state
+     * @return array{open: bool, since: ?CarbonInterface, has_hours: bool}
+     */
+    private function openState(string $shopKey, array $state): array
+    {
+        $resumed = $this->shops->noteAndResumedAt($shopKey, $state['open']);
+
+        return ['since' => $this->shops->latest($state['since'], $resumed)] + $state;
+    }
+
+    /**
+     * ออเดอร์ที่ร้าน (เปิดอยู่) ยังไม่รับ 1 ใบ: รอมากี่นาที ขั้นไหน และช่องเวลาที่ต้องเตือน
+     *
+     * @param  array{open: bool, since: ?CarbonInterface, has_hours: bool}  $shop
+     * @return array{order_id: int, number: ?string, waited: int, stage: string, slot: ?int, tail: bool, claim: string}
+     */
+    private function waitingRow(int $orderId, ?string $orderNumber, CarbonInterface $start, array $shop, int $deadline): array
+    {
+        $reopened = $shop['since'] !== null && $shop['since']->greaterThan($start);
+        $from = $reopened ? $shop['since'] : $start;
+        $slot = self::reminderSlot($this->elapsedMinutes($from), $reopened, self::tailFrom($from, $shop['has_hours']));
+        $waited = $this->elapsedMinutes($start);
+
+        return [
+            'order_id' => $orderId,
+            'number' => $orderNumber,
+            'waited' => $waited,
+            'stage' => self::sellerStage($waited, $deadline),
+            'slot' => $slot,
+            'tail' => $slot !== null && $this->elapsedMinutes($from) > self::REMIND_WINDOW_MINUTES,
+            // เวลาเริ่มนับอยู่ในคีย์ → ร้านปิดแล้วเปิดใหม่ นาทีเดิมเตือนได้อีก
+            'claim' => $orderId.':'.$from->getTimestamp().':'.$slot,
+        ];
+    }
+
+    /**
+     * เตือนร้านละ 1 ครั้งต่อรอบ (ออเดอร์ด่วนสุดก่อน แล้วใบที่รอนานสุด) — ไม่มีทางดังสองครั้งในนาทีเดียวกัน
+     * เหลือแต่ออเดอร์ช่วงเตือนช้า → ร้านละครั้งต่อ 60 นาที ไม่ว่าจะค้างกี่ใบ (ข้อความบอกจำนวนที่ค้างทั้งหมด)
+     *
+     * @param  array<int, array<int, array{order_id: int, number: ?string, waited: int, stage: string, slot: ?int, tail: bool, claim: string}>>  $waiting
+     */
+    private function remindSellers(string $source, array $waiting, int $deadline, bool $autoCancel): int
+    {
+        $rank = ['urgent' => 0, 'timeout' => 1, 'reminder' => 2, 'late' => 3];
+        $sent = 0;
+
+        foreach ($waiting as $sellerId => $rows) {
+            $due = array_values(array_filter($rows, fn (array $row) => $row['slot'] !== null
+                && ! $this->isClaimed("accept:{$source}:{$sellerId}:{$row['claim']}")));
+
+            $tailKey = "accept:{$source}:{$sellerId}:tail";
+            $tailOnly = $due !== [] && ! in_array(false, array_column($due, 'tail'), true);
+
+            if ($due === [] || ($tailOnly && $this->isClaimed($tailKey))
+                || ! $this->claimKey("accept:{$source}:{$sellerId}:at:".now()->format('YmdHi'))) {
+                continue;
+            }
+
+            if ($tailOnly) {
+                // สั้นกว่า 60 นาทีเล็กน้อย: รอบถัดไปที่ครบ 60 นาทีพอดีต้องไม่ถูกบัง แม้ตัวตั้งเวลาเริ่มช้าไปไม่กี่วินาที
+                $this->claimKey($tailKey, self::TAIL_INTERVAL_MINUTES * 60 - 30);
+            }
+
+            foreach ($due as $row) {
+                $this->claimKey("accept:{$source}:{$sellerId}:{$row['claim']}");
+            }
+
+            usort($due, fn (array $a, array $b) => [$rank[$a['stage']], -$a['waited']] <=> [$rank[$b['stage']], -$b['waited']]);
+
+            $this->remindSeller($source, $sellerId, $due[0], count($rows), $deadline, $autoCancel);
+            $sent++;
         }
 
         return $sent;
     }
 
     /**
-     * @param  array{stage: string, minute: int}  $stage
+     * @param  array{order_id: int, number: ?string, waited: int, stage: string, slot: ?int, tail: bool, claim: string}  $row
      */
-    private function remindSeller(string $source, int $orderId, ?string $orderNumber, int $sellerId, array $stage, int $deadline, bool $autoCancel): void
+    private function remindSeller(string $source, int $sellerId, array $row, int $waitingCount, int $deadline, bool $autoCancel): void
     {
-        $no = '#'.($orderNumber ?: $orderId);
-        $left = max(0, $deadline - $stage['minute']);
+        $orderId = $row['order_id'];
+        $no = '#'.($row['number'] ?: $orderId);
+        $left = max(0, $deadline - $row['waited']);
+        $waitedText = $this->minutesText($row['waited']);
 
-        [$title, $message, $voice] = match ($stage['stage']) {
+        [$title, $message, $voice] = match ($row['stage']) {
             'reminder' => [
                 "⏰ ออเดอร์ {$no} ยังรอร้านกดรับ",
-                "ลูกค้ารอมา {$stage['minute']} นาทีแล้ว กดรับออเดอร์ในแอปได้เลย (เหลือเวลาอีก {$left} นาที)",
+                "ลูกค้ารอมา {$waitedText}แล้ว กดรับออเดอร์ในแอปได้เลย (เหลือเวลาอีก {$left} นาที)",
                 'seller_order_reminder',
             ],
             'urgent' => [
@@ -344,31 +499,48 @@ class OrderVoiceAlertService
             ],
             default => [
                 "ออเดอร์ {$no} เลยเวลารับแล้ว",
-                'ลูกค้าได้รับแจ้งแล้ว ยังกดรับออเดอร์ได้ถ้าลูกค้ายังไม่ยกเลิก',
-                'seller_order_urgent',
+                "ลูกค้ารอมา {$waitedText}แล้ว ยังกดรับออเดอร์ได้ถ้าลูกค้ายังไม่ยกเลิก",
+                $row['stage'] === 'timeout' ? 'seller_order_urgent' : 'seller_order_reminder',
             ],
         };
+
+        if ($waitingCount > 1) {
+            $message .= " · มีออเดอร์รอร้านกดรับทั้งหมด {$waitingCount} รายการ";
+        }
 
         $type = $source === 'fresh-market' ? 'fresh_market_order' : 'shop_order';
         $this->send($sellerId, $type, $title, $message, [
             'type' => $type,
             'role' => 'seller',
-            'event' => 'accept_'.$stage['stage'],
+            'event' => 'accept_'.$row['stage'],
             'source' => $source,
             'order_id' => $orderId,
-            'order_number' => $orderNumber,
+            'order_number' => $row['number'],
             'screen' => 'merchant-order',
-        ], $voice, $source === 'fresh-market' ? $this->safeRoute('taladsod.seller.orders.show', $orderId) : url('/seller/orders/'.$orderId));
+        ], $voice, $source === 'fresh-market' ? $this->safeRoute('taladsod.seller.orders.show', $orderId) : url('/seller/orders/'.$orderId),
+            "{$source}:{$orderId}:{$sellerId}");
+    }
+
+    private function minutesText(int $minutes): string
+    {
+        if ($minutes < 60) {
+            return "{$minutes} นาที";
+        }
+
+        $hours = intdiv($minutes, 60);
+        $rest = $minutes % 60;
+
+        return "{$hours} ชั่วโมง".($rest > 0 ? " {$rest} นาที" : '');
     }
 
     /**
      * ผู้ซื้อ: ขั้นด่วน → "กำลังตามร้านให้" · ขั้นครบเวลา → "ร้านยังไม่รับ เลือกรอต่อ/ยกเลิก" (ครั้งเดียวต่อออเดอร์ต่อขั้น)
      *
-     * @param  array{stage: string, minute: int}  $stage
+     * @param  array{stage: string, minute: int}|null  $stage
      */
-    private function tellBuyerIfDue(string $source, int $orderId, ?string $orderNumber, int $buyerId, array $stage, int $deadline, bool $autoCancel): void
+    private function tellBuyerIfDue(string $source, int $orderId, ?string $orderNumber, int $buyerId, ?array $stage, int $deadline, bool $autoCancel): void
     {
-        if ($buyerId <= 0 || ! in_array($stage['stage'], ['urgent', 'timeout'], true)) {
+        if ($buyerId <= 0 || $stage === null) {
             return;
         }
 
@@ -413,8 +585,10 @@ class OrderVoiceAlertService
      * ส่งแจ้งเตือน 1 คน (กล่องแจ้งเตือน + push เสียงน้องพร้อม)
      *
      * @param  array<string, mixed>  $data
+     * @param  string|null  $repeatKey  เตือนเรื่องเดิมซ้ำ → ปรับแถวเดิมในกล่องแจ้งเตือนแล้วส่ง push ใหม่
+     *                                  (เตือนถี่นาน 2 ชั่วโมง ถ้าสร้างแถวใหม่ทุกครั้งกล่องแจ้งเตือนของร้านจะเต็ม)
      */
-    private function send(?int $userId, string $type, string $title, string $message, array $data, string $voice, ?string $url = null): void
+    private function send(?int $userId, string $type, string $title, string $message, array $data, string $voice, ?string $url = null, ?string $repeatKey = null): void
     {
         if (! $userId || $userId <= 0) {
             return;
@@ -426,19 +600,57 @@ class OrderVoiceAlertService
                 return;
             }
 
-            $this->notifications->create(
+            $data = array_merge($data, ['voice' => $voice, 'channel' => 'orders']);
+            if ($repeatKey !== null && $this->repeatNotification($user, $repeatKey, $title, $message, $data)) {
+                return;
+            }
+
+            $notification = $this->notifications->create(
                 $user,
                 $type,
                 $title,
                 $message,
-                array_merge($data, ['voice' => $voice, 'channel' => 'orders']),
+                $data,
                 $url,
                 'ดูรายละเอียด',
                 'high',
             );
+
+            if ($repeatKey !== null && $notification->exists) {
+                Cache::put('voice_alert:note:'.$repeatKey, (int) $notification->id, now()->addHours(self::LOOKBACK_HOURS));
+            }
         } catch (\Throwable $e) {
             Log::warning('VoiceAlert: send failed', ['user_id' => $userId, 'type' => $type, 'error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * มีแจ้งเตือนของออเดอร์นี้อยู่แล้ว → ปรับข้อความในแถวเดิม (ขึ้นเป็นยังไม่อ่าน) แล้วส่ง push รอบใหม่
+     *
+     * @param  array<string, mixed>  $data
+     * @return bool false = ไม่มีแถวเดิม (หรือร้านเก็บถาวร/ลบไปแล้ว) ให้สร้างใหม่
+     */
+    private function repeatNotification(User $user, string $repeatKey, string $title, string $message, array $data): bool
+    {
+        $id = (int) Cache::get('voice_alert:note:'.$repeatKey, 0);
+        $notification = $id > 0 ? Notification::where('user_id', $user->id)->find($id) : null;
+        if (! $notification || $notification->is_archived || NotificationService::isMuted((int) $user->id)) {
+            return false;
+        }
+
+        $notification->update([
+            'title' => $title,
+            'message' => $message,
+            'data' => $data,
+            'is_read' => false,
+            'read_at' => null,
+            'push_sent' => false,
+            'push_sent_at' => null,
+        ]);
+
+        SendNotificationPush::dispatchFor($notification);
+
+        return true;
     }
 
     /**
@@ -456,19 +668,51 @@ class OrderVoiceAlertService
         ];
     }
 
+    /**
+     * ไรเดอร์ที่กำลังมารับของที่ร้านอยู่ขั้นไหน ตามที่ตัดสินไปแล้วใน riderMoved (หน้าเว็บร้านใช้ขึ้นเสียงให้ตรงกับแอป)
+     *
+     * @return 'arrived'|'near'|null
+     */
+    public function announcedPickupStage(RiderJob $job): ?string
+    {
+        if (! $job->rider_id || ! in_array($job->status, ['accepted', 'picking_up'], true)) {
+            return null;
+        }
+
+        $prefix = "voice_alert:prox:{$job->id}:{$job->rider_id}:pickup_";
+        try {
+            return match (true) {
+                Cache::has($prefix.'arrived') => 'arrived',
+                Cache::has($prefix.'near') => 'near',
+                default => null,
+            };
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     /** จองขั้นของงานนี้ (ต่อไรเดอร์ — เปลี่ยนไรเดอร์แล้วแจ้งใหม่ได้) */
     private function claim(RiderJob $job, string $stage): bool
     {
         return $this->claimKey("prox:{$job->id}:{$job->rider_id}:{$stage}");
     }
 
-    private function claimKey(string $key): bool
+    private function claimKey(string $key, ?int $seconds = null): bool
     {
         try {
-            return Cache::add('voice_alert:'.$key, 1, now()->addHours(self::DEDUPE_HOURS));
+            return Cache::add('voice_alert:'.$key, 1, now()->addSeconds($seconds ?? self::DEDUPE_HOURS * 3600));
         } catch (\Throwable) {
             // แคชใช้ไม่ได้ → ไม่แจ้ง ดีกว่าแจ้งรัวทุกพิกัด
             return false;
+        }
+    }
+
+    private function isClaimed(string $key): bool
+    {
+        try {
+            return Cache::has('voice_alert:'.$key);
+        } catch (\Throwable) {
+            return true;
         }
     }
 

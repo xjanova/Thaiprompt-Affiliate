@@ -7,6 +7,7 @@ use App\Models\MlmMember;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Services\ManagementTreeService;
 use App\Services\MlmTeamTransferService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -162,7 +163,11 @@ class JuntraAccountMerger
             ], User::find(1) ?? $real);
         }
 
-        $shadowMember->update(['status' => 'inactive']);
+        // 🔗 (2026-12-23) ย้ายลิงก์ผู้แนะนำจริงและแม่ในผังผู้บริหารที่ยังชี้ตำแหน่งเงาด้วย — เดิมย้ายแค่ผังผู้บริโภค
+        //   ตอนแบ่ง GP ระบบไล่สายจากผู้แนะนำจริงก่อน จึงไปเจอตำแหน่งที่ปิดแล้ว และบัญชีจริงของคนเดียวกันถูกข้าม
+        app(ManagementTreeService::class)->moveLinksToSurvivingMember($shadowMember->refresh(), $realMember->refresh());
+
+        $shadowMember->refresh()->update(['status' => 'inactive']);
 
         return false;
     }

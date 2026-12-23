@@ -986,7 +986,7 @@ return [
                 ['label' => 'รายการขาย', 'route' => 'seller.pos.transactions'],
                 ['label' => 'รายงาน POS', 'route' => 'seller.pos.analytics'],
                 ['label' => 'อุปกรณ์ POS', 'route' => 'seller.pos.devices'],
-                ['label' => 'เครื่อง POS (API Key)', 'route' => 'seller.pos.terminals'],
+                // 'เครื่อง POS (API Key)' ซ่อนไว้ 2026-12-23: โปรแกรม POS บนคอมพิวเตอร์ยังเปิดใช้ไม่ได้ (หน้าเดิมยังเข้าได้เพื่อบล็อก/ลบ Key เก่า)
                 ['label' => 'เซสชันการขาย', 'route' => 'seller.pos.sessions'],
                 ['label' => 'หมวดหมู่', 'route' => 'seller.pos.categories'],
                 ['label' => 'โฆษณา', 'route' => 'seller.pos.advertisements'],

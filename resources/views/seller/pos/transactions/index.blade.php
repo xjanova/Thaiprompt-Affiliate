@@ -47,7 +47,7 @@
     </form>
 
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;" data-tour="shop.pos-tx.summary">
-        <x-seller-kit.stat label="จำนวนรายการ" :value="number_format($sum['count'])" icon="🧾" tone="info" hint="ตามตัวกรองปัจจุบัน" />
+        <x-seller-kit.stat label="จำนวนรายการ" :value="number_format($sum['count'])" icon="🧾" tone="info" hint="ไม่รวมบิลที่คืนเงิน" />
         <x-seller-kit.stat label="ยอดขายรวม" :value="'฿'.number_format($sum['total'], 2)" icon="💰" tone="gold" />
         <x-seller-kit.stat label="เงินสด" :value="'฿'.number_format($by['cash']['total'] ?? 0, 2)" icon="💵" tone="ok" :hint="number_format($by['cash']['count'] ?? 0).' รายการ'" />
         <x-seller-kit.stat label="บัตร / QR / โอน" :value="'฿'.number_format(($by['card']['total'] ?? 0) + ($by['qr']['total'] ?? 0) + ($by['bank_transfer']['total'] ?? 0), 2)" icon="📱" tone="violet"
@@ -56,7 +56,7 @@
 
     {{-- 🧾 VAT ที่แพลตฟอร์มหัก (รวมในราคาแล้ว นำส่งแทนร้าน) และเงินที่ร้านได้จริง — เฉพาะบิลที่สำเร็จ --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;" data-tour="shop.pos-tx.vat">
-        <x-seller-kit.stat label="ยอดขายที่สำเร็จ" :value="'฿'.number_format($sum['completed_sales'] ?? 0, 2)" icon="✅" tone="gold" hint="ไม่รวมบิลที่คืนเงิน/ยกเลิก" />
+        <x-seller-kit.stat label="คืนเงินแล้ว" :value="'฿'.number_format($sum['refunded_total'] ?? 0, 2)" icon="↩️" tone="bad" :hint="number_format($sum['refunded_count'] ?? 0).' บิล ไม่นับในยอดขาย'" />
         <x-seller-kit.stat label="VAT ที่แพลตฟอร์มหัก" :value="'฿'.number_format($sum['vat_withheld'] ?? 0, 2)" icon="🏛️" tone="info" hint="นำส่งแทนร้าน หักจากรายได้รอบถัดไป" />
         <x-seller-kit.stat label="ร้านได้จริง" :value="'฿'.number_format($sum['shop_net'] ?? 0, 2)" icon="💵" tone="ok" hint="ยอดขาย − VAT ที่แพลตฟอร์มหัก" />
     </div>
@@ -69,7 +69,7 @@
                         <tr style="background:color-mix(in srgb, var(--ink2) 8%, transparent);">
                             <th style="{{ $th }}">วันที่</th>
                             <th style="{{ $th }}">เลขรายการ</th>
-                            <th style="{{ $th }}">อุปกรณ์</th>
+                            <th style="{{ $th }}">อุปกรณ์ / คนขาย</th>
                             <th style="{{ $th }}">ลูกค้า</th>
                             <th style="{{ $th }}">วิธีชำระ</th>
                             <th style="{{ $th }} text-align:right;">ยอดเงิน</th>
@@ -88,7 +88,10 @@
                                     <div class="tp-num" style="font-weight:700;">{{ $transaction->transaction_code }}</div>
                                     @if($transaction->receipt_number)<div class="tp-num" style="font-size:11px; color:var(--ink2);">{{ $transaction->receipt_number }}</div>@endif
                                 </td>
-                                <td style="{{ $td }}">{{ $transaction->posDevice->device_name ?? '-' }}</td>
+                                <td style="{{ $td }}">
+                                    <div>{{ $transaction->posDevice->device_name ?? '-' }}</div>
+                                    <div style="font-size:11px; color:var(--ink2);">{{ $transaction->sellerName() }}</div>
+                                </td>
                                 <td style="{{ $td }}">
                                     @if($transaction->customer_name)
                                         <div>{{ $transaction->customer_name }}</div>

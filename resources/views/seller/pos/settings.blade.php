@@ -11,12 +11,8 @@
 
     $featureToggles = [
         ['dual_screen_enabled', 'จอฝั่งลูกค้า (Dual Screen)', 'แสดงรายการและโฆษณาบนจอที่สองให้ลูกค้าเห็น', false],
-        ['offline_mode_enabled', 'ใช้งานออฟไลน์', 'เครื่อง POS บันทึกการขายได้แม้เน็ตหลุด แล้วค่อยซิงก์', false],
         ['show_product_images', 'แสดงรูปสินค้า', 'แสดงภาพสินค้าในหน้าขาย', true],
         ['show_stock_levels', 'แสดงจำนวนสต็อก', 'แสดงจำนวนคงเหลือใต้สินค้าแต่ละชิ้น', true],
-        ['real_time_stock_sync', 'ตัดสต็อกทันที', 'อัปเดตสต็อกหน้าร้านออนไลน์ทันทีที่ขายหน้าร้าน', true],
-        ['prevent_negative_stock', 'ห้ามสต็อกติดลบ', 'ขายสินค้าที่หมดแล้วไม่ได้', true],
-        ['low_stock_warning', 'เตือนสินค้าใกล้หมด', 'แจ้งเตือนเมื่อสต็อกต่ำกว่าเกณฑ์ด้านล่าง', true],
         ['require_cash_management', 'บังคับนับเงินสดเปิด–ปิดกะ', 'ให้พนักงานกรอกเงินสดตั้งต้นและเงินสดปิดกะ', false],
     ];
 @endphp
@@ -45,10 +41,6 @@
                     <input id="s-name" type="text" name="store_display_name" maxlength="255" value="{{ $val('store_display_name', '') }}" class="tp-input" style="margin-top:6px;">
                 </div>
                 <div>
-                    <label for="s-color" style="font-size:12.5px; font-weight:700;">สีธีมเครื่อง POS</label>
-                    <input id="s-color" type="color" name="theme_color" value="{{ $val('theme_color') ?: '#e6b347' }}" class="tp-input" style="margin-top:6px; height:44px; padding:4px;">
-                </div>
-                <div>
                     <label for="s-header" style="font-size:12.5px; font-weight:700;">ข้อความหัวใบเสร็จ</label>
                     <input id="s-header" type="text" name="receipt_header" maxlength="255" value="{{ $val('receipt_header', '') }}" placeholder="ขอบคุณที่ใช้บริการ" class="tp-input" style="margin-top:6px;">
                 </div>
@@ -62,10 +54,6 @@
                         <option value="58mm" @selected($val('receipt_size') === '58mm')>58 มม.</option>
                         <option value="80mm" @selected($val('receipt_size', '80mm') === '80mm')>80 มม.</option>
                     </select>
-                </div>
-                <div>
-                    <label for="s-copies" style="font-size:12.5px; font-weight:700;">จำนวนสำเนา</label>
-                    <input id="s-copies" type="number" name="receipt_copies" min="1" max="5" value="{{ $val('receipt_copies', 1) }}" class="tp-input tp-num" style="margin-top:6px;">
                 </div>
             </div>
             <label style="display:flex; align-items:center; gap:10px; font-size:13px; font-weight:700; cursor:pointer;">
@@ -154,9 +142,9 @@
                     </label>
                 @endforeach
             </div>
-            <div style="max-width:240px;">
-                <label for="s-lowstock" style="font-size:12.5px; font-weight:700;">เกณฑ์สินค้าใกล้หมด (ชิ้น)</label>
-                <input id="s-lowstock" type="number" name="low_stock_threshold" min="0" value="{{ $val('low_stock_threshold', 10) }}" class="tp-input tp-num" style="margin-top:6px;">
+            {{-- กติกาที่ระบบทำให้เสมอ ร้านปิดไม่ได้ → บอกไว้เฉย ๆ ไม่ทำเป็นสวิตช์ --}}
+            <div style="font-size:12px; color:var(--ink2); line-height:1.6;">
+                ขายหน้าร้านแล้วสต็อกร้านออนไลน์ลดทันที และสินค้าที่นับสต็อกไว้จะขายเกินจำนวนที่เหลือไม่ได้
             </div>
         </div>
 

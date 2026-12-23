@@ -39,6 +39,7 @@
                 <div>
                     <label for="s-break" style="font-size:12.5px; font-weight:700;">พัก (นาที)</label>
                     <input id="s-break" type="number" name="break_duration_minutes" min="0" value="{{ old('break_duration_minutes', 60) }}" class="tp-input tp-num" style="margin-top:6px;">
+                    <div style="font-size:11px; color:var(--ink2); margin-top:4px;">หักจากชั่วโมงทำงานให้ ถ้าพนักงานไม่ได้ลงเวลาออกไปพัก</div>
                 </div>
                 <div>
                     <label for="s-allow" style="font-size:12.5px; font-weight:700;">เบี้ยเลี้ยง/กะ (บาท)</label>

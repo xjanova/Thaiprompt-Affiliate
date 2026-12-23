@@ -187,7 +187,7 @@
                             <div class="sf-note" :class="quote && quote.available ? 'sf-note-ok' : (quoteError ? 'sf-note-err' : 'sf-note-info')">
                                 <template x-if="quoting"><span><i class="fas fa-circle-notch ts-spin" aria-hidden="true"></i> กำลังคำนวณค่าส่ง...</span></template>
                                 <template x-if="!quoting && quote && quote.available">
-                                    <span>ค่าส่ง <b>฿<span x-text="money(quote.fee ?? quote.total_fee)"></span></b> · ระยะ <span x-text="window.ts.distance(quote.distance_km)"></span> · ประมาณ <span x-text="quote.estimated_duration_minutes"></span> นาที</span>
+                                    <span>ค่าส่ง <b>฿<span x-text="money(quote.fee ?? quote.total_fee)"></span></b> · ระยะ <span x-text="window.ts.distance(quote.distance_km)"></span> · <span x-text="quote.eta_max_minutes ? 'ได้ของประมาณ ' + quote.eta_min_minutes + '–' + quote.eta_max_minutes + ' นาที' : 'ช่วงส่งประมาณ ' + quote.estimated_duration_minutes + ' นาที'"></span></span>
                                 </template>
                                 <template x-if="!quoting && quoteError"><span x-text="quoteError"></span></template>
                                 <template x-if="!quoting && !quote && !quoteError"><span>ปักหมุดจุดส่งเพื่อดูค่าส่ง</span></template>

@@ -270,7 +270,8 @@ class FreshMarketShopApiController extends Controller
                 'pickups_updated' => $result['pickups_updated'],
             ]), $result['just_opened']
                 ? 'เปิดร้านแล้ว ผู้ติดตามร้านจะได้รับแจ้งเตือน'
-                : 'อัปเดตร้านเรียบร้อยแล้ว');
+                // กดเปิดนอกเวลาเปิดที่ตั้งไว้ → บอกตรงๆ ว่าลูกค้ายังสั่งไม่ได้
+                : ($result['seller']->ownerClosedMessage() ?? 'อัปเดตร้านเรียบร้อยแล้ว'));
         });
     }
 
@@ -290,6 +291,8 @@ class FreshMarketShopApiController extends Controller
 
         return $this->handle(function () use ($seller, $data) {
             $result = $this->presence->updateLocation($seller, $data['latitude'], $data['longitude'], $data['location_label'] ?? null);
+            // แอปส่งตำแหน่งจริงแล้ว → เบราว์เซอร์ที่เคยเลือกไว้หยุดส่ง
+            $this->presence->claimLiveSharing($seller, 'app');
             $fresh = $result['seller'];
 
             return $this->ok([

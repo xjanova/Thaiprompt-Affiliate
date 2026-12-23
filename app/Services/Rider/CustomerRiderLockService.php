@@ -16,6 +16,7 @@ use App\Models\VendorStore;
 use App\Services\Classroom\TrainingBadge;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\RiderNotificationService;
+use App\Support\RiderEta;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -659,7 +660,7 @@ class CustomerRiderLockService
 
         $speed = max(5.0, $this->config->floatSetting('rider.avg_speed_kmh'));
         $factor = max(1.0, $this->config->floatSetting('rider.road_factor'));
-        $travel = fn (float $aLat, float $aLng, float $bLat, float $bLng): float => DeliveryFeeCalculator::haversineKm($aLat, $aLng, $bLat, $bLng) * $factor / $speed * 60;
+        $travel = fn (float $aLat, float $aLng, float $bLat, float $bLng): float => RiderEta::travelMinutes(DeliveryFeeCalculator::haversineKm($aLat, $aLng, $bLat, $bLng), $this->config);
 
         $lat = $rider->last_latitude !== null ? (float) $rider->last_latitude : null;
         $lng = $rider->last_longitude !== null ? (float) $rider->last_longitude : null;

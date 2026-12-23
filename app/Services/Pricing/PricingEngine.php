@@ -816,7 +816,7 @@ class PricingEngine
         }
 
         if (! array_key_exists($sellerId, $this->storeBySeller)) {
-            $this->storeBySeller[$sellerId] = VendorStore::where('user_id', $sellerId)->orderBy('id')->first();
+            $this->storeBySeller[$sellerId] = VendorStore::currentFor((int) $sellerId);
         }
 
         return $this->storeBySeller[$sellerId];
