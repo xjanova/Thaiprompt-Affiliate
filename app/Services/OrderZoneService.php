@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Model;
  *    ตอนสั่งหาเขตไม่ได้ = จำว่า "ไม่รู้เขต" (UNKNOWN) → กระเป๋ากลาง ร้านมากรอกที่อยู่ทีหลังเพื่อเลือกคนรับเงินไม่ได้
  *  - ผู้ดูแล = คนที่จองอำเภอนั้นอยู่ ณ เวลาสั่งซื้อ (ZoneMapService::responsibleAt)
  *  - ต้องอยู่ในรายชื่อที่แอดมินอนุมัติ (ZoneMapService::isApproved) — เปิดให้ทุกคนจองเขตได้ การจองอย่างเดียวจึงไม่พอ
+ *    และเวลาดูแลเขตเริ่มนับจากวันที่ได้รับอนุมัติ (ZoneMapService::approvalChanged) ออเดอร์ก่อนวันอนุมัติไม่นับ
  */
 class OrderZoneService
 {

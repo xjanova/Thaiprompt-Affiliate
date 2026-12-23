@@ -162,11 +162,11 @@ class SellerApplicationService
     /**
      * ยื่นคำขอเปิดร้าน (หรือยื่นใหม่หลังถูกปฏิเสธ) — ล็อกแถวร้านเดิมกันกดส่งซ้ำพร้อมกัน
      *
-     * เปิดโหมดอนุมัติอัตโนมัติ → อนุมัติต่อทันทีหลังบันทึกคำขอ (ใช้ตรรกะ approve() ชุดเดียวกับแอดมินกด)
+     * เปิดโหมดอนุมัติอัตโนมัติ หรือผู้ยื่นผ่าน KYC แล้ว → อนุมัติต่อทันทีหลังบันทึกคำขอ (autoApproveIfEligible)
      * ถ้าอนุมัติอัตโนมัติไม่ผ่าน (เช่น บทบาทเปลี่ยนเป็นผู้ขายไม่ได้ / บัญชีถูกระงับ) คำขอยังเป็น pending รอแอดมินตามเดิม
      *
      * @param  array<string, mixed>  $validated  ค่าที่ผ่าน rules() แล้ว
-     * @return array{ok: bool, state?: string, store?: VendorStore, resubmitted?: bool, auto_approved?: bool}
+     * @return array{ok: bool, state?: string, store?: VendorStore, resubmitted?: bool, auto_approved?: bool, kyc_approved?: bool}
      *
      * @throws \Throwable เมื่อบันทึกไม่สำเร็จ (ผู้เรียก log + ตอบภาษาไทย)
      */
@@ -217,26 +217,68 @@ class SellerApplicationService
             return $result;
         }
 
-        $result['auto_approved'] = false;
-
-        // โหมดอนุมัติอัตโนมัติ — ทำนอกทรานแซกชันของการยื่น เพื่อให้คำขอถูกบันทึกก่อนเสมอ แม้อนุมัติล้มก็ไม่หาย
-        if ($this->autoApproveEnabled()) {
-            try {
-                $approval = $this->approve($result['store'], null);
-                if ($approval['ok']) {
-                    $result['auto_approved'] = true;
-                    $result['store'] = $approval['store'];
-                } else {
-                    Log::info('Seller application auto-approve skipped', ['store_id' => $result['store']->id, 'code' => $approval['code']]);
-                }
-            } catch (\Throwable $e) {
-                Log::error('Seller application auto-approve failed', ['store_id' => $result['store']->id, 'error' => $e->getMessage()]);
-            }
+        // ทำนอกทรานแซกชันของการยื่น เพื่อให้คำขอถูกบันทึกก่อนเสมอ แม้อนุมัติล้มก็ไม่หาย
+        $approval = $this->autoApproveIfEligible($result['store'], $user);
+        $result['auto_approved'] = $approval !== null;
+        if ($approval !== null) {
+            $result['store'] = $approval['store'];
+            $result['kyc_approved'] = $approval['kyc_approved'];
         }
 
         $this->notifyAdmins($user, $result['store'], $result['auto_approved']);
 
         return $result;
+    }
+
+    /**
+     * อนุมัติคำขอที่รออยู่ทันที ถ้าเข้าเงื่อนไข: เปิดโหมดอนุมัติอัตโนมัติ หรือเจ้าของร้านผ่าน KYC แล้ว
+     *
+     * ไม่โยน exception — ไม่เข้าเงื่อนไข / อนุมัติไม่ผ่าน = คำขอยัง pending รอแอดมิน
+     *
+     * @return array{ok: bool, code: string, message: string, kyc_approved: bool, store: VendorStore}|null null = ไม่ได้อนุมัติ
+     */
+    public function autoApproveIfEligible(VendorStore $store, User $owner): ?array
+    {
+        try {
+            if (! $store->isPendingApproval()
+                || ! ($this->autoApproveEnabled() || app(SellerPanelGate::class)->kycApproved($owner))) {
+                return null;
+            }
+
+            $approval = $this->approve($store, null);
+            if ($approval['ok']) {
+                return $approval;
+            }
+
+            Log::info('Seller application auto-approve skipped', ['store_id' => $store->id, 'code' => $approval['code']]);
+        } catch (\Throwable $e) {
+            Log::error('Seller application auto-approve failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
+        }
+
+        return null;
+    }
+
+    /**
+     * KYC เพิ่งผ่าน → ถ้ามีคำขอเปิดร้านค้างอยู่ให้อนุมัติทันที (เรียกจาก SellerStoreKycObserver หลัง commit)
+     *
+     * ไม่โยน exception — การอนุมัติร้านล้มต้องไม่กระทบผล KYC
+     */
+    public function approvePendingStoreAfterKyc(int $userId): void
+    {
+        try {
+            $owner = User::find($userId);
+            $store = $owner ? $this->latestStore($owner) : null;
+            if (! $store) {
+                return;
+            }
+
+            $approval = $this->autoApproveIfEligible($store, $owner);
+            if ($approval !== null) {
+                $this->notifyAdmins($owner, $approval['store'], true);
+            }
+        } catch (\Throwable $e) {
+            Log::error('Seller application approval after KYC failed', ['user_id' => $userId, 'error' => $e->getMessage()]);
+        }
     }
 
     // =====================================================
@@ -322,10 +364,15 @@ class SellerApplicationService
         $gpFree->grantStore($result['store']);
         $freeUntil = $gpFree->activeUntil($result['store']);
 
+        // 🪪 อนุมัติร้านได้โดยยังไม่ผ่าน KYC (ผู้ขายยืนยันตัวตนทีหลังได้) แต่หลังร้านเว็บ (kyc.verified) และแอป (SellerPanelGate)
+        //    บล็อกจนกว่า KYC จะผ่าน → ข้อความถึงผู้ขาย/แอดมินต้องบอกให้ตรงกับสถานะจริง
+        $kycApproved = app(SellerPanelGate::class)->kycApproved($result['owner']);
+
         $this->notifyOwner(
             $result['owner'],
             'อนุมัติเปิดร้านค้าแล้ว 🎉',
-            'ร้าน "'.$result['store']->store_name.'" ได้รับการอนุมัติ เข้าหลังร้านเพื่อยืนยันตัวตนและเริ่มลงสินค้าได้เลย'
+            'ร้าน "'.$result['store']->store_name.'" ได้รับการอนุมัติ '
+                .($kycApproved ? 'เข้าหลังร้านเพื่อเริ่มลงสินค้าได้เลย' : 'เข้าหลังร้านเพื่อยืนยันตัวตนและเริ่มลงสินค้าได้เลย')
                 .($freeUntil !== null ? ' ร้านนี้ฟรีค่า GP ถึงวันที่ '.$freeUntil->format('d/m/Y') : ''),
             ['store_id' => $result['store']->id, 'status' => 'approved'],
             $this->safeRoute('seller.onboarding.index'),
@@ -334,9 +381,6 @@ class SellerApplicationService
 
         Log::info('Seller application approved', ['store_id' => $result['store']->id, 'admin_id' => $admin?->id]);
 
-        // 🪪 ขั้นตอนของโปรเจกต์: อนุมัติก่อน แล้วผู้ขายยืนยันตัวตนทีหลัง (หน้าใบสมัคร/แอปบอกไว้แบบนี้)
-        //    หลังร้านเว็บ (kyc.verified) และแอป (SellerPanelGate) บล็อกจนกว่า KYC จะผ่าน → ไม่บล็อกการอนุมัติ แต่เตือนแอดมิน
-        $kycApproved = app(SellerPanelGate::class)->kycApproved($result['owner']);
         $message = 'อนุมัติร้าน "'.$result['store']->store_name.'" เรียบร้อย';
         if (! $kycApproved) {
             $message .= ' — ⚠️ เจ้าของร้านยังไม่ผ่านการยืนยันตัวตน (KYC) จะเข้าหลังร้าน/ลงสินค้าไม่ได้จนกว่า KYC จะผ่าน';
