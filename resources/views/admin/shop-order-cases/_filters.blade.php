@@ -1,5 +1,5 @@
 {{-- ตัวกรองแถวเดียวเหนือตาราง (สถานะเลือกจากแท็บ) --}}
-<x-royal.toolbar :action="route('admin.shop-order-cases.index')" search="q" placeholder="ค้นหาเลขออเดอร์ ชื่อร้าน ชื่อลูกค้า" :keep="['status']">
+<x-royal.toolbar :action="route('admin.shop-order-cases.index')" search="q" placeholder="ค้นหาเลขออเดอร์ ชื่อร้าน ชื่อผู้ขาย ชื่อลูกค้า" :keep="['status']">
     <select name="kind" aria-label="เรื่อง" class="tr-select">
         <option value="">ทุกเรื่อง</option>
         @foreach(\App\Models\ShopOrderCase::KINDS as $socKind => $socLabel)

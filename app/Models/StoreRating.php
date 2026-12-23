@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TransactionGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -155,6 +156,10 @@ class StoreRating extends Model
     public static function rateStore(VendorStore $store, User $user, array $data): static
     {
         return DB::transaction(function () use ($store, $user, $data) {
+            // ล็อกแถวร้านเป็นคำสั่งแรก: บันทึกรีวิวก่อนแล้วค่อยขอล็อก = ลูกค้าสองคนให้ดาวพร้อมกันจะชนล็อก
+            // (รีวิวหนึ่งหาย) และค่าเฉลี่ยคิดจากภาพข้อมูลเก่าที่ยังไม่เห็นรีวิวของอีกคน
+            VendorStore::withTrashed()->whereKey($store->id)->lockForUpdate()->first(['id']);
+
             // ตรวจสอบว่าเคยให้คะแนนแล้วหรือยัง (ถ้าไม่มี order_id)
             $orderId = $data['order_id'] ?? null;
 
@@ -199,7 +204,7 @@ class StoreRating extends Model
             static::updateStoreAverages($store);
 
             return $rating;
-        });
+        }, TransactionGuard::ATTEMPTS);
     }
 
     /**

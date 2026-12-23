@@ -12,6 +12,7 @@ use App\Services\AdminWorkQueueService;
 use App\Services\Shop\ShopOrderCaseService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
@@ -143,6 +144,23 @@ class ShopOrderCaseAdminTest extends TestCase
         $history = $this->getJson($url)->assertOk()->json('data.history');
         $this->assertSame(['voided', 'penalized'], array_column($history, 'status'));
         $this->assertSame([(int) $this->admin->id, null], [(int) $case->fresh()->admin_id, $case->fresh()->penalty_stars]);
+    }
+
+    /** บันทึกรีวิวก่อนแล้วค่อยขอล็อกร้าน = ลูกค้าสองคนให้ดาวพร้อมกันชนล็อก รีวิวหายหนึ่งใบ */
+    public function test_a_store_review_locks_the_store_before_it_touches_the_reviews(): void
+    {
+        [, $store] = $this->onlineShop();
+        $buyer = User::factory()->create();
+        $sql = [];
+        DB::listen(function ($query) use (&$sql) {
+            $sql[] = strtolower($query->sql);
+        });
+
+        StoreRating::rateStore($store, $buyer, ['rating' => 4]);
+
+        $this->assertStringContainsString('from `vendor_stores`', $sql[0]);
+        $this->assertStringContainsString('for update', $sql[0]);
+        $this->assertSame([4.0, 1], $this->rating($store));
     }
 
     #[DataProvider('shopKinds')]

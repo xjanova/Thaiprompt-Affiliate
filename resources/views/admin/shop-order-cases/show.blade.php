@@ -30,11 +30,11 @@
 
             <dl class="tr-dl">
                 <div><dt>ร้าน</dt><dd>{{ $case->shopName() }}<span class="block tr-hint">{{ $case->shopTypeLabel() }}@if($case->sellerUser) · เจ้าของ {{ $case->sellerUser->name }}@endif</span></dd></div>
-                <div><dt>คะแนนร้านตอนนี้</dt><dd>@if($rating === null)ร้านถูกลบไปแล้ว @elseif($rating['count'] === 0)ยังไม่มีคะแนน @else{{ number_format($rating['average'], 2) }} ดาว<span class="block tr-hint">จาก {{ number_format($rating['count']) }} รายการ</span>@endif</dd></div>
+                <div><dt>คะแนนร้านตอนนี้</dt><dd>@if($rating === null){{ $case->isFreshMarket() ? 'ร้านถูกลบไปแล้ว' : 'ไม่มีหน้าร้าน จึงลดดาวไม่ได้' }} @elseif($rating['count'] === 0)ยังไม่มีคะแนน @else{{ number_format($rating['average'], 2) }} ดาว<span class="block tr-hint">จาก {{ number_format($rating['count']) }} รายการ</span>@endif</dd></div>
                 <div><dt>เรื่องแบบนี้ใน 90 วัน</dt><dd>{{ number_format($recentCount) }} ครั้ง</dd></div>
                 <div><dt>ลูกค้า</dt><dd>{{ $case->buyer?->name ?? '-' }}</dd></div>
                 <div><dt>ยอดที่จ่าย</dt><dd>฿{{ number_format((float) $case->amount, 2) }}</dd></div>
-                <div><dt>ลูกค้ารอ</dt><dd>{{ $case->waitedLabel() }}@if($case->accepted_after_minutes !== null)<span class="block tr-hint">ร้านกดรับหลังลูกค้าจ่าย {{ \App\Models\ShopOrderCase::minutesText($case->accepted_after_minutes) }}</span>@endif</dd></div>
+                <div><dt>ลูกค้ารอ</dt><dd>{{ $case->waitedLabel() }}<span class="block tr-hint">นับตั้งแต่ลูกค้าจ่ายเงิน รวมช่วงที่ร้านปิด</span>@if($case->accepted_after_minutes !== null)<span class="block tr-hint">ร้านกดรับหลังลูกค้าจ่าย {{ \App\Models\ShopOrderCase::minutesText($case->accepted_after_minutes) }}</span>@endif</dd></div>
                 <div><dt>เกิดเรื่องเมื่อ</dt><dd>{{ $case->created_at?->format('d/m/Y H:i') }}<span class="block tr-hint">ทาง{{ $socChannels[$case->channel] ?? $case->channel }}</span></dd></div>
             </dl>
 
@@ -97,6 +97,9 @@
                             </label>
                         @endforeach
                     </div>
+                    @if($rating !== null && $socPenalties === [])
+                        <p class="m-0 text-sm text-tr-muted">ออเดอร์นี้ลดดาวร้านไปแล้วในอีกเรื่องหนึ่ง ลดซ้ำไม่ได้</p>
+                    @endif
                     @if($socPenalties !== [])
                         <div x-show="decision === 'penalize'" x-cloak>
                             <label class="mb-1 block text-sm text-tr-muted" for="soc-stars">นับเป็นรีวิวกี่ดาว (น้อยดาว = ลดมาก)</label>

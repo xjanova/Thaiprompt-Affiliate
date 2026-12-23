@@ -50,6 +50,9 @@ class ShopOrderCaseService
     /** ตรวจออเดอร์ค้างได้สูงสุดกี่รายการต่อรอบ */
     private const SCAN_PAIRS = 2000;
 
+    /** สถานะสินค้าที่แปลว่าร้านเจ้าของรับออเดอร์ไปแล้ว */
+    private const ACCEPTED_ITEM_STATUSES = ['processing', 'shipped', 'delivered', 'completed'];
+
     /** ผลตัดสินของแอดมิน => สถานะเรื่อง */
     public const DECISIONS = [
         'accept' => ShopOrderCase::STATUS_ACCEPTED_REASON,
@@ -112,7 +115,13 @@ class ShopOrderCaseService
     /**
      * ออเดอร์ที่จ่ายเงินแล้วแต่สินค้าของร้านยัง "รอรับ" เกินเวลา → เปิดเรื่อง (ไม่ยกเลิกออเดอร์)
      *
-     * แยกตามร้านในออเดอร์ · นับเฉพาะเวลาที่ร้านเปิด (ตัวนับเดียวกับการเตือนซ้ำ) · ออเดอร์ก่อนวันเริ่มระบบไม่เกี่ยว
+     * แยกตามร้านในออเดอร์ · นับเฉพาะเวลาที่ร้านเปิด (OrderVoiceAlertService::shopWaitingMinutes)
+     *
+     * ไม่เปิดเรื่องให้: ออเดอร์ก่อนวันเริ่มระบบ · สินค้าของแพลตฟอร์มเอง (Official Shop ไม่มีร้านให้ตัดสิน)
+     * · ออเดอร์ที่แอดมินเปลี่ยนเป็น "กำลังเตรียม" เอง (ดู awaitsShop)
+     *
+     * ออเดอร์ที่เพิ่งจ่ายก็ตรวจด้วย: ต้องเห็นร้านพักตั้งแต่ก่อนครบเวลา ไม่งั้นเวลาที่พักถูกนับเป็นความผิดร้าน
+     * เมื่อปิดการเตือนซ้ำ (ปกติคำสั่งเตือนซ้ำทุกนาทีเป็นคนจดให้)
      *
      * @return int จำนวนเรื่องที่เปิด
      */
@@ -124,14 +133,21 @@ class ShopOrderCaseService
         }
 
         $minutes = $this->notAcceptedMinutes();
+        $officialSellerId = $this->officialSellerId();
         $pairs = Order::query()
             ->join('order_items', 'order_items.order_id', '=', 'orders.id')
-            ->whereIn('orders.status', ['pending', 'paid', 'processing'])
+            ->where(fn ($status) => $status->whereIn('orders.status', ['pending', 'paid'])
+                ->orWhere(fn ($taken) => $taken->where('orders.status', 'processing')
+                    ->whereExists(fn ($query) => $query->selectRaw('1')
+                        ->from('order_items as other_items')
+                        ->whereColumn('other_items.order_id', 'orders.id')
+                        ->whereColumn('other_items.seller_id', '!=', 'order_items.seller_id')
+                        ->whereIn('other_items.status', self::ACCEPTED_ITEM_STATUSES))))
             ->where('orders.payment_status', 'paid')
             ->where('orders.created_at', '>=', $startedAt)
-            ->whereRaw('COALESCE(orders.paid_at, orders.created_at) <= ?', [now()->subMinutes($minutes)])
             ->where('order_items.status', 'pending')
             ->whereNotNull('order_items.seller_id')
+            ->when($officialSellerId !== null, fn ($query) => $query->where('order_items.seller_id', '!=', $officialSellerId))
             ->whereNotExists(fn ($query) => $query->selectRaw('1')
                 ->from('shop_order_cases')
                 ->where('shop_order_cases.source_type', ShopOrderCase::SOURCE_ORDER)
@@ -171,7 +187,7 @@ class ShopOrderCaseService
                         continue;
                     }
 
-                    if ($waited >= $minutes && ($case = $this->openOrderNotAccepted((int) $order->id, $sellerId, $waited))) {
+                    if ($waited >= $minutes && ($case = $this->openOrderNotAccepted((int) $order->id, $sellerId))) {
                         $opened[] = $case;
                     }
                 } catch (\Throwable $e) {
@@ -190,16 +206,11 @@ class ShopOrderCaseService
     }
 
     /** ตรวจซ้ำบนออเดอร์ที่ล็อกแล้ว (ร้านเพิ่งกดรับ/ออเดอร์เพิ่งถูกยกเลิก = ไม่เปิดเรื่อง) */
-    private function openOrderNotAccepted(int $orderId, int $sellerId, int $waited): ?ShopOrderCase
+    private function openOrderNotAccepted(int $orderId, int $sellerId): ?ShopOrderCase
     {
-        return DB::transaction(function () use ($orderId, $sellerId, $waited) {
+        return DB::transaction(function () use ($orderId, $sellerId) {
             $order = Order::whereKey($orderId)->lockForUpdate()->first();
-            $stillPending = $order !== null
-                && in_array($order->status, ['pending', 'paid', 'processing'], true)
-                && $order->isPaid()
-                && OrderItem::where('order_id', $orderId)->where('seller_id', $sellerId)->where('status', 'pending')->exists();
-
-            if (! $stillPending) {
+            if ($order === null || ! $this->awaitsShop($order, $sellerId)) {
                 return null;
             }
 
@@ -208,9 +219,42 @@ class ShopOrderCaseService
                 return null;
             }
 
-            return $this->insert($identity, ['waited_minutes' => $waited] + $this->orderSnapshot($order, $sellerId)
+            return $this->insert($identity, $this->orderSnapshot($order, $sellerId)
                 + ['channel' => 'system', 'status' => ShopOrderCase::STATUS_WAITING_REASON]);
         }, TransactionGuard::ATTEMPTS);
+    }
+
+    /**
+     * ออเดอร์นี้ยังรอร้านนี้กดรับอยู่จริงไหม (เงื่อนไขเดียวกับ query ใน openNotAccepted)
+     *
+     * สถานะ "กำลังเตรียม" ทั้งที่สินค้าของร้านยังรอรับ เกิดได้ 2 ทาง:
+     *  - ออเดอร์หลายร้าน อีกร้านกดรับไปแล้ว → ร้านนี้ยังต้องรับ
+     *  - แอดมินเปลี่ยนสถานะออเดอร์เอง (สินค้าไม่ขยับตาม ระบบหยุดเตือนร้านแล้ว) → ไม่ใช่ความผิดร้าน
+     */
+    private function awaitsShop(Order $order, int $sellerId): bool
+    {
+        if (! $order->isPaid() || ! in_array($order->status, ['pending', 'paid', 'processing'], true)) {
+            return false;
+        }
+
+        $items = OrderItem::where('order_id', $order->id)->get(['id', 'seller_id', 'status']);
+
+        return $items->contains(fn (OrderItem $item) => (int) $item->seller_id === $sellerId && $item->status === 'pending')
+            && ($order->status !== 'processing' || $items->contains(fn (OrderItem $item) => $item->seller_id !== null
+                && (int) $item->seller_id !== $sellerId
+                && in_array($item->status, self::ACCEPTED_ITEM_STATUSES, true)));
+    }
+
+    /**
+     * บัญชีผู้ขายของแพลตฟอร์มเอง (null = ยังไม่มี)
+     *
+     * ไม่ใช้ Product::getOfficialSellerId() — ตัวนั้นสร้างบัญชีให้เมื่อยังไม่มี คำสั่งตั้งเวลาต้องไม่สร้างผู้ใช้
+     */
+    private function officialSellerId(): ?int
+    {
+        $id = User::withTrashed()->where('email', config('shop.official_shop.seller_email', 'official-shop@thaiprompt.com'))->value('id');
+
+        return $id !== null ? (int) $id : null;
     }
 
     /**
@@ -269,7 +313,7 @@ class ShopOrderCaseService
             return 0;
         }
 
-        $first = $ids->count() === 1 ? ShopOrderCase::with(['vendorStore', 'freshMarketSeller'])->find($ids->first()) : null;
+        $first = $ids->count() === 1 ? ShopOrderCase::with(['vendorStore', 'freshMarketSeller', 'sellerUser'])->find($ids->first()) : null;
         $message = $first
             ? "{$first->shopName()} · {$first->kindLabel()} #{$first->order_no} · เหตุผล: {$first->reasonLabel()}"
             : "มี {$claimed} เรื่องที่ร้านปฏิเสธหรือไม่รับออเดอร์ที่ลูกค้าจ่ายเงินแล้ว รอแอดมินพิจารณา";
@@ -367,6 +411,9 @@ class ShopOrderCaseService
             }
 
             if ($status === ShopOrderCase::STATUS_PENALIZED) {
+                if ($this->orderAlreadyPenalized($case)) {
+                    throw ShopException::make('ALREADY_PENALIZED', 'ออเดอร์นี้ลดดาวร้านไปแล้วในอีกเรื่องหนึ่ง ลดซ้ำไม่ได้ เลือกเหตุผลสมควรหรือตักเตือนแทน', 409);
+                }
                 $this->assertPenaltyLowersRating($shop, (int) $stars);
             }
 
@@ -434,7 +481,7 @@ class ShopOrderCaseService
         $search = trim((string) ($filters['search'] ?? ''));
 
         return ShopOrderCase::query()
-            ->with(['vendorStore:id,store_name', 'freshMarketSeller:id,shop_name', 'buyer:id,name,member_number', 'admin:id,name'])
+            ->with(['vendorStore:id,store_name', 'freshMarketSeller:id,shop_name', 'sellerUser:id,name', 'buyer:id,name,member_number', 'admin:id,name'])
             ->when($status, fn (Builder $query) => $query->where('status', $status))
             ->when($filters['kind'] ?? null, fn (Builder $query, string $kind) => $query->where('kind', $kind))
             ->when($filters['shop_type'] ?? null, fn (Builder $query, string $type) => $query->where('source_type', $type))
@@ -445,6 +492,7 @@ class ShopOrderCaseService
                     ->where('order_no', 'like', $like)
                     ->orWhereHas('vendorStore', fn ($shop) => $shop->where('store_name', 'like', $like))
                     ->orWhereHas('freshMarketSeller', fn ($shop) => $shop->where('shop_name', 'like', $like))
+                    ->orWhereHas('sellerUser', fn ($owner) => $owner->where('name', 'like', $like))
                     ->orWhereHas('buyer', fn ($buyer) => $buyer->where('name', 'like', $like)));
             })
             // คิวรอพิจารณา = รอนานสุดมาก่อน · อื่นๆ = ล่าสุดก่อน
@@ -458,7 +506,8 @@ class ShopOrderCaseService
     /**
      * คะแนนร้านตอนนี้ + คะแนนที่จะเป็นถ้าลดแต่ละระดับ (ให้แอดมินเห็นผลก่อนกด)
      *
-     * @return array{average: float, count: int, after: array<int, float>}|null null = ร้านถูกลบไปแล้ว
+     * @return array{average: float, count: int, after: array<int, float>}|null null = ร้านถูกลบไปแล้ว/ไม่มีหน้าร้าน
+     *                                                                          · after ว่าง = ออเดอร์นี้ลดดาวไปแล้ว ลดซ้ำไม่ได้
      */
     public function ratingPreview(ShopOrderCase $case): ?array
     {
@@ -469,7 +518,7 @@ class ShopOrderCaseService
 
         $totals = $this->totalsOf($shop);
         $after = [];
-        foreach ([1, 2, 3, 4] as $stars) {
+        foreach ($this->orderAlreadyPenalized($case) ? [] : [1, 2, 3, 4] as $stars) {
             if ($this->penaltyLowers($totals, $stars)) {
                 $after[$stars] = ShopOrderCase::averageOf($totals['sum'] + $stars, $totals['count'] + 1);
             }
@@ -531,7 +580,7 @@ class ShopOrderCaseService
     {
         return ShopOrderCase::query()
             ->ownedBy($sellerUserId)
-            ->with(['vendorStore:id,store_name', 'freshMarketSeller:id,shop_name'])
+            ->with(['vendorStore:id,store_name', 'freshMarketSeller:id,shop_name', 'sellerUser:id,name'])
             ->when($filter === 'needs_reason', fn (Builder $query) => $query->needsReason())
             ->when($filter === 'reviewing', fn (Builder $query) => $query->awaitingDecision()->whereNotNull('reason_code'))
             ->when($filter === 'decided', fn (Builder $query) => $query->whereNotNull('resolved_at'))
@@ -600,22 +649,44 @@ class ShopOrderCaseService
                 'opened_at' => now(),
             ] + $snapshot();
 
-            // ร้านปล่อยไว้จนมีเรื่อง "ไม่กดรับ" ที่ยังรอชี้แจง แล้วค่อยปฏิเสธ → เป็นเรื่องเดียวกัน
-            // ใช้แถวเดิม ไม่เปิดเรื่องที่สอง (กันร้านโดนลดดาวสองครั้งจากออเดอร์ใบเดียว)
-            $waiting = ShopOrderCase::query()
+            // ร้านปล่อยไว้จนมีเรื่อง "ไม่กดรับ" แล้วค่อยปฏิเสธ (หลังเขียนเหตุผล หรือหลังครบ 24 ชม. ก็ใช่) → เป็นเรื่องเดียวกัน
+            // แอดมินยังไม่ตัดสิน = ใช้แถวเดิม ไม่เปิดเรื่องที่สอง · ตัดสินไปแล้ว = เปิดเรื่องใหม่ให้แอดมินเห็นการปฏิเสธ
+            // แต่ลดดาวซ้ำไม่ได้ (orderAlreadyPenalized)
+            $undecided = ShopOrderCase::query()
                 ->where($identity + ['kind' => ShopOrderCase::KIND_NOT_ACCEPTED])
-                ->where('status', ShopOrderCase::STATUS_WAITING_REASON)
+                ->whereIn('status', [ShopOrderCase::STATUS_WAITING_REASON, ShopOrderCase::STATUS_OPEN])
                 ->lockForUpdate()
                 ->first();
 
-            if ($waiting) {
-                $waiting->forceFill(['kind' => $kind] + $values)->save();
+            if ($undecided) {
+                $undecided->forceFill([
+                    'kind' => $kind,
+                    'reason_text' => $this->withEarlierReason($undecided, $reason),
+                    'opened_at' => $undecided->opened_at ?? now(),
+                ] + $values)->save();
 
-                return $waiting;
+                return $undecided;
             }
 
             return $this->insert($identity + ['kind' => $kind], $values);
         }, ['order' => $identity['source_type'].'#'.$identity['source_id'], 'kind' => $kind]);
+    }
+
+    /**
+     * ร้านเขียนเหตุผลที่ไม่กดรับไว้แล้ว แต่ปฏิเสธด้วยเหตุผลอื่น → เก็บคำชี้แจงเดิมต่อท้าย แอดมินต้องเห็นครบ
+     *
+     * @param  array{code: ?string, text: ?string}  $reason
+     */
+    private function withEarlierReason(ShopOrderCase $case, array $reason): ?string
+    {
+        $earlier = $case->reasonDisplay();
+        if ($earlier === null || $earlier === ShopDeclineReasons::describe($reason['code'], $reason['text'])) {
+            return $reason['text'];
+        }
+
+        $note = 'ชี้แจงก่อนยกเลิก: '.$earlier;
+
+        return mb_substr($reason['text'] === null ? $note : $reason['text'].' · '.$note, 0, ShopDeclineReasons::MAX_TEXT);
     }
 
     /**
@@ -758,12 +829,28 @@ class ShopOrderCaseService
     }
 
     /**
+     * ออเดอร์ใบเดียวลดดาวร้านเดียวกันได้ครั้งเดียว — มีเรื่องอื่นของออเดอร์นี้ที่ลดดาวอยู่แล้วหรือยัง
+     *
+     * ตอนตัดสินเรียกหลังล็อกร้านแล้ว แอดมินสองคนลดดาวสองเรื่องพร้อมกันจึงเห็นผลของกัน
+     */
+    private function orderAlreadyPenalized(ShopOrderCase $case): bool
+    {
+        return ShopOrderCase::query()
+            ->where('source_type', $case->source_type)
+            ->where('source_id', $case->source_id)
+            ->where('seller_user_id', $case->seller_user_id)
+            ->where('status', ShopOrderCase::STATUS_PENALIZED)
+            ->whereKeyNot($case->id)
+            ->exists();
+    }
+
+    /**
      * @throws ShopException
      */
     private function assertPenaltyLowersRating(FreshMarketSeller|VendorStore|null $shop, int $stars): void
     {
         if (! $shop) {
-            throw ShopException::make('SHOP_NOT_FOUND', 'ไม่พบร้านนี้แล้ว จึงลดดาวไม่ได้ เลือกตักเตือนแทนได้', 409);
+            throw ShopException::make('SHOP_NOT_FOUND', 'ไม่พบหน้าร้านของผู้ขายรายนี้ จึงลดดาวไม่ได้ เลือกตักเตือนแทนได้', 409);
         }
 
         $totals = $this->totalsOf($shop);
@@ -837,7 +924,7 @@ class ShopOrderCaseService
             $message = match (true) {
                 $group->count() > 1 => "มี {$group->count()} ออเดอร์ที่ลูกค้าจ่ายเงินแล้วแต่ร้านยังไม่กดรับ กรุณากดรับออเดอร์ และ{$tail}",
                 $case->isFreshMarket() => "ออเดอร์ #{$case->order_no} ถูกยกเลิกและคืนเงินลูกค้า เพราะร้านไม่กดรับออเดอร์ กรุณา{$tail}",
-                default => "ออเดอร์ #{$case->order_no} ลูกค้าจ่ายเงินแล้วแต่ร้านยังไม่กดรับ {$case->waited_minutes} นาที กรุณากดรับออเดอร์ และ{$tail}",
+                default => "ออเดอร์ #{$case->order_no} ลูกค้าจ่ายเงินมาแล้ว {$case->waitedLabel()} แต่ร้านยังไม่กดรับ กรุณากดรับออเดอร์ และ{$tail}",
             };
 
             $this->tellSeller($case, 'reason_needed', 'ออเดอร์ที่ต้องชี้แจง', $message, 'high');

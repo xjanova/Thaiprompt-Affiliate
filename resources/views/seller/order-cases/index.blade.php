@@ -71,7 +71,7 @@
         <dl class="nvm-kv">
             <dt>เรื่อง</dt><dd>{{ $case->kindLabel() }}</dd>
             <dt>ลูกค้าจ่าย</dt><dd class="nvm-num">฿{{ number_format((float) $case->amount, 2) }}</dd>
-            <dt>ลูกค้ารอ</dt><dd>{{ $case->waitedLabel() }}</dd>
+            <dt>ลูกค้ารอ</dt><dd>{{ $case->waitedLabel() }} <span class="nvm-td-muted">นับตั้งแต่ลูกค้าจ่ายเงิน รวมช่วงที่ร้านปิด</span></dd>
             <dt>เหตุผลของร้าน</dt><dd>{{ $case->reasonDisplay() ?? 'ยังไม่ได้เขียน' }}</dd>
             @if($case->resolved_at)
                 <dt>พิจารณาเมื่อ</dt><dd>{{ $case->resolved_at->format('d/m/Y H:i') }}</dd>

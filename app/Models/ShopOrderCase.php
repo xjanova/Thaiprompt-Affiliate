@@ -28,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $channel web | app | line | admin | system
  * @property bool $was_paid
  * @property string $amount
- * @property int|null $waited_minutes
+ * @property int|null $waited_minutes ลูกค้ารอมากี่นาทีนับตั้งแต่จ่ายเงิน (รวมเวลาที่ร้านปิด) ณ ตอนเปิดเรื่อง
  * @property int|null $accepted_after_minutes
  * @property string $status
  * @property \Illuminate\Support\Carbon|null $opened_at
@@ -200,8 +200,14 @@ class ShopOrderCase extends Model
     public function shopName(): string
     {
         $name = $this->isFreshMarket() ? $this->freshMarketSeller?->shop_name : $this->vendorStore?->store_name;
+        if (trim((string) $name) !== '') {
+            return (string) $name;
+        }
 
-        return trim((string) $name) !== '' ? (string) $name : 'ร้านที่ลบไปแล้ว';
+        // ผู้ขายรุ่นเก่าที่มีแต่บัญชี ไม่เคยเปิดหน้าร้าน → บอกชื่อเจ้าของ ไม่ใช่ "ร้านที่ลบไปแล้ว"
+        $owner = trim((string) $this->sellerUser?->name);
+
+        return $owner !== '' ? 'ผู้ขาย '.$owner.' (ไม่มีหน้าร้าน)' : 'ร้านที่ลบไปแล้ว';
     }
 
     /** เหตุผลเต็มของร้าน (null = ยังไม่ชี้แจง) */

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Shop;
 
+use App\Exceptions\ShopException;
 use App\Models\FreshMarketOrder;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -25,6 +26,8 @@ use Tests\TestCase;
  * ⚖️ ร้านไม่กดรับออเดอร์ที่จ่ายแล้ว + ร้านชี้แจง (2026-12-23) — ต้องใช้ MySQL
  *
  * - ร้านค้าออนไลน์: ครบ 60 นาทีที่ร้านเปิด → เปิดเรื่อง แจ้งร้านครั้งเดียว ออเดอร์ไม่ถูกยกเลิก · แยกตามร้านในออเดอร์ · ออเดอร์เก่าไม่เกี่ยว
+ * - ไม่เปิดเรื่อง: ร้านปิด/พัก · กลางคืนของร้านที่ไม่ตั้งเวลา · แอดมินเปลี่ยนสถานะเอง · สินค้าของแพลตฟอร์มเอง
+ * - 1 ออเดอร์ 1 ร้าน ลดดาวได้ครั้งเดียว ไม่ว่าร้านจะชี้แจงก่อนหรือหลังปฏิเสธ
  * - ตลาดสด: ระบบยกเลิกเพราะร้านไม่รับ → เปิดเรื่อง
  * - ร้านเขียนเหตุผลได้ครั้งเดียว เฉพาะเรื่องของตัวเอง ก่อนแอดมินตัดสิน · ครบ 24 ชม. เข้าคิวแอดมินเอง
  */
@@ -130,8 +133,123 @@ class ShopOrderCaseSweepTest extends TestCase
 
         $this->travelTo(now()->setTime(10, 0));
         $this->sweep();
-        $this->assertSame(60, (int) $this->caseOf($order)->waited_minutes);
+        $case = $this->caseOf($order);
+        $this->assertSame(420, (int) $case->waited_minutes, 'ลูกค้ารอจริง 7 ชั่วโมง (เกณฑ์เปิดเรื่องนับเฉพาะเวลาที่ร้านเปิด)');
+        $this->assertStringContainsString('7 ชม.', $this->lastNotice($seller, 'shop_order_case')->message);
         $this->assertSame(0, ShopOrderCase::where('source_id', $closed->id)->count(), 'ร้านปิดอยู่ = ยังไม่นับ');
+
+        // ร้านมากดรับ → ตัวเลขสองตัวบนหน้าแอดมินต้องไม่ขัดกัน (ลูกค้ารอ ≤ รับหลังลูกค้าจ่าย)
+        $this->travel(5)->minutes();
+        app(SellerOrderService::class)->perform($order->fresh(), $seller, 'confirm');
+        $this->actingAs($this->admin())->get(route('admin.shop-order-cases.show', $case))->assertOk()
+            ->assertSee('7 ชม.')->assertSee('รวมช่วงที่ร้านปิด')->assertSee('ร้านกดรับหลังลูกค้าจ่าย 7 ชม. 5 นาที');
+    }
+
+    public function test_night_orders_of_a_shop_without_hours_are_counted_from_the_morning(): void
+    {
+        [$seller, $store] = $this->onlineShop();
+        $this->travelTo(now()->setTime(23, 0));
+        $order = $this->paidOrder($seller, $store);
+
+        foreach ([now()->addDay()->setTime(0, 1), now()->addDay()->setTime(8, 59)] as $at) {
+            $this->travelTo($at);
+            $this->sweep();
+            $this->assertSame(0, ShopOrderCase::count(), $at->format('H:i'));
+        }
+
+        $this->travelTo(now()->setTime(9, 0));
+        $this->sweep();
+        $this->assertSame(600, (int) $this->caseOf($order)->waited_minutes);
+    }
+
+    public function test_a_short_pause_stops_the_clock_but_does_not_reset_it(): void
+    {
+        [$seller, $store] = $this->onlineShop();
+        $order = $this->paidOrder($seller, $store);
+        $sweepAt = function (int $minute, bool $accepting) use ($order, $store): int {
+            $this->travelTo($order->paid_at->copy()->addMinutes($minute));
+            $store->newQuery()->whereKey($store->id)->update(['accepting_orders' => $accepting]);
+            $this->artisan('shop-cases:sweep')->assertSuccessful(); // ไม่ล้างแคช: เวลาพักจดไว้ในแคช
+
+            return ShopOrderCase::count();
+        };
+
+        // เปิด 40 นาที พัก 10 นาที เปิดต่อ 19 นาที = 59
+        $this->assertSame([0, 0, 0, 0], [$sweepAt(40, false), $sweepAt(45, false), $sweepAt(50, true), $sweepAt(69, true)]);
+        $this->assertSame(1, $sweepAt(70, true));
+        $this->assertSame(70, (int) $this->caseOf($order)->waited_minutes);
+    }
+
+    public function test_paused_time_is_not_blamed_on_the_shop_when_reminders_are_off(): void
+    {
+        Setting::set('voice_alerts.accept_reminders_enabled', '0', 'boolean', 'voice_alerts');
+        [$seller, $store] = $this->onlineShop();
+        $order = $this->paidOrder($seller, $store);
+
+        // ร้านพักนาทีที่ 5-58 · ตัวตรวจรันทุก 5 นาที เห็นร้านพักตั้งแต่ออเดอร์ยังไม่ครบ 60 นาที
+        for ($minute = 5; $minute <= 110; $minute += 5) {
+            $this->travelTo($order->paid_at->copy()->addMinutes($minute));
+            $store->newQuery()->whereKey($store->id)->update(['accepting_orders' => $minute >= 58]);
+            $this->artisan('voice-alerts:remind-unaccepted')->assertSuccessful();
+            $this->artisan('shop-cases:sweep')->assertSuccessful();
+        }
+        $this->assertSame(0, ShopOrderCase::count(), 'ร้านเปิดจริงแค่ 5 + 50 นาที');
+
+        $this->travel(5)->minutes();
+        $this->artisan('shop-cases:sweep')->assertSuccessful();
+        $this->assertSame(1, ShopOrderCase::count());
+    }
+
+    public function test_an_order_the_admin_moved_to_processing_is_not_blamed_on_the_shop(): void
+    {
+        [$seller, $store] = $this->onlineShop();
+        [$other, $otherStore] = $this->onlineShop();
+        $single = $this->paidOrder($seller, $store);
+        $multi = $this->makeOrder($this->makeBuyer(), [
+            ['product' => $this->makeProduct($seller, $store), 'qty' => 1],
+            ['product' => $this->makeProduct($other, $otherStore), 'qty' => 1],
+        ], ['status' => 'paid', 'payment_status' => 'paid', 'payment_method' => 'wallet', 'paid_at' => now()]);
+
+        $this->actingAs($this->admin());
+        foreach ([$single, $multi] as $order) {
+            $this->post(route('admin.ecommerce.orders.status.update', $order), ['status' => 'processing'])->assertSessionHas('success');
+            $this->assertSame(['processing', 'pending'], [$order->fresh()->status, OrderItem::where('order_id', $order->id)->value('status')]);
+        }
+
+        $this->travel(65)->minutes();
+        $this->sweep();
+        $this->assertSame(0, ShopOrderCase::count());
+
+        // อีกร้านในออเดอร์กดรับแล้ว → ร้านที่เหลือยังต้องรับ
+        app(SellerOrderService::class)->perform($multi->fresh(), $other, 'confirm');
+        $this->sweep();
+        $this->assertSame([(int) $multi->id, (int) $seller->id], [(int) ShopOrderCase::sole()->source_id, (int) ShopOrderCase::sole()->seller_user_id]);
+    }
+
+    public function test_platform_products_open_no_case_and_a_seller_without_a_store_is_named(): void
+    {
+        [$official, $officialStore] = $this->onlineShop();
+        $official->forceFill(['email' => config('shop.official_shop.seller_email', 'official-shop@thaiprompt.com')])->save();
+        [$legacy, $legacyStore] = $this->onlineShop();
+        $legacy->forceFill(['name' => 'สมชาย ขายดี'])->save();
+        $this->paidOrder($official, $officialStore, null, ['store_id' => null]);
+        $order = $this->paidOrder($legacy, $legacyStore, null, ['store_id' => null]);
+        $officialStore->delete();
+        $legacyStore->delete();
+
+        $this->travel(60)->minutes();
+        $this->sweep();
+        $case = ShopOrderCase::sole();
+        $this->assertSame([(int) $order->id, null], [(int) $case->source_id, $case->vendor_store_id]);
+
+        $this->travel(24)->hours();
+        $this->sweep();
+        $this->actingAs($this->admin());
+        $this->get(route('admin.shop-order-cases.index', ['q' => 'สมชาย']))->assertOk()
+            ->assertSee('ผู้ขาย สมชาย ขายดี (ไม่มีหน้าร้าน)')->assertDontSee('ร้านที่ลบไปแล้ว');
+        $this->get(route('admin.shop-order-cases.show', $case))->assertOk()->assertSee('ไม่มีหน้าร้าน จึงลดดาวไม่ได้')
+            ->assertDontSee('value="penalize"', false)->assertDontSee('ลดซ้ำไม่ได้');
+        $this->post(route('admin.shop-order-cases.decide', $case), ['decision' => 'warn', 'admin_note' => 'รับออเดอร์ให้ไวขึ้น'])->assertSessionHas('success');
     }
 
     public function test_multi_seller_orders_open_one_case_per_late_shop_only(): void
@@ -242,6 +360,82 @@ class ShopOrderCaseSweepTest extends TestCase
 
         $case = $this->caseOf($order);
         $this->assertSame([ShopOrderCase::KIND_DECLINED, ShopOrderCase::STATUS_OPEN, 'out_of_stock'], [$case->kind, $case->status, $case->reason_code]);
+    }
+
+    public function test_explaining_first_and_then_declining_is_still_one_case(): void
+    {
+        [$seller, $store] = $this->onlineShop();
+        $same = $this->paidOrder($seller, $store);
+        $different = $this->paidOrder($seller, $store);
+        $silent = $this->paidOrder($seller, $store);
+        $this->travel(60)->minutes();
+        $this->sweep();
+        $ids = ShopOrderCase::pluck('id', 'source_id');
+        $openedAt = now()->copy();
+
+        Sanctum::actingAs($seller);
+        foreach ([[$same, 'out_of_stock'], [$different, 'technical']] as [$order, $code]) {
+            $this->postJson("/api/v1/seller/order-cases/{$ids[$order->id]}/reason", ['reason_code' => $code])->assertOk();
+        }
+        // ใบที่สาม: ไม่ชี้แจงจนครบ 24 ชม. เข้าคิวแอดมินแล้วค่อยปฏิเสธ
+        $this->travel(24)->hours();
+        $this->sweep();
+        $this->assertSame(ShopOrderCase::STATUS_OPEN, $this->caseOf($silent)->status);
+
+        foreach ([$same, $different, $silent] as $order) {
+            $this->postJson("/api/v1/seller/orders/{$order->id}/action", ['action' => 'cancel', 'reason_code' => 'out_of_stock'])->assertOk();
+            $case = $this->caseOf($order); // sole() = มีเรื่องเดียว
+            $this->assertSame([(int) $ids[$order->id], ShopOrderCase::KIND_DECLINED, ShopOrderCase::STATUS_OPEN, 'out_of_stock', 'app'], [
+                (int) $case->id, $case->kind, $case->status, $case->reason_code, $case->channel,
+            ]);
+            $this->assertSame('refunded', $order->fresh()->payment_status);
+        }
+
+        // เหตุผลเดิม = ไม่พูดซ้ำ · คนละเหตุผล = แอดมินเห็นทั้งสอง · คิวแอดมินนับจากตอนที่เรื่องเข้าคิวครั้งแรก
+        $this->assertSame('สินค้าหมด', $this->caseOf($same)->reasonDisplay());
+        $this->assertSame('สินค้าหมด - ชี้แจงก่อนยกเลิก: ระบบหรืออุปกรณ์ขัดข้อง', $this->caseOf($different)->reasonDisplay());
+        $this->assertTrue($this->caseOf($same)->opened_at->equalTo($openedAt->startOfSecond()));
+    }
+
+    public function test_one_order_never_costs_the_shop_stars_twice(): void
+    {
+        [$seller, $store] = $this->onlineShop();
+        $order = $this->paidOrder($seller, $store);
+        $this->travel(60)->minutes();
+        $this->sweep();
+        $first = $this->caseOf($order);
+        $service = app(ShopOrderCaseService::class);
+        $service->giveReason((int) $first->id, $seller, 'too_busy', null);
+        $admin = $this->admin();
+        $service->decide((int) $first->id, $admin, 'penalize', 1, 'ปล่อยลูกค้ารอ');
+
+        // ตัดสินไปแล้วร้านค่อยปฏิเสธ → เป็นเรื่องใหม่ให้แอดมินเห็น แต่ลดดาวซ้ำไม่ได้
+        app(SellerOrderService::class)->perform($order->fresh(), $seller, 'cancel', ['reason_code' => 'out_of_stock', 'channel' => 'web']);
+        $second = ShopOrderCase::where('source_id', $order->id)->where('kind', ShopOrderCase::KIND_DECLINED)->sole();
+        $rating = fn () => [(float) $store->fresh()->rating_average, (int) $store->fresh()->rating_count];
+        $this->assertSame([1.0, 1], $rating());
+
+        Sanctum::actingAs($admin, ['admin']);
+        $url = "/api/admin/approvals/shop-order-cases/{$second->id}";
+        $this->getJson($url)->assertOk()->assertJsonPath('data.rating.penalty_options', [])->assertJsonPath('data.actions.can_decide', true);
+        $this->postJson("{$url}/decide", ['decision' => 'penalize', 'penalty_stars' => 1, 'admin_note' => 'ซ้ำ'])
+            ->assertStatus(409)->assertJsonPath('error_code', 'ALREADY_PENALIZED');
+        $this->actingAs($admin)->get(route('admin.shop-order-cases.show', $second))->assertOk()
+            ->assertSee('ลดซ้ำไม่ได้')->assertDontSee('value="penalize"', false);
+        $this->assertSame([[1.0, 1], ShopOrderCase::STATUS_OPEN], [$rating(), $second->fresh()->status]);
+
+        // คืนดาวเรื่องแรกก่อน → เรื่องที่สองลดได้ แล้วเรื่องแรกลดซ้ำไม่ได้
+        $service->void((int) $first->id, $admin);
+        $service->decide((int) $second->id, $admin, 'penalize', 2, 'ของมีแต่ไม่ขาย');
+        $this->assertSame([2.0, 1], $rating());
+        try {
+            $service->decide((int) $first->id, $admin, 'penalize', 1, 'ซ้ำ');
+            $this->fail('ออเดอร์เดียวลดดาวสองครั้งไม่ได้');
+        } catch (ShopException $e) {
+            $this->assertSame('ALREADY_PENALIZED', $e->errorCode);
+        }
+        $service->decide((int) $first->id, $admin, 'warn', null, 'ตักเตือนได้');
+        $this->assertSame([2.0, 1], $rating());
     }
 
     public function test_many_new_cases_reach_admins_as_one_notice(): void
