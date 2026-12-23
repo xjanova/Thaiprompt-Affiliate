@@ -78,6 +78,22 @@ class ReferralAndPosDataLeakTest extends TestCase
         $this->assertStringEndsWith('@example.com', (string) $row['email']);
     }
 
+    /** ผู้ชวนที่ยังไม่มีแถวสมาชิก MLM ใช้รายชื่ออีกทางหนึ่ง → ต้องปิดบังอีเมลเหมือนกัน */
+    public function test_team_list_of_a_user_without_a_member_row_masks_the_email(): void
+    {
+        $inviter = User::factory()->create();
+        MlmMember::where('user_id', $inviter->id)->delete();
+        $invited = User::factory()->create(['email' => 'invited.person@example.com']);
+        $invited->forceFill(['sponsor_id' => $inviter->id])->save();
+        Sanctum::actingAs($inviter->fresh());
+
+        $response = $this->getJson('/api/v1/mobile/affiliate/referrals')->assertOk();
+
+        $this->assertCount(1, $response->json('data.referrals'));
+        $this->assertStringNotContainsString('invited.person@example.com', json_encode($response->json()));
+        $this->assertStringEndsWith('@example.com', (string) $response->json('data.referrals.0.email'));
+    }
+
     public function test_pos_reports_show_only_the_sellers_own_store(): void
     {
         [$sellerA, $storeA] = $this->makeSellerWithStore();

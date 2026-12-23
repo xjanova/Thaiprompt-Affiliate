@@ -2271,7 +2271,8 @@ class MobileApiController extends Controller
                     return [
                         'id' => $referral->id,
                         'name' => $referral->name,
-                        'email' => $referral->email,
+                        // ปกปิดอีเมลบางส่วน (คนชวนไม่จำเป็นต้องเห็นอีเมลเต็ม)
+                        'email' => \App\Support\WebSessionRedirect::maskEmail($referral->email) ?: null,
                         'avatar' => $referral->avatar,
                         'rank' => $referral->currentRank ? [
                             'name' => $referral->currentRank->name,
@@ -2323,7 +2324,7 @@ class MobileApiController extends Controller
                         'id' => $child->user_id,
                         'name' => $childUser->name ?? 'Unknown',
                         // ปกปิดอีเมลแบบเดียวกับผลค้นหาทีม (คนชวนไม่จำเป็นต้องเห็นอีเมลเต็ม)
-                        'email' => $this->maskedEmail($childUser?->email),
+                        'email' => \App\Support\WebSessionRedirect::maskEmail($childUser?->email) ?: null,
                         'avatar' => $childUser->avatar ?? null,
                         'rank' => $rank ? [
                             'name' => $rank->name,
@@ -2345,23 +2346,6 @@ class MobileApiController extends Controller
                 ],
             ],
         ]);
-    }
-
-    /**
-     * ปกปิดอีเมลบางส่วน (ลด PII รั่วในรายชื่อทีมและผลค้นหา)
-     *
-     * ชื่ออีเมลสั้น (ไม่เกิน 4 ตัว) ก็ยังปิดอย่างน้อย 1 ตัว · ไม่มีเครื่องหมาย @ = ปิดตั้งแต่ตัวที่ 3 ไปจนจบ
-     */
-    private function maskedEmail(?string $email): ?string
-    {
-        if ($email === null || $email === '') {
-            return null;
-        }
-
-        $at = strpos($email, '@');
-        $start = $at === false ? 2 : min(2, max(0, $at - 1));
-
-        return \Illuminate\Support\Str::mask($email, '*', $start, $at === false ? null : max(1, $at - 4));
     }
 
     /**
@@ -2727,7 +2711,7 @@ class MobileApiController extends Controller
                 return [
                     'id' => $member->id,
                     'name' => $member->name,
-                    'email' => $this->maskedEmail($member->email),
+                    'email' => \App\Support\WebSessionRedirect::maskEmail($member->email) ?: null,
                     'avatar' => $member->avatar,
                     'profile_picture_url' => $member->profile_picture_url,
                     'rank' => $member->currentRank ? [
