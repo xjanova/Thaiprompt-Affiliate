@@ -13,7 +13,7 @@
 
 แผ่นพับเก็บ = เปิดแผล (ปัญหา → คำตอบ) · ด้านใน = สิ่งที่ได้ / ตัวเลข / ขั้นตอนและคำถามที่พบบ่อย · ปกหลัง = ช่องทีมงานและข้อมูลบริษัท (ชุดเดียวกับหน้า `/contact`)
 
-เวลายกเลิกและคืนเงินอ่านจาก production 22 ธ.ค. 2569: `fresh_market.pending_expiry_minutes=30` `prep_buyer_cancel_minutes=45` `prep_auto_cancel_minutes=90` `auto_complete_hours=24` · `rider.no_rider_buyer_cancel_minutes=30` `no_rider_auto_cancel_minutes=60` `handover_auto_release_hours=24` · ผู้ซื้อต้องยืนยันตัวตนก่อนสั่ง (`ekyc.enforce`)
+เวลายกเลิกและคืนเงินอ่านจาก production 22 ธ.ค. 2569: `fresh_market.pending_expiry_minutes=30` `prep_buyer_cancel_minutes=45` `prep_auto_cancel_minutes=90` `auto_complete_hours=24` · `rider.no_rider_buyer_cancel_minutes=30` `no_rider_auto_cancel_minutes=60` `handover_auto_release_hours=24` · ผู้ซื้อและร้านตลาดสดไม่ต้องยืนยันตัวตน ยกเว้นตอนถอนเงิน (เจ้าของสั่ง 23 ธ.ค. 2569)
 
 ## กติกา GP และภาษีตอนถอน (เจ้าของสั่ง 23 ธ.ค. 2569)
 
