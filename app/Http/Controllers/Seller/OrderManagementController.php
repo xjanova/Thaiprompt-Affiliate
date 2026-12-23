@@ -9,9 +9,12 @@ use App\Models\OrderItem;
 use App\Models\OrderMessage;
 use App\Models\OrderTrackingHistory;
 use App\Models\ShippingProvider;
+use App\Models\ShopOrderCase;
 use App\Services\Shop\SellerOrderService;
+use App\Services\Shop\ShopOrderCaseService;
 use App\Services\Shop\ShopPresenter;
 use App\Support\Shop\PaymentMethod;
+use App\Support\Shop\ShopDeclineReasons;
 use Illuminate\Http\Request;
 
 /**
@@ -98,9 +101,12 @@ class OrderManagementController extends Controller
         $shippingProviders = ShippingProvider::active()->ordered()->get();
         $riderSummary = ShopPresenter::riderSummary($order);
         $paymentMethodLabel = PaymentMethod::labelTh($order->payment_method);
+        // ⚖️ เรื่องที่ร้านปฏิเสธ/ไม่กดรับออเดอร์ใบนี้ (ลิงก์ไปหน้าชี้แจง)
+        $orderCases = app(ShopOrderCaseService::class)->casesForOrder(ShopOrderCase::SOURCE_ORDER, (int) $order->id, (int) auth()->id());
 
         return view('seller.orders.show', compact(
             'order',
+            'orderCases',
             'sellerItems',
             'sellerTotal',
             'sellerCommission',
@@ -124,7 +130,6 @@ class OrderManagementController extends Controller
             'tracking_number' => 'required_if:action,ship|nullable|string|max:100',
             'shipping_provider_id' => 'nullable|integer|exists:shipping_providers,id',
             'estimated_delivery_at' => 'nullable|date|after_or_equal:today',
-            'reason' => 'required_if:action,cancel|nullable|string|max:500',
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ request_rider / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
             'rider_bonus' => 'nullable|numeric|min:0|max:100000',
@@ -134,7 +139,7 @@ class OrderManagementController extends Controller
             'pick_rider_id' => 'nullable|required_if:rider_pick,rider|integer|min:1',
             // 🏪 รับที่ร้าน: รหัส 6 หลักของลูกค้า
             'code' => 'required_if:action,pickup_complete|nullable|string|max:64',
-        ], [
+        ] + ShopDeclineReasons::rules($request->input('action') === 'cancel'), [
             'package_size.in' => 'ขนาดของไม่ถูกต้อง',
             'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
             'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
@@ -145,16 +150,15 @@ class OrderManagementController extends Controller
             'code.required_if' => 'กรุณากรอกรหัสรับของ 6 หลักของลูกค้า',
             'tracking_number.required_if' => 'กรุณากรอกหมายเลขพัสดุ',
             'shipping_provider_id.exists' => 'ไม่พบบริษัทขนส่งที่เลือก',
-            'reason.required_if' => 'กรุณาระบุเหตุผลในการยกเลิก',
-        ]);
+        ] + ShopDeclineReasons::messages());
 
         $order = Order::forSeller((int) auth()->id())->with('items')->findOrFail($orderId);
 
         try {
             $this->sellerOrders->perform($order, $request->user(), (string) $request->input('action'), $request->only([
-                'tracking_number', 'shipping_provider_id', 'estimated_delivery_at', 'reason', 'code',
+                'tracking_number', 'shipping_provider_id', 'estimated_delivery_at', 'reason', 'reason_code', 'code',
                 'package_size', 'rider_bonus', 'rider_pick', 'pick_rider_id', 'package_weight_kg',
-            ]));
+            ]) + ['channel' => 'web']);
         } catch (ShopException $e) {
             return back()->with('error', $e->getMessage());
         } catch (\Throwable $e) {

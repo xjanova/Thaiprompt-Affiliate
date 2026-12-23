@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -718,18 +719,47 @@ class FreshMarketSeller extends Model
 
     /**
      * อัพเดทคะแนนรีวิวเฉลี่ยจาก orders ที่มี buyer_rating
+     * รวมดาวที่แอดมินลดเพราะปฏิเสธออเดอร์โดยไม่สมควร (ShopOrderCase — เรื่องละ 1 รายการ)
      */
     public function updateRating(): void
     {
+        // ล็อกแถวร้านก่อนนับ: รีวิวใหม่กับแอดมินลดดาวพร้อมกัน ต้องคำนวณทีละฝั่ง ไม่เขียนทับกัน
+        // (ต้องอยู่ใน transaction — ไม่งั้นล็อกหลุดทันทีที่ query จบ)
+        DB::transaction(function () {
+            $locked = static::withTrashed()->whereKey($this->id)->lockForUpdate()->first();
+
+            $totals = $this->ratingTotals(true);
+            $rating = [
+                'rating_average' => ShopOrderCase::averageOf($totals['sum'], $totals['count']),
+                'rating_count' => $totals['count'],
+            ];
+
+            // บันทึกผ่านแถวที่เพิ่งล็อก — ตัว $this อาจถือค่าเก่า แล้ว Eloquent คิดว่าไม่มีอะไรเปลี่ยน
+            $locked?->forceFill($rating)->save();
+            $this->forceFill($rating)->syncOriginalAttributes(array_keys($rating));
+        });
+    }
+
+    /**
+     * ผลรวมดาว + จำนวนที่ใช้คิดคะแนนร้าน (รีวิวของลูกค้า + ดาวที่แอดมินลด)
+     *
+     * @return array{sum: float, count: int}
+     */
+    public function ratingTotals(bool $lock = false): array
+    {
         $stats = $this->orders()
             ->whereNotNull('buyer_rating')
-            ->selectRaw('AVG(buyer_rating) as avg_rating, COUNT(*) as total')
+            ->selectRaw('SUM(buyer_rating) as total_stars, COUNT(*) as total')
+            ->toBase()
             ->first();
 
-        $this->update([
-            'rating_average' => round($stats->avg_rating ?? 0, 2),
-            'rating_count' => $stats->total ?? 0,
-        ]);
+        $penalties = ShopOrderCase::penaltyStars('fresh_market_seller_id', (int) $this->id, $lock);
+        $penaltySum = array_sum(array_map(fn ($stars, $count) => $stars * $count, array_keys($penalties), $penalties));
+
+        return [
+            'sum' => (float) ($stats->total_stars ?? 0) + $penaltySum,
+            'count' => (int) ($stats->total ?? 0) + array_sum($penalties),
+        ];
     }
 
     /**

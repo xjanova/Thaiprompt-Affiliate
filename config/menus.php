@@ -132,6 +132,18 @@ return [
             'permissions' => [],
         ],
 
+        [
+            'id' => 'shop-order-cases',
+            'section' => 'daily',
+            'label' => 'ร้านปฏิเสธออเดอร์',
+            'route' => 'admin.shop-order-cases.index',
+            'icon' => 'fas fa-store-slash',
+            'description' => 'ร้านปฏิเสธ/ไม่รับออเดอร์ที่ลูกค้าจ่ายเงินแล้ว · ตรวจเหตุผล ตักเตือน ลดดาวร้าน',
+            'order' => 106,
+            'permissions' => [],
+            'counter' => 'shop_order_cases',
+        ],
+
         // ───────────────────────────── การเงิน ─────────────────────────────
 
         [
@@ -1004,6 +1016,7 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => 'คำสั่งซื้อ', 'route' => 'seller.orders.index'],
+                ['label' => 'ออเดอร์ที่ต้องชี้แจง', 'route' => 'seller.order-cases.index', 'description' => 'ออเดอร์ที่จ่ายแล้วแต่ร้านปฏิเสธหรือไม่กดรับ'],
                 ['label' => 'รายงานยอดขาย', 'route' => 'seller.reports.sales'],
             ],
         ],

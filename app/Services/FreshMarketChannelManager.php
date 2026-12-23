@@ -13,6 +13,7 @@ use App\Models\FreshMarketSetting;
 use App\Models\Rider;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Support\Shop\ShopDeclineReasons;
 use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -72,6 +73,15 @@ class FreshMarketChannelManager
             }
 
             return $timeoutResult;
+        }
+
+        // 1.4 ร้านกำลังตอบว่าปฏิเสธออเดอร์เพราะอะไร
+        if ($answer = $this->answerDeclineQuestion($conversation, $message)) {
+            if ($replyToken) {
+                $this->sendReply($replyToken, $answer);
+            }
+
+            return $answer;
         }
 
         // 1.5 ตอบคำถาม "ยืนยันยกเลิกออเดอร์ไหมคะ?" ด้วยการพิมพ์ (มาก่อนใบสรุปที่ค้างอยู่ — ไม่งั้น "ยืนยัน" กลายเป็นสั่งของอีกอย่าง)
@@ -2143,14 +2153,16 @@ class FreshMarketChannelManager
     }
 
     /**
-     * ลืมคำถามยกเลิกออเดอร์ที่ถามไว้ — ลูกค้าตอบแล้ว หรือไปทำอย่างอื่นต่อ (กดปุ่ม/ส่งรูป/ส่งตำแหน่ง)
+     * ลืมคำถามยกเลิก/ปฏิเสธออเดอร์ที่ถามไว้ — ตอบแล้ว หรือไปทำอย่างอื่นต่อ (กดปุ่ม/ส่งรูป/ส่งตำแหน่ง)
      *
      * "ยืนยัน" ต้องตอบสิ่งที่บอทถามล่าสุดเสมอ ไม่งั้นลูกค้ายืนยันสั่งของใหม่แต่ออเดอร์เก่าที่จ่ายแล้วถูกยกเลิก
      */
     protected function forgetCancelQuestion(FreshMarketConversation $conversation): void
     {
-        if ($conversation->getFlowContext('cancel_order') !== []) {
-            $conversation->clearFlowContext('cancel_order');
+        foreach (['cancel_order', 'seller_decline'] as $question) {
+            if ($conversation->getFlowContext($question) !== []) {
+                $conversation->clearFlowContext($question);
+            }
         }
     }
 
@@ -2584,12 +2596,15 @@ class FreshMarketChannelManager
             return ['text' => '⚠️ ไม่พบออเดอร์นี้ในร้านของคุณค่ะ'];
         }
 
+        // ปฏิเสธต้องบอกเหตุผลก่อนเสมอ (ปุ่มแรก = ถามเหตุผล ยังไม่ยกเลิกอะไร)
+        if ($op === 'cancel') {
+            return $this->declineSellerOrder($order, $seller, $params, $conversation);
+        }
+
         $actor = $seller->user;
 
         try {
-            $this->marketService->applyAction($order, $op, 'seller', $actor, [
-                'reason' => 'ร้านไม่สะดวกรับออเดอร์ (ปฏิเสธผ่าน LINE)',
-            ]);
+            $this->marketService->applyAction($order, $op, 'seller', $actor, ['channel' => 'line']);
 
             $notice = '✅ '.FreshMarketOrder::actionLabel($op).' #'.mb_substr((string) $order->order_number, -5).' เรียบร้อยค่ะ';
         } catch (FreshMarketException $e) {
@@ -2600,6 +2615,151 @@ class FreshMarketChannelManager
         }
 
         return $this->buildSellerOrdersReply($conversation, $notice);
+    }
+
+    /** ถามเหตุผลไว้เกินกี่นาทีถือว่าเลิกตอบแล้ว (ข้อความหลังจากนี้เป็นเรื่องอื่น) */
+    protected const DECLINE_ANSWER_MINUTES = 15;
+
+    /**
+     * ร้านปฏิเสธออเดอร์: ถามเหตุผล → ได้เหตุผลแล้วจึงปฏิเสธจริง (ตอบ reply เท่านั้น — ห้าม push)
+     *
+     * params: reason = รหัสจาก ShopDeclineReasons (ไม่มี = ถาม, other = รอร้านพิมพ์เอง) · text = ข้อความที่ร้านพิมพ์
+     *
+     * @param  array<string, mixed>  $params
+     */
+    protected function declineSellerOrder(FreshMarketOrder $order, FreshMarketSeller $seller, array $params, FreshMarketConversation $conversation): array
+    {
+        $short = mb_substr((string) $order->order_number, -5);
+
+        // ระหว่างถามเหตุผล ออเดอร์อาจถูกรับ/ยกเลิกไปแล้ว หรือร้านกดซ้ำ → ไม่ทำอะไรกับออเดอร์
+        if ($order->order_status !== FreshMarketOrder::STATUS_PENDING) {
+            return $this->buildSellerOrdersReply($conversation, "⚠️ ออเดอร์ #{$short} ปฏิเสธไม่ได้แล้วค่ะ ({$order->status_label})");
+        }
+
+        $code = (string) ($params['reason'] ?? '');
+        $text = trim((string) ($params['text'] ?? ''));
+
+        if (! ShopDeclineReasons::exists($code) || ($code === ShopDeclineReasons::OTHER && $text === '')) {
+            return $this->askDeclineReason($order, $conversation, $code === ShopDeclineReasons::OTHER);
+        }
+
+        try {
+            $cancelled = $this->marketService->applyAction($order, 'cancel', 'seller', $seller->user, [
+                'reason_code' => $code,
+                'reason' => $text,
+                'channel' => 'line',
+            ]);
+            $notice = "✅ ปฏิเสธออเดอร์ #{$short} เรียบร้อยค่ะ\nเหตุผล: {$cancelled->cancel_reason}"
+                .($cancelled->payment_status === 'refunded' ? "\n💰 คืนเงินลูกค้าแล้ว แอดมินจะตรวจเหตุผลอีกครั้ง" : '');
+        } catch (FreshMarketException $e) {
+            // เหตุผลสั้นไป/ใช้ไม่ได้ → ถามใหม่ ไม่ปล่อยให้ร้านคิดว่าปฏิเสธไปแล้ว
+            if ($e->errorCode() === 'VALIDATION_ERROR') {
+                return $this->askDeclineReason($order, $conversation, $code === ShopDeclineReasons::OTHER, '⚠️ '.$e->getMessage());
+            }
+            $notice = '⚠️ '.$e->getMessage();
+        } catch (\Throwable $e) {
+            Log::error('FreshMarket LINE: ร้านปฏิเสธออเดอร์ล้มเหลว', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            $notice = '⚠️ ทำรายการไม่สำเร็จ กรุณาลองใหม่อีกครั้งค่ะ';
+        }
+
+        return $this->buildSellerOrdersReply($conversation, $notice);
+    }
+
+    /**
+     * ถามเหตุผลที่ปฏิเสธ + จำไว้ว่าถามถึงออเดอร์ไหน
+     *
+     * @param  bool  $typing  true = ร้านกด "พิมพ์เหตุผลเอง" แล้ว ข้อความถัดไปคือเหตุผล
+     */
+    protected function askDeclineReason(FreshMarketOrder $order, FreshMarketConversation $conversation, bool $typing, ?string $notice = null): array
+    {
+        $conversation->setFlowContext('seller_decline', [
+            'order_id' => $order->id,
+            'typing' => $typing,
+            'asked_at' => now()->toIso8601String(),
+        ]);
+
+        $short = mb_substr((string) $order->order_number, -5);
+        $postback = "action=seller_order&op=cancel&order_id={$order->id}";
+        $back = ['label' => '↩️ ไม่ปฏิเสธ', 'postback' => 'action=seller_orders', 'display_text' => 'ไม่ปฏิเสธ'];
+        $head = $notice ? "{$notice}\n\n" : '';
+
+        if ($typing) {
+            return [
+                'text' => "{$head}✍️ พิมพ์เหตุผลที่ปฏิเสธออเดอร์ #{$short} ส่งมาได้เลยค่ะ\n(อย่างน้อย ".ShopDeclineReasons::MIN_TEXT.' ตัวอักษร ลูกค้าจะเห็นข้อความนี้)',
+                'quick_replies' => [
+                    ['label' => '📋 เลือกจากรายการ', 'postback' => $postback, 'display_text' => 'เลือกจากรายการ'],
+                    $back,
+                ],
+            ];
+        }
+
+        $paid = $order->payment_status === 'paid' ? "\n\n💰 ".ShopDeclineReasons::PAID_WARNING : '';
+
+        return [
+            'text' => "{$head}❓ ปฏิเสธออเดอร์ #{$short} เพราะอะไรคะ?\nกดเลือกเหตุผลด้านล่างได้เลยค่ะ{$paid}",
+            'quick_replies' => [
+                ...array_map(fn (string $code) => [
+                    'label' => ShopDeclineReasons::lineLabel($code),
+                    'postback' => "{$postback}&reason={$code}",
+                    'display_text' => ShopDeclineReasons::lineLabel($code),
+                ], ShopDeclineReasons::codes()),
+                $back,
+            ],
+        ];
+    }
+
+    /**
+     * ร้านพิมพ์ตอบคำถาม "ปฏิเสธเพราะอะไร" (null = ไม่ได้ถามไว้ / ถามไว้นานแล้ว / พิมพ์คำสั่งอื่น)
+     *
+     * ข้อความอิสระใช้เป็นเหตุผลได้เฉพาะตอนกด "พิมพ์เหตุผลเอง" แล้ว — ปฏิเสธแล้วย้อนไม่ได้ จึงไม่เดาจากข้อความลอยๆ
+     */
+    protected function answerDeclineQuestion(FreshMarketConversation $conversation, string $message): ?array
+    {
+        $asked = $conversation->getFlowContext('seller_decline');
+        if (empty($asked['order_id'])) {
+            return null;
+        }
+
+        $this->forgetCancelQuestion($conversation);
+
+        // เลิกตอบไปนานแล้ว หรือพิมพ์คำสั่งอื่น (ออเดอร์ร้าน, เมนู ฯลฯ) → ทำตามที่พิมพ์มา ออเดอร์ยังรอร้านเหมือนเดิม
+        if (now()->subMinutes(self::DECLINE_ANSWER_MINUTES)->gte($asked['asked_at'] ?? '2000-01-01')
+            || $this->detectCommand($message) !== null
+            || preg_match('/^ref_[A-Za-z0-9]{32}$/i', trim($message))) {
+            return null;
+        }
+
+        $answer = str_replace(' ', '', $this->plainAnswer($message));
+        if ($this->isCancel($message) || in_array($answer, ['ไม่', 'ไม่ปฏิเสธ', 'ไม่ใช่', 'ไม่ต้อง', 'ไม่เป็นไร', 'กลับ', 'no'], true)) {
+            return $this->buildSellerOrdersReply($conversation, '👌 ยังไม่ได้ปฏิเสธออเดอร์ค่ะ');
+        }
+
+        $code = ShopDeclineReasons::codeFor($message);
+        $typing = ! empty($asked['typing']);
+        $params = ['op' => 'cancel', 'order_id' => $asked['order_id']];
+
+        // LINE บนคอมไม่มีปุ่มลัด ร้านพิมพ์ป้ายปุ่มมาเอง → ต้องได้ผลเหมือนกด ไม่ใช่เก็บป้ายปุ่มเป็นเหตุผล
+        if ($answer === 'เลือกจากรายการ') {
+            return $this->handleSellerOrderPostback($params, $conversation);
+        }
+        if (in_array($answer, array_map(fn (string $label) => str_replace(' ', '', $label), ShopDeclineReasons::otherLabels()), true)) {
+            return $this->handleSellerOrderPostback($params + ['reason' => ShopDeclineReasons::OTHER], $conversation);
+        }
+
+        if ($code !== ShopDeclineReasons::OTHER) {
+            $params['reason'] = $code;
+        } elseif ($typing) {
+            $params += ['reason' => ShopDeclineReasons::OTHER, 'text' => $message];
+        }
+
+        $reply = $this->handleSellerOrderPostback($params, $conversation);
+
+        // ยังไม่ได้กด "พิมพ์เหตุผลเอง" แต่พิมพ์ข้อความอื่นมา → บอกวิธีตอบ
+        if (! isset($params['reason']) && $conversation->getFlowContext('seller_decline') !== []) {
+            $reply['text'] = '⚠️ ยังไม่ได้ปฏิเสธออเดอร์ค่ะ ถ้าจะพิมพ์เหตุผลเอง กดหรือพิมพ์ "'.ShopDeclineReasons::lineLabel(ShopDeclineReasons::OTHER)."\" ก่อนนะคะ\n\n".$reply['text'];
+        }
+
+        return $reply;
     }
 
     // ╔══════════════════════════════════════════╗

@@ -1970,6 +1970,14 @@ Route::prefix('moderation')->name('moderation.')->controller(\App\Http\Controlle
     Route::get('/parties/{role}/{user}', 'party')->where('role', 'buyer|store|rider')->whereNumber('user')->name('party');
 });
 
+// ⚖️ (2026-12-23) ร้านปฏิเสธ/ไม่รับออเดอร์ที่จ่ายเงินแล้ว: ตรวจเหตุผล · ตักเตือน · ลดดาวร้าน · ยกเลิกผล
+Route::prefix('shop-order-cases')->name('shop-order-cases.')->controller(\App\Http\Controllers\Admin\ShopOrderCaseController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{case}', 'show')->whereNumber('case')->name('show');
+    Route::post('/{case}/decide', 'decide')->whereNumber('case')->middleware('throttle:60,1,shop-case-decide')->name('decide');
+    Route::post('/{case}/void', 'void')->whereNumber('case')->middleware('throttle:60,1,shop-case-decide')->name('void');
+});
+
 // ============================================
 // Anti-Abuse Protection System 🛡️
 // ============================================

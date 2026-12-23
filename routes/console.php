@@ -1052,6 +1052,14 @@ Schedule::command('voice-alerts:remind-unaccepted --limit=2000')
     ->name('voice-alerts-remind-unaccepted')
     ->runInBackground();
 
+// ⚖️ (2026-12-23) ร้านไม่กดรับออเดอร์ที่จ่ายแล้ว → เปิดเรื่องให้ร้านชี้แจง · ครบ 24 ชม. ส่งแอดมิน · แจ้งแอดมินรวมรอบละข้อความ
+Schedule::command('shop-cases:sweep --limit=200')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('shop-cases-sweep')
+    ->runInBackground();
+
 // 🚩 (2026-12-19) แบนบทบาท (ผู้ซื้อ/ร้าน/ไรเดอร์) แบบมีวันหมด → ปลดเองเมื่อครบเวลา (ไรเดอร์ยกเลิกระงับด้วย)
 Schedule::command('moderation:lift-expired-bans')
     ->everyTenMinutes()

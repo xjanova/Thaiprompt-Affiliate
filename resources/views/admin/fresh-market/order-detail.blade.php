@@ -53,6 +53,9 @@
 
 <div x-data="{}" class="space-y-4 md:space-y-5">
 
+    {{-- ⚖️ ร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว (2026-12-23) --}}
+    @include('admin.shop-order-cases._order-link', ['socSource' => \App\Models\ShopOrderCase::SOURCE_FRESH, 'socOrderId' => $order->id])
+
     @if ($order->cancel_reason)
         <div class="tr-card ![padding:14px_18px] ![border-left:4px_solid_var(--w-bad)]">
             <div class="font-bold text-[13.5px]"><i class="fas fa-ban [color:var(--w-bad)]"></i> ยกเลิกโดย{{ $actorLabels[$order->cancelled_by] ?? ($order->cancelled_by ?: 'ไม่ทราบ') }}</div>

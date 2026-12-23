@@ -51,6 +51,7 @@ class ApprovalsAccessAndSummaryTest extends TestCase
         $ticket = $this->makeTicket(User::factory()->create());
         $commission = $this->makeCommission();
         $target = User::factory()->create();
+        $shopCase = $this->makeShopOrderCase();
 
         return [
             'reads' => [
@@ -62,6 +63,8 @@ class ApprovalsAccessAndSummaryTest extends TestCase
                 '/api/admin/approvals/riders',
                 "/api/admin/approvals/riders/{$rider->id}",
                 '/api/admin/approvals/rider-jobs',
+                '/api/admin/approvals/shop-order-cases',
+                "/api/admin/approvals/shop-order-cases/{$shopCase->id}",
                 '/api/admin/approvals/tickets',
                 "/api/admin/approvals/tickets/{$ticket->id}",
                 '/api/admin/approvals/mlm-commissions',
@@ -75,6 +78,8 @@ class ApprovalsAccessAndSummaryTest extends TestCase
                 ["/api/admin/approvals/riders/{$rider->id}/approve", []],
                 ["/api/admin/approvals/riders/{$rider->id}/reject", ['reason' => 'เอกสารไม่ชัด']],
                 ["/api/admin/approvals/riders/{$rider->id}/documents-reviewed", []],
+                ["/api/admin/approvals/shop-order-cases/{$shopCase->id}/decide", ['decision' => 'accept']],
+                ["/api/admin/approvals/shop-order-cases/{$shopCase->id}/void", []],
                 ["/api/admin/approvals/tickets/{$ticket->id}/reply", ['message' => 'สวัสดีค่ะ']],
                 ["/api/admin/approvals/tickets/{$ticket->id}/status", ['status' => 'closed']],
                 ["/api/admin/approvals/mlm-commissions/{$commission->id}/approve", []],
@@ -110,6 +115,7 @@ class ApprovalsAccessAndSummaryTest extends TestCase
         $this->assertSame(1, \App\Models\VendorStore::where('status', 'pending')->count());
         $this->assertSame(1, \App\Models\Rider::where('status', 'pending')->count());
         $this->assertSame(1, \App\Models\MlmCommission::where('status', 'pending')->count());
+        $this->assertSame(1, \App\Models\ShopOrderCase::where('status', 'open')->count());
         $this->assertSame(0, User::whereNotNull('blocked_at')->count());
         $this->assertSame(0, \App\Models\TicketReply::count());
     }
@@ -123,7 +129,7 @@ class ApprovalsAccessAndSummaryTest extends TestCase
             $this->getJson($uri)->assertOk()->assertJsonPath('success', true);
         }
 
-        foreach (['ekyc', 'seller-applications', 'riders', 'rider-jobs', 'tickets', 'mlm-commissions'] as $queue) {
+        foreach (['ekyc', 'seller-applications', 'riders', 'rider-jobs', 'shop-order-cases', 'tickets', 'mlm-commissions'] as $queue) {
             $this->getJson('/api/admin/approvals/'.$queue.'?per_page=5')
                 ->assertOk()
                 ->assertJsonStructure(['success', 'data' => ['data', 'current_page', 'last_page', 'per_page', 'total']])
@@ -155,6 +161,8 @@ class ApprovalsAccessAndSummaryTest extends TestCase
         $this->makeCommission(null, 'pending', 100);
         $this->makeCommission(null, 'pending', 50.5);
         $this->makeCommission(null, 'approved', 70);
+        $this->makeShopOrderCase(['opened_at' => now()->subMinutes(30)]);
+        $this->makeShopOrderCase(['status' => 'waiting_reason', 'opened_at' => null]);
 
         $this->actAs($this->makeAdmin());
         $res = $this->getJson('/api/admin/approvals/summary')->assertOk();
@@ -165,11 +173,12 @@ class ApprovalsAccessAndSummaryTest extends TestCase
             ->assertJsonPath('data.queues.rider_applications.count', 1)
             ->assertJsonPath('data.queues.rider_documents.count', 1)
             ->assertJsonPath('data.queues.rider_jobs.count', 0)
+            ->assertJsonPath('data.queues.shop_order_cases.count', 1)
             ->assertJsonPath('data.queues.tickets.count', 1)
             ->assertJsonPath('data.queues.mlm_commissions.count', 2)
             ->assertJsonPath('data.queues.mlm_commissions.amount_thb', 150.5)
             ->assertJsonPath('data.queues.mlm_commissions.approved_unpaid', 1)
-            ->assertJsonPath('data.total', 8);
+            ->assertJsonPath('data.total', 9);
 
         $this->assertGreaterThanOrEqual(89, $res->json('data.queues.ekyc.oldest_minutes'));
         $this->assertGreaterThanOrEqual(9, $res->json('data.queues.rider_documents.oldest_minutes'));

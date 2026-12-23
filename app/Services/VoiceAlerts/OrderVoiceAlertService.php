@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\NotificationService;
 use App\Services\RiderNotificationService;
+use App\Support\Shop\StoreHours;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -344,7 +345,7 @@ class OrderVoiceAlertService
 
             $sellerIds = $order->items->where('status', 'pending')->pluck('seller_id')->map(fn ($id) => (int) $id)->filter()->unique();
             foreach ($sellerIds as $sellerId) {
-                $shopKey = 'shop:'.($order->store_id ?: 0).':'.$sellerId;
+                $shopKey = $this->shopKey($order, $sellerId);
                 $states[$shopKey] ??= $this->openState($shopKey, $this->shops->market($this->shops->storeOf($order, $sellerId)));
                 if ($states[$shopKey]['open']) {
                     $waiting[$sellerId][] = $this->waitingRow($order->id, $order->order_number, $start, $states[$shopKey], $deadline);
@@ -356,6 +357,42 @@ class OrderVoiceAlertService
         }
 
         return $this->remindSellers('shop', $waiting, $deadline, false);
+    }
+
+    /**
+     * ร้านค้าออนไลน์ (ที่เปิดอยู่) ปล่อยออเดอร์นี้รอมากี่นาทีแล้ว — นับเฉพาะเวลาที่ร้านเปิด · null = ร้านปิดอยู่ตอนนี้
+     *
+     * ใช้ที่ ShopOrderCaseService ตัดสินว่าร้าน "ไม่กดรับออเดอร์" แล้วหรือยัง
+     * สถานะเปิด/ปิดตัวเดียวกับการเตือนซ้ำ ต่างกันที่:
+     *  - นาทีที่เปิดสะสมข้ามช่วงปิด/พัก ไม่เริ่มนับใหม่ (พักร้านสั้นๆ ทุกชั่วโมงต้องไม่ล้างเวลาที่ปล่อยลูกค้ารอ)
+     *  - ร้านที่ไม่เคยตั้งเวลาเปิด-ปิด นับเฉพาะ 08:00-20:00 เหมือนช่วงเตือนช้า (ลูกค้าจ่ายตอนดึก ร้านนอนอยู่)
+     */
+    public function shopWaitingMinutes(Order $order, int $sellerId): ?int
+    {
+        $start = $order->paid_at ?? $order->created_at;
+        if (! $start) {
+            return null;
+        }
+
+        $shopKey = $this->shopKey($order, $sellerId);
+        $store = $this->shops->storeOf($order, $sellerId);
+        $state = $this->openState($shopKey, $this->shops->market($store));
+        if (! $state['open']) {
+            return null;
+        }
+
+        $hours = $state['has_hours'] ? $store?->opening_hours : array_fill_keys(StoreHours::DAYS, [
+            'open' => true,
+            'from' => sprintf('%02d:00', self::TAIL_DAY_FROM),
+            'to' => sprintf('%02d:00', self::TAIL_DAY_TO),
+        ]);
+
+        return StoreHours::openMinutesBetween($hours, $start, now(), $this->shops->pauses($shopKey));
+    }
+
+    private function shopKey(Order $order, int $sellerId): string
+    {
+        return 'shop:'.($order->store_id ?: 0).':'.$sellerId;
     }
 
     private function remindFreshMarketOrders(int $limit): int

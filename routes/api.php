@@ -515,6 +515,13 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 ->whereNumber('orderId')->middleware('throttle:60,1,api-seller-rider-candidates')->name('api.v1.seller.orders.rider-candidates');
         });
 
+        // ⚖️ (2026-12-23) ร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว: รายการเหตุผล + เรื่องที่ต้องชี้แจง (ร้านออนไลน์และตลาดสด)
+        Route::get('/seller/decline-reasons', [\App\Http\Controllers\Api\V1\SellerOrderCaseApiController::class, 'reasons'])->name('api.v1.seller.decline-reasons');
+        Route::get('/seller/order-cases', [\App\Http\Controllers\Api\V1\SellerOrderCaseApiController::class, 'index'])
+            ->middleware('throttle:60,1,api-shop-cases')->name('api.v1.seller.order-cases.index');
+        Route::post('/seller/order-cases/{caseId}/reason', [\App\Http\Controllers\Api\V1\SellerOrderCaseApiController::class, 'reason'])
+            ->whereNumber('caseId')->middleware('throttle:20,1,api-shop-case-reason')->name('api.v1.seller.order-cases.reason');
+
         // 🛵 (2026-12-19) ไรเดอร์ของร้าน: คนโปรด + แบน
         Route::prefix('seller/riders')->group(function () {
             Route::get('/', [\App\Http\Controllers\Seller\StoreRiderController::class, 'lists'])->name('api.v1.seller.riders.lists');

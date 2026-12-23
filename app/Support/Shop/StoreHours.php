@@ -176,6 +176,55 @@ class StoreHours
     }
 
     /**
+     * ในช่วง $from ถึง $to ร้านเปิดตามตารางรวมกี่นาที (กติกาเดียวกับ isOpenAt · null = เปิดตลอด) หักช่วงที่ร้านพักออก
+     *
+     * @param  array<int, int>  $pauses  ช่วงที่ร้านพัก: เวลาเริ่ม => เวลากลับมาเปิด (unix)
+     */
+    public static function openMinutesBetween(?array $hours, CarbonInterface $from, CarbonInterface $to, array $pauses = []): int
+    {
+        [$start, $end] = [$from->getTimestamp(), $to->getTimestamp()];
+        if ($end <= $start) {
+            return 0;
+        }
+
+        $hours = self::normalize($hours);
+        $windows = $hours === null ? [[$start, $end]] : [];
+
+        // เริ่มจากเมื่อวาน: ช่วงข้ามเที่ยงคืนของวันก่อนหน้ายังเปิดอยู่ได้
+        for ($day = Carbon::instance($from)->setTimezone(self::TZ)->startOfDay()->subDay(); $hours !== null && $day->getTimestamp() < $end; $day->addDay()) {
+            $today = $hours[self::DAYS[$day->dayOfWeekIso - 1]];
+            if (! $today['open']) {
+                continue;
+            }
+
+            [$opens, $closes] = [self::minutes($today['from']), self::minutes($today['to'])];
+            // 23:59 = เปิดถึงเที่ยงคืน · ปิดก่อนเวลาเปิด = ข้ามไปวันถัดไป
+            $closes = $closes === 1439 ? 1440 : ($closes < $opens ? $closes + 1440 : $closes);
+            $windows[] = [$day->getTimestamp() + $opens * 60, $day->getTimestamp() + $closes * 60];
+        }
+
+        ksort($pauses);
+        $seconds = 0;
+        $counted = $start;
+        foreach ($windows as [$opensAt, $closesAt]) {
+            // ช่วงของสองวันอาจทับกัน (ข้ามเที่ยงคืนชนเวลาเปิดของวันใหม่) → นับต่อจากที่นับไปแล้ว
+            $cursor = max($opensAt, $counted);
+            $closesAt = min($closesAt, $end);
+            foreach ($pauses as $pausedAt => $resumedAt) {
+                if ($resumedAt <= $cursor || $pausedAt >= $closesAt) {
+                    continue;
+                }
+                $seconds += max(0, $pausedAt - $cursor);
+                $cursor = $resumedAt;
+            }
+            $seconds += max(0, $closesAt - $cursor);
+            $counted = max($counted, $closesAt);
+        }
+
+        return intdiv($seconds, 60);
+    }
+
+    /**
      * เงื่อนไข SQL ของ "อยู่ในเวลาเปิด" (กติกาเดียวกับ isOpenAt) สำหรับกรอง/เรียงในฐานข้อมูล
      *
      * ไม่มีค่าจากผู้ใช้ในข้อความ SQL: ชื่อคอลัมน์มาจากโค้ด วัน/เวลามาจากนาฬิกาเซิร์ฟเวอร์ (เวลาไทย)
