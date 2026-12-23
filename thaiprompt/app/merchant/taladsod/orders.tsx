@@ -27,6 +27,7 @@ import { getFmRiderCandidates } from '@/services/api/merchantApi';
 import { addNotificationReceivedListener } from '@/services/notifications';
 import { Button3D, Chip, EmptyState, Icon, Screen, formatBaht, resultHaptic } from '@/components/ui';
 import { FormSheet, Field } from '@/components/shop';
+import { stopOrderAlarm } from '@/components/alerts/orderAlarmService';
 import {
   FM_CANCEL_REASONS,
   FM_ORDER_FILTERS,
@@ -38,6 +39,7 @@ import {
   isFmOrderFilter,
   type RiderBoostChoice,
 } from '@/components/merchant';
+import { parsePickOutcome, pickOutcomeTitle } from '@/components/merchant/riderPickText';
 import { useTheme, spacing, typography, type Tone } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 
@@ -231,10 +233,15 @@ export default function TaladsodSellerOrdersScreen() {
     actingRef.current.add(order.id);
     try {
       const res = await fmSellerOrderAction(order.id, action, reason, rider);
+      // ร้านจัดการออเดอร์นี้แล้ว → เสียงเตือนวนต้องเงียบทันที แม้ออกจากหน้านี้ไปแล้ว
+      if (res.success) stopOrderAlarm('fresh-market', order.id);
       if (!mountedRef.current) return false;
       if (res.success) {
         resultHaptic('success');
         applyUpdated(res.data);
+        // ร้านเลือกไรเดอร์เองแต่คนนั้นไม่ว่างแล้ว → ต้องบอกให้เห็นชัด (แถบแจ้งหายเองใน 2-3 วินาที ร้านจะนั่งรอผิดคน)
+        const outcome = parsePickOutcome(res.data.pick_outcome);
+        if (outcome && outcome.status !== 'sent') Alert.alert(pickOutcomeTitle(outcome), outcome.message);
         showNotice('success', res.message || fmActionLook(action, order.delivery_type).done);
         loadCounts().catch(() => {});
         return true;

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Thai Prompt APP",
     "slug": "thaiprompt",
-    "version": "3.402.0",
+    "version": "3.403.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "thaiprompt",
@@ -13,7 +13,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.thaiprompt.affiliate",
-      "buildNumber": "48",
+      "buildNumber": "49",
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      },
       "infoPlist": {
         "NSCameraUsageDescription": "แอปใช้กล้องเพื่อถ่ายรูปโปรไฟล์ ถ่ายรูปเอกสารยืนยันตัวตน (KYC) สแกน QR Code ตอนรับ-ส่งของ และส่งภาพตอนร้านค้าไลฟ์สดขายของ",
         "NSMicrophoneUsageDescription": "แอปใช้ไมโครโฟนเฉพาะตอนร้านค้าเริ่มไลฟ์สดขายของจากกล้องมือถือ เพื่อให้ผู้ชมได้ยินเสียง",
@@ -31,7 +34,7 @@
         "backgroundColor": "#0C1A33"
       },
       "package": "com.thaiprompt.affiliate",
-      "versionCode": 59,
+      "versionCode": 60,
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
@@ -43,6 +46,7 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_NOTIFICATION_POLICY",
         "android.permission.VIBRATE",
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],

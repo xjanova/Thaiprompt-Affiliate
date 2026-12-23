@@ -32,6 +32,7 @@ import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useAuthStore } from '@/stores/authStore';
 import { resolveQrSource } from '@/utils/qrSource';
+import { toMoney, topupCredit } from '@/utils/walletMath';
 import {
   getWallet,
   getDepositMethods,
@@ -290,7 +291,8 @@ export default function WalletTopupScreen() {
       const response = await getWallet();
       if (!mountedRef.current) return;
       if (response?.success && response.data) {
-        setWalletBalance(response.data.balance || 0);
+        // server รุ่นเก่าส่งยอดเป็นข้อความ ("2196.00") — ไม่แปลงก่อน จะกลายเป็นต่อข้อความตอนบวกยอดเติม
+        setWalletBalance(toMoney(response.data.balance));
       }
     } catch (error) {
       console.error('Load wallet error:', error);
@@ -907,13 +909,20 @@ export default function WalletTopupScreen() {
                 </View>
               </LinearGradient>
 
-              <MoneyText text={formatCurrency(transaction.amount)} color={colors.goldDeep} size={32} style={styles.qrAmount} />
+              <MoneyText text={formatCurrency(toMoney(transaction.amount))} color={colors.goldDeep} size={32} style={styles.qrAmount} />
               <Text style={[typography.bodySm, styles.centerText, { color: colors.textMuted }]}>
                 เปิดแอพธนาคารแล้วสแกน QR Code นี้
               </Text>
             </View>
           </View>
         </View>
+      )}
+
+      {/* ยอดโอนมีเศษสตางค์ → บอกบรรทัดเดียวว่าทำไม และเงินเข้าจริงเท่าไร */}
+      {topupCredit(transaction).extra > 0 && (
+        <Text style={[typography.bodySm, styles.centerText, styles.creditNote, { color: colors.textMuted }]}>
+          โอนให้ตรงทุกสตางค์ เศษสตางค์ใช้จับคู่ยอดโอน เงินเข้ากระเป๋า {formatCurrency(topupCredit(transaction).credit)}
+        </Text>
       )}
 
       {/* Bank Transfer Info */}
@@ -933,9 +942,9 @@ export default function WalletTopupScreen() {
           />
           <BankInfoLine
             label="จำนวนเงิน"
-            value={formatCurrency(transaction.amount)}
+            value={formatCurrency(toMoney(transaction.amount))}
             money
-            onCopy={() => handleCopy(transaction.amount.toString(), 'จำนวนเงิน')}
+            onCopy={() => handleCopy(toMoney(transaction.amount).toFixed(2), 'จำนวนเงิน')}
           />
           {transaction.bank_info.ref_no && (
             <BankInfoLine
@@ -1021,9 +1030,11 @@ export default function WalletTopupScreen() {
 
           {isSuccess ? (
             <>
-              <MoneyText text={`+${formatCurrency(transaction?.amount || 0)}`} color={colors.success} size={34} />
+              <MoneyText text={`+${formatCurrency(topupCredit(transaction).credit)}`} color={colors.success} size={34} />
               <Text style={[typography.bodySm, styles.centerText, { color: colors.textMuted }]}>
-                ยอดเงินได้รับการอัพเดทแล้ว
+                {topupCredit(transaction).extra > 0
+                  ? `คุณโอน ${formatCurrency(toMoney(transaction?.amount))} เศษสตางค์ใช้จับคู่ยอดโอน ไม่เข้ากระเป๋า`
+                  : 'เงินเข้ากระเป๋าแล้ว'}
               </Text>
             </>
           ) : (
@@ -1319,6 +1330,10 @@ const styles = StyleSheet.create({
   },
   qrAmount: {
     marginTop: spacing.lg,
+  },
+  creditNote: {
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.md,
   },
 
   // ข้อมูลโอนเงิน

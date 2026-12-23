@@ -4,7 +4,7 @@
  *
  * - สถานะร้าน: พักรับออเดอร์ (+ข้อความแจ้งลูกค้า) · เวลาเปิด-ปิดรายวัน (ปิดสวิตช์ = เปิด 24 ชม. → ส่ง null)
  * - โลโก้/แบนเนอร์: แตะเพื่อเปลี่ยน อัปโหลดทันที (โลโก้ ≤2MB · แบนเนอร์ ≤4MB) ออกจากหน้า = ยกเลิกการอัปโหลด
- * - ข้อมูลร้าน / ที่อยู่ / ธุรกิจและภาษี (VAT ต้องมีเลขผู้เสียภาษี 13 หลัก) / การจัดส่งและชำระเงิน / ช่องทางติดต่อ
+ * - ข้อมูลร้าน / ที่อยู่ / ธุรกิจและภาษี (VAT ต้องมีเลขผู้เสียภาษี 13 หลัก) / การจัดส่งและการสั่งซื้อ / ช่องทางติดต่อ
  * - ส่งด้วยไรเดอร์: ต้องปักหมุดจุดรับของก่อน — แตะแผนที่/ลากหมุด หรือใช้ตำแหน่งปัจจุบัน (อธิบายเหตุผลก่อนขอสิทธิ์)
  * - บันทึกเฉพาะช่องที่เปลี่ยน · ออกจากหน้าโดยยังไม่บันทึก → ถามก่อน
  * - สี/เลย์เอาต์หน้าร้าน อยู่บนเว็บไซต์
@@ -13,7 +13,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { FRESH_FIX_MAX_AGE_MS, getCurrentCoords, isCoarseFix } from '@/services/location';
@@ -31,12 +31,10 @@ import {
   type SellerBusinessType,
   type SellerStorePatch,
   type SellerStoreSettings,
-  STORE_DAYS,
   defaultOpeningHours,
-  type StoreDayKey,
   type StoreWeekHours,
 } from '@/services/api/sellerStoreApi';
-import { applySameHoursToAll, crossesMidnight, firstOpenDay, formatTimeInput, openingHoursError } from '@/utils/storeHours';
+import { openingHoursError } from '@/utils/storeHours';
 import {
   BrandArt,
   Button3D,
@@ -54,16 +52,20 @@ import {
 import { Field, StickyBar } from '@/components/shop';
 import { IconTile, NoticeBanner } from '@/components/merchant';
 import {
+  DAY_LABELS,
   ErrorNote,
   FormCard,
   FormSkeleton,
+  OpeningHoursEditor,
   SellerGateNotice,
   ToggleRow,
   choosePhotoSource,
   formatInputNumber,
+  hoursForSave,
   isGateFailure,
   parseMoney,
   pickImages,
+  serializeHours,
 } from '@/components/seller';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
@@ -100,7 +102,6 @@ interface FormState extends Record<TextKey, string> {
   opening_hours: StoreWeekHours;
   business_type: SellerBusinessType;
   vat_registered: boolean;
-  enable_cod: boolean;
   enable_reviews: boolean;
   rider_delivery_enabled: boolean;
   /** ลูกค้ามารับที่ร้านได้ (ต้องมีหมุดจุดรับของ) */
@@ -110,8 +111,6 @@ interface FormState extends Record<TextKey, string> {
 }
 
 type Errors = Partial<Record<TextKey | 'pickup_latitude' | 'opening_hours', string>>;
-
-const DAY_LABELS = Object.fromEntries(STORE_DAYS.map((d) => [d.key, d.label])) as Record<StoreDayKey, string>;
 
 const THAI = /[฀-๿]/;
 /** ค่าส่งที่ร้านตั้ง (ถ้าคิดเงิน) เริ่มที่ ฿10 — ตรงกับ ShippingService::MIN_CHARGE_FEE */
@@ -149,7 +148,6 @@ const formFromStore = (s: SellerStoreSettings): FormState => ({
   opening_hours: s.opening_hours ?? defaultOpeningHours(),
   business_type: s.business_type,
   vat_registered: s.vat_registered,
-  enable_cod: s.enable_cod,
   enable_reviews: s.enable_reviews,
   rider_delivery_enabled: s.rider_delivery_enabled,
   store_pickup_enabled: s.store_pickup_enabled,
@@ -230,9 +228,9 @@ const buildPatch = (f: FormState, base: FormState): SellerStorePatch => {
     patch.pickup_longitude = f.pickup_longitude;
   }
   // เวลาเปิด-ปิด: ปิดสวิตช์ = null (เปิด 24 ชม.) · เทียบทั้งก้อนเพราะเป็น object
-  const hoursNow = f.hours_enabled ? f.opening_hours : null;
-  const hoursBase = base.hours_enabled ? base.opening_hours : null;
-  if (JSON.stringify(hoursNow) !== JSON.stringify(hoursBase)) patch.opening_hours = hoursNow;
+  if (serializeHours(f.hours_enabled, f.opening_hours) !== serializeHours(base.hours_enabled, base.opening_hours)) {
+    patch.opening_hours = hoursForSave(f.hours_enabled, f.opening_hours);
+  }
   // เปิด VAT หรือแก้เลขภาษี → ส่งทั้งคู่ให้ server ตรวจร่วมกัน
   if ('vat_registered' in patch || 'tax_id' in patch) {
     patch.vat_registered = f.vat_registered;
@@ -349,7 +347,6 @@ export default function StoreSettingsScreen() {
   const setFlag = (
     key:
       | 'vat_registered'
-      | 'enable_cod'
       | 'enable_reviews'
       | 'rider_delivery_enabled'
       | 'store_pickup_enabled'
@@ -363,25 +360,10 @@ export default function StoreSettingsScreen() {
     if (key === 'rider_delivery_enabled' || key === 'store_pickup_enabled') setErrors((prev) => ({ ...prev, pickup_latitude: undefined }));
     setSaveError(null);
   };
-  /** แก้เวลาของวันเดียว */
-  const setDay = (day: StoreDayKey, change: Partial<StoreWeekHours[StoreDayKey]>) => {
-    setForm((prev) =>
-      prev ? { ...prev, opening_hours: { ...prev.opening_hours, [day]: { ...prev.opening_hours[day], ...change } } } : prev
-    );
+  const setHours = (hours: StoreWeekHours) => {
+    setForm((prev) => (prev ? { ...prev, opening_hours: hours } : prev));
     setErrors((prev) => (prev.opening_hours ? { ...prev, opening_hours: undefined } : prev));
     setSaveError(null);
-  };
-  /** ใช้เวลาของวันแรกที่เปิดกับทุกวัน */
-  const copyHoursToAllDays = () => {
-    if (!form) return;
-    const source = firstOpenDay(form.opening_hours);
-    if (!source) {
-      Alert.alert('ยังไม่มีวันที่เปิด', 'เปิดอย่างน้อย 1 วันและกรอกเวลาก่อน แล้วค่อยกดใช้เวลาเดียวกันทุกวัน');
-      return;
-    }
-    setForm((prev) => (prev ? { ...prev, opening_hours: applySameHoursToAll(prev.opening_hours, source) } : prev));
-    setErrors((prev) => ({ ...prev, opening_hours: undefined }));
-    flash(`ใช้เวลาของวัน${DAY_LABELS[source]}กับทุกวันแล้ว`);
   };
   const setPin = (coords: { latitude: number; longitude: number } | null) => {
     setForm((prev) =>
@@ -656,69 +638,14 @@ export default function StoreSettingsScreen() {
           )}
           </TourTarget>
           <TourTarget id="shop.store-app.hours">
-          <ToggleRow
-            icon="calendar"
-            title="กำหนดเวลาเปิด-ปิด"
-            description={form.hours_enabled ? 'รับออเดอร์เฉพาะช่วงเวลาที่ตั้งไว้' : 'ปิดอยู่ = รับออเดอร์ตลอด 24 ชม.'}
-            value={form.hours_enabled}
-            onValueChange={(v) => setFlag('hours_enabled', v)}
-            tone={form.hours_enabled ? 'gold' : 'neutral'}
+          <OpeningHoursEditor
+            enabled={form.hours_enabled}
+            onEnabledChange={(v) => setFlag('hours_enabled', v)}
+            hours={form.opening_hours}
+            onHoursChange={setHours}
+            error={errors.opening_hours}
+            onCopied={(day) => flash(`ใช้เวลาของวัน${day}กับทุกวันแล้ว`)}
           />
-          {form.hours_enabled && (
-            <View style={styles.gapSm}>
-              {STORE_DAYS.map(({ key, label }) => {
-                const day = form.opening_hours[key];
-                return (
-                  <View key={key} style={[styles.dayRow, { borderTopColor: colors.divider }]}>
-                    <View style={styles.dayHead}>
-                      <Text style={[typography.bodyStrong, styles.dayLabel, { color: day.open ? colors.textStrong : colors.textMuted }]}>{label}</Text>
-                      <Switch
-                        value={day.open}
-                        onValueChange={(v) => setDay(key, { open: v })}
-                        trackColor={{ false: colors.border, true: colors.success }}
-                        accessibilityLabel={`วัน${label} ${day.open ? 'เปิด' : 'ปิด'}`}
-                      />
-                    </View>
-                    {day.open ? (
-                      <View style={styles.dayTimes}>
-                        <Field
-                          label="เปิด"
-                          value={day.from}
-                          onChangeText={(v) => setDay(key, { from: formatTimeInput(v) })}
-                          keyboardType="number-pad"
-                          placeholder="09:00"
-                          maxLength={5}
-                          accessibilityLabel={`วัน${label} เวลาเปิด`}
-                          containerStyle={styles.flex}
-                        />
-                        <Field
-                          label={crossesMidnight(day) ? 'ปิด (วันถัดไป)' : 'ปิด'}
-                          value={day.to}
-                          onChangeText={(v) => setDay(key, { to: formatTimeInput(v) })}
-                          keyboardType="number-pad"
-                          placeholder="18:00"
-                          maxLength={5}
-                          accessibilityLabel={`วัน${label} เวลาปิด`}
-                          containerStyle={styles.flex}
-                        />
-                      </View>
-                    ) : (
-                      <Text style={[typography.caption, { color: colors.textMuted }]}>ร้านหยุดวันนี้</Text>
-                    )}
-                  </View>
-                );
-              })}
-              {!!errors.opening_hours && (
-                <Text style={[typography.caption, styles.gapXs, { color: colors.danger }]} accessibilityRole="alert">
-                  {errors.opening_hours}
-                </Text>
-              )}
-              <Button3D title="ใช้เวลาเดียวกันทุกวัน" icon="copy" variant="secondary" size="sm" onPress={copyHoursToAllDays} style={styles.gapMd} />
-              <Text style={[typography.micro, styles.gapXs, { color: colors.textMuted }]}>
-                ใช้เวลาของวันแรกที่เปิดกับทุกวัน · เวลาปิดน้อยกว่าเวลาเปิด = ปิดหลังเที่ยงคืน
-              </Text>
-            </View>
-          )}
           </TourTarget>
         </FormCard>
 
@@ -818,7 +745,7 @@ export default function StoreSettingsScreen() {
         </TourTarget>
 
         {/* ---------- การจัดส่งและชำระเงิน ---------- */}
-        <FormCard icon="truck" title="การจัดส่งและชำระเงิน" subtitle="ใช้กับสินค้าที่ตั้ง 'ใช้ค่าเริ่มต้นของร้าน'">
+        <FormCard icon="truck" title="การจัดส่งและการสั่งซื้อ" subtitle="ใช้กับสินค้าที่ตั้ง 'ใช้ค่าเริ่มต้นของร้าน'">
           <TourTarget id="shop.store-app.shipping-fees">
           <View style={styles.fieldRow}>
             <Field
@@ -864,13 +791,7 @@ export default function StoreSettingsScreen() {
           />
           </TourTarget>
           <TourTarget id="shop.store-app.cod-reviews">
-          <ToggleRow
-            icon="hand-coins"
-            title="รับเก็บเงินปลายทาง (COD)"
-            description="ลูกค้าจ่ายเงินตอนรับของ"
-            value={form.enable_cod}
-            onValueChange={(v) => setFlag('enable_cod', v)}
-          />
+          {/* ไม่มีสวิตช์เก็บเงินปลายทาง: ลูกค้าจ่ายก่อนทุกออเดอร์ (ค่าเดิมของร้านไม่ถูกแตะ) */}
           <ToggleRow
             icon="star"
             title="เปิดรีวิวสินค้า"
@@ -1186,23 +1107,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   fieldRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  dayRow: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingVertical: spacing.sm,
-    gap: spacing.xs,
-  },
-  dayHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  dayLabel: {
-    flex: 1,
-  },
-  dayTimes: {
     flexDirection: 'row',
     gap: spacing.sm,
   },

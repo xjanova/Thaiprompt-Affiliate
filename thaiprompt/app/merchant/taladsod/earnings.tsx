@@ -3,7 +3,7 @@
  *
  * GET /fresh-market/seller/earnings → ตัวเลขชุดเดียวกับหน้าเว็บ (server คำนวณจาก service เดียวกัน)
  *   - รายรับสุทธิ = seller_earning ของออเดอร์ที่ "สำเร็จ" · ยอดขาย = total_amount (ไม่รวมค่าส่ง) · GP = platform_fee
- *   - เงินที่กำลังจะได้: จ่ายผ่านกระเป๋าแล้ว (ระบบถือไว้) / เงินสดเก็บปลายทาง
+ *   - เงินที่กำลังจะได้: จ่ายผ่านกระเป๋าแล้ว (ระบบถือไว้) · เงินสดเก็บปลายทางแสดงเฉพาะเมื่อยังมียอดค้าง
  * แอปไม่คำนวณเงินเอง (ยกเว้นผลรวมกราฟ 14 วันจากตัวเลขของ server เพื่อแสดงหัวกราฟ)
  *
  * หน้าตา: การ์ดน้ำเงินลายกนก (ตัวเลขทอง) + ชิปเลือกช่วงเวลา → กราฟแท่ง 14 วัน → เงินที่กำลังจะได้
@@ -283,14 +283,17 @@ export default function TaladsodSellerEarningsScreen() {
             </View>
             <PriceText amount={data.pending.held_net} size="md" tone="gold" decimals={2} />
           </View>
-          <View style={[styles.row, { borderTopColor: colors.divider }, styles.rowBorder]}>
-            <IconTile icon="money" tone="success" />
-            <View style={styles.flex}>
-              <Text style={[typography.body, { color: colors.text }]}>เงินสดเก็บปลายทาง</Text>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>ยังไม่ได้รับ เก็บจากลูกค้าตอนส่งของ</Text>
+          {/* ลูกค้าจ่ายจากกระเป๋าก่อนเสมอแล้ว — แถวเงินสดเหลือไว้เฉพาะออเดอร์เก่าที่ยังเก็บไม่ครบ */}
+          {data.pending.cod_to_collect > 0 && (
+            <View style={[styles.row, { borderTopColor: colors.divider }, styles.rowBorder]}>
+              <IconTile icon="money" tone="success" />
+              <View style={styles.flex}>
+                <Text style={[typography.body, { color: colors.text }]}>เงินสดเก็บปลายทาง</Text>
+                <Text style={[typography.caption, { color: colors.textMuted }]}>ยังไม่ได้รับ เก็บจากลูกค้าตอนส่งของ</Text>
+              </View>
+              <PriceText amount={data.pending.cod_to_collect} size="md" tone="strong" decimals={2} />
             </View>
-            <PriceText amount={data.pending.cod_to_collect} size="md" tone="strong" decimals={2} />
-          </View>
+          )}
           <View style={[styles.row, { borderTopColor: colors.divider }, styles.rowBorder]}>
             <IconTile icon="percent" />
             <Text style={[typography.body, styles.flex, { color: colors.text }]}>อัตรา GP ตอนนี้</Text>

@@ -4,7 +4,9 @@
  * - แผงบนสุด = น้ำเงินกรมท่าลายกนก + วงเรดาร์ภาพร้าน 3D + สวิตช์ใหญ่ (แบบการ์ด "ออนไลน์" ของไรเดอร์)
  *   ร้านเปิด = เรืองเขียว + วงเรดาร์เต้นเบาๆ · ร้านปิด = โทนกระจกเรียบ
  *   สวิตช์ใหญ่เรียก onOpen / onClose ตัวเดียวกับปุ่มด้านล่าง (ใช้ตัวกันกดซ้ำร่วมกัน)
- * - ปิดอยู่: ปุ่มใหญ่สีทอง "เปิดร้านที่นี่วันนี้" + จำนวนผู้ติดตามที่จะได้รับแจ้งเตือน
+ * - ปิดอยู่: บอกชัดว่าลูกค้ายังสั่งไม่ได้ + ปุ่มใหญ่สีทองปุ่มเดียว "เปิดร้าน…" + จำนวนผู้ติดตามที่จะได้รับแจ้งเตือน
+ * - เปิดร้านไว้แล้วแต่อยู่นอกเวลาเปิดรายวัน (outside_hours): กดเปิดซ้ำไม่ช่วย → ปุ่มแก้เวลาเปิด-ปิด + ปิดร้าน
+ * - ลูกค้ายังมองไม่เห็นร้าน (canOpen = false): ไม่มีปุ่มเปิด เพราะเปิดแล้วก็ยังขายไม่ได้ (การ์ดสถานะร้านบอกขั้นต่อไป)
  * - เปิดอยู่: จุดขาย, เวลาปิดอัตโนมัติ, สถานะการส่งตำแหน่งสด, ย้ายจุดขาย, ปิดร้าน
  * - สลับ "ร้านเคลื่อนที่ (รถเข็น/ตลาดนัด)" ได้ที่ท้ายการ์ด
  */
@@ -37,7 +39,7 @@ import {
 import type { OwnerPresence } from '@/services/api/taladsodSellerApi';
 import type { ShopLiveState } from '@/services/taladsodLiveLocation';
 import { DARK_THEME, glowStyle, palette, radii, shadowStyle, spacing, typography, useTheme, withAlpha } from '@/theme';
-import { clockTh, timeAgoTh } from './fmHelpers';
+import { clockTh, isWaitingToShareLive, timeAgoTh } from './fmHelpers';
 import { IconTile } from './MerchantUi';
 
 export interface PresenceCardProps {
@@ -55,6 +57,10 @@ export interface PresenceCardProps {
   onResumeLive?: () => unknown;
   /** กำลังเปลี่ยนสถานะอยู่ (ปิดสวิตช์ชั่วคราว) */
   switching?: boolean;
+  /** false = ร้านยังไม่ผ่านการยืนยัน/ถูกระงับ → ยังเปิดร้านไม่ได้ */
+  canOpen?: boolean;
+  /** ไปหน้าแก้เวลาเปิด-ปิดรายวัน */
+  onEditHours?: () => void;
 }
 
 /** ขนาดวงเรดาร์ (วงนอก) */
@@ -72,6 +78,8 @@ export const PresenceCard: React.FC<PresenceCardProps> = ({
   onToggleMobile,
   onResumeLive,
   switching = false,
+  canOpen = true,
+  onEditHours,
 }) => {
   const { colors, gradients } = useTheme();
   const [now, setNow] = useState(Date.now());
@@ -100,6 +108,10 @@ export const PresenceCard: React.FC<PresenceCardProps> = ({
   const closeGuard = usePressGuard(onClose);
 
   const open = presence.is_open;
+  // เจ้าของเปิดร้านไว้แล้ว แต่ยังไม่ถึงเวลาเปิดรายวัน — สวิตช์จึงเป็น "เปิด" และกดได้แค่ปิด
+  const waitingHours = !open && presence.outside_hours;
+  const switchOn = open || waitingHours;
+  const switchDisabled = switching || (!switchOn && !canOpen);
   const loc = presence.location;
   // ตำแหน่งบนแผนที่: ตำแหน่งสดล่าสุดที่ส่งจากเครื่องนี้ (ถ้ามี) ไม่งั้นใช้ที่ server บอก
   const mapPoint = live.active && live.lastCoords ? live.lastCoords : loc ? { latitude: loc.latitude, longitude: loc.longitude } : null;
@@ -189,8 +201,11 @@ export const PresenceCard: React.FC<PresenceCardProps> = ({
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
               >
-                {open ? 'ร้านเปิดอยู่' : 'ร้านปิดอยู่'}
+                {open ? 'ร้านเปิดอยู่' : waitingHours ? 'ยังไม่ถึงเวลาเปิด' : 'ร้านปิดอยู่'}
               </Text>
+              {!open && (
+                <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>ลูกค้ายังสั่งไม่ได้</Text>
+              )}
               {open && !!presence.closes_at && (
                 <View style={styles.statusLine}>
                   <View style={[styles.liveDot, { backgroundColor: liveGreen }]} />
@@ -203,22 +218,22 @@ export const PresenceCard: React.FC<PresenceCardProps> = ({
 
             {/* สวิตช์ใหญ่ เปิด/ปิดร้าน */}
             <Pressable
-              onPress={open ? closeGuard.run : openGuard.run}
-              disabled={switching}
+              onPress={switchOn ? closeGuard.run : openGuard.run}
+              disabled={switchDisabled}
               accessibilityRole="switch"
               accessibilityLabel="เปิด-ปิดร้าน"
-              accessibilityHint={open ? 'แตะเพื่อปิดร้าน' : 'แตะเพื่อเปิดร้าน'}
-              accessibilityState={{ checked: open, disabled: switching, busy: toggleBusy }}
+              accessibilityHint={switchOn ? 'แตะเพื่อปิดร้าน' : 'แตะเพื่อเปิดร้าน'}
+              accessibilityState={{ checked: switchOn, disabled: switchDisabled, busy: toggleBusy }}
               hitSlop={10}
-              style={({ pressed }) => [{ opacity: switching ? 0.5 : pressed ? 0.8 : 1 }]}
+              style={({ pressed }) => [{ opacity: switchDisabled ? 0.5 : pressed ? 0.8 : 1 }]}
             >
               <View
                 style={[
                   styles.track,
-                  !open && { backgroundColor: colors.headerGlass, borderColor: colors.headerGlassBorder, borderWidth: 1 },
+                  !switchOn && { backgroundColor: colors.headerGlass, borderColor: colors.headerGlassBorder, borderWidth: 1 },
                 ]}
               >
-                {open && (
+                {switchOn && (
                   <LinearGradient
                     colors={gradients.success}
                     start={{ x: 0, y: 0 }}
@@ -231,10 +246,10 @@ export const PresenceCard: React.FC<PresenceCardProps> = ({
                     styles.thumb,
                     { backgroundColor: colors.textOnAccent },
                     shadowStyle('md', DARK_THEME.colors.shadowDark),
-                    open ? styles.thumbOn : styles.thumbOff,
+                    switchOn ? styles.thumbOn : styles.thumbOff,
                   ]}
                 >
-                  {toggleBusy && <ActivityIndicator size="small" color={open ? gradients.success[1] : palette.navy800} />}
+                  {toggleBusy && <ActivityIndicator size="small" color={switchOn ? gradients.success[1] : palette.navy800} />}
                 </View>
               </View>
             </Pressable>
@@ -243,7 +258,26 @@ export const PresenceCard: React.FC<PresenceCardProps> = ({
       </RoyalHeader>
 
       <View style={styles.body}>
-        {!open ? (
+        {waitingHours ? (
+          <>
+            <Text style={[typography.body, { color: colors.textMuted }]}>
+              {presence.owner_message || 'ตอนนี้อยู่นอกเวลาเปิดที่ตั้งไว้ ร้านจะรับออเดอร์เองเมื่อถึงเวลา'}
+            </Text>
+            {isWaitingToShareLive(presence) && (
+              <Text style={[typography.bodySm, { color: colors.textMuted }]}>
+                ระบบจะเริ่มส่งตำแหน่งสดให้เองเมื่อถึงเวลาเปิด ก่อนนั้นยังไม่ส่ง ตอนเริ่มขายให้เปิดหน้านี้ไว้
+              </Text>
+            )}
+            <View style={styles.buttons}>
+              {!!onEditHours && (
+                <Button3D title="แก้เวลาเปิด-ปิด" icon="clock" variant="primary" size="md" onPress={onEditHours} style={styles.updateButton} />
+              )}
+              <Button3D title="ปิดร้าน" icon="power" variant="danger" size="md" onPress={closeGuard.run} disabled={switching} style={styles.flex} />
+            </View>
+          </>
+        ) : !open && !canOpen ? (
+          <Text style={[typography.body, { color: colors.textMuted }]}>เปิดร้านได้เมื่อลูกค้ามองเห็นร้านแล้ว ดูเหตุผลที่ด้านบน</Text>
+        ) : !open ? (
           <>
             <Text style={[typography.body, { color: colors.textMuted }]}>
               {needsGps

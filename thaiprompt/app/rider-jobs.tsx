@@ -30,6 +30,8 @@ import { getCurrentCoords, pingRiderLocation } from '@/services/location';
 import { useRiderPermissionFlow } from '@/components/rider/useRiderPermissionFlow';
 import { TourTarget } from '@/components/eve/tour/EveTour';
 import { useRiderAvailability } from '@/components/rider/useRiderAvailability';
+import { useRiderPresenceStore } from '@/components/rider/riderPresenceStore';
+import { useAuthStore } from '@/stores/authStore';
 import { useAcceptJob } from '@/components/rider/useAcceptJob';
 import { formatTime } from '@/components/rider/riderHelpers';
 import { LiveDot, NavyCard, NoticeCard } from '@/components/rider/RiderVisuals';
@@ -101,10 +103,22 @@ export default function RiderJobsScreen() {
   }, []);
 
   const loadConsent = useCallback(async () => {
+    const userId = useAuthStore.getState().user?.id ?? null;
+    const requestedAt = Date.now();
     const result = await getRiderStatus();
-    if (mountedRef.current && result.success) {
-      setHasConsent(!!result.data?.rider?.permissions?.location_consent);
-    }
+    if (!result.success) return;
+    const rider = result.data?.rider;
+    // ให้ตัวส่งตำแหน่งกลาง (RiderPresenceKeeper) รู้สถานะล่าสุด แม้เปิดหน้านี้ตรงๆ จากแจ้งเตือน
+    useRiderPresenceStore.getState().report(
+      userId,
+      {
+        type: 'server',
+        availability: rider ? (rider.active_job_id ? 'busy' : rider.availability) : 'offline',
+        active: rider?.status === 'approved',
+      },
+      requestedAt
+    );
+    if (mountedRef.current) setHasConsent(!!rider?.permissions?.location_consent);
   }, []);
 
   const flow = useRiderPermissionFlow({

@@ -67,7 +67,10 @@ export interface SellerProductDetail extends SellerProductListItem {
   weight: number | null;
   dimensions: string | null;
   shipping_method: SellerShippingMethod;
+  /** ค่าส่งชิ้นแรก (ค่าส่งเหมา) */
   shipping_fee: number;
+  /** ค่าส่งชิ้นถัดไปชิ้นละ — null/0 = ซื้อกี่ชิ้นก็คิดค่าส่งชิ้นแรกครั้งเดียว */
+  shipping_fee_additional: number | null;
   shipping_weight_kg: number | null;
   free_shipping_min_amount: number | null;
   low_stock_threshold: number;
@@ -77,7 +80,7 @@ export interface SellerProductDetail extends SellerProductListItem {
   web_edit_path: string;
   created_at: string | null;
   /** ตัวเลือกสินค้า (สี/ขนาด) สำหรับตัวแก้ไข — เซิร์ฟเวอร์รุ่นเก่าไม่ส่งมา */
-  options?: import('@/components/seller/ProductOptionsEditor').ApiOptionsState | null;
+  options?: import('@/components/seller/productOptions').ApiOptionsState | null;
 }
 
 export type SellerProductCounts = Record<SellerProductFilter, number>;
@@ -150,6 +153,11 @@ export interface SellerProductInput {
   name: string;
   category_id: number;
   price: number;
+  /**
+   * ราคาร้าน (2026-12-23) — ส่งคู่กับ price เสมอ server ใช้ค่านี้ตรงๆ
+   * ส่งแค่ price: ถ้าราคาใหม่บังเอิญเท่าราคาออนไลน์เดิม server ถือว่า "ไม่ได้เปลี่ยน" แล้วคงราคาเก่าไว้เงียบๆ
+   */
+  store_price?: number;
   compare_at_price: number | null;
   cost_price: number | null;
   stock_quantity: number;
@@ -162,6 +170,8 @@ export interface SellerProductInput {
   sku: string | null;
   shipping_method: SellerShippingMethod;
   shipping_fee: number | null;
+  /** ค่าส่งชิ้นถัดไป — ไม่ส่งคีย์ = คงค่าเดิม · null = ล้าง (คิดค่าส่งครั้งเดียวต่อรายการ) */
+  shipping_fee_additional?: number | null;
   shipping_weight_kg: number | null;
   free_shipping_min_amount: number | null;
   /**
@@ -172,6 +182,8 @@ export interface SellerProductInput {
   expected_stock_quantity?: number;
   /** ตัวเลือกสินค้า (สี/ขนาด) เป็น JSON — ไม่ส่ง = ไม่แตะตัวเลือกเดิม · ดู optionsToJson */
   variants_json?: string;
+  /** true = ผู้ขายกดยืนยันลบตัวเลือกทั้งหมดแล้ว · ไม่ส่ง = server ไม่ยอมลบตัวเลือกให้ */
+  remove_variants?: true;
 }
 
 /** รหัสด่านผู้ขาย (403) — ใช้ตัดสินใจแสดง SellerGateNotice */
@@ -248,6 +260,7 @@ export const normalizeSellerProduct = (raw: any): SellerProductDetail => ({
   dimensions: text(raw?.dimensions),
   shipping_method: SHIPPING_METHODS.includes(raw?.shipping_method) ? raw.shipping_method : 'store_default',
   shipping_fee: num(raw?.shipping_fee),
+  shipping_fee_additional: numOrNull(raw?.shipping_fee_additional),
   shipping_weight_kg: numOrNull(raw?.shipping_weight_kg),
   free_shipping_min_amount: numOrNull(raw?.free_shipping_min_amount),
   low_stock_threshold: num(raw?.low_stock_threshold),
@@ -260,6 +273,8 @@ export const normalizeSellerProduct = (raw: any): SellerProductDetail => ({
     ? raw.web_edit_path
     : '/seller/products',
   created_at: text(raw?.created_at),
+  // ห้ามตกคีย์นี้: ฟอร์มใช้เป็นค่าเริ่มต้นของสี/ขนาด (เดิมไม่ได้ส่งต่อ → ฟอร์มคิดว่าไม่มีตัวเลือกแล้วสั่งลบทั้งหมด)
+  options: raw?.options && typeof raw.options === 'object' ? raw.options : null,
 });
 
 const emptyCounts = (): SellerProductCounts => ({
@@ -451,8 +466,22 @@ export const updateSellerProduct = async (id: number, input: SellerProductInput)
 export const setSellerProductActive = async (id: number, isActive: boolean): Promise<ApiResult<SellerProductDetail>> =>
   mapDetail(await apiPost<any>(`/seller/products/${id}/active`, { is_active: isActive }, { fallbackMessage: 'เปลี่ยนสถานะการขายไม่สำเร็จ' }));
 
-export const setSellerProductStock = async (id: number, quantity: number): Promise<ApiResult<SellerProductDetail>> =>
-  mapDetail(await apiPost<any>(`/seller/products/${id}/stock`, { stock_quantity: quantity }, { fallbackMessage: 'อัปเดตสต็อกไม่สำเร็จ' }));
+/**
+ * ตั้งจำนวนสต็อก
+ * @param expected สต็อกที่ผู้ขายเห็นตอนเปิดแผ่นแก้ — มีคนซื้อไประหว่างนั้น = 409 STOCK_CHANGED (data.stock_quantity = สต็อกตอนนี้) ไม่เขียนทับ
+ */
+export const setSellerProductStock = async (
+  id: number,
+  quantity: number,
+  expected?: number
+): Promise<ApiResult<SellerProductDetail>> =>
+  mapDetail(
+    await apiPost<any>(
+      `/seller/products/${id}/stock`,
+      { stock_quantity: quantity, ...(expected === undefined ? {} : { expected_stock_quantity: expected }) },
+      { fallbackMessage: 'อัปเดตสต็อกไม่สำเร็จ' }
+    )
+  );
 
 export const deleteSellerProduct = (id: number): Promise<ApiResult<{ id: number }>> =>
   apiDelete<{ id: number }>(`/seller/products/${id}`, undefined, { fallbackMessage: 'ลบสินค้าไม่สำเร็จ ลองใหม่อีกครั้งนะ' });

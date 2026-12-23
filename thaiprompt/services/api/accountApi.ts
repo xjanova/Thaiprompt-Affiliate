@@ -138,6 +138,18 @@ export interface WithdrawInfo {
   currency: string;
   has_pin: boolean;
   wallet_locked: boolean;
+  /**
+   * (2026-12-23) สาเหตุที่ล็อก: pin_locked = ใส่ PIN ผิด (ปลดเองตาม locked_until) · suspended = ทีมงานระงับ ต้องติดต่อ
+   * server รุ่นเก่าไม่ส่ง
+   */
+  lock_reason?: 'pin_locked' | 'suspended' | string | null;
+  lock_message?: string | null;
+  locked_until?: string | null;
+  /** (2026-12-23) ยอดค้างชำระที่ทำให้ยังถอนไม่ได้ (0 = ถอนได้) · server รุ่นเก่าไม่ส่ง */
+  blocking_debt_amount?: number;
+  blocking_debt_message?: string | null;
+  /** (2026-12-23) ธนาคารที่เลือกได้ตอนเพิ่มบัญชี (ชุดเดียวกับเว็บ) · server รุ่นเก่าไม่ส่ง */
+  banks?: Array<{ code: string; name: string }>;
   kyc_verified: boolean;
   /**
    * มีอีเมลจริงแล้ว (2026-12-18) — false = บัญชีสมัครด้วย LINE/Facebook/Google ยังมีแต่อีเมลแทน ต้องเพิ่มอีเมลจริงก่อนถอน
@@ -218,6 +230,7 @@ export const previewWithdraw = (amount: number): Promise<ApiResult<WithdrawPrevi
  * POST /wallet/withdraw → 201 Withdrawal
  * error: KYC_REQUIRED · PIN_NOT_SET (ไปหน้าตั้ง PIN) · WALLET_LOCKED (data.locked_until) · PAYMENT_METHOD_REQUIRED
  *        AMOUNT_OUT_OF_RANGE · INSUFFICIENT_BALANCE · INVALID_PIN (data.attempts_remaining) · REQUEST_IN_PROGRESS
+ *        OUTSTANDING_DEBT (data.blocking_debt_amount) · DUPLICATE_REQUEST (คำขอเดิมยังทำงานอยู่ — ไม่ใช่ว่าถอนไม่สำเร็จ)
  *
  * @param idempotencyKey ใช้คีย์เดิมเมื่อกดซ้ำด้วยยอด/บัญชีเดิม (เช่น หลังเน็ตหลุด) — server ที่รองรับจะไม่สร้างคำขอซ้ำ
  */

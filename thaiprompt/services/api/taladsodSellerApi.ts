@@ -100,6 +100,7 @@ export interface ShopPresence {
   location: ShopLocation | null;
 }
 
+/** live_location_sharing ของเจ้าของ = ค่าที่เลือกไว้ แม้ยังไม่ถึงเวลาเปิด (outside_hours) — ส่งตำแหน่งจริงเฉพาะตอน is_open */
 export interface OwnerPresence extends ShopPresence {
   shop_id: number;
   shop_name: string;
@@ -107,6 +108,12 @@ export interface OwnerPresence extends ShopPresence {
   followers_count: number;
   /** ส่งตำแหน่งสดทุกกี่วินาที (30) */
   live_send_interval_seconds: number;
+  /** เจ้าของกดเปิดร้านไว้ (อาจยังไม่ถึงเวลาเปิดรายวัน) */
+  switched_open: boolean;
+  /** เปิดร้านไว้แล้ว แต่ตอนนี้อยู่นอกเวลาเปิดที่ตั้งไว้ → ลูกค้ายังสั่งไม่ได้ */
+  outside_hours: boolean;
+  /** เหตุผลที่ลูกค้ายังสั่งไม่ได้ (null = ร้านเปิดอยู่) */
+  owner_message: string | null;
   /** ไม่ได้รับตำแหน่งเกินกี่นาที server ปิดร้านให้ (30) */
   live_stale_minutes: number;
 }
@@ -170,6 +177,14 @@ export interface FmSellerProfile {
   status_label: string;
   is_verified: boolean;
   is_visible_to_buyers: boolean;
+  /** true = เจ้าของร้านต้องยืนยันตัวตนก่อน ลูกค้าจึงจะเห็นร้าน (server เก่าไม่ส่ง) */
+  kyc_required?: boolean;
+  /** เหตุผลภาษาไทยที่ลูกค้ายังมองไม่เห็นร้าน (null = ขายได้ตามปกติ) */
+  status_message?: string | null;
+  /** false = ร้านถูกระงับ/ปิดใช้งาน จัดการร้านไม่ได้ */
+  can_operate?: boolean;
+  /** เวลาเปิด-ปิดรายวัน (null = ไม่จำกัดเวลา · undefined = server เก่ายังไม่รองรับ) */
+  opening_hours?: unknown;
   subscription_type: string | null;
   subscription_expires_at: string | null;
   has_paid_subscription: boolean;
@@ -276,7 +291,12 @@ export interface FmSellerOrder {
     rider_name: string | null;
     rider_phone: string | null;
     tracking_url: string | null;
+    /** ⏱️ เวลาถึงโดยประมาณ (นาที) — บอกไม่ได้/server รุ่นเก่า = null หรือไม่มีคีย์ */
+    eta_minutes?: number | null;
+    eta_target?: 'pickup' | 'dropoff' | null;
   } | null;
+  /** ผลการเลือกไรเดอร์ (ค่าดิบ — parsePickOutcome) เฉพาะคำตอบของ ready / call_rider */
+  pick_outcome?: unknown;
   gp_rate: number | null;
   platform_fee: number;
   /** ค่าสินค้าหลังหัก GP (ออเดอร์ที่ยังไม่ปิด ยังไม่หักต้นทุนไรเดอร์ที่ร้านออก) */
@@ -446,6 +466,9 @@ export const normalizeOwnerPresence = (raw: any): OwnerPresence => ({
   followers_count: num(raw?.followers_count),
   live_send_interval_seconds: Math.max(15, num(raw?.live_send_interval_seconds, 30)),
   live_stale_minutes: Math.max(1, num(raw?.live_stale_minutes, 30)),
+  switched_open: raw?.switched_open === undefined ? toBool(raw?.is_open) : toBool(raw.switched_open),
+  outside_hours: toBool(raw?.outside_hours),
+  owner_message: toText(raw?.owner_message),
 });
 
 const normalizeDashboard = (raw: any): FmSellerDashboard => {

@@ -67,10 +67,9 @@ import {
 } from '@/components/ui';
 import { WEB_PROFILE_PATH } from '@/utils/accountEmail';
 import { IconTile, InfoRow, MoneyInput, MoneyText, NavyCard, type TileTone } from '@/components/wallet/WalletKit';
+import { exceedsBalance, payoutBankNames, toMoney, walletLockNotice, withdrawalBreakdown } from '@/utils/walletMath';
 import { useTheme, spacing, radii, typography, type Tone } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
-
-const BANKS = ['กสิกรไทย', 'ไทยพาณิชย์', 'กรุงเทพ', 'กรุงไทย', 'กรุงศรีอยุธยา', 'ทหารไทยธนชาต', 'ออมสิน', 'ธ.ก.ส.'];
 
 const WITHDRAWAL_TONE: Record<string, Tone> = {
   pending: 'warning',
@@ -153,6 +152,27 @@ const ErrorNote = ({ text }: { text: string }) => {
     <View style={[styles.errorNote, { backgroundColor: colors.dangerSoft }]} accessibilityRole="alert">
       <Icon name="warning-circle" size={18} color={colors.danger} />
       <Text style={[typography.bodySm, styles.flex, { color: colors.danger }]}>{text}</Text>
+    </View>
+  );
+};
+
+/** (2026-12-23) มียอดค้างชำระ → บอกก่อนกรอกอะไร ว่ายังถอนไม่ได้และค้างเท่าไร */
+const DebtNotice = ({ amount }: { amount: number }) => {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[styles.debtNote, { backgroundColor: colors.warningSoft, borderColor: colors.warning }]}
+      accessibilityRole="alert"
+    >
+      <Icon name="warning" size={20} color={colors.warning} weight="fill" />
+      <View style={styles.flex}>
+        <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
+          มียอดค้างชำระ {formatBaht(amount, { decimals: 2 })} ยังถอนเงินไม่ได้
+        </Text>
+        <Text style={[typography.bodySm, { color: colors.text }]}>
+          ระบบจะหักจากรายได้ครั้งถัดไปให้เอง หักครบแล้วจึงถอนได้
+        </Text>
+      </View>
     </View>
   );
 };
@@ -244,7 +264,16 @@ const PinSetupCard = ({ onDone }: { onDone: () => void }) => {
 // เพิ่มบัญชีรับเงิน
 // =====================================================
 
-const AddAccountCard = ({ onDone, onCancel }: { onDone: (created?: PayoutAccount) => void; onCancel?: () => void }) => {
+const AddAccountCard = ({
+  banks,
+  onDone,
+  onCancel,
+}: {
+  /** ชื่อธนาคารที่เลือกได้ (มาจาก server) */
+  banks: string[];
+  onDone: (created?: PayoutAccount) => void;
+  onCancel?: () => void;
+}) => {
   const { colors } = useTheme();
   const [type, setType] = useState<'bank_transfer' | 'promptpay'>('bank_transfer');
   const [bankName, setBankName] = useState('');
@@ -300,7 +329,7 @@ const AddAccountCard = ({ onDone, onCancel }: { onDone: (created?: PayoutAccount
         <View style={styles.field}>
           <Text style={[typography.caption, styles.fieldLabel, { color: colors.textMuted }]}>ธนาคาร</Text>
           <View style={[styles.bankList, { backgroundColor: colors.inset, borderColor: colors.border }]}>
-            {BANKS.map((bank, index) => {
+            {banks.map((bank, index) => {
               const selected = bankName === bank;
               return (
                 <Pressable
@@ -428,6 +457,7 @@ export default function WalletWithdrawScreen() {
         ...result.data,
         balance: Number(result.data?.balance) || 0,
         pending_withdrawal_amount: Number(result.data?.pending_withdrawal_amount) || 0,
+        blocking_debt_amount: toMoney(result.data?.blocking_debt_amount),
         limits: {
           min_amount: Number(result.data?.limits?.min_amount) || 0,
           max_amount: Number(result.data?.limits?.max_amount) || 0,
@@ -485,11 +515,17 @@ export default function WalletWithdrawScreen() {
   const requireVerifiedBank = info?.require_verified_bank === true;
   const selectedVerify = selectedAccount ? accountVerifyState(selectedAccount, requireVerifiedBank) : null;
 
+  const debtAmount = info?.blocking_debt_amount ?? 0;
+  /** ยอดเกินเงินในกระเป๋า — รู้ได้ทันทีไม่ต้องรอ server (server ตรวจซ้ำอีกครั้งตอนถอน) */
+  const overBalance = !!info && exceedsBalance(amountNum, info.balance);
+
   const canContinue =
     !!info &&
     !!selectedAccount &&
     !selectedVerify &&
+    debtAmount <= 0 &&
     amountNum > 0 &&
+    !overBalance &&
     !previewLoading &&
     !!preview &&
     preview.errors.length === 0;
@@ -575,6 +611,8 @@ export default function WalletWithdrawScreen() {
       case 'PIN_NOT_SET':
       case 'PAYMENT_METHOD_REQUIRED':
       case 'WALLET_LOCKED':
+      case 'OUTSTANDING_DEBT':
+        // โหลดใหม่แล้วหน้าจอจะแสดงสาเหตุค้างไว้ให้ (ล็อก / ยอดค้างชำระ)
         setPinSheet(false);
         setPin('');
         Alert.alert('ถอนเงิน', result.message);
@@ -582,7 +620,9 @@ export default function WalletWithdrawScreen() {
         return;
       case 'TIMEOUT':
       case 'NETWORK_ERROR':
-      case 'REQUEST_IN_PROGRESS': {
+      case 'REQUEST_IN_PROGRESS':
+      // server กำลังทำคำขอเดิมที่ใช้ Idempotency-Key เดียวกันอยู่ — ห้ามขึ้นว่า "ถอนเงินไม่สำเร็จ"
+      case 'DUPLICATE_REQUEST': {
         // ไม่รู้ว่า server สร้างคำขอไปแล้วหรือยัง → ห้ามชวน "ลองใหม่" ทันที ตรวจรายการล่าสุดก่อน
         setPinSheet(false);
         setPin('');
@@ -802,38 +842,53 @@ export default function WalletWithdrawScreen() {
     }
 
     if (info.wallet_locked) {
+      const lock = walletLockNotice(info);
       return (
         <EmptyState
           compact
           variant="error"
           icon="lock"
-          title="กระเป๋าเงินถูกล็อกชั่วคราว"
-          message="ใส่ PIN ผิดหลายครั้ง ลองใหม่อีกครั้งภายหลังนะ"
-          actionLabel="ลองใหม่"
-          onAction={() => loadInfo('refresh')}
+          title={lock.title}
+          message={lock.message}
+          actionLabel={lock.suspended ? 'ติดต่อทีมงาน' : 'ลองใหม่'}
+          onAction={() => (lock.suspended ? router.push('/support') : loadInfo('refresh'))}
+          secondaryActionLabel={lock.suspended ? 'ตรวจอีกครั้ง' : undefined}
+          onSecondaryAction={lock.suspended ? () => loadInfo('refresh') : undefined}
         />
       );
     }
 
+    // ยอดค้างชำระบังไว้บนสุดทุกขั้น — ไม่ให้ตั้ง PIN/เพิ่มบัญชี/กรอกยอดจนจบแล้วค่อยรู้ว่าถอนไม่ได้
+    const debtNotice = debtAmount > 0 ? <DebtNotice amount={debtAmount} /> : null;
+
     if (!info.has_pin) {
-      return <PinSetupCard onDone={() => loadInfo('refresh')} />;
+      return (
+        <>
+          {debtNotice}
+          <PinSetupCard onDone={() => loadInfo('refresh')} />
+        </>
+      );
     }
 
     if (info.payment_methods.length === 0 || showAddAccount) {
       return (
-        <AddAccountCard
-          onDone={(created) => {
-            setShowAddAccount(false);
-            loadInfo('refresh');
-            if (created && requireVerifiedBank && !created.is_verified) {
-              Alert.alert('ยืนยันบัญชีก่อนถอนเงิน', 'ส่งรูปหน้าสมุดบัญชีที่เห็นชื่อและเลขบัญชีชัดเจน ให้แอดมินยืนยันก่อนถอนเข้าบัญชีนี้', [
-                { text: 'ไว้ก่อน', style: 'cancel' },
-                { text: 'ส่งรูปเลย', onPress: () => sendProof(created.id) },
-              ]);
-            }
-          }}
-          onCancel={info.payment_methods.length > 0 ? () => setShowAddAccount(false) : undefined}
-        />
+        <>
+          {debtNotice}
+          <AddAccountCard
+            banks={payoutBankNames(info.banks)}
+            onDone={(created) => {
+              setShowAddAccount(false);
+              loadInfo('refresh');
+              if (created && requireVerifiedBank && !created.is_verified) {
+                Alert.alert('ยืนยันบัญชีก่อนถอนเงิน', 'ส่งรูปหน้าสมุดบัญชีที่เห็นชื่อและเลขบัญชีชัดเจน ให้แอดมินยืนยันก่อนถอนเข้าบัญชีนี้', [
+                  { text: 'ไว้ก่อน', style: 'cancel' },
+                  { text: 'ส่งรูปเลย', onPress: () => sendProof(created.id) },
+                ]);
+              }
+            }}
+            onCancel={info.payment_methods.length > 0 ? () => setShowAddAccount(false) : undefined}
+          />
+        </>
       );
     }
 
@@ -843,6 +898,7 @@ export default function WalletWithdrawScreen() {
 
     return (
       <>
+        {debtNotice}
         {/* ยอดที่ถอนได้ — การ์ดน้ำเงินแบบบัตรโลหะ */}
         <NavyCard>
           <View style={styles.cardHeadRow}>
@@ -976,7 +1032,14 @@ export default function WalletWithdrawScreen() {
 
           {amountNum > 0 && (
             <View style={[styles.previewBox, { backgroundColor: colors.inset, borderColor: colors.border }]}>
-              {previewLoading || !preview ? (
+              {overBalance ? (
+                <View style={styles.previewError}>
+                  <Icon name="warning-circle" size={16} color={colors.danger} />
+                  <Text style={[typography.bodySm, styles.flex, { color: colors.danger }]}>
+                    ยอดเงินในกระเป๋าไม่พอ (มี {formatBaht(info.balance, { decimals: 2 })})
+                  </Text>
+                </View>
+              ) : previewLoading || !preview ? (
                 <ActivityIndicator color={colors.gold} />
               ) : preview.errors.length > 0 ? (
                 preview.errors.map((e) => (
@@ -1040,6 +1103,9 @@ export default function WalletWithdrawScreen() {
                         <Text numberOfLines={1} style={[typography.micro, { color: colors.textFaint }]}>
                           {new Date(w.created_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                           {w.payment_method ? ` · ${w.payment_method.bank_name || 'PromptPay'} ••${w.payment_method.account_last4}` : ''}
+                        </Text>
+                        <Text style={[typography.caption, { color: colors.textMuted }]}>
+                          {withdrawalBreakdown(w, (n) => formatBaht(n, { decimals: 2 }))}
                         </Text>
                         {!!w.rejection_reason && (
                           <Text style={[typography.micro, { color: colors.danger }]}>{w.rejection_reason}</Text>
@@ -1188,6 +1254,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 8,
     textAlign: 'center',
+  },
+  debtNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
   },
   errorNote: {
     flexDirection: 'row',

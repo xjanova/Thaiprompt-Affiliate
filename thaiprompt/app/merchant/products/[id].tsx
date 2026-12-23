@@ -8,6 +8,7 @@
  * - เงินที่ร้านได้รับ: คำนวณจาก PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง (หน่วง 600ms หลังพิมพ์ราคา)
  * - GP/VAT แสดงอย่างเดียว (ผู้ขายตั้ง GP เองไม่ได้) · PV/เงินคืนลูกค้า เป็นฟีเจอร์บนเว็บ (คงค่าเดิม)
  * - ตัวเลือกสินค้า (สี/ขนาด): ตั้งได้ในแอปแล้ว (ProductOptionsEditor → variants_json) · สต็อกรวม = ผลรวมแบบที่เปิดขาย
+ *   ส่งตัวเลือกเฉพาะเมื่อแก้จริง · ปิดตัวเลือกเดิม = ถามยืนยันก่อนลบ (remove_variants)
  * - สินค้าถูกระงับ / ตัวเลือกแบบเก่าที่นำเข้ามา → อ่านอย่างเดียว + ปุ่มแก้บนเว็บ
  * - ออกจากหน้าโดยยังไม่บันทึก / ระหว่างอัปโหลด → ถามก่อน (ออก = ยกเลิกการอัปโหลด)
  * - สร้างสินค้าส่ง Idempotency-Key เดิมตลอดอายุฟอร์ม → เน็ตหลุดแล้วกดใหม่ไม่ได้สินค้าซ้อน
@@ -37,7 +38,6 @@ import {
   setSellerProductMainImage,
   updateSellerProduct,
   type SellerProductDetail,
-  type SellerProductInput,
   type SellerProductMeta,
   type SellerProductQuote,
   type SellerShippingMethod,
@@ -46,6 +46,7 @@ import { Button3D, Card3D, Chip, EmptyState, Icon, Pill, PriceText, Screen, Webs
 import { Field, FormSheet, SearchField, StickyBar } from '@/components/shop';
 import { IconTile, NoticeBanner } from '@/components/merchant';
 import {
+  EMPTY_PRODUCT_FORM,
   ErrorNote,
   FormCard,
   FormSkeleton,
@@ -55,181 +56,48 @@ import {
   ToggleRow,
   choosePhotoSource,
   emptyOptions,
-  optionsFromApi,
-  optionsToJson,
-  optionsTotalStock,
-  validateOptions,
-  type OptionsState,
-  formatInputNumber,
   isGateFailure,
-  parseInteger,
+  isRemovingOptions,
+  optionsFromApi,
+  optionsPayload,
+  optionsTotalStock,
   parseMoney,
   pickImages,
+  productFormFrom,
+  productInputFrom,
+  rebaseOptionStock,
+  serializeProductForm,
+  validateOptions,
+  validateProductForm,
+  type OptionsState,
+  type ProductFormErrors,
+  type ProductFormState,
+  type ProductTextKey,
   type StripImage,
 } from '@/components/seller';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 // =====================================================
-// ฟอร์ม
+// ฟอร์ม (ตรรกะตรวจ/แปลงค่าอยู่ที่ components/seller/productForm.ts)
 // =====================================================
-
-type TextKey =
-  | 'name'
-  | 'price'
-  | 'compare_at_price'
-  | 'cost_price'
-  | 'stock_quantity'
-  | 'short_description'
-  | 'description'
-  | 'brand'
-  | 'weight'
-  | 'dimensions'
-  | 'sku'
-  | 'shipping_fee'
-  | 'shipping_weight_kg'
-  | 'free_shipping_min_amount';
-
-interface FormState extends Record<TextKey, string> {
-  category_id: number | null;
-  track_inventory: boolean;
-  shipping_method: SellerShippingMethod;
-}
-
-type Errors = Partial<Record<TextKey | 'category_id' | 'images', string>>;
-
-const EMPTY_FORM: FormState = {
-  name: '',
-  category_id: null,
-  price: '',
-  compare_at_price: '',
-  cost_price: '',
-  stock_quantity: '0',
-  track_inventory: true,
-  short_description: '',
-  description: '',
-  brand: '',
-  weight: '',
-  dimensions: '',
-  sku: '',
-  shipping_method: 'store_default',
-  shipping_fee: '50',
-  shipping_weight_kg: '',
-  free_shipping_min_amount: '',
-};
 
 const SHIPPING_HINT: Record<SellerShippingMethod, string> = {
   store_default: 'ใช้ค่าส่งและเกณฑ์ส่งฟรีที่ตั้งไว้ในหน้าตั้งค่าร้าน',
   free: 'ลูกค้าไม่ต้องจ่ายค่าส่งสำหรับสินค้าชิ้นนี้ (ร้านรับภาระค่าส่งเอง)',
-  flat_rate: 'คิดค่าส่งคงที่ต่อชิ้น ไม่ขึ้นกับน้ำหนัก',
+  flat_rate: 'ค่าส่งคงที่ ไม่ขึ้นกับน้ำหนัก เช่น ชิ้นแรก 40 ชิ้นถัดไป 10 ลูกค้าซื้อ 3 ชิ้น จ่ายค่าส่ง 60 บาท',
   weight_based: 'ระบบคำนวณค่าส่งจากน้ำหนักตามอัตรามาตรฐานของระบบ',
 };
 
 const FALLBACK_SHIPPING: { value: SellerShippingMethod; label: string }[] = [
   { value: 'store_default', label: 'ใช้ค่าเริ่มต้นของร้าน' },
   { value: 'free', label: 'ส่งฟรี' },
-  { value: 'flat_rate', label: 'ค่าส่งเหมาต่อชิ้น' },
+  { value: 'flat_rate', label: 'ตั้งค่าส่งเอง: ชิ้นแรก + ชิ้นถัดไป' },
   { value: 'weight_based', label: 'คิดตามน้ำหนัก' },
 ];
 
 const THAI = /[฀-๿]/;
 const QUOTE_DELAY_MS = 600;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-
-const formFromProduct = (p: SellerProductDetail): FormState => ({
-  name: p.name,
-  category_id: p.category_id,
-  price: formatInputNumber(p.price),
-  compare_at_price: formatInputNumber(p.compare_at_price),
-  cost_price: formatInputNumber(p.cost_price),
-  stock_quantity: String(p.stock_quantity),
-  track_inventory: p.track_inventory,
-  short_description: p.short_description ?? '',
-  description: p.description ?? '',
-  brand: p.brand ?? '',
-  weight: formatInputNumber(p.weight),
-  dimensions: p.dimensions ?? '',
-  sku: p.sku ?? '',
-  shipping_method: p.shipping_method,
-  shipping_fee: formatInputNumber(p.shipping_fee) || '0',
-  shipping_weight_kg: formatInputNumber(p.shipping_weight_kg),
-  free_shipping_min_amount: formatInputNumber(p.free_shipping_min_amount),
-});
-
-/** ค่าที่ใช้เทียบว่าแก้ฟอร์มหรือยัง */
-const serialize = (f: FormState): string => JSON.stringify(f);
-
-/** ตรวจก่อนส่ง — กฎเดียวกับ SellerProductService::rules() (+ ช่องที่วิธีส่งนั้นต้องใช้) */
-const validate = (f: FormState, meta: SellerProductMeta | null, imageCount: number, isCreate: boolean): Errors => {
-  const e: Errors = {};
-  const maxPrice = meta?.limits.max_price ?? 10_000_000;
-  const maxShip = meta?.limits.max_shipping_fee ?? 5000;
-  const money = (key: TextKey, label: string, required = false, max = maxPrice) => {
-    const v = parseMoney(f[key]);
-    if (v === null) {
-      if (required) e[key] = `กรุณากรอก${label}`;
-    } else if (Number.isNaN(v)) e[key] = `${label}ต้องเป็นตัวเลข (ทศนิยมไม่เกิน 2 ตำแหน่ง)`;
-    else if (v > max) e[key] = `${label}ต้องไม่เกิน ${max.toLocaleString('th-TH')}`;
-  };
-
-  const name = f.name.trim();
-  if (!name) e.name = 'กรุณากรอกชื่อสินค้า';
-  else if (name.length > 255) e.name = 'ชื่อสินค้าต้องไม่เกิน 255 ตัวอักษร';
-  if (!f.category_id) e.category_id = 'กรุณาเลือกหมวดหมู่สินค้า';
-  money('price', 'ราคาร้าน', true);
-  money('compare_at_price', 'ราคาก่อนลด');
-  money('cost_price', 'ต้นทุน');
-
-  const stock = parseInteger(f.stock_quantity);
-  if (stock === null) e.stock_quantity = 'กรุณากรอกจำนวนในสต็อก';
-  else if (Number.isNaN(stock) || stock > 1_000_000) e.stock_quantity = 'จำนวนในสต็อกต้องเป็นจำนวนเต็ม 0 – 1,000,000';
-
-  if (f.short_description.length > 500) e.short_description = 'คำอธิบายสั้นต้องไม่เกิน 500 ตัวอักษร';
-  if (f.brand.length > 100) e.brand = 'ชื่อแบรนด์ต้องไม่เกิน 100 ตัวอักษร';
-  if (f.dimensions.length > 100) e.dimensions = 'ขนาดสินค้าต้องไม่เกิน 100 ตัวอักษร';
-  if (f.sku.length > 100) e.sku = 'รหัสสินค้า (SKU) ต้องไม่เกิน 100 ตัวอักษร';
-  money('weight', 'น้ำหนัก', false, 999_999);
-
-  if (f.shipping_method === 'flat_rate') {
-    money('shipping_fee', 'ค่าส่งต่อชิ้น', true, maxShip);
-    money('free_shipping_min_amount', 'ยอดส่งฟรี');
-  }
-  if (f.shipping_method === 'weight_based') {
-    money('shipping_weight_kg', 'น้ำหนักจัดส่ง', true, 99_999);
-    money('free_shipping_min_amount', 'ยอดส่งฟรี');
-  }
-
-  if (isCreate && imageCount === 0) e.images = 'เพิ่มรูปสินค้าอย่างน้อย 1 รูป';
-  return e;
-};
-
-/** ฟอร์ม → ข้อมูลที่ส่ง server (ช่องที่วิธีส่งไม่ใช้ = null) */
-const toInput = (f: FormState): SellerProductInput => {
-  const text = (v: string) => (v.trim() === '' ? null : v.trim());
-  const money = (v: string) => {
-    const n = parseMoney(v);
-    return n === null || Number.isNaN(n) ? null : n;
-  };
-  const usesFreeThreshold = f.shipping_method === 'flat_rate' || f.shipping_method === 'weight_based';
-  return {
-    name: f.name.trim(),
-    category_id: f.category_id ?? 0,
-    price: money(f.price) ?? 0,
-    compare_at_price: money(f.compare_at_price),
-    cost_price: money(f.cost_price),
-    stock_quantity: parseInteger(f.stock_quantity) ?? 0,
-    track_inventory: f.track_inventory,
-    short_description: text(f.short_description),
-    description: text(f.description),
-    brand: text(f.brand),
-    weight: money(f.weight),
-    dimensions: text(f.dimensions),
-    sku: text(f.sku),
-    shipping_method: f.shipping_method,
-    shipping_fee: f.shipping_method === 'flat_rate' ? money(f.shipping_fee) : null,
-    shipping_weight_kg: f.shipping_method === 'weight_based' ? money(f.shipping_weight_kg) : null,
-    free_shipping_min_amount: usesFreeThreshold ? money(f.free_shipping_min_amount) : null,
-  };
-};
 
 // =====================================================
 // หน้าจอ
@@ -253,12 +121,13 @@ export default function SellerProductEditorScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<ApiFailure | null>(null);
 
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  const [baseline, setBaseline] = useState(serialize(EMPTY_FORM));
-  const [errors, setErrors] = useState<Errors>({});
+  const [form, setForm] = useState<ProductFormState>(EMPTY_PRODUCT_FORM);
+  const [baseline, setBaseline] = useState(serializeProductForm(EMPTY_PRODUCT_FORM));
+  const [errors, setErrors] = useState<ProductFormErrors>({});
   /** ตัวเลือกสินค้า (สี/ขนาด) */
   const [opts, setOpts] = useState<OptionsState>(emptyOptions());
-  const [optsBaseline, setOptsBaseline] = useState(JSON.stringify(emptyOptions()));
+  /** ตัวเลือกที่ server มีอยู่ตอนนี้ — ใช้ตัดสินว่าต้องส่งตัวเลือกไปด้วยไหม / กำลังจะลบตัวเลือกหรือเปล่า */
+  const [optsBase, setOptsBase] = useState<OptionsState>(emptyOptions());
   const [optsError, setOptsError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -305,12 +174,12 @@ export default function SellerProductEditorScreen() {
 
   /** ใส่ค่าจาก server ลงฟอร์ม (ทับการแก้ไข — ใช้ตอนโหลดครั้งแรก/หลังบันทึก) */
   const resetForm = (p: SellerProductDetail) => {
-    const next = formFromProduct(p);
+    const next = productFormFrom(p);
     setForm(next);
-    setBaseline(serialize(next));
+    setBaseline(serializeProductForm(next));
     const nextOpts = optionsFromApi(p.options);
     setOpts(nextOpts);
-    setOptsBaseline(JSON.stringify(nextOpts));
+    setOptsBase(nextOpts);
     setOptsError(null);
     setErrors({});
     setSaveError(null);
@@ -358,7 +227,8 @@ export default function SellerProductEditorScreen() {
 
   const readOnly = !!product?.read_only;
   const dirty =
-    !readOnly && (serialize(form) !== baseline || JSON.stringify(opts) !== optsBaseline || (isCreate && localImages.length > 0));
+    !readOnly &&
+    (serializeProductForm(form) !== baseline || JSON.stringify(opts) !== JSON.stringify(optsBase) || (isCreate && localImages.length > 0));
   const optsTotal = optionsTotalStock(opts);
 
   // ---------- ออกจากหน้าโดยยังไม่บันทึก / ระหว่างอัปโหลด → ถามก่อน ----------
@@ -391,13 +261,13 @@ export default function SellerProductEditorScreen() {
     else router.replace('/merchant/products' as never);
   }, [exiting]);
 
-  const setText = (key: TextKey, value: string) => {
+  const setText = (key: ProductTextKey, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
     setSaveError(null);
   };
 
-  const setMoneyText = (key: TextKey) => (value: string) => setText(key, value.replace(/[^0-9.]/g, '').slice(0, 12));
+  const setMoneyText = (key: ProductTextKey) => (value: string) => setText(key, value.replace(/[^0-9.]/g, '').slice(0, 12));
 
   // ---------- เงินที่ร้านได้รับ (หน่วงหลังพิมพ์) ----------
   const priceValue = parseMoney(form.price);
@@ -538,11 +408,12 @@ export default function SellerProductEditorScreen() {
   // ---------- บันทึก ----------
   const applyServerErrors = (res: ApiFailure) => {
     if (!res.errors) return;
-    const fieldErrors: Errors = {};
+    const fieldErrors: ProductFormErrors = {};
     Object.entries(res.errors).forEach(([key, list]) => {
       const msg = Array.isArray(list) ? list[0] : null;
       if (typeof msg !== 'string' || !THAI.test(msg)) return;
-      const field = key.startsWith('images') || key === 'main_image' ? 'images' : key;
+      // ราคาร้านมีช่องเดียวในฟอร์ม (price)
+      const field = key.startsWith('images') || key === 'main_image' ? 'images' : key === 'store_price' ? 'price' : key;
       (fieldErrors as Record<string, string>)[field] = msg;
     });
     setErrors(fieldErrors);
@@ -550,9 +421,10 @@ export default function SellerProductEditorScreen() {
     if (fieldErrors.brand || fieldErrors.weight || fieldErrors.dimensions || fieldErrors.sku) setShowMore(true);
   };
 
-  const save = async () => {
+  /** ตรวจฟอร์มก่อน แล้วค่อยถามยืนยันถ้าการบันทึกครั้งนี้จะลบตัวเลือกเดิม */
+  const save = () => {
     if (savingRef.current || readOnly) return;
-    const found = validate(opts.enabled ? { ...form, stock_quantity: String(optsTotal) } : form, meta, stripImages.length, isCreate);
+    const found = validateProductForm(opts.enabled ? { ...form, stock_quantity: String(optsTotal) } : form, meta, stripImages.length, isCreate);
     const optsProblem = validateOptions(opts, meta?.limits.max_price ?? 10_000_000);
     setOptsError(optsProblem);
     if (optsProblem && Object.keys(found).length === 0) {
@@ -568,10 +440,33 @@ export default function SellerProductEditorScreen() {
       return;
     }
 
+    if (!isCreate && isRemovingOptions(opts, optsBase)) {
+      Alert.alert(
+        'ลบตัวเลือกสินค้าทั้งหมด?',
+        `ตัวเลือกที่ตั้งไว้ ${optsBase.rows.length.toLocaleString('th-TH')} แบบ พร้อมราคาและสต็อกของแต่ละแบบ จะถูกลบ ลูกค้าจะเลือกสีหรือขนาดไม่ได้อีก และสินค้าที่ค้างในตะกร้าลูกค้าจะซื้อไม่ได้`,
+        [
+          {
+            text: 'เก็บตัวเลือกไว้',
+            style: 'cancel',
+            onPress: () => {
+              if (mountedRef.current && !savingRef.current) setOpts((prev) => ({ ...prev, enabled: true }));
+            },
+          },
+          { text: 'ลบตัวเลือกแล้วบันทึก', style: 'destructive', onPress: () => submit() },
+        ]
+      );
+      return;
+    }
+    submit();
+  };
+
+  const submit = async () => {
+    if (savingRef.current || readOnly) return;
     // มีตัวเลือก = สต็อกสินค้าหลักคือผลรวมของแบบที่เปิดขาย (server คำนวณซ้ำ)
-    const input: SellerProductInput = {
-      ...toInput(opts.enabled ? { ...form, stock_quantity: String(optsTotal) } : form),
-      variants_json: optionsToJson(opts),
+    // ตัวเลือกส่งเฉพาะเมื่อแก้จริง (ดู optionsPayload) — แก้แค่รายละเอียดสินค้า ตัวเลือกบน server ต้องไม่ถูกแตะ
+    const input = {
+      ...productInputFrom(opts.enabled ? { ...form, stock_quantity: String(optsTotal) } : form),
+      ...optionsPayload(opts, optsBase),
     };
     savingRef.current = true;
     setSaving(true);
@@ -636,6 +531,17 @@ export default function SellerProductEditorScreen() {
     }
     applyServerErrors(res);
     setSaveError(res.message);
+    if (res.errors?.variants && opts.enabled) {
+      // สต็อกของบางแบบเปลี่ยนระหว่างแก้ไข → ดึงสต็อกล่าสุดมาเป็นค่าเทียบ ไม่อย่างนั้นกดบันทึกกี่ครั้งก็ไม่ผ่าน
+      setOptsError(res.message);
+      const fresh = await getSellerProduct(product.id);
+      if (!mountedRef.current || !fresh.success) return;
+      const freshOpts = optionsFromApi(fresh.data.options);
+      if (!freshOpts.enabled) return;
+      setOpts((prev) => rebaseOptionStock(prev, optsBase, freshOpts));
+      setOptsBase(freshOpts);
+      setProduct((prev) => (prev ? { ...prev, stock_quantity: fresh.data.stock_quantity } : prev));
+    }
   };
 
   // ---------- เปิด/ปิดขาย (ทันที) ----------
@@ -881,7 +787,11 @@ export default function SellerProductEditorScreen() {
           <View style={styles.fieldRow}>
             <Field
               label="ราคาร้าน (บาท)"
-              hint="ราคาที่คุณตั้ง = ราคารับที่ร้าน/หน้าร้าน · ราคาที่ลูกค้าเห็นตอนสั่งออนไลน์ ระบบบวก GP ให้เอง"
+              hint={
+                opts.enabled
+                  ? 'สินค้านี้มีตัวเลือก ราคาขายจริงใช้ราคาของแต่ละแบบด้านล่าง'
+                  : 'ราคาที่คุณตั้ง = ราคารับที่ร้าน/หน้าร้าน · ราคาที่ลูกค้าเห็นตอนสั่งออนไลน์ ระบบบวก GP ให้เอง'
+              }
               required
               value={form.price}
               onChangeText={setMoneyText('price')}
@@ -1051,22 +961,34 @@ export default function SellerProductEditorScreen() {
                 disabled={readOnly}
                 onPress={() => {
                   setForm((prev) => ({ ...prev, shipping_method: m.value }));
-                  setErrors((prev) => ({ ...prev, shipping_fee: undefined, shipping_weight_kg: undefined, free_shipping_min_amount: undefined }));
+                  setErrors((prev) => ({ ...prev, shipping_fee: undefined, shipping_fee_additional: undefined, shipping_weight_kg: undefined, free_shipping_min_amount: undefined }));
                 }}
               />
             ))}
           </View>
           <Text style={[typography.caption, styles.gapSm, { color: colors.textMuted }]}>{SHIPPING_HINT[form.shipping_method]}</Text>
           {form.shipping_method === 'flat_rate' && (
-            <Field
-              label={`ค่าส่งต่อชิ้น (บาท · สูงสุด ${(meta?.limits.max_shipping_fee ?? 5000).toLocaleString('th-TH')})`}
-              required
-              value={form.shipping_fee}
-              onChangeText={setMoneyText('shipping_fee')}
-              error={errors.shipping_fee}
-              keyboardType="decimal-pad"
-              editable={!readOnly}
-            />
+            <>
+              <Field
+                label={`ค่าส่งชิ้นแรก (บาท · สูงสุด ${(meta?.limits.max_shipping_fee ?? 5000).toLocaleString('th-TH')})`}
+                required
+                value={form.shipping_fee}
+                onChangeText={setMoneyText('shipping_fee')}
+                error={errors.shipping_fee}
+                keyboardType="decimal-pad"
+                editable={!readOnly}
+              />
+              <Field
+                label="ชิ้นถัดไปชิ้นละ (บาท)"
+                hint="ว่างหรือ 0 = ซื้อกี่ชิ้นก็จ่ายค่าส่งชิ้นแรกครั้งเดียว"
+                value={form.shipping_fee_additional}
+                onChangeText={setMoneyText('shipping_fee_additional')}
+                error={errors.shipping_fee_additional}
+                keyboardType="decimal-pad"
+                placeholder="ไม่บังคับ"
+                editable={!readOnly}
+              />
+            </>
           )}
           {form.shipping_method === 'weight_based' && (
             <Field

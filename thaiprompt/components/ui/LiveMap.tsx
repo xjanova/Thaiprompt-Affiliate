@@ -5,6 +5,7 @@
  *   - หลัก = แผนที่เวกเตอร์ OpenFreeMap (positron โหมดสว่าง / dark โหมดมืด) ผ่าน maplibre-gl + @maplibre/maplibre-gl-leaflet
  *     (เลิกดึง tile.openstreetmap.org เป็นหลัก เพราะขัดนโยบายการใช้ tile ของ OSM สำหรับแอป)
  *   - สไตล์มืดโหลดไม่ได้ → positron + กลับสีด้วย CSS · ไลบรารีเวกเตอร์โหลดไม่ได้/ไม่มี WebGL → กลับไปใช้ tile แบบรูปเดิม
+ *   - สไตล์โหลดได้แต่ภาพพื้นไม่มาเลย → tile แบบรูปเช่นกัน (liveMapTileWatch.ts)
  *   - เครดิต © OpenFreeMap © OpenMapTiles © OpenStreetMap แสดงเสมอ
  * - โหลดสคริปต์จาก unpkg (สำรอง jsDelivr) พร้อม SRI ทุกไฟล์ · แผนที่โหลดไม่ได้ → การ์ดสำรอง + ปุ่มเปิด Google Maps
  * - หมุดอัปเดตผ่าน injectJavaScript โดยไม่โหลดหน้าใหม่ (หมุดเลื่อนนุ่มๆ ไปตำแหน่งใหม่)
@@ -36,6 +37,7 @@ import { Button3D } from './Button3D';
 import { Icon, type IconName } from './Icon';
 import { ICON_PATHS } from './iconPaths';
 import { tapHaptic } from './haptics';
+import { TILE_FAIL_LIMIT, TILE_WAIT_MS, TILE_WATCH_JS } from './liveMapTileWatch';
 import { decodePolyline, thinRoute } from '@/utils/polyline';
 
 export { decodePolyline };
@@ -383,6 +385,8 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     l.onerror=function(){loadCss(urls,sri,i+1);};
     document.head.appendChild(l);
   }
+  // สไตล์มาแล้วแต่ภาพพื้นไม่มา → แผนที่สำรอง (ดู liveMapTileWatch.ts)
+  ${TILE_WATCH_JS}
   function startGL(){
     if(!window.maplibregl||!L.maplibreGL){raster();return;}
     try{
@@ -390,11 +394,14 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
       var gl=L.maplibreGL({style:STYLES[key],attributionControl:{customAttribution:ATTR},interactive:false});
       base={kind:'vector',layer:gl,styleKey:key,pending:true};
       var guard=setTimeout(function(){if(base&&base.kind==='vector'&&base.pending)raster();},12000);
+      var watch=tileWatch(function(){if(base&&base.kind==='vector'&&!base.pending)raster();},${TILE_FAIL_LIMIT},${TILE_WAIT_MS});
       gl.addTo(map);
       var m=gl.getMaplibreMap();
-      m.on('style.load',function(){if(base&&base.kind==='vector'){base.pending=false;clearTimeout(guard);}});
-      m.on('error',function(){
-        if(!base||base.kind!=='vector'||!base.pending)return;
+      m.on('style.load',function(){if(base&&base.kind==='vector'){base.pending=false;clearTimeout(guard);watch.start();}});
+      m.on('sourcedata',function(e){if(e&&e.tile&&e.tile.state!=='errored')watch.loaded();});
+      m.on('error',function(e){
+        if(!base||base.kind!=='vector')return;
+        if(!base.pending){if(e&&(e.tile||e.sourceId))watch.error();return;}
         // สไตล์มืดโหลดไม่ได้ → ใช้สไตล์สว่างแล้วกลับสีแทน · อย่างอื่น → tile รูป
         if(base.styleKey==='dark'){glStyle('light');cls('glinvert',!!opts.dark);return;}
         clearTimeout(guard);raster();

@@ -13,6 +13,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Chip, formatBaht } from '@/components/ui';
 import { Field, FormSheet } from '@/components/shop';
@@ -219,6 +220,12 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
           visible={visible}
           customerLock={customerLock}
           loadCandidates={loadCandidates}
+          onManageRiders={() => {
+            if (busy) return;
+            // แผ่นนี้เป็น Modal ทับหน้าจอ → ปิดก่อนแล้วค่อยเปิดหน้าไรเดอร์ของร้าน (iOS ต้องรอ Modal ปิดสนิท)
+            onClose();
+            setTimeout(() => router.push('/merchant/riders' as never), 350);
+          }}
           onChange={(value, ready) => {
             setPick(value);
             setPickReady(ready);

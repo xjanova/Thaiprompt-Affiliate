@@ -63,6 +63,9 @@ import { IconTile, NoticeBanner, RiderBoostSheet, type RiderBoostChoice } from '
 import { QrScannerSheet } from '@/components/handover/QrScannerSheet';
 import { looksLikePickupQr, normalizeSellerPickup, pickupLockMinutesLeft } from '@/utils/storePickup';
 import { RiderPickupQrCard } from '@/components/merchant/RiderPickupQrCard';
+import { stopOrderAlarm } from '@/components/alerts/orderAlarmService';
+import { parsePickOutcome, pickOutcomeTitle } from '@/components/merchant/riderPickText';
+import { riderEtaText } from '@/components/rider/riderEtaText';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
@@ -248,13 +251,17 @@ export default function MerchantOrderDetailScreen() {
     setActing(body.action);
     const res = await sellerOrderAction(orderId, body);
     actingRef.current = false;
+    // ร้านจัดการออเดอร์นี้แล้ว → เสียงเตือนวนต้องเงียบทันที แม้ออกจากหน้านี้ไปแล้ว
+    if (res.success) stopOrderAlarm('shop', orderId);
     if (!mountedRef.current) return false;
     setActing(null);
 
     if (res.success && res.data) {
       resultHaptic('success');
       setDetail(res.data);
-      Alert.alert('เรียบร้อย', res.message || ACTION_SUCCESS[body.action]);
+      // ร้านเลือกไรเดอร์เอง → บอกตามจริงว่างานไปหาคนที่เลือกหรือเปล่า
+      const outcome = body.action === 'request_rider' ? parsePickOutcome(res.data.pick_outcome) : null;
+      Alert.alert(outcome ? pickOutcomeTitle(outcome) : 'เรียบร้อย', outcome?.message || res.message || ACTION_SUCCESS[body.action]);
       return true;
     }
     if (!res.success) {
@@ -797,6 +804,13 @@ export default function MerchantOrderDetailScreen() {
               )}
             </View>
           )}
+          {/* ไรเดอร์ถึงร้าน/ถึงลูกค้าในกี่นาที — ตำแหน่งเก่า = server ไม่ส่ง = ไม่แสดง */}
+          {riderActive && !!riderEtaText(rider, 'shop') && (
+            <View style={[styles.titleRow, styles.gapTop]}>
+              <Icon name="clock" size={17} color={colors.success} />
+              <Text style={[typography.bodyStrong, styles.flex, { color: colors.success }]}>{riderEtaText(rider, 'shop')}</Text>
+            </View>
+          )}
           {isTrustedWebUrl(rider.tracking_url) && (
             <Button3D
               title="ดูตำแหน่งไรเดอร์แบบสด"
@@ -878,7 +892,13 @@ export default function MerchantOrderDetailScreen() {
               <IconTile icon="package" size={56} />
             )}
             <View style={styles.flex}>
-              <Text numberOfLines={2} style={[typography.bodyStrong, { color: colors.textStrong }]}>{item.product_name}</Text>
+              {/* แสดงชื่อเต็ม — ตัวเลือกสี/ขนาดต่อท้ายชื่อ ถ้าตัดบรรทัดร้านจะแพ็กผิด */}
+              <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{item.product_name}</Text>
+              {!!item.variant_label && (
+                <View style={[styles.variant, { backgroundColor: colors.goldSoft }]}>
+                  <Text style={[typography.bodyStrong, { color: colors.goldDeep }]}>ตัวเลือก: {item.variant_label}</Text>
+                </View>
+              )}
               <Text style={[typography.caption, { color: colors.textMuted }]}>
                 {formatBaht(item.unit_price)} × {toNumber(item.quantity)}
               </Text>
@@ -1160,6 +1180,13 @@ const styles = StyleSheet.create({
   },
   gapTopSm: {
     marginTop: spacing.xs,
+  },
+  variant: {
+    alignSelf: 'flex-start',
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    marginVertical: 2,
   },
   riderRow: {
     flexDirection: 'row',

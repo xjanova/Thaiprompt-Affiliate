@@ -11,7 +11,9 @@ import {
   fmActionLook,
   fmRiderStatusText,
   isFmOrderFilter,
+  isWaitingToShareLive,
   resolveClosingTime,
+  shouldShareLive,
   sortFmActions,
   timeAgoTh,
   toHHMM,
@@ -93,5 +95,24 @@ describe('resolveClosingTime', () => {
   it('รูปแบบผิด = null', () => {
     expect(resolveClosingTime('25:00')).toBeNull();
     expect(resolveClosingTime('8pm')).toBeNull();
+  });
+});
+
+describe('ตำแหน่งสดกับเวลาเปิด-ปิดร้าน', () => {
+  const cart = { is_mobile: true, has_fixed_location: false, is_open: false, outside_hours: true, live_location_sharing: true };
+
+  it('กดเปิดก่อนถึงเวลาเปิด = ยังไม่ส่ง แต่รอเริ่มเอง · ร้านเปิดจริง = ส่ง', () => {
+    expect([shouldShareLive(cart), isWaitingToShareLive(cart)]).toEqual([false, true]);
+    const opened = { ...cart, is_open: true, outside_hours: false };
+    expect([shouldShareLive(opened), isWaitingToShareLive(opened)]).toEqual([true, false]);
+  });
+
+  it('ไม่ได้เลือกส่งตำแหน่งสด / ร้านประจำที่ / ปิดร้านเอง = ไม่ส่งและไม่รอ', () => {
+    [
+      { ...cart, live_location_sharing: false },
+      { ...cart, is_mobile: false, has_fixed_location: true },
+      { ...cart, outside_hours: false },
+      { ...cart, is_open: true, outside_hours: false, live_location_sharing: false },
+    ].forEach((p) => expect([shouldShareLive(p), isWaitingToShareLive(p)]).toEqual([false, false]));
   });
 });

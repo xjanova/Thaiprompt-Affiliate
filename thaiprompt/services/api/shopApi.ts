@@ -452,6 +452,11 @@ export interface CartRiderQuote {
   fee: number | null;
   distance_km: number | null;
   estimated_minutes: number | null;
+  /** ⏱️ ช่วงเวลาที่จะได้ของ (นาที) = เตรียมของ + ไรเดอร์ไปร้าน + วิ่งส่ง — server รุ่นเก่าไม่ส่ง */
+  prep_minutes?: number | null;
+  rider_to_shop_minutes?: number | null;
+  eta_min_minutes?: number | null;
+  eta_max_minutes?: number | null;
   /** ค่าส่งเต็ม (ก่อนร้านช่วยจ่าย) */
   fee_full: number | null;
   /** วิธีคิดระยะ: valhalla | google = ตามถนนจริง · haversine = เส้นตรง × ตัวคูณ */
@@ -758,6 +763,9 @@ export interface ShopOrderRider {
   } | null;
   /** หน้าติดตามสด /taladsod/track/{token} — มีเฉพาะระหว่างงานยังไม่จบ */
   tracking_url?: string | null;
+  /** ⏱️ เวลาถึงโดยประมาณ (นาที) — บอกไม่ได้/server รุ่นเก่า = null หรือไม่มีคีย์ */
+  eta_minutes?: number | null;
+  eta_target?: 'pickup' | 'dropoff' | null;
   delivered_at?: string | null;
 }
 

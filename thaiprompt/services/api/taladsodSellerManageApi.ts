@@ -3,7 +3,7 @@
  *
  * ทุก endpoint อยู่ใต้ /api/v1/fresh-market (ตรวจข้อมูลชุดเดียวกับฟอร์มเว็บ · ข้อความผิดพลาดเป็นภาษาไทยจาก server)
  *   - สมัครร้าน:   POST /seller/register (409 SELLER_EXISTS = สมัครไว้แล้ว)
- *   - ตั้งค่าร้าน: GET|PUT /seller/profile
+ *   - ตั้งค่าร้าน: GET|PUT /seller/profile (มีเวลาเปิด-ปิดรายวัน opening_hours) · รูปร้าน: POST /seller/image
  *   - ฟอร์มสินค้า: GET /seller/listing-form (หมวดหมู่ หน่วย ความสด เพดานแคชแบ็ค อัตรา GP โควต้า)
  *   - ลงขาย:     POST /listings (multipart: รูป images[] + option_groups เป็น JSON)
  *   - แก้/ลบ:    PUT /listings/{id} · DELETE /listings/{id} (409 LISTING_HAS_ACTIVE_ORDERS)
@@ -38,6 +38,7 @@ import {
   type RiderPay,
   type RiderPayPreview,
   type RiderPaySettings,
+  type StoreWeekHours,
 } from './sellerStoreApi';
 
 // =====================================================
@@ -99,6 +100,8 @@ export interface FmListingDetailsBody {
   unit?: string;
   track_stock?: boolean;
   quantity_available?: number;
+  /** จำนวนที่ร้านเห็นก่อนแก้ (แก้ไขเท่านั้น) — ไม่ตรงกับของจริง = 409 STOCK_CHANGED ไม่บันทึก */
+  expected_stock_quantity?: number;
   is_available?: boolean;
   is_organic?: boolean;
   freshness_level?: string | null;
@@ -270,9 +273,25 @@ export const registerFmSeller = async (body: FmRegisterBody): Promise<ApiResult<
 export const getFmSellerProfile = (): Promise<ApiResult<FmSellerProfile>> =>
   withMessage(apiGet<FmSellerProfile>('/fresh-market/seller/profile'));
 
-/** PUT /fresh-market/seller/profile — ส่งช่องว่างเป็น null เพื่อลบค่าเดิม */
-export const updateFmSellerProfile = (body: FmShopInfoBody): Promise<ApiResult<FmSellerProfile>> =>
-  withMessage(apiPut<FmSellerProfile>('/fresh-market/seller/profile', body));
+/** PUT /fresh-market/seller/profile — ส่งช่องว่างเป็น null เพื่อลบค่าเดิม · opening_hours: null = ไม่จำกัดเวลา (ไม่ส่ง = คงเดิม) */
+export const updateFmSellerProfile = (
+  body: FmShopInfoBody & { opening_hours?: StoreWeekHours | null }
+): Promise<ApiResult<FmSellerProfile>> => withMessage(apiPut<FmSellerProfile>('/fresh-market/seller/profile', body));
+
+/** ขนาดไฟล์รูปร้านสูงสุด (ไบต์) — ตรงกับ server */
+export const FM_SHOP_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+/** POST /fresh-market/seller/image (multipart: shop_image) — ตั้งรูปร้าน 1 รูป แทนรูปเดิม */
+export const uploadFmShopImage = (uri: string, signal?: AbortSignal): Promise<ApiResult<FmSellerProfile>> => {
+  const form = new FormData();
+  form.append('shop_image', fileFromUri(uri, `shop-image-${Date.now()}`) as unknown as Blob);
+  return withMessage(
+    apiUpload<FmSellerProfile>('/fresh-market/seller/image', form, {
+      signal,
+      fallbackMessage: 'อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้งนะ',
+    })
+  );
+};
 
 // =====================================================
 // สินค้า

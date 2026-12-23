@@ -30,6 +30,7 @@ import { useFocusedInterval, useMountedRef } from './hooks';
 import { distanceText, timeAgoText } from './helpers';
 import { useBuyerLocation } from './useBuyerLocation';
 import { IconTile, LiveDot, TileButton } from './BuyerParts';
+import { riderEtaText, riderTargetOf } from '@/components/rider/riderEtaText';
 
 export interface RiderTrackerProps {
   source: DeliverySource;
@@ -242,7 +243,10 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
 
   const rider = info.rider;
   const loc = info.rider_location;
-  const riderToDrop = loc ? distanceText(loc, info.dropoff || dropoffFallback) : null;
+  // ก่อนรับของวัดถึงร้าน หลังรับของวัดถึงจุดส่ง (ระยะถึงบ้านตอนไรเดอร์ยังไม่ถึงร้านไม่มีความหมาย)
+  const target = riderTargetOf(info.job?.status);
+  const toTarget = loc && target ? distanceText(loc, target === 'pickup' ? info.pickup : info.dropoff || dropoffFallback) : null;
+  const etaText = riderEtaText(info, 'buyer');
   const reasonText = info.reason ? REASON_TEXT[info.reason] || info.reason_text : info.reason_text;
   const statusText =
     !info.has_rider_job || info.reason === 'waiting_for_rider'
@@ -250,7 +254,7 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
       : info.job?.status_text || reasonText || 'กำลังติดตามสถานะ';
   const caption = loc
     ? `${loc.is_stale ? 'ตำแหน่งไรเดอร์ไม่อัปเดตสักพัก · ' : ''}อัปเดต ${timeAgoText(loc.updated_at) || 'ล่าสุด'}${
-        riderToDrop ? ` · ห่างจุดส่ง ~${riderToDrop}` : ''
+        toTarget ? ` · ห่าง${target === 'pickup' ? 'ร้าน' : 'จุดส่ง'} ~${toTarget}` : ''
       }`
     : reasonText && reasonText !== statusText
       ? reasonText
@@ -266,7 +270,15 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
       {/* ---------- สถานะงานส่ง ---------- */}
       <View style={styles.statusRow}>
         <IconTile icon="moped" tone={live ? 'success' : 'navy'} weight="fill" />
-        <Text style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>{statusText}</Text>
+        <View style={styles.flex}>
+          <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{statusText}</Text>
+          {/* เวลาถึงคิดใหม่ทุกครั้งที่ดึงตำแหน่ง · ตำแหน่งเก่า = server ไม่ส่ง = ไม่แสดง */}
+          {live && !!etaText && (
+            <Text style={[typography.bodySm, { color: colors.success }]} accessibilityLiveRegion="polite">
+              {etaText}
+            </Text>
+          )}
+        </View>
         {live && <Pill label="สด" tone="success" icon={<LiveDot size={6} />} />}
       </View>
 

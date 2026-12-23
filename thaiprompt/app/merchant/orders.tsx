@@ -21,6 +21,7 @@ import { getSellerOrders, type SellerOrderFilter, type SellerOrderListItem } fro
 import { Card3D, Chip, EmptyState, Icon, Pill, PriceText, Screen, formatBaht } from '@/components/ui';
 import { ORDER_STATUS_TONE, formatThaiDateTime, toNumber } from '@/components/shop';
 import { IconTile } from '@/components/merchant';
+import { deliveryMethodInfo } from '@/components/seller';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { TourTarget } from '@/components/eve/tour/EveTour';
@@ -43,8 +44,7 @@ const PER_PAGE = 20;
 
 const OrderRow: React.FC<{ order: SellerOrderListItem; openChat?: boolean }> = ({ order, openChat = false }) => {
   const { colors } = useTheme();
-  const isRider = order.delivery_method === 'rider';
-  const isPickup = order.delivery_method === 'pickup';
+  const delivery = deliveryMethodInfo(order.delivery_method);
   const unread = toNumber(order.unread_messages);
   return (
     <Card3D
@@ -97,9 +97,9 @@ const OrderRow: React.FC<{ order: SellerOrderListItem; openChat?: boolean }> = (
       </View>
 
       <View style={[styles.rowBottom, { backgroundColor: colors.inset }]}>
-        <Icon name={isPickup ? 'storefront' : isRider ? 'moped' : 'package'} size={16} color={colors.textMuted} />
+        <Icon name={delivery.icon} size={16} color={colors.textMuted} />
         <Text numberOfLines={2} style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
-          {isPickup ? 'รับที่ร้าน' : isRider ? 'ไรเดอร์' : 'พัสดุ'} · {order.payment_method_label}
+          {delivery.label} · {order.payment_method_label}
         </Text>
         <View style={styles.amounts}>
           <PriceText amount={order.seller_total} size="md" tone="gold" />
@@ -251,9 +251,9 @@ export default function MerchantOrdersScreen() {
         <EmptyState
           art="store"
           title="บัญชีนี้ยังไม่ได้เปิดร้าน"
-          message="เปิดร้านบนเว็บไซต์ก่อน แล้วจัดการออเดอร์ในแอปได้เลย"
-          actionLabel="ไปหน้าร้านของฉัน"
-          onAction={() => router.replace('/merchant' as never)}
+          message="สมัครเปิดร้านในแอปได้เลย เมื่อร้านผ่านแล้วออเดอร์จะแสดงที่นี่"
+          actionLabel="สมัครเปิดร้าน"
+          onAction={() => router.push('/merchant/apply' as never)}
         />
       );
     }

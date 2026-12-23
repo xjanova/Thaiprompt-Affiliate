@@ -46,7 +46,7 @@ import {
   type RiderEarningsResponse,
   type RiderJobSummary,
 } from '@/services/api/riderApi';
-import { JOB_STATUS_LABEL, JOB_STATUS_TONE, formatThaiDateTime, riderTotalOf } from '@/components/rider/riderHelpers';
+import { JOB_STATUS_LABEL, JOB_STATUS_TONE, failedHalfFeeOf, formatThaiDateTime, riderTotalOf } from '@/components/rider/riderHelpers';
 import { IconTile, NavyCard, NoticeCard, type TileTone } from '@/components/rider/RiderVisuals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { TourTarget } from '@/components/eve/tour/EveTour';
@@ -202,7 +202,9 @@ const HistoryRow: React.FC<{ job: RiderJobSummary; first: boolean; last: boolean
   /** วางของแล้ว รอปลดเงิน — ยังไม่ใช่รายได้ที่เข้ากระเป๋า แต่ไม่ได้เสียไป (ไม่ขีดฆ่า) */
   const pendingRelease = job.status === 'awaiting_release';
   const awaiting = pendingRelease ? awaitingLook(job) : null;
-  const amount = riderTotalOf(job);
+  /** ส่งไม่สำเร็จแต่ได้ค่าวิ่งครึ่งหนึ่ง → แสดงยอดที่เข้ากระเป๋าจริง (ไม่ขีดฆ่า) */
+  const halfFee = failedHalfFeeOf(job);
+  const amount = halfFee > 0 ? halfFee : riderTotalOf(job);
   const { run } = usePressGuard(() => router.push(`/rider-job-detail?id=${job.id}` as never));
   const tile: { icon: IconName; tone: TileTone } = completed
     ? { icon: 'coins', tone: 'success' }
@@ -251,14 +253,19 @@ const HistoryRow: React.FC<{ job: RiderJobSummary; first: boolean; last: boolean
             {awaiting.caption}
           </Text>
         )}
+        {halfFee > 0 && (
+          <Text style={[typography.caption, { color: colors.success }]} numberOfLines={1}>
+            ได้ค่าวิ่งครึ่งหนึ่ง เข้ากระเป๋าแล้ว
+          </Text>
+        )}
       </View>
       <View style={styles.historyRight}>
         <PriceText
           amount={amount}
           size="md"
-          tone={completed ? 'success' : pendingRelease ? 'gold' : 'muted'}
-          strike={!completed && !pendingRelease}
-          signed={completed}
+          tone={completed || halfFee > 0 ? 'success' : pendingRelease ? 'gold' : 'muted'}
+          strike={!completed && !pendingRelease && halfFee === 0}
+          signed={completed || halfFee > 0}
         />
         <Pill
           label={awaiting ? awaiting.label : job.status_text || JOB_STATUS_LABEL[job.status]}
@@ -478,6 +485,17 @@ export default function RiderEarningsScreen() {
             style={styles.block}
           />
         </TourTarget>
+      )}
+
+      {/* ---------- ค่าวิ่งครึ่งหนึ่งจากงานที่ส่งไม่สำเร็จ (แยกจากรายได้ด้านบน — ห้ามบวกรวม) ---------- */}
+      {!!summary && num(summary.failed_half_total) > 0 && (
+        <NoticeCard
+          icon="coins"
+          tone="success"
+          title={`ค่าวิ่งงานที่ส่งไม่สำเร็จ ${formatBaht(num(summary.failed_half_total))}`}
+          message="ได้ครึ่งหนึ่งของค่าส่ง เข้ากระเป๋าแล้ว (ยอดนี้แยกจากรายได้ด้านบน)"
+          style={styles.block}
+        />
       )}
 
       {/* ---------- รายการงานรอปลดเงิน (§A7) ---------- */}

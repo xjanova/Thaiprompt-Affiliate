@@ -59,4 +59,16 @@ describe('walletReferenceLabel', () => {
     expect(walletReferenceLabel('withdrawal', false)).toBe('ถอนเงิน');
     expect(walletReferenceLabel(undefined, true)).toBe('รายรับ');
   });
+
+  it('เงินประกันไรเดอร์ไม่ใช่การเติมเงิน', () => {
+    expect(walletReferenceLabel('rider_deposit', false)).toBe('เงินประกันไรเดอร์');
+    expect(walletReferenceLabel('rider_deposit_topup', false)).toBe('เงินประกันไรเดอร์');
+    expect(walletReferenceLabel('rider_deposit_refund', true)).toBe('คืนเงินประกันไรเดอร์');
+    expect(walletReferenceLabel('wallet_topup', true)).toBe('เติมเงิน');
+  });
+
+  it('เงินคืนจากคำขอถอนที่ยกเลิก', () => {
+    expect(walletReferenceLabel('withdrawal_refund', true)).toBe('คืนเงินคำขอถอน');
+    expect(walletReferenceLabel('withdrawal_request', false)).toBe('ถอนเงิน');
+  });
 });

@@ -54,6 +54,7 @@ import {
   setPendingReferral,
   takePendingReferral,
 } from '@/utils/referralCode';
+import { clearPendingReferral, loadPendingReferral, savePendingReferral } from '@/utils/pendingReferralStorage';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -153,10 +154,12 @@ export default function LoginScreen() {
         if (!claimLineCode(params.code)) return;
         setLineLoading(true);
         try {
-          // รหัสที่จำไว้ก่อนเปิดหน้า LINE (หน้านี้อาจเป็นใบใหม่จาก deep link)
-          const ok = await handleLineCallback(params.code, params.state, takePendingReferral());
+          // รหัสที่จำไว้ก่อนเปิดหน้า LINE (หน้านี้อาจเป็นใบใหม่จาก deep link · แอปเพิ่งเปิดใหม่ = อ่านจากเครื่อง)
+          const inviteCode = takePendingReferral() ?? (await loadPendingReferral(params.state));
+          const ok = await handleLineCallback(params.code, params.state, inviteCode);
           if (ok) router.replace('/(tabs)');
         } finally {
+          clearPendingReferral();
           if (mountedRef.current) setLineLoading(false);
         }
       } else if (params.error) {
@@ -190,9 +193,10 @@ export default function LoginScreen() {
     setLineLoading(true);
     try {
       if (!(await referralUsable())) return;
-      const result = await loginWithLine();
+      const result = await loginWithLine(normalizeReferralCode(referral));
       if (result.success && result.authUrl) {
         setPendingReferral(referral);
+        await savePendingReferral(referral, result.state);
         const browserResult = await WebBrowser.openAuthSessionAsync(result.authUrl, 'thaiprompt://login');
         if (browserResult.type === 'success' && browserResult.url) {
           const url = new URL(browserResult.url);
@@ -200,6 +204,7 @@ export default function LoginScreen() {
           const state = url.searchParams.get('state');
           if (code && state && claimLineCode(code)) {
             const ok = await handleLineCallback(code, state, takePendingReferral());
+            clearPendingReferral();
             if (ok) router.replace('/(tabs)');
           }
         }

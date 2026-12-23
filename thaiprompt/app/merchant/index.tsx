@@ -9,6 +9,7 @@
  * - ยังไม่มีร้าน (403 NOT_A_SELLER) → ชวนสมัครเปิดร้านในแอป · ร้านถูกระงับ (STORE_SUSPENDED) → แจ้งเหตุผล
  *   (คำขอเปิดร้านที่รออนุมัติ/ไม่ผ่าน ก็ได้ STORE_SUSPENDED จาก /seller/summary → เช็คสถานะคำขอแล้วแสดงให้ถูก)
  * - รีเฟรชเงียบๆ ทุก 30 วินาทีระหว่างเปิดหน้านี้ (ไม่มีสปินเนอร์เต็มจอ)
+ * - AlertHealthBanner: เตือนเมื่อเครื่องนี้ตั้งค่าไว้จนเสียงออเดอร์อาจไม่ดัง
  * - ปุ่มสลับด้านบน → ร้านตลาดสด (/merchant/taladsod) ซึ่งเป็นอีกระบบ (รถเข็น/ตลาดนัด/ร้านอาหาร)
  *
  * หน้าตา: การ์ดน้ำเงินกรมท่าลายกนก (ชื่อร้านตัวมีเชิง + ยอดขายวันนี้ตัวเลขทอง) → งานค้าง (StatTile)
@@ -52,7 +53,8 @@ import {
   updateSellerStore,
   type SellerApplicationStatus,
 } from '@/services/api/sellerStoreApi';
-import { ToggleRow } from '@/components/seller';
+import { ToggleRow, deliveryMethodInfo } from '@/components/seller';
+import { AlertHealthBanner } from '@/components/alerts/AlertHealthBanner';
 import { DARK_THEME, useTheme, radii, spacing, typography } from '@/theme';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { parseTrainingBadges } from '@/components/badges/trainingBadge';
@@ -89,7 +91,7 @@ const normalizeSummary = (d: SellerSummary): SellerSummary => ({
 
 const NewOrderRow: React.FC<{ order: SellerOrderListItem }> = ({ order }) => {
   const { colors } = useTheme();
-  const isRider = order.delivery_method === 'rider';
+  const delivery = deliveryMethodInfo(order.delivery_method);
   return (
     <Card3D
       onPress={() => router.push(`/merchant/order/${order.id}` as never)}
@@ -111,9 +113,9 @@ const NewOrderRow: React.FC<{ order: SellerOrderListItem }> = ({ order }) => {
             {order.items_count > 1 ? ` +${order.items_count - 1}` : ''}
           </Text>
           <View style={styles.metaLine}>
-            <Icon name={isRider ? 'moped' : 'package'} size={14} color={colors.textMuted} />
+            <Icon name={delivery.icon} size={14} color={colors.textMuted} />
             <Text numberOfLines={1} style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
-              {order.customer_name} · {isRider ? 'ไรเดอร์' : 'พัสดุ'} · {formatThaiDateTime(order.created_at)}
+              {order.customer_name} · {delivery.label} · {formatThaiDateTime(order.created_at)}
             </Text>
           </View>
         </View>
@@ -688,6 +690,8 @@ export default function MerchantScreen() {
       <TourTarget id="shop.dash-app.mode">
         <MerchantModeSwitch current="shop" />
       </TourTarget>
+      {/* เครื่องนี้ยังไม่พร้อมให้ออเดอร์ดัง → บอกพร้อมปุ่มแก้ (พร้อมแล้ว = ไม่แสดง) */}
+      {state.kind === 'ready' && <AlertHealthBanner role="shop" style={styles.alertHealth} />}
       <View style={styles.bannerWrap}>
         <BannerSlider placement="merchant" height={140} autoPlay={false} />
       </View>
@@ -702,6 +706,9 @@ export default function MerchantScreen() {
 }
 
 const styles = StyleSheet.create({
+  alertHealth: {
+    marginBottom: spacing.lg,
+  },
   switchRow: {
     borderTopWidth: 0,
     paddingTop: 0,

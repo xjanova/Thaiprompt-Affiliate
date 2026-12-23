@@ -27,7 +27,14 @@ import {
 import type { ApiFailure } from '@/services/api/client';
 import { Button3D, Card3D, Chip, EmptyState, Pill, PriceText, Screen, resultHaptic, tapHaptic } from '@/components/ui';
 import { Field, FormSheet, SearchField, ThumbImage } from '@/components/shop';
-import { ProductListSkeleton, SellerGateNotice, isGateFailure, parseInteger } from '@/components/seller';
+import {
+  ProductListSkeleton,
+  SellerGateNotice,
+  isGateFailure,
+  parseInteger,
+  stockChangedText,
+  stockChangedTo,
+} from '@/components/seller';
 import { TourTarget } from '@/components/eve/tour/EveTour';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
@@ -214,7 +221,8 @@ export default function SellerProductsScreen() {
       return;
     }
     setStockBusy(true);
-    const res = await setSellerProductStock(stockTarget.id, qty);
+    // ส่งจำนวนที่เห็นตอนเปิดแผ่นไปด้วย — มีคนซื้อไประหว่างนี้ server จะไม่เขียนทับ (409 STOCK_CHANGED)
+    const res = await setSellerProductStock(stockTarget.id, qty, stockTarget.stock_quantity);
     if (!mountedRef.current) return;
     setStockBusy(false);
     if (res.success) {
@@ -222,9 +230,20 @@ export default function SellerProductsScreen() {
       replaceProduct(res.data);
       setStockTarget(null);
       reloadSilently();
-    } else {
-      setStockError(res.message);
+      return;
     }
+    const latest = stockChangedTo(res);
+    if (latest !== null) {
+      // ใช้จำนวนล่าสุดเป็นค่าเทียบรอบหน้า และใส่ในช่องกรอกให้ร้านเริ่มนับจากของจริง
+      resultHaptic('warning');
+      setStockTarget((prev) => (prev ? { ...prev, stock_quantity: latest } : prev));
+      setStockText(String(latest));
+      setStockError(stockChangedText(latest));
+      replaceProduct({ ...stockTarget, stock_quantity: latest, is_out_of_stock: latest === 0 });
+      reloadSilently();
+      return;
+    }
+    setStockError(res.message);
   };
 
   /** เปิดหน้าแก้ (กันแตะซ้ำจนเปิดซ้อน 2 ชั้น) */
