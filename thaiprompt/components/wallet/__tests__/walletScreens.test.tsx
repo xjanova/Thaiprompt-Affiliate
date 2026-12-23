@@ -461,6 +461,106 @@ describe('ถอนเงิน: ภาษีตามที่มาของ�
     expect(alert.mock.calls.map((c) => c[0])[1]).toBe('ส่งคำขอถอนเงินแล้ว');
   });
 
+  describe('คำขอที่ไม่รู้ผลตอนส่ง', () => {
+    const row = (id: number, over: object = {}) => ({ id, amount: 500, fee: 10, tax: 4.5, net_amount: 485.5, status: 'pending', status_label: 'รอตรวจสอบ', ...over });
+    const listed = (...ids: number[]) => ({ success: true, data: { items: ids.map((id) => row(id)) } });
+    const offline = { success: false, code: 'NETWORK_ERROR', status: 0, message: 'เน็ตหลุด' };
+    const titles = () => alert.mock.calls.map((c) => c[0]);
+    const pullToRefresh = async () => {
+      await act(async () => {
+        r.root.findAll((n) => typeof n.props.onRefresh === 'function')[0].props.onRefresh();
+      });
+      await flush(600);
+    };
+    const send = async () => {
+      await openSheet();
+      await typePin();
+      await accept();
+      await flush(600);
+    };
+
+    it('รีเฟรชแล้วเจอคำขอเดิม → บอกว่าส่งแล้ว ล้างยอด และการถอนยอดเดิมครั้งใหม่ใช้คีย์ใหม่', async () => {
+      mockAccount.getWithdrawals.mockResolvedValueOnce(listed(5)).mockResolvedValueOnce(offline);
+      mockAccount.withdraw.mockResolvedValueOnce({ success: false, code: 'TIMEOUT', status: 0, message: 'หมดเวลา' });
+      await mount(<WalletWithdrawScreen />);
+      await typeAmount('500');
+      await send();
+      expect(titles()).toEqual(['ยังไม่แน่ใจว่าถอนเงินสำเร็จไหม']);
+
+      mockAccount.getWithdrawals.mockResolvedValue(listed(6, 5));
+      await pullToRefresh();
+      expect(titles()[1]).toBe('ส่งคำขอถอนเงินแล้ว');
+      expect(alert.mock.calls[1][1]).toContain('พบคำขอถอน ฿500.00 ในรายการล่าสุดแล้ว');
+      expect(withdrawEnabled()).toBe(false);
+      await pullToRefresh();
+      expect(titles()).toHaveLength(2);
+
+      mockAccount.withdraw.mockResolvedValueOnce({ success: true, data: row(7) });
+      await typeAmount('500');
+      await send();
+      const [first, second] = mockAccount.withdraw.mock.calls;
+      expect(second[1]).not.toBe(first[1]);
+      expect(titles()[2]).toBe('ส่งคำขอถอนเงินแล้ว');
+    });
+
+    it('ประวัติมาถึงตอนแผ่น PIN เปิดอยู่ → ยังใช้คีย์เดิม (กันถอนซ้ำ) และบอกตรงๆ ว่าไม่ได้สร้างคำขอใหม่', async () => {
+      mockAccount.getWithdrawals.mockResolvedValueOnce(listed(5)).mockResolvedValueOnce(offline);
+      mockAccount.withdraw.mockResolvedValueOnce({ success: false, code: 'TIMEOUT', status: 0, message: 'หมดเวลา' });
+      await mount(<WalletWithdrawScreen />);
+      await typeAmount('500');
+      await send();
+
+      let arrive: (v: unknown) => void = () => undefined;
+      mockAccount.getWithdrawals.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
+      await pullToRefresh();
+      await openSheet();
+      await typePin();
+      await act(async () => arrive(listed(6, 5)));
+      await flush();
+      expect(titles()).toHaveLength(1);
+
+      mockAccount.withdraw.mockResolvedValueOnce({ success: true, data: row(6) });
+      await accept();
+      const [first, second] = mockAccount.withdraw.mock.calls;
+      expect(second[1]).toBe(first[1]);
+      expect(titles()[1]).toBe('คำขอนี้ส่งไปก่อนหน้านี้แล้ว');
+      expect(alert.mock.calls[1][1]).toContain('ครั้งนี้ไม่ได้สร้างคำขอใหม่');
+    });
+
+    it('ไม่เคยโหลดประวัติได้ก่อนส่ง → แยกคำขอไม่ออก เก็บคีย์เดิมไว้', async () => {
+      mockAccount.getWithdrawals.mockResolvedValueOnce(offline).mockResolvedValue(listed(6));
+      mockAccount.withdraw.mockResolvedValueOnce({ success: false, code: 'TIMEOUT', status: 0, message: 'หมดเวลา' });
+      await mount(<WalletWithdrawScreen />);
+      await typeAmount('500');
+      await send();
+      await pullToRefresh();
+      expect(titles()).toEqual(['ยังไม่แน่ใจว่าถอนเงินสำเร็จไหม']);
+      mockAccount.withdraw.mockResolvedValueOnce({ success: true, data: row(6) });
+      await send();
+      const [first, second] = mockAccount.withdraw.mock.calls;
+      expect(second[1]).toBe(first[1]);
+      expect(titles()[1]).toBe('คำขอนี้ส่งไปก่อนหน้านี้แล้ว');
+    });
+  });
+
+  it('PIN ผิด → บอกจำนวนครั้งที่เหลือครั้งเดียว', async () => {
+    mockAccount.withdraw.mockResolvedValueOnce({
+      success: false,
+      code: 'INVALID_PIN',
+      status: 403,
+      message: 'PIN ไม่ถูกต้อง (เหลือ 4 ครั้ง)',
+      data: { attempts_remaining: 4 },
+    });
+    await mount(<WalletWithdrawScreen />);
+    await typeAmount('500');
+    await openSheet();
+    await typePin();
+    await accept();
+    expect(screen()).toContain('PIN ไม่ถูกต้อง (เหลือ 4 ครั้ง)');
+    expect(screen()).not.toContain('ลองได้อีก');
+    expect(pinSheet().props.visible).toBe(true);
+  });
+
   it('ประวัติ: แสดงภาษีแยกที่มาเมื่อมี · คำขอที่ยกเลิกไม่แสดง', async () => {
     const base = { fee: 10, tax: 4.5, net_amount: 485.5, amount: 500, tax_breakdown: TAX_PREVIEW.tax_breakdown };
     mockAccount.getWithdrawals.mockResolvedValue({ success: true, data: { items: [{ ...base, id: 3, status: 'completed', status_label: 'โอนแล้ว' }] } });

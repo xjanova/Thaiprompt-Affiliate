@@ -130,6 +130,29 @@ export const withdrawalBreakdown = (
   ].join(' · ');
 };
 
+/**
+ * คำขอถอนที่เกิดหลังเลข afterId ด้วยยอดและบัญชีเดียวกัน — ใช้ตอนเน็ตหลุดแล้วไม่รู้ว่าคำขอที่ส่งไปเข้าระบบหรือยัง
+ * (คำขอเก่ายอดเท่ากันไม่นับ · server ไม่บอกเลขบัญชี = เทียบแค่ยอด)
+ */
+export const findNewWithdrawal = <W extends { id: number; amount: number; payment_method?: { account_last4?: string | null } | null }>(
+  items: W[],
+  sent: { afterId: number; amount: number; accountLast4?: string | null }
+): W | undefined =>
+  items.find((w) => {
+    const last4 = w.payment_method?.account_last4;
+    return (
+      w.id > sent.afterId &&
+      Math.abs(w.amount - sent.amount) < 0.005 &&
+      (!last4 || !sent.accountLast4 || String(last4) === String(sent.accountLast4))
+    );
+  });
+
+/** ใส่ PIN ผิด: เติมจำนวนครั้งที่เหลือเฉพาะเมื่อข้อความจาก server ยังไม่บอก */
+export const pinErrorText = (message: string, attemptsRemaining: unknown): string => {
+  const left = readMoney(attemptsRemaining);
+  return left === null || message.includes(String(left)) ? message : `${message} (ลองได้อีก ${left} ครั้ง)`;
+};
+
 // =====================================================
 // ภาษีหัก ณ ที่จ่ายตอนถอน — จัดข้อความจากตัวเลขของ server เท่านั้น ห้ามคำนวณภาษีเองในแอป
 // =====================================================

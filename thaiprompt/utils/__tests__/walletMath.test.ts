@@ -2,7 +2,9 @@ import { describe, expect, it } from '@jest/globals';
 import {
   FALLBACK_PAYOUT_BANKS,
   exceedsBalance,
+  findNewWithdrawal,
   payoutBankNames,
+  pinErrorText,
   readMoney,
   roundSatang,
   shouldReloadOnFocus,
@@ -22,6 +24,26 @@ describe('toMoney', () => {
     expect(toMoney('1,250.50')).toBe(1250.5);
     expect(toMoney(null)).toBe(0);
     expect(toMoney('abc')).toBe(0);
+  });
+});
+
+describe('pinErrorText', () => {
+  it('server บอกจำนวนครั้งแล้ว = ไม่บอกซ้ำ · ยังไม่บอก = เติมให้ · ไม่รู้จำนวน = ข้อความเดิม', () => {
+    expect(pinErrorText('PIN ไม่ถูกต้อง (เหลือ 3 ครั้ง)', 3)).toBe('PIN ไม่ถูกต้อง (เหลือ 3 ครั้ง)');
+    expect(pinErrorText('PIN ไม่ถูกต้อง', '3')).toBe('PIN ไม่ถูกต้อง (ลองได้อีก 3 ครั้ง)');
+    for (const unknown of [undefined, null, '', 'abc']) expect(pinErrorText('PIN ไม่ถูกต้อง', unknown)).toBe('PIN ไม่ถูกต้อง');
+  });
+});
+
+describe('findNewWithdrawal', () => {
+  const row = (id: number, amount = 500, last4: string | null = '1234') => ({ id, amount, payment_method: last4 ? { account_last4: last4 } : null });
+  const sent = { afterId: 5, amount: 500, accountLast4: '1234' };
+  it('นับเฉพาะคำขอใหม่ที่ยอดและบัญชีตรงกัน', () => {
+    expect(findNewWithdrawal([row(5), row(4)], sent)).toBeUndefined();
+    expect(findNewWithdrawal([row(6, 300), row(7, 500, '9999')], sent)).toBeUndefined();
+    expect(findNewWithdrawal([row(8), row(5)], sent)?.id).toBe(8);
+    // server รุ่นเก่าไม่บอกบัญชี = เทียบแค่ยอด
+    expect(findNewWithdrawal([row(8, 500, null)], sent)?.id).toBe(8);
   });
 });
 

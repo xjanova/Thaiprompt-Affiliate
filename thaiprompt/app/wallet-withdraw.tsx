@@ -76,7 +76,15 @@ import {
 import { WEB_PROFILE_PATH } from '@/utils/accountEmail';
 import { IconTile, MoneyInput, MoneyText, NavyCard, type TileTone } from '@/components/wallet/WalletKit';
 import { TaxPolicyCard, TaxSplitLines, WithdrawAmounts } from '@/components/wallet/WithdrawTax';
-import { exceedsBalance, payoutBankNames, roundSatang, walletLockNotice, withdrawalBreakdown } from '@/utils/walletMath';
+import {
+  exceedsBalance,
+  findNewWithdrawal,
+  payoutBankNames,
+  pinErrorText,
+  roundSatang,
+  walletLockNotice,
+  withdrawalBreakdown,
+} from '@/utils/walletMath';
 import { useTheme, spacing, radii, typography, type Tone } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 
@@ -467,9 +475,13 @@ export default function WalletWithdrawScreen() {
   /**
    * Idempotency-Key ต่อ (ยอด, บัญชี, หมายเหตุ) — กดซ้ำด้วยข้อมูลเดิมหลังเน็ตหลุดจะใช้คีย์เดิม
    * ห้ามเอายอดสุทธิมาคิดด้วย: คำขอแรกอาจสำเร็จแล้วและทำให้ยอดสุทธิขยับ คีย์ใหม่จะกลายเป็นถอนซ้ำ
-   * ล้างเมื่อรู้ผลแน่นอนแล้วเท่านั้น (สำเร็จ / AMOUNTS_CHANGED)
+   * ล้างเมื่อรู้ผลแน่นอนแล้วเท่านั้น (สำเร็จ / AMOUNTS_CHANGED / เจอคำขอนั้นในประวัติ)
    */
   const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
+  /** คำขอที่ส่งแล้วไม่รู้ผล — ประวัติรอบไหนเจอคำขอนี้ก็ล้างคีย์ได้ ไม่งั้นการถอนยอดเดิมครั้งถัดไปจะได้คำตอบเก่า */
+  const unresolvedRef = useRef<{ key: string; afterId: number; amount: number; accountLast4: string; note: string } | null>(null);
+  /** แผ่น PIN เปิดอยู่ — ห้ามล้างคีย์ระหว่างนี้ ผู้ใช้อาจกำลังกดซ้ำคำขอเดิมโดยยังไม่เห็นประวัติใหม่ (คีย์ใหม่ = ถอนซ้ำ) */
+  const pinSheetOpenRef = useRef(false);
   /** กันส่งคำขอถอนซ้อนกัน (แตะสองครั้งติดกันก่อนหน้าจอวาดใหม่) */
   const submittingRef = useRef(false);
   const cancellingRef = useRef(false);
@@ -484,14 +496,29 @@ export default function WalletWithdrawScreen() {
   }, []);
 
   // ---------- โหลดข้อมูล ----------
-  /** โหลดคำขอถอนล่าสุด — คืนรายการหน้าแรก (null = โหลดไม่สำเร็จ/ออกจากหน้าแล้ว) */
-  const loadHistory = useCallback(async (): Promise<Withdrawal[] | null> => {
+  /** โหลดคำขอถอนล่าสุด (โหลดไม่สำเร็จ = คงรายการเดิมไว้) */
+  const loadHistory = useCallback(async () => {
     const result = await getWithdrawals(1);
-    if (!mountedRef.current || !result.success) return null;
+    if (!mountedRef.current || !result.success) return;
     const { items } = result.data;
     lastRequestIdRef.current = items.reduce((max, w) => Math.max(max, w.id), 0);
     setHistory(items.slice(0, 5));
-    return items;
+
+    // คำขอที่เคยไม่รู้ผลโผล่ในประวัติแล้ว → รู้ผลแน่นอน บอกผู้ใช้ แล้วครั้งถัดไปใช้คีย์ใหม่ได้
+    const sent = unresolvedRef.current;
+    const found = sent && !pinSheetOpenRef.current ? findNewWithdrawal(items, sent) : undefined;
+    if (sent && found) {
+      unresolvedRef.current = null;
+      if (idempotencyRef.current?.key === sent.key) idempotencyRef.current = null;
+      setAmount((current) => (sameMoney(Number(current) || 0, sent.amount) ? '' : current));
+      setNote((current) => (current.trim().slice(0, 200) === sent.note ? '' : current));
+      const closed = found.status === 'rejected' || found.status === 'cancelled';
+      Alert.alert(
+        'ส่งคำขอถอนเงินแล้ว',
+        `พบคำขอถอน ${formatBaht(found.amount, { decimals: 2 })} ในรายการล่าสุดแล้ว ${closed ? `สถานะ: ${found.status_label}` : 'ไม่ต้องกดซ้ำนะ'}`,
+        [{ text: 'ตกลง' }]
+      );
+    }
   }, []);
 
   const loadInfo = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
@@ -584,6 +611,7 @@ export default function WalletWithdrawScreen() {
     if (!canContinue || !preview || !selectedAccount || submittingRef.current) return;
     setPin('');
     setPinError(null);
+    pinSheetOpenRef.current = true;
     setDraft({
       amount: amountNum,
       account: selectedAccount,
@@ -594,6 +622,7 @@ export default function WalletWithdrawScreen() {
   };
 
   const closePinSheet = () => {
+    pinSheetOpenRef.current = false;
     setDraft(null);
     setPin('');
   };
@@ -620,6 +649,7 @@ export default function WalletWithdrawScreen() {
     if (!idempotencyRef.current || idempotencyRef.current.signature !== signature) {
       idempotencyRef.current = { signature, key: newIdempotencyKey() };
     }
+    const { key } = idempotencyRef.current;
     // คำขอล่าสุดก่อนกด — คำขอที่เลขมากกว่านี้คือคำขอใหม่
     const lastKnownId = lastRequestIdRef.current;
 
@@ -632,19 +662,23 @@ export default function WalletWithdrawScreen() {
         // ยอดสุทธิที่ผู้ใช้เห็นอยู่ในแผ่นนี้ — ไม่ตรงกับที่ server คิดได้ = ถามใหม่ก่อน ไม่หักเงินเลย
         expected_net_amount: roundSatang(request.preview.net_amount),
       },
-      idempotencyRef.current.key
+      key
     );
     if (!mountedRef.current) return;
 
     if (result.success) {
       idempotencyRef.current = null;
+      unresolvedRef.current = null;
       resultHaptic('success');
       closePinSheet();
       setAmount('');
       setNote('');
+      // คีย์เดิมที่เคยไม่รู้ผล → server ตอบคำขอเดิมกลับมา (เลขไม่ใหม่กว่าที่เห็นในประวัติ) ห้ามบอกว่าส่งคำขอใหม่แล้ว
+      const alreadySent = lastKnownId !== null && result.data.id > 0 && result.data.id <= lastKnownId;
       Alert.alert(
-        'ส่งคำขอถอนเงินแล้ว',
+        alreadySent ? 'คำขอนี้ส่งไปก่อนหน้านี้แล้ว' : 'ส่งคำขอถอนเงินแล้ว',
         [
+          ...(alreadySent ? ['ครั้งนี้ไม่ได้สร้างคำขอใหม่ ถ้าต้องการถอนเพิ่ม กรอกยอดแล้วกดถอนเงินอีกครั้ง'] : []),
           ...(result.data.net_amount > 0 ? [`ยอดที่จะได้รับ ${formatBaht(result.data.net_amount, { decimals: 2 })}`] : []),
           `สถานะ: ${result.data.status_label}`,
         ].join('\n'),
@@ -657,15 +691,14 @@ export default function WalletWithdrawScreen() {
 
     resultHaptic('error');
     switch (result.code) {
-      case 'INVALID_PIN': {
-        const left = Number(result.data?.attempts_remaining);
-        setPinError(Number.isFinite(left) ? `${result.message} (ลองได้อีก ${left} ครั้ง)` : result.message);
+      case 'INVALID_PIN':
+        setPinError(pinErrorText(result.message, result.data?.attempts_remaining));
         setPin('');
         return;
-      }
       case 'AMOUNTS_CHANGED': {
         // server ยังไม่ได้กันเงิน → การยืนยันรอบใหม่ใช้คีย์ใหม่ และต้องใส่ PIN ใหม่ (แตะซ้ำเพลินๆ จะไม่ยืนยันยอดใหม่ให้เอง)
         idempotencyRef.current = null;
+        unresolvedRef.current = null;
         setPin('');
         const next = normalizeWithdrawPreview(result.data, request.amount);
         loadInfo('refresh');
@@ -719,29 +752,21 @@ export default function WalletWithdrawScreen() {
       // server กำลังทำคำขอเดิมที่ใช้ Idempotency-Key เดียวกันอยู่ — ห้ามขึ้นว่า "ถอนเงินไม่สำเร็จ"
       case 'DUPLICATE_REQUEST': {
         // ไม่รู้ว่า server สร้างคำขอไปแล้วหรือยัง → ห้ามชวน "ลองใหม่" ทันที ตรวจรายการล่าสุดก่อน
+        // ประวัติไม่เคยโหลดได้ = แยกคำขอใหม่กับคำขอเก่าไม่ออก → เก็บคีย์เดิมไว้ (ถอนซ้ำไม่ได้แน่นอน)
+        // กดซ้ำคีย์เดิม = ยังเทียบกับประวัติก่อนส่งครั้งแรก
+        if (unresolvedRef.current?.key !== key) {
+          unresolvedRef.current =
+            lastKnownId === null
+              ? null
+              : { key, afterId: lastKnownId, amount: request.amount, accountLast4: request.account.account_last4, note: request.note };
+        }
+        const canVerify = unresolvedRef.current !== null;
         closePinSheet();
         loadInfo('refresh');
-        const latest = await loadHistory();
+        // เจอคำขอนี้ในประวัติ (รอบนี้หรือรอบหลัง) = loadHistory บอกผู้ใช้และล้างคีย์ให้
+        await loadHistory();
         if (!mountedRef.current) return;
-        const created =
-          lastKnownId === null
-            ? undefined
-            : latest?.find(
-                (w) =>
-                  w.id > lastKnownId &&
-                  sameMoney(w.amount, request.amount) &&
-                  (w.status === 'pending' || w.status === 'processing' || w.status === 'approved')
-              );
-        if (created) {
-          idempotencyRef.current = null;
-          setAmount('');
-          setNote('');
-          Alert.alert(
-            'ส่งคำขอถอนเงินแล้ว',
-            `พบคำขอถอน ${formatBaht(created.amount, { decimals: 2 })} ในรายการล่าสุดแล้ว ไม่ต้องกดซ้ำนะ`,
-            [{ text: 'ตกลง' }]
-          );
-        } else {
+        if (!canVerify || unresolvedRef.current) {
           Alert.alert(
             'ยังไม่แน่ใจว่าถอนเงินสำเร็จไหม',
             'ตรวจสอบรายการล่าสุดก่อนลองใหม่นะ ถ้ายังไม่มีคำขอนี้ ค่อยกดถอนเงินอีกครั้ง',
@@ -833,8 +858,7 @@ export default function WalletWithdrawScreen() {
 
     resultHaptic('error');
     if (result.code === 'INVALID_PIN') {
-      const left = Number(result.data?.attempts_remaining);
-      setRemoveError(Number.isFinite(left) ? `${result.message} (ลองได้อีก ${left} ครั้ง)` : result.message);
+      setRemoveError(pinErrorText(result.message, result.data?.attempts_remaining));
       setRemovePin('');
       return;
     }
