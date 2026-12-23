@@ -2031,7 +2031,7 @@ class FreshMarketService
                 $this->wallets->deposit(
                     $this->wallets->getOrCreateWallet($sellerUser),
                     $payout,
-                    'รายได้ขายสินค้าตลาดสด #'.$locked->order_number.' (หัก GP แล้ว)',
+                    'รายได้ขายสินค้าตลาดสด #'.$locked->order_number.' (ค่าสินค้าส่วนของร้าน)',
                     self::REF_PAYOUT,
                     $locked->id,
                     ['gross' => (float) $locked->total_amount, 'gp' => $gp, 'debt_collected' => $debtCollected]

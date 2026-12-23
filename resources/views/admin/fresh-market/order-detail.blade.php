@@ -232,7 +232,7 @@
                 <div class="flex flex-col gap-[9px]">
                     @if (in_array('complete', $allowedActions, true))
                         <button type="button" class="tr-btn !w-full !text-white ![background:var(--tr-success-fill)]"
-                                @click="$dispatch('w1-action', @js(['url' => route('admin.fresh-market.orders.complete', $order), 'title' => 'ปิดออเดอร์แทนผู้ซื้อ', 'message' => 'ระบบจะปล่อยเงินให้ร้าน ฿'.number_format((float) $order->seller_earning, 2).' (หลังหัก GP) และจ่ายแคชแบ็ค/ค่าแนะนำตามเงื่อนไข — ทำซ้ำไม่ได้', 'reason' => 'optional', 'reasonLabel' => 'หมายเหตุ (บันทึกในประวัติ)', 'reasonValue' => 'แอดมินปิดออเดอร์แทนผู้ซื้อ', 'confirm' => 'ปิดออเดอร์', 'tone' => 'ok', 'icon' => 'fa-circle-check']))">
+                                @click="$dispatch('w1-action', @js(['url' => route('admin.fresh-market.orders.complete', $order), 'title' => 'ปิดออเดอร์แทนผู้ซื้อ', 'message' => 'ระบบจะปล่อยเงินให้ร้าน ฿'.number_format((float) $order->seller_earning, 2).' (ค่าสินค้าส่วนของร้าน) และจ่ายแคชแบ็ค/ค่าแนะนำตามเงื่อนไข — ทำซ้ำไม่ได้', 'reason' => 'optional', 'reasonLabel' => 'หมายเหตุ (บันทึกในประวัติ)', 'reasonValue' => 'แอดมินปิดออเดอร์แทนผู้ซื้อ', 'confirm' => 'ปิดออเดอร์', 'tone' => 'ok', 'icon' => 'fa-circle-check']))">
                             <i class="fas fa-circle-check"></i> ปิดออเดอร์ (ปล่อยเงินให้ร้าน)
                         </button>
                     @endif

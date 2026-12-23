@@ -143,6 +143,24 @@ class FreshMarketGpSplitTest extends TestCase
         return $this->service->completeOrder($order->fresh(), 'buyer', $this->buyer);
     }
 
+    /** ค่า GP บวกบนราคาร้าน ไม่ได้หักจากร้าน — ข้อความถึงร้านและประวัติกระเป๋าต้องไม่บอกว่าถูกหัก */
+    public function test_shop_is_never_told_that_gp_was_deducted(): void
+    {
+        foreach ([true, false] as $withGp) {
+            $order = $this->completedOrder(2, $withGp);
+            $net = number_format((float) $order->seller_earning, 2);
+
+            $notice = (string) \App\Models\Notification::where('user_id', $this->sellerUser->id)
+                ->where('title', "ออเดอร์ #{$order->order_number} เสร็จสมบูรณ์")->value('message');
+            $this->assertStringContainsString("ค่าสินค้าส่วนของร้าน ฿{$net}", $notice);
+
+            $line = (string) \App\Models\WalletTransaction::where('user_id', $this->sellerUser->id)
+                ->where('reference_id', $order->id)->where('type', 'deposit')->value('description');
+            $this->assertStringContainsString('(ค่าสินค้าส่วนของร้าน)', $line);
+            $this->assertStringNotContainsString('หัก GP', $notice.$line);
+        }
+    }
+
     private function balanceOf(User $user): float
     {
         return round((float) Wallet::where('user_id', $user->id)->value('balance'), 2);

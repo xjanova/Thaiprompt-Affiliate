@@ -279,11 +279,12 @@ export default function SellerApplyScreen() {
     );
   }
 
-  const kycHint = !status.kyc_approved && (
+  // ส่งคำขอแล้ว = ยืนยันระหว่างรอได้ · ยังไม่ส่ง = เซิร์ฟเวอร์รับคำขอเฉพาะคนที่ยืนยันตัวตนแล้ว (KYC_REQUIRED)
+  const kycHint = (sent: boolean) => (
     <View style={[styles.kycBox, { backgroundColor: colors.infoSoft }]}>
       <IconTile icon="identification-card" tone="info" size={40} />
       <View style={styles.flex}>
-        <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ยืนยันตัวตนไว้ก่อนได้เลย</Text>
+        <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{sent ? 'ยืนยันตัวตนไว้ก่อนได้เลย' : 'ยืนยันตัวตนก่อนส่งคำขอ'}</Text>
         <Text style={[typography.caption, { color: colors.textMuted }]}>ร้านจะเริ่มขายได้ทันทีหลังอนุมัติ</Text>
       </View>
       <Button3D title="KYC" size="sm" variant="secondary" iconRight="arrow-right" onPress={() => router.push('/ekyc?from=seller' as never)} />
@@ -327,7 +328,7 @@ export default function SellerApplyScreen() {
                 <Text style={[typography.bodySm, styles.gapMd, { color: colors.textMuted }]}>ส่งคำขอเมื่อ {formatThaiDateTime(app.submitted_at)}</Text>
               )}
               <Text style={[typography.body, styles.gapSm, { color: colors.text }]}>ทีมงานจะแจ้งผลผ่านการแจ้งเตือนในแอปและบนเว็บ</Text>
-              {kycHint}
+              {!status.kyc_approved && kycHint(true)}
             </Card3D>
           </>
         );
@@ -376,7 +377,7 @@ export default function SellerApplyScreen() {
                   </View>
                 </View>
                 <View style={[styles.steps, { borderTopColor: colors.divider }]}>
-                  {['ส่งคำขอ', 'ทีมงานตรวจสอบ', 'ยืนยันตัวตน', 'เริ่มขาย'].map((label, i) => (
+                  {['ยืนยันตัวตน', 'ส่งคำขอ', 'ทีมงานตรวจสอบ', 'เริ่มขาย'].map((label, i) => (
                     <View key={label} style={styles.step}>
                       <View style={[styles.stepBadge, { backgroundColor: colors.navyFill }]}>
                         <Text style={[typography.micro, { color: colors.goldLight }]}>{i + 1}</Text>
@@ -539,7 +540,7 @@ export default function SellerApplyScreen() {
               </TourTarget>
             </FormCard>
 
-            {kycHint ? <TourTarget id="signup.seller-apply.kyc-hint" style={styles.block}>{kycHint}</TourTarget> : null}
+            {!status.kyc_approved ? <TourTarget id="signup.seller-apply.kyc-hint" style={styles.block}>{kycHint(false)}</TourTarget> : null}
 
             {/* ยอมรับเงื่อนไข */}
             <TourTarget id="signup.seller-apply.terms">

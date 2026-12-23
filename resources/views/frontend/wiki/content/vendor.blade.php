@@ -184,33 +184,34 @@
     </table>
 
     <h3 class="text-secondary-600 dark:text-secondary-400 text-xl md:text-2xl font-bold mt-8 mb-6">
-        💸 Automated Payout System
+        💸 การถอนเงินของร้าน
     </h3>
 
+    {{-- ตัวเลขและรอบโอนจากค่าตั้งจริงทุกตัว (ชุดเดียวกับหน้าถอนเงิน) --}}
+    @php($payoutRules = app(\App\Services\WithdrawalService::class)->policyTexts())
     <div class="wiki-grid wiki-grid-3">
         <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl border-2 border-gray-200 dark:border-gray-700">
             <h4 class="text-lg font-bold mb-4 text-primary-600 dark:text-primary-400">
-                🏦 Payout Methods
+                🏦 เงื่อนไขการถอนเงิน
             </h4>
             <ul class="text-gray-600 dark:text-gray-400 leading-relaxed ml-5 list-disc">
-                <li><strong>Bank Transfer:</strong> Direct deposit to Thai bank (free, 1-2 business days)</li>
-                <li><strong>PromptPay:</strong> Instant transfer via phone number (฿10 fee)</li>
-                <li><strong>PayPal:</strong> International vendors (3.4% + ฿11 fee)</li>
-                <li><strong>Wise (TransferWise):</strong> Cross-border (2.5% fee)</li>
-                <li><strong>Check:</strong> For &gt;฿100K (฿50 fee, 5-7 days)</li>
+                <li><strong>ขั้นต่ำ:</strong> {{ $payoutRules['min'] }} ต่อครั้ง</li>
+                <li><strong>สูงสุด:</strong> {{ $payoutRules['max'] }} ต่อครั้ง</li>
+                <li><strong>ค่าธรรมเนียม:</strong> {{ \Illuminate\Support\Str::after($payoutRules['fee'], 'ค่าธรรมเนียม ') }}</li>
+                @if($payoutRules['tax'])
+                    <li><strong>ภาษี:</strong> {{ $payoutRules['tax'] }}</li>
+                @endif
             </ul>
         </div>
 
         <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl border-2 border-gray-200 dark:border-gray-700">
             <h4 class="text-lg font-bold mb-4 text-secondary-600 dark:text-secondary-400">
-                📅 Payout Schedule
+                📅 รอบโอนเงิน
             </h4>
             <ul class="text-gray-600 dark:text-gray-400 leading-relaxed ml-5 list-disc">
-                <li><strong>Bronze (Monthly):</strong> 1st of month for previous month sales</li>
-                <li><strong>Silver (Weekly):</strong> Every Friday for previous week</li>
-                <li><strong>Gold (3-day):</strong> Rolling 3-day after order completion</li>
-                <li><strong>Platinum (Next-day):</strong> Next business day after order delivered</li>
-                <li><strong>Hold Period:</strong> 14-day reserve for refunds/disputes</li>
+                <li>ค่าสินค้าเข้ากระเป๋าเงินของร้านหลังลูกค้าได้รับของและออเดอร์ปิดแล้ว</li>
+                <li>{{ $payoutRules['schedule'] }}</li>
+                <li>ทุกแพ็กเกจใช้รอบเดียวกัน และต้องยืนยันตัวตนก่อนถอนครั้งแรก</li>
             </ul>
         </div>
 
@@ -220,7 +221,7 @@
             </h4>
             <ul class="text-gray-600 dark:text-gray-400 leading-relaxed ml-5 list-disc">
                 <li><strong>Sales Report:</strong> Daily/weekly/monthly breakdown by product</li>
-                <li><strong>Commission Report:</strong> Platform fees deducted, net earnings</li>
+                <li><strong>Commission Report:</strong> ค่าสินค้าส่วนของร้าน และค่า GP ที่บวกเพิ่มให้ลูกค้าจ่าย</li>
                 <li><strong>Payout History:</strong> All past payouts with transaction IDs</li>
                 <li><strong>Tax Documents:</strong> Annual 1099/tax forms for reporting</li>
                 <li><strong>CSV Export:</strong> Download for accounting software import</li>
@@ -471,7 +472,7 @@
             <tr>
                 <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>💸 Payout Thresholds</strong></td>
                 <td class="p-4 border border-gray-200 dark:border-gray-600">Minimum payout amount, Hold period days, Processing fee</td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600">฿500 minimum, 14-day hold, Free bank transfer</td>
+                <td class="p-4 text-center border border-gray-200 dark:border-gray-600">ขั้นต่ำ {{ $payoutRules['min'] }} · {{ $payoutRules['schedule'] }}</td>
             </tr>
             <tr>
                 <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>⭐ Rating System</strong></td>

@@ -292,6 +292,17 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         }
         $this->get(route('documents.mlm-commission'))->assertOk()->assertDontSee('ถอนเงินได้ทันที');
 
+        // หน้าร้านค้าในคู่มือสาธารณะ และหน้าสมัครสมาชิก ใช้ข้อความชุดเดียวกับหน้าถอนเงิน
+        $vendor = $this->getJson(route('wiki.content', ['category' => 'vendor']))->assertOk()->json('content');
+        foreach (['150 บาท', '40,000 บาท', $rules['tax'], $rules['schedule']] as $text) {
+            $this->assertStringContainsString($text, $vendor);
+        }
+        foreach (['Next-day', 'PayPal', '14-day hold', 'net earnings'] as $old) {
+            $this->assertStringNotContainsString($old, $vendor);
+        }
+        $this->get(route('register'))->assertOk()->assertSee($rules['schedule'])->assertDontSee('ภายใน 24 ชม.');
+        $this->get(route('line.registration.register'))->assertOk()->assertSee($rules['schedule'])->assertDontSee('ภายใน 24 ชม.');
+
         // ปิดการหักภาษี = ไม่พูดถึงภาษี
         $this->settings(['tax_enabled' => '0']);
         $this->assertStringNotContainsString('หักภาษี', $this->getJson(route('wiki.content', ['category' => 'crypto']))->assertOk()->json('content'));
@@ -426,8 +437,12 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         $edited = $lesson('ดูรายได้และถอนเงิน', 'แอดมินเขียนใหม่แล้ว');
         $other = $lesson('บทอื่น', $old);
 
+        // ส่วนลดค่าถอนตามยศ: ไม่มีโค้ดใช้จริง ต้องไม่ส่งตัวเลขออกไปให้แอป
+        $rank = \App\Models\Rank::create(['name' => 'ยศทดสอบ', 'name_th' => 'ยศทดสอบ', 'slug' => 'tax-text-rank', 'level' => 901, 'withdrawal_fee_discount' => 50]);
+
         foreach (range(1, 2) as $run) {
             $this->runDataMigration('2026_12_23_190200_update_withdrawal_tax_texts.php');
+            $this->assertSame(0.0, (float) $rank->fresh()->withdrawal_fee_discount);
             $content = DB::table('classroom_lessons')->pluck('content', 'id');
             $this->assertSame(1, substr_count($content[$rider], 'คุณจ่ายเพียงส่วนหนึ่ง'), "รอบที่ {$run}");
             $this->assertStringEndsWith("\nท้ายบท", $content[$rider]);
