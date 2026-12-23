@@ -54,7 +54,7 @@
     <section class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-ok" data-tour="signup.seller-apply.result">
         <div class="nvm-status">
             <svg class="nvm-ico"><use href="#nvm-i-check"/></svg>
-            <span id="nvm-um-sa-ok">คุณเป็นผู้ขายแล้ว<small>ร้านของคุณได้รับการอนุมัติแล้ว เข้าหลังร้านเพื่อยืนยันตัวตน (KYC) และเริ่มลงสินค้า</small></span>
+            <span id="nvm-um-sa-ok">คุณเป็นผู้ขายแล้ว<small>ร้านของคุณได้รับการอนุมัติแล้ว {{ $kycApproved ? 'เข้าหลังร้านเพื่อเริ่มลงสินค้า' : 'เข้าหลังร้านเพื่อยืนยันตัวตน (KYC) และเริ่มลงสินค้า' }}</small></span>
         </div>
         @if($nvR('seller.onboarding.index'))
             <a class="nvm-btn nvm-btn--gold nvm-gap-t" href="{{ route('seller.onboarding.index') }}"><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>ไปหลังร้าน</a>
@@ -73,7 +73,7 @@
             </dl>
         @endif
         @unless($kycApproved)
-            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg><span>ระหว่างรอ ยืนยันตัวตน (KYC) ไว้ก่อนได้เลย ร้านจะเปิดขายได้ทันทีหลังอนุมัติ <a class="nvm-link" href="{{ route('user.kyc.index') }}">ยืนยันตัวตน</a></span></p>
+            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg><span>ไม่ต้องรอ — ยืนยันตัวตน (KYC) ผ่านเมื่อไร ร้านได้รับอนุมัติทันที <a class="nvm-link" href="{{ route('user.kyc.index') }}">ยืนยันตัวตน</a></span></p>
         @endunless
     </section>
 @elseif($state === 'role_not_eligible')
@@ -220,7 +220,7 @@
                 <li>เริ่มลงสินค้าและเปิดขายได้เลย</li>
             </ol>
             @unless($kycApproved)
-                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg><span>ยืนยันตัวตนไว้ก่อนได้ที่ <a class="nvm-link" href="{{ route('user.kyc.index') }}">หน้า KYC</a></span></p>
+                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg><span>ผ่าน KYC แล้วร้านได้รับอนุมัติทันที ยืนยันตัวตนได้ที่ <a class="nvm-link" href="{{ route('user.kyc.index') }}">หน้า KYC</a></span></p>
             @endunless
         </aside>
     </div>
