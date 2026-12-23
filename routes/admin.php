@@ -1688,6 +1688,8 @@ Route::prefix('pricing')->name('pricing.')->group(function () {
         ->name('gp-split.zones');
     // (2026-12-18) ประวัติส่วนแบ่ง GP ทั้งหมด — กรอง/แบ่งหน้า · ?export=csv = ส่งออก CSV
     Route::get('/gp-split/payouts', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'payouts'])->name('gp-split.payouts');
+    // (2026-12-23) กองคีย์แมนรายอำเภอ — ออเดอร์ในเขต GP และใครได้ รวมกันเท่ากองพอดี
+    Route::get('/gp-split/zone-totals', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'zoneTotals'])->name('gp-split.zone-totals');
     // (2026-12-18) ช่องค้นหาผู้ใช้สำหรับเลือก CEO / ฝ่ายบริหาร (ชื่อ/อีเมล/เบอร์/รหัสสมาชิก/ไอดี) — JSON สูงสุด 10 คน
     Route::get('/gp-split/users', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'searchUsers'])
         ->middleware('throttle:120,1,admin-gp-split-users')
