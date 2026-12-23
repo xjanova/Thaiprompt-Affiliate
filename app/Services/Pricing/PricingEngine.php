@@ -1320,7 +1320,7 @@ class PricingEngine
         try {
             $id = $this->officialSellerIdResolver !== null
                 ? ($this->officialSellerIdResolver)()
-                : Product::getOfficialSellerId();
+                : Product::findOfficialSellerId();
             $this->officialSellerId = is_numeric($id) && (int) $id > 0 ? (int) $id : null;
         } catch (\Throwable $e) {
             Log::warning('PricingEngine: resolve official seller failed', ['error' => $e->getMessage()]);

@@ -180,7 +180,7 @@ class PaymentService
     {
         $order->loadMissing('items.product');
 
-        $officialSellerId = Product::getOfficialSellerId();
+        $officialSellerId = Product::findOfficialSellerId() ?? 0;
         $storeIds = collect();
 
         foreach ($order->items as $item) {
