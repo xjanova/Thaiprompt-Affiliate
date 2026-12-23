@@ -243,12 +243,13 @@
                 </li>
                 @if($taxPolicy)
                     {{-- ภาษีตามที่มาของเงิน — ที่มาที่มีเงินอยู่ในกระเป๋าขึ้นก่อน --}}
-                    <li>ภาษีดูจากที่มาของเงินในกระเป๋า
+                    {{-- ข้อความทั้งหมดต้องอยู่ในกล่องเดียว: li ของ nvm-steps เป็น flex ลูกหลายตัวจะเรียงเป็นคอลัมน์แคบ --}}
+                    <li><div class="min-w-0 flex-1">ภาษีดูจากที่มาของเงินในกระเป๋า
                         @foreach($taxPolicy as $rule)
                             <span class="nvm-help block mt-1"><b>{{ $rule['label'] }}@if($rule['is_yours']) (มีในกระเป๋าคุณ)@endif</b> — {{ $rule['reason'] }}</span>
                         @endforeach
                         <span class="nvm-help block mt-1">{{ $taxMixedNote }}</span>
-                    </li>
+                    </div></li>
                 @endif
                 <li>ตรวจและโอนเข้าบัญชีเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน</li>
                 <li>ชื่อบัญชีรับเงินต้องตรงกับชื่อที่ยืนยันตัวตน (KYC)</li>
