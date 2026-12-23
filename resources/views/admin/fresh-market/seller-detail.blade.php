@@ -2,8 +2,10 @@
  | รายละเอียดผู้ขายตลาดสด (admin.fresh-market.sellers.show) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@showSeller:
  |   $seller (with user, listings 20 ล่าสุด, orders 20 ล่าสุด + buyer), $orderStats [order_status => count], $gpDebt (float),
- |   $gpDebts (WalletDebt ค่า GP 20 ล่าสุด), $payoutTotal (float — โอนให้ร้านแล้วทั้งหมด)
+ |   $gpDebts (WalletDebt ค่า GP 20 ล่าสุด), $payoutTotal (float — โอนให้ร้านแล้วทั้งหมด),
+ |   $gp (PricingEngine::gpStateForFreshSeller), $gpFreeUntil (Carbon|null — วันสิ้นสุดเดือนฟรีค่า GP)
  | การกระทำ (ฟอร์ม POST ผ่านโมดัลยืนยัน): sellers.verify / sellers.suspend {reason?} / sellers.activate
+ | ฟอร์มในหน้า: sellers.gp-free {gp_free_until, gp_free_note} — เปลี่ยนวันสิ้นสุดเดือนฟรี (บันทึกประวัติ)
 --}}
 @extends('layouts.admin-royal')
 
@@ -14,7 +16,7 @@
 @php
     $statusOrder = ['pending', 'accepted', 'preparing', 'ready', 'delivering', 'delivered', 'completed', 'cancelled', 'delivery_failed'];
     $totalOrders = array_sum($orderStats);
-    $subscriptionLabel = ['free' => 'ฟรี', 'monthly' => 'รายเดือน', 'trial' => 'ทดลองใช้'][$seller->subscription_type] ?? ($seller->subscription_type ?: '-');
+    $rateText = fn (float $rate) => \App\Services\Pricing\NewShopGpFree::rateText($rate);
     $infoRows = [
         ['เจ้าของ', ($seller->user?->name ?? '-').' · ผู้ใช้ #'.$seller->user_id],
         ['อีเมล', $seller->user?->email ?? '-'],
@@ -22,7 +24,7 @@
         ['พื้นที่', collect([$seller->sub_district, $seller->district, $seller->province])->filter()->implode(', ') ?: '-'],
         ['พิกัดรับของ', $seller->hasPickupLocation() ? number_format((float) $seller->latitude, 5).', '.number_format((float) $seller->longitude, 5) : 'ยังไม่ตั้ง (เรียกไรเดอร์ไม่ได้)'],
         ['LINE', $seller->line_display_name ?: ($seller->line_user_id ? 'เชื่อมแล้ว' : 'ยังไม่เชื่อม')],
-        ['สมาชิก', $subscriptionLabel.($seller->subscription_expires_at ? ' · หมดอายุ '.$seller->subscription_expires_at->thaidate('j M Y') : '')],
+        ['ค่า GP ตอนนี้', $rateText((float) $gp['rate']).'% · '.$gp['note']],
         ['รหัสแนะนำ', $seller->referral_code ?: '-'],
         ['สมัครเมื่อ', $seller->created_at?->thaidate('j M Y H:i') ?? '-'],
     ];
@@ -105,6 +107,26 @@
                 <a href="https://www.openstreetmap.org/?mlat={{ (float) $seller->latitude }}&mlon={{ (float) $seller->longitude }}#map=17/{{ (float) $seller->latitude }}/{{ (float) $seller->longitude }}"
                    target="_blank" rel="noopener" class="tr-btn tr-btn-sm !mt-[12px]"><i class="fas fa-map-location-dot"></i> ดูตำแหน่งร้านบนแผนที่</a>
             @endif
+        </div>
+
+        {{-- 🎁 ร้านใหม่ฟรีค่า GP เดือนแรก --}}
+        <div class="tr-card !p-[20px]">
+            <div class="text-base font-semibold mb-[6px]"><i class="fas fa-gift"></i> ฟรีค่า GP เดือนแรก</div>
+            <div class="text-[13px] font-semibold">{{ $gpFreeUntil ? 'ฟรีค่า GP ถึง '.$gpFreeUntil->format('d/m/Y').($gpFreeUntil->isPast() ? ' (จบแล้ว)' : '') : 'ร้านนี้ยังไม่ได้เริ่มเดือนฟรี' }}</div>
+            <div class="text-[12px] text-tr-muted mt-[4px] mb-[12px]">จากนั้น {{ $rateText(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}% เท่ากันทุกร้าน ตลาดสดไม่มีแพ็กเกจ</div>
+            <form method="POST" action="{{ route('admin.fresh-market.sellers.gp-free', $seller) }}" class="flex flex-col gap-[10px]" x-data="{ busy: false }" @submit="busy = true">
+                @csrf
+                <label>
+                    <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ฟรีค่า GP ถึงวันที่</span>
+                    <input type="date" name="gp_free_until" required class="tr-input tr-num" max="{{ now()->addYear()->format('Y-m-d') }}"
+                           value="{{ old('gp_free_until', $gpFreeUntil?->format('Y-m-d')) }}">
+                </label>
+                <label>
+                    <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">เหตุผลที่เปลี่ยน</span>
+                    <input type="text" name="gp_free_note" required maxlength="300" class="tr-input" value="{{ old('gp_free_note') }}" placeholder="เช่น ร้านติดปัญหาช่วงเปิดร้าน">
+                </label>
+                <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy"><i class="fas fa-check" aria-hidden="true"></i> บันทึกวันสิ้นสุด</button>
+            </form>
         </div>
 
         {{-- ออเดอร์ตามสถานะ --}}

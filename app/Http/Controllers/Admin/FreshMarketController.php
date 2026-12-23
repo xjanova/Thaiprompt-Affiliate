@@ -16,9 +16,12 @@ use App\Models\WalletTransaction;
 use App\Services\FreshMarketOrderNotifier;
 use App\Services\FreshMarketService;
 use App\Services\Marketplace\MarketTimeouts;
+use App\Services\Pricing\NewShopGpFree;
+use App\Services\Pricing\PricingEngine;
 use App\Support\AdminErrorText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -147,13 +150,8 @@ class FreshMarketController extends Controller
             'ai_can_access_sellers' => 'boolean',
             'ai_can_access_pricing' => 'boolean',
             'ai_max_context_messages' => 'nullable|integer|min:1|max:50',
-            // ค่าธรรมเนียม
-            'platform_fee_percentage' => 'required|numeric|min:0|max:50',
-            'monthly_subscription_fee' => 'required|numeric|min:0',
-            'fee_mode' => 'required|string|in:percentage,subscription,both',
-            'free_trial_days' => 'required|integer|min:0',
-            'max_listings_free' => 'required|integer|min:1',
-            'max_listings_subscribed' => 'required|integer|min:0',
+            // 🔒 (2026-12-23) ไม่รับค่า GP / รูปแบบค่าธรรมเนียม / ค่าสมาชิก / จำนวนลงขาย จากฟอร์มนี้อีกแล้ว
+            //    ตลาดสด 10% คงที่ทุกร้าน ไม่ขายแพ็กเกจ (PricingEngine::FRESH_MARKET_GP_RATE) — ส่งมาก็ไม่ถูกบันทึก
             'default_search_radius_km' => 'required|numeric|min:1|max:100',
             'max_search_radius_km' => 'required|numeric|min:1|max:200',
             'escrow_enabled' => 'boolean',
@@ -209,15 +207,9 @@ class FreshMarketController extends Controller
         unset($validated['market']);
 
         $settings = FreshMarketSetting::getSettings();
-        $gpBefore = [(float) $settings->platform_fee_percentage, (string) $settings->fee_mode];
         $settings->update($validated);
         $credentialsChanged = $settings->setLineCredentials($secret, $token);
         FreshMarketSetting::clearCache();
-
-        // GP ตลาดสดเปลี่ยน → ราคาออนไลน์ (ราคาร้าน + GP) ของทุกสินค้าต้องเปลี่ยนตาม (ราคาร้านไม่แตะ · ออเดอร์เดิมไม่กระทบ)
-        if ($gpBefore !== [(float) $settings->platform_fee_percentage, (string) $settings->fee_mode]) {
-            app(\App\Services\FreshMarketService::class)->syncListingPrices();
-        }
 
         // ค่าตั้งเพิ่มเติม (เฉพาะช่องที่ส่งมา)
         foreach (self::MARKET_SETTINGS as $key => [$type, $default, $rule]) {
@@ -438,7 +430,31 @@ class FreshMarketController extends Controller
             ->where('user_id', $seller->user_id)
             ->sum('amount');
 
-        return view('admin.fresh-market.seller-detail', compact('seller', 'orderStats', 'gpDebt', 'gpDebts', 'payoutTotal'));
+        // ค่า GP ของร้านนี้ตอนนี้ + เดือนฟรีของร้านใหม่
+        $gp = app(PricingEngine::class)->gpStateForFreshSeller($seller);
+        $gpFreeUntil = app(NewShopGpFree::class)->until($seller);
+
+        return view('admin.fresh-market.seller-detail', compact('seller', 'orderStats', 'gpDebt', 'gpDebts', 'payoutTotal', 'gp', 'gpFreeUntil'));
+    }
+
+    /**
+     * เปลี่ยนวันสิ้นสุด "ฟรีค่า GP เดือนแรก" ของร้านนี้ — ต้องใส่เหตุผล และบันทึกประวัติทุกครั้ง
+     */
+    public function updateSellerGpFree(Request $request, FreshMarketSeller $seller, NewShopGpFree $gpFree): RedirectResponse
+    {
+        $validated = $request->validate(NewShopGpFree::adminRules(true), NewShopGpFree::adminMessages());
+
+        $changed = $gpFree->setByAdmin(
+            $seller,
+            Carbon::createFromFormat('Y-m-d', $validated['gp_free_until']),
+            $request->user(),
+            trim($validated['gp_free_note']),
+            $request->ip()
+        );
+
+        return redirect()
+            ->route('admin.fresh-market.sellers.show', $seller)
+            ->with('success', $changed ? 'บันทึกวันสิ้นสุดฟรีค่า GP แล้ว ราคาออนไลน์ของร้านนี้จะปรับตามภายในไม่กี่นาที' : 'วันที่เหมือนเดิม ไม่มีอะไรเปลี่ยน');
     }
 
     /**

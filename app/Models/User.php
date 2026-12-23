@@ -1398,6 +1398,11 @@ class User extends Authenticatable
                     'error' => class_basename($e),
                 ]);
             }
+
+            // 🎁 ร้านออนไลน์ที่อนุมัติไว้ก่อนยืนยันตัวตน → เริ่มนับเดือนฟรีค่า GP ตอนนี้ (หลัง commit ไม่ล็อกแถวซ้อนกับการอนุมัติ)
+            \Illuminate\Support\Facades\DB::afterCommit(
+                fn () => app(\App\Services\Pricing\NewShopGpFree::class)->grantStoresOf($user)
+            );
         });
 
         // ลบข้อมูล KYC และรูปภาพเมื่อผู้ใช้ถูกลบ (Privacy Protection)

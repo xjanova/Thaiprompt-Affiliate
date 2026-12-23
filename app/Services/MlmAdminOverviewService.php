@@ -541,7 +541,7 @@ class MlmAdminOverviewService
 
         if ($gp['gp_free']) {
             $until = $gp['gp_free_until'] ? 'ถึง '.$gp['gp_free_until']->locale('th')->translatedFormat('j M Y') : 'ไม่มีวันสิ้นสุด';
-            $items[] = ['state' => 'warn', 'title' => 'ร้านค้ายังอยู่ในช่วง GP ฟรี ('.$until.')', 'detail' => 'ร้านยังไม่จ่าย GP — CEO · คีย์แมน · ผังผู้บริหารจึงยังไม่มีเงินเข้า', 'route' => 'admin.pricing.settings'];
+            $items[] = ['state' => 'warn', 'title' => 'เปิดแคมเปญฟรีค่า GP ทุกร้านอยู่ ('.$until.')', 'detail' => 'ออเดอร์ใหม่ไม่มีค่า GP — CEO · คีย์แมน · ผังผู้บริหารจึงยังไม่มีเงินเข้า', 'route' => 'admin.pricing.settings'];
         }
 
         $ceo = $appointees['ceo'];

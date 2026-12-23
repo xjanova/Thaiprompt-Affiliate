@@ -10,7 +10,7 @@
     use App\Support\Seller\SellerUi;
 
     $subscriptionService = app(\App\Services\VendorSubscriptionService::class);
-    $gpPromoActive = app(\App\Services\Pricing\PricingEngine::class)->gpPromoActive();
+    $pricingEngine = app(\App\Services\Pricing\PricingEngine::class);
     $supportEmail = \App\Support\ContactInfo::supportEmail();
     $steps = [1 => ['🪪', 'ยืนยันตัวตน'], 2 => ['🏪', 'ตั้งค่าร้าน & แพ็กเกจ'], 3 => ['🚀', 'พร้อมขาย']];
     $packageCards = $packages->map(fn ($p) => [
@@ -115,9 +115,10 @@
                 </div>
             @endif
 
-            @if($gpPromoActive)
-                <div class="sv4-note" style="--c:{{ SellerUi::OK }};" data-tour="signup.seller-onboarding.gp-promo">🎉 ช่วงเปิดตัวไม่เก็บค่า GP ทุกแพ็กเกจ</div>
-            @endif
+            <div class="sv4-note" style="--c:{{ SellerUi::OK }};" data-tour="signup.seller-onboarding.gp-promo">
+                🎉 {{ $pricingEngine->newStoreOfferText() }}
+                <div style="margin-top:4px;">{{ \App\Services\Pricing\NewShopGpFree::MARKUP_NOTE }}</div>
+            </div>
 
             <div style="display:flex; justify-content:center;">
                 <div class="sv4-tabs" style="display:inline-flex;" data-tour="signup.seller-onboarding.cycle">
@@ -178,7 +179,7 @@
                             </ul>
                         @endif
                         <div class="sv4-well" style="padding:8px 12px; font-size:12px; width:100%;">
-                            ค่า GP: @if($gpPromoActive)<b style="color:{{ SellerUi::OK }};">ฟรีช่วงเปิดตัว</b> <span style="color:var(--ink2);">(ปกติ {{ $gpRate }}%)</span>@else<b class="tp-num">{{ $gpRate }}%</b>@endif
+                            ค่า GP: <b style="color:{{ SellerUi::OK }};">เดือนแรกฟรี</b> จากนั้น <b class="tp-num">{{ $gpRate }}%</b>
                         </div>
                         @if($isCustom)
                             <a href="mailto:{{ $supportEmail }}?subject={{ rawurlencode('สนใจแพ็กเกจ ' . $package->display_name) }}" class="tp-btn tp-btn-sm sv4-btn-block">📞 ติดต่อทีมงาน</a>

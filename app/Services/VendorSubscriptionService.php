@@ -393,18 +393,32 @@ class VendorSubscriptionService
      * ปรับร้านที่แพ็กเกจเสียเงินหมดอายุแล้วกลับเป็นแพ็กเกจฟรี (รันจาก schedule · รันซ้ำได้)
      *
      * เดิมไม่มีอะไรตัดตอนหมดอายุ: ร้านยังได้อัตรา GP ของแพ็กเกจเสียเงินต่อไปเรื่อย ๆ
-     * ขณะที่แผงผู้ขายถูกล็อก · ร้านทดลองใช้ (trial) ไม่แตะ — ยังต้องเลือกแพ็กเกจเองตามเดิม
+     * ขณะที่แผงผู้ขายถูกล็อก
+     *
+     * 🎁 (2026-12-23) ร้านทดลองใช้ (trial) ที่เปิดขายแล้วและเลย trial_ends_at โดยไม่จ่ายเงิน → กลับเป็นแพ็กเกจฟรีเหมือนกัน
+     *    (หลังเดือนฟรีค่า GP ร้านต้องใช้อัตราของแพ็กเกจที่มีสิทธิ์จริง) · ร้านที่ยังรออนุมัติ/ปิดแล้วไม่แตะ
      *
      * @return int จำนวนร้านที่ถูกปรับ
      */
     public function expireDueStores(int $limit = 200): int
     {
+        $limit = max(1, $limit);
         $ids = VendorStore::where('subscription_status', 'active')
             ->whereNotNull('subscription_expires_at')
             ->where('subscription_expires_at', '<=', now())
             ->orderBy('subscription_expires_at')
-            ->limit(max(1, $limit))
-            ->pluck('id');
+            ->limit($limit)
+            ->pluck('id')
+            ->merge(
+                VendorStore::where('subscription_status', 'trial')
+                    ->where('status', 'active')
+                    ->whereNotNull('trial_ends_at')
+                    ->where('trial_ends_at', '<=', now())
+                    ->orderBy('trial_ends_at')
+                    ->limit($limit)
+                    ->pluck('id')
+            )
+            ->unique();
 
         $changed = 0;
         foreach ($ids as $id) {
@@ -413,11 +427,8 @@ class VendorSubscriptionService
                     /** @var VendorStore|null $store */
                     $store = VendorStore::whereKey($id)->lockForUpdate()->first();
 
-                    // เช็คซ้ำหลังล็อก: ร้านอาจเพิ่งต่ออายุระหว่างรอ
-                    if (! $store
-                        || $store->subscription_status !== 'active'
-                        || ! $store->subscription_expires_at
-                        || Carbon::parse($store->subscription_expires_at)->isFuture()) {
+                    // เช็คซ้ำหลังล็อก: ร้านอาจเพิ่งต่ออายุ/จ่ายเงินระหว่างรอ
+                    if (! $store || (! $this->paidPackageExpired($store) && ! $this->trialExpired($store))) {
                         return false;
                     }
 
@@ -432,6 +443,27 @@ class VendorSubscriptionService
         }
 
         return $changed;
+    }
+
+    /**
+     * แพ็กเกจเสียเงินของร้านหมดอายุแล้ว
+     */
+    private function paidPackageExpired(VendorStore $store): bool
+    {
+        return $store->subscription_status === 'active'
+            && $store->subscription_expires_at !== null
+            && ! Carbon::parse($store->subscription_expires_at)->isFuture();
+    }
+
+    /**
+     * ร้านที่เปิดขายแล้วทดลองใช้แพ็กเกจครบกำหนดโดยยังไม่ได้จ่ายเงิน
+     */
+    private function trialExpired(VendorStore $store): bool
+    {
+        return $store->subscription_status === 'trial'
+            && $store->status === 'active'
+            && $store->trial_ends_at !== null
+            && ! Carbon::parse($store->trial_ends_at)->isFuture();
     }
 
     /**

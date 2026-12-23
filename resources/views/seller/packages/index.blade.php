@@ -10,7 +10,8 @@
     use App\Support\Seller\SellerUi;
 
     $subscriptionService = app(\App\Services\VendorSubscriptionService::class);
-    $gpPromoActive = app(\App\Services\Pricing\PricingEngine::class)->gpPromoActive();
+    // ค่า GP ของร้านนี้: ฟรีถึงเมื่อไร หลังจากนั้นเท่าไร (เดือนฟรีของร้านใหม่นับแยกทีละร้าน)
+    $gpState = app(\App\Services\Pricing\PricingEngine::class)->gpStateForStore($store ?? null);
     $supportEmail = \App\Support\ContactInfo::supportEmail();
     $currentPackage = $store?->package;
     $subscriptionLabels = [
@@ -27,11 +28,14 @@
 
     <x-seller-v4.header title="แพ็กเกจร้านค้า" subtitle="เริ่มต้นฟรี หรืออัปเกรดเพื่อปลดล็อกความสามารถเพิ่ม" icon="💎" :back="route('seller.dashboard')" />
 
-    @if($gpPromoActive)
-        <div class="sv4-note" style="--c:{{ SellerUi::OK }}; font-size:13px;" data-tour="shop.packages.promo">
-            🎉 <b>ช่วงเปิดตัว: ไม่เก็บค่า GP ทุกแพ็กเกจ</b> — อัตรา GP ด้านล่างจะเริ่มใช้หลังหมดโปรโมชัน
-        </div>
-    @endif
+    <div class="sv4-note" style="--c:{{ $gpState['free'] || $gpState['pending'] ? SellerUi::OK : SellerUi::INFO }}; font-size:13px;" data-tour="shop.packages.promo">
+        @if($gpState['free'] || $gpState['pending'])
+            🎉 <b>{{ $gpState['note'] }}</b> — อัตราด้านล่างเริ่มใช้หลังหมดช่วงฟรี เปลี่ยนแพ็กเกจตอนนี้ไม่ทำให้ช่วงฟรีสั้นลง
+        @else
+            <b>{{ $gpState['note'] }}</b>
+        @endif
+        <div style="margin-top:4px;">{{ \App\Services\Pricing\NewShopGpFree::MARKUP_NOTE }}</div>
+    </div>
 
     @if($store && $currentPackage)
         <div class="tp-card" style="padding:18px 20px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px;" data-tour="shop.packages.current">
@@ -115,10 +119,10 @@
 
                 <div style="padding:16px 20px; flex:1; display:flex; flex-direction:column; gap:12px;">
                     <div class="sv4-well" style="padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;" @if($loop->first) data-tour="shop.packages.gp" @endif>
-                        <span style="font-size:12px; color:var(--ink2); font-weight:700;">ค่า GP ต่อยอดขาย</span>
+                        <span style="font-size:12px; color:var(--ink2); font-weight:700;">ค่า GP (บวกบนราคาร้าน)</span>
                         <span>
-                            @if($gpPromoActive)
-                                <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::OK) }}">ฟรี (ปกติ {{ $gpRate }}%)</span>
+                            @if($gpState['free'] || $gpState['pending'])
+                                <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::OK) }}">หลังช่วงฟรี {{ $gpRate }}%</span>
                             @else
                                 <span class="tp-num" style="font-weight:800;">{{ $gpRate }}%</span>
                             @endif

@@ -1,6 +1,6 @@
 {{--
  | ฟอร์มสินค้า (ใช้ร่วมกันทั้งหน้าเพิ่มและแก้ไข) — ธีม V4
- | ตัวแปร: $product (null = สร้างใหม่), $categories, $gpInfo, $gpPromoActive, $vatRegistered, $mlmEnabled, $pvValue
+ | ตัวแปร: $product (null = สร้างใหม่), $categories, $gpInfo, $gpPromoActive, $gpState (สถานะค่า GP ของร้าน), $vatRegistered, $mlmEnabled, $pvValue
  |
  | ช่องที่ส่งไปคอนโทรลเลอร์ (ชื่อเดิมทั้งหมด): name, short_description, description, price, compare_at_price,
  | cost_price, pv_value (เฉพาะเมื่อเปิดระบบค่าแนะนำ), customer_cashback, cashback_percentage (ซ่อน — คงค่าเดิม),
@@ -166,13 +166,16 @@
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                             <span style="font-size:12px; font-weight:700; color:var(--ink2);">🔒 ค่า GP แพลตฟอร์ม</span>
                             @if($gpPromoActive ?? false)
-                                <span class="sv4-pill" style="{{ $ui::pill($ui::OK) }}">🎉 ฟรี GP ช่วงเปิดตัว</span>
+                                <span class="sv4-pill" style="{{ $ui::pill($ui::OK) }}">🎉 ฟรีค่า GP</span>
                             @endif
                         </div>
                         <div class="tp-num" style="font-size:22px; font-weight:800; margin-top:4px; color:{{ ($gpInfo['rate'] ?? 0) > 0 ? 'var(--ink)' : $ui::OK }};">
                             {{ isset($gpInfo['rate']) ? rtrim(rtrim(number_format((float) $gpInfo['rate'], 2), '0'), '.') . '%' : '—' }}
                         </div>
                         <div class="sv4-hint" style="margin-top:2px;">{{ $gpInfo['label_th'] ?? '' }} · ผู้ขายเปลี่ยนเองไม่ได้</div>
+                        @if(($gpState['free'] ?? false) || ($gpState['pending'] ?? false))
+                            <div class="sv4-hint">{{ $gpState['note'] }} หมดช่วงฟรีแล้วราคาร้านเท่าเดิม ระบบคิดราคาที่ลูกค้าเห็นให้ใหม่เอง</div>
+                        @endif
                     </div>
                     <div class="sv4-well">
                         <span style="font-size:12px; font-weight:700; color:var(--ink2);">🧾 ภาษีมูลค่าเพิ่ม (VAT)</span>

@@ -193,7 +193,8 @@ class FreshMarketApiController extends Controller
                 $q->where('seller_id', $listing->seller_id)
                     ->orWhere('category_id', $listing->category_id);
             })
-            ->with('seller:id,shop_name')
+            // ราคาออนไลน์อ่านจากคอลัมน์ price อยู่แล้ว แต่โหลด gp_free_until มาด้วย กันโค้ดที่คิดอัตราใหม่ต้องอ่านร้านซ้ำ
+            ->with('seller:id,shop_name,gp_free_until')
             ->limit(6)
             ->get();
 
@@ -904,7 +905,7 @@ class FreshMarketApiController extends Controller
     }
 
     /**
-     * POST /api/v1/fresh-market/seller/subscribe — ต่ออายุสมาชิกรายเดือน (หักจาก wallet)
+     * POST /api/v1/fresh-market/seller/subscribe — ตลาดสดไม่มีแพ็กเกจแล้ว ตอบ SUBSCRIPTION_DISABLED เสมอ (คงไว้ให้แอปรุ่นเก่า)
      */
     public function subscribe(Request $request): JsonResponse
     {
@@ -914,11 +915,7 @@ class FreshMarketApiController extends Controller
             return $this->error('NOT_SELLER', 'คุณยังไม่ได้สมัครเป็นผู้ขาย', 403);
         }
 
-        return $this->handle(function () use ($seller) {
-            $updated = $this->marketService->subscribeSeller($seller);
-
-            return $this->ok($this->sellerProfileData($updated), 'ต่ออายุสมาชิกสำเร็จ');
-        });
+        return $this->handle(fn () => $this->marketService->subscribeSeller($seller));
     }
 
     /**
@@ -1360,10 +1357,11 @@ class FreshMarketApiController extends Controller
         $pricing = $this->marketService->pricingPayload($listing);
 
         return [
+            // สถานะค่า GP ของร้านนี้ (gp_free, gp_free_until, gp_rate_after, gp_note ...)
+            ...array_filter($pricing, fn (string $key) => str_starts_with($key, 'gp_'), ARRAY_FILTER_USE_KEY),
             'price' => $pricing['store_price'],
             'store_price' => $pricing['store_price'],
             'online_price' => round((float) $listing->price, 2),
-            'gp_rate' => $pricing['gp_rate'],
             'vat_rate' => $pricing['vat_rate'],
             'channel_preview' => $pricing['channel_preview'],
         ];
@@ -1374,9 +1372,9 @@ class FreshMarketApiController extends Controller
      */
     protected function sellerProfileData(FreshMarketSeller $seller): array
     {
-        $settings = FreshMarketSetting::getSettings();
-
         return [
+            // ค่า GP ของร้านนี้: gp_rate, gp_free, gp_free_until, gp_rate_after, gp_note ...
+            ...PricingEngine::gpStatePayload(app(PricingEngine::class)->gpStateForFreshSeller($seller)),
             'id' => (int) $seller->id,
             'shop_name' => $seller->shop_name,
             'shop_description' => $seller->shop_description,
@@ -1399,11 +1397,12 @@ class FreshMarketApiController extends Controller
             'status_message' => $seller->sellingStatusMessage(),
             // ร้านจัดการออเดอร์/สินค้าได้ไหม (ถูกระงับ/ปิดใช้งาน = false)
             'can_operate' => $seller->canOperate(),
-            'subscription_type' => $seller->subscription_type,
-            'subscription_expires_at' => $seller->subscription_expires_at?->toIso8601String(),
-            'has_paid_subscription' => $seller->hasPaidSubscription(),
-            'monthly_subscription_fee' => (float) $settings->monthly_subscription_fee,
-            'fee_mode' => $settings->fee_mode,
+            // ตลาดสดไม่ขายแพ็กเกจแล้ว — คงคีย์เดิมไว้ให้แอปรุ่นเก่าซ่อนกล่องสมาชิกเอง (fee_mode = percentage)
+            'subscription_type' => 'free',
+            'subscription_expires_at' => null,
+            'has_paid_subscription' => false,
+            'monthly_subscription_fee' => 0.0,
+            'fee_mode' => 'percentage',
             'can_create_listing' => $seller->canCreateListing(),
             'max_cashback_percent' => $this->marketService->maxCashbackPercent($seller),
             'outstanding_gp_debt' => $seller->outstandingGpDebt(),

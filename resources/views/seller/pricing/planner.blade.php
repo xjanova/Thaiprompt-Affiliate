@@ -45,13 +45,13 @@
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                 <span style="font-size:12px; color:var(--ink2); font-weight:700;">🔒 ค่า GP ของร้าน</span>
                 @if($gpPromoActive)
-                    <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::OK) }}">🎉 ฟรี GP ช่วงเปิดตัว</span>
+                    <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::OK) }}">🎉 ฟรีค่า GP</span>
                 @endif
             </div>
             <div class="tp-num" style="font-size:24px; font-weight:800; margin-top:6px; color:{{ ($gpInfo['rate'] ?? 0) > 0 ? 'var(--ink)' : SellerUi::OK }};" x-text="gpText || @js($gpRateText)">{{ $gpRateText }}</div>
             <div class="sv4-hint" style="margin-top:2px;" x-text="gpLabel || @js($gpInfo['label_th'] ?? '')">{{ $gpInfo['label_th'] ?? '' }}</div>
-            @if($gpPromoActive && $gpPromoEndsAt)
-                <div class="sv4-hint">โปรฯ ถึงวันที่ {{ $gpPromoEndsAt->format('d/m/Y') }}</div>
+            @if($gpState['free'] || $gpState['pending'])
+                <div class="sv4-hint">{{ $gpState['note'] }}</div>
             @endif
         </div>
         <div class="tp-card" style="padding:16px 17px;">
@@ -306,7 +306,7 @@
                         <div class="tp-card" style="padding:0; overflow:hidden;">
                             <div style="padding:16px 20px;">
                                 <div class="sv4-h2">📦 กำไรที่ราคาสมดุล ถ้าใช้แพ็กเกจร้านอื่น</div>
-                                <div class="sv4-sub">{{ $gpPromoActive ? 'ตอนนี้ไม่เก็บ GP (โปรฯ เปิดตัว) — ตารางนี้คืออัตราหลังหมดโปรฯ ใช้ประกอบการตัดสินใจ' : 'เทียบกำไรต่อชิ้นกับค่าแพ็กเกจก่อนเปลี่ยน' }}</div>
+                                <div class="sv4-sub">{{ $gpPromoActive ? 'ตอนนี้ร้านฟรีค่า GP — ตารางนี้คืออัตราหลังหมดช่วงฟรี ใช้ประกอบการตัดสินใจ' : 'เทียบกำไรต่อชิ้นกับค่าแพ็กเกจก่อนเปลี่ยน' }}</div>
                             </div>
                             <div class="sv4-table-wrap">
                                 <table class="sv4-table pp-cmp">

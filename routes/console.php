@@ -1242,12 +1242,23 @@ foreach (Schedule::events() as $scheduledEvent) {
 }
 
 // ════════════════════════════════════════════════════════════════
-// 🏪 (2026-12-19) ราคาออนไลน์ = ราคาร้าน + GP — ซิงก์รายวัน จับโปร GP ฟรีหมดอายุ/อัตรา GP ที่เปลี่ยน
+// 🏪 (2026-12-19) ราคาออนไลน์ = ราคาร้าน + GP — ซิงก์รายวัน จับเดือนฟรีของร้านใหม่/แคมเปญที่หมดเมื่อสิ้นวัน และอัตรา GP ที่เปลี่ยน
+//    00:01 = ทันทีหลังสิทธิ์ฟรีหมดตอน 23:59:59 ราคาที่ลูกค้าเห็นตรงกับอัตราจริงเร็วที่สุด
 // ════════════════════════════════════════════════════════════════
 Schedule::command('pricing:sync-online-prices')
-    ->dailyAt('00:10')
+    ->dailyAt('00:01')
     ->withoutOverlapping(30)
     ->onOneServer()
     ->name('pricing-sync-online-prices')
+    ->evenInMaintenanceMode()
+    ->runInBackground();
+
+// 🎁 (2026-12-23) เตือนร้านใหม่ก่อนหมดเดือนฟรีค่า GP (7 วัน และ 1 วัน) — แจ้งในแอป + push แอป (ไม่ใช่ LINE push)
+//    ส่งครั้งเดียวต่อร้านต่อรอบ (ตาราง gp_free_notices) รันซ้ำได้
+Schedule::command('pricing:notify-gp-free-ending')
+    ->dailyAt('10:20')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('pricing-notify-gp-free-ending')
     ->evenInMaintenanceMode()
     ->runInBackground();
