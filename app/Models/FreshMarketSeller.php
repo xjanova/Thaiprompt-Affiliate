@@ -122,6 +122,11 @@ class FreshMarketSeller extends Model
     /** ร้านเคลื่อนที่ที่เปิดส่งตำแหน่งสด แต่ตำแหน่งเงียบเกินกี่นาที = ถือว่าปิด (คำสั่งกวาดจะปิดร้านให้) */
     public const LIVE_LOCATION_STALE_MINUTES = 30;
 
+    /**
+     * ไม่ส่งออก API/JSON: เขตที่ระบบคิดจากที่อยู่ร้าน (ไม่อยู่ใน $fillable โดยตั้งใจ — ร้านตั้งเองไม่ได้)
+     */
+    protected $hidden = ['zone_amp_code'];
+
     protected $casts = [
         'rider_bonus' => 'decimal:2',  // ไรเดอร์รอบ 2
         'rider_max_distance_km' => 'decimal:2',
@@ -162,6 +167,9 @@ class FreshMarketSeller extends Model
                 $seller->referral_code = 'TSD'.strtoupper(Str::random(7));
             }
         });
+
+        // 📍 (2026-12-23) เขต (อำเภอ) ของที่อยู่ที่ลงทะเบียน — คิดใหม่เฉพาะตอนที่อยู่/หมุดเปลี่ยน (ตำแหน่งร้านเคลื่อนที่ดูตอนสั่ง)
+        static::saving(fn (self $seller) => app(\App\Services\OrderZoneService::class)->stampShop($seller));
     }
 
     // ===== Relationships =====

@@ -2,11 +2,11 @@
     ตารางบทบาท "ใครเป็นใคร · ได้อะไร" ของหน้าแบ่งค่า GP — ใช้ภายใน x-data="gpSplitForm()"
     (เจ้าของสั่ง 2026-12-20: "คงแบบแยกแต่เห็นชัดเจนที่หลังบ้าน ว่าใครเป็นใครใครได้ เป็นตารางแก้ไขชัดเจนกว่าเดิม")
 
-    1 คน = 1 แถว · ติ๊กบทบาทแยกกัน: CEO (1 คน) / คีย์แมน GP (แบ่ง % คีย์แมนเท่ากัน) / ผู้จัดการเขต (จองเขตได้ ไม่ได้ GP)
+    1 คน = 1 แถว · ติ๊กบทบาทแยกกัน: CEO (1 คน) / คีย์แมน GP / ผู้จัดการเขต (สองอย่างหลังได้ % คีย์แมนเฉพาะออเดอร์ในเขตที่ดูแล)
     รายชื่อยังเก็บในค่าตั้งเดิม 3 ตัวแยกกัน — ฟอร์มส่งผ่าน hidden input ceo_user_id / keymen_user_ids / zone_manager_user_ids เหมือนเดิม
     แก้ในตารางยังไม่มีผลจนกดบันทึก · เอาสิทธิ์ที่บันทึกไว้ออก (ติ๊กออก/ลบแถว) ต้องยืนยันก่อน
 
-    ตัวแปร: $roleRows (Admin\GpSplitSettingsController::index) · $zoneOpenToAll
+    ตัวแปร: $roleRows (Admin\GpSplitSettingsController::index) · $zoneOpenToAll · $shopsWithoutZone · $unapprovedZones
 --}}
 @push('styles')
 <style>
@@ -38,16 +38,47 @@
     <div class="text-xs text-tr-muted mb-3.5 max-w-[820px]">
         1 คน = 1 แถว · ติ๊กบทบาทได้หลายอย่างในคนเดียว ·
         <b>CEO</b> ได้ % CEO ของ GP (1 คน) ·
-        <b>คีย์แมน GP</b> แบ่ง % คีย์แมนเท่ากันทุกคน ·
-        <b>ผู้จัดการเขต</b> จองอำเภอ/ปักหมุดออฟฟิศบนแผนที่เขต และออกหนังสือแต่งตั้งได้ แต่ไม่ได้ส่วนแบ่ง GP
+        <b>คีย์แมน GP</b> และ <b>ผู้จัดการเขต</b> ได้ % คีย์แมน เฉพาะออเดอร์ของร้านในอำเภอที่ตัวเองจองไว้ ·
+        ทั้งสองบทบาทจองอำเภอ/ปักหมุดออฟฟิศได้เสมอ · ออกหนังสือแต่งตั้งได้เฉพาะ<b>ผู้จัดการเขต</b>
         · แก้ในตารางแล้วต้องกด "บันทึก" ด้านล่างจึงมีผล
+    </div>
+
+    {{-- กติกากองคีย์แมน (เจ้าของสั่ง 2026-12-23) --}}
+    <div class="py-3 px-3.5 rounded-xl mb-3.5 text-sm" style="box-shadow:var(--inset-sm)">
+        <div class="font-bold mb-1"><i class="fas fa-map-pin text-tr-gold-ink"></i> ส่วนแบ่งกองคีย์แมนจ่ายตามเขตของร้าน</div>
+        <ul class="list-disc pl-5 text-xs text-tr-muted leading-relaxed">
+            <li>ออเดอร์เกิดที่ร้านในอำเภอไหน ผู้ดูแลอำเภอนั้นได้ทั้งก้อนคนเดียว คีย์แมนเขตอื่นไม่ได้</li>
+            <li>นับคนที่ดูแลเขตอยู่ในวันที่ลูกค้าสั่งซื้อ คนที่มาจองทีหลังไม่ได้เงินของออเดอร์ก่อนหน้า</li>
+            <li>ต้องติ๊ก "คีย์แมน GP" หรือ "ผู้จัดการเขต" ให้ก่อน การจองเขตเองอย่างเดียวไม่ได้เงิน</li>
+            <li>เขตของร้านนับตอนลูกค้าสั่งซื้อ ร้านแก้ที่อยู่ทีหลังไม่เปลี่ยนคนรับเงิน</li>
+            <li>เขตที่ไม่มีผู้ดูแล ยังไม่อนุมัติ หรือร้านที่ไม่รู้เขต ส่วนนี้เข้ากระเป๋ากลาง</li>
+        </ul>
+        @if($shopsWithoutZone === null)
+            <div class="mt-2.5 text-xs"><b class="text-tr-warning"><i class="fas fa-triangle-exclamation"></i> อ่านไฟล์แผนที่อำเภอไม่ได้</b> <span class="text-tr-muted">การแบ่งเงินของออเดอร์ที่ต้องหาเขตจะรอไว้ก่อนจนกว่าไฟล์จะกลับมา ไม่เข้ากระเป๋ากลาง</span></div>
+        @elseif($shopsWithoutZone !== [])
+            <div class="mt-2.5 text-xs">
+                <b class="text-tr-warning"><i class="fas fa-triangle-exclamation"></i> ร้านที่ยังไม่รู้เขต{{ count($shopsWithoutZone) >= 20 ? ' (แสดง 20 ร้านแรก)' : '' }}:</b>
+                <ul class="list-disc pl-5 mt-1 leading-relaxed">
+                    @foreach($shopsWithoutZone as $shop)
+                        <li><b>{{ $shop['type'] === 'food' ? 'ร้านอาหาร' : 'ร้านค้า' }} #{{ $shop['id'] }} {{ $shop['name'] }}</b> <span class="text-tr-muted">{{ $shop['reason'] }}</span></li>
+                    @endforeach
+                </ul>
+                <div class="text-tr-muted mt-1">ร้านแก้ได้เองที่ตั้งค่าร้าน — แก้แล้วมีผลกับออเดอร์ใหม่</div>
+            </div>
+        @endif
+        @if($unapprovedZones !== [])
+            <div class="mt-2.5 text-xs">
+                <b class="text-tr-warning"><i class="fas fa-triangle-exclamation"></i> มี {{ number_format(array_sum(array_column($unapprovedZones, 'count'))) }} อำเภอที่คนยังไม่ได้รับอนุมัติถืออยู่</b>
+                <a class="inline-flex items-center min-h-[44px] underline text-tr-gold-ink font-bold" href="#zone-claims">ย้ายหรือปล่อยเขต</a>
+            </div>
+        @endif
     </div>
 
     {{-- สวิตช์เปิดให้ทุกคนจองเขต (2026-12-19) — แสดงสถานะตอนนี้ให้เห็นชัด --}}
     <div class="py-3 px-3.5 rounded-xl mb-3.5" style="box-shadow:var(--inset-sm)">
         <div class="flex flex-wrap items-center gap-2.5">
             <span class="font-bold text-sm"><i class="fas fa-map-location-dot text-tr-gold-ink"></i> การจองเขตบนแผนที่ ตอนนี้:</span>
-            <span class="tr-pill" :class="zoneOpenSaved ? 'is-warning' : ''" x-text="zoneOpenSaved ? 'เปิดให้สมาชิกทุกคน' : 'เฉพาะผู้จัดการเขตในตาราง'">{{ $zoneOpenToAll ? 'เปิดให้สมาชิกทุกคน' : 'เฉพาะผู้จัดการเขตในตาราง' }}</span>
+            <span class="tr-pill" :class="zoneOpenSaved ? 'is-warning' : ''" x-text="zoneOpenSaved ? 'เปิดให้สมาชิกทุกคน' : 'เฉพาะคีย์แมนและผู้จัดการเขตในตาราง'">{{ $zoneOpenToAll ? 'เปิดให้สมาชิกทุกคน' : 'เฉพาะคีย์แมนและผู้จัดการเขตในตาราง' }}</span>
             <span x-show="zoneOpen !== zoneOpenSaved" x-cloak class="tr-pill text-tr-warning">ยังไม่บันทึก</span>
         </div>
         <label class="inline-flex items-center gap-2.5 min-h-[44px] cursor-pointer mt-1">
@@ -56,7 +87,7 @@
             <span class="font-bold">เปิดให้สมาชิกทุกคนจองเขตได้</span>
         </label>
         <div class="text-xs text-tr-muted">
-            ติ๊กไว้ = ทุกคนสมัครผู้จัดการเขต จองอำเภอ และปักหมุดออฟฟิศได้ · ไม่ติ๊ก = เฉพาะคนที่ติ๊ก "ผู้จัดการเขต" ในตาราง (คนอื่นเห็นแค่รายละเอียดและแชทติดต่อ) · หนังสือแต่งตั้งออกได้เฉพาะคนที่ติ๊ก "ผู้จัดการเขต" เสมอ
+            ติ๊กไว้ = ทุกคนสมัครผู้จัดการเขต จองอำเภอ และปักหมุดออฟฟิศได้ · ไม่ติ๊ก = เฉพาะคนที่ติ๊ก "คีย์แมน GP" หรือ "ผู้จัดการเขต" ในตาราง (คนอื่นเห็นแค่รายละเอียดและแชทติดต่อ) · หนังสือแต่งตั้งออกได้เฉพาะคนที่ติ๊ก "ผู้จัดการเขต" เสมอ
         </div>
     </div>
 
@@ -68,7 +99,7 @@
     {{-- สรุปสั้น --}}
     <div class="flex flex-wrap gap-2 mb-3 text-xs">
         <span class="tr-pill"><span x-text="ceoRow() ? 'CEO: #' + ceoRow().id + ' ' + (ceoRow().name || '') : 'ยังไม่มี CEO — ส่วน CEO เข้ากระเป๋ากลาง'"></span></span>
-        <span class="tr-pill"><span x-text="countRole('keyman') ? 'คีย์แมน GP ' + countRole('keyman') + ' คน · คนละ ' + fmt(perKeymanPercent()) + '%' : 'ยังไม่มีคีย์แมน — ส่วนคีย์แมนเข้ากระเป๋ากลาง'"></span></span>
+        <span class="tr-pill"><span x-text="areaHolders() ? 'มีเขตและอนุมัติแล้ว ' + areaHolders() + ' คน · ได้ ' + fmt(parts.keymen_percent) + '% ของ GP ในเขตตัวเอง' : 'ยังไม่มีผู้ดูแลเขตที่อนุมัติ — ส่วนคีย์แมนเข้ากระเป๋ากลาง'"></span></span>
         <span class="tr-pill"><span x-text="'ผู้จัดการเขต ' + countRole('zone') + ' คน'"></span></span>
     </div>
 

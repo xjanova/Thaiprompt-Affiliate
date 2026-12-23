@@ -16,6 +16,7 @@ use App\Services\FreshMarketService;
 use App\Services\GpSplitService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Tests\Concerns\PlacesOrdersInZones;
 use Tests\TestCase;
 
 /**
@@ -27,7 +28,7 @@ use Tests\TestCase;
  */
 class FreshMarketGpSplitTest extends TestCase
 {
-    use RefreshDatabase;
+    use PlacesOrdersInZones, RefreshDatabase;
 
     private FreshMarketService $service;
 
@@ -70,6 +71,8 @@ class FreshMarketGpSplitTest extends TestCase
         $this->sellerUser = User::factory()->create();
         $this->ceo = User::factory()->create();
         $this->keyman = User::factory()->create();
+        // ร้านทดสอบปักหมุดที่เขตพระนคร (1001) — คีย์แมนคนนี้ดูแลเขตนี้ จึงได้ส่วนแบ่งกองคีย์แมน
+        $this->claimZone($this->keyman, '1001');
 
         Wallet::create(['user_id' => $this->buyer->id, 'balance' => 1000, 'currency' => 'THB', 'status' => 'active']);
         Wallet::create(['user_id' => $this->sellerUser->id, 'balance' => 0, 'currency' => 'THB', 'status' => 'active']);

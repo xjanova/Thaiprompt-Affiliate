@@ -106,6 +106,11 @@ class VendorStore extends Model
         'closed_message',
     ];
 
+    /**
+     * ไม่ส่งออก API/JSON: เขตที่ระบบคิดจากที่อยู่ร้าน (ไม่อยู่ใน $fillable โดยตั้งใจ — ร้านตั้งเองไม่ได้)
+     */
+    protected $hidden = ['zone_amp_code'];
+
     protected $casts = [
         'accepting_orders' => 'boolean',
         'opening_hours' => 'array',
@@ -157,6 +162,9 @@ class VendorStore extends Model
                 $store->store_slug = static::generateUniqueSlug((string) $store->store_name);
             }
         });
+
+        // 📍 (2026-12-23) เขต (อำเภอ) ของร้าน — คิดใหม่เฉพาะตอนที่อยู่/หมุดเปลี่ยน ออเดอร์ใหม่คัดลอกไปใช้แบ่งกองคีย์แมน
+        static::saving(fn (self $store) => app(\App\Services\OrderZoneService::class)->stampShop($store));
 
         // ล้างแคช "ร้านแนะนำ" ของหน้าร้านเมื่อข้อมูลร้านเปลี่ยน
         // (StorefrontController::getFeaturedStores แคชไว้ 10 นาที — ถ้าไม่ล้าง
