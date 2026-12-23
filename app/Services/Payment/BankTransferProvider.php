@@ -45,21 +45,34 @@ class BankTransferProvider implements PaymentProviderInterface
         }
 
         // ตรวจสอบ limits ถ้ามี gateway config
-        if ($this->gateway) {
-            $limits = $this->gateway->limits ?? [];
-            $minDeposit = $limits['min_deposit'] ?? 100;
-            $maxDeposit = $limits['max_deposit'] ?? 500000;
+        [$minDeposit, $maxDeposit] = $this->amountLimits();
+        $amount = $transaction->billAmount();
 
-            if ($transaction->amount < $minDeposit) {
-                throw new Exception("จำนวนเงินขั้นต่ำคือ {$minDeposit} บาท");
-            }
+        if ($minDeposit !== null && $amount < $minDeposit) {
+            throw new Exception("จำนวนเงินขั้นต่ำคือ {$minDeposit} บาท");
+        }
 
-            if ($transaction->amount > $maxDeposit) {
-                throw new Exception("จำนวนเงินสูงสุดคือ {$maxDeposit} บาท");
-            }
+        if ($maxDeposit !== null && $amount > $maxDeposit) {
+            throw new Exception("จำนวนเงินสูงสุดคือ {$maxDeposit} บาท");
         }
 
         return true;
+    }
+
+    /**
+     * ยอดต่ำสุด/สูงสุดต่อบิล (null = ไม่จำกัด) — หน้าสั่งซื้อใช้ตรวจก่อนสร้างออเดอร์
+     *
+     * @return array{0: float|int|null, 1: float|int|null}
+     */
+    public function amountLimits(): array
+    {
+        if (! $this->gateway) {
+            return [null, null];
+        }
+
+        $limits = $this->gateway->limits ?? [];
+
+        return [$limits['min_deposit'] ?? 100, $limits['max_deposit'] ?? 500000];
     }
 
     /**

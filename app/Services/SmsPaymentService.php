@@ -571,6 +571,9 @@ class SmsPaymentService
             }
         }
 
+        // ขั้นที่ 1.3: ออเดอร์ที่ไม่เคยจ่ายและไม่มียอดจองให้ขั้นที่ 1/1.2 เห็น (บัตร / ยังไม่เคยเปิดหน้าจ่าย)
+        $this->expireAbandonedOrders($stats);
+
         // ========================================
         // ขั้นที่ 1.5: ล้าง FortuneReading ที่หมดเวลา (หลัง grace period)
         // ========================================
@@ -737,6 +740,76 @@ class SmsPaymentService
                 'order_number' => $order->order_number,
             ]);
         });
+    }
+
+    /** ออเดอร์ที่ไม่จ่ายเกินกี่ชั่วโมงจึงยกเลิก (เท่ากับอายุยอดจองของพร้อมเพย์/โอน) */
+    private const ABANDONED_ORDER_HOURS = 24;
+
+    /**
+     * 🧹 (2026-12-22) ยกเลิกออเดอร์ร้านค้าที่ไม่จ่ายเงินเกิน 24 ชม. และไม่มีบิลที่ยังจ่ายได้
+     *
+     * ขั้นที่ 1/1.2 ไล่จากยอดจองทศนิยม (มีเฉพาะพร้อมเพย์/โอนที่ออก QR แล้ว) → ออเดอร์บัตรเครดิต และออเดอร์ที่
+     * ไม่เคยเปิดหน้าจ่าย ค้าง "รอชำระ" ตลอดไป คูปอง/โควตาราคาไลฟ์ถูกกินฟรี
+     *
+     * ไม่แตะ: ออเดอร์พร้อมเพย์/โอนที่ออกเลขบัญชี/ยอดให้ลูกค้าไปแล้ว (บิล processing) — อาจโอนแล้วรอแอดมินตรวจ
+     * จ่ายบัตรเข้ามาทีหลังการยกเลิก = PaymentService คืนเงินเข้ากระเป๋าลูกค้าให้เอง
+     */
+    protected function expireAbandonedOrders(array &$stats): void
+    {
+        $qrMethods = ['promptpay', 'bank_transfer'];
+
+        $orderIds = Order::query()
+            ->where('status', 'pending')
+            ->where('payment_status', 'pending')
+            ->whereIn('payment_method', [...$qrMethods, 'credit_card', 'paysolutions', 'wallet'])
+            ->where('created_at', '<=', now()->subHours(self::ABANDONED_ORDER_HOURS))
+            ->whereNotExists(function ($q) use ($qrMethods) {
+                $q->select(DB::raw(1))->from('payment_transactions')
+                    ->whereColumn('payment_transactions.order_id', 'orders.id')
+                    ->where('payment_transactions.type', 'order_payment')
+                    ->where('payment_transactions.status', 'processing')
+                    ->whereIn('payment_transactions.payment_method', $qrMethods);
+            })
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))->from('payment_transactions')
+                    ->whereColumn('payment_transactions.order_id', 'orders.id')
+                    ->whereIn('payment_transactions.status', ['pending', 'processing'])
+                    ->where(fn ($q2) => $q2->whereNull('payment_transactions.expired_at')->orWhere('payment_transactions.expired_at', '>', now()));
+            })
+            ->orderBy('id')
+            ->limit(200)
+            ->pluck('id');
+
+        foreach ($orderIds as $orderId) {
+            try {
+                DB::transaction(function () use ($orderId, &$stats) {
+                    $order = Order::whereKey($orderId)->lockForUpdate()->first();
+
+                    // เพิ่งจ่าย / ยกเลิก / กดจ่ายใหม่ระหว่างนี้ → ไม่แตะ
+                    if (! $order || $order->status !== 'pending' || $order->payment_status !== 'pending' || $this->orderHasLivePayment($order)) {
+                        return;
+                    }
+
+                    // ค้างมานาน (ก่อนมีขั้นตอนนี้) → ยกเลิกเงียบ ไม่ส่งแจ้งเตือนทีละหลายร้อยใบหลัง deploy
+                    $cancel = fn () => $order->cancel('ไม่ชำระเงินภายใน '.self::ABANDONED_ORDER_HOURS.' ชั่วโมง - ระบบยกเลิกอัตโนมัติ', null, 'system');
+                    if ($order->created_at->lt(now()->subHours(self::ABANDONED_ORDER_HOURS * 2))) {
+                        NotificationService::muteUsersDuring([(int) $order->user_id], $cancel);
+                    } else {
+                        $cancel();
+                    }
+
+                    Order::whereKey($order->id)
+                        ->where('status', 'cancelled')
+                        ->where('payment_status', 'pending')
+                        ->update(['payment_status' => 'failed']);
+                    $stats['cancelled_orders']++;
+
+                    Log::info('SMS Payment: ยกเลิก Order ที่ไม่ชำระเงิน', ['order_id' => $order->id, 'order_number' => $order->order_number]);
+                });
+            } catch (\Throwable $e) {
+                Log::error('SMS Payment cleanup: expire abandoned order failed', ['order_id' => $orderId, 'error' => $e->getMessage()]);
+            }
+        }
     }
 
     /**

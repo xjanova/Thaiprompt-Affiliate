@@ -173,7 +173,7 @@ class OrderApiController extends Controller
     }
 
     /**
-     * POST /api/v1/orders/{id}/confirm-received — ผู้ซื้อยืนยันรับสินค้า (delivered → completed)
+     * POST /api/v1/orders/{id}/confirm-received — ผู้ซื้อยืนยันรับสินค้า (delivered หรือพัสดุที่ shipped แล้ว → completed)
      */
     public function confirmReceived(int $id): JsonResponse
     {
@@ -189,13 +189,13 @@ class OrderApiController extends Controller
                     return $order;
                 }
 
-                if ($order->status !== 'delivered') {
-                    throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'ยืนยันรับสินค้าได้เมื่อสินค้าส่งถึงแล้วเท่านั้น', 409);
+                if (! $order->canConfirmReceived()) {
+                    throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'ยืนยันรับสินค้าได้หลังร้านจัดส่งสินค้าแล้วเท่านั้น', 409);
                 }
 
                 // ผู้ซื้อกดเอง ไม่ต้องแจ้งเตือนตัวเอง
                 $order->suppressStatusNotification = true;
-                $order->markAsCompleted();
+                $order->confirmReceivedByBuyer();
 
                 return $order;
             });

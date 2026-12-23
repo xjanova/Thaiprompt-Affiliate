@@ -305,7 +305,7 @@ class RefundService
         }
 
         $wallet = $this->wallets->getOrCreateWallet($customer);
-        if (! $wallet->isActive()) {
+        if (! $wallet->canReceiveRefund()) {
             throw new \DomainException('กระเป๋าเงินของลูกค้าถูกระงับอยู่ กรุณาปลดระงับก่อนคืนเงิน');
         }
 
@@ -316,7 +316,8 @@ class RefundService
             'Order',
             (int) $order->id,
             ['order_number' => $order->order_number, 'reason' => $reason],
-            'refund'
+            'refund',
+            true // ล็อก PIN ชั่วคราวรับเงินคืนได้ (ตรวจ canReceiveRefund แล้ว)
         );
 
         $result['wallet_transaction_id'] = $tx->id;
@@ -733,13 +734,15 @@ class RefundService
         $user = User::withTrashed()->find($userId);
         $wallet = $user ? $this->wallets->getOrCreateWallet($user) : null;
 
-        if ($wallet && $wallet->isActive()) {
+        // 🔐 (2026-12-22) ล็อก PIN ชั่วคราวก็หักคืนได้ (กติกาเดียวกับตอนรับเงินคืน) — เดิมได้เงินคืนเต็มแต่ Cash Back กลายเป็นหนี้
+        //    ทั้งที่เงินอยู่ในกระเป๋าใบเดียวกัน = ใส่ PIN ผิดก่อนยกเลิกออเดอร์แล้วเก็บ Cash Back ไว้ได้ทุกครั้ง
+        if ($wallet && $wallet->status === 'active') {
             $balance = round((float) $wallet->fresh()->balance, 2);
             $take = round(min($balance, $amount), 2);
 
             if ($take > 0) {
                 try {
-                    $this->wallets->deductForService($wallet, $take, $walletDescription, $walletRefType, $walletRefId, $metadata);
+                    $this->wallets->deductForService($wallet, $take, $walletDescription, $walletRefType, $walletRefId, $metadata, 'fee', true);
                     $deducted = $take;
                 } catch (\Throwable $e) {
                     // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน

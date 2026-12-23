@@ -134,7 +134,7 @@
                                 <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--sm" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>ชำระเงินตอนนี้</button>
                             </form>
                         @endif
-                        @if($order->status === 'delivered')
+                        @if($order->canConfirmReceived())
                             <form method="POST" action="{{ route('orders.confirm-received', $order->id) }}" x-data="{ busy: false }"
                                   @submit="if (busy || ! confirm(@js('ยืนยันว่าได้รับสินค้าครบถ้วนแล้ว?'))) { $event.preventDefault(); return; } busy = true">
                                 @csrf

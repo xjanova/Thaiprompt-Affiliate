@@ -118,16 +118,17 @@ class OrderController extends Controller
     {
         // 🐛 แก้ 2026-12-18: เดิมอ่านออเดอร์โดยไม่ล็อกแล้ว markAsCompleted() ทับเลย — ถ้าออเดอร์ถูกคืนเงิน/ยกเลิก
         //    แทรกเข้ามาระหว่างนั้น สถานะ refunded/cancelled จะถูกเขียนทับเป็น completed
-        //    ตอนนี้ล็อกแถวแบบเดียวกับ API (OrderApiController::confirmReceived) — เงื่อนไข status = delivered
+        //    ตอนนี้ล็อกแถวแบบเดียวกับ API (OrderApiController::confirmReceived) — เงื่อนไข (Order::canConfirmReceived)
         //    ถูกตรวจบนแถวที่ล็อกแล้ว (ไม่ผ่าน = 404 เหมือนเดิม)
         DB::transaction(function () use ($id) {
             $order = Order::where('id', $id)
                 ->where('user_id', auth()->id())
-                ->where('status', 'delivered')
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $order->markAsCompleted();
+            abort_unless($order->canConfirmReceived(), 404);
+
+            $order->confirmReceivedByBuyer();
         });
 
         return back()->with('success', 'ยืนยันการรับสินค้าเรียบร้อยแล้ว');

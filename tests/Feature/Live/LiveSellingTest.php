@@ -601,9 +601,9 @@ class LiveSellingTest extends TestCase
         $this->assertSame(2, (int) $listing->fresh()->sold_qty);
     }
 
-    public function test_legacy_web_checkout_of_a_two_store_cart_charges_exactly_what_the_checkout_page_shows(): void
+    public function test_web_bank_transfer_checkout_of_a_two_store_cart_charges_exactly_what_the_checkout_page_shows(): void
     {
-        // ตะกร้า 2 ร้าน จ่ายโอนธนาคาร (เส้นทางเดิม ออเดอร์ใบเดียว) — ยอดที่เก็บต้องเท่ากับใบเสนอราคาที่หน้า /checkout แสดง
+        // ตะกร้า 2 ร้าน จ่ายโอนธนาคาร (แยกออเดอร์ละร้าน 2026-12-22) — ยอดรวมต้องเท่ากับใบเสนอราคาที่หน้า /checkout แสดง
         //   ร้าน A: 600.05 ค่าส่งตามค่าเริ่มต้น → ถึงเกณฑ์ส่งฟรีของร้านตัวเอง = ค่าส่ง 0 · VAT 42.00
         //   ร้าน B: 100.05 ค่าส่งเหมา 40 · VAT ของ 140.05 = 9.80
         // สูตรเดิม (รวมทั้งตะกร้า): มีสินค้าที่ไม่ใช่ค่าส่งเริ่มต้น → ไม่ฟรีทั้งตะกร้า ค่าส่ง 90 · VAT ปัดครั้งเดียว ⇒ ยอดไม่ตรงกับที่เห็น
@@ -630,17 +630,20 @@ class LiveSellingTest extends TestCase
 
         $response = $this->submitWebCheckout($buyer, $address->id, 'bank_transfer', (float) $summary['grand_total']);
 
-        $this->assertSame(1, Order::where('user_id', $buyer->id)->count());
-        $order = Order::where('user_id', $buyer->id)->firstOrFail();
-        $response->assertRedirect(route('checkout.payment', $order->id))->assertSessionMissing('checkout_error_code');
+        $orders = Order::where('user_id', $buyer->id)->orderBy('id')->get();
+        $this->assertCount(2, $orders);
+        $response->assertRedirect(route('checkout.payment', $orders[0]->id))->assertSessionMissing('checkout_error_code');
 
-        $this->assertEquals($summary['subtotal'], (float) $order->subtotal);
-        $this->assertEquals($summary['shipping_fee'], (float) $order->shipping_fee);
-        $this->assertEquals($summary['vat'], (float) $order->tax_amount);
-        $this->assertEquals($summary['grand_total'], (float) $order->total_amount);
-        // ยังเป็นออเดอร์ใบเดียวที่มีของทั้งสองร้าน (ไม่แยกออเดอร์ตามร้าน)
-        $this->assertSame(2, OrderItem::where('order_id', $order->id)->count());
-        $this->assertNull($order->store_id);
+        $sum = fn (string $column): float => round((float) $orders->sum($column), 2);
+        $this->assertEquals($summary['subtotal'], $sum('subtotal'));
+        $this->assertEquals($summary['shipping_fee'], $sum('shipping_fee'));
+        $this->assertEquals($summary['vat'], $sum('tax_amount'));
+        $this->assertEquals($summary['grand_total'], $sum('total_amount'));
+        // ออเดอร์ละร้าน ผูกเป็นการสั่งครั้งเดียวกัน
+        $this->assertEqualsCanonicalizing([$storeA->id, $storeB->id], $orders->pluck('store_id')->all());
+        $this->assertCount(1, $orders->pluck('checkout_group')->unique());
+        $this->assertNotNull($orders[0]->checkout_group);
+        $this->assertSame([1, 1], $orders->map(fn ($o) => OrderItem::where('order_id', $o->id)->count())->all());
         $this->assertSame(0, ShoppingCart::where('user_id', $buyer->id)->count());
     }
 

@@ -250,12 +250,12 @@
                 @endforeach
             </ol>
 
-            @if($odTrackingUrl || $order->status === 'delivered')
+            @if($odTrackingUrl || $order->canConfirmReceived())
                 <div class="nvm-os-acts nvm-gap-t">
                     @if($odTrackingUrl)
                         <a class="nvm-btn nvm-btn--line" href="{{ $odTrackingUrl }}" target="_blank" rel="noopener noreferrer" data-tour="order.order-detail.track-link"><svg class="nvm-ico"><use href="#nvm-i-out"/></svg>ติดตามพัสดุที่เว็บขนส่ง</a>
                     @endif
-                    @if($order->status === 'delivered')
+                    @if($order->canConfirmReceived())
                         <form method="POST" action="{{ route('orders.confirm-received', $order->id) }}" x-data="{ busy: false }"
                               @submit="if (busy || ! confirm(@js('ยืนยันว่าได้รับสินค้าครบถ้วนแล้ว?'))) { $event.preventDefault(); return; } busy = true">
                             @csrf

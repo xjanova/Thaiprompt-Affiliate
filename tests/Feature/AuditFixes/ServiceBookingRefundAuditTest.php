@@ -11,6 +11,7 @@ use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -101,5 +102,36 @@ class ServiceBookingRefundAuditTest extends TestCase
         app(AntiAbuseService::class)->cancelBooking($booking, 'provider', 'ผู้ให้บริการติดธุระ');
 
         $this->assertEquals(1000.0, $this->balance($customer));
+    }
+
+    /** ใส่ PIN ผิดจนล็อกชั่วคราว = ยังรับเงินคืนได้ · ถูกระงับจริง = บอกเหตุผล ไม่ปิดการจองแบบไม่ได้เงิน */
+    public function test_refund_reaches_a_pin_locked_wallet_but_not_a_suspended_one(): void
+    {
+        $customer = User::factory()->create();
+        $wallet = app(WalletService::class)->getOrCreateWallet($customer);
+        $booking = $this->paidBooking($customer, 'wallet', now()->addDays(5), 800.0);
+
+        $wallet->forceFill(['status' => 'suspended'])->save();
+        try {
+            app(ServiceBookingService::class)->refundPayment($booking);
+            $this->fail('ต้องปฏิเสธ');
+        } catch (\DomainException $e) {
+            $this->assertStringContainsString('ระงับ', $e->getMessage());
+        }
+        $this->assertSame('paid', $booking->fresh()->payment_status);
+        $this->assertEquals(0.0, $this->balance($customer));
+
+        // ยกเลิกผ่านแอป (มีค่าปรับ) = ตอบเหตุผล ไม่ใช่ error 500 และการจองยังอยู่
+        Sanctum::actingAs($customer);
+        $response = $this->postJson("/api/v1/bookings/{$booking->id}/cancel-with-penalty", ['reason' => 'เปลี่ยนใจ']);
+        $this->assertSame(400, $response->status(), (string) $response->getContent());
+        $this->assertStringContainsString('ระงับ', (string) $response->json('message'));
+        $this->assertSame('provider_accepted', $booking->fresh()->status);
+
+        $wallet->forceFill(['status' => 'active'])->save();
+        $wallet->lockTemporary(30);
+        app(ServiceBookingService::class)->cancelBooking($booking->fresh(), 'ลูกค้ายกเลิก');
+        $this->assertSame('refunded', $booking->fresh()->payment_status);
+        $this->assertEquals(800.0, $this->balance($customer));
     }
 }

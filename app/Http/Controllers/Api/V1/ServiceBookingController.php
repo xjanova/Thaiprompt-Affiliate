@@ -864,7 +864,12 @@ class ServiceBookingController extends Controller
         ]);
 
         $antiAbuseService = app(\App\Services\AntiAbuseService::class);
-        $result = $antiAbuseService->cancelBooking($booking, 'user', $validated['reason']);
+        try {
+            $result = $antiAbuseService->cancelBooking($booking, 'user', $validated['reason']);
+        } catch (\DomainException $e) {
+            // คืนเงินเข้ากระเป๋าไม่ได้ (เช่นกระเป๋าถูกระงับ) → การจองยังอยู่เหมือนเดิม บอกเหตุผลให้ลูกค้า
+            $result = ['success' => false, 'message' => $e->getMessage()];
+        }
 
         if (! $result['success']) {
             return response()->json([

@@ -203,7 +203,8 @@
                         @if($sib->payment_status === 'paid')
                             <span class="tp-pill tp-pill-soft"><i class="fas fa-check"></i> ชำระแล้ว</span>
                         @elseif(in_array($sib->payment_method, ['promptpay', 'bank_transfer'], true))
-                            <a href="{{ route('checkout.processing', $sib->id) }}" class="tp-btn tp-btn-sm tp-btn-primary" style="text-decoration:none;">ชำระรายการนี้</a>
+                            {{-- พร้อมเพย์มี QR รอแล้ว · โอนธนาคารยังไม่มีบิลจนกว่าจะเปิดหน้าชำระเงินของออเดอร์นั้น --}}
+                            <a href="{{ route($sib->payment_method === 'promptpay' ? 'checkout.processing' : 'checkout.payment', $sib->id) }}" class="tp-btn tp-btn-sm tp-btn-primary" style="text-decoration:none;">ชำระรายการนี้</a>
                         @else
                             <a href="{{ route('orders.show', $sib->id) }}" class="tp-btn tp-btn-sm" style="text-decoration:none;">ดูคำสั่งซื้อ</a>
                         @endif

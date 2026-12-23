@@ -633,6 +633,41 @@ class Order extends Model implements RiderDeliverable
     }
 
     /**
+     * ผู้ซื้อกด "ได้รับสินค้าแล้ว" ได้ไหม
+     *
+     * - ส่งถึงแล้ว (delivered) = ได้เสมอ
+     * - 📦 (2026-12-22) ส่งพัสดุแล้ว (shipped) แต่ร้านไม่เคยกด "ส่งถึง" = ได้เช่นกัน — เดิมปุ่มไม่มีวันขึ้น
+     *   ออเดอร์ค้าง "จัดส่งแล้ว" ตลอด ผู้ซื้อรีวิวไม่ได้ ร้านรอเงิน 21 วัน
+     * ส่งด้วยไรเดอร์ / รับที่ร้าน มีขั้นยืนยันของตัวเอง (สแกน/รหัสรับของ) → ใช้ทางนี้ข้ามขั้นไม่ได้
+     */
+    public function canConfirmReceived(): bool
+    {
+        if ($this->status === 'delivered') {
+            return true;
+        }
+
+        return $this->status === 'shipped'
+            && $this->payment_status === 'paid'
+            && ! $this->isRiderDelivery()
+            && ! $this->isStorePickup()
+            && ! $this->settlement_deferred
+            // ออเดอร์เก่าที่รวมหลายร้าน: ยังมีร้านที่ไม่ได้ส่ง → ปิดทั้งใบไม่ได้ (ร้านนั้นจะส่งของต่อไม่ได้ แต่ได้เงิน)
+            // ร้านเดียวไม่ต้องเช็ค — แอดมินใส่เลขพัสดุให้ = ออเดอร์เป็นจัดส่งแล้ว โดยรายการสินค้ายังเป็นรอส่ง
+            && ! ($this->isMultiSeller() && $this->items()->whereIn('status', ['pending', 'processing'])->exists());
+    }
+
+    /**
+     * ปิดออเดอร์ตามที่ผู้ซื้อยืนยันรับของ (ผู้เรียกล็อกแถว + ตรวจ canConfirmReceived แล้ว)
+     *
+     * ยังไม่เคยบันทึกเวลาส่งถึง → ใช้เวลาที่ผู้ซื้อยืนยัน (วันพักเงินร้านนับจากตรงนี้)
+     */
+    public function confirmReceivedByBuyer(): void
+    {
+        $this->delivered_at ??= now();
+        $this->markAsCompleted();
+    }
+
+    /**
      * Mark as completed
      */
     public function markAsCompleted(): void
@@ -1013,6 +1048,41 @@ class Order extends Model implements RiderDeliverable
     // =====================================================
 
     /**
+     * ของในออเดอร์ที่ยังไม่จ่ายหมดไปแล้วหรือไม่ → ข้อความไทยบอกผู้ซื้อ (null = ยังจ่ายได้)
+     *
+     * 📦 (2026-12-22) ตัดสต็อกตอนเงินเข้า ไม่ใช่ตอนสร้าง QR → ออเดอร์ค้างจ่ายอาจถูกคนอื่นซื้อของตัดหน้า
+     *    เรียกก่อนออกบิล/QR/หน้าจ่ายใหม่ทุกครั้ง เพื่อไม่ให้ผู้ซื้อจ่ายเงินซื้อของที่ไม่มีแล้ว
+     */
+    public function paymentStockProblem(): ?string
+    {
+        if ($this->stock_deducted_at !== null) {
+            return null;
+        }
+
+        $quantities = OrderItem::where('order_id', $this->id)
+            ->whereNotIn('status', ['cancelled', 'refunded'])
+            ->selectRaw('product_id, SUM(quantity) as qty')
+            ->groupBy('product_id')
+            ->pluck('qty', 'product_id');
+
+        $short = Product::whereIn('id', $quantities->keys()->all())
+            ->where('track_inventory', true)
+            ->orderBy('id')
+            ->get(['id', 'name', 'stock_quantity'])
+            ->first(fn (Product $product) => (int) $product->stock_quantity < (int) $quantities[$product->id]);
+
+        if (! $short) {
+            return null;
+        }
+
+        $left = max(0, (int) $short->stock_quantity);
+
+        return $left === 0
+            ? "สินค้า '{$short->name}' หมดแล้ว ชำระเงินคำสั่งซื้อนี้ไม่ได้ กรุณายกเลิกแล้วสั่งใหม่"
+            : "สินค้า '{$short->name}' เหลือ {$left} ชิ้น ไม่พอกับที่สั่งไว้ กรุณายกเลิกคำสั่งซื้อนี้แล้วสั่งใหม่";
+    }
+
+    /**
      * ตัดสต็อกของสินค้าในออเดอร์ (ครั้งเดียวต่อออเดอร์ — บันทึก stock_deducted_at)
      *
      * @param  bool  $strict  true = สต็อกไม่พอให้โยน ShopException (ใช้ตอน checkout ก่อนรับเงิน)
@@ -1051,6 +1121,7 @@ class Order extends Model implements RiderDeliverable
             // 🧮 (2026-11-28) จดจำนวนที่ตัดจริงต่อสินค้า → คืนสต็อกตามนี้ (ไม่ใช่ตามจำนวนที่สั่ง)
             //    stock = ลบออกจาก stock_quantity จริง · sales = บวกเข้า sales_count
             $deductions = [];
+            $shortages = []; // 📦 รับเงินแล้วแต่ของไม่พอ → แจ้งร้าน + แอดมินหลัง commit
 
             foreach ($quantities as $productId => $row) {
                 $qty = max(0, (int) $row['qty']);
@@ -1094,6 +1165,12 @@ class Order extends Model implements RiderDeliverable
                     ]);
                     // ตัดได้จริงเท่าที่มี (เหลือ 0) — คืนทีหลังต้องคืนเท่านี้ ไม่ใช่เท่าที่สั่ง
                     $deductions[(string) $productId]['stock'] = max(0, min($qty, $stockBefore));
+                    $shortages[] = [
+                        'product_id' => (int) $productId,
+                        'name' => $row['name'],
+                        'ordered' => $qty,
+                        'short' => $qty - $deductions[(string) $productId]['stock'],
+                    ];
                     Log::warning('Order stock oversold after payment', [
                         'order_id' => $fresh->id,
                         'product_id' => $productId,
@@ -1117,6 +1194,10 @@ class Order extends Model implements RiderDeliverable
             $this->syncStockDeductedAt($now, $deductions);
             // ตัวเลือกสินค้า (สี/ขนาด): อัปเดตสต็อกรวมที่สินค้าหลัก (ค่าแสดงผล)
             app(\App\Services\Seller\ProductVariantService::class)->refreshParentsOf(array_keys($deductions));
+
+            if ($shortages !== []) {
+                \App\Services\NotificationService::sendAfterCommit(fn () => app(\App\Services\NotificationService::class)->notifyOrderStockShort($fresh, $shortages));
+            }
 
             return true;
         });

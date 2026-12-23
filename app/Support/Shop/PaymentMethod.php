@@ -48,6 +48,14 @@ final class PaymentMethod
      */
     public const APP_CHECKOUT_VALUES = [self::WALLET, self::PROMPTPAY, self::TPIX];
 
+    /**
+     * วิธีชำระที่เลือกได้เฉพาะหน้าเว็บ (จ่ายต่อที่หน้าชำระเงินของออเดอร์ · ส่งพัสดุเท่านั้น ไม่มีคูปอง)
+     *
+     * (2026-12-22) สร้างออเดอร์ผ่าน ShopCheckoutService เหมือนวิธีอื่น — เดิมมีโค้ดสร้างออเดอร์แยกอีกชุด
+     *   ที่ไม่ตรวจร้านปิด/ถูกแบน และรวมทุกร้านเป็นออเดอร์ใบเดียวที่ไม่มีร้านไหนเป็นเจ้าของ
+     */
+    public const WEB_CHECKOUT_VALUES = [self::CREDIT_CARD, self::BANK_TRANSFER, self::PAYSOLUTIONS];
+
     /** ข้อความเมื่อมีคนส่ง COD มาสั่งออเดอร์ใหม่ (ใช้ร่วมกันทั้งร้านค้า/ตลาดสด/LINE) */
     public const COD_DISABLED_MESSAGE = 'ระบบไม่รับชำระเงินปลายทาง กรุณาเติมเงินเข้ากระเป๋าแล้วชำระด้วยกระเป๋าเงิน';
 

@@ -552,7 +552,7 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         $conversation->refresh()->forceFill([
             'conversation_state' => FreshMarketConversation::STATE_ORDER_REVIEW,
             'state_updated_at' => now(),
-            'context' => ['order' => ['listing_id' => $this->listing->id, 'quantity' => 1, 'delivery_type' => 'pickup']],
+            'context' => ['order' => ['listing_id' => $this->listing->id, 'quantity' => 1, 'delivery_type' => 'pickup', 'total_amount' => (float) $this->listing->price, 'review_token' => 'review-1']],
         ])->save();
     }
 

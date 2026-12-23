@@ -509,6 +509,50 @@ class NotificationService
     }
 
     /**
+     * 📦 (2026-12-22) ลูกค้าจ่ายเงินแล้วแต่ของในสต็อกไม่พอ → แจ้งร้านให้เติมของ/ยกเลิกคืนเงิน + แจ้งแอดมิน
+     *
+     * เดิมบันทึก log อย่างเดียว ร้านเห็นเป็นออเดอร์ปกติ ลูกค้ารอของที่ไม่มี (กล่องแจ้งเตือน + push แอป ไม่ใช้ LINE)
+     *
+     * @param  array<int, array{product_id: int, name: string, ordered: int, short: int}>  $shortages
+     */
+    public function notifyOrderStockShort(\App\Models\Order $order, array $shortages): void
+    {
+        try {
+            $label = '#'.($order->order_number ?: $order->id);
+            $items = collect($shortages)->map(fn ($s) => "{$s['name']} (สั่ง {$s['ordered']} ขาด {$s['short']})")->implode(', ');
+            $data = ['type' => 'shop_order', 'event' => 'stock_short', 'order_id' => $order->id, 'order_number' => $order->order_number, 'shortages' => $shortages];
+
+            foreach (User::whereIn('id', $order->sellerIds())->get() as $seller) {
+                $this->create(
+                    $seller,
+                    'shop_order',
+                    "ของไม่พอส่ง: คำสั่งซื้อ {$label}",
+                    "ลูกค้าจ่ายเงินแล้วแต่สต็อกไม่พอ: {$items} กรุณาเติมของให้ครบ หรือยกเลิกคำสั่งซื้อเพื่อคืนเงินลูกค้าเต็มจำนวน",
+                    $data + ['role' => 'seller'],
+                    url('/seller/orders/'.$order->id),
+                    'ดูคำสั่งซื้อ',
+                    'high'
+                );
+            }
+
+            foreach ($this->adminRecipients() as $admin) {
+                $this->create(
+                    $admin,
+                    'shop_order',
+                    "ขายเกินสต็อก: คำสั่งซื้อ {$label}",
+                    "ลูกค้าจ่ายเงินแล้วแต่สต็อกไม่พอ: {$items} แจ้งร้านให้เติมของหรือยกเลิกคืนเงินแล้ว",
+                    $data + ['role' => 'admin'],
+                    null,
+                    null,
+                    'normal'
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('NotificationService: notifyOrderStockShort failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * Notify admin about new commission pending approval
      */
     public function notifyAdminNewCommission($commission): void
