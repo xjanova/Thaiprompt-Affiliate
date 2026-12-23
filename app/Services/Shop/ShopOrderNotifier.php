@@ -218,7 +218,7 @@ class ShopOrderNotifier
                 'ready_for_pickup' => ['สินค้าพร้อมให้รับที่ร้านแล้ว', "คำสั่งซื้อ #{$no} พร้อมแล้ว ไปที่ร้านแล้วเปิดรหัสรับของในแอปให้ร้านสแกน"],
                 'picked_up' => ['รับสินค้าที่ร้านเรียบร้อย', "คำสั่งซื้อ #{$no} รับสินค้าแล้ว ขอบคุณที่อุดหนุน รีวิวสินค้าได้ในแอป"],
                 'cancelled' => ['คำสั่งซื้อถูกยกเลิก', "คำสั่งซื้อ #{$no} ถูกยกเลิก".($order->cancellation_reason ? ": {$order->cancellation_reason}" : '')],
-                'refunded' => ['คืนเงินแล้ว', "คำสั่งซื้อ #{$no} ถูกยกเลิกและคืนเงิน ".$this->money($order->total_amount).' บาทเข้ากระเป๋าเงินแล้ว'],
+                'refunded' => ['คืนเงินแล้ว', "คำสั่งซื้อ #{$no} ถูกยกเลิกและคืนเงิน ".$this->money($order->total_amount).' บาทเข้ากระเป๋าเงินแล้ว'.$this->shopDeclineReason($order)],
                 default => [null, null],
             };
 
@@ -265,6 +265,18 @@ class ShopOrderNotifier
             'order_number' => $order->order_number,
             'status' => $order->status,
         ] + ($voice !== null ? ['voice' => $voice] : []);
+    }
+
+    /**
+     * ร้านเป็นคนยกเลิกออเดอร์ที่จ่ายแล้ว → บอกลูกค้าด้วยว่าร้านให้เหตุผลอะไร (ยกเลิกจากทางอื่น = ค่าว่าง)
+     */
+    private function shopDeclineReason(Order $order): string
+    {
+        $reason = (string) $order->cancellation_reason;
+
+        return str_starts_with($reason, SellerOrderService::CANCEL_PREFIX)
+            ? ' เหตุผลจากร้าน: '.mb_substr($reason, mb_strlen(SellerOrderService::CANCEL_PREFIX))
+            : '';
     }
 
     private function buyer(Order $order): ?User

@@ -790,18 +790,41 @@ class FreshMarketSeller extends Model
 
     /**
      * อัพเดทคะแนนรีวิวเฉลี่ยจาก orders ที่มี buyer_rating
+     * รวมดาวที่แอดมินลดเพราะปฏิเสธออเดอร์โดยไม่สมควร (ShopOrderCase — เรื่องละ 1 รายการ)
      */
     public function updateRating(): void
     {
-        $stats = $this->orders()
-            ->whereNotNull('buyer_rating')
-            ->selectRaw('AVG(buyer_rating) as avg_rating, COUNT(*) as total')
-            ->first();
+        // ล็อกแถวร้านก่อนนับ: รีวิวใหม่กับแอดมินลดดาวพร้อมกัน ต้องคำนวณทีละฝั่ง ไม่เขียนทับกัน
+        static::withTrashed()->whereKey($this->id)->lockForUpdate()->value('id');
+
+        $totals = $this->ratingTotals(true);
 
         $this->update([
-            'rating_average' => round($stats->avg_rating ?? 0, 2),
-            'rating_count' => $stats->total ?? 0,
+            'rating_average' => ShopOrderCase::averageOf($totals['sum'], $totals['count']),
+            'rating_count' => $totals['count'],
         ]);
+    }
+
+    /**
+     * ผลรวมดาว + จำนวนที่ใช้คิดคะแนนร้าน (รีวิวของลูกค้า + ดาวที่แอดมินลด)
+     *
+     * @return array{sum: float, count: int}
+     */
+    public function ratingTotals(bool $lock = false): array
+    {
+        $stats = $this->orders()
+            ->whereNotNull('buyer_rating')
+            ->selectRaw('SUM(buyer_rating) as total_stars, COUNT(*) as total')
+            ->toBase()
+            ->first();
+
+        $penalties = ShopOrderCase::penaltyStars('fresh_market_seller_id', (int) $this->id, $lock);
+        $penaltySum = array_sum(array_map(fn ($stars, $count) => $stars * $count, array_keys($penalties), $penalties));
+
+        return [
+            'sum' => (float) ($stats->total_stars ?? 0) + $penaltySum,
+            'count' => (int) ($stats->total ?? 0) + array_sum($penalties),
+        ];
     }
 
     /**

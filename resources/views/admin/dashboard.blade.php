@@ -20,6 +20,7 @@
         'payout_accounts' => ['label' => 'บัญชีรับเงิน', 'icon' => 'fa-building-columns', 'url' => route('admin.payout-accounts.index'), 'empty' => 'ไม่มีบัญชีรอยืนยัน'],
         'kyc'             => ['label' => 'KYC', 'icon' => 'fa-id-card', 'url' => route('admin.kyc.index'), 'empty' => 'ไม่มี KYC รอตรวจ'],
         'tickets'         => ['label' => 'Ticket', 'icon' => 'fa-headset', 'url' => route('admin.tickets.index'), 'empty' => 'ไม่มี Ticket ที่เปิดอยู่'],
+        'shop_order_cases' => ['label' => 'ร้านปฏิเสธออเดอร์', 'icon' => 'fa-store-slash', 'url' => route('admin.shop-order-cases.index'), 'empty' => 'ไม่มีเรื่องร้านปฏิเสธออเดอร์รอพิจารณา'],
     ];
     $firstQueue = collect($queues)->keys()->first(fn ($k) => $workQueue[$k] > 0) ?? 'withdrawals';
     $waiting = array_sum($workQueue);
@@ -121,6 +122,7 @@
                                         @case('payout_accounts')<th>เจ้าของบัญชี</th><th>บัญชี</th><th>ชื่อบัญชี</th><th>เวลาที่ส่ง</th>@break
                                         @case('kyc')<th>ผู้ยื่น</th><th>วิธียืนยัน</th><th>เวลาที่ยื่น</th>@break
                                         @case('tickets')<th>หัวข้อ</th><th>ผู้แจ้ง</th><th>ความสำคัญ</th><th>เวลาที่แจ้ง</th>@break
+                                        @case('shop_order_cases')<th>ออเดอร์</th><th>ร้าน</th><th>เหตุผล</th><th class="num">ยอดที่จ่าย</th><th>เข้าคิวเมื่อ</th>@break
                                     @endswitch
                                     <th class="act">ดำเนินการ</th>
                                 </tr>
@@ -167,6 +169,14 @@
                                                 <td data-label="ผู้แจ้ง">{{ $r->user->name ?? '—' }}</td>
                                                 <td data-label="ความสำคัญ"><x-royal.status :tone="$pr[0]" :icon="$pr[1]" :label="$pr[2]" /></td>
                                                 <td data-label="เวลาที่แจ้ง" class="whitespace-nowrap">{{ $r->created_at?->format('d/m/Y H:i') }}</td>
+                                                @break
+                                            @case('shop_order_cases')
+                                                @php($href = route('admin.shop-order-cases.show', $r->id))
+                                                <td data-label="ออเดอร์"><b>#{{ $r->order_no }}</b></td>
+                                                <td data-label="ร้าน">{{ $r->shopName() }}</td>
+                                                <td data-label="เหตุผล">{{ $r->kindLabel() }} · {{ Str::limit($r->reasonLabel(), 60) }}</td>
+                                                <td data-label="ยอดที่จ่าย" class="num"><b>฿{{ number_format((float) $r->amount, 2) }}</b></td>
+                                                <td data-label="เข้าคิวเมื่อ" class="whitespace-nowrap">{{ $r->opened_at?->format('d/m/Y H:i') }}</td>
                                                 @break
                                         @endswitch
                                         <td class="act"><a href="{{ $href }}" class="tr-btn tr-btn-sm"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ตรวจ</a></td>

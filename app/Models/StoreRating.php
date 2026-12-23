@@ -204,27 +204,56 @@ class StoreRating extends Model
 
     /**
      * อัพเดทคะแนนเฉลี่ยของร้าน
+     * รวมดาวที่แอดมินลดเพราะปฏิเสธออเดอร์โดยไม่สมควร (ShopOrderCase — เรื่องละ 1 รายการ)
      */
     public static function updateStoreAverages(VendorStore $store): void
     {
+        // ล็อกแถวร้านก่อนนับ: รีวิวใหม่กับแอดมินลดดาวพร้อมกัน ต้องคำนวณทีละฝั่ง ไม่เขียนทับกัน
+        VendorStore::withTrashed()->whereKey($store->id)->lockForUpdate()->value('id');
+
         $stats = static::where('store_id', $store->id)
             ->approved()
             ->selectRaw('
-                AVG(rating) as avg_rating,
                 AVG(service_rating) as avg_service,
                 AVG(shipping_rating) as avg_shipping,
-                AVG(communication_rating) as avg_communication,
-                COUNT(*) as total_count
+                AVG(communication_rating) as avg_communication
             ')
+            ->toBase()
+            ->first();
+        $totals = static::storeTotals((int) $store->id, true);
+
+        // forceFill: คอลัมน์คะแนนแยกด้านกับ store_rating_count ไม่อยู่ใน $fillable — update() ทิ้งเงียบๆ
+        // rating_count (หน้าร้าน/แอปอ่าน) กับ store_rating_count ต้องเท่ากันเสมอ
+        $store->forceFill([
+            'rating_average' => ShopOrderCase::averageOf($totals['sum'], $totals['count']),
+            'service_rating_average' => round((float) ($stats->avg_service ?? 0), 2),
+            'shipping_rating_average' => round((float) ($stats->avg_shipping ?? 0), 2),
+            'communication_rating_average' => round((float) ($stats->avg_communication ?? 0), 2),
+            'rating_count' => $totals['count'],
+            'store_rating_count' => $totals['count'],
+        ])->save();
+    }
+
+    /**
+     * ผลรวมดาว + จำนวนที่ใช้คิดคะแนนร้าน (รีวิวที่อนุมัติแล้ว + ดาวที่แอดมินลด)
+     *
+     * @return array{sum: float, count: int}
+     */
+    public static function storeTotals(int $storeId, bool $lock = false): array
+    {
+        $stats = static::where('store_id', $storeId)
+            ->approved()
+            ->selectRaw('SUM(rating) as total_stars, COUNT(*) as total')
+            ->toBase()
             ->first();
 
-        $store->update([
-            'rating_average' => round($stats->avg_rating ?? 0, 2),
-            'service_rating_average' => round($stats->avg_service ?? 0, 2),
-            'shipping_rating_average' => round($stats->avg_shipping ?? 0, 2),
-            'communication_rating_average' => round($stats->avg_communication ?? 0, 2),
-            'store_rating_count' => $stats->total_count ?? 0,
-        ]);
+        $penalties = ShopOrderCase::penaltyStars('vendor_store_id', $storeId, $lock);
+        $penaltySum = array_sum(array_map(fn ($stars, $count) => $stars * $count, array_keys($penalties), $penalties));
+
+        return [
+            'sum' => (float) ($stats->total_stars ?? 0) + $penaltySum,
+            'count' => (int) ($stats->total ?? 0) + array_sum($penalties),
+        ];
     }
 
     /**
@@ -256,10 +285,17 @@ class StoreRating extends Model
             $distribution[$rating->rating]++;
         }
 
-        $total = $ratings->count();
+        // ดาวที่แอดมินลดนับเหมือนรีวิว 1 รายการ — ตัวเลขชุดนี้ต้องตรงกับ vendor_stores.rating_average/rating_count
+        $starSum = (float) $ratings->sum('rating');
+        foreach (ShopOrderCase::penaltyStars('vendor_store_id', $storeId) as $stars => $count) {
+            $distribution[$stars] = ($distribution[$stars] ?? 0) + $count;
+            $starSum += $stars * $count;
+        }
+
+        $total = array_sum($distribution);
 
         return [
-            'average' => $total > 0 ? round($ratings->avg('rating'), 1) : 0,
+            'average' => $total > 0 ? round($starSum / $total, 1) : 0,
             'total' => $total,
             'distribution' => $distribution,
             'distribution_percent' => array_map(

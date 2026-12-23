@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\KycVerification;
 use App\Models\PaymentMethod;
 use App\Models\PaymentTransaction;
+use App\Models\ShopOrderCase;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * คิวงานที่รอแอดมิน (ถอนเงิน / สลิปเติมเงิน / บัญชีรับเงิน / KYC / Ticket)
+ * คิวงานที่รอแอดมิน (ถอนเงิน / สลิปเติมเงิน / บัญชีรับเงิน / KYC / Ticket / ร้านปฏิเสธออเดอร์)
  *
  * แหล่งเดียวของเงื่อนไข "งานค้าง" — ใช้ทั้งหน้าแดชบอร์ดและตัวเลขใน sidebar
  * เงื่อนไขต้องตรงกับหน้าคิวจริงของแต่ละเรื่อง ไม่งั้นตัวเลขกับรายการจะไม่เท่ากัน
@@ -37,6 +38,7 @@ class AdminWorkQueueService
             'payout_accounts' => PaymentMethod::pendingVerification(),
             'kyc' => KycVerification::pending(),
             'tickets' => Ticket::open(),
+            'shop_order_cases' => ShopOrderCase::query()->awaitingDecision(),
         ];
     }
 
@@ -84,8 +86,9 @@ class AdminWorkQueueService
             'payout_accounts' => ['user:id,name,email'],
             'kyc' => ['user:id,name,email'],
             'tickets' => ['user:id,name,email', 'category'],
+            'shop_order_cases' => ['vendorStore:id,store_name', 'freshMarketSeller:id,shop_name'],
         ];
-        $orderBy = ['payout_accounts' => 'verification_submitted_at'];
+        $orderBy = ['payout_accounts' => 'verification_submitted_at', 'shop_order_cases' => 'opened_at'];
 
         $rows = [];
         foreach ($this->queries() as $key => $query) {

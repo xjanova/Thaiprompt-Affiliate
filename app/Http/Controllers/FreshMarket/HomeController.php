@@ -15,6 +15,7 @@ use App\Services\AppBannerService;
 use App\Services\Ekyc\EkycGate;
 use App\Services\FreshMarketService;
 use App\Services\FreshMarketShopPresenceService;
+use App\Support\Shop\ShopDeclineReasons;
 use App\Support\TaladsodWebUi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -961,7 +962,6 @@ class HomeController extends Controller
 
         $validated = $request->validate([
             'action' => 'required|in:accept,prepare,ready,handover,cancel,boost_rider,call_rider',
-            'reason' => 'required_if:action,cancel|nullable|string|max:500',
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ ready / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
             'rider_bonus' => 'nullable|numeric|min:0|max:100000',
@@ -972,18 +972,18 @@ class HomeController extends Controller
             // กดจากหน้ารายการออเดอร์ → กลับไปหน้ารายการ (คงตัวกรองสถานะไว้)
             'return_to' => 'nullable|in:list,detail',
             'return_status' => 'nullable|string|max:30',
-        ], [
-            'reason.required_if' => 'กรุณาระบุเหตุผลที่ยกเลิก',
+        ] + ShopDeclineReasons::rules($request->input('action') === 'cancel'), [
             'rider_pick.in' => 'วิธีเรียกไรเดอร์ไม่ถูกต้อง',
             'pick_rider_id.required_if' => 'กรุณาเลือกไรเดอร์ 1 คน',
-            'reason.max' => 'เหตุผลยาวได้ไม่เกิน 500 ตัวอักษร',
             'action.*' => 'คำสั่งไม่ถูกต้อง',
             'package_weight_kg.*' => 'น้ำหนักต้องเป็นตัวเลข 0 – 500 กก.',
-        ]);
+        ] + ShopDeclineReasons::messages());
 
         return $this->runOrderAction(function () use ($order, $validated) {
             $this->marketService->applyAction($order, $validated['action'], 'seller', auth()->user(), [
                 'reason' => $validated['reason'] ?? '',
+                'reason_code' => $validated['reason_code'] ?? null,
+                'channel' => 'web',
                 'package_size' => $validated['package_size'] ?? null,
                 'rider_bonus' => $validated['rider_bonus'] ?? null,
                 'rider_pick' => $validated['rider_pick'] ?? null,

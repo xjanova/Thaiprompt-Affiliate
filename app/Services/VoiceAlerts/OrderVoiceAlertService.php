@@ -344,7 +344,7 @@ class OrderVoiceAlertService
 
             $sellerIds = $order->items->where('status', 'pending')->pluck('seller_id')->map(fn ($id) => (int) $id)->filter()->unique();
             foreach ($sellerIds as $sellerId) {
-                $shopKey = 'shop:'.($order->store_id ?: 0).':'.$sellerId;
+                $shopKey = $this->shopKey($order, $sellerId);
                 $states[$shopKey] ??= $this->openState($shopKey, $this->shops->market($this->shops->storeOf($order, $sellerId)));
                 if ($states[$shopKey]['open']) {
                     $waiting[$sellerId][] = $this->waitingRow($order->id, $order->order_number, $start, $states[$shopKey], $deadline);
@@ -356,6 +356,39 @@ class OrderVoiceAlertService
         }
 
         return $this->remindSellers('shop', $waiting, $deadline, false);
+    }
+
+    /**
+     * ร้านค้าออนไลน์ (ที่เปิดอยู่) ปล่อยออเดอร์นี้รอมากี่นาทีแล้ว — นับแบบเดียวกับการเตือนซ้ำ
+     * เวลาที่ร้านปิด/พักไม่นับ (เริ่มนับใหม่ตอนร้านเปิด) · null = ร้านปิดอยู่ตอนนี้ ยังไม่นับ
+     *
+     * ใช้ที่ ShopOrderCaseService ตัดสินว่าร้าน "ไม่กดรับออเดอร์" แล้วหรือยัง
+     */
+    public function shopWaitingMinutes(Order $order, int $sellerId): ?int
+    {
+        $start = $order->paid_at ?? $order->created_at;
+        if (! $start) {
+            return null;
+        }
+
+        $state = $this->openState($this->shopKey($order, $sellerId), $this->shops->market($this->shops->storeOf($order, $sellerId)));
+
+        return $state['open'] ? $this->elapsedMinutes($this->countFrom($start, $state)) : null;
+    }
+
+    private function shopKey(Order $order, int $sellerId): string
+    {
+        return 'shop:'.($order->store_id ?: 0).':'.$sellerId;
+    }
+
+    /**
+     * เริ่มนับจากตอนลูกค้าจ่าย หรือจากตอนร้านกลับมาเปิด ถ้าเปิดทีหลัง
+     *
+     * @param  array{open: bool, since: ?CarbonInterface, has_hours: bool}  $shop
+     */
+    private function countFrom(CarbonInterface $start, array $shop): CarbonInterface
+    {
+        return $shop['since'] !== null && $shop['since']->greaterThan($start) ? $shop['since'] : $start;
     }
 
     private function remindFreshMarketOrders(int $limit): int
@@ -416,8 +449,8 @@ class OrderVoiceAlertService
      */
     private function waitingRow(int $orderId, ?string $orderNumber, CarbonInterface $start, array $shop, int $deadline): array
     {
-        $reopened = $shop['since'] !== null && $shop['since']->greaterThan($start);
-        $from = $reopened ? $shop['since'] : $start;
+        $from = $this->countFrom($start, $shop);
+        $reopened = $from !== $start;
         $slot = self::reminderSlot($this->elapsedMinutes($from), $reopened, self::tailFrom($from, $shop['has_hours']));
         $waited = $this->elapsedMinutes($start);
 

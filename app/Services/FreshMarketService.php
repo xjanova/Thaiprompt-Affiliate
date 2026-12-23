@@ -29,7 +29,9 @@ use App\Services\Pricing\PricingEngine;
 use App\Services\ProductSafety\ProductContentGuard;
 use App\Services\Rider\HandoverService;
 use App\Services\Rider\RiderSenderBoostService;
+use App\Services\Shop\ShopOrderCaseService;
 use App\Support\Shop\PaymentMethod;
+use App\Support\Shop\ShopDeclineReasons;
 use App\Support\TransactionGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -1543,7 +1545,7 @@ class FreshMarketService
      *
      * @param  string  $action  accept|prepare|ready|handover|confirm|complete|cancel (deliver = handover)
      * @param  string  $role  buyer|seller|admin|system
-     * @param  array  $payload  reason (ยกเลิก)
+     * @param  array  $payload  reason, reason_code (ยกเลิก) · channel = web | app | line (ผู้เรียกใส่เอง ไม่รับจากผู้ใช้)
      *
      * @throws FreshMarketException
      */
@@ -1585,7 +1587,10 @@ class FreshMarketService
             'call_rider' => $role === 'seller'
                 ? $this->redispatchRider($order, $actor, 'seller', $riderOptions)
                 : throw FreshMarketException::make('FORBIDDEN', 'เฉพาะร้านผู้ส่งที่เรียกไรเดอร์ใหม่จากเมนูนี้ได้', 403),
-            'cancel' => $this->cancelOrder($order, (string) ($payload['reason'] ?? ''), $role, $actor),
+            'cancel' => $this->cancelOrder($order, (string) ($payload['reason'] ?? ''), $role, $actor, [
+                'reason_code' => $payload['reason_code'] ?? null,
+                'channel' => $payload['channel'] ?? null,
+            ]),
             // ยืนยันรับของ = ผู้ซื้อเท่านั้น / ปิดออเดอร์แทน = แอดมินหรือระบบเท่านั้น
             'confirm' => $role === 'buyer'
                 ? $this->completeOrder($order, 'buyer', $actor)
@@ -1714,11 +1719,14 @@ class FreshMarketService
     /**
      * ยกเลิกออเดอร์ + คืนสต็อก (ถ้ายังไม่ส่งมอบ) + คืนเงินเฉพาะที่เก็บมาแล้วจริง
      *
+     * ร้านยกเลิกต้องมีเหตุผลเสมอ (ทุกช่องทาง) · ออเดอร์ที่จ่ายเงินแล้วเปิดเรื่องให้แอดมินพิจารณาในธุรกรรมเดียวกัน
+     *
      * @param  string  $cancelledBy  buyer|seller|admin|system
+     * @param  array{reason_code?: ?string, channel?: ?string, not_accepted?: bool}  $context  not_accepted = ระบบยกเลิกเพราะร้านไม่กดรับ
      *
      * @throws FreshMarketException
      */
-    public function cancelOrder(FreshMarketOrder $order, string $reason, string $cancelledBy = 'system', ?User $actor = null): FreshMarketOrder
+    public function cancelOrder(FreshMarketOrder $order, string $reason, string $cancelledBy = 'system', ?User $actor = null, array $context = []): FreshMarketOrder
     {
         if (! in_array($cancelledBy, ['buyer', 'seller', 'admin', 'system'], true)) {
             throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ยกเลิกออเดอร์นี้', 403);
@@ -1729,13 +1737,21 @@ class FreshMarketService
         }
 
         $role = $cancelledBy;
+        $declineReason = null;
+        if ($role === 'seller') {
+            $declineReason = ShopDeclineReasons::resolve(isset($context['reason_code']) ? (string) $context['reason_code'] : null, $reason);
+            if ($declineReason['error'] !== null) {
+                throw FreshMarketException::make('VALIDATION_ERROR', $declineReason['error'], 422);
+            }
+            $reason = $declineReason['display'];
+        }
+
         $reason = mb_substr(trim($reason), 0, 500);
         $reasonGiven = $reason !== '';
 
         if ($reason === '') {
             $reason = match ($role) {
                 'buyer' => 'ผู้ซื้อยกเลิก',
-                'seller' => 'ร้านค้ายกเลิก',
                 'admin' => 'แอดมินยกเลิก',
                 default => 'ระบบยกเลิกอัตโนมัติ',
             };
@@ -1744,7 +1760,7 @@ class FreshMarketService
         // กติกาตัดเวลา (2026-10-13): ผู้ซื้อยกเลิกเพราะร้านเตรียมช้า/หาไรเดอร์ไม่ได้ → เก็บไว้ยิง event หลัง commit
         $timeoutCancel = null;
 
-        [$locked, $changed, $refunded] = DB::transaction(function () use ($order, &$reason, $reasonGiven, $role, $actor, &$timeoutCancel) {
+        [$locked, $changed, $refunded] = DB::transaction(function () use ($order, &$reason, $reasonGiven, $role, $actor, $declineReason, $context, &$timeoutCancel) {
             $timeoutCancel = null; // ลองใหม่หลังชนล็อก → ตัดสินใหม่จากสถานะล่าสุด
             $locked = $this->lockOrder($order);
 
@@ -1781,6 +1797,7 @@ class FreshMarketService
             $this->assertCanTransition($locked, 'cancel', $role);
 
             $from = $locked->order_status;
+            $wasPaid = $locked->payment_status === 'paid'; // จดก่อนคืนเงิน (คืนแล้วสถานะเปลี่ยนเป็น refunded)
             $locked->order_status = FreshMarketOrder::STATUS_CANCELLED;
             $locked->cancelled_at = now();
             $locked->cancel_reason = $reason;
@@ -1819,6 +1836,18 @@ class FreshMarketService
             // ทั้งที่คืนเงินผู้ซื้อไปแล้ว) · แถวงานถูกล็อกไว้ตั้งแต่ตรวจเงินพักด้านบน (ลำดับ ออเดอร์ → งาน แบบเดียวกับ Order::cancel)
             if ($locked->delivery_type === 'rider') {
                 $this->cancelRiderJobs($locked, $role, $reason);
+            }
+
+            // เปิดเรื่องให้แอดมินพิจารณา (อยู่ท้ายสุด: บันทึกเรื่องไม่ได้ก็ไม่กระทบการคืนเงินด้านบน)
+            if ($wasPaid && $declineReason !== null) {
+                app(ShopOrderCaseService::class)->recordFreshDecline(
+                    $locked,
+                    $from !== FreshMarketOrder::STATUS_PENDING,
+                    $declineReason,
+                    (string) ($context['channel'] ?? '')
+                );
+            } elseif ($wasPaid && $role === 'system' && ! empty($context['not_accepted']) && $from === FreshMarketOrder::STATUS_PENDING) {
+                app(ShopOrderCaseService::class)->openFreshNotAccepted($locked);
             }
 
             return [$locked, true, $refunded];
@@ -2704,7 +2733,7 @@ class FreshMarketService
             }
 
             try {
-                $result = $this->cancelOrder($order, "ร้านไม่ได้ยืนยันออเดอร์ภายใน {$minutes} นาที ระบบยกเลิกให้อัตโนมัติ", 'system');
+                $result = $this->cancelOrder($order, "ร้านไม่ได้ยืนยันออเดอร์ภายใน {$minutes} นาที ระบบยกเลิกให้อัตโนมัติ", 'system', null, ['not_accepted' => true]);
 
                 if ($result->order_status === FreshMarketOrder::STATUS_CANCELLED) {
                     $count++;
