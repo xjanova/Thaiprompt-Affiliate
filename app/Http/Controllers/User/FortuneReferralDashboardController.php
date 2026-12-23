@@ -47,12 +47,13 @@ class FortuneReferralDashboardController extends Controller
 
         $commissions = $query->paginate(15)->withQueryString();
 
-        // Stats
+        // Stats — นับเฉพาะรายได้จริง ไม่รวมรายการที่ถูกยกเลิก/ดึงคืน (ยอดต้องตรงกับเงินที่เข้ากระเป๋า)
         $stats = [
-            'total' => FortuneCommission::forUser($user->id)->sum('amount'),
-            'level1' => FortuneCommission::forUser($user->id)->level1()->sum('amount'),
-            'level2' => FortuneCommission::forUser($user->id)->level2()->sum('amount'),
+            'total' => FortuneCommission::forUser($user->id)->earned()->sum('amount'),
+            'level1' => FortuneCommission::forUser($user->id)->earned()->level1()->sum('amount'),
+            'level2' => FortuneCommission::forUser($user->id)->earned()->level2()->sum('amount'),
             'this_month' => FortuneCommission::forUser($user->id)
+                ->earned()
                 ->whereMonth('created_at', now()->month)
                 ->whereYear('created_at', now()->year)
                 ->sum('amount'),
@@ -142,9 +143,9 @@ class FortuneReferralDashboardController extends Controller
 
         // สถิติคอมมิชชั่นดูดวงของ user
         $stats = [
-            'total' => FortuneCommission::forUser($user->id)->sum('amount'),
-            'level1' => FortuneCommission::forUser($user->id)->level1()->sum('amount'),
-            'level2' => FortuneCommission::forUser($user->id)->level2()->sum('amount'),
+            'total' => FortuneCommission::forUser($user->id)->earned()->sum('amount'),
+            'level1' => FortuneCommission::forUser($user->id)->earned()->level1()->sum('amount'),
+            'level2' => FortuneCommission::forUser($user->id)->earned()->level2()->sum('amount'),
             'referral_count' => $currentMember
                 ? MlmMember::where('original_sponsor_id', $currentMember->id)->count()
                 : 0,
@@ -212,8 +213,8 @@ class FortuneReferralDashboardController extends Controller
         // คอลัมน์จริงคือ total_pv และ rank ต้องอ่านผ่าน user->currentRank
         $member->loadMissing('user.currentRank');
 
-        // ดึงสรุปคอมมิชชั่นดูดวงของสมาชิกคนนี้
-        $commissionStats = FortuneCommission::where('user_id', $member->user_id)
+        // ดึงสรุปคอมมิชชั่นดูดวงของสมาชิกคนนี้ (ไม่รวมรายการที่ถูกยกเลิก/ดึงคืน)
+        $commissionStats = FortuneCommission::earned()->where('user_id', $member->user_id)
             ->selectRaw('COUNT(*) as total_count, COALESCE(SUM(amount), 0) as total_amount')
             ->first();
 

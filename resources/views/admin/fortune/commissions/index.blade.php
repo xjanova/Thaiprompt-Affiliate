@@ -25,7 +25,7 @@
 
 <div class="space-y-4 md:space-y-5">
     <x-royal.stats :items="[
-        ['label' => 'รวมทั้งหมด', 'value' => '฿'.number_format($stats['total_amount'], 2), 'icon' => 'fa-coins', 'note' => number_format($stats['total_count']).' รายการ'],
+        ['label' => 'รวมทั้งหมด', 'value' => '฿'.number_format($stats['total_amount'], 2), 'icon' => 'fa-coins', 'note' => number_format($stats['total_count'] - $stats['rejected_count']).' รายการ (ไม่รวมที่ปฏิเสธ)'],
         ['label' => 'รอดำเนินการ', 'value' => '฿'.number_format($stats['pending_amount'], 2), 'icon' => 'fa-clock', 'tone' => 'warning', 'note' => number_format($stats['pending_count']).' รายการ'],
         ['label' => 'อนุมัติแล้ว', 'value' => '฿'.number_format($stats['approved_amount'], 2), 'icon' => 'fa-circle-check', 'tone' => 'info', 'note' => number_format($stats['approved_count']).' รายการ'],
         ['label' => 'จ่ายแล้ว', 'value' => '฿'.number_format($stats['paid_amount'], 2), 'icon' => 'fa-money-bill-transfer', 'tone' => 'success', 'note' => number_format($stats['paid_count']).' รายการ'],

@@ -465,7 +465,7 @@ class FortuneCommissionController extends Controller
             $level = $children->pluck('id')->all();
         }
 
-        $stats = FortuneCommission::whereIn('user_id', $members->pluck('user_id')->filter()->unique())
+        $stats = FortuneCommission::earned()->whereIn('user_id', $members->pluck('user_id')->filter()->unique())
             ->groupBy('user_id')
             ->selectRaw('user_id, COUNT(*) as total_count, COALESCE(SUM(amount), 0) as total_amount')
             ->get()
