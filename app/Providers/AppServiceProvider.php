@@ -284,6 +284,9 @@ class AppServiceProvider extends ServiceProvider
         // ผล KYC เปลี่ยน → แจ้ง TPIX TRADE ทันที (เฉพาะสมาชิกที่เคยอนุญาตให้ TPIX อ่านผล)
         \App\Models\User::observe(\App\Observers\UserKycStatusObserver::class);
 
+        // KYC ผ่าน → คำขอเปิดร้านที่ค้างอยู่ได้รับอนุมัติทันที
+        \App\Models\User::observe(\App\Observers\SellerStoreKycObserver::class);
+
         // Register Ticket Observer for Admin Notifications
         \App\Models\Ticket::observe(\App\Observers\TicketObserver::class);
 

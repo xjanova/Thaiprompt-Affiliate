@@ -29,24 +29,26 @@
     ]" />
 
     {{-- โหมดอนุมัติ: อัตโนมัติ / รอแอดมิน (มีผลกับคำขอใหม่เท่านั้น) --}}
-    <section class="tr-card p-4 md:px-[22px] flex flex-wrap items-center justify-between gap-3" x-data="{ busy: false }" @pageshow.window="busy = false">
+    <section class="tr-card p-4 md:px-[22px] flex flex-wrap items-center justify-between gap-3">
         <div class="flex-1 min-w-[240px]">
             <h2 class="m-0 text-base font-semibold"><i class="fas fa-sliders text-tr-gold-ink" aria-hidden="true"></i> โหมดอนุมัติคำขอเปิดร้าน</h2>
             <p class="tr-hint m-0 mt-1">
                 @if($autoApprove)
                     <strong>อนุมัติอัตโนมัติ</strong> — สมาชิกที่ยื่นคำขอจะเปิดร้านได้ทันที (ยังต้องผ่าน KYC ก่อนลงสินค้า) และแอดมินจะได้รับแจ้งเตือนที่กระดิ่ง
                 @else
-                    <strong>รอแอดมินอนุมัติ</strong> — คำขอใหม่จะเข้าคิวด้านล่างจนกว่าแอดมินจะกดอนุมัติ
+                    <strong>รอแอดมินอนุมัติ</strong> — คำขอใหม่ของคนที่ยังไม่ผ่าน KYC จะเข้าคิวด้านล่างจนกว่าแอดมินจะกดอนุมัติ
                 @endif
-                <br>การเปลี่ยนโหมดมีผลกับคำขอที่ยื่นหลังจากนี้ ส่วนคำขอที่ค้างอยู่ต้องกดอนุมัติเอง
+                <br>สมาชิกที่ผ่าน KYC แล้วได้รับอนุมัติทันทีทั้งสองโหมด (รวมคำขอที่ค้างอยู่เมื่อ KYC ผ่าน)
+                <br>การสลับโหมดไม่ได้อนุมัติคำขอที่ค้างอยู่ให้ ต้องกดอนุมัติเอง หรือรอเจ้าของร้านผ่าน KYC
             </p>
         </div>
-        <form method="POST" action="{{ route('admin.seller-applications.settings') }}" @submit="busy = true" class="flex flex-wrap gap-2">
+        {{-- ค่าโหมดมาจากปุ่มที่กด → ห้ามตั้ง disabled ให้ปุ่มตอน submit (เบราว์เซอร์จะไม่ส่งค่าปุ่มนั้น) กันกดซ้ำใช้ data-once --}}
+        <form method="POST" action="{{ route('admin.seller-applications.settings') }}" data-once class="flex flex-wrap gap-2">
             @csrf
-            <button type="submit" name="auto_approve" value="0" :disabled="busy" class="tr-btn {{ $autoApprove ? '' : 'tr-btn-primary' }}" @disabled(! $autoApprove)>
+            <button type="submit" name="auto_approve" value="0" class="tr-btn {{ $autoApprove ? '' : 'tr-btn-primary' }}" @disabled(! $autoApprove)>
                 <i class="fas fa-user-check" aria-hidden="true"></i> รอแอดมินอนุมัติ
             </button>
-            <button type="submit" name="auto_approve" value="1" :disabled="busy" class="tr-btn {{ $autoApprove ? 'tr-btn-primary' : '' }}" @disabled($autoApprove)>
+            <button type="submit" name="auto_approve" value="1" class="tr-btn {{ $autoApprove ? 'tr-btn-primary' : '' }}" @disabled($autoApprove)>
                 <i class="fas fa-bolt" aria-hidden="true"></i> อนุมัติอัตโนมัติ
             </button>
         </form>
