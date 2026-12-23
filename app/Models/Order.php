@@ -6,6 +6,7 @@ use App\Contracts\RiderDeliverable;
 use App\Events\Marketplace\NoRiderOrderCancelled;
 use App\Exceptions\ShopException;
 use App\Services\Marketplace\MarketTimeouts;
+use App\Services\OrderZoneService;
 use App\Services\Shop\CouponService;
 use App\Services\Shop\ShopOrderNotifier;
 use App\Support\Shop\PaymentMethod;
@@ -53,6 +54,8 @@ class Order extends Model implements RiderDeliverable
         'pickup_code',
         'pickup_code_attempts',
         'pickup_code_locked_until',
+        // เขตของร้านตอนสั่ง — ใช้แบ่งกองคีย์แมนภายในเท่านั้น (ไม่อยู่ใน $fillable โดยตั้งใจ)
+        'zone_amp_code',
     ];
 
     /**
@@ -158,6 +161,15 @@ class Order extends Model implements RiderDeliverable
         static::creating(function ($order) {
             if (empty($order->order_number)) {
                 $order->order_number = 'ORD-'.date('Ymd').'-'.strtoupper(\Illuminate\Support\Str::random(6));
+            }
+        });
+
+        // 📍 (2026-12-23) จำเขตของร้านไว้ตั้งแต่ตอนสั่ง — ร้านแก้ที่อยู่ทีหลังต้องไม่เปลี่ยนคนรับส่วนแบ่งกองคีย์แมน
+        //    ออเดอร์ที่ตอนสร้างยังไม่รู้ร้าน (รู้จากรายการสินค้า) → จำตอนจ่ายเงิน/เปลี่ยนสถานะหลังจ่าย
+        static::creating(fn (Order $order) => app(OrderZoneService::class)->stampOrder($order));
+        static::updating(function (Order $order) {
+            if ($order->payment_status === 'paid' && $order->isDirty(['payment_status', 'status'])) {
+                app(OrderZoneService::class)->stampOrder($order);
             }
         });
 

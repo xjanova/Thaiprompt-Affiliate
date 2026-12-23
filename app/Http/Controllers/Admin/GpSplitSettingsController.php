@@ -15,6 +15,7 @@ use App\Services\GpSplitService;
 use App\Services\ManagementTreeService;
 use App\Services\SettingAuditService;
 use App\Services\ZoneMapService;
+use App\Support\TransactionGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -116,6 +117,9 @@ class GpSplitSettingsController extends Controller
         $rootId = $this->tree->rootMemberId();
         $rootMember = $rootId ? MlmMember::with('user:id,name')->find($rootId) : null;
 
+        $zoneMap = app(ZoneMapService::class);
+        $unapprovedZones = $zoneMap->unapprovedHoldings();
+
         return view('admin.pricing.gp-split', [
             'config' => $config,
             'rootMember' => $rootMember,
@@ -130,9 +134,77 @@ class GpSplitSettingsController extends Controller
             'configErrors' => GpSplitService::validateConfig($config),
             // ร้านที่ยังไม่รู้ว่าอยู่อำเภอไหน — ส่วนแบ่งกองคีย์แมนของร้านพวกนี้ไม่มีผู้ดูแลเขตได้รับ
             'shopsWithoutZone' => app(\App\Services\OrderZoneService::class)->shopsWithoutZone(),
+            // เขตที่คนยังไม่ได้รับอนุมัติถืออยู่ + คนที่รับเขตต่อได้ (อนุมัติแล้วและบัญชีไม่ถูกระงับ)
+            'unapprovedZones' => $unapprovedZones,
+            'zoneRecipients' => $unapprovedZones === [] ? collect()
+                : User::query()->whereIn('id', $zoneMap->approvedIds())->whereNull('blocked_at')->orderBy('name')->get(['id', 'name']),
             'maxLevels' => GpSplitService::MAX_LEVELS,
             'pageTitle' => 'แบ่งค่า GP',
         ]);
+    }
+
+    /**
+     * ย้ายเขตจากคนที่ยังไม่ได้รับอนุมัติให้คนที่อนุมัติแล้ว หรือปล่อยเขตให้ว่าง (admin.pricing.gp-split.zones)
+     *
+     * กดซ้ำ/สองแอดมินทำพร้อมกัน: รอบหลังไม่เจอเขตที่คนเดิมถืออยู่แล้ว → ไม่ทำอะไร ไม่บันทึกประวัติซ้ำ
+     */
+    public function reassignZones(Request $request, ZoneMapService $zones): RedirectResponse
+    {
+        $back = redirect()->to(route('admin.pricing.gp-split').'#zone-claims');
+
+        $validator = Validator::make($request->all(), [
+            'mode' => ['required', Rule::in(['transfer', 'release'])],
+            'from_user_id' => ['required', 'integer', 'min:1'],
+            'codes' => ['required', 'array', 'min:1', 'max:1000'],
+            'codes.*' => ['string', 'regex:/^\d{4}$/'],
+            'to_user_id' => ['required_if:mode,transfer', 'nullable', 'integer', 'min:1'],
+        ], [
+            'codes.required' => 'กรุณาเลือกอย่างน้อย 1 อำเภอ',
+            'to_user_id.required_if' => 'กรุณาเลือกคนที่จะรับเขตต่อ',
+            '*' => 'ข้อมูลที่ส่งมาไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่',
+        ]);
+        if ($validator->fails()) {
+            return $back->with('error', $validator->errors()->first());
+        }
+
+        $data = $validator->validated();
+        $fromId = (int) $data['from_user_id'];
+        $to = null;
+        if ($data['mode'] === 'transfer') {
+            $to = User::query()->whereKey((int) $data['to_user_id'])->whereNull('blocked_at')->first();
+            if (! $to) {
+                return $back->with('error', 'ไม่พบคนที่จะรับเขต หรือบัญชีถูกระงับอยู่');
+            }
+        }
+
+        try {
+            $moved = DB::transaction(function () use ($request, $zones, $fromId, $to, $data) {
+                $moved = $zones->reassign($fromId, $data['codes'], $to);
+                if ($moved !== []) {
+                    $this->audit->recordZoneTransfer($request->user(), $fromId, $to, $moved, $request->ip());
+                }
+
+                return $moved;
+            }, TransactionGuard::ATTEMPTS);
+        } catch (\InvalidArgumentException $e) {
+            // ข้อความไทยจาก ZoneMapService::reassign (คนเดิมได้รับอนุมัติแล้ว / คนรับยังไม่ได้รับอนุมัติ)
+            return $back->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            Log::error('GpSplitSettings: zone reassign failed', ['admin_id' => $request->user()?->id, 'from_user_id' => $fromId, 'error' => $e->getMessage()]);
+
+            return $back->with('error', 'ย้ายเขตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        }
+
+        if ($moved === []) {
+            return $back->with('info', 'ไม่มีอะไรต้องทำ — เขตที่เลือกไม่ได้อยู่กับคนนี้แล้ว');
+        }
+
+        $left = count(array_unique($data['codes'])) - count($moved);
+
+        return $back->with('success', ($to
+            ? 'ย้าย '.count($moved).' อำเภอให้ '.$to->name.' แล้ว'
+            : 'ปล่อย '.count($moved).' อำเภอแล้ว')
+            .($left > 0 ? " (อีก {$left} อำเภอไม่ได้อยู่กับคนนี้แล้ว)" : ''));
     }
 
     /**

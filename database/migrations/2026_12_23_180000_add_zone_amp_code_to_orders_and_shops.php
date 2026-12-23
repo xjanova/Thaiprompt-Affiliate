@@ -1,0 +1,74 @@
+<?php
+
+use App\Services\ThaiAmphoeLocator;
+use Database\Migrations\Concerns\SafeMigration;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * จำเขต (อำเภอ) ของออเดอร์ไว้ตั้งแต่ตอนสั่งซื้อ
+ *
+ * ส่วนแบ่งกองคีย์แมนจ่ายตามเขตของร้าน แต่เงินแบ่งหลังพ้นระยะคืนสินค้าหลายวัน
+ * ถ้าอ่านที่อยู่ร้านตอนแบ่ง ร้านที่แก้ที่อยู่ก่อนถึงวันแบ่งจะเปลี่ยนคนรับเงินได้
+ *
+ *  - ร้าน (vendor_stores / fresh_market_sellers): เขตของที่อยู่ร้านปัจจุบัน คิดใหม่เฉพาะตอนที่อยู่/หมุดเปลี่ยน
+ *  - ออเดอร์ (orders / fresh_market_orders): คัดลอกจากร้านตอนสั่ง · null = ออเดอร์เก่า/ไม่รู้เขตตอนสั่ง
+ */
+return new class extends Migration
+{
+    use SafeMigration;
+
+    private const TABLES = ['orders', 'fresh_market_orders', 'vendor_stores', 'fresh_market_sellers'];
+
+    public function up(): void
+    {
+        foreach (self::TABLES as $name) {
+            Schema::table($name, function (Blueprint $table) use ($name) {
+                $this->safeAddColumn($table, $name, 'zone_amp_code', fn ($t) => $t->string('zone_amp_code', 4)->nullable());
+            });
+        }
+
+        // เติมเขตให้ร้านที่มีอยู่แล้ว — ล้มไม่ได้ทำให้ deploy ล้ม: ออเดอร์ใหม่คิดเขตของร้านที่ยังว่างให้เอง
+        try {
+            $this->fillShops('vendor_stores', ['pickup_latitude', 'pickup_longitude', 'store_city', 'store_state']);
+            $this->fillShops('fresh_market_sellers', ['latitude', 'longitude', 'district', 'province']);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * @param  array{0: string, 1: string, 2: string, 3: string}  $columns  ละติจูด, ลองจิจูด, อำเภอ, จังหวัด
+     */
+    private function fillShops(string $table, array $columns): void
+    {
+        $locator = app(ThaiAmphoeLocator::class);
+        [$lat, $lng, $district, $province] = $columns;
+
+        DB::table($table)->select(['id', ...$columns])
+            ->whereNull('zone_amp_code')
+            ->where(fn ($q) => $q->whereNotNull($lat)->orWhereNotNull($province))
+            ->chunkById(200, function ($shops) use ($table, $locator, $lat, $lng, $district, $province) {
+                foreach ($shops as $shop) {
+                    $code = $locator->locate(
+                        $shop->{$lat} !== null ? (float) $shop->{$lat} : null,
+                        $shop->{$lng} !== null ? (float) $shop->{$lng} : null,
+                        $shop->{$district},
+                        $shop->{$province},
+                    );
+                    if ($code !== null) {
+                        DB::table($table)->where('id', $shop->id)->update(['zone_amp_code' => $code]);
+                    }
+                }
+            });
+    }
+
+    public function down(): void
+    {
+        foreach (self::TABLES as $name) {
+            $this->safeDropColumn($name, ['zone_amp_code']);
+        }
+    }
+};

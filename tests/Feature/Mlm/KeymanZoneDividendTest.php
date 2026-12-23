@@ -5,13 +5,9 @@ namespace Tests\Feature\Mlm;
 use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketSeller;
 use App\Models\GpSplitPayout;
-use App\Models\Order;
-use App\Models\PlatformWallet;
-use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\Setting;
 use App\Models\User;
-use App\Models\VendorStore;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Models\ZoneClaimPeriod;
@@ -21,12 +17,10 @@ use App\Services\OrderZoneService;
 use App\Services\ThaiAmphoeLocator;
 use App\Services\ZoneMapService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Concerns\PlacesOrdersInZones;
+use Tests\Concerns\SplitsGpByZone;
 use Tests\TestCase;
 
 /**
@@ -39,7 +33,7 @@ use Tests\TestCase;
  */
 class KeymanZoneDividendTest extends TestCase
 {
-    use PlacesOrdersInZones, RefreshDatabase;
+    use PlacesOrdersInZones, RefreshDatabase, SplitsGpByZone;
 
     private const SARAPHI = '5019';
 
@@ -49,102 +43,7 @@ class KeymanZoneDividendTest extends TestCase
     {
         parent::setUp();
 
-        Cache::flush();
-        $this->withoutVite();
-
-        foreach ([
-            GpSplitService::KEY_ENABLED => ['1', 'boolean'],
-            GpSplitService::KEY_PLATFORM_PERCENT => ['20', 'float'],
-            GpSplitService::KEY_CEO_PERCENT => ['10', 'float'],
-            GpSplitService::KEY_KEYMEN_PERCENT => ['20', 'float'],
-            GpSplitService::KEY_MANAGEMENT_PERCENT => ['50', 'float'],
-            GpSplitService::KEY_CEO_USER_ID => ['', 'string'],
-            GpSplitService::KEY_KEYMEN_USER_IDS => ['[]', 'json'],
-            GpSplitService::KEY_MANAGEMENT_LEVELS => [json_encode(GpSplitService::defaultLevels()), 'json'],
-        ] as $key => [$value, $type]) {
-            Setting::set($key, $value, $type, 'gp_split');
-        }
-        $this->approveManagers([]);
-    }
-
-    // ===== ตัวช่วย =====
-
-    private function approveKeymen(array $ids): void
-    {
-        Setting::set(GpSplitService::KEY_KEYMEN_USER_IDS, json_encode($ids), 'json', 'gp_split');
-    }
-
-    private function approveManagers(array $ids): void
-    {
-        Setting::set(ZoneMapService::KEY_MANAGER_USER_IDS, json_encode($ids), 'json', 'zone_map');
-    }
-
-    private function store(array $overrides = []): VendorStore
-    {
-        return VendorStore::create($overrides + [
-            'user_id' => User::factory()->create()->id,
-            'store_name' => 'ร้านทดสอบเขต '.Str::random(4),
-            'store_city' => 'สารภี',
-            'store_state' => 'เชียงใหม่',
-            'is_active' => true,
-            'status' => 'active',
-        ]);
-    }
-
-    /** ออเดอร์ส่งสำเร็จพ้นระยะคืนสินค้าแล้ว + GP เข้ากระเป๋า fee */
-    private function paidOrder(?VendorStore $store, float $gp = 100.0, ?Carbon $orderedAt = null): Order
-    {
-        $order = Order::withoutEvents(fn () => Order::create([
-            'user_id' => User::factory()->create()->id,
-            'store_id' => $store?->id,
-            'order_number' => 'KZ-'.Str::upper(Str::random(8)),
-            'status' => 'completed',
-            'payment_method' => 'wallet',
-            'payment_status' => 'paid',
-            'paid_at' => now()->subDays(31),
-            'delivered_at' => now()->subDays(30),
-            'subtotal' => 1000,
-            'shipping_fee' => 0,
-            'total_amount' => 1000,
-        ]));
-        DB::table('orders')->where('id', $order->id)->update(['created_at' => $orderedAt ?? now()->subDays(31)]);
-        PlatformWallet::getFeeWallet()->addFunds($gp, 'order_fee', 'Order', (int) $order->id);
-
-        return $order->fresh();
-    }
-
-    private function rider(): Rider
-    {
-        $user = User::factory()->create();
-
-        return Rider::withoutEvents(fn () => Rider::create([
-            'user_id' => $user->id, 'rider_code' => 'KZ'.Str::upper(Str::random(8)), 'full_name' => 'ไรเดอร์ทดสอบ', 'phone' => '0812345678',
-            'id_card_number' => (string) random_int(1000000000000, 9999999999999), 'date_of_birth' => '1990-01-01', 'gender' => 'male',
-            'address' => 'ทดสอบ', 'district' => 'หาดใหญ่', 'province' => 'สงขลา', 'postal_code' => '90110',
-            'vehicle_type' => 'motorcycle', 'status' => 'approved',
-        ]));
-    }
-
-    private function balance(User $user): float
-    {
-        return round((float) Wallet::where('user_id', $user->id)->value('balance'), 2);
-    }
-
-    /** @return array{keyman: array<int, float>, central: float, note: string} */
-    private function split(Order $order): array
-    {
-        $result = app(GpSplitService::class)->splitOrder($order);
-        $this->assertSame('split', $result['status'], json_encode($result, JSON_UNESCAPED_UNICODE));
-
-        $rows = GpSplitPayout::where('order_id', $order->id)->get();
-        $this->assertSame((int) round($result['gp'] * 100), (int) round($rows->sum(fn ($r) => (float) $r->amount) * 100), 'ผลรวมทุกก้อนต้องเท่ากับ GP');
-        $central = $rows->firstWhere('role', GpSplitPayout::ROLE_CENTRAL);
-
-        return [
-            'keyman' => $rows->where('role', GpSplitPayout::ROLE_KEYMAN)->mapWithKeys(fn ($r) => [(int) $r->user_id => (float) $r->amount])->all(),
-            'central' => (float) ($central->amount ?? 0),
-            'note' => (string) ($central->note ?? ''),
-        ];
+        $this->setUpZoneSplit();
     }
 
     // ===== หาเขต =====
@@ -360,12 +259,11 @@ class KeymanZoneDividendTest extends TestCase
 
     public function test_admin_page_explains_the_rule_and_lists_shops_without_a_district(): void
     {
-        $admin = User::factory()->create();
-        $admin->forceFill(['role' => 'super_admin', 'is_super_admin' => true])->save();
+        $admin = $this->admin();
         $known = $this->store(['store_name' => 'ร้านรู้เขต']);
         $unknown = $this->store(['store_name' => 'ร้านไม่รู้เขต', 'store_city' => null, 'store_state' => null]);
 
-        $res = $this->actingAs($admin->fresh())->get(route('admin.pricing.gp-split'))->assertOk()
+        $res = $this->actingAs($admin)->get(route('admin.pricing.gp-split'))->assertOk()
             ->assertSee('ส่วนแบ่งกองคีย์แมนจ่ายตามเขตของร้าน')
             ->assertSee('ร้านไม่รู้เขต')
             ->assertDontSee('แบ่ง % คีย์แมนเท่ากันทุกคน');

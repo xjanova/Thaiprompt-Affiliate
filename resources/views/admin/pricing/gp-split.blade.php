@@ -12,7 +12,9 @@
       $recent          ส่วนแบ่งล่าสุด (paginate) · ดูทั้งหมด/กรอง/CSV ที่ admin.pricing.gp-split.payouts
       $stuckOrders     ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) [{order_id, order_number, attempts, last_error, last_attempt_at, next_attempt_at}]
       $configErrors    ข้อผิดพลาดของค่าตั้งปัจจุบัน
-      $shopsWithoutZone ร้านที่ยังไม่รู้ว่าอยู่อำเภอไหน [{type: shop|food, id, name}] (ออเดอร์ของร้านพวกนี้ไม่มีผู้ดูแลเขตได้ส่วนแบ่ง)
+      $shopsWithoutZone ร้านที่ยังไม่รู้ว่าอยู่อำเภอไหน [{type: shop|food, id, name, reason}] (ออเดอร์ของร้านพวกนี้ไม่มีผู้ดูแลเขตได้ส่วนแบ่ง)
+      $unapprovedZones เขตที่คนยังไม่ได้รับอนุมัติถืออยู่ [{user_id, name, count, areas: [{code, label}]}]
+      $zoneRecipients  คนที่รับเขตต่อได้ (อนุมัติแล้ว) — ว่างถ้าไม่มีเขตต้องจัดการ
       $maxLevels       จำนวนชั้นสูงสุดของผังบริหารสายงาน
 --}}
 @extends('layouts.admin-v4')
@@ -164,6 +166,11 @@
             </button>
         </div>
     </form>
+
+    {{-- เขตที่คนยังไม่ได้รับอนุมัติถืออยู่ (ฟอร์มแยก — ซ้อนในฟอร์มตั้งค่าไม่ได้) --}}
+    @if($unapprovedZones !== [])
+        @include('admin.pricing.partials.gp-unapproved-zones')
+    @endif
 
     {{-- ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) --}}
     @if($stuckOrders->isNotEmpty())
@@ -452,8 +459,8 @@
             loseText(role) {
                 return {
                     ceo: 'จะไม่ได้ส่วน CEO ของ GP อีก (ส่วนนี้เข้ากระเป๋ากลางถ้าไม่มี CEO)',
-                    keyman: 'จะไม่ได้ส่วนแบ่ง GP ของเขตที่ดูแลอีก (ยกเว้นยังติ๊กผู้จัดการเขตอยู่)',
-                    zone: 'จะไม่ได้ส่วนแบ่ง GP ของเขตที่ดูแลอีก (ยกเว้นยังติ๊กคีย์แมนอยู่) จะจองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
+                    keyman: 'ถ้าไม่ได้ติ๊กผู้จัดการเขตอยู่ด้วย จะไม่ได้ส่วนแบ่ง GP ของเขตที่ดูแล จองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
+                    zone: 'จะออกหนังสือแต่งตั้งไม่ได้ และถ้าไม่ได้ติ๊กคีย์แมนอยู่ด้วย จะไม่ได้ส่วนแบ่ง GP ของเขตที่ดูแล จองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
                 }[role] || '';
             },
             removeRow(r) {
@@ -502,16 +509,17 @@
                 } else if (r.zone_claims > 0) {
                     out.push({ icon: 'fa-coins', text: 'ยังไม่อนุมัติ — ส่วนแบ่งของ ' + r.zone_claims + ' อำเภอที่จองไว้เข้ากระเป๋ากลาง', tone: 'warn' });
                 }
-                const canZone = r.roles.zone || this.zoneOpen;
                 if (r.roles.zone) {
                     out.push({ icon: 'fa-map-location-dot', text: 'จองเขตได้ · จองอยู่ ' + r.zone_claims + ' อำเภอ' + (r.zone_profile ? '' : ' · ยังไม่ได้สมัครบนแผนที่'), tone: 'ok' });
                     out.push(r.appointment
                         ? { icon: 'fa-file-signature', text: 'หนังสือแต่งตั้ง ' + (r.appointment.no || '') + (r.appointment.active ? '' : ' (ถูกเพิกถอน)'), tone: r.appointment.active ? 'ok' : 'warn' }
                         : { icon: 'fa-file-circle-question', text: 'ยังไม่มีหนังสือแต่งตั้ง', tone: '' });
+                } else if (r.roles.keyman) {
+                    out.push({ icon: 'fa-map-location-dot', text: 'จองเขตได้ · จองอยู่ ' + r.zone_claims + ' อำเภอ' + (r.zone_profile ? '' : ' · ยังไม่ได้สมัครบนแผนที่') + ' · ออกหนังสือแต่งตั้งไม่ได้ (ต้องติ๊กผู้จัดการเขต)', tone: 'ok' });
                 } else if (r.zone_claims > 0 || r.zone_profile) {
-                    out.push(canZone
+                    out.push(this.zoneOpen
                         ? { icon: 'fa-map-location-dot', text: 'จองเขตได้เพราะเปิดให้ทุกคน · จองอยู่ ' + r.zone_claims + ' อำเภอ · ออกหนังสือแต่งตั้งไม่ได้', tone: 'warn' }
-                        : { icon: 'fa-eye-slash', text: 'มีเขตที่จองไว้ ' + r.zone_claims + ' อำเภอ แต่ซ่อนจากแผนที่ (ไม่ได้ติ๊กผู้จัดการเขต)', tone: 'warn' });
+                        : { icon: 'fa-eye-slash', text: 'มีเขตที่จองไว้ ' + r.zone_claims + ' อำเภอ แต่ซ่อนจากแผนที่ (ไม่ได้ติ๊กคีย์แมนหรือผู้จัดการเขต)', tone: 'warn' });
                 }
                 if (r.paid_total > 0) out.push({ icon: 'fa-wallet', text: 'ได้รับ GP แล้วรวม ฿' + Number(r.paid_total).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), tone: '' });
                 if (!r.roles.ceo && !r.roles.keyman && !r.roles.zone && r.found !== false && !(r.zone_claims > 0 || r.zone_profile)) {

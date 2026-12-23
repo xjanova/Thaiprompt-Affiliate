@@ -142,7 +142,7 @@ class MlmAdminOverviewService
     {
         $ceoId = $config['ceo_user_id'];
         // กองคีย์แมนจ่ายให้ทั้งคีย์แมน GP และผู้จัดการเขตที่อนุมัติแล้ว ตามเขตของร้าน (2026-12-23 — OrderZoneService)
-        $keymenIds = array_values(array_unique(array_merge($config['keymen_user_ids'], ZoneMapService::configuredManagerIds())));
+        $keymenIds = app(ZoneMapService::class)->approvedIds($config['keymen_user_ids']);
         $ids = array_values(array_unique(array_filter(array_merge([$ceoId], $keymenIds))));
 
         $users = $ids === [] ? collect() : User::withTrashed()
