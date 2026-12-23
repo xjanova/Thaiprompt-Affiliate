@@ -245,6 +245,13 @@ class SellerProductApiController extends Controller
             return $variants;
         }
 
+        // 🐛 แก้ 2026-12-23: แอปรุ่น 3.402.0 ลงไปอ่านตัวเลือกเดิมไม่ได้ จึงส่ง {"enabled":false} มาทุกครั้งที่กดบันทึก
+        //    → ตัวเลือก (สี/ขนาด) ของสินค้าถูกลบหมดทั้งที่ร้านแก้แค่รายละเอียด
+        //    ปิดตัวเลือกผ่านแอปได้เฉพาะเมื่อส่ง remove_variants มายืนยันชัดเจน ไม่งั้นคงตัวเลือกและสต็อกเดิมไว้
+        if ($variants !== null && ! $variants['enabled'] && $product->hasVariantOptions() && ! $request->boolean('remove_variants')) {
+            $variants = null;
+        }
+
         // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือกเปลี่ยน
         if ($rejected = $this->products->contentDenied((int) $user->id, 'app', $data, [], $product, $variants)) {
             return $this->fail($rejected['code'], $rejected['message'], $rejected['status']);

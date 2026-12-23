@@ -2322,7 +2322,8 @@ class MobileApiController extends Controller
                     return [
                         'id' => $child->user_id,
                         'name' => $childUser->name ?? 'Unknown',
-                        'email' => $childUser->email ?? null,
+                        // ปกปิดอีเมลแบบเดียวกับผลค้นหาทีม (คนชวนไม่จำเป็นต้องเห็นอีเมลเต็ม)
+                        'email' => $this->maskedEmail($childUser?->email),
                         'avatar' => $childUser->avatar ?? null,
                         'rank' => $rank ? [
                             'name' => $rank->name,
@@ -2344,6 +2345,23 @@ class MobileApiController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * ปกปิดอีเมลบางส่วน (ลด PII รั่วในรายชื่อทีมและผลค้นหา)
+     *
+     * ชื่ออีเมลสั้น (ไม่เกิน 4 ตัว) ก็ยังปิดอย่างน้อย 1 ตัว · ไม่มีเครื่องหมาย @ = ปิดตั้งแต่ตัวที่ 3 ไปจนจบ
+     */
+    private function maskedEmail(?string $email): ?string
+    {
+        if ($email === null || $email === '') {
+            return null;
+        }
+
+        $at = strpos($email, '@');
+        $start = $at === false ? 2 : min(2, max(0, $at - 1));
+
+        return \Illuminate\Support\Str::mask($email, '*', $start, $at === false ? null : max(1, $at - 4));
     }
 
     /**
@@ -2706,15 +2724,10 @@ class MobileApiController extends Controller
             ->limit($limit)
             ->get()
             ->map(function ($member) {
-                // ปกปิดอีเมลบางส่วนในผลค้นหา (ลด PII รั่ว)
-                $maskedEmail = $member->email
-                    ? \Illuminate\Support\Str::mask($member->email, '*', 2, max(1, strpos($member->email, '@') - 4))
-                    : null;
-
                 return [
                     'id' => $member->id,
                     'name' => $member->name,
-                    'email' => $maskedEmail,
+                    'email' => $this->maskedEmail($member->email),
                     'avatar' => $member->avatar,
                     'profile_picture_url' => $member->profile_picture_url,
                     'rank' => $member->currentRank ? [
