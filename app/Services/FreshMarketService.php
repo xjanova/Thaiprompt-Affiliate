@@ -510,8 +510,7 @@ class FreshMarketService
      *
      * @param  FreshMarketListing|FreshMarketSeller  $subject  สินค้า (ใช้ราคาร้านของสินค้า) หรือร้าน (ฟอร์มลงขายใหม่)
      * @param  float|null  $storePrice  ราคาร้านที่จะคำนวณ (null = ราคาร้านของสินค้า)
-     * gp_free และช่อง gp_free_* / gp_rate_after / gp_note เป็นสถานะของร้านนี้เอง (PricingEngine::gpStateForFreshSeller)
-     *
+     *                                  gp_free และช่อง gp_free_* / gp_rate_after / gp_note เป็นสถานะของร้านนี้เอง (PricingEngine::gpStateForFreshSeller)
      * @return array<string, mixed> store_price, online_price, gp_rate, vat_rate, channel_preview + PricingEngine::gpStatePayload
      */
     public function pricingPayload(FreshMarketListing|FreshMarketSeller $subject, ?float $storePrice = null): array

@@ -91,7 +91,7 @@ class PricingEngineTest extends TestCase
     public function test_product_without_pv_never_loses_the_whole_sale_to_referral_pool(): void
     {
         // บั๊กเดิม: ไม่มี PV → PV = ราคา × global_pv_rate(1) × commission_per_pv(1) = หัก 100%
-        $b = $this->engine()->breakdown(500, 1, ['gp_mode' => 'inclusive','gp_mode' => 'inclusive', 'gp_rate' => 10, 'mlm_enabled' => true, 'pv' => 0, 'commission_per_pv' => 1]);
+        $b = $this->engine()->breakdown(500, 1, ['gp_mode' => 'inclusive', 'gp_mode' => 'inclusive', 'gp_rate' => 10, 'mlm_enabled' => true, 'pv' => 0, 'commission_per_pv' => 1]);
 
         $this->assertSame(0.0, $b->referral_pool_amount);
         $this->assertSame(450.0, $b->seller_net);
@@ -99,7 +99,7 @@ class PricingEngineTest extends TestCase
 
     public function test_referral_pool_from_pv_scales_with_quantity(): void
     {
-        $b = $this->engine()->breakdown(200, 3, ['gp_mode' => 'inclusive','gp_mode' => 'inclusive', 
+        $b = $this->engine()->breakdown(200, 3, ['gp_mode' => 'inclusive', 'gp_mode' => 'inclusive',
             'gp_rate' => 10, 'mlm_enabled' => true, 'pv' => 10, 'commission_per_pv' => 1.5,
         ]);
 
@@ -123,7 +123,7 @@ class PricingEngineTest extends TestCase
     {
         $engine = $this->engine();
 
-        $capped = $engine->breakdown(100, 1, ['gp_mode' => 'inclusive','gp_mode' => 'inclusive', 
+        $capped = $engine->breakdown(100, 1, ['gp_mode' => 'inclusive', 'gp_mode' => 'inclusive',
             'gp_rate' => 10, 'mlm_enabled' => true, 'pv' => 1000, 'commission_per_pv' => 1, 'referral_pool_cap_percent' => 50,
         ]);
         $this->assertSame(50.0, $capped->referral_pool_amount);
@@ -131,7 +131,7 @@ class PricingEngineTest extends TestCase
         $this->assertSame(40.0, $capped->seller_net);
 
         // เพดานที่ 2: ไม่เกินยอดที่เหลือหลัง GP + VAT
-        $remaining = $engine->breakdown(100, 1, ['gp_mode' => 'inclusive','gp_mode' => 'inclusive', 
+        $remaining = $engine->breakdown(100, 1, ['gp_mode' => 'inclusive', 'gp_mode' => 'inclusive',
             'gp_rate' => 60, 'mlm_enabled' => true, 'pv' => 1000, 'commission_per_pv' => 1, 'referral_pool_cap_percent' => 50,
         ]);
         $this->assertSame(40.0, $remaining->referral_pool_amount);
@@ -155,7 +155,7 @@ class PricingEngineTest extends TestCase
 
     public function test_payment_fee_subsidy_and_buyer_shipping(): void
     {
-        $b = $this->engine()->breakdown(500, 1, ['gp_mode' => 'inclusive','gp_mode' => 'inclusive', 
+        $b = $this->engine()->breakdown(500, 1, ['gp_mode' => 'inclusive', 'gp_mode' => 'inclusive',
             'gp_rate' => 10,
             'mlm_enabled' => false,
             'payment_fee_rate' => 1.5,

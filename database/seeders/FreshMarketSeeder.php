@@ -10,8 +10,6 @@ class FreshMarketSeeder extends Seeder
 {
     /**
      * สร้างข้อมูลเริ่มต้นสำหรับระบบตลาดสดไทยพร๊อม
-     *
-     * @return void
      */
     public function run(): void
     {
