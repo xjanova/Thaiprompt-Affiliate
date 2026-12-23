@@ -24,6 +24,8 @@
     $emailIsReal ??= \App\Support\AccountEmail::isDeliverable($user->email);
     $currentEmailMasked ??= $emailIsReal ? \App\Support\AccountEmail::mask((string) $user->email) : null;
     $pwMode = $emailChangeMode === EmailChange::MODE_PASSWORD;
+    $emailNeedsConfirm ??= app(EmailChange::class)->needsOwnerConfirm($user);
+    $emailConfirmUrl = route('account.confirm', ['purpose' => 'email-add', 'back' => route('user.profile', [], false)]);
 
     // Turnstile ของการเปลี่ยนรหัสผ่าน (route update-password ตรวจ point password_change)
     $pwTurnstile = config('turnstile.enabled') && config('turnstile.site_key') && config('turnstile.points.password_change');
@@ -174,6 +176,7 @@
                              mode: @js($emailChangeMode),
                              useCode: @js((bool) $errors->has('email_code') && $pwMode),
                              sendUrl: @js(route('user.profile.email.send-code')),
+                             needConfirm: @js($emailNeedsConfirm),
                          })">
                         <label class="nvm-label" for="pf-email">อีเมล <em>*</em></label>
                         <input id="pf-email" type="email" name="email" required maxlength="255" autocomplete="email" x-model="email" class="nvm-input @error('email') is-bad @enderror" value="{{ old('email', $user->email) }}">
@@ -188,7 +191,9 @@
                         @elseif($emailIsReal)
                             <span class="nvm-help" x-show="! changed"><span class="nvm-chip nvm-chip--ok">ยืนยันแล้ว</span></span>
                         @else
-                            <span class="nvm-help" x-show="! changed">บัญชีนี้ยังใช้อีเมลที่ระบบตั้งให้ แนะนำให้เปลี่ยนเป็นอีเมลจริงของคุณ เพื่อใช้ยืนยันตัวตนและรับข่าวสาร</span>
+                            <span class="nvm-help" x-show="! changed">บัญชีนี้ยังใช้อีเมลที่ระบบตั้งให้ แนะนำให้เปลี่ยนเป็นอีเมลจริงของคุณ เพื่อใช้ยืนยันตัวตนและรับข่าวสาร
+                                @if($emailNeedsConfirm)<a class="nvm-link" href="{{ $emailConfirmUrl }}">ยืนยันตัวเพื่อเพิ่มอีเมล</a>@endif
+                            </span>
                         @endif
 
                         {{-- ช่องยืนยันตัวตนเมื่อเปลี่ยนอีเมล --}}
@@ -202,10 +207,14 @@
                                         <button type="button" class="nvm-link nvm-pf-alt" @click="useCode = true">ไม่รู้รหัสผ่าน (สมัครด้วย Google/LINE/Facebook)? รับรหัสยืนยันทางอีเมลเดิม {{ $currentEmailMasked }}</button>
                                     </div>
                                 @else
-                                    <p><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>บัญชีนี้สมัครผ่าน LINE/Facebook จึงยืนยันด้วยรหัส 6 หลักที่ส่งไปที่อีเมลใหม่ — กดส่งรหัส แล้วกรอกรหัสก่อนกดบันทึก</p>
+                                    <div x-show="needConfirm" @unless($emailNeedsConfirm) x-cloak @endunless>
+                                        <p><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>ต้องยืนยันตัวเจ้าของบัญชีก่อน แล้วค่อยกลับมาใส่อีเมล</p>
+                                        <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ $emailConfirmUrl }}"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ยืนยันตัวเพื่อเพิ่มอีเมล</a>
+                                    </div>
+                                    <p x-show="! needConfirm"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>บัญชีนี้สมัครผ่าน LINE/Facebook จึงยืนยันด้วยรหัส 6 หลักที่ส่งไปที่อีเมลใหม่ — กดส่งรหัส แล้วกรอกรหัสก่อนกดบันทึก</p>
                                 @endif
 
-                                <div class="nvm-field" x-show="mode !== 'password' || useCode">
+                                <div class="nvm-field" x-show="(mode !== 'password' || useCode) && ! needConfirm">
                                     <div class="nvm-filter__btns">
                                         <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="sendCode()" :disabled="sending || cooldown > 0">
                                             <svg class="nvm-ico"><use href="#nvm-i-send"/></svg>
@@ -216,7 +225,7 @@
                                         @endif
                                     </div>
                                     <span class="nvm-help" :class="noticeOk ? 'nvm-pf-ok' : 'nvm-err'" x-show="notice" x-text="notice" role="status"></span>
-                                    <input type="text" name="email_code" :required="mode !== 'password' || useCode" :disabled="mode === 'password' && ! useCode"
+                                    <input type="text" name="email_code" :required="mode !== 'password' || useCode" :disabled="(mode === 'password' && ! useCode) || needConfirm"
                                            inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"
                                            placeholder="รหัส 6 หลักจากอีเมล" title="กรอกรหัสตัวเลข 6 หลักที่ได้รับทางอีเมล"
                                            class="nvm-input nvm-pin nvm-pf-code">
@@ -485,6 +494,7 @@ document.addEventListener('alpine:init', () => {
         current: cfg.current || '',
         mode: cfg.mode,
         useCode: !! cfg.useCode,
+        needConfirm: !! cfg.needConfirm,
         sending: false,
         sent: false,
         notice: '',
@@ -542,6 +552,7 @@ document.addEventListener('alpine:init', () => {
                 }
 
                 this.noticeOk = false;
+                if (data.code === 'OWNER_CONFIRM_REQUIRED') this.needConfirm = true;
                 const firstError = data.errors ? Object.values(data.errors).flat()[0] : null;
                 if (res.status === 419) {
                     this.notice = 'หน้านี้เปิดค้างนานเกินไป กรุณารีเฟรชหน้าแล้วลองใหม่';

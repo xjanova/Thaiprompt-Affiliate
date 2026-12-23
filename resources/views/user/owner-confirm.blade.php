@@ -1,5 +1,5 @@
 {{--
-    ยืนยันตัวเจ้าของบัญชี (ธีมโนวาเต็ม) — ก่อนใช้ PIN ที่เพิ่งตั้ง ให้แอปเข้าบัญชี หรือเชื่อมต่อ เปลี่ยน ยกเลิก LINE ที่ใช้เข้าสู่ระบบ
+    ยืนยันตัวเจ้าของบัญชี (ธีมโนวาเต็ม) — ก่อนใช้ PIN ที่เพิ่งตั้ง ให้แอปเข้าบัญชี เพิ่มอีเมลแรก หรือเชื่อมต่อ เปลี่ยน ยกเลิก LINE ที่ใช้เข้าสู่ระบบ
     แสดงเฉพาะวิธีที่บัญชีนี้ใช้ได้ แต่ละวิธีเป็นฟอร์มแยก ไม่ต้องพึ่ง fetch
 
     @see app/Services/Security/OwnerConfirmationService.php
@@ -29,6 +29,11 @@
         'app-login' => [
             'หลังยืนยัน แอปที่ขอเข้าสู่ระบบจะดูข้อมูลและทำรายการในบัญชีนี้ได้',
             'ถ้าคุณไม่ได้กำลังเข้าสู่ระบบในแอป อย่ายืนยัน',
+            'ยืนยัน',
+        ],
+        'email-add' => [
+            'อีเมลของบัญชีใช้ตั้งรหัสผ่านใหม่ได้ ยืนยันแล้วกลับไปใส่อีเมลที่หน้าโปรไฟล์',
+            'ถ้าคุณไม่ได้ขอเพิ่มอีเมลเอง อย่ายืนยัน',
             'ยืนยัน',
         ],
         'line-unlink' => [
@@ -155,6 +160,7 @@
             <form method="POST" action="{{ route('account.confirm.line', $purpose) }}" class="nvm-form nvm-gap-t" id="oc-panel-line" x-show="method === 'line'" @if($method !== 'line') x-cloak @endif @submit="busy = true">
                 @csrf
                 <p class="nvm-help">ล็อกอิน LINE ที่ผูกกับบัญชีนี้อีกครั้ง ด้วยอีเมลและรหัสผ่าน LINE หรือสแกน QR ด้วยมือถือของคุณ</p>
+                @if(! in_array('pin', $methods, true) && $purpose !== 'wallet-pin')<p class="nvm-help">ไม่รู้รหัสผ่าน LINE? ตั้ง PIN กระเป๋าเงินในแอป แล้วกลับมายืนยันด้วย PIN</p>@endif
                 <div class="nvm-filter__btns">
                     <a class="nvm-btn nvm-btn--line" href="{{ $backUrl }}">ยกเลิก</a>
                     <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-line"/></svg>ล็อกอิน LINE</button>

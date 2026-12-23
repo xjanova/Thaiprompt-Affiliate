@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * 🔒 หน้ายืนยันตัวเจ้าของบัญชี ก่อนใช้ PIN ที่เพิ่งตั้ง เปลี่ยน LINE ที่ใช้เข้าสู่ระบบ หรือให้แอปเข้าบัญชี
+ * 🔒 หน้ายืนยันตัวเจ้าของบัญชี ก่อนใช้ PIN ที่เพิ่งตั้ง เปลี่ยน LINE ที่ใช้เข้าสู่ระบบ ให้แอปเข้าบัญชี หรือเพิ่มอีเมลแรก
  *
  * @see OwnerConfirmationService กติกาว่าเมื่อไรต้องยืนยัน และใช้หลักฐานอะไรได้
  */
@@ -134,6 +134,12 @@ class OwnerConfirmationController extends Controller
             $this->confirm->grant($user, $purpose);
 
             return $back;
+        }
+
+        if ($purpose === OwnerConfirmationService::EMAIL_ADD) {
+            $this->confirm->grant($user, $purpose);
+
+            return $back->with('success', 'ยืนยันตัวแล้ว ใส่อีเมลใหม่ได้เลย ภายใน '.OwnerConfirmationService::EMAIL_GRANT_MINUTES.' นาที');
         }
 
         // อีกแท็บทำไปแล้ว หรือครบเวลารอพอดี

@@ -24,6 +24,7 @@ use Illuminate\Support\Str;
  *   - ใช้ PIN แรกที่เพิ่งตั้งโอนเงินทันที (WALLET_PIN — ไม่ยืนยันก็รอครบเวลาได้)
  *   - ผูก เปลี่ยน หรือยกเลิกบัญชี LINE ที่ใช้เข้าสู่ระบบ (LINE_LINK, LINE_UNLINK)
  *   - ให้แอปเข้าบัญชีจากเบราว์เซอร์ที่ล็อกอินอยู่แล้ว (APP_LOGIN)
+ *   - เพิ่มอีเมลแรกให้บัญชีที่ระบบตั้งอีเมลให้ (EMAIL_ADD)
  *
  * หลักฐานที่ใช้ได้ (แสดงเฉพาะที่บัญชีนั้นมี):
  *   pin      PIN กระเป๋าเงินที่พ้นช่วงรอแล้ว
@@ -43,7 +44,9 @@ class OwnerConfirmationService
 
     public const APP_LOGIN = 'app-login';
 
-    public const PURPOSES = [self::LINE_LINK, self::LINE_UNLINK, self::WALLET_PIN, self::APP_LOGIN];
+    public const EMAIL_ADD = 'email-add';
+
+    public const PURPOSES = [self::LINE_LINK, self::LINE_UNLINK, self::WALLET_PIN, self::APP_LOGIN, self::EMAIL_ADD];
 
     public const PIN = 'pin';
 
@@ -72,6 +75,9 @@ class OwnerConfirmationService
 
     /** ยืนยันแล้วต้องทำต่อให้เสร็จภายในกี่นาที */
     public const GRANT_MINUTES = 10;
+
+    /** เพิ่มอีเมลต้องรอรหัสจากกล่องใหม่ด้วย จึงให้เวลานานกว่า */
+    public const EMAIL_GRANT_MINUTES = 30;
 
     /** ล็อกอิน LINE ใหม่ต้องกลับมาภายในกี่นาที */
     private const LINE_RETURN_MINUTES = 10;
@@ -104,6 +110,7 @@ class OwnerConfirmationService
             self::LINE_UNLINK => (bool) $user->line_user_id,
             self::LINE_LINK => $this->lineLinkNeedsConfirm($user),
             self::APP_LOGIN => ! $this->isRecent($user->created_at),
+            self::EMAIL_ADD => $this->emailAddNeedsConfirm($user),
         };
     }
 
@@ -172,6 +179,17 @@ class OwnerConfirmationService
         }
 
         return ! $this->isRecent($user->created_at) && $this->methods($user, self::LINE_LINK) !== [];
+    }
+
+    /**
+     * อีเมลแรกใช้รีเซ็ตรหัสผ่านได้ จึงยืนยันเมื่อทำได้ เว้นแต่เพิ่งสมัคร
+     * (บัญชีที่ไม่มีหลักฐานอะไรให้ตรวจเลย เพิ่มได้ แต่อีเมลนั้นใช้ยืนยันตัวไม่ได้ช่วงแรก และเจ้าของได้แจ้งเตือน)
+     */
+    private function emailAddNeedsConfirm(User $user): bool
+    {
+        return ! AccountEmail::isDeliverable($user->email)
+            && ! $this->isRecent($user->created_at)
+            && $this->methods($user, self::EMAIL_ADD) !== [];
     }
 
     /**
@@ -277,6 +295,7 @@ class OwnerConfirmationService
         return match ($purpose) {
             self::WALLET_PIN => 'ใช้ PIN ที่เพิ่งตั้งทันที',
             self::APP_LOGIN => 'ให้แอปเข้าสู่ระบบบัญชีนี้',
+            self::EMAIL_ADD => 'เพิ่มอีเมลของบัญชี',
             self::LINE_UNLINK => 'ยกเลิกการเชื่อมต่อ LINE',
             self::LINE_LINK => 'เชื่อมต่อหรือเปลี่ยนบัญชี LINE',
         };
@@ -377,7 +396,7 @@ class OwnerConfirmationService
     {
         Session::put('owner_confirm.grant.'.$purpose, [
             'user_id' => $user->id,
-            'until' => now()->addMinutes(self::GRANT_MINUTES)->getTimestamp(),
+            'until' => now()->addMinutes($purpose === self::EMAIL_ADD ? self::EMAIL_GRANT_MINUTES : self::GRANT_MINUTES)->getTimestamp(),
         ]);
     }
 

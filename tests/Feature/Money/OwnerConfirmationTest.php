@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Money;
 
+use App\Http\Middleware\RequireTwoFactor;
 use App\Mail\AccountSecurityNoticeMail;
 use App\Models\GiftSend;
 use App\Models\LineOaSetting;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletSetting;
 use App\Services\Pos\PosCurrentStaffService;
+use App\Services\Security\OwnerConfirmationService;
 use App\Services\WalletService;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Cache;
@@ -29,6 +31,7 @@ use Tests\Concerns\DrivesMobileAppLogin;
  *  3. แอดมินเปลี่ยน PIN ของตัวเองต้องใส่ PIN เดิม และล้างตัวนับ PIN ผิดของตัวเองไม่ได้
  *
  *  4. ให้แอปเข้าบัญชีจากเว็บที่ล็อกอินอยู่ ต้องยืนยันตัวเจ้าของ และแอปที่ยังไม่พิสูจน์ตัวเจ้าของ ตั้ง PIN แรกแล้วต้องรอ
+ *  5. บัญชีที่ระบบตั้งอีเมลให้ ต้องยืนยันตัวเจ้าของก่อนเพิ่มอีเมลแรก
  *
  * (สมัครใหม่ด้วย LINE ไม่ติดขั้นตอนเพิ่ม: Tests\Feature\Auth\LineOneTapSignupTest และเทสต์ท้ายไฟล์นี้)
  *
@@ -583,6 +586,108 @@ class OwnerConfirmationTest extends MoneyTestCase
         $this->assertSame(['*'], $abilities($this->owner()));
         $this->assertCount(2, $abilities($this->owner(['email_added_at' => now()])));
         $this->assertSame(['*'], $abilities($this->owner(['email_added_at' => now()->subDays(2)])));
+    }
+
+    // ───────────── 5. อีเมลแรกของบัญชีที่ระบบตั้งอีเมลให้ ─────────────
+
+    /** สมาชิกที่สมัครผ่าน LINE/Facebook ยังไม่มีอีเมลจริง */
+    private function memberWithoutEmail(array $attrs = []): User
+    {
+        $this->withoutMiddleware(RequireTwoFactor::class); // 2FA ของการแก้โปรไฟล์ไม่ใช่เรื่องที่เทสต์นี้ดู
+        $user = $this->owner($attrs);
+        $user->forceFill(['email' => 'lineoauth_'.$user->id.'@thaiprompt.local'])->save();
+
+        return $user->fresh();
+    }
+
+    private function sendEmailCode(User $user, string $email): TestResponse
+    {
+        return $this->actingAs($user)->postJson(route('user.profile.email.send-code'), ['new_email' => $email]);
+    }
+
+    private function saveEmail(User $user, string $email): TestResponse
+    {
+        return $this->actingAs($user)->put(route('user.profile.update'), [
+            'name' => $user->name, 'email' => $email, 'email_code' => Cache::get('otp:'.$email)['otp'] ?? '123456',
+        ]);
+    }
+
+    public function test_first_email_needs_owner_confirmation(): void
+    {
+        $user = $this->memberWithoutEmail();
+        $this->givePin($user);
+        $new = 'first.email@gmail.com';
+        $profile = route('user.profile', [], false);
+
+        // ยังไม่ยืนยัน → ไม่ส่งรหัส ไม่บันทึก
+        $this->actingAs($user)->get($profile)->assertOk()->assertSee('/account/confirm/email-add', false);
+        $this->sendEmailCode($user, $new)->assertStatus(403)->assertJsonPath('code', 'OWNER_CONFIRM_REQUIRED');
+        $this->assertNull(Cache::get('otp:'.$new));
+        $this->saveEmail($user, $new)->assertSessionHasErrors('email_code');
+
+        // ยืนยันผิด → เหมือนเดิม
+        $this->get(route('account.confirm', ['purpose' => 'email-add', 'back' => $profile]))->assertOk()->assertSee('เพิ่มอีเมลของบัญชี')->assertDontSee('id="oc-password"', false);
+        $this->confirm($user, 'email-add', 'pin', '000111')->assertSessionHasErrors('confirm');
+        $this->sendEmailCode($user, $new)->assertStatus(403);
+        $this->assertStringEndsWith('@thaiprompt.local', $user->fresh()->email);
+
+        // ยืนยันถูก → เพิ่มได้ และอีเมลนี้ใช้ยืนยันตัวได้เลย
+        $this->confirm($user, 'email-add', 'pin', self::PIN)->assertRedirect($profile)->assertSessionHas('success');
+        $this->actingAs($user)->get($profile)->assertOk()->assertSee('needConfirm: false', false);
+        $this->sendEmailCode($user, $new)->assertOk();
+        $this->saveEmail($user, $new)->assertSessionHasNoErrors();
+
+        $user->refresh();
+        $this->assertSame($new, $user->email);
+        $this->assertNull($user->email_added_at);
+        $this->assertContains('email', app(OwnerConfirmationService::class)->methods($user, 'app-login'));
+        $this->assertDatabaseHas('notifications', ['user_id' => $user->id, 'type' => 'security', 'title' => '🔐 เพิ่มอีเมลของบัญชีแล้ว']);
+        $this->assertFalse(session()->has('owner_confirm.grant.email-add'));
+    }
+
+    public function test_first_email_can_be_confirmed_with_the_linked_line(): void
+    {
+        $user = $this->memberWithoutEmail(['line_user_id' => self::OLD_LINE]);
+        $this->sendEmailCode($user, 'line.first@gmail.com')->assertStatus(403);
+
+        // กดต่อจาก LINE ที่ค้างอยู่ในเครื่อง ไม่นับ
+        $this->lineClaims = ['amr' => ['linesso']];
+        $this->confirmWithLine($user, 'email-add')->assertSessionHasErrors('confirm');
+        $this->sendEmailCode($user, 'line.first@gmail.com')->assertStatus(403);
+
+        $this->lineClaims = [];
+        $this->confirmWithLine($user, 'email-add')->assertSessionHas('success');
+        $this->sendEmailCode($user, 'line.first@gmail.com')->assertOk();
+        $this->saveEmail($user, 'line.first@gmail.com')->assertSessionHasNoErrors();
+        $this->assertSame('line.first@gmail.com', $user->fresh()->email);
+    }
+
+    public function test_confirmation_for_the_first_email_expires(): void
+    {
+        $user = $this->memberWithoutEmail();
+        $this->givePin($user);
+        $this->confirm($user, 'email-add', 'pin', self::PIN)->assertSessionHas('success');
+
+        $this->travel(OwnerConfirmationService::EMAIL_GRANT_MINUTES + 1)->minutes();
+        $this->sendEmailCode($user, 'late@gmail.com')->assertStatus(403)->assertJsonPath('code', 'OWNER_CONFIRM_REQUIRED');
+    }
+
+    public function test_first_email_is_not_blocked_for_new_accounts_or_accounts_with_nothing_to_confirm(): void
+    {
+        $new = $this->memberWithoutEmail(['created_at' => now(), 'line_user_id' => self::OLD_LINE]);
+        $old = $this->memberWithoutEmail();
+
+        foreach ([$new, $old] as $user) {
+            $email = 'member'.$user->id.'@gmail.com';
+            $this->actingAs($user)->get(route('user.profile'))->assertOk()->assertSee('needConfirm: false', false);
+            $this->sendEmailCode($user, $email)->assertOk();
+            $this->saveEmail($user, $email)->assertSessionHasNoErrors();
+
+            // ยังไม่ได้ยืนยันตัวเจ้าของ → ช่วงแรกใช้อีเมลนี้ยืนยันเรื่องอื่นไม่ได้
+            $this->assertSame($email, $user->fresh()->email);
+            $this->assertNotContains('email', app(OwnerConfirmationService::class)->methods($user->fresh(), 'wallet-pin'));
+            $this->assertDatabaseHas('notifications', ['user_id' => $user->id, 'title' => '🔐 เพิ่มอีเมลของบัญชีแล้ว']);
+        }
     }
 
     // ───────────── ผู้ใช้ใหม่ ─────────────
