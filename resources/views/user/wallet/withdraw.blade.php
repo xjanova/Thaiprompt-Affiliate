@@ -3,7 +3,7 @@
 @section('title', 'ถอนเงิน')
 
 @php
-    // ถอนเงิน — ธีมโนวาเต็ม · ยอดสุทธิคำนวณสดจากนโยบายจริง (WalletSetting ผ่าน $feePolicy)
+    // ถอนเงิน — ธีมโนวาเต็ม · ค่าธรรมเนียม/ภาษี/ยอดสุทธิมาจากเซิร์ฟเวอร์ (user.wallet.withdraw.preview) หน้าเว็บไม่คิดเลขเอง
     $nvR = fn ($name) => \Illuminate\Support\Facades\Route::has($name);
     [$balInt, $balDec] = explode('.', number_format((float) $wallet->balance, 2));
     $minAmount = max(1, (float) $feePolicy['min_amount']);
@@ -118,11 +118,12 @@
                 @endif
             </div>
         @else
-            {{-- นโยบายค่าธรรมเนียม → Alpine ผ่าน Js::from (ห้าม @json กับ closure) --}}
-            <form method="POST" action="{{ route('user.wallet.withdraw.submit') }}" class="nvm-form"
-                  x-data="nvmWithdraw({ policy: {{ \Illuminate\Support\Js::from($feePolicy) }}, amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canWithdraw && $hasUsable && ! $debtMessage) })"
-                  @submit="busy = true" @pageshow.window="busy = false">
+            <form method="POST" action="{{ route('user.wallet.withdraw.submit') }}" class="nvm-form" x-ref="form"
+                  x-data="nvmWithdraw({ url: @js(route('user.wallet.withdraw.preview')), amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canWithdraw && $hasUsable && ! $debtMessage) })"
+                  @submit.prevent="send()" @pageshow.window="busy = false">
                 @csrf
+                {{-- ยอดที่ลูกค้าเห็นตอนกดยืนยัน — ถ้าเงินในกระเป๋าหรืออัตราเปลี่ยนไปแล้ว ระบบจะให้ดูยอดใหม่ก่อน --}}
+                <input type="hidden" name="expected_net_amount" :value="result ? result.net_amount : ''">
 
                 <div class="nvm-field">
                     <span class="nvm-label" id="nvm-pm-lbl">บัญชีรับเงิน <em>*</em></span>
@@ -172,22 +173,30 @@
 
                 <div class="nvm-field">
                     <label class="nvm-label" for="wd-amount">จำนวนเงินที่ถอน (บาท) <em>*</em></label>
-                    <div class="nvm-amount"><span>฿</span><input id="wd-amount" type="number" name="amount" step="0.01" min="{{ $minAmount }}" max="{{ $maxAmount }}" inputmode="decimal" required class="nvm-input @error('amount') is-bad @enderror" placeholder="0.00" x-model="amount"></div>
+                    <div class="nvm-amount"><span>฿</span><input id="wd-amount" type="number" name="amount" step="0.01" min="{{ $minAmount }}" max="{{ $maxAmount }}" inputmode="decimal" required class="nvm-input @error('amount') is-bad @enderror" placeholder="0.00" x-model="amount" @input="queue()"></div>
                     <div class="nvm-picks">
-                        <button type="button" @click="amount = String(max)">ถอนทั้งหมด ฿{{ number_format($maxAmount, 2) }}</button>
+                        <button type="button" @click="amount = String(max); load()">ถอนทั้งหมด ฿{{ number_format($maxAmount, 2) }}</button>
                     </div>
                     <span class="nvm-help">ขั้นต่ำ ฿{{ number_format($minAmount, 2) }} · สูงสุด ฿{{ number_format($maxAmount, 2) }}</span>
                     <span class="nvm-err" x-show="amt > max" x-cloak>ยอดเกินกว่าที่ถอนได้</span>
                 </div>
 
-                {{-- สรุปยอดสุทธิ — คำนวณสดตามนโยบายจริง --}}
-                <div class="nvm-mini" x-show="amt > 0" x-cloak>
-                    <dl class="nvm-kv">
-                        <dt>ยอดถอน</dt><dd class="nvm-num" x-text="'฿' + fmt(amt)"></dd>
-                        <dt>ค่าธรรมเนียม</dt><dd class="nvm-num" x-text="'-฿' + fmt(fee)"></dd>
-                        <dt x-show="tax > 0">ภาษีหัก ณ ที่จ่าย</dt><dd class="nvm-num" x-show="tax > 0" x-text="'-฿' + fmt(tax)"></dd>
-                        <dt class="nvm-kv__total">ยอดที่จะได้รับ</dt><dd class="nvm-num nvm-kv__total" x-text="'฿' + fmt(net)"></dd>
+                {{-- สรุปยอดสุทธิ — ตัวเลขจากเซิร์ฟเวอร์ (สูตรเดียวกับตอนสร้างคำขอ) --}}
+                <div class="nvm-mini" x-show="amt > 0" x-cloak aria-live="polite">
+                    <dl class="nvm-kv" :class="loading ? 'opacity-50' : ''" x-show="result">
+                        <dt>ยอดถอน</dt><dd class="nvm-num" x-text="'฿' + fmt(result?.amount)"></dd>
+                        <dt>ค่าธรรมเนียม</dt><dd class="nvm-num" x-text="'-฿' + fmt(result?.fee)"></dd>
+                        <dt x-show="lines.length">ภาษีหัก ณ ที่จ่าย</dt><dd class="nvm-num" x-show="lines.length" x-text="'-฿' + fmt(result?.tax)"></dd>
+                        <dt class="nvm-kv__total">ยอดที่จะได้รับ</dt><dd class="nvm-num nvm-kv__total" x-text="'฿' + fmt(result?.net_amount)"></dd>
                     </dl>
+                    <div x-show="result && lines.length" :class="loading ? 'opacity-50' : ''">
+                        <span class="nvm-help block mt-2" x-text="result?.tax_note"></span>
+                        <template x-for="line in (lines.length > 1 || result?.tax_platform_share > 0 ? lines : [])" :key="line.source">
+                            <span class="nvm-help nvm-num block mt-1" x-text="lineText(line)"></span>
+                        </template>
+                    </div>
+                    <span class="nvm-help" x-show="loading && ! result">กำลังคำนวณยอดที่จะได้รับ…</span>
+                    <span class="nvm-err" x-show="error" x-text="error" role="alert"></span>
                 </div>
 
                 @if($wallet->hasPIN())
@@ -212,7 +221,7 @@
 
                 <div class="nvm-filter__btns">
                     <a href="{{ route('user.wallet.index') }}" class="nvm-btn nvm-btn--line">ยกเลิก</a>
-                    <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="! can || busy || amt > max"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg><span x-text="busy ? 'กำลังส่งคำขอ…' : 'ยืนยันการถอนเงิน'">ยืนยันการถอนเงิน</span></button>
+                    <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="! can || busy || loading || amt > max"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg><span x-text="busy ? 'กำลังส่งคำขอ…' : 'ยืนยันการถอนเงิน'">ยืนยันการถอนเงิน</span></button>
                 </div>
             </form>
         @endif
@@ -232,8 +241,14 @@
                         ฿{{ number_format((float) $feePolicy['fee_amount'], 2) }} ต่อรายการ
                     @endif
                 </li>
-                @if($feePolicy['tax_enabled'] && $feePolicy['tax_percentage'] > 0)
-                    <li>ยอดตั้งแต่ ฿{{ number_format((float) $feePolicy['tax_threshold']) }} ขึ้นไป หักภาษี ณ ที่จ่าย {{ $pct($feePolicy['tax_percentage']) }}%</li>
+                @if($taxPolicy)
+                    {{-- ภาษีตามที่มาของเงิน — ที่มาที่มีเงินอยู่ในกระเป๋าขึ้นก่อน --}}
+                    <li>ภาษีดูจากที่มาของเงินในกระเป๋า
+                        @foreach($taxPolicy as $rule)
+                            <span class="nvm-help block mt-1"><b>{{ $rule['label'] }}@if($rule['is_yours']) (มีในกระเป๋าคุณ)@endif</b> — {{ $rule['reason'] }}</span>
+                        @endforeach
+                        <span class="nvm-help block mt-1">{{ $taxMixedNote }}</span>
+                    </li>
                 @endif
                 <li>ตรวจและโอนเข้าบัญชีเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน</li>
                 <li>ชื่อบัญชีรับเงินต้องตรงกับชื่อที่ยืนยันตัวตน (KYC)</li>
@@ -260,30 +275,70 @@
 
 @push('scripts')
 <script>
-    // ถอนเงิน: คำนวณค่าธรรมเนียม/ภาษี/ยอดสุทธิสด (สูตรเดียวกับ WithdrawalService) + กันกดส่งซ้ำ
+    // ถอนเงิน: ถามค่าธรรมเนียม/ภาษี/ยอดสุทธิจากเซิร์ฟเวอร์ (หน้าเว็บไม่คิดเลขเอง) + กันกดส่งซ้ำ
     document.addEventListener('alpine:init', function () {
         window.Alpine.data('nvmWithdraw', function (o) {
             return {
-                policy: o.policy,
                 amount: o.amount,
                 max: o.max,
                 can: o.can,
                 busy: false,
-                // ปัดสตางค์แบบเดียวกับ PHP round() — Math.round(n * 100) เฉย ๆ ต่ำไป 0.01 บางยอด (เช่น ถอน 403 บาท ค่าธรรมเนียม 2.5%)
-                r2(n) { return Math.round(Number((n * 100).toFixed(6))) / 100; },
+                result: null,
+                error: '',
+                loading: false,
+                timer: null,
+                seq: 0,
+                init() { if (this.amt > 0) this.load(); },
                 get amt() { var a = parseFloat(this.amount); return isNaN(a) || a <= 0 ? 0 : a; },
-                get fee() {
-                    if (this.amt <= 0) return 0;
-                    var f = this.policy.fee_type === 'percentage' ? this.amt * this.policy.fee_amount / 100 : this.policy.fee_amount;
-                    f = Math.max(this.policy.fee_min, Math.min(this.policy.fee_max, f));
-                    return this.r2(f);
+                get lines() { return (this.result && this.result.tax_breakdown) || []; },
+                fmt(n) { return Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+                lineText(l) {
+                    return l.label + ' ฿' + this.fmt(l.amount)
+                        + (l.rate > 0 ? ' หักภาษี ' + l.rate + '% = ฿' + this.fmt(l.tax) : ' ไม่หักภาษี')
+                        + (l.platform_share > 0 ? ' (แพลตฟอร์มออกให้อีก ฿' + this.fmt(l.platform_share) + ')' : '');
                 },
-                get tax() {
-                    if (! this.policy.tax_enabled || this.amt <= 0 || this.amt < this.policy.tax_threshold) return 0;
-                    return this.r2(this.amt * this.policy.tax_percentage / 100);
+                queue() {
+                    clearTimeout(this.timer);
+                    this.loading = this.amt > 0;
+                    this.timer = setTimeout(() => this.load(), 350);
                 },
-                get net() { return Math.max(0, Math.round((this.amt - this.fee - this.tax) * 100) / 100); },
-                fmt(n) { return n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+                async load() {
+                    clearTimeout(this.timer);
+                    const seq = ++this.seq;
+                    this.error = '';
+                    if (this.amt <= 0) { this.result = null; this.loading = false; return; }
+                    this.loading = true;
+                    try {
+                        const res = await fetch(o.url + '?amount=' + encodeURIComponent(this.amount), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                        const json = await res.json().catch(() => ({}));
+                        if (seq !== this.seq) return; // พิมพ์ยอดใหม่ไปแล้ว → ทิ้งคำตอบเก่า
+                        if (! res.ok || ! json.success) {
+                            this.result = null;
+                            this.error = json.message || 'คำนวณยอดที่จะได้รับไม่สำเร็จ กรุณาลองใหม่';
+                            return;
+                        }
+                        this.result = json.data;
+                        this.error = (json.data.errors || [])[0] || '';
+                    } catch (e) {
+                        if (seq !== this.seq) return;
+                        this.result = null;
+                        this.error = 'เชื่อมต่อไม่ได้ กรุณาลองใหม่';
+                    } finally {
+                        if (seq === this.seq) this.loading = false;
+                    }
+                },
+                async send() {
+                    if (this.busy || ! this.can) return;
+                    this.busy = true;
+                    // กด Enter ตอนยอดใหม่ยังไม่มา → รอยอดจริงก่อน ลูกค้าต้องเห็นยอดที่จะได้รับก่อนส่งเสมอ
+                    if (! this.result || this.loading) {
+                        await this.load();
+                        this.busy = false;
+                        return;
+                    }
+                    if (! this.result.can_submit) { this.busy = false; return; }
+                    this.$nextTick(() => this.$refs.form.submit());
+                },
             };
         });
     });

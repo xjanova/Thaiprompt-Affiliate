@@ -2996,11 +2996,16 @@ Step 9: Payment Settlement
 
             <div class="info-box warning">
                 <h4>⚠️ ข้อจำกัดการถอนเงิน</h4>
+                {{-- ตัวเลขจากค่าตั้งจริงทุกตัว --}}
+                @php($withdrawRules = app(\App\Services\WithdrawalService::class)->policyTexts())
                 <ul>
-                    <li><strong>ขั้นต่ำ:</strong> ฿500/ครั้ง</li>
-                    <li><strong>สูงสุด:</strong> ฿100,000/วัน</li>
-                    <li><strong>ค่าธรรมเนียม:</strong> ฿20-50 ต่อครั้ง (ขึ้นอยู่กับ Rank)</li>
-                    <li><strong>ระยะเวลา:</strong> 1-3 วันทำการ</li>
+                    <li><strong>ขั้นต่ำ:</strong> {{ $withdrawRules['min'] }} ต่อครั้ง</li>
+                    <li><strong>สูงสุด:</strong> {{ $withdrawRules['max'] }} ต่อครั้ง</li>
+                    <li><strong>ค่าธรรมเนียม:</strong> {{ $withdrawRules['fee'] }} (เท่ากันทุก Rank)</li>
+                    @if($withdrawRules['tax'])
+                        <li><strong>ภาษี:</strong> {{ $withdrawRules['tax'] }}</li>
+                    @endif
+                    <li><strong>ระยะเวลา:</strong> {{ $withdrawRules['schedule'] }}</li>
                 </ul>
             </div>
 

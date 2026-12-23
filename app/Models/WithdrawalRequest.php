@@ -44,6 +44,9 @@ class WithdrawalRequest extends Model
         'fee' => 'decimal:2',
         'tax' => 'decimal:2',
         'net_amount' => 'decimal:2',
+        // สองช่องนี้คิดจากเซิร์ฟเวอร์เท่านั้น — ตั้งใจไม่ใส่ใน $fillable
+        'tax_platform_share' => 'decimal:2',
+        'tax_breakdown' => 'array',
         'payment_details' => 'array',
         'metadata' => 'array',
         'approved_at' => 'datetime',
@@ -109,6 +112,26 @@ class WithdrawalRequest extends Model
     public function rejectedBy()
     {
         return $this->belongsTo(User::class, 'rejected_by');
+    }
+
+    /**
+     * ภาษีแยกตามที่มาของเงินเป็นข้อความ (หนึ่งบรรทัดต่อที่มา) — ใช้ในประวัติถอนของสมาชิก ร้านค้า และหน้าตรวจของแอดมิน
+     * ตัวเลขมาจากที่บันทึกไว้ตอนยื่นคำขอ ไม่คิดใหม่ · คำขอเก่าที่ไม่มีรายละเอียด = []
+     *
+     * @return array<int, string>
+     */
+    public function taxLineTexts(): array
+    {
+        $lines = is_array($this->tax_breakdown) ? $this->tax_breakdown : [];
+
+        return array_values(array_map(function (array $line): string {
+            $rate = (float) ($line['rate'] ?? 0);
+            $platform = (float) ($line['platform_share'] ?? 0);
+
+            return ($line['label'] ?? 'รายได้').' ฿'.number_format((float) ($line['amount'] ?? 0), 2)
+                .($rate > 0 ? ' หักภาษี '.rtrim(rtrim(number_format($rate, 2), '0'), '.').'% = ฿'.number_format((float) ($line['tax'] ?? 0), 2) : ' ไม่หักภาษี')
+                .($platform > 0 ? ' (แพลตฟอร์มออกให้อีก ฿'.number_format($platform, 2).')' : '');
+        }, array_filter($lines, 'is_array')));
     }
 
     /**

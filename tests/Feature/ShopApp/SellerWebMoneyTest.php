@@ -51,8 +51,18 @@ class SellerWebMoneyTest extends HandoverTestCase
             ->assertJsonPath('data.net_amount', 470)
             ->assertJsonPath('data.can_submit', true);
 
+        // เงินจากยอดขายร้านออนไลน์เข้ามาอีก 1,000 → ครึ่งหนึ่งของยอดถอนไม่ถูกหักภาษี
+        app(\App\Services\WalletService::class)->deposit($seller->wallet->fresh(), 1000, 'รายได้จากการขาย', 'EarningsLedger', 1);
+        $this->actingAs($seller->fresh())->getJson(route('seller.wallet.withdraw.preview', ['amount' => '500']))
+            ->assertOk()
+            ->assertJsonPath('data.tax', 7.5)
+            ->assertJsonPath('data.net_amount', 477.5)
+            ->assertJsonPath('data.tax_breakdown.1.source', 'shop')
+            ->assertJsonPath('data.tax_breakdown.1.tax', 0);
+        $this->assertSame(2000.0, (float) $seller->wallet->fresh()->balance);
+
         // เกินยอดในกระเป๋า / ต่ำกว่าขั้นต่ำ / กรอกผิด
-        $this->getJson(route('seller.wallet.withdraw.preview', ['amount' => '1000.01']))
+        $this->getJson(route('seller.wallet.withdraw.preview', ['amount' => '2000.01']))
             ->assertOk()->assertJsonPath('data.can_submit', false)->assertJsonPath('data.errors.0', 'ยอดเงินในกระเป๋าไม่เพียงพอ');
         $this->getJson(route('seller.wallet.withdraw.preview', ['amount' => '50']))
             ->assertOk()->assertJsonPath('data.can_submit', false);
@@ -426,12 +436,12 @@ class SellerWebMoneyTest extends HandoverTestCase
         ])->forceFill(['is_verified' => true, 'verified_at' => now(), 'verification_status' => 'verified'])->save();
     }
 
-    /** ค่าธรรมเนียม 3% ขั้นต่ำ 10 · ภาษี 3% · ถอนขั้นต่ำ 100 */
+    /** ค่าธรรมเนียม 3% ขั้นต่ำ 10 · ภาษี 3% (ยอดขายร้านออนไลน์ 0%) · ถอนขั้นต่ำ 100 */
     private function withdrawRules(): void
     {
         $rules = [
             'withdrawal_fee_type' => ['percentage', 'string'], 'withdrawal_fee_amount' => ['3', 'decimal'], 'withdrawal_fee_min' => ['10', 'decimal'],
-            'withdrawal_fee_max' => ['999999', 'decimal'], 'tax_enabled' => ['1', 'boolean'], 'tax_threshold' => ['0', 'decimal'], 'tax_percentage' => ['3', 'decimal'],
+            'withdrawal_fee_max' => ['999999', 'decimal'], 'tax_enabled' => ['1', 'boolean'], 'tax_percentage' => ['3', 'decimal'], 'tax_rate_shop' => ['0', 'decimal'],
             'withdrawal_min_amount' => ['100', 'decimal'],
         ];
         foreach ($rules as $key => [$value, $type]) {

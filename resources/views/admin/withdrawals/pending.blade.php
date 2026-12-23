@@ -115,7 +115,10 @@
                         <dl class="tr-dl">
                             <div><dt>ยอดที่ขอถอน</dt><dd class="tr-num">฿{{ number_format($withdrawal->amount, 2) }}</dd></div>
                             <div><dt>ค่าธรรมเนียม</dt><dd class="tr-num">฿{{ number_format($withdrawal->fee, 2) }}</dd></div>
-                            <div><dt>ภาษี</dt><dd class="tr-num">฿{{ number_format($withdrawal->tax, 2) }}</dd></div>
+                            <div><dt>ภาษี</dt><dd class="tr-num">฿{{ number_format($withdrawal->tax, 2) }}@foreach($withdrawal->taxLineTexts() as $taxLine)<span class="block tr-hint">{{ $taxLine }}</span>@endforeach</dd></div>
+                            @if((float) $withdrawal->tax_platform_share > 0)
+                                <div><dt>ภาษีที่แพลตฟอร์มออกให้</dt><dd class="tr-num">฿{{ number_format($withdrawal->tax_platform_share, 2) }}</dd></div>
+                            @endif
                         </dl>
 
                         <dl class="tr-dl border-t border-tr-gold-line">

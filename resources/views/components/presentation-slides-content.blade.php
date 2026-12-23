@@ -404,8 +404,6 @@
                     <ul class="text-left text-xs text-white/80 space-y-1">
                         <li>✓ เริ่มต้นธุรกิจเครือข่าย</li>
                         <li>✓ ระบบ Back Office</li>
-                        <li>✓ ถอนขั้นต่ำ ฿500</li>
-                        <li>✓ ถอน 2 ครั้ง/เดือน</li>
                     </ul>
                 </div>
 
@@ -420,7 +418,6 @@
                         <li>✓ ทุกสิทธิ์ Bronze</li>
                         <li>✓ สินค้าพรีเมี่ยม</li>
                         <li>✓ โบนัสพิเศษ 5%</li>
-                        <li>✓ ถอน 4 ครั้ง/เดือน</li>
                     </ul>
                 </div>
 
@@ -435,7 +432,6 @@
                         <li>✓ ทุกสิทธิ์ Silver</li>
                         <li>✓ เข้าร่วมสัมมนา</li>
                         <li>✓ โบนัสพิเศษ 10%</li>
-                        <li>✓ ถอน 8 ครั้ง/เดือน</li>
                     </ul>
                 </div>
 
@@ -450,7 +446,6 @@
                         <li>✓ ทุกสิทธิ์ Gold</li>
                         <li>✓ ทีมซัพพอร์ต VIP</li>
                         <li>✓ โบนัสพิเศษ 15%</li>
-                        <li>✓ ถอนไม่จำกัด</li>
                     </ul>
                 </div>
 
@@ -465,7 +460,6 @@
                         <li>✓ ทุกสิทธิ์ Diamond</li>
                         <li>✓ ระบบ AI อัตโนมัติ</li>
                         <li>✓ โบนัสพิเศษ 20%</li>
-                        <li>✓ ไม่มีขั้นต่ำถอน</li>
                     </ul>
                 </div>
             </div>
@@ -494,21 +488,10 @@
                                 <td class="text-center text-emerald-300">15%</td>
                                 <td class="text-center text-emerald-300">20%</td>
                             </tr>
+                            {{-- ถอนเงินใช้กติกาเดียวกันทุกแพ็กเกจ ตัวเลขจากค่าตั้งจริง --}}
                             <tr class="border-b border-white/10">
-                                <td class="py-2 px-2">ถอนต่อเดือน</td>
-                                <td class="text-center">2 ครั้ง</td>
-                                <td class="text-center">4 ครั้ง</td>
-                                <td class="text-center">8 ครั้ง</td>
-                                <td class="text-center text-emerald-300">ไม่จำกัด</td>
-                                <td class="text-center text-emerald-300">ไม่จำกัด</td>
-                            </tr>
-                            <tr class="border-b border-white/10">
-                                <td class="py-2 px-2">ขั้นต่ำถอน</td>
-                                <td class="text-center">฿500</td>
-                                <td class="text-center">฿300</td>
-                                <td class="text-center">฿200</td>
-                                <td class="text-center">฿100</td>
-                                <td class="text-center text-emerald-300">ไม่มี</td>
+                                <td class="py-2 px-2">ถอนเงินขั้นต่ำ</td>
+                                <td class="text-center" colspan="5">{{ app(\App\Services\WithdrawalService::class)->policyTexts()['min'] }} ต่อครั้ง (เท่ากันทุกแพ็กเกจ)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 px-2">VIP Support</td>

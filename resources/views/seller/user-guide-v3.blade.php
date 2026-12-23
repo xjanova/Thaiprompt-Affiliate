@@ -13,6 +13,14 @@
     $link = fn (string $name) => \Illuminate\Support\Facades\Route::has($name) ? route($name) : null;
     $supportEmail = class_exists(\App\Support\ContactInfo::class) ? \App\Support\ContactInfo::supportEmail() : null;
 
+    // ภาษีตอนถอนตามค่าตั้งจริง: ยอดขายร้านออนไลน์ก่อน แล้วตามด้วยเงินอื่นในกระเป๋า (ว่าง = ปิดการหักภาษี)
+    $withdrawTaxes = app(\App\Services\Wallet\WithdrawalTaxService::class);
+    $withdrawTaxOther = $withdrawTaxes->reasonFor(\App\Services\Wallet\WalletIncomeSource::GENERAL);
+    $withdrawTaxRules = array_filter([
+        $withdrawTaxes->reasonFor(\App\Services\Wallet\WalletIncomeSource::SHOP),
+        $withdrawTaxOther ? 'ยอดขายตลาดสดและรายได้อื่น '.$withdrawTaxOther : null,
+    ]);
+
     // [id, ไอคอน, หัวข้อแท็บ, รายการ [หัวข้อ, คำอธิบาย, ชื่อ route (ถ้ามี)]]
     $sections = [
         ['start', '🚀', 'เริ่มต้นขาย', [
@@ -35,7 +43,8 @@
         ]],
         ['money', '💰', 'รายได้และถอนเงิน', [
             ['รายได้เข้ากระเป๋าเมื่อไร', 'รายได้จากออเดอร์จะแสดงเป็น “รอโอน” และโอนเข้ากระเป๋าร้านหลังลูกค้าได้รับสินค้าและพ้นระยะรอตามที่ระบบกำหนด', 'seller.wallet.index'],
-            ['ถอนเงินเข้าบัญชี', 'เพิ่มบัญชีรับเงินแล้วกดถอน ระบบแสดงขั้นต่ำและค่าธรรมเนียมก่อนยืนยันทุกครั้ง', 'seller.wallet.withdraw'],
+            ['ถอนเงินเข้าบัญชี', 'เพิ่มบัญชีรับเงินแล้วกดถอน ระบบแสดงขั้นต่ำ ค่าธรรมเนียม และภาษีก่อนยืนยันทุกครั้ง', 'seller.wallet.withdraw'],
+            ['ภาษีตอนถอนเงิน', implode(' · ', $withdrawTaxRules) ?: 'ตอนนี้ไม่หักภาษีตอนถอนเงิน', 'seller.wallet.withdraw'],
             ['ค่าธรรมเนียมการขาย (GP)', 'อัตรา GP ขึ้นกับแพ็กเกจร้านและประกาศของแพลตฟอร์ม ดูอัตราที่ใช้กับร้านคุณได้ในหน้าวางแผนราคา', 'seller.pricing.planner'],
         ]],
         ['pos', '🏪', 'ขายหน้าร้าน (POS)', [

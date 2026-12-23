@@ -136,6 +136,27 @@ class PlatformTransaction extends Model
     }
 
     /**
+     * ตัดกระเป๋าภาษีหัก ณ ที่จ่ายออก — เงินในนั้นรอนำส่งสรรพากร ไม่ใช่รายได้หรือรายจ่ายของแพลตฟอร์ม
+     */
+    public function scopeExcludingWithheldTax($query)
+    {
+        return $query->whereNotIn('platform_transactions.platform_wallet_id', self::withheldTaxWalletIds());
+    }
+
+    /**
+     * เฉพาะกระเป๋าภาษีหัก ณ ที่จ่าย
+     */
+    public function scopeWithheldTax($query)
+    {
+        return $query->whereIn('platform_transactions.platform_wallet_id', self::withheldTaxWalletIds());
+    }
+
+    private static function withheldTaxWalletIds(): \Closure
+    {
+        return fn ($wallets) => $wallets->select('id')->from('platform_wallets')->where('slug', PlatformWallet::SLUG_WITHHOLDING_TAX);
+    }
+
+    /**
      * สีตามประเภท
      */
     public function getTypeColorAttribute(): string
@@ -198,6 +219,9 @@ class PlatformTransaction extends Model
             'wallet_transfer_fee' => 'ค่าธรรมเนียมโอนระหว่างกระเป๋า',
             'withdrawal_fee' => 'ค่าธรรมเนียมถอนเงิน',
             'withholding_tax' => 'ภาษีหัก ณ ที่จ่าย (รอนำส่ง)',
+            'withholding_tax_platform' => 'ภาษีหัก ณ ที่จ่าย ส่วนที่แพลตฟอร์มออกให้ (รอนำส่ง)',
+            'rider_tax_subsidy' => 'ภาษีที่แพลตฟอร์มออกให้ไรเดอร์',
+            'rider_tax_subsidy_unfunded' => 'ภาษีที่แพลตฟอร์มออกให้ไรเดอร์ (ค้างจ่าย)',
             default => $this->sub_type ?? 'ไม่ระบุ',
         };
     }
