@@ -10,7 +10,8 @@
  * - ร้านใหม่ปิดอยู่เสมอจนเจ้าของกดเปิด · ลูกค้ายังมองไม่เห็นร้าน → ShopStatusCard บอกเหตุผล + ปุ่มยืนยันตัวตน
  * - AlertHealthBanner: เตือนเมื่อเครื่องนี้ตั้งค่าไว้จนเสียงออเดอร์อาจไม่ดัง
  * - ตัวเลขรายได้/ออเดอร์ + ทางไปหน้าออเดอร์ สินค้า ลงขายใหม่ รายได้ ตั้งค่าร้าน (ในแอปทั้งหมด)
- *   เหลือเปิดเว็บแค่แผงควบคุมร้านเต็ม (/taladsod/seller-dashboard — สมาชิกรายเดือน ลิงก์แนะนำเพื่อน)
+ *   เหลือเปิดเว็บแค่แผงควบคุมร้านเต็ม (/taladsod/seller-dashboard — ลิงก์แนะนำเพื่อน)
+ * - สถานะค่า GP ของร้าน (GpStateNote): ฟรีถึงเมื่อไร / เริ่มนับเมื่อไร / อัตราหลังจากนั้น ตามที่ server ส่ง
  * - กดเปิดร้านก่อนถึงเวลาเปิดที่ตั้งไว้ → ยังไม่ส่งตำแหน่ง พอถึงเวลาเปิดเริ่มส่งเอง (ไม่ถามสิทธิ์ซ้ำถ้าเคยยินยอมแล้ว)
  * - รีเฟรชเงียบๆ ทุก 30 วินาทีเฉพาะตอนเปิดหน้านี้ (รอเวลาเปิดเพื่อส่งตำแหน่งสด = ถามต่อแม้อยู่หน้าย่อย) + รีเฟรชทันทีเมื่อมีแจ้งเตือนออเดอร์/ร้านปิดอัตโนมัติ
  * - ยังไม่มีร้านตลาดสด (403 NOT_SELLER) → ชวนสมัครในแอป (หน้า register)
@@ -63,6 +64,7 @@ import {
 } from '@/components/ui';
 import {
   FM_ACTIVE_STATUSES,
+  GpStateNote,
   IconTile,
   MerchantModeSwitch,
   NoticeBanner,
@@ -585,15 +587,17 @@ export default function TaladsodSellerScreen() {
                 <View style={styles.warningRow}>
                   <IconTile icon="coins" tone="gold" />
                   <View style={[styles.flex, styles.warningContent]}>
-                    <Text style={[typography.bodyStrong, { color: colors.warning }]}>ค่าธรรมเนียม GP ค้างชำระ</Text>
+                    <Text style={[typography.bodyStrong, { color: colors.warning }]}>ค่า GP รอส่งให้ระบบ</Text>
                     <PriceText amount={dashboard.outstanding_gp_debt} size="lg" tone="strong" />
                     <Text style={[typography.caption, { color: colors.textMuted }]}>
-                      จากออเดอร์เก็บเงินปลายทาง ระบบหักจากกระเป๋าเงินเมื่อมียอดเพียงพอ
+                      จากออเดอร์ที่ร้านรับเงินสดเอง ระบบจะเก็บจากเงินออเดอร์ถัดไปให้เอง
                     </Text>
                   </View>
                 </View>
               </Card3D>
             )}
+
+            <GpStateNote state={dashboard.gp} style={styles.warning} />
 
             {/* ---------- ตัวเลข ---------- */}
             <SectionHeader title="สรุปร้าน" style={styles.section} />
@@ -724,7 +728,7 @@ export default function TaladsodSellerScreen() {
               <View style={styles.webNoteRow}>
                 <Icon name="lock" size={13} color={colors.textFaint} />
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
-                  สมาชิกรายเดือน ลิงก์ชวนลูกค้า · เปิดในเบราว์เซอร์และเข้าสู่ระบบให้อัตโนมัติ
+                  ลิงก์ชวนลูกค้า · เปิดในเบราว์เซอร์และเข้าสู่ระบบให้อัตโนมัติ
                 </Text>
               </View>
             </Card3D>

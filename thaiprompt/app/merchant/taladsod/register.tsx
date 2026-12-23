@@ -265,7 +265,7 @@ export default function TaladsodRegisterSellerScreen() {
                 </View>
                 <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
                   ฉันยอมรับเงื่อนไขการใช้งาน และเงื่อนไขการขายในตลาดสด: ขายสินค้าที่ถูกกฎหมาย ปลอดภัย ราคาตรงกับหน้าร้าน
-                  รับ/ยกเลิกออเดอร์ตามจริง และยินยอมให้หักค่าธรรมเนียมการขาย (GP) ตามที่ประกาศ
+                  รับ/ยกเลิกออเดอร์ตามจริง และรับทราบว่าระบบบวกค่า GP ตามอัตราที่ประกาศเพิ่มบนราคาร้าน
                 </Text>
               </Pressable>
               <Button3D

@@ -47,6 +47,7 @@ const TYPE_LOOK: Record<string, { icon: IconName; tone: MenuTone }> = {
   mlm_commission_reversed: { icon: 'arrow-counter-clockwise', tone: 'warning' },
   seller_earning_reversed: { icon: 'arrow-counter-clockwise', tone: 'warning' },
   live_started: { icon: 'broadcast', tone: 'danger' },
+  seller_gp_free_ending: { icon: 'percent', tone: 'warning' },
 };
 
 type Filter = 'all' | 'unread';

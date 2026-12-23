@@ -22,6 +22,8 @@
  *   - service_booking_* {booking_id}          → ลูกค้า /services/bookings/{id}
  *   - service_provider_approved / _rejected {provider_id} → /provider
  *   - seller_application                      → /merchant
+ *   - seller_gp_free_ending {shop_type}       → ตลาดสด (fresh) /merchant/taladsod/earnings · ร้านออนไลน์ (store) /merchant/products
+ *       (ใกล้หมดเดือนฟรีค่า GP — url จาก server เป็นหน้าเว็บ จึงเลือกหน้าในแอปเอง · แพ็กเกจแบบจ่ายเงินไม่มีขายในแอป)
  *   - 💬📞 order_chat_message / order_call_missed {order_type, order_id} → ห้องแชท /order-chat/{type}/{id}
  *   - 💬📞 order_call {event: ringing, call_id, order_type, order_id}   → ห้องแชท + จอรับสาย ?call={id}
  *
@@ -331,6 +333,13 @@ export const routeForNotification = (data: PushData | null | undefined): string 
     case 'seller_application':
       // ผลคำขอเปิดร้าน → หน้าร้านของฉัน (หน้านี้พาไปสมัคร/ดูสถานะเอง)
       path = '/merchant';
+      break;
+    case 'seller_gp_free_ending':
+      // ใกล้หมดช่วงฟรีค่า GP (NotifyGpFreeEnding) — ไม่บอกชนิดร้าน: มีแต่ seller_id = ร้านตลาดสด
+      path =
+        data.shop_type === 'fresh' || (data.shop_type !== 'store' && toId(data.seller_id) !== null && toId(data.store_id) === null)
+          ? '/merchant/taladsod/earnings'
+          : '/merchant/products';
       break;
     case 'gift_received': {
       // 🎁 ได้รับทิป/ของขวัญ (GiftService::afterSent — data.screen) · 🏅 ของแต่ง → ตู้ของแต่ง (เลือกสวม)

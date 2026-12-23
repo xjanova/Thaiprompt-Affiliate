@@ -476,7 +476,7 @@ export default function MerchantOrderDetailScreen() {
   const payout = detail.totals.payout ?? null;
   const payoutRows = payout
     ? [
-        { label: 'ค่าธรรมเนียม GP', amount: -toNumber(payout.platform_fee) },
+        { label: 'ค่า GP', amount: -toNumber(payout.platform_fee) },
         { label: 'ภาษีมูลค่าเพิ่ม (VAT)', amount: -toNumber(payout.vat_amount) },
         { label: 'ค่าแนะนำ', amount: -toNumber(payout.referral_amount) },
         { label: 'ค่าส่งพัสดุที่ร้านได้รับ', amount: toNumber(payout.shipping_income) },
@@ -953,7 +953,7 @@ export default function MerchantOrderDetailScreen() {
               <PriceText amount={totals.items_total} size="sm" tone="strong" />
             </View>
             <View style={[styles.rowBetween, styles.gapTopSm]}>
-              <Text style={[typography.body, { color: colors.text }]}>ค่าธรรมเนียม GP</Text>
+              <Text style={[typography.body, { color: colors.text }]}>ค่า GP</Text>
               <PriceText amount={-toNumber(totals.gp_amount)} size="sm" tone="default" />
             </View>
             {totals.shipping_fee !== null && totals.shipping_fee !== undefined && (
@@ -963,7 +963,7 @@ export default function MerchantOrderDetailScreen() {
               </View>
             )}
             <View style={[styles.rowBetween, styles.total, { borderTopColor: colors.divider }]}>
-              <Text style={[typography.h3, styles.flex, { color: colors.textStrong }]}>ค่าสินค้าหลังหัก GP</Text>
+              <Text style={[typography.h3, styles.flex, { color: colors.textStrong }]}>ค่าสินค้าส่วนของร้าน</Text>
               <PriceText amount={totals.seller_earning} size="lg" tone="success" />
             </View>
           </>

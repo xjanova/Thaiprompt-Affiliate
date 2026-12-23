@@ -32,6 +32,34 @@ describe('routeForNotification — เรียกช่าง/บริกา�
   });
 });
 
+describe('routeForNotification — ใกล้หมดเดือนฟรีค่า GP', () => {
+  it('ร้านตลาดสด → หน้ารายได้ร้าน · ร้านออนไลน์ → หน้าสินค้าของร้าน (ไม่ตามลิงก์หน้าเว็บที่ server ส่ง)', () => {
+    expect(
+      routeForNotification({
+        type: 'seller_gp_free_ending',
+        event: 'gp_free_ending',
+        shop_type: 'fresh',
+        seller_id: 3,
+        days_left: 7,
+        url: 'https://main.thaiprompt.online/taladsod/seller/earnings',
+      })
+    ).toBe('/merchant/taladsod/earnings');
+    expect(
+      routeForNotification({
+        type: 'seller_gp_free_ending',
+        shop_type: 'store',
+        store_id: 9,
+        url: 'https://main.thaiprompt.online/seller/packages',
+      })
+    ).toBe('/merchant/products');
+  });
+
+  it('ข้อมูลไม่ครบก็ยังมีหน้าให้เปิด', () => {
+    expect(routeForNotification({ type: 'seller_gp_free_ending', seller_id: '3' })).toBe('/merchant/taladsod/earnings');
+    expect(routeForNotification({ type: 'seller_gp_free_ending' })).toBe('/merchant/products');
+  });
+});
+
 describe('routeForNotification — ร้านตลาดสด', () => {
   it('ออเดอร์ใหม่ของร้าน → หน้าออเดอร์ร้านพร้อมไฮไลต์', () => {
     expect(routeForNotification({ type: 'fresh_market_order', role: 'seller', order_id: 42, event: 'new_order' })).toBe(
