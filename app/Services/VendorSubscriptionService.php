@@ -446,6 +446,22 @@ class VendorSubscriptionService
     }
 
     /**
+     * ถ้าร้านไม่จ่ายเงินเพิ่ม แพ็กเกจที่ใช้อยู่จะจบเมื่อไร (ครบทดลองใช้ / หมดรอบที่จ่ายไว้) — null = ไม่มีวันจบ
+     *
+     * ใช้บอกร้านล่วงหน้าว่าหลังจากนั้นจะเป็นแพ็กเกจฟรี จึงต้องอ่านช่องเดียวกับ expireDueStores ที่ปรับแพ็กเกจจริง
+     */
+    public function packageEndsAt(VendorStore $store): ?Carbon
+    {
+        $endsAt = match ($store->subscription_status) {
+            'trial' => $store->trial_ends_at,
+            'active' => $store->subscription_expires_at,
+            default => null,
+        };
+
+        return $endsAt !== null ? Carbon::parse($endsAt) : null;
+    }
+
+    /**
      * แพ็กเกจเสียเงินของร้านหมดอายุแล้ว
      */
     private function paidPackageExpired(VendorStore $store): bool

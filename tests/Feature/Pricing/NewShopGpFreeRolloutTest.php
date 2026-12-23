@@ -106,6 +106,9 @@ class NewShopGpFreeRolloutTest extends TestCase
         [$oldOwner, $oldStore] = $this->makeSellerWithStore(['package_id' => $this->premium->id]);
         $product = $this->makeProduct($oldOwner, $oldStore, ['price' => 100, 'store_price' => 100]);
         $noStoreId = $this->makeProduct($oldOwner, null, ['price' => 100, 'store_price' => 100]);
+        // เจ้าของเดียวกันมีแถวร้านใหม่กว่าที่ยังรออนุมัติ — สินค้าที่ไม่ได้ผูกร้านต้องยังนับเป็นของร้านที่เปิดขายอยู่
+        $secondRow = $oldStore->replicate(['store_slug']);
+        $secondRow->forceFill(['store_slug' => 'second-'.uniqid(), 'status' => 'pending', 'is_active' => false, 'package_id' => null, 'commission_rate' => 15])->save();
         [$kycOwner, $kycStore] = $this->makeSellerWithStore();
         DB::table('users')->where('id', $kycOwner->id)->update(['kyc_status' => 'approved']);
         [, $emptyStore] = $this->makeSellerWithStore();
@@ -129,6 +132,7 @@ class NewShopGpFreeRolloutTest extends TestCase
         $this->assertSame(self::END, $shop->fresh()->gp_free_until?->toDateTimeString());
         $this->assertNull($emptyStore->fresh()->gp_free_until, 'ยังขายไม่ได้ เริ่มนับตอนยืนยันตัวตน');
         $this->assertNull($pendingStore->fresh()->gp_free_until);
+        $this->assertNull($secondRow->fresh()->gp_free_until);
         $this->assertNull($unverified->fresh()->gp_free_until);
 
         $this->assertFalse((bool) Setting::get('pricing.gp_free'));
@@ -159,6 +163,7 @@ class NewShopGpFreeRolloutTest extends TestCase
         $this->travelTo(Carbon::parse('2027-01-25 00:01:00'));
         (new OnlinePriceSync(new PricingEngine))->syncAll();
         $this->assertEquals(107, (float) $product->fresh()->price);
+        $this->assertEquals(107, (float) $noStoreId->fresh()->price, 'ไม่ได้ผูกร้าน → อัตราของร้านที่เปิดขายอยู่');
         $this->assertEquals(100, (float) $listing->fresh()->price, 'ร้านที่แอดมินต่อวันไว้ยังฟรี');
     }
 

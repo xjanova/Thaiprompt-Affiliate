@@ -326,7 +326,7 @@ class NewShopGpFreeTest extends TestCase
         $state = (new PricingEngine)->gpStateForStore($store->fresh());
         $this->assertSame(0.0, $this->gpRate($product));
         $this->assertSame(7.0, $state['rate_after']);
-        $this->assertStringContainsString('28/02/2027 จากนั้น 7% (แพ็กเกจ แพ็กเกจ premium)', $state['note']);
+        $this->assertStringContainsString('28/02/2027 จากนั้น 7% (แพ็กเกจ premium)', $state['note']);
         $this->assertSame(8.0, $this->gpRate($special), 'อัตราที่แอดมินตั้งรายสินค้าอยู่เหนือเดือนฟรี');
 
         $this->travelTo(Carbon::parse('2027-03-01 00:00:00'));
@@ -440,6 +440,233 @@ class NewShopGpFreeTest extends TestCase
         $this->assertSame(15.0, $this->gpRate($product));
         $this->assertEquals(115, (float) $product->fresh()->price);
         $this->assertSame('trial', $waiting->fresh()->subscription_status, 'ร้านที่ยังรออนุมัติไม่ถูกแตะ');
+    }
+
+    // =====================================================================
+    // อัตราหลังหมดเดือนที่บอกร้าน ต้องตรงกับที่โดนจริง
+    // =====================================================================
+
+    /**
+     * ชื่อและวันทดลองใช้แบบที่ใช้จริง (VendorPackageSeeder): ชื่อขึ้นต้นด้วยคำว่าแพ็คเกจอยู่แล้ว
+     */
+    private function useRealPackageNames(int $trialDays = 30): void
+    {
+        $this->free->update(['display_name' => 'แพ็คเกจฟรี', 'is_default' => true]);
+        $this->premium->update(['display_name' => 'แพ็คเกจพรีเมียม', 'trial_days' => $trialDays]);
+    }
+
+    /**
+     * เปิดร้านจากหน้าเปิดร้านจริง เลือกแพ็กเกจพรีเมียมแบบทดลองใช้
+     */
+    private function storeOpenedOnPremiumTrial(): VendorStore
+    {
+        $owner = $this->member(true);
+        $owner->forceFill(['role' => 'seller'])->save();
+        $this->actingAs($owner->fresh())->post(route('seller.onboarding.create-store'), [
+            'store_name' => 'ร้านทดลอง', 'package_id' => $this->premium->id, 'subscription_type' => 'monthly',
+        ])->assertRedirect(route('seller.dashboard'));
+
+        $store = VendorStore::currentFor($owner);
+        $this->assertSame('active', $store->status);
+        $this->assertSame('trial', $store->subscription_status);
+
+        return $store;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function endingNotices(VendorStore $store): array
+    {
+        return \App\Models\Notification::where('user_id', $store->user_id)->where('type', 'seller_gp_free_ending')
+            ->orderBy('id')->pluck('message')->all();
+    }
+
+    private function gpNote(VendorStore $store): string
+    {
+        return (new PricingEngine)->gpStateForStore($store->fresh())['note'];
+    }
+
+    public function test_unpaid_trial_is_told_the_rate_it_will_really_get(): void
+    {
+        $this->travelTo(Carbon::parse('2027-03-01 10:00:00'));
+        $this->useRealPackageNames();
+        $store = $this->storeOpenedOnPremiumTrial();
+        $product = $this->makeProduct($store->user, $store, ['price' => 100, 'store_price' => 100]);
+        $this->assertSame('2027-04-01 23:59:59', $this->until($store));
+        $this->assertSame('2027-03-31 10:00:00', $store->trial_ends_at->toDateTimeString());
+
+        $promise = 'ฟรีค่า GP ถึงวันที่ 01/04/2027 จากนั้น 15% (แพ็คเกจฟรี) ถ้าชำระค่าแพ็คเกจพรีเมียม จะเป็น 7%';
+        $this->assertSame($promise, $this->gpNote($store));
+        $state = (new PricingEngine)->gpStateForStore($store->fresh());
+        $this->assertSame([0.0, 15.0, 'แพ็คเกจฟรี'], [$state['rate'], $state['rate_after'], $state['rate_after_label']]);
+        $this->actingAs($store->user->fresh())->get(route('seller.packages'))->assertOk()->assertSee($promise);
+
+        // เตือนรอบแรกตอนยังทดลองใช้อยู่ · รอบสองหลังทดลองใช้หมด → ตัวเลขเดียวกัน
+        $this->travelTo(Carbon::parse('2027-03-25 10:20:00'));
+        $this->artisan('pricing:notify-gp-free-ending')->assertSuccessful();
+        $this->travelTo(Carbon::parse('2027-03-31 11:00:00'));
+        $this->artisan('seller:expire-packages')->assertSuccessful();
+        $this->artisan('pricing:notify-gp-free-ending')->assertSuccessful();
+        [$first, $second] = $this->endingNotices($store);
+        $this->assertStringContainsString($promise, $first);
+        $this->assertStringContainsString('จากนั้น 15% (แพ็คเกจฟรี) ราคาร้านของคุณเท่าเดิม', $second);
+
+        // สิ่งที่เกิดขึ้นจริงตรงกับที่บอก
+        $this->travelTo(Carbon::parse('2027-04-02 00:01:00'));
+        $this->artisan('pricing:sync-online-prices')->assertSuccessful();
+        $this->assertSame(15.0, $this->gpRate($product));
+        $this->assertEquals(115, (float) $product->fresh()->price);
+        $this->assertSame('ค่า GP 15% (แพ็คเกจฟรี)', $this->gpNote($store));
+    }
+
+    public function test_paying_for_the_package_during_the_trial_brings_the_package_rate_back(): void
+    {
+        $this->travelTo(Carbon::parse('2027-03-01 10:00:00'));
+        $this->useRealPackageNames();
+        $store = $this->storeOpenedOnPremiumTrial();
+        $product = $this->makeProduct($store->user, $store, ['price' => 100, 'store_price' => 100]);
+        app(\App\Services\WalletService::class)->getOrCreateWallet($store->user)->forceFill(['balance' => 1000, 'status' => 'active'])->save();
+        $subscriptions = app(VendorSubscriptionService::class);
+        $pay = fn () => $subscriptions->payWithWallet(
+            $subscriptions->createPendingSubscription($store->fresh(), $this->premium, 'monthly'), $store->user->fresh()
+        );
+
+        // จ่ายเร็วเกินไป: รอบที่จ่ายไว้หมด 01/04 เที่ยง ก่อนช่วงฟรีหมดสิ้นวันเดียวกัน → ยังต้องต่ออายุถึงจะได้ 7%
+        $this->travelTo(Carbon::parse('2027-03-01 12:00:00'));
+        $pay();
+        $this->assertSame('2027-04-01 12:00:00', $store->fresh()->subscription_expires_at->toDateTimeString());
+        $this->assertSame(
+            'ฟรีค่า GP ถึงวันที่ 01/04/2027 จากนั้น 15% (แพ็คเกจฟรี) ถ้าต่ออายุแพ็คเกจพรีเมียม จะเป็น 7%',
+            $this->gpNote($store)
+        );
+
+        $this->travelTo(Carbon::parse('2027-03-26 09:00:00'));
+        $pay();
+        $this->assertSame('ฟรีค่า GP ถึงวันที่ 01/04/2027 จากนั้น 7% (แพ็คเกจพรีเมียม)', $this->gpNote($store));
+
+        $this->travelTo(Carbon::parse('2027-04-02 00:01:00'));
+        $this->assertSame(0, $subscriptions->expireDueStores());
+        $this->artisan('pricing:sync-online-prices')->assertSuccessful();
+        $this->assertEquals(107, (float) $product->fresh()->price);
+    }
+
+    public function test_trial_longer_than_the_free_month_and_waiting_store_are_told_both_rates(): void
+    {
+        $this->travelTo(Carbon::parse('2027-03-01 10:00:00'));
+        $this->useRealPackageNames(45);
+        $store = $this->storeOpenedOnPremiumTrial();
+        $this->assertSame(
+            'ฟรีค่า GP ถึงวันที่ 01/04/2027 จากนั้น 7% (แพ็คเกจพรีเมียม) ถ้าไม่ชำระค่าแพ็กเกจหลังทดลองใช้ถึงวันที่ 15/04/2027 จะเป็น 15%',
+            $this->gpNote($store)
+        );
+
+        // หมดเดือนฟรีแล้วแต่ยังทดลองใช้อยู่ → อัตราที่ใช้คิดจริงตอนนี้
+        $this->travelTo(Carbon::parse('2027-04-02 09:00:00'));
+        $this->assertSame('ค่า GP 7% (แพ็คเกจพรีเมียม)', $this->gpNote($store));
+
+        // ร้านรออนุมัติ: วันทดลองเดินไปแล้ว แต่เดือนฟรียังไม่เริ่ม → หมดทดลองก่อนแน่นอน
+        $waiting = $this->pendingStore($this->member(), [
+            'package_id' => $this->premium->id, 'commission_rate' => 7, 'subscription_status' => 'trial', 'trial_ends_at' => now()->addDays(14),
+        ]);
+        $this->assertSame(
+            NewShopGpFree::PENDING_NOTE.' จากนั้น 15% (แพ็คเกจฟรี) ถ้าชำระค่าแพ็คเกจพรีเมียม จะเป็น 7%',
+            $this->gpNote($waiting)
+        );
+
+        // ไม่มีแพ็กเกจฟรีให้กลับไปใช้ → ระบบคงอัตราเดิมไว้ จึงบอกอัตราเดิม
+        VendorPackage::where('price', '<=', 0)->update(['is_active' => false]);
+        $this->assertSame(NewShopGpFree::PENDING_NOTE.' จากนั้น 7% (แพ็คเกจพรีเมียม)', $this->gpNote($waiting));
+    }
+
+    public function test_package_word_is_never_doubled(): void
+    {
+        foreach ([
+            'แพ็คเกจฟรี' => 'แพ็คเกจฟรี',
+            'แพ็กเกจพรีเมียม' => 'แพ็กเกจพรีเมียม',
+            'พรีเมียม' => 'แพ็กเกจ พรีเมียม',
+            'Premium' => 'แพ็กเกจ Premium',
+            '' => 'แพ็กเกจร้าน',
+        ] as $name => $expected) {
+            $this->assertSame($expected, (new VendorPackage)->forceFill(['display_name' => $name])->nameInSentence());
+        }
+
+        $this->useRealPackageNames();
+        $store = $this->endFreeGpMonth($this->openedStore());
+        $product = $this->makeProduct($store->user, $store);
+        $this->assertSame('ค่า GP 15% (แพ็คเกจฟรี)', $this->gpNote($store));
+        $this->assertSame('อัตรา GP ตามแพ็คเกจฟรี', (new PricingEngine)->gpRateInfoForProduct($product->fresh())['label_th']);
+        $this->assertContains('แพ็คเกจพรีเมียม', array_column((new \App\Services\Pricing\StrategyAdvisor)->packageGpOptions(), 'label'));
+    }
+
+    public function test_onboarding_shows_an_existing_store_its_own_gp_state(): void
+    {
+        $this->useRealPackageNames();
+        $store = $this->openedStore();
+        $store->user->forceFill(['role' => 'seller'])->save();
+        $store->update([
+            'package_id' => $this->premium->id, 'commission_rate' => 7, 'subscription_status' => 'active', 'subscription_expires_at' => '2027-02-10 09:00:00',
+        ]);
+        $page = fn (User $user) => preg_replace('/\s+/u', ' ', strip_tags(
+            (string) $this->actingAs($user->fresh())->get(route('seller.onboarding.index'))->assertOk()->getContent()
+        ));
+
+        // แพ็กเกจหมดอายุระหว่างเดือนฟรี → บอกวันของร้านนี้ ไม่ใช่ข้อเสนอร้านใหม่
+        $this->travelTo(Carbon::parse('2027-02-10 09:05:00'));
+        $html = $page($store->user);
+        $this->assertStringContainsString('ฟรีค่า GP ถึงวันที่ 28/02/2027 จากนั้น 15% (แพ็คเกจฟรี)', $html);
+        $this->assertStringContainsString('ค่า GP: หลังช่วงฟรี 7% เมื่อชำระค่าแพ็กเกจ', $html);
+        $this->assertStringNotContainsString('เดือนแรกฟรี', $html);
+
+        // ใช้เดือนฟรีไปแล้ว → อัตราจริงเท่านั้น
+        $store->update(['subscription_expires_at' => '2027-08-01 09:00:00']);
+        $this->travelTo(Carbon::parse('2027-08-01 09:05:00'));
+        $html = $page($store->user);
+        $this->assertStringContainsString('ค่า GP 7% (แพ็คเกจพรีเมียม)', $html);
+        $this->assertStringContainsString('ค่า GP: 15%', $html);
+        $this->assertStringContainsString('ค่า GP: 7%', $html);
+        foreach (['เดือนแรกฟรี', 'ฟรีค่า GP เดือนแรก', 'หลังช่วงฟรี'] as $offer) {
+            $this->assertStringNotContainsString($offer, $html);
+        }
+
+        // ยังไม่มีร้าน → ข้อเสนอเดิม และอัตราแพ็กเกจเสียเงินบอกเงื่อนไขด้วย
+        $newSeller = $this->member(true);
+        $newSeller->forceFill(['role' => 'seller'])->save();
+        $html = $page($newSeller);
+        $this->assertStringContainsString(NewShopGpFree::storeRuleText(), $html);
+        $this->assertStringContainsString('ค่า GP: เดือนแรกฟรี จากนั้น 7% เมื่อชำระค่าแพ็กเกจ', $html);
+    }
+
+    // =====================================================================
+    // สินค้าที่ไม่ได้ผูกร้าน + เจ้าของมีหลายแถวร้าน
+    // =====================================================================
+
+    public function test_unlinked_product_keeps_the_free_month_when_a_second_store_appears(): void
+    {
+        $store = $this->openedStore();
+        $product = $this->makeProduct($store->user, null, ['price' => 100, 'store_price' => 100]);
+        $this->assertSame(0.0, $this->gpRate($product));
+
+        // คำขอเปิดร้านที่สองค้างอยู่ → ราคาไม่โดดกลางเดือนฟรี
+        $second = $this->pendingStore($store->user);
+        $this->assertSame(0.0, $this->gpRate($product));
+
+        // ร้านที่สองเปิดแล้วใช้แพ็กเกจอื่น (ไม่ได้เดือนฟรีของตัวเอง)
+        app(SellerApplicationService::class)->approve($second, $this->admin());
+        $second->fresh()->update(['package_id' => $this->premium->id, 'commission_rate' => 7]);
+        $this->assertNull($this->until($second));
+        $this->assertSame(0.0, $this->gpRate($product));
+        app(OnlinePriceSync::class)->syncAll((int) $store->user_id);
+        $this->assertEquals(100, (float) $product->fresh()->price);
+
+        // สินค้าที่ผูกกับร้านที่สองชัดเจนใช้อัตราของร้านนั้น
+        $this->assertSame(7.0, $this->gpRate($this->makeProduct($store->user, $second)));
+
+        // หมดเดือนฟรี → ร้านที่เปิดอยู่ล่าสุด · ร้านนั้นถูกระงับ → ร้านที่ยังเปิดอยู่
+        $this->travelTo(Carbon::parse('2027-03-01 00:00:00'));
+        $this->assertSame(7.0, $this->gpRate($product));
+        $second->fresh()->update(['status' => 'suspended', 'is_active' => false]);
+        $this->assertSame(15.0, $this->gpRate($product));
     }
 
     // =====================================================================
@@ -626,7 +853,7 @@ class NewShopGpFreeTest extends TestCase
         auth()->logout();
         $wiki = (string) $this->getJson(route('wiki.content', ['category' => 'vendor']))->assertOk()->json('content');
         $this->assertStringContainsString(NewShopGpFree::storeRuleText(), $wiki);
-        $this->assertStringContainsString('ร้านออนไลน์ แพ็กเกจ แพ็กเกจ premium', $wiki);
+        $this->assertStringContainsString('ร้านออนไลน์ แพ็กเกจ premium', $wiki);
         $this->assertStringNotContainsString('Silver Tier - 12% commission', $wiki);
         $this->assertStringContainsString(NewShopGpFree::storeRuleText(), view('frontend.platform-wiki', ['stats' => [
             'version' => '1', 'last_updated' => '2027-01-31', 'total_users' => 1, 'total_affiliates' => 1, 'total_commissions' => 1, 'database_tables' => 1,

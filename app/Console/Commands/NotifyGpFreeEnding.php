@@ -99,7 +99,6 @@ class NotifyGpFreeEnding extends Command
         }
 
         $isStore = $shopType === 'store';
-        $rate = NewShopGpFree::rateText((float) $state['rate_after']).'%';
         $name = (string) ($isStore ? $shop->store_name : $shop->shop_name);
 
         try {
@@ -111,7 +110,8 @@ class NotifyGpFreeEnding extends Command
                     $daysLeft === 1 => 'พรุ่งนี้วันสุดท้ายที่ร้านฟรีค่า GP',
                     default => 'อีก '.$daysLeft.' วันหมดช่วงฟรีค่า GP',
                 },
-                'ร้าน "'.$name.'" ฟรีค่า GP ถึงวันที่ '.$until->format('d/m/Y').' จากนั้น '.$rate.' ('.$state['rate_after_label'].')'
+                // note = "ฟรีค่า GP ถึงวันที่ … จากนั้น x% (…)" ประโยคเดียวกับที่ร้านเห็นในหน้าแพ็กเกจและในแอป
+                'ร้าน "'.$name.'" '.$state['note']
                     .' ราคาร้านของคุณเท่าเดิมและได้รับเต็มราคา ระบบคิดราคาที่ลูกค้าเห็นออนไลน์ใหม่ให้เอง',
                 [
                     'event' => 'gp_free_ending',

@@ -9,7 +9,9 @@ use App\Models\MlmProductPv;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\VendorStore;
+use App\Services\VendorSubscriptionService;
 use Closure;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
@@ -246,12 +248,10 @@ class PricingEngine
         if ($store !== null) {
             $package = $this->packageForStore($store);
             if ($package !== null && is_numeric($package->getAttribute('commission_rate'))) {
-                $packageName = $package->getAttribute('display_name') ?: $package->getAttribute('package_name');
-
                 return $this->clampGp(
                     (float) $package->getAttribute('commission_rate'),
                     self::GP_SOURCE_PACKAGE,
-                    $packageName ? "อัตรา GP ตามแพ็กเกจร้าน {$packageName}" : 'อัตรา GP ตามแพ็กเกจร้าน'
+                    'อัตรา GP ตาม'.$package->nameInSentence()
                 );
             }
 
@@ -305,17 +305,61 @@ class PricingEngine
             ];
         }
 
-        $after = $this->regularGpRateInfoForStore($store);
-        $package = $store !== null ? $this->packageForStore($store) : null;
-        $packageName = $package?->getAttribute('display_name') ?: $package?->getAttribute('package_name');
+        return $this->gpState($store, fn (?Carbon $freeEndsAt): array => $this->storeRateAfter($store, $freeEndsAt));
+    }
 
-        return $this->gpState(
-            $store,
-            $after['rate'],
-            $after['source'] === self::GP_SOURCE_PACKAGE && $packageName
-                ? 'แพ็กเกจ '.$packageName
-                : 'อัตราของร้าน'
-        );
+    /**
+     * อัตราที่ร้านออนไลน์จะโดนจริงหลังหมดช่วงฟรี "ถ้าไม่จ่ายเงินเพิ่ม"
+     *
+     * ร้านที่กำลังทดลองใช้ หรือแพ็กเกจที่จ่ายไว้หมดรอบก่อน/พร้อมช่วงฟรี จะถูกปรับเป็นแพ็กเกจฟรี (expireDueStores)
+     * → บอกอัตราของแพ็กเกจฟรีเป็นหลัก แล้วบอกต่อว่าถ้าจ่ายค่าแพ็กเกจจะเป็นเท่าไร (เดิมบอก 7% แล้ววันจริงโดน 15%)
+     *
+     * @param  Carbon|null  $freeEndsAt  วันหมดช่วงฟรี (null = ไม่มีช่วงฟรีให้รอหมด → อัตราที่ใช้อยู่ตอนนี้)
+     * @return array{rate: float, label: string, hint: string}
+     */
+    private function storeRateAfter(?VendorStore $store, ?Carbon $freeEndsAt): array
+    {
+        $current = $this->regularGpRateInfoForStore($store);
+        $package = $store !== null ? $this->packageForStore($store) : null;
+        $byPackage = $current['source'] === self::GP_SOURCE_PACKAGE && $package !== null;
+        $result = [
+            'rate' => $current['rate'],
+            'label' => $byPackage ? $package->nameInSentence() : 'อัตราของร้าน',
+            'hint' => '',
+        ];
+
+        if ($store === null || $freeEndsAt === null) {
+            return $result;
+        }
+
+        $subscriptions = app(VendorSubscriptionService::class);
+        $packageEndsAt = $subscriptions->packageEndsAt($store);
+        $fallback = $packageEndsAt !== null ? $subscriptions->freeFallbackPackage() : null;
+        // ไม่มีวันจบ / ไม่มีแพ็กเกจฟรีให้กลับไปใช้ (ระบบคงแพ็กเกจเดิมไว้) → อัตราเดิมใช้ต่อ
+        if ($fallback === null || ! is_numeric($fallback->getAttribute('commission_rate'))) {
+            return $result;
+        }
+
+        $fallbackRate = $this->clampGp((float) $fallback->getAttribute('commission_rate'), self::GP_SOURCE_PACKAGE, '')['rate'];
+        $sameRate = abs($fallbackRate - $current['rate']) < 0.005;
+        $onTrial = $store->subscription_status === 'trial';
+
+        if ($packageEndsAt->lessThanOrEqualTo($freeEndsAt)) {
+            return [
+                'rate' => $fallbackRate,
+                'label' => $fallback->nameInSentence(),
+                'hint' => $sameRate || ! $byPackage ? '' : ' ถ้า'.($onTrial ? 'ชำระค่า' : 'ต่ออายุ').$package->nameInSentence()
+                    .' จะเป็น '.NewShopGpFree::rateText($current['rate']).'%',
+            ];
+        }
+
+        // ทดลองใช้ยาวกว่าช่วงฟรี: ได้อัตราแพ็กเกจต่ออีกไม่กี่วันแล้วเปลี่ยน → บอกวันที่เปลี่ยนด้วย
+        if ($onTrial && ! $sameRate) {
+            $result['hint'] = ' ถ้าไม่ชำระค่าแพ็กเกจหลังทดลองใช้ถึงวันที่ '.$packageEndsAt->format('d/m/Y')
+                .' จะเป็น '.NewShopGpFree::rateText($fallbackRate).'%';
+        }
+
+        return $result;
     }
 
     /**
@@ -325,7 +369,11 @@ class PricingEngine
      */
     public function gpStateForFreshSeller(?FreshMarketSeller $seller): array
     {
-        return $this->gpState($seller, self::FRESH_MARKET_GP_RATE, 'ตลาดสดอัตราเดียวทุกร้าน');
+        return $this->gpState($seller, fn (): array => [
+            'rate' => self::FRESH_MARKET_GP_RATE,
+            'label' => 'ตลาดสดอัตราเดียวทุกร้าน',
+            'hint' => '',
+        ]);
     }
 
     /**
@@ -368,9 +416,10 @@ class PricingEngine
     }
 
     /**
+     * @param  Closure(?Carbon): array{rate: float, label: string, hint: string}  $rateAfter  อัตราหลังหมดช่วงฟรี (รับวันหมดช่วงฟรี · null = อัตราตอนนี้)
      * @return array{rate: float, free: bool, free_until: ?\Illuminate\Support\Carbon, reason: ?string, days_left: ?int, pending: bool, rate_after: float, rate_after_label: string, note: string}
      */
-    private function gpState(VendorStore|FreshMarketSeller|null $shop, float $rateAfter, string $rateAfterLabel): array
+    private function gpState(VendorStore|FreshMarketSeller|null $shop, Closure $rateAfter): array
     {
         $months = $this->newShopGpFree();
         $campaign = $this->gpPromoActive();
@@ -382,24 +431,27 @@ class PricingEngine
         $free = $campaign || $monthEnd !== null;
         $until = $byCampaign ? $campaignEnd : $monthEnd;
         $pending = ! $free && $months->pending($shop);
-        $after = NewShopGpFree::rateText($rateAfter).'%';
+
+        // ร้านที่ยังไม่เริ่มนับ: เร็วที่สุดที่ช่วงฟรีจะหมดคือเริ่มนับวันนี้
+        $after = $rateAfter($pending ? NewShopGpFree::endFrom() : $until);
+        $afterText = NewShopGpFree::rateText($after['rate']).'% ('.$after['label'].')'.$after['hint'];
 
         $note = match (true) {
-            $free && $until !== null => 'ฟรีค่า GP ถึงวันที่ '.$until->format('d/m/Y').' จากนั้น '.$after.' ('.$rateAfterLabel.')',
+            $free && $until !== null => 'ฟรีค่า GP ถึงวันที่ '.$until->format('d/m/Y').' จากนั้น '.$afterText,
             $free => 'ตอนนี้ฟรีค่า GP ทุกร้าน',
-            $pending => NewShopGpFree::PENDING_NOTE.' จากนั้น '.$after.' ('.$rateAfterLabel.')',
-            default => 'ค่า GP '.$after.' ('.$rateAfterLabel.')',
+            $pending => NewShopGpFree::PENDING_NOTE.' จากนั้น '.$afterText,
+            default => 'ค่า GP '.$afterText,
         };
 
         return [
-            'rate' => $free ? 0.0 : $rateAfter,
+            'rate' => $free ? 0.0 : $after['rate'],
             'free' => $free,
             'free_until' => $until,
             'reason' => $free ? ($byCampaign ? 'campaign' : 'new_shop') : null,
             'days_left' => $until !== null ? NewShopGpFree::daysLeft($until) : null,
             'pending' => $pending,
-            'rate_after' => $rateAfter,
-            'rate_after_label' => $rateAfterLabel,
+            'rate_after' => $after['rate'],
+            'rate_after_label' => $after['label'],
             'note' => $note,
         ];
     }
@@ -948,7 +1000,7 @@ class PricingEngine
     }
 
     /**
-     * ร้านของสินค้า: products.store_id → ร้านของ seller_id
+     * ร้านของสินค้า: products.store_id → ร้านของ seller_id (สินค้าเก่าที่ไม่ได้ผูกร้าน)
      */
     public function storeForProduct(Product $product): ?VendorStore
     {
@@ -973,10 +1025,26 @@ class PricingEngine
         }
 
         if (! array_key_exists($sellerId, $this->storeBySeller)) {
-            $this->storeBySeller[$sellerId] = VendorStore::currentFor((int) $sellerId);
+            $this->storeBySeller[$sellerId] = $this->sellingStoreOf($sellerId);
         }
 
         return $this->storeBySeller[$sellerId];
+    }
+
+    /**
+     * ร้านที่ใช้คิดอัตราของสินค้าที่ไม่ได้ผูกร้าน เมื่อเจ้าของมีหลายแถวร้าน:
+     * ร้านที่เปิดขายอยู่ก่อน → ในนั้นเอาร้านที่อยู่ในเดือนฟรีก่อน → แล้วค่อยร้านล่าสุด (ไม่มีร้านเปิดเลย = ร้านล่าสุดเหมือนเดิม)
+     *
+     * เดือนฟรีได้ครั้งเดียวต่อเจ้าของ ถ้าเอาแถวล่าสุดเสมอ แค่มีคำขอเปิดร้านที่สองค้างอยู่ ราคาสินค้าของร้านแรกจะโดดขึ้นกลางเดือนฟรี
+     */
+    private function sellingStoreOf(int $sellerId): ?VendorStore
+    {
+        $stores = VendorStore::currentQuery($sellerId)->get();
+        $open = $stores->filter(fn (VendorStore $store) => $store->status === 'active' && $store->is_active);
+
+        return $open->first(fn (VendorStore $store) => $this->newShopGpFree()->activeUntil($store) !== null)
+            ?? $open->first()
+            ?? $stores->first();
     }
 
     /**

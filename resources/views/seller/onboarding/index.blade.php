@@ -11,6 +11,9 @@
 
     $subscriptionService = app(\App\Services\VendorSubscriptionService::class);
     $pricingEngine = app(\App\Services\Pricing\PricingEngine::class);
+    // มีร้านแล้ว = เห็นสถานะค่า GP ของร้านตัวเอง · ข้อเสนอ "ร้านเปิดใหม่ฟรีเดือนแรก" มีไว้ให้คนที่ยังไม่มีร้านเท่านั้น
+    $gpState = $store ? $pricingEngine->gpStateForStore($store) : null;
+    $gpFreeAhead = ! $gpState || $gpState['free'] || $gpState['pending'];
     $supportEmail = \App\Support\ContactInfo::supportEmail();
     $steps = [1 => ['🪪', 'ยืนยันตัวตน'], 2 => ['🏪', 'ตั้งค่าร้าน & แพ็กเกจ'], 3 => ['🚀', 'พร้อมขาย']];
     $packageCards = $packages->map(fn ($p) => [
@@ -115,8 +118,8 @@
                 </div>
             @endif
 
-            <div class="sv4-note" style="--c:{{ SellerUi::OK }};" data-tour="signup.seller-onboarding.gp-promo">
-                🎉 {{ $pricingEngine->newStoreOfferText() }}
+            <div class="sv4-note" style="--c:{{ $gpFreeAhead ? SellerUi::OK : SellerUi::INFO }};" data-tour="signup.seller-onboarding.gp-promo">
+                {{ $gpFreeAhead ? '🎉 ' : '' }}{{ $gpState['note'] ?? $pricingEngine->newStoreOfferText() }}
                 <div style="margin-top:4px;">{{ \App\Services\Pricing\NewShopGpFree::MARKUP_NOTE }}</div>
             </div>
 
@@ -179,7 +182,15 @@
                             </ul>
                         @endif
                         <div class="sv4-well" style="padding:8px 12px; font-size:12px; width:100%;">
-                            ค่า GP: <b style="color:{{ SellerUi::OK }};">เดือนแรกฟรี</b> จากนั้น <b class="tp-num">{{ $gpRate }}%</b>
+                            ค่า GP:
+                            @if(! $gpState)
+                                <b style="color:{{ SellerUi::OK }};">เดือนแรกฟรี</b> จากนั้น
+                            @elseif($gpFreeAhead)
+                                หลังช่วงฟรี
+                            @endif
+                            <b class="tp-num">{{ $gpRate }}%</b>
+                            {{-- ทดลองใช้มักจบก่อนเดือนฟรี → อัตรานี้ได้ต่อเมื่อจ่ายค่าแพ็กเกจแล้วเท่านั้น --}}
+                            @if($gpFreeAhead && ! $isFree && ! $isCustom) เมื่อชำระค่าแพ็กเกจ @endif
                         </div>
                         @if($isCustom)
                             <a href="mailto:{{ $supportEmail }}?subject={{ rawurlencode('สนใจแพ็กเกจ ' . $package->display_name) }}" class="tp-btn tp-btn-sm sv4-btn-block">📞 ติดต่อทีมงาน</a>
