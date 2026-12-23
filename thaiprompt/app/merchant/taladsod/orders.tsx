@@ -2,7 +2,8 @@
  * ออเดอร์ร้านตลาดสด — GET /fresh-market/seller/orders?status= + POST /seller/orders/{id}/action
  *
  * - รีเฟรชเงียบๆ ทุก 15 วินาทีเฉพาะตอนเปิดหน้านี้ (หยุดเมื่อออกจากหน้า) + รีเฟรชทันทีเมื่อมีแจ้งเตือนออเดอร์
- * - ปุ่มตาม allowed_actions: รับออเดอร์ → เริ่มเตรียม → พร้อมส่ง/พร้อมรับ → ส่งมอบ (มารับเอง) · ยกเลิกต้องใส่เหตุผล
+ * - ปุ่มตาม allowed_actions: รับออเดอร์ → เริ่มเตรียม → พร้อมส่ง/พร้อมรับ → ส่งมอบ (มารับเอง) · ยกเลิกต้องเลือกเหตุผล (DeclineReasonSheet)
+ * - ออเดอร์ที่จ่ายแล้วแต่ร้านยกเลิกหรือไม่กดรับ = มีลิงก์ไปเรื่องที่แอดมินตรวจ
  * - กันกดซ้ำต่อออเดอร์ (กดสองปุ่มของออเดอร์เดียวกันพร้อมกันไม่ได้)
  * - ?status= เลือกแท็บ · ?focus=<id> ไฮไลต์ออเดอร์ที่มาจากแจ้งเตือน
  *
@@ -26,10 +27,8 @@ import {
 import { getFmRiderCandidates } from '@/services/api/merchantApi';
 import { addNotificationReceivedListener } from '@/services/notifications';
 import { Button3D, Chip, EmptyState, Icon, Screen, formatBaht, resultHaptic } from '@/components/ui';
-import { FormSheet, Field } from '@/components/shop';
 import { stopOrderAlarm } from '@/components/alerts/orderAlarmService';
 import {
-  FM_CANCEL_REASONS,
   FM_ORDER_FILTERS,
   FmOrderCard,
   MerchantModeSwitch,
@@ -39,7 +38,10 @@ import {
   isFmOrderFilter,
   type RiderBoostChoice,
 } from '@/components/merchant';
+import { DeclineReasonSheet } from '@/components/merchant/DeclineReasonSheet';
 import { parsePickOutcome, pickOutcomeTitle } from '@/components/merchant/riderPickText';
+import { useOrderCases } from '@/components/merchant/useOrderCases';
+import type { DeclinePayload } from '@/services/api/orderCasesApi';
 import { useTheme, spacing, typography, type Tone } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 
@@ -93,9 +95,9 @@ export default function TaladsodSellerOrdersScreen() {
    */
   const [boostTarget, setBoostTarget] = useState<{ order: FmSellerOrder; action: 'ready' | 'boost_rider' | 'call_rider' } | null>(null);
   const [boostBusy, setBoostBusy] = useState(false);
-  const [cancelChoice, setCancelChoice] = useState<string | null>(null);
-  const [cancelText, setCancelText] = useState('');
-  const [cancelBusy, setCancelBusy] = useState(false);
+  const { caseOf, refresh: refreshCases } = useOrderCases('fresh-market', isAuthenticated ? undefined : null);
+  // ออเดอร์จากแจ้งเตือนอาจเก่ากว่ารายการเรื่องล่าสุด → ถามเฉพาะใบนั้น
+  const { caseOf: focusCaseOf, refresh: refreshFocusCase } = useOrderCases('fresh-market', isAuthenticated ? focusId : null);
 
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
@@ -202,12 +204,16 @@ export default function TaladsodSellerOrdersScreen() {
           if (pageRef.current === 1) load('silent', filter, 1);
           else loadCounts().catch(() => {});
         }
+        if (data?.type === 'shop_order_case') {
+          refreshCases();
+          refreshFocusCase();
+        }
       });
       return () => {
         clearInterval(timer);
         sub.remove();
       };
-    }, [filter, load, loadCounts])
+    }, [filter, load, loadCounts, refreshCases, refreshFocusCase])
   );
 
   // ---------- การกระทำ ----------
@@ -259,8 +265,6 @@ export default function TaladsodSellerOrdersScreen() {
 
   const handleAction = async (order: FmSellerOrder, action: FmSellerAction) => {
     if (action === 'cancel') {
-      setCancelChoice(null);
-      setCancelText('');
       setCancelTarget(order);
       return;
     }
@@ -295,16 +299,38 @@ export default function TaladsodSellerOrdersScreen() {
     if (ok) setBoostTarget(null);
   };
 
-  const cancelReason = (cancelChoice === 'อื่นๆ' ? cancelText : cancelChoice || cancelText).trim();
-
-  const submitCancel = async () => {
-    if (!cancelTarget || cancelBusy) return;
-    if (cancelReason.length < 2) return;
-    setCancelBusy(true);
-    const ok = await runAction(cancelTarget, 'cancel', cancelReason.slice(0, 500));
-    if (!mountedRef.current) return;
-    setCancelBusy(false);
-    if (ok) setCancelTarget(null);
+  /** ยกเลิกออเดอร์ — ส่งไม่สำเร็จ = คืนข้อความให้แผ่นเหตุผลแสดง ของที่กรอกไว้ไม่หาย */
+  const submitCancel = async (payload: DeclinePayload): Promise<string | null> => {
+    const order = cancelTarget;
+    if (!order) return null;
+    if (actingRef.current.has(order.id)) return 'กำลังทำรายการอื่นของออเดอร์นี้อยู่ รอสักครู่แล้วลองใหม่';
+    actingRef.current.add(order.id);
+    try {
+      const res = await fmSellerOrderAction(order.id, 'cancel', payload.reason, undefined, payload.reason_code);
+      if (res.success) stopOrderAlarm('fresh-market', order.id);
+      if (!mountedRef.current) return null;
+      if (res.success) {
+        resultHaptic('success');
+        setCancelTarget(null);
+        applyUpdated(res.data);
+        showNotice('success', res.message || fmActionLook('cancel', order.delivery_type).done);
+        loadCounts().catch(() => {});
+        refreshCases();
+        refreshFocusCase();
+        return null;
+      }
+      resultHaptic('error');
+      if (['INVALID_TRANSITION', 'CONFLICT', 'ORDER_NOT_FOUND', 'HANDOVER_PENDING'].includes(res.code)) load('silent', filter, 1);
+      if (['INVALID_TRANSITION', 'ORDER_NOT_FOUND'].includes(res.code)) {
+        // ออเดอร์เปลี่ยนสถานะไปแล้ว กรอกเหตุผลต่อไม่มีประโยชน์
+        setCancelTarget(null);
+        Alert.alert('ยกเลิกออเดอร์นี้ไม่ได้แล้ว', res.message);
+        return null;
+      }
+      return res.message;
+    } finally {
+      actingRef.current.delete(order.id);
+    }
   };
 
   // ---------- แสดงผล ----------
@@ -337,6 +363,7 @@ export default function TaladsodSellerOrdersScreen() {
           </View>
           <FmOrderCard
             order={focusOrder}
+            orderCase={focusCaseOf(focusOrder.id) ?? caseOf(focusOrder.id)}
             onAction={handleAction}
             highlighted
             now={now}
@@ -399,6 +426,7 @@ export default function TaladsodSellerOrdersScreen() {
         renderItem={({ item }) => (
           <FmOrderCard
             order={item}
+            orderCase={(item.id === focusId ? focusCaseOf(item.id) : null) ?? caseOf(item.id)}
             onAction={handleAction}
             highlighted={item.id === focusId}
             now={now}
@@ -442,9 +470,9 @@ export default function TaladsodSellerOrdersScreen() {
         onClose={() => setBoostTarget(null)}
       />
 
-      <FormSheet
+      <DeclineReasonSheet
         visible={!!cancelTarget}
-        icon="x-circle"
+        targetKey={cancelTarget?.id ?? null}
         title="ยกเลิกออเดอร์นี้?"
         description={
           cancelTarget
@@ -452,30 +480,10 @@ export default function TaladsodSellerOrdersScreen() {
             : undefined
         }
         submitLabel="ยืนยันยกเลิก"
-        submitVariant="danger"
-        submitDisabled={cancelReason.length < 2}
+        isPaid={cancelTarget?.payment_status === 'paid'}
         onSubmit={submitCancel}
-        busy={cancelBusy}
-        cancelLabel="ไม่ยกเลิก"
         onClose={() => setCancelTarget(null)}
-      >
-        <Text style={[typography.caption, styles.reasonLabel, { color: colors.textMuted }]}>เหตุผล</Text>
-        <View style={styles.reasons}>
-          {[...FM_CANCEL_REASONS, 'อื่นๆ'].map((r) => (
-            <Chip key={r} label={r} size="sm" selected={cancelChoice === r} onPress={() => setCancelChoice(r)} />
-          ))}
-        </View>
-        {cancelChoice === 'อื่นๆ' && (
-          <Field
-            label="พิมพ์เหตุผล"
-            value={cancelText}
-            onChangeText={setCancelText}
-            placeholder="บอกลูกค้าสั้นๆ ว่าทำไมต้องยกเลิก"
-            maxLength={500}
-            multiline
-          />
-        )}
-      </FormSheet>
+      />
     </Screen>
   );
 }
@@ -513,14 +521,5 @@ const styles = StyleSheet.create({
   },
   more: {
     marginVertical: spacing.lg,
-  },
-  reasonLabel: {
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  reasons: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
   },
 });

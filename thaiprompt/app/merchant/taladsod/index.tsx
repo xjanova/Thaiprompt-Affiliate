@@ -78,6 +78,7 @@ import {
   useShopLocationConsent,
 } from '@/components/merchant';
 import { SkeletonBlock, SkeletonCard } from '@/components/merchant/SkeletonBlock';
+import { OrderCasesEntry } from '@/components/merchant/OrderCaseKit';
 import { AlertHealthBanner } from '@/components/alerts/AlertHealthBanner';
 import { useTheme, palette, radii, spacing, typography, type Tone } from '@/theme';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
@@ -688,6 +689,9 @@ export default function TaladsodSellerScreen() {
                 </Text>
               </Card3D>
             </View>
+
+            {/* ---------- เรื่องที่แอดมินตรวจ (ออเดอร์จ่ายแล้วที่ร้านยกเลิกหรือไม่กดรับ · server รุ่นเก่า = ซ่อนเอง) ---------- */}
+            <OrderCasesEntry style={styles.warning} />
 
             {/* ---------- ชวนอบรมร้านค้า (ห้องเรียน · ไม่บังคับ — ผ่านแล้ว/ยังไม่มีหลักสูตร = ซ่อนเอง) ---------- */}
             <TrainingInviteCard role="seller" style={styles.section} />

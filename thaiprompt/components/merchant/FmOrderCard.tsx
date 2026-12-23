@@ -18,6 +18,8 @@ import { fmImageUrl, type FmSellerAction, type FmSellerOrder } from '@/services/
 import { useTheme, radii, spacing, toneColors, typography } from '@/theme';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { riderEtaText } from '@/components/rider/riderEtaText';
+import type { OrderCase } from '@/services/api/orderCasesApi';
+import { OrderCaseLink } from './OrderCaseKit';
 import { PICKUP_QR_JOB_STATUSES, RiderPickupQrCard } from './RiderPickupQrCard';
 import {
   FM_STATUS_ICON,
@@ -38,6 +40,8 @@ export interface FmOrderCardProps {
   now?: number;
   /** ไรเดอร์สแกนรับของสำเร็จ → หน้าจอโหลดรายการใหม่ */
   onRiderPickedUp?: () => void;
+  /** เรื่องที่แอดมินตรวจของออเดอร์นี้ (ไม่มี = ไม่แสดงลิงก์) */
+  orderCase?: OrderCase | null;
 }
 
 /** แถวข้อมูลเล็ก: ไอคอนเส้น + ข้อความ (+ ตราต่อท้ายข้อความ) (+ ปุ่มด้านขวา) · lines = 0 → ไม่จำกัดบรรทัด */
@@ -67,7 +71,14 @@ const MetaRow: React.FC<{
   </View>
 );
 
-export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highlighted = false, now, onRiderPickedUp }) => {
+export const FmOrderCard: React.FC<FmOrderCardProps> = ({
+  order,
+  onAction,
+  highlighted = false,
+  now,
+  onRiderPickedUp,
+  orderCase,
+}) => {
   const { colors } = useTheme();
   const status = order.order_status;
   const tone = FM_STATUS_TONE[status] || 'neutral';
@@ -255,6 +266,8 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
             )}
           </View>
         )}
+
+        <OrderCaseLink item={orderCase} style={styles.caseLink} />
 
         {/* ---------- ให้ไรเดอร์สแกนรับของ (ไรเดอร์รับงานแล้ว ยังไม่ได้รับของ) ---------- */}
         {order.delivery_type === 'rider' && !!order.rider_job && PICKUP_QR_JOB_STATUSES.includes(order.rider_job.status) && (
@@ -461,6 +474,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     marginTop: 3,
+  },
+  caseLink: {
+    marginTop: spacing.md,
   },
   pickupQr: {
     marginTop: spacing.md,

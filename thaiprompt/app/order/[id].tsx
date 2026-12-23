@@ -45,6 +45,7 @@ import {
 } from '@/services/api/shopApi';
 import { isTrustedWebUrl } from '@/utils/linking';
 import { LATE_CANCEL_REASON, buyerCancelView } from '@/utils/buyerCancel';
+import { onlineShopCancelReason } from '@/utils/shopCancelReason';
 import {
   Button3D,
   Card3D,
@@ -116,7 +117,10 @@ const buildTimeline = (order: ShopOrder): TimelineStep[] => {
       {
         key: 'cancelled',
         label: order.status === 'refunded' ? 'คืนเงินแล้ว' : 'ยกเลิกแล้ว',
-        caption: [formatThaiDateTime(order.cancelled_at), order.cancellation_reason].filter(Boolean).join(' · '),
+        // ร้านเป็นคนยกเลิก = เหตุผลอยู่ในแถบแจ้งด้านบนแล้ว ไม่แสดงซ้ำ
+        caption: [formatThaiDateTime(order.cancelled_at), onlineShopCancelReason(order) ? 'ร้านยกเลิก' : order.cancellation_reason]
+          .filter(Boolean)
+          .join(' · '),
         state: 'failed',
       },
     ];
@@ -613,6 +617,7 @@ export default function OrderDetailScreen() {
   const codWaiting =
     order.payment_method === 'cod' && order.payment_status !== 'paid' && ['delivered', 'completed'].includes(order.status);
   const history = tracking?.history ?? [];
+  const shopReason = onlineShopCancelReason(order);
 
   return (
     <Screen
@@ -652,6 +657,11 @@ export default function OrderDetailScreen() {
         </View>
       </Card3D>
       </TourTarget>
+
+      {/* ---------- ร้านยกเลิก: บอกเหตุผลให้เห็นชัด ---------- */}
+      {!!shopReason && (
+        <NoticeBanner tone="danger" icon="storefront" text={`ร้านยกเลิกออเดอร์นี้ เหตุผล: ${shopReason}`} style={styles.block} />
+      )}
 
       {/* ---------- ชำระเงินที่ค้าง ---------- */}
       {!IS_PLAY_BUILD && payment && order.payment_status !== 'paid' && payment.payment_method === 'tpix' && (

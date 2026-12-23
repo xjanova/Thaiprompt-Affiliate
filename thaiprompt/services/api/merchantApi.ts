@@ -280,8 +280,10 @@ export interface SellerOrderActionBody {
   /** ship — หรือพิมพ์ชื่อขนส่งเอง */
   provider?: string;
   estimated_delivery_at?: string;
-  /** cancel (บังคับ) */
+  /** cancel (บังคับ) — ข้อความเหตุผล */
   reason?: string;
+  /** cancel — รหัสเหตุผลจาก /seller/decline-reasons (server รุ่นเก่าไม่อ่าน ใช้ reason อย่างเดียว) */
+  reason_code?: string;
   /** request_rider / boost_rider — ขนาดของ (small|medium|large) */
   package_size?: string;
   /** request_rider / boost_rider — โบนัสรวมที่ต้องการ (บาท · ลดจากเดิมไม่ได้) */

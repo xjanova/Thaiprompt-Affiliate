@@ -696,7 +696,7 @@ export const getFmSellerOrder = async (orderId: number): Promise<ApiResult<FmSel
 };
 
 /**
- * POST /fresh-market/seller/orders/{id}/action — cancel ต้องมีเหตุผล · คืนออเดอร์ล่าสุด
+ * POST /fresh-market/seller/orders/{id}/action — cancel ต้องมีเหตุผล (ข้อความ + รหัสจาก /seller/decline-reasons) · คืนออเดอร์ล่าสุด
  * ready / boost_rider: ส่งขนาดของ + โบนัสไรเดอร์ได้ (2026-12-16)
  * ready / call_rider: วิธีเรียกไรเดอร์ (2026-12-20) rider_pick = nearby | rider + pick_rider_id
  *   ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้วและร้านเลือกคนอื่น = 409 CUSTOMER_RIDER_LOCKED
@@ -705,10 +705,14 @@ export const fmSellerOrderAction = async (
   orderId: number,
   action: FmSellerAction,
   reason?: string,
-  rider?: { package_size?: string; rider_bonus?: number; package_weight_kg?: number; rider_pick?: 'nearby' | 'rider'; pick_rider_id?: number }
+  rider?: { package_size?: string; rider_bonus?: number; package_weight_kg?: number; rider_pick?: 'nearby' | 'rider'; pick_rider_id?: number },
+  reasonCode?: string
 ): Promise<ApiResult<FmSellerOrder>> => {
   const body: Record<string, unknown> = { action };
-  if (action === 'cancel') body.reason = (reason || '').trim();
+  if (action === 'cancel') {
+    body.reason = (reason || '').trim();
+    if (reasonCode) body.reason_code = reasonCode;
+  }
   if ((action === 'ready' || action === 'boost_rider') && rider) {
     if (rider.package_size) body.package_size = rider.package_size;
     if (typeof rider.rider_bonus === 'number') body.rider_bonus = rider.rider_bonus;

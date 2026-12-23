@@ -60,6 +60,33 @@ describe('routeForNotification — ใกล้หมดเดือนฟรี
   });
 });
 
+describe('routeForNotification — เรื่องที่แอดมินตรวจ', () => {
+  it('ร้าน → เปิดตรงเรื่องของออเดอร์นั้น (ร้านออนไลน์และตลาดสด)', () => {
+    const base = { type: 'shop_order_case', role: 'seller', event: 'reason_needed', status: 'waiting_reason' };
+    expect(routeForNotification({ ...base, case_id: 12, source: 'shop', order_id: 88 })).toBe(
+      '/merchant/order-cases?source=shop&order_id=88&case=12'
+    );
+    // push ของ Expo ส่งตัวเลขมาเป็นข้อความได้
+    expect(routeForNotification({ ...base, event: 'decided', case_id: '7', source: 'fresh-market', order_id: '5' })).toBe(
+      '/merchant/order-cases?source=fresh-market&order_id=5&case=7'
+    );
+  });
+
+  it('ข้อมูลไม่ครบ → หน้ารวม · admin → ไม่พาไปหน้าของร้าน', () => {
+    expect(routeForNotification({ type: 'shop_order_case', role: 'seller', case_id: 12 })).toBe('/merchant/order-cases');
+    expect(
+      routeForNotification({
+        type: 'shop_order_case',
+        role: 'admin',
+        event: 'admin_review',
+        count: 2,
+        case_id: 12,
+        url: 'https://main.thaiprompt.online/admin/shop-order-cases',
+      })
+    ).toBe('/notifications');
+  });
+});
+
 describe('routeForNotification — ร้านตลาดสด', () => {
   it('ออเดอร์ใหม่ของร้าน → หน้าออเดอร์ร้านพร้อมไฮไลต์', () => {
     expect(routeForNotification({ type: 'fresh_market_order', role: 'seller', order_id: 42, event: 'new_order' })).toBe(
