@@ -44,8 +44,8 @@
                         @foreach($cases as $case)
                             <tr data-row="{{ $case->id }}">
                                 <td data-label="ออเดอร์"><span><button type="button" class="tr-rowlink" data-open="{{ $case->id }}">#{{ $case->order_no }}</button><span class="sub">{{ $case->kindLabel() }} · {{ $case->created_at?->format('d/m/Y H:i') }}</span></span></td>
-                                <td data-label="ร้าน"><span>{{ $case->shopName() }}<span class="sub">{{ $case->shopTypeLabel() }} · {{ $recentCounts[$case->seller_user_id.':'.$case->source_type] ?? 0 }} ครั้งใน 90 วัน</span></span></td>
-                                <td data-label="เหตุผล">{{ \Illuminate\Support\Str::limit($case->reasonLabel(), 60) }}</td>
+                                <td data-label="ร้าน" class="xl:min-w-36"><span>{{ $case->shopName() }}<span class="sub">{{ $case->shopTypeLabel() }} · {{ $recentCounts[$case->seller_user_id.':'.$case->source_type] ?? 0 }} ครั้งใน 90 วัน</span></span></td>
+                                <td data-label="เหตุผล" class="xl:min-w-40">{{ \Illuminate\Support\Str::limit($case->reasonLabel(), 60) }}</td>
                                 <td data-label="ยอดที่จ่าย" class="num"><b>฿{{ number_format((float) $case->amount, 2) }}</b></td>
                                 <td data-label="ลูกค้ารอ" class="num">{{ $case->waitedLabel() }}</td>
                                 <td data-label="สถานะ">@include('admin.shop-order-cases._status', ['case' => $case])</td>
