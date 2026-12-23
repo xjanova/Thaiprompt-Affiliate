@@ -227,7 +227,7 @@ class WalletWithdrawalApiController extends Controller
                 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
             ]);
 
-            return $this->ok('ส่งคำขอถอนเงินสำเร็จ รอการอนุมัติภายใน 1-3 วันทำการ', $this->serializeWithdrawal($withdrawal->fresh(['paymentMethod'])), 201);
+            return $this->ok('ส่งคำขอถอนเงินสำเร็จ '.$this->withdrawals->policyTexts()['schedule'], $this->serializeWithdrawal($withdrawal->fresh(['paymentMethod'])), 201);
         } catch (\Throwable $e) {
             return $this->mapWithdrawError($e, $user, $amount);
         } finally {

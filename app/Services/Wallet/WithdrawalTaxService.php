@@ -287,13 +287,16 @@ class WithdrawalTaxService
         $paid = [];
         /** @var array<int, array<string, int>> $byId */
         $byId = [];
-        $deposit = [];
+        /** @var array<int, array<string, int>> $deposits ที่มาของเงินประกันไรเดอร์ที่หักจากกระเป๋า ต่อครั้งที่หัก */
+        $deposits = [];
 
         $rows = $this->baseQuery($wallet)
             ->select(['id', 'type', 'amount', 'reference_type', 'reference_id'])
             ->selectRaw('CASE WHEN balance_after > balance_before THEN 1 ELSE 0 END as went_up')
             // metadata ก้อนใหญ่ — ดึงเฉพาะแถวที่ต้องใช้ตัดสินจริง
-            ->selectRaw('CASE WHEN reference_type IS NULL OR reference_type = ? THEN metadata END as metadata', [WalletIncomeSource::DEBT_COLLECTION])
+            ->selectRaw('CASE WHEN reference_type IS NULL OR reference_type IN (?, ?) THEN metadata END as metadata', [
+                WalletIncomeSource::DEBT_COLLECTION, WalletIncomeSource::RIDER_DEPOSIT_REFUND,
+            ])
             ->lazyById(self::CHUNK);
 
         foreach ($rows as $row) {
@@ -310,7 +313,7 @@ class WithdrawalTaxService
             $byOriginal = in_array($ref, WalletIncomeSource::BY_TRANSACTION_ID, true) && $refId !== null;
 
             if ($this->isIncoming($type, (bool) $row->went_up)) {
-                $added = $this->credit($type, $ref, $refId, $meta, $amount, $byOriginal, $paid, $byId, $deposit);
+                $added = $this->credit($type, $ref, $refId, $meta, $amount, $byOriginal, $paid, $byId, $deposits);
                 foreach ($added as $source => $satang) {
                     $buckets[$source] += $satang;
                 }
@@ -333,7 +336,7 @@ class WithdrawalTaxService
                 $paid[$key] = $this->add($paid[$key] ?? [], $taken);
             }
             if (in_array($ref, WalletIncomeSource::RIDER_DEPOSIT_DEBITS, true)) {
-                $deposit = $this->add($deposit, $taken);
+                $deposits[] = $taken;
             }
             if (isset($wanted[$row->id])) {
                 $byId[$row->id] = $taken;
@@ -348,12 +351,12 @@ class WithdrawalTaxService
      *
      * @return array<string, int>
      */
-    private function credit(string $type, ?string $ref, ?int $refId, ?array $meta, int $amount, bool $byOriginal, array &$paid, array &$byId, array &$deposit): array
+    private function credit(string $type, ?string $ref, ?int $refId, ?array $meta, int $amount, bool $byOriginal, array &$paid, array &$byId, array &$deposits): array
     {
         if ($ref === WalletIncomeSource::RIDER_DEPOSIT_REFUND) {
-            $restored = $this->restore($deposit, $amount);
+            $restored = $this->restoreRiderDeposit($deposits, $amount, $meta);
             // คืนเงินประกันทีเดียวจบ (ส่วนที่ไม่คืนถูกยึด) → เริ่มสะสมรอบใหม่
-            $deposit = [];
+            $deposits = [];
 
             return $restored;
         }
@@ -369,6 +372,35 @@ class WithdrawalTaxService
         }
 
         return [WalletIncomeSource::forCredit($type, $ref, $meta) => $amount];
+    }
+
+    /**
+     * คืนเงินประกันไรเดอร์เข้ากระเป๋า → กลับที่มาเดิมเฉพาะส่วนที่รอบนี้หักจากกระเป๋าจริง (metadata.wallet_paid_amount)
+     * ส่วนที่วางเป็นเงินสด/โอน = เงินของไรเดอร์เอง
+     *
+     * รอบก่อนอาจคืนนอกระบบ (เงินสด/โอน) ซึ่งไม่มีรายการในกระเป๋าให้รู้ว่าจบรอบ → ไล่จากครั้งที่หักล่าสุดย้อนไป
+     * ให้พอยอดของรอบนี้ เงินรอบเก่าจึงไม่ปนเข้ามา · รายการเก่าที่ไม่ได้จดยอดไว้ → ใช้ทุกครั้งที่หักหลังคืนเข้ากระเป๋าครั้งก่อน
+     *
+     * @param  array<int, array<string, int>>  $deposits
+     * @return array<string, int>
+     */
+    private function restoreRiderDeposit(array $deposits, int $amount, ?array $meta): array
+    {
+        $noted = $meta['wallet_paid_amount'] ?? null;
+        $fromWallet = is_numeric($noted) ? min($amount, max(0, $this->satang((float) $noted))) : null;
+
+        $round = [];
+        foreach (array_reverse($deposits) as $taken) {
+            if ($fromWallet !== null && array_sum($round) >= $fromWallet) {
+                break;
+            }
+            $round = $this->add($round, $taken);
+        }
+
+        $restored = $this->restore($round, $fromWallet ?? $amount);
+        $cash = $amount - ($fromWallet ?? $amount);
+
+        return $cash > 0 ? $this->add($restored, [WalletIncomeSource::OWN => $cash]) : $restored;
     }
 
     /**

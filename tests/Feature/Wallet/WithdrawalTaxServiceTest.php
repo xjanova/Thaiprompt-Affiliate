@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Wallet;
 
+use App\Models\Rider;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\WalletSetting;
 use App\Models\WalletTransaction;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\Rider\RiderDepositService;
 use App\Services\Wallet\WalletIncomeSource;
 use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\WalletService;
@@ -37,7 +40,10 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
             'โอนมาจากคนอื่น' => ['transfer_in', null, [], 'general', 30.0, 0.0],
             'แอดมินเติมให้' => ['deposit', 'admin_adjustment', [], 'general', 30.0, 0.0],
             'เติมเงินเอง' => ['deposit', null, ['payment_transaction_id' => 5], 'own', 30.0, 0.0],
-            'เงินคืนที่หาคู่ไม่เจอ' => ['refund', 'fresh_market_refund', [], 'own', 30.0, 0.0],
+            // ตลาดสดและฝากซื้อคืนเงินด้วยประเภท deposit (ไม่ใช่ refund)
+            'เงินคืนตลาดสดที่หาคู่ไม่เจอ' => ['deposit', 'fresh_market_refund', [], 'own', 30.0, 0.0],
+            'เงินคืนฝากซื้อที่หาคู่ไม่เจอ' => ['deposit', 'brand_errand_refund', [], 'own', 30.0, 0.0],
+            'เงินคืนอื่นที่หาคู่ไม่เจอ' => ['refund', 'service_booking_refund', [], 'own', 30.0, 0.0],
             'ที่มาที่ไม่รู้จัก' => ['deposit', 'something_new', [], 'general', 30.0, 0.0],
             // ตัวพิมพ์ไม่ตรง = ไม่ใช่ยอดขายร้านค้า ต้องไม่หลุดเป็น 0%
             'ชื่อคล้ายแต่ไม่ตรง' => ['deposit', 'earnings_ledger', [], 'general', 30.0, 0.0],
@@ -227,6 +233,61 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
 
         $this->credit($user, 120, 'rider_deposit_refund', 1, 'refund');
         $this->assertSame(['general' => 300.0, 'rider' => 100.0], $this->mix($user));
+    }
+
+    public function test_cash_deposit_refunded_to_the_wallet_is_not_rider_income_from_an_older_round(): void
+    {
+        [$rider, $user] = $this->riderWithDepositTarget(500);
+        $deposits = app(RiderDepositService::class);
+        $this->credit($user, 600, 'rider_job');
+
+        // รอบแรก: เติมจากกระเป๋า 500 แล้วแอดมินคืนด้วยการโอนนอกระบบ (ไม่มีรายการในกระเป๋า)
+        $deposits->topUp($rider->fresh(), 500);
+        $deposits->refund($rider->fresh(), 500, 'transfer');
+        $this->assertSame(['rider' => 100.0], $this->mix($user));
+
+        // รอบใหม่: วางเงินสดทั้งก้อน แล้วคืนเข้ากระเป๋า = เงินของไรเดอร์เอง ไม่ใช่ค่าวิ่ง
+        $this->travel(1)->hours();
+        $deposits->recordLumpSum($rider->fresh(), 500, 'cash');
+        $deposits->refund($rider->fresh(), 500, 'wallet');
+
+        $this->assertSame(['own' => 500.0, 'rider' => 100.0], $this->mix($user));
+        $quote = $this->quote($user, 600);
+        $this->assertSame([16.5, 1.5], [$quote->tax, $quote->platformShare]);
+    }
+
+    public function test_deposit_refund_restores_only_what_this_round_took_from_the_wallet(): void
+    {
+        [$rider, $user] = $this->riderWithDepositTarget(500);
+        $deposits = app(RiderDepositService::class);
+        $this->credit($user, 500, 'rider_job');
+        $deposits->topUp($rider->fresh(), 500);
+        $deposits->refund($rider->fresh(), 500, 'cash');
+
+        // รอบใหม่: เงินสด 300 + จากกระเป๋า 200 (ค่าแนะนำ)
+        $this->travel(1)->hours();
+        $this->credit($user, 400, 'commission');
+        $deposits->recordLumpSum($rider->fresh(), 300, 'cash');
+        $deposits->topUp($rider->fresh(), 200);
+        $deposits->refund($rider->fresh(), 500, 'wallet');
+
+        // ค่าวิ่งของรอบแรกจ่ายคืนเป็นเงินสดไปแล้ว ต้องไม่กลับเข้ามาอีก
+        $this->assertSame(['general' => 400.0, 'own' => 300.0], $this->mix($user));
+    }
+
+    /** @return array{0: Rider, 1: User} */
+    private function riderWithDepositTarget(float $target): array
+    {
+        Setting::set('rider.deposit_installment_enabled', '1', 'boolean', 'rider');
+        Setting::set('rider.deposit_target_amount', (string) $target, 'float', 'rider');
+        $user = $this->member();
+        $rider = new Rider;
+        $rider->forceFill([
+            'user_id' => $user->id, 'full_name' => 'ไรเดอร์ทดสอบ', 'phone' => '0812345678', 'status' => 'approved', 'availability' => 'offline',
+            'rider_type' => 'delivery', 'vehicle_type' => 'motorcycle', 'approved_at' => now(), 'deposit_status' => 'pending',
+        ])->save();
+
+        return [$rider, $user];
     }
 
     // ───────────── เงินออกที่ผูกกับรายได้ ─────────────

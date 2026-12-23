@@ -70,6 +70,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         $response = $this->withHeader('Idempotency-Key', 'tax-parity-1')->postJson('/api/v1/wallet/withdraw', [
             'amount' => 500, 'pin' => self::PIN, 'payment_method_id' => $this->method($seller)->id, 'expected_net_amount' => $app['net_amount'],
         ])->assertCreated();
+        $this->assertSame('ส่งคำขอถอนเงินสำเร็จ '.app(WithdrawalService::class)->policyTexts()['schedule'], $response->json('message'));
         $this->assertEquals(3, $response->json('data.tax'));
         $this->assertEquals(3, $response->json('data.tax_platform_share'));
         // คอลัมน์ JSON ของ MySQL เรียงชื่อช่องใหม่ จึงเทียบค่า ไม่เทียบลำดับช่อง
@@ -267,6 +268,34 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         $this->get(route('admin.withdrawals.show', $request))->assertOk()->assertSee('ภาษีที่แพลตฟอร์มออกให้')->assertSee('รายได้ไรเดอร์');
         $this->get(route('admin.withdrawals.pending'))->assertOk()->assertSee('ภาษีที่แพลตฟอร์มออกให้');
         $this->get(route('admin.wallet-settings.index'))->assertOk()->assertSee($shop)->assertDontSee('ยอดเงินขั้นต่ำที่ต้องเสียภาษี');
+    }
+
+    public function test_public_guides_tell_the_live_withdrawal_rules(): void
+    {
+        $this->settings([
+            'withdrawal_min_amount' => '150', 'withdrawal_max_amount' => '40000',
+            'withdrawal_fee_amount' => '2.5', 'withdrawal_fee_min' => '10', 'withdrawal_fee_max' => '500',
+        ]);
+        $rules = app(WithdrawalService::class)->policyTexts();
+
+        $wiki = $this->getJson(route('wiki.content', ['category' => 'crypto']))->assertOk()->json('content');
+        $wallet = $this->withoutVite()->get(route('documents.multi-currency-wallet'))->assertOk()->getContent();
+        foreach (['150 บาท', '40,000 บาท', '2.5% ของยอดถอน ขั้นต่ำ 10 บาท สูงสุด 500 บาท', $rules['tax'], $rules['schedule']] as $text) {
+            $this->assertStringContainsString($text, $wiki);
+            $this->assertStringContainsString($text, $wallet);
+        }
+        foreach (['฿500/ครั้ง', '฿100,000/วัน', 'ขึ้นอยู่กับ Rank', '1-3 วันทำการ'] as $old) {
+            $this->assertStringNotContainsString($old, $wiki);
+        }
+        foreach (['10-30 บาท', '5-15 บาท', '500,000 บาท/วัน', '1-3 วันทำการ'] as $old) {
+            $this->assertStringNotContainsString($old, $wallet);
+        }
+        $this->get(route('documents.mlm-commission'))->assertOk()->assertDontSee('ถอนเงินได้ทันที');
+
+        // ปิดการหักภาษี = ไม่พูดถึงภาษี
+        $this->settings(['tax_enabled' => '0']);
+        $this->assertStringNotContainsString('หักภาษี', $this->getJson(route('wiki.content', ['category' => 'crypto']))->assertOk()->json('content'));
+        $this->get(route('documents.multi-currency-wallet'))->assertOk()->assertDontSee('หักภาษี');
     }
 
     public function test_old_requests_without_a_breakdown_still_display(): void

@@ -106,6 +106,11 @@ final class WalletIncomeSource
      */
     public static function forCredit(string $type, ?string $referenceType, ?array $metadata = null): string
     {
+        // เงินคืนที่หาคู่ไม่เจอ = เงินของสมาชิกเอง (ตลาดสดและฝากซื้อคืนเงินด้วยประเภท deposit จึงตรวจก่อน)
+        if (WalletTransaction::isRefundEntry($type, $referenceType)) {
+            return self::REFUND_SOURCES[$referenceType ?? ''] ?? self::OWN;
+        }
+
         if ($type === 'deposit') {
             if ($referenceType !== null && $referenceType !== '') {
                 return self::DEPOSIT_SOURCES[$referenceType] ?? self::GENERAL;
@@ -113,10 +118,6 @@ final class WalletIncomeSource
 
             // เติมเงินผ่านช่องทางชำระเงิน (PaymentService) ไม่ใส่ reference_type แต่มีเลขรายการชำระเงิน
             return empty($metadata['payment_transaction_id']) ? self::GENERAL : self::OWN;
-        }
-
-        if ($type === 'refund') {
-            return self::REFUND_SOURCES[$referenceType ?? ''] ?? self::OWN;
         }
 
         // commission / bonus / transfer_in / cashback / ประเภทที่ไม่รู้จัก
