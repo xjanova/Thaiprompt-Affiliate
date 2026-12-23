@@ -791,7 +791,7 @@ export default function SellerProductEditorScreen() {
               label="ราคาร้าน (บาท)"
               hint={
                 opts.enabled
-                  ? 'สินค้านี้มีตัวเลือก ราคาขายจริงใช้ราคาของแต่ละแบบด้านล่าง'
+                  ? 'สินค้านี้มีตัวเลือก ใช้ราคาร้านของแต่ละแบบด้านล่าง · ราคาที่ลูกค้าเห็นตอนสั่งออนไลน์ ระบบบวก GP ให้เอง'
                   : 'ราคาที่คุณตั้ง = ราคารับที่ร้าน/หน้าร้าน · ราคาที่ลูกค้าเห็นตอนสั่งออนไลน์ ระบบบวก GP ให้เอง'
               }
               required
@@ -816,7 +816,7 @@ export default function SellerProductEditorScreen() {
           </View>
           {compareWarn && (
             <Text style={[typography.caption, styles.gapXs, { color: colors.warning }]}>
-              ราคาก่อนลดควรสูงกว่าราคาขาย ไม่อย่างนั้นลูกค้าจะไม่เห็นป้ายลดราคา
+              ราคาก่อนลดควรสูงกว่าราคาร้าน ไม่อย่างนั้นลูกค้าจะไม่เห็นป้ายลดราคา
             </Text>
           )}
           </TourTarget>

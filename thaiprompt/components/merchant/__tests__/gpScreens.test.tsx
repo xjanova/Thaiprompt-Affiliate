@@ -1,5 +1,5 @@
 /**
- * สถานะค่า GP + ราคาที่ลูกค้าเห็น บนจอคนขายตลาดสด (วาดจริงด้วยคำตอบของ server ใหม่/เก่า)
+ * สถานะค่า GP + ราคาที่ลูกค้าเห็น บนจอคนขายตลาดสดและร้านออนไลน์ (วาดจริงด้วยคำตอบของ server ใหม่/เก่า)
  *
  * รัน: npx jest components/merchant/__tests__/gpScreens.test.tsx
  */
@@ -54,6 +54,8 @@ jest.mock('@/services/api/client', () => ({
 
 import TaladsodSellerEarningsScreen from '@/app/merchant/taladsod/earnings';
 import TaladsodNewListingScreen from '@/app/merchant/taladsod/listing/new';
+import TaladsodListingsScreen from '@/app/merchant/taladsod/listings';
+import SellerProductsScreen from '@/app/merchant/products/index';
 import { GpStateNote } from '../GpStateNote';
 import { PricePreviewBox } from '../PricePreviewBox';
 
@@ -225,5 +227,69 @@ describe('หน้าลงขายสินค้าใหม่', () => {
     const titles = r.root.findAll((n) => typeof n.props.title === 'string').map((n) => n.props.title);
     expect(titles).toContain('ติดต่อทีมงาน');
     expect(screen()).not.toContain('แพ็กเกจ');
+  });
+});
+
+describe('แก้ราคาเร็วในหน้าสินค้าของร้านตลาดสด', () => {
+  const LISTING = { id: 7, title: 'ผัดกะเพรา', price: 100, compare_at_price: 130, unit: 'จาน', status: 'active', is_available: true, images: [], option_groups: [] };
+  const open = async () => {
+    mockGet.mockImplementation((url) =>
+      Promise.resolve(
+        url.includes('price-preview')
+          ? preview(110, 121)
+          : { success: true, data: [LISTING] }
+      )
+    );
+    await mount(<TaladsodListingsScreen />);
+    await act(async () => {
+      r.root.findAll((n) => n.props.title === 'แก้ราคา' && typeof n.props.onPress === 'function')[0].props.onPress();
+    });
+  };
+  const input = () => r.root.findAll((n) => n.props.accessibilityLabel === 'ราคาร้าน (บาท)' && typeof n.props.onChangeText === 'function')[0];
+
+  it('ช่องคือราคาร้าน บอกว่าบวก GP และเห็นราคาที่ลูกค้าจ่ายก่อนบันทึก', async () => {
+    await open();
+    await act(async () => input().props.onChangeText('110'));
+    await flush(600);
+    expect(previewCalls().at(-1)?.[1]).toEqual({ store_price: 110 });
+    const text = screen();
+    expect(text).toContain('ค่า GP บวกเพิ่มบนราคาร้าน ไม่ได้หักจากเงินร้าน');
+    expect(text).toContain('฿121');
+    expect(text).toContain('ร้านได้รับต่อจาน');
+    expect(text).not.toMatch(/ราคาขาย|undefined|NaN/);
+  });
+
+  it('ราคาร้านไม่ต่ำกว่าราคาก่อนลด → บอกด้วยคำเดียวกัน', async () => {
+    await open();
+    await act(async () => input().props.onChangeText('130'));
+    await act(async () => {
+      await r.root.findAll((n) => n.props.title === 'บันทึกราคา' && typeof n.props.onPress === 'function')[0].props.onPress();
+    });
+    expect(screen()).toContain('ราคาร้านต้องต่ำกว่าราคาก่อนลด');
+  });
+});
+
+describe('หน้าสินค้าของร้านออนไลน์', () => {
+  const answer = (meta: Answer) =>
+    mockGet.mockImplementation((url) =>
+      Promise.resolve(url.includes('/meta') ? meta : { success: true, data: { products: [], pagination: { current_page: 1, last_page: 1 }, counts: {} } })
+    );
+
+  it('แสดงสถานะค่า GP ของร้าน (ปลายทางของแจ้งเตือนใกล้หมดช่วงฟรี)', async () => {
+    answer({ success: true, data: { gp: { rate: 0, label: '', ...FREE } } });
+    await mount(<SellerProductsScreen />);
+    expect(screen()).toContain(NOTE);
+    expect(screen()).toContain('ฟรีอีก 5 วัน');
+    expect(screen()).not.toMatch(/undefined|NaN/);
+  });
+
+  it('โหลดสถานะไม่ได้ หรือ server ไม่บอก → ไม่แสดง หน้าใช้งานได้ตามปกติ', async () => {
+    for (const meta of [{ success: false, code: 'NETWORK_ERROR', status: 0, message: 'เน็ตหลุด' }, { success: true, data: {} }]) {
+      answer(meta);
+      await mount(<SellerProductsScreen />);
+      expect(screen()).not.toMatch(/GP|เน็ตหลุด|undefined|NaN/);
+      expect(r.root.findAll((n) => n.props.title === 'เพิ่มสินค้าใหม่').length).toBeGreaterThan(0);
+      await act(async () => r.unmount());
+    }
   });
 });

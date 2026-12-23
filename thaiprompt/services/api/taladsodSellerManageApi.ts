@@ -108,7 +108,7 @@ export interface FmListingDetailsBody {
   description?: string | null;
   category_id?: number;
   price?: number;
-  /** null = ไม่มีราคาก่อนลด (ต้องมากกว่าราคาขาย) */
+  /** null = ไม่มีราคาก่อนลด (ต้องมากกว่าราคาร้าน) */
   compare_at_price?: number | null;
   unit?: string;
   track_stock?: boolean;
