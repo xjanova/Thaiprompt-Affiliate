@@ -156,105 +156,45 @@ class FreshMarketService
                 // เคยปิดร้าน (soft delete) → เปิดใหม่ด้วยข้อมูลล่าสุด
                 $existing->restore();
                 $existing->update($fields);
-
-                return $existing->fresh();
+                $seller = $existing->fresh();
+            } else {
+                $seller = FreshMarketSeller::create($fields);
             }
-
-            return FreshMarketSeller::create($fields);
         } catch (QueryException $e) {
             // ชน unique fm_seller_user_unique (กดสมัครซ้ำพร้อมกัน)
             Log::warning('FreshMarket: สมัครผู้ขายซ้ำ', ['user_id' => $user->id, 'error' => $e->getMessage()]);
 
             throw FreshMarketException::make('SELLER_EXISTS', 'คุณสมัครเป็นผู้ขายไว้แล้ว', 409);
         }
+
+        // 🎁 ร้านขายได้ทันทีที่สมัคร → เริ่มเดือนฟรีค่า GP เลย (รอแอดมินยืนยัน/เคยได้แล้ว = ไม่ทำอะไร)
+        app(\App\Services\Pricing\NewShopGpFree::class)->grantFreshSeller($seller);
+
+        return $seller;
     }
 
     /**
-     * แพ็กเกจเริ่มต้นของร้านใหม่ (ช่วงทดลองใช้สมาชิกรายเดือน ถ้าเปิดโหมดสมาชิก)
+     * แพ็กเกจเริ่มต้นของร้านใหม่ — ตลาดสดไม่ขายแพ็กเกจ (เจ้าของสั่ง 2026-12-23) ทุกร้านจึงเป็นแบบฟรีไม่มีวันหมดอายุ
      */
     protected function initialSubscription(): array
     {
-        $trialDays = (int) ($this->settings()->free_trial_days ?? 0);
-
-        if ($this->settings()->fee_mode !== 'percentage' && $trialDays > 0) {
-            return [
-                'subscription_type' => 'monthly',
-                'subscription_expires_at' => now()->addDays($trialDays),
-            ];
-        }
-
         return ['subscription_type' => 'free', 'subscription_expires_at' => null];
     }
 
     /**
-     * สมัคร/ต่ออายุสมาชิกรายเดือน (หักจาก wallet ร้าน) → ลงขายได้ตามโควต้าสมาชิก
+     * ตลาดสดไม่ขายแพ็กเกจ/สมาชิกรายเดือนแล้ว (เจ้าของสั่ง 2026-12-23: ค่า GP 10% เท่ากันทุกร้าน)
      *
-     * @throws FreshMarketException
+     * คงเมธอดไว้ให้แอปรุ่นเก่าที่ยังมีปุ่มสมัครได้คำตอบที่อ่านรู้เรื่อง — ไม่หักเงินทุกกรณี
+     *
+     * @throws FreshMarketException SUBSCRIPTION_DISABLED เสมอ
      */
-    public function subscribeSeller(FreshMarketSeller $seller): FreshMarketSeller
+    public function subscribeSeller(FreshMarketSeller $seller): never
     {
-        if ($this->settings()->fee_mode === 'percentage') {
-            throw FreshMarketException::make('SUBSCRIPTION_DISABLED', 'ขณะนี้ไม่มีแพ็กเกจสมาชิกรายเดือน', 422);
-        }
-
-        $fee = round((float) $this->settings()->monthly_subscription_fee, 2);
-        $user = $seller->user;
-
-        if (! $user) {
-            throw FreshMarketException::make('SELLER_NOT_FOUND', 'ไม่พบบัญชีผู้ขาย', 404);
-        }
-
-        return DB::transaction(function () use ($seller, $fee, $user) {
-            $locked = FreshMarketSeller::whereKey($seller->id)->lockForUpdate()->first();
-
-            if ($fee > 0) {
-                // กันกดซ้ำ: มีรายการสมัครภายใน 1 นาทีที่ผ่านมาแล้ว → ไม่หักซ้ำ
-                $recent = WalletTransaction::where('reference_type', self::REF_SUBSCRIPTION)
-                    ->where('reference_id', $locked->id)
-                    ->where('created_at', '>=', now()->subMinute())
-                    ->exists();
-
-                if ($recent) {
-                    throw FreshMarketException::make('DUPLICATE_REQUEST', 'ระบบกำลังดำเนินการต่ออายุสมาชิกให้อยู่ กรุณารอสักครู่', 409);
-                }
-
-                $wallet = $this->lockActiveWallet($user);
-
-                if ((float) $wallet->balance < $fee) {
-                    throw FreshMarketException::make(
-                        'INSUFFICIENT_BALANCE',
-                        'ยอดเงินใน Wallet ไม่เพียงพอ (ค่าสมาชิก ฿'.number_format($fee, 2).')',
-                        422
-                    );
-                }
-
-                $this->wallets->deductForService($wallet, $fee, 'ค่าสมาชิกร้านตลาดสด 30 วัน', self::REF_SUBSCRIPTION, $locked->id, [
-                    'seller_id' => $locked->id,
-                ]);
-
-                PlatformWallet::getFeeWallet()->addFunds($fee, self::PLATFORM_SUBSCRIPTION, FreshMarketSeller::class, $locked->id, [
-                    'user_id' => $user->id,
-                ]);
-            }
-
-            $base = $locked->subscription_expires_at && $locked->subscription_expires_at->isFuture()
-                ? $locked->subscription_expires_at->copy()
-                : now();
-
-            $locked->update([
-                'subscription_type' => 'monthly',
-                'subscription_expires_at' => $base->addDays(30),
-            ]);
-
-            $fresh = $locked->fresh();
-
-            // โหมดสมาชิกล้วน: สมาชิกไม่เสีย GP → ราคาออนไลน์ของร้านนี้ลดเหลือราคาร้าน
-            if ($this->settings()->fee_mode === 'subscription') {
-                $this->syncListingPrices($fresh);
-            }
-
-            return $fresh;
-        });
+        throw FreshMarketException::make(
+            'SUBSCRIPTION_DISABLED',
+            'ตลาดสดไม่มีแพ็กเกจรายเดือน ร้านลงขายได้ไม่จำกัด '.\App\Services\Pricing\NewShopGpFree::freshRuleText(),
+            422
+        );
     }
 
     // ╔══════════════════════════════════════════╗
@@ -393,19 +333,11 @@ class FreshMarketService
     }
 
     /**
-     * ข้อความเมื่อลงขายเต็มโควต้า
+     * ข้อความเมื่อลงขายเพิ่มไม่ได้ (ตลาดสดไม่จำกัดจำนวนลงขาย เหลือแค่ร้านที่ถูกระงับ/ปิด)
      */
     public function listingLimitMessage(): string
     {
-        $free = (int) $this->settings()->max_listings_free;
-
-        if ($this->settings()->fee_mode === 'percentage') {
-            return 'ไม่สามารถลงขายเพิ่มได้ในขณะนี้';
-        }
-
-        $fee = number_format((float) $this->settings()->monthly_subscription_fee, 0);
-
-        return "ร้านทั่วไปลงขายได้สูงสุด {$free} รายการ สมัครสมาชิกรายเดือน ฿{$fee} เพื่อลงขายเพิ่มได้";
+        return 'ไม่สามารถลงขายเพิ่มได้ในขณะนี้';
     }
 
     /**
@@ -420,17 +352,10 @@ class FreshMarketService
     }
 
     /**
-     * อัตรา GP (%) ของสินค้า — อำนาจตัดสินอยู่ที่ PricingEngine
-     * โหมดสมาชิกล้วน (fee_mode=subscription) ร้านที่เป็นสมาชิกอยู่ไม่เสีย GP
+     * อัตรา GP (%) ของสินค้า — อำนาจตัดสินอยู่ที่ PricingEngine (ร้านใหม่เดือนแรก 0% · จากนั้น 10% ทุกร้าน)
      */
     public function gpRateFor(FreshMarketListing $listing): float
     {
-        $seller = $listing->relationLoaded('seller') ? $listing->seller : $listing->seller()->first();
-
-        if ($this->settings()->fee_mode === 'subscription' && $seller?->hasPaidSubscription()) {
-            return 0.0;
-        }
-
         $rate = (float) app(PricingEngine::class)->gpRateForFreshListing($listing);
 
         return round(max(0, min(100, $rate)), 2);
@@ -530,7 +455,7 @@ class FreshMarketService
     }
 
     /**
-     * ซิงก์ราคาออนไลน์ของสินค้า 1 รายการ (หลังร้านแก้ราคา / GP เปลี่ยน / สมัครสมาชิก) — คืน true เมื่อมีการเปลี่ยน
+     * ซิงก์ราคาออนไลน์ของสินค้า 1 รายการ (หลังร้านแก้ราคา / GP เปลี่ยน / เดือนฟรีเริ่มหรือหมด) — คืน true เมื่อมีการเปลี่ยน
      *
      * ข้อมูลเก่าที่ store_price ว่าง → ถือว่า price เดิมคือราคาร้าน (ตรงกับที่ migration เติมให้แถวเดิม)
      * ออเดอร์ที่สั่งไปแล้วไม่กระทบ (ราคาล็อกบนรายการออเดอร์แล้ว)
@@ -585,7 +510,8 @@ class FreshMarketService
      *
      * @param  FreshMarketListing|FreshMarketSeller  $subject  สินค้า (ใช้ราคาร้านของสินค้า) หรือร้าน (ฟอร์มลงขายใหม่)
      * @param  float|null  $storePrice  ราคาร้านที่จะคำนวณ (null = ราคาร้านของสินค้า)
-     * @return array{store_price: float, online_price: float, gp_rate: float, gp_free: bool, vat_rate: float, channel_preview: array<string, array<string, mixed>>}
+     *                                  gp_free และช่อง gp_free_* / gp_rate_after / gp_note เป็นสถานะของร้านนี้เอง (PricingEngine::gpStateForFreshSeller)
+     * @return array<string, mixed> store_price, online_price, gp_rate, vat_rate, channel_preview + PricingEngine::gpStatePayload
      */
     public function pricingPayload(FreshMarketListing|FreshMarketSeller $subject, ?float $storePrice = null): array
     {
@@ -600,12 +526,13 @@ class FreshMarketService
 
         $store = round(max(0.0, $storePrice ?? $engine->storePriceOf($listing)), 2);
         $rate = $this->gpRateFor($listing);
+        $seller = $listing->relationLoaded('seller') ? $listing->seller : $listing->seller()->first();
 
         return [
+            ...PricingEngine::gpStatePayload($engine->gpStateForFreshSeller($seller)),
             'store_price' => $store,
             'online_price' => $engine->onlinePrice($store, $rate),
             'gp_rate' => $rate,
-            'gp_free' => $engine->gpPromoActive(),
             'vat_rate' => 0.0,
             'channel_preview' => $engine->channelPreview($store, $rate, true),
         ];

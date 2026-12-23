@@ -366,8 +366,9 @@ class SellerProductService
                 'rate' => $gpInfo['rate'] !== null ? round((float) $gpInfo['rate'], 2) : null,
                 'label' => (string) ($gpInfo['label_th'] ?? ''),
                 'source' => (string) ($gpInfo['source'] ?? 'unknown'),
-                'promo_active' => $this->safe(fn () => $this->pricing->gpPromoActive(), false),
-            ],
+                // แอปรุ่นเก่าอ่านคีย์นี้: true = ตอนนี้ฟรีค่า GP (เดือนแรกของร้านนี้ หรือแคมเปญทั้งระบบ)
+                'promo_active' => PricingEngine::isFreeGpSource($gpInfo['source'] ?? null),
+            ] + $this->storeGpPayload($store),
             'vat_registered' => $this->safe(fn () => $this->pricing->storeVatRegistered($store), false),
             // VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ร้านไม่ถูกถอด 7/107 (แอปใช้เลือกข้อความอธิบาย)
             'buyer_vat_enabled' => $this->safe(fn () => $this->pricing->buyerVatEnabled(), false),
@@ -382,6 +383,23 @@ class SellerProductService
                 'image_types' => ['jpg', 'png', 'webp', 'gif'],
             ],
         ];
+    }
+
+    /**
+     * สถานะค่า GP ของร้าน (gp_free, gp_free_until, gp_rate_after, gp_note ...) สำหรับแอป — อ่านไม่ได้ = ไม่ส่งช่องเหล่านี้
+     *
+     * gp_rate ไม่ส่งซ้ำ: อัตราของสินค้าอาจต่างจากของร้าน (แอดมินตั้งรายสินค้า) ให้ใช้ rate / gp_rate ของสินค้า
+     *
+     * @return array<string, mixed>
+     */
+    private function storeGpPayload(?VendorStore $store): array
+    {
+        return $this->safe(function () use ($store) {
+            $payload = PricingEngine::gpStatePayload($this->pricing->gpStateForStore($store));
+            unset($payload['gp_rate']);
+
+            return $payload;
+        }, []);
     }
 
     /**
@@ -438,8 +456,8 @@ class SellerProductService
                 ->filter()
                 ->values(),
             'gp_label' => (string) ($gpInfo['label_th'] ?? ''),
-            'gp_promo_active' => $this->safe(fn () => $this->pricing->gpPromoActive(), false),
-        ];
+            'gp_promo_active' => PricingEngine::isFreeGpSource($gpInfo['source'] ?? null),
+        ] + $this->storeGpPayload($store);
     }
 
     // =====================================================
@@ -1114,7 +1132,8 @@ class SellerProductService
             'shipping_weight_kg' => $product->shipping_weight_kg !== null ? (float) $product->shipping_weight_kg : null,
             'free_shipping_min_amount' => $product->free_shipping_min_amount !== null ? (float) $product->free_shipping_min_amount : null,
             'low_stock_threshold' => $threshold,
-            'gp_rate' => $product->commission_rate !== null ? (float) $product->commission_rate : null,
+            // อัตราจริงตอนนี้ (ไม่ใช้ products.commission_rate ที่บันทึกไว้ตอนแก้สินค้าครั้งล่าสุด — ร้านหมดเดือนฟรีแล้วค่านั้นเก่า)
+            'gp_rate' => $this->safe(fn () => round($this->pricing->gpRateForProduct($product), 2), null),
             // ลูกค้าจ่าย / ร้านได้จริง ทุกช่องทาง (ออนไลน์ · รับที่ร้าน · POS) จากราคาร้านปัจจุบัน
             'channel_preview' => $this->channelPreviewFor($product),
             'view_count' => (int) ($product->view_count ?? 0),

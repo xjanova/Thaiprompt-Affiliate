@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\VendorPackage;
 use App\Models\VendorStore;
+use App\Services\Pricing\NewShopGpFree;
+use App\Services\Pricing\PricingEngine;
 use Illuminate\Http\Request;
 
 /**
@@ -135,7 +137,11 @@ class VendorStoreController extends Controller
             \Illuminate\Support\Facades\Log::warning('Admin vendor store earnings failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
         }
 
-        return view('admin.storefront.vendor-stores.show', compact('store', 'stats', 'recentOrders', 'earnings'));
+        // ค่า GP ของร้านนี้ตอนนี้ + เดือนฟรีของร้านใหม่
+        $gp = app(PricingEngine::class)->gpStateForStore($store);
+        $gpFreeUntil = app(NewShopGpFree::class)->until($store);
+
+        return view('admin.storefront.vendor-stores.show', compact('store', 'stats', 'recentOrders', 'earnings', 'gp', 'gpFreeUntil'));
     }
 
     /**
@@ -148,7 +154,10 @@ class VendorStoreController extends Controller
         $store->loadMissing(['user', 'package']);
         $packages = VendorPackage::orderBy('sort_order')->orderBy('price')->get();
 
-        return view('admin.storefront.vendor-stores.edit', compact('store', 'packages'));
+        $gp = app(PricingEngine::class)->gpStateForStore($store);
+        $gpFreeUntil = app(NewShopGpFree::class)->until($store);
+
+        return view('admin.storefront.vendor-stores.edit', compact('store', 'packages', 'gp', 'gpFreeUntil'));
     }
 
     /**
@@ -230,6 +239,13 @@ class VendorStoreController extends Controller
             ]);
         }
 
+        // 🎁 วันสิ้นสุด "ร้านใหม่ฟรีค่า GP เดือนแรก": ตรวจเฉพาะเมื่อแอดมินแก้วันจริง
+        //    (ฟอร์มส่งวันเดิมกลับมาทุกครั้ง — ร้านที่เดือนฟรีจบไปแล้วต้องยังแก้ช่องอื่นได้) · เว้นว่าง = ไม่เปลี่ยน
+        $gpFree = app(NewShopGpFree::class);
+        $newGpFreeUntil = trim((string) $request->input('gp_free_until', ''));
+        $gpFreeChanged = $newGpFreeUntil !== '' && $newGpFreeUntil !== $gpFree->until($store)?->format('Y-m-d');
+        $gpFreeInput = $gpFreeChanged ? $request->validate(NewShopGpFree::adminRules(true), NewShopGpFree::adminMessages()) : null;
+
         // ค่าก่อนแก้ — ใช้บันทึกประวัติการเปลี่ยนที่กระทบเงิน (VAT / แพ็กเกจ / อัตรา GP)
         $before = [
             'vat_registered' => $oldVat,
@@ -256,6 +272,16 @@ class VendorStoreController extends Controller
         $store->update($validated);
 
         $this->auditMoneySettings($request, $store, $before);
+
+        if ($gpFreeInput !== null) {
+            $gpFree->setByAdmin(
+                $store,
+                \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $gpFreeInput['gp_free_until']),
+                $request->user(),
+                trim($gpFreeInput['gp_free_note']),
+                $request->ip()
+            );
+        }
 
         return redirect()
             ->route('admin.storefront.vendor-stores.show', $store)

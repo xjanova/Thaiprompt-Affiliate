@@ -117,7 +117,7 @@ class ECommerceController extends Controller
         // 💰 เงินที่แบ่งจากออเดอร์ร้านค้า (กระเป๋าแพลตฟอร์ม) — แสดง GP / VAT / กองทุนผู้แนะนำ ให้เห็นชัด
         $moneySplit = $this->orderMoneySplit();
 
-        // 🏷️ สถานะโปรฯ GP ฟรี + อัตรากลาง (แก้ได้ที่หน้าตั้งค่าส่วนแบ่งรายได้)
+        // 🏷️ สถานะแคมเปญฟรีค่า GP ทั้งระบบ + อัตรากลาง (แก้ได้ที่หน้าตั้งค่าส่วนแบ่งรายได้)
         $gpInfo = null;
         try {
             $engine = app(\App\Services\Pricing\PricingEngine::class);

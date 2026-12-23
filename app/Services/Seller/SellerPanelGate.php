@@ -110,6 +110,16 @@ class SellerPanelGate
     }
 
     /**
+     * เจ้าของร้านคนนี้ขายได้จริงไหม (แอดมินข้าม KYC เหมือนข้อ 2 ใน check()) — ใช้ตัดสินว่าเดือนฟรีค่า GP เริ่มนับได้หรือยัง
+     */
+    public function ownerMaySell(User $user): bool
+    {
+        return (bool) $user->is_super_admin
+            || in_array($user->role, ['admin', 'super_admin'], true)
+            || $this->kycApproved($user);
+    }
+
+    /**
      * ร้านมีแพ็กเกจใช้งานอยู่ — ตรงกับ EnsureHasVendorStore::hasActiveSubscription
      */
     private function hasActiveSubscription(VendorStore $store): bool

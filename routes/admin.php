@@ -1661,7 +1661,7 @@ Route::prefix('app-banners')->name('app-banners.')->group(function () {
 });
 
 // =====================================================
-// 💰 (2026-09-26) ส่วนแบ่งรายได้ & GP — โปรฯ GP ฟรี / GP มาตรฐาน / GP ตลาดสด / ส่วนแบ่งไรเดอร์ / VAT / ค่าแนะนำ
+// 💰 (2026-09-26) ส่วนแบ่งรายได้ & GP — แคมเปญฟรีค่า GP / GP มาตรฐาน / ส่วนแบ่งไรเดอร์ / VAT / ค่าแนะนำ
 //    ทุกการแก้บันทึกประวัติ (accounting_activity_logs) · ตัวจำลองใช้ PricingEngine ตัวจริง
 // =====================================================
 // 🧾 (2026-12-19) คำขอใบกำกับภาษีของร้านที่จด VAT — VAT ที่แพลตฟอร์มชำระแทนร้าน
@@ -3204,6 +3204,10 @@ Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
     Route::post('/sellers/{seller}/verify', [FreshMarketController::class, 'verifySeller'])->name('sellers.verify');
     Route::post('/sellers/{seller}/suspend', [FreshMarketController::class, 'suspendSeller'])->name('sellers.suspend');
     Route::post('/sellers/{seller}/activate', [FreshMarketController::class, 'activateSeller'])->name('sellers.activate');
+    // 🎁 (2026-12-23) เปลี่ยนวันสิ้นสุด "ร้านใหม่ฟรีค่า GP เดือนแรก" ของร้านเดียว (บันทึกประวัติ + ต้องใส่เหตุผล)
+    Route::post('/sellers/{seller}/gp-free', [FreshMarketController::class, 'updateSellerGpFree'])
+        ->middleware('throttle:30,1,admin-fm-gp-free')
+        ->name('sellers.gp-free');
 
     // สินค้า
     Route::get('/listings', [FreshMarketController::class, 'listings'])->name('listings');

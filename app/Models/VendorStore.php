@@ -109,7 +109,7 @@ class VendorStore extends Model
     /**
      * ไม่ส่งออก API/JSON: เขตที่ระบบคิดจากที่อยู่ร้าน (ไม่อยู่ใน $fillable โดยตั้งใจ — ร้านตั้งเองไม่ได้)
      */
-    protected $hidden = ['zone_amp_code'];
+    protected $hidden = ['zone_amp_code', 'gp_free_until'];
 
     protected $casts = [
         'accepting_orders' => 'boolean',
@@ -147,6 +147,8 @@ class VendorStore extends Model
         'subscription_started_at' => 'datetime',
         'subscription_expires_at' => 'datetime',
         'trial_ends_at' => 'datetime',
+        // เดือนฟรีค่า GP ของร้านใหม่ — ไม่อยู่ใน $fillable โดยตั้งใจ (เขียนผ่าน NewShopGpFree เท่านั้น)
+        'gp_free_until' => 'datetime',
     ];
 
     /**
@@ -180,10 +182,21 @@ class VendorStore extends Model
         static::saved($forgetFeatured);
         static::deleted($forgetFeatured);
 
-        // 🏪 (2026-12-19) แพ็กเกจ/อัตรา GP ของร้านเปลี่ยน (แอดมินแก้, สมัคร/ต่อ/หมดอายุแพ็กเกจ)
+        // 🎁 (2026-12-23) ร้านเพิ่งเปิดขายได้ (อนุมัติ / เลิกระงับ / แอดมินเปิดใช้งาน) → เริ่มนับเดือนฟรีค่า GP ถ้ายังไม่เคยได้
+        //    ทำหลัง commit และล้มเองเงียบ ๆ (log) — ห้ามทำให้การอนุมัติร้านล้ม
+        static::updated(function (self $store) {
+            if (($store->wasChanged('status') || $store->wasChanged('is_active'))
+                && $store->status === 'active' && $store->is_active) {
+                \Illuminate\Support\Facades\DB::afterCommit(
+                    fn () => app(\App\Services\Pricing\NewShopGpFree::class)->grantStore($store)
+                );
+            }
+        });
+
+        // 🏪 (2026-12-19) แพ็กเกจ/อัตรา GP ของร้านเปลี่ยน (แอดมินแก้, สมัคร/ต่อ/หมดอายุแพ็กเกจ, เดือนฟรีเริ่ม/เลื่อนวัน)
         //    → ราคาออนไลน์ (ราคาร้าน + GP) ของสินค้าทุกชิ้นของร้านนี้ต้องคิดใหม่ — ทำหลัง commit
         static::updated(function (self $store) {
-            if (($store->wasChanged('package_id') || $store->wasChanged('commission_rate')) && (int) $store->user_id > 0) {
+            if ($store->wasChanged(['package_id', 'commission_rate', 'gp_free_until']) && (int) $store->user_id > 0) {
                 \App\Jobs\SyncOnlinePricesJob::sellerAfterCommit((int) $store->user_id);
             }
         });

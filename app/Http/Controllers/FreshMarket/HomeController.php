@@ -111,7 +111,7 @@ class HomeController extends Controller
         // แบนเนอร์แคมเปญ (แอดมินจัดการที่ /admin/app-banners — ตำแหน่ง taladsod) + ร้านที่เปิดอยู่ตอนนี้
         $banners = $this->webBanners('taladsod');
         $openShops = $this->openShopCards(12);
-        $gpFree = $this->gpPromoActive();
+        $gpOffer = app(\App\Services\Pricing\PricingEngine::class)->newFreshShopOfferText();
         $nearbyShopsUrl = route('taladsod.api.nearby-shops');
 
         // ผู้ขายแนะนำ — เฉพาะร้านที่มีสินค้าจริงและผู้ซื้อเห็นได้
@@ -133,7 +133,7 @@ class HomeController extends Controller
             'topSellers',
             'banners',
             'openShops',
-            'gpFree',
+            'gpOffer',
             'nearbyShopsUrl'
         ));
     }
@@ -857,14 +857,7 @@ class HomeController extends Controller
         $gpDebt = $seller->outstandingGpDebt();
         $maxCashbackPercent = $this->marketService->maxCashbackPercent($seller);
         $referralLinks = $this->referralLinksFor($seller);
-        $subscription = [
-            'type' => $seller->subscription_type,
-            'expires_at' => $seller->subscription_expires_at,
-            'is_paid' => $seller->hasPaidSubscription(),
-            'monthly_fee' => (float) FreshMarketSetting::getSettings()->monthly_subscription_fee,
-            'fee_mode' => FreshMarketSetting::getSettings()->fee_mode,
-            'can_create_listing' => $seller->canCreateListing(),
-        ];
+        $canCreateListing = $seller->canCreateListing();
 
         // ร้านรถเข็น/ตลาดนัด: การ์ด "เปิดร้านที่นี่วันนี้ / ส่งตำแหน่งสด / ปิดร้าน" (AJAX ไปที่ presenceEndpoints)
         $presence = array_merge($seller->presencePayload(true), [
@@ -880,13 +873,12 @@ class HomeController extends Controller
             'mobile_mode' => route('taladsod.seller.mobile-mode'),
         ];
 
-        // อัตรา GP ตลาดสดตอนนี้ + โปรฯ GP ฟรีช่วงเปิดตัว (การ์ดค่าธรรมเนียมบนแดชบอร์ด)
-        $gpRate = $this->currentFreshGpRate($seller);
-        $gpFree = $this->gpPromoActive();
+        // ค่า GP ของร้านนี้: ฟรีถึงเมื่อไร หลังจากนั้นเท่าไร (การ์ดค่าธรรมเนียมบนแดชบอร์ด)
+        $gp = $this->freshGpState($seller);
 
         return view('taladsod.seller-dashboard', compact(
-            'seller', 'recentOrders', 'stats', 'gpDebt', 'maxCashbackPercent', 'referralLinks', 'subscription', 'pendingOrders',
-            'presence', 'presenceEndpoints', 'gpRate', 'gpFree'
+            'seller', 'recentOrders', 'stats', 'gpDebt', 'maxCashbackPercent', 'referralLinks', 'canCreateListing', 'pendingOrders',
+            'presence', 'presenceEndpoints', 'gp'
         ));
     }
 
@@ -1085,9 +1077,9 @@ class HomeController extends Controller
         }
 
         $canCreate = $seller->canCreateListing();
-        $gpRate = $this->currentFreshGpRate($seller);
+        $gp = $this->freshGpState($seller);
 
-        return view('taladsod.seller-listings', compact('seller', 'listings', 'statusFilter', 'counts', 'canCreate', 'gpRate'));
+        return view('taladsod.seller-listings', compact('seller', 'listings', 'statusFilter', 'counts', 'canCreate', 'gp'));
     }
 
     /**
@@ -1110,9 +1102,7 @@ class HomeController extends Controller
             'daily' => $summary['daily'],
             'pending' => $summary['pending'],
             'gpDebt' => $summary['gp_debt'],
-            'gpRate' => $summary['gp_rate'],
-            'gpFree' => $summary['gp_free'],
-            'gpFreeUntil' => $summary['gp_free_until'],
+            'gp' => $summary['gp'],
             'walletBalance' => $summary['wallet_balance'],
             'payouts' => $summary['payouts'],
             'recentCompleted' => $summary['recent_completed'],
@@ -1184,7 +1174,7 @@ class HomeController extends Controller
     }
 
     /**
-     * สมัคร/ต่ออายุสมาชิกรายเดือน (หักจาก wallet)
+     * ตลาดสดไม่มีแพ็กเกจแล้ว — บอกเหตุผลเสมอ (คงเส้นทางไว้ให้หน้าเก่าที่ยังเปิดค้างอยู่)
      */
     public function subscribe(): RedirectResponse
     {
@@ -1194,14 +1184,7 @@ class HomeController extends Controller
             return redirect()->route('taladsod.register-seller')->with('info', 'กรุณาสมัครเป็นผู้ขายก่อนค่ะ');
         }
 
-        return $this->runOrderAction(function () use ($seller) {
-            $updated = $this->marketService->subscribeSeller($seller);
-
-            return redirect()->route('taladsod.seller.dashboard')->with(
-                'success',
-                'ต่ออายุสมาชิกสำเร็จ ใช้งานได้ถึง '.$updated->subscription_expires_at?->format('d/m/Y')
-            );
-        });
+        return $this->runOrderAction(fn () => $this->marketService->subscribeSeller($seller));
     }
 
     /**
@@ -1227,11 +1210,10 @@ class HomeController extends Controller
 
         $categories = FreshMarketCategory::active()->orderBy('sort_order')->get();
         $maxCashbackPercent = $this->marketService->maxCashbackPercent($seller);
-        // อัตรา GP ตลาดสดตอนนี้ (แสดง "ราคา − GP = รับจริง" บนฟอร์ม)
-        $gpRate = $this->currentFreshGpRate($seller);
-        $gpFree = $this->gpPromoActive();
+        // ค่า GP ของร้านนี้ (ฟอร์มแสดง "ราคาร้าน + GP = ราคาออนไลน์" และร้านได้ราคาร้านเต็ม)
+        $gp = $this->freshGpState($seller);
 
-        return view('taladsod.create-listing', compact('seller', 'categories', 'maxCashbackPercent', 'gpRate', 'gpFree'));
+        return view('taladsod.create-listing', compact('seller', 'categories', 'maxCashbackPercent', 'gp'));
     }
 
     /**
@@ -1344,10 +1326,9 @@ class HomeController extends Controller
         // กลุ่มตัวเลือกปัจจุบัน (รวมที่ปิดขาย) สำหรับเติมฟอร์มแก้ไข
         $listing->load('optionGroups.options');
         $optionGroups = app(\App\Services\FreshMarketOptionService::class)->groupsForApi($listing, true);
-        $gpRate = $this->currentFreshGpRate($seller);
-        $gpFree = $this->gpPromoActive();
+        $gp = $this->freshGpState($seller);
 
-        return view('taladsod.edit-listing', compact('listing', 'seller', 'categories', 'maxCashbackPercent', 'optionGroups', 'gpRate', 'gpFree'));
+        return view('taladsod.edit-listing', compact('listing', 'seller', 'categories', 'maxCashbackPercent', 'optionGroups', 'gp'));
     }
 
     /**
@@ -1617,19 +1598,13 @@ class HomeController extends Controller
     }
 
     /**
-     * โปรฯ "GP ฟรีช่วงเปิดตัว" ยังมีผลอยู่หรือไม่ (อ่านไม่ได้ = ถือว่าไม่มีโปรฯ)
+     * สถานะค่า GP ของร้านนี้ (rate, free, free_until, rate_after, note ...) — ชุดเดียวกับที่แอปได้รับ
+     *
+     * @return array<string, mixed>
      */
-    protected function gpPromoActive(): bool
+    protected function freshGpState(FreshMarketSeller $seller): array
     {
-        return app(\App\Services\FreshMarketSellerEarningsService::class)->gpPromoActive();
-    }
-
-    /**
-     * อัตรา GP ตลาดสดที่ร้านนี้โดนหักตอนนี้ (%)
-     */
-    protected function currentFreshGpRate(FreshMarketSeller $seller): float
-    {
-        return app(\App\Services\FreshMarketSellerEarningsService::class)->currentGpRate($seller);
+        return app(\App\Services\FreshMarketSellerEarningsService::class)->gpState($seller);
     }
 
     /**

@@ -1382,6 +1382,16 @@ class User extends Authenticatable
             }
         });
 
+        // 🎁 (2026-12-23) เจ้าของร้านออนไลน์ยืนยันตัวตนผ่าน (kyc_status → approved ทุกทางที่อนุมัติ) → ร้านที่อนุมัติไว้ก่อนแล้ว
+        //    เริ่มนับเดือนฟรีค่า GP ตอนนี้ · ทำหลัง commit ไม่ล็อกแถวซ้อนกับการอนุมัติ (ร้านตลาดสดไม่ต้องยืนยันตัวตน เริ่มนับตอนร้านขายได้)
+        static::updated(function ($user) {
+            if ($user->wasChanged('kyc_status') && $user->kyc_status === 'approved') {
+                \Illuminate\Support\Facades\DB::afterCommit(
+                    fn () => app(\App\Services\Pricing\NewShopGpFree::class)->grantStoresOf($user)
+                );
+            }
+        });
+
         // ลบข้อมูล KYC และรูปภาพเมื่อผู้ใช้ถูกลบ (Privacy Protection)
         static::deleting(function ($user) {
             // ลบ KYC verifications ทั้งหมดของ user

@@ -28,8 +28,9 @@ class PricingSettingsAdminTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
-        // ค่า pricing เริ่มต้น (GP ฟรีช่วงเปิดตัว) มาจาก data migration — CI โหลด schema dump ที่ข้ามมันไป ต้องใส่เอง
+        // ค่า pricing เริ่มต้น (แคมเปญฟรีทั้งระบบปิด ตลาดสด 10%) มาจาก data migration — CI โหลด schema dump ที่ข้ามมันไป ต้องใส่เอง
         $this->runDataMigration('2026_09_25_120000_add_admin_gp_rate_and_pricing_settings.php');
+        $this->runDataMigration('2026_12_23_190100_start_new_shop_gp_free_rule.php');
         $this->admin = User::factory()->create(['role' => 'admin']);
     }
 
@@ -40,7 +41,11 @@ class PricingSettingsAdminTest extends TestCase
             ->assertOk()
             ->assertSee('tr-card', false)
             ->assertSee('ส่วนแบ่งรายได้')
-            ->assertSee('โปรโมชันเปิดตัว')
+            ->assertSee('แคมเปญพิเศษ')
+            ->assertSee('ร้านเปิดใหม่ฟรีเดือนแรก นับแยกทีละร้าน')
+            ->assertDontSee('ช่วงเปิดตัว')
+            // ตลาดสด 10% คงที่ → ไม่มีช่องให้กรอกแล้ว
+            ->assertDontSee('settings[fresh_market_gp_rate]', false)
             ->assertSee(route('admin.riders.settings'), false);
     }
 
@@ -53,11 +58,11 @@ class PricingSettingsAdminTest extends TestCase
         $this->assertNotSame(200, $response->getStatusCode());
     }
 
-    public function test_launch_defaults_are_gp_free(): void
+    public function test_defaults_keep_the_platform_wide_campaign_off(): void
     {
         $engine = new PricingEngine;
 
-        $this->assertTrue($engine->gpPromoActive());
+        $this->assertFalse($engine->gpPromoActive());
         $this->assertSame(0.0, $engine->defaultGpRate());
     }
 
@@ -65,10 +70,11 @@ class PricingSettingsAdminTest extends TestCase
     {
         $response = $this->actingAs($this->admin)->postJson(route('admin.pricing.settings.update'), [
             'settings' => [
-                'gp_free' => 0,
+                'gp_free' => 1,
                 'gp_free_until' => '',
                 'default_gp_rate' => 12,
                 'min_gp_rate' => 5,
+                // แท็บเก่าที่เปิดค้างไว้ยังส่งช่องนี้มา → ต้องไม่มีผล
                 'fresh_market_gp_rate' => 3,
                 'referral_pool_percent' => 0,
                 'vat_rate' => 7,
@@ -81,18 +87,18 @@ class PricingSettingsAdminTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.settings.default_gp_rate', 12)
-            ->assertJsonPath('data.settings.gp_free', false);
+            ->assertJsonPath('data.settings.gp_free', true);
 
-        $this->assertFalse(Setting::get('pricing.gp_free'));
+        $this->assertTrue(Setting::get('pricing.gp_free'));
         $this->assertSame(12.0, Setting::get('pricing.default_gp_rate'));
         $this->assertSame(5.0, Setting::get('pricing.min_gp_rate'));
-        $this->assertSame(3.0, Setting::get('pricing.fresh_market_gp_rate'));
+        $this->assertSame(10.0, Setting::get('pricing.fresh_market_gp_rate'), 'อัตราตลาดสดแก้ไม่ได้จากหน้านี้');
         $this->assertSame(85.0, Setting::get('rider.rider_share_percent'));
         $this->assertSame(10, Setting::get('money.shipped_auto_release_days'));
 
         // เครื่องคำนวณราคาอ่านค่าใหม่ทันที
         $engine = new PricingEngine;
-        $this->assertFalse($engine->gpPromoActive());
+        $this->assertTrue($engine->gpPromoActive());
         $this->assertSame(12.0, $engine->defaultGpRate());
 
         // ประวัติ: 1 แถวต่อค่าที่เปลี่ยน พร้อมผู้แก้และค่าเดิม → ค่าใหม่
@@ -176,7 +182,9 @@ class PricingSettingsAdminTest extends TestCase
 
     public function test_simulator_uses_draft_values_and_real_engines(): void
     {
-        // ร่าง: ปิดโปรฯ GP 10% ไรเดอร์ 80%
+        // ค่าจริงเปิดแคมเปญอยู่ · ร่าง: ปิดแคมเปญ GP 10% ไรเดอร์ 80%
+        Setting::set('pricing.gp_free', '1', 'boolean', 'pricing');
+
         $response = $this->actingAs($this->admin)->postJson(route('admin.pricing.simulate'), [
             'price' => 100,
             'quantity' => 1,
@@ -193,10 +201,10 @@ class PricingSettingsAdminTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.effective.promo_active', false)
-            // ราคาร้าน 100 → ลูกค้าจ่าย 110 (GP 10 บวกเพิ่ม) ร้านได้ 100 เต็ม · ตลาดสด 102 (GP 2)
+            // ราคาร้าน 100 → ลูกค้าจ่าย 110 (GP 10 บวกเพิ่ม) ร้านได้ 100 เต็ม · ตลาดสด 10% คงที่ แม้ร่างส่ง 2 มา
             ->assertJsonPath('data.shop.gp_amount', 10)
             ->assertJsonPath('data.shop.seller_net', 100)
-            ->assertJsonPath('data.fresh.gp_amount', 2)
+            ->assertJsonPath('data.fresh.gp_amount', 10)
             ->assertJsonPath('data.fresh.seller_net', 100);
 
         $rider = $response->json('data.rider');
@@ -207,7 +215,7 @@ class PricingSettingsAdminTest extends TestCase
         // ค่าที่บันทึกจริงยังไม่เปลี่ยน (ตัวจำลองไม่เขียน DB)
         $this->assertTrue((new PricingEngine)->gpPromoActive());
 
-        // โปรฯ GP ฟรี → GP 0 ทั้งสองฝั่ง
+        // แคมเปญฟรีทั้งระบบ → GP 0 ทั้งสองฝั่ง
         $this->actingAs($this->admin)->postJson(route('admin.pricing.simulate'), [
             'price' => 100,
             'settings' => ['gp_free' => true, 'default_gp_rate' => 10],

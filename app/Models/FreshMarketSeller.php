@@ -109,7 +109,7 @@ class FreshMarketSeller extends Model
      * ใช้: ->with('seller:'.FreshMarketSeller::SUMMARY_COLUMNS)
      */
     public const SUMMARY_COLUMNS = 'id,user_id,shop_name,shop_image,rating_average,is_active,is_suspended,is_verified,latitude,longitude,'
-        .'is_mobile,is_open,opened_at,closes_at,location_label,current_latitude,current_longitude,location_updated_at,live_location_sharing,opening_hours';
+        .'is_mobile,is_open,opened_at,closes_at,location_label,current_latitude,current_longitude,location_updated_at,live_location_sharing,opening_hours,gp_free_until';
 
     /** ข้อความตอนร้านปิด (เว็บ/แอปใช้ข้อความเดียวกัน) */
     public const CLOSED_MESSAGE = 'ปิดอยู่ — ติดตามร้านเพื่อรับแจ้งเตือนเมื่อเปิด';
@@ -124,9 +124,10 @@ class FreshMarketSeller extends Model
     public const LIVE_LOCATION_STALE_MINUTES = 30;
 
     /**
-     * ไม่ส่งออก API/JSON: เขตที่ระบบคิดจากที่อยู่ร้าน (ไม่อยู่ใน $fillable โดยตั้งใจ — ร้านตั้งเองไม่ได้)
+     * ไม่ส่งออก API/JSON: เขตที่ระบบคิดจากที่อยู่ร้าน และวันหมดเดือนฟรีค่า GP (เรื่องของร้าน ผู้ซื้อไม่ต้องเห็น)
+     * ทั้งสองช่องไม่อยู่ใน $fillable โดยตั้งใจ — ร้านตั้งเองไม่ได้
      */
-    protected $hidden = ['zone_amp_code'];
+    protected $hidden = ['zone_amp_code', 'gp_free_until'];
 
     protected $casts = [
         'rider_bonus' => 'decimal:2',  // ไรเดอร์รอบ 2
@@ -156,6 +157,8 @@ class FreshMarketSeller extends Model
         'closes_at' => 'datetime',
         'live_location_sharing' => 'boolean',
         'opening_hours' => 'array',
+        // เดือนฟรีค่า GP ของร้านใหม่ — เขียนผ่าน NewShopGpFree เท่านั้น
+        'gp_free_until' => 'datetime',
     ];
 
     /**
@@ -171,6 +174,21 @@ class FreshMarketSeller extends Model
 
         // 📍 (2026-12-23) เขต (อำเภอ) ของที่อยู่ที่ลงทะเบียน — คิดใหม่เฉพาะตอนที่อยู่/หมุดเปลี่ยน (ตำแหน่งร้านเคลื่อนที่ดูตอนสั่ง)
         static::saving(fn (self $seller) => app(\App\Services\OrderZoneService::class)->stampShop($seller));
+
+        // 🎁 (2026-12-23) ร้านเพิ่งขายได้ (แอดมินยืนยัน / เลิกระงับ / เปิดร้านใหม่) → เริ่มนับเดือนฟรีค่า GP
+        //    ครอบทุกทางที่ is_verified เปลี่ยน · ทำหลัง commit และล้มเองเงียบ ๆ (log) — ห้ามทำให้การยืนยันล้ม
+        static::updated(function (self $seller) {
+            if ($seller->wasChanged(['is_verified', 'is_active', 'is_suspended']) && $seller->is_verified && $seller->canOperate()) {
+                \Illuminate\Support\Facades\DB::afterCommit(
+                    fn () => app(\App\Services\Pricing\NewShopGpFree::class)->grantFreshSeller($seller)
+                );
+            }
+
+            // วันหมดเดือนฟรีเปลี่ยน → ราคาออนไลน์ที่เก็บไว้ของร้านนี้ต้องคิดใหม่
+            if ($seller->wasChanged('gp_free_until')) {
+                \App\Jobs\SyncOnlinePricesJob::freshSellerAfterCommit((int) $seller->id);
+            }
+        });
     }
 
     // ===== Relationships =====
@@ -278,29 +296,11 @@ class FreshMarketSeller extends Model
     }
 
     /**
-     * ตรวจสอบว่าลงขายได้อีกหรือไม่
+     * ตรวจสอบว่าลงขายได้อีกหรือไม่ — ตลาดสดไม่ขายแพ็กเกจ (เจ้าของสั่ง 2026-12-23) จึงไม่จำกัดจำนวนลงขาย
      */
     public function canCreateListing(): bool
     {
-        if (! $this->is_active || $this->is_suspended) {
-            return false;
-        }
-
-        $settings = FreshMarketSetting::getSettings();
-
-        // เก็บเฉพาะ GP (ไม่มีแพ็กเกจสมาชิก) → ไม่จำกัดจำนวนลงขาย
-        if ($settings->fee_mode === 'percentage') {
-            return true;
-        }
-
-        // สมาชิกรายเดือน/ช่วงทดลอง (ยังไม่หมดอายุ) → โควต้าสมาชิก (0 = ไม่จำกัด)
-        if ($this->hasPaidSubscription()) {
-            $max = (int) $settings->max_listings_subscribed;
-
-            return $max === 0 || $this->total_listings < $max;
-        }
-
-        return $this->total_listings < (int) $settings->max_listings_free;
+        return $this->canOperate();
     }
 
     /**

@@ -1,7 +1,7 @@
 {{--
  | ลงขายสินค้าใหม่ (taladsod.listing.create) — ร้านตลาดสด — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@createListing
- | ตัวแปร: $seller, $categories, $maxCashbackPercent, $gpRate (%), $gpFree (bool)
+ | ตัวแปร: $seller, $categories, $maxCashbackPercent, $gp (สถานะค่า GP ของร้าน)
  | ส่งฟอร์ม POST taladsod.listing.store (multipart) — ฟิลด์ตาม partials/listing-form
  --}}
 @extends('layouts.user-nova')

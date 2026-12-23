@@ -206,7 +206,7 @@
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">อัตรา GP เฉพาะสินค้านี้ (%)</label>
                         <input type="number" name="admin_gp_rate" step="0.01" min="0" max="100" value="{{ $adminGp }}" class="tr-input tr-num" placeholder="ว่าง = ใช้อัตราตามแพ็กเกจร้าน">
-                        <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">ตั้งค่านี้แล้วจะทับอัตราแพ็กเกจและโปรฯ GP ฟรี · เว้นว่างเพื่อกลับไปใช้อัตราปกติ</div>
+                        <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">ตั้งค่านี้แล้วจะทับอัตราแพ็กเกจ เดือนฟรีของร้านใหม่ และแคมเปญฟรีค่า GP · เว้นว่างเพื่อกลับไปใช้อัตราปกติ</div>
                     </div>
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">PV ต่อชิ้น</label>

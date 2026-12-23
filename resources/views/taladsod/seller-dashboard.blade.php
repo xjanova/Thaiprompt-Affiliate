@@ -1,8 +1,8 @@
 {{--
  | หน้าร้านวันนี้ (แดชบอร์ดผู้ขายตลาดสด — taladsod.seller.dashboard) — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@sellerDashboard (ยังไม่มีร้าน → หน้าสมัคร)
- | ตัวแปร: $seller (listings 10), $recentOrders, $stats (object), $pendingOrders, $gpDebt, $gpRate, $gpFree, $maxCashbackPercent,
- |         $referralLinks{token, web_url, line_url}|null, $subscription{type, expires_at, is_paid, monthly_fee, fee_mode, can_create_listing},
+ | ตัวแปร: $seller (listings 10), $recentOrders, $stats (object), $pendingOrders, $gpDebt, $gp (สถานะค่า GP ของร้าน), $maxCashbackPercent,
+ |         $referralLinks{token, web_url, line_url}|null, $canCreateListing (bool),
  |         $presence (presencePayload(true) + has_fixed_location, followers_count, live_send_interval_seconds),
  |         $presenceEndpoints{presence, open, location, close, mobile_mode}
  | เปิดร้าน: POST open {latitude?, longitude?, location_label?, closes_at? (HH:MM), live_location_sharing}
@@ -242,10 +242,12 @@
         {{-- ════════ ค่าธรรมเนียม GP ════════ --}}
         <section class="nvm-card nvm-box" aria-labelledby="sd-gp-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Selling fee</small><h2 id="sd-gp-h">ค่าธรรมเนียมการขาย (GP)</h2></div></div>
-            @if($gpFree)
-                <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>ฟรี GP ช่วงเปิดตัว<small>ร้านได้รับเต็มราคาสินค้า</small></span></div>
+            @if($gp['free'])
+                <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>ฟรีค่า GP{{ $gp['free_until'] ? ' ถึง '.$ui::date($gp['free_until'], false) : '' }}<small>จากนั้น {{ \App\Services\Pricing\NewShopGpFree::rateText($gp['rate_after']) }}% เท่ากันทุกร้าน ราคาร้านของคุณไม่เปลี่ยน</small></span></div>
+            @elseif($gp['pending'])
+                <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>ฟรีค่า GP เดือนแรก<small>เริ่มนับเมื่อร้านผ่านการตรวจและพร้อมขาย จากนั้น {{ \App\Services\Pricing\NewShopGpFree::rateText($gp['rate_after']) }}%</small></span></div>
             @else
-                <dl class="nvm-kv"><dt>อัตรา GP ตอนนี้</dt><dd>{{ rtrim(rtrim(number_format((float) $gpRate, 2), '0'), '.') }}% บวกเพิ่มบนราคาร้าน (เฉพาะส่งไรเดอร์)</dd></dl>
+                <dl class="nvm-kv"><dt>อัตรา GP ตอนนี้</dt><dd>{{ \App\Services\Pricing\NewShopGpFree::rateText($gp['rate']) }}% บวกเพิ่มบนราคาร้าน (เฉพาะส่งไรเดอร์)</dd></dl>
             @endif
             <p class="nvm-help">ร้านได้ราคาร้านเต็มทุกช่องทาง — ส่งไรเดอร์ระบบบวก GP บนราคาที่ลูกค้าเห็น · รับเองที่ร้านไม่มี GP · ตลาดสดไม่มี VAT</p>
             @if($gpDebt > 0)
@@ -253,34 +255,6 @@
             @endif
             <a href="{{ route('taladsod.seller.earnings') }}" class="nvm-btn nvm-btn--line nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>ดูรายได้และเงินเข้า</a>
         </section>
-
-        {{-- ════════ สมาชิกรายเดือน (เฉพาะโหมดที่ใช้สมาชิก) ════════ --}}
-        @if(($subscription['fee_mode'] ?? 'percentage') !== 'percentage')
-            <section class="nvm-card nvm-box" aria-labelledby="sd-sub-h" x-data="{ ask: false, sending: false }">
-                <div class="nvm-sec-h"><div><small class="nvm-latin">Membership</small><h2 id="sd-sub-h">สมาชิกร้าน</h2></div></div>
-                <dl class="nvm-kv">
-                    <dt>แพ็กเกจ</dt><dd>{{ $subscription['is_paid'] ? 'สมาชิกรายเดือน' : 'ฟรี' }}</dd>
-                    @if($subscription['expires_at'])
-                        <dt>ใช้ได้ถึง</dt><dd class="nvm-num">{{ $ui::date($subscription['expires_at'], false) }}</dd>
-                    @endif
-                </dl>
-                @unless($subscription['can_create_listing'])
-                    <p class="nvm-note is-bad"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ลงขายครบโควต้าแล้ว — สมัครสมาชิกเพื่อลงขายเพิ่ม</p>
-                @endunless
-                <button type="button" class="nvm-btn nvm-btn--gold nvm-gap-t" x-on:click="ask = true"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>{{ $subscription['is_paid'] ? 'ต่ออายุ' : 'สมัครสมาชิก' }} ฿{{ $ui::money($subscription['monthly_fee']) }}/เดือน</button>
-                <div class="nvm-modal" x-show="ask" x-cloak x-transition.opacity x-on:click.self="ask = false" x-on:keydown.escape.window="ask = false">
-                    <form method="POST" action="{{ route('taladsod.seller.subscribe') }}" class="nvm-card nvm-modal__box" role="dialog" aria-modal="true" aria-labelledby="sd-sub-ask-h" x-on:submit="sending = true">
-                        @csrf
-                        <h2 id="sd-sub-ask-h">ยืนยันชำระค่าสมาชิก ฿{{ $ui::money($subscription['monthly_fee']) }}</h2>
-                        <p>ระบบหักเงินจากกระเป๋าเงินของคุณทันที</p>
-                        <div class="nvm-filter__btns">
-                            <button type="button" class="nvm-btn nvm-btn--line" x-on:click="ask = false">ยกเลิก</button>
-                            <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="sending">ยืนยันชำระ</button>
-                        </div>
-                    </form>
-                </div>
-            </section>
-        @endif
 
         {{-- ════════ ลิงก์ชวนลูกค้า ════════ --}}
         @if($referralLinks)
@@ -325,7 +299,7 @@
                 </a>
             @endforeach
         </div>
-        @if($subscription['can_create_listing'])
+        @if($canCreateListing)
             <a href="{{ route('taladsod.listing.create') }}" class="nvm-btn nvm-btn--gold nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>ลงขายใหม่</a>
         @endif
     @else

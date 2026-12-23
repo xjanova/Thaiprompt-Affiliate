@@ -17,13 +17,10 @@
     $cashback = (float) ($stats['total_cashback'] ?? 0);
     $grossPie = max(0.01, $gp + $sellerNet);
     $gpShare = round($gp / $grossPie * 100, 1);
-    try {
-        $currentGpRate = app(\App\Services\Pricing\PricingEngine::class)->gpRateForFreshListing(new \App\Models\FreshMarketListing);
-    } catch (\Throwable) {
-        $currentGpRate = null;
-    }
+    // ตลาดสด 10% คงที่ทุกร้าน (ร้านที่อยู่ในเดือนฟรี/ช่วงแคมเปญ = 0%)
+    $currentGpRate = \App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE;
 @endphp
-<x-royal.page-header title="ค่าธรรมเนียมและส่วนแบ่ง" icon="fa-coins" :sub="'ค่า GP ที่ใช้กับออเดอร์ใหม่ตอนนี้: '.($currentGpRate !== null ? rtrim(rtrim(number_format($currentGpRate, 2), '0'), '.').'%' : '-').' ตั้งค่า →'" :back="route('admin.fresh-market.dashboard')" />
+<x-royal.page-header title="ค่าธรรมเนียมและส่วนแบ่ง" icon="fa-coins" :sub="'ค่า GP ตลาดสด '.\App\Services\Pricing\NewShopGpFree::rateText($currentGpRate).'% คงที่ทุกร้าน ร้านเปิดใหม่ฟรีเดือนแรก'" :back="route('admin.fresh-market.dashboard')" />
 
 <div x-data="{}" class="space-y-4 md:space-y-5">
 

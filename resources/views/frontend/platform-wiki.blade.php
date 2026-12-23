@@ -2434,12 +2434,12 @@ class CommissionSimulator {
                     <tr>
                         <td><strong>Vendor (ผู้ขาย)</strong></td>
                         <td>ขายสินค้าของตัวเอง</td>
-                        <td>70-90% ของราคาขาย</td>
+                        <td>ได้เต็มราคาร้านที่ตั้งไว้</td>
                     </tr>
                     <tr>
                         <td><strong>Platform (Admin)</strong></td>
-                        <td>Platform Fee จาก Vendor</td>
-                        <td>10-30% ของราคาขาย</td>
+                        <td>ค่า GP ที่บวกบนราคาร้านตอนลูกค้าสั่งออนไลน์</td>
+                        <td>{{ \App\Services\Pricing\NewShopGpFree::storeRuleText() }} · ตลาดสด {{ \App\Services\Pricing\NewShopGpFree::rateText(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}%</td>
                     </tr>
                     <tr>
                         <td><strong>Affiliate (ผู้แนะนำ)</strong></td>
