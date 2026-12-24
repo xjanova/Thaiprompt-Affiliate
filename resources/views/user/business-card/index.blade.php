@@ -1,6 +1,6 @@
 {{--
     บัตรแนะนำตัว (นามบัตรอิเล็กทรอนิกส์ + ไฟล์พิมพ์) — User\BusinessCardController::index
-    ตัวแปร: $designs, $logos, $fontsUrl, $state (ค่าที่บันทึก), $values (ข้อมูลเต็มของเจ้าของบัตร), $defaultTitle, $customPhoto, $share
+    ตัวแปร: $designs, $categories, $logos, $fontsUrl, $state (ค่าที่บันทึก), $values (ข้อมูลเต็มของเจ้าของบัตร), $defaultTitle, $customPhoto, $share
     - ตัวอย่างบนจอ รูป และ PDF วาดด้วยตัวเดียวกัน (theme-nova/member/business-card.js) เห็นอย่างไรได้ไฟล์อย่างนั้น
     - ค่าการจัดวางของแต่ละแบบอยู่ที่ config/business_cards.php
 --}}
@@ -99,9 +99,14 @@
         {{-- ── เลือกแบบ ── --}}
         <section class="nvm-card nvm-box" aria-labelledby="nvm-bc-d-h">
             <div class="nvm-sec-h"><div><h2 id="nvm-bc-d-h">เลือกแบบบัตร</h2></div></div>
-            <div class="nvm-bc-grid" role="group" aria-label="แบบบัตร">
+            <div class="nvm-bc-cats" x-ref="cats" role="group" aria-label="หมวดของแบบบัตร">
+                @foreach($categories as $cat => $label)
+                    <button type="button" class="nvm-bc-cat" :class="category === @js($cat) && 'is-on'" :aria-pressed="category === @js($cat)" @click="openCategory(@js($cat))">{{ $label }} <small>{{ collect($designs)->where('category', $cat)->count() }}</small></button>
+                @endforeach
+            </div>
+            <div class="nvm-bc-grid" role="group" aria-label="แบบบัตร" x-ref="designs">
                 @foreach($designs as $id => $d)
-                    <button type="button" class="nvm-bc-opt" :class="design === @js($id) && 'is-on'" :aria-pressed="design === @js($id)" @click="pick(@js($id))">
+                    <button type="button" class="nvm-bc-opt" x-show="category === @js($d['category'])" @if($d['category'] !== $designs[$state['design']]['category']) x-cloak @endif :class="design === @js($id) && 'is-on'" :aria-pressed="design === @js($id)" @click="pick(@js($id))">
                         <canvas data-thumb="{{ $id }}" width="418" height="251" aria-hidden="true"></canvas>
                         <b>{{ $d['name'] }}<svg class="nvm-ico" x-show="design === @js($id)" x-cloak><use href="#nvm-i-check"/></svg></b>
                         <small>{{ $d['mood'] }}</small>

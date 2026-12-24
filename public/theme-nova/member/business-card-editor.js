@@ -29,6 +29,7 @@ function nvmBusinessCard(cfg) {
 
     return {
         design: cfg.state.design,
+        category: cfg.designs[cfg.state.design].category,
         title: cfg.state.title,
         line_id: cfg.state.line_id,
         visible: same(cfg.state.visible),
@@ -54,6 +55,7 @@ function nvmBusinessCard(cfg) {
         init() {
             this.draw();
             this.thumbs();
+            this.showCategory();
             new ResizeObserver(() => this.draw()).observe(this.$refs.stage);
             document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) this.save(true); });
             if (this.share.needsPreview) this.queuePreview();
@@ -111,10 +113,10 @@ function nvmBusinessCard(cfg) {
             }
         },
 
-        /** ภาพย่อทั้ง 10 แบบใช้ข้อมูลจริงของสมาชิก วาดทีละใบไม่ให้หน้าหน่วง */
+        /** ภาพย่อเฉพาะหมวดที่เปิดอยู่ ใช้ข้อมูลจริงของสมาชิก วาดทีละใบไม่ให้หน้าหน่วง (หมวดอื่นยังไม่โหลดรูปพื้นหลัง) */
         async thumbs() {
             const run = ++thumbRun;
-            for (const id of Object.keys(cfg.designs)) {
+            for (const id of Object.keys(cfg.designs).filter((d) => cfg.designs[d].category === this.category)) {
                 try {
                     const out = await Card.render(Object.assign(this.renderArgs(id), { side: 'front', dpi: 118 }));
                     if (run !== thumbRun) return;
@@ -134,6 +136,22 @@ function nvmBusinessCard(cfg) {
             dirty = true;
             clearTimeout(saveTimer);
             saveTimer = setTimeout(() => this.save(), 700);
+        },
+
+        openCategory(id) {
+            if (this.category === id) return;
+            this.category = id;
+            this.$refs.designs.scrollLeft = 0;
+            this.showCategory();
+            this.thumbs();
+        },
+
+        /** มือถือ: เลื่อนแถบหมวดให้เห็นหมวดที่เปิดอยู่ (เลื่อนเฉพาะแถบ ไม่ขยับทั้งหน้า) */
+        showCategory() {
+            this.$nextTick(() => {
+                const bar = this.$refs.cats, on = bar.querySelector('.is-on');
+                if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+            });
         },
 
         pick(id) {

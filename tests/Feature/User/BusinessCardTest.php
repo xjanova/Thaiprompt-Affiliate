@@ -264,8 +264,12 @@ class BusinessCardTest extends TestCase
     public function test_every_design_has_its_artwork(): void
     {
         $designs = config('business_cards.designs');
-        $this->assertCount(10, $designs);
-        foreach (array_keys($designs) as $id) {
+        $categories = config('business_cards.categories');
+        $this->assertCount(40, $designs);
+        // ทุกหมวดต้องมีแบบอย่างน้อยหนึ่งแบบ และไม่มีแบบที่หมวดผิด (จะหายจากหน้าเลือกแบบ)
+        $this->assertEqualsCanonicalizing(array_keys($categories), array_unique(array_column($designs, 'category')));
+        foreach ($designs as $id => $design) {
+            $this->assertArrayHasKey('category', $design, $id);
             $this->assertFileExists(public_path("images/business-cards/{$id}-front.webp"));
             $this->assertFileExists(public_path("images/business-cards/{$id}-back.webp"));
         }
