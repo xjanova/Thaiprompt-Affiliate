@@ -45,6 +45,11 @@ class MobilePairDevicesTest extends TestCase
         return $settings;
     }
 
+    private function wrongCode(string $otp): string
+    {
+        return sprintf('%06d', ((int) $otp + 1) % 1000000);
+    }
+
     private function confirmOwner(User $admin, string $password = self::PASSWORD, string $purpose = OwnerConfirmationService::ADMIN_PAIR): TestResponse
     {
         return $this->actingAs($admin)->post(route('account.confirm.submit', $purpose), ['method' => 'password', 'password' => $password]);
@@ -178,20 +183,45 @@ class MobilePairDevicesTest extends TestCase
     public function test_admin_already_using_2fa_keeps_the_old_flow(): void
     {
         $admin = $this->adminWithPassword();
-        $settings = $this->enableTwoFactor($admin, now()->subMonth());
-        // secret แบบไม่เข้ารหัส (claim รองรับ)
-        $secret = $settings->getGoogle2FASecret();
-        $settings->forceFill(['google2fa_secret' => $secret])->save();
+        $secret = $this->enableTwoFactor($admin, now()->subMonth())->getGoogle2FASecret();
 
         $this->actingAs($admin)->get(route('admin.mobile-pair.index'))->assertOk()->assertSee("status: 'idle'", false);
         $code = $this->requestQr($admin)->assertOk()->assertJsonPath('data.requires_2fa', true)->json('data.pair_code');
 
         $this->claim($code)->assertOk()->assertJsonPath('data.requires_2fa', true)->assertJsonMissingPath('data.token');
-        $this->claim($code, ['code' => '000000'])->assertUnauthorized();
+        $otp = (new Google2FA)->getCurrentOtp($secret);
+        $this->claim($code, ['code' => $this->wrongCode($otp)])->assertUnauthorized();
         $this->assertSame(0, PersonalAccessToken::count());
 
-        $this->claim($code, ['code' => (new Google2FA)->getCurrentOtp($secret)])
+        $this->claim($code, ['code' => $otp])
             ->assertOk()->assertJsonStructure(['data' => ['token']]);
+    }
+
+    public function test_pair_code_is_refused_when_the_2fa_secret_cannot_be_read(): void
+    {
+        $admin = $this->adminWithPassword();
+        $settings = $this->enableTwoFactor($admin, now()->subMonth());
+        $otp = (new Google2FA)->getCurrentOtp($settings->getGoogle2FASecret());
+        $code = $this->requestQr($admin)->assertOk()->json('data.pair_code');
+
+        $settings->forceFill(['google2fa_secret' => 'อ่านไม่ออก'])->save();
+
+        $this->claim($code, ['code' => $otp])->assertUnauthorized()->assertJsonPath('error_code', '2FA_INVALID');
+        $this->assertSame(0, PersonalAccessToken::count());
+    }
+
+    public function test_wrong_2fa_codes_at_pairing_are_still_rate_limited(): void
+    {
+        $admin = $this->adminWithPassword();
+        $otp = (new Google2FA)->getCurrentOtp($this->enableTwoFactor($admin, now()->subMonth())->getGoogle2FASecret());
+        $code = $this->requestQr($admin)->assertOk()->json('data.pair_code');
+
+        foreach (range(1, 10) as $attempt) {
+            $this->claim($code, ['code' => $this->wrongCode($otp)])->assertUnauthorized();
+        }
+
+        $this->claim($code, ['code' => $otp])->assertTooManyRequests();
+        $this->assertSame(0, PersonalAccessToken::count());
     }
 
     public function test_recently_enabled_2fa_does_not_replace_owner_confirmation(): void

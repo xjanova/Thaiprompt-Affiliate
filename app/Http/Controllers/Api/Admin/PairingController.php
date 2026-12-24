@@ -343,16 +343,8 @@ class PairingController extends Controller
         }
 
         try {
-            $secret = $twoFactor->google2fa_secret;
-            try {
-                $secret = decrypt($secret);
-            } catch (\Throwable $e) {
-                // raw secret
-            }
-
-            $google2fa = new \PragmaRX\Google2FA\Google2FA;
-
-            return $google2fa->verifyKey($secret, $code, 2);
+            // ตรวจแบบเดียวกับหน้าเว็บ · อ่าน secret ไม่ออก = ไม่ผ่าน
+            return $twoFactor->verifyGoogle2FACode($code);
         } catch (\Throwable $e) {
             Log::error('Pair 2FA verify error', ['error' => $e->getMessage()]);
 
