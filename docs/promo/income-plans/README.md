@@ -14,7 +14,7 @@
 | ไรเดอร์ | `rider.base_fee=10` `per_km_fee=10` `free_km=1` `rider_share_percent=80` · `RiderJob::failedHalfFee()` |
 | 5 ชั้น / ยศ | `unilevel_levels=5/3/2/1/1` · `volume_retention_*` · `max_commission_percentage=50` · `ranks.bonus_multiplier` |
 | GP / 20 ชั้น / คีย์แมน | `GpSplitService` — ค่าบริหารระบบ 30 · คีย์แมน 20 · สายงาน 50 |
-| ดูดวง | `fortune_telling_settings` (39→5, 99→10+2, เว็บจันทรา 10%/5%) · `FortuneCommissionService::isEligibleRecipient()` |
+| ดูดวง | `fortune_telling_settings` แผนอัตราเดียว `fortune_flat_*` เริ่ม 24 ธ.ค. 2569: บิล 99 บาทขึ้นไป สายตรง 20 ชั้นที่ 2 ได้ 2 บาท ทุกช่องทาง บิลต่ำกว่า 99 ไม่ได้ · `FortuneCommissionService::isEligibleRecipient()` |
 | ไลฟ์ / บริการ | `gifts.*` · `services.platform_fee_percentage=10` `provider_pv_percentage=5` |
 | ถอนเงิน | `wallet_settings` (2.5% ต่ำสุด 10 สูงสุด 500) · ภาษีตามที่มาของเงิน: ทั่วไปและตลาดสด 3% · ไรเดอร์ 1.5% · ร้านออนไลน์ 0% |
 

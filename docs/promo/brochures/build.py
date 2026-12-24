@@ -129,7 +129,7 @@ def back(say, sub):
             '<div style="background:#fffdf7;border:.6mm solid var(--g);border-radius:4mm;padding:3mm 5mm 4.4mm"><div style="font:700 11.6pt/1.3 A;color:var(--n)">ทีมงานผู้ดูแลคุณ</div>'
             + "".join(f'<div class="w">{t}<u></u></div>' for t in ("ชื่อ", "เบอร์โทร", "LINE", "รหัสแนะนำ", "พื้นที่ดูแล")) + '</div>'
             '<div class="card"><h3>ตรวจสอบเราได้</h3><div style="font-size:9pt;line-height:1.5"><b>บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด</b><br>เลขทะเบียนนิติบุคคล 0675563000120<br>ค้นชื่อบริษัทได้ที่เว็บกรมพัฒนาธุรกิจการค้า<br>โทร 088-5782958 · support@thaiprompt.online</div></div>'
-            f'<div style="text-align:center;font-size:8.6pt;color:#c4cde0;line-height:1.45"><b style="color:var(--g2);font-size:10.4pt">{SITE}</b><br>ข้อมูล ณ 23 ธ.ค. 2569 อัตราอาจเปลี่ยนตามประกาศ<br>เปิดบริการทีละพื้นที่ สอบถามพื้นที่ของคุณได้ทาง LINE</div>')
+            f'<div style="text-align:center;font-size:8.6pt;color:#c4cde0;line-height:1.45"><b style="color:var(--g2);font-size:10.4pt">{SITE}</b><br>ข้อมูล ณ 24 ธ.ค. 2569 อัตราอาจเปลี่ยนตามประกาศ<br>เปิดบริการทีละพื้นที่ สอบถามพื้นที่ของคุณได้ทาง LINE</div>')
 
 
 def strip(img, pos="50% 50%", ht=39):
@@ -271,7 +271,7 @@ B["business"] = dict(
     in2=(h("รายได้มาจากไหน", "มาจากสินค้าและบริการที่ขายได้จริงเท่านั้น")
          + '<div class="card"><h3>1. ค่าแนะนำสินค้า 5 ชั้น <span class="tag ok">ใช้งานแล้ว</span></h3><div>คิดจาก PV คือค่าแนะนำที่ร้านตั้งไว้ต่อสินค้า <br>ตัวอย่าง: คนในทีมซื้อ 100 PV</div>' + tb([("คุณได้ (บาท)", *[100 * p // 100 for p in PV])], ["ชั้น", "1", "2", "3", "4", "5"])
          + '<div class="m">ตัวอย่างการคำนวณ ไม่ใช่การรับประกันรายได้<br>เดือนนั้นคุณต้องมียอด 100 PV หรือบิลดูดวงที่จ่ายแล้ว สินค้าที่ไม่มี PV ไม่มีค่าแนะนำ</div></div>'
-         '<div class="card"><h3>2. แนะนำบริการดูดวง <span class="tag ok">ใช้งานแล้ว</span></h3><div>บิล 39 บาท ได้ 5 บาท · บิล 99 บาท ได้ 10 บาท<br>ชั้นที่ 2 ของบิล 99 บาท ได้ 2 บาท</div><div class="m">คุณต้องเคยมีบิลดูดวงที่จ่ายแล้ว 1 ครั้ง</div></div>'
+         '<div class="card"><h3>2. แนะนำบริการดูดวง <span class="tag ok">ใช้งานแล้ว</span></h3><div>บิล 99 บาทขึ้นไป ได้บิลละ 20 บาท<br>ชั้นที่ 2 ได้บิลละ 2 บาท · บิลต่ำกว่า 99 บาท ไม่ได้</div><div class="m">คุณต้องเคยมีบิลดูดวงที่จ่ายแล้ว 1 ครั้ง</div></div>'
          '<div class="card soon"><h3>3. ส่วนแบ่ง GP 20 ชั้น <span class="tag">เริ่มเมื่อร้านพ้นเดือนแรก</span></h3><div>เดือนแรก GP 0% ร้านนั้นยังไม่มีเงินให้แบ่ง</div><div class="m">จากนั้นตลาดสดเก็บ 10% ร้านออนไลน์ 5–15% ตามแพ็กเกจ</div><div style="display:flex;border-radius:2mm;overflow:hidden;font:700 9pt/6.4mm A;color:#fff;text-align:center;margin:1.2mm 0"><div style="width:30%;background:#5b6b8c">ค่าบริหาร 30%</div><div style="width:20%;background:#a97b1e">20%</div><div style="width:50%;background:#0c1a33">สายงาน 20 ชั้น 50%</div></div>'
          f'<div class="m">ช่องกลาง 20% ให้คีย์แมน / ผู้จัดการเขต ที่ดูแลอำเภอของร้านนั้นเพียงคนเดียว อำเภอที่ไม่มีผู้ดูแล เงินเข้ากองกลาง<br>กราฟคือส่วนของแต่ละชั้น คิดเป็น % ของก้อนสายงาน</div><div style="display:flex;align-items:flex-end">{lv}</div><div class="m" style="margin-top:.6mm">นับเฉพาะคนที่เป็นนักธุรกิจ</div></div>'
          + ul("ยังไม่เปิดจ่าย", ["ค่าแนะนำพิเศษจากออเดอร์แรกของเพื่อน", "โบนัสเลื่อนยศ กองกลาง แผนสองขา และเงินคืนลูกค้า"]) +
