@@ -305,6 +305,11 @@ class FortuneCommissionController extends Controller
             'fortune_juntra_l1_percent' => 'sometimes|numeric|min:0|max:100',
             'fortune_juntra_l2_enabled' => 'sometimes|boolean',
             'fortune_juntra_l2_percent' => 'sometimes|numeric|min:0|max:100',
+            // 💰 แผนอัตราเดียวทุกช่องทาง
+            'fortune_flat_plan_enabled' => 'sometimes|boolean',
+            'fortune_flat_min_bill' => 'sometimes|numeric|min:1',
+            'fortune_flat_l1_amount' => 'sometimes|numeric|min:0',
+            'fortune_flat_l2_amount' => 'sometimes|numeric|min:0',
         ]);
 
         $settings = FortuneTellingSetting::first();

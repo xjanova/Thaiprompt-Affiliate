@@ -667,6 +667,40 @@ class FortuneAffiliateService
     }
 
     /**
+     * 🔗 (2026-12-24) ต่อสายทันทีที่เพื่อนส่งรหัสจากลิงก์ LINE — ไม่ต้องรอดูดวงบิลแรก
+     *
+     * เรียกหลัง FortuneReferral::claimFor() (แถวเป็น followed แล้ว) → createMlmMember หาผู้เชิญจากแถวนั้น
+     * ทำไม่สำเร็จ = คืน null และแถว followed ยังอยู่ → ต่อสายตอนมีบิลแรกตามทางเดิม (30 วัน)
+     * ไม่ส่งข้อความเอง — ผู้เรียกตอบผ่าน reply token (ฟรี)
+     *
+     * @param  array{name?: string|null, picture_url?: string|null}  $profile
+     */
+    public function enrollInvitedLineUser(string $lineUserId, array $profile = []): ?MlmMember
+    {
+        if (! $this->settings->isFortuneAffiliateEnabled()) {
+            return null;
+        }
+
+        try {
+            return DB::transaction(function () use ($lineUserId, $profile) {
+                $user = $this->findExistingUser($lineUserId, 'line')
+                    ?? $this->createUserFromPlatform($lineUserId, 'line', $profile);
+                $member = $this->createMlmMember($user, $lineUserId);
+                $this->ensureWalletExists($user);
+
+                return $member;
+            });
+        } catch (\Throwable $e) {
+            Log::error('Fortune Affiliate: ต่อสายทันทีจากลิงก์ LINE ไม่สำเร็จ — จะต่อตอนมีบิลแรก', [
+                'line_user_id' => $lineUserId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
      * ผู้แนะนำเริ่มต้นของลูกค้าที่ไม่มีคนเชิญ = สมาชิกของ Super Admin (user_id = 1)
      *
      * ค่าแนะนำชั้นนี้ไม่ roll up — FortuneCommissionService ตัดสินเอง (ไม่ active → กระเป๋ากลาง)
@@ -1014,7 +1048,7 @@ class FortuneAffiliateService
             // แล้วกำกับไว้ให้ชัดว่าเป็นเคสไหน ห้ามปล่อยให้เข้าใจว่าได้เท่านี้ทุกแพคเกจ
             $commissionAmount = $this->settings->isFortunePackageRatesEnabled()
                 ? $this->settings->getFortuneLevel1Amount(0, \App\Models\FortuneReading::READING_TYPE_CELTIC_CROSS)
-                : $this->settings->getFortuneLevel1Amount((float) ($this->settings->deep_reading_price ?? 0));
+                : $this->settings->getFortuneLevel1Amount($this->settings->fortuneExampleBillPrice());
             $exampleNote = $this->settings->isFortunePackageRatesEnabled() ? ' (ถ้าเลือก Celtic)' : '';
         } else {
             $preview = $this->settings->calculateFortuneCommissionPreview();
@@ -1140,7 +1174,7 @@ class FortuneAffiliateService
      * สร้าง FortuneReferral คู่กับ MlmProspect เพื่อ:
      * 1. จับคู่ 100% ผ่าน LINE deep link (ref_{token})
      * 2. แสดงในหน้า "ผู้มุ่งหวัง" ของ user
-     * 3. หมดอายุ 24 ชม.
+     * 3. ลิงก์ไม่หมดอายุ และใช้ได้หลายคน (FortuneReferral::claimFor)
      */
     public function generateReferralLink(User $user, ?MlmMember $member = null): string
     {
@@ -1162,7 +1196,7 @@ class FortuneAffiliateService
             ]);
         }
 
-        // สร้าง FortuneReferral record (หมดอายุ 24 ชม.) + เชื่อมกับ prospect
+        // สร้าง FortuneReferral record + เชื่อมกับ prospect
         $referral = FortuneReferral::createForUser($user, $member, $prospect?->id);
 
         // อัพเดท invitation_url ใน prospect
@@ -1299,7 +1333,7 @@ class FortuneAffiliateService
             // แล้วกำกับไว้ให้ชัดว่าเป็นเคสไหน ห้ามปล่อยให้เข้าใจว่าได้เท่านี้ทุกแพคเกจ
             $commissionAmount = $this->settings->isFortunePackageRatesEnabled()
                 ? $this->settings->getFortuneLevel1Amount(0, \App\Models\FortuneReading::READING_TYPE_CELTIC_CROSS)
-                : $this->settings->getFortuneLevel1Amount((float) ($this->settings->deep_reading_price ?? 0));
+                : $this->settings->getFortuneLevel1Amount($this->settings->fortuneExampleBillPrice());
             $exampleNote = $this->settings->isFortunePackageRatesEnabled() ? ' (ถ้าเลือก Celtic)' : '';
         } else {
             // PV mode: ใช้ Level 1 amount เป็นตัวอย่าง
