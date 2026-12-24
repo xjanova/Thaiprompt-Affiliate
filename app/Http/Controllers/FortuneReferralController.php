@@ -22,7 +22,6 @@ class FortuneReferralController extends Controller
      * แสดง:
      * - ปุ่ม LINE deep link (เปิดแชท OA พร้อม ref_{token})
      * - QR code + รหัสอ้างอิงสำหรับ browser (fallback)
-     * - Countdown หมดอายุ 24 ชม.
      */
     /**
      * สร้างข้อมูลคอมมิชชั่นสำหรับแสดงในหน้า landing
@@ -44,7 +43,21 @@ class FortuneReferralController extends Controller
         }
 
         $info['enabled'] = true;
-        $examplePrice = (float) ($settings->deep_reading_price ?? 0);
+        $examplePrice = $settings->fortuneExampleBillPrice();
+
+        // 💰 แผนอัตราเดียว: บาทคงที่ต่อบิลที่ถึงขั้นต่ำ
+        if ($settings->isFortuneFlatPlanEnabled()) {
+            $level2 = $settings->getFortuneLevel2Amount($examplePrice);
+
+            return array_merge($info, [
+                'level1' => $settings->getFortuneLevel1Amount($examplePrice),
+                'level1_display' => $settings->fortuneLevel1Text().' บาท',
+                'level2' => $level2,
+                'level2_display' => number_format($level2, 0).' บาท',
+                'has_level2' => $level2 > 0,
+                'example_price' => $examplePrice,
+            ]);
+        }
 
         // Level 1 commission
         $l1Type = $settings->fortune_level1_commission_type ?? 'fixed';
@@ -91,24 +104,12 @@ class FortuneReferralController extends Controller
         ];
 
         if (! $referral) {
-            $errorData['error'] = 'ลิงก์ไม่ถูกต้องหรือหมดอายุแล้ว';
+            $errorData['error'] = 'ลิงก์ไม่ถูกต้อง';
 
             return view('fortune.invite-landing', $errorData);
         }
 
-        // ตรวจหมดอายุ
-        if ($referral->isExpired()) {
-            $errorData['error'] = 'ลิงก์นี้หมดอายุแล้ว กรุณาขอลิงก์ใหม่จากผู้เชิญ';
-
-            return view('fortune.invite-landing', $errorData);
-        }
-
-        // ตรวจว่าจับคู่แล้วหรือยัง (followed/converted)
-        if ($referral->status !== FortuneReferral::STATUS_PENDING) {
-            $errorData['error'] = 'ลิงก์นี้ถูกใช้งานแล้ว';
-
-            return view('fortune.invite-landing', $errorData);
-        }
+        // 🔗 (2026-12-24) ลิงก์ไม่หมดอายุและใช้ได้หลายคน — ไม่ตรวจสถานะ/วันหมดอายุของแถวแล้ว
 
         // ดึงข้อมูลคนเชิญ
         $referrerName = $referral->referrerUser?->name ?? 'เพื่อนของคุณ';
@@ -149,7 +150,7 @@ class FortuneReferralController extends Controller
             'lineDeepLink' => $lineDeepLink,
             'lineAddFriendUrl' => $lineAddFriendUrl,
             'referralCode' => 'ref_'.$referral->referral_token,
-            'expiresAt' => $referral->expires_at?->toIso8601String(),
+            'expiresAt' => null,
             'settings' => $settings,
             'commissionInfo' => $commissionInfo,
         ]);

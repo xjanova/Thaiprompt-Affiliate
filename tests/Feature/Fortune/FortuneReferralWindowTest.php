@@ -18,7 +18,8 @@ use Tests\TestCase;
 /**
  * F15 + F34: หน้าต่างการผูกลิงก์เชิญดูดวง
  *
- * - 30 วันนับจากเวลาที่เพื่อนกดลิงก์ (followed_at) ไม่ใช่ 24 ชม. นับจากตอนสร้างลิงก์
+ * - (2026-12-24) ลิงก์ไม่หมดอายุ ใช้ได้หลายคน และต่อสายทันทีที่เพื่อนส่งรหัส
+ * - ต่อสายทันทีไม่สำเร็จ → แถว followed ผูกผู้เชิญไว้ 30 วันนับจากเวลาที่กด
  * - แถว followed ที่หมดอายุแล้วต้องไม่บล็อกลิงก์ใหม่
  * - เจ้าของลิงก์กดเอง / ลูกค้าที่เป็นสมาชิกของคนอื่นอยู่แล้ว → ไม่สร้างแถว followed (ไม่เปลี่ยนผู้แนะนำ)
  */
@@ -49,6 +50,34 @@ class FortuneReferralWindowTest extends TestCase
         return basename(app(FortuneAffiliateService::class)->generateReferralLink($user, $member));
     }
 
+    /** กดลิงก์แล้วแต่ยังต่อสายทันทีไม่ได้ (เหลือแถว followed) */
+    private function followOnly(string $lineUserId, string $token): FortuneReferral
+    {
+        return FortuneReferral::where('referral_token', $token)->sole()->claimFor($lineUserId);
+    }
+
+    /** ลิงก์เดียวแชร์หลายคน แม้ผ่านไปหลายวัน → ทุกคนต่อสายใต้ผู้เชิญทันทีโดยยังไม่มีบิล */
+    public function test_one_link_connects_many_friends_immediately_and_never_expires(): void
+    {
+        [$aUser, $a] = $this->makeChainMember();
+        $token = $this->linkFor($aUser, $a);
+        $friends = [$this->lineId(), $this->lineId(), $this->lineId()];
+
+        foreach ($friends as $friend) {
+            $this->travel(5)->days();
+            $this->sendToken($friend, $token);
+            $this->sendToken($friend, $token); // กดซ้ำ = ไม่ซ้ำแถว
+        }
+
+        foreach ($friends as $friend) {
+            $row = FortuneReferral::where('referred_line_user_id', $friend)->sole();
+            $this->assertSame(FortuneReferral::STATUS_CONVERTED, $row->status);
+            $this->assertSame($a->id, MlmMember::where('user_id', $row->referred_user_id)->sole()->unilevel_sponsor_id);
+        }
+        $this->assertSame(3, MlmProspect::where('sponsor_user_id', $aUser->id)->count());
+        $this->get('/fortune/invite/'.$token)->assertOk()->assertDontSee('ถูกใช้งานแล้ว')->assertDontSee('หมดอายุใน');
+    }
+
     private function lineId(): string
     {
         return 'U'.Str::lower(Str::random(32));
@@ -62,9 +91,8 @@ class FortuneReferralWindowTest extends TestCase
 
         $this->travel(23)->hours();
         $friend = $this->lineId();
-        $this->sendToken($friend, $token);
+        $ref = $this->followOnly($friend, $token);
 
-        $ref = FortuneReferral::where('referral_token', $token)->first();
         $this->assertSame(FortuneReferral::STATUS_FOLLOWED, $ref->status);
         $this->assertTrue($ref->expires_at->equalTo($ref->followed_at->copy()->addDays(30)), 'หมดอายุ = followed_at + 30 วัน');
 
@@ -87,7 +115,7 @@ class FortuneReferralWindowTest extends TestCase
         [$aUser, $a] = $this->makeChainMember();
         $token = $this->linkFor($aUser, $a);
         $friend = $this->lineId();
-        $this->sendToken($friend, $token);
+        $this->followOnly($friend, $token);
 
         $this->travel(29)->days();
         $this->assertNotNull(FortuneReferral::findActiveByPlatformUserId($friend));
@@ -103,16 +131,16 @@ class FortuneReferralWindowTest extends TestCase
         [$bUser, $b] = $this->makeChainMember();
         $friend = $this->lineId();
 
-        $this->sendToken($friend, $this->linkFor($aUser, $a));
+        $this->followOnly($friend, $this->linkFor($aUser, $a));
         $this->travel(31)->days();
 
         $tokenB = $this->linkFor($bUser, $b);
         $this->sendToken($friend, $tokenB);
 
         $refB = FortuneReferral::where('referral_token', $tokenB)->first();
-        $this->assertSame(FortuneReferral::STATUS_FOLLOWED, $refB->status);
+        $this->assertSame(FortuneReferral::STATUS_CONVERTED, $refB->status);
         $this->assertSame($friend, $refB->referred_line_user_id);
-        $this->assertSame($refB->id, FortuneReferral::findActiveByPlatformUserId($friend)?->id);
+        $this->assertSame($b->id, MlmMember::where('user_id', $refB->referred_user_id)->value('unilevel_sponsor_id'));
     }
 
     /** แถว followed ที่ยังไม่หมดอายุ ยังบล็อกลิงก์ของคนอื่นเหมือนเดิม (ผู้เชิญคนแรกไม่โดนแย่ง) */
@@ -123,7 +151,7 @@ class FortuneReferralWindowTest extends TestCase
         $friend = $this->lineId();
 
         $tokenA = $this->linkFor($aUser, $a);
-        $this->sendToken($friend, $tokenA);
+        $this->followOnly($friend, $tokenA);
         $this->travel(3)->days();
 
         $tokenB = $this->linkFor($bUser, $b);

@@ -76,7 +76,7 @@
                         <svg class="nvm-ico"><use href="#nvm-i-send"/></svg>คัดลอกข้อความ
                     </button>
                 </div>
-                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>ลิงก์เชิญแต่ละลิงก์มีอายุ 24 ชั่วโมง เปิดหน้านี้ใหม่เพื่อรับลิงก์ล่าสุด</p>
+                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>ลิงก์นี้ไม่หมดอายุ แชร์ได้หลายคน เพื่อนเปิดลิงก์แล้วกดส่งข้อความใน LINE ระบบต่อสายให้ทันที</p>
             @else
                 <p>ยังสร้างลิงก์เชิญให้ไม่ได้ในตอนนี้ กรุณาลองเปิดหน้านี้ใหม่อีกครั้ง หรือติดต่อทีมงาน</p>
             @endif
@@ -108,7 +108,7 @@
                 </div>
                 <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ค่าแนะนำมี 2 ชั้นเท่านั้น · ชวนได้ไม่จำกัดจำนวนคน ไม่มีเพดานรายได้</p>
             @else
-                <p class="nvm-help">ราคาดูดวง: <b class="nvm-num">{{ number_format($readingPrice, 0) }} บาท</b></p>
+                <p class="nvm-help">ราคาดูดวง: <b class="nvm-num">{{ number_format($readingPrice, 0) }} บาท{{ $settings->isFortuneFlatPlanEnabled() ? 'ขึ้นไป' : '' }}</b></p>
                 <ul class="nvm-txs">
                     <li class="nvm-tx">
                         <span class="nvm-tx__ic is-in"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg></span>
