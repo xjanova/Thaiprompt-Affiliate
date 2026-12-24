@@ -170,7 +170,7 @@
                 ช่องทางการถอนเงิน
             </h2>
             <p class="text-lg text-slate-600 dark:text-slate-400">
-                ถอนเงินได้ตลอด 24 ชั่วโมง
+                ส่งคำขอถอนได้ตลอด 24 ชั่วโมง
             </p>
         </div>
 
@@ -185,26 +185,30 @@
                 </div>
                 <p class="text-sm text-slate-600 dark:text-slate-400 mb-4">{{ $method['description'] }}</p>
                 <div class="space-y-2 text-sm">
-                    <div class="flex justify-between">
-                        <span class="text-slate-500">ค่าธรรมเนียม</span>
-                        <span class="font-medium text-slate-900 dark:text-white">{{ $method['fee'] }}</span>
+                    <div class="flex justify-between gap-4">
+                        <span class="flex-shrink-0 text-slate-500">ค่าธรรมเนียม</span>
+                        <span class="font-medium text-right text-slate-900 dark:text-white">{{ $method['fee'] }}</span>
                     </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-500">เวลาดำเนินการ</span>
-                        <span class="font-medium text-slate-900 dark:text-white">{{ $method['time'] }}</span>
+                    <div class="flex justify-between gap-4">
+                        <span class="flex-shrink-0 text-slate-500">เวลาดำเนินการ</span>
+                        <span class="font-medium text-right text-slate-900 dark:text-white">{{ $method['time'] }}</span>
                     </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-500">ขั้นต่ำ</span>
-                        <span class="font-medium text-slate-900 dark:text-white">{{ $method['min'] }}</span>
+                    <div class="flex justify-between gap-4">
+                        <span class="flex-shrink-0 text-slate-500">ขั้นต่ำ</span>
+                        <span class="font-medium text-right text-slate-900 dark:text-white">{{ $method['min'] }}</span>
                     </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-500">สูงสุด</span>
-                        <span class="font-medium text-slate-900 dark:text-white">{{ $method['max'] }}</span>
+                    <div class="flex justify-between gap-4">
+                        <span class="flex-shrink-0 text-slate-500">สูงสุด</span>
+                        <span class="font-medium text-right text-slate-900 dark:text-white">{{ $method['max'] }}</span>
                     </div>
                 </div>
             </div>
             @endforeach
         </div>
+
+        @if($data['withdrawal_tax'])
+            <p class="text-center text-sm text-slate-600 dark:text-slate-400 mt-8">ถอนเงินบาท: {{ $data['withdrawal_tax'] }}</p>
+        @endif
     </div>
 </section>
 

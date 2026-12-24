@@ -33,8 +33,8 @@
         ['platform', 'แพลตฟอร์ม', (float) $config['platform_percent'], '#1761A0', 'fa-building-columns', 'แพลตฟอร์มเก็บ'],
         ['ceo', 'CEO', (float) $config['ceo_percent'], '#0F766E', 'fa-star',
             $ceo ? (($ceo['name'] ?? 'ไอดี #'.$ceo['id']).(! $ceo['usable'] ? ' ('.$ceo['problem'].' → กระเป๋ากลาง)' : '')) : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง'],
-        ['keyman', 'คีย์แมน (โบนัสผู้บริหาร)', (float) $config['keymen_percent'], '#6B4AA8', 'fa-user-tie',
-            count($keymen) ? count($keymen).' คน · คนละ '.$pct($appointees['keymen_each_percent']) : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง'],
+        ['keyman', 'คีย์แมน / ผู้จัดการเขต', (float) $config['keymen_percent'], '#6B4AA8', 'fa-user-tie',
+            count($keymen) ? count($keymen).' คน · ตามเขตของร้าน' : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง'],
         ['management', 'ค่าบริหารสายงาน', (float) $config['management_percent'], '#8A6212', 'fa-crown',
             $tiers['business'] > 0 ? 'นักธุรกิจ '.$num($tiers['business']).' คน · '.$maxLevels.' ชั้น' : 'ยังไม่มีนักธุรกิจ → กระเป๋ากลาง'],
     ];
@@ -113,11 +113,11 @@
             <a href="{{ route('admin.pricing.gp-split') }}" class="tr-card tr-card-body transition hover:border-tr-gold-line relative flex flex-col gap-1 [--tc:var(--tr-violet-fill)]">
                 <span class="tr-pill absolute top-3 right-3">แอดมินแต่งตั้ง</span>
                 <span class="w-10 h-10 rounded-lg grid place-items-center text-white bg-[var(--tc,var(--tr-navy))]"><i class="fas fa-user-tie"></i></span>
-                <span class="text-xs font-bold text-tr-muted mt-2">คีย์แมน (โบนัสผู้บริหาร)</span>
+                <span class="text-xs font-bold text-tr-muted mt-2">คีย์แมน / ผู้จัดการเขต</span>
                 <b class="tr-num text-2xl font-bold">{{ $num(count($keymen)) }}</b>
                 <span class="text-xs text-tr-muted">
                     @if(count($keymen))
-                        แบ่ง {{ $pct($appointees['keymen_percent']) }} ของ GP เท่ากัน · คนละ {{ $pct($appointees['keymen_each_percent']) }}
+                        ได้ {{ $pct($appointees['keymen_percent']) }} ของ GP เฉพาะออเดอร์ในเขตที่ดูแล
                     @else
                         ยังไม่ได้ตั้ง — ส่วน {{ $pct($appointees['keymen_percent']) }} เข้ากระเป๋ากลาง
                     @endif

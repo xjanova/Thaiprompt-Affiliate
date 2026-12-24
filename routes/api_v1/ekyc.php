@@ -7,7 +7,7 @@
  * ชื่อ route ขึ้นต้นด้วย api.v1.ekyc.
  *
  * throttle ทุกเส้นมี prefix ของตัวเอง (ไม่ใช้ตัวนับร่วมกับเส้นอื่น)
- * ด่าน `ekyc.verified` (ต้องยืนยันก่อนสั่งซื้อ/รับงาน/สมัครร้าน) ติดที่เส้นเหล่านั้นใน routes/api.php
+ * ด่าน `ekyc.verified` (ต้องยืนยันก่อนสมัคร/เปิดรับงานไรเดอร์ สมัครร้านออนไลน์ สมัครผู้ให้บริการ) ติดที่เส้นเหล่านั้นใน routes/api.php
  */
 
 use App\Http\Controllers\Api\V1\EkycApiController;

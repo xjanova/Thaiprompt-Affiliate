@@ -697,6 +697,15 @@ export default function ProfileScreen() {
                 openWebsite('/user').catch(() => {});
               }}
             />
+            {/* เอกสารแต่ละสิทธิ์และคลิปช่องไทยพร้อม อยู่บนเว็บที่เดียว (ตรวจสิทธิ์ที่เซิร์ฟเวอร์ทุกครั้งที่โหลด) */}
+            <MenuRow
+              icon="megaphone"
+              title="เครื่องมือการตลาด"
+              subtitle="โหลดแผ่นพับ รูป สไลด์ และดูคลิปช่องไทยพร้อม"
+              onPress={() => {
+                openWebsite('/user/marketing/library').catch(() => {});
+              }}
+            />
             {/* แผนที่ผู้จัดการเขต — ทำใหม่ในแอปแล้ว (2026-12-22 เจ้าของสั่ง: ไม่ส่งไปหน้าเว็บ) */}
             <MenuRow
               icon="map-trifold"

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TransactionGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -155,6 +156,10 @@ class StoreRating extends Model
     public static function rateStore(VendorStore $store, User $user, array $data): static
     {
         return DB::transaction(function () use ($store, $user, $data) {
+            // ล็อกแถวร้านเป็นคำสั่งแรก: บันทึกรีวิวก่อนแล้วค่อยขอล็อก = ลูกค้าสองคนให้ดาวพร้อมกันจะชนล็อก
+            // (รีวิวหนึ่งหาย) และค่าเฉลี่ยคิดจากภาพข้อมูลเก่าที่ยังไม่เห็นรีวิวของอีกคน
+            VendorStore::withTrashed()->whereKey($store->id)->lockForUpdate()->first(['id']);
+
             // ตรวจสอบว่าเคยให้คะแนนแล้วหรือยัง (ถ้าไม่มี order_id)
             $orderId = $data['order_id'] ?? null;
 
@@ -199,32 +204,68 @@ class StoreRating extends Model
             static::updateStoreAverages($store);
 
             return $rating;
-        });
+        }, TransactionGuard::ATTEMPTS);
     }
 
     /**
      * อัพเดทคะแนนเฉลี่ยของร้าน
+     * รวมดาวที่แอดมินลดเพราะปฏิเสธออเดอร์โดยไม่สมควร (ShopOrderCase — เรื่องละ 1 รายการ)
      */
     public static function updateStoreAverages(VendorStore $store): void
     {
-        $stats = static::where('store_id', $store->id)
+        // ล็อกแถวร้านก่อนนับ: รีวิวใหม่กับแอดมินลดดาวพร้อมกัน ต้องคำนวณทีละฝั่ง ไม่เขียนทับกัน
+        // (ต้องอยู่ใน transaction — ไม่งั้นล็อกหลุดทันทีที่ query จบ)
+        DB::transaction(function () use ($store) {
+            $locked = VendorStore::withTrashed()->whereKey($store->id)->lockForUpdate()->first();
+
+            $stats = static::where('store_id', $store->id)
+                ->approved()
+                ->selectRaw('
+                    AVG(service_rating) as avg_service,
+                    AVG(shipping_rating) as avg_shipping,
+                    AVG(communication_rating) as avg_communication
+                ')
+                ->toBase()
+                ->first();
+            $totals = static::storeTotals((int) $store->id, true);
+
+            // rating_count (หน้าร้าน/แอปอ่าน) กับ store_rating_count ต้องเท่ากันเสมอ
+            $rating = [
+                'rating_average' => ShopOrderCase::averageOf($totals['sum'], $totals['count']),
+                'service_rating_average' => round((float) ($stats->avg_service ?? 0), 2),
+                'shipping_rating_average' => round((float) ($stats->avg_shipping ?? 0), 2),
+                'communication_rating_average' => round((float) ($stats->avg_communication ?? 0), 2),
+                'rating_count' => $totals['count'],
+                'store_rating_count' => $totals['count'],
+            ];
+
+            // forceFill: คอลัมน์คะแนนแยกด้านกับ store_rating_count ไม่อยู่ใน $fillable — update() ทิ้งเงียบๆ
+            // บันทึกผ่านแถวที่เพิ่งล็อก — $store ที่ส่งมาอาจถือค่าเก่า แล้ว Eloquent คิดว่าไม่มีอะไรเปลี่ยน
+            $locked?->forceFill($rating)->save();
+            $store->forceFill($rating)->syncOriginalAttributes(array_keys($rating));
+        });
+    }
+
+    /**
+     * ผลรวมดาว + จำนวนที่ใช้คิดคะแนนร้าน (รีวิวที่อนุมัติแล้ว + ดาวที่แอดมินลด)
+     *
+     * @return array{sum: float, count: int}
+     */
+    public static function storeTotals(int $storeId, bool $lock = false): array
+    {
+        $stats = static::where('store_id', $storeId)
             ->approved()
-            ->selectRaw('
-                AVG(rating) as avg_rating,
-                AVG(service_rating) as avg_service,
-                AVG(shipping_rating) as avg_shipping,
-                AVG(communication_rating) as avg_communication,
-                COUNT(*) as total_count
-            ')
+            ->selectRaw('SUM(rating) as total_stars, COUNT(*) as total')
+            ->toBase()
             ->first();
 
-        $store->update([
-            'rating_average' => round($stats->avg_rating ?? 0, 2),
-            'service_rating_average' => round($stats->avg_service ?? 0, 2),
-            'shipping_rating_average' => round($stats->avg_shipping ?? 0, 2),
-            'communication_rating_average' => round($stats->avg_communication ?? 0, 2),
-            'store_rating_count' => $stats->total_count ?? 0,
-        ]);
+        $penalties = ShopOrderCase::penaltyStars('vendor_store_id', $storeId, $lock);
+        $penaltySum = array_sum(array_map(fn ($stars, $count) => $stars * $count, array_keys($penalties), $penalties));
+
+        return [
+            'sum' => (float) ($stats->total_stars ?? 0) + $penaltySum,
+            'count' => (int) ($stats->total ?? 0) + array_sum($penalties),
+        ];
     }
 
     /**
@@ -256,10 +297,17 @@ class StoreRating extends Model
             $distribution[$rating->rating]++;
         }
 
-        $total = $ratings->count();
+        // ดาวที่แอดมินลดนับเหมือนรีวิว 1 รายการ — ตัวเลขชุดนี้ต้องตรงกับ vendor_stores.rating_average/rating_count
+        $starSum = (float) $ratings->sum('rating');
+        foreach (ShopOrderCase::penaltyStars('vendor_store_id', $storeId) as $stars => $count) {
+            $distribution[$stars] = ($distribution[$stars] ?? 0) + $count;
+            $starSum += $stars * $count;
+        }
+
+        $total = array_sum($distribution);
 
         return [
-            'average' => $total > 0 ? round($ratings->avg('rating'), 1) : 0,
+            'average' => $total > 0 ? round($starSum / $total, 1) : 0,
             'total' => $total,
             'distribution' => $distribution,
             'distribution_percent' => array_map(

@@ -79,7 +79,6 @@
 5. **🏨 Industry-Specific Solutions**
    - Hotel Booking System
    - Food Passport & Traceability
-   - Software Sales Platform
    - Accounting System
 
 ### 📊 Scale & Complexity
@@ -100,7 +99,6 @@
 - ✅ **Enterprise Companies** - ต้องการระบบ Affiliate แบบครบวงจร
 - ✅ **MLM/Network Marketing** - สร้างเครือข่ายการตลาดหลายระดับ
 - ✅ **E-Commerce Platforms** - Marketplace พร้อม Affiliate System
-- ✅ **SaaS Providers** - ขายซอฟต์แวร์พร้อมระบบ License
 - ✅ **Blockchain Projects** - รวม Crypto/Token System
 - ✅ **AI/Chatbot Services** - ระบบ LINE Bot และ AI
 - ✅ **System Integrators** - นำไปต่อยอดและปรับแต่ง
@@ -239,7 +237,6 @@
 - ✅ **2C2P**
 - ✅ **Bank Transfer**
 - ✅ **Crypto Payment** (TPIX, USDT, ETH)
-- ✅ Installment Plans
 - ✅ Auto-reconciliation
 
 #### 📊 Financial Reports
@@ -438,14 +435,6 @@
 
 </td>
 <td width="50%">
-
-#### 💼 Software Sales Platform
-- ✅ Software License Management
-- ✅ License Activation System
-- ✅ Quotation Generation
-- ✅ Customer Management
-- ✅ Renewal Management
-- ✅ Support Ticketing
 
 #### 📊 Accounting System
 - ✅ Chart of Accounts
@@ -721,7 +710,6 @@ Thaiprompt-Affiliate/
 │   │   ├── TPIXStake.php
 │   │   ├── CryptoWallet.php
 │   │   ├── HotelBooking.php
-│   │   ├── SoftwareQuotation.php
 │   │   ├── TarotReading.php
 │   │   └── ... (370+ more models)
 │   ├── 📁 Notifications/                 # Push/Email notifications
@@ -810,7 +798,6 @@ Thaiprompt-Affiliate/
 │   ├── user.php                        # (24KB) User dashboard
 │   ├── seller.php                      # (10KB) Seller routes
 │   ├── hotel-admin.php                 # (7KB) Hotel system
-│   ├── software_sales.php              # (7KB) Software sales
 │   ├── bot_automation.php              # (9KB) Bot automation
 │   ├── pos.php                         # (2KB) Point of sale
 │   └── console.php                     # Artisan commands
@@ -1008,14 +995,6 @@ food_certifications            -- ใบรับรอง
 food_traceability              -- การติดตาม
 carbon_footprint_records       -- บันทึก carbon footprint
 quality_controls               -- การควบคุมคุณภาพ
-```
-
-#### Software Sales Tables (10+)
-```sql
-software_products              -- ซอฟต์แวร์
-software_licenses              -- ลิขสิทธิ์
-software_quotations            -- ใบเสนอราคา
-software_customers             -- ลูกค้า
 ```
 
 #### Accounting Tables (15+)
@@ -2699,7 +2678,6 @@ php artisan app:update
 - **[VIDEO_REWARD_SYSTEM_README.md](VIDEO_REWARD_SYSTEM_README.md)** - Video rewards
 
 #### 🏨 Industry Solutions
-- **[SOFTWARE_SALES_SYSTEM.md](SOFTWARE_SALES_SYSTEM.md)** - Software sales
 - **[README-ACCOUNTING.md](README-ACCOUNTING.md)** - Accounting system
 - **API Documentation (Food Passport in API-DOCS.md)**
 

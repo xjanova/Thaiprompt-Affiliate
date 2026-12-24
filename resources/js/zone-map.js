@@ -5,6 +5,7 @@
  * - คลิกพื้นที่เพื่อซูมลงทีละระดับ · ระดับจังหวัดคลิกอำเภอเพื่อจอง/ยกเลิก/แชทหาเจ้าของ
  * - หมุดรูปผู้จัดการบนอำเภอที่จองแล้ว · หมุดออฟฟิศสีทอง (ปักเอง/ย้ายได้จาก Google Maps)
  * - แชทหากันแบบดึงข้อมูลเป็นรอบ (หยุดดึงเมื่อแท็บถูกซ่อน)
+ * - ซูเปอร์แอดมิน (cfg.superAdmin): จองให้สมาชิกคนอื่น / ยกเลิกการจองของใครก็ได้
  *
  * ⚠️ app.js เรียก Alpine.start() ไปก่อนไฟล์นี้โหลด → กล่องหลักมี x-ignore แล้วไฟล์นี้ปลดและ initTree เอง
  */
@@ -167,6 +168,9 @@ function zoneMap(cfg) {
         chat: { open: false, threads: [], peer: null, amp: null, messages: [], draft: '', sending: false, loading: false },
         counter: 0,
         _timers: [],
+        // ซูเปอร์แอดมิน: กล่องเลือกสมาชิกที่จะจองให้
+        assign: { open: false, codes: [], label: '', q: '', results: [], searched: false, loading: false },
+        _assignSeq: 0,
 
         // ---------------- ค่าที่คำนวณ ----------------
         get managerById() {
@@ -250,6 +254,12 @@ function zoneMap(cfg) {
             }
             return [...ids].map((id) => this.managerById[id]).filter(Boolean).slice(0, 10);
         },
+        // รายชื่อในกล่อง "จองให้ใคร": ยังไม่พิมพ์ = ผู้จัดการเขตบนแผนที่ · พิมพ์แล้ว = ผลค้นหาจากสมาชิกทั้งหมด
+        get assignChoices() {
+            if (this.assign.searched || this.assign.loading) return this.assign.results;
+            return this.managers.filter((m) => m.id !== this.me.id)
+                .map((m) => ({ id: m.id, name: m.name, photo: m.photo, count: m.count, hint: this.zoneText(m), eligible: true }));
+        },
         // การ์ดชื่อพื้นที่บนแผนที่ (ทอง) — เช่น "จังหวัดขอนแก่น · 26 อำเภอ"
         get areaTitle() {
             if (!this.ready) return null;
@@ -284,6 +294,9 @@ function zoneMap(cfg) {
         },
         // ---------------- เริ่มต้น ----------------
         async init() {
+            // เปลี่ยนอำเภอ/จังหวัดระหว่างเลือกคน → ปิดกล่อง กันจองผิดพื้นที่
+            this.$watch('selected', () => this.closeAssign());
+            this.$watch('province', () => this.closeAssign());
             try {
                 const [topo] = await Promise.all([
                     fetch(this.cfg.topoUrl, { credentials: 'same-origin' }).then((r) => {
@@ -839,6 +852,107 @@ function zoneMap(cfg) {
         releaseProvince() {
             const codes = M.amp.filter((a) => a.properties.pro_code === this.province && this.claims[a.properties.amp_code] === this.me.id).map((a) => a.properties.amp_code);
             if (codes.length) this.releaseCodes(codes, 'ทั้งหมด ' + codes.length + ' อำเภอของคุณในจังหวัดนี้');
+        },
+
+        // ---------------- ซูเปอร์แอดมิน: จอง/ยกเลิกแทนสมาชิก ----------------
+        openAssign(codes, label) {
+            if (!this.cfg.superAdmin || !codes.length) return;
+            this._assignSeq++;
+            this.assign = { open: true, codes, label, q: '', results: [], searched: false, loading: false };
+            this.$nextTick(() => this.$refs.assignBox?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+        },
+
+        closeAssign() {
+            this._assignSeq++; // ผลค้นหาที่ยังค้างอยู่ถือว่าเก่า
+            clearTimeout(this._assignTimer);
+            this.assign.open = false;
+        },
+
+        openAssignSelected() {
+            const i = this.selectedInfo;
+            if (i && !i.owner) this.openAssign([i.code], 'อ.' + i.name);
+        },
+
+        openAssignProvince() {
+            const codes = M.amp.filter((a) => a.properties.pro_code === this.province && !this.claims[a.properties.amp_code]).map((a) => a.properties.amp_code);
+            if (!codes.length) return notify('จังหวัดนี้ไม่มีอำเภอว่างแล้ว', 'info');
+            this.openAssign(codes, 'อำเภอที่ว่าง ' + codes.length + ' อำเภอ จ.' + M.proByCode[this.province].properties.pro_th);
+        },
+
+        assignTyped() {
+            clearTimeout(this._assignTimer);
+            const q = this.assign.q.trim();
+            const seq = ++this._assignSeq;
+            // สั้นเกินไป (ตัวเลขตัวเดียว = ไอดีสมาชิก ค้นได้) → กลับไปแสดงรายชื่อผู้จัดการเขต
+            if (q.length < 2 && !/^\d+$/.test(q)) {
+                Object.assign(this.assign, { results: [], searched: false, loading: false });
+                return;
+            }
+            Object.assign(this.assign, { results: [], searched: false, loading: true });
+            this._assignTimer = setTimeout(() => this.searchMembers(q, seq), 300);
+        },
+
+        async searchMembers(q, seq) {
+            try {
+                const r = await api(this.cfg.urls.adminMembers + '?q=' + encodeURIComponent(q));
+                if (seq !== this._assignSeq) return; // พิมพ์ต่อ/ปิดกล่องไปแล้ว
+                Object.assign(this.assign, { results: r.members, searched: true, loading: false });
+            } catch (e) {
+                if (seq !== this._assignSeq) return;
+                this.assign.loading = false;
+                notify(e.message, 'error');
+            }
+        },
+
+        async assignTo(user) {
+            if (this.busy || !user.eligible || !this.assign.open) return;
+            const codes = [...this.assign.codes];
+            if (!window.confirm('ยืนยันจอง ' + this.assign.label + ' ให้ ' + user.name + ' ?')) return;
+            this.busy = true;
+            try {
+                const r = await api(this.cfg.urls.adminClaims, { method: 'POST', body: { user_id: user.id, codes } });
+                notify(r.message, r.success ? 'success' : 'error');
+                if (r.success) this.closeAssign();
+                await this.reload();
+                this.paint();
+            } catch (e) {
+                notify(e.message, 'error');
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        // items = { รหัสอำเภอ: ไอดีผู้จองที่เห็นอยู่ } — เปลี่ยนมือไปแล้ว server จะไม่ยกเลิกให้
+        async adminRelease(items, label) {
+            if (this.busy || !this.cfg.superAdmin || !Object.keys(items).length) return;
+            if (!window.confirm('ยืนยันยกเลิกการจอง ' + label + ' ?\nพื้นที่จะกลับเป็น "ว่าง" และคนอื่นจองได้ทันที')) return;
+            this.busy = true;
+            try {
+                const r = await api(this.cfg.urls.adminClaims, { method: 'DELETE', body: { items } });
+                notify(r.message, r.success ? 'success' : 'error');
+                await this.reload();
+                this.paint();
+            } catch (e) {
+                notify(e.message, 'error');
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        adminReleaseSelected() {
+            const i = this.selectedInfo;
+            if (i && i.owner && !i.mine) this.adminRelease({ [i.code]: i.owner.id }, 'อ.' + i.name + ' ของ ' + i.owner.name);
+        },
+
+        adminReleaseProvince() {
+            const items = {};
+            for (const a of M.amp) {
+                const code = a.properties.amp_code;
+                if (a.properties.pro_code === this.province && this.claims[code] && this.claims[code] !== this.me.id) items[code] = this.claims[code];
+            }
+            const n = Object.keys(items).length;
+            const people = new Set(Object.values(items)).size;
+            if (n) this.adminRelease(items, n + ' อำเภอ ของสมาชิก ' + people + ' คนในจังหวัดนี้');
         },
 
         // ---------------- โปรไฟล์ ----------------

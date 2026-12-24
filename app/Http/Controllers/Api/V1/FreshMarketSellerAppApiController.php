@@ -6,6 +6,8 @@ use App\Models\FreshMarketCategory;
 use App\Models\FreshMarketOrder;
 use App\Models\WalletTransaction;
 use App\Services\FreshMarketSellerEarningsService;
+use App\Services\Pricing\NewShopGpFree;
+use App\Services\Pricing\PricingEngine;
 use App\Support\TaladsodWebUi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,13 +50,12 @@ class FreshMarketSellerAppApiController extends FreshMarketApiController
         }
 
         return $this->ok([
+            // ค่า GP ของร้านนี้: gp_free, gp_free_until, gp_rate_after, gp_note ... (ชุดเดียวกับหน้าตั้งราคา)
+            ...PricingEngine::gpStatePayload($summary['gp']),
             'periods' => $periods,
             'daily' => $summary['daily'],
             'pending' => $summary['pending'],
             'gp_debt' => round((float) $summary['gp_debt'], 2),
-            'gp_rate' => (float) $summary['gp_rate'],
-            'gp_free' => (bool) $summary['gp_free'],
-            'gp_free_until' => $summary['gp_free_until']?->toIso8601String(),
             'wallet_balance' => (float) $summary['wallet_balance'],
             'payouts' => $summary['payouts']->map(fn (WalletTransaction $tx) => [
                 'id' => (int) $tx->id,
@@ -115,14 +116,14 @@ class FreshMarketSellerAppApiController extends FreshMarketApiController
             'freshness_levels' => self::FRESHNESS_LEVELS,
             'max_images' => self::MAX_IMAGES,
             'max_cashback_percent' => round((float) $this->marketService->maxCashbackPercent($seller), 2),
-            'gp_rate' => $earnings->currentGpRate($seller),
-            'gp_free' => $earnings->gpPromoActive(),
+            // ค่า GP ของร้านนี้: gp_rate, gp_free, gp_free_until, gp_rate_after, gp_note ...
+            ...PricingEngine::gpStatePayload($earnings->gpState($seller)),
             // 🏪 (2026-12-19) ช่อง price/store_price = ราคาร้าน · ส่งไรเดอร์ระบบบวก GP บนราคาที่ลูกค้าเห็น (ร้านได้ราคาร้านเต็ม)
             //    รับเองที่ร้านไม่มี GP · ตลาดสดไม่มี VAT ทุกกรณี — คำนวณตัวอย่างต่อช่องทางได้จาก GET /seller/price-preview?store_price=
             'price_label' => 'ราคาร้าน (บาท)',
             'gp_mode' => 'markup',
             'vat_rate' => 0.0,
-            'pricing_note' => 'ราคาที่กรอก = ราคาร้าน (ลูกค้ารับเองที่ร้านจ่ายราคานี้) · สั่งส่งไรเดอร์ระบบบวก GP ให้อัตโนมัติ ร้านได้ราคาร้านเต็ม · ตลาดสดไม่มี VAT',
+            'pricing_note' => 'ราคาที่กรอก = ราคาร้าน (ลูกค้ารับเองที่ร้านจ่ายราคานี้) · สั่งส่งไรเดอร์ระบบบวก GP ให้อัตโนมัติ ร้านได้ราคาร้านเต็ม · ตลาดสดไม่มี VAT · '.NewShopGpFree::freshRuleText(),
             'can_create_listing' => $canCreate,
             'limit_message' => $canCreate ? null : ((! $seller->is_active || $seller->is_suspended)
                 ? 'ร้านของคุณถูกระงับหรือปิดอยู่ ไม่สามารถลงขายได้'

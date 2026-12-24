@@ -116,7 +116,6 @@ class DatabaseSeeder extends Seeder
             OfficialShopSettingSeeder::class,   // ⚙️ การตั้งค่า Official Shop (AI Selection, Best Sellers)
             StoreRatingSeeder::class,           // ⭐ ระบบคะแนนร้านค้า (Store Rating - แยกจาก Trophy)
             MarketplacePlatformSeeder::class,   // Marketplace Platforms (Shopee, Lazada, etc.)
-            SoftwareProductSeeder::class,       // ระบบผลิตภัณฑ์ซอฟต์แวร์ (MLM, E-commerce, Affiliate systems)
 
             // 9. (ว่าง) Academy เดิมถูกลบทั้งชุด 2026-10-13 — seeder ของมันลบตามแล้ว
 
@@ -132,6 +131,7 @@ class DatabaseSeeder extends Seeder
             ProvinceSeeder::class,              // ข้อมูลจังหวัดไทย 77 จังหวัด พร้อมพิกัด GPS
             HotelSeeder::class,                 // ระบบจองโรงแรม
             VideoRewardSystemSeeder::class,     // ระบบรางวัลจากการดูวิดีโอ (Channels, Videos, Quests, Coins)
+            MarketingLibrarySeeder::class,      // คลังสื่อการตลาด (คลิปช่องไทยพร้อม)
 
             // 13. Support & Ticket System
             TicketCannedResponseSeeder::class,  // Canned Responses สำหรับ Ticket Support (เทมเพลตตอบกลับอัตโนมัติ)

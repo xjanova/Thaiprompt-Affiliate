@@ -10,8 +10,6 @@ class FreshMarketSeeder extends Seeder
 {
     /**
      * สร้างข้อมูลเริ่มต้นสำหรับระบบตลาดสดไทยพร๊อม
-     *
-     * @return void
      */
     public function run(): void
     {
@@ -42,9 +40,10 @@ class FreshMarketSeeder extends Seeder
             'ai_model' => 'llama-3.3-70b-versatile',
             'use_global_ai_settings' => true,
             'ai_system_prompt' => $this->getDefaultSystemPrompt(),
-            'platform_fee_percentage' => 3.00,
-            'monthly_subscription_fee' => 99.00,
-            'fee_mode' => 'both',
+            // ตลาดสด 10% คงที่ทุกร้าน ไม่ขายแพ็กเกจ (PricingEngine::FRESH_MARKET_GP_RATE)
+            'platform_fee_percentage' => 10.00,
+            'monthly_subscription_fee' => 0,
+            'fee_mode' => 'percentage',
             'free_trial_days' => 30,
             'max_listings_free' => 5,
             'max_listings_subscribed' => 0,

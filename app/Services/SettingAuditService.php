@@ -18,6 +18,11 @@ class SettingAuditService
 {
     public const ACTION = 'setting.updated';
 
+    /** แอดมินย้าย/ปล่อยเขตที่คนยังไม่ได้รับอนุมัติถืออยู่ (loggable = ผู้ใช้ที่ถือเขตเดิม) */
+    public const ACTION_ZONES_MOVED = 'zone_claims.reassigned';
+
+    public const ACTION_ZONES_RELEASED = 'zone_claims.released';
+
     /**
      * บันทึกการเปลี่ยนค่า 1 key
      */
@@ -31,6 +36,30 @@ class SettingAuditService
             'description' => 'แก้ค่าตั้ง "'.$label.'": '.$this->display($oldValue).' → '.$this->display($newValue),
             'old_values' => ['key' => $setting->key, 'value' => $oldValue],
             'new_values' => ['key' => $setting->key, 'value' => $newValue, 'group' => $setting->group],
+            'ip_address' => $ip,
+        ]);
+    }
+
+    /**
+     * บันทึกการย้าย/ปล่อยเขต (เรียกใน transaction เดียวกับการย้าย)
+     *
+     * @param  array<int, string>  $codes  รหัสอำเภอที่ย้าย/ปล่อยได้จริง
+     * @param  User|null  $to  null = ปล่อยเขต
+     */
+    public function recordZoneTransfer(User $admin, int $fromUserId, ?User $to, array $codes, ?string $ip = null): void
+    {
+        $count = count($codes);
+
+        AccountingActivityLog::create([
+            'user_id' => $admin->id,
+            'loggable_type' => User::class,
+            'loggable_id' => $fromUserId,
+            'action' => $to ? self::ACTION_ZONES_MOVED : self::ACTION_ZONES_RELEASED,
+            'description' => $to
+                ? "ย้ายเขต {$count} อำเภอ จากผู้ใช้ #{$fromUserId} ให้ #{$to->id} {$to->name}"
+                : "ปล่อยเขต {$count} อำเภอ ของผู้ใช้ #{$fromUserId}",
+            'old_values' => ['user_id' => $fromUserId, 'amp_codes' => $codes],
+            'new_values' => ['user_id' => $to?->id, 'amp_codes' => $codes],
             'ip_address' => $ip,
         ]);
     }

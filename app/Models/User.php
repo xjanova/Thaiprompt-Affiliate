@@ -514,14 +514,6 @@ class User extends Authenticatable
     }
 
     /**
-     * โปรไฟล์นักพัฒนาซอฟต์แวร์ (ถ้าเป็นนักพัฒนา)
-     */
-    public function developerProfile()
-    {
-        return $this->hasOne(DeveloperProfile::class);
-    }
-
-    /**
      * คำสั่งซื้อทั้งหมดของผู้ใช้
      */
     public function orders()
@@ -1383,21 +1375,13 @@ class User extends Authenticatable
             }
         });
 
-        // 🪪 ยืนยันตัวตนผ่าน (kyc_status → approved) → ร้านตลาดสดของผู้ใช้เริ่มขายได้ (ถ้าเปิดอนุมัติร้านอัตโนมัติ)
-        //    ครอบทุกทางที่อนุมัติ: AI eKYC อนุมัติเอง, แอดมินอนุมัติ eKYC (เว็บ/แอปแอดมิน), อนุมัติ KYC แบบเดิม
-        //    รันในธุรกรรมเดียวกับการอนุมัติ (ถ้าการอนุมัติถูกย้อน ร้านก็ย้อนตาม) · ห้ามทำให้การอนุมัติล้ม
+        // 🎁 (2026-12-23) เจ้าของร้านออนไลน์ยืนยันตัวตนผ่าน (kyc_status → approved ทุกทางที่อนุมัติ) → ร้านที่อนุมัติไว้ก่อนแล้ว
+        //    เริ่มนับเดือนฟรีค่า GP ตอนนี้ · ทำหลัง commit ไม่ล็อกแถวซ้อนกับการอนุมัติ (ร้านตลาดสดไม่ต้องยืนยันตัวตน เริ่มนับตอนร้านขายได้)
         static::updated(function ($user) {
-            if (! $user->wasChanged('kyc_status') || $user->kyc_status !== 'approved') {
-                return;
-            }
-
-            try {
-                FreshMarketSeller::promoteAfterOwnerKyc($user);
-            } catch (\Throwable $e) {
-                \Log::warning('FreshMarket: เปิดขายร้านหลังยืนยันตัวตนไม่สำเร็จ', [
-                    'user_id' => $user->id,
-                    'error' => class_basename($e),
-                ]);
+            if ($user->wasChanged('kyc_status') && $user->kyc_status === 'approved') {
+                \Illuminate\Support\Facades\DB::afterCommit(
+                    fn () => app(\App\Services\Pricing\NewShopGpFree::class)->grantStoresOf($user)
+                );
             }
         });
 

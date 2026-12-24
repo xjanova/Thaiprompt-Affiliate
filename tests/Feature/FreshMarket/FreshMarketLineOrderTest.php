@@ -370,7 +370,8 @@ class FreshMarketLineOrderTest extends TestCase
         $this->assertSame('rider', $order->delivery_type);
         $this->assertEqualsWithDelta(13.76, (float) $order->buyer_latitude, 0.00001);
         $this->assertGreaterThan(0, (float) $order->delivery_fee);
-        $this->assertEqualsWithDelta(500 - 100 - (float) $order->delivery_fee, $this->balance(), 0.001);
+        // สั่งส่ง = ราคาออนไลน์ (ราคาร้าน 50 + GP ตลาดสด 10%) × 2
+        $this->assertEqualsWithDelta(500 - 110 - (float) $order->delivery_fee, $this->balance(), 0.001);
     }
 
     public function test_an_old_search_pin_is_never_used_as_the_delivery_address(): void

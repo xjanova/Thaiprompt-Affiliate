@@ -10,6 +10,7 @@ use App\Models\MlmPvTransaction;
 use App\Models\PlatformWallet;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Models\ZoneClaim;
 use App\Services\Pricing\PricingEngine;
 use App\Support\GpPayoutLedger;
 use Illuminate\Support\Carbon;
@@ -136,12 +137,13 @@ class MlmAdminOverviewService
 
     /**
      * @param  array<string, mixed>  $config  GpSplitService::config()
-     * @return array{ceo: ?array, keymen: array<int, array>, ceo_percent: float, keymen_percent: float, keymen_each_percent: float}
+     * @return array{ceo: ?array, keymen: array<int, array>, ceo_percent: float, keymen_percent: float, keymen_areas: int}
      */
     public function appointees(array $config): array
     {
         $ceoId = $config['ceo_user_id'];
-        $keymenIds = $config['keymen_user_ids'];
+        // กองคีย์แมนจ่ายให้ทั้งคีย์แมน GP และผู้จัดการเขตที่อนุมัติแล้ว ตามเขตของร้าน (2026-12-23 — OrderZoneService)
+        $keymenIds = app(ZoneMapService::class)->approvedIds($config['keymen_user_ids']);
         $ids = array_values(array_unique(array_filter(array_merge([$ceoId], $keymenIds))));
 
         $users = $ids === [] ? collect() : User::withTrashed()
@@ -201,15 +203,13 @@ class MlmAdminOverviewService
             ];
         };
 
-        // ตัวหารเหมือนตอนแบ่งจริง: นับเฉพาะไอดีที่ยังมีแถวผู้ใช้ (รวมที่ถูกลบแบบ soft) — ไอดีที่ไม่มีเลยไม่นับ
-        $count = count(array_filter($keymenIds, fn ($id) => $users->has((int) $id)));
-
         return [
             'ceo' => $ceoId ? $person((int) $ceoId, GpSplitPayout::ROLE_CEO) : null,
             'keymen' => array_map(fn ($id) => $person((int) $id, GpSplitPayout::ROLE_KEYMAN), $keymenIds),
             'ceo_percent' => (float) $config['ceo_percent'],
             'keymen_percent' => (float) $config['keymen_percent'],
-            'keymen_each_percent' => $count > 0 ? round((float) $config['keymen_percent'] / $count, 4) : 0.0,
+            // จำนวนอำเภอที่มีผู้ดูแลที่อนุมัติแล้ว
+            'keymen_areas' => $keymenIds === [] ? 0 : ZoneClaim::query()->whereIn('user_id', $keymenIds)->count(),
         ];
     }
 
@@ -541,7 +541,7 @@ class MlmAdminOverviewService
 
         if ($gp['gp_free']) {
             $until = $gp['gp_free_until'] ? 'ถึง '.$gp['gp_free_until']->locale('th')->translatedFormat('j M Y') : 'ไม่มีวันสิ้นสุด';
-            $items[] = ['state' => 'warn', 'title' => 'ร้านค้ายังอยู่ในช่วง GP ฟรี ('.$until.')', 'detail' => 'ร้านยังไม่จ่าย GP — CEO · คีย์แมน · ผังผู้บริหารจึงยังไม่มีเงินเข้า', 'route' => 'admin.pricing.settings'];
+            $items[] = ['state' => 'warn', 'title' => 'เปิดแคมเปญฟรีค่า GP ทุกร้านอยู่ ('.$until.')', 'detail' => 'ออเดอร์ใหม่ไม่มีค่า GP — CEO · คีย์แมน · ผังผู้บริหารจึงยังไม่มีเงินเข้า', 'route' => 'admin.pricing.settings'];
         }
 
         $ceo = $appointees['ceo'];
@@ -559,9 +559,11 @@ class MlmAdminOverviewService
             $items[] = ['state' => 'warn', 'title' => 'ยังไม่ได้ตั้งคีย์แมน', 'detail' => 'ส่วนคีย์แมน '.$pct($appointees['keymen_percent']).' ของ GP เข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
         } elseif ($badKeymen !== []) {
             $who = implode(', ', array_map(fn ($k) => '#'.$k['id'].' '.$k['problem'], $badKeymen));
-            $items[] = ['state' => 'bad', 'title' => 'มีคีย์แมนที่รับเงินไม่ได้ '.count($badKeymen).' คน', 'detail' => $who.' — ไอดีที่ไม่พบไม่ถูกนับเป็นตัวหาร · ที่ถูกลบ/กระเป๋าถูกระงับ ส่วนของคนนั้นเข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
+            $items[] = ['state' => 'bad', 'title' => 'มีคีย์แมนที่รับเงินไม่ได้ '.count($badKeymen).' คน', 'detail' => $who.' — ส่วนแบ่งของเขตที่คนนั้นดูแลเข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
+        } elseif ($appointees['keymen_areas'] === 0) {
+            $items[] = ['state' => 'warn', 'title' => 'คีย์แมนยังไม่มีเขตที่ดูแล', 'detail' => 'ส่วนคีย์แมน '.$pct($appointees['keymen_percent']).' ของ GP จ่ายตามเขตของร้าน — ยังไม่มีใครจองเขต จึงเข้ากระเป๋ากลางทั้งหมด', 'route' => 'admin.pricing.gp-split'];
         } else {
-            $items[] = ['state' => 'ok', 'title' => 'คีย์แมน '.count($keymen).' คน', 'detail' => 'แบ่งเท่ากันคนละ '.$pct($appointees['keymen_each_percent']).' ของ GP', 'route' => 'admin.pricing.gp-split'];
+            $items[] = ['state' => 'ok', 'title' => 'คีย์แมน '.count($keymen).' คน ดูแล '.$appointees['keymen_areas'].' อำเภอ', 'detail' => 'ได้ '.$pct($appointees['keymen_percent']).' ของ GP เฉพาะออเดอร์ของร้านในเขตที่ตัวเองดูแล', 'route' => 'admin.pricing.gp-split'];
         }
 
         $root = $management['root'];

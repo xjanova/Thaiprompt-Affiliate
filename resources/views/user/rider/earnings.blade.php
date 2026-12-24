@@ -72,6 +72,8 @@
         <div class="nvm-alert__txt">
             <b>ยอดในกระเป๋าเงิน</b>
             <p>รายได้ค่าส่งเข้ากระเป๋าเงินของคุณหลังส่งสำเร็จ</p>
+            {{-- ภาษีตอนถอน (ตัวเลขจากค่าตั้งจริง · ปิดการหักภาษี = ไม่แสดง) --}}
+            @if($withdrawTaxText)<p>ตอนถอนเงิน: {{ $withdrawTaxText }}</p>@endif
         </div>
         <div class="nvm-alert__side"><b class="nvm-num">฿{{ $ui::money($walletBalance) }}</b></div>
         <div class="nvm-rd-acts" data-tour="rider.earnings.wallet-actions">

@@ -69,8 +69,28 @@
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">อัตรา GP ของร้าน (%)</label>
                         <input type="number" name="commission_rate" step="0.01" min="0" max="100" value="{{ old('commission_rate', $store->commission_rate) }}" class="tr-input tr-num">
-                        <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">ใช้เฉพาะร้านที่ไม่มีแพ็กเกจ · ถ้าเปิดโปรฯ GP ฟรี ระบบจะไม่เก็บ GP จนกว่าโปรฯ จะจบ</div>
+                        <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">ใช้เฉพาะร้านที่ไม่มีแพ็กเกจ · ระหว่างเดือนฟรีของร้านใหม่หรือแคมเปญฟรีค่า GP ระบบไม่คิดค่า GP</div>
                     </div>
+                </div>
+
+                {{-- 🎁 ร้านใหม่ฟรีค่า GP เดือนแรก — แก้วันได้ ต้องใส่เหตุผล (บันทึกประวัติ) · เว้นวันเดิมไว้ = ไม่เปลี่ยน --}}
+                <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:12px_14px] mt-[14px]">
+                    <div class="text-[13px] font-bold"><i class="fas fa-gift" aria-hidden="true"></i> {{ $gpFreeUntil ? 'ฟรีค่า GP ถึง '.$gpFreeUntil->format('d/m/Y').($gpFreeUntil->isPast() ? ' (จบแล้ว)' : '') : 'ร้านนี้ยังไม่ได้เริ่มเดือนฟรีค่า GP' }}</div>
+                    <div class="text-xs text-tr-muted mt-[3px] [line-height:1.5]">{{ $gp['note'] }}</div>
+                    <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-[14px] mt-[12px]">
+                        <div>
+                            <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]" for="gp_free_until">ฟรีค่า GP ถึงวันที่</label>
+                            <input id="gp_free_until" type="date" name="gp_free_until" value="{{ old('gp_free_until', $gpFreeUntil?->format('Y-m-d')) }}"
+                                   max="{{ now()->addYear()->format('Y-m-d') }}" class="tr-input tr-num">
+                            @error('gp_free_until')<div class="text-[12px] mt-[5px]" style="color:{{ $bad }};">{{ $message }}</div>@enderror
+                        </div>
+                        <div>
+                            <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]" for="gp_free_note">เหตุผลที่เปลี่ยนวัน</label>
+                            <input id="gp_free_note" type="text" name="gp_free_note" value="{{ old('gp_free_note') }}" maxlength="300" class="tr-input" placeholder="จำเป็นเมื่อเปลี่ยนวัน">
+                            @error('gp_free_note')<div class="text-[12px] mt-[5px]" style="color:{{ $bad }};">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
+                    <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">ฟรีถึงสิ้นวันที่เลือก ราคาร้านไม่เปลี่ยน ราคาออนไลน์ที่ลูกค้าเห็นปรับตามให้เอง</div>
                 </div>
 </x-royal.section>
 

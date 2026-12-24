@@ -1,7 +1,8 @@
 /**
  * ร้านตลาดสดที่ลูกค้ายังมองไม่เห็น — บอกเจ้าของร้านว่าต้องทำอะไรต่อ (ใช้ทั้ง 3 หน้า: สมัคร / หน้าร้าน / ตั้งค่าร้าน)
  *
- * - kyc_required = เจ้าของร้านยังไม่ยืนยันตัวตน → ปุ่มไปหน้ายืนยันตัวตน (ทำเสร็จแล้วร้านขึ้นเอง)
+ * - ร้านตลาดสดไม่ต้องยืนยันตัวตนก่อนขาย (กติกา 2026-12-23) server ส่ง kyc_required = false เสมอ
+ *   ยังรับค่า true ไว้เผื่อ server รุ่นเก่าที่ซ่อนร้านไว้จนกว่าจะยืนยัน → บอกตามจริงพร้อมปุ่มไปทำ
  * - ข้อความมาจาก server (status_message) · server รุ่นเก่าไม่ส่ง = ใช้ข้อความกลาง
  */
 
@@ -21,8 +22,8 @@ export interface ShopStatusInfo {
   action: ShopStatusAction;
 }
 
-/** หน้ายืนยันตัวตนจากฝั่งร้าน */
-export const SHOP_KYC_PATH = '/ekyc?from=seller';
+/** หน้ายืนยันตัวตน (ใช้กับ server รุ่นเก่าเท่านั้น) — from=seller เป็นข้อความของการเปิดร้านค้าออนไลน์ จึงไม่ใช้ */
+export const SHOP_KYC_PATH = '/ekyc?from=profile';
 
 /** null = ลูกค้าเห็นร้านตามปกติ */
 export const shopStatusInfo = (shop: ShopStatusSource): ShopStatusInfo | null => {
@@ -34,8 +35,8 @@ export const shopStatusInfo = (shop: ShopStatusSource): ShopStatusInfo | null =>
 
   if (shop.kyc_required === true && !blocked) {
     return {
-      title: 'ยืนยันตัวตนเพื่อเริ่มขาย',
-      message: message || 'ยืนยันตัวตนก่อน ลูกค้าจึงจะเห็นร้าน ระหว่างนี้ลงเมนูเตรียมไว้ได้เลย',
+      title: 'ลูกค้ายังมองไม่เห็นร้าน',
+      message: message || 'ระบบขอให้ยืนยันตัวตนของเจ้าของร้านก่อน ระหว่างนี้ลงเมนูเตรียมไว้ได้เลย',
       action: 'kyc',
     };
   }

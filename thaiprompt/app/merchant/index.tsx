@@ -46,6 +46,7 @@ import {
 } from '@/components/ui';
 import { ORDER_STATUS_TONE, formatThaiDateTime, toNumber } from '@/components/shop';
 import { HeroCard, IconTile, MerchantModeSwitch } from '@/components/merchant';
+import { OrderCasesEntry } from '@/components/merchant/OrderCaseKit';
 import { checkIsFreshMarketSeller } from '@/services/api/taladsodSellerApi';
 import {
   getSellerApplication,
@@ -466,13 +467,13 @@ export default function MerchantScreen() {
                 <View style={[styles.kpiDivider, { backgroundColor: colors.headerGlassBorder }]} />
                 {/* เงินเข้าใช้เขียวสว่างของชุดสีโหมดมืด — การ์ดน้ำเงินนี้มืดเสมอทั้งสองโหมด */}
                 <View style={styles.flex}>
-                  <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>ค่าสินค้าหลังหัก GP เดือนนี้</Text>
+                  <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>ค่าสินค้าส่วนของร้านเดือนนี้</Text>
                   <PriceText amount={sales.month_net_earning} size="md" style={{ color: DARK_THEME.colors.success }} />
                 </View>
               </View>
               <View style={[styles.gpRow, { backgroundColor: colors.headerGlass }]}>
                 <Icon name="percent" size={15} color={colors.goldLight} />
-                <Text style={[typography.caption, styles.flex, { color: colors.onHeaderMuted }]}>ค่าธรรมเนียม GP เดือนนี้</Text>
+                <Text style={[typography.caption, styles.flex, { color: colors.onHeaderMuted }]}>ค่า GP เดือนนี้</Text>
                 <PriceText amount={sales.month_gp} size="sm" style={{ color: colors.onHeader }} />
               </View>
               </TourTarget>
@@ -586,6 +587,9 @@ export default function MerchantScreen() {
               style={styles.sectionHeader}
             />
             </TourTarget>
+
+            {/* เรื่องที่แอดมินตรวจ (ออเดอร์จ่ายแล้วที่ร้านยกเลิกหรือไม่กดรับ · server รุ่นเก่า = ซ่อนเอง) */}
+            <OrderCasesEntry style={styles.warning} />
 
             {/* ชวนอบรมร้านค้า (ห้องเรียน · ไม่บังคับ — ผ่านแล้ว/ยังไม่มีหลักสูตร = ซ่อนเอง) */}
             <TrainingInviteCard role="seller" style={styles.sectionHeader} />

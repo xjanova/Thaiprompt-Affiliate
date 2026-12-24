@@ -345,6 +345,13 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
             ->whereNumber('riderId')->middleware('throttle:20,1')->name('ban');
     });
 
+    // ⚖️ ออเดอร์ที่ต้องชี้แจง: จ่ายแล้วแต่ร้านปฏิเสธ/ไม่กดรับ (2026-12-23)
+    Route::prefix('order-cases')->name('order-cases.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Seller\OrderCaseController::class, 'index'])->name('index');
+        Route::post('/{caseId}/reason', [\App\Http\Controllers\Seller\OrderCaseController::class, 'reason'])
+            ->whereNumber('caseId')->middleware('throttle:20,1,web-shop-case-reason')->name('reason');
+    });
+
     // ========================================
     // CUSTOMER MESSAGES (แชทกับลูกค้า)
     // ========================================

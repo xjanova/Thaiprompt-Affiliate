@@ -29,7 +29,7 @@
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">Marketplace affiliate</div>
             <h1 id="nvm-um-mp-h">แชร์สินค้า รับค่าคอมมิชชั่น</h1>
-            <p class="nvm-ph__lead">เลือกสินค้าคุณภาพ แชร์ให้เพื่อน รับค่าคอมมิชชั่นทันที พร้อมโอกาสสร้างรายได้ไม่จำกัด</p>
+            <p class="nvm-ph__lead">เลือกสินค้าคุณภาพ แชร์ให้เพื่อน เมื่อมีคนซื้อผ่านลิงก์ของคุณ ได้ค่าแนะนำตามที่แสดงบนสินค้า</p>
             <div class="nvm-pills">
                 <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-bag"/></svg>สินค้า {{ number_format($products->total()) }} รายการ</span>
                 <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>{{ number_format($categories->count()) }} หมวดหมู่</span>

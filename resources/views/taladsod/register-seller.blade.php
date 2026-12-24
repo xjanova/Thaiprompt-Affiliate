@@ -9,12 +9,7 @@
 @section('title', 'สมัครเปิดร้านตลาดสด')
 
 @php
-    $rsGpFree = false;
-    try {
-        $rsGpFree = app(\App\Services\Pricing\PricingEngine::class)->gpPromoActive();
-    } catch (\Throwable $e) {
-        $rsGpFree = false;
-    }
+    $rsGpOffer = app(\App\Services\Pricing\PricingEngine::class)->newFreshShopOfferText();
     $rsTermsUrl = \Illuminate\Support\Facades\Route::has('terms-of-service') ? route('terms-of-service') : url('/terms');
 @endphp
 
@@ -33,11 +28,9 @@
             <div class="nvm-eyebrow nvm-latin">Open your stall</div>
             <h1 id="nvm-td-rs-h">สมัครเปิดร้านตลาดสด</h1>
             <p class="nvm-ph__lead">กรอกข้อมูล 2 นาที แล้วลงเมนูและกดเปิดร้านได้เลย — รถเข็น ตลาดนัด ร้านเล็ก ขายได้ทันที</p>
-            @if($rsGpFree)
-                <div class="nvm-pills">
-                    <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>ฟรี GP ช่วงเปิดตัว</span>
-                </div>
-            @endif
+            <div class="nvm-pills">
+                <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>{{ $rsGpOffer }}</span>
+            </div>
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/svc/market.webp') }}" alt="" width="200" height="200">
     </div>
@@ -64,7 +57,7 @@
             <input type="checkbox" name="agree_terms" value="1" x-model="agree">
             <span>
                 ฉันยอมรับ<a href="{{ $rsTermsUrl }}" target="_blank" rel="noopener">เงื่อนไขการใช้งาน</a> และเงื่อนไขการขายในตลาดสด:
-                ขายสินค้าที่ถูกกฎหมาย ปลอดภัย ราคาตรงกับหน้าร้าน รับ/ยกเลิกออเดอร์ตามจริง และยินยอมให้หักค่าธรรมเนียมการขาย (GP) ตามที่ประกาศ{{ $rsGpFree ? ' (ช่วงเปิดตัวฟรี)' : '' }}
+                ขายสินค้าที่ถูกกฎหมาย ปลอดภัย ราคาตรงกับหน้าร้าน รับ/ยกเลิกออเดอร์ตามจริง และยินยอมให้ระบบบวกค่าธรรมเนียมการขาย (GP) บนราคาร้านเมื่อลูกค้าสั่งออนไลน์ โดยร้านได้รับเต็มราคาที่ตั้งไว้ ({{ \App\Services\Pricing\NewShopGpFree::freshRuleText() }})
             </span>
         </label>
         @error('agree_terms')<span class="nvm-err">{{ $message }}</span>@enderror

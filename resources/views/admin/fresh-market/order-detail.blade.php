@@ -53,6 +53,9 @@
 
 <div x-data="{}" class="space-y-4 md:space-y-5">
 
+    {{-- ⚖️ ร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว (2026-12-23) --}}
+    @include('admin.shop-order-cases._order-link', ['socSource' => \App\Models\ShopOrderCase::SOURCE_FRESH, 'socOrderId' => $order->id])
+
     @if ($order->cancel_reason)
         <div class="tr-card ![padding:14px_18px] ![border-left:4px_solid_var(--w-bad)]">
             <div class="font-bold text-[13.5px]"><i class="fas fa-ban [color:var(--w-bad)]"></i> ยกเลิกโดย{{ $actorLabels[$order->cancelled_by] ?? ($order->cancelled_by ?: 'ไม่ทราบ') }}</div>
@@ -229,7 +232,7 @@
                 <div class="flex flex-col gap-[9px]">
                     @if (in_array('complete', $allowedActions, true))
                         <button type="button" class="tr-btn !w-full !text-white ![background:var(--tr-success-fill)]"
-                                @click="$dispatch('w1-action', @js(['url' => route('admin.fresh-market.orders.complete', $order), 'title' => 'ปิดออเดอร์แทนผู้ซื้อ', 'message' => 'ระบบจะปล่อยเงินให้ร้าน ฿'.number_format((float) $order->seller_earning, 2).' (หลังหัก GP) และจ่ายแคชแบ็ค/ค่าแนะนำตามเงื่อนไข — ทำซ้ำไม่ได้', 'reason' => 'optional', 'reasonLabel' => 'หมายเหตุ (บันทึกในประวัติ)', 'reasonValue' => 'แอดมินปิดออเดอร์แทนผู้ซื้อ', 'confirm' => 'ปิดออเดอร์', 'tone' => 'ok', 'icon' => 'fa-circle-check']))">
+                                @click="$dispatch('w1-action', @js(['url' => route('admin.fresh-market.orders.complete', $order), 'title' => 'ปิดออเดอร์แทนผู้ซื้อ', 'message' => 'ระบบจะปล่อยเงินให้ร้าน ฿'.number_format((float) $order->seller_earning, 2).' (ค่าสินค้าส่วนของร้าน) และจ่ายแคชแบ็ค/ค่าแนะนำตามเงื่อนไข — ทำซ้ำไม่ได้', 'reason' => 'optional', 'reasonLabel' => 'หมายเหตุ (บันทึกในประวัติ)', 'reasonValue' => 'แอดมินปิดออเดอร์แทนผู้ซื้อ', 'confirm' => 'ปิดออเดอร์', 'tone' => 'ok', 'icon' => 'fa-circle-check']))">
                             <i class="fas fa-circle-check"></i> ปิดออเดอร์ (ปล่อยเงินให้ร้าน)
                         </button>
                     @endif

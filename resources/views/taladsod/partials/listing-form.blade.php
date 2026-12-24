@@ -1,6 +1,6 @@
 {{--
  | ฟอร์มสินค้าตลาดสด (ใช้ร่วมกันระหว่างลงขายใหม่และแก้ไข) — ธีมโนวา (layouts.user-nova)
- | ใช้: @include('taladsod.partials.listing-form', ['mode' => 'create'|'edit', 'listing' => ?FreshMarketListing, 'categories', 'maxCashbackPercent', 'gpRate', 'gpFree', 'optionGroups' => array])
+ | ใช้: @include('taladsod.partials.listing-form', ['mode' => 'create'|'edit', 'listing' => ?FreshMarketListing, 'categories', 'maxCashbackPercent', 'gp' (PricingEngine::gpStateForFreshSeller), 'optionGroups' => array])
  |
  | ฟิลด์ (ตรงกับ HomeController@storeListing / @updateListing):
  |   title*, description, category_id*, price* (= ราคาร้าน → store_price · ราคาออนไลน์ระบบบวก GP เอง), compare_at_price (ราคาร้านก่อนลด), unit*, track_stock (0|1), quantity_available (บังคับเมื่อตัดสต็อก),
@@ -67,7 +67,7 @@
 
     $formCfg = [
         'price' => (float) old('price', $lfStorePrice ?? 0) ?: null,
-        'gpRate' => (float) $gpRate,
+        'gpRate' => (float) $gp['rate'],
         'trackStock' => filter_var(old('track_stock', $lf ? ($lf->tracksStock() ? '1' : '0') : '0'), FILTER_VALIDATE_BOOLEAN),
         'groups' => $editorGroups,
         'currentImages' => $currentImages,
@@ -162,8 +162,8 @@
             <div class="nvm-td-calc" x-show="price > 0" @if(! $formCfg['price']) x-cloak @endif aria-live="polite">
                 <div class="flex flex-wrap items-center gap-2 mb-2">
                     <b>ลูกค้าจ่ายเท่าไร · ร้านได้เท่าไร</b>
-                    @if($gpFree)
-                        <span class="nvm-chip nvm-chip--ok"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>ฟรี GP ช่วงเปิดตัว</span>
+                    @if($gp['free'])
+                        <span class="nvm-chip nvm-chip--ok"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>ฟรีค่า GP{{ $gp['free_until'] ? ' ถึง '.$gp['free_until']->format('d/m/Y') : '' }}</span>
                     @endif
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -171,7 +171,7 @@
                         <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">สั่งออนไลน์ (ส่งไรเดอร์)</div>
                         <dl class="mt-1 text-sm text-gray-600 dark:text-gray-300 space-y-0.5">
                             <div class="flex justify-between gap-2"><dt>ลูกค้าเห็นและจ่าย</dt><dd class="tabular-nums">฿<span x-text="money(onlinePrice)"></span></dd></div>
-                            <div class="flex justify-between gap-2"><dt>GP {{ rtrim(rtrim(number_format((float) $gpRate, 2), '0'), '.') }}% (บวกเพิ่มบนราคาร้าน)</dt><dd class="tabular-nums">฿<span x-text="money(gpAmount)"></span></dd></div>
+                            <div class="flex justify-between gap-2"><dt>GP {{ \App\Services\Pricing\NewShopGpFree::rateText((float) $gp['rate']) }}% (บวกเพิ่มบนราคาร้าน)</dt><dd class="tabular-nums">฿<span x-text="money(gpAmount)"></span></dd></div>
                             <div class="flex justify-between gap-2 font-semibold text-emerald-700 dark:text-emerald-400"><dt>ร้านได้จริง</dt><dd class="tabular-nums">฿<span x-text="money(net)"></span></dd></div>
                         </dl>
                     </div>
@@ -185,6 +185,9 @@
                     </div>
                 </div>
                 <small>ราคาต่อ{{ $lf->unit ?? 'ชิ้น' }} · ตลาดสดไม่มี VAT ทุกช่องทาง (ไม่บวกลูกค้า ไม่หักร้าน) · ราคาตัวเลือก (เช่น +฿20 กุ้ง) เป็นราคาร้านเหมือนกัน สั่งออนไลน์บวก GP อัตราเดียวกัน · ค่าส่งลูกค้าจ่ายให้ไรเดอร์ ไม่หักจากร้าน</small>
+                @if($gp['free'] || $gp['pending'])
+                    <small>{{ $gp['note'] }} หมดช่วงฟรีแล้วราคาร้านเท่าเดิม ระบบคิดราคาออนไลน์ที่ลูกค้าเห็นให้ใหม่เอง</small>
+                @endif
             </div>
 
             <div class="nvm-opts nvm-opts--2" role="radiogroup" aria-label="วิธีนับจำนวนสินค้า">
@@ -367,7 +370,7 @@
 @push('scripts')
 <script>
     /**
-     * ฟอร์มสินค้า: ราคา − GP = รับจริง, สต็อก, รูปสินค้า, ตัวแก้ไขกลุ่มตัวเลือก (เพิ่ม/ลบ/เรียง/รูป)
+     * ฟอร์มสินค้า: ราคาร้าน + GP = ราคาออนไลน์ (ร้านได้ราคาร้านเต็ม), สต็อก, รูปสินค้า, ตัวแก้ไขกลุ่มตัวเลือก (เพิ่ม/ลบ/เรียง/รูป)
      * ชื่อช่องใช้ key คงที่ของแต่ละแถว → เซิร์ฟเวอร์จับคู่ไฟล์รูปกับตัวเลือกได้ถูกแถวแม้ลบแถวกลางไปแล้ว
      */
     window.tsListingForm = function (cfg) {

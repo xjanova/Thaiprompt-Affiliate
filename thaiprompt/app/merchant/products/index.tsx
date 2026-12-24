@@ -5,6 +5,7 @@
  * - สวิตช์เปิด/ปิดขายบนการ์ด (เปลี่ยนทันทีบนจอ ล้มเหลว = คืนค่าเดิม + แจ้งเหตุผล)
  * - ปรับสต็อกเร็วๆ ในแผ่นล่าง · แตะการ์ด = หน้าแก้สินค้าเต็ม · ปุ่มทอง "เพิ่มสินค้าใหม่"
  * - สินค้าถูกระงับ/มีตัวเลือกย่อย → ป้ายบอกเหตุผล (แก้ในแอปไม่ได้)
+ * - สถานะค่า GP ของร้าน (GpStateNote จาก GET /seller/products/meta) ใต้ปุ่มเพิ่มสินค้า — แจ้งเตือนใกล้หมดช่วงฟรีค่า GP พามาหน้านี้
  * - ยังไม่ผ่านด่านผู้ขาย (ยังไม่เปิดร้าน / KYC / แพ็กเกจ / ร้านถูกระงับ) → การ์ดบอกขั้นถัดไป
  * - โหลดครั้งแรกเป็นโครงกระพริบ · ดึงลงเพื่อรีเฟรช · กลับจากหน้าแก้ = ดึงหน้าแรกใหม่เงียบๆ
  *
@@ -17,6 +18,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { useAuthStore } from '@/stores/authStore';
 import {
+  getSellerProductMeta,
   getSellerProducts,
   setSellerProductActive,
   setSellerProductStock,
@@ -25,8 +27,10 @@ import {
   type SellerProductListItem,
 } from '@/services/api/sellerProductApi';
 import type { ApiFailure } from '@/services/api/client';
+import type { GpState } from '@/services/api/gpState';
 import { Button3D, Card3D, Chip, EmptyState, Pill, PriceText, Screen, resultHaptic, tapHaptic } from '@/components/ui';
 import { Field, FormSheet, SearchField, ThumbImage } from '@/components/shop';
+import { GpStateNote } from '@/components/merchant';
 import {
   ProductListSkeleton,
   SellerGateNotice,
@@ -75,6 +79,8 @@ export default function SellerProductsScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [gate, setGate] = useState<ApiFailure | null>(null);
+  /** สถานะค่า GP ของร้าน (null = ยังไม่รู้ → ไม่แสดง) */
+  const [gpState, setGpState] = useState<GpState | null>(null);
 
   const [stockTarget, setStockTarget] = useState<SellerProductListItem | null>(null);
   const [stockText, setStockText] = useState('');
@@ -154,6 +160,22 @@ export default function SellerProductsScreen() {
     },
     [isAuthenticated]
   );
+
+  // โหลดเงียบๆ แยกจากรายการสินค้า: โหลดไม่ได้ = ไม่แสดง ไม่ขวางการจัดการสินค้า
+  const loadGp = useCallback(async () => {
+    if (!isAuthenticated) return;
+    const res = await getSellerProductMeta();
+    if (mountedRef.current && res.success) setGpState(res.data.gp.state);
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    loadGp();
+  }, [loadGp]);
+
+  const refreshAll = () => {
+    load('refresh', filter, search, 1);
+    loadGp();
+  };
 
   // เปลี่ยนแท็บ = โหลดใหม่พร้อมโครงกระพริบ · เปลี่ยนคำค้น = โหลดเงียบๆ (รายการเดิมค้างไว้จนผลใหม่มา)
   useEffect(() => {
@@ -342,7 +364,7 @@ export default function SellerProductsScreen() {
 
   if (gate) {
     return (
-      <Screen title="สินค้าของร้าน" onRefresh={() => load('refresh', filter, search, 1)} refreshing={refreshing}>
+      <Screen title="สินค้าของร้าน" onRefresh={refreshAll} refreshing={refreshing}>
         <SellerGateNotice failure={gate} />
       </Screen>
     );
@@ -378,6 +400,7 @@ export default function SellerProductsScreen() {
       <TourTarget id="shop.products-app.add">
       <Button3D title="เพิ่มสินค้าใหม่" icon="plus" size="lg" fullWidth onPress={() => openEditor('new')} style={styles.create} />
       </TourTarget>
+      <GpStateNote state={gpState} style={styles.gpNote} />
       {!!error && products.length > 0 && (
         <Text style={[typography.caption, styles.inlineError, { color: colors.danger }]} accessibilityRole="alert">
           {error}
@@ -398,7 +421,7 @@ export default function SellerProductsScreen() {
           initialLoading ? (
             <ProductListSkeleton count={5} />
           ) : error ? (
-            <EmptyState compact variant="error" message={error} onAction={() => load('refresh', filter, search, 1)} />
+            <EmptyState compact variant="error" message={error} onAction={refreshAll} />
           ) : (
             <EmptyState
               compact
@@ -420,7 +443,7 @@ export default function SellerProductsScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => load('refresh', filter, search, 1)}
+            onRefresh={refreshAll}
             tintColor={colors.gold}
             colors={[colors.gold]}
             progressBackgroundColor={colors.card}
@@ -472,6 +495,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   create: {
+    marginBottom: spacing.lg,
+  },
+  gpNote: {
     marginBottom: spacing.lg,
   },
   inlineError: {

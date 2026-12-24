@@ -16,6 +16,7 @@ use App\Services\FreshMarketService;
 use App\Services\GpSplitService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Tests\Concerns\PlacesOrdersInZones;
 use Tests\TestCase;
 
 /**
@@ -27,7 +28,7 @@ use Tests\TestCase;
  */
 class FreshMarketGpSplitTest extends TestCase
 {
-    use RefreshDatabase;
+    use PlacesOrdersInZones, RefreshDatabase;
 
     private FreshMarketService $service;
 
@@ -70,6 +71,8 @@ class FreshMarketGpSplitTest extends TestCase
         $this->sellerUser = User::factory()->create();
         $this->ceo = User::factory()->create();
         $this->keyman = User::factory()->create();
+        // ร้านทดสอบปักหมุดที่เขตพระนคร (1001) — คีย์แมนคนนี้ดูแลเขตนี้ จึงได้ส่วนแบ่งกองคีย์แมน
+        $this->claimZone($this->keyman, '1001');
 
         Wallet::create(['user_id' => $this->buyer->id, 'balance' => 1000, 'currency' => 'THB', 'status' => 'active']);
         Wallet::create(['user_id' => $this->sellerUser->id, 'balance' => 0, 'currency' => 'THB', 'status' => 'active']);
@@ -138,6 +141,24 @@ class FreshMarketGpSplitTest extends TestCase
         $this->service->applyAction($order, 'handover', 'seller', $this->sellerUser);
 
         return $this->service->completeOrder($order->fresh(), 'buyer', $this->buyer);
+    }
+
+    /** ค่า GP บวกบนราคาร้าน ไม่ได้หักจากร้าน — ข้อความถึงร้านและประวัติกระเป๋าต้องไม่บอกว่าถูกหัก */
+    public function test_shop_is_never_told_that_gp_was_deducted(): void
+    {
+        foreach ([true, false] as $withGp) {
+            $order = $this->completedOrder(2, $withGp);
+            $net = number_format((float) $order->seller_earning, 2);
+
+            $notice = (string) \App\Models\Notification::where('user_id', $this->sellerUser->id)
+                ->where('title', "ออเดอร์ #{$order->order_number} เสร็จสมบูรณ์")->value('message');
+            $this->assertStringContainsString("ค่าสินค้าส่วนของร้าน ฿{$net}", $notice);
+
+            $line = (string) \App\Models\WalletTransaction::where('user_id', $this->sellerUser->id)
+                ->where('reference_id', $order->id)->where('type', 'deposit')->value('description');
+            $this->assertStringContainsString('(ค่าสินค้าส่วนของร้าน)', $line);
+            $this->assertStringNotContainsString('หัก GP', $notice.$line);
+        }
     }
 
     private function balanceOf(User $user): float

@@ -26,7 +26,7 @@ import {
 export interface ProductOptionsEditorProps {
   value: OptionsState;
   onChange: (next: OptionsState) => void;
-  /** ราคาขายหลัก (ใช้เป็นราคาเริ่มต้นของแบบใหม่) */
+  /** ราคาร้านของสินค้าหลัก (ใช้เป็นราคาเริ่มต้นของแบบใหม่) */
   defaultPrice: string;
   disabled?: boolean;
   error?: string | null;
@@ -159,7 +159,7 @@ export const ProductOptionsEditor: React.FC<ProductOptionsEditorProps> = ({ valu
                 <Text style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>
                   {`ราคาและสต็อกของแต่ละแบบ (${value.rows.length} แบบ)`}
                 </Text>
-                <Button3D title="ใช้ราคาขายทุกแบบ" size="sm" variant="ghost" disabled={disabled || !defaultPrice.trim()} onPress={fillPrice} />
+                <Button3D title="ใช้ราคาร้านทุกแบบ" size="sm" variant="ghost" disabled={disabled || !defaultPrice.trim()} onPress={fillPrice} />
               </View>
               {value.rows.map((row) => (
                 <View key={row.key} style={[styles.row, { borderColor: colors.border, opacity: row.active ? 1 : 0.6 }]}>
@@ -167,7 +167,7 @@ export const ProductOptionsEditor: React.FC<ProductOptionsEditorProps> = ({ valu
                   <View style={styles.rowFields}>
                     <View style={styles.flex}>
                       <Field
-                        label="ราคา (บาท)"
+                        label="ราคาร้าน (บาท)"
                         value={row.price}
                         onChangeText={(v) => setRow(row.key, { price: v.replace(/[^0-9.]/g, '').slice(0, 12) })}
                         keyboardType="decimal-pad"

@@ -34,7 +34,7 @@ import { isKycGateContext, KYC_GATE_COPY, type KycGateContext } from '@/services
 import { glowStyle, radii, spacing, typography, useTheme } from '@/theme';
 
 const SUBTITLE: Record<KycGateContext, string> = {
-  checkout: 'ต้องทำก่อนสั่งซื้อครั้งแรก',
+  checkout: 'ทำครั้งเดียว แล้วกลับไปทำรายการต่อได้เลย',
   rider: 'ต้องทำก่อนเริ่มรับงานไรเดอร์',
   seller: 'ต้องทำก่อนส่งคำขอเปิดร้าน',
   withdraw: 'ต้องทำก่อนถอนเงิน',

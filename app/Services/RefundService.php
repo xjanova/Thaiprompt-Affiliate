@@ -533,7 +533,7 @@ class RefundService
     protected function riderCostWeights(Order $order): array
     {
         try {
-            $officialId = (int) Product::getOfficialSellerId();
+            $officialId = (int) Product::findOfficialSellerId();
         } catch (\Throwable $e) {
             $officialId = 0;
         }

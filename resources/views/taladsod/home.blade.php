@@ -2,7 +2,7 @@
  | หน้าแรกตลาดสดไทยพร้อม (taladsod.home) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@index
  | ตัวแปร: $settings, $categories, $featuredListings, $latestListings, $topSellers,
- |         $banners (MobileBanner::toAppApi + href), $openShops (shopCard + url), $gpFree (bool), $nearbyShopsUrl
+ |         $banners (MobileBanner::toAppApi + href), $openShops (shopCard + url), $gpOffer (ข้อเสนอค่า GP ร้านใหม่), $nearbyShopsUrl
  | "เปิดอยู่ใกล้คุณ": GET taladsod.api.nearby-shops?lat&lng&radius → {data:{shops[], count, radius_km}}
  --}}
 @extends('layouts.frontend-v4')
@@ -226,9 +226,7 @@
                 <a href="{{ route('taladsod.landing.seller') }}" class="ts-hero" style="min-height:200px; text-decoration:none;">
                     <img class="ts-hero-img" src="{{ asset('images/taladsod/banner-merchant.webp') }}" alt="" loading="lazy">
                     <div class="ts-hero-in" style="min-height:200px;">
-                        @if($gpFree)
-                            <span class="ts-pill solid ts-tone-ok" style="align-self:flex-start;"><i class="fas fa-gift" aria-hidden="true"></i> ฟรี GP ช่วงเปิดตัว</span>
-                        @endif
+                        <span class="ts-pill solid ts-tone-ok" style="align-self:flex-start;"><i class="fas fa-gift" aria-hidden="true"></i> {{ $gpOffer }}</span>
                         <h2 class="ts-hero-title" style="font-size:clamp(20px,3.6vw,28px);">เปิดร้านฟรี ขายได้ทันที</h2>
                         <p class="ts-hero-sub">รถเข็น ตลาดนัด ร้านเล็ก เปิดร้านที่ไหนก็บอกลูกค้าได้ด้วยปุ่มเดียว</p>
                         <span class="ts-btn3d ts-tone-gold sm" style="align-self:flex-start;">เปิดร้านเลย <i class="fas fa-arrow-right" aria-hidden="true"></i></span>

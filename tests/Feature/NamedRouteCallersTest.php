@@ -35,7 +35,6 @@ class NamedRouteCallersTest extends TestCase
         'payment.truemoney.callback' => 'TrueMoneyProvider: เกตเวย์ปิดบน prod ต้องสร้างหน้ารับผลก่อนเปิดใช้',
         'payment.truemoney.cancel' => 'TrueMoneyProvider: เกตเวย์ปิดบน prod ต้องสร้างหน้ารับผลก่อนเปิดใช้',
         'payment.truemoney.success' => 'TrueMoneyProvider: เกตเวย์ปิดบน prod ต้องสร้างหน้ารับผลก่อนเปิดใช้',
-        'payment.process' => 'InstallmentController: ยังไม่มีช่องทางจ่ายค่างวด (installment_plans บน prod = 0)',
     ];
 
     /**

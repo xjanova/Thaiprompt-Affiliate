@@ -107,7 +107,7 @@ class GpSplitPayout extends Model
         return match ($this->role) {
             self::ROLE_PLATFORM => 'แพลตฟอร์ม',
             self::ROLE_CEO => 'CEO',
-            self::ROLE_KEYMAN => 'คีย์แมน (ฝ่ายบริหาร)',
+            self::ROLE_KEYMAN => 'คีย์แมน / ผู้จัดการเขต',
             self::ROLE_MANAGEMENT => 'ค่าบริหารสายงาน ชั้น '.$this->level,
             self::ROLE_CENTRAL => 'กระเป๋ากลาง (ไม่มีผู้รับ)',
             default => $this->role,

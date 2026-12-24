@@ -131,6 +131,23 @@ class VendorPackage extends Model
     }
 
     /**
+     * ชื่อแพ็กเกจสำหรับใส่ในประโยค — ขึ้นต้นด้วยคำว่า "แพ็กเกจ" เสมอ แต่ไม่ซ้ำคำ
+     * (display_name ที่ใช้จริงหลายตัวขึ้นต้นด้วย "แพ็คเกจ" อยู่แล้ว เดิมเติมคำนำหน้าอีกจึงกลายเป็น "แพ็กเกจ แพ็คเกจฟรี")
+     *
+     * @example "พรีเมียม" → "แพ็กเกจ พรีเมียม" · "แพ็คเกจฟรี" → "แพ็คเกจฟรี" · ไม่มีชื่อ → "แพ็กเกจร้าน"
+     */
+    public function nameInSentence(): string
+    {
+        $name = trim((string) ($this->getAttribute('display_name') ?: $this->getAttribute('package_name')));
+
+        if ($name === '') {
+            return 'แพ็กเกจร้าน';
+        }
+
+        return preg_match('/^แพ็?[กค]เกจ/u', $name) === 1 ? $name : 'แพ็กเกจ '.$name;
+    }
+
+    /**
      * Get package level (for feature requirements)
      * 0 = Free, 1 = Basic, 2 = Premium, 3 = Enterprise
      */

@@ -6,6 +6,7 @@ use App\Contracts\RiderDeliverable;
 use App\Events\Marketplace\NoRiderOrderCancelled;
 use App\Exceptions\ShopException;
 use App\Services\Marketplace\MarketTimeouts;
+use App\Services\OrderZoneService;
 use App\Services\Shop\CouponService;
 use App\Services\Shop\ShopOrderNotifier;
 use App\Support\Shop\PaymentMethod;
@@ -53,6 +54,8 @@ class Order extends Model implements RiderDeliverable
         'pickup_code',
         'pickup_code_attempts',
         'pickup_code_locked_until',
+        // เขตของร้านตอนสั่ง — ใช้แบ่งกองคีย์แมนภายในเท่านั้น (ไม่อยู่ใน $fillable โดยตั้งใจ)
+        'zone_amp_code',
     ];
 
     /**
@@ -158,6 +161,15 @@ class Order extends Model implements RiderDeliverable
         static::creating(function ($order) {
             if (empty($order->order_number)) {
                 $order->order_number = 'ORD-'.date('Ymd').'-'.strtoupper(\Illuminate\Support\Str::random(6));
+            }
+        });
+
+        // 📍 (2026-12-23) จำเขตของร้านไว้ตั้งแต่ตอนสั่ง — ร้านแก้ที่อยู่ทีหลังต้องไม่เปลี่ยนคนรับส่วนแบ่งกองคีย์แมน
+        //    ออเดอร์ที่ตอนสร้างยังไม่รู้ร้าน (รู้จากรายการสินค้า) → จำตอนจ่ายเงิน/เปลี่ยนสถานะหลังจ่าย
+        static::creating(fn (Order $order) => app(OrderZoneService::class)->stampOrder($order));
+        static::updating(function (Order $order) {
+            if ($order->payment_status === 'paid' && $order->isDirty(['payment_status', 'status'])) {
+                app(OrderZoneService::class)->stampOrder($order);
             }
         });
 
@@ -695,18 +707,19 @@ class Order extends Model implements RiderDeliverable
      * @param  string|null  $reason  เหตุผลในการยกเลิก
      * @param  int|null  $adminId  Admin ID ถ้ายกเลิกโดย Admin
      * @param  string  $cancelledBy  buyer | seller | admin | system
+     * @param  int|null  $actorId  ผู้ใช้ที่กดยกเลิก (จดในประวัติออเดอร์ · ไม่ส่ง = แอดมินที่ส่งมา)
      * @return array{cancelled: bool, refunded: bool, already: bool}
      *
      * @throws ShopException REFUND_FAILED เมื่อคืนเงินไม่สำเร็จ (ออเดอร์ไม่ถูกเปลี่ยน)
      */
-    public function cancel(?string $reason = null, ?int $adminId = null, string $cancelledBy = 'buyer'): array
+    public function cancel(?string $reason = null, ?int $adminId = null, string $cancelledBy = 'buyer', ?int $actorId = null): array
     {
         $reason = $reason !== null && trim($reason) !== '' ? trim($reason) : 'ยกเลิกโดยลูกค้า';
         $notifySellers = false;
         // กติกาตัดเวลา (2026-10-13): ผู้ซื้อยกเลิกหลังหาไรเดอร์ไม่ได้เกินเวลา → ยิง NoRiderOrderCancelled หลัง commit
         $noRiderCancel = null;
 
-        $result = DB::transaction(function () use ($reason, $adminId, $cancelledBy, &$notifySellers, &$noRiderCancel) {
+        $result = DB::transaction(function () use ($reason, $adminId, $cancelledBy, $actorId, &$notifySellers, &$noRiderCancel) {
             // ลองใหม่หลังชนล็อก → ตัดสินใหม่จากสถานะล่าสุด
             $notifySellers = false;
             $noRiderCancel = null;
@@ -828,7 +841,7 @@ class Order extends Model implements RiderDeliverable
 
             OrderTrackingHistory::createEntry($order, $wasPaid ? 'refunded' : 'cancelled', $wasPaid ? 'ยกเลิกและคืนเงินแล้ว' : 'ยกเลิกคำสั่งซื้อแล้ว', [
                 'description' => $reason,
-                'created_by' => $adminId,
+                'created_by' => $actorId ?? $adminId,
                 'created_by_type' => match ($cancelledBy) {
                     'admin' => 'admin',
                     'seller' => 'seller',

@@ -791,7 +791,7 @@ class FortuneCommissionService
             ? $settings->getFortuneLevel1CommissionType($readingType)
             : $settings->getFortuneLevel2CommissionType($readingType);
 
-        if ($settings->isFortunePackageRatesEnabled()) {
+        if ($settings->isFortuneFlatPlanEnabled() || $settings->isFortunePackageRatesEnabled()) {
             $commissionRate = $amount;
         } else {
             $commissionRate = $level === 1

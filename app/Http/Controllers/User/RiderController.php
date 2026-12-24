@@ -12,6 +12,8 @@ use App\Services\Rider\RiderDepositService;
 use App\Services\RiderAccountService;
 use App\Services\RiderDispatchService;
 use App\Services\RiderEarningService;
+use App\Services\Wallet\WalletIncomeSource;
+use App\Services\Wallet\WithdrawalTaxService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -522,6 +524,8 @@ class RiderController extends Controller
             'dailyEarnings' => $summary['daily'],
             'monthlyEarnings' => $this->earnings->summary($rider, 'month')['gross_earnings'],
             'walletBalance' => $rider->walletBalance(),
+            // ภาษีตอนถอนรายได้ไรเดอร์ (null = ปิดการหักภาษี)
+            'withdrawTaxText' => app(WithdrawalTaxService::class)->reasonFor(WalletIncomeSource::RIDER),
             'recentJobs' => RiderJob::where('rider_id', $rider->id)
                 ->where('status', 'completed')
                 ->orderByDesc('completed_at')

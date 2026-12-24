@@ -96,13 +96,16 @@ class ShopOpenState
 
         try {
             if (! $open) {
-                Cache::put($closedKey, 1, now()->addHours(self::CACHE_HOURS));
+                // เก็บเวลาที่เห็นว่าปิดครั้งแรกไว้ (ต่ออายุอย่างเดียว ไม่เลื่อนเวลา)
+                Cache::put($closedKey, (int) Cache::get($closedKey) ?: now()->getTimestamp(), now()->addHours(self::CACHE_HOURS));
 
                 return null;
             }
 
-            if (Cache::pull($closedKey)) {
-                Cache::put($resumedKey, now()->getTimestamp(), now()->addHours(self::CACHE_HOURS));
+            if ($closedAt = (int) Cache::pull($closedKey)) {
+                $now = now()->getTimestamp();
+                Cache::put($resumedKey, $now, now()->addHours(self::CACHE_HOURS));
+                Cache::put('voice_alert:shop-pauses:'.$shopKey, [$closedAt => $now] + $this->pauses($shopKey), now()->addHours(self::CACHE_HOURS));
             }
 
             $timestamp = Cache::get($resumedKey);
@@ -110,6 +113,24 @@ class ShopOpenState
             return $timestamp ? Carbon::createFromTimestamp((int) $timestamp) : null;
         } catch (\Throwable) {
             return null;
+        }
+    }
+
+    /**
+     * ช่วงที่เห็นร้านปิด/พักระหว่างมีออเดอร์รอ (เวลาเริ่ม => เวลากลับมาเปิด, unix) — จดโดย noteAndResumedAt
+     *
+     * แคชถูกล้าง = ลืมการพักก่อนหน้านั้น (อย่างมากร้านถูกขอให้ชี้แจงเร็วไป ร้านตอบได้ว่าพักอยู่)
+     *
+     * @return array<int, int>
+     */
+    public function pauses(string $shopKey): array
+    {
+        try {
+            $oldest = now()->subHours(self::CACHE_HOURS)->getTimestamp();
+
+            return array_filter((array) Cache::get('voice_alert:shop-pauses:'.$shopKey, []), fn ($resumedAt) => (int) $resumedAt >= $oldest);
+        } catch (\Throwable) {
+            return [];
         }
     }
 

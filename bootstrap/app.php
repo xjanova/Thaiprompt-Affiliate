@@ -19,7 +19,6 @@ return Application::configure(basePath: dirname(__DIR__))
             // Provider routes (Service Booking)
             Route::middleware('web')->group(base_path('routes/provider.php'));
 
-
             // Fresh Market routes (ตลาดสดไทยพร๊อม)
             Route::middleware('web')->group(base_path('routes/taladsod.php'));
 
@@ -125,9 +124,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'tpix.staking.eligible' => \App\Http\Middleware\CheckStakingEligibility::class,
             // Maintenance mode middleware
             'maintenance' => \App\Http\Middleware\CheckMaintenanceMode::class,
-            // Developer & Software License middleware
-            'developer.approved' => \App\Http\Middleware\CheckDeveloperApproved::class,
-            'license.owner' => \App\Http\Middleware\CheckLicenseOwnership::class,
             // SMS Payment Checker middleware
             'smschecker' => \App\Http\Middleware\VerifySmsCheckerDevice::class,
             // 🔐 Passport OAuth scope middleware (ไม่ auto-register บน Laravel 11 —

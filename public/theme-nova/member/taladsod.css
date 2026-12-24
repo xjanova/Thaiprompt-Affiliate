@@ -11,6 +11,12 @@
 /* ── รูปร้านในหัวหน้า (แทนภาพตลาด) ─────────────────────── */
 .nvm-ph__art.nvm-td-logo { object-fit: cover; border-radius: 32px; filter: none; animation: none; box-shadow: var(--nvm-shadow), 0 0 0 3px var(--nv-gold-500); background: var(--nvm-paper-2); }
 
+/* มือถือ: ย่อภาพหัวหน้าให้จบก่อนถึงบรรทัดคำอธิบาย (ขนาดกลาง 104px ทับตัวหนังสือ) */
+@media (max-width: 767px) {
+    .nvm-ph__art { top: 10px; right: 10px; width: 74px; height: 74px; }
+    .nvm-ph__art.nvm-td-logo { border-radius: 18px; }
+}
+
 /* ── ปุ่มหลายปุ่มเรียงกัน / ป้ายเรียงกัน ─────────────────── */
 .nvm-td-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nvm-td-acts--end { justify-content: flex-end; }

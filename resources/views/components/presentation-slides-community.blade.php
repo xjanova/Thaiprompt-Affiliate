@@ -384,9 +384,9 @@
                         <div class="w-10 h-10 bg-pink-600 rounded-lg flex items-center justify-center">
                             <i class="fab fa-instagram text-white"></i>
                         </div>
-                        <div class="w-10 h-10 bg-red-600 rounded-lg flex items-center justify-center">
+                        <a href="{{ config('marketing_library.channel.url') }}" target="_blank" rel="noopener" aria-label="ช่อง YouTube ไทยพร้อม" class="w-10 h-10 bg-red-600 rounded-lg flex items-center justify-center">
                             <i class="fab fa-youtube text-white"></i>
-                        </div>
+                        </a>
                         <div class="w-10 h-10 bg-blue-400 rounded-lg flex items-center justify-center">
                             <i class="fab fa-twitter text-white"></i>
                         </div>

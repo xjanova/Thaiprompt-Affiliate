@@ -949,7 +949,7 @@ print_info "Removing untracked files and directories..."
 #                                    ของจริงย้ายออกนอก git tree ที่ STEP 4.5.2 (บรรทัดนี้กันรอบแรกที่ยังเป็นโฟลเดอร์จริง)
 #   ⚠️ โฟลเดอร์ private ใหม่ใต้ storage/app ต้องใส่ 3 ที่: -e บรรทัดนี้ · persist_private_storage_dir (STEP 4.5.2) · .gitignore
 #      tests/Unit/DeployPrivateStorageTest.php เช็คให้ครบทั้ง 3 ที่
-git clean -fdx -e 'storage/framework/down' -e 'storage/framework/maintenance.php' -e '.env*' -e 'storage/app/public/*' -e 'public/storage' -e 'storage/app/fortune' -e 'storage/app/ekyc' -e 'storage/app/profile-photos' -e 'storage/app/kyc-private' -e 'storage/app/riders' -e 'storage/app/rider_jobs' -e 'storage/app/zone-appointments' -e 'storage/app/business-cards' -e 'storage/app/firebase-credentials.json' -e 'storage/app/google-credentials.json' -e 'storage/oauth-private.key' -e 'storage/oauth-public.key' -e 'backups/' -e 'vendor/' -e '.composer.lock.checksum' -e 'storage/logs/laravel-*.log' -e 'storage/logs/deployment.log' -e '.seeder_checksums' || print_warning "Git clean failed (continuing anyway)"
+git clean -fdx -e 'storage/framework/down' -e 'storage/framework/maintenance.php' -e '.env*' -e 'storage/app/public/*' -e 'public/storage' -e 'storage/app/fortune' -e 'storage/app/ekyc' -e 'storage/app/profile-photos' -e 'storage/app/kyc-private' -e 'storage/app/riders' -e 'storage/app/rider_jobs' -e 'storage/app/zone-appointments' -e 'storage/app/business-cards' -e 'storage/app/marketing-library' -e 'storage/app/firebase-credentials.json' -e 'storage/app/google-credentials.json' -e 'storage/oauth-private.key' -e 'storage/oauth-public.key' -e 'backups/' -e 'vendor/' -e '.composer.lock.checksum' -e 'storage/logs/laravel-*.log' -e 'storage/logs/deployment.log' -e '.seeder_checksums' || print_warning "Git clean failed (continuing anyway)"
 
 # Step 4.5: Restore Critical Files (PREVENT DATA LOSS!)
 print_info "Restoring critical files (.env, uploads)..."
@@ -1029,6 +1029,9 @@ persist_private_storage_dir "storage/app/rider_jobs" "$(dirname "$SCRIPT_DIR")/r
 persist_private_storage_dir "storage/app/zone-appointments" "$(dirname "$SCRIPT_DIR")/zone_appointment_data"
 # 💼 (2026-12-22) รูปที่สมาชิกอัปโหลดเฉพาะบัตรแนะนำตัว + รูปพรีวิวลิงก์ — App\Services\BusinessCardService::DIR
 persist_private_storage_dir "storage/app/business-cards" "$(dirname "$SCRIPT_DIR")/business_card_data"
+# 📁 (2026-12-23) เอกสารการตลาดที่สมาชิกโหลดตามสิทธิ์ — config marketing_library.directory
+#   ไฟล์ไม่อยู่ใน git (repo เป็นสาธารณะ) ถ้าหายทุก deploy รายการยังอยู่แต่โหลดไม่ได้เลย
+persist_private_storage_dir "storage/app/marketing-library" "$(dirname "$SCRIPT_DIR")/marketing_library_data"
 
 # Step 4.6: Smart ENV Sync - Auto-update .env with new variables
 print_substep "4.6" "Syncing .env with .env.example..."

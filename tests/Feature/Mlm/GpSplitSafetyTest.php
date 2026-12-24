@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Concerns\PlacesOrdersInZones;
 use Tests\TestCase;
 
 /**
@@ -31,7 +32,7 @@ use Tests\TestCase;
  */
 class GpSplitSafetyTest extends TestCase
 {
-    use RefreshDatabase;
+    use PlacesOrdersInZones, RefreshDatabase;
 
     private MlmPlan $plan;
 
@@ -175,29 +176,37 @@ class GpSplitSafetyTest extends TestCase
         $ceo = $this->blocked(User::factory()->create());
         $okKeyman = User::factory()->create();
         $badKeyman = $this->blocked(User::factory()->create());
+        $this->claimZone($okKeyman, '5015');
+        $this->claimZone($badKeyman);
 
         $uplineUser = $this->blocked(User::factory()->create());
         $upline = $this->member($uplineUser, null, MlmMember::TYPE_BUSINESS);
         $buyer = User::factory()->create();
         $this->member($buyer, $upline, MlmMember::TYPE_CONSUMER);
 
-        $order = (new Order)->forceFill(['id' => 998001, 'user_id' => $buyer->id]);
-        $rows = app(GpSplitService::class)->plan($order, 100.0, $this->config([
+        $order = (new Order)->forceFill(['id' => 998001, 'user_id' => $buyer->id, 'store_id' => 990001, 'created_at' => now()]);
+        $config = $this->config([
             'ceo_user_id' => $ceo->id,
             'keymen_user_ids' => [$okKeyman->id, $badKeyman->id],
-        ]));
+        ]);
+        // ร้านอยู่ในเขตของคีย์แมนที่ถูกระงับ
+        $rows = app(GpSplitService::class)->plan($order->setRelation('store', $this->storeInZone()), 100.0, $config);
 
         $this->assertSame([], $this->rowsOf($rows, GpSplitPayout::ROLE_CEO), 'CEO ที่ถูกระงับต้องไม่ได้เงิน');
         $this->assertSame([], $this->rowsOf($rows, GpSplitPayout::ROLE_MANAGEMENT), 'upline ที่ถูกระงับต้องไม่ได้เงิน');
+        $this->assertSame([], $this->rowsOf($rows, GpSplitPayout::ROLE_KEYMAN), 'ผู้ดูแลเขตที่ถูกระงับต้องไม่ได้เงิน และไม่ไหลไปคีย์แมนเขตอื่น');
+
+        // CEO 10 + คีย์แมน 20 + ค่าบริหารสายงาน 50 → กระเป๋ากลาง 80
+        $central = $this->rowsOf($rows, GpSplitPayout::ROLE_CENTRAL);
+        $this->assertEqualsWithDelta(80.0, $central[0]['amount'], 0.001);
+        $this->assertSame(10000, (int) round(array_sum(array_column($rows, 'amount')) * 100));
+
+        // ร้านในเขตของคีย์แมนที่ปกติ → ได้เต็มก้อน 20
+        $rows = app(GpSplitService::class)->plan($order->setRelation('store', $this->storeInZone('หางดง')), 100.0, $config);
         $keymen = $this->rowsOf($rows, GpSplitPayout::ROLE_KEYMAN);
         $this->assertCount(1, $keymen);
         $this->assertSame($okKeyman->id, $keymen[0]['user_id']);
-        $this->assertEqualsWithDelta(10.0, $keymen[0]['amount'], 0.001);
-
-        // CEO 10 + คีย์แมนที่ถูกระงับ 10 + ค่าบริหารสายงาน 50 → กระเป๋ากลาง 70
-        $central = $this->rowsOf($rows, GpSplitPayout::ROLE_CENTRAL);
-        $this->assertEqualsWithDelta(70.0, $central[0]['amount'], 0.001);
-        $this->assertSame(10000, (int) round(array_sum(array_column($rows, 'amount')) * 100));
+        $this->assertEqualsWithDelta(20.0, $keymen[0]['amount'], 0.001);
     }
 
     public function test_admin_cannot_appoint_a_blocked_ceo_or_keyman(): void
