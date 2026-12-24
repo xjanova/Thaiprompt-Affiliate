@@ -19,6 +19,16 @@
                     </div>
                 </template>
 
+                <template x-if="!loading && status === 'confirm'">
+                    <div class="text-center py-10">
+                        <i class="fas fa-user-shield text-5xl text-tr-gold-ink"></i>
+                        <h2 class="text-xl font-bold mt-3">ยืนยันตัวก่อนสร้าง QR</h2>
+                        <p class="text-tr-muted mt-1">QR นี้ให้แอปเข้าบัญชีแอดมินของคุณได้ จึงต้องยืนยันว่าคุณเป็นเจ้าของบัญชี</p>
+                        <a class="tr-btn tr-btn-primary mt-4" href="{{ $confirmUrl }}"><i class="fas fa-lock"></i> ยืนยันตัว</a>
+                        <p class="tr-hint mt-3">ยืนยัน 1 ครั้ง สร้าง QR ได้ 1 รหัส</p>
+                    </div>
+                </template>
+
                 <template x-if="!loading && status === 'pending' && qrPayload">
                     <div class="flex flex-col items-center text-center">
                         {{-- พื้นขาวเสมอ ให้กล้องอ่าน QR ได้ --}}
@@ -62,6 +72,9 @@
 
             <x-royal.card title="ขั้นตอน" icon="fa-list-ol">
                 <ol class="list-decimal pl-5 space-y-1">
+                    @if($mustConfirm)
+                        <li>ยืนยันตัวเจ้าของบัญชี แล้วรอ QR ในหน้านี้</li>
+                    @endif
                     <li>เปิด Thaiprompt Admin App บนมือถือ</li>
                     <li>เลือก "สแกน QR เพื่อเข้าสู่ระบบ"</li>
                     <li>ส่องกล้องไปที่ QR ในหน้านี้</li>
@@ -138,7 +151,7 @@
             error: null,
             pairCode: '',
             qrPayload: '',
-            status: 'idle', // idle | pending | claimed | expired
+            status: '{{ $confirmFirst ? 'confirm' : 'idle' }}', // idle | confirm | pending | claimed | expired
             adminEmail: '{{ auth()->user()?->email }}',
             claimedDevice: '',
             expiresIn: 300,
@@ -147,7 +160,7 @@
             countdownTimer: null,
 
             async init() {
-                await this.generate();
+                if (this.status !== 'confirm') await this.generate();
             },
 
             async generate() {
@@ -167,6 +180,10 @@
                         credentials: 'same-origin',
                     });
                     const json = await res.json();
+                    if (json.error_code === 'OWNER_CONFIRM_REQUIRED') {
+                        this.status = 'confirm';
+                        return;
+                    }
                     if (!json.success) throw new Error(json.message || 'สร้างรหัสไม่สำเร็จ');
 
                     this.pairCode = json.data.pair_code;

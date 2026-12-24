@@ -188,10 +188,7 @@ class WalletController extends Controller
         }
 
         try {
-            $wallet->update([
-                'status' => 'locked',
-                'locked_until' => now()->addYears(10),
-            ]);
+            $wallet->lockPermanent();
 
             // 🐛 (2026-11-04) เดิมส่ง action 'lock' (ไม่อยู่ใน enum) + ส่ง array ในช่อง severity → TypeError ทุกครั้ง
             $this->walletService->logAction(
@@ -224,18 +221,15 @@ class WalletController extends Controller
             return $this->forbidden();
         }
 
-        $wallet->update([
-            'status' => 'active',
-            'locked_until' => null,
-            'failed_attempts' => 0,
-        ]);
+        // กระเป๋าของตัวเอง: ล็อกเพราะใส่ PIN ผิดยังอยู่ (ต้องรอ หรือให้แอดมินคนอื่นปลด)
+        $wallet->unlock(keepPinLock: (int) $wallet->user_id === (int) $admin->id);
 
         $this->walletService->logAction($wallet, 'wallet_unlocked', 'แอดมินปลดล็อกกระเป๋า: '.$admin->name, 'warning', ['admin_id' => $admin->id]);
 
         return response()->json([
             'success' => true,
             'data' => ['wallet' => new WalletResource($wallet->fresh('user'))],
-            'message' => 'ปลดล็อก wallet สำเร็จ',
+            'message' => $wallet->lockMessage() ?? 'ปลดล็อก wallet สำเร็จ',
         ]);
     }
 

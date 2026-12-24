@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * 🔒 หน้ายืนยันตัวเจ้าของบัญชี ก่อนใช้ PIN ที่เพิ่งตั้ง เปลี่ยน LINE ที่ใช้เข้าสู่ระบบ ให้แอปเข้าบัญชี หรือเพิ่มอีเมลแรก
+ * 🔒 หน้ายืนยันตัวเจ้าของบัญชี ก่อนใช้ PIN ที่เพิ่งตั้ง เปลี่ยน LINE ที่ใช้เข้าสู่ระบบ ให้แอปเข้าบัญชี จับคู่แอปแอดมิน หรือเพิ่มอีเมลแรก
  *
  * @see OwnerConfirmationService กติกาว่าเมื่อไรต้องยืนยัน และใช้หลักฐานอะไรได้
  */
@@ -129,8 +129,9 @@ class OwnerConfirmationController extends Controller
 
         $back = redirect($this->back($request, $purpose));
 
-        // กลับไปหน้าอนุญาตของแอป ให้เจ้าของเห็นชื่อเครื่องแล้วกดอนุญาตเอง
-        if ($purpose === OwnerConfirmationService::APP_LOGIN) {
+        // APP_LOGIN: กลับไปหน้าอนุญาตของแอป ให้เจ้าของเห็นชื่อเครื่องแล้วกดอนุญาตเอง
+        // ADMIN_PAIR: กลับไปหน้าจับคู่แอปแอดมิน ซึ่งออก QR ให้ทันที
+        if (in_array($purpose, [OwnerConfirmationService::APP_LOGIN, OwnerConfirmationService::ADMIN_PAIR], true)) {
             $this->confirm->grant($user, $purpose);
 
             return $back;
@@ -175,8 +176,10 @@ class OwnerConfirmationController extends Controller
             ? $request->session()->pull(self::BACK_SESSION.$purpose)
             : $request->session()->get(self::BACK_SESSION.$purpose);
 
-        return is_string($back) ? $back : route(
-            $purpose === OwnerConfirmationService::WALLET_PIN ? 'user.wallet.transfer' : 'user.profile'
-        );
+        return is_string($back) ? $back : route(match ($purpose) {
+            OwnerConfirmationService::WALLET_PIN => 'user.wallet.transfer',
+            OwnerConfirmationService::ADMIN_PAIR => 'admin.mobile-pair.index',
+            default => 'user.profile',
+        });
     }
 }

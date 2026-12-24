@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use PragmaRX\Google2FA\Google2FA;
 
 /**
  * Admin Mobile API: AuthController
@@ -175,19 +174,9 @@ class AuthController extends Controller
             return $this->error('บัญชีนี้ไม่ได้เปิด 2FA', 400, null, '2FA_NOT_ENABLED');
         }
 
-        $google2fa = new Google2FA;
-
         try {
-            // decrypt secret (TwoFactorUserSetting cast google2fa_secret as encrypted ส่วนใหญ่)
-            $secret = $twoFactor->google2fa_secret;
-            // ลอง decrypt ถ้า encrypt อยู่ ถ้าไม่ใช่ Crypt:: throw exception
-            try {
-                $secret = decrypt($secret);
-            } catch (\Throwable $e) {
-                // raw secret (ไม่ได้ encrypt)
-            }
-
-            $valid = $google2fa->verifyKey($secret, $request->code, 2);
+            // ตรวจแบบเดียวกับหน้าเว็บ · อ่าน secret ไม่ออก = ไม่ผ่าน
+            $valid = $twoFactor->verifyGoogle2FACode((string) $request->code);
         } catch (\Throwable $e) {
             Log::error('2FA verification error', ['error' => $e->getMessage(), 'user_id' => $user->id]);
 
