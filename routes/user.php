@@ -451,7 +451,8 @@ Route::prefix('ranks')->name('ranks.')->group(function () {
     Route::get('/leaderboard', [RankController::class, 'leaderboard'])->name('leaderboard');
     Route::get('/widget-data', [RankController::class, 'widgetData'])->name('widget-data');
     Route::post('/request-promotion', [RankController::class, 'requestPromotion'])->name('request-promotion');
-    Route::get('/id-card', [RankController::class, 'virtualIdCard'])->name('id-card');
+    Route::get('/id-card', [\App\Http\Controllers\User\IdCardController::class, 'member'])->name('id-card');
+    Route::get('/id-card/photo', [\App\Http\Controllers\User\IdCardController::class, 'memberPhoto'])->name('id-card.photo');
 });
 
 // Email Preferences
@@ -796,6 +797,12 @@ Route::prefix('rider')->name('rider.')->controller(\App\Http\Controllers\User\Ri
     // 🛡️ เงินประกันไรเดอร์ (2026-12-17): เลือกยอดหักต่อบิล + เติมเงินประกันเองจากกระเป๋า
     Route::post('/deposit-plan', 'depositPlan')->middleware('throttle:20,1,web-rider-deposit-plan')->name('deposit-plan');
     Route::post('/deposit-topup', 'depositTopUp')->middleware('throttle:10,1,web-rider-deposit-topup')->name('deposit-topup');
+});
+
+// 🪪 (2026-12-24) บัตรไรเดอร์ — ดู ดาวน์โหลด พิมพ์ ได้อย่างเดียว เฉพาะไรเดอร์ที่อนุมัติแล้ว
+Route::prefix('rider/card')->name('rider.card')->controller(\App\Http\Controllers\User\IdCardController::class)->group(function () {
+    Route::get('/', 'rider');
+    Route::get('/photo', 'riderPhoto')->name('.photo');
 });
 
 // ========================================

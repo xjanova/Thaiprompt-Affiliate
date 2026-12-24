@@ -24,6 +24,10 @@
 .nvm-bc-acts .nvm-btn { width: 100%; }
 
 /* ── เลือกแบบ ── */
+.nvm-bc-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.nvm-bc-cat { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); font: inherit; font-size: 13.5px; color: var(--nvm-ink-2); cursor: pointer; white-space: nowrap; transition: box-shadow .2s; }
+.nvm-bc-cat small { font-size: 11.5px; color: var(--nvm-ink-3); }
+.nvm-bc-cat.is-on { font-weight: 600; color: var(--nvm-ink); box-shadow: inset 0 0 0 2px var(--nv-gold-500); }
 .nvm-bc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .nvm-bc-opt { display: flex; flex-direction: column; min-width: 0; padding: 8px; border: 0; border-radius: 14px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); font: inherit; color: var(--nvm-ink); text-align: left; cursor: pointer; transition: box-shadow .2s, transform .2s; }
 .nvm-bc-opt:hover { transform: translateY(-2px); }
@@ -66,6 +70,8 @@
 }
 @media (max-width: 767px) {
     /* แถบเลื่อนแนวนอนใต้ตัวอย่าง เลือกแบบแล้วเห็นบัตรเปลี่ยนโดยไม่ต้องเลื่อนหน้ากลับขึ้นไป */
+    .nvm-bc-cats { flex-wrap: nowrap; margin: 0 -16px 10px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+    .nvm-bc-cat { min-height: 44px; }
     .nvm-bc-grid { display: flex; gap: 10px; margin: 0 -16px; padding: 4px 16px 8px; overflow-x: auto; scroll-snap-type: x proximity; }
     .nvm-bc-opt { flex: 0 0 168px; scroll-snap-align: center; }
     .nvm-bc-in { padding-left: 4px; }

@@ -312,7 +312,7 @@ return [
             'submenu' => [
                 ['label' => 'รายชื่อผู้ใช้', 'route' => 'admin.users.index', 'icon' => 'fas fa-list'],
                 ['label' => 'บทบาทและสิทธิ์', 'route' => 'admin.roles.index', 'icon' => 'fas fa-user-shield'],
-                ['label' => 'แบบบัตรสมาชิก', 'route' => 'admin.id-card.index', 'icon' => 'fas fa-address-card'],
+                ['label' => 'แบบบัตรสมาชิกและไรเดอร์', 'route' => 'admin.id-card.index', 'icon' => 'fas fa-address-card'],
             ],
         ],
 

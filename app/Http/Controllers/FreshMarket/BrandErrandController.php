@@ -97,6 +97,7 @@ class BrandErrandController extends Controller
         return view('taladsod.errands.show', [
             'errand' => $errand,
             'handover' => $handover,
+            'receiptUrl' => $errand->riderJob?->pickupProofUrl(),
             'compensation' => in_array($errand->status, [BrandErrand::STATUS_ACCEPTED, BrandErrand::STATUS_PRICED], true) ? $this->errands->compensationFor($errand) : 0.0,
         ]);
     }
@@ -113,14 +114,14 @@ class BrandErrandController extends Controller
 
     public static function version(BrandErrand $errand): string
     {
-        return $errand->status.':'.$errand->item_price.':'.$errand->escrow_status.':'.$errand->riderJob?->status;
+        return $errand->status.':'.$errand->item_price.':'.$errand->service_fee.':'.$errand->escrow_status.':'.$errand->riderJob?->status;
     }
 
     public function approve(Request $request, BrandErrand $errand): RedirectResponse
     {
-        $data = $request->validate(['price' => 'required|numeric'], ['price.*' => 'กรุณารีเฟรชหน้าแล้วลองใหม่']);
+        $data = $request->validate(['price' => 'required|numeric', 'service_fee' => 'required|numeric'], ['*' => 'กรุณารีเฟรชหน้าแล้วลองใหม่']);
 
-        return $this->back($errand, 'ยืนยันราคาแล้ว ไรเดอร์กำลังซื้อของให้คุณ', fn () => $this->errands->approvePrice($request->user(), $errand, (float) $data['price']));
+        return $this->back($errand, 'ยืนยันราคาแล้ว ไรเดอร์กำลังซื้อของให้คุณ', fn () => $this->errands->approvePrice($request->user(), $errand, (float) $data['price'], (float) $data['service_fee']));
     }
 
     public function cancel(Request $request, BrandErrand $errand): RedirectResponse

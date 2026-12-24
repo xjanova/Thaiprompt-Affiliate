@@ -683,16 +683,16 @@ Route::prefix('ranks')->name('ranks.')->group(function () {
     Route::delete('/bonuses/{bonus}', [RankController::class, 'deleteBonus'])->name('bonuses.destroy');
 });
 
-// Virtual ID Card Designer
-Route::prefix('id-card')->name('id-card.')->group(function () {
-    Route::get('/', [IdCardController::class, 'index'])->name('index');
-    Route::get('/designer', [IdCardController::class, 'designer'])->name('designer');
-    Route::post('/save', [IdCardController::class, 'save'])->name('save');
-    Route::post('/upload-background', [IdCardController::class, 'uploadBackground'])->name('upload-background');
-    Route::get('/preview-data', [IdCardController::class, 'previewData'])->name('preview-data');
-    Route::get('/user/{user}', [IdCardController::class, 'viewUserCard'])->name('view-user');
-    Route::delete('/{setting}', [IdCardController::class, 'destroy'])->name('destroy');
-    Route::post('/{setting}/duplicate', [IdCardController::class, 'duplicate'])->name('duplicate');
+// บัตรสมาชิกและบัตรไรเดอร์ — แอดมินเลือก/ปรับแบบ ผู้ใช้เปลี่ยนไม่ได้
+Route::prefix('id-card')->name('id-card.')->controller(IdCardController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/designer', 'designer')->name('designer');
+    Route::post('/save', 'save')->name('save');
+    Route::post('/reset', 'reset')->name('reset');
+    Route::post('/upload-background', 'uploadBackground')->name('upload-background');
+    Route::get('/user/{user}', 'viewUserCard')->name('view-user');
+    Route::get('/user/{user}/photo', 'userPhoto')->name('user-photo');
+    Route::post('/user/{user}/reissue', 'reissue')->name('reissue');
 });
 
 // Email Management (Email Delivery System)
@@ -2141,6 +2141,8 @@ Route::prefix('rider-jobs')->name('rider-jobs.')->group(function () {
 // 🛍️ ฝากซื้อจากสาขาแบรนด์ (2026-12-22)
 Route::prefix('brand-errands')->name('brand-errands.')->controller(\App\Http\Controllers\Admin\BrandErrandController::class)->group(function () {
     Route::get('/', 'index')->name('index');
+    Route::post('/brands/{brand}', 'toggleBrand')->whereNumber('brand')->name('brand');
+    Route::post('/brands/{brand}/menu', 'updateMenu')->whereNumber('brand')->name('brand-menu');
     Route::get('/{errand}/evidence', 'evidence')->name('evidence');
     Route::post('/{errand}/cancel', 'cancel')->name('cancel');
     Route::post('/{errand}/resolve', 'resolve')->name('resolve');

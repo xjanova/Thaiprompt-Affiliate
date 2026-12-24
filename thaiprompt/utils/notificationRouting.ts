@@ -43,6 +43,7 @@
  *   - handover_disputed (แอดมิน)              → ไม่มีหน้าในแอป (ใช้ data.url ถ้าปลอดภัย)
  *   - 🔊 rider_nearby {role, source, order_id, job_id} → ไรเดอร์ใกล้/ถึง: ร้าน → ออเดอร์ร้าน · ผู้ซื้อ → หน้าออเดอร์ · ไรเดอร์ → หน้างาน
  *   - 🔊 handover_nearby (ผู้ซื้อ)             → ไรเดอร์ถึงแล้ว งานส่งมอบด้วยรหัส → หน้ารับของ /handover/{source}/{id}
+ *   - 🛍️ brand_errand {errand_id} และ push ขั้นตอนไรเดอร์ของผู้ซื้อที่มี errand_id → /taladsod/errand/{id}
  * นอกนั้นใช้ data.url เฉพาะ path ภายในที่อยู่ใน allowlist (PLAY-23) ไม่งั้นไปหน้าแจ้งเตือน
  */
 
@@ -233,6 +234,12 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       ? bookingId ? `/provider/job/${bookingId}` : '/provider'
       : bookingId ? `/services/bookings/${bookingId}` : '/services/bookings';
     return isAllowedInternalRoute(path) ? path : '/notifications';
+  }
+
+  // ฝากซื้อ: ผู้ซื้อต้องยืนยันราคาภายในไม่กี่นาที → เปิดใบฝากซื้อตรงๆ (ไรเดอร์ไปหน้างานตามเดิม)
+  const errandId = toId(data.errand_id);
+  if (type === 'brand_errand' || (errandId && recipient === 'buyer' && RIDER_FLOW_TYPES.has(type))) {
+    return errandId ? `/taladsod/errand/${errandId}` : '/notifications';
   }
 
   if (RIDER_FLOW_TYPES.has(type)) {

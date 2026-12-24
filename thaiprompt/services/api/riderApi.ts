@@ -406,6 +406,8 @@ export interface RiderEarningsBreakdown {
   delivery_fee: number;
   rider_earnings: number;
   shop_bonus: number;
+  /** ค่าหิ้วสุทธิของงานฝากซื้อ (รวมใน rider_total แล้ว) · server รุ่นเก่าไม่ส่ง */
+  carry_fee?: number;
   rider_total: number;
 }
 
@@ -427,7 +429,14 @@ export interface RiderErrand {
   items: { name: string; qty: number; note?: string | null }[];
   buyer_note: string | null;
   budget: number;
+  /** ราคาหน้าร้าน ไม่รวมค่าหิ้ว */
   item_price: number | null;
+  /** ค่าหิ้วที่ไรเดอร์ตั้ง = ยอดที่ลูกค้าจ่าย · server รุ่นเก่าไม่ส่ง */
+  service_fee?: number;
+  /** ค่าหิ้วที่เข้ากระเป๋าไรเดอร์จริง (หลังหักส่วนของระบบ) */
+  service_fee_net?: number;
+  /** ไรเดอร์ได้กี่ % ของค่าหิ้ว (อัตราเดียวกับค่าส่ง) */
+  service_fee_share_percent?: number;
   tip: number;
   can_set_price: boolean;
   can_report_unavailable: boolean;
@@ -538,11 +547,12 @@ export interface RiderEarningsResponse {
   from: string | null;
   to: string | null;
   completed_jobs: number;
-  /** ทุกบาทที่ได้ในช่วงนี้ = ส่วนแบ่งค่าส่ง + โบนัสจากร้าน (ตรงกับเงินที่เข้ากระเป๋า) */
+  /** ทุกบาทที่ได้ในช่วงนี้ = ส่วนแบ่งค่าส่ง + โบนัสจากร้าน + ค่าหิ้ว (ไม่รวมค่าสินค้าที่ได้คืน) */
   gross_earnings: number;
   /** แยกส่วน — server รุ่นเก่าไม่ส่งมา */
   delivery_earnings?: number;
   shop_bonus_earnings?: number;
+  carry_fee_earnings?: number;
   cod_jobs: number;
   cod_collected: number;
   cod_remitted: number;
@@ -768,9 +778,13 @@ export const updateRiderJobStatus = (
   return apiPost<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/status`, { status });
 };
 
-/** POST /rider/jobs/{id}/errand/price — แจ้งราคาสินค้า (ไม่เกินงบ) ให้ลูกค้ายืนยันก่อนซื้อ */
-export const setErrandPrice = (jobId: number, price: number): Promise<ApiResult<{ job: RiderJobDetail }>> =>
-  apiPost<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/errand/price`, { price });
+/** POST /rider/jobs/{id}/errand/price — แจ้งราคาหน้าร้าน + ค่าหิ้ว (รวมไม่เกินงบ) ให้ลูกค้ายืนยันก่อนซื้อ */
+export const setErrandPrice = (
+  jobId: number,
+  price: number,
+  serviceFee: number
+): Promise<ApiResult<{ job: RiderJobDetail }>> =>
+  apiPost<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/errand/price`, { price, service_fee: serviceFee });
 
 /** POST /rider/jobs/{id}/errand/unavailable (multipart) — ซื้อไม่ได้ ต้องอยู่ที่ร้านและแนบรูป → ปิดงาน คืนเงินลูกค้า */
 export const reportErrandUnavailable = (jobId: number, photoUri: string): Promise<ApiResult<{ job: RiderJobDetail }>> => {

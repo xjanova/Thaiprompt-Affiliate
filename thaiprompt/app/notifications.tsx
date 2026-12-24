@@ -33,6 +33,7 @@ const TYPE_LOOK: Record<string, { icon: IconName; tone: MenuTone }> = {
   order: { icon: 'receipt', tone: 'success' },
   shop_order: { icon: 'receipt', tone: 'success' },
   fresh_market_order: { icon: 'basket', tone: 'success' },
+  brand_errand: { icon: 'basket', tone: 'info' },
   fresh_market_shop: { icon: 'storefront', tone: 'warning' },
   fresh_market_shop_open: { icon: 'storefront', tone: 'success' },
   delivery_update: { icon: 'moped', tone: 'info' },

@@ -3,320 +3,190 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\IdCardSetting;
 use App\Models\Rank;
 use App\Models\User;
+use App\Services\IdCardService;
 use App\Services\ImageUploadService;
+use App\Services\RiderAccountService;
 use App\Support\AdminErrorText;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 /**
- * Admin ID Card Controller
- *
- * จัดการ Virtual ID Card สำหรับผู้ดูแลระบบ:
- * - ออกแบบบัตรด้วย drag & drop
- * - ตั้งค่าพื้นหลัง (สี, gradient, รูปภาพ)
- * - ดูตัวอย่างแบบ realtime
- * - ดูบัตรของสมาชิกแต่ละคน
+ * แบบบัตรสมาชิกและบัตรไรเดอร์ — แอดมินเลือกและปรับ ผู้ใช้เปลี่ยนเองไม่ได้
  */
 class IdCardController extends Controller
 {
+    public function __construct(private readonly IdCardService $idCards) {}
+
     /**
-     * แสดงหน้ารายการการตั้งค่า ID Card
-     *
-     * @return \Illuminate\View\View
+     * แบบบัตรทั้งหมด: ค่าเริ่มต้น + ทุกระดับ + ไรเดอร์
      */
-    public function index()
+    public function index(): View
     {
-        $settings = IdCardSetting::with([])
-            ->orderBy('rank_level')
-            ->orderBy('is_default', 'desc')
-            ->get();
+        $ranks = Rank::active()->byLevel()->get()->keyBy('level');
+        $cards = [];
+        foreach ($this->idCards->memberLevels() as $level) {
+            $cards[] = $this->entry(IdCardService::MEMBER, $level, $ranks->get($level));
+        }
+        $cards[] = $this->entry(IdCardService::RIDER, 0);
 
-        $ranks = Rank::active()->byLevel()->get();
+        return view('admin.id-card.index', ['cards' => $cards, 'fontsUrl' => $this->idCards->fontsUrl()]);
+    }
 
-        return view('admin.id-card.index', compact('settings', 'ranks'));
+    /** @return array<string, mixed> */
+    private function entry(string $type, int $level, ?Rank $rank = null): array
+    {
+        return [
+            'title' => $type === IdCardService::RIDER ? 'บัตรไรเดอร์' : ($level ? 'ระดับ '.$level.' · '.($rank?->name_th ?: $rank?->name) : 'ค่าเริ่มต้น'),
+            'hint' => $type === IdCardService::RIDER ? 'ไรเดอร์ที่อนุมัติแล้วทุกคน' : ($level ? 'สมาชิกระดับนี้' : 'สมาชิกที่ยังไม่มีระดับ'),
+            'type' => $type,
+            'customised' => $this->idCards->isCustomised($type, $level),
+            'url' => route('admin.id-card.designer', ['type' => $type, 'rank_level' => $level]),
+            'card' => $this->idCards->bundle($type, $level, $this->idCards->sampleData($type, $rank)),
+        ];
     }
 
     /**
-     * แสดงหน้า Designer สำหรับออกแบบ ID Card
-     *
-     * @return \Illuminate\View\View
+     * หน้าปรับแบบ (?type=member|rider&rank_level=0..)
      */
-    public function designer(Request $request)
+    public function designer(Request $request): View
     {
-        // บังคับเป็นตัวเลข: ค่านี้ถูกแทรกลงใน <script> ของหน้า designer
-        $rankLevel = max(1, (int) $request->get('rank_level', 1));
+        $type = $request->query('type') === IdCardService::RIDER ? IdCardService::RIDER : IdCardService::MEMBER;
+        $levels = $type === IdCardService::MEMBER ? $this->idCards->memberLevels() : [0];
+        $level = (int) $request->query('rank_level', 0);
+        $level = in_array($level, $levels, true) ? $level : 0;
+        $ranks = Rank::active()->byLevel()->get()->keyBy('level');
+        $settings = $this->idCards->settings($type, $level);
 
-        // ดึง setting สำหรับ rank นี้ หรือสร้างใหม่
-        $setting = IdCardSetting::where('rank_level', $rankLevel)->first();
+        $options = array_map(fn (int $l) => [
+            'url' => route('admin.id-card.designer', ['type' => IdCardService::MEMBER, 'rank_level' => $l]),
+            'label' => $l ? 'ระดับ '.$l.' · '.($ranks->get($l)?->name_th ?: $ranks->get($l)?->name) : 'ค่าเริ่มต้น (ยังไม่มีระดับ)',
+            'current' => $type === IdCardService::MEMBER && $l === $level,
+        ], $this->idCards->memberLevels());
+        $options[] = ['url' => route('admin.id-card.designer', ['type' => IdCardService::RIDER]), 'label' => 'บัตรไรเดอร์', 'current' => $type === IdCardService::RIDER];
 
-        if (! $setting) {
-            // ใช้ default setting
-            $setting = IdCardSetting::where('is_default', true)->first();
-
-            // ถ้ายังไม่มี default ให้สร้างค่าเริ่มต้น
-            if (! $setting) {
-                $setting = new IdCardSetting([
-                    'rank_level' => $rankLevel,
-                    'name' => 'New Setting',
-                    'background_type' => 'gradient',
-                    'background_gradient' => IdCardSetting::getDefaultGradientForRank($rankLevel),
-                ]);
-            }
-        }
-
-        $ranks = Rank::active()->byLevel()->get();
-        $currentRank = Rank::where('level', $rankLevel)->first();
-
-        // ดึง user ตัวอย่างสำหรับ preview
-        $sampleUser = User::where('current_rank_id', $currentRank?->id)->first()
-            ?? User::first();
-
-        return view('admin.id-card.designer', compact(
-            'setting',
-            'ranks',
-            'currentRank',
-            'sampleUser',
-            'rankLevel'
-        ));
-    }
-
-    /**
-     * บันทึกการตั้งค่า ID Card
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function save(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'rank_level' => 'nullable|integer|min:1|max:8',
-            'name' => 'required|string|max:100',
-            'name_th' => 'nullable|string|max:100',
-            'background_type' => 'required|in:gradient,image,color',
-            'background_color' => 'nullable|string|max:7',
-            'background_gradient' => 'nullable|array',
-            'background_image' => 'nullable|string|max:500',
-            'overlay_color' => 'nullable|string|max:50',
-            'overlay_opacity' => 'nullable|integer|min:0|max:100',
-            'logo_position' => 'nullable|array',
-            'profile_position' => 'nullable|array',
-            'name_position' => 'nullable|array',
-            'rank_badge_position' => 'nullable|array',
-            'member_number_position' => 'nullable|array',
-            'qr_position' => 'nullable|array',
-            'member_since_position' => 'nullable|array',
-            'stars_position' => 'nullable|array',
-            'border_style' => 'nullable|array',
-            'shadow_style' => 'nullable|array',
-            'effects' => 'nullable|array',
-            'custom_css' => 'nullable|string|max:5000',
-            'is_active' => 'boolean',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'ข้อมูลไม่ถูกต้อง',
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        $data = $validator->validated();
-
-        // หาหรือสร้าง setting
-        if ($data['rank_level']) {
-            $setting = IdCardSetting::firstOrNew(['rank_level' => $data['rank_level']]);
-        } else {
-            $setting = IdCardSetting::firstOrNew(['rank_level' => null, 'is_default' => true]);
-            $data['is_default'] = true;
-        }
-
-        $setting->fill($data);
-        $setting->save();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'บันทึกการตั้งค่าสำเร็จ',
-            'data' => $setting,
-        ]);
-    }
-
-    /**
-     * อัพโหลดภาพพื้นหลัง
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function uploadBackground(Request $request, ImageUploadService $imageUploadService)
-    {
-        $validator = Validator::make($request->all(), [
-            'image' => 'required|image|mimes:jpeg,png,gif,webp|max:5120',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'รูปภาพไม่ถูกต้อง',
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        try {
-            // อัพโหลดรูปภาพ (แปลงเป็น WebP)
-            $path = $imageUploadService->uploadImage(
-                $request->file('image'),
-                'id-card-backgrounds',
-                900, // max width
-                560, // max height (ตามสัดส่วนบัตร)
-                85   // quality
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' => 'อัพโหลดสำเร็จ',
-                'path' => $path,
-                'url' => asset('storage/'.$path),
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => AdminErrorText::from($e, 'เกิดข้อผิดพลาดในการอัพโหลด'),
-            ], 500);
-        }
-    }
-
-    /**
-     * ดูบัตรของสมาชิกที่ระบุ
-     *
-     * @return \Illuminate\View\View
-     */
-    public function viewUserCard(User $user)
-    {
-        $user->load('currentRank');
-        $currentRank = $user->currentRank;
-
-        // ดึงการตั้งค่า ID Card
-        $idCardSettings = IdCardSetting::getActiveSettingsForRank($currentRank?->level ?? 1);
-
-        return view('admin.id-card.view-user-card', compact(
-            'user',
-            'currentRank',
-            'idCardSettings'
-        ));
-    }
-
-    /**
-     * ดึง preview data สำหรับ real-time preview
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function previewData(Request $request)
-    {
-        $rankLevel = $request->get('rank_level', 1);
-        $userId = $request->get('user_id');
-
-        // ดึง user สำหรับ preview
-        if ($userId) {
-            $user = User::find($userId);
-        } else {
-            $rank = Rank::where('level', $rankLevel)->first();
-            $user = User::where('current_rank_id', $rank?->id)->first()
-                ?? User::first();
-        }
-
-        if (! $user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'ไม่พบผู้ใช้สำหรับ preview',
-            ], 404);
-        }
-
-        $currentRank = $user->currentRank ?? Rank::where('level', $rankLevel)->first();
-
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'member_number' => $user->member_number ?? 'TP'.str_pad($user->id, 6, '0', STR_PAD_LEFT),
-                    'profile_picture_url' => $user->profile_picture_url ?? 'https://ui-avatars.com/api/?name='.urlencode($user->name).'&background=random&size=200',
-                    'created_at' => $user->created_at->format('M Y'),
-                    'rank_points' => $user->rank_points ?? 0,
-                ],
-                'rank' => $currentRank ? [
-                    'name' => $currentRank->name,
-                    'name_th' => $currentRank->name_th,
-                    'level' => $currentRank->level,
-                    'badge_icon' => $currentRank->badge_icon ?? '🥉',
-                    'stars' => $currentRank->stars ?? 1,
-                    'color' => $currentRank->color,
-                ] : null,
+        return view('admin.id-card.designer', [
+            'type' => $type,
+            'level' => $level,
+            'options' => $options,
+            'customised' => $this->idCards->isCustomised($type, $level),
+            'fontsUrl' => $this->idCards->fontsUrl(),
+            'config' => [
+                'card' => $this->idCards->bundle($type, $level, $this->idCards->sampleData($type, $ranks->get($level))),
+                'settings' => $settings,
+                'defaults' => $this->idCards->clean($type, $level, []),
+                'uploadUrl' => $settings['upload'] ? asset('storage/'.$settings['upload']) : null,
+                'arts' => array_values($this->idCards->arts($type)),
+                'type' => $type,
+                'level' => $level,
+                'urls' => ['save' => route('admin.id-card.save'), 'reset' => route('admin.id-card.reset'), 'upload' => route('admin.id-card.upload-background')],
             ],
         ]);
     }
 
     /**
-     * ลบการตั้งค่า ID Card
-     *
-     * @return \Illuminate\Http\JsonResponse
+     * บันทึกแบบ — ค่าทุกตัวถูกจัดให้อยู่ในขอบเขตใน IdCardService::clean
      */
-    public function destroy(IdCardSetting $setting)
+    public function save(Request $request): JsonResponse
     {
-        // ไม่ลบ default setting
-        if ($setting->is_default) {
-            return response()->json([
-                'success' => false,
-                'message' => 'ไม่สามารถลบการตั้งค่าเริ่มต้นได้',
-            ], 403);
-        }
+        [$type, $level] = $this->target($request);
+        $request->validate(['design' => ['required', 'array'], 'apply_all' => ['sometimes', 'boolean']]);
+        $this->idCards->save($type, $level, $request->input('design'), $request->boolean('apply_all'));
 
-        $setting->delete();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'ลบการตั้งค่าสำเร็จ',
-        ]);
+        return response()->json(['success' => true, 'message' => 'บันทึกแบบบัตรแล้ว มีผลกับผู้ใช้ทันที']);
     }
 
     /**
-     * คัดลอกการตั้งค่าไปยัง rank อื่น
-     *
-     * @return \Illuminate\Http\JsonResponse
+     * กลับไปใช้แบบเริ่มต้น
      */
-    public function duplicate(Request $request, IdCardSetting $setting)
+    public function reset(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'target_rank_level' => 'required|integer|min:1|max:8',
+        [$type, $level] = $this->target($request);
+        $this->idCards->reset($type, $level);
+
+        return response()->json(['success' => true, 'message' => 'กลับไปใช้แบบเริ่มต้นแล้ว']);
+    }
+
+    /** @return array{0: string, 1: int} */
+    private function target(Request $request): array
+    {
+        $data = $request->validate([
+            'type' => ['required', Rule::in([IdCardService::MEMBER, IdCardService::RIDER])],
+            'rank_level' => ['required', 'integer', $request->input('type') === IdCardService::RIDER ? Rule::in([0]) : Rule::in($this->idCards->memberLevels())],
         ]);
 
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'ข้อมูลไม่ถูกต้อง',
-                'errors' => $validator->errors(),
-            ], 422);
+        return [$data['type'], (int) $data['rank_level']];
+    }
+
+    /**
+     * อัปโหลดภาพพื้นหลังเอง — ภาพเล็กเกินไปพิมพ์แล้วแตก จึงไม่รับ
+     */
+    public function uploadBackground(Request $request, ImageUploadService $images): JsonResponse
+    {
+        $request->validate([
+            'image' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240', Rule::dimensions()->minWidth(700)->minHeight(700)->maxWidth(8000)->maxHeight(8000)],
+        ], [
+            'image.dimensions' => 'ภาพต้องกว้างและสูงอย่างน้อย 700 พิกเซล และไม่เกิน 8,000 พิกเซล (แนะนำด้านยาว 1,900 พิกเซลขึ้นไป)',
+            'image.max' => 'ไฟล์ใหญ่เกิน 10 MB',
+            'image.*' => 'ใช้ได้เฉพาะไฟล์ภาพ JPG, PNG หรือ WebP',
+        ]);
+
+        try {
+            $path = $images->uploadImage($request->file('image'), IdCardService::UPLOAD_DIR, 2200, 2200, 86);
+
+            return response()->json(['success' => true, 'path' => $path, 'url' => asset('storage/'.$path)]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => AdminErrorText::from($e, 'อัปโหลดภาพไม่สำเร็จ')], 500);
         }
+    }
 
-        $targetRankLevel = $request->input('target_rank_level');
+    /**
+     * ดู/พิมพ์บัตรจริงของผู้ใช้ (?type=rider = บัตรไรเดอร์)
+     */
+    public function viewUserCard(Request $request, User $user, RiderAccountService $riders): View
+    {
+        $user->load('currentRank');
+        $rider = $riders->findForUser($user);
+        $type = $request->query('type') === IdCardService::RIDER && $rider ? IdCardService::RIDER : IdCardService::MEMBER;
+        $photo = route('admin.id-card.user-photo', ['user' => $user, 'type' => $type]);
 
-        // สร้างสำเนา
-        $newSetting = $setting->replicate();
-        $newSetting->rank_level = $targetRankLevel;
-        $newSetting->name = $setting->name.' (Copy)';
-        $newSetting->is_default = false;
-
-        // ปรับ gradient ให้เหมาะกับ rank ใหม่
-        $newSetting->background_gradient = IdCardSetting::getDefaultGradientForRank($targetRankLevel);
-
-        $newSetting->save();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'คัดลอกการตั้งค่าสำเร็จ',
-            'data' => $newSetting,
+        return view('admin.id-card.view-user-card', [
+            'user' => $user,
+            'rider' => $rider,
+            'type' => $type,
+            'usable' => $this->idCards->verify($this->idCards->issue($user, $type), '')['valid'],
+            'level' => (int) $user->currentRank?->level,
+            'fontsUrl' => $this->idCards->fontsUrl(),
+            'card' => $type === IdCardService::RIDER
+                ? $this->idCards->bundle($type, 0, $this->idCards->riderData($rider, $photo))
+                : $this->idCards->bundle($type, (int) $user->currentRank?->level, $this->idCards->memberData($user, $photo)),
         ]);
+    }
+
+    /** รูปบนบัตรของผู้ใช้ */
+    public function userPhoto(Request $request, User $user): Response
+    {
+        $jpeg = $this->idCards->photoJpeg($user, $request->query('type') === IdCardService::RIDER ? IdCardService::RIDER : IdCardService::MEMBER);
+        abort_if($jpeg === null, 404);
+
+        return response($jpeg, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store']);
+    }
+
+    /**
+     * ออก QR ใหม่ (บัตรหาย) — บัตรใบเดิมสแกนแล้วขึ้นว่าใช้ไม่ได้ทันที
+     */
+    public function reissue(Request $request, User $user): RedirectResponse
+    {
+        $type = $request->validate(['type' => ['required', Rule::in([IdCardService::MEMBER, IdCardService::RIDER])]])['type'];
+        $this->idCards->reissue($user, $type);
+        Log::info('ID card reissued', ['user_id' => $user->id, 'type' => $type, 'admin_id' => $request->user()?->id]);
+
+        return redirect()->route('admin.id-card.view-user', ['user' => $user, 'type' => $type])->with('success', 'ออก QR ใหม่แล้ว บัตรใบเดิมใช้ไม่ได้แล้ว');
     }
 }

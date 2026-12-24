@@ -69,6 +69,9 @@
     @component('admin.users._row-menu', ['small' => false])
         <a href="{{ route('admin.riders.locations', $rider) }}" class="tr-btn tr-btn-sm tr-btn-ghost"><i class="fas fa-location-crosshairs" aria-hidden="true"></i><span>ตำแหน่ง GPS</span></a>
         <a href="{{ route('admin.rider-jobs.index', ['rider_id' => $rider->id]) }}" class="tr-btn tr-btn-sm tr-btn-ghost"><i class="fas fa-list-check" aria-hidden="true"></i><span>งานทั้งหมด</span></a>
+        @if ($rider->user)
+            <a href="{{ route('admin.id-card.view-user', ['user' => $rider->user, 'type' => 'rider']) }}" class="tr-btn tr-btn-sm tr-btn-ghost"><i class="fas fa-id-card" aria-hidden="true"></i><span>บัตรไรเดอร์</span></a>
+        @endif
     @endcomponent
 </x-royal.page-header>
 

@@ -240,48 +240,6 @@ button.nvm-um-hub:hover, a.nvm-um-hub:hover { transform: translateY(-2px); box-s
 .nvm-um-time__v { font-family: var(--nvm-font-display); font-size: 20px; }
 .nvm-um-modal-ic { font-size: 44px; line-height: 1; margin-bottom: 8px; }
 
-/* ── บัตรประจำตัวสมาชิก ─────────────────────────────────
- * ไม่ใช้ color-mix / backdrop-filter / background-clip:text ในตัวบัตร เพราะ html2canvas วาดไม่ได้ (บัตรที่ดาวน์โหลดจะเพี้ยน) */
-.nvm-um-idc-wrap { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
-.nvm-um-idc { --rk: #d4a64a; position: relative; width: 100%; max-width: 420px; aspect-ratio: 1.586 / 1; padding: 18px 20px; box-sizing: border-box; border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; color: #f3ecda; background: linear-gradient(135deg, #132552 0%, #0a1530 55%, #070d20 100%); box-shadow: 0 24px 50px -22px rgba(4, 8, 22, .8), inset 0 0 0 1px rgba(245, 210, 127, .35); }
-.nvm-um-idc::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 80% at 100% 0%, rgba(245, 210, 127, .18), transparent 60%); }
-.nvm-um-idc::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--rk); }
-.nvm-um-idc > * { position: relative; }
-.nvm-um-idc__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.nvm-um-idc__brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.nvm-um-idc__brand img { width: 30px; height: 30px; object-fit: contain; }
-.nvm-um-idc__brand > span { display: flex; flex-direction: column; line-height: 1.2; }
-.nvm-um-idc__brand small { font-size: 8.5px; color: #f0c96a; }
-.nvm-um-idc__brand b { font-size: 14px; }
-.nvm-um-idc__rank { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px var(--rk); }
-.nvm-um-idc__rank b { font-size: 10.5px; color: #fbe3a8; }
-.nvm-um-idc__badge { font-size: 15px; line-height: 1; }
-.nvm-um-idc__mid { display: flex; align-items: center; gap: 14px; }
-.nvm-um-idc__av { position: relative; flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; font-weight: 700; color: #1a1405; background: linear-gradient(180deg, #fbe3a8, #d4a64a); box-shadow: 0 0 0 3px var(--rk); }
-.nvm-um-idc__av img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.nvm-um-idc__stars { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 1px 6px; border-radius: 999px; font-size: 9px; letter-spacing: 1px; white-space: nowrap; color: #f5d27f; background: #070d20; box-shadow: inset 0 0 0 1px var(--rk); }
-.nvm-um-idc__who { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.nvm-um-idc__who b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nvm-um-idc__who small { font-size: 12px; color: rgba(236, 229, 210, .76); }
-.nvm-um-idc__no { margin-top: 3px; font-size: 13px; letter-spacing: .08em; color: #f5d27f; }
-.nvm-um-idc__bot { display: flex; align-items: flex-end; gap: 12px; }
-.nvm-um-idc__chip { flex: none; width: 38px; height: 28px; border-radius: 6px; background: linear-gradient(135deg, #fbe3a8, #b8862b); box-shadow: inset 0 0 0 1px rgba(26, 20, 5, .3); }
-.nvm-um-idc__since { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.nvm-um-idc__since small { font-size: 9.5px; color: rgba(236, 229, 210, .56); }
-.nvm-um-idc__since b { font-size: 12.5px; }
-.nvm-um-idc__qr { flex: none; width: 64px; height: 64px; padding: 4px; box-sizing: border-box; border-radius: 8px; background: #fff; display: grid; place-items: center; overflow: hidden; }
-.nvm-um-idc__qr img, .nvm-um-idc__qr canvas { width: 100% !important; height: 100% !important; display: block; }
-.nvm-um-idc__qr.is-txt { font-size: 8px; color: #141a2b; text-align: center; word-break: break-all; }
-/* ระดับ 4+ : เส้นสะท้อนแสง · 6+ : ขอบทอง · 8+ : ประกายสียศ */
-.nvm-um-idc.is-holo::before { background: radial-gradient(60% 80% at 100% 0%, rgba(245, 210, 127, .2), transparent 60%), linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .1) 48%, transparent 60%); }
-.nvm-um-idc.is-elite, .nvm-um-idc.is-legend { box-shadow: 0 24px 50px -22px rgba(4, 8, 22, .8), inset 0 0 0 2px #d4a64a; }
-.nvm-um-idc.is-legend { background: linear-gradient(135deg, #1b3270 0%, #0a1530 50%, #2a1440 100%); }
-.nvm-um-idc--back { justify-content: flex-start; gap: 14px; padding: 0 0 18px; }
-.nvm-um-idc__stripe { display: block; height: 42px; margin-top: 20px; background: #040816; }
-.nvm-um-idc__sign { margin: 0 20px; padding: 8px 12px; border-radius: 6px; font-size: 10px; color: #4a5268; background: repeating-linear-gradient(45deg, #fffdf8 0 6px, #f4ead2 6px 12px); }
-.nvm-um-idc__fine { margin: auto 20px 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; font-size: 9.5px; line-height: 1.5; color: rgba(236, 229, 210, .56); }
-.nvm-um-idc__valid { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
-.nvm-um-idc__valid b { font-size: 13px; color: #f5d27f; }
 
 /* ── จอกว้างขึ้น ───────────────────────────────────── */
 @media (min-width: 600px) {
@@ -297,21 +255,7 @@ button.nvm-um-hub:hover, a.nvm-um-hub:hover { transform: translateY(-2px); box-s
     .nvm-um-flow { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .nvm-um-total .nvm-um-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@media (max-width: 380px) {
-    .nvm-um-idc { padding: 14px 16px; }
-    .nvm-um-idc__av { width: 52px; height: 52px; font-size: 20px; }
-    .nvm-um-idc__who b { font-size: 15px; }
-    .nvm-um-idc__qr { width: 54px; height: 54px; }
-}
 
 @media (prefers-reduced-motion: reduce) {
     .nvm-um-hub, .nvm-um-toc a, .nvm-um-node-btn, .nvm-um-mp__img img { transition: none; }
-}
-
-/* ── พิมพ์บัตร: เหลือเฉพาะบัตร ─────────────────────────── */
-@media print {
-    body.nvm-body * { visibility: hidden; }
-    #id-card-container, #id-card-container * { visibility: visible; }
-    #id-card-container { position: absolute; left: 0; top: 0; width: 100%; }
-    .nvm-um-idc { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-shadow: none; }
 }

@@ -570,7 +570,8 @@ class RiderApiController extends Controller
                     // rider_earnings = ส่วนแบ่งค่าส่ง · rider_total = ที่ไรเดอร์ได้จริงจากงานนี้ (รวมโบนัสร้าน) ยอดเดียวกับที่เข้ากระเป๋า
                     'rider_earnings' => round((float) $job->rider_earnings, 2),
                     'shop_bonus' => RiderEarningService::storedBonus($job),
-                    'rider_total' => round((float) $job->rider_earnings + RiderEarningService::storedBonus($job), 2),
+                    'carry_fee' => round((float) $job->carry_fee, 2),
+                    'rider_total' => round((float) $job->rider_earnings + RiderEarningService::storedBonus($job) + (float) $job->carry_fee, 2),
                     'cod_amount' => round((float) $job->cod_amount, 2),
                     'settled' => $job->earnings_settled_at !== null,
                     'wallet_balance' => $rider->fresh()->walletBalance(),
@@ -647,7 +648,7 @@ class RiderApiController extends Controller
                 ->when($from, fn ($q) => $q->where('completed_at', '>=', $from))
                 ->orderByDesc('completed_at')
                 ->limit(20)
-                ->get(['id', 'job_number', 'job_type', 'completed_at', 'rider_earnings', 'shop_bonus', 'cod_amount', 'total_fee', 'earnings_settled_at']);
+                ->get(['id', 'job_number', 'job_type', 'completed_at', 'rider_earnings', 'shop_bonus', 'carry_fee', 'cod_amount', 'total_fee', 'earnings_settled_at']);
 
             return $this->ok(array_merge($summary, [
                 'recent_jobs' => $recent->map(fn (RiderJob $job) => [
@@ -658,7 +659,8 @@ class RiderApiController extends Controller
                     // rider_earnings = ส่วนแบ่งจากค่าส่ง · shop_bonus = โบนัสที่ร้านเติม · rider_total = ที่ไรเดอร์ได้จริงจากงานนี้
                     'rider_earnings' => round((float) $job->rider_earnings, 2),
                     'shop_bonus' => RiderEarningService::storedBonus($job),
-                    'rider_total' => round((float) $job->rider_earnings + RiderEarningService::storedBonus($job), 2),
+                    'carry_fee' => round((float) $job->carry_fee, 2),
+                    'rider_total' => round((float) $job->rider_earnings + RiderEarningService::storedBonus($job) + (float) $job->carry_fee, 2),
                     'total_fee' => round((float) $job->total_fee, 2),
                     'cod_amount' => round((float) $job->cod_amount, 2),
                     'settled' => $job->earnings_settled_at !== null,

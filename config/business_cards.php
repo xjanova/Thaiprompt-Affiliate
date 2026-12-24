@@ -1,9 +1,10 @@
 <?php
 
 /**
- * แบบบัตรแนะนำตัว (นามบัตรอิเล็กทรอนิกส์) ของสมาชิก — 10 แบบ
+ * แบบบัตรแนะนำตัว (นามบัตรอิเล็กทรอนิกส์) ของสมาชิก — 40 แบบ แบ่งเป็น 8 หมวด
  *
- * แนวออกแบบและพื้นหลังทำใน ChatGPT (เจ้าของสั่ง 2026-12-22) ส่วนตัวหนังสือ โลโก้ รูป และ QR วางด้วยโค้ด
+ * แนวออกแบบและพื้นหลังทำใน ChatGPT (เจ้าของสั่ง 2026-12-22) เพิ่มอีก 30 แบบด้วย ChatGPT และ Digen (2026-12-24)
+ * ส่วนตัวหนังสือ โลโก้ รูป และ QR วางด้วยโค้ด
  * ใน public/theme-nova/member/business-card.js — ไฟล์นี้คือค่าการจัดวางที่ตัววาดอ่าน แก้ที่นี่ที่เดียว
  *
  * หน่วยเป็นมิลลิเมตร จุด (0,0) = มุมบนซ้ายของขอบตัด · บัตร 90×54 มม. เผื่อตัดตก 3 มม. รอบด้าน
@@ -19,9 +20,22 @@ return [
     'bleed' => 3,
     'default' => 'emerald',
 
+    // หมวดในหน้าเลือกแบบ เรียงตามนี้ — ทุกแบบต้องมี category ที่อยู่ในรายการนี้
+    'categories' => [
+        'executive' => 'หรูหราผู้บริหาร',
+        'minimal' => 'มินิมอล',
+        'tech' => 'เทคโนโลยี',
+        'thai' => 'ไทยร่วมสมัย',
+        'nature' => 'ธรรมชาติ',
+        'colorful' => 'สีสันจัดจ้าน',
+        'sweet' => 'หวานละมุน',
+        'career' => 'ตามสายอาชีพ',
+    ],
+
     'designs' => [
 
         'emerald' => [
+            'category' => 'executive',
             'name' => 'มรกตผู้นำ',
             'name_en' => 'Emerald Authority',
             'mood' => 'หินอ่อนเขียวมรกต สายแร่ทอง หรูแบบผู้บริหาร',
@@ -41,6 +55,7 @@ return [
         ],
 
         'white' => [
+            'category' => 'minimal',
             'name' => 'ขาวอาเตอลิเยร์',
             'name_en' => 'White Atelier',
             'mood' => 'กระดาษขาวปั๊มนูน เส้นทองบาง เรียบที่สุดในชุด',
@@ -58,6 +73,7 @@ return [
         ],
 
         'burgundy' => [
+            'category' => 'executive',
             'name' => 'แดงไวน์เพรสทีจ',
             'name_en' => 'Burgundy Prestige',
             'mood' => 'กำมะหยี่แดงไวน์ ลายพัดอาร์ตเดโค คลาสสิก',
@@ -76,6 +92,7 @@ return [
         ],
 
         'titanium' => [
+            'category' => 'tech',
             'name' => 'ไทเทเนียมเอดจ์',
             'name_en' => 'Titanium Edge',
             'mood' => 'โลหะขัดเงา มุมตัดคม ดูเป็นสายเทค',
@@ -94,6 +111,7 @@ return [
         ],
 
         'ocean' => [
+            'category' => 'nature',
             'name' => 'มหาสมุทรแห่งโอกาส',
             'name_en' => 'Ocean Sovereign',
             'mood' => 'ผ้าไหมน้ำเงินเขียว คลื่นพลิ้ว รูปเต็มความสูงบัตร',
@@ -115,6 +133,7 @@ return [
         ],
 
         'champagne' => [
+            'category' => 'executive',
             'name' => 'หินแชมเปญ',
             'name_en' => 'Champagne Stone',
             'mood' => 'หินทราเวอร์ทีนอบอุ่น เส้นทองตั้ง สุขุมน่าเชื่อถือ',
@@ -134,6 +153,7 @@ return [
         ],
 
         'siam' => [
+            'category' => 'thai',
             'name' => 'สยามมรดกทอง',
             'name_en' => 'Siam Heritage',
             'mood' => 'ลายกนกทองบนผ้าไหมงาช้าง เอกลักษณ์ไทย',
@@ -152,6 +172,7 @@ return [
         ],
 
         'cobalt' => [
+            'category' => 'tech',
             'name' => 'โคบอลต์โมเมนตัม',
             'name_en' => 'Cobalt Momentum',
             'mood' => 'กระจกน้ำเงินสด พลังงานพุ่งไปข้างหน้า',
@@ -169,6 +190,7 @@ return [
         ],
 
         'carbon' => [
+            'category' => 'tech',
             'name' => 'คาร์บอนอีลิท',
             'name_en' => 'Carbon Elite',
             'mood' => 'คาร์บอนไฟเบอร์ดำด้าน ขอบทอง เท่แบบซูเปอร์คาร์',
@@ -186,6 +208,7 @@ return [
         ],
 
         'sage' => [
+            'category' => 'minimal',
             'name' => 'เซจคอลเลกทีฟ',
             'name_en' => 'Sage Collective',
             'mood' => 'กระดาษเขียวเซจ เงาใบไม้ อบอุ่นเป็นกันเอง',
@@ -200,6 +223,593 @@ return [
             'noPhoto' => [
                 'logo' => ['x' => 7, 'y' => 7, 'w' => 28],
                 'text' => ['x' => 7, 'y' => 17, 'w' => 55, 'h' => 16, 'valign' => 'middle', 'size' => 5.8],
+            ],
+        ],
+
+        /* ── หรูหราผู้บริหาร ── */
+
+        'nero' => [
+            'category' => 'executive',
+            'name' => 'เนโรทองคำ',
+            'name_en' => 'Nero Oro',
+            'mood' => 'หินอ่อนดำสนิท สายแร่ทองแท้ ทรงพลังและลึกลับ',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Mitr', 'headWeight' => 500, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#FFFFFF', 'sub' => '#DAD7D0', 'accent' => '#E6C274', 'base' => '#060606'],
+            'logo' => ['x' => 58, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'circle', 'x' => 6, 'y' => 14.5, 'w' => 26, 'h' => 26, 'border' => 0.7],
+            'text' => ['x' => 37, 'y' => 14.5, 'w' => 48, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.2],
+            'contacts' => ['x' => 37, 'y' => 31, 'w' => 28, 'h' => 17.5, 'cols' => 1],
+            'qr' => ['x' => 68, 'y' => 30.5, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 35, 'y' => 14.5, 'w' => 50, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.5],
+                'contacts' => ['x' => 35, 'y' => 31, 'w' => 30, 'h' => 17.5, 'cols' => 1],
+            ],
+        ],
+
+        'midnight' => [
+            'category' => 'executive',
+            'name' => 'มิดไนต์เดโค',
+            'name_en' => 'Midnight Deco',
+            'mood' => 'น้ำเงินเที่ยงคืน เส้นทองอาร์ตเดโคแบบโรงแรมหรู',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Kanit', 'headWeight' => 500, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#FFFFFF', 'sub' => '#D5DFEE', 'accent' => '#E8C67E', 'base' => '#03152F'],
+            'logo' => ['x' => 6, 'y' => 6.5, 'w' => 28],
+            'photo' => ['shape' => 'chamfer', 'x' => 63.5, 'y' => 5.5, 'w' => 20, 'h' => 23, 'border' => 0.6],
+            'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.3],
+            'contacts' => ['x' => 6, 'y' => 34, 'w' => 48, 'h' => 14, 'cols' => 2],
+            'qr' => ['x' => 65, 'y' => 31.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.7],
+                'qr' => ['x' => 65, 'y' => 18.5, 's' => 18, 'caption' => false],
+            ],
+        ],
+
+        'cognac' => [
+            'category' => 'executive',
+            'name' => 'หนังคอนญัก',
+            'name_en' => 'Cognac Saddle',
+            'mood' => 'หนังแท้สีคอนญัก ตะเข็บเดินมือ อบอุ่นแบบสุภาพบุรุษ',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Pridi', 'headWeight' => 500, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#FFF6EA', 'sub' => '#F6DFCB', 'accent' => '#FFD79A', 'base' => '#4A1C08'],
+            'logo' => ['x' => 30.5, 'y' => 8, 'w' => 28],
+            'photo' => ['shape' => 'rsquare', 'x' => 6.5, 'y' => 6.5, 'w' => 19.5, 'h' => 19.5, 'border' => 0.6],
+            'text' => ['x' => 6.5, 'y' => 27.5, 'w' => 50, 'h' => 11.5, 'valign' => 'middle', 'size' => 5],
+            'contacts' => ['x' => 6.5, 'y' => 40, 'w' => 50, 'h' => 9.5, 'cols' => 2],
+            'qr' => ['x' => 67, 'y' => 18.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'logo' => ['x' => 6.5, 'y' => 7, 'w' => 30],
+                'text' => ['x' => 6.5, 'y' => 18, 'w' => 50, 'h' => 16, 'valign' => 'middle', 'size' => 5.8],
+                'contacts' => ['x' => 6.5, 'y' => 36, 'w' => 50, 'h' => 12, 'cols' => 2],
+            ],
+        ],
+
+        'pearl' => [
+            'category' => 'executive',
+            'name' => 'ไหมมุกงาช้าง',
+            'name_en' => 'Ivory Pearl',
+            'mood' => 'ผ้าไหมมุกพลิ้ว ด้ายทองบาง สง่าแบบเจ้าสาว',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Trirong', 'headWeight' => 500, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#33271A', 'sub' => '#5A4A38', 'accent' => '#85601F', 'base' => '#FBF3E8'],
+            'logo' => ['x' => 58, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'arch', 'x' => 7, 'y' => 8, 'w' => 23, 'h' => 34, 'border' => 0.6],
+            'text' => ['x' => 37, 'y' => 14.5, 'w' => 48, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.2],
+            'contacts' => ['x' => 37, 'y' => 31, 'w' => 28, 'h' => 17.5, 'cols' => 1],
+            'qr' => ['x' => 68, 'y' => 30.5, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 35, 'y' => 14.5, 'w' => 50, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.5],
+                'contacts' => ['x' => 35, 'y' => 31, 'w' => 30, 'h' => 17.5, 'cols' => 1],
+            ],
+        ],
+
+        /* ── มินิมอล ── */
+
+        'clay' => [
+            'category' => 'minimal',
+            'name' => 'ดินเผาโมเดิร์น',
+            'name_en' => 'Terracotta Layers',
+            'mood' => 'กระดาษตัดซ้อนชั้นสีดินเผา อบอุ่นร่วมสมัย',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Athiti', 'headWeight' => 600, 'body' => 'Athiti'],
+            'colors' => ['name' => '#3A1D10', 'sub' => '#5E3C2B', 'accent' => '#883310', 'base' => '#FBE8CF'],
+            'logo' => ['x' => 30.5, 'y' => 8, 'w' => 28],
+            'photo' => ['shape' => 'rsquare', 'x' => 6.5, 'y' => 6.5, 'w' => 19.5, 'h' => 19.5, 'border' => 0],
+            'text' => ['x' => 6.5, 'y' => 27.5, 'w' => 50, 'h' => 11.5, 'valign' => 'middle', 'size' => 5],
+            'contacts' => ['x' => 6.5, 'y' => 40, 'w' => 50, 'h' => 9.5, 'cols' => 2],
+            'qr' => ['x' => 67, 'y' => 18.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'logo' => ['x' => 6.5, 'y' => 7, 'w' => 30],
+                'text' => ['x' => 6.5, 'y' => 18, 'w' => 50, 'h' => 16, 'valign' => 'middle', 'size' => 5.8],
+                'contacts' => ['x' => 6.5, 'y' => 36, 'w' => 50, 'h' => 12, 'cols' => 2],
+            ],
+        ],
+
+        'concrete' => [
+            'category' => 'minimal',
+            'name' => 'คอนกรีตเซน',
+            'name_en' => 'Concrete Zen',
+            'mood' => 'คอนกรีตเรียบ เงาเฉียงหนึ่งเส้น นิ่งแบบญี่ปุ่น',
+            'tone' => 'light',
+            'fonts' => ['head' => 'IBM Plex Sans Thai', 'headWeight' => 600, 'body' => 'IBM Plex Sans Thai'],
+            'colors' => ['name' => '#16181B', 'sub' => '#33383D', 'accent' => '#5E420F', 'base' => '#D9D8D6'],
+            'logo' => ['x' => 6.5, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'rsquare', 'x' => 6.5, 'y' => 14.5, 'w' => 22, 'h' => 23, 'border' => 0],
+            'text' => ['x' => 31, 'y' => 15, 'w' => 27, 'h' => 22, 'valign' => 'middle', 'size' => 4.9],
+            'contacts' => ['x' => 6.5, 'y' => 40, 'w' => 50, 'h' => 9.5, 'cols' => 2],
+            'qr' => ['x' => 67, 'y' => 29.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6.5, 'y' => 15, 'w' => 50, 'h' => 19, 'valign' => 'middle', 'size' => 5.8],
+                'contacts' => ['x' => 6.5, 'y' => 36, 'w' => 50, 'h' => 12, 'cols' => 2],
+            ],
+        ],
+
+        'mist' => [
+            'category' => 'minimal',
+            'name' => 'หมอกฟ้าใส',
+            'name_en' => 'Blue Mist',
+            'mood' => 'กระจกฝ้าไล่สีฟ้า โปร่งโล่งสบายตา',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Anuphan', 'headWeight' => 600, 'body' => 'Anuphan'],
+            'colors' => ['name' => '#0D2B4B', 'sub' => '#31506E', 'accent' => '#1B5FA3', 'base' => '#EFF6FE'],
+            'logo' => ['x' => 58, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'panel', 'x' => -3, 'y' => -3, 'w' => 33, 'h' => 60, 'border' => 0.4],
+            'text' => ['x' => 37, 'y' => 14.5, 'w' => 48, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.2],
+            'contacts' => ['x' => 37, 'y' => 31, 'w' => 28, 'h' => 17.5, 'cols' => 1],
+            'qr' => ['x' => 68, 'y' => 30.5, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 35, 'y' => 14.5, 'w' => 50, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.5],
+                'contacts' => ['x' => 35, 'y' => 31, 'w' => 30, 'h' => 17.5, 'cols' => 1],
+            ],
+        ],
+
+        'linen' => [
+            'category' => 'minimal',
+            'name' => 'ลินินเส้นเดียว',
+            'name_en' => 'Linen Line',
+            'mood' => 'ผ้าลินินธรรมชาติ เส้นลายมือบาง สไตล์นอร์ดิก',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Maitree', 'headWeight' => 500, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#33251A', 'sub' => '#574434', 'accent' => '#7C4E22', 'base' => '#F5E6CF'],
+            'logo' => ['x' => 60, 'y' => 11, 'w' => 22],
+            'photo' => ['shape' => 'circle', 'x' => 26, 'y' => 6, 'w' => 19, 'h' => 19, 'border' => 0.4],
+            'text' => ['x' => 13, 'y' => 26, 'w' => 45, 'h' => 11.5, 'valign' => 'middle', 'align' => 'center', 'size' => 4.9],
+            'contacts' => ['x' => 14, 'y' => 38, 'w' => 43, 'h' => 8.5, 'cols' => 2, 'align' => 'center'],
+            'qr' => ['x' => 62.5, 'y' => 23, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 13, 'y' => 11, 'w' => 45, 'h' => 17, 'valign' => 'middle', 'align' => 'center', 'size' => 5.5],
+                'contacts' => ['x' => 14, 'y' => 30, 'w' => 43, 'h' => 14, 'cols' => 1, 'align' => 'center'],
+            ],
+        ],
+
+        /* ── เทคโนโลยี ── */
+
+        'neon' => [
+            'category' => 'tech',
+            'name' => 'ไซเบอร์นีออน',
+            'name_en' => 'Cyber Neon',
+            'mood' => 'แสงนีออนม่วงฟ้าบนพื้นมืด สายเกมและครีเอเตอร์',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Chakra Petch', 'headWeight' => 600, 'body' => 'Chakra Petch'],
+            'colors' => ['name' => '#FFFFFF', 'sub' => '#DCD6F5', 'accent' => '#5CE6FF', 'base' => '#0B0220'],
+            'logo' => ['x' => 6, 'y' => 6.5, 'w' => 28],
+            'photo' => ['shape' => 'hex', 'x' => 63.5, 'y' => 4.5, 'w' => 21, 'h' => 24, 'border' => 0.7],
+            'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.3],
+            'contacts' => ['x' => 6, 'y' => 34, 'w' => 48, 'h' => 14, 'cols' => 2],
+            'qr' => ['x' => 65, 'y' => 31.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.7],
+                'qr' => ['x' => 65, 'y' => 18.5, 's' => 18, 'caption' => false],
+            ],
+        ],
+
+        'circuit' => [
+            'category' => 'tech',
+            'name' => 'วงจรดิจิทัล',
+            'name_en' => 'Digital Circuit',
+            'mood' => 'ลายวงจรเรืองแสงบนน้ำเงินเข้ม สายไอทีและ AI',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Bai Jamjuree', 'headWeight' => 600, 'body' => 'Bai Jamjuree'],
+            'colors' => ['name' => '#FFFFFF', 'sub' => '#CFDDEE', 'accent' => '#F0C98A', 'base' => '#071426'],
+            'logo' => ['x' => 58, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'diamond', 'x' => 4, 'y' => 10, 'w' => 32, 'h' => 32, 'border' => 0.7],
+            'text' => ['x' => 39, 'y' => 15, 'w' => 46, 'h' => 14, 'valign' => 'middle', 'align' => 'right', 'size' => 5.2],
+            'contacts' => ['x' => 57, 'y' => 30.5, 'w' => 28, 'h' => 18, 'cols' => 1, 'align' => 'right'],
+            'qr' => ['x' => 38, 'y' => 30.5, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 36, 'y' => 15, 'w' => 49, 'h' => 14, 'valign' => 'middle', 'align' => 'right', 'size' => 5.5],
+            ],
+        ],
+
+        'holo' => [
+            'category' => 'tech',
+            'name' => 'โฮโลแกรม',
+            'name_en' => 'Hologram',
+            'mood' => 'ฟอยล์รุ้งพาสเทล แวววาวล้ำอนาคต',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Prompt', 'headWeight' => 600, 'body' => 'Prompt'],
+            'colors' => ['name' => '#17162B', 'sub' => '#41405A', 'accent' => '#5B3FA8', 'base' => '#E9E9EE'],
+            'logo' => ['x' => 6, 'y' => 6.5, 'w' => 28],
+            'photo' => ['shape' => 'rsquare', 'x' => 63.5, 'y' => 5.5, 'w' => 21, 'h' => 22, 'border' => 0.5],
+            'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.3],
+            'contacts' => ['x' => 6, 'y' => 34, 'w' => 48, 'h' => 14, 'cols' => 2],
+            'qr' => ['x' => 65, 'y' => 31.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.7],
+                'qr' => ['x' => 65, 'y' => 18.5, 's' => 18, 'caption' => false],
+            ],
+        ],
+
+        'datawave' => [
+            'category' => 'tech',
+            'name' => 'คลื่นข้อมูล',
+            'name_en' => 'Data Wave',
+            'mood' => 'คลื่นจุดแสงสีน้ำทะเลและไลม์ สายดาต้าและการเงิน',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'K2D', 'headWeight' => 600, 'body' => 'K2D'],
+            'colors' => ['name' => '#FFFFFF', 'sub' => '#D3E2DF', 'accent' => '#A8E07A', 'base' => '#222F30'],
+            'logo' => ['x' => 6, 'y' => 6.5, 'w' => 28],
+            'photo' => ['shape' => 'circle', 'x' => 63, 'y' => 5, 'w' => 23, 'h' => 23, 'border' => 0.6],
+            'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.3],
+            'contacts' => ['x' => 6, 'y' => 34, 'w' => 48, 'h' => 14, 'cols' => 2],
+            'qr' => ['x' => 65, 'y' => 31.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.7],
+                'qr' => ['x' => 65, 'y' => 18.5, 's' => 18, 'caption' => false],
+            ],
+        ],
+
+        /* ── ไทยร่วมสมัย ── */
+
+        'lacquer' => [
+            'category' => 'thai',
+            'name' => 'ลายรดน้ำ',
+            'name_en' => 'Lai Rot Nam',
+            'mood' => 'ลงรักปิดทองบนพื้นดำ งานช่างสิบหมู่',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Noto Serif Thai', 'headWeight' => 600, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#FFF8E8', 'sub' => '#E6DCC6', 'accent' => '#E9BE62', 'base' => '#080605'],
+            'logo' => ['x' => 58, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'arch', 'x' => 7, 'y' => 8, 'w' => 23, 'h' => 34, 'border' => 0.7],
+            'text' => ['x' => 37, 'y' => 14.5, 'w' => 48, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.2],
+            'contacts' => ['x' => 37, 'y' => 31, 'w' => 28, 'h' => 17.5, 'cols' => 1],
+            'qr' => ['x' => 68, 'y' => 30.5, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 35, 'y' => 14.5, 'w' => 50, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.5],
+                'contacts' => ['x' => 35, 'y' => 31, 'w' => 30, 'h' => 17.5, 'cols' => 1],
+            ],
+        ],
+
+        'benjarong' => [
+            'category' => 'thai',
+            'name' => 'เบญจรงค์',
+            'name_en' => 'Benjarong',
+            'mood' => 'ลวดลายเครื่องเบญจรงค์ห้าสีตัดเส้นทอง',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Trirong', 'headWeight' => 600, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#1D2B4A', 'sub' => '#3A465C', 'accent' => '#663F08', 'base' => '#F5F4F1'],
+            'logo' => ['x' => 6, 'y' => 6.5, 'w' => 28],
+            'photo' => ['shape' => 'rsquare', 'x' => 63.5, 'y' => 5.5, 'w' => 21, 'h' => 22, 'border' => 0.6],
+            'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.3],
+            'contacts' => ['x' => 6, 'y' => 34, 'w' => 48, 'h' => 14, 'cols' => 2],
+            'qr' => ['x' => 65, 'y' => 31.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.7],
+                'qr' => ['x' => 65, 'y' => 18.5, 's' => 18, 'caption' => false],
+            ],
+        ],
+
+        'ikat' => [
+            'category' => 'thai',
+            'name' => 'มัดหมี่คราม',
+            'name_en' => 'Indigo Mudmee',
+            'mood' => 'ผ้าไหมมัดหมี่ย้อมคราม ลายข้าวหลามตัด',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Pridi', 'headWeight' => 500, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#FFFFFF', 'sub' => '#DADFF0', 'accent' => '#E5CE8C', 'base' => '#101A45'],
+            'logo' => ['x' => 30.5, 'y' => 8, 'w' => 28],
+            'photo' => ['shape' => 'rsquare', 'x' => 6.5, 'y' => 6.5, 'w' => 19.5, 'h' => 19.5, 'border' => 0.6],
+            'text' => ['x' => 6.5, 'y' => 27.5, 'w' => 50, 'h' => 11.5, 'valign' => 'middle', 'size' => 5],
+            'contacts' => ['x' => 6.5, 'y' => 40, 'w' => 50, 'h' => 9.5, 'cols' => 2],
+            'qr' => ['x' => 67, 'y' => 18.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'logo' => ['x' => 6.5, 'y' => 7, 'w' => 30],
+                'text' => ['x' => 6.5, 'y' => 18, 'w' => 50, 'h' => 16, 'valign' => 'middle', 'size' => 5.8],
+                'contacts' => ['x' => 6.5, 'y' => 36, 'w' => 50, 'h' => 12, 'cols' => 2],
+            ],
+        ],
+
+        'lotus' => [
+            'category' => 'thai',
+            'name' => 'บัวหลวง',
+            'name_en' => 'Royal Lotus',
+            'mood' => 'ดอกบัวเส้นทองบนกระดาษครีม อ่อนช้อยแบบไทย',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Maitree', 'headWeight' => 600, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#3A2A22', 'sub' => '#5F4C41', 'accent' => '#7A4A12', 'base' => '#FAF1E2'],
+            'logo' => ['x' => 6.5, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'circle', 'x' => 6, 'y' => 14.5, 'w' => 23.5, 'h' => 23.5, 'border' => 0.6],
+            'text' => ['x' => 31, 'y' => 15, 'w' => 27, 'h' => 22, 'valign' => 'middle', 'size' => 4.9],
+            'contacts' => ['x' => 6.5, 'y' => 40, 'w' => 50, 'h' => 9.5, 'cols' => 2],
+            'qr' => ['x' => 67, 'y' => 29.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6.5, 'y' => 15, 'w' => 50, 'h' => 19, 'valign' => 'middle', 'size' => 5.8],
+                'contacts' => ['x' => 6.5, 'y' => 36, 'w' => 50, 'h' => 12, 'cols' => 2],
+            ],
+        ],
+
+        /* ── ธรรมชาติ ── */
+
+        'tropic' => [
+            'category' => 'nature',
+            'name' => 'ป่าเขตร้อน',
+            'name_en' => 'Tropic Noir',
+            'mood' => 'ใบมอนสเตอราเขียวเข้ม สดชื่นและมั่นคง',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Kanit', 'headWeight' => 500, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#FFFFFF', 'sub' => '#D5E6D9', 'accent' => '#D9D27A', 'base' => '#06180F'],
+            'logo' => ['x' => 58, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'panel', 'x' => -3, 'y' => -3, 'w' => 32, 'h' => 60, 'border' => 0.6],
+            'text' => ['x' => 37, 'y' => 14.5, 'w' => 48, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.2],
+            'contacts' => ['x' => 37, 'y' => 31, 'w' => 28, 'h' => 17.5, 'cols' => 1],
+            'qr' => ['x' => 68, 'y' => 30.5, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 35, 'y' => 14.5, 'w' => 50, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.5],
+                'contacts' => ['x' => 35, 'y' => 31, 'w' => 30, 'h' => 17.5, 'cols' => 1],
+            ],
+        ],
+
+        'dawn' => [
+            'category' => 'nature',
+            'name' => 'ภูเขายามเช้า',
+            'name_en' => 'Mountain Dawn',
+            'mood' => 'ทิวเขาในม่านหมอกยามอรุณ สงบอบอุ่น',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Krub', 'headWeight' => 600, 'body' => 'Krub'],
+            'colors' => ['name' => '#3B2A33', 'sub' => '#4F3B45', 'accent' => '#85361A', 'base' => '#FCEBDD'],
+            'logo' => ['x' => 6, 'y' => 6.5, 'w' => 28],
+            'photo' => ['shape' => 'arch', 'x' => 64, 'y' => 5.5, 'w' => 19.5, 'h' => 24, 'border' => 0.6],
+            'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.3],
+            'contacts' => ['x' => 6, 'y' => 34, 'w' => 48, 'h' => 14, 'cols' => 2],
+            'qr' => ['x' => 65, 'y' => 31.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.7],
+                'qr' => ['x' => 65, 'y' => 18.5, 's' => 18, 'caption' => false],
+            ],
+        ],
+
+        'seaside' => [
+            'category' => 'nature',
+            'name' => 'ริมทะเล',
+            'name_en' => 'Seaside',
+            'mood' => 'ฟองคลื่นและหาดทรายขาว สดใสแบบวันพักผ่อน',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Mitr', 'headWeight' => 500, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#0E3440', 'sub' => '#29434B', 'accent' => '#07505B', 'base' => '#EFE3D5'],
+            'logo' => ['x' => 58, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'circle', 'x' => 6, 'y' => 14, 'w' => 26, 'h' => 26, 'border' => 0.8],
+            'text' => ['x' => 37, 'y' => 14.5, 'w' => 48, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.2],
+            'contacts' => ['x' => 37, 'y' => 31, 'w' => 28, 'h' => 17.5, 'cols' => 1],
+            'qr' => ['x' => 68, 'y' => 30.5, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 35, 'y' => 14.5, 'w' => 50, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.5],
+                'contacts' => ['x' => 35, 'y' => 31, 'w' => 30, 'h' => 17.5, 'cols' => 1],
+            ],
+        ],
+
+        'walnut' => [
+            'category' => 'nature',
+            'name' => 'ไม้วอลนัต',
+            'name_en' => 'Walnut Brass',
+            'mood' => 'ไม้วอลนัตโค้งซ้อนชั้น เส้นทองเหลือง งานช่างชั้นครู',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Bai Jamjuree', 'headWeight' => 600, 'body' => 'Bai Jamjuree'],
+            'colors' => ['name' => '#FFF7EC', 'sub' => '#EFDCCB', 'accent' => '#F0C784', 'base' => '#2A170D'],
+            'logo' => ['x' => 6.5, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'rsquare', 'x' => 6.5, 'y' => 14.5, 'w' => 22, 'h' => 23, 'border' => 0.6],
+            'text' => ['x' => 31, 'y' => 15, 'w' => 27, 'h' => 22, 'valign' => 'middle', 'size' => 4.9],
+            'contacts' => ['x' => 6.5, 'y' => 40, 'w' => 50, 'h' => 9.5, 'cols' => 2],
+            'qr' => ['x' => 67, 'y' => 29.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6.5, 'y' => 15, 'w' => 50, 'h' => 19, 'valign' => 'middle', 'size' => 5.8],
+                'contacts' => ['x' => 6.5, 'y' => 36, 'w' => 50, 'h' => 12, 'cols' => 2],
+            ],
+        ],
+
+        /* ── สีสันจัดจ้าน ── */
+
+        'memphis' => [
+            'category' => 'colorful',
+            'name' => 'เมมฟิสสนุก',
+            'name_en' => 'Memphis Play',
+            'mood' => 'รูปทรงเรขาคณิตสีสด สนุกและจำง่าย',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Kodchasan', 'headWeight' => 600, 'body' => 'Kodchasan'],
+            'colors' => ['name' => '#0B2A3C', 'sub' => '#3B5260', 'accent' => '#9A2A1E', 'base' => '#FAF6F1'],
+            'logo' => ['x' => 6, 'y' => 6.5, 'w' => 28],
+            'photo' => ['shape' => 'circle', 'x' => 63, 'y' => 5, 'w' => 23, 'h' => 23, 'border' => 1],
+            'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.3],
+            'contacts' => ['x' => 6, 'y' => 34, 'w' => 48, 'h' => 14, 'cols' => 2],
+            'qr' => ['x' => 65, 'y' => 31.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.7],
+                'qr' => ['x' => 65, 'y' => 18.5, 's' => 18, 'caption' => false],
+            ],
+        ],
+
+        'brush' => [
+            'category' => 'colorful',
+            'name' => 'ฝีแปรงสด',
+            'name_en' => 'Bold Brush',
+            'mood' => 'ปาดสีน้ำมันหนาสีส้มชมพู พลังศิลปิน',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Kanit', 'headWeight' => 600, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#33110F', 'sub' => '#5E3A36', 'accent' => '#C22A1E', 'base' => '#FBF6F0'],
+            'logo' => ['x' => 58, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'circle', 'x' => 6, 'y' => 13.5, 'w' => 27, 'h' => 27, 'border' => 0.8],
+            'text' => ['x' => 39, 'y' => 15, 'w' => 46, 'h' => 14, 'valign' => 'middle', 'align' => 'right', 'size' => 5.2],
+            'contacts' => ['x' => 57, 'y' => 30.5, 'w' => 28, 'h' => 18, 'cols' => 1, 'align' => 'right'],
+            'qr' => ['x' => 38, 'y' => 30.5, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 36, 'y' => 15, 'w' => 49, 'h' => 14, 'valign' => 'middle', 'align' => 'right', 'size' => 5.5],
+            ],
+        ],
+
+        'aurora' => [
+            'category' => 'colorful',
+            'name' => 'แสงออโรรา',
+            'name_en' => 'Aurora Glow',
+            'mood' => 'ไล่สีม่วง ชมพู ส้ม แบบแอปยุคใหม่',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Prompt', 'headWeight' => 600, 'body' => 'Prompt'],
+            'colors' => ['name' => '#FFFFFF', 'sub' => '#E6DDF6', 'accent' => '#FFC58F', 'base' => '#160A33'],
+            'logo' => ['x' => 58, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'panel', 'x' => -3, 'y' => -3, 'w' => 32, 'h' => 60, 'border' => 0],
+            'text' => ['x' => 37, 'y' => 14.5, 'w' => 48, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.2],
+            'contacts' => ['x' => 37, 'y' => 31, 'w' => 28, 'h' => 17.5, 'cols' => 1],
+            'qr' => ['x' => 68, 'y' => 30.5, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 35, 'y' => 14.5, 'w' => 50, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.5],
+                'contacts' => ['x' => 35, 'y' => 31, 'w' => 30, 'h' => 17.5, 'cols' => 1],
+            ],
+        ],
+
+        'retro' => [
+            'category' => 'colorful',
+            'name' => 'เรโทรเซเวนตี้',
+            'name_en' => 'Retro Seventies',
+            'mood' => 'แถบโค้งส้มมัสตาร์ดยุค 70 อบอุ่นมีสไตล์',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Mitr', 'headWeight' => 500, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#FFF3DE', 'sub' => '#EAD8C2', 'accent' => '#F2B24A', 'base' => '#2E170E'],
+            'logo' => ['x' => 6, 'y' => 6.5, 'w' => 28],
+            'photo' => ['shape' => 'rsquare', 'x' => 63.5, 'y' => 5.5, 'w' => 21, 'h' => 22, 'border' => 0.8],
+            'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.3],
+            'contacts' => ['x' => 6, 'y' => 34, 'w' => 48, 'h' => 14, 'cols' => 2],
+            'qr' => ['x' => 65, 'y' => 31.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.7],
+                'qr' => ['x' => 65, 'y' => 18.5, 's' => 18, 'caption' => false],
+            ],
+        ],
+
+        /* ── หวานละมุน ── */
+
+        'sakura' => [
+            'category' => 'sweet',
+            'name' => 'ซากุระบาน',
+            'name_en' => 'Sakura Bloom',
+            'mood' => 'กิ่งซากุระชมพูอ่อน หวานและอ่อนโยน',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Niramit', 'headWeight' => 600, 'body' => 'Niramit'],
+            'colors' => ['name' => '#43202D', 'sub' => '#6B4452', 'accent' => '#9C2A50', 'base' => '#FCEFF2'],
+            'logo' => ['x' => 6, 'y' => 6.5, 'w' => 28],
+            'photo' => ['shape' => 'arch', 'x' => 64, 'y' => 5.5, 'w' => 19.5, 'h' => 24, 'border' => 0.6],
+            'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.3],
+            'contacts' => ['x' => 6, 'y' => 34, 'w' => 48, 'h' => 14, 'cols' => 2],
+            'qr' => ['x' => 65, 'y' => 31.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.7],
+                'qr' => ['x' => 65, 'y' => 18.5, 's' => 18, 'caption' => false],
+            ],
+        ],
+
+        'lavender' => [
+            'category' => 'sweet',
+            'name' => 'ทุ่งลาเวนเดอร์',
+            'name_en' => 'Lavender Field',
+            'mood' => 'สีน้ำม่วงลาเวนเดอร์ แต้มทอง ละมุนละไม',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Athiti', 'headWeight' => 600, 'body' => 'Athiti'],
+            'colors' => ['name' => '#33254D', 'sub' => '#584B70', 'accent' => '#7038A0', 'base' => '#FCFAFA'],
+            'logo' => ['x' => 58, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'circle', 'x' => 6, 'y' => 14.5, 'w' => 26, 'h' => 26, 'border' => 0.6],
+            'text' => ['x' => 37, 'y' => 14.5, 'w' => 48, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.2],
+            'contacts' => ['x' => 37, 'y' => 31, 'w' => 28, 'h' => 17.5, 'cols' => 1],
+            'qr' => ['x' => 68, 'y' => 30.5, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 35, 'y' => 14.5, 'w' => 50, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.5],
+                'contacts' => ['x' => 35, 'y' => 31, 'w' => 30, 'h' => 17.5, 'cols' => 1],
+            ],
+        ],
+
+        'peach' => [
+            'category' => 'sweet',
+            'name' => 'เมฆพีช',
+            'name_en' => 'Peach Cloud',
+            'mood' => 'ก้อนเมฆพาสเทล ประกายทอง ฝันหวาน',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Kodchasan', 'headWeight' => 600, 'body' => 'Kodchasan'],
+            'colors' => ['name' => '#4B2620', 'sub' => '#6E463E', 'accent' => '#A33E35', 'base' => '#FDE9DF'],
+            'logo' => ['x' => 60, 'y' => 11, 'w' => 22],
+            'photo' => ['shape' => 'circle', 'x' => 26, 'y' => 6, 'w' => 19, 'h' => 19, 'border' => 0.6],
+            'text' => ['x' => 13, 'y' => 26, 'w' => 45, 'h' => 11.5, 'valign' => 'middle', 'align' => 'center', 'size' => 4.9],
+            'contacts' => ['x' => 14, 'y' => 38, 'w' => 43, 'h' => 8.5, 'cols' => 2, 'align' => 'center'],
+            'qr' => ['x' => 62.5, 'y' => 23, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 13, 'y' => 11, 'w' => 45, 'h' => 17, 'valign' => 'middle', 'align' => 'center', 'size' => 5.5],
+                'contacts' => ['x' => 14, 'y' => 30, 'w' => 43, 'h' => 14, 'cols' => 1, 'align' => 'center'],
+            ],
+        ],
+
+        /* ── ตามสายอาชีพ ── */
+
+        'kitchen' => [
+            'category' => 'career',
+            'name' => 'ครัวรสจัด',
+            'name_en' => 'Chef Table',
+            'mood' => 'หินชนวนดำกับสมุนไพรไทยสด เหมาะกับร้านอาหาร',
+            'tone' => 'dark',
+            'fonts' => ['head' => 'Mitr', 'headWeight' => 500, 'body' => 'Sarabun'],
+            'colors' => ['name' => '#FFFFFF', 'sub' => '#DFE3E3', 'accent' => '#FFB86B', 'base' => '#202326'],
+            'logo' => ['x' => 6.5, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'circle', 'x' => 6, 'y' => 14.5, 'w' => 23.5, 'h' => 23.5, 'border' => 0.6],
+            'text' => ['x' => 31, 'y' => 15, 'w' => 27, 'h' => 22, 'valign' => 'middle', 'size' => 4.9],
+            'contacts' => ['x' => 6.5, 'y' => 40, 'w' => 50, 'h' => 9.5, 'cols' => 2],
+            'qr' => ['x' => 67, 'y' => 29.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6.5, 'y' => 15, 'w' => 50, 'h' => 19, 'valign' => 'middle', 'size' => 5.8],
+                'contacts' => ['x' => 6.5, 'y' => 36, 'w' => 50, 'h' => 12, 'cols' => 2],
+            ],
+        ],
+
+        'estate' => [
+            'category' => 'career',
+            'name' => 'ตึกสูงเมืองใหญ่',
+            'name_en' => 'Skyline Estate',
+            'mood' => 'ตึกกระจกตัดฟ้า เหมาะกับอสังหาและก่อสร้าง',
+            'tone' => 'light',
+            'fonts' => ['head' => 'IBM Plex Sans Thai', 'headWeight' => 600, 'body' => 'IBM Plex Sans Thai'],
+            'colors' => ['name' => '#10243A', 'sub' => '#374C61', 'accent' => '#1C5688', 'base' => '#DDE5EE'],
+            'logo' => ['x' => 58, 'y' => 5.5, 'w' => 27],
+            'photo' => ['shape' => 'chamfer', 'x' => 7, 'y' => 13, 'w' => 23, 'h' => 27, 'border' => 0.6],
+            'text' => ['x' => 37, 'y' => 14.5, 'w' => 48, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.2],
+            'contacts' => ['x' => 37, 'y' => 31, 'w' => 28, 'h' => 17.5, 'cols' => 1],
+            'qr' => ['x' => 68, 'y' => 30.5, 's' => 17],
+            'noPhoto' => [
+                'text' => ['x' => 35, 'y' => 14.5, 'w' => 50, 'h' => 14.5, 'valign' => 'middle', 'size' => 5.5],
+                'contacts' => ['x' => 35, 'y' => 31, 'w' => 30, 'h' => 17.5, 'cols' => 1],
+            ],
+        ],
+
+        'wellness' => [
+            'category' => 'career',
+            'name' => 'สุขภาพสดใส',
+            'name_en' => 'Fresh Wellness',
+            'mood' => 'แก้วใสสีมินต์กับใบไม้สด เหมาะกับสุขภาพและความงาม',
+            'tone' => 'light',
+            'fonts' => ['head' => 'Anuphan', 'headWeight' => 600, 'body' => 'Anuphan'],
+            'colors' => ['name' => '#0E3A33', 'sub' => '#31544D', 'accent' => '#075C4B', 'base' => '#F0FAF6'],
+            'logo' => ['x' => 6, 'y' => 6.5, 'w' => 28],
+            'photo' => ['shape' => 'hex', 'x' => 63.5, 'y' => 4.5, 'w' => 21, 'h' => 24, 'border' => 0.6],
+            'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.3],
+            'contacts' => ['x' => 6, 'y' => 34, 'w' => 48, 'h' => 14, 'cols' => 2],
+            'qr' => ['x' => 65, 'y' => 31.5, 's' => 17, 'caption' => false],
+            'noPhoto' => [
+                'text' => ['x' => 6, 'y' => 16, 'w' => 48, 'h' => 16, 'valign' => 'middle', 'size' => 5.7],
+                'qr' => ['x' => 65, 'y' => 18.5, 's' => 18, 'caption' => false],
             ],
         ],
     ],

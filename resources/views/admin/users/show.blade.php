@@ -14,6 +14,7 @@
         @if($mlmMember)
             <a href="{{ route('admin.mlm.members.show', $mlmMember) }}" class="tr-btn"><i class="fas fa-network-wired"></i> ดูข้อมูลสมาชิกสายงาน</a>
         @endif
+        <a href="{{ route('admin.id-card.view-user', $user) }}" class="tr-btn"><i class="fas fa-id-card"></i> บัตรสมาชิก</a>
         @can('update', $user)
             <a href="{{ route('admin.users.edit', $user) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen"></i> แก้ไขข้อมูล</a>
         @endcan
