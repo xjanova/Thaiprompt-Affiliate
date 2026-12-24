@@ -27,7 +27,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 // ScrollView ที่น้อง Eve เลื่อนไปหาจุดที่สอนได้ (พฤติกรรมเหมือน ScrollView เดิมทุกอย่าง)
-import { TourScrollView } from '@/components/eve/tour/EveTour';
+import { EveDockButton, TourScrollView } from '@/components/eve/tour/EveTour';
 import { useTheme, spacing, typography } from '@/theme';
 import { Text } from './Text';
 import { RoyalHeader, GlassIconButton, OnHeaderProvider } from './RoyalHeader';
@@ -97,6 +97,8 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
             <View style={styles.right}>{right}</View>
           </OnHeaderProvider>
         ) : null}
+        {/* น้อง Eve ที่ผู้ใช้ปิดปุ่มลอยไว้ */}
+        <EveDockButton />
       </View>
     </RoyalHeader>
   );

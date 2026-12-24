@@ -18,9 +18,9 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-import { EVE_TOUR_AVATAR_KEY, EVE_TOUR_ENABLED_KEY, EVE_TOUR_SOUND_KEY, useEveTourPrefs } from '../eveTourPrefsStore';
+import { EVE_TOUR_AVATAR_KEY, EVE_TOUR_DOCKED_KEY, EVE_TOUR_ENABLED_KEY, EVE_TOUR_SOUND_KEY, useEveTourPrefs } from '../eveTourPrefsStore';
 
-const reset = () => useEveTourPrefs.setState({ enabled: true, sound: true, avatar: true, loaded: false });
+const reset = () => useEveTourPrefs.setState({ enabled: true, sound: true, avatar: true, docked: false, loaded: false });
 
 beforeEach(() => {
   for (const k of Object.keys(mem)) delete mem[k];
@@ -58,6 +58,16 @@ describe('useEveTourPrefs', () => {
     reset();
     await useEveTourPrefs.getState().load();
     expect(useEveTourPrefs.getState()).toMatchObject({ enabled: true, sound: true, avatar: false });
+  });
+
+  it('ปุ่มลอย: ค่าเริ่มต้นลอย · ปิดแล้วจำไว้ โดยระบบสอนยังเปิดอยู่', async () => {
+    await useEveTourPrefs.getState().load();
+    expect(useEveTourPrefs.getState().docked).toBe(false);
+    useEveTourPrefs.getState().setDocked(true);
+    expect(mem[EVE_TOUR_DOCKED_KEY]).toBe('1');
+    reset();
+    await useEveTourPrefs.getState().load();
+    expect(useEveTourPrefs.getState()).toMatchObject({ enabled: true, sound: true, avatar: true, docked: true });
   });
 
   it('เรียก load ซ้ำหลังผู้ใช้กดเปลี่ยน = ไม่ทับค่าที่กด', async () => {

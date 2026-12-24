@@ -59,6 +59,7 @@ import {
   tapHaptic,
   type IconName,
 } from '@/components/ui';
+import { EveDockButton } from '@/components/eve/tour/EveTour';
 import { AvatarRing, IconTile, MenuGroup, MenuRow, ThemedSwitch } from '@/components/profile';
 import { useTheme, radii, shadowStyle, spacing, typography, withAlpha } from '@/theme';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
@@ -466,7 +467,10 @@ export default function ProfileScreen() {
             <Text accessibilityRole="header" style={[typography.serif, { color: colors.onHeader }]}>
               โปรไฟล์
             </Text>
-            <GlassIconButton icon="gear-six" accessibilityLabel="ตั้งค่า" onPress={() => router.push('/settings')} />
+            <View style={styles.topActions}>
+              <EveDockButton />
+              <GlassIconButton icon="gear-six" accessibilityLabel="ตั้งค่า" onPress={() => router.push('/settings')} />
+            </View>
           </View>
 
           {/* รูป + ชื่อ + บทบาท */}
@@ -896,6 +900,10 @@ const styles = StyleSheet.create({
   },
 
   // ---------- หัว ----------
+  topActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',

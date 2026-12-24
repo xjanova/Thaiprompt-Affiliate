@@ -72,7 +72,7 @@ import {
   resultHaptic,
 } from '@/components/ui';
 import { useTheme, spacing, typography } from '@/theme';
-import { TourTarget } from '@/components/eve/tour/EveTour';
+import { EveDockButton, TourTarget } from '@/components/eve/tour/EveTour';
 
 /** ลิงก์หน้าสินค้าบนเว็บ (ไม่มีรหัสแนะนำ — แชร์แบบลิงก์สินค้าเฉยๆ) */
 const productWebUrl = (p: ShopProductDetail): string =>
@@ -752,6 +752,7 @@ export default function ProductDetailScreen() {
                 {product.name}
               </Text>
             </Animated.View>
+            <EveDockButton size={42} style={{ backgroundColor: PHOTO_SCRIM }} />
             <View style={[styles.glassWrap, { backgroundColor: PHOTO_SCRIM }]}>
               <GlassIconButton icon="share-network" size={42} accessibilityLabel="แชร์สินค้า" onPress={share} />
             </View>
