@@ -49,7 +49,7 @@
  *   - seller_review {source, order_id?}       → ออเดอร์ที่ถูกรีวิวของร้าน
  *   - withdrawal · wallet_security · wallet ที่ชี้หน้าบัญชีรับเงิน → /wallet-withdraw
  *   - rider_earning → /rider-earnings · rider_deposit → /rider · seller_store_status → /merchant · zone_claim → /zone-map · kyc → /ekyc/result
- *   - brand_errand {errand_id}                → หน้างานฝากซื้อบนเว็บ (แอปยังไม่มีหน้านี้) ดู webPathForNotification()
+ *   - 🛍️ brand_errand {errand_id} และ push ขั้นตอนไรเดอร์ของผู้ซื้อที่มี errand_id → /taladsod/errand/{id}
  * นอกนั้นใช้ data.url เฉพาะ path ภายในที่อยู่ใน allowlist (PLAY-23) ไม่งั้นไปหน้าแจ้งเตือน
  */
 
@@ -241,19 +241,6 @@ export const inboxNotificationData = (item: {
 };
 
 /**
- * หน้าเว็บที่ต้องเปิดแทน เมื่อแอปยังไม่มีหน้าจอของเรื่องนั้น (null = ไม่ต้องเปิดเว็บ)
- *
- * ใส่เฉพาะเรื่องที่รอผู้ใช้กดทำอะไรต่อ และสร้าง path จากเลขเอง ไม่ใช้ URL จาก payload
- *
- * @example webPathForNotification({ type: 'brand_errand', errand_id: 9 }) // '/taladsod/errands/9'
- */
-export const webPathForNotification = (data: PushData | null | undefined): string | null => {
-  if (!data || typeof data !== 'object' || data.type !== 'brand_errand') return null;
-  const errandId = toId(data.errand_id);
-  return errandId ? `/taladsod/errands/${errandId}` : '/taladsod/errands';
-};
-
-/**
  * @returns path ภายในแอป (ผ่าน allowlist แล้ว)
  */
 export const routeForNotification = (data: PushData | null | undefined): string => {
@@ -284,6 +271,12 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       ? bookingId ? `/provider/job/${bookingId}` : '/provider'
       : bookingId ? `/services/bookings/${bookingId}` : '/services/bookings';
     return isAllowedInternalRoute(path) ? path : '/notifications';
+  }
+
+  // ฝากซื้อ: ผู้ซื้อต้องยืนยันราคาภายในไม่กี่นาที → เปิดใบฝากซื้อตรงๆ (ไรเดอร์ไปหน้างานตามเดิม)
+  const errandId = toId(data.errand_id);
+  if (type === 'brand_errand' || (errandId && recipient === 'buyer' && RIDER_FLOW_TYPES.has(type))) {
+    return errandId ? `/taladsod/errand/${errandId}` : '/notifications';
   }
 
   if (RIDER_FLOW_TYPES.has(type)) {

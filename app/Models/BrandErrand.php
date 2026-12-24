@@ -6,6 +6,7 @@ use App\Contracts\RiderDeliverable;
 use App\Exceptions\RiderJobException;
 use App\Services\BrandErrandService;
 use App\Services\DeliveryFeeCalculator;
+use App\Support\ErrandItemRules;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,9 @@ use Illuminate\Support\Facades\DB;
  * @property int $id
  * @property string $order_number
  * @property string $status
+ * @property float|null $item_price ราคาหน้าร้านทุกรายการรวมกัน
+ * @property float $service_fee ค่าหิ้วที่ไรเดอร์ตั้ง (ยอดที่ลูกค้าจ่าย)
+ * @property float $service_fee_platform ส่วนของระบบในค่าหิ้ว (ล็อกตอนแจ้งราคา)
  * @property array<int, array{name: string, qty: int, note: ?string}> $items
  */
 class BrandErrand extends Model implements RiderDeliverable
@@ -76,6 +80,8 @@ class BrandErrand extends Model implements RiderDeliverable
         'rider_bonus_amount' => 'float',
         'paid_amount' => 'float',
         'item_price' => 'float',
+        'service_fee' => 'float',
+        'service_fee_platform' => 'float',
         'rider_compensation' => 'float',
         'refunded_amount' => 'float',
         'rider_start_km' => 'float',
@@ -124,6 +130,22 @@ class BrandErrand extends Model implements RiderDeliverable
     }
 
     /**
+     * เงินที่ไรเดอร์ได้คืนจากงบ = ราคาหน้าร้าน + ค่าหิ้ว
+     */
+    public function goodsTotal(): float
+    {
+        return round((float) $this->item_price + (float) $this->service_fee, 2);
+    }
+
+    /**
+     * ค่าหิ้วที่ไรเดอร์ได้จริง (หลังหักส่วนของระบบ)
+     */
+    public function riderServiceFee(): float
+    {
+        return round(max(0.0, (float) $this->service_fee - (float) $this->service_fee_platform), 2);
+    }
+
+    /**
      * ชื่อสาขาที่แสดง เช่น "KFC เซ็นทรัลเวิลด์"
      */
     public function branchName(): string
@@ -157,6 +179,10 @@ class BrandErrand extends Model implements RiderDeliverable
             'buyer_note' => $isMine ? $this->buyer_note : null,
             'budget' => $this->budget_amount,
             'item_price' => $this->item_price,
+            'service_fee' => (float) $this->service_fee,
+            // ค่าหิ้วที่เข้ากระเป๋าไรเดอร์จริง + อัตราที่ใช้ตอนนี้ (แอปคำนวณตัวอย่างตอนพิมพ์)
+            'service_fee_net' => $this->riderServiceFee(),
+            'service_fee_share_percent' => app(DeliveryFeeCalculator::class)->split(100)['rider_earnings'],
             'tip' => $this->rider_bonus_amount,
             'can_set_price' => $isMine && in_array($this->status, [self::STATUS_ACCEPTED, self::STATUS_PRICED], true),
             'can_report_unavailable' => $isMine && in_array($this->status, [self::STATUS_ACCEPTED, self::STATUS_PRICED, self::STATUS_BUYING], true),
@@ -178,7 +204,7 @@ class BrandErrand extends Model implements RiderDeliverable
             'latitude' => (float) ($branch?->latitude ?? 0),
             'longitude' => (float) ($branch?->longitude ?? 0),
             'phone' => null,
-            'notes' => 'ซื้อแทนลูกค้า: แจ้งราคาก่อน รอลูกค้ายืนยัน แล้วค่อยซื้อ และถ่ายรูปใบเสร็จตอนกดรับของ',
+            'notes' => 'ซื้อแทนลูกค้า: แจ้งราคาหน้าร้านกับค่าหิ้วก่อน รอลูกค้ายืนยัน แล้วค่อยซื้อ และถ่ายรูปใบเสร็จตอนกดรับของ '.ErrandItemRules::NOTICE,
         ];
     }
 
@@ -279,7 +305,7 @@ class BrandErrand extends Model implements RiderDeliverable
             case 'picking_up':
                 // รับงานครั้งแรก หรือแอดมินเปลี่ยนไรเดอร์ → เริ่มรอบแจ้งราคาใหม่
                 if ($this->status === self::STATUS_SEARCHING || (int) $this->rider_id !== (int) $job->rider_id) {
-                    $this->resetPricing();
+                    $this->resetPricing($job);
                     $this->status = self::STATUS_ACCEPTED;
                     $this->rider_id = $job->rider_id;
                     $this->accepted_at = now();
@@ -288,7 +314,7 @@ class BrandErrand extends Model implements RiderDeliverable
                 break;
 
             case 'pending':
-                $this->resetPricing();
+                $this->resetPricing($job);
                 $this->status = self::STATUS_SEARCHING;
                 $this->rider_id = null;
                 $this->accepted_at = null;
@@ -336,9 +362,13 @@ class BrandErrand extends Model implements RiderDeliverable
         $this->save();
     }
 
-    private function resetPricing(): void
+    private function resetPricing(RiderJob $job): void
     {
+        RiderJob::whereKey($job->id)->update(['carry_fee' => 0]);
+        $job->setAttribute('carry_fee', 0)->syncOriginalAttribute('carry_fee');
+        $this->service_fee_platform = 0;
         $this->item_price = null;
+        $this->service_fee = 0;
         $this->priced_at = null;
         $this->approved_at = null;
         $this->stuck_alerted_at = null;

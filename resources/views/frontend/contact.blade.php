@@ -66,6 +66,15 @@
             <span class="nv-ccard__text"><a href="https://main.thaiprompt.online">main.thaiprompt.online</a> · <a href="https://xman4289.com" target="_blank" rel="noopener noreferrer">xman4289.com</a></span>
         </div>
 
+        {{-- เจ้าของแบรนด์ขอเอาชื่อออกจากระบบฝากซื้อ (ลิงก์มาจากหน้า taladsod.brands.show) · แอดมินเอาออกที่ /admin/brand-errands --}}
+        <div class="nv-ccard mt-6" id="brand-owner">
+            <span class="nv-ccard__ic"><i class="fas fa-store" aria-hidden="true"></i></span>
+            <span class="nv-ccard__en">BRAND OWNERS</span>
+            <b class="nv-ccard__title">เจ้าของแบรนด์ที่อยู่ในระบบฝากซื้อ</b>
+            <span class="nv-ccard__text">ไทยพร้อมเป็นแค่ระบบกลางที่ให้ลูกค้าฝากไรเดอร์ไปซื้อของที่ร้าน เราไม่ใช่ผู้ขาย พันธมิตร หรือตัวแทนของแบรนด์ใด</span>
+            <span class="nv-ccard__text">ถ้าไม่สะดวกให้แบรนด์ของคุณอยู่ในระบบ แจ้งชื่อแบรนด์มาที่ <a href="mailto:{{ $ctEmail }}?subject={{ rawurlencode('ขอเอาแบรนด์ออกจากระบบฝากซื้อ') }}">{{ $ctEmail }}</a> ทีมงานจะเอาออกให้</span>
+        </div>
+
         <a href="{{ $ctR('home') }}" class="nv-btn nv-btn--ghost nv-btn--lg nv-page-hero__back"><i class="fas fa-arrow-left" aria-hidden="true"></i> กลับหน้าแรก</a>
     </div>
 </section>

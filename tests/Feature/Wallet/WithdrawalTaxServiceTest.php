@@ -33,6 +33,7 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
             'ค่าส่งไรเดอร์' => ['deposit', 'rider_job', [], 'rider', 15.0, 15.0],
             'ค่าส่งครึ่งเดียว' => ['deposit', 'rider_job_failed_half', [], 'rider', 15.0, 15.0],
             'ค่าของที่ไรเดอร์สำรองจ่าย' => ['deposit', 'brand_errand_item', [], 'rider', 15.0, 15.0],
+            'ค่าหิ้วของไรเดอร์' => ['deposit', 'brand_errand_service_fee', [], 'rider', 15.0, 15.0],
             'ทิปไรเดอร์ (ของขวัญ)' => ['deposit', 'rider_gift', [], 'general', 30.0, 0.0],
             'ค่าแนะนำ' => ['commission', 'MlmCommission', [], 'general', 30.0, 0.0],
             'ค่าคอม affiliate' => ['deposit', 'commission', ['type' => 'affiliate_commission'], 'general', 30.0, 0.0],

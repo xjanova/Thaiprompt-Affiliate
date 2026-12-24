@@ -1,13 +1,10 @@
 /**
  * เปิดปลายทางของแจ้งเตือน — ใช้ร่วมกันทั้งตอนแตะ push และแตะรายการในกล่องแจ้งเตือน
- *
- * แอปมีหน้าจอของเรื่องนั้น → ไปหน้านั้น · ยังไม่มี (เช่น งานฝากซื้อ) → เปิดหน้าเว็บแบบล็อกอินให้
  */
 
 import { router } from 'expo-router';
-import { openWebsite } from '@/components/ui/WebsiteButton';
 import { useAuthStore } from '@/stores/authStore';
-import { routeForNotification, webPathForNotification } from './notificationRouting';
+import { routeForNotification } from './notificationRouting';
 
 /** รอตรวจ token ไม่เกินเท่านี้ (ms) แล้วไปต่อ */
 const AUTH_WAIT_MS = 8000;
@@ -39,9 +36,6 @@ export const openNotificationTarget = async (
   { fallbackToInbox = true }: { fallbackToInbox?: boolean } = {}
 ): Promise<void> => {
   await waitForAuth();
-
-  const webPath = webPathForNotification(data);
-  if (webPath && (await openWebsite(webPath)) !== 'failed') return;
 
   const path = routeForNotification(data);
   if (path !== '/notifications' || fallbackToInbox) router.push(path as never);

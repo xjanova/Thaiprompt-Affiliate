@@ -5,7 +5,8 @@
  */
 
 import { describe, expect, it } from '@jest/globals';
-import { inboxNotificationData, riderFlowPath, routeForNotification, webPathForNotification } from '../notificationRouting';
+import { carryFeeNet } from '../../components/rider/riderHelpers';
+import { inboxNotificationData, riderFlowPath, routeForNotification } from '../notificationRouting';
 
 describe('routeForNotification — เรียกช่าง/บริการ + คำขอเปิดร้าน', () => {
   it('ช่าง (service_booking_provider_*) → หน้างานช่าง', () => {
@@ -33,6 +34,27 @@ describe('routeForNotification — เรียกช่าง/บริกา�
 
   it('ผลคำขอเปิดร้าน → /merchant', () => {
     expect(routeForNotification({ type: 'seller_application' })).toBe('/merchant');
+  });
+});
+
+describe('routeForNotification — ฝากซื้อ', () => {
+  it('ไรเดอร์แจ้งราคา → ใบฝากซื้อของผู้ซื้อ', () => {
+    expect(routeForNotification({ type: 'brand_errand', errand_id: 9 })).toBe('/taladsod/errand/9');
+    expect(routeForNotification({ type: 'brand_errand', errand_id: '9' })).toBe('/taladsod/errand/9');
+    expect(routeForNotification({ type: 'brand_errand' })).toBe('/notifications');
+  });
+
+  it('ขั้นตอนไรเดอร์ของงานฝากซื้อ: ผู้ซื้อ → ใบฝากซื้อ · ไรเดอร์ → หน้างาน', () => {
+    expect(routeForNotification({ type: 'delivery_update', role: 'buyer', job_id: 3, errand_id: 9 })).toBe('/taladsod/errand/9');
+    expect(routeForNotification({ type: 'handover_completed', role: 'rider', job_id: 3, errand_id: 9 })).toBe('/rider-job-detail?id=3');
+  });
+});
+
+describe('ค่าหิ้วหลังหักส่วนของระบบ', () => {
+  it('ปัดเป็นสตางค์และไม่ติดลบ', () => {
+    expect(carryFeeNet(50, 80)).toBe(40);
+    expect(carryFeeNet(33.33, 80)).toBe(26.66);
+    expect(carryFeeNet(-5, 80)).toBe(0);
   });
 });
 
@@ -401,19 +423,7 @@ describe('inboxNotificationData — กล่องแจ้งเตือน�
   it('แถวที่ไม่ได้คัดลอกจากเว็บ → ใช้ data.type แล้วค่อย type ของแถว (source_type = ชื่อคลาสออเดอร์)', () => {
     expect(open('rider', { type: 'delivery_update', source_type: 'Order', source_id: 7 })).toBe('/order/7');
     expect(open('ticket', {})).toBe('/support');
+    expect(open('order', { source_notification_id: 4, source_type: 'brand_errand', errand_id: 9 })).toBe('/taladsod/errand/9');
     expect(routeForNotification(inboxNotificationData({ type: 'general' }))).toBe('/notifications');
-  });
-});
-
-describe('webPathForNotification — เรื่องที่แอปยังไม่มีหน้าจอ', () => {
-  it('งานฝากซื้อ → หน้างานบนเว็บ (สร้าง path จากเลขเอง)', () => {
-    expect(webPathForNotification({ type: 'brand_errand', errand_id: 9, url: 'https://evil.example/x' })).toBe('/taladsod/errands/9');
-    expect(webPathForNotification({ type: 'brand_errand' })).toBe('/taladsod/errands');
-    expect(webPathForNotification({ type: 'brand_errand', errand_id: '../../x' })).toBe('/taladsod/errands');
-  });
-
-  it('เรื่องอื่นไม่เปิดเว็บ', () => {
-    expect(webPathForNotification({ type: 'deposit', url: 'https://main.thaiprompt.online/user/wallet' })).toBeNull();
-    expect(webPathForNotification(null)).toBeNull();
   });
 });

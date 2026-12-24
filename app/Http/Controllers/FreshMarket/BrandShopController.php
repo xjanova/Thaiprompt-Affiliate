@@ -7,10 +7,11 @@ use App\Models\ShopBrand;
 use App\Models\ShopBrandBranch;
 use App\Services\DeliveryFeeCalculator;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * หน้า "สาขาแบรนด์ดังใกล้คุณ" — แสดงตำแหน่งสาขา (การสั่งอยู่ที่ BrandErrandController เปิดด้วย rider.errand_enabled)
+ * หน้า "ร้านใกล้คุณ" — แสดงตำแหน่งสาขา (การสั่งอยู่ที่ BrandErrandController เปิดด้วย rider.errand_enabled)
  */
 class BrandShopController extends Controller
 {
@@ -21,12 +22,27 @@ class BrandShopController extends Controller
     private const RADIUS_STEPS_KM = [10, 50, 200];
 
     /**
-     * หน้าแผนที่สาขาของแบรนด์
+     * ลิงก์กลาง (เมนู) → แบรนด์แรกที่เปิดอยู่
+     */
+    public function index(): RedirectResponse
+    {
+        $first = ShopBrand::where('is_active', true)->orderBy('sort_order')->value('slug');
+
+        return $first ? redirect()->route('taladsod.brands.show', $first) : redirect()->route('taladsod.home');
+    }
+
+    /**
+     * หน้าแผนที่สาขาของแบรนด์ — แบรนด์ที่ถูกเอาออกแล้ว (ลิงก์/แบนเนอร์เก่า) พาไปแบรนด์อื่น
      */
     public function show(string $slug)
     {
         $brands = ShopBrand::where('is_active', true)->orderBy('sort_order')->get();
-        $brand = $brands->firstWhere('slug', $slug) ?? abort(404);
+        $brand = $brands->firstWhere('slug', $slug);
+        if (! $brand) {
+            abort_unless(ShopBrand::where('slug', $slug)->exists(), 404);
+
+            return $this->index();
+        }
 
         $provinces = $brand->branches()
             ->where('is_active', true)

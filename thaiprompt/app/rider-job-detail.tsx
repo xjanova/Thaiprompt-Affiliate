@@ -95,6 +95,7 @@ import {
   openNavigation,
   riderTotalOf,
   shopBonusOf,
+  carryFeeOf,
   stepIndexForStatus,
   type NavigationPoint,
 } from '@/components/rider/riderHelpers';
@@ -1015,6 +1016,7 @@ export default function RiderJobDetailScreen() {
   /** ยอดที่ไรเดอร์ได้จริง (ค่าส่ง + โบนัสร้าน) และโบนัสจากร้าน — ตัวเลขจาก server */
   const riderTotal = riderTotalOf(job);
   const shopBonus = shopBonusOf(job);
+  const carryFee = carryFeeOf(job);
   /** งานส่งไม่สำเร็จแต่ได้ค่าวิ่งครึ่งหนึ่งเข้ากระเป๋าแล้ว (0 = ไม่ได้) */
   const halfFee = failedHalfFeeOf(job);
   /** งานไม่จบสวย: บอกว่า "ไม่ได้รับ" เฉพาะเมื่อรู้แน่ (server รุ่นเก่าไม่บอกค่าวิ่งครึ่งหนึ่ง → ไม่ฟันธง) */
@@ -1196,9 +1198,12 @@ export default function RiderJobDetailScreen() {
                 size="xl"
                 style={[typography.moneyLg, { color: colors.goldLight }]}
               />
+              {carryFee > 0 && halfFee === 0 && (
+                <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>รวมค่าหิ้ว {formatBaht(carryFee)} หลังหักส่วนของระบบ</Text>
+              )}
               {shopBonus > 0 && halfFee === 0 && (
                 <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
-                  รวมโบนัสจากร้าน {formatBaht(shopBonus)}
+                  {job.errand ? 'รวมทิปจากลูกค้า' : 'รวมโบนัสจากร้าน'} {formatBaht(shopBonus)}
                   {job.bonus_raised ? ' (ร้านเพิ่มให้ระหว่างรอ)' : ''}
                 </Text>
               )}

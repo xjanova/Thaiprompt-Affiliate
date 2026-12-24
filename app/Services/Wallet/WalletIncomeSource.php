@@ -49,7 +49,8 @@ final class WalletIncomeSource
         'rider_job' => self::RIDER,
         'rider_job_failed_half' => self::RIDER,
         'brand_errand_comp' => self::RIDER,
-        'brand_errand_item' => self::RIDER,
+        'brand_errand_item' => self::RIDER, // คืนค่าสินค้าที่ไรเดอร์ออกไปก่อน — ไม่ใช่รายได้ แต่ถ้าย้ายเป็น OWN จะโดนอัตราสูงกว่า
+        'brand_errand_service_fee' => self::RIDER,
         'order_wallet_topup' => self::OWN,
         'stripe_payment' => self::OWN,
         'paypal_payment' => self::OWN,
