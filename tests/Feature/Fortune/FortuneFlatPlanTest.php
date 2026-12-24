@@ -4,6 +4,7 @@ namespace Tests\Feature\Fortune;
 
 use App\Models\FortuneCommission;
 use App\Models\FortuneReading;
+use App\Models\MlmGenealogy;
 use App\Models\MlmMember;
 use App\Services\FortuneAIService;
 use App\Services\FortuneCommissionService;
@@ -79,5 +80,12 @@ class FortuneFlatPlanTest extends TestCase
         $expected = [$head->id => $root->id, $a->id => $head->id, $child->id => $a->id, $fortuneCustomer->id => $head->id, $shopMember->id => $oldAdmin->id];
         $this->assertEquals($expected, array_intersect_key($tree(), $expected));
         $this->assertStringEndsWith("{$head->id}/{$a->id}", $child->fresh()->unilevel_path);
+
+        // ตารางผัง + ระดับของลูกทีมต้องตรงกับสายใหม่ (ย้ายแบบชุด ไม่ผ่านตัวย้ายทีละคน)
+        $this->assertSame($head->fresh()->unilevel_level + 2, $child->fresh()->unilevel_level);
+        $this->assertEquals(
+            [$a->id => 1, $head->id => 2, $root->id => 3],
+            MlmGenealogy::where('mlm_member_id', $child->id)->where('tree_type', 'unilevel')->pluck('depth', 'ancestor_id')->all()
+        );
     }
 }
