@@ -1,6 +1,6 @@
 {{--
  | รายละเอียดฝากซื้อ (taladsod.errands.show) — ธีม V4
- | Controller: FreshMarket\BrandErrandController@show · ตัวแปร: $errand, $handover (HandoverBuyer|null), $compensation (ค่าเสียเวลาถ้ายกเลิกตอนนี้)
+ | Controller: FreshMarket\BrandErrandController@show · ตัวแปร: $errand, $handover (HandoverBuyer|null), $receiptUrl (รูปใบเสร็จที่ไรเดอร์ถ่าย|null), $compensation (ค่าเสียเวลาถ้ายกเลิกตอนนี้)
  | สด: ถาม taladsod.errands.status ทุก 10 วินาที — version เปลี่ยน = โหลดหน้าใหม่
  --}}
 @extends('layouts.frontend-v4')
@@ -50,11 +50,14 @@
 
             @if($status === $E::STATUS_PRICED)
                 <div class="tp-card ts-stack" role="region" aria-label="ยืนยันราคา">
-                    <h2 class="ts-h2">ไรเดอร์แจ้งราคาสินค้า {{ $baht($errand->item_price) }}</h2>
-                    <p class="ts-muted ts-small">ราคานี้ไรเดอร์ตั้งเองและรวมค่าหิ้วแล้ว งบที่คุณพักไว้ {{ $baht($errand->budget_amount) }} ส่วนที่เหลือ {{ $baht($errand->budget_amount - $errand->item_price) }} คืนให้หลังส่งถึง หลังยืนยันแล้วยกเลิกเองไม่ได้ เพราะไรเดอร์ออกเงินซื้อ</p>
+                    <h2 class="ts-h2">ไรเดอร์แจ้งราคาแล้ว {{ $baht($errand->goodsTotal()) }}</h2>
+                    <div class="ts-kv"><span>ค่าสินค้าหน้าร้าน</span><b>{{ $baht($errand->item_price) }}</b></div>
+                    <div class="ts-kv"><span>ค่าหิ้วของไรเดอร์</span><b>{{ $baht($errand->service_fee) }}</b></div>
+                    <p class="ts-muted ts-small">งบที่คุณพักไว้ {{ $baht($errand->budget_amount) }} ส่วนที่เหลือ {{ $baht($errand->budget_amount - $errand->goodsTotal()) }} คืนให้หลังส่งถึง หลังยืนยันแล้วยกเลิกเองไม่ได้ เพราะไรเดอร์ออกเงินซื้อ</p>
                     <form method="POST" action="{{ route('taladsod.errands.approve', $errand) }}" x-on:submit="lock($event)">
                         @csrf
                         <input type="hidden" name="price" value="{{ $errand->item_price }}">
+                        <input type="hidden" name="service_fee" value="{{ $errand->service_fee }}">
                         <button type="submit" class="ts-btn3d ts-tone-gold" :disabled="busy"><i class="fas fa-check" aria-hidden="true"></i> ยืนยันราคา ให้ซื้อเลย</button>
                     </form>
                 </div>
@@ -111,10 +114,12 @@
                 <div class="tp-card">
                     <h2 class="ts-h2">เงิน</h2>
                     <div class="ts-kv"><span>จ่ายไว้</span><b>{{ $baht($errand->paid_amount) }}</b></div>
-                    <div class="ts-kv"><span>· งบค่าสินค้า</span><span>{{ $baht($errand->budget_amount) }}</span></div>
+                    <div class="ts-kv"><span>· งบค่าสินค้า + ค่าหิ้ว</span><span>{{ $baht($errand->budget_amount) }}</span></div>
                     <div class="ts-kv"><span>· ค่าส่ง (รวมค่าอ้อมไปร้าน {{ $baht($errand->detour_fee) }})</span><span>{{ $baht($errand->delivery_fee) }}</span></div>
                     @if($errand->rider_bonus_amount > 0)<div class="ts-kv"><span>· ทิปไรเดอร์</span><span>{{ $baht($errand->rider_bonus_amount) }}</span></div>@endif
-                    @if($errand->item_price !== null)<div class="ts-kv"><span>ราคาสินค้าจริง</span><b>{{ $baht($errand->item_price) }}</b></div>@endif
+                    @if($errand->item_price !== null)<div class="ts-kv"><span>ค่าสินค้าหน้าร้าน</span><b>{{ $baht($errand->item_price) }}</b></div>
+                        <div class="ts-kv"><span>ค่าหิ้วของไรเดอร์</span><b>{{ $baht($errand->service_fee) }}</b></div>@endif
+                    @if($receiptUrl)<a class="tp-btn tp-btn-sm" style="margin-top:8px;" target="_blank" rel="noopener" href="{{ $receiptUrl }}"><i class="fas fa-receipt" aria-hidden="true"></i> ดูรูปใบเสร็จ</a>@endif
                     @if($errand->rider_compensation > 0)<div class="ts-kv"><span>ค่าเสียเวลาไรเดอร์</span><b>{{ $baht($errand->rider_compensation) }}</b></div>@endif
                     @if($errand->escrow_status !== 'held')<div class="ts-kv"><span>คืนเข้ากระเป๋าแล้ว</span><b>{{ $baht($errand->refunded_amount) }}</b></div>@endif
                     @if($errand->cancel_reason)<p class="ts-help">{{ $errand->cancel_reason }}</p>@endif

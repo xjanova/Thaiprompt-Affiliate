@@ -167,7 +167,7 @@ class RiderEarningService
             //    sweep จะเรียกซ้ำเมื่อเคลียร์ COD สำเร็จ แล้วค่อยนับ (earnings_settled_at กันนับซ้ำ)
             if ($locked->earnings_settled_at === null && $moneyDone) {
                 $rider->increment('completed_jobs');
-                $rider->increment('total_earnings', $earnings);
+                $rider->increment('total_earnings', round($earnings + (float) $locked->carry_fee, 2)); // ค่าหิ้วจ่ายแยกที่ BrandErrandService
                 $locked->earnings_settled_at = now();
 
                 // 🛡️ ผ่อนเงินประกันจากค่าวิ่ง (ปิด = ไม่ทำอะไร) — หักไม่ได้ก็ไม่ทำให้การจ่ายค่าส่งล้ม
@@ -221,17 +221,20 @@ class RiderEarningService
             ->where('status', 'completed')
             ->when($from, fn ($q) => $q->where('completed_at', '>=', $from));
 
-        $rows = (clone $base)->get(['id', 'completed_at', 'rider_earnings', 'shop_bonus', 'cod_amount']);
+        $rows = (clone $base)->get(['id', 'completed_at', 'rider_earnings', 'shop_bonus', 'carry_fee', 'cod_amount']);
 
         // รวมเป็นสตางค์ (จำนวนเต็ม) — บวกทศนิยมทีละงานแล้วเศษเพี้ยนสะสมได้
         $deliveryCents = 0;
         $bonusCents = 0;
+        $carryCents = 0;
         $daily = [];
         foreach ($rows as $row) {
             $jobDelivery = self::cents($row->rider_earnings);
             $jobBonus = self::cents(self::storedBonus($row));
             $deliveryCents += $jobDelivery;
             $bonusCents += $jobBonus;
+            $jobCarry = self::cents($row->carry_fee);
+            $carryCents += $jobCarry;
 
             if ($period === 'all') {
                 continue;
@@ -240,8 +243,8 @@ class RiderEarningService
             $date = $row->completed_at?->toDateString() ?? now()->toDateString();
             $daily[$date] ??= ['date' => $date, 'jobs' => 0, 'cents' => 0];
             $daily[$date]['jobs']++;
-            // รายได้ต่อวัน = ส่วนแบ่งค่าส่ง + โบนัสจากร้าน (ยอดเดียวกับที่เข้ากระเป๋า)
-            $daily[$date]['cents'] += $jobDelivery + $jobBonus;
+            // รายได้ต่อวัน = ส่วนแบ่งค่าส่ง + โบนัสจากร้าน + ค่าหิ้ว (ยอดเดียวกับที่เข้ากระเป๋า)
+            $daily[$date]['cents'] += $jobDelivery + $jobBonus + $jobCarry;
         }
         ksort($daily);
         $daily = array_map(fn (array $day) => [
@@ -277,7 +280,7 @@ class RiderEarningService
         $awaiting = RiderJob::query()
             ->where('rider_id', $rider->id)
             ->where('status', RiderJob::STATUS_AWAITING_RELEASE)
-            ->get(['id', 'rider_earnings', 'shop_bonus', 'source_type', 'source_id']);
+            ->get(['id', 'rider_earnings', 'shop_bonus', 'carry_fee', 'source_type', 'source_id']);
 
         [$failedHalfTotal, $failedHalfJobs] = $this->failedHalfSummary($rider, $from);
 
@@ -285,14 +288,15 @@ class RiderEarningService
             'period' => $period,
             'from' => $from?->toIso8601String(),
             'to' => now()->toIso8601String(),
-            'pending_release_amount' => round((float) $awaiting->sum(fn (RiderJob $job) => (float) $job->rider_earnings + $this->bonusFor($job)), 2),
+            'pending_release_amount' => round((float) $awaiting->sum(fn (RiderJob $job) => (float) $job->rider_earnings + $this->bonusFor($job) + (float) $job->carry_fee), 2),
             'pending_release_jobs' => $awaiting->count(),
             'completed_jobs' => $rows->count(),
-            // gross_earnings = ทุกบาทที่ไรเดอร์ได้ในช่วงนี้ (ส่วนแบ่งค่าส่ง + โบนัสจากร้าน) — ตรงกับเงินเข้ากระเป๋าและ total_earnings
+            // gross_earnings = ทุกบาทที่ไรเดอร์ได้ในช่วงนี้ (ส่วนแบ่งค่าส่ง + โบนัสจากร้าน + ค่าหิ้ว) — ตรงกับเงินเข้ากระเป๋าและ total_earnings
             // (เดิมนับเฉพาะส่วนแบ่งค่าส่ง → หน้ารายได้โชว์น้อยกว่าที่ได้จริงทุกงานที่ร้านเติมโบนัส)
-            'gross_earnings' => round(($deliveryCents + $bonusCents) / 100, 2),
+            'gross_earnings' => round(($deliveryCents + $bonusCents + $carryCents) / 100, 2),
             'delivery_earnings' => round($deliveryCents / 100, 2),
             'shop_bonus_earnings' => round($bonusCents / 100, 2),
+            'carry_fee_earnings' => round($carryCents / 100, 2),
             'cod_jobs' => $rows->filter(fn ($r) => (float) $r->cod_amount > 0)->count(),
             'cod_collected' => round((float) $rows->sum(fn ($r) => (float) $r->cod_amount), 2),
             'cod_remitted' => $codRemitted,

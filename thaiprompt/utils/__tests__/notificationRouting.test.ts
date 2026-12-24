@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from '@jest/globals';
+import { carryFeeNet } from '../../components/rider/riderHelpers';
 import { riderFlowPath, routeForNotification } from '../notificationRouting';
 
 describe('routeForNotification — เรียกช่าง/บริการ + คำขอเปิดร้าน', () => {
@@ -29,6 +30,27 @@ describe('routeForNotification — เรียกช่าง/บริกา�
 
   it('ผลคำขอเปิดร้าน → /merchant', () => {
     expect(routeForNotification({ type: 'seller_application' })).toBe('/merchant');
+  });
+});
+
+describe('routeForNotification — ฝากซื้อ', () => {
+  it('ไรเดอร์แจ้งราคา → ใบฝากซื้อของผู้ซื้อ', () => {
+    expect(routeForNotification({ type: 'brand_errand', errand_id: 9 })).toBe('/taladsod/errand/9');
+    expect(routeForNotification({ type: 'brand_errand', errand_id: '9' })).toBe('/taladsod/errand/9');
+    expect(routeForNotification({ type: 'brand_errand' })).toBe('/notifications');
+  });
+
+  it('ขั้นตอนไรเดอร์ของงานฝากซื้อ: ผู้ซื้อ → ใบฝากซื้อ · ไรเดอร์ → หน้างาน', () => {
+    expect(routeForNotification({ type: 'delivery_update', role: 'buyer', job_id: 3, errand_id: 9 })).toBe('/taladsod/errand/9');
+    expect(routeForNotification({ type: 'handover_completed', role: 'rider', job_id: 3, errand_id: 9 })).toBe('/rider-job-detail?id=3');
+  });
+});
+
+describe('ค่าหิ้วหลังหักส่วนของระบบ', () => {
+  it('ปัดเป็นสตางค์และไม่ติดลบ', () => {
+    expect(carryFeeNet(50, 80)).toBe(40);
+    expect(carryFeeNet(33.33, 80)).toBe(26.66);
+    expect(carryFeeNet(-5, 80)).toBe(0);
   });
 });
 
