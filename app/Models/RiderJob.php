@@ -252,6 +252,7 @@ class RiderJob extends Model
     protected $casts = [
         'handover_required' => 'boolean',  // ไรเดอร์รอบ 2
         'shop_bonus' => 'decimal:2',  // ไรเดอร์รอบ 2
+        'carry_fee' => 'decimal:2',  // ค่าหิ้วสุทธิของงานฝากซื้อ (BrandErrandService เขียนเท่านั้น)
         'preferred_until' => 'datetime',  // ไรเดอร์รอบ 2
         'pickup_latitude' => 'decimal:8',
         'pickup_longitude' => 'decimal:8',
@@ -1320,7 +1321,8 @@ class RiderJob extends Model
                 'delivery_fee' => (float) $this->total_fee,
                 'rider_earnings' => (float) $this->rider_earnings,
                 'shop_bonus' => round((float) $this->shop_bonus, 2),
-                'rider_total' => round((float) $this->rider_earnings + (float) $this->shop_bonus, 2),
+                'carry_fee' => round((float) $this->carry_fee, 2),
+                'rider_total' => round((float) $this->rider_earnings + (float) $this->shop_bonus + (float) $this->carry_fee, 2),
             ],
             // ขนาดของ + โบนัสร้าน (2026-12-16): ไรเดอร์เห็นขนาดก่อนกดรับ · ร้านเพิ่มโบนัสระหว่างรอ = bonus_raised
             'package_size' => DeliveryFeeCalculator::normalizePackageSize($this->package_size),

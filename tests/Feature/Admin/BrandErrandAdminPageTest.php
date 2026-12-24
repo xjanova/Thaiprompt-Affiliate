@@ -55,6 +55,27 @@ class BrandErrandAdminPageTest extends TestCase
     }
 
     /**
+     * แอดมินเอาแบรนด์ออกและเปิดกลับได้ · คนที่ไม่ใช่แอดมินทำไม่ได้
+     */
+    public function test_admin_can_remove_and_restore_a_brand(): void
+    {
+        $this->withoutVite();
+        $brand = ShopBrand::forceCreate(['slug' => 'brand-test', 'name' => 'แบรนด์ทดสอบ', 'is_active' => true]);
+        $url = route('admin.brand-errands.brand', $brand);
+
+        $this->actingAs(User::factory()->create())->post($url, ['is_active' => 0]);
+        $this->assertTrue((bool) $brand->fresh()->is_active);
+
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'is_super_admin' => true]));
+        $this->post($url)->assertSessionHasErrors('is_active');
+        $this->post($url, ['is_active' => 0])->assertSessionHas('success');
+        $this->assertFalse((bool) $brand->fresh()->is_active);
+        $this->get(route('admin.brand-errands.index'))->assertOk()->assertSee('เอาออกแล้ว')->assertSee($url);
+        $this->post($url, ['is_active' => 1])->assertSessionHas('success');
+        $this->assertTrue((bool) $brand->fresh()->is_active);
+    }
+
+    /**
      * หน้าหลังบ้านต้องไม่เรียก layout หรือชิ้นส่วนที่ถูกลบไปแล้ว
      */
     public function test_admin_views_only_reference_views_that_exist(): void

@@ -21,7 +21,7 @@
     $tnItems = [
         ['key' => 'home', 'label' => 'ตลาดสด', 'icon' => 'fa-carrot', 'href' => route('taladsod.home')],
         ['key' => 'search', 'label' => 'ค้นหา', 'icon' => 'fa-magnifying-glass', 'href' => route('taladsod.search')],
-        ['key' => 'brands', 'label' => 'ร้านใกล้คุณ', 'icon' => 'fa-map-location-dot', 'href' => route('taladsod.brands.show', 'kfc')],
+        ['key' => 'brands', 'label' => 'ร้านใกล้คุณ', 'icon' => 'fa-map-location-dot', 'href' => route('taladsod.brands.index')],
         ['key' => 'cart', 'label' => 'ตะกร้า', 'icon' => 'fa-basket-shopping', 'href' => route('taladsod.cart'), 'badge' => true],
         ['key' => 'orders', 'label' => 'ออเดอร์ของฉัน', 'icon' => 'fa-receipt', 'href' => route('taladsod.orders')],
     ];

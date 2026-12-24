@@ -3,6 +3,7 @@
  *
  * ลำดับ: แจ้งราคา → ลูกค้ายืนยัน → ซื้อ → ถ่ายใบเสร็จตอนกดรับของ (ปุ่มรับของอยู่ที่แถบล่างของหน้างาน)
  * ราคาหน้าร้านกับค่าหิ้วกรอกแยกช่องเสมอ ลูกค้าเห็นทั้งสองยอดและเทียบกับใบเสร็จได้
+ * ระบบหักค่าหิ้วอัตราเดียวกับค่าส่ง → ต้องโชว์ยอดที่ไรเดอร์ได้จริงก่อนกดแจ้งราคา · ค่าสินค้าได้คืนเต็มจำนวน
  * ห้ามซื้อก่อนลูกค้ายืนยัน เพราะเซิร์ฟเวอร์จะไม่ให้กดรับของและไม่จ่ายค่าสินค้า
  */
 
@@ -11,6 +12,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useTheme, spacing, typography } from '@/theme';
 import { Button3D, Card3D, formatBaht, resultHaptic } from '@/components/ui';
 import { FocusInput, NoticeCard, TextAction } from '@/components/rider/RiderVisuals';
+import { carryFeeNet } from '@/components/rider/riderHelpers';
 import { takePhoto } from '@/components/rider/photo';
 import type { ApiResult } from '@/services/api/client';
 import {
@@ -60,6 +62,10 @@ export const RiderErrandCard: React.FC<RiderErrandCardProps> = ({ jobId, errand,
       if (mountedRef.current) setBusy(false);
     }
   };
+
+  const sharePercent = errand.service_fee_share_percent ?? 80;
+  const typedFee = Number(fee.replace(/,/g, '').trim() || '0');
+  const previewNet = Number.isFinite(typedFee) ? carryFeeNet(typedFee, sharePercent) : 0;
 
   const submitPrice = () => {
     const value = Number(price.replace(/,/g, '').trim());
@@ -125,9 +131,15 @@ export const RiderErrandCard: React.FC<RiderErrandCardProps> = ({ jobId, errand,
             <Text style={[typography.bodyStrong, { color: colors.text }]}>{formatBaht(errand.item_price)}</Text>
           </View>
           <View style={styles.row}>
-            <Text style={[typography.body, styles.flex, { color: colors.text }]}>ค่าหิ้วของคุณ</Text>
+            <Text style={[typography.body, styles.flex, { color: colors.text }]}>ค่าหิ้วที่ลูกค้าจ่าย</Text>
             <Text style={[typography.bodyStrong, { color: colors.text }]}>{formatBaht(errand.service_fee ?? 0)}</Text>
           </View>
+          {(errand.service_fee_net ?? 0) > 0 && (
+            <View style={styles.row}>
+              <Text style={[typography.body, styles.flex, { color: colors.text }]}>ค่าหิ้วที่คุณได้</Text>
+              <Text style={[typography.bodyStrong, { color: colors.success }]}>{formatBaht(errand.service_fee_net ?? 0)}</Text>
+            </View>
+          )}
         </>
       )}
 
@@ -147,13 +159,18 @@ export const RiderErrandCard: React.FC<RiderErrandCardProps> = ({ jobId, errand,
           <FocusInput
             value={fee}
             onChangeText={setFee}
-            placeholder="ค่าหิ้วของคุณ (บาท) ไม่คิดก็เว้นว่าง"
+            placeholder="ค่าหิ้ว (บาท) ไม่คิดก็เว้นว่าง"
             keyboardType="decimal-pad"
             maxLength={9}
-            accessibilityLabel="ค่าหิ้วของคุณ"
+            accessibilityLabel="ค่าหิ้ว"
           />
+          <Text style={[typography.caption, { color: previewNet > 0 ? colors.success : colors.textMuted }]}>
+            {previewNet > 0
+              ? `คุณได้ค่าหิ้ว ${formatBaht(previewNet)} หลังระบบหัก ${100 - sharePercent}% และได้ค่าสินค้าคืนเต็มจำนวน`
+              : `ระบบหัก ${100 - sharePercent}% ของค่าหิ้ว ค่าสินค้าได้คืนเต็มจำนวน`}
+          </Text>
           <Text style={[typography.caption, { color: colors.textMuted }]}>
-            ห้ามซื้อเหล้า เบียร์ บุหรี่ และยาให้ลูกค้า ถ้าลูกค้าขอเพิ่มทางแชทหรือโทรศัพท์ให้ปฏิเสธ
+            คุณซื้อแทนลูกค้า ไม่ใช่พนักงานหรือตัวแทนของร้าน ห้ามซื้อเหล้า เบียร์ บุหรี่ และยาให้ลูกค้า ถ้าลูกค้าขอเพิ่มทางแชทหรือโทรศัพท์ให้ปฏิเสธ
           </Text>
           <Button3D
             title={errand.item_price === null ? 'แจ้งราคาให้ลูกค้า' : 'แก้ราคา'}

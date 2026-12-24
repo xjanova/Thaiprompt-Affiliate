@@ -327,6 +327,7 @@ class RiderNotificationService
             'source_id' => $job->source_id ? (int) $job->source_id : null,
             'source' => self::sourceKey($job),
             'order_id' => self::appOrderId($job),
+            ...self::errandKey($job),
         ];
 
         $trackingUrl = $job->tracking_url;
@@ -376,6 +377,16 @@ class RiderNotificationService
     public static function appOrderId(RiderJob $job): ?int
     {
         return $job->source_id && $job->job_type !== BrandErrand::JOB_TYPE ? (int) $job->source_id : null;
+    }
+
+    /**
+     * เลขใบฝากซื้อ — แอปผู้ซื้อใช้เปิดหน้ารายการฝากซื้อ (งานแบบอื่น = ไม่มีคีย์นี้)
+     *
+     * @return array{errand_id?: int}
+     */
+    public static function errandKey(RiderJob $job): array
+    {
+        return $job->source_id && $job->job_type === BrandErrand::JOB_TYPE ? ['errand_id' => (int) $job->source_id] : [];
     }
 
     /**

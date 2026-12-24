@@ -1492,7 +1492,7 @@ class HandoverService
         $buyerId = $this->buyerUserIdFor($fresh);
         $riderUserId = $this->riderUserIdFor($fresh);
         $sellerIds = $this->sellerUserIdsFor($fresh);
-        $earned = round((float) $fresh->rider_earnings + $this->riderBonus($fresh), 2);
+        $earned = round((float) $fresh->rider_earnings + $this->riderBonus($fresh) + (float) $fresh->carry_fee, 2);
 
         $this->notifier->notifyUsers(
             [$buyerId],
@@ -2120,7 +2120,7 @@ class HandoverService
     {
         $goods = $errand->goodsTotal();
         $paid = round($errand->paid_amount - max(0.0, $errand->budget_amount - $goods), 2);
-        $riderTotal = round($riderAmount + $goods, 2);
+        $riderTotal = round($riderAmount + (float) $errand->item_price + $errand->riderServiceFee(), 2);
         $platform = round($paid - $riderTotal, 2);
 
         return [
@@ -2180,6 +2180,7 @@ class HandoverService
             'source' => RiderNotificationService::sourceKey($job),
             'order_id' => RiderNotificationService::appOrderId($job),
             'job_id' => (int) $job->id,
+            ...RiderNotificationService::errandKey($job),
         ];
     }
 

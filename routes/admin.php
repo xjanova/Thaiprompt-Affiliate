@@ -2117,6 +2117,7 @@ Route::prefix('rider-jobs')->name('rider-jobs.')->group(function () {
 // 🛍️ ฝากซื้อจากสาขาแบรนด์ (2026-12-22)
 Route::prefix('brand-errands')->name('brand-errands.')->controller(\App\Http\Controllers\Admin\BrandErrandController::class)->group(function () {
     Route::get('/', 'index')->name('index');
+    Route::post('/brands/{brand}', 'toggleBrand')->whereNumber('brand')->name('brand');
     Route::get('/{errand}/evidence', 'evidence')->name('evidence');
     Route::post('/{errand}/cancel', 'cancel')->name('cancel');
     Route::post('/{errand}/resolve', 'resolve')->name('resolve');

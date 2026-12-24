@@ -457,6 +457,11 @@ export default function RiderEarningsScreen() {
                       ส่งสำเร็จ {completedJobs.toLocaleString('th-TH')} งาน
                       {completedJobs > 0 ? ' — เก่งมาก!' : ''}
                     </Text>
+                    {num(summary?.carry_fee_earnings) > 0 && (
+                      <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
+                        รวมค่าหิ้ว {formatBaht(num(summary?.carry_fee_earnings))}
+                      </Text>
+                    )}
                   </>
                 )}
               </View>

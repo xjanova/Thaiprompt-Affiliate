@@ -230,7 +230,8 @@ class RiderController extends Controller
             // รวมโบนัสร้านให้ตรงกับยอดรายได้สะสมของไรเดอร์ (total_earnings)
             'earnings' => round(
                 (float) $rider->jobs()->where('status', 'completed')->sum('rider_earnings')
-                + (float) $rider->jobs()->where('status', 'completed')->sum('shop_bonus'),
+                + (float) $rider->jobs()->where('status', 'completed')->sum('shop_bonus')
+                + (float) $rider->jobs()->where('status', 'completed')->sum('carry_fee'),
                 2
             ),
         ];

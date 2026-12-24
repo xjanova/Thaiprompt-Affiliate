@@ -40,7 +40,7 @@
                     <b>{{ $branchName }}</b>
                     <span class="ts-muted ts-small">{{ implode(' · ', array_filter([$branch->district, $branch->province])) }}</span>
                 </div>
-                <p class="ts-help" style="margin-top:6px;">ไรเดอร์ไปซื้อที่ร้านแทนคุณ แล้วนำมาส่ง ไทยพร้อมไม่ได้เป็นผู้ขายสินค้านี้</p>
+                <p class="ts-help" style="margin-top:6px;">ไรเดอร์ไปซื้อที่ร้านแทนคุณ แล้วนำมาส่ง</p>
             </div>
 
             <div class="sf-2col">
@@ -115,7 +115,7 @@
                     </div>
 
                     <p class="ts-err" role="alert" x-show="error" x-text="error" x-cloak></p>
-                    <p class="ts-small" role="note"><b>ไทยพร้อมไม่ใช่พันธมิตรหรือตัวแทนของ {{ $brand->name }}</b></p>
+                    @include('taladsod.partials.brand-notice', ['short' => true])
                     <button type="submit" class="ts-btn3d ts-tone-gold" :disabled="!quote || sending">
                         <i class="fas" :class="sending ? 'fa-circle-notch ts-spin' : 'fa-check'" aria-hidden="true"></i> จ่ายและเรียกไรเดอร์
                     </button>

@@ -1,6 +1,6 @@
 {{--
  | ฝากซื้อร้านแบรนด์ (admin.brand-errands.index)
- | ตัวแปรจาก Admin\BrandErrandController@index: $errands, $enabled, $status, $q, $pageTitle
+ | ตัวแปรจาก Admin\BrandErrandController@index: $errands, $enabled, $brands, $status, $q, $pageTitle
  | เปิด/ปิดและตั้งราคาอยู่ที่ admin.riders.settings กลุ่ม "ฝากซื้อจากสาขาแบรนด์"
  --}}
 @extends('layouts.admin-royal')
@@ -31,6 +31,24 @@
 <div class="space-y-4 md:space-y-5">
     <x-royal.alert :tone="$enabled ? 'success' : 'warning'">{{ $enabled ? 'บริการเปิดอยู่ ลูกค้าสั่งฝากซื้อได้' : 'บริการปิดอยู่ ลูกค้าเห็นแค่ตำแหน่งสาขา' }}</x-royal.alert>
 
+    <section class="tr-card p-4 space-y-3" aria-labelledby="be-brands">
+        <div>
+            <h2 id="be-brands" class="font-semibold">แบรนด์ที่แสดง</h2>
+            <p class="text-xs text-tr-muted mt-1">เจ้าของแบรนด์ขอให้เอาออก กดเอาออกได้ทันที</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            @foreach($brands as $brand)
+                <form method="POST" action="{{ route('admin.brand-errands.brand', $brand) }}" class="flex items-center gap-2 border border-tr-line rounded-lg px-3 py-2"
+                      @if($brand->is_active) data-confirm="ลูกค้าจะไม่เห็นแบรนด์นี้และสั่งใหม่ไม่ได้ งานที่สั่งไปแล้วทำต่อจนจบ" data-confirm-title="เอา {{ $brand->name }} ออก" data-confirm-ok="เอาออก" data-confirm-tone="danger" @endif>
+                    @csrf
+                    <input type="hidden" name="is_active" value="{{ $brand->is_active ? 0 : 1 }}">
+                    <span class="text-sm {{ $brand->is_active ? '' : 'text-tr-muted' }}"><i class="fas {{ $brand->icon }}" aria-hidden="true"></i> {{ $brand->name }} <span class="text-xs text-tr-muted">{{ $brand->is_active ? number_format($brand->branches_count).' สาขา' : 'เอาออกแล้ว' }}</span></span>
+                    <button class="tr-btn tr-btn-sm">{{ $brand->is_active ? 'เอาออก' : 'เปิดแสดง' }}</button>
+                </form>
+            @endforeach
+        </div>
+    </section>
+
     <section class="tr-card !p-0">
         <x-royal.toolbar :action="route('admin.brand-errands.index')" search="q" placeholder="เลขรายการ">
             <select name="status" class="tr-select" aria-label="สถานะ">
@@ -59,7 +77,7 @@
                 <span>จ่ายไว้ <b class="tr-num text-tr-ink">฿{{ number_format($errand->paid_amount, 2) }}</b></span>
                 <span>งบ <b class="tr-num text-tr-ink">฿{{ number_format($errand->budget_amount, 2) }}</b></span>
                 <span>ราคาหน้าร้าน <b class="tr-num text-tr-ink">{{ $errand->item_price === null ? '-' : '฿'.number_format($errand->item_price, 2) }}</b></span>
-                <span>ค่าหิ้ว <b class="tr-num text-tr-ink">฿{{ number_format($errand->service_fee, 2) }}</b></span>
+                <span>ค่าหิ้ว <b class="tr-num text-tr-ink">฿{{ number_format($errand->service_fee, 2) }}</b>@if($errand->service_fee_platform > 0) (ระบบได้ ฿{{ number_format($errand->service_fee_platform, 2) }})@endif</span>
                 <span>ค่าส่ง <b class="tr-num text-tr-ink">฿{{ number_format($errand->delivery_fee, 2) }}</b></span>
                 <span>ทิป <b class="tr-num text-tr-ink">฿{{ number_format($errand->rider_bonus_amount, 2) }}</b></span>
                 <span>คืนแล้ว <b class="tr-num text-tr-ink">฿{{ number_format($errand->refunded_amount, 2) }}</b></span>

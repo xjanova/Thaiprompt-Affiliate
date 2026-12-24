@@ -8,6 +8,13 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** คอลัมน์ใหม่ => [ตาราง, ต่อจากคอลัมน์] */
+    private const COLUMNS = [
+        'service_fee' => ['brand_errands', 'item_price'], // ค่าหิ้วที่ไรเดอร์ตั้ง (แยกจากราคาหน้าร้าน)
+        'service_fee_platform' => ['brand_errands', 'service_fee'], // ส่วนของระบบในค่าหิ้ว ล็อกตอนแจ้งราคา
+        'carry_fee' => ['rider_jobs', 'shop_bonus'], // ค่าหิ้วที่ไรเดอร์ได้จริงของงาน (หลังลูกค้ายืนยันราคา)
+    ];
+
     private const CAMPAIGNS = ['brand-shops-2026-home', 'brand-shops-2026-market'];
 
     private const OLD_BANNER = [
@@ -25,10 +32,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (Schema::hasTable('brand_errands') && ! Schema::hasColumn('brand_errands', 'service_fee')) {
-            Schema::table('brand_errands', function (Blueprint $table) {
-                $table->decimal('service_fee', 10, 2)->default(0)->after('item_price'); // ค่าหิ้วที่ไรเดอร์ตั้ง (แยกจากราคาหน้าร้าน)
-            });
+        foreach (self::COLUMNS as $name => [$table, $after]) {
+            if (Schema::hasTable($table) && ! Schema::hasColumn($table, $name)) {
+                Schema::table($table, fn (Blueprint $t) => $t->decimal($name, 10, 2)->default(0)->after($after));
+            }
         }
 
         $this->swapBanner(self::OLD_BANNER, self::NEW_BANNER);
@@ -38,8 +45,10 @@ return new class extends Migration
     {
         $this->swapBanner(self::NEW_BANNER, self::OLD_BANNER);
 
-        if (Schema::hasTable('brand_errands') && Schema::hasColumn('brand_errands', 'service_fee')) {
-            Schema::table('brand_errands', fn (Blueprint $table) => $table->dropColumn('service_fee'));
+        foreach (self::COLUMNS as $name => [$table]) {
+            if (Schema::hasTable($table) && Schema::hasColumn($table, $name)) {
+                Schema::table($table, fn (Blueprint $t) => $t->dropColumn($name));
+            }
         }
     }
 

@@ -40,7 +40,7 @@
             @if($errandEnabled)
             <div class="tp-card ts-row" style="padding:14px 16px;" role="note">
                 <span class="ts-pill ts-tone-ok"><i class="fas fa-motorcycle" aria-hidden="true"></i> ฝากซื้อได้</span>
-                <span class="ts-small" style="flex:1; min-width:220px;">ไรเดอร์ไปซื้อที่ร้านแทนคุณ แล้วนำมาส่ง เงินพักไว้กับระบบจนของถึงมือ<br><b>ไทยพร้อมไม่ใช่พันธมิตรหรือตัวแทนของ {{ $brand->name }}</b></span>
+                <span class="ts-small" style="flex:1; min-width:220px;">ไรเดอร์ไปซื้อที่ร้านแทนคุณ แล้วนำมาส่ง เงินพักไว้กับระบบจนของถึงมือ</span>
                 <a href="{{ route('taladsod.errands.index') }}" class="ts-link ts-small">รายการฝากซื้อของฉัน <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
             </div>
             @else
@@ -50,6 +50,7 @@
                 <a href="{{ route('taladsod.search') }}" class="ts-link ts-small">ดูร้านที่สั่งได้ตอนนี้ <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
             </div>
             @endif
+            @include('taladsod.partials.brand-notice')
 
             <div class="tp-card ts-stack" style="padding:14px;">
                 <div class="ts-row">
@@ -97,7 +98,6 @@
 
             <p class="ts-help">
                 ข้อมูลสาขา <a class="ts-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL) อาจไม่ครบทุกสาขาหรือไม่เป็นปัจจุบัน ระยะทางวัดเป็นเส้นตรง กรุณาตรวจสอบกับสาขาก่อนเดินทาง
-                · ไทยพร้อมไม่ใช่พันธมิตรหรือตัวแทนของ {{ $brand->name }} ชื่อแบรนด์เป็นเครื่องหมายการค้าของเจ้าของ ใช้เพื่อบอกตำแหน่งร้านเท่านั้น
             </p>
         </section>
     </div>

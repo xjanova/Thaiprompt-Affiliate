@@ -6,6 +6,8 @@ use App\Exceptions\FreshMarketException;
 use App\Exceptions\RiderJobException;
 use App\Models\BrandErrand;
 use App\Models\DeliveryHandover;
+use App\Models\PlatformTransaction;
+use App\Models\PlatformWallet;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\ShopBrandBranch;
@@ -26,7 +28,8 @@ use Illuminate\Support\Str;
  *
  * ผู้ซื้อจ่ายเต็มก่อน = งบ (ค่าสินค้า + ค่าหิ้ว) + ค่าส่ง + ทิป · ไรเดอร์ออกเงินซื้อเอง
  * ราคาหน้าร้าน (item_price) กับค่าหิ้ว (service_fee) แยกกันเสมอ ผู้ซื้อต้องเห็นทั้งสองยอดก่อนยืนยัน
- * ส่งสำเร็จ: ไรเดอร์ได้ค่าสินค้า + ค่าหิ้วตามที่ลูกค้ายืนยัน (ที่นี่) + ค่าวิ่ง/ทิป (RiderEarningService) · เงินงบที่เหลือคืนผู้ซื้อ
+ * ส่งสำเร็จ: คืนค่าสินค้าที่ไรเดอร์ออกไปเต็มจำนวน + ค่าหิ้วหลังหักส่วนของระบบ (ที่นี่) + ค่าวิ่ง/ทิป (RiderEarningService) · เงินงบที่เหลือคืนผู้ซื้อ
+ * ค่าหิ้วแบ่งอัตราเดียวกับค่าส่ง (rider.rider_share_percent) ล็อกส่วนของระบบไว้ตอนไรเดอร์แจ้งราคา
  *
  * ลำดับล็อก: ใบฝากซื้อ → งานไรเดอร์ → กระเป๋าเงิน (เหมือนออเดอร์อื่นของระบบไรเดอร์)
  */
@@ -36,7 +39,14 @@ class BrandErrandService
 
     public const REF_REFUND = 'brand_errand_refund';
 
+    /** คืนค่าสินค้าที่ไรเดอร์ออกเงินไปก่อน (ไม่ใช่รายได้) */
     public const REF_ITEM = 'brand_errand_item';
+
+    /** ค่าหิ้วส่วนของไรเดอร์ (รายได้) */
+    public const REF_SERVICE_FEE = 'brand_errand_service_fee';
+
+    /** ค่าหิ้วส่วนของระบบ — รายการในกระเป๋าค่าธรรมเนียม */
+    public const PLATFORM_SUB_TYPE = 'errand_service_fee';
 
     public const REF_COMPENSATION = 'brand_errand_comp';
 
@@ -253,7 +263,7 @@ class BrandErrandService
                 throw FreshMarketException::make('INVALID_PRICE', 'ค่าสินค้ารวมค่าหิ้วต้องไม่เกินงบของลูกค้า ฿'.number_format($errand->budget_amount, 2).' ถ้าราคาจริงสูงกว่านี้ให้กด "ซื้อไม่ได้"');
             }
 
-            $errand->forceFill(['status' => BrandErrand::STATUS_PRICED, 'item_price' => $price, 'service_fee' => $serviceFee, 'priced_at' => now()])->save();
+            $errand->forceFill(['status' => BrandErrand::STATUS_PRICED, 'item_price' => $price, 'service_fee' => $serviceFee, 'service_fee_platform' => $this->fees->split($serviceFee)['platform_fee'], 'priced_at' => now()])->save();
 
             return $errand;
         });
@@ -283,6 +293,8 @@ class BrandErrandService
             }
 
             $locked->forceFill(['status' => BrandErrand::STATUS_BUYING, 'approved_at' => now()])->save();
+            // ยอด "คุณได้รับ" และสรุปรายได้ของไรเดอร์อ่านจากงาน
+            RiderJob::whereKey($locked->rider_job_id)->update(['carry_fee' => $locked->riderServiceFee()]);
 
             return $locked;
         });
@@ -445,7 +457,7 @@ class BrandErrandService
     // =====================================================
 
     /**
-     * ส่งถึงมือแล้ว: จ่ายค่าสินค้า + ค่าหิ้วให้ไรเดอร์ + คืนงบที่เหลือ (ครั้งเดียว เรียกซ้ำได้)
+     * ส่งถึงมือแล้ว: จ่ายไรเดอร์ + คืนงบที่เหลือ (ครั้งเดียว เรียกซ้ำได้)
      */
     public function settleCompleted(int $errandId): void
     {
@@ -457,7 +469,7 @@ class BrandErrandService
 
             $goods = $locked->goodsTotal();
             $change = round($locked->budget_amount - $goods, 2);
-            $this->credit($this->riderUser($locked), $goods, $this->goodsLabel($locked).' #'.$locked->order_number, self::REF_ITEM, $locked);
+            $this->payRider($locked);
             $this->credit($locked->buyer, $change, 'คืนงบที่เหลือ #'.$locked->order_number, self::REF_REFUND, $locked);
 
             $locked->forceFill(['escrow_status' => 'released', 'refunded_amount' => max(0.0, $change)])->save();
@@ -482,7 +494,9 @@ class BrandErrandService
             // งานล้มเพราะฝั่งลูกค้า → ค่าวิ่งครึ่งหนึ่งที่ระบบจ่ายไรเดอร์ไปแล้ว หักจากเงินคืน (กติกาเดียวกับออเดอร์อื่น)
             $refund = round($refundable - app(RiderEarningService::class)->withheldFromRefund($locked, $refundable), 2);
 
-            $this->credit($this->riderUser($locked), $itemPaid, $this->goodsLabel($locked).' #'.$locked->order_number, self::REF_ITEM, $locked);
+            if ($itemPaid > 0) {
+                $this->payRider($locked);
+            }
             $this->credit($locked->buyer, $refund, 'คืนเงินฝากซื้อ #'.$locked->order_number, self::REF_REFUND, $locked);
 
             DeliveryHandover::where('rider_job_id', $locked->rider_job_id)
@@ -505,7 +519,7 @@ class BrandErrandService
         });
 
         $this->tellBuyer($done, 'ทีมงานตัดสินรายการฝากซื้อแล้ว', 'คืนเงินเข้ากระเป๋า ฿'.number_format($done->refunded_amount, 2));
-        $this->tellRider($done, 'ทีมงานตัดสินงานฝากซื้อแล้ว', $decision === 'pay_rider' ? 'โอน'.$this->goodsLabel($done).' ฿'.number_format($done->goodsTotal(), 2).' เข้ากระเป๋าแล้ว' : 'คืนเงินให้ลูกค้าแล้ว ไม่มีการจ่ายค่าสินค้า', 'errand_resolved');
+        $this->tellRider($done, 'ทีมงานตัดสินงานฝากซื้อแล้ว', $decision === 'pay_rider' ? 'โอนค่าสินค้า'.($done->riderServiceFee() > 0 ? 'และค่าหิ้ว' : '').' ฿'.number_format($done->item_price + $done->riderServiceFee(), 2).' เข้ากระเป๋าแล้ว' : 'คืนเงินให้ลูกค้าแล้ว ไม่มีการจ่ายค่าสินค้า', 'errand_resolved');
 
         return $done;
     }
@@ -597,9 +611,25 @@ class BrandErrandService
         }
     }
 
-    private function goodsLabel(BrandErrand $errand): string
+    /**
+     * จ่ายไรเดอร์: คืนค่าสินค้าเต็มจำนวน + ค่าหิ้วส่วนของไรเดอร์ · ส่วนของระบบเข้ากระเป๋าค่าธรรมเนียม
+     * เรียกใน transaction ที่ล็อกใบไว้แล้วเท่านั้น
+     */
+    private function payRider(BrandErrand $locked): void
     {
-        return $errand->service_fee > 0 ? 'ค่าสินค้าและค่าหิ้วที่ซื้อแทนลูกค้า' : 'ค่าสินค้าที่ซื้อแทนลูกค้า';
+        $user = $this->riderUser($locked);
+        $this->credit($user, round((float) $locked->item_price, 2), 'คืนค่าสินค้าที่ซื้อแทนลูกค้า #'.$locked->order_number, self::REF_ITEM, $locked);
+        $this->credit($user, $locked->riderServiceFee(), 'ค่าหิ้ว (หลังหักส่วนของระบบ) #'.$locked->order_number, self::REF_SERVICE_FEE, $locked);
+
+        $platform = round((float) $locked->service_fee_platform, 2);
+        $recorded = PlatformTransaction::where('source_type', BrandErrand::JOB_TYPE)->where('source_id', $locked->id)->where('sub_type', self::PLATFORM_SUB_TYPE);
+        if ($platform > 0 && ! $recorded->exists()) {
+            PlatformWallet::getFeeWallet()->addFunds($platform, self::PLATFORM_SUB_TYPE, BrandErrand::JOB_TYPE, (int) $locked->id, [
+                'order_number' => $locked->order_number,
+                'service_fee' => round((float) $locked->service_fee, 2),
+                'rider_share' => $locked->riderServiceFee(),
+            ]);
+        }
     }
 
     private function quoteKey(User $buyer, string $ref): string

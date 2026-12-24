@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\FreshMarketException;
 use App\Http\Controllers\Controller;
 use App\Models\BrandErrand;
+use App\Models\ShopBrand;
 use App\Services\BrandErrandService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -31,10 +33,23 @@ class BrandErrandController extends Controller
                 ->paginate(20)
                 ->withQueryString(),
             'enabled' => $this->errands->enabled(),
+            'brands' => ShopBrand::withCount('branches')->orderBy('sort_order')->get(),
             'status' => $status,
             'q' => $q,
             'pageTitle' => 'ฝากซื้อร้านแบรนด์',
         ]);
+    }
+
+    /**
+     * เปิด/เอาออกทั้งแบรนด์ (เช่น เจ้าของแบรนด์ขอ) — ซ่อนจากแผนที่และสั่งใหม่ไม่ได้ทันที งานที่สั่งไปแล้วทำต่อจนจบ
+     */
+    public function toggleBrand(Request $request, ShopBrand $brand): RedirectResponse
+    {
+        $active = (bool) $request->validate(['is_active' => 'required|boolean'])['is_active'];
+        $brand->update(['is_active' => $active]);
+        Log::info('BrandErrand: brand visibility changed', ['brand' => $brand->slug, 'is_active' => $active, 'admin_id' => $request->user()->id]);
+
+        return back()->with('success', $active ? "เปิด {$brand->name} แล้ว" : "เอา {$brand->name} ออกแล้ว ลูกค้าไม่เห็นและสั่งใหม่ไม่ได้");
     }
 
     /** รูปที่ไรเดอร์แนบตอนแจ้งซื้อไม่ได้ (private) */

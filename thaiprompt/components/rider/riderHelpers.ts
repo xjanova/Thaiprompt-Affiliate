@@ -93,7 +93,7 @@ export const isFinishedJobStatus = (status: string | null | undefined): boolean 
 // รายได้ / ระยะทาง (ไรเดอร์รอบ 2)
 // =====================================================
 
-/** ยอดที่ไรเดอร์ได้จริงของงานนี้ = rider_total จาก server (ค่าส่ง + โบนัสร้าน) · server รุ่นเก่า = rider_earnings */
+/** ยอดที่ไรเดอร์ได้จริงของงานนี้ = rider_total จาก server (ค่าส่ง + โบนัสร้าน + ค่าหิ้วสุทธิ) · server รุ่นเก่า = rider_earnings */
 export const riderTotalOf = (job: { rider_earnings: number; earnings_breakdown?: { rider_total?: unknown } | null }): number => {
   const total = num(job.earnings_breakdown?.rider_total, NaN);
   return Number.isFinite(total) ? total : num(job.rider_earnings);
@@ -102,6 +102,18 @@ export const riderTotalOf = (job: { rider_earnings: number; earnings_breakdown?:
 /** โบนัสจากร้านของงานนี้ (0 = ไม่มี) */
 export const shopBonusOf = (job: { earnings_breakdown?: { shop_bonus?: unknown } | null }): number =>
   Math.max(0, num(job.earnings_breakdown?.shop_bonus, 0));
+
+/** ค่าหิ้วสุทธิของงานฝากซื้อ (0 = ไม่มี / ลูกค้ายังไม่ยืนยันราคา) */
+export const carryFeeOf = (job: { earnings_breakdown?: { carry_fee?: unknown } | null }): number =>
+  Math.max(0, num(job.earnings_breakdown?.carry_fee, 0));
+
+/**
+ * ค่าหิ้วที่ไรเดอร์จะได้หลังหักส่วนของระบบ (ตัวอย่างตอนพิมพ์ — ยอดจริงมาจาก server)
+ *
+ * @example carryFeeNet(50, 80) // 40
+ */
+export const carryFeeNet = (fee: number, sharePercent: number): number =>
+  Math.round(Math.max(0, fee) * Math.min(100, Math.max(0, sharePercent))) / 100;
 
 /** ระยะคิดตามถนนจริงหรือไม่ (valhalla/google) — haversine = เส้นตรงโดยประมาณ */
 export const isRoadDistance = (source: string | null | undefined): boolean => source === 'valhalla' || source === 'google';

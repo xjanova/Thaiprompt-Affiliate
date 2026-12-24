@@ -93,6 +93,7 @@ import {
   openNavigation,
   riderTotalOf,
   shopBonusOf,
+  carryFeeOf,
   stepIndexForStatus,
 } from '@/components/rider/riderHelpers';
 import {
@@ -983,6 +984,7 @@ export default function RiderJobDetailScreen() {
   /** ยอดที่ไรเดอร์ได้จริง (ค่าส่ง + โบนัสร้าน) และโบนัสจากร้าน — ตัวเลขจาก server */
   const riderTotal = riderTotalOf(job);
   const shopBonus = shopBonusOf(job);
+  const carryFee = carryFeeOf(job);
 
   // ---------- หน้าตาเท่านั้น (ไม่กระทบขั้นตอนงาน) ----------
   /** จุดหมายตอนนี้: ยังไม่ได้ของ = จุดรับ · ได้ของแล้ว = จุดส่ง */
@@ -1141,9 +1143,12 @@ export default function RiderJobDetailScreen() {
                 )}
               </View>
               <PriceText amount={riderTotal} size="xl" style={[typography.moneyLg, { color: colors.goldLight }]} />
+              {carryFee > 0 && (
+                <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>รวมค่าหิ้ว {formatBaht(carryFee)} หลังหักส่วนของระบบ</Text>
+              )}
               {shopBonus > 0 && (
                 <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
-                  รวมโบนัสจากร้าน {formatBaht(shopBonus)}
+                  {job.errand ? 'รวมทิปจากลูกค้า' : 'รวมโบนัสจากร้าน'} {formatBaht(shopBonus)}
                   {job.bonus_raised ? ' (ร้านเพิ่มให้ระหว่างรอ)' : ''}
                 </Text>
               )}
