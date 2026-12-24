@@ -229,10 +229,14 @@
         <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-tl-h" data-tour="order.order-detail.timeline">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Status</small><h2 id="nvm-os-od-tl-h">สถานะคำสั่งซื้อ</h2></div></div>
             @if($odCancelled)
+                @php $odRefund = \App\Services\Shop\ShopPresenter::refundSummary($order); @endphp
                 <div class="nvm-status is-bad">
                     <svg class="nvm-ico"><use href="#nvm-i-x"/></svg>
                     <span>{{ $order->status === 'refunded' ? 'คืนเงินแล้ว' : 'ยกเลิกคำสั่งซื้อแล้ว' }}@if($order->cancelled_at) · <span class="nvm-num">{{ $odFmt($order->cancelled_at) }}</span>@endif
                         @if($order->cancellation_reason)<small>เหตุผล: {{ $order->cancellation_reason }}</small>@endif
+                        @if($odRefund['refunded_amount'] !== null)
+                            <small class="nvm-num">คืนเข้ากระเป๋า ฿{{ number_format($odRefund['refunded_amount'], 2) }}@if($odRefund['withheld_rider_fee'] > 0) (หักค่าวิ่งไรเดอร์ ฿{{ number_format($odRefund['withheld_rider_fee'], 2) }})@endif</small>
+                        @endif
                     </span>
                 </div>
             @endif
@@ -457,6 +461,9 @@
     /**
      * แผนที่ไรเดอร์แบบสด — โพลตำแหน่งทุก 15 วินาทีระหว่างงานยังวิ่งอยู่
      * (เซิร์ฟเวอร์ส่งตำแหน่งเฉพาะเมื่อไรเดอร์ยินยอมแชร์และงานยังไม่จบ)
+     *
+     * (2026-12-23) เซิร์ฟเวอร์ตอบผิดพลาดชั่วคราว (เช่น ระหว่างอัปเดตระบบ) → เว้นช่วงนานขึ้นแล้วลองใหม่เอง
+     * หยุดถาวรเฉพาะ 401/403/404 หรือการจัดส่งจบแล้ว
      */
     function nvmOsRiderLive(cfg) {
         const csrf = () => (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
@@ -470,6 +477,8 @@
             statusText: 'กำลังค้นหาตำแหน่งไรเดอร์…',
             updatedAgo: '',
             timer: null,
+            ended: false,
+            failures: 0,
             canShare: false,
             sharing: false,
             shareBusy: false,
@@ -482,10 +491,25 @@
                     if (cfg.drop) { window.nvmOsMap.pin(this.map, cfg.drop[0], cfg.drop[1], 'home'); }
                     if (cfg.pickup) { window.nvmOsMap.pin(this.map, cfg.pickup[0], cfg.pickup[1], 'shop'); }
                     this.poll();
-                    this.timer = setInterval(() => this.poll(), 15000);
                 });
                 // ออกจากหน้า → หยุดโพลและหยุดส่งตำแหน่ง
-                window.addEventListener('pagehide', () => { clearInterval(this.timer); this.stopSharingTimer(); });
+                window.addEventListener('pagehide', () => { clearTimeout(this.timer); this.stopSharingTimer(); });
+                window.addEventListener('pageshow', (e) => { if (e.persisted && this.map) { this.poll(); } });
+            },
+            schedule() {
+                clearTimeout(this.timer);
+                if (this.ended) { return; }
+                // ปกติทุก 15 วินาที · ล้มติดกัน → 30 วินาที แล้ว 60 วินาที
+                this.timer = setTimeout(() => this.poll(), Math.min(60000, 15000 * Math.pow(2, this.failures)));
+            },
+            etaText(minutes, target) {
+                if (! minutes) { return ''; }
+                return ' · ' + (target === 'pickup' ? 'ถึงร้าน' : 'ถึงจุดส่ง') + 'ประมาณ ' + minutes + ' นาที';
+            },
+            retryLater() {
+                this.failures++;
+                this.live = false;
+                this.statusText = 'ดึงตำแหน่งไรเดอร์ไม่สำเร็จ กำลังลองใหม่…';
             },
             placeRider(lat, lng) {
                 const ll = [Number(lat), Number(lng)];
@@ -499,25 +523,34 @@
                 }
             },
             stop(message) {
-                clearInterval(this.timer);
+                this.ended = true;
+                clearTimeout(this.timer);
                 this.stopSharingTimer();
                 this.live = false;
                 this.canShare = false;
                 if (message) { this.statusText = message; }
             },
             async poll() {
+                clearTimeout(this.timer);
+                if (this.ended) { return; }
+                await this.fetchLocation();
+                this.schedule();
+            },
+            async fetchLocation() {
                 try {
                     const res = await fetch(cfg.locationUrl, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
                     const d = await res.json().catch(() => null);
-                    if (! res.ok || ! d || ! d.success) {
+                    if ([401, 403, 404].includes(res.status)) {
                         this.stop((d && d.message) || 'ดึงตำแหน่งไรเดอร์ไม่สำเร็จ');
                         return;
                     }
+                    if (! res.ok || ! d || ! d.success) { this.retryLater(); return; }
+                    this.failures = 0;
                     if (cfg.mode === 'order') {
                         // API ติดตามของผู้ซื้อ: {job{is_active,status_text}, rider_location{latitude,longitude}, reason_text, customer_sharing, can_share_location}
                         const data = d.data || {};
                         const job = data.job || {};
-                        this.statusText = data.reason_text || job.status_text || '';
+                        this.statusText = (data.reason_text || job.status_text || '') + this.etaText(data.eta_minutes, data.eta_target);
                         this.canShare = !! data.can_share_location;
                         this.sharing = !! (data.customer_sharing && data.customer_sharing.enabled);
                         if (this.sharing && ! this.shareTimer) { this.startSharingTimer(); }
@@ -533,7 +566,7 @@
                     }
                     // สำรอง: endpoint ของลิงก์ติดตาม (token)
                     const loc = d.location || {};
-                    this.statusText = d.job_status_text || loc.job_status_text || '';
+                    this.statusText = (d.job_status_text || loc.job_status_text || '') + this.etaText(d.eta_minutes, d.eta_target);
                     if (loc.latitude && loc.longitude) {
                         this.placeRider(loc.latitude, loc.longitude);
                         this.live = !! loc.available;
@@ -545,7 +578,7 @@
                     }
                     if (! d.is_active) { this.stop(this.statusText); }
                 } catch (e) {
-                    this.live = false;
+                    this.retryLater();
                 }
             },
             // ── แชร์ตำแหน่งของผู้ซื้อ ──

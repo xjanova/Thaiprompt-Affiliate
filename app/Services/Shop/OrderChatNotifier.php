@@ -200,7 +200,7 @@ class OrderChatNotifier
      */
     private function storeNameFor(Order $order, int $sellerId): string
     {
-        $name = VendorStore::where('user_id', $sellerId)->orderBy('id')->value('store_name');
+        $name = VendorStore::currentQuery($sellerId)->value('store_name');
         if (! $name && $order->store_id) {
             $name = VendorStore::whereKey($order->store_id)->value('store_name');
         }

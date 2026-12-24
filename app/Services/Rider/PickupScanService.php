@@ -11,6 +11,7 @@ use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\User;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\RiderGpsTrackingService;
 use App\Services\RiderJobService;
 use App\Services\RiderNotificationService;
 use Illuminate\Database\Eloquent\Model;
@@ -412,7 +413,7 @@ class PickupScanService
         $geofence = max(10, $this->config->intSetting('rider.handover_geofence_m'));
 
         if ($distance > $geofence) {
-            throw PickupScanException::tooFarFromPickup($distance, $geofence);
+            throw PickupScanException::tooFarFromPickup($distance, $geofence, RiderGpsTrackingService::preciseLocationHint($rider));
         }
 
         if ($rider->last_location_update !== null

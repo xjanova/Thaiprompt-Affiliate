@@ -338,7 +338,7 @@ class RankController extends Controller
         $requirementTypes = [
             'points' => ['name' => 'คะแนนสะสม', 'icon' => '🎯', 'unit' => 'คะแนน'],
             'referrals' => ['name' => 'จำนวนคนแนะนำโดยตรง', 'icon' => '👥', 'unit' => 'คน'],
-            'sales' => ['name' => 'ยอดขายส่วนตัว', 'icon' => '💰', 'unit' => 'บาท'],
+            'sales' => ['name' => 'คอมมิชชันสะสม (อนุมัติแล้ว)', 'icon' => '💰', 'unit' => 'บาท'],
             'active_referrals' => ['name' => 'คนแนะนำที่ Active', 'icon' => '✅', 'unit' => 'คน'],
             'team_sales' => ['name' => 'ยอดขายทีม', 'icon' => '📊', 'unit' => 'บาท'],
             'consecutive_months' => ['name' => 'จำนวนเดือนต่อเนื่อง', 'icon' => '📅', 'unit' => 'เดือน'],

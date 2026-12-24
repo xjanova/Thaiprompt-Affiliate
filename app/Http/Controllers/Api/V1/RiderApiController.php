@@ -362,9 +362,14 @@ class RiderApiController extends Controller
                 'job_id' => $result['job_id'] !== null ? (int) $result['job_id'] : null,
                 'is_tracking' => (bool) $result['is_tracking'],
                 'gps_resumed' => (bool) $result['gps_resumed'],
+                // 📍 (2026-12-23) พิกัดคลาดเคลื่อนเกิน 1 กม. → ไม่ใช้เป็นตำแหน่ง แอปควรชวนเปิด "ตำแหน่งที่แม่นยำ"
+                'location_ignored' => (bool) ($result['location_ignored'] ?? false),
+                'ignored_reason' => ($result['location_ignored'] ?? false) ? 'low_accuracy' : null,
                 'availability' => (string) $rider->availability,
                 'server_time' => now()->toIso8601String(),
-            ], 'อัปเดตตำแหน่งสำเร็จ');
+            ], ($result['location_ignored'] ?? false)
+                ? 'ตำแหน่งคลาดเคลื่อนเกิน 1 กม. กรุณาเปิด "ตำแหน่งที่แม่นยำ" ให้แอปในตั้งค่าเครื่อง'
+                : 'อัปเดตตำแหน่งสำเร็จ');
         });
     }
 

@@ -14,6 +14,8 @@ use App\Models\VendorStore;
 use App\Services\Rider\RiderSenderBoostService;
 use App\Services\RiderDispatchService;
 use App\Services\SellerPayoutService;
+use App\Support\Shop\ShopDeclineReasons;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -30,6 +32,9 @@ use Illuminate\Support\Facades\Log;
 class SellerOrderService
 {
     public const ACTIONS = ['confirm', 'request_rider', 'boost_rider', 'ship', 'deliver', 'pickup_ready', 'pickup_complete', 'cancel'];
+
+    /** นำหน้าเหตุผลใน orders.cancellation_reason เมื่อร้านเป็นคนยกเลิก (ShopOrderNotifier ใช้แยกว่าต้องบอกเหตุผลลูกค้า) */
+    public const CANCEL_PREFIX = 'ร้านยกเลิก: ';
 
     /** 🏪 กรอกรหัสรับของผิดติดกันได้กี่ครั้งก่อนล็อก */
     public const PICKUP_CODE_MAX_ATTEMPTS = 5;
@@ -110,7 +115,8 @@ class SellerOrderService
     /**
      * ทำตาม action ที่ร้านกด
      *
-     * @param  array<string, mixed>  $data  ship: tracking_number, shipping_provider_id|provider, estimated_delivery_at? · cancel: reason
+     * @param  array<string, mixed>  $data  ship: tracking_number, shipping_provider_id|provider, estimated_delivery_at?
+     *                                      · cancel: reason_code และ/หรือ reason, channel (web | app — ผู้เรียกใส่เอง ไม่รับจากผู้ใช้)
      *                                      · request_rider / boost_rider: package_size?, rider_bonus? (โบนัสรวมที่ต้องการ)
      * @return Order ออเดอร์ล่าสุดหลังทำ
      *
@@ -141,7 +147,7 @@ class SellerOrderService
             );
         }
 
-        return match ($action) {
+        $updated = match ($action) {
             'confirm' => $this->confirm($order, $sellerId),
             'request_rider' => $this->requestRider($order, $sellerId, $data),
             'boost_rider' => $this->boostRider($order, $seller, $data),
@@ -149,8 +155,15 @@ class SellerOrderService
             'deliver' => $this->deliver($order, $sellerId),
             'pickup_ready' => $this->pickupReady($order, $sellerId),
             'pickup_complete' => $this->pickupComplete($order, $sellerId, (string) ($data['code'] ?? '')),
-            'cancel' => $this->cancel($order, $sellerId, (string) ($data['reason'] ?? '')),
+            'cancel' => $this->cancel($order, $sellerId, $data),
         };
+
+        // ร้านเริ่มทำออเดอร์ที่เคยปล่อยไว้ไม่กดรับ → จดว่ารับช้าไปกี่นาที (ให้แอดมินเห็นประกอบการพิจารณา)
+        if ($action !== 'cancel') {
+            app(ShopOrderCaseService::class)->markAccepted($updated, $sellerId);
+        }
+
+        return $updated;
     }
 
     /**
@@ -573,17 +586,37 @@ class SellerOrderService
 
     /**
      * ร้านยกเลิก (สินค้าหมด/ส่งไม่ได้) → คืนเงินผู้ซื้อถ้าจ่ายแล้ว + คืนสต็อก
+     *
+     * ต้องมีเหตุผลเสมอ · ออเดอร์ที่จ่ายเงินแล้วเปิดเรื่องให้แอดมินพิจารณาในธุรกรรมเดียวกัน (ShopOrderCaseService)
+     *
+     * @param  array<string, mixed>  $data  reason_code?, reason?, channel?
      */
-    private function cancel(Order $order, int $sellerId, string $reason): Order
+    private function cancel(Order $order, int $sellerId, array $data): Order
     {
-        $reason = trim($reason);
-        if (mb_strlen($reason) < 3) {
-            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'กรุณาระบุเหตุผลในการยกเลิก', 422);
+        $reason = ShopDeclineReasons::resolve(
+            isset($data['reason_code']) ? (string) $data['reason_code'] : null,
+            isset($data['reason']) ? (string) $data['reason'] : null
+        );
+        if ($reason['error'] !== null) {
+            throw ShopException::make('VALIDATION_ERROR', $reason['error'], 422);
         }
 
-        $order->cancel('ร้านยกเลิก: '.mb_substr($reason, 0, 450), null, 'seller');
+        return DB::transaction(function () use ($order, $sellerId, $reason, $data) {
+            // ตรวจซ้ำหลังล็อกแถว: ร้านกดส่งของ/ลูกค้ากดยกเลิก/กดปุ่มนี้ซ้ำพร้อมกัน → ใช้สถานะล่าสุดเท่านั้น
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->ensureStillAllowed($locked, $sellerId, 'cancel');
 
-        return $order->fresh();
+            $wasPaid = $locked->isPaid();
+            $accepted = $this->sellerItems($locked, $sellerId)->contains(fn (OrderItem $item) => $item->status !== 'pending');
+
+            $result = $locked->cancel(self::CANCEL_PREFIX.mb_substr($reason['display'], 0, 450), null, 'seller', $sellerId);
+
+            if ($wasPaid && ! $result['already']) {
+                app(ShopOrderCaseService::class)->recordOrderDecline($locked, $sellerId, $accepted, $reason, (string) ($data['channel'] ?? ''));
+            }
+
+            return $locked->fresh();
+        }, TransactionGuard::ATTEMPTS);
     }
 
     // =====================================================
@@ -726,6 +759,84 @@ class SellerOrderService
     }
 
     /**
+     * กรองเฉพาะออเดอร์ที่มีข้อความ "จากลูกค้า" ที่ร้านยังไม่อ่าน
+     *
+     * orders.has_unread_messages เป็นธงรวมสองฝั่ง (ข้อความร้านที่ลูกค้ายังไม่เปิดก็เป็น true) → ใช้บอกงานค้างของร้านไม่ได้
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<Order>  $query
+     * @return \Illuminate\Database\Eloquent\Builder<Order>
+     */
+    public static function whereCustomerUnread($query)
+    {
+        return $query->whereHas('unreadMessages', fn ($q) => $q->where('sender_type', 'customer'));
+    }
+
+    /**
+     * จำนวนข้อความจากลูกค้าที่ร้านยังไม่อ่าน ต่อออเดอร์ → $order->unread_customer_messages_count (ชื่อเดียวกับ API แอป)
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<Order>  $query
+     * @return \Illuminate\Database\Eloquent\Builder<Order>
+     */
+    public static function withCustomerUnreadCount($query)
+    {
+        return $query->withCount(['unreadMessages as unread_customer_messages_count' => fn ($q) => $q->where('sender_type', 'customer')]);
+    }
+
+    /**
+     * ยอดที่ร้านได้รับจริงของออเดอร์ (สูตรเดียวกับแอปและการแบ่งเงินจริง) — คำนวณไม่ได้ = null ไม่ให้หน้าออเดอร์พัง
+     *
+     * @return array<string, mixed>|null
+     */
+    public function payoutFor(Order $order, int $sellerId): ?array
+    {
+        try {
+            return app(\App\Services\OrderDistributionService::class)->sellerPayoutFor($order, $sellerId);
+        } catch (\Throwable $e) {
+            Log::warning('Seller order payout preview failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * ยอดที่ร้านได้รับของหลายออเดอร์ (หน้ารายการ)
+     *
+     * แบ่งเงินแล้ว = อ่านแถวรายได้ทีเดียวทั้งหน้า · ยังไม่แบ่ง (ไรเดอร์ยังไม่ส่งมอบ/ยังไม่จ่าย) = ประมาณการทีละออเดอร์ · ยกเลิก/คืนเงิน = null
+     *
+     * @param  iterable<Order>  $orders
+     * @return array<int, array{net: float, final: bool}|null>
+     */
+    public function payoutsFor(iterable $orders, int $sellerId): array
+    {
+        $orders = collect($orders);
+
+        $ledgers = \App\Models\EarningsLedger::query()
+            ->where('source_type', 'Order')
+            ->whereIn('source_id', $orders->pluck('id'))
+            ->where('user_id', $sellerId)
+            ->where('earning_type', \App\Models\EarningsLedger::TYPE_SELLER_SALE)
+            ->where('status', '!=', \App\Models\EarningsLedger::STATUS_CANCELLED)
+            ->orderBy('id')
+            ->pluck('net_amount', 'source_id'); // แถวล่าสุดชนะ (ลำดับเดียวกับ sellerPayoutFor)
+
+        $out = [];
+        foreach ($orders as $order) {
+            $id = (int) $order->id;
+
+            if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+                $out[$id] = null;
+            } elseif ($ledgers->has($id)) {
+                $out[$id] = ['net' => round((float) $ledgers->get($id), 2), 'final' => true];
+            } else {
+                $payout = $this->payoutFor($order, $sellerId);
+                $out[$id] = $payout ? ['net' => (float) $payout['net_payout'], 'final' => (bool) $payout['final']] : null;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * สรุปงานของร้าน (หน้าแรกฝั่งร้านในแอป)
      *
      * @return array<string, mixed>
@@ -746,7 +857,8 @@ class SellerOrderService
         $paidItems = fn () => OrderItem::where('seller_id', $sellerId)
             ->whereHas('order', fn ($q) => $q->where('payment_status', 'paid')->whereNotIn('status', ['cancelled', 'refunded']));
 
-        $store = \App\Models\VendorStore::where('user_id', $sellerId)->orderBy('id')->first();
+        // ร้านปัจจุบันตัวเดียวกับหน้าสินค้า/ตั้งค่าร้าน (เดิมหยิบร้านแรกสุด — คนที่มีร้านเก่าค้างเห็นข้อมูลผิดร้าน)
+        $store = VendorStore::currentFor($sellerId);
 
         return [
             'store' => $store ? ShopPresenter::storeBrief($store) + [

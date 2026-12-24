@@ -281,6 +281,10 @@ export interface RiderLocationResponse {
   job_id: number | null;
   is_tracking: boolean;
   gps_resumed: boolean;
+  /** true = server ไม่ใช้ตำแหน่งที่ส่งไป (server รุ่นเก่าไม่ส่งคีย์นี้ = ใช้ตามปกติ) */
+  location_ignored?: boolean;
+  /** low_accuracy = คลาดเกิน 1 กม. */
+  ignored_reason?: string | null;
   availability: RiderAvailability;
   server_time: string;
 }
@@ -350,6 +354,8 @@ export interface RiderJobSummary {
   cargo?: RiderJobCargo | null;
   /** ข้อมูลผู้ซื้อ (เฉพาะไรเดอร์ที่ได้รับข้อเสนอ/รับงานแล้ว) */
   buyer?: RiderJobBuyer | null;
+  /** ค่าวิ่งครึ่งหนึ่งที่เข้ากระเป๋าแล้วของงานที่ส่งไม่สำเร็จ (0 = ไม่ได้ · server รุ่นเก่าไม่ส่งมา) */
+  failed_half_fee?: number;
 }
 
 export type RiderDistanceSource = 'valhalla' | 'google' | 'haversine';
@@ -554,6 +560,8 @@ export interface RiderEarningsResponse {
   /** ค่าส่งที่รอปลดเงิน (ส่งด้วยทางสำรองรูป 2 รอบ รอลูกค้า 24 ชม.) — server รุ่นเก่าไม่ส่งมา */
   pending_release_amount?: number;
   pending_release_jobs?: number;
+  /** ค่าวิ่งครึ่งหนึ่งจากงานที่ส่งไม่สำเร็จในช่วงนี้ — แยกบรรทัด ไม่รวมใน gross/total_earnings · server รุ่นเก่าไม่ส่งมา */
+  failed_half_total?: number;
   wallet_balance: number;
   total_earnings_all_time: number;
   daily: Array<{ date: string; jobs: number; earnings: number }>;

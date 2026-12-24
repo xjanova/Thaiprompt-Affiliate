@@ -72,6 +72,8 @@
         <div class="nvm-alert__txt">
             <b>ยอดในกระเป๋าเงิน</b>
             <p>รายได้ค่าส่งเข้ากระเป๋าเงินของคุณหลังส่งสำเร็จ</p>
+            {{-- ภาษีตอนถอน (ตัวเลขจากค่าตั้งจริง · ปิดการหักภาษี = ไม่แสดง) --}}
+            @if($withdrawTaxText)<p>ตอนถอนเงิน: {{ $withdrawTaxText }}</p>@endif
         </div>
         <div class="nvm-alert__side"><b class="nvm-num">฿{{ $ui::money($walletBalance) }}</b></div>
         <div class="nvm-rd-acts" data-tour="rider.earnings.wallet-actions">
@@ -101,6 +103,18 @@
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg></span>
             <div class="nvm-alert__txt"><b>ถอนรายได้ต้องยืนยันตัวตน (KYC) ก่อน</b><p>ทำครั้งเดียว ใช้เวลาไม่กี่นาที — แตะเพื่อยืนยันตัวตนตอนนี้</p></div>
         </a>
+    @endif
+
+    {{-- 🛵 ค่าวิ่งครึ่งหนึ่งของงานที่ส่งไม่สำเร็จ — เข้ากระเป๋าแล้ว แยกจากรายได้ด้านบน (ห้ามบวกรวม) --}}
+    @if((float) ($summary['failed_half_total'] ?? 0) > 0)
+        <section class="nvm-card nvm-alert nvm-alert--ok" aria-label="ค่าวิ่งงานที่ส่งไม่สำเร็จ">
+            <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg></span>
+            <div class="nvm-alert__txt">
+                <b>ค่าวิ่งงานที่ส่งไม่สำเร็จ ({{ $periodLabel }})</b>
+                <p>{{ number_format((int) ($summary['failed_half_jobs'] ?? 0)) }} งาน · ได้ครึ่งหนึ่งของค่าส่ง เข้ากระเป๋าแล้ว (แยกจากรายได้ด้านบน)</p>
+            </div>
+            <div class="nvm-alert__side"><b class="nvm-num">฿{{ $ui::money($summary['failed_half_total']) }}</b></div>
+        </section>
     @endif
 
     @if((int) ($summary['unsettled_jobs'] ?? 0) > 0)

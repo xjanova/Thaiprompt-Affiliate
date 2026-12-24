@@ -6,6 +6,7 @@ use App\Models\GpSplitPayout;
 use App\Models\MlmMember;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\GpPayoutLedger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -146,6 +147,45 @@ class ManagementTreeService
     }
 
     /**
+     * นักธุรกิจคนแรกบนสายผู้แนะนำจริงที่ "ต่อสายใต้ได้" — active, บัญชีผู้ใช้ยังเปิดอยู่ และใช้เป็นแม่ของ $m ได้
+     * คนที่ใช้ไม่ได้ถูกข้าม แล้วไล่ขึ้นต่อจนสุดสาย · null = ไม่มีเลย (คนเรียกใช้รากกลางต่อ)
+     *
+     * (2026-12-23) ตัวช่วยตัวเดียวของทุกทางที่ต่อสาย: เลือกนักธุรกิจตอนสมัคร (linkAsBusiness) · อัปเกรดทีหลัง (upgradeToBusiness)
+     * · รหัสที่ฟอร์มเติมให้ (suggestedSponsorCode) — เดิมตอนสมัครไม่ดูสถานะ ส่วนตอนอัปเกรดเจอคนไม่ active แล้วกระโดดไปรากกลางทันที
+     *   คนเดียวกันจึงได้ตำแหน่งต่างกันตามเวลาที่เลือก
+     *
+     * ⚠️ ใช้ตอน "ต่อสาย" เท่านั้น — ตอนแบ่งเงิน uplineChain ยังนับชั้นของคนที่ไม่ active (ส่วนนั้นเข้ากระเป๋ากลาง)
+     */
+    public function nearestLinkableBusiness(MlmMember $m): ?MlmMember
+    {
+        $visited = [];
+        $cursor = $m;
+
+        while ($node = $this->nearestBusinessInReferrerChain($cursor, $visited)) {
+            if ($node->status === 'active' && $node->hasOpenAccount() && $this->usableParent($m, $node)) {
+                return $node;
+            }
+            $cursor = $node;
+        }
+
+        return null;
+    }
+
+    /**
+     * แม่ในผังผู้บริหารเมื่อไม่ได้ระบุเอง: นักธุรกิจที่ใช้ได้คนแรกบนสายผู้แนะนำ → รากกลาง → null (บนสุดของผัง)
+     */
+    private function defaultParentFor(MlmMember $m): ?MlmMember
+    {
+        if ($parent = $this->nearestLinkableBusiness($m)) {
+            return $parent;
+        }
+
+        $root = $this->rootMember();
+
+        return $root && $this->usableParent($m, $root) ? $root : null;
+    }
+
+    /**
      * ผู้แนะนำจริงของสมาชิก (id) — original_sponsor_id ถ้าว่างใช้ unilevel_sponsor_id
      */
     public function referrerIdOf(MlmMember $m): ?int
@@ -219,7 +259,7 @@ class ManagementTreeService
     /**
      * ต่อสมาชิกเข้าผังผู้บริหารเป็นนักธุรกิจ (idempotent — เป็นนักธุรกิจอยู่แล้ว = คืนตัวเดิม ไม่ย้ายแม่)
      *
-     * แม่ = $requestedParent (ถ้าใช้ได้) → นักธุรกิจคนแรกบนสายผู้แนะนำจริง → รากกลาง → null (บนสุด)
+     * แม่ = $requestedParent (ถ้าใช้ได้) → นักธุรกิจที่ active คนแรกบนสายผู้แนะนำจริง → รากกลาง → null (บนสุด)
      *
      * @param  MlmMember|null  $requestedParent  แม่ที่ระบุเอง (แอดมิน/รหัสที่กรอก) — ต้องเป็นนักธุรกิจ ไม่ใช่ตัวเอง และไม่อยู่ใต้ตัวเอง
      */
@@ -232,21 +272,9 @@ class ManagementTreeService
                 return $locked;
             }
 
-            $parent = null;
-            if ($requestedParent && $this->usableParent($locked, $requestedParent)) {
-                $parent = $requestedParent;
-            }
-            if (! $parent) {
-                $visited = [];
-                $parent = $this->nearestBusinessInReferrerChain($locked, $visited);
-                if ($parent && ! $this->usableParent($locked, $parent)) {
-                    $parent = null;
-                }
-            }
-            if (! $parent) {
-                $root = $this->rootMember();
-                $parent = $root && $this->usableParent($locked, $root) ? $root : null;
-            }
+            $parent = $requestedParent && $this->usableParent($locked, $requestedParent)
+                ? $requestedParent
+                : $this->defaultParentFor($locked);
 
             return $this->attach($locked, $parent);
         });
@@ -256,7 +284,7 @@ class ManagementTreeService
      * ผู้บริโภคอัปเกรดตัวเองเป็นนักธุรกิจ (ผู้ใช้กดเอง)
      *
      * รหัสที่กรอก (ไม่บังคับ) ต้องเป็นของนักธุรกิจที่ active ไม่ใช่ตัวเอง และไม่อยู่ใต้ตัวเองในผังผู้บริหาร
-     * เว้นว่าง → ต่อใต้นักธุรกิจคนแรกบนสายผู้แนะนำจริง (เหมือน linkAsBusiness ตอนสมัคร) → ไม่มี = รากกลาง → ไม่ได้ตั้ง = บนสุดของผัง
+     * เว้นว่าง → ต่อใต้นักธุรกิจที่ active คนแรกบนสายผู้แนะนำจริง (เหมือน linkAsBusiness ตอนสมัคร) → ไม่มี = รากกลาง → ไม่ได้ตั้ง = บนสุดของผัง
      *
      * @return array{status: 'upgraded'|'already_business', message: string, member: MlmMember}
      *
@@ -298,16 +326,8 @@ class ManagementTreeService
             // 🧭 (เจ้าของสั่ง 2026-12-20 "แก้เลย") ไม่กรอกรหัส → ต่อใต้คนชวนเหมือนตอนเลือกนักธุรกิจตอนสมัคร
             //    นักธุรกิจคนแรกบนสายผู้แนะนำจริง → ไม่มี/ใช้ไม่ได้ ค่อยรากกลาง → บนสุด
             //    (เดิมเว้นว่าง = รากกลางเสมอ คนชวนเลยไม่ได้ค่าบริหารจากคนที่อัปเกรดทีหลัง เช่น ไรเดอร์ที่สมัครแบบผู้บริโภคไว้ก่อน)
-            $visited = [];
-            $parent = $this->nearestBusinessInReferrerChain($member, $visited);
             // active เท่านั้น — กติกาเดียวกับกรอกรหัสเอง และตรงกับรหัสที่ฟอร์มเติมให้ (suggestedSponsorCode)
-            if ($parent && ($parent->status !== 'active' || ! $this->usableParent($member, $parent))) {
-                $parent = null;
-            }
-            if (! $parent) {
-                $root = $this->rootMember();
-                $parent = $root && $this->usableParent($member, $root) ? $root : null;
-            }
+            $parent = $this->defaultParentFor($member);
         }
 
         $result = DB::transaction(function () use ($member, $parent) {
@@ -422,7 +442,7 @@ class ManagementTreeService
      *         this_month: float,
      *         all_time: float,
      *         by_level_this_month: array<int, float>,
-     *         latest: array<int, array{order_id: int, level: int, amount: float, created_at: ?string}>
+     *         latest: array<int, array{order_id: int, order_number: ?string, source: string, source_label: string, level: int, amount: float, created_at: ?string}>
      *     }
      * }
      */
@@ -608,9 +628,11 @@ class ManagementTreeService
     }
 
     /**
-     * ยอดค่าบริหารสายงานที่สมาชิกได้รับ (gp_split_payouts role = management สถานะ paid)
+     * ยอดค่าบริหารสายงานที่สมาชิกได้รับ (role = management สถานะ paid) — รวมออเดอร์ร้านค้าและออเดอร์อาหาร (GpPayoutLedger)
      *
-     * @return array{this_month: float, all_time: float, by_level_this_month: array<int, float>, latest: array<int, array{order_id: int, level: int, amount: float, created_at: ?string}>}
+     * order_id ของแถวอาหาร = id ออเดอร์อาหาร (ดู source คู่กันเสมอ) — คงคีย์เดิมไว้ให้แอปรุ่นเก่า
+     *
+     * @return array{this_month: float, all_time: float, by_level_this_month: array<int, float>, latest: array<int, array{order_id: int, order_number: ?string, source: string, source_label: string, level: int, amount: float, created_at: ?string}>}
      */
     private function payoutSummary(MlmMember $m): array
     {
@@ -620,13 +642,14 @@ class ManagementTreeService
             return $empty;
         }
 
-        $base = fn () => GpSplitPayout::query()
-            ->where('role', GpSplitPayout::ROLE_MANAGEMENT)
-            ->where('user_id', $m->user_id)
-            ->where('status', GpSplitPayout::STATUS_PAID);
-
         $monthStart = now()->startOfMonth();
-        $rows = $base()->where('created_at', '>=', $monthStart)
+        $base = fn (bool $thisMonth = false) => GpPayoutLedger::query(fn ($q) => $q
+            ->where('user_id', $m->user_id)
+            ->where('role', GpSplitPayout::ROLE_MANAGEMENT)
+            ->where('status', GpSplitPayout::STATUS_PAID)
+            ->when($thisMonth, fn ($w) => $w->where('created_at', '>=', $monthStart)));
+
+        $rows = $base(true)
             ->select('level', DB::raw('SUM(amount) as total'))
             ->groupBy('level')
             ->get();
@@ -637,9 +660,17 @@ class ManagementTreeService
             }
         }
 
-        $latest = $base()->latest('id')->limit(20)->get(['order_id', 'level', 'amount', 'created_at'])
+        $sources = GpPayoutLedger::sourceLabels();
+        $latest = $base()
+            ->with(['order:id,order_number', 'foodOrder:id,order_number'])
+            ->orderByDesc('created_at')->orderBy('source')->orderByDesc('id')
+            ->limit(20)
+            ->get(['id', 'source', 'order_id', 'food_order_id', 'level', 'amount', 'created_at'])
             ->map(fn ($r) => [
-                'order_id' => (int) $r->order_id,
+                'order_id' => (int) ($r->order_id ?? $r->food_order_id),
+                'order_number' => $r->displayOrderNumber(),
+                'source' => (string) $r->source,
+                'source_label' => $sources[$r->source] ?? (string) $r->source,
                 'level' => (int) $r->level,
                 'amount' => round((float) $r->amount, 2),
                 'created_at' => $r->created_at?->toIso8601String(),
@@ -827,6 +858,102 @@ class ManagementTreeService
     }
 
     /**
+     * รวมสมาชิก $from เข้า $to (คนเดียวกันสองบัญชี — รวมบัญชีจันทราเท่านั้น): ย้ายลิงก์ผู้แนะนำและแม่ในผังผู้บริหารที่ชี้มาหา $from
+     *
+     * ต้องเรียกใน transaction หลังย้ายลูกในผังผู้บริโภค (unilevel) เสร็จแล้ว
+     *  1. original_sponsor_id: คนที่ $from ชวนมา → ผู้แนะนำคือ $to · ตัวนับ total_direct_referrals ย้ายตาม
+     *  2. ผังผู้บริหาร: $from เป็นนักธุรกิจแต่ $to ยังไม่เป็น → $to รับสิทธิ์นักธุรกิจต่อจาก $from (คนเดียวกัน) แล้วลูกย้ายมาใต้ $to
+     *
+     * กันผังวน: คนที่อยู่เหนือ $to ในสายนั้นอยู่แล้วไม่ถูกย้าย (คงชี้ $from ตามเดิม สายยังไล่ขึ้นได้)
+     * $to ที่ชี้ $from เอง → ชี้ผู้แนะนำ/แม่ของ $from แทน (ชี้ตัวเองไม่ได้)
+     *
+     * @return array{referrals: int, management: int, kept: array<int, int>} จำนวนที่ย้าย + id ที่ไม่ย้ายเพราะผังจะวน
+     */
+    public function moveLinksToSurvivingMember(MlmMember $from, MlmMember $to): array
+    {
+        $kept = [];
+
+        // --- ผู้แนะนำจริง (original_sponsor_id) ---
+        if ((int) $to->original_sponsor_id === (int) $from->id) {
+            $next = $this->referrerIdOf($from);
+            if ($next !== null && isset($this->referrerAncestorIds($next)[(int) $to->id])) {
+                $next = null; // ผู้แนะนำของ $from อยู่ใต้ $to → ใช้ตำแหน่งในผังผู้บริโภคของ $to แทน (referrerIdOf)
+            }
+            $to->forceFill(['original_sponsor_id' => $next])->save();
+            $this->shiftDirectReferrals((int) $from->id, -1);
+        }
+
+        $above = $this->referrerAncestorIds($this->referrerIdOf($to));
+        $ids = MlmMember::withTrashed()->where('original_sponsor_id', $from->id)->whereKeyNot($to->id)->pluck('id')->map(fn ($id) => (int) $id);
+        [$loop, $move] = $ids->partition(fn (int $id) => isset($above[$id]));
+        $referrals = $move->isEmpty() ? 0 : MlmMember::withTrashed()->whereIn('id', $move->all())->update(['original_sponsor_id' => $to->id]);
+        if ($referrals > 0) {
+            $this->shiftDirectReferrals((int) $from->id, -$referrals);
+            $this->shiftDirectReferrals((int) $to->id, $referrals);
+        }
+        $kept = array_merge($kept, $loop->all());
+
+        // --- ผังผู้บริหาร (management_sponsor_id) ---
+        if ((int) $to->management_sponsor_id === (int) $from->id) {
+            $parent = $from->management_sponsor_id ? MlmMember::find($from->management_sponsor_id) : null;
+            $to->forceFill(['management_sponsor_id' => $parent && $this->usableParent($to, $parent) ? $parent->id : null])->save();
+        }
+
+        $children = MlmMember::withTrashed()->where('management_sponsor_id', $from->id)->whereKeyNot($to->id)->get();
+        if ($from->isBusiness() && ! $to->isBusiness()) {
+            $parent = $from->management_sponsor_id ? MlmMember::find($from->management_sponsor_id) : null;
+            $to->business_since = $from->business_since;
+            $this->attach($to, $parent && $this->usableParent($to, $parent) ? $parent : null);
+        }
+
+        $management = 0;
+        foreach ($children as $child) {
+            if (! $to->isBusiness() || $this->isInManagementSubtree($child, $to)) {
+                $kept[] = (int) $child->id;
+
+                continue;
+            }
+            MlmMember::withTrashed()->whereKey($child->id)->update(['management_sponsor_id' => $to->id]);
+            $management++;
+        }
+
+        Log::info('ManagementTree: ย้ายลิงก์ผู้แนะนำ/แม่ผังผู้บริหารไปบัญชีที่ใช้ต่อ', [
+            'from_member_id' => $from->id,
+            'to_member_id' => $to->id,
+            'referrals' => $referrals,
+            'management' => $management,
+            'kept_member_ids' => array_values(array_unique($kept)),
+        ]);
+
+        return ['referrals' => $referrals, 'management' => $management, 'kept' => array_values(array_unique($kept))];
+    }
+
+    /**
+     * id ทุกคนบนสายผู้แนะนำจริงตั้งแต่ $startId ขึ้นไป (รวม $startId · รวมแถวที่ถูกลบ) — หยุดเมื่อสุดสายหรือสายวน
+     *
+     * @return array<int, true>
+     */
+    private function referrerAncestorIds(?int $startId): array
+    {
+        $seen = [];
+        while ($startId && ! isset($seen[$startId])) {
+            $seen[$startId] = true;
+            $node = MlmMember::withTrashed()->select(self::WALK_COLUMNS)->find($startId);
+            $startId = $node ? $this->referrerIdOf($node) : null;
+        }
+
+        return $seen;
+    }
+
+    /** ปรับตัวนับแนะนำตรง (ไม่ติดลบ) */
+    private function shiftDirectReferrals(int $memberId, int $delta): void
+    {
+        MlmMember::withTrashed()->whereKey($memberId)->update([
+            'total_direct_referrals' => DB::raw('GREATEST(0, CAST(COALESCE(total_direct_referrals, 0) AS SIGNED) + ('.$delta.'))'),
+        ]);
+    }
+
+    /**
      * แม่ที่ใช้ได้: ยังอยู่ เป็นนักธุรกิจ ไม่ใช่ตัวเอง และไม่อยู่ใต้ตัวเองในผังผู้บริหาร
      */
     private function usableParent(MlmMember $m, MlmMember $parent): bool
@@ -886,16 +1013,16 @@ class ManagementTreeService
      * null = เป็นนักธุรกิจแล้ว / ไม่มีนักธุรกิจที่ใช้งานอยู่ในสาย (เว้นว่าง = ต่อใต้รหัสกลาง)
      * มีรหัส = ต่อใต้คนนี้ ไม่ว่าจะเว้นว่างหรือกรอกไว้ (upgradeToBusiness ไล่สายเดียวกัน — บอสสั่ง 2026-12-20)
      * ตัวไล่สายโหลดมาแค่บางคอลัมน์ จึงดึง member_code ตาม id อีกที
-     * เติมให้เฉพาะนักธุรกิจที่ active — upgradeToBusiness ปฏิเสธรหัสที่ไม่ active อยู่แล้ว ไม่ให้ฟอร์มเติมรหัสที่กดแล้ว error
+     * เติมให้เฉพาะนักธุรกิจที่ active (nearestLinkableBusiness) — upgradeToBusiness ปฏิเสธรหัสที่ไม่ active อยู่แล้ว ไม่ให้ฟอร์มเติมรหัสที่กดแล้ว error
      */
     public function suggestedSponsorCode(?MlmMember $member): ?string
     {
         if (! $member || $member->isBusiness()) {
             return null;
         }
-        $id = $this->nearestBusinessInReferrerChain($member)?->id;
+        $id = $this->nearestLinkableBusiness($member)?->id;
 
-        return $id ? MlmMember::whereKey($id)->where('status', 'active')->value('member_code') : null;
+        return $id ? MlmMember::whereKey($id)->value('member_code') : null;
     }
 
     /**

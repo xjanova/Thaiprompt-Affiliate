@@ -47,12 +47,14 @@ import {
   getJobTrackingState,
   getLocationPermissionState,
   isLocationServiceEnabled,
-  pingRiderLocation,
   reconcileJobTracking,
   type TrackingMode,
 } from '@/services/location';
-import { useRiderPermissionFlow } from '@/components/rider/useRiderPermissionFlow';
+import { showPreciseLocationHelp, useRiderPermissionFlow } from '@/components/rider/useRiderPermissionFlow';
 import { useRiderAvailability } from '@/components/rider/useRiderAvailability';
+import { useRiderPresenceStore } from '@/components/rider/riderPresenceStore';
+import { AlertHealthBanner } from '@/components/alerts/AlertHealthBanner';
+import { NoticeCard } from '@/components/rider/RiderVisuals';
 import { purgeHandoverCache } from '@/components/rider/handoverCache';
 import { RiderRegisterForm } from '@/components/rider/RiderRegisterForm';
 import { pendingRiderMessage, pendingRiderTodo } from '@/components/rider/pendingRider';
@@ -61,9 +63,6 @@ import { RiderDepositCard } from '@/components/rider/RiderDepositCard';
 import { TrainingInviteCard } from '@/components/classroom/ClassroomKit';
 import { GuideInviteCard } from '@/components/classroom/GuideKit';
 import { TourTarget } from '@/components/eve/tour/EveTour';
-
-/** ส่งตำแหน่งทุกกี่มิลลิวินาทีตอนออนไลน์และเปิดหน้านี้อยู่ (กัน server ปิดรับงานอัตโนมัติ) */
-const ONLINE_PING_MS = 45_000;
 
 // =====================================================
 // ชิ้นส่วนย่อย
@@ -195,6 +194,7 @@ export default function RiderScreen() {
       if (mode === 'initial') setInitialLoading(true);
       if (mode === 'refresh') setRefreshing(true);
 
+      const requestedAt = Date.now();
       const result = await getRiderStatus();
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
@@ -203,6 +203,17 @@ export default function RiderScreen() {
         setErrorMessage(null);
         loadedOnceRef.current = true;
         const rider = result.data?.rider;
+
+        // บอกตัวส่งตำแหน่งกลางของแอป (RiderPresenceKeeper) ว่าตอนนี้เปิดรับงานอยู่ไหม — หน้านี้ไม่ส่งตำแหน่งเองแล้ว
+        useRiderPresenceStore.getState().report(
+          userId,
+          {
+            type: 'server',
+            availability: rider ? (rider.active_job_id ? 'busy' : rider.availability) : 'offline',
+            active: rider?.status === 'approved',
+          },
+          requestedAt
+        );
 
         // ตัวติดตามตำแหน่งต้องตรงกับงานที่ server บอก (แอปถูกปิดกลางงาน / งานถูกยกเลิก)
         reconcileJobTracking(rider?.active_job_id ?? null)
@@ -241,6 +252,10 @@ export default function RiderScreen() {
   const isApproved = rider?.status === 'approved';
   const isOnline = rider?.availability === 'online';
   const isBusy = rider?.availability === 'busy' || !!rider?.active_job_id;
+  /** เคยเปิดรับงานไว้ แต่ระบบปิดให้ไปแล้ว (ไม่ได้กดหยุดเอง) → ต้องบอกให้ชัด */
+  const autoOffline = useRiderPresenceStore(
+    (s) => userId !== null && s.presence.userId === String(userId) && s.presence.autoOffline
+  );
 
   // เข้าหน้านี้ทุกครั้ง: รีเฟรชเงียบๆ + ตรวจสิทธิ์ในเครื่อง (ผู้ใช้อาจไปเปิดในตั้งค่ามา)
   useFocusEffect(
@@ -262,18 +277,6 @@ export default function RiderScreen() {
       return () => sub.remove();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [load])
-  );
-
-  // ออนไลน์อยู่และเปิดหน้านี้ → ส่งตำแหน่งเป็นระยะ (เฉพาะตอนเปิดแอป ไม่ติดตามเบื้องหลัง)
-  useFocusEffect(
-    useCallback(() => {
-      if (!isApproved || !isOnline) return undefined;
-      pingRiderLocation().catch(() => {});
-      const timer = setInterval(() => {
-        pingRiderLocation().catch(() => {});
-      }, ONLINE_PING_MS);
-      return () => clearInterval(timer);
-    }, [isApproved, isOnline])
   );
 
   const onRefresh = useCallback(() => {
@@ -573,7 +576,7 @@ export default function RiderScreen() {
             )}
             {isApproved && !isBusy && isOnline && (
               <Text style={[typography.bodySm, { color: heroSub }]}>
-                ระบบจะแจ้งเตือนเมื่อมีงานใกล้คุณ · เปิดหน้านี้หรือหน้างานใกล้ฉันค้างไว้ ถ้าไม่ได้เปิดแอปเกิน 15 นาที ระบบจะปิดรับงานให้เอง
+                ระบบจะแจ้งเตือนเมื่อมีงานใกล้คุณ · เปิดแอปค้างไว้หน้าไหนก็ได้ ถ้าล็อกจอหรือไม่ได้เปิดแอปเกิน 15 นาที ระบบจะปิดรับงานให้เอง
               </Text>
             )}
             {isApproved && !isBusy && !isOnline && !onlineBlock && (
@@ -588,6 +591,57 @@ export default function RiderScreen() {
           </LinearGradient>
         </Card3D>
       </TourTarget>
+
+      {/* ---------- ระบบปิดรับงานให้ไปแล้ว (ไม่ได้กดหยุดเอง) — ปุ่มเริ่มรับงานอยู่ถัดลงไป ---------- */}
+      {isApproved && !isBusy && !isOnline && autoOffline && (
+        <NoticeCard
+          icon="warning"
+          tone="warning"
+          title="ระบบปิดรับงานให้แล้ว"
+          message="ส่วนใหญ่เพราะไม่ได้รับตำแหน่งจากแอปนานเกินไป ตอนนี้ร้านมองไม่เห็นคุณ และงานใหม่จะไม่เข้า กดเริ่มรับงานเพื่อเปิดอีกครั้ง"
+          style={styles.block}
+        />
+      )}
+
+      {/* ---------- ตำแหน่งโดยประมาณ: ระยะผิดเป็นกิโลเมตร และส่งมอบไม่ผ่านรัศมี ---------- */}
+      {isApproved && !!perms?.approximate && (
+        <NoticeCard
+          icon="crosshair"
+          tone="warning"
+          title="เปิดตำแหน่งแม่นยำก่อนนะ"
+          message={
+            Platform.OS === 'android'
+              ? 'ตอนนี้เครื่องให้แค่ตำแหน่งโดยประมาณ คลาดได้เป็นกิโลเมตร จึงยังเริ่มรับงานไม่ได้'
+              : 'ตอนนี้เครื่องให้แค่ตำแหน่งโดยประมาณ คลาดได้เป็นกิโลเมตร ร้านจะเห็นระยะผิด และอาจกดส่งของไม่ได้'
+          }
+          style={styles.block}
+        >
+          <Button3D title="ดูวิธีเปิด" icon="gear-six" size="sm" variant="navy" onPress={showPreciseLocationHelp} style={styles.alignStart} />
+        </NoticeCard>
+      )}
+
+      {/* ---------- iPhone: ไม่ได้เปิด "ตลอดเวลา" = ตำแหน่งหยุดตอนสลับไปแผนที่ (เตือน ไม่บล็อก) ---------- */}
+      {isApproved && Platform.OS === 'ios' && !!perms?.foreground && !bgGranted && (
+        <NoticeCard
+          icon="broadcast"
+          tone="warning"
+          title='ต้องเปิดตำแหน่งแบบ "ตลอดเวลา"'
+          message="ตอนนี้ iPhone ให้ตำแหน่งแค่ขณะใช้แอป พอล็อกจอหรือสลับไปแผนที่ระหว่างส่งงาน ตำแหน่งจะหยุดส่ง และระบบอาจคืนงานให้คนอื่น"
+          style={styles.block}
+        >
+          <Button3D
+            title="ตั้งค่า"
+            icon="gear-six"
+            size="sm"
+            variant="navy"
+            onPress={() => flow.offerBackground({ force: true }).then(() => load('silent'))}
+            style={styles.alignStart}
+          />
+        </NoticeCard>
+      )}
+
+      {/* ---------- เครื่องนี้พร้อมให้เสียงงานเข้าดังหรือยัง (พร้อมแล้ว = ไม่แสดง) ---------- */}
+      {isApproved && <AlertHealthBanner role="rider" />}
 
       {/* ---------- ปุ่มหลักตามสถานะ ---------- */}
       {isApproved && isBusy && (
@@ -931,6 +985,9 @@ const styles = StyleSheet.create({
   },
   gapTop: {
     marginTop: spacing.sm,
+  },
+  alignStart: {
+    alignSelf: 'flex-start',
   },
   section: {
     marginTop: spacing.sm,

@@ -191,11 +191,42 @@ class PosClockRecord extends Model
             }
         }
 
+        $present = $clockIn ? max(0, (int) $clockIn->diffInMinutes($clockOut)) : 0;
+        $break = (int) $this->break_minutes > 0 ? (int) $this->break_minutes : $this->shiftBreakFor($present);
+
         return [
-            'worked_minutes' => $clockIn ? max(0, (int) $clockIn->diffInMinutes($clockOut) - (int) $this->break_minutes) : 0,
+            'worked_minutes' => max(0, $present - $break),
             'overtime_minutes' => $overtime,
             'early_out_minutes' => $earlyOut,
         ];
+    }
+
+    /**
+     * เวลาพักของกะ (นาที) ที่ต้องหักเมื่อพนักงานไม่ได้ลงเวลาพักเอง
+     *
+     * อยู่ครบกะ → หักเต็มตามที่กะตั้งไว้ · อยู่ไม่ครบ → หักเฉพาะส่วนที่เกินชั่วโมงงานจริงของกะ
+     * (ไม่มีขั้นกระโดด: มาสาย 1 นาทีต้องไม่ได้ชั่วโมงมากกว่าคนที่มาตรงเวลา และคนที่ทำไม่ถึงชั่วโมงงานไม่ถูกหัก)
+     *
+     * @example กะ 08:00-17:00 พัก 60: อยู่ 540 นาที → 60 · อยู่ 530 → 50 · อยู่ 480 → 0
+     */
+    private function shiftBreakFor(int $presentMinutes): int
+    {
+        $break = (int) ($this->workShift?->break_duration_minutes ?? 0);
+        if ($break <= 0) {
+            return 0;
+        }
+
+        $day = $this->work_date->format('Y-m-d');
+        $start = Carbon::parse($day.' '.$this->workShift->start_time);
+        $end = Carbon::parse($day.' '.$this->workShift->end_time);
+        if ($this->workShift->crosses_midnight) {
+            $end->addDay();
+        }
+
+        $planned = (int) $start->diffInMinutes($end) - $break;
+
+        // กะตั้งเวลาไว้ผิด (พักนานกว่ากะ) → ไม่เดาหัก
+        return $planned > 0 ? min($break, max(0, $presentMinutes - $planned)) : 0;
     }
 
     /**
@@ -317,6 +348,18 @@ class PosClockRecord extends Model
     public function getWorkedHoursAttribute(): float
     {
         return round($this->worked_minutes / 60, 2);
+    }
+
+    /**
+     * เวลาพักที่หักออกจากชั่วโมงทำงานของบันทึกนี้ (นาที) — ทั้งที่ลงเวลาเองและที่หักตามกะ
+     */
+    public function getBreakTakenMinutesAttribute(): int
+    {
+        if (! $this->clock_in_at || ! $this->clock_out_at) {
+            return (int) $this->break_minutes;
+        }
+
+        return max(0, (int) $this->clock_in_at->diffInMinutes($this->clock_out_at) - (int) $this->worked_minutes);
     }
 
     /**

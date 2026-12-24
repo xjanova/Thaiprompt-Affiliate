@@ -12,6 +12,9 @@
       $recent          ส่วนแบ่งล่าสุด (paginate) · ดูทั้งหมด/กรอง/CSV ที่ admin.pricing.gp-split.payouts
       $stuckOrders     ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) [{order_id, order_number, attempts, last_error, last_attempt_at, next_attempt_at}]
       $configErrors    ข้อผิดพลาดของค่าตั้งปัจจุบัน
+      $shopsWithoutZone ร้านที่ยังไม่รู้ว่าอยู่อำเภอไหน [{type: shop|food, id, name, reason}] (ออเดอร์ของร้านพวกนี้ไม่มีผู้ดูแลเขตได้ส่วนแบ่ง) · null = อ่านไฟล์แผนที่อำเภอไม่ได้
+      $unapprovedZones เขตที่คนยังไม่ได้รับอนุมัติถืออยู่ [{user_id, name, count, areas: [{code, label}]}]
+      $zoneRecipients  คนที่รับเขตต่อได้ (อนุมัติแล้ว) — ว่างถ้าไม่มีเขตต้องจัดการ
       $maxLevels       จำนวนชั้นสูงสุดของผังบริหารสายงาน
 --}}
 @extends('layouts.admin-v4')
@@ -33,7 +36,7 @@
     $roleLabels = [
         'platform' => 'แพลตฟอร์ม',
         'ceo' => 'CEO',
-        'keyman' => 'คีย์แมน (ฝ่ายบริหาร)',
+        'keyman' => 'คีย์แมน / ผู้จัดการเขต',
         'management' => 'ค่าบริหารสายงาน',
         'central' => 'กระเป๋ากลาง',
     ];
@@ -43,6 +46,7 @@
 <div class="flex flex-col gap-4" x-data="gpSplitForm()">
 
     <x-royal.page-header title="แบ่งค่า GP" icon="fa-chart-pie" sub="แบ่ง GP ของออเดอร์ที่ส่งสำเร็จให้แพลตฟอร์ม CEO คีย์แมน และค่าบริหารสายงาน">
+        <a href="{{ route('admin.pricing.gp-split.zone-totals') }}" class="tr-btn"><i class="fas fa-map-location-dot" aria-hidden="true"></i> กองคีย์แมนรายอำเภอ</a>
         <a href="{{ route('admin.pricing.gp-split.payouts') }}" class="tr-btn"><i class="fas fa-list" aria-hidden="true"></i> ประวัติส่วนแบ่ง</a>
     </x-royal.page-header>
     <p class="tr-hint m-0">
@@ -91,7 +95,7 @@
             </label>
 
             <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5">
-                @foreach(['platform_percent' => 'แพลตฟอร์ม', 'ceo_percent' => 'CEO', 'keymen_percent' => 'คีย์แมน (ฝ่ายบริหาร)', 'management_percent' => 'ค่าบริหารสายงาน'] as $field => $label)
+                @foreach(['platform_percent' => 'แพลตฟอร์ม', 'ceo_percent' => 'CEO', 'keymen_percent' => 'คีย์แมน / ผู้จัดการเขต', 'management_percent' => 'ค่าบริหารสายงาน'] as $field => $label)
                     <div>
                         <label class="block text-xs font-bold mb-1.5" for="gs-{{ $field }}">{{ $label }} (%)</label>
                         <input id="gs-{{ $field }}" type="number" step="0.01" min="0" max="100" name="{{ $field }}" class="tr-input w-full min-h-[44px]"
@@ -164,6 +168,11 @@
         </div>
     </form>
 
+    {{-- เขตที่คนยังไม่ได้รับอนุมัติถืออยู่ (ฟอร์มแยก — ซ้อนในฟอร์มตั้งค่าไม่ได้) --}}
+    @if($unapprovedZones !== [])
+        @include('admin.pricing.partials.gp-unapproved-zones')
+    @endif
+
     {{-- ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) --}}
     @if($stuckOrders->isNotEmpty())
         <div class="tr-card p-5">
@@ -225,7 +234,7 @@
                 <tbody>
                     @forelse($recent as $row)
                         <tr>
-                            <td data-label="ออเดอร์">#{{ $row->order->order_number ?? $row->order_id ?? '—' }}</td>
+                            <td data-label="ออเดอร์">#{{ $row->displayOrderNumber() ?? '—' }} <span class="sub">{{ $sourceLabels[$row->source] ?? $row->source }}</span></td>
                             <td data-label="ส่วน">{{ $row->roleLabel() }}</td>
                             <td data-label="ผู้รับ">{{ $row->user ? '#'.$row->user_id.' '.$row->user->name : '—' }}</td>
                             <td data-label="GP ออเดอร์" class="num">฿{{ number_format((float) $row->gp_amount, 2) }}</td>
@@ -451,8 +460,8 @@
             loseText(role) {
                 return {
                     ceo: 'จะไม่ได้ส่วน CEO ของ GP อีก (ส่วนนี้เข้ากระเป๋ากลางถ้าไม่มี CEO)',
-                    keyman: 'จะไม่ได้ส่วนแบ่งคีย์แมนของ GP อีก',
-                    zone: 'จะจองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
+                    keyman: 'ถ้าไม่ได้ติ๊กผู้จัดการเขตอยู่ด้วย จะไม่ได้ส่วนแบ่ง GP ของเขตที่ดูแล จองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
+                    zone: 'จะออกหนังสือแต่งตั้งไม่ได้ และถ้าไม่ได้ติ๊กคีย์แมนอยู่ด้วย จะไม่ได้ส่วนแบ่ง GP ของเขตที่ดูแล จองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
                 }[role] || '';
             },
             removeRow(r) {
@@ -485,33 +494,33 @@
             // บทบาทที่บันทึกอยู่ของแต่ละไอดี (ไว้คืนค่า saved ตอนลบแถวแล้วเพิ่มกลับ)
             savedOf: Object.fromEntries(@js($roleRows).map(r => [r.id, r.saved])),
 
-            perKeymanPercent() {
-                const n = this.countRole('keyman');
-                return n ? (Number(this.parts.keymen_percent) || 0) / n : 0;
-            },
+            // กองคีย์แมน (2026-12-23): ทั้งก้อนให้ผู้ดูแลเขตของร้านที่เกิดออเดอร์ — ติ๊กคีย์แมนหรือผู้จัดการเขต = อนุมัติแล้ว
+            approved(r) { return !!(r.roles.keyman || r.roles.zone); },
+            areaHolders() { return this.rows.filter(r => this.approved(r) && r.zone_claims > 0).length; },
             // คอลัมน์ "ได้อะไรตอนนี้" — คิดสดจากที่ติ๊กอยู่ + % ที่กรอกอยู่ในฟอร์ม
             gets(r) {
                 const out = [];
                 if (r.found === false) out.push({ icon: 'fa-triangle-exclamation', text: 'ไม่พบผู้ใช้ — ลบแถวนี้ก่อนบันทึก', tone: 'bad' });
                 if (r.blocked && (r.roles.ceo || r.roles.keyman || r.roles.zone)) out.push({ icon: 'fa-ban', text: 'บัญชีถูกระงับ — บันทึกไม่ได้ เอาติ๊กออกก่อน', tone: 'bad' });
-                let pct = 0;
-                if (r.roles.ceo) pct += Number(this.parts.ceo_percent) || 0;
-                if (r.roles.keyman) pct += this.perKeymanPercent();
-                if (r.roles.ceo || r.roles.keyman) {
-                    const why = [r.roles.ceo ? 'CEO ' + this.fmt(this.parts.ceo_percent) + '%' : null,
-                        r.roles.keyman ? 'คีย์แมน ' + this.fmt(this.perKeymanPercent()) + '%' : null].filter(Boolean).join(' + ');
-                    out.push({ icon: 'fa-coins', text: 'ได้ ' + this.fmt(pct) + '% ของ GP ทุกออเดอร์ (' + why + ')', tone: 'ok' });
+                if (r.roles.ceo) out.push({ icon: 'fa-coins', text: 'ได้ ' + this.fmt(this.parts.ceo_percent) + '% ของ GP ทุกออเดอร์ (CEO)', tone: 'ok' });
+                if (this.approved(r)) {
+                    out.push(r.zone_claims > 0
+                        ? { icon: 'fa-coins', text: 'ได้ ' + this.fmt(this.parts.keymen_percent) + '% ของ GP เฉพาะออเดอร์ของร้านใน ' + r.zone_claims + ' อำเภอที่ดูแล', tone: 'ok' }
+                        : { icon: 'fa-triangle-exclamation', text: 'ยังไม่ได้จองเขต — ยังไม่ได้ส่วนแบ่งกองคีย์แมน', tone: 'warn' });
+                } else if (r.zone_claims > 0) {
+                    out.push({ icon: 'fa-coins', text: 'ยังไม่อนุมัติ — ส่วนแบ่งของ ' + r.zone_claims + ' อำเภอที่จองไว้เข้ากระเป๋ากลาง', tone: 'warn' });
                 }
-                const canZone = r.roles.zone || this.zoneOpen;
                 if (r.roles.zone) {
                     out.push({ icon: 'fa-map-location-dot', text: 'จองเขตได้ · จองอยู่ ' + r.zone_claims + ' อำเภอ' + (r.zone_profile ? '' : ' · ยังไม่ได้สมัครบนแผนที่'), tone: 'ok' });
                     out.push(r.appointment
                         ? { icon: 'fa-file-signature', text: 'หนังสือแต่งตั้ง ' + (r.appointment.no || '') + (r.appointment.active ? '' : ' (ถูกเพิกถอน)'), tone: r.appointment.active ? 'ok' : 'warn' }
                         : { icon: 'fa-file-circle-question', text: 'ยังไม่มีหนังสือแต่งตั้ง', tone: '' });
+                } else if (r.roles.keyman) {
+                    out.push({ icon: 'fa-map-location-dot', text: 'จองเขตได้ · จองอยู่ ' + r.zone_claims + ' อำเภอ' + (r.zone_profile ? '' : ' · ยังไม่ได้สมัครบนแผนที่') + ' · ออกหนังสือแต่งตั้งไม่ได้ (ต้องติ๊กผู้จัดการเขต)', tone: 'ok' });
                 } else if (r.zone_claims > 0 || r.zone_profile) {
-                    out.push(canZone
+                    out.push(this.zoneOpen
                         ? { icon: 'fa-map-location-dot', text: 'จองเขตได้เพราะเปิดให้ทุกคน · จองอยู่ ' + r.zone_claims + ' อำเภอ · ออกหนังสือแต่งตั้งไม่ได้', tone: 'warn' }
-                        : { icon: 'fa-eye-slash', text: 'มีเขตที่จองไว้ ' + r.zone_claims + ' อำเภอ แต่ซ่อนจากแผนที่ (ไม่ได้ติ๊กผู้จัดการเขต)', tone: 'warn' });
+                        : { icon: 'fa-eye-slash', text: 'มีเขตที่จองไว้ ' + r.zone_claims + ' อำเภอ แต่ซ่อนจากแผนที่ (ไม่ได้ติ๊กคีย์แมนหรือผู้จัดการเขต)', tone: 'warn' });
                 }
                 if (r.paid_total > 0) out.push({ icon: 'fa-wallet', text: 'ได้รับ GP แล้วรวม ฿' + Number(r.paid_total).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), tone: '' });
                 if (!r.roles.ceo && !r.roles.keyman && !r.roles.zone && r.found !== false && !(r.zone_claims > 0 || r.zone_profile)) {

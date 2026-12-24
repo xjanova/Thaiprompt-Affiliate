@@ -19,15 +19,19 @@ import {
   registerForPushNotifications,
   addNotificationReceivedListener,
   addNotificationResponseListener,
+  ensureNotificationChannels,
   getNotificationData,
   setupNotificationHandler,
 } from '@/services/notifications';
+import { OrderAlarmHost } from '@/components/alerts/OrderAlarmHost';
+import { handleIncomingNotification, stopOrderAlarmForData } from '@/components/alerts/orderAlarmService';
 import { stopJobTracking, stopLegacyGpsSharing, syncJobTrackingWithServer } from '@/services/location';
 import { routeForNotification } from '@/utils/notificationRouting';
 import { isRestrictedNotification } from '@/utils/storePolicy';
 import { router } from 'expo-router';
 import { FONT_ASSETS, setFontsEnabled, useTheme } from '@/theme';
 import { KycGateHost } from '@/components/ekyc/KycGateHost';
+import { RiderPresenceKeeper } from '@/components/rider/RiderPresenceKeeper';
 import { AppUpdateHost } from '@/components/appUpdate/AppUpdateHost';
 import { EveTourProvider, EveTourHost } from '@/components/eve/tour/EveTour';
 import { useEkycStore } from '@/stores/ekycStore';
@@ -308,6 +312,8 @@ export default function RootLayout() {
     try {
       // ตั้งค่า notification handler ก่อน
       setupNotificationHandler();
+      // ช่องแจ้งเตือน Android ต้องมีตั้งแต่เปิดแอป (ทั้งล็อกอินและยังไม่ล็อกอิน) — ไม่มีช่อง = แจ้งเตือนไม่ขึ้นเลย
+      ensureNotificationChannels().catch(() => {});
 
       // Listener สำหรับเมื่อได้รับ notification (แอพเปิดอยู่)
       receivedSubscription = addNotificationReceivedListener((notification) => {
@@ -327,14 +333,8 @@ export default function RootLayout() {
             return;
           }
 
-          // 🔊 ฟังตัวอย่างเสียงน้องพร้อม (หน้าตั้งค่าแจ้งเตือน) — แค่ฟังเสียง ไม่ต้องเด้งกล่องถาม
-          if ((notification?.request?.content?.data as Record<string, unknown> | undefined)?.type === 'voice_preview') {
-            return;
-          }
-
           // แสดง alert เมื่อได้รับ notification (เพราะ app เปิดอยู่)
-          // ใช้ setTimeout เพื่อให้ UI render เสร็จก่อน
-          setTimeout(() => {
+          const showDialog = () => {
             try {
               Alert.alert(
                 title,
@@ -358,7 +358,16 @@ export default function RootLayout() {
             } catch (alertError) {
               console.warn('Alert error:', alertError);
             }
-          }, 100);
+          };
+
+          // 🚨 ออเดอร์/ไรเดอร์: แสดงเป็นแจ้งเตือนมีเสียงบนช่องเดียวกับที่ส่งมา (เดิมเงียบ มีแค่กล่องข้อความ)
+          //    เรื่องอื่น หรือแสดงแจ้งเตือนไม่ได้ → กล่องข้อความแบบเดิม · เสียงทดสอบ/แจ้งเตือนที่แอปแสดงเอง → ไม่ทำอะไร
+          handleIncomingNotification(notification)
+            .catch((): 'dialog' => 'dialog')
+            .then((result) => {
+              // ใช้ setTimeout เพื่อให้ UI render เสร็จก่อน
+              if (result === 'dialog') setTimeout(showDialog, 100);
+            });
         } catch (e) {
           console.warn('Notification received handler error:', e);
         }
@@ -368,6 +377,8 @@ export default function RootLayout() {
       responseSubscription = addNotificationResponseListener((response) => {
         try {
           const data = getNotificationData(response);
+          // แตะแจ้งเตือนออเดอร์ = ร้านเห็นแล้ว → หยุดเสียงเตือนวน
+          stopOrderAlarmForData(data);
           // แจ้งเตือนระบบเครือข่ายที่หลุดมาจากถาดแจ้งเตือน → เปิดแอปหน้าแรกเฉยๆ ไม่พาไปหน้าที่เกี่ยวข้อง
           const content = response?.notification?.request?.content;
           if (isRestrictedNotification({ title: content?.title, body: content?.body, data: content?.data })) {
@@ -515,8 +526,12 @@ export default function RootLayout() {
         {/* อัปเดตแอป (Android) — ดาวน์โหลด + ตรวจไฟล์ + ติดตั้งจากเซิร์ฟเวอร์ของเราเอง */}
         <Stack.Screen name="app-update" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
       </Stack>
-      {/* API ตอบ KYC_REQUIRED (สั่งซื้อ/ไรเดอร์ออนไลน์/เปิดร้าน) → bottom sheet "ยืนยันตัวตนก่อน…" */}
+      {/* 🚨 เสียงเตือนวนเมื่อออเดอร์ยังรอร้านกดรับ (ไม่มีหน้าตา) */}
+      <OrderAlarmHost />
+      {/* API ตอบ KYC_REQUIRED (ถอนเงิน/ไรเดอร์ออนไลน์/เปิดร้านค้าออนไลน์) → bottom sheet "ยืนยันตัวตนก่อน…" */}
       <KycGateHost />
+      {/* ไรเดอร์ที่เปิดรับงานอยู่: ส่งตำแหน่งจากทุกหน้าตอนเปิดแอป (คนที่ไม่ใช่ไรเดอร์ไม่ทำอะไรเลย) */}
+      <RiderPresenceKeeper />
       {/* ตรวจเวอร์ชันใหม่เบื้องหลัง → bottom sheet "มีเวอร์ชันใหม่" / หน้าบังคับอัปเดต (Android เท่านั้น) */}
       <AppUpdateHost />
       {/* 🎓 น้อง Eve สอนการใช้งานแบบสปอตไลต์ (บทสอนชุดเดียวกับเว็บ) — ต้องอยู่บนสุดของทุกจอ */}

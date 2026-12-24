@@ -66,6 +66,7 @@ import {
   type ListingDraft,
   type ListingDraftErrors,
 } from '@/components/merchant/ListingDetailsForm';
+import { stockChangedText, stockChangedTo, withExpectedStock } from '@/components/seller/stockEdit';
 import { SkeletonBlock, SkeletonCard } from '@/components/merchant/SkeletonBlock';
 import { chooseListingPhotos } from '@/components/merchant/listingPhotos';
 import { FM_LIMITS } from '@/services/api/fmLimits';
@@ -205,7 +206,7 @@ export default function TaladsodListingEditorScreen() {
   // ---------- บันทึกข้อมูลสินค้า ----------
   const saveDetails = async () => {
     if (!listing || !draft || !baseDraft || !form || detailsSaving) return;
-    const found = validateListingDraft(draft, { mode: 'edit', form });
+    const found = validateListingDraft(draft, { mode: 'edit', form, base: baseDraft });
     setErrors(found);
     if (Object.keys(found).length > 0) {
       resultHaptic('warning');
@@ -219,11 +220,22 @@ export default function TaladsodListingEditorScreen() {
 
     setDetailsSaving(true);
     setDetailsError(null);
-    const res = await updateFmListingDetails(listing.id, patch);
+    // แนบจำนวนที่เห็นตอนเปิดหน้า — มีคนสั่งไประหว่างแก้ server จะไม่เขียนทับ (409 STOCK_CHANGED)
+    const res = await updateFmListingDetails(listing.id, withExpectedStock(patch, baseDraft));
     if (!mountedRef.current) return;
     if (!res.success) {
       setDetailsSaving(false);
       resultHaptic('error');
+      const latest = stockChangedTo(res);
+      if (latest !== null) {
+        const text = stockChangedText(latest);
+        setListing((prev) => (prev ? { ...prev, quantity_available: latest } : prev));
+        setBaseDraft((prev) => (prev ? { ...prev, qtyText: String(latest) } : prev));
+        setDraft((prev) => (prev ? { ...prev, qtyText: String(latest) } : prev));
+        setErrors({ qtyText: text });
+        setDetailsError(text);
+        return;
+      }
       const serverErrors = listingErrorsFromServer(res.errors);
       if (Object.keys(serverErrors).length > 0) setErrors(serverErrors);
       setDetailsError(res.message);
@@ -582,7 +594,7 @@ export default function TaladsodListingEditorScreen() {
               <Icon name="receipt" size={14} color={colors.textFaint} />
               <Text style={[typography.caption, { color: colors.textFaint }]}>สั่งแล้ว {listing.order_count.toLocaleString('th-TH')}</Text>
             </View>
-            <PriceText amount={previewPrice} size="xs" tone="muted" suffix="ราคาปกติ" />
+            <PriceText amount={previewPrice} size="xs" tone="muted" suffix="ราคาร้าน" />
           </View>
           <View style={[styles.dangerRow, { borderTopColor: colors.divider }]}>
             <IconTile icon="trash" tone="danger" size={40} />

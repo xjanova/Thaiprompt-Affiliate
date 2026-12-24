@@ -17,6 +17,9 @@ import { callPhone, openHttpsLink } from '@/components/shop';
 import { fmImageUrl, type FmSellerAction, type FmSellerOrder } from '@/services/api/taladsodSellerApi';
 import { useTheme, radii, spacing, toneColors, typography } from '@/theme';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
+import { riderEtaText } from '@/components/rider/riderEtaText';
+import type { OrderCase } from '@/services/api/orderCasesApi';
+import { OrderCaseLink } from './OrderCaseKit';
 import { PICKUP_QR_JOB_STATUSES, RiderPickupQrCard } from './RiderPickupQrCard';
 import {
   FM_STATUS_ICON,
@@ -37,6 +40,8 @@ export interface FmOrderCardProps {
   now?: number;
   /** ไรเดอร์สแกนรับของสำเร็จ → หน้าจอโหลดรายการใหม่ */
   onRiderPickedUp?: () => void;
+  /** เรื่องที่แอดมินตรวจของออเดอร์นี้ (ไม่มี = ไม่แสดงลิงก์) */
+  orderCase?: OrderCase | null;
 }
 
 /** แถวข้อมูลเล็ก: ไอคอนเส้น + ข้อความ (+ ตราต่อท้ายข้อความ) (+ ปุ่มด้านขวา) · lines = 0 → ไม่จำกัดบรรทัด */
@@ -66,7 +71,14 @@ const MetaRow: React.FC<{
   </View>
 );
 
-export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highlighted = false, now, onRiderPickedUp }) => {
+export const FmOrderCard: React.FC<FmOrderCardProps> = ({
+  order,
+  onAction,
+  highlighted = false,
+  now,
+  onRiderPickedUp,
+  orderCase,
+}) => {
   const { colors } = useTheme();
   const status = order.order_status;
   const tone = FM_STATUS_TONE[status] || 'neutral';
@@ -75,6 +87,7 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
   const primary = actions.filter((a) => a !== 'cancel');
   const canCancel = actions.includes('cancel');
   const isCod = order.payment_method === 'cod';
+  const riderEta = riderEtaText(order.rider_job, 'shop');
 
   return (
     <Card3D
@@ -212,29 +225,39 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
               <MetaRow
                 icon="moped"
                 color={colors.info}
-                right={
-                  order.rider_job.rider_phone ? (
-                    <Button3D
-                      title="โทรหาไรเดอร์"
-                      icon="phone"
-                      size="sm"
-                      variant="secondary"
-                      onPress={() => callPhone(order.rider_job?.rider_phone)}
-                    />
-                  ) : order.rider_job.tracking_url ? (
-                    <Button3D
-                      title="ติดตาม"
-                      icon="map-trifold"
-                      size="sm"
-                      variant="secondary"
-                      onPress={() => openHttpsLink(order.rider_job?.tracking_url, 'ติดตามไรเดอร์')}
-                    />
-                  ) : null
-                }
               >
                 {fmRiderStatusText(order.rider_job.status, order.rider_job.status_label)}
                 {order.rider_job.rider_name ? ` · ${order.rider_job.rider_name}` : ''}
               </MetaRow>
+            )}
+            {/* ถึงร้าน/ถึงลูกค้าในกี่นาที — ตำแหน่งเก่าหรือ server รุ่นเก่า = ไม่แสดง */}
+            {!!riderEta && (
+              <MetaRow icon="clock" color={colors.success}>
+                {riderEta}
+              </MetaRow>
+            )}
+            {/* โทร + ติดตาม แสดงคู่กัน (เดิมปุ่มติดตามหายไปพอดีตอนไรเดอร์กำลังมา) */}
+            {!!order.rider_job && (!!order.rider_job.rider_phone || !!order.rider_job.tracking_url) && (
+              <View style={styles.riderButtons}>
+                {!!order.rider_job.tracking_url && (
+                  <Button3D
+                    title="ติดตาม"
+                    icon="map-trifold"
+                    size="sm"
+                    variant="secondary"
+                    onPress={() => openHttpsLink(order.rider_job?.tracking_url, 'ติดตามไรเดอร์')}
+                  />
+                )}
+                {!!order.rider_job.rider_phone && (
+                  <Button3D
+                    title="โทรหาไรเดอร์"
+                    icon="phone"
+                    size="sm"
+                    variant="secondary"
+                    onPress={() => callPhone(order.rider_job?.rider_phone)}
+                  />
+                )}
+              </View>
             )}
             {status === 'cancelled' && !!order.cancel_reason && (
               <MetaRow icon="x-circle" color={colors.danger} lines={0}>
@@ -243,6 +266,8 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
             )}
           </View>
         )}
+
+        <OrderCaseLink item={orderCase} style={styles.caseLink} />
 
         {/* ---------- ให้ไรเดอร์สแกนรับของ (ไรเดอร์รับงานแล้ว ยังไม่ได้รับของ) ---------- */}
         {order.delivery_type === 'rider' && !!order.rider_job && PICKUP_QR_JOB_STATUSES.includes(order.rider_job.status) && (
@@ -353,6 +378,11 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
 };
 
 const styles = StyleSheet.create({
+  riderButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
   callRider: {
     gap: spacing.sm,
     marginTop: spacing.md,
@@ -444,6 +474,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     marginTop: 3,
+  },
+  caseLink: {
+    marginTop: spacing.md,
   },
   pickupQr: {
     marginTop: spacing.md,

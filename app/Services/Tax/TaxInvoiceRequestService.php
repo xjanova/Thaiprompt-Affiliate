@@ -25,7 +25,7 @@ class TaxInvoiceRequestService
      */
     public function storeFor(User $seller): ?VendorStore
     {
-        return VendorStore::where('user_id', $seller->id)->orderBy('id')->first();
+        return VendorStore::currentFor($seller);
     }
 
     /**

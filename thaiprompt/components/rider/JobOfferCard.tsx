@@ -219,7 +219,8 @@ export const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, accepting, disa
 
         {/* ---------- ชิปสรุป ---------- */}
         <View style={styles.chips}>
-          {!!eta && <Pill label={`รวม ${eta}`} tone="neutral" icon="clock" />}
+          {/* เวลาจากร้านถึงลูกค้าเท่านั้น — ยังไม่รวมช่วงขี่ไปร้าน (ห้ามใช้คำว่า "รวม") */}
+          {!!eta && <Pill label={`ช่วงส่ง ${eta}`} tone="neutral" icon="clock" />}
           {job.is_cod ? (
             <Pill label={`เก็บเงินปลายทาง ${formatBaht(job.cod_amount)}`} tone="warning" icon="money" />
           ) : (

@@ -126,7 +126,12 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     Route::prefix('wallet')->name('wallet.')->group(function () {
         Route::get('/', [DashboardController::class, 'walletIndex'])->name('index');
         Route::get('/withdraw', [DashboardController::class, 'walletWithdraw'])->name('withdraw');
-        Route::post('/withdraw', [DashboardController::class, 'submitWithdrawal'])->name('withdraw.submit');
+        // ค่าธรรมเนียม/ภาษี/ยอดโอนจริงของยอดที่กรอก (JSON) — หน้าเว็บไม่คิดเลขเอง
+        Route::get('/withdraw/preview', [DashboardController::class, 'withdrawPreview'])->middleware('throttle:60,1,seller-withdraw-preview')->name('withdraw.preview');
+        // 🔐 ตรวจบอท + 2FA ชุดเดียวกับหน้าถอนเงินของสมาชิก (user.wallet.withdraw.submit)
+        Route::post('/withdraw', [DashboardController::class, 'submitWithdrawal'])
+            ->middleware(['turnstile:withdrawal_request', 'two-factor:withdrawal'])
+            ->name('withdraw.submit');
         Route::get('/withdrawals', [DashboardController::class, 'withdrawals'])->name('withdrawals');
         Route::delete('/withdrawal/{id}/cancel', [DashboardController::class, 'cancelWithdrawal'])->name('withdrawal.cancel');
     });
@@ -220,6 +225,8 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     Route::prefix('store')->name('store.')->group(function () {
         Route::get('/settings', [StoreController::class, 'settings'])->name('settings');
         Route::put('/settings', [StoreController::class, 'update'])->name('update');
+        // พัก/เปิดรับออเดอร์จากแดชบอร์ด
+        Route::post('/accepting-orders', [StoreController::class, 'toggleAcceptingOrders'])->middleware('throttle:30,1,seller-accepting-orders')->name('accepting-orders');
 
         // ========================================
         // STORE LAYOUT CUSTOMIZATION
@@ -336,6 +343,13 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
             ->whereNumber('riderId')->middleware('throttle:30,1')->name('favorite');
         Route::post('/{riderId}/ban', [\App\Http\Controllers\Seller\StoreRiderController::class, 'ban'])
             ->whereNumber('riderId')->middleware('throttle:20,1')->name('ban');
+    });
+
+    // ⚖️ ออเดอร์ที่ต้องชี้แจง: จ่ายแล้วแต่ร้านปฏิเสธ/ไม่กดรับ (2026-12-23)
+    Route::prefix('order-cases')->name('order-cases.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Seller\OrderCaseController::class, 'index'])->name('index');
+        Route::post('/{caseId}/reason', [\App\Http\Controllers\Seller\OrderCaseController::class, 'reason'])
+            ->whereNumber('caseId')->middleware('throttle:20,1,web-shop-case-reason')->name('reason');
     });
 
     // ========================================

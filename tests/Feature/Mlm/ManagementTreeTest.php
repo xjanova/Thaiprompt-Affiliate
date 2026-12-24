@@ -412,6 +412,37 @@ class ManagementTreeTest extends TestCase
         $this->assertSame($referrer->id, (int) $app->management_sponsor_id);
     }
 
+    /** (2026-12-23) เลือกนักธุรกิจตอนสมัคร กับอัปเกรดทีหลัง ต้องได้แม่คนเดียวกัน — ข้ามคนที่ไม่ active / บัญชีปิด แล้วไล่ขึ้นต่อ */
+    public function test_signup_and_later_upgrade_skip_unusable_businesses_and_get_the_same_parent(): void
+    {
+        $root = $this->member('MGROOT9', null, MlmMember::TYPE_BUSINESS);
+        Setting::set(ManagementTreeService::KEY_ROOT_MEMBER_ID, (string) $root->id, 'string', 'gp_split');
+        $active = $this->member('MGACT9', null, MlmMember::TYPE_BUSINESS, $root);
+        $blocked = $this->member('MGBLK9', $active, MlmMember::TYPE_BUSINESS, $active);
+        $blocked->user->forceFill(['blocked_at' => now()])->save();
+        $inactive = $this->member('MGINA9', $blocked, MlmMember::TYPE_BUSINESS, $active, ['status' => 'inactive']);
+
+        $tree = app(ManagementTreeService::class);
+        $atSignup = $tree->applySignupChoice($this->member('MGNEW91', $inactive), 'business');
+        $later = $this->member('MGNEW92', $inactive);
+        $this->assertSame('MGACT9', $tree->suggestedSponsorCode($later), 'รหัสที่ฟอร์มเติมให้ต้องตรงกับแม่ที่ได้จริง');
+        $tree->upgradeToBusiness($later->user, null);
+
+        $this->assertSame($active->id, (int) $atSignup->management_sponsor_id);
+        $this->assertSame($active->id, (int) $later->fresh()->management_sponsor_id);
+    }
+
+    public function test_signup_as_business_falls_back_to_the_root_when_nobody_above_is_usable(): void
+    {
+        $root = $this->member('MGROOT8', null, MlmMember::TYPE_BUSINESS);
+        Setting::set(ManagementTreeService::KEY_ROOT_MEMBER_ID, (string) $root->id, 'string', 'gp_split');
+        $inactive = $this->member('MGINA8', null, MlmMember::TYPE_BUSINESS, null, ['status' => 'inactive']);
+
+        $new = app(ManagementTreeService::class)->applySignupChoice($this->member('MGNEW81', $inactive), 'business');
+
+        $this->assertSame($root->id, (int) $new->management_sponsor_id);
+    }
+
     public function test_business_signup_with_no_business_upline_goes_under_the_root(): void
     {
         $root = $this->member('MGR00T', null, MlmMember::TYPE_BUSINESS);

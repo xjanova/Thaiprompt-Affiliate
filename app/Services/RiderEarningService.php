@@ -204,7 +204,7 @@ class RiderEarningService
      * สรุปรายได้ไรเดอร์ตามช่วงเวลา (ใช้กับ GET /api/v1/rider/earnings)
      *
      * @param  string  $period  today|week|month|all
-     * @return array{period: string, from: ?string, to: string, pending_release_amount: float, pending_release_jobs: int, completed_jobs: int, gross_earnings: float, delivery_earnings: float, shop_bonus_earnings: float, cod_jobs: int, cod_collected: float, cod_remitted: float, unsettled_jobs: int, wallet_balance: float, total_earnings_all_time: float, daily: array<int, array{date: string, jobs: int, earnings: float}>}
+     * @return array{period: string, from: ?string, to: string, pending_release_amount: float, pending_release_jobs: int, completed_jobs: int, gross_earnings: float, delivery_earnings: float, shop_bonus_earnings: float, cod_jobs: int, cod_collected: float, cod_remitted: float, unsettled_jobs: int, wallet_balance: float, total_earnings_all_time: float, failed_half_total: float, failed_half_jobs: int, daily: array<int, array{date: string, jobs: int, earnings: float}>}
      */
     public function summary(Rider $rider, string $period = 'today'): array
     {
@@ -282,6 +282,8 @@ class RiderEarningService
             ->where('status', RiderJob::STATUS_AWAITING_RELEASE)
             ->get(['id', 'rider_earnings', 'shop_bonus', 'carry_fee', 'source_type', 'source_id']);
 
+        [$failedHalfTotal, $failedHalfJobs] = $this->failedHalfSummary($rider, $from);
+
         return [
             'period' => $period,
             'from' => $from?->toIso8601String(),
@@ -301,7 +303,50 @@ class RiderEarningService
             'unsettled_jobs' => $unsettled,
             'wallet_balance' => $rider->walletBalance(),
             'total_earnings_all_time' => round((float) $rider->total_earnings, 2),
+            // 🛵 (2026-12-23) ค่าวิ่งครึ่งหนึ่งจากงานที่ส่งไม่สำเร็จ — เข้ากระเป๋าแล้ว แยกบรรทัด ไม่รวมใน gross/total ด้านบน
+            'failed_half_total' => $failedHalfTotal,
+            'failed_half_jobs' => $failedHalfJobs,
             'daily' => array_values($daily),
+        ];
+    }
+
+    /**
+     * ค่าวิ่งครึ่งหนึ่งที่ไรเดอร์ได้รับในช่วงนี้ (อ่านจากรายการกระเป๋าจริง)
+     *
+     * งานที่ภายหลังปิดเป็นส่งสำเร็จไม่นับ — เงินครึ่งนั้นรวมอยู่ในรายได้เต็มของงาน (gross_earnings) แล้ว นับอีกจะซ้ำ
+     *
+     * @return array{0: float, 1: int} [ยอดรวม, จำนวนงาน]
+     */
+    private function failedHalfSummary(Rider $rider, ?\Illuminate\Support\Carbon $from): array
+    {
+        $walletId = Wallet::where('user_id', $rider->user_id)->value('id');
+        if (! $walletId) {
+            return [0.0, 0];
+        }
+
+        $rows = WalletTransaction::query()
+            ->where('wallet_id', $walletId)
+            ->where('reference_type', self::REF_FAILED_HALF)
+            ->where('type', 'deposit')
+            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
+            ->get(['reference_id', 'amount']);
+
+        if ($rows->isEmpty()) {
+            return [0.0, 0];
+        }
+
+        $completed = RiderJob::withTrashed()
+            ->whereIn('id', $rows->pluck('reference_id')->unique()->all())
+            ->where('status', 'completed')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $kept = $rows->reject(fn ($row) => in_array((int) $row->reference_id, $completed, true));
+
+        return [
+            round($kept->sum(fn ($row) => self::cents($row->amount)) / 100, 2),
+            $kept->pluck('reference_id')->unique()->count(),
         ];
     }
 
@@ -408,7 +453,7 @@ class RiderEarningService
     /**
      * ค่าวิ่งครึ่งหนึ่งที่จ่ายให้งานนี้ไปแล้ว (0 = ยังไม่เคยจ่าย)
      */
-    private function failedHalfPaid(RiderJob $job): float
+    public function failedHalfPaid(RiderJob $job): float
     {
         return round((float) WalletTransaction::where('reference_type', self::REF_FAILED_HALF)
             ->where('reference_id', $job->id)

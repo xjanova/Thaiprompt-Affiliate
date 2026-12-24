@@ -178,18 +178,18 @@ class ShopReviewFixesTest extends TestCase
 
         // ก่อนแก้: เปิดอยู่ทั้งหมด → checkbox ต้องมี checked (ยืนยันว่า regex ด้านล่างจับได้จริง)
         $initial = $this->actingAs($this->seller)->get(route('seller.store.settings'))->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/name="enable_cod" value="1"\s+checked/', $initial);
+        // (2026-12-23) ไม่มีเก็บเงินปลายทางแล้ว → หน้าตั้งค่าไม่แสดงสวิตช์ COD และไม่แตะค่าเดิมของร้าน
+        $this->assertStringNotContainsString('name="enable_cod"', $initial);
         $this->assertMatchesRegularExpression('/name="enable_reviews" value="1"\s+checked/', $initial);
         $this->assertMatchesRegularExpression('/name="rider_delivery_enabled" value="1" x-model="enabled"\s+checked/', $initial);
 
-        // ปิด COD/รีวิว/ไรเดอร์ แต่เลขผู้เสียภาษีผิด → กลับมาหน้าฟอร์มพร้อม old input
+        // ปิดรีวิว/ไรเดอร์ แต่เลขผู้เสียภาษีผิด → กลับมาหน้าฟอร์มพร้อม old input
         $response = $this->actingAs($this->seller)
             ->from(route('seller.store.settings'))
             ->followingRedirects()
             ->put(route('seller.store.update'), [
                 'store_name' => $this->store->store_name,
                 'business_type' => 'individual',
-                'enable_cod' => '0',
                 'enable_reviews' => '0',
                 'rider_delivery_enabled' => '0',
                 'vat_registered' => '1',
@@ -198,23 +198,21 @@ class ShopReviewFixesTest extends TestCase
 
         $response->assertOk()->assertSee('tp-card', false);
         $html = $response->getContent();
-        $this->assertDoesNotMatchRegularExpression('/name="enable_cod" value="1"\s+checked/', $html, 'COD ที่ปิดไว้เด้งกลับเป็นเปิด');
         $this->assertDoesNotMatchRegularExpression('/name="enable_reviews" value="1"\s+checked/', $html, 'รีวิวที่ปิดไว้เด้งกลับเป็นเปิด');
         $this->assertDoesNotMatchRegularExpression('/name="rider_delivery_enabled" value="1" x-model="enabled"\s+checked/', $html, 'ไรเดอร์ที่ปิดไว้เด้งกลับเป็นเปิด');
 
         // ค่าใน DB ยังไม่เปลี่ยน (บันทึกไม่ผ่าน)
-        $this->assertTrue((bool) $this->store->fresh()->enable_cod);
+        $this->assertTrue((bool) $this->store->fresh()->enable_reviews);
 
         // บันทึกจริง: hidden 0 → ปิดได้ · ติ๊ก (checkbox ส่ง 1 ทับ hidden) → เปิด
         $this->actingAs($this->seller)->put(route('seller.store.update'), [
             'store_name' => $this->store->store_name,
             'business_type' => 'individual',
-            'enable_cod' => '0',
             'enable_reviews' => '1',
             'rider_delivery_enabled' => '0',
         ])->assertRedirect(route('seller.store.settings'));
         $store = $this->store->fresh();
-        $this->assertFalse((bool) $store->enable_cod);
+        $this->assertTrue((bool) $store->enable_cod, 'ค่า COD เดิมต้องไม่ถูกแตะ');
         $this->assertTrue((bool) $store->enable_reviews);
         $this->assertFalse((bool) $store->rider_delivery_enabled);
     }

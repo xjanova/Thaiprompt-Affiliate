@@ -142,6 +142,20 @@
         @foreach($groups as $groupKey => $groupName)
             @if(isset($settings[$groupKey]) && $settings[$groupKey]->count() > 0)
                 <x-royal.section :title="$groupName" :icon="$groupIcons[$groupKey] ?? 'fa-gear'" :hint="$settings[$groupKey]->count().' รายการตั้งค่า'">
+                    @if($groupKey === 'tax')
+                        {{-- ผลของค่าที่ตั้งไว้ตอนนี้ = ข้อความเดียวกับที่สมาชิกเห็นตอนถอน --}}
+                        <x-royal.alert tone="info" title="ภาษีตอนถอนดูจากที่มาของเงินในกระเป๋า" class="mb-4">
+                            @if($taxPolicy)
+                                <ul class="list-disc pl-5 space-y-1 m-0">
+                                    @foreach($taxPolicy as $rule)
+                                        <li><b>{{ $rule['label'] }}:</b> {{ $rule['reason'] }}</li>
+                                    @endforeach
+                                </ul>
+                            @else
+                                ตอนนี้ปิดการหักภาษีอยู่ สมาชิกถอนเงินโดยไม่ถูกหักภาษี
+                            @endif
+                        </x-royal.alert>
+                    @endif
                     <div class="divide-y divide-tr-border">
                         @foreach($settings[$groupKey] as $setting)
                             <form action="{{ route('admin.wallet-settings.update', $setting->key) }}" method="POST" class="py-4 first:pt-0 last:pb-0">
@@ -207,6 +221,15 @@
                             <option value="transfer">โอนเงิน</option>
                         </select>
                     </div>
+                    <div x-show="type === 'withdrawal'">
+                        <label class="tr-label" for="calc_source">ที่มาของเงิน (สำหรับคิดภาษี)</label>
+                        <select id="calc_source" x-model="source" class="tr-select">
+                            @foreach(\App\Services\Wallet\WalletIncomeSource::ALL as $source)
+                                <option value="{{ $source }}">{{ \App\Services\Wallet\WalletIncomeSource::label($source) }}</option>
+                            @endforeach
+                        </select>
+                        <p class="tr-help mt-1">ใช้ลองคิดเท่านั้น ตอนสมาชิกถอนจริง ระบบดูที่มาจากรายการในกระเป๋าเอง เลือกเองไม่ได้</p>
+                    </div>
                     <div>
                         <label class="tr-label" for="calc_amount">จำนวนเงิน (THB)</label>
                         <input type="number" id="calc_amount" x-model="amount" min="0" step="0.01" class="tr-input tr-num text-right">
@@ -228,6 +251,10 @@
                         <div x-show="result?.tax">
                             <dt>ภาษี</dt>
                             <dd class="tr-num text-tr-danger" x-text="result?.formatted?.tax ? '-' + result.formatted.tax : '-'"></dd>
+                        </div>
+                        <div x-show="result?.tax_platform_share > 0">
+                            <dt>ภาษีที่แพลตฟอร์มออกให้</dt>
+                            <dd class="tr-num" x-text="result?.formatted?.tax_platform_share || '-'"></dd>
                         </div>
                         <div>
                             <dt>ยอดสุทธิ</dt>
@@ -255,7 +282,7 @@
                 <ol class="list-decimal pl-5 space-y-3 m-0">
                     <li><b class="block">ข้อจำกัดและขีดจำกัด</b><span class="text-tr-muted">กำหนดจำนวนเงินขั้นต่ำและสูงสุดในการถอน</span></li>
                     <li><b class="block">ค่าธรรมเนียม</b><span class="text-tr-muted">กำหนดค่าธรรมเนียมแบบ % หรือคงที่</span></li>
-                    <li><b class="block">ภาษี</b><span class="text-tr-muted">กำหนด % ภาษีที่หักจากการถอน</span></li>
+                    <li><b class="block">ภาษี</b><span class="text-tr-muted">หักทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ กำหนดอัตราหลัก และอัตราแยกของรายได้ไรเดอร์ ยอดขายร้านค้าออนไลน์ และเงินที่เติมเองหรือได้คืน อัตราแยกตั้งได้ไม่เกินอัตราหลัก</span></li>
                     <li><b class="block">ช่องทางชำระเงิน</b><span class="text-tr-muted">เปิด/ปิดช่องทางแต่ละประเภท</span></li>
                 </ol>
             </x-royal.section>
@@ -276,6 +303,7 @@
     function feeCalculator() {
         return {
             type: 'withdrawal',
+            source: 'general',
             amount: 1000,
             result: null,
             calculating: false,
@@ -294,6 +322,7 @@
                         },
                         body: JSON.stringify({
                             type: this.type,
+                            source: this.type === 'withdrawal' ? this.source : null,
                             amount: parseFloat(this.amount) || 0,
                         }),
                     });

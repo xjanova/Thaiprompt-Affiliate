@@ -9,6 +9,7 @@ use App\Models\RiderJob;
 use App\Models\StoreFavoriteRider;
 use App\Models\User;
 use App\Services\DeliveryFeeCalculator;
+use App\Support\RiderEta;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -22,6 +23,8 @@ use Illuminate\Support\Facades\Log;
  * - candidatesFor(): ไรเดอร์ที่ "ว่างจริงตอนนี้" ใกล้จุดรับของ (online, พิกัดสด, ไม่มีงานค้าง, ไม่ถูกแบน)
  *   + ไรเดอร์คนโปรดของร้านทุกคน (บอกสถานะ ว่าง/ติดงาน/ออฟไลน์/ไกลเกิน) — คนโปรดขึ้นก่อน
  *   แต่ละคนมีคะแนนดาว จำนวนงานที่ส่งสำเร็จ หัวใจ และคะแนนความน่าเชื่อถือ (จำนวนครั้งที่ถูกรายงาน แยกเรื่อง)
+ * - ⏱️ (2026-12-23) บอกเวลาถึงร้านโดยประมาณ อายุของตำแหน่ง และเวลาที่คนโปรดที่ติดงานน่าจะว่าง
+ *   + ป้าย "ใกล้ที่สุด" (is_nearest) เพราะคนโปรดขึ้นก่อนเสมอ คนแรกในรายการจึงอาจไม่ใช่คนที่ใกล้ที่สุด
  * - ไม่เปิดเผยพิกัด/เบอร์/ทะเบียนเต็ม (ใช้ RiderSocialService::personCard) · ระยะปัด 0.1 กม.
  * - การเลือกจริงตรวจซ้ำตอนสร้างงาน (RiderDispatchService::applyStorePick) — รายการนี้เป็นแค่ภาพ ณ ตอนเปิดหน้าต่าง
  */
@@ -45,6 +48,12 @@ class StoreRiderPickerService
      *
      * ใช้ได้ทั้งออเดอร์ร้านค้า (Order) และออเดอร์ตลาดสด (FreshMarketOrder — 2026-12-20)
      * customer_lock = ลูกค้าล็อกไรเดอร์คนโปรดไว้ (null = ไม่ได้ล็อก) · pick_disabled = ร้านเลือกคนอื่นไม่ได้
+     *
+     * แต่ละแถว (2026-12-23):
+     * - eta_to_pickup_minutes  เวลาถึงร้านโดยประมาณ (เฉพาะคนที่ว่าง · ไม่ว่าง/ออฟไลน์ = null)
+     * - location_age_minutes   ตำแหน่งล่าสุดเก่ากี่นาที (ออฟไลน์/ไม่มีตำแหน่ง = null) — เกิน 5 นาทีหน้าจอต้องเตือน
+     * - free_in_minutes        คนโปรดที่ติดงาน น่าจะว่างในอีกกี่นาที (ตำแหน่งเก่าเกิน 5 นาที = null)
+     * - is_nearest             คนว่างที่ใกล้ร้านที่สุด (มีได้คนเดียว)
      *
      * @return array{radius_km: float, lock_seconds: int, available_count: int, riders: array<int, array<string, mixed>>, customer_lock: array<string, mixed>|null}
      *
@@ -83,18 +92,26 @@ class StoreRiderPickerService
         $latDelta = $radius / 111.0;
         $lngDelta = $radius / (111.0 * max(0.1, cos(deg2rad($lat))));
 
-        $nearby = $this->availableQuery()
+        $free = $this->availableQuery()
             ->whereBetween('last_latitude', [$lat - $latDelta, $lat + $latDelta])
             ->whereBetween('last_longitude', [$lng - $lngDelta, $lng + $lngDelta])
             ->when($hidden !== [], fn ($q) => $q->whereNotIn('user_id', $hidden))
             ->with('user')
+            // เรียงใกล้ก่อนใน SQL ก่อนตัด 300 คน — ไม่งั้นพื้นที่ที่ไรเดอร์เยอะ คนที่ใกล้ที่สุดอาจหลุดรายการ
+            ->tap(fn ($q) => RiderEta::orderByApproxDistance($q, 'last_latitude', 'last_longitude', $lat, $lng))
+            ->orderBy('riders.id')
             ->limit(300)
             ->get()
             ->map(fn (Rider $r) => $this->withDistance($r, $lat, $lng))
             ->filter(fn (Rider $r) => $r->getAttribute('distance_to_pickup_km') <= $radius)
             ->sortBy(fn (Rider $r) => $r->getAttribute('distance_to_pickup_km'))
-            ->take(self::MAX_NEARBY)
             ->values();
+
+        // แสดงคนใกล้สุดตามจำนวนที่กำหนด + คนโปรดที่ว่างแต่อยู่ไกลกว่านั้น (ไม่งั้นจะไปโผล่เป็น "ออฟไลน์" ทั้งที่ว่าง)
+        $nearby = $free->take(self::MAX_NEARBY)
+            ->concat($free->slice(self::MAX_NEARBY)->filter(fn (Rider $r) => in_array((int) $r->id, $favoriteIds, true)))
+            ->values();
+        $nearestId = $this->nearestRiderId($free);
 
         $availableIds = $nearby->pluck('id')->map(fn ($id) => (int) $id)->all();
 
@@ -110,7 +127,7 @@ class StoreRiderPickerService
         $reputations = $this->reputationsFor($all->pluck('user_id')->map(fn ($id) => (int) $id)->all());
         $busyIds = $this->busyRiderIds($otherFavorites->pluck('id')->all());
 
-        $rows = $all->map(function (Rider $rider) use ($store, $favoriteIds, $availableIds, $reputations, $busyIds, $radius) {
+        $rows = $all->map(function (Rider $rider) use ($store, $favoriteIds, $availableIds, $reputations, $busyIds, $radius, $nearestId) {
             $available = in_array((int) $rider->id, $availableIds, true);
             $distance = $rider->getAttribute('distance_to_pickup_km');
 
@@ -126,6 +143,10 @@ class StoreRiderPickerService
                 'rating_count' => (int) $rider->rating_count,
                 'completed_jobs' => (int) $rider->completed_jobs,
                 'distance_km' => $distance !== null ? round((float) $distance, 1) : null,
+                'eta_to_pickup_minutes' => $available ? RiderEta::minutes($distance, $this->config) : null,
+                'location_age_minutes' => $status === 'offline' ? null : RiderEta::locationAgeMinutes($rider),
+                'free_in_minutes' => $status === 'busy' ? $this->freeInMinutes($rider) : null,
+                'is_nearest' => $nearestId !== null && (int) $rider->id === $nearestId,
                 'is_favorite' => in_array((int) $rider->id, $favoriteIds, true),
                 'status' => $status,
                 'status_label' => self::statusLabel($status),
@@ -317,6 +338,40 @@ class StoreRiderPickerService
                     ->whereIn('active_jobs.status', RiderJob::ACTIVE_STATUSES)
                     ->whereNull('active_jobs.deleted_at');
             });
+    }
+
+    /**
+     * คนว่างที่ใกล้ร้านที่สุด — นับคนที่ตำแหน่งยังใหม่ก่อน
+     *
+     * ตำแหน่งที่เก่าเกิน 5 นาทีบอกไม่ได้ว่าตอนนี้อยู่ใกล้จริง จึงใช้เฉพาะเมื่อไม่มีใครตำแหน่งใหม่เลย
+     *
+     * @param  \Illuminate\Support\Collection<int, Rider>  $free  คนว่างเรียงใกล้ก่อน
+     */
+    private function nearestRiderId($free): ?int
+    {
+        $nearest = $free->first(fn (Rider $r) => RiderEta::hasUsablePosition($r)) ?? $free->first();
+
+        return $nearest ? (int) $nearest->id : null;
+    }
+
+    /**
+     * ไรเดอร์ที่ติดงานน่าจะว่างในอีกกี่นาที (ตำแหน่งเก่าเกินไป/คิดไม่ได้ = null)
+     */
+    private function freeInMinutes(Rider $rider): ?int
+    {
+        if (! RiderEta::hasUsablePosition($rider)) {
+            return null;
+        }
+
+        try {
+            $eta = app(CustomerRiderLockService::class)->busyEta($rider);
+        } catch (\Throwable $e) {
+            Log::warning('StoreRiderPicker: busy eta failed', ['rider_id' => $rider->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+
+        return $eta !== null ? (int) $eta['minutes'] : null;
     }
 
     private function withDistance(Rider $rider, float $lat, float $lng): Rider

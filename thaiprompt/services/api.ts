@@ -16,6 +16,7 @@ import {
 import { APP_REQUEST_BUILD } from '@/config/appConfig';
 import { useSyncStore } from '@/stores/syncStore';
 import type { SocialProvider } from '@/utils/webAuth';
+import type { TransferPolicy } from '@/utils/walletMath';
 import type {
   LoginRequest,
   LoginResponse,
@@ -565,8 +566,9 @@ export const checkLineLoginStatus = async (): Promise<{
 
 /**
  * ดึง LINE Login URL
+ * ส่งรหัสชวนเพื่อนไปด้วย — เซิร์ฟเวอร์จำไว้คู่กับ state เผื่อแอปถูกปิดระหว่างอยู่หน้า LINE (เซิร์ฟเวอร์รุ่นเก่าไม่สนใจค่านี้)
  */
-export const getLineLoginUrl = async (): Promise<{
+export const getLineLoginUrl = async (referralCode?: string): Promise<{
   success: boolean;
   data?: { authUrl: string; state: string };
   message?: string;
@@ -576,7 +578,7 @@ export const getLineLoginUrl = async (): Promise<{
       success: boolean;
       data: { authUrl: string; state: string };
       message?: string;
-    }>(API_ENDPOINTS.LINE_LOGIN_URL);
+    }>(API_ENDPOINTS.LINE_LOGIN_URL, referralCode ? { params: { referral_code: referralCode } } : undefined);
     return response.data;
   } catch (error) {
     if (axios.isAxiosError(error)) {
@@ -830,8 +832,12 @@ export const getWallet = async (): Promise<{
     totalExpense: number;
     thisMonthIncome: number;
     thisMonthExpense: number;
+    /** (2026-12-23) เงินคืนเข้ากระเป๋าเดือนนี้ — ไม่รวมในรายรับ */
+    thisMonthRefund?: number;
     currency: string;
     walletAddress?: string;
+    /** (2026-12-23) กติกาค่าธรรมเนียมโอนจาก server */
+    transferPolicy?: TransferPolicy;
   };
   message?: string;
 } | null> => {
@@ -923,33 +929,35 @@ export const lookupWalletAddress = async (
 };
 
 /**
- * โอนเงิน
+ * โอนเงิน — idempotencyKey หนึ่งค่าต่อหนึ่งรายการโอน (กดซ้ำหลังเน็ตหลุดต้องใช้ค่าเดิม)
  */
 export const transferMoney = async (data: {
   wallet_address: string;
   amount: number;
   pin: string;
   note?: string;
-}): Promise<{
+}, idempotencyKey: string): Promise<{
   success: boolean;
   data?: {
-    transaction_id: string;
     amount: number;
     fee: number;
     total_deduction: number;
-    to_name: string;
-    to_address: string;
-    balance_after: number;
+    /** ยอดคงเหลือหลังโอน */
+    new_balance: number;
+    recipient: { name: string; wallet_address: string };
   };
+  code?: string;
   message?: string;
 } | null> => {
   try {
-    const response = await apiClient.post(API_ENDPOINTS.WALLET_TRANSFER, data);
+    const response = await apiClient.post(API_ENDPOINTS.WALLET_TRANSFER, data, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
     return response.data;
   } catch (error: any) {
     console.error('Transfer money error:', error);
     if (error.response?.data?.message) {
-      return { success: false, message: error.response.data.message };
+      return { success: false, code: error.response.data.code, message: error.response.data.message };
     }
     return null;
   }
@@ -2561,6 +2569,8 @@ export interface PaymentTransaction {
   status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled' | 'expired';
   status_label: string;
   amount: number;
+  /** (2026-12-23) ยอดที่เข้ากระเป๋าจริงของบิลเติมเงิน (amount มีเศษสตางค์ไว้จับคู่ยอดโอน) · บิลอื่น = null */
+  credit_amount?: number | null;
   currency: string;
   payment_method: string;
   // QR Code (PromptPay)

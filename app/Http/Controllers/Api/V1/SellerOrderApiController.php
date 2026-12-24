@@ -18,6 +18,7 @@ use App\Services\Shop\OrderChatNotifier;
 use App\Services\Shop\SellerOrderService;
 use App\Services\Shop\ShopPresenter;
 use App\Support\Shop\PaymentMethod;
+use App\Support\Shop\ShopDeclineReasons;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -144,7 +145,6 @@ class SellerOrderApiController extends Controller
             'shipping_provider_id' => 'nullable|integer|exists:shipping_providers,id',
             'provider' => 'nullable|string|max:100',
             'estimated_delivery_at' => 'nullable|date|after_or_equal:today',
-            'reason' => 'required_if:action,cancel|nullable|string|max:500',
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ request_rider / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
             'rider_bonus' => 'nullable|numeric|min:0|max:100000',
@@ -154,7 +154,7 @@ class SellerOrderApiController extends Controller
             'pick_rider_id' => 'nullable|required_if:rider_pick,rider|integer|min:1',
             // 🏪 รับที่ร้าน: ข้อความจาก QR ของผู้ซื้อ (tp-pickup:{order_id}:{code}) หรือรหัส 6 หลักที่พิมพ์เอง
             'code' => 'required_if:action,pickup_complete|nullable|string|max:64',
-        ], [
+        ] + ShopDeclineReasons::rules($request->input('action') === 'cancel'), [
             'package_size.in' => 'ขนาดของไม่ถูกต้อง',
             'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
             'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
@@ -166,8 +166,7 @@ class SellerOrderApiController extends Controller
             'action.in' => 'คำสั่งไม่ถูกต้อง',
             'tracking_number.required_if' => 'กรุณากรอกหมายเลขพัสดุ',
             'shipping_provider_id.exists' => 'ไม่พบบริษัทขนส่งที่เลือก',
-            'reason.required_if' => 'กรุณาระบุเหตุผลในการยกเลิก',
-        ]);
+        ] + ShopDeclineReasons::messages());
 
         if ($validator->fails()) {
             return response()->json([
@@ -185,17 +184,22 @@ class SellerOrderApiController extends Controller
 
         try {
             $updated = $this->service->perform($order, $seller, (string) $request->input('action'), $request->only([
-                'tracking_number', 'shipping_provider_id', 'provider', 'estimated_delivery_at', 'reason', 'code',
+                'tracking_number', 'shipping_provider_id', 'provider', 'estimated_delivery_at', 'reason', 'reason_code', 'code',
                 'package_size', 'rider_bonus', 'rider_pick', 'pick_rider_id', 'package_weight_kg',
-            ]));
+            ]) + ['channel' => 'app']);
 
             $fresh = $this->findForSeller((int) $seller->id, $updated->id) ?? $updated;
+
+            // 🛵 (2026-12-23) บอกร้านตรงๆ ว่างานไปหาไรเดอร์ที่เลือกจริงไหม (null = ไม่ได้เลือกไรเดอร์)
+            $pickOutcome = $request->input('action') === 'request_rider'
+                ? app(\App\Services\RiderDispatchService::class)->storePickOutcome($fresh, $request->input('rider_pick'), $request->input('pick_rider_id'))
+                : null;
 
             return response()->json([
                 'success' => true,
                 'message' => match ((string) $request->input('action')) {
                     'confirm' => 'ยืนยันคำสั่งซื้อแล้ว',
-                    'request_rider' => 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
+                    'request_rider' => $pickOutcome['message'] ?? 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
                     'boost_rider' => 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์ใกล้ร้านอีกรอบ',
                     'ship' => 'บันทึกการจัดส่งแล้ว',
                     'deliver' => 'ยืนยันส่งถึงแล้ว',
@@ -204,7 +208,8 @@ class SellerOrderApiController extends Controller
                     'cancel' => 'ยกเลิกคำสั่งซื้อแล้ว',
                     default => 'ดำเนินการแล้ว',
                 },
-                'data' => $this->presentDetail($fresh, (int) $seller->id),
+                'pick_outcome' => $pickOutcome,
+                'data' => $this->presentDetail($fresh, (int) $seller->id) + ['pick_outcome' => $pickOutcome],
             ]);
         } catch (ShopException $e) {
             return $e->toJsonResponse();

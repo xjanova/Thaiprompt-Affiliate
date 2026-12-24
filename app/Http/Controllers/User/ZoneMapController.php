@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Models\ZoneClaim;
 use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
+use App\Services\GpSplitService;
+use App\Services\KeymanZoneReport;
 use App\Services\ZoneMapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,8 +21,8 @@ use Illuminate\Validation\Rule;
  *
  * หน้าเดียว + JSON API: ลงทะเบียนชื่อ/รูป, จอง/ยกเลิกอำเภอ, ปักหมุดออฟฟิศ, แชทหากัน
  *
- * สิทธิ์ (เจ้าของสั่ง 2026-12-18):
- * - คีย์แมนที่แอดมินกำหนด (gp_split.keymen_user_ids) = ผู้จัดการเขต ใช้ได้ครบทุกอย่าง
+ * สิทธิ์ (เจ้าของสั่ง 2026-12-18, ปรับ 2026-12-23):
+ * - คนที่แอดมินอนุมัติ (คีย์แมน GP หรือผู้จัดการเขต — ZoneMapService::isApproved) ใช้ได้ครบทุกอย่าง
  * - คนอื่นดูรายละเอียดเขต/ผู้จัดการเขต และแชทหาผู้จัดการเขตได้เท่านั้น
  *   ลงทะเบียน/จอง/ยกเลิก/ปักหมุดออฟฟิศ → 403 ที่ server (ไม่ใช่แค่ซ่อนปุ่ม)
  */
@@ -31,13 +33,20 @@ class ZoneMapController extends Controller
     /**
      * หน้าแผนที่
      */
-    public function index(Request $request)
+    public function index(Request $request, KeymanZoneReport $report, GpSplitService $gpSplit)
     {
         $mapsKey = (string) (Setting::get('google_maps_api_key') ?: config('services.google_maps.api_key') ?: '');
 
         $isKeyman = $this->zones->canManage($request->user());
+        $month = KeymanZoneReport::month($request->query('month'));
 
-        return view('user.zone-map.index', [
+        return view('user.zone-map.index', ($isKeyman ? [
+            'income' => $report->forMonth($month, (int) $request->user()->id),
+            'incomeMonth' => $month->format('Y-m'),
+            'incomeMonths' => KeymanZoneReport::months(),
+            'incomePercent' => (float) $gpSplit->config()['keymen_percent'],
+            'incomeApproved' => $this->zones->isApproved($request->user()),
+        ] : []) + [
             'isKeyman' => $isKeyman,
             // ซูเปอร์แอดมินเห็นปุ่มจอง/ยกเลิกแทนสมาชิก (server ตรวจซ้ำใน ZoneMapAdminController)
             'isSuperAdmin' => $request->user()->isSuperAdmin(),

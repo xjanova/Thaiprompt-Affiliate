@@ -610,7 +610,10 @@ class UnifiedReportService
         $averageTransaction = 0;
 
         if (class_exists(\App\Models\PosTransaction::class)) {
-            $totalTransactions = PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])->count();
+            // นับเฉพาะบิลที่สำเร็จ — ไม่นับบิลที่คืนเงิน/ยกเลิก (ฐานเดียวกับ $totalRevenue)
+            $totalTransactions = PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
+                ->where('status', 'completed')
+                ->count();
             $totalRevenue = PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
                 ->where('status', 'completed')
                 ->sum('total_amount') ?? 0;
@@ -1129,6 +1132,7 @@ class UnifiedReportService
         }
 
         return PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
+            ->where('status', 'completed')
             ->select('pos_device_id as device_id', DB::raw('SUM(total_amount) as total'))
             ->groupBy('pos_device_id')
             ->get()
@@ -1145,6 +1149,7 @@ class UnifiedReportService
         }
 
         return PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
+            ->where('status', 'completed')
             ->selectRaw('HOUR(created_at) as hour, COUNT(*) as transactions, SUM(total_amount) as revenue')
             ->groupBy('hour')
             ->orderBy('hour')
@@ -1162,6 +1167,7 @@ class UnifiedReportService
         }
 
         return PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
+            ->where('status', 'completed')
             ->select('payment_method', DB::raw('COUNT(*) as count'), DB::raw('SUM(total_amount) as total'))
             ->groupBy('payment_method')
             ->get()

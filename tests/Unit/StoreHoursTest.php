@@ -44,6 +44,46 @@ class StoreHoursTest extends TestCase
         $this->assertFalse(StoreHours::isOpenAt($hours, Carbon::parse('2026-11-20 03:00:00', 'Asia/Bangkok')));
     }
 
+    public function test_open_minutes_between_counts_scheduled_time_minus_pauses(): void
+    {
+        $at = fn (string $time) => Carbon::parse('2026-11-'.$time, 'Asia/Bangkok');
+        $day = $this->week(['open' => true, 'from' => '09:00', 'to' => '20:00']);
+
+        // จ่าย 19:30 → ปิด 20:00 → เปิด 09:00: สะสมข้ามคืน 30 + 45 นาที
+        $this->assertSame(75, StoreHours::openMinutesBetween($day, $at('19 19:30'), $at('20 09:45')));
+        $this->assertSame(0, StoreHours::openMinutesBetween($day, $at('19 21:00'), $at('20 08:59')));
+        $this->assertSame(0, StoreHours::openMinutesBetween($day, $at('20 10:00'), $at('19 10:00')), 'เวลากลับด้าน');
+        $this->assertSame(90, StoreHours::openMinutesBetween(null, $at('19 23:00'), $at('20 00:30')), 'ไม่ตั้งเวลา = เปิดตลอด');
+
+        // พัก 10:00-10:20 และช่วงที่เห็นว่าปิดคร่อมเวลาปิดร้าน 19:50-09:05 ต้องไม่ถูกหักซ้ำ
+        $pauses = [
+            $at('19 19:50')->getTimestamp() => $at('20 09:05')->getTimestamp(),
+            $at('19 10:00')->getTimestamp() => $at('19 10:20')->getTimestamp(),
+        ];
+        $this->assertSame(40, StoreHours::openMinutesBetween($day, $at('19 09:30'), $at('19 10:30'), $pauses));
+        $this->assertSame(20 + 25, StoreHours::openMinutesBetween($day, $at('19 19:30'), $at('20 09:30'), $pauses));
+        // ข้อมูลรุ่นเก่าไม่รู้เวลาเริ่มพัก (จดเป็น 1) → ก่อนกลับมาเปิดไม่นับเลย
+        $this->assertSame(10, StoreHours::openMinutesBetween($day, $at('19 09:30'), $at('19 10:30'), [1 => $at('19 10:20')->getTimestamp()]));
+    }
+
+    public function test_open_minutes_between_agrees_with_is_open_at(): void
+    {
+        $overnight = $this->week(['open' => true, 'from' => '18:00', 'to' => '02:00']);
+        $mixed = $this->week(['open' => true, 'from' => '00:00', 'to' => '23:59']);
+        $mixed['fri'] = ['open' => false];
+        $mixed['sat'] = ['open' => true, 'from' => '22:00', 'to' => '06:00'];
+        $mixed['sun'] = ['open' => true, 'from' => '04:00', 'to' => '10:30']; // ทับกับช่วงข้ามคืนของวันเสาร์
+
+        foreach ([$overnight, $mixed] as $hours) {
+            $start = Carbon::parse('2026-11-19 00:30', 'Asia/Bangkok');
+            $open = 0;
+            for ($minute = 0; $minute < 5 * 1440; $minute++) {
+                $open += StoreHours::isOpenAt($hours, $start->copy()->addMinutes($minute)) ? 1 : 0;
+            }
+            $this->assertSame($open, StoreHours::openMinutesBetween($hours, $start, $start->copy()->addMinutes($minute)));
+        }
+    }
+
     public function test_closed_day_and_bad_input(): void
     {
         $hours = $this->week(['open' => true, 'from' => '09:00', 'to' => '17:00']);

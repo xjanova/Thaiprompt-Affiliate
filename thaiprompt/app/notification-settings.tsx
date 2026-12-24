@@ -8,6 +8,8 @@
  * - ทดสอบ = ให้เซิร์ฟเวอร์ยิง push จริงมาที่เครื่อง (2026-10-13) — เดิมเป็นแจ้งเตือนในเครื่องเอง
  *   ทำให้ดูเหมือนใช้ได้ทั้งที่เซิร์ฟเวอร์ส่งไม่ถึง · ยังไม่ได้ผูก token → ลงทะเบียนใหม่แล้วลองอีกครั้ง
  * - ไม่แสดง push token บนจอ (PLAY-22)
+ * - 🚨 แจ้งเตือนสำคัญ (ออเดอร์ร้าน / ไรเดอร์ถึงร้าน / งานใหม่): ปิดในแอปไม่ได้ หยุดเมื่อปิดร้านหรือหยุดรับงาน
+ *   ร้านและไรเดอร์เห็นผลตรวจเครื่องพร้อมปุ่มแก้ (AlertHealthBanner)
  * - 🔊 เสียงน้องพร้อม: สวิตช์รายเครื่อง (ส่งไปกับการลงทะเบียน token) + กดฟังเสียงแต่ละสถานการณ์ผ่านช่องแจ้งเตือนจริง
  */
 
@@ -26,6 +28,10 @@ import {
   setVoiceAlertsEnabled,
 } from '@/services/notifications';
 import { sendTestPush } from '@/services/api/accountApi';
+import { checkIsSeller } from '@/services/api/merchantApi';
+import { checkIsFreshMarketSeller } from '@/services/api/taladsodSellerApi';
+import { getRiderStatus } from '@/services/api/riderApi';
+import { AlertHealthBanner } from '@/components/alerts/AlertHealthBanner';
 import { Button3D, Card3D, Chip, EmptyState, Icon, Pill, Screen, resultHaptic, type IconName } from '@/components/ui';
 import { MenuGroup, MenuRow, ThemedSwitch, type MenuTone } from '@/components/profile';
 import { VOICE_ALERT_CLIPS, VOICE_ROLE_LABEL, type VoiceAlertRole } from '@/constants/voiceAlerts';
@@ -51,13 +57,14 @@ const CHANNELS: Array<{ id: string; name: string; desc: string; icon: IconName; 
 
 const openDeviceSettings = () => {
   Linking.openSettings().catch(() => {
-    Alert.alert('เปิดตั้งค่าไม่ได้', 'ไปที่ตั้งค่าเครื่อง > แอป > ThaiPrompt > การแจ้งเตือน');
+    Alert.alert('เปิดตั้งค่าไม่ได้', 'ไปที่ตั้งค่าเครื่อง > แอป > Thai Prompt APP > การแจ้งเตือน');
   });
 };
 
 export default function NotificationSettingsScreen() {
   const { colors } = useTheme();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const userId = useAuthStore((s) => (s.isAuthenticated ? (s.user?.id ?? null) : null));
 
   const [loading, setLoading] = useState(true);
   const [permission, setPermission] = useState<PermissionState>('undetermined');
@@ -207,6 +214,31 @@ export default function NotificationSettingsScreen() {
     }
   };
 
+  // ---------- 🚨 แจ้งเตือนสำคัญ: เฉพาะบัญชีที่เป็นร้านหรือไรเดอร์ ----------
+  const [workRoles, setWorkRoles] = useState({ shop: false, rider: false });
+
+  useEffect(() => {
+    setWorkRoles({ shop: false, rider: false });
+    if (userId === null) return undefined;
+    let current = true;
+    Promise.all([
+      checkIsSeller(userId).catch(() => false),
+      checkIsFreshMarketSeller(userId).catch(() => false),
+      getRiderStatus()
+        .then((res) => res.success && !!res.data?.rider)
+        .catch(() => false),
+    ]).then(([seller, freshSeller, rider]) => {
+      if (current) setWorkRoles({ shop: seller || freshSeller, rider });
+    });
+    return () => {
+      current = false;
+    };
+  }, [userId]);
+
+  // เป็นทั้งร้านและไรเดอร์ → ดูตามแท็บเสียงที่เลือกอยู่
+  const alertRole =
+    workRoles.rider && (!workRoles.shop || voiceRole === 'rider') ? 'rider' : workRoles.shop ? 'shop' : null;
+
   if (loading) {
     return (
       <Screen title="การแจ้งเตือน" scroll={false}>
@@ -274,13 +306,46 @@ export default function NotificationSettingsScreen() {
         )}
       </Card3D>
 
+      {/* ---------- 🚨 แจ้งเตือนสำคัญ ---------- */}
+      {alertRole && (
+        <>
+          <MenuGroup
+            title="แจ้งเตือนสำคัญ"
+            subtitle={
+              Platform.OS === 'android'
+                ? 'ดังแม้ปิดเสียงเครื่อง ใช้ระดับเสียงปลุก ปิดในแอปไม่ได้'
+                : 'ปิดในแอปไม่ได้ · iPhone ต้องเปิดสวิตช์เสียงข้างเครื่องไว้'
+            }
+          >
+            {workRoles.shop && (
+              <MenuRow
+                icon="storefront"
+                tone="danger"
+                title="ออเดอร์เข้า ไรเดอร์ใกล้ถึงร้าน"
+                subtitle="ดังทุกครั้งที่ร้านเปิดอยู่ หยุดเมื่อปิดร้านเท่านั้น"
+              />
+            )}
+            {workRoles.rider && (
+              <MenuRow icon="moped" tone="danger" title="งานใหม่ของไรเดอร์" subtitle="ดังระหว่างเปิดรับงาน หยุดเมื่อปิดรับงาน" />
+            )}
+          </MenuGroup>
+          {granted && <AlertHealthBanner key={alertRole} role={alertRole} always style={styles.alertBox} />}
+        </>
+      )}
+
       {/* ---------- 🔊 เสียงน้องพร้อม ---------- */}
       <MenuGroup title="เสียงน้องพร้อม" subtitle="ออเดอร์เข้า ไรเดอร์ใกล้ถึง ถึงเวลาสแกนรับของ — น้องพร้อมพูดบอกทันที แม้ปิดแอปอยู่">
         <MenuRow
           icon="bell-ringing"
           tone="gold"
           title="เปิดเสียงน้องพร้อม"
-          subtitle={voiceOn ? 'แจ้งเตือนออเดอร์และไรเดอร์เป็นเสียงพูด' : 'ปิดอยู่ — แจ้งเตือนเป็นเสียงปกติของเครื่อง'}
+          subtitle={
+            voiceOn
+              ? 'แจ้งเตือนออเดอร์และไรเดอร์เป็นเสียงพูด'
+              : alertRole
+                ? 'ปิดอยู่ เรื่องทั่วไปเป็นเสียงปกติ ส่วนแจ้งเตือนสำคัญยังดังเหมือนเดิม'
+                : 'ปิดอยู่ แจ้งเตือนเป็นเสียงปกติของเครื่อง'
+          }
           right={<ThemedSwitch value={voiceOn} onValueChange={toggleVoice} accessibilityLabel="เปิดเสียงน้องพร้อม" />}
         />
         {voiceOn && (
@@ -377,6 +442,9 @@ const styles = StyleSheet.create({
   },
   gapTop: {
     marginTop: spacing.lg,
+  },
+  alertBox: {
+    marginBottom: spacing.xxl,
   },
   voiceRoles: {
     flexDirection: 'row',

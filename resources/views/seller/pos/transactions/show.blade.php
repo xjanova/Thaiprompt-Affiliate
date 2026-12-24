@@ -37,7 +37,7 @@
                     <span>-</span>
                 @endif
             </div>
-            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--ink2);">พนักงานขาย</span><span>{{ $transaction->user->name ?? '-' }}</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--ink2);">พนักงานขาย</span><span>{{ $transaction->sellerName() }}</span></div>
             @if($transaction->posSession)
                 <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--ink2);">เซสชัน</span>
                     <a href="{{ route('seller.pos.sessions.show', $transaction->posSession) }}" class="tp-num" style="font-weight:700; color:var(--deep1); text-decoration:none;">{{ $transaction->posSession->session_code ?: '#'.$transaction->posSession->id }}</a>
@@ -113,6 +113,9 @@
                 @if($transaction->discount_amount > 0)
                     <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink2);">ส่วนลด</span><span class="tp-num" style="color:var(--tp-bad, #d9534f);">−฿{{ number_format((float) $transaction->discount_amount, 2) }}</span></div>
                 @endif
+                @if($transaction->service_charge > 0)
+                    <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink2);">ค่าบริการ</span><span class="tp-num">฿{{ number_format((float) $transaction->service_charge, 2) }}</span></div>
+                @endif
                 <div style="display:flex; justify-content:space-between; align-items:baseline; padding-top:8px; border-top:1px solid color-mix(in srgb, var(--ink2) 20%, transparent);">
                     <span style="font-weight:800;">ยอดชำระทั้งหมด</span>
                     <span class="tp-num" style="font-size:22px; font-weight:800; color:var(--deep1);">฿{{ number_format((float) $transaction->total_amount, 2) }}</span>
@@ -128,11 +131,12 @@
         </div>
     </div>
 
-    @if($transaction->notes || $transaction->refund_reason)
+    @include('seller.pos.partials.refund-form')
+
+    @if($transaction->notes)
         <div class="tp-card" style="border-left:4px solid var(--accent1);">
             <div class="tp-section-h">📝 หมายเหตุ</div>
-            @if($transaction->notes)<p style="margin:8px 0 0; font-size:13px; line-height:1.65;">{{ $transaction->notes }}</p>@endif
-            @if($transaction->refund_reason)<p style="margin:8px 0 0; font-size:13px; line-height:1.65; color:var(--tp-bad, #d9534f);">เหตุผลคืนเงิน: {{ $transaction->refund_reason }}</p>@endif
+            <p style="margin:8px 0 0; font-size:13px; line-height:1.65;">{{ $transaction->notes }}</p>
         </div>
     @endif
 </div>

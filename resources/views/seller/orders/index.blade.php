@@ -68,7 +68,6 @@
                         @foreach($orders as $order)
                             @php
                                 $sellerItems = $order->items->where('seller_id', auth()->id());
-                                $sellerNet = $sellerItems->sum('seller_earning');
                                 $statusColor = SellerUi::orderStatusColor($order->status);
                             @endphp
                             <tr>
@@ -81,7 +80,7 @@
                                         @if($order->isCod())
                                             <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::WARN) }}">💵 ปลายทาง</span>
                                         @endif
-                                        @if($order->has_unread_messages)
+                                        @if((int) $order->unread_customer_messages_count > 0)
                                             <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::BAD) }}">💬 ข้อความใหม่</span>
                                         @endif
                                     </div>
@@ -96,7 +95,9 @@
                                     </div>
                                 </td>
                                 <td class="sv4-hide-sm">{{ $sellerItems->count() }} รายการ</td>
-                                <td class="tp-num" style="text-align:right; white-space:nowrap; font-weight:800;">฿{{ number_format($sellerNet, 2) }}</td>
+                                <td class="tp-num" style="text-align:right; white-space:nowrap; font-weight:800;">
+                                    @include('seller.orders.partials.payout-amount', ['order' => $order, 'payout' => $payouts[$order->id] ?? null, 'sellerItems' => $sellerItems])
+                                </td>
                                 <td style="text-align:center;" @if($loop->first) data-tour="shop.orders.status" @endif>
                                     <span class="sv4-pill" style="{{ SellerUi::pill($statusColor) }}">{{ $order->status_label }}</span>
                                 </td>

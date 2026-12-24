@@ -16,6 +16,7 @@ use App\Services\FreshMarketService;
 use App\Services\GpSplitService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Tests\Concerns\PlacesOrdersInZones;
 use Tests\TestCase;
 
 /**
@@ -27,7 +28,7 @@ use Tests\TestCase;
  */
 class FreshMarketGpSplitTest extends TestCase
 {
-    use RefreshDatabase;
+    use PlacesOrdersInZones, RefreshDatabase;
 
     private FreshMarketService $service;
 
@@ -70,6 +71,8 @@ class FreshMarketGpSplitTest extends TestCase
         $this->sellerUser = User::factory()->create();
         $this->ceo = User::factory()->create();
         $this->keyman = User::factory()->create();
+        // ร้านทดสอบปักหมุดที่เขตพระนคร (1001) — คีย์แมนคนนี้ดูแลเขตนี้ จึงได้ส่วนแบ่งกองคีย์แมน
+        $this->claimZone($this->keyman, '1001');
 
         Wallet::create(['user_id' => $this->buyer->id, 'balance' => 1000, 'currency' => 'THB', 'status' => 'active']);
         Wallet::create(['user_id' => $this->sellerUser->id, 'balance' => 0, 'currency' => 'THB', 'status' => 'active']);
@@ -140,6 +143,24 @@ class FreshMarketGpSplitTest extends TestCase
         return $this->service->completeOrder($order->fresh(), 'buyer', $this->buyer);
     }
 
+    /** ค่า GP บวกบนราคาร้าน ไม่ได้หักจากร้าน — ข้อความถึงร้านและประวัติกระเป๋าต้องไม่บอกว่าถูกหัก */
+    public function test_shop_is_never_told_that_gp_was_deducted(): void
+    {
+        foreach ([true, false] as $withGp) {
+            $order = $this->completedOrder(2, $withGp);
+            $net = number_format((float) $order->seller_earning, 2);
+
+            $notice = (string) \App\Models\Notification::where('user_id', $this->sellerUser->id)
+                ->where('title', "ออเดอร์ #{$order->order_number} เสร็จสมบูรณ์")->value('message');
+            $this->assertStringContainsString("ค่าสินค้าส่วนของร้าน ฿{$net}", $notice);
+
+            $line = (string) \App\Models\WalletTransaction::where('user_id', $this->sellerUser->id)
+                ->where('reference_id', $order->id)->where('type', 'deposit')->value('description');
+            $this->assertStringContainsString('(ค่าสินค้าส่วนของร้าน)', $line);
+            $this->assertStringNotContainsString('หัก GP', $notice.$line);
+        }
+    }
+
     private function balanceOf(User $user): float
     {
         return round((float) Wallet::where('user_id', $user->id)->value('balance'), 2);
@@ -168,6 +189,68 @@ class FreshMarketGpSplitTest extends TestCase
         $this->assertSame('already_split', $again['reason'] ?? null);
         $this->assertSame(1.0, $this->balanceOf($this->ceo));
         $this->assertSame($rows->count(), FreshMarketGpSplitPayout::where('fresh_market_order_id', $order->id)->count());
+    }
+
+    /** (2026-12-23) ส่วนแบ่ง GP จากออเดอร์อาหารต้องขึ้นในผังของสมาชิก ยอดรวมแอดมิน ประวัติ และ CSV ให้ตรงกับกระเป๋า */
+    public function test_food_gp_shows_in_member_tree_admin_totals_history_and_csv(): void
+    {
+        $this->withoutVite();
+        $plan = \App\Models\MlmPlan::create([
+            'name' => 'Hybrid', 'name_th' => 'ไฮบริด', 'slug' => 'hybrid-food-gp', 'type' => 'hybrid', 'is_active' => true, 'is_default' => true,
+        ]);
+        $make = fn (User $user, string $code, ?\App\Models\MlmMember $sponsor, string $type) => \App\Models\MlmMember::create([
+            'user_id' => $user->id, 'mlm_plan_id' => $plan->id, 'member_code' => $code,
+            'original_sponsor_id' => $sponsor?->id, 'unilevel_sponsor_id' => $sponsor?->id,
+            'unilevel_level' => $sponsor ? 2 : 1, 'unilevel_path' => $sponsor ? '/'.$sponsor->id : '',
+            'member_type' => $type, 'business_since' => $type === 'business' ? now() : null,
+            'status' => 'active', 'is_qualified' => true, 'joined_at' => now(),
+        ]);
+        $leaderUser = User::factory()->create(['name' => 'หัวหน้าสายอาหาร']);
+        $leader = $make($leaderUser, 'FOODLEAD1', null, 'business');
+        $make($this->buyer, 'FOODBUY1', $leader, 'consumer');
+
+        $order = $this->completedOrder(2);
+        $paid = (float) FreshMarketGpSplitPayout::where('user_id', $leaderUser->id)->where('role', GpSplitPayout::ROLE_MANAGEMENT)->sum('amount');
+        $this->assertGreaterThan(0, $paid);
+        $this->assertSame($paid, $this->balanceOf($leaderUser));
+
+        // ผังของสมาชิก
+        $payouts = app(\App\Services\ManagementTreeService::class)->summaryFor($leader->fresh())['payouts'];
+        $this->assertSame($paid, $payouts['this_month']);
+        $this->assertSame($paid, $payouts['all_time']);
+        $this->assertSame($paid, $payouts['by_level_this_month'][1]);
+        $this->assertSame('food', $payouts['latest'][0]['source']);
+        $this->assertSame($order->id, $payouts['latest'][0]['order_id']);
+        $this->assertSame($order->order_number, $payouts['latest'][0]['order_number']);
+        $this->actingAs($leaderUser->fresh())->get(route('user.mlm.management'))->assertOk()->assertSee($order->order_number);
+
+        // แอดมิน
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'super_admin', 'is_super_admin' => true])->save();
+        $this->actingAs($admin->fresh());
+        $page = $this->get(route('admin.pricing.gp-split'))->assertOk()->assertSee($order->order_number);
+        $totals = $page->viewData('totals');
+        $this->assertSame($paid, round((float) $totals[GpSplitPayout::ROLE_MANAGEMENT]->total, 2));
+        $this->assertSame(1, (int) $totals[GpSplitPayout::ROLE_CEO]->orders);
+
+        $this->get(route('admin.pricing.gp-split.payouts', ['order' => $order->order_number]))->assertOk()->assertSee($order->order_number)->assertSee('อาหาร');
+        $this->assertSame(0, $this->get(route('admin.pricing.gp-split.payouts', ['source' => 'shop']))->assertOk()->viewData('payouts')->total());
+        $this->assertSame(
+            FreshMarketGpSplitPayout::count(),
+            $this->get(route('admin.pricing.gp-split.payouts', ['source' => 'food']))->assertOk()->viewData('payouts')->total()
+        );
+
+        $csv = $this->get(route('admin.pricing.gp-split.payouts', ['export' => 'csv']))->assertOk()->streamedContent();
+        $this->assertStringContainsString($order->order_number, $csv);
+        $this->assertStringContainsString('หัวหน้าสายอาหาร', $csv);
+        // หัวตาราง 1 + ทุกแถว
+        $this->assertSame(1 + FreshMarketGpSplitPayout::count(), substr_count(trim($csv), "\n") + 1);
+
+        // หน้าสมาชิกของแอดมิน + แดชบอร์ดรวม
+        $this->assertSame($paid, $this->get(route('admin.mlm.members.show', $leader))->assertOk()->viewData('gpIncome'));
+        $gp = app(\App\Services\MlmAdminOverviewService::class)->gpSummary(app(GpSplitService::class)->config());
+        $this->assertSame(1, $gp['orders_split']);
+        $this->assertSame($paid, $gp['roles'][GpSplitPayout::ROLE_MANAGEMENT]['all']);
     }
 
     public function test_splittable_gp_excludes_cashback_and_referral(): void

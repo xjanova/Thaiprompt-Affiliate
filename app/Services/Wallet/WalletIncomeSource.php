@@ -1,0 +1,197 @@
+<?php
+
+namespace App\Services\Wallet;
+
+use App\Models\WalletTransaction;
+
+/**
+ * เงินในกระเป๋ามาจากไหน — ใช้ตัดสินอัตราภาษีหัก ณ ที่จ่ายตอนถอน
+ *
+ * สมาชิกหนึ่งคนมีกระเป๋าใบเดียวแต่มีรายได้หลายแบบ อัตราจึงต้องดูจาก "รายการที่เงินเข้ามา"
+ * ห้ามดูจากหน้าที่กดถอนหรือให้ผู้ใช้เลือกเอง (ไม่งั้นเลือกแบบที่ภาษีต่ำสุดได้เสมอ)
+ *
+ * ⚠️ เทียบ reference_type ตรงตัวพิมพ์เสมอ: 'App\Models\Order' = ค่าแนะนำ, 'Order' = เงินคืนออเดอร์,
+ *    'order' = ลูกค้าจ่ายออเดอร์ — คนละเรื่องกันหมด
+ * ⚠️ เพิ่มจุดที่จ่ายเงินเข้ากระเป๋าใหม่ → ถ้าไม่ลงทะเบียนที่นี่จะนับเป็น general (อัตราหลัก)
+ */
+final class WalletIncomeSource
+{
+    /** รายได้อื่นทั้งหมด (ค่าแนะนำ โบนัส ของขวัญ เงินรับโอน ปรับยอดโดยแอดมิน และรายการที่ไม่รู้จัก) */
+    public const GENERAL = 'general';
+
+    /** ยอดขายตลาดสด — อัตราเท่า general แยกไว้เพื่อให้ป้ายบอกที่มาชัด */
+    public const FRESH = 'fresh';
+
+    /** เงินที่เติมเองหรือได้คืน */
+    public const OWN = 'own';
+
+    /** รายได้ไรเดอร์ */
+    public const RIDER = 'rider';
+
+    /** ยอดขายร้านค้าออนไลน์ */
+    public const SHOP = 'shop';
+
+    /** ลำดับคงที่ — ใช้ตัดสินเศษสตางค์ด้วย (เศษเท่ากันให้ตัวหน้าก่อน) ห้ามสลับ */
+    public const ALL = [self::GENERAL, self::FRESH, self::OWN, self::RIDER, self::SHOP];
+
+    private const LABELS = [
+        self::GENERAL => 'รายได้อื่นและเงินรับโอน',
+        self::FRESH => 'ยอดขายตลาดสด',
+        self::OWN => 'เงินที่เติมเองหรือได้คืน',
+        self::RIDER => 'รายได้ไรเดอร์',
+        self::SHOP => 'ยอดขายร้านค้าออนไลน์',
+    ];
+
+    /** ประเภท deposit → ที่มา ตาม reference_type */
+    private const DEPOSIT_SOURCES = [
+        'EarningsLedger' => self::SHOP,
+        'fresh_market_payout' => self::FRESH,
+        'rider_job' => self::RIDER,
+        'rider_job_failed_half' => self::RIDER,
+        'brand_errand_comp' => self::RIDER,
+        'brand_errand_item' => self::RIDER, // คืนค่าสินค้าที่ไรเดอร์ออกไปก่อน — ไม่ใช่รายได้ แต่ถ้าย้ายเป็น OWN จะโดนอัตราสูงกว่า
+        'brand_errand_service_fee' => self::RIDER,
+        'order_wallet_topup' => self::OWN,
+        'stripe_payment' => self::OWN,
+        'paypal_payment' => self::OWN,
+        'tpix_payment' => self::OWN,
+    ];
+
+    /** ประเภท refund ที่ไม่ใช่เงินคืนของรายการจ่ายจากกระเป๋า → ที่มาแน่นอน */
+    private const REFUND_SOURCES = [
+        // VAT ขายหน้าร้านที่หักจากรายได้ร้านก่อนโอน แล้วบิลถูกยกเลิก = เงินของยอดขายร้าน
+        'pos_vat_refund' => self::SHOP,
+        'unusable_order_payment' => self::OWN,
+        'tpix_payment' => self::OWN,
+    ];
+
+    /** เงินออกที่ผูกกับรายได้แบบใดแบบหนึ่ง → หักจากที่มานั้นก่อน */
+    private const DEBIT_SOURCES = [
+        'rider_job_cod' => self::RIDER,
+        'rider_deposit' => self::RIDER,
+        'rider_deposit_topup' => self::RIDER,
+        'EarningsLedgerClawback' => self::SHOP,
+        'OrderRiderCostClawback' => self::SHOP,
+        'Refund' => self::SHOP,
+        'fresh_market_cod_gp' => self::FRESH,
+        'fresh_market_rider_cost_clawback' => self::FRESH,
+        'GpSplitClawback' => self::GENERAL,
+        'OrderCashbackClawback' => self::GENERAL,
+        'MlmCommissionClawback' => self::GENERAL,
+        'MlmCommissionManualClawback' => self::GENERAL,
+        'MarketplaceCommissionReversal' => self::GENERAL,
+        'App\Models\FortuneCommission' => self::GENERAL,
+        'App\Models\WalletDebt' => self::GENERAL,
+    ];
+
+    /** เงินคืน → รายการจ่ายที่คู่กัน (reference_id เดียวกัน) นอกเหนือจาก WalletTransaction::REFUND_PAYMENT_REFERENCES */
+    private const EXTRA_REFUND_PAIRS = [
+        'withdrawal_refund' => 'withdrawal_request',
+        'withdrawal_cancelled' => 'withdrawal_request',
+        'team_transfer_refund' => 'team_transfer_fee',
+    ];
+
+    /** หักหนี้จากรายได้ที่เพิ่งเข้า — ที่มาอยู่ใน metadata.income_reference_type */
+    public const DEBT_COLLECTION = 'WalletDebtCollection';
+
+    /** แอดมินคืนเงิน/ย้อนรายการ — reference_id = id ของรายการเดิมในกระเป๋าใบเดียวกัน */
+    public const BY_TRANSACTION_ID = ['admin_refund', 'rollback'];
+
+    /** เงินประกันไรเดอร์: คืนรวมทุกงวด ไม่มี id คู่กันเป็นรายงวด */
+    public const RIDER_DEPOSIT_REFUND = 'rider_deposit_refund';
+
+    public const RIDER_DEPOSIT_DEBITS = ['rider_deposit', 'rider_deposit_topup'];
+
+    /**
+     * ที่มาของเงินเข้า 1 รายการ (ไม่รวมการจับคู่เงินคืนกับรายการจ่าย — ดู refundKeys)
+     */
+    public static function forCredit(string $type, ?string $referenceType, ?array $metadata = null): string
+    {
+        // เงินคืนที่หาคู่ไม่เจอ = เงินของสมาชิกเอง (ตลาดสดและฝากซื้อคืนเงินด้วยประเภท deposit จึงตรวจก่อน)
+        if (WalletTransaction::isRefundEntry($type, $referenceType)) {
+            return self::REFUND_SOURCES[$referenceType ?? ''] ?? self::OWN;
+        }
+
+        if ($type === 'deposit') {
+            if ($referenceType !== null && $referenceType !== '') {
+                return self::DEPOSIT_SOURCES[$referenceType] ?? self::GENERAL;
+            }
+
+            // เติมเงินผ่านช่องทางชำระเงิน (PaymentService) ไม่ใส่ reference_type แต่มีเลขรายการชำระเงิน
+            return empty($metadata['payment_transaction_id']) ? self::GENERAL : self::OWN;
+        }
+
+        // commission / bonus / transfer_in / cashback / ประเภทที่ไม่รู้จัก
+        return self::GENERAL;
+    }
+
+    /**
+     * เงินออกรายการนี้ผูกกับรายได้แบบไหน (null = ไม่ผูก → หักทุกที่มาตามสัดส่วน)
+     */
+    public static function forDebit(?string $referenceType, ?array $metadata = null): ?string
+    {
+        if ($referenceType === null) {
+            return null;
+        }
+
+        if ($referenceType === self::DEBT_COLLECTION) {
+            $income = $metadata['income_reference_type'] ?? null;
+
+            return is_string($income) && $income !== '' ? self::forCredit('deposit', $income) : null;
+        }
+
+        return self::DEBIT_SOURCES[$referenceType] ?? null;
+    }
+
+    /**
+     * กุญแจของรายการจ่าย — ใช้จำว่าจ่ายจากที่มาไหนเท่าไร เผื่อได้เงินคืน
+     */
+    public static function paymentKey(?string $referenceType, ?int $referenceId, ?array $metadata = null): ?string
+    {
+        if ($referenceType === null) {
+            // ออเดอร์เก่าจ่ายด้วยกระเป๋าโดยไม่ใส่ reference มีแค่ metadata.order_id
+            return empty($metadata['order_id']) ? null : 'order:'.(int) $metadata['order_id'];
+        }
+
+        return $referenceId === null ? null : $referenceType.':'.$referenceId;
+    }
+
+    /**
+     * กุญแจของรายการจ่ายที่เงินคืนก้อนนี้คู่กัน เรียงตามที่ควรลองก่อน (ว่าง = ไม่ใช่เงินคืนที่มีคู่)
+     *
+     * @return array<int, string>
+     */
+    public static function refundKeys(string $type, ?string $referenceType, ?int $referenceId, ?array $metadata = null): array
+    {
+        if ($referenceType !== null && isset(self::REFUND_SOURCES[$referenceType])) {
+            return [];
+        }
+
+        $paired = $referenceType === null
+            ? null
+            : (WalletTransaction::REFUND_PAYMENT_REFERENCES[$referenceType] ?? self::EXTRA_REFUND_PAIRS[$referenceType] ?? null);
+
+        if ($type !== 'refund' && $paired === null) {
+            return [];
+        }
+
+        $keys = [];
+        if ($paired !== null && $referenceId !== null) {
+            $keys[] = $paired.':'.$referenceId;
+        }
+        // ระบบอื่นที่คืนเงินโดยอ้าง reference เดียวกับตอนหัก
+        if ($type === 'refund' && ($own = self::paymentKey($referenceType, $referenceId, $metadata)) !== null) {
+            $keys[] = $own;
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    /**
+     * ชื่อที่มาภาษาไทย
+     */
+    public static function label(string $source): string
+    {
+        return self::LABELS[$source] ?? self::LABELS[self::GENERAL];
+    }
+}

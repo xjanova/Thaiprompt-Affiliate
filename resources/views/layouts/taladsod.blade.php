@@ -359,6 +359,9 @@
                         <a href="{{ config('services.social.instagram_url', 'https://instagram.com/thaiprompt') }}" target="_blank" rel="noopener" aria-label="Instagram" class="w-9 h-9 rounded-full bg-gray-800 hover:bg-green-500 flex items-center justify-center transition-colors">
                             <i class="fab fa-instagram text-sm"></i>
                         </a>
+                        <a href="{{ config('marketing_library.channel.url') }}" target="_blank" rel="noopener" aria-label="YouTube" class="w-9 h-9 rounded-full bg-gray-800 hover:bg-green-500 flex items-center justify-center transition-colors">
+                            <i class="fab fa-youtube text-sm"></i>
+                        </a>
                     </div>
                 </div>
 

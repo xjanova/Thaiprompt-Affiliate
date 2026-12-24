@@ -2,18 +2,19 @@
  * ListingDetailsForm — ฟอร์มข้อมูลสินค้าตลาดสด (ลงขายใหม่ / แก้ไข) ตรงกับฟอร์มเว็บ
  *
  * ช่อง: ชื่อ* · รายละเอียด · หมวดหมู่* (หมวดหลัก → หมวดย่อยถ้ามี) · ความสด · อินทรีย์
- *       ราคาขาย* · ราคาก่อนลด (ต้องมากกว่าราคาขาย) · หน่วยขาย* · ทำตามสั่ง/นับสต็อก + จำนวน
+ *       ราคาร้าน* · ราคาก่อนลด (ต้องมากกว่าราคาร้าน) · หน่วยขาย* · ทำตามสั่ง/นับสต็อก + จำนวน
  *       เปิดขาย (เฉพาะแก้ไข) · เงินคืนให้ลูกค้า (ถ้าร้านตั้งได้)
  * ตรวจในเครื่องด้วยกฎเดียวกับ server — server ตรวจซ้ำอีกชั้น
  *
- * "ร้านรับจริง" บนฟอร์มเป็นแค่ตัวอย่างจากอัตรา GP ตอนนี้ — ยอดจริงคิดที่ server ตอนลูกค้าสั่ง
+ * ร้านกรอกราคาร้าน ระบบบวกค่า GP ให้เป็นราคาที่ลูกค้าเห็น — สถานะค่า GP (GpStateNote) และราคาที่ลูกค้าเห็น
+ * (PricePreviewBox) มาจาก server ทั้งหมด ฟอร์มไม่คำนวณ GP เอง
  * หมวดหมู่จาก server มีอีโมจิ → ไม่แสดง ใช้ชื่ออย่างเดียว (กติกาเหล็กข้อ 1 ของ DESIGN.md)
  */
 
 import React, { useMemo, useRef } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
-import { Card3D, Chip, Icon, formatBaht, selectionHaptic } from '@/components/ui';
+import { Card3D, Chip, Icon, selectionHaptic } from '@/components/ui';
 import { Field } from '@/components/shop';
 import type {
   FmCategoryOption,
@@ -22,7 +23,9 @@ import type {
   FmOwnerListingFull,
 } from '@/services/api/taladsodSellerManageApi';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { GpStateNote } from './GpStateNote';
 import { IconTile } from './MerchantUi';
+import { PricePreviewBox } from './PricePreviewBox';
 
 export const LISTING_LIMITS = {
   TITLE_MAX: 200,
@@ -121,10 +124,12 @@ const parseCount = (text: string): number | null => {
 export interface ListingValidateOptions {
   mode: 'create' | 'edit';
   form: FmListingForm | null;
+  /** ค่าเดิมของสินค้า (แก้ไข) — เงินคืนที่ไม่ได้แก้จะไม่ถูกส่งไป จึงไม่ต้องตรวจกับเพดานตอนนี้ */
+  base?: ListingDraft | null;
 }
 
 /** ตรวจตามกฎเดียวกับ server — คืน {} = ผ่าน */
-export const validateListingDraft = (d: ListingDraft, { mode, form }: ListingValidateOptions): ListingDraftErrors => {
+export const validateListingDraft = (d: ListingDraft, { mode, form, base }: ListingValidateOptions): ListingDraftErrors => {
   const e: ListingDraftErrors = {};
   const title = d.title.trim();
   if (!title) e.title = 'กรอกชื่อสินค้า/เมนู';
@@ -141,7 +146,7 @@ export const validateListingDraft = (d: ListingDraft, { mode, form }: ListingVal
   if (d.compareText.trim() !== '') {
     const compare = parseMoney(d.compareText);
     if (compare === null) e.compareText = 'ราคาก่อนลดต้องเป็นตัวเลข';
-    else if (price !== null && compare <= price) e.compareText = 'ราคาก่อนลดต้องมากกว่าราคาขาย';
+    else if (price !== null && compare <= price) e.compareText = 'ราคาก่อนลดต้องมากกว่าราคาร้าน';
   }
 
   const unit = d.unit.trim();
@@ -156,7 +161,9 @@ export const validateListingDraft = (d: ListingDraft, { mode, form }: ListingVal
     else if (qty > LISTING_LIMITS.QTY_MAX) e.qtyText = `จำนวนต้องไม่เกิน ${LISTING_LIMITS.QTY_MAX.toLocaleString('th-TH')}`;
   }
 
-  if (d.cashbackText.trim() !== '') {
+  // ช่วงฟรีค่า GP เพดานเงินคืนเป็น 0 และช่องนี้ถูกซ่อน → สินค้าที่ตั้งเงินคืนไว้ก่อนแล้วต้องยังบันทึกช่องอื่นได้
+  const cashbackUnchanged = mode === 'edit' && !!base && base.cashbackText.trim() === d.cashbackText.trim();
+  if (d.cashbackText.trim() !== '' && !cashbackUnchanged) {
     const cashback = parseMoney(d.cashbackText);
     const max = form?.max_cashback_percent ?? 0;
     if (cashback === null) e.cashbackText = 'เงินคืนต้องเป็นตัวเลข';
@@ -299,10 +306,9 @@ export const ListingDetailsForm: React.FC<ListingDetailsFormProps> = ({
   // หมวดเดิมของสินค้าถูกปิดไปแล้ว (ไม่อยู่ในรายการ) → ให้เลือกใหม่
   const categoryMissing = value.categoryId !== null && !selected;
 
-  // ---------- ตัวอย่าง GP ----------
+  // ---------- ราคาที่ลูกค้าเห็น (server คำนวณ) ----------
   const price = parseMoney(value.priceText);
-  const gpAmount = price !== null && !form.gp_free ? Math.round(price * form.gp_rate) / 100 : 0;
-  const net = price !== null ? Math.round((price - gpAmount) * 100) / 100 : null;
+  const previewPrice = price !== null && price >= LISTING_LIMITS.PRICE_MIN && price <= LISTING_LIMITS.PRICE_MAX ? price : null;
   const unitLabel = value.unit.trim() || 'ชิ้น';
 
   return (
@@ -425,7 +431,7 @@ export const ListingDetailsForm: React.FC<ListingDetailsFormProps> = ({
         </View>
         <View style={styles.row}>
           <Field
-            label="ราคาขาย (บาท)"
+            label="ราคาร้าน (บาท)"
             required
             value={value.priceText}
             onChangeText={(t) => set('priceText', t.replace(/[^0-9.]/g, '').slice(0, 10))}
@@ -464,26 +470,8 @@ export const ListingDetailsForm: React.FC<ListingDetailsFormProps> = ({
           </View>
         )}
 
-        {price !== null && price >= LISTING_LIMITS.PRICE_MIN && net !== null && (
-          <View style={[styles.gpBox, { backgroundColor: form.gp_free ? colors.successSoft : colors.infoSoft }]}>
-            <Icon name={form.gp_free ? 'gift' : 'calculator'} size={18} color={form.gp_free ? colors.success : colors.info} />
-            <View style={styles.flex}>
-              {form.gp_free ? (
-                <Text style={[typography.bodySm, { color: colors.text }]}>
-                  ฟรี GP ช่วงเปิดตัว — ร้านรับเต็ม {formatBaht(price, { decimals: 2 })} ต่อ{unitLabel}
-                </Text>
-              ) : (
-                <Text style={[typography.bodySm, { color: colors.text }]}>
-                  ราคา {formatBaht(price, { decimals: 2 })} − GP {form.gp_rate}% ({formatBaht(gpAmount, { decimals: 2 })}) ={' '}
-                  <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ร้านรับจริงประมาณ {formatBaht(net, { decimals: 2 })}</Text> ต่อ{unitLabel}
-                </Text>
-              )}
-              <Text style={[typography.caption, { color: colors.textMuted }]}>
-                ราคาตัวเลือก (+฿) คิด GP อัตราเดียวกัน · ค่าส่งลูกค้าจ่ายให้ไรเดอร์ ไม่หักจากร้าน
-              </Text>
-            </View>
-          </View>
-        )}
+        <GpStateNote state={form.gp} style={styles.note} />
+        <PricePreviewBox price={previewPrice} unitLabel={unitLabel} style={styles.note} />
 
         <Text style={[typography.caption, styles.label, { color: colors.textMuted }]}>วิธีขาย</Text>
         <View style={styles.choiceRow}>
@@ -614,13 +602,8 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     borderTopWidth: 1,
   },
-  gpBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
+  note: {
     marginTop: spacing.md,
-    borderRadius: radii.md,
-    padding: spacing.md,
   },
   choiceRow: {
     flexDirection: 'row',

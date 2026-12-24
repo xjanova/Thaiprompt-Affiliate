@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Admin\Approvals\MlmCommissionsController;
 use App\Http\Controllers\Api\Admin\Approvals\RiderApplicationsController;
 use App\Http\Controllers\Api\Admin\Approvals\RiderJobsController;
 use App\Http\Controllers\Api\Admin\Approvals\SellerApplicationsController;
+use App\Http\Controllers\Api\Admin\Approvals\ShopOrderCasesController;
 use App\Http\Controllers\Api\Admin\Approvals\TicketsController;
 use App\Http\Controllers\Api\Admin\Approvals\UserModerationController;
 use Illuminate\Support\Facades\Route;
@@ -76,6 +77,14 @@ Route::prefix('approvals')->name('api.admin.approvals.')->group(function () {
         Route::post('/{job}/refund', [RiderJobsController::class, 'refund'])->whereNumber('job')->name('refund');
         Route::post('/{job}/reassign', [RiderJobsController::class, 'reassign'])->whereNumber('job')->name('reassign');
         Route::post('/{job}/redispatch', [RiderJobsController::class, 'redispatch'])->whereNumber('job')->name('redispatch');
+    });
+
+    // ⚖️ ร้านปฏิเสธ/ไม่รับออเดอร์ที่จ่ายเงินแล้ว
+    Route::prefix('shop-order-cases')->name('shop-order-cases.')->group(function () {
+        Route::get('/', [ShopOrderCasesController::class, 'index'])->name('index');
+        Route::get('/{case}', [ShopOrderCasesController::class, 'show'])->whereNumber('case')->name('show');
+        Route::post('/{case}/decide', [ShopOrderCasesController::class, 'decide'])->whereNumber('case')->middleware('throttle:60,1,shop-case-decide')->name('decide');
+        Route::post('/{case}/void', [ShopOrderCasesController::class, 'void'])->whereNumber('case')->middleware('throttle:60,1,shop-case-decide')->name('void');
     });
 
     // 🎫 ตั๋วซัพพอร์ต

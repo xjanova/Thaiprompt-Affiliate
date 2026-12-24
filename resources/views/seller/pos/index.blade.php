@@ -12,7 +12,6 @@
 
     $quick = [
         ['🛒', 'เปิดหน้าขาย', route('seller.pos.terminal')],
-        ['🖥️', 'ลงทะเบียนเครื่อง POS', route('seller.pos.terminals')],
         ['📱', 'จัดการอุปกรณ์', route('seller.pos.devices')],
         ['🧾', 'รายการขาย', route('seller.pos.transactions')],
         ['🔐', 'เซสชันการขาย', route('seller.pos.sessions')],
@@ -87,6 +86,7 @@
                             <th style="{{ $th }}">พนักงาน</th>
                             <th style="{{ $th }}">เริ่มเซสชัน</th>
                             <th style="{{ $th }} text-align:right;">ระยะเวลา</th>
+                            <th style="{{ $th }}"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -99,6 +99,7 @@
                                 <td style="{{ $td }}">{{ $session->user->name ?? '-' }}</td>
                                 <td style="{{ $td }}" class="tp-num">{{ optional($session->opened_at)->format('d/m/Y H:i') }}</td>
                                 <td style="{{ $td }} text-align:right; color:var(--ink2);">{{ optional($session->opened_at)->diffForHumans() }}</td>
+                                <td style="{{ $td }} text-align:right;"><a href="{{ route('pos.session.close', array_filter(['session' => $session, 'from' => $session->posDevice?->device_type === 'web' ? 'terminal' : null])) }}" class="tp-btn tp-btn-sm">🔒 ปิดกะ</a></td>
                             </tr>
                         @endforeach
                     </tbody>

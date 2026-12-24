@@ -78,6 +78,7 @@ import {
   RiderRouteBlock,
   type RiderQuoteView,
 } from '@/components/checkout/RiderDeliveryPanel';
+import { quoteTimeText, slowestQuote } from '@/components/checkout/deliveryTime';
 import { PickupPointBlock } from '@/components/shop/PickupPointBlock';
 import { getRiderLockOptions, DEFAULT_LOCK_MIN_HEARTS, type LockOptionRider } from '@/services/api/riderSocialApi';
 import type { CartRiderQuote } from '@/services/api/shopApi';
@@ -104,6 +105,10 @@ type Step = 'form' | 'payment' | 'done';
 const toRiderView = (r: CartRiderQuote): RiderQuoteView => ({
   distance_km: r.distance_km,
   estimated_minutes: r.estimated_minutes,
+  prep_minutes: r.prep_minutes,
+  rider_to_shop_minutes: r.rider_to_shop_minutes,
+  eta_min_minutes: r.eta_min_minutes,
+  eta_max_minutes: r.eta_max_minutes,
   distance_source: r.distance_source,
   route_polyline: r.route_polyline,
   buyer_fee: r.fee,
@@ -370,11 +375,12 @@ export default function CheckoutScreen() {
     const stores = quote?.stores ?? [];
     const available = !!quote?.summary.rider_available;
     const fee = stores.reduce((sum, s) => sum + (s.rider.available && s.rider.fee !== null ? s.rider.fee : 0), 0);
-    const minutes = stores.reduce((max, s) => Math.max(max, s.rider.estimated_minutes ?? 0), 0);
+    // หลายร้าน = เวลาของร้านที่ช้าที่สุด (server รุ่นเก่า = มีแค่ช่วงส่ง)
+    const time = quoteTimeText(slowestQuote(stores.filter((s) => s.rider.available).map((s) => s.rider)));
     const distance = stores.reduce((max, s) => Math.max(max, s.rider.distance_km ?? 0), 0);
     const reason = stores.find((s) => !s.rider.available && s.rider.reason)?.rider.reason ?? null;
     const parcelFee = stores.reduce((sum, s) => sum + s.parcel_fee, 0);
-    return { available, fee, minutes, distance, reason, parcelFee };
+    return { available, fee, time, distance, reason, parcelFee };
   }, [quote]);
 
   /** รับที่ร้าน — server รุ่นเก่าไม่ส่ง summary.pickup_available = ใช้ไม่ได้ (ซ่อนตัวเลือก) */
@@ -627,7 +633,7 @@ export default function CheckoutScreen() {
         promptProfilePhoto('checkout');
         return;
       case 'KYC_REQUIRED':
-        // ยังไม่ยืนยันตัวตน (แอป build ≥ 44) → sheet "ยืนยันตัวตนก่อนสั่งซื้อ" แล้วกลับมาหน้านี้ (ข้อมูลที่เลือกยังอยู่)
+        // ผู้ซื้อไม่ต้องยืนยันตัวตนแล้ว (2026-12-23) — รับไว้เผื่อ server รุ่นเก่า: เปิด sheet แล้วกลับมาหน้านี้ (ข้อมูลที่เลือกยังอยู่)
         guardKycRequired(res, 'checkout');
         return;
       case 'COD_NOT_AVAILABLE':
@@ -1320,7 +1326,7 @@ export default function CheckoutScreen() {
           title="ส่งด้วยไรเดอร์"
           subtitle={
             riderInfo.available
-              ? `ประมาณ ${riderInfo.minutes || '-'} นาที · ${riderInfo.distance ? riderInfo.distance.toFixed(1) : '-'} กม.`
+              ? [riderInfo.time, riderInfo.distance ? `${riderInfo.distance.toFixed(1)} กม.` : null].filter(Boolean).join(' · ') || undefined
               : undefined
           }
           selected={delivery === 'rider'}

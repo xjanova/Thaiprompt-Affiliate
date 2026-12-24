@@ -150,6 +150,17 @@ class NongPromptVoicePushTest extends TestCase
         }
     }
 
+    /** รุ่นแอปที่จะปล่อยต้องมีช่องเสียงปลุกจริง ไม่งั้นเซิร์ฟเวอร์ส่งไปช่องที่ไม่มี = Android ไม่แสดงเลย */
+    public function test_app_build_is_ready_for_the_alarm_channels(): void
+    {
+        $expo = json_decode((string) file_get_contents(base_path('thaiprompt/app.json')), true)['expo'];
+
+        $this->assertTrue(NongPromptVoice::deviceSupportsAlarm($expo['version']), 'app.json ต้องเป็นรุ่น ≥ ALARM_MIN_APP_VERSION');
+        $this->assertGreaterThanOrEqual(60, $expo['android']['versionCode']);
+        // ปุ่ม "อนุญาตให้ดังตอนห้ามรบกวน" ใช้สิทธิ์นี้
+        $this->assertContains('android.permission.ACCESS_NOTIFICATION_POLICY', $expo['android']['permissions']);
+    }
+
     private function fakeFcm(): \ArrayObject
     {
         $sends = new \ArrayObject;

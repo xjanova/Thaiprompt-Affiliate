@@ -76,7 +76,7 @@ class UserRankProgress extends Model
             return;
         }
 
-        // Calculate sales from MLM commissions
+        // current_sales = คอมมิชชันสะสมที่อนุมัติ/จ่ายแล้ว (สูตรเดียวกับ RankRequirement ชนิด sales — ไม่ใช่ยอดขาย)
         $totalSales = $user->mlmCommissions()
             ->whereIn('status', ['approved', 'paid'])
             ->sum('commission_amount');

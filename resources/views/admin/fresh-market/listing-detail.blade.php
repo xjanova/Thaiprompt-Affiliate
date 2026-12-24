@@ -19,7 +19,7 @@
         ->map(fn ($url, $i) => ['label' => $listing->title.' รูปที่ '.($i + 1), 'url' => $url])
         ->all();
     try {
-        // อัตรา GP จริงของร้านนี้ (รวมสมาชิกรายเดือนโหมด subscription = 0) — ชุดเดียวกับตอนสั่งซื้อ
+        // อัตรา GP จริงของร้านนี้ตอนนี้ (เดือนฟรีของร้านใหม่/แคมเปญ = 0) — ชุดเดียวกับตอนสั่งซื้อ
         $gpRate = app(\App\Services\FreshMarketService::class)->gpRateFor($listing);
     } catch (\Throwable) {
         $gpRate = null;

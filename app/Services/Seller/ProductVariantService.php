@@ -5,6 +5,7 @@ namespace App\Services\Seller;
 use App\Models\MlmProductPv;
 use App\Models\Product;
 use App\Services\Pricing\PricingEngine;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -392,6 +393,8 @@ class ProductVariantService
     /**
      * หลังตัด/คืนสต็อกระดับ query (Order::deductStockOnce/restoreStockOnce) → อัปเดตสต็อกรวมของสินค้าหลัก
      *
+     * ร้านปิดตัวเลือกไปแล้ว = สินค้าหลักขายเองและมีสต็อกของตัวเอง → ไม่แตะ (คืนของบิลเก่าต้องไม่ทำให้เหลือ 0)
+     *
      * @param  iterable<int|string>  $productIds
      */
     public function refreshParentsOf(iterable $productIds): void
@@ -404,6 +407,9 @@ class ProductVariantService
         try {
             $parentIds = Product::withTrashed()->whereIn('id', $ids)->whereNotNull('parent_product_id')->pluck('parent_product_id')->unique();
             foreach ($parentIds as $parentId) {
+                if (! Product::find($parentId)?->hasVariantOptions()) {
+                    continue;
+                }
                 $sum = (int) Product::where('parent_product_id', $parentId)
                     ->where('is_active', true)
                     ->sum(DB::raw('CASE WHEN stock_quantity > 0 THEN stock_quantity ELSE 0 END'));
@@ -413,6 +419,8 @@ class ProductVariantService
                 ]);
             }
         } catch (\Throwable $e) {
+            // ชนล็อก = ฐานข้อมูลย้อนงานทั้งก้อนไปแล้ว (รวมสต็อกที่เพิ่งตัด) ต้องให้ชั้นนอกเริ่มใหม่
+            TransactionGuard::rethrowIfAborted($e);
             // สต็อกรวมเป็นค่าแสดงผล ห้ามทำให้การตัดสต็อกล้ม
             Log::warning('Product variants: refresh parent stock failed', ['error' => $e->getMessage()]);
         }

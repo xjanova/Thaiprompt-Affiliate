@@ -179,4 +179,102 @@ class SignupSponsorRulesTest extends TestCase
 
         $this->assertSame($inactive->id, app(ReferralShareService::class)->sponsorFromCode('MLMINAC0001')?->id);
     }
+
+    // =====================================================================
+    // (2026-12-23) บัญชีผู้ใช้ถูกบล็อก / ถูกลบ = ใช้รหัสไม่ได้เหมือนสมาชิกถูกระงับ
+    // การบล็อก (User::suspend) ไม่แตะแถวสมาชิก และการลบบัญชีตั้งแถวเป็น inactive → เดิมลิงก์เก่ายังรับคนได้
+    // =====================================================================
+
+    /** @return array<string, array{0: string}> */
+    public static function closedAccounts(): array
+    {
+        return ['ถูกบล็อก' => ['blocked'], 'ถูกลบ' => ['deleted']];
+    }
+
+    private function closedMember(string $how, string $code, array $userAttrs = []): MlmMember
+    {
+        $member = $this->makeMember($code, $this->default, $userAttrs, $how === 'deleted' ? 'inactive' : 'active');
+        $how === 'deleted'
+            ? $member->user->delete()
+            : $member->user->forceFill(['blocked_at' => now()])->save();
+
+        return $member->fresh();
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('closedAccounts')]
+    public function test_forms_refuse_the_code_of_a_closed_account(string $how): void
+    {
+        $this->closedMember($how, 'MLMCLOSED01');
+
+        $this->withoutMiddleware(VerifyCloudfareTurnstile::class)->post('/register', [
+            'name' => 'สมาชิกใหม่',
+            'email' => 'closed-web@example.com',
+            'password' => 'Str0ng!Passw0rd',
+            'password_confirmation' => 'Str0ng!Passw0rd',
+            'referral_code' => 'MLMCLOSED01',
+        ])->assertSessionHasErrors(['referral_code' => 'รหัสผู้แนะนำนี้ใช้สมัครไม่ได้แล้ว กรุณาใช้รหัสอื่น หรือเว้นว่างไว้']);
+
+        $this->postJson('/api/v1/register', [
+            'name' => 'สมาชิกแอป',
+            'email' => 'closed-app@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'referral_code' => 'MLMCLOSED01',
+        ])->assertStatus(422)->assertJsonValidationErrors('referral_code');
+
+        $this->assertSame('blocked', app(ReferralShareService::class)->typedCodeStatus('MLMCLOSED01'));
+        $this->assertDatabaseMissing('users', ['email' => 'closed-web@example.com']);
+        $this->assertDatabaseMissing('users', ['email' => 'closed-app@example.com']);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('closedAccounts')]
+    public function test_link_channels_send_people_with_a_closed_code_to_the_default_sponsor(string $how): void
+    {
+        $closed = $this->closedMember($how, 'MLMCLOSED02');
+        $share = app(ReferralShareService::class);
+
+        // LINE / Facebook ในแอปและเว็บ
+        $this->assertNull($share->sponsorFromCode('MLMCLOSED02'));
+        $this->assertNull($share->sponsorUserIdFromCode('MLMCLOSED02'));
+        $viaLink = $share->enroll(User::factory()->create(), $share->sponsorFromCode('MLMCLOSED02'));
+        $this->assertSame($this->default->id, (int) $viaLink->original_sponsor_id);
+
+        // Google
+        Session::put('google_login_referral', 'MLMCLOSED02');
+        $google = new \ReflectionMethod(GoogleLoginController::class, 'resolveSponsor');
+        $google->setAccessible(true);
+        $this->assertSame($this->default->id, $google->invoke(app(GoogleLoginController::class))?->id);
+
+        // ลิงก์เชิญ LINE OA / ดูดวง ที่ส่งผู้แนะนำมาตรงๆ
+        $user = User::factory()->create(['sponsor_id' => $closed->user_id]);
+        $direct = app(FortuneAffiliateService::class)->enrollUserUnderSponsor($user, $closed);
+        $this->assertSame($this->default->id, (int) $direct->original_sponsor_id);
+        $this->assertSame((int) $this->default->user_id, (int) $user->fresh()->sponsor_id);
+
+        // หน้าสมัครผ่าน LINE (LineRegistrationSession)
+        $session = \App\Models\LineRegistrationSession::createSession('MLMCLOSED02');
+        $this->assertNotNull($session->sponsor_user_id);
+        $this->assertNotSame((int) $closed->user_id, (int) $session->sponsor_user_id);
+
+        $this->assertSame(0, (int) $closed->fresh()->total_direct_referrals);
+    }
+
+    public function test_an_old_personal_code_of_a_blocked_account_without_a_position_is_refused(): void
+    {
+        $user = User::factory()->create(['referral_code' => 'OLDBLOCK1']);
+        $share = app(ReferralShareService::class);
+        $this->assertSame((int) $user->id, $share->sponsorUserIdFromCode('OLDBLOCK1'));
+
+        $user->forceFill(['blocked_at' => now()])->save();
+
+        $this->assertSame('blocked', $share->typedCodeStatus('OLDBLOCK1'));
+        $this->assertNull($share->sponsorUserIdFromCode('OLDBLOCK1'));
+    }
+
+    public function test_recruit_page_of_a_deleted_leader_is_not_found_instead_of_an_error(): void
+    {
+        $this->closedMember('deleted', 'MLMCLOSED03');
+
+        $this->get('/recruit/MLMCLOSED03')->assertNotFound();
+    }
 }

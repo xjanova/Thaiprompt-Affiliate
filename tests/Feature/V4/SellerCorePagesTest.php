@@ -52,7 +52,8 @@ class SellerCorePagesTest extends TestCase
         [$seller, $store] = $this->makeSellerWithStore(['rider_delivery_enabled' => true]);
         $seller->forceFill(['kyc_status' => 'approved'])->save();
         $this->seller = $seller->fresh();
-        $this->store = $store;
+        // ร้านหมดเดือนฟรีค่า GP แล้ว → ตัวเลข GP เป็นอัตราปกติ
+        $this->store = $this->endFreeGpMonth($store);
     }
 
     private function package(string $slug, float $price, float $gp, array $extra = []): VendorPackage

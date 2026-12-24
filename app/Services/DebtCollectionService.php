@@ -77,7 +77,7 @@ class DebtCollectionService
         }
 
         return 'ยังถอนหรือโอนเงินออกไม่ได้ เนื่องจากมียอดค้างชำระ '.number_format($total, 2)
-            .' บาท (เช่น หนี้จากการคืนเงิน/ดึงคืนค่าคอม) ระบบจะหักจากรายได้ครั้งถัดไปโดยอัตโนมัติ เมื่อชำระครบจึงทำรายการได้';
+            .' บาท (เช่น ลูกค้าได้เงินคืน หรือค่าแนะนำถูกดึงคืน) ระบบจะหักจากรายได้ครั้งถัดไปโดยอัตโนมัติ เมื่อชำระครบจึงทำรายการได้';
     }
 
     /**
@@ -275,6 +275,7 @@ class DebtCollectionService
                 'has_debt' => false,
                 'total_debt' => 0,
                 'collected' => 0,
+                'by_source' => [],
                 'remaining_earning' => $earningAmount,
             ];
         }
@@ -304,6 +305,8 @@ class DebtCollectionService
             'has_debt' => true,
             'total_debt' => $totalDebt,
             'collected' => $result['total_deducted'],
+            // แยกตามที่มาของหนี้ — ผู้เรียกต้องลงแต่ละก้อนเข้ากระเป๋าแพลตฟอร์มของมันเอง (SellerPayoutService::platformWalletSplit)
+            'by_source' => $result['by_source'],
             'remaining_earning' => $earningAmount - $result['total_deducted'],
         ];
     }

@@ -1,7 +1,7 @@
 /**
  * ชิ้นส่วน "ส่งด้วยไรเดอร์" ของหน้าชำระเงิน (ร้านค้า + ตลาดสด) — ตามแบบ Checkout.png ที่เจ้าของอนุมัติ
  *
- * - RiderRouteBlock   แผนที่เส้นทางจริง (route_polyline) + ป้าย "คิดตามถนนจริง" + ช่องระยะ/เวลา/ส่งถึงราว
+ * - RiderRouteBlock   แผนที่เส้นทางจริง (route_polyline) + ป้าย "คิดตามถนนจริง" + ช่องระยะ/ช่วงส่ง/ได้ของใน (เป็นช่วงนาที ไม่ใช่เวลานาฬิกา)
  * - RiderChoiceBlock  ตัวเลือกไรเดอร์: จับคู่อัตโนมัติ | ล็อกคนโปรด (GET /riders/lock-options — เฉพาะคนที่ว่างตอนนี้,
  *                     ติดงาน = แสดงเวลาที่น่าจะว่าง เลือกไม่ได้ · 2026-12-20)
  * - RiderFeeLines     บรรทัดค่าส่ง + "ไรเดอร์ได้รับทั้งหมด" (รวมโบนัสจากร้าน) + ส่งฟรีเมื่อร้านออกให้
@@ -22,6 +22,7 @@ import type { PersonCard } from '@/services/api/handoverApi';
 import { availabilityText, type RiderAvailability } from '@/services/api/riderSocialApi';
 import { formatDistance } from '@/services/location';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { etaExplainText, etaRangeText, travelText } from './deliveryTime';
 
 // =====================================================
 // ชนิดข้อมูลกลาง (แปลงจาก quote ของร้านค้า/ตลาดสด)
@@ -29,7 +30,13 @@ import { useTheme, radii, spacing, typography } from '@/theme';
 
 export interface RiderQuoteView {
   distance_km: number | null;
+  /** เวลาวิ่งร้าน → ลูกค้า (ไม่รวมเตรียมของ/ไรเดอร์ไปร้าน) */
   estimated_minutes: number | null;
+  /** ช่วงเวลาที่จะได้ของนับจากกดสั่ง (นาที) — server รุ่นเก่าไม่ส่ง = แสดงแค่ช่วงส่ง */
+  eta_min_minutes?: number | null;
+  eta_max_minutes?: number | null;
+  prep_minutes?: number | null;
+  rider_to_shop_minutes?: number | null;
   distance_source: string | null;
   route_polyline: string | null;
   /** ค่าส่งที่ผู้ซื้อจ่ายจริง */
@@ -51,13 +58,6 @@ type Coord = { latitude: number; longitude: number };
 /** ระยะคิดตามถนนจริง (ไม่ใช่เส้นตรง × ตัวคูณ) */
 export const isRoadDistance = (source: string | null | undefined): boolean =>
   !!source && source !== 'haversine';
-
-/** เวลาโดยประมาณที่ของถึง (HH:MM) */
-const etaText = (minutes: number | null): string | null => {
-  if (!minutes || !Number.isFinite(minutes) || minutes <= 0) return null;
-  const at = new Date(Date.now() + minutes * 60_000);
-  return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
-};
 
 // =====================================================
 // แผนที่เส้นทาง + ช่องระยะ/เวลา
@@ -97,7 +97,8 @@ export const RiderRouteBlock: React.FC<RiderRouteBlockProps> = ({
     return list;
   }, [quote.route_polyline, pickup, dropoff, storeName]);
 
-  const eta = etaText(quote.estimated_minutes);
+  const range = etaRangeText(quote);
+  const explain = etaExplainText(quote);
   const hasMap = showMap && (markers.length > 0 || !!quote.route_polyline);
 
   return (
@@ -122,9 +123,10 @@ export const RiderRouteBlock: React.FC<RiderRouteBlockProps> = ({
 
       <View style={[styles.tiles, styles.gapTop]}>
         <InfoTile label={road ? 'ระยะตามถนน' : 'ระยะทาง'} value={quote.distance_km !== null ? formatDistance(quote.distance_km) : '-'} />
-        <InfoTile label="เวลาโดยประมาณ" value={quote.estimated_minutes ? `~${Math.round(quote.estimated_minutes)} นาที` : '-'} />
-        <InfoTile label="ส่งถึงราว" value={eta || '-'} />
+        <InfoTile label="ช่วงส่ง" value={travelText(quote) || '-'} />
+        {!!range && <InfoTile label="ได้ของใน" value={range} />}
       </View>
+      {!!explain && <Text style={[typography.caption, styles.explain, { color: colors.textMuted }]}>{explain}</Text>}
     </View>
   );
 };
@@ -424,6 +426,9 @@ const styles = StyleSheet.create({
   },
   tileValue: {
     marginTop: 1,
+  },
+  explain: {
+    marginTop: spacing.xs + 2,
   },
   choiceWrap: {
     gap: spacing.sm,

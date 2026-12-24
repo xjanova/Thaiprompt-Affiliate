@@ -2,7 +2,7 @@
  | ออเดอร์ของร้าน (taladsod.seller.orders) — รับ / เตรียม / พร้อมส่ง / ส่งมอบ / ยกเลิก — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@sellerOrders
  | ตัวแปร: $seller, $orders (paginator + buyer, listing, riderJob, items), $statusFilter, $statusCounts [status => n], $statuses [status => ป้ายไทย]
- | ปุ่ม: PUT taladsod.seller.orders.status {action: accept|prepare|ready|handover|cancel, reason (บังคับเมื่อ cancel), return_to=list, return_status}
+ | ปุ่ม: PUT taladsod.seller.orders.status {action: accept|prepare|ready|handover|cancel, reason_code + reason (บังคับเมื่อ cancel), return_to=list, return_status}
  | รีเฟรชอัตโนมัติ: poll GET taladsod.seller.orders.poll ทุก 20 วินาที → มีออเดอร์ใหม่/เปลี่ยนสถานะ = แจ้ง + โหลดหน้าใหม่ (ถ้าไม่ได้เปิดกล่องอยู่)
  | ความเป็นส่วนตัว: รายการแสดงแค่ชื่อลูกค้า (เบอร์โทร/ที่อยู่ดูได้ที่หน้ารายละเอียดหลังรับออเดอร์)
  --}}
@@ -14,7 +14,6 @@
     $ui = \App\Support\TaladsodWebUi::class;
     $allCount = array_sum($statusCounts);
     $filterOrder = ['pending', 'accepted', 'preparing', 'ready', 'delivering', 'delivered', 'completed', 'cancelled', 'delivery_failed'];
-    $cancelReasons = ['ของหมด', 'ร้านใกล้ปิดแล้ว', 'อยู่นอกพื้นที่ส่ง', 'ลูกค้าขอยกเลิก', 'ติดต่อลูกค้าไม่ได้'];
 
     // จุดอ้างอิงของตัวตรวจออเดอร์ใหม่ (เวลาเป็น ISO-8601 ชุดเดียวกับ endpoint poll)
     $lastUpdatedRaw = \App\Models\FreshMarketOrder::where('seller_id', $seller->id)->max('updated_at');
@@ -54,6 +53,13 @@
     <div class="nvm-alert__txt"><b x-text="changeText"></b><p>กดรีเฟรชเพื่อดูรายการล่าสุด</p></div>
     <button type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" x-on:click="window.location.reload()">รีเฟรชรายการ</button>
 </section>
+
+@if($errors->any())
+    <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
+        <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
+        <div class="nvm-alert__txt"><b>ทำรายการไม่สำเร็จ</b>@foreach($errors->all() as $message)<p>{{ $message }}</p>@endforeach</div>
+    </section>
+@endif
 
 <nav class="nvm-tabs" aria-label="กรองตามสถานะ">
     <a href="{{ route('taladsod.seller.orders') }}" class="{{ ! $statusFilter ? 'is-on' : '' }}" @if(! $statusFilter) aria-current="page" @endif>ทั้งหมด <span class="nvm-chip nvm-num">{{ $allCount }}</span></a>
@@ -125,8 +131,8 @@
                 @endforeach
                 @if(in_array('cancel', $actions, true))
                     <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm"
-                            x-on:click="openCancel(@js($order->order_number), @js(route('taladsod.seller.orders.status', $order)))">
-                        <svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ยกเลิก
+                            x-on:click="openCancel(@js($order->order_number), @js(route('taladsod.seller.orders.status', $order)), @js($order->payment_status === 'paid'))">
+                        <svg class="nvm-ico"><use href="#nvm-i-x"/></svg>{{ $isNew ? 'ปฏิเสธ' : 'ยกเลิก' }}
                     </button>
                 @endif
                 <a href="{{ route('taladsod.seller.orders.show', $order) }}" class="nvm-btn nvm-btn--line nvm-btn--sm">รายละเอียด</a>
@@ -156,18 +162,14 @@
         <input type="hidden" name="return_status" value="{{ $statusFilter }}">
         <h2 id="so-cancel-h">ยกเลิกออเดอร์ #<span x-text="cancel.number"></span></h2>
         <p class="nvm-desc">ลูกค้าจะได้รับแจ้งเหตุผล และได้เงินคืนอัตโนมัติ (ถ้าจ่ายแล้ว)</p>
-        <div class="nvm-picks">
-            @foreach($cancelReasons as $reason)
-                <button type="button" :class="cancel.reason === @js($reason) ? 'is-on' : ''" x-on:click="cancel.reason = @js($reason)">{{ $reason }}</button>
-            @endforeach
-        </div>
-        <div class="nvm-field">
-            <label class="nvm-label" for="so-reason">เหตุผล <em>*</em></label>
-            <textarea id="so-reason" name="reason" class="nvm-input nvm-textarea" rows="2" maxlength="500" required x-model="cancel.reason" placeholder="บอกลูกค้าสั้นๆ ว่าทำไมต้องยกเลิก"></textarea>
-        </div>
+        <div class="nvm-status is-warn" x-show="cancel.paid"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>{{ \App\Support\Shop\ShopDeclineReasons::PAID_WARNING }}</span></div>
+        {{-- x-if: เปิดกล่องของออเดอร์ใบใหม่ = เริ่มเลือกเหตุผลใหม่ ไม่ค้างของใบก่อน --}}
+        <template x-if="cancel.open">
+            @include('seller.orders.partials.decline-reason-fields', ['fieldId' => 'so-reason', 'keepOld' => false, 'inputClass' => 'nvm-input', 'labelClass' => 'nvm-label', 'errorClass' => 'nvm-err'])
+        </template>
         <div class="nvm-filter__btns">
             <button type="button" class="nvm-btn nvm-btn--line" x-on:click="cancel.open = false">ไม่ยกเลิก</button>
-            <button type="submit" class="nvm-btn nvm-btn--bad" :disabled="!cancel.reason.trim()"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ยืนยันยกเลิก</button>
+            <button type="submit" class="nvm-btn nvm-btn--bad"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ยืนยันยกเลิก</button>
         </div>
     </form>
 </div>
@@ -185,7 +187,7 @@
 
         return {
             changed: false, changeText: '', submitting: false,
-            cancel: { open: false, number: '', url: '', reason: '' },
+            cancel: { open: false, number: '', url: '', paid: false },
 
             init() {
                 timer = setTimeout(() => this.poll(), 20000);
@@ -207,8 +209,8 @@
                 if (btn) { btn.disabled = true; btn.setAttribute('data-td-locked', '1'); }
             },
 
-            openCancel(number, url) {
-                this.cancel = { open: true, number: number, url: url, reason: '' };
+            openCancel(number, url, paid) {
+                this.cancel = { open: true, number: number, url: url, paid: paid };
             },
 
             async poll() {
@@ -235,4 +237,9 @@
         };
     };
 </script>
+@endpush
+
+{{-- 🔔 เสียงเตือนออเดอร์ใหม่/ไรเดอร์ถึง --}}
+@push('scripts')
+    <x-seller.order-alert />
 @endpush

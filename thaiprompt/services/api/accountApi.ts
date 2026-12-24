@@ -5,6 +5,7 @@
 
 import { apiDelete, apiGet, apiPost, apiUpload, fileFromUri, newIdempotencyKey, type ApiResult, type Pagination } from './client';
 import type { ReferralCheck } from '@/utils/referralCode';
+import { readMoney, toMoney } from '@/utils/walletMath';
 
 // =====================================================
 // ลบบัญชี (Google Play บังคับ)
@@ -108,8 +109,44 @@ export const sendTestPush = (): Promise<ApiResult<{ sent: number }>> => apiPost<
 // =====================================================
 // ถอนเงิน + บัญชีรับเงิน + PIN (E2-money)
 // ลำดับหน้าจอ: info → (has_pin=false: ตั้ง PIN) → (ไม่มีบัญชี: เพิ่มบัญชี) → preview → withdraw
-// ห้ามฮาร์ดโค้ดค่าธรรมเนียม/ขั้นต่ำในแอป ใช้ค่าจาก info/preview เท่านั้น
+// ห้ามฮาร์ดโค้ดค่าธรรมเนียม/ภาษี/ขั้นต่ำในแอป ใช้ค่าจาก info/preview เท่านั้น
+//
+// ภาษีหัก ณ ที่จ่าย (2026-12-23): หักทุกครั้งที่ถอน อัตราขึ้นกับ "ที่มาของเงิน" ในกระเป๋า
+//   ไรเดอร์จ่ายครึ่งเดียว (แพลตฟอร์มออกให้อีกครึ่ง) · ยอดขายร้านค้าออนไลน์ไม่หัก · ที่เหลืออัตราหลัก
+//   ตัวเลขและเหตุผลทุกบรรทัดมาจาก server · server รุ่นเก่าไม่ส่ง = ได้รายการว่าง หน้าจอทำงานแบบเดิม
 // =====================================================
+
+/** ที่มาของเงิน: รายได้อื่น / ตลาดสด / เติมเองหรือได้คืน / ไรเดอร์ / ร้านค้าออนไลน์ (server เพิ่มแบบใหม่ได้) */
+export type WithdrawTaxSource = 'general' | 'fresh' | 'own' | 'rider' | 'shop' | string;
+
+/** ภาษีของยอดถอน 1 ส่วน (แยกตามที่มาของเงิน) */
+export interface WithdrawTaxLine {
+  source: WithdrawTaxSource;
+  /** ชื่อที่มาภาษาไทย — ไม่ว่างเสมอ */
+  label: string;
+  /** ยอดถอนส่วนนี้ (บาท) */
+  amount: number;
+  /** อัตรา (%) · null = server ไม่บอก */
+  rate: number | null;
+  /** ภาษีที่หักจากส่วนนี้ (บาท) */
+  tax: number;
+  /** ภาษีที่แพลตฟอร์มออกให้ (บาท) — ไม่หักจากผู้ถอน */
+  platform_share: number;
+  /** เหตุผลของอัตรานี้ (ว่าง = server ไม่ส่ง) */
+  reason: string;
+}
+
+/** กติกาภาษีของที่มา 1 แบบ — แสดงก่อนกรอกยอด */
+export interface WithdrawTaxRule {
+  source: WithdrawTaxSource;
+  label: string;
+  rate: number;
+  /** อัตราที่แพลตฟอร์มออกให้ (%) */
+  platform_rate: number;
+  reason: string;
+  /** true = มีเงินจากที่มานี้อยู่ในกระเป๋า */
+  is_yours: boolean;
+}
 
 export interface PayoutAccount {
   id: number;
@@ -138,6 +175,18 @@ export interface WithdrawInfo {
   currency: string;
   has_pin: boolean;
   wallet_locked: boolean;
+  /**
+   * (2026-12-23) สาเหตุที่ล็อก: pin_locked = ใส่ PIN ผิด (ปลดเองตาม locked_until) · suspended = ทีมงานระงับ ต้องติดต่อ
+   * server รุ่นเก่าไม่ส่ง
+   */
+  lock_reason?: 'pin_locked' | 'suspended' | string | null;
+  lock_message?: string | null;
+  locked_until?: string | null;
+  /** (2026-12-23) ยอดค้างชำระที่ทำให้ยังถอนไม่ได้ (0 = ถอนได้) · server รุ่นเก่าไม่ส่ง */
+  blocking_debt_amount?: number;
+  blocking_debt_message?: string | null;
+  /** (2026-12-23) ธนาคารที่เลือกได้ตอนเพิ่มบัญชี (ชุดเดียวกับเว็บ) · server รุ่นเก่าไม่ส่ง */
+  banks?: Array<{ code: string; name: string }>;
   kyc_verified: boolean;
   /**
    * มีอีเมลจริงแล้ว (2026-12-18) — false = บัญชีสมัครด้วย LINE/Facebook/Google ยังมีแต่อีเมลแทน ต้องเพิ่มอีเมลจริงก่อนถอน
@@ -150,6 +199,10 @@ export interface WithdrawInfo {
   fee: { type: 'percentage' | 'fixed'; amount: number; min: number | null; max: number | null };
   pending_withdrawal_amount: number;
   payment_methods: PayoutAccount[];
+  /** (2026-12-23) กติกาภาษีตามที่มาของเงิน ของฉันขึ้นก่อน · [] = ไม่หักภาษี หรือ server รุ่นเก่า */
+  tax_policy: WithdrawTaxRule[];
+  /** ข้อความเมื่อเงินในกระเป๋ามาจากหลายทาง ('' = server รุ่นเก่า) */
+  tax_mixed_note: string;
 }
 
 export interface WithdrawPreview {
@@ -157,6 +210,11 @@ export interface WithdrawPreview {
   fee: number;
   tax: number;
   net_amount: number;
+  /** ภาษีที่แพลตฟอร์มออกให้รวม (0 = ไม่มี) */
+  tax_platform_share: number;
+  /** ภาษีแยกตามที่มาของเงิน · [] = ไม่หักภาษี หรือ server รุ่นเก่า */
+  tax_breakdown: WithdrawTaxLine[];
+  tax_note: string;
   /** ข้อความไทยว่าทำไมถอนไม่ได้ (ว่าง = ถอนได้) */
   errors: string[];
 }
@@ -170,6 +228,10 @@ export interface Withdrawal {
   fee: number;
   tax: number;
   net_amount: number;
+  /** ภาษีที่แพลตฟอร์มออกให้ (0 = ไม่มี/คำขอเก่า) */
+  tax_platform_share: number;
+  /** ภาษีแยกตามที่มาของเงิน ([] = คำขอเก่าที่ไม่มีรายละเอียด) */
+  tax_breakdown: WithdrawTaxLine[];
   currency: string;
   status: WithdrawalStatus;
   status_label: string;
@@ -192,6 +254,8 @@ export interface WithdrawBody {
   /** ใช้เมื่อไม่ส่ง id — ระบบเลือกบัญชีหลักของประเภทนั้น */
   payment_method?: 'bank' | 'bank_transfer' | 'promptpay';
   note?: string;
+  /** ยอดสุทธิที่ผู้ใช้เห็นตอนกดยืนยัน — ไม่ตรงกับที่ server คิดได้ตอนนี้ = 409 AMOUNTS_CHANGED (server รุ่นเก่าไม่ตรวจ) */
+  expected_net_amount?: number;
 }
 
 export interface AddPayoutAccountBody {
@@ -207,30 +271,169 @@ export interface AddPayoutAccountBody {
   pin: string;
 }
 
+// ---------- แปลงข้อมูลจาก server (คีย์หาย / ตัวเลขเป็นข้อความ = หน้าจอไม่พัง) ----------
+
+const cleanText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/** รายการจาก JSON — บางครั้ง PHP ส่งรายการเป็น object ที่คีย์เป็นเลข */
+const rowsOf = (value: unknown): Record<string, unknown>[] => {
+  const list = Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : [];
+  return list.filter((row): row is Record<string, unknown> => !!row && typeof row === 'object' && !Array.isArray(row));
+};
+
+const TAX_SOURCE_LABEL: Record<string, string> = {
+  general: 'รายได้อื่นและเงินรับโอน',
+  fresh: 'ยอดขายตลาดสด',
+  own: 'เงินที่เติมเองหรือได้คืน',
+  rider: 'รายได้ไรเดอร์',
+  shop: 'ยอดขายร้านค้าออนไลน์',
+};
+
+const taxSourceLabel = (label: unknown, source: string): string =>
+  cleanText(label) || TAX_SOURCE_LABEL[source] || 'รายได้อื่น';
+
+/** ภาษีแยกตามที่มาของเงิน (อ่านไม่ได้ = รายการว่าง) */
+export const normalizeTaxBreakdown = (raw: unknown): WithdrawTaxLine[] =>
+  rowsOf(raw)
+    .map((row) => {
+      const source = cleanText(row.source) || 'general';
+      return {
+        source,
+        label: taxSourceLabel(row.label, source),
+        amount: toMoney(row.amount),
+        rate: readMoney(row.rate),
+        tax: toMoney(row.tax),
+        platform_share: Math.max(0, toMoney(row.platform_share)),
+        reason: cleanText(row.reason),
+      };
+    })
+    .filter((line) => line.amount > 0);
+
+/** กติกาภาษีก่อนกรอกยอด (แถวที่ไม่มีอัตรา = ไม่แสดง) */
+export const normalizeTaxPolicy = (raw: unknown): WithdrawTaxRule[] => {
+  const rules: WithdrawTaxRule[] = [];
+  for (const row of rowsOf(raw)) {
+    const rate = readMoney(row.rate);
+    if (rate === null || rate < 0) continue;
+    const source = cleanText(row.source) || 'general';
+    rules.push({
+      source,
+      label: taxSourceLabel(row.label, source),
+      rate,
+      platform_rate: Math.max(0, toMoney(row.platform_rate)),
+      reason: cleanText(row.reason),
+      is_yours: row.is_yours === true || row.is_yours === 1 || row.is_yours === '1',
+    });
+  }
+  // ของฉันขึ้นก่อนเสมอ
+  return [...rules.filter((r) => r.is_yours), ...rules.filter((r) => !r.is_yours)];
+};
+
+export const normalizeWithdrawInfo = (raw: any): WithdrawInfo => ({
+  ...(raw && typeof raw === 'object' ? raw : {}),
+  balance: toMoney(raw?.balance),
+  pending_withdrawal_amount: toMoney(raw?.pending_withdrawal_amount),
+  blocking_debt_amount: toMoney(raw?.blocking_debt_amount),
+  limits: {
+    min_amount: toMoney(raw?.limits?.min_amount),
+    max_amount: toMoney(raw?.limits?.max_amount),
+  },
+  payment_methods: Array.isArray(raw?.payment_methods) ? raw.payment_methods : [],
+  tax_policy: normalizeTaxPolicy(raw?.tax_policy),
+  tax_mixed_note: cleanText(raw?.tax_mixed_note),
+});
+
+/**
+ * ยอดที่ server คิดให้ (preview และ data ของ 409 AMOUNTS_CHANGED ใช้คีย์ชุดเดียวกัน)
+ *
+ * @param amount ยอดที่ขอไป — ใช้เมื่อ server ไม่ส่ง amount กลับมา
+ * @returns null = ไม่มียอดสุทธิให้เชื่อ (ห้ามคำนวณเองในแอป)
+ */
+export const normalizeWithdrawPreview = (raw: any, amount: number): WithdrawPreview | null => {
+  const errors: string[] = Array.isArray(raw?.errors) ? raw.errors.map(cleanText).filter((e: string) => e !== '') : [];
+  // ถอนไม่ได้อยู่แล้ว (มีเหตุผลจาก server) = ไม่ต้องมียอดสุทธิก็แสดงเหตุผลได้
+  const net = readMoney(raw?.net_amount) ?? (errors.length > 0 ? 0 : null);
+  if (net === null) return null;
+  return {
+    amount: readMoney(raw?.amount) ?? amount,
+    fee: toMoney(raw?.fee),
+    tax: toMoney(raw?.tax),
+    net_amount: net,
+    tax_platform_share: Math.max(0, toMoney(raw?.tax_platform_share)),
+    tax_breakdown: normalizeTaxBreakdown(raw?.tax_breakdown),
+    tax_note: cleanText(raw?.tax_note),
+    errors,
+  };
+};
+
+const WITHDRAWAL_STATUS_LABEL: Record<string, string> = {
+  pending: 'รอตรวจสอบ',
+  processing: 'กำลังดำเนินการ',
+  approved: 'อนุมัติแล้ว รอโอนเงิน',
+  rejected: 'ถูกปฏิเสธ',
+  cancelled: 'ยกเลิกแล้ว',
+  completed: 'โอนเงินแล้ว',
+};
+
+export const normalizeWithdrawal = (raw: any): Withdrawal => {
+  const status = (cleanText(raw?.status) || 'pending') as WithdrawalStatus;
+  return {
+    ...(raw && typeof raw === 'object' ? raw : {}),
+    id: toMoney(raw?.id),
+    amount: toMoney(raw?.amount),
+    fee: toMoney(raw?.fee),
+    tax: toMoney(raw?.tax),
+    net_amount: toMoney(raw?.net_amount),
+    tax_platform_share: Math.max(0, toMoney(raw?.tax_platform_share)),
+    tax_breakdown: normalizeTaxBreakdown(raw?.tax_breakdown),
+    status,
+    status_label: cleanText(raw?.status_label) || WITHDRAWAL_STATUS_LABEL[status] || 'กำลังดำเนินการ',
+    can_cancel: raw?.can_cancel === true,
+  };
+};
+
+const mapData = <A, B>(result: ApiResult<A>, map: (data: A) => B): ApiResult<B> =>
+  result.success ? { ...result, data: map(result.data) } : result;
+
 /** GET /wallet/withdraw/info */
-export const getWithdrawInfo = (): Promise<ApiResult<WithdrawInfo>> => apiGet<WithdrawInfo>('/wallet/withdraw/info');
+export const getWithdrawInfo = async (): Promise<ApiResult<WithdrawInfo>> =>
+  mapData(await apiGet<unknown>('/wallet/withdraw/info'), normalizeWithdrawInfo);
 
 /** GET /wallet/withdraw/preview?amount= (throttle 30/นาที — debounce ตอนพิมพ์) */
-export const previewWithdraw = (amount: number): Promise<ApiResult<WithdrawPreview>> =>
-  apiGet<WithdrawPreview>('/wallet/withdraw/preview', { amount });
+export const previewWithdraw = async (amount: number): Promise<ApiResult<WithdrawPreview>> => {
+  const result = await apiGet<unknown>('/wallet/withdraw/preview', { amount });
+  if (!result.success) return result;
+  const data = normalizeWithdrawPreview(result.data, amount);
+  // ไม่มียอดสุทธิ = ยังไม่รู้ว่าจะได้รับเท่าไร → ให้ลองใหม่ ไม่เดาตัวเลขเอง
+  return data
+    ? { ...result, data }
+    : { success: false, code: 'SERVER_ERROR', status: result.status, message: 'คำนวณยอดที่จะได้รับไม่สำเร็จ ลองใหม่อีกครั้งนะ' };
+};
 
 /**
  * POST /wallet/withdraw → 201 Withdrawal
  * error: KYC_REQUIRED · PIN_NOT_SET (ไปหน้าตั้ง PIN) · WALLET_LOCKED (data.locked_until) · PAYMENT_METHOD_REQUIRED
  *        AMOUNT_OUT_OF_RANGE · INSUFFICIENT_BALANCE · INVALID_PIN (data.attempts_remaining) · REQUEST_IN_PROGRESS
+ *        OUTSTANDING_DEBT (data.blocking_debt_amount) · DUPLICATE_REQUEST (คำขอเดิมยังทำงานอยู่ — ไม่ใช่ว่าถอนไม่สำเร็จ)
+ *        AMOUNTS_CHANGED (409 · ยอดสุทธิไม่ตรงกับ expected_net_amount · data = ยอดใหม่ · ยังไม่กันเงิน → ถามผู้ใช้ใหม่ด้วยคีย์ใหม่)
  *
  * @param idempotencyKey ใช้คีย์เดิมเมื่อกดซ้ำด้วยยอด/บัญชีเดิม (เช่น หลังเน็ตหลุด) — server ที่รองรับจะไม่สร้างคำขอซ้ำ
  */
-export const withdraw = (body: WithdrawBody, idempotencyKey: string = newIdempotencyKey()): Promise<ApiResult<Withdrawal>> =>
-  apiPost<Withdrawal>('/wallet/withdraw', body, { headers: { 'Idempotency-Key': idempotencyKey } });
+export const withdraw = async (body: WithdrawBody, idempotencyKey: string = newIdempotencyKey()): Promise<ApiResult<Withdrawal>> =>
+  mapData(await apiPost<unknown>('/wallet/withdraw', body, { headers: { 'Idempotency-Key': idempotencyKey } }), normalizeWithdrawal);
 
 /** GET /wallet/withdrawals?page= */
-export const getWithdrawals = (page: number = 1): Promise<ApiResult<{ items: Withdrawal[]; pagination: Pagination }>> =>
-  apiGet<{ items: Withdrawal[]; pagination: Pagination }>('/wallet/withdrawals', { page });
+export const getWithdrawals = async (page: number = 1): Promise<ApiResult<{ items: Withdrawal[]; pagination: Pagination }>> =>
+  mapData(await apiGet<any>('/wallet/withdrawals', { page }), (data) => ({
+    ...(data && typeof data === 'object' ? data : {}),
+    items: rowsOf(data?.items)
+      .map(normalizeWithdrawal)
+      .filter((w) => w.id > 0),
+  }));
 
 /** POST /wallet/withdrawals/{id}/cancel — NOT_FOUND / NOT_CANCELLABLE */
-export const cancelWithdrawal = (id: number): Promise<ApiResult<Withdrawal>> =>
-  apiPost<Withdrawal>(`/wallet/withdrawals/${id}/cancel`, {});
+export const cancelWithdrawal = async (id: number): Promise<ApiResult<Withdrawal>> =>
+  mapData(await apiPost<unknown>(`/wallet/withdrawals/${id}/cancel`, {}), normalizeWithdrawal);
 
 /** GET /wallet/bank-accounts */
 export const getPayoutAccounts = (): Promise<ApiResult<{ items: PayoutAccount[]; max_accounts: number }>> =>

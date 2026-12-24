@@ -22,7 +22,7 @@ class SystemMonitoringController extends Controller
     public function index()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
@@ -49,7 +49,7 @@ class SystemMonitoringController extends Controller
     public function apiMetrics()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return response()->json(['error' => 'Store not found'], 404);
@@ -77,7 +77,7 @@ class SystemMonitoringController extends Controller
     public function apiApplicationInfo()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return response()->json(['error' => 'Store not found'], 404);

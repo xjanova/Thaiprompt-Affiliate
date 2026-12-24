@@ -3,13 +3,15 @@
 namespace App\Services\Pricing;
 
 use App\Models\FreshMarketListing;
-use App\Models\FreshMarketSetting;
+use App\Models\FreshMarketSeller;
 use App\Models\MlmGlobalSetting;
 use App\Models\MlmProductPv;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\VendorStore;
+use App\Services\VendorSubscriptionService;
 use Closure;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
@@ -58,7 +60,11 @@ class PricingEngine
 
     public const DEFAULT_REFERRAL_POOL_CAP_PERCENT = 50.0;
 
-    public const DEFAULT_FRESH_MARKET_GP_RATE = 3.0;
+    /**
+     * GP ตลาดสด = 10% คงที่ทุกร้าน (เจ้าของสั่ง 2026-12-23) — ตลาดสดไม่ขายแพ็กเกจ
+     * ไม่มีค่าตั้งใดเปลี่ยนได้ (pricing.fresh_market_gp_rate, fee_mode, สมาชิกรายเดือน, platform_fee_percentage ไม่มีผลแล้ว)
+     */
+    public const FRESH_MARKET_GP_RATE = 10.0;
 
     public const MAX_RATE = 100.0;
 
@@ -82,10 +88,13 @@ class PricingEngine
      */
     public const KEY_BUYER_VAT_ENABLED = 'pricing.buyer_vat_enabled';
 
-    /** โปรฯ "GP ฟรีช่วงเปิดตัว" (boolean) — เปิดอยู่ = GP 0% ทุกสินค้า ยกเว้นสินค้าที่แอดมินตั้ง admin_gp_rate ไว้ */
+    /**
+     * แคมเปญพิเศษ "ฟรีค่า GP ทุกร้านทั้งระบบ" (boolean, ปกติปิด) — เปิดอยู่ = GP 0% ทุกสินค้า ยกเว้นสินค้าที่แอดมินตั้ง admin_gp_rate ไว้
+     * ⚠️ ไม่ใช่กติการ้านใหม่ฟรีเดือนแรก อันนั้นนับแยกทีละร้านที่ NewShopGpFree
+     */
     public const KEY_GP_FREE = 'pricing.gp_free';
 
-    /** วันสิ้นสุดโปรฯ GP ฟรี (ว่าง = ไม่มีกำหนด / "YYYY-MM-DD" = ฟรีถึงสิ้นวันนั้น) */
+    /** วันสิ้นสุดแคมเปญ (ว่าง = ไม่มีกำหนด / "YYYY-MM-DD" = ฟรีถึงสิ้นวันนั้น) */
     public const KEY_GP_FREE_UNTIL = 'pricing.gp_free_until';
 
     // ===== คีย์ที่อ่านจากแหล่งอื่น (prefix บอกตาราง) =====
@@ -96,10 +105,6 @@ class PricingEngine
     public const KEY_MAX_COMMISSION_PERCENT = 'mlm:max_commission_percentage';
 
     public const KEY_DEFAULT_MLM_PLAN_ID = 'mlm:default_mlm_plan_id';
-
-    public const KEY_FRESH_PLATFORM_FEE = 'fresh:platform_fee_percentage';
-
-    public const KEY_FRESH_FEE_MODE = 'fresh:fee_mode';
 
     // ===== แหล่งที่มาของอัตรา GP =====
     public const GP_SOURCE_OFFICIAL = 'official_shop';
@@ -113,6 +118,9 @@ class PricingEngine
     public const GP_SOURCE_DEFAULT = 'default';
 
     public const GP_SOURCE_PROMO = 'launch_promo';
+
+    /** ร้านใหม่ฟรีค่า GP เดือนแรก (นับแยกทีละร้าน) */
+    public const GP_SOURCE_NEW_SHOP_FREE = 'new_shop_free';
 
     // ===== วิธีคิด GP =====
     /** GP บวกเพิ่มบนราคาร้าน (ค่าเริ่มต้นตั้งแต่ 2026-12-19) — GP = ยอดขาย × r/(100+r) */
@@ -147,6 +155,11 @@ class PricingEngine
     /** @var array<int, VendorStore|null> memo ร้านตาม seller_id */
     private array $storeBySeller = [];
 
+    /** @var array<int, VendorStore|null> memo ร้านตาม store_id (หน้าที่คิดหลายสินค้าไม่ query ร้านซ้ำทีละแถว) */
+    private array $storeById = [];
+
+    private ?NewShopGpFree $newShopGpFree = null;
+
     public function __construct(?Closure $settingResolver = null, ?Closure $officialSellerIdResolver = null)
     {
         $this->settingResolver = $settingResolver;
@@ -160,8 +173,8 @@ class PricingEngine
     /**
      * อัตรา GP (%) ของสินค้า e-commerce
      *
-     * ลำดับอำนาจ: ร้านทางการ (0) → admin_gp_rate ที่แอดมินตั้ง → อัตราตามแพ็กเกจร้าน
-     * → vendor_stores.commission_rate (ร้านที่ไม่มีแพ็กเกจ, แอดมินตั้ง) → pricing.default_gp_rate
+     * ลำดับอำนาจ: ร้านทางการ (0) → admin_gp_rate ที่แอดมินตั้ง → แคมเปญฟรีทั้งระบบ (0) → ร้านใหม่ฟรีเดือนแรก (0)
+     * → อัตราตามแพ็กเกจร้าน → vendor_stores.commission_rate (ร้านที่ไม่มีแพ็กเกจ, แอดมินตั้ง) → pricing.default_gp_rate
      * แล้วบีบไม่ให้ต่ำกว่า pricing.min_gp_rate — ค่า products.commission_rate ที่ผู้ขายส่งมาไม่ถูกใช้
      */
     public function gpRateForProduct(Product $product): float
@@ -190,7 +203,7 @@ class PricingEngine
             return $this->clampGp((float) $adminRate, self::GP_SOURCE_ADMIN, 'อัตรา GP ที่แอดมินกำหนดให้สินค้านี้');
         }
 
-        // โปรฯ GP ฟรีช่วงเปิดตัว → ทับอัตราตามแพ็กเกจ/ร้าน/ค่ากลาง (ไม่บีบขึ้นเป็นขั้นต่ำ)
+        // แคมเปญฟรีทั้งระบบ → ทับอัตราตามแพ็กเกจ/ร้าน/ค่ากลาง (ไม่บีบขึ้นเป็นขั้นต่ำ)
         if ($this->gpPromoActive()) {
             return [
                 'rate' => 0.0,
@@ -201,15 +214,44 @@ class PricingEngine
         }
 
         $store = $this->storeForProduct($product);
+
+        // ร้านใหม่ฟรีเดือนแรก (นับทีละร้าน) — ไม่บีบขึ้นเป็นขั้นต่ำเหมือนกัน
+        $freeUntil = $this->newShopGpFree()->activeUntil($store);
+        if ($freeUntil !== null) {
+            return [
+                'rate' => 0.0,
+                'source' => self::GP_SOURCE_NEW_SHOP_FREE,
+                'label_th' => NewShopGpFree::label($freeUntil),
+                'clamped' => false,
+            ];
+        }
+
+        return $this->regularGpRateInfoForStore($store);
+    }
+
+    /**
+     * GP 0% เพราะช่วงฟรี (แคมเปญทั้งระบบ หรือเดือนแรกของร้านใหม่) — ไม่ใช่เพราะร้านทางการ/แอดมินตั้งเป็น 0
+     */
+    public static function isFreeGpSource(?string $source): bool
+    {
+        return in_array($source, [self::GP_SOURCE_PROMO, self::GP_SOURCE_NEW_SHOP_FREE], true);
+    }
+
+    /**
+     * อัตรา GP ปกติของร้านออนไลน์ (ไม่นับแคมเปญและเดือนฟรี) = อัตราที่ร้านจะใช้หลังหมดช่วงฟรี
+     * แพ็กเกจร้าน → อัตราที่แอดมินตั้งให้ร้าน → อัตรามาตรฐาน แล้วบีบไม่ให้ต่ำกว่าขั้นต่ำ
+     *
+     * @return array{rate: float, source: string, label_th: string, clamped: bool}
+     */
+    public function regularGpRateInfoForStore(?VendorStore $store): array
+    {
         if ($store !== null) {
             $package = $this->packageForStore($store);
             if ($package !== null && is_numeric($package->getAttribute('commission_rate'))) {
-                $packageName = $package->getAttribute('display_name') ?: $package->getAttribute('package_name');
-
                 return $this->clampGp(
                     (float) $package->getAttribute('commission_rate'),
                     self::GP_SOURCE_PACKAGE,
-                    $packageName ? "อัตรา GP ตามแพ็กเกจร้าน {$packageName}" : 'อัตรา GP ตามแพ็กเกจร้าน'
+                    'อัตรา GP ตาม'.$package->nameInSentence()
                 );
             }
 
@@ -228,32 +270,196 @@ class PricingEngine
     /**
      * อัตรา GP (%) ของสินค้าตลาดสด
      *
-     * pricing.fresh_market_gp_rate (ถ้าแอดมินตั้งไว้) → ถ้า fee_mode = subscription (เก็บแต่ค่าสมาชิก) = 0
-     * → fresh_market_settings.platform_fee_percentage — ค่า commission_rate บน listing ไม่ถูกใช้
+     * แคมเปญฟรีทั้งระบบ (0) → ร้านใหม่ฟรีเดือนแรก (0) → 10% คงที่ — ค่า commission_rate บน listing และค่าตั้งอื่นไม่ถูกใช้
+     * listing เปล่าที่ไม่มีร้าน (หน้าแอดมิน/หน้าแนะนำ ใช้ถามอัตรากลาง) = 10%
      */
     public function gpRateForFreshListing(FreshMarketListing $listing): float
     {
-        // โปรฯ GP ฟรีช่วงเปิดตัว ใช้กับตลาดสดด้วย
-        if ($this->gpPromoActive()) {
+        return $this->gpRateForFreshSeller($this->sellerOfFreshListing($listing));
+    }
+
+    /**
+     * อัตรา GP (%) ของร้านตลาดสดตอนนี้
+     */
+    public function gpRateForFreshSeller(?FreshMarketSeller $seller): float
+    {
+        if ($this->gpPromoActive() || $this->newShopGpFree()->activeUntil($seller) !== null) {
             return 0.0;
         }
 
-        $explicit = $this->setting(self::KEY_FRESH_MARKET_GP_RATE, null);
-        if ($explicit !== null && $explicit !== '' && is_numeric($explicit)) {
-            return $this->pct((float) $explicit);
+        return self::FRESH_MARKET_GP_RATE;
+    }
+
+    /**
+     * สถานะค่า GP ของร้านออนไลน์หนึ่งร้าน (ใช้ร่วมกันทุกหน้าของร้าน แอดมิน และ API)
+     *
+     * @return array{rate: float, free: bool, free_until: ?\Illuminate\Support\Carbon, reason: ?string, days_left: ?int, pending: bool, rate_after: float, rate_after_label: string, note: string}
+     */
+    public function gpStateForStore(?VendorStore $store): array
+    {
+        // ร้านทางการของแพลตฟอร์มไม่มีค่า GP อยู่แล้ว ไม่เกี่ยวกับแคมเปญหรือเดือนฟรี
+        if ($store !== null && $store->isPlatformStore()) {
+            return [
+                'rate' => 0.0, 'free' => false, 'free_until' => null, 'reason' => null, 'days_left' => null, 'pending' => false,
+                'rate_after' => 0.0, 'rate_after_label' => 'ร้านทางการของแพลตฟอร์ม', 'note' => 'ร้านทางการของแพลตฟอร์มไม่มีค่า GP',
+            ];
         }
 
-        if ((string) $this->setting(self::KEY_FRESH_FEE_MODE, 'both') === 'subscription') {
-            return 0.0;
+        return $this->gpState($store, fn (?Carbon $freeEndsAt): array => $this->storeRateAfter($store, $freeEndsAt));
+    }
+
+    /**
+     * อัตราที่ร้านออนไลน์จะโดนจริงหลังหมดช่วงฟรี "ถ้าไม่จ่ายเงินเพิ่ม"
+     *
+     * ร้านที่กำลังทดลองใช้ หรือแพ็กเกจที่จ่ายไว้หมดรอบก่อน/พร้อมช่วงฟรี จะถูกปรับเป็นแพ็กเกจฟรี (expireDueStores)
+     * → บอกอัตราของแพ็กเกจฟรีเป็นหลัก แล้วบอกต่อว่าถ้าจ่ายค่าแพ็กเกจจะเป็นเท่าไร (เดิมบอก 7% แล้ววันจริงโดน 15%)
+     *
+     * @param  Carbon|null  $freeEndsAt  วันหมดช่วงฟรี (null = ไม่มีช่วงฟรีให้รอหมด → อัตราที่ใช้อยู่ตอนนี้)
+     * @return array{rate: float, label: string, hint: string}
+     */
+    private function storeRateAfter(?VendorStore $store, ?Carbon $freeEndsAt): array
+    {
+        $current = $this->regularGpRateInfoForStore($store);
+        $package = $store !== null ? $this->packageForStore($store) : null;
+        $byPackage = $current['source'] === self::GP_SOURCE_PACKAGE && $package !== null;
+        $result = [
+            'rate' => $current['rate'],
+            'label' => $byPackage ? $package->nameInSentence() : 'อัตราของร้าน',
+            'hint' => '',
+        ];
+
+        if ($store === null || $freeEndsAt === null) {
+            return $result;
         }
 
-        return $this->pct($this->numericSetting(self::KEY_FRESH_PLATFORM_FEE, self::DEFAULT_FRESH_MARKET_GP_RATE));
+        $subscriptions = app(VendorSubscriptionService::class);
+        $packageEndsAt = $subscriptions->packageEndsAt($store);
+        $fallback = $packageEndsAt !== null ? $subscriptions->freeFallbackPackage() : null;
+        // ไม่มีวันจบ / ไม่มีแพ็กเกจฟรีให้กลับไปใช้ (ระบบคงแพ็กเกจเดิมไว้) → อัตราเดิมใช้ต่อ
+        if ($fallback === null || ! is_numeric($fallback->getAttribute('commission_rate'))) {
+            return $result;
+        }
+
+        $fallbackRate = $this->clampGp((float) $fallback->getAttribute('commission_rate'), self::GP_SOURCE_PACKAGE, '')['rate'];
+        $sameRate = abs($fallbackRate - $current['rate']) < 0.005;
+        $onTrial = $store->subscription_status === 'trial';
+
+        if ($packageEndsAt->lessThanOrEqualTo($freeEndsAt)) {
+            return [
+                'rate' => $fallbackRate,
+                'label' => $fallback->nameInSentence(),
+                'hint' => $sameRate || ! $byPackage ? '' : ' ถ้า'.($onTrial ? 'ชำระค่า' : 'ต่ออายุ').$package->nameInSentence()
+                    .' จะเป็น '.NewShopGpFree::rateText($current['rate']).'%',
+            ];
+        }
+
+        // ทดลองใช้ยาวกว่าช่วงฟรี: ได้อัตราแพ็กเกจต่ออีกไม่กี่วันแล้วเปลี่ยน → บอกวันที่เปลี่ยนด้วย
+        if ($onTrial && ! $sameRate) {
+            $result['hint'] = ' ถ้าไม่ชำระค่าแพ็กเกจหลังทดลองใช้ถึงวันที่ '.$packageEndsAt->format('d/m/Y')
+                .' จะเป็น '.NewShopGpFree::rateText($fallbackRate).'%';
+        }
+
+        return $result;
+    }
+
+    /**
+     * สถานะค่า GP ของร้านตลาดสดหนึ่งร้าน (รูปแบบเดียวกับ gpStateForStore)
+     *
+     * @return array{rate: float, free: bool, free_until: ?\Illuminate\Support\Carbon, reason: ?string, days_left: ?int, pending: bool, rate_after: float, rate_after_label: string, note: string}
+     */
+    public function gpStateForFreshSeller(?FreshMarketSeller $seller): array
+    {
+        return $this->gpState($seller, fn (): array => [
+            'rate' => self::FRESH_MARKET_GP_RATE,
+            'label' => 'ตลาดสดอัตราเดียวทุกร้าน',
+            'hint' => '',
+        ]);
+    }
+
+    /**
+     * ข้อเสนอค่า GP สำหรับคนที่ยังไม่มีร้านออนไลน์ (หน้าสมัคร/แพ็กเกจ) — แคมเปญทั้งระบบเปิดอยู่ = พูดเรื่องแคมเปญก่อน
+     *
+     * @param  float|null  $packageRate  อัตราของแพ็กเกจที่กำลังแสดง (null = พูดรวมทุกแพ็กเกจ)
+     */
+    public function newStoreOfferText(?float $packageRate = null): string
+    {
+        return $this->gpPromoActive() ? $this->gpPromoLabel() : NewShopGpFree::storeRuleText($packageRate);
+    }
+
+    /**
+     * ข้อเสนอค่า GP สำหรับคนที่ยังไม่มีร้านตลาดสด (หน้าแรกตลาดสด/หน้าแนะนำ/หน้าสมัคร)
+     */
+    public function newFreshShopOfferText(): string
+    {
+        return $this->gpPromoActive() ? $this->gpPromoLabel() : NewShopGpFree::freshRuleText();
+    }
+
+    /**
+     * สถานะค่า GP สำหรับ API แอป (ชนิดข้อมูลพร้อมส่ง) — แอปแสดง gp_note ได้เลยโดยไม่ต้องแต่งประโยคเอง
+     *
+     * @param  array<string, mixed>  $state  จาก gpStateForStore / gpStateForFreshSeller
+     * @return array{gp_rate: float, gp_free: bool, gp_free_until: ?string, gp_free_reason: ?string, gp_free_days_left: ?int, gp_free_pending: bool, gp_rate_after: float, gp_rate_after_label: string, gp_note: string}
+     */
+    public static function gpStatePayload(array $state): array
+    {
+        return [
+            'gp_rate' => round((float) $state['rate'], 2),
+            'gp_free' => (bool) $state['free'],
+            'gp_free_until' => $state['free_until']?->toIso8601String(),
+            'gp_free_reason' => $state['reason'],
+            'gp_free_days_left' => $state['days_left'],
+            'gp_free_pending' => (bool) $state['pending'],
+            'gp_rate_after' => round((float) $state['rate_after'], 2),
+            'gp_rate_after_label' => (string) $state['rate_after_label'],
+            'gp_note' => (string) $state['note'],
+        ];
+    }
+
+    /**
+     * @param  Closure(?Carbon): array{rate: float, label: string, hint: string}  $rateAfter  อัตราหลังหมดช่วงฟรี (รับวันหมดช่วงฟรี · null = อัตราตอนนี้)
+     * @return array{rate: float, free: bool, free_until: ?\Illuminate\Support\Carbon, reason: ?string, days_left: ?int, pending: bool, rate_after: float, rate_after_label: string, note: string}
+     */
+    private function gpState(VendorStore|FreshMarketSeller|null $shop, Closure $rateAfter): array
+    {
+        $months = $this->newShopGpFree();
+        $campaign = $this->gpPromoActive();
+        $campaignEnd = $campaign ? $this->gpPromoEndsAt() : null;
+        $monthEnd = $months->activeUntil($shop);
+
+        // ฟรีทั้งสองทางพร้อมกัน → นับอันที่หมดทีหลัง (แคมเปญไม่กำหนดวันสิ้นสุด = ไม่มีวันหมด)
+        $byCampaign = $campaign && ($campaignEnd === null || $monthEnd === null || $campaignEnd->greaterThan($monthEnd));
+        $free = $campaign || $monthEnd !== null;
+        $until = $byCampaign ? $campaignEnd : $monthEnd;
+        $pending = ! $free && $months->pending($shop);
+
+        // ร้านที่ยังไม่เริ่มนับ: เร็วที่สุดที่ช่วงฟรีจะหมดคือเริ่มนับวันนี้
+        $after = $rateAfter($pending ? NewShopGpFree::endFrom() : $until);
+        $afterText = NewShopGpFree::rateText($after['rate']).'% ('.$after['label'].')'.$after['hint'];
+
+        $note = match (true) {
+            $free && $until !== null => 'ฟรีค่า GP ถึงวันที่ '.$until->format('d/m/Y').' จากนั้น '.$afterText,
+            $free => 'ตอนนี้ฟรีค่า GP ทุกร้าน',
+            $pending => NewShopGpFree::PENDING_NOTE.' จากนั้น '.$afterText,
+            default => 'ค่า GP '.$afterText,
+        };
+
+        return [
+            'rate' => $free ? 0.0 : $after['rate'],
+            'free' => $free,
+            'free_until' => $until,
+            'reason' => $free ? ($byCampaign ? 'campaign' : 'new_shop') : null,
+            'days_left' => $until !== null ? NewShopGpFree::daysLeft($until) : null,
+            'pending' => $pending,
+            'rate_after' => $after['rate'],
+            'rate_after_label' => $after['label'],
+            'note' => $note,
+        ];
     }
 
     /**
      * อัตรา GP (%) ของโรงแรม — GP คือส่วนที่บวกบนราคาห้อง (ไม่มีค่าบริการแยก)
      *
-     * โปรฯ GP ฟรี → 0 · hotels.gp_rate ที่แอดมินตั้ง → อัตรามาตรฐาน แล้วบีบไม่ให้ต่ำกว่าขั้นต่ำ
+     * แคมเปญฟรีทั้งระบบ → 0 · hotels.gp_rate ที่แอดมินตั้ง → อัตรามาตรฐาน แล้วบีบไม่ให้ต่ำกว่าขั้นต่ำ
      * (hotels.commission_rate คือค่าคอม Affiliate ไม่ใช่ GP)
      *
      * @return array{rate: float, source: string, label_th: string, clamped: bool}
@@ -794,7 +1000,7 @@ class PricingEngine
     }
 
     /**
-     * ร้านของสินค้า: products.store_id → ร้านของ seller_id
+     * ร้านของสินค้า: products.store_id → ร้านของ seller_id (สินค้าเก่าที่ไม่ได้ผูกร้าน)
      */
     public function storeForProduct(Product $product): ?VendorStore
     {
@@ -804,8 +1010,11 @@ class PricingEngine
                 return $store;
             }
         } elseif ($product->getAttribute('store_id')) {
-            $store = $product->store;
+            $storeId = (int) $product->getAttribute('store_id');
+            $store = $this->storeById[$storeId] ??= $product->store;
             if ($store instanceof VendorStore) {
+                $product->setRelation('store', $store);
+
                 return $store;
             }
         }
@@ -816,10 +1025,26 @@ class PricingEngine
         }
 
         if (! array_key_exists($sellerId, $this->storeBySeller)) {
-            $this->storeBySeller[$sellerId] = VendorStore::where('user_id', $sellerId)->orderBy('id')->first();
+            $this->storeBySeller[$sellerId] = $this->sellingStoreOf($sellerId);
         }
 
         return $this->storeBySeller[$sellerId];
+    }
+
+    /**
+     * ร้านที่ใช้คิดอัตราของสินค้าที่ไม่ได้ผูกร้าน เมื่อเจ้าของมีหลายแถวร้าน:
+     * ร้านที่เปิดขายอยู่ก่อน → ในนั้นเอาร้านที่อยู่ในเดือนฟรีก่อน → แล้วค่อยร้านล่าสุด (ไม่มีร้านเปิดเลย = ร้านล่าสุดเหมือนเดิม)
+     *
+     * เดือนฟรีได้ครั้งเดียวต่อเจ้าของ ถ้าเอาแถวล่าสุดเสมอ แค่มีคำขอเปิดร้านที่สองค้างอยู่ ราคาสินค้าของร้านแรกจะโดดขึ้นกลางเดือนฟรี
+     */
+    private function sellingStoreOf(int $sellerId): ?VendorStore
+    {
+        $stores = VendorStore::currentQuery($sellerId)->get();
+        $open = $stores->filter(fn (VendorStore $store) => $store->status === 'active' && $store->is_active);
+
+        return $open->first(fn (VendorStore $store) => $this->newShopGpFree()->activeUntil($store) !== null)
+            ?? $open->first()
+            ?? $stores->first();
     }
 
     /**
@@ -850,7 +1075,7 @@ class PricingEngine
     }
 
     /**
-     * โปรฯ "GP ฟรีช่วงเปิดตัว" ยังมีผลอยู่หรือไม่
+     * แคมเปญพิเศษ "ฟรีค่า GP ทุกร้านทั้งระบบ" กำลังมีผลอยู่หรือไม่ (ปกติปิด · ไม่ใช่เดือนฟรีของร้านใหม่)
      *
      * pricing.gp_free = true และ (ไม่ได้ตั้ง pricing.gp_free_until หรือยังไม่ถึงวันสิ้นสุด)
      * วันที่แบบ "YYYY-MM-DD" = ฟรีถึงสิ้นวันนั้น · วันที่อ่านไม่ออก = ถือว่ายังฟรี (ไม่เก็บเงินร้านโดยไม่ตั้งใจ)
@@ -873,7 +1098,7 @@ class PricingEngine
     }
 
     /**
-     * วันเวลาสิ้นสุดโปรฯ GP ฟรี (null = ไม่มีกำหนด/อ่านไม่ออก)
+     * วันเวลาสิ้นสุดแคมเปญฟรีค่า GP (null = ไม่มีกำหนด/อ่านไม่ออก)
      */
     public function gpPromoEndsAt(): ?\Illuminate\Support\Carbon
     {
@@ -894,15 +1119,15 @@ class PricingEngine
     }
 
     /**
-     * ข้อความอธิบายโปรฯ GP ฟรี (แสดงให้ผู้ขายเห็นว่าทำไม GP เป็น 0)
+     * ข้อความอธิบายแคมเปญ (แสดงให้ผู้ขายเห็นว่าทำไม GP เป็น 0)
      */
     private function gpPromoLabel(): string
     {
         $end = $this->gpPromoEndsAt();
 
         return $end !== null
-            ? 'โปรโมชันเปิดตัว: ไม่เก็บค่า GP ถึงวันที่ '.$end->format('d/m/Y')
-            : 'โปรโมชันเปิดตัว: ไม่เก็บค่า GP';
+            ? 'แคมเปญพิเศษ: ฟรีค่า GP ทุกร้าน ถึงวันที่ '.$end->format('d/m/Y')
+            : 'แคมเปญพิเศษ: ฟรีค่า GP ทุกร้าน';
     }
 
     public function defaultGpRate(): float
@@ -994,7 +1219,7 @@ class PricingEngine
     /**
      * อ่านค่าตั้ง (memo ต่อ instance)
      *
-     * คีย์ปกติ → ตาราง settings, 'mlm:xxx' → MlmGlobalSetting, 'fresh:xxx' → fresh_market_settings
+     * คีย์ปกติ → ตาราง settings, 'mlm:xxx' → MlmGlobalSetting
      */
     public function setting(string $key, mixed $default = null): mixed
     {
@@ -1018,6 +1243,7 @@ class PricingEngine
     {
         $this->settingCache = [];
         $this->storeBySeller = [];
+        $this->storeById = [];
         $this->officialSellerResolved = false;
         $this->officialSellerId = null;
     }
@@ -1031,7 +1257,7 @@ class PricingEngine
     {
         return [
             '1) ร้านตั้ง "ราคาร้าน" = ราคารับที่ร้าน/ขายหน้าร้าน',
-            '2) สั่งออนไลน์ (ส่งไรเดอร์/พัสดุ): แพลตฟอร์มบวก GP ให้อัตโนมัติ ราคาออนไลน์ = ราคาร้าน × (1 + GP%) ลูกค้าไม่เห็น GP แยก ร้านได้ราคาร้านเต็ม (อัตรา GP: ที่แอดมินตั้งให้สินค้า → ตามแพ็กเกจร้าน → อัตรามาตรฐาน และไม่ต่ำกว่าขั้นต่ำ)',
+            '2) สั่งออนไลน์ (ส่งไรเดอร์/พัสดุ): แพลตฟอร์มบวก GP ให้อัตโนมัติ ราคาออนไลน์ = ราคาร้าน × (1 + GP%) ลูกค้าไม่เห็น GP แยก ร้านได้ราคาร้านเต็ม (อัตรา GP: ที่แอดมินตั้งให้สินค้า → แคมเปญฟรีทั้งระบบ → ร้านใหม่ฟรีเดือนแรก → ตามแพ็กเกจร้าน → อัตรามาตรฐาน และไม่ต่ำกว่าขั้นต่ำ · ร้านตลาดสดเดือนแรกฟรี จากนั้น 10% ทุกร้าน)',
             '3) สั่งในแอปแล้วรับที่ร้าน / ขายหน้าร้าน (POS): ใช้ราคาร้าน ไม่มี GP',
             '4) VAT 7%: สั่งในแอป ลูกค้าจ่ายเพิ่มบนยอดชำระ ไม่หักจากเงินร้าน · ขายหน้าร้าน POS ไม่บวกที่หน้าร้าน แต่หัก 7/107 จากเงินร้าน (แพลตฟอร์มนำส่งแทน ร้านที่จด VAT ขอใบกำกับภาษีได้) · ร้านตลาดสดไม่มี VAT ทุกกรณี',
             '5) ค่าแนะนำ = PV ต่อชิ้น × จำนวน × บาทต่อ PV เฉพาะเมื่อเปิดระบบแนะนำ (ไม่ได้ตั้ง PV = ไม่หัก) และไม่เกินเพดาน % ของยอดขาย',
@@ -1074,12 +1300,6 @@ class PricingEngine
                 return MlmGlobalSetting::get(substr($key, 4), $default);
             }
 
-            if (str_starts_with($key, 'fresh:')) {
-                $value = FreshMarketSetting::getSettings()->getAttribute(substr($key, 6));
-
-                return $value ?? $default;
-            }
-
             return Setting::get($key, $default);
         } catch (\Throwable $e) {
             Log::warning('PricingEngine: read setting failed, using default', [
@@ -1100,7 +1320,7 @@ class PricingEngine
         try {
             $id = $this->officialSellerIdResolver !== null
                 ? ($this->officialSellerIdResolver)()
-                : Product::getOfficialSellerId();
+                : Product::findOfficialSellerId();
             $this->officialSellerId = is_numeric($id) && (int) $id > 0 ? (int) $id : null;
         } catch (\Throwable $e) {
             Log::warning('PricingEngine: resolve official seller failed', ['error' => $e->getMessage()]);
@@ -1110,6 +1330,27 @@ class PricingEngine
         $this->officialSellerResolved = true;
 
         return $this->officialSellerId;
+    }
+
+    private function newShopGpFree(): NewShopGpFree
+    {
+        return $this->newShopGpFree ??= new NewShopGpFree;
+    }
+
+    /**
+     * ร้านของสินค้าตลาดสด (ยังไม่ได้โหลดมา = อ่านให้ · listing เปล่าไม่มี seller_id = null)
+     *
+     * คำสั่งซิงก์ราคาทั้งตลาดโหลด seller มาเป็นชุดก่อนแล้ว จึงไม่ query ซ้ำทีละแถว
+     */
+    private function sellerOfFreshListing(FreshMarketListing $listing): ?FreshMarketSeller
+    {
+        if (! $listing->relationLoaded('seller') && ! $listing->getAttribute('seller_id')) {
+            return null;
+        }
+
+        $seller = $listing->seller;
+
+        return $seller instanceof FreshMarketSeller ? $seller : null;
     }
 
     private function packageForStore(VendorStore $store): ?\App\Models\VendorPackage

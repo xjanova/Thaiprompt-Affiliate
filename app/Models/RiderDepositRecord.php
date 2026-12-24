@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Rider\RiderDepositService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -62,6 +63,40 @@ class RiderDepositRecord extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * เงินประกันรอบที่รายการคืนนี้ปิด ซึ่งหักจากกระเป๋าใบนี้จริง (เติมเอง + ผ่อนจากค่าวิ่ง · ไม่รวมเงินสด/โอนที่แอดมินบันทึก)
+     *
+     * รอบ = ตั้งแต่คืนเงินประกันครั้งก่อนของไรเดอร์คนนี้
+     *
+     * @param  int|null  $refundTransactionId  รายการเงินเข้าของการคืนครั้งนี้ (null = กำลังจะคืน ยังไม่มีรายการ)
+     */
+    public function collectedFromWallet(int $walletId, ?int $refundTransactionId = null): float
+    {
+        $previous = self::where('rider_id', $this->rider_id)
+            ->where('type', self::TYPE_REFUND)
+            ->where('id', '<', $this->id)
+            ->latest('id')
+            ->first();
+
+        $query = WalletTransaction::where('wallet_id', $walletId)
+            ->outgoing()
+            ->where('status', 'completed')
+            ->whereIn('reference_type', [RiderDepositService::REF, RiderDepositService::REF_TOPUP])
+            ->where('metadata->rider_id', $this->rider_id);
+
+        if ($refundTransactionId) {
+            $query->where('id', '<', $refundTransactionId);
+        }
+        if ($previous?->wallet_transaction_id) {
+            $query->where('id', '>', $previous->wallet_transaction_id);
+        } elseif ($previous) {
+            // คืนนอกระบบ ไม่มีรายการในกระเป๋า → ใช้เวลาที่บันทึก
+            $query->where('created_at', '>', $previous->created_at);
+        }
+
+        return round((float) $query->sum('amount'), 2);
     }
 
     public function getTypeTextAttribute(): string

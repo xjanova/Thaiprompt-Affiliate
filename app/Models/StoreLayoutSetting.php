@@ -367,7 +367,7 @@ class StoreLayoutSetting extends Model
 
         // สร้างใหม่ — inherit สีจาก VendorStore ถ้ามี
         $defaults = ['is_published' => false];
-        $store = VendorStore::where('user_id', $userId)->first();
+        $store = VendorStore::currentFor((int) $userId);
 
         if ($store) {
             if ($store->primary_color) {

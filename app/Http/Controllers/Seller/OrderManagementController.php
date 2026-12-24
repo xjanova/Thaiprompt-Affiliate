@@ -9,9 +9,12 @@ use App\Models\OrderItem;
 use App\Models\OrderMessage;
 use App\Models\OrderTrackingHistory;
 use App\Models\ShippingProvider;
+use App\Models\ShopOrderCase;
 use App\Services\Shop\SellerOrderService;
+use App\Services\Shop\ShopOrderCaseService;
 use App\Services\Shop\ShopPresenter;
 use App\Support\Shop\PaymentMethod;
+use App\Support\Shop\ShopDeclineReasons;
 use Illuminate\Http\Request;
 
 /**
@@ -44,7 +47,8 @@ class OrderManagementController extends Controller
             $query->where('status', $status);
         }
 
-        $orders = $query->paginate(20);
+        $orders = SellerOrderService::withCustomerUnreadCount($query)->paginate(20)->withQueryString();
+        $payouts = $this->sellerOrders->payoutsFor($orders->items(), (int) auth()->id());
 
         // Statistics
         $stats = [
@@ -62,7 +66,7 @@ class OrderManagementController extends Controller
             })->count(),
         ];
 
-        return view('seller.orders.index', compact('orders', 'stats'));
+        return view('seller.orders.index', compact('orders', 'stats', 'payouts'));
     }
 
     /**
@@ -87,6 +91,9 @@ class OrderManagementController extends Controller
         $sellerTotal = $sellerItems->sum('total');
         $sellerCommission = $sellerItems->sum('commission_amount');
         $sellerEarning = $sellerItems->sum('seller_earning');
+        // 💰 ยอดที่เข้าร้านจริง (หักโบนัสไรเดอร์/ค่าส่งที่ร้านออก/คูปอง/VAT/ค่าแนะนำ + ค่าส่งพัสดุ) — ตัวเดียวกับแอป
+        //    null = ออเดอร์ยกเลิก/คืนเงิน/ร้านทางการ/คำนวณไม่ได้
+        $payout = $this->sellerOrders->payoutFor($order, (int) auth()->id());
 
         // ปุ่มที่ร้านกดได้ + บริษัทขนส่ง (ฟอร์มเลขพัสดุใช้ shipping_provider_id) + สถานะไรเดอร์
         $fullOrder = Order::with('items')->find($order->id);
@@ -94,13 +101,17 @@ class OrderManagementController extends Controller
         $shippingProviders = ShippingProvider::active()->ordered()->get();
         $riderSummary = ShopPresenter::riderSummary($order);
         $paymentMethodLabel = PaymentMethod::labelTh($order->payment_method);
+        // ⚖️ เรื่องที่ร้านปฏิเสธ/ไม่กดรับออเดอร์ใบนี้ (ลิงก์ไปหน้าชี้แจง)
+        $orderCases = app(ShopOrderCaseService::class)->casesForOrder(ShopOrderCase::SOURCE_ORDER, (int) $order->id, (int) auth()->id());
 
         return view('seller.orders.show', compact(
             'order',
+            'orderCases',
             'sellerItems',
             'sellerTotal',
             'sellerCommission',
             'sellerEarning',
+            'payout',
             'allowedActions',
             'shippingProviders',
             'riderSummary',
@@ -119,7 +130,6 @@ class OrderManagementController extends Controller
             'tracking_number' => 'required_if:action,ship|nullable|string|max:100',
             'shipping_provider_id' => 'nullable|integer|exists:shipping_providers,id',
             'estimated_delivery_at' => 'nullable|date|after_or_equal:today',
-            'reason' => 'required_if:action,cancel|nullable|string|max:500',
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ request_rider / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
             'rider_bonus' => 'nullable|numeric|min:0|max:100000',
@@ -129,7 +139,7 @@ class OrderManagementController extends Controller
             'pick_rider_id' => 'nullable|required_if:rider_pick,rider|integer|min:1',
             // 🏪 รับที่ร้าน: รหัส 6 หลักของลูกค้า
             'code' => 'required_if:action,pickup_complete|nullable|string|max:64',
-        ], [
+        ] + ShopDeclineReasons::rules($request->input('action') === 'cancel'), [
             'package_size.in' => 'ขนาดของไม่ถูกต้อง',
             'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
             'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
@@ -140,16 +150,15 @@ class OrderManagementController extends Controller
             'code.required_if' => 'กรุณากรอกรหัสรับของ 6 หลักของลูกค้า',
             'tracking_number.required_if' => 'กรุณากรอกหมายเลขพัสดุ',
             'shipping_provider_id.exists' => 'ไม่พบบริษัทขนส่งที่เลือก',
-            'reason.required_if' => 'กรุณาระบุเหตุผลในการยกเลิก',
-        ]);
+        ] + ShopDeclineReasons::messages());
 
         $order = Order::forSeller((int) auth()->id())->with('items')->findOrFail($orderId);
 
         try {
             $this->sellerOrders->perform($order, $request->user(), (string) $request->input('action'), $request->only([
-                'tracking_number', 'shipping_provider_id', 'estimated_delivery_at', 'reason', 'code',
+                'tracking_number', 'shipping_provider_id', 'estimated_delivery_at', 'reason', 'reason_code', 'code',
                 'package_size', 'rider_bonus', 'rider_pick', 'pick_rider_id', 'package_weight_kg',
-            ]));
+            ]) + ['channel' => 'web']);
         } catch (ShopException $e) {
             return back()->with('error', $e->getMessage());
         } catch (\Throwable $e) {
@@ -162,9 +171,14 @@ class OrderManagementController extends Controller
             return back()->with('error', 'ทำรายการไม่สำเร็จ กรุณาลองใหม่');
         }
 
+        // 🛵 (2026-12-23) บอกร้านตรงๆ ว่างานไปหาไรเดอร์ที่เลือกจริงไหม
+        $pickOutcome = $request->input('action') === 'request_rider'
+            ? app(\App\Services\RiderDispatchService::class)->storePickOutcome($order, $request->input('rider_pick'), $request->input('pick_rider_id'))
+            : null;
+
         return back()->with('success', match ((string) $request->input('action')) {
             'confirm' => 'ยืนยันคำสั่งซื้อแล้ว',
-            'request_rider' => 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
+            'request_rider' => $pickOutcome['message'] ?? 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
             'boost_rider' => 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์ใกล้ร้านอีกรอบ',
             'ship' => 'บันทึกเลขพัสดุและเปลี่ยนสถานะเป็นจัดส่งแล้ว',
             'deliver' => 'ยืนยันส่งถึงแล้ว',
@@ -450,7 +464,8 @@ class OrderManagementController extends Controller
             ->whereNull('tracking_number')
             ->latest();
 
-        $orders = $query->paginate(20);
+        $orders = SellerOrderService::withCustomerUnreadCount($query)->paginate(20);
+        $payouts = $this->sellerOrders->payoutsFor($orders->items(), (int) auth()->id());
 
         // Statistics
         $stats = [
@@ -478,7 +493,7 @@ class OrderManagementController extends Controller
             $orderActions[$listed->id] = $full ? $this->sellerOrders->allowedActions($full, $sellerId) : [];
         }
 
-        return view('seller.orders.pending-shipping', compact('orders', 'stats', 'shippingProviders', 'orderActions'));
+        return view('seller.orders.pending-shipping', compact('orders', 'stats', 'shippingProviders', 'orderActions', 'payouts'));
     }
 
     /**
@@ -497,7 +512,8 @@ class OrderManagementController extends Controller
             ->where('status', 'shipped')
             ->latest('shipped_at');
 
-        $orders = $query->paginate(20);
+        $orders = SellerOrderService::withCustomerUnreadCount($query)->paginate(20);
+        $payouts = $this->sellerOrders->payoutsFor($orders->items(), (int) auth()->id());
 
         // Statistics
         $stats = [
@@ -509,7 +525,7 @@ class OrderManagementController extends Controller
                 ->count(),
         ];
 
-        return view('seller.orders.shipped', compact('orders', 'stats'));
+        return view('seller.orders.shipped', compact('orders', 'stats', 'payouts'));
     }
 
     /**
@@ -528,7 +544,8 @@ class OrderManagementController extends Controller
             ->whereIn('status', ['delivered', 'completed'])
             ->latest('delivered_at');
 
-        $orders = $query->paginate(20);
+        $orders = SellerOrderService::withCustomerUnreadCount($query)->paginate(20);
+        $payouts = $this->sellerOrders->payoutsFor($orders->items(), (int) auth()->id());
 
         // Statistics
         $stats = [
@@ -541,7 +558,7 @@ class OrderManagementController extends Controller
                 ->count(),
         ];
 
-        return view('seller.orders.delivered', compact('orders', 'stats'));
+        return view('seller.orders.delivered', compact('orders', 'stats', 'payouts'));
     }
 
     // ========================================
@@ -568,21 +585,21 @@ class OrderManagementController extends Controller
             ->whereHas('messages')
             ->orderBy('last_message_at', 'desc');
 
-        // กรองเฉพาะที่มีข้อความใหม่
+        // กรองเฉพาะที่มีข้อความใหม่จากลูกค้า
         if ($request->get('filter') === 'unread') {
-            $query->where('has_unread_messages', true);
+            SellerOrderService::whereCustomerUnread($query);
         }
 
-        $conversations = $query->paginate(20);
+        $conversations = SellerOrderService::withCustomerUnreadCount($query)->paginate(20)->withQueryString();
 
         // Statistics
         $stats = [
             'total_conversations' => Order::whereHas('items', function ($q) {
                 $q->where('seller_id', auth()->id());
             })->whereHas('messages')->count(),
-            'unread_conversations' => Order::whereHas('items', function ($q) {
+            'unread_conversations' => SellerOrderService::whereCustomerUnread(Order::whereHas('items', function ($q) {
                 $q->where('seller_id', auth()->id());
-            })->where('has_unread_messages', true)->count(),
+            }))->count(),
             'messages_today' => OrderMessage::whereHas('order.items', function ($q) {
                 $q->where('seller_id', auth()->id());
             })->whereDate('created_at', today())->count(),
@@ -598,19 +615,18 @@ class OrderManagementController extends Controller
      */
     public function unreadMessages(Request $request)
     {
-        // ดึง Orders ที่มีข้อความยังไม่อ่าน
-        $query = Order::with(['items' => function ($q) {
+        // ดึง Orders ที่มีข้อความจากลูกค้าที่ร้านยังไม่อ่าน
+        $query = SellerOrderService::whereCustomerUnread(Order::with(['items' => function ($q) {
             $q->where('seller_id', auth()->id())->with('product');
         }, 'user', 'messages' => function ($q) {
             $q->latest()->limit(1);
         }])
             ->whereHas('items', function ($q) {
                 $q->where('seller_id', auth()->id());
-            })
-            ->where('has_unread_messages', true)
+            }))
             ->orderBy('last_message_at', 'desc');
 
-        $conversations = $query->paginate(20);
+        $conversations = SellerOrderService::withCustomerUnreadCount($query)->paginate(20);
 
         // Statistics
         $stats = [

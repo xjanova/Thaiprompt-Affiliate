@@ -8,3 +8,8 @@
  | การใช้งาน:  @extends('layouts.seller-nova')  →  @section('content') ... @endsection
  --}}
 @extends('layouts.user-nova', ['nvmArea' => 'seller'])
+
+{{-- 🔔 เสียงเตือนออเดอร์ใหม่/ไรเดอร์ถึง (ทุกหน้าของร้าน) --}}
+@push('scripts')
+    <x-seller.order-alert />
+@endpush

@@ -1,7 +1,7 @@
 {{--
  | หน้าแนะนำสำหรับผู้ขาย / ร้านรถเข็น / ตลาดนัด (taladsod.landing.seller) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@landingSeller
- | อ่านโปรฯ GP ฟรีช่วงเปิดตัว + อัตรา GP ตลาดสดจาก PricingEngine (อ่านไม่ได้ = ไม่แสดงตัวเลข)
+ | ข้อเสนอค่า GP ของร้านใหม่มาจาก PricingEngine (ร้านเปิดใหม่ฟรีเดือนแรก จากนั้น 10% — แคมเปญทั้งระบบเปิดอยู่ = ข้อความแคมเปญ)
  --}}
 @extends('layouts.frontend-v4')
 
@@ -9,15 +9,7 @@
 @section('meta_description', 'เปิดร้านในตลาดสดไทยพร้อมฟรี รถเข็นและตลาดนัดบอกลูกค้าได้ว่าวันนี้ขายที่ไหนด้วยปุ่มเดียว ลูกค้าติดตามร้านแล้วได้แจ้งเตือนเมื่อร้านเปิด มีไรเดอร์รับของไปส่ง')
 
 @php
-    $lsGpFree = false;
-    $lsGpRate = null;
-    try {
-        $lsPricing = app(\App\Services\Pricing\PricingEngine::class);
-        $lsGpFree = $lsPricing->gpPromoActive();
-        $lsGpRate = $lsPricing->gpRateForFreshListing(new \App\Models\FreshMarketListing);
-    } catch (\Throwable $e) {
-        $lsGpFree = false;
-    }
+    $lsGpOffer = app(\App\Services\Pricing\PricingEngine::class)->newFreshShopOfferText();
 
     $lsIsSeller = auth()->check() && \App\Models\FreshMarketSeller::where('user_id', auth()->id())->exists();
     $lsCtaUrl = $lsIsSeller ? route('taladsod.seller.dashboard') : route('taladsod.register-seller');
@@ -59,11 +51,7 @@
         <section class="ts-hero">
             <img class="ts-hero-img" src="{{ asset('images/taladsod/banner-merchant.webp') }}" alt="">
             <div class="ts-hero-in">
-                @if($lsGpFree)
-                    <span class="ts-pill solid ts-tone-ok" style="align-self:flex-start; font-size:13px; padding:8px 14px;"><i class="fas fa-gift" aria-hidden="true"></i> ฟรี GP ช่วงเปิดตัว — ไม่หักค่าธรรมเนียมการขาย</span>
-                @else
-                    <span class="ts-pill solid ts-tone-gold" style="align-self:flex-start;"><i class="fas fa-store" aria-hidden="true"></i> เปิดร้านฟรี ไม่มีค่าสมัคร</span>
-                @endif
+                <span class="ts-pill solid ts-tone-ok" style="align-self:flex-start; font-size:13px; padding:8px 14px;"><i class="fas fa-gift" aria-hidden="true"></i> {{ $lsGpOffer }}</span>
                 <h1 class="ts-hero-title">รถเข็น ตลาดนัด ร้านเล็ก<br>ก็ขายออนไลน์ได้วันนี้</h1>
                 <p class="ts-hero-sub">บอกลูกค้าว่าวันนี้ขายที่ไหนด้วยปุ่มเดียว รับออเดอร์ มีไรเดอร์ไปส่ง เงินเข้ากระเป๋าอัตโนมัติ</p>
                 <div class="ts-row" style="margin-top:6px;">
@@ -118,16 +106,11 @@
                     <h2 id="ls-fee-h" class="ts-h2"><i class="fas fa-receipt" style="color:var(--accent2);" aria-hidden="true"></i> ค่าธรรมเนียมชัดเจน</h2>
                     <div class="ts-kv"><span>ค่าสมัคร / ค่าเปิดร้าน</span><b style="color:var(--ts-ok);">ฟรี</b></div>
                     <div class="ts-kv">
-                        <span>ค่า GP ต่อออเดอร์</span>
-                        @if($lsGpFree)
-                            <b style="color:var(--ts-ok);">ฟรีช่วงเปิดตัว</b>
-                        @elseif($lsGpRate !== null)
-                            <b>{{ rtrim(rtrim(number_format((float) $lsGpRate, 2), '0'), '.') }}% ของยอดขาย</b>
-                        @else
-                            <b>ตามที่ประกาศในหน้าร้าน</b>
-                        @endif
+                        <span>ค่า GP เดือนแรก</span><b style="color:var(--ts-ok);">ฟรี</b>
                     </div>
+                    <div class="ts-kv"><span>ค่า GP หลังจากนั้น</span><b>{{ \App\Services\Pricing\NewShopGpFree::rateText(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}% เท่ากันทุกร้าน</b></div>
                     <div class="ts-kv"><span>ค่าส่งไรเดอร์</span><b>ลูกค้าเป็นคนจ่าย</b></div>
+                    <p class="ts-help">{{ \App\Services\Pricing\NewShopGpFree::MARKUP_NOTE }} ลูกค้ารับเองที่ร้านไม่มีค่า GP</p>
                     <p class="ts-help">ร้านเห็นยอดรับจริงทุกออเดอร์ก่อนกดรับ ไม่มีค่าใช้จ่ายแอบแฝง</p>
                 </div>
                 <div class="tp-card" style="padding:0; overflow:hidden; min-height:220px; position:relative;">
@@ -145,7 +128,7 @@
         <section class="sf-section">
             <div class="tp-card ts-stack" style="align-items:center; text-align:center; padding:clamp(22px,5vw,40px); background:linear-gradient(135deg, var(--a2soft), var(--a1soft));">
                 <h2 class="ts-h1" style="font-size:clamp(22px,4vw,30px);">พร้อมเปิดร้านแล้วหรือยัง?</h2>
-                <p class="ts-muted" style="margin:0;">สมัครวันนี้ เปิดขายได้เลย{{ $lsGpFree ? ' — ฟรี GP ช่วงเปิดตัว' : '' }}</p>
+                <p class="ts-muted" style="margin:0;">สมัครวันนี้ เปิดขายได้เลย — {{ $lsGpOffer }}</p>
                 <div class="ts-row" style="justify-content:center;">
                     <a href="{{ $lsCtaUrl }}" class="ts-btn3d ts-tone-gold lg"><i class="fas fa-store" aria-hidden="true"></i> {{ $lsCtaLabel }}</a>
                     @if($lsLineUrl)

@@ -28,7 +28,7 @@
     $split = [
         ['แพลตฟอร์ม', $gp['platform_percent'] ?? 0, '#3b6ea5'],
         ['CEO', $gp['ceo_percent'] ?? 0, '#14b8a6'],
-        ['โบนัสผู้บริหาร', $gp['keymen_percent'] ?? 0, '#8a6cff'],
+        ['ผู้ดูแลเขตของร้าน', $gp['keymen_percent'] ?? 0, '#8a6cff'],
         ['ค่าบริหารสายงาน', $gp['management_percent'] ?? 0, '#d4a64a'],
     ];
 
@@ -148,7 +148,7 @@
                     <ul class="nvt-list">
                         @foreach(array_slice($summary['payouts']['latest'], 0, 8) as $row)
                             <li>
-                                <span>ออเดอร์ #{{ $row['order_id'] }} <small>· ชั้น {{ $row['level'] }}</small><br><small>{{ $fmtDate($row['created_at']) }}</small></span>
+                                <span>ออเดอร์{{ $row['source_label'] }} #{{ $row['order_number'] ?? '—' }} <small>· ชั้น {{ $row['level'] }}</small><br><small>{{ $fmtDate($row['created_at']) }}</small></span>
                                 <span class="amt">฿{{ number_format($row['amount'], 2) }}</span>
                             </li>
                         @endforeach
@@ -174,7 +174,7 @@
                     <li><i style="background: {{ $color }}"></i>{{ $label }} {{ $pctTxt($pct) }}</li>
                 @endforeach
             </ul>
-            <p class="nvt-muted nvt-mt">คุณได้รับจาก "ค่าบริหารสายงาน" ตามชั้นที่ผู้ซื้ออยู่ใต้คุณ ชั้นที่ไม่มีนักธุรกิจคืนกองกลาง · "โบนัสผู้บริหาร" เป็นตำแหน่งที่แอดมินแต่งตั้ง แยกจากผังนี้</p>
+            <p class="nvt-muted nvt-mt">คุณได้รับจาก "ค่าบริหารสายงาน" ตามชั้นที่ผู้ซื้ออยู่ใต้คุณ ชั้นที่ไม่มีนักธุรกิจคืนกองกลาง · "ผู้ดูแลเขตของร้าน" คือคีย์แมนหรือผู้จัดการเขตที่แอดมินอนุมัติ ได้เฉพาะออเดอร์ของร้านในเขตที่ดูแล แยกจากผังนี้</p>
         </section>
     </div>
 </div>

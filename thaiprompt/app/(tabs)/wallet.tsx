@@ -3,12 +3,12 @@
  *
  * - หัวน้ำเงินลายกนก + บัตร TP Wallet แบบบัตรโลหะ: ยอดคงเหลือ (ทอง) · พร้อมใช้ · รอดำเนินการ
  * - ปุ่มลัด: เติมเงิน · ถอนเงิน (ต้องยืนยันตัวตนก่อน) · โอนเงิน (PLAY-18: ปิดใน build สโตร์) · ประวัติ
- * - รายรับ/รายจ่ายเดือนนี้ · เตือนยืนยันตัวตน (KYC) · ธุรกรรมล่าสุด 10 รายการ
+ * - รายรับ/รายจ่ายเดือนนี้ · ชวนยืนยันตัวตนไว้ถอนเงิน (สั่งซื้อ/เติมเงินไม่ต้องยืนยัน) · ธุรกรรมล่าสุด 10 รายการ
  * - QR รับเงินระหว่างผู้ใช้ (P2P) render เฉพาะเมื่อเปิดฟีเจอร์เท่านั้น (PLAY-18)
  * - นโยบาย Google Play: รายได้จากระบบเครือข่ายแสดงเป็น "ค่าแนะนำ" (walletTransactionTitle)
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -23,7 +23,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useIsFocused } from 'expo-router';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import { Text } from '@/components/ui/Text';
@@ -31,6 +31,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { getWallet, getWalletTransactions, getKycStatus } from '@/services/api';
 import { isFeatureEnabled } from '@/config/appConfig';
 import { walletTransactionTitle } from '@/utils/storePolicy';
+import { shouldReloadOnFocus, toMoney } from '@/utils/walletMath';
 import {
   Button3D,
   EmptyState,
@@ -61,6 +62,8 @@ interface WalletData {
   totalExpense: number;
   thisMonthIncome: number;
   thisMonthExpense: number;
+  /** เงินคืนเข้ากระเป๋าเดือนนี้ (server รุ่นเก่าไม่ส่ง) */
+  thisMonthRefund?: number;
   currency: string;
   walletAddress?: string;
 }
@@ -194,20 +197,35 @@ export default function WalletScreen() {
   const [showQrModal, setShowQrModal] = useState(false);
   const [balanceHidden, setBalanceHidden] = useState(false);
 
-  // โหลดข้อมูล
+  /** เวลาที่โหลดสำเร็จล่าสุด (0 = ยังไม่เคย) — เว้นช่วงตอนสลับแท็บไปมา */
+  const loadedAtRef = useRef(0);
+  /** รอบโหลดล่าสุด — ผลของรอบเก่าที่ตอบช้าต้องไม่ทับยอดใหม่ */
+  const loadIdRef = useRef(0);
+
+  // โหลดข้อมูล (ไม่มีวงหมุนเต็มจอเมื่อมีข้อมูลอยู่แล้ว)
   const loadData = useCallback(async () => {
+    const loadId = ++loadIdRef.current;
+    const isStale = () => loadId !== loadIdRef.current;
     if (!isAuthenticated) {
+      // ออกจากระบบ → ห้ามค้างยอดของบัญชีเดิมไว้ให้บัญชีถัดไปเห็น
+      loadedAtRef.current = 0;
+      setWallet(null);
+      setTransactions([]);
+      setKycStatus(null);
       setIsLoading(false);
       return;
     }
 
     try {
       const walletResponse = await getWallet();
+      if (isStale()) return;
       if (walletResponse?.success && walletResponse.data) {
         setWallet(walletResponse.data);
+        loadedAtRef.current = Date.now();
       }
 
       const txResponse = await getWalletTransactions(1, 'all', 10);
+      if (isStale()) return;
       if (txResponse?.success && txResponse.data) {
         const txItems = txResponse.data.items.map((tx: any) => ({
           id: tx.id,
@@ -224,19 +242,23 @@ export default function WalletScreen() {
       }
 
       const kycResponse = await getKycStatus();
+      if (isStale()) return;
       if (kycResponse?.success && kycResponse.data) {
         setKycStatus(kycResponse.data.status);
       }
     } catch (error) {
       console.error('Load wallet data error:', error);
     } finally {
-      setIsLoading(false);
+      if (!isStale()) setIsLoading(false);
     }
   }, [isAuthenticated]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  // แท็บค้าง mount อยู่ → กลับมาทุกครั้ง (หลังเติม/ถอน/จ่ายเงิน) ต้องเห็นยอดล่าสุดเอง ไม่ต้องดึงลงรีเฟรช
+  useFocusEffect(
+    useCallback(() => {
+      if (!isAuthenticated || shouldReloadOnFocus(loadedAtRef.current, Date.now())) loadData();
+    }, [isAuthenticated, loadData])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -250,8 +272,9 @@ export default function WalletScreen() {
   };
 
   const handleWithdraw = () => {
-    if (kycStatus !== 'approved') {
-      Alert.alert('ต้องยืนยันตัวตน', 'กรุณายืนยันตัวตน (KYC) ก่อนทำการถอนเงิน', [
+    // ยังไม่รู้สถานะ (โหลดไม่เสร็จ/ไม่สำเร็จ) → เข้าหน้าถอนได้เลย หน้านั้นตรวจกับ server เอง
+    if (kycStatus !== null && kycStatus !== 'approved') {
+      Alert.alert('ยืนยันตัวตนก่อนถอนเงิน', 'ทำครั้งเดียว ครั้งต่อไปถอนได้เลย', [
         { text: 'ยกเลิก', style: 'cancel' },
         { text: 'ยืนยันตัวตน', onPress: () => router.push('/ekyc?from=withdraw' as never) },
       ]);
@@ -466,12 +489,18 @@ export default function WalletScreen() {
             </View>
           </View>
 
-          {/* เตือนยืนยันตัวตน */}
-          {kycStatus !== 'approved' && (
+          {toMoney(wallet?.thisMonthRefund) > 0 && (
+            <Text style={[typography.caption, styles.refundNote, { color: colors.textMuted }]}>
+              เงินคืนเข้ากระเป๋าเดือนนี้ {money(wallet?.thisMonthRefund)} (ไม่นับเป็นรายรับ)
+            </Text>
+          )}
+
+          {/* ยืนยันตัวตนใช้เฉพาะตอนถอนเงิน (ยังไม่รู้สถานะ = ไม่แสดง) */}
+          {kycStatus !== null && kycStatus !== 'approved' && (
             <Pressable
               onPress={() => router.push('/ekyc?from=withdraw' as never)}
               accessibilityRole="button"
-              accessibilityLabel="ยืนยันตัวตนเพื่อปลดล็อคการถอนเงิน"
+              accessibilityLabel="ยืนยันตัวตนไว้สำหรับถอนเงิน"
               style={({ pressed }) => [
                 styles.kyc,
                 { backgroundColor: colors.warningSoft, borderColor: colors.warning, opacity: pressed ? 0.8 : 1 },
@@ -481,13 +510,13 @@ export default function WalletScreen() {
                 <Icon name="identification-card" size={22} color={colors.warning} />
               </View>
               <View style={styles.flex}>
-                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ยืนยันตัวตน</Text>
+                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ยืนยันตัวตนไว้สำหรับถอนเงิน</Text>
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
                   {kycStatus === 'pending'
-                    ? 'รอการตรวจสอบเอกสาร'
+                    ? 'เจ้าหน้าที่กำลังตรวจเอกสาร ตรวจเสร็จแล้วถอนเงินได้'
                     : kycStatus === 'rejected'
                       ? 'เอกสารถูกปฏิเสธ กรุณาส่งใหม่'
-                      : 'กรุณายืนยันตัวตนเพื่อปลดล็อคการถอนเงิน'}
+                      : 'ใช้เฉพาะตอนถอนเงิน สั่งซื้อและเติมเงินได้ตามปกติ'}
                 </Text>
               </View>
               <Icon name="caret-right" size={18} color={colors.warning} weight="bold" />
@@ -691,6 +720,10 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     gap: spacing.md,
+  },
+  refundNote: {
+    marginTop: spacing.sm,
+    textAlign: 'center',
   },
   stat: {
     flex: 1,

@@ -3,12 +3,19 @@
 namespace App\Services\Pos;
 
 use App\Models\FreshMarketSeller;
+use App\Models\PlatformTransaction;
 use App\Models\PlatformVatRecord;
+use App\Models\PlatformWallet;
 use App\Models\PosTransaction;
 use App\Models\Product;
+use App\Models\User;
 use App\Models\VendorStore;
 use App\Models\WalletDebt;
+use App\Models\WalletTransaction;
 use App\Services\Pricing\PricingEngine;
+use App\Services\SellerPayoutService;
+use App\Services\WalletService;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -25,7 +32,8 @@ use Illuminate\Support\Facades\Log;
  *  - หนี้ VAT ไม่บล็อกการถอนเงิน (อยู่ใน DebtCollectionService::SELF_COLLECTED_DEBT_SOURCES)
  *    เพราะร้านที่ขายหน้าร้านทุกวันจะมีหนี้ VAT ใหม่ทุกวัน — ถ้าบล็อกจะถอนเงินไม่ได้เลย
  *  - บันทึก platform_vat_records (collected_from = seller) ครั้งเดียวต่อรายการขาย ไว้ให้ร้านที่จด VAT ขอใบกำกับภาษี
- *  - ยกเลิก/คืนเงินรายการขาย → ยกเลิกหนี้ VAT และลบแถว VAT ที่ยังไม่ถูกขอใบกำกับ (เรียกซ้ำได้)
+ *  - ยกเลิก/คืนเงินรายการขาย → ยกเลิกหนี้ VAT คืนส่วนที่หักไปแล้วเข้ากระเป๋าร้าน
+ *    และลบแถว VAT ที่ยังไม่ถูกขอใบกำกับ (เรียกซ้ำได้)
  *
  * ใช้งาน: app(PosPlatformVatService::class) — PosTransaction เรียก settle()/reverse() เองตอนบันทึก
  */
@@ -33,6 +41,14 @@ class PosPlatformVatService
 {
     /** source_type ของหนี้ VAT ขายหน้าร้านใน wallet_debts */
     public const DEBT_SOURCE = 'pos_vat_withheld';
+
+    /**
+     * reference_type ของเงิน VAT ที่คืนเข้ากระเป๋าร้าน (reference_id = id ของ wallet_debts → คืนได้ครั้งเดียวต่อหนี้)
+     *
+     * ลงเป็นประเภท refund และอยู่ใน WalletTransaction::EXTERNAL_REFUND_REFERENCES: เงินก้อนนี้ถูกหักก่อนเข้ากระเป๋า
+     * ไม่เคยเป็นรายรับหรือรายจ่ายของกระเป๋า → ตอนคืนจึงไม่แตะยอดสะสมทั้งสองยอด
+     */
+    public const REFUND_REFERENCE = 'pos_vat_refund';
 
     /** @var array<int, bool> memo ร้านตลาดสดตาม store_id */
     private array $freshByStore = [];
@@ -211,8 +227,8 @@ class PosPlatformVatService
      * ยกเลิก VAT ของรายการขายที่ถูกยกเลิก/คืนเงิน (เรียกซ้ำได้)
      *
      * - หนี้ VAT ที่ยังไม่ถูกหัก → ยกเลิก
-     * - หนี้ที่ถูกหักจากรายได้ไปแล้วบางส่วน/ทั้งหมด → ยกเลิกส่วนที่เหลือ และบันทึกยอดที่ต้องคืนร้านให้แอดมินตรวจ
-     *   (ยังไม่คืนเงินอัตโนมัติ เพราะเงินที่หักไปแล้วอยู่ในกระเป๋ากองทุนคืนเงินของแพลตฟอร์ม)
+     * - หนี้ที่ถูกหักจากรายได้ไปแล้วบางส่วน/ทั้งหมด → ยกเลิกส่วนที่เหลือ แล้วคืนส่วนที่หักไปเข้ากระเป๋าร้านทันที
+     *   (payBackVoidedVat) · กระเป๋าแพลตฟอร์มเงินไม่พอ = ค้างไว้ใน metadata.refund_due_to_seller ไม่ทำให้การคืนเงินลูกค้าล้ม
      * - แถว platform_vat_records ที่ยังไม่ถูกขอใบกำกับภาษี → ลบ · ถูกขอไปแล้ว → เก็บไว้และ log ให้ออกใบลดหนี้
      */
     public function reverse(PosTransaction $transaction): void
@@ -226,32 +242,26 @@ class PosPlatformVatService
 
             $debts = WalletDebt::where('source_type', self::DEBT_SOURCE)
                 ->where('source_id', $id)
-                ->whereIn('status', [WalletDebt::STATUS_ACTIVE, WalletDebt::STATUS_PAID])
                 ->lockForUpdate()
                 ->get();
 
             foreach ($debts as $debt) {
-                $collected = round((float) $debt->deducted_amount, 2);
-                $meta = array_merge($debt->metadata ?? [], [
-                    'reversed_at' => now()->toIso8601String(),
-                    'reversed_reason' => 'pos_transaction_'.$transaction->status,
-                ]);
+                if (! isset($debt->metadata['reversed_at'])) {
+                    $collected = round((float) $debt->deducted_amount, 2);
 
-                if ($collected > 0) {
-                    // TODO(platform accounting): คืนยอดที่หักไปแล้วเข้ากระเป๋าร้านอัตโนมัติ เมื่อมีกระเป๋า VAT ของแพลตฟอร์มแยก
-                    $meta['refund_due_to_seller'] = $collected;
-                    Log::warning('POS VAT: ยกเลิกรายการขายที่หัก VAT จากรายได้ร้านไปแล้ว ต้องคืนเงินร้าน', [
-                        'pos_transaction_id' => $id,
-                        'debt_id' => $debt->id,
-                        'seller_id' => $debt->user_id,
-                        'refund_due' => $collected,
-                    ]);
+                    $debt->forceFill([
+                        // หนี้ที่แอดมินยกเว้น/ยกเลิกส่วนที่เหลือไปแล้วคงสถานะเดิม แต่ส่วนที่หักไปก่อนนั้นยังต้องคืนร้าน
+                        'status' => in_array($debt->status, [WalletDebt::STATUS_ACTIVE, WalletDebt::STATUS_PAID], true)
+                            ? WalletDebt::STATUS_CANCELLED
+                            : $debt->status,
+                        'metadata' => array_merge($debt->metadata ?? [], [
+                            'reversed_at' => now()->toIso8601String(),
+                            'reversed_reason' => 'pos_transaction_'.$transaction->status,
+                        ], $collected > 0 ? ['refund_due_to_seller' => $collected] : []),
+                    ])->save();
                 }
 
-                $debt->forceFill([
-                    'status' => WalletDebt::STATUS_CANCELLED,
-                    'metadata' => $meta,
-                ])->save();
+                $this->payBackVoidedVat((int) $debt->id);
             }
 
             $records = PlatformVatRecord::where('source_type', PlatformVatRecord::SOURCE_POS)
@@ -272,7 +282,174 @@ class PosPlatformVatService
 
                 $record->delete();
             }
-        });
+        }, TransactionGuard::ATTEMPTS);
+    }
+
+    /**
+     * คืน VAT ที่หักไปแล้วของบิลที่ถูกยกเลิก (metadata.refund_due_to_seller) เข้ากระเป๋าร้าน — ครั้งเดียวต่อหนี้ 1 ก้อน
+     *
+     * ใช้ทั้งตอนยกเลิกบิล (reverse) และตอนไล่จ่ายก้อนที่ค้าง (platform:refund-voided-pos-vat)
+     * แถวหนี้ถูกล็อกก่อนเสมอ → สองคำขอพร้อมกันหรือเรียกซ้ำก็จ่ายครั้งเดียว · จ่ายไม่ได้ = ไม่แตะเงิน ยอดค้างอยู่ครบ
+     *
+     * @return array{status: 'paid'|'nothing'|'short'|'unknown_wallet'|'failed', amount: float}
+     */
+    public function payBackVoidedVat(int $debtId): array
+    {
+        $due = 0.0;
+
+        try {
+            $status = DB::transaction(function () use ($debtId, &$due): string {
+                $debt = WalletDebt::where('source_type', self::DEBT_SOURCE)->lockForUpdate()->find($debtId);
+                $due = round((float) ($debt?->metadata['refund_due_to_seller'] ?? 0), 2);
+                if ($due <= 0) {
+                    return 'nothing';
+                }
+
+                // กันชั้นสอง: มีรายการเงินเข้าที่อ้างหนี้ก้อนนี้แล้ว = จ่ายไปแล้ว
+                $paid = WalletTransaction::where('reference_type', self::REFUND_REFERENCE)->where('reference_id', $debt->id)->first();
+                if ($paid) {
+                    $this->markVatPaidBack($debt, $due, $paid);
+
+                    return 'nothing';
+                }
+
+                $sources = $this->voidedVatWallets($debt);
+                $seller = User::withTrashed()->find($debt->user_id);
+                if ($sources === null || ! $seller) {
+                    return 'unknown_wallet';
+                }
+
+                // ล็อกและตรวจยอดให้ครบทุกใบก่อนตัด — ห้ามตัดได้ใบเดียวแล้วจ่ายไม่ครบ
+                $wallets = [];
+                foreach ($sources as $slug => $amount) {
+                    $wallets[$slug] = PlatformWallet::where('slug', $slug)->lockForUpdate()->first();
+                    if (round((float) $wallets[$slug]?->balance, 2) < $amount) {
+                        return 'short';
+                    }
+                }
+
+                $receipt = (string) ($debt->metadata['receipt_number'] ?? $debt->source_id);
+                foreach ($sources as $slug => $amount) {
+                    $wallets[$slug]
+                        ->deductFunds($amount, self::REFUND_REFERENCE, 'WalletDebt', (int) $debt->id, [
+                            'pos_transaction_id' => (int) $debt->source_id,
+                            'seller_id' => (int) $debt->user_id,
+                        ])
+                        ->update([
+                            'related_user_id' => $debt->user_id,
+                            'description' => mb_substr("คืน VAT ขายหน้าร้านให้ร้าน บิลถูกยกเลิก ใบเสร็จ #{$receipt}", 0, 255),
+                        ]);
+                }
+
+                $ledger = app(WalletService::class);
+                $entry = $ledger->deposit(
+                    $ledger->getOrCreateWallet($seller),
+                    $due,
+                    "คืน VAT ที่หักไว้ ใบเสร็จ #{$receipt} (บิลถูกยกเลิกหรือคืนเงินลูกค้าแล้ว)",
+                    self::REFUND_REFERENCE,
+                    (int) $debt->id,
+                    ['pos_transaction_id' => (int) $debt->source_id, 'receipt_number' => $receipt],
+                    'refund',
+                    true // เงินที่ระบบหักไว้เอง — กระเป๋าถูกระงับก็ต้องได้คืน
+                );
+
+                $this->markVatPaidBack($debt, $due, $entry);
+
+                return 'paid';
+            }, TransactionGuard::ATTEMPTS);
+        } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ให้การคืนเงินบิลเริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+            report($e);
+            $status = 'failed';
+        }
+
+        if (! in_array($status, ['paid', 'nothing'], true)) {
+            Log::warning('POS VAT: ยังคืน VAT ของบิลที่ยกเลิกให้ร้านไม่ได้ ค้างไว้ให้ platform:refund-voided-pos-vat', [
+                'debt_id' => $debtId,
+                'refund_due' => $due,
+                'reason' => $status,
+            ]);
+        }
+
+        return ['status' => $status, 'amount' => $due];
+    }
+
+    /** จดว่าหนี้ก้อนนี้คืนร้านแล้ว (ยอดค้างคืนหายไป → ไม่ถูกหยิบมาจ่ายหรือย้ายอีก) */
+    private function markVatPaidBack(WalletDebt $debt, float $amount, WalletTransaction $entry): void
+    {
+        $meta = (array) $debt->metadata;
+        unset($meta['refund_due_to_seller']);
+
+        $debt->forceFill(['metadata' => array_merge($meta, [
+            'refunded_to_seller' => $amount,
+            'refunded_to_seller_at' => now()->toIso8601String(),
+            'refund_wallet_transaction_id' => $entry->id,
+        ])])->save();
+    }
+
+    /**
+     * VAT ที่ต้องคืนร้านของหนี้ก้อนนี้อยู่ในกระเป๋าแพลตฟอร์มใบไหน เท่าไร (null = หาไม่พบ ห้ามเดา)
+     *
+     * - หักด้วยโค้ดปัจจุบัน หรือถูก platform:move-collected-debt ย้ายแล้ว → กระเป๋า VAT
+     * - หักก่อน 2026-12-23 และยังไม่ถูกย้าย → กองทุนคืนเงิน
+     *
+     * @return array<string, float>|null [slug กระเป๋า => ยอด]
+     */
+    public function voidedVatWallets(WalletDebt $debt): ?array
+    {
+        $satang = ['vat' => 0, 'refund_pool' => 0];
+
+        foreach ((array) ($debt->metadata['deduction_history'] ?? []) as $entry) {
+            $amount = (int) round((float) ($entry['amount'] ?? 0) * 100);
+            if ($amount <= 0) {
+                continue;
+            }
+            $slug = $this->walletHoldingVat($debt, (int) ($entry['from_earning_id'] ?? 0));
+            if ($slug === null) {
+                return null;
+            }
+            $satang[$slug] += $amount;
+        }
+
+        $due = (int) round((float) ($debt->metadata['refund_due_to_seller'] ?? 0) * 100);
+        if (array_sum($satang) !== $due) {
+            return null;
+        }
+
+        return array_map(fn (int $amount) => round($amount / 100, 2), array_filter($satang));
+    }
+
+    /**
+     * slug ของกระเป๋าแพลตฟอร์มที่ถือ VAT ซึ่งหักจากรายได้ก้อนนี้ (null = ไม่มีรายการรองรับ)
+     */
+    private function walletHoldingVat(WalletDebt $debt, int $ledgerId): ?string
+    {
+        if ($ledgerId <= 0) {
+            return null;
+        }
+
+        $query = fn () => PlatformTransaction::where('source_type', SellerPayoutService::WALLET_REFERENCE_TYPE)
+            ->where('source_id', $ledgerId)
+            ->where('type', PlatformTransaction::TYPE_INCOME)
+            ->whereIn('sub_type', ['vat_collection', SellerPayoutService::DEBT_COLLECTED_SUB_TYPE]);
+
+        // ไม่พบ = อาจเพิ่งหักเสร็จหลัง transaction นี้เริ่ม → อ่านแบบล็อกจึงเห็นค่าล่าสุด
+        $rows = $query()->get();
+        $rows = $rows->isEmpty() ? $query()->lockForUpdate()->get() : $rows;
+
+        $old = $rows->first(fn (PlatformTransaction $tx) => $tx->sub_type === SellerPayoutService::DEBT_COLLECTED_SUB_TYPE
+            && ! array_key_exists('debt_by_source', (array) $tx->metadata));
+
+        if ($old) {
+            // ล็อกแถวเดียวกับที่คำสั่งย้ายล็อก → เห็นแน่ว่าหนี้ก้อนนี้ถูกย้ายไปแล้วหรือยัง (หนี้ที่ยกเลิกก่อนย้ายไม่ถูกย้าย)
+            $old = PlatformTransaction::whereKey($old->id)->lockForUpdate()->first();
+            $moved = (array) ($old?->metadata['moved_to_own_wallet']['debt_ids'] ?? []);
+
+            return in_array((int) $debt->id, array_map('intval', $moved), true) ? 'vat' : 'refund_pool';
+        }
+
+        return $rows->contains('sub_type', 'vat_collection') ? 'vat' : null;
     }
 
     // =====================================================================

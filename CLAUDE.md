@@ -189,7 +189,6 @@ php artisan serve
 - Blockchain/crypto integration (TPIX token system)
 - Supply chain management (Food Passport)
 - Hotel booking systems
-- Software sales platforms
 - And 20+ other integrated systems
 
 ### Repository Type
@@ -414,7 +413,6 @@ routes/
 ├── user.php             # User dashboard routes
 ├── seller.php           # E-commerce seller routes
 ├── hotel-admin.php      # Hotel management system
-├── software_sales.php   # Software sales routes
 ├── bot_automation.php   # Bot automation routes
 ├── pos.php              # Point of sale system
 └── console.php          # Artisan commands

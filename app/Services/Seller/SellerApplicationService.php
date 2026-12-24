@@ -357,6 +357,13 @@ class SellerApplicationService
             return $result;
         }
 
+        // 🎁 ร้านใหม่ฟรีค่า GP เดือนแรก: เจ้าของยืนยันตัวตนไว้แล้ว = เริ่มนับวันนี้ · ยังไม่ยืนยัน = เริ่มเมื่อยืนยันผ่าน (User hook)
+        //    ให้สิทธิ์ไม่สำเร็จไม่กระทบการอนุมัติ (NewShopGpFree บันทึก log เอง)
+        $result['store']->refresh();
+        $gpFree = app(\App\Services\Pricing\NewShopGpFree::class);
+        $gpFree->grantStore($result['store']);
+        $freeUntil = $gpFree->activeUntil($result['store']);
+
         // 🪪 อนุมัติร้านได้โดยยังไม่ผ่าน KYC (ผู้ขายยืนยันตัวตนทีหลังได้) แต่หลังร้านเว็บ (kyc.verified) และแอป (SellerPanelGate)
         //    บล็อกจนกว่า KYC จะผ่าน → ข้อความถึงผู้ขาย/แอดมินต้องบอกให้ตรงกับสถานะจริง
         $kycApproved = app(SellerPanelGate::class)->kycApproved($result['owner']);
@@ -365,7 +372,8 @@ class SellerApplicationService
             $result['owner'],
             'อนุมัติเปิดร้านค้าแล้ว 🎉',
             'ร้าน "'.$result['store']->store_name.'" ได้รับการอนุมัติ '
-                .($kycApproved ? 'เข้าหลังร้านเพื่อเริ่มลงสินค้าได้เลย' : 'เข้าหลังร้านเพื่อยืนยันตัวตนและเริ่มลงสินค้าได้เลย'),
+                .($kycApproved ? 'เข้าหลังร้านเพื่อเริ่มลงสินค้าได้เลย' : 'เข้าหลังร้านเพื่อยืนยันตัวตนและเริ่มลงสินค้าได้เลย')
+                .($freeUntil !== null ? ' ร้านนี้ฟรีค่า GP ถึงวันที่ '.$freeUntil->format('d/m/Y') : ''),
             ['store_id' => $result['store']->id, 'status' => 'approved'],
             $this->safeRoute('seller.onboarding.index'),
             'ไปหลังร้าน'

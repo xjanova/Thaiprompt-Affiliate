@@ -283,6 +283,8 @@ class ShopPresenter
             'id' => (int) $item->id,
             'product_id' => (int) $item->product_id,
             'product_name' => (string) $item->product_name,
+            // ตัวเลือกที่ลูกค้าซื้อ เช่น "แดง / L" (null = สินค้าไม่มีตัวเลือก)
+            'variant_label' => self::variantLabel($item),
             'product_image' => self::imageUrl($item->product_image),
             'attributes' => $item->product_attributes,
             'quantity' => (int) $item->quantity,
@@ -296,6 +298,77 @@ class ShopPresenter
                 ? ($item->relationLoaded('reviews') ? $item->reviews->isEmpty() : ! $item->hasReview())
                 : false,
         ];
+    }
+
+    /**
+     * ตัวเลือกสินค้าของรายการในออเดอร์ (ร้านต้องหยิบให้ถูกแบบ)
+     *
+     * แถวตัวเลือกตั้งชื่อเป็น "ชื่อสินค้าหลัก (ตัวเลือก)" ตอนสั่งซื้อ → ยึดชื่อที่ล็อกไว้ในออเดอร์ก่อน
+     * (ร้านแก้ชื่อตัวเลือกทีหลังไม่กระทบออเดอร์เก่า) อ่านจากชื่อไม่ได้จึงใช้ค่าปัจจุบันของสินค้า
+     */
+    public static function variantLabel(OrderItem $item): ?string
+    {
+        if (! $item->product_id) {
+            return null;
+        }
+
+        $product = $item->relationLoaded('product') && $item->product
+            ? $item->product
+            : Product::withTrashed()->find($item->product_id, ['id', 'parent_product_id', 'variant_label']);
+
+        if (! $product || ! $product->isVariant()) {
+            return null;
+        }
+
+        $label = trim((string) $product->variant_label);
+        $name = trim((string) $item->product_name);
+
+        if ($label !== '' && str_ends_with($name, '('.$label.')')) {
+            return $label;
+        }
+
+        // ชื่อตัวเลือกถูกแก้หลังสั่งซื้อ → เอาวงเล็บสุดท้ายจากชื่อที่ล็อกไว้ในออเดอร์
+        if (preg_match('/\(([^()]+)\)$/u', $name, $m)) {
+            return trim($m[1]);
+        }
+
+        return $label !== '' ? $label : null;
+    }
+
+    /**
+     * ยอดคืนเงินของออเดอร์ที่คืนเงินแล้ว (ผู้ซื้อต้องรู้ว่าได้คืนเท่าไร และถูกหักค่าวิ่งไรเดอร์เท่าไร)
+     *
+     * refunded_amount = เงินที่เข้ากระเป๋าผู้ซื้อจริง (อ่านจากธุรกรรมคืนเงินของออเดอร์) · null = ยังไม่คืน หรือคืนนอกระบบกระเป๋า
+     *
+     * @return array{refunded_amount: float|null, withheld_rider_fee: float}
+     */
+    public static function refundSummary(Order $order): array
+    {
+        if ($order->payment_status !== 'refunded') {
+            return ['refunded_amount' => null, 'withheld_rider_fee' => 0.0];
+        }
+
+        $refund = \App\Models\WalletTransaction::query()
+            ->where('reference_type', 'Order')
+            ->where('reference_id', $order->id)
+            ->where('user_id', $order->user_id)
+            ->where('type', 'refund')
+            ->first(['id', 'amount']);
+
+        if (! $refund) {
+            return ['refunded_amount' => null, 'withheld_rider_fee' => 0.0];
+        }
+
+        $refunded = round((float) $refund->amount, 2);
+
+        // ส่วนต่างของออเดอร์ไรเดอร์ = ค่าวิ่งที่หักไว้ (ออเดอร์แบบอื่นไม่มีค่าวิ่งให้หัก)
+        $withheld = $order->isRiderDelivery()
+            ? round(max(0.0, (float) $order->total_amount
+                - app(\App\Services\Wallet\WalletTopupPackageService::class)->creditedAmount($order)
+                - $refunded), 2)
+            : 0.0;
+
+        return ['refunded_amount' => $refunded, 'withheld_rider_fee' => $withheld];
     }
 
     /**
@@ -335,6 +408,8 @@ class ShopPresenter
             ] : null,
             // หน้าติดตามไรเดอร์แบบสด (เว็บ /taladsod/track/{token}) — มีเฉพาะระหว่างงานยังไม่จบ
             'tracking_url' => $active ? $job->tracking_url : null,
+            // ⏱️ (2026-12-23) เวลาถึงโดยประมาณ eta_minutes + eta_target (pickup = ถึงร้าน · dropoff = ถึงจุดส่ง · บอกไม่ได้ = null)
+            ...\App\Support\RiderEta::forJob($job),
             'delivered_at' => $job->delivered_at?->toISOString(),
         ];
     }
@@ -448,6 +523,8 @@ class ShopPresenter
             'vat' => round((float) $order->tax_amount, 2),
             'vat_rate' => round((float) $order->vat_percentage, 2),
             'total_amount' => round((float) $order->total_amount, 2),
+            // คืนเงินแล้ว: refunded_amount = ยอดที่เข้ากระเป๋าจริง · withheld_rider_fee = ค่าวิ่งไรเดอร์ที่หักไว้
+            ...self::refundSummary($order),
             'currency' => 'THB',
             'shipping' => self::shipping($order),
             'items' => $order->items->map(fn (OrderItem $item) => self::orderItem($item))->values()->all(),

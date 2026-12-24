@@ -67,7 +67,7 @@ import {
   type FmShopDetail,
 } from '@/services/api/taladsodApi';
 import { getAddresses, type Address } from '@/services/api/shopApi';
-import { calculateDistance, formatDistance, formatDuration } from '@/services/location';
+import { calculateDistance, formatDistance } from '@/services/location';
 import {
   EscrowNotice,
   RiderChoiceBlock,
@@ -75,6 +75,7 @@ import {
   RiderRouteBlock,
   type RiderQuoteView,
 } from '@/components/checkout/RiderDeliveryPanel';
+import { quoteTimeText } from '@/components/checkout/deliveryTime';
 import { getRiderLockOptions, DEFAULT_LOCK_MIN_HEARTS, type LockOptionRider } from '@/services/api/riderSocialApi';
 import { isPreferredChoiceValid, usePreferredRiderStore } from '@/stores/preferredRiderStore';
 import { promptProfilePhoto } from '@/components/people/profilePhotoPrompt';
@@ -92,6 +93,10 @@ type PayChoice = FmPaymentMethod | 'tpix';
 const toRiderView = (q: FmQuote): RiderQuoteView => ({
   distance_km: q.distance_km,
   estimated_minutes: q.estimated_duration_minutes,
+  prep_minutes: q.prep_minutes,
+  rider_to_shop_minutes: q.rider_to_shop_minutes,
+  eta_min_minutes: q.eta_min_minutes,
+  eta_max_minutes: q.eta_max_minutes,
   distance_source: q.distance_source,
   route_polyline: q.route_polyline,
   buyer_fee: q.buyer_fee,
@@ -497,7 +502,7 @@ export default function TaladsodCheckoutScreen() {
         promptProfilePhoto('checkout');
         return;
       case 'KYC_REQUIRED':
-        // ยังไม่ยืนยันตัวตน (แอป build ≥ 44) → sheet "ยืนยันตัวตนก่อนสั่งซื้อ" แล้วกลับมาหน้านี้
+        // ผู้ซื้อไม่ต้องยืนยันตัวตนแล้ว (2026-12-23) — รับไว้เผื่อ server รุ่นเก่า: เปิด sheet แล้วกลับมาหน้านี้
         // ส่ง data ด้วย: data.kyc_status = pending → sheet บอก "กำลังตรวจสอบ" แทนปุ่มเริ่มยืนยันตัวตน
         guardKycRequired({ success: false, code, message, data }, 'checkout');
         return;
@@ -756,7 +761,7 @@ export default function TaladsodCheckoutScreen() {
               <Text style={[typography.caption, { color: colors.textMuted }]}>
                 {[
                   q.distance_km !== null ? formatDistance(q.distance_km) : null,
-                  q.estimated_duration_minutes ? `~${formatDuration(q.estimated_duration_minutes)}` : null,
+                  quoteTimeText(toRiderView(q)),
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -769,7 +774,7 @@ export default function TaladsodCheckoutScreen() {
             <PriceText amount={q.buyer_fee} size="md" tone="success" />
           )}
         </View>
-        {/* เส้นทางวาดบนแผนที่ปักหมุดด้านบนแล้ว → ที่นี่แสดงป้ายคิดตามถนน + ระยะ/เวลา/ส่งถึงราว */}
+        {/* เส้นทางวาดบนแผนที่ปักหมุดด้านบนแล้ว → ที่นี่แสดงป้ายคิดตามถนน + ระยะ/ช่วงส่ง/ได้ของใน */}
         <View style={styles.gapTop}>
           <RiderRouteBlock quote={toRiderView(q)} storeName={shopName} showMap={false} title="เส้นทางไรเดอร์" />
         </View>

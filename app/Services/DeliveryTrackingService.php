@@ -99,6 +99,8 @@ class DeliveryTrackingService
                 'rider' => null,
                 'rider_location' => null,
                 'location_available' => false,
+                'eta_minutes' => null,
+                'eta_target' => null,
                 'reason' => 'no_rider_job',
                 'reason_text' => 'ออเดอร์นี้ยังไม่มีงานไรเดอร์',
                 'pickup' => null,
@@ -112,6 +114,7 @@ class DeliveryTrackingService
         $active = $job->isTrackable();
         $gps = new RiderGpsTrackingService;
         $riderLocation = null;
+        $eta = ['eta_minutes' => null, 'eta_target' => null];
         $reason = null;
 
         if ($job->status === 'pending') {
@@ -133,6 +136,7 @@ class DeliveryTrackingService
                 'gps_active' => (bool) ($location['gps_active'] ?? false),
                 'is_stale' => ! ($location['available'] ?? false),
             ];
+            $eta = ['eta_minutes' => $location['eta_minutes'] ?? null, 'eta_target' => $location['eta_target'] ?? null];
 
             if ($riderLocation['is_stale']) {
                 $reason = 'gps_stale';
@@ -167,6 +171,9 @@ class DeliveryTrackingService
             ] : null,
             'rider_location' => $riderLocation,
             'location_available' => $riderLocation !== null && ! $riderLocation['is_stale'],
+            // ⏱️ (2026-12-23) เวลาถึงโดยประมาณ — eta_target: pickup = ถึงร้าน · dropoff = ถึงจุดส่ง (ตำแหน่งเก่าเกิน 5 นาที = null)
+            'eta_minutes' => $eta['eta_minutes'],
+            'eta_target' => $eta['eta_target'],
             'reason' => $reason,
             'reason_text' => $this->reasonText($reason),
             'pickup' => $active && $job->pickup_latitude !== null ? [

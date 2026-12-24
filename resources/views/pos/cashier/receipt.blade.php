@@ -211,6 +211,9 @@
         <!-- Receipt Info -->
         <div class="mb-2">
             <div class="text-center large bold mb-1">ใบเสร็จรับเงิน</div>
+            @unless($transaction->canBeRefunded())
+                <div class="text-center bold mb-1">*** {{ $transaction->isRefunded() ? 'คืนเงินแล้ว '.$transaction->refunded_at?->format('d/m/Y H:i') : 'บิลนี้ยกเลิกแล้ว' }} ***</div>
+            @endunless
             <table class="small">
                 <tr>
                     <td style="width: 40%">เลขที่:</td>
@@ -222,7 +225,7 @@
                 </tr>
                 <tr>
                     <td>แคชเชียร์:</td>
-                    <td>{{ $transaction->user->name ?? '-' }}</td>
+                    <td>{{ $transaction->sellerName() }}</td>
                 </tr>
                 @if($transaction->posDevice)
                 <tr>
@@ -334,22 +337,7 @@
             <tr>
                 <td>วิธีชำระเงิน:</td>
                 <td class="text-right bold">
-                    @switch($transaction->payment_method)
-                        @case('cash')
-                            เงินสด
-                            @break
-                        @case('card')
-                            บัตรเครดิต/เดบิต
-                            @break
-                        @case('qr')
-                            QR Code
-                            @break
-                        @case('e-wallet')
-                            E-Wallet
-                            @break
-                        @default
-                            {{ ucfirst($transaction->payment_method) }}
-                    @endswitch
+                    {{ \App\Models\PosTransaction::paymentLabel($transaction->payment_method) }}
                 </td>
             </tr>
             @if($transaction->payment_method === 'cash')

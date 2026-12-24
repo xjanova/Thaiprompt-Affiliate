@@ -12,9 +12,12 @@ use App\Models\ZoneClaim;
 use App\Models\ZoneManagerAppointment;
 use App\Models\ZoneManagerProfile;
 use App\Services\GpSplitService;
+use App\Services\KeymanZoneReport;
 use App\Services\ManagementTreeService;
 use App\Services\SettingAuditService;
 use App\Services\ZoneMapService;
+use App\Support\GpPayoutLedger;
+use App\Support\TransactionGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +32,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * หน้าแอดมิน "แบ่งค่า GP" (admin.pricing.gp-split)
  *
  * ตั้ง % ของ แพลตฟอร์ม / CEO / ฝ่ายบริหาร / ค่าบริหารสายงาน (รวม 100%),
- * ไอดี CEO, ไอดีฝ่ายบริหาร (แบ่งเท่ากัน), % ต่อชั้นของผังบริหารสายงาน (ไม่เกิน 20 ชั้น เป็นสัดส่วน ระบบหารด้วยผลรวม)
+ * ไอดี CEO, ไอดีคีย์แมน (ได้เฉพาะออเดอร์ในเขตที่ดูแล), % ต่อชั้นของผังบริหารสายงาน (ไม่เกิน 20 ชั้น เป็นสัดส่วน ระบบหารด้วยผลรวม)
  * ทุกการแก้บันทึกประวัติผ่าน SettingAuditService
  *
  * (2026-12-18) เลือก CEO / ฝ่ายบริหารด้วยช่องค้นหา (searchUsers) แทนการพิมพ์ไอดีเอง
@@ -105,9 +108,9 @@ class GpSplitSettingsController extends Controller
             ];
         }
 
-        $totals = GpSplitPayout::query()
-            ->where('status', '!=', GpSplitPayout::STATUS_REVERSED)
-            ->select('role', DB::raw('SUM(amount) as total'), DB::raw('COUNT(DISTINCT order_id) as orders'))
+        // รวมออเดอร์ร้านค้า + ออเดอร์อาหาร (GpPayoutLedger) — 2026-12-23 เดิมนับแค่ร้านค้า
+        $totals = GpPayoutLedger::query(fn ($q) => $q->where('status', '!=', GpSplitPayout::STATUS_REVERSED))
+            ->select('role', DB::raw('SUM(amount) as total'), DB::raw(GpPayoutLedger::DISTINCT_ORDER_SQL.' as orders'))
             ->groupBy('role')
             ->get()
             ->keyBy('role');
@@ -115,6 +118,17 @@ class GpSplitSettingsController extends Controller
         // รากกลางผังผู้บริหาร (สมาชิกใหม่/อัปเกรดที่หานักธุรกิจด้านบนไม่เจอ ต่อใต้คนนี้)
         $rootId = $this->tree->rootMemberId();
         $rootMember = $rootId ? MlmMember::with('user:id,name')->find($rootId) : null;
+
+        $zoneMap = app(ZoneMapService::class);
+        $unapprovedZones = $zoneMap->unapprovedHoldings();
+
+        // ไฟล์แผนที่อำเภออ่านไม่ได้ → หน้านี้ต้องยังเปิดได้ (เป็นที่ปิดระบบแบ่งเงินและดูออเดอร์ที่ค้าง)
+        try {
+            $shopsWithoutZone = app(\App\Services\OrderZoneService::class)->shopsWithoutZone();
+        } catch (\RuntimeException $e) {
+            report($e);
+            $shopsWithoutZone = null;
+        }
 
         return view('admin.pricing.gp-split', [
             'config' => $config,
@@ -124,42 +138,144 @@ class GpSplitSettingsController extends Controller
             'totals' => $totals,
             // อ่านตาม slug ตรง ๆ — ไม่ใช้ GpSplitService::centralWallet() ที่สร้างกระเป๋าเมื่อยังไม่มี (หน้านี้เป็น GET)
             'centralBalance' => round((float) (PlatformWallet::query()->where('slug', GpSplitService::CENTRAL_WALLET_SLUG)->value('balance') ?? 0), 2),
-            'recent' => GpSplitPayout::with(['order:id,order_number', 'user:id,name'])->latest('id')->paginate(30),
+            'recent' => self::newestFirst(GpPayoutLedger::query())
+                ->with(['order:id,order_number', 'foodOrder:id,order_number', 'user:id,name'])
+                ->paginate(30),
+            'sourceLabels' => GpPayoutLedger::sourceLabels(),
             // ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) — ให้แอดมินเห็นว่าค้างตรงไหน
             'stuckOrders' => $this->service->stuckOrders(),
             'configErrors' => GpSplitService::validateConfig($config),
+            // ร้านที่ยังไม่รู้ว่าอยู่อำเภอไหน — ส่วนแบ่งกองคีย์แมนของร้านพวกนี้ไม่มีผู้ดูแลเขตได้รับ
+            // null = อ่านไฟล์แผนที่อำเภอไม่ได้
+            'shopsWithoutZone' => $shopsWithoutZone,
+            // เขตที่คนยังไม่ได้รับอนุมัติถืออยู่ + คนที่รับเขตต่อได้ (อนุมัติแล้วและบัญชีไม่ถูกระงับ)
+            'unapprovedZones' => $unapprovedZones,
+            'zoneRecipients' => $unapprovedZones === [] ? collect()
+                : User::query()->whereIn('id', $zoneMap->approvedIds())->whereNull('blocked_at')->orderBy('name')->get(['id', 'name']),
             'maxLevels' => GpSplitService::MAX_LEVELS,
             'pageTitle' => 'แบ่งค่า GP',
         ]);
     }
 
     /**
+     * ย้ายเขตจากคนที่ยังไม่ได้รับอนุมัติให้คนที่อนุมัติแล้ว หรือปล่อยเขตให้ว่าง (admin.pricing.gp-split.zones)
+     *
+     * กดซ้ำ/สองแอดมินทำพร้อมกัน: รอบหลังไม่เจอเขตที่คนเดิมถืออยู่แล้ว → ไม่ทำอะไร ไม่บันทึกประวัติซ้ำ
+     */
+    public function reassignZones(Request $request, ZoneMapService $zones): RedirectResponse
+    {
+        $back = redirect()->to(route('admin.pricing.gp-split').'#zone-claims');
+
+        $validator = Validator::make($request->all(), [
+            'mode' => ['required', Rule::in(['transfer', 'release'])],
+            'from_user_id' => ['required', 'integer', 'min:1'],
+            'codes' => ['required', 'array', 'min:1', 'max:1000'],
+            'codes.*' => ['string', 'regex:/^\d{4}$/'],
+            'to_user_id' => ['required_if:mode,transfer', 'nullable', 'integer', 'min:1'],
+        ], [
+            'codes.required' => 'กรุณาเลือกอย่างน้อย 1 อำเภอ',
+            'to_user_id.required_if' => 'กรุณาเลือกคนที่จะรับเขตต่อ',
+            '*' => 'ข้อมูลที่ส่งมาไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่',
+        ]);
+        if ($validator->fails()) {
+            return $back->with('error', $validator->errors()->first());
+        }
+
+        $data = $validator->validated();
+        $fromId = (int) $data['from_user_id'];
+        $to = null;
+        if ($data['mode'] === 'transfer') {
+            $to = User::query()->whereKey((int) $data['to_user_id'])->whereNull('blocked_at')->first();
+            if (! $to) {
+                return $back->with('error', 'ไม่พบคนที่จะรับเขต หรือบัญชีถูกระงับอยู่');
+            }
+        }
+
+        try {
+            $moved = DB::transaction(function () use ($request, $zones, $fromId, $to, $data) {
+                $moved = $zones->reassign($fromId, $data['codes'], $to);
+                if ($moved !== []) {
+                    $this->audit->recordZoneTransfer($request->user(), $fromId, $to, $moved, $request->ip());
+                }
+
+                return $moved;
+            }, TransactionGuard::ATTEMPTS);
+        } catch (\InvalidArgumentException $e) {
+            // ข้อความไทยจาก ZoneMapService::reassign (คนเดิมได้รับอนุมัติแล้ว / คนรับยังไม่ได้รับอนุมัติ)
+            return $back->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            Log::error('GpSplitSettings: zone reassign failed', ['admin_id' => $request->user()?->id, 'from_user_id' => $fromId, 'error' => $e->getMessage()]);
+
+            return $back->with('error', 'ย้ายเขตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        }
+
+        if ($moved === []) {
+            return $back->with('info', 'ไม่มีอะไรต้องทำ — เขตที่เลือกไม่ได้อยู่กับคนนี้แล้ว');
+        }
+
+        $left = count(array_unique($data['codes'])) - count($moved);
+
+        return $back->with('success', ($to
+            ? 'ย้าย '.count($moved).' อำเภอให้ '.$to->name.' แล้ว'
+            : 'ปล่อย '.count($moved).' อำเภอแล้ว')
+            .($left > 0 ? " (อีก {$left} อำเภอไม่ได้อยู่กับคนนี้แล้ว)" : ''));
+    }
+
+    /**
+     * กองคีย์แมนรายอำเภอ — ออเดอร์ในเขตมาก ผู้ดูแลเขตได้มาก ไม่หารจำนวนคน (?month=YYYY-MM)
+     */
+    public function zoneTotals(Request $request, KeymanZoneReport $report)
+    {
+        $month = KeymanZoneReport::month($request->query('month'));
+        $data = $report->forMonth($month);
+
+        return view('admin.pricing.gp-split-zone-totals', [
+            'report' => $data,
+            'month' => $month->format('Y-m'),
+            'months' => KeymanZoneReport::months(),
+            'percent' => $this->service->config()['keymen_percent'],
+            'people' => User::withTrashed()->whereIn('id', array_filter(array_column($data['rows'], 'user_id')))->get(['id', 'name', 'deleted_at'])->keyBy('id'),
+            'pageTitle' => 'กองคีย์แมนรายอำเภอ',
+        ]);
+    }
+
+    /**
      * ประวัติส่วนแบ่ง GP ทั้งหมด (admin.pricing.gp-split.payouts) — กรอง + แบ่งหน้า + ส่งออก CSV (?export=csv)
      *
-     * ตัวกรอง: order (ไอดีหรือเลขออเดอร์) · user (ไอดี/ชื่อ/อีเมล/เบอร์) · role · status · from / to (วันที่สร้าง Y-m-d)
+     * รวมออเดอร์ร้านค้าและออเดอร์อาหาร (GpPayoutLedger)
+     * ตัวกรอง: source (shop|food) · order (ไอดีหรือเลขออเดอร์) · user (ไอดี/ชื่อ/อีเมล/เบอร์) · role · status · from / to (วันที่สร้าง Y-m-d)
      */
     public function payouts(Request $request)
     {
         $filters = $this->payoutFilters($request);
-        $query = $this->payoutQuery($filters);
 
         if ($request->query('export') === 'csv') {
-            return $this->payoutsCsv($query);
+            return $this->payoutsCsv($filters);
         }
 
+        $query = $this->payoutQuery($filters);
         $sum = (clone $query)->where('status', '!=', GpSplitPayout::STATUS_REVERSED)->sum('amount');
 
         return view('admin.pricing.gp-split-payouts', [
             'filters' => $filters,
-            'payouts' => $query->with(['order:id,order_number', 'user' => fn ($q) => $q->withTrashed()->select('id', 'name', 'email')])
-                ->latest('id')
+            'payouts' => self::newestFirst($query)
+                ->with(['order:id,order_number', 'foodOrder:id,order_number', 'user' => fn ($q) => $q->withTrashed()->select('id', 'name', 'email')])
                 ->paginate(50)
                 ->withQueryString(),
             'sum' => round((float) $sum, 2),
             'roleLabels' => self::roleLabels(),
             'statusLabels' => self::statusLabels(),
+            'sourceLabels' => GpPayoutLedger::sourceLabels(),
             'pageTitle' => 'ประวัติส่วนแบ่ง GP',
         ]);
+    }
+
+    /**
+     * ใหม่สุดก่อน — id ซ้ำข้ามแหล่งได้ (สองตาราง) จึงเรียงตามเวลาก่อน แล้วค่อยแหล่ง + id ให้ลำดับคงที่ตอนแบ่งหน้า
+     */
+    private static function newestFirst(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->orderByDesc('created_at')->orderBy('source')->orderByDesc('id');
     }
 
     /**
@@ -172,7 +288,7 @@ class GpSplitSettingsController extends Controller
         return [
             GpSplitPayout::ROLE_PLATFORM => 'แพลตฟอร์ม',
             GpSplitPayout::ROLE_CEO => 'CEO',
-            GpSplitPayout::ROLE_KEYMAN => 'คีย์แมน (ฝ่ายบริหาร)',
+            GpSplitPayout::ROLE_KEYMAN => 'คีย์แมน / ผู้จัดการเขต',
             GpSplitPayout::ROLE_MANAGEMENT => 'ค่าบริหารสายงาน',
             GpSplitPayout::ROLE_CENTRAL => 'กระเป๋ากลาง',
         ];
@@ -196,7 +312,7 @@ class GpSplitSettingsController extends Controller
     /**
      * อ่านตัวกรองจาก query string (รับเฉพาะสตริง · ค่าผิดรูป = ไม่กรอง)
      *
-     * @return array{order: string, user: string, role: string, status: string, from: string, to: string}
+     * @return array{source: string, order: string, user: string, role: string, status: string, from: string, to: string}
      */
     private function payoutFilters(Request $request): array
     {
@@ -205,8 +321,10 @@ class GpSplitSettingsController extends Controller
 
         $role = $str('role', 20);
         $status = $str('status', 20);
+        $source = $str('source', 10);
 
         return [
+            'source' => array_key_exists($source, GpPayoutLedger::sourceLabels()) ? $source : '',
             'order' => $str('order', 64),
             'user' => $str('user'),
             'role' => array_key_exists($role, self::roleLabels()) ? $role : '',
@@ -217,20 +335,34 @@ class GpSplitSettingsController extends Controller
     }
 
     /**
-     * query ของประวัติส่วนแบ่งตามตัวกรอง
+     * query ของประวัติส่วนแบ่งตามตัวกรอง (ร้านค้า + อาหาร หรือแหล่งเดียวเมื่อเลือก source / ส่ง $only)
      *
-     * @param  array{order: string, user: string, role: string, status: string, from: string, to: string}  $f
+     * @param  array{source: string, order: string, user: string, role: string, status: string, from: string, to: string}  $f
      */
-    private function payoutQuery(array $f): \Illuminate\Database\Eloquent\Builder
+    private function payoutQuery(array $f, ?string $only = null): \Illuminate\Database\Eloquent\Builder
     {
-        $query = GpSplitPayout::query();
+        return GpPayoutLedger::query(
+            fn ($q, string $source) => $this->applyPayoutFilters($q, $source, $f),
+            $only ?? ($f['source'] ?: null)
+        );
+    }
 
+    /**
+     * ใส่ตัวกรองในตารางของแต่ละแหล่งก่อนรวม
+     *
+     * @param  array{source: string, order: string, user: string, role: string, status: string, from: string, to: string}  $f
+     */
+    private function applyPayoutFilters(\Illuminate\Database\Query\Builder $query, string $source, array $f): void
+    {
         if ($f['order'] !== '') {
             $order = $f['order'];
-            $query->where(function ($w) use ($order) {
-                $w->whereIn('order_id', \App\Models\Order::query()->select('id')->where('order_number', $order));
+            [$column, $orders] = $source === GpPayoutLedger::SOURCE_FOOD
+                ? ['fresh_market_order_id', 'fresh_market_orders']
+                : ['order_id', 'orders'];
+            $query->where(function ($w) use ($order, $column, $orders) {
+                $w->whereIn($column, DB::table($orders)->select('id')->where('order_number', $order));
                 if (ctype_digit($order) && strlen($order) <= 18) {
-                    $w->orWhere('order_id', (int) $order);
+                    $w->orWhere($column, (int) $order);
                 }
             });
         }
@@ -260,46 +392,53 @@ class GpSplitSettingsController extends Controller
         if ($f['to'] !== '') {
             $query->where('created_at', '<=', $f['to'].' 23:59:59');
         }
-
-        return $query;
     }
 
     /**
      * ส่งออก CSV แบบ stream (อ่านทีละ 500 แถว ไม่โหลดทั้งตารางเข้าหน่วยความจำ)
+     *
+     * อ่านทีละแหล่ง (ร้านค้าก่อน แล้วอาหาร) — chunkById ใช้ id ซึ่งซ้ำข้ามสองตารางได้ อ่านรวมกันแล้วแถวจะหาย
+     *
+     * @param  array{source: string, order: string, user: string, role: string, status: string, from: string, to: string}  $filters
      */
-    private function payoutsCsv(\Illuminate\Database\Eloquent\Builder $query): StreamedResponse
+    private function payoutsCsv(array $filters): StreamedResponse
     {
+        $sources = GpPayoutLedger::sourceLabels();
         $roles = self::roleLabels();
         $statuses = self::statusLabels();
         $filename = 'gp-split-payouts-'.now()->format('Ymd-His').'.csv';
 
-        return response()->streamDownload(function () use ($query, $roles, $statuses) {
+        return response()->streamDownload(function () use ($filters, $sources, $roles, $statuses) {
             $out = fopen('php://output', 'w');
             // BOM ให้ Excel อ่านภาษาไทยถูก
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['ไอดี', 'วันที่', 'ไอดีออเดอร์', 'เลขออเดอร์', 'ส่วน', 'ชั้น', 'ไอดีผู้รับ', 'ชื่อผู้รับ', '% ', 'GP ออเดอร์', 'จำนวนเงิน', 'สถานะ', 'ดึงคืนเมื่อ', 'หมายเหตุ']);
+            fputcsv($out, ['ไอดี', 'วันที่', 'ไอดีออเดอร์', 'เลขออเดอร์', 'ส่วน', 'ชั้น', 'ไอดีผู้รับ', 'ชื่อผู้รับ', '% ', 'GP ออเดอร์', 'จำนวนเงิน', 'สถานะ', 'ดึงคืนเมื่อ', 'หมายเหตุ', 'ที่มา']);
 
-            $query->with(['order:id,order_number', 'user' => fn ($q) => $q->withTrashed()->select('id', 'name')])
-                ->chunkById(500, function ($rows) use ($out, $roles, $statuses) {
-                    foreach ($rows as $row) {
-                        fputcsv($out, [
-                            $row->id,
-                            $row->created_at?->format('Y-m-d H:i:s'),
-                            $row->order_id,
-                            $row->order?->order_number,
-                            $roles[$row->role] ?? $row->role,
-                            $row->level ?: '',
-                            $row->user_id,
-                            $row->user?->name,
-                            (string) $row->percentage,
-                            number_format((float) $row->gp_amount, 2, '.', ''),
-                            number_format((float) $row->amount, 2, '.', ''),
-                            $statuses[$row->status] ?? $row->status,
-                            $row->reversed_at?->format('Y-m-d H:i:s'),
-                            $row->note,
-                        ]);
-                    }
-                });
+            foreach ($filters['source'] !== '' ? [$filters['source']] : array_keys($sources) as $source) {
+                $this->payoutQuery($filters, $source)
+                    ->with(['order:id,order_number', 'foodOrder:id,order_number', 'user' => fn ($q) => $q->withTrashed()->select('id', 'name')])
+                    ->chunkById(500, function ($rows) use ($out, $sources, $roles, $statuses) {
+                        foreach ($rows as $row) {
+                            fputcsv($out, [
+                                $row->id,
+                                $row->created_at?->format('Y-m-d H:i:s'),
+                                $row->order_id ?? $row->food_order_id,
+                                $row->order?->order_number ?? $row->foodOrder?->order_number,
+                                $roles[$row->role] ?? $row->role,
+                                $row->level ?: '',
+                                $row->user_id,
+                                $row->user?->name,
+                                (string) $row->percentage,
+                                number_format((float) $row->gp_amount, 2, '.', ''),
+                                number_format((float) $row->amount, 2, '.', ''),
+                                $statuses[$row->status] ?? $row->status,
+                                $row->reversed_at?->format('Y-m-d H:i:s'),
+                                $row->note,
+                                $sources[$row->source] ?? $row->source,
+                            ]);
+                        }
+                    });
+            }
 
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
@@ -390,8 +529,8 @@ class GpSplitSettingsController extends Controller
             ->get(['user_id', 'appointment_no', 'status'])
             ->unique('user_id')
             ->keyBy('user_id');
-        $paid = GpSplitPayout::query()->whereIn('user_id', $ids)
-            ->where('status', '!=', GpSplitPayout::STATUS_REVERSED)
+        $paid = GpPayoutLedger::query(fn ($q) => $q->whereIn('user_id', $ids)
+            ->where('status', '!=', GpSplitPayout::STATUS_REVERSED))
             ->select('user_id', DB::raw('SUM(amount) as total'))
             ->groupBy('user_id')
             ->pluck('total', 'user_id');
@@ -576,8 +715,8 @@ class GpSplitSettingsController extends Controller
             'platform_percent' => [GpSplitService::KEY_PLATFORM_PERCENT, 'float', 'ส่วนแบ่ง GP แพลตฟอร์ม'],
             'ceo_percent' => [GpSplitService::KEY_CEO_PERCENT, 'float', 'ส่วนแบ่ง GP CEO'],
             'ceo_user_id' => [GpSplitService::KEY_CEO_USER_ID, 'integer', 'ไอดี CEO'],
-            'keymen_percent' => [GpSplitService::KEY_KEYMEN_PERCENT, 'float', 'ส่วนแบ่ง GP ฝ่ายบริหาร'],
-            'keymen_user_ids' => [GpSplitService::KEY_KEYMEN_USER_IDS, 'json', 'ไอดีฝ่ายบริหาร'],
+            'keymen_percent' => [GpSplitService::KEY_KEYMEN_PERCENT, 'float', 'ส่วนแบ่ง GP คีย์แมน/ผู้จัดการเขต'],
+            'keymen_user_ids' => [GpSplitService::KEY_KEYMEN_USER_IDS, 'json', 'ไอดีคีย์แมน GP'],
             'management_percent' => [GpSplitService::KEY_MANAGEMENT_PERCENT, 'float', 'ส่วนแบ่ง GP ค่าบริหารสายงาน'],
             'management_levels' => [GpSplitService::KEY_MANAGEMENT_LEVELS, 'json', '% ต่อชั้นผังบริหารสายงาน'],
             'management_root_member_id' => [ManagementTreeService::KEY_ROOT_MEMBER_ID, 'integer', 'รากกลางผังผู้บริหาร'],
@@ -617,6 +756,12 @@ class GpSplitSettingsController extends Controller
                     );
                     $changed++;
                 }
+
+                // เวลาดูแลเขตเริ่มนับจากวันที่ได้รับอนุมัติ ไม่ใช่วันที่จอง
+                app(ZoneMapService::class)->approvalChanged(
+                    array_merge($current['keymen_user_ids'], $current['zone_manager_user_ids']),
+                    array_merge($new['keymen_user_ids'], $new['zone_manager_user_ids']),
+                );
             });
         } catch (\Throwable $e) {
             Log::error('GpSplitSettings: save failed', ['admin_id' => $request->user()?->id, 'error' => $e->getMessage()]);

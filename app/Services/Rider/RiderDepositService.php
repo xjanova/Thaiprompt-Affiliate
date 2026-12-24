@@ -667,6 +667,8 @@ class RiderDepositService
                         'rider_id' => (int) $locked->id,
                         'collected_before' => $collected,
                         'withheld' => $withheld,
+                        // ส่วนที่หักจากกระเป๋าใบนี้จริง → ยอดรายจ่ายสะสมลดเท่านี้ (เงินสด/โอนที่วางไว้ไม่เคยเป็นรายจ่ายของกระเป๋า)
+                        'wallet_paid_amount' => min($amount, $record->collectedFromWallet((int) $wallet->id)),
                     ],
                     'refund',
                     true

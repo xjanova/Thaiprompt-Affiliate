@@ -219,12 +219,13 @@ class WalletDebt extends Model
      * หักหนี้ทั้งหมดของ user จาก earning
      *
      * @param  float  $amount  จำนวนเงินที่มีให้หัก
-     * @return array ['total_deducted' => float, 'remaining' => float]
+     * @return array{total_deducted: float, remaining: float, by_source: array<string, float>} by_source = ยอดที่หักได้แยกตาม source_type ของหนี้
      */
     public static function deductAllDebts(int $userId, float $amount, ?int $fromEarningId = null): array
     {
         $totalDeducted = 0;
         $remaining = $amount;
+        $bySource = [];
 
         // ดึงหนี้ทั้งหมดที่ยังค้าง เรียงตาม priority (ใช้ lockForUpdate ป้องกัน race condition)
         $debts = static::forUser($userId)->active()->byPriority()->lockForUpdate()->get();
@@ -237,11 +238,14 @@ class WalletDebt extends Model
             $deducted = $debt->deduct($remaining, $fromEarningId);
             $totalDeducted += $deducted;
             $remaining -= $deducted;
+            $source = (string) $debt->source_type;
+            $bySource[$source] = round(($bySource[$source] ?? 0) + (float) $deducted, 2);
         }
 
         return [
             'total_deducted' => $totalDeducted,
             'remaining' => $remaining,
+            'by_source' => $bySource,
         ];
     }
 

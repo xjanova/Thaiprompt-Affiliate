@@ -565,12 +565,14 @@ class FreshMarketMobileVendorTest extends TestCase
 
         $this->postJson(route('taladsod.seller.close'))->assertOk()->assertJsonPath('data.is_open', false);
 
-        // สลับเป็นร้านประจำที่ (มีที่อยู่ร้าน) → เปิดตามที่อยู่ร้าน ตำแหน่งปัจจุบันถูกลบ
+        // สลับเป็นร้านประจำที่ (มีที่อยู่ร้าน) → ตำแหน่งปัจจุบันถูกลบ
+        // (2026-12-23) เดิมเปิดร้านให้เอง ทั้งที่เจ้าของเพิ่งกดปิด → ตอนนี้คงสถานะเดิมจนกว่าเจ้าของกดเปิด
         $this->postJson(route('taladsod.seller.mobile-mode'), ['is_mobile' => 0])
             ->assertOk()
             ->assertJsonPath('data.is_mobile', false)
-            ->assertJsonPath('data.is_open', true);
+            ->assertJsonPath('data.is_open', false);
         $this->assertNull($this->seller->fresh()->current_latitude);
+        $this->postJson(route('taladsod.seller.open'), [])->assertOk()->assertJsonPath('data.is_open', true);
     }
 
     // ===== Helpers =====

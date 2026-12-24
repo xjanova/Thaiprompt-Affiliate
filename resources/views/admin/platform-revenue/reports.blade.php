@@ -86,6 +86,9 @@
             @else
                 <x-royal.empty title="ไม่มีรายได้แยกตามกระเป๋า" icon="fa-wallet" />
             @endif
+            @if(($summary['withheld_tax'] ?? 0) > 0)
+                <p class="px-4 pt-3 text-sm text-tr-muted">ภาษีหัก ณ ที่จ่ายที่รอนำส่ง <b class="tr-num text-tr-ink">฿{{ number_format($summary['withheld_tax'], 2) }}</b> ไม่นับเป็นรายได้</p>
+            @endif
             <div class="p-4"><div class="tr-total"><span class="text-tr-muted">กำไรสุทธิ ปี {{ $year }}</span><b>฿{{ number_format($summary['net'] ?? 0, 2) }}</b></div></div>
         </x-royal.card>
     </div>

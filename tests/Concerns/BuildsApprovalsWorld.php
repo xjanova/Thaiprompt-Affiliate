@@ -7,6 +7,7 @@ use App\Models\MlmCommission;
 use App\Models\MlmMember;
 use App\Models\MlmPlan;
 use App\Models\Rider;
+use App\Models\ShopOrderCase;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\VendorStore;
@@ -84,6 +85,26 @@ trait BuildsApprovalsWorld
         }
 
         return $rider->fresh();
+    }
+
+    /** เรื่องที่ร้านปฏิเสธออเดอร์ที่จ่ายเงินแล้ว (ค่าเริ่มต้น: รอแอดมินพิจารณา) */
+    protected function makeShopOrderCase(array $attrs = []): ShopOrderCase
+    {
+        $orderId = random_int(100000, 99999999);
+        $case = new ShopOrderCase;
+        $case->forceFill(array_merge([
+            'source_type' => ShopOrderCase::SOURCE_ORDER,
+            'source_id' => $orderId,
+            'order_no' => 'T'.$orderId,
+            'kind' => ShopOrderCase::KIND_DECLINED,
+            'reason_code' => 'out_of_stock',
+            'channel' => 'app',
+            'amount' => 200,
+            'status' => ShopOrderCase::STATUS_OPEN,
+            'opened_at' => now(),
+        ], $attrs))->save();
+
+        return $case->fresh();
     }
 
     /** ตั๋วซัพพอร์ตผ่าน TicketService (เส้นทางเดียวกับผู้ใช้เปิดตั๋วจากเว็บ) */

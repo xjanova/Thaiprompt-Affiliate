@@ -109,7 +109,7 @@ class StorefrontV4PagesTest extends TestCase
 
     public function test_official_shop_pages_render_v4(): void
     {
-        // getOfficialSellerId() จำ id ไว้ใน static ข้ามเทสต์ (แถวผู้ใช้ถูก rollback ไปแล้ว) → สร้างผู้ใช้ด้วย id นั้นถ้ายังไม่มี
+        // getOfficialSellerId() สร้างบัญชีร้านทางการให้เมื่อยังไม่มี
         $officialId = Product::getOfficialSellerId();
         $official = User::find($officialId) ?? User::factory()->create([
             'id' => $officialId,

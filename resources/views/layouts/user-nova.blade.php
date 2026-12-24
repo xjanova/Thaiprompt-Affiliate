@@ -163,9 +163,6 @@
     @foreach(['success', 'error', 'warning', 'info'] as $nvmFlash)
         @if(session($nvmFlash))<div x-data x-init="$dispatch('notify', { type: @js($nvmFlash), message: @js(session($nvmFlash)) })"></div>@endif
     @endforeach
-    {{-- 🪪 ผู้ซื้อยังไม่ยืนยันตัวตน → แถบปุ่มดาวน์โหลดแอปไปยืนยัน (EkycGate::FLASH_KEY) --}}
-    <x-ekyc-required-banner />
-
     <script>
         window.showNotification = function (message, type) {
             window.dispatchEvent(new CustomEvent('notify', { detail: { message: message, type: type || 'info' } }));

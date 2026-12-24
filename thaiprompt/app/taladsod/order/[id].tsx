@@ -61,6 +61,7 @@ import { GiftTargetsCard } from '@/components/gifts';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { LATE_CANCEL_REASON, buyerCancelView } from '@/utils/buyerCancel';
+import { freshShopCancelReason } from '@/utils/shopCancelReason';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
@@ -140,7 +141,12 @@ export default function TaladsodOrderScreen() {
   const terminal = !!order && FM_ORDER_TERMINAL_STATUSES.includes(order.order_status);
   useFocusedInterval(() => load('silent'), ORDER_POLL_MS, !!order && !terminal && sheet === null && !redirecting);
 
-  const timeline = useMemo(() => (order ? buildFmTimeline(order) : []), [order]);
+  // ร้านเป็นคนยกเลิก = เหตุผลอยู่ในแถบแจ้งด้านบนแล้ว ไม่แสดงซ้ำในไทม์ไลน์
+  const shopReason = freshShopCancelReason(order);
+  const timeline = useMemo(
+    () => (order ? buildFmTimeline(shopReason ? { ...order, cancel_reason: 'ร้านยกเลิก' } : order) : []),
+    [order, shopReason]
+  );
 
   // ---------- การกระทำ ----------
   const openSheet = (kind: SheetKind) => {
@@ -307,6 +313,13 @@ export default function TaladsodOrderScreen() {
           )}
         </OrderStatusHero>
 
+        {/* ---------- ร้านยกเลิก: บอกเหตุผลให้เห็นชัด ---------- */}
+        {!!shopReason && (
+          <Notice tone="danger" icon="storefront" style={styles.handover}>
+            {`ร้านยกเลิกออเดอร์นี้ เหตุผล: ${shopReason}`}
+          </Notice>
+        )}
+
         {/* ---------- 💛 ไรเดอร์คนโปรด: ล็อกที่เลือกไว้ตอนสั่ง + ปุ่มคนโปรดหลังส่งถึง (2026-12-20) ---------- */}
         {isRider && (
           <BuyerRiderLockCard lock={order.customer_rider_lock} delivered={order.favorite_rider} style={styles.handover} />
@@ -405,7 +418,7 @@ export default function TaladsodOrderScreen() {
         <SectionHeader title="สถานะออเดอร์" icon="clock" style={styles.section} />
         <Card3D padding={spacing.lg}>
           <OrderTimeline steps={timeline} />
-          {!!order.cancel_reason && order.order_status === 'cancelled' && (
+          {!shopReason && !!order.cancel_reason && order.order_status === 'cancelled' && (
             <Text style={[typography.caption, styles.gapTopSm, { color: colors.textMuted }]}>เหตุผล: {order.cancel_reason}</Text>
           )}
         </Card3D>

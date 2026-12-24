@@ -18,6 +18,7 @@ use App\Services\TpixPay\TpixPaymentPresenter;
 use App\Services\TpixPay\TpixPaySettings;
 use App\Services\TpixPay\TpixPriceService;
 use App\Support\FreshMarketValidationText;
+use App\Support\Shop\ShopDeclineReasons;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -193,7 +194,8 @@ class FreshMarketApiController extends Controller
                 $q->where('seller_id', $listing->seller_id)
                     ->orWhere('category_id', $listing->category_id);
             })
-            ->with('seller:id,shop_name')
+            // ราคาออนไลน์อ่านจากคอลัมน์ price อยู่แล้ว แต่โหลด gp_free_until มาด้วย กันโค้ดที่คิดอัตราใหม่ต้องอ่านร้านซ้ำ
+            ->with('seller:id,shop_name,gp_free_until')
             ->limit(6)
             ->get();
 
@@ -622,7 +624,7 @@ class FreshMarketApiController extends Controller
 
     /**
      * PUT /api/v1/fresh-market/orders/{id}/status  (คงไว้เพื่อความเข้ากันได้)
-     * body: action (accept|prepare|ready|handover|deliver|confirm|cancel), cancel_reason / reason
+     * body: action (accept|prepare|ready|handover|deliver|confirm|cancel), cancel_reason / reason / reason_code (ร้าน)
      * role ถูกหาจากผู้ใช้เอง: ผู้ขายทำได้ accept/prepare/ready/handover/cancel, ผู้ซื้อทำได้ confirm/cancel
      */
     public function updateOrderStatus(Request $request, int $id): JsonResponse
@@ -630,8 +632,7 @@ class FreshMarketApiController extends Controller
         $data = $this->validateRequest($request, [
             'action' => 'required|in:accept,prepare,ready,handover,deliver,confirm,cancel',
             'cancel_reason' => 'nullable|string|max:500',
-            'reason' => 'nullable|string|max:500',
-        ]);
+        ] + ShopDeclineReasons::rules(false), ShopDeclineReasons::messages());
 
         $order = FreshMarketOrder::find($id);
 
@@ -656,12 +657,13 @@ class FreshMarketApiController extends Controller
 
         $reason = (string) ($data['reason'] ?? $data['cancel_reason'] ?? '');
 
-        if ($action === 'cancel' && $role === 'seller' && trim($reason) === '') {
-            return $this->error('VALIDATION_ERROR', 'กรุณาระบุเหตุผลที่ยกเลิก', 422);
-        }
-
-        return $this->handle(function () use ($order, $action, $role, $request, $reason) {
-            $updated = $this->marketService->applyAction($order, $action, $role, $request->user(), ['reason' => $reason]);
+        // ร้านยกเลิกโดยไม่มีเหตุผล → FreshMarketService::cancelOrder ปฏิเสธเอง (ด่านเดียวกันทุกช่องทาง)
+        return $this->handle(function () use ($order, $action, $role, $request, $reason, $data) {
+            $updated = $this->marketService->applyAction($order, $action, $role, $request->user(), [
+                'reason' => $reason,
+                'reason_code' => $data['reason_code'] ?? null,
+                'channel' => 'app',
+            ]);
 
             return $this->ok($updated->toApiArray($role), 'อัพเดทสถานะสำเร็จ');
         });
@@ -793,12 +795,14 @@ class FreshMarketApiController extends Controller
         return $this->handle(function () use ($request, $data) {
             $seller = $this->marketService->registerSeller($request->user(), $data);
 
-            // 🪪 สมัครได้เลย (ไม่ต้องยืนยันตัวตนก่อน) แต่ร้านขายได้เมื่อยืนยันตัวตนแล้ว — แอปดู kyc_required / status_message
+            // 🪪 (2026-12-23) ไม่ต้องยืนยันตัวตนก่อนขาย — ยืนยันเฉพาะตอนถอนเงิน (แอปดู status_message ว่าร้านรออะไร)
             $message = match (true) {
                 (bool) $seller->is_verified => 'สมัครเป็นผู้ขายสำเร็จ',
-                $seller->needsOwnerKyc() => 'สมัครเป็นผู้ขายสำเร็จ '.\App\Services\Ekyc\EkycGate::SELLER_PENDING_KYC_MESSAGE,
                 default => 'สมัครเป็นผู้ขายสำเร็จ รอแอดมินยืนยันร้านก่อนสินค้าจะแสดง',
             };
+
+            // 🚪 (2026-12-23) ร้านใหม่เริ่มแบบปิด เจ้าของต้องกดเปิดร้านเอง (แอปดู is_open / presence.owner_message)
+            $message .= ' '.FreshMarketSeller::START_CLOSED_MESSAGE;
 
             return $this->ok($this->sellerProfileData($seller), $message, 201);
         });
@@ -841,10 +845,21 @@ class FreshMarketApiController extends Controller
             'longitude' => 'required_with:latitude|numeric|between:-180,180',
             // ร้านเคลื่อนที่ (รถเข็น/ตลาดนัด) — สลับแล้วต้องกด "เปิดร้านที่นี่วันนี้" ใหม่
             'is_mobile' => 'sometimes|boolean',
+            // 🕘 (2026-12-23) เวลาเปิด-ปิดรายวัน — รูปแบบ/กติกาเดียวกับร้านค้า (SellerStoreSettingsService) · null = ไม่จำกัดเวลา
+            'opening_hours' => 'sometimes|nullable|array',
+            'opening_hours.*' => 'array',
+            'opening_hours.*.open' => 'sometimes|boolean',
+            'opening_hours.*.from' => ['sometimes', 'nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'opening_hours.*.to' => ['sometimes', 'nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
         ], [
             'phone.regex' => 'รูปแบบเบอร์โทรไม่ถูกต้อง',
             'latitude.required_with' => 'กรุณาปักหมุดตำแหน่งร้าน',
             'longitude.required_with' => 'กรุณาปักหมุดตำแหน่งร้าน',
+            'opening_hours.array' => 'รูปแบบเวลาเปิด-ปิดไม่ถูกต้อง',
+            'opening_hours.*.array' => 'รูปแบบเวลาเปิด-ปิดไม่ถูกต้อง',
+            'opening_hours.*.open.boolean' => 'ค่าสวิตช์ไม่ถูกต้อง',
+            'opening_hours.*.from.regex' => 'เวลาเปิดต้องเป็นรูปแบบ ชั่วโมง:นาที เช่น 08:00',
+            'opening_hours.*.to.regex' => 'เวลาปิดต้องเป็นรูปแบบ ชั่วโมง:นาที เช่น 20:00',
         ] + FreshMarketValidationText::messages(), FreshMarketValidationText::attributes());
 
         $mobile = array_key_exists('is_mobile', $data) ? (bool) $data['is_mobile'] : null;
@@ -860,7 +875,37 @@ class FreshMarketApiController extends Controller
     }
 
     /**
-     * POST /api/v1/fresh-market/seller/subscribe — ต่ออายุสมาชิกรายเดือน (หักจาก wallet)
+     * POST /api/v1/fresh-market/seller/image (multipart: shop_image ≤5MB) — ตั้งรูปร้าน 1 รูป แทนรูปเดิม
+     */
+    public function uploadSellerImage(Request $request): JsonResponse
+    {
+        $seller = $this->sellerOf($request);
+
+        if (! $seller) {
+            return $this->error('NOT_SELLER', 'คุณยังไม่ได้สมัครเป็นผู้ขาย', 403);
+        }
+
+        // ร้านถูกระงับ → เปลี่ยนรูปที่ลูกค้าเห็นไม่ได้ (ตอบก่อนเก็บไฟล์)
+        if (! $seller->canOperate()) {
+            return $this->error('SELLER_SUSPENDED', FreshMarketSeller::SUSPENDED_ACTION_MESSAGE, 403);
+        }
+
+        $this->validateRequest(
+            $request,
+            \App\Services\Seller\SellerStoreSettingsService::foodShopImageRules(),
+            \App\Services\Seller\SellerStoreSettingsService::foodShopImageMessages()
+        );
+
+        return $this->handle(function () use ($request, $seller) {
+            $updated = app(\App\Services\Seller\SellerStoreSettingsService::class)
+                ->uploadFoodShopImage($seller, $request->file('shop_image'));
+
+            return $this->ok($this->sellerProfileData($updated), 'เปลี่ยนรูปร้านเรียบร้อยแล้ว');
+        });
+    }
+
+    /**
+     * POST /api/v1/fresh-market/seller/subscribe — ตลาดสดไม่มีแพ็กเกจแล้ว ตอบ SUBSCRIPTION_DISABLED เสมอ (คงไว้ให้แอปรุ่นเก่า)
      */
     public function subscribe(Request $request): JsonResponse
     {
@@ -870,11 +915,7 @@ class FreshMarketApiController extends Controller
             return $this->error('NOT_SELLER', 'คุณยังไม่ได้สมัครเป็นผู้ขาย', 403);
         }
 
-        return $this->handle(function () use ($seller) {
-            $updated = $this->marketService->subscribeSeller($seller);
-
-            return $this->ok($this->sellerProfileData($updated), 'ต่ออายุสมาชิกสำเร็จ');
-        });
+        return $this->handle(fn () => $this->marketService->subscribeSeller($seller));
     }
 
     /**
@@ -1029,6 +1070,8 @@ class FreshMarketApiController extends Controller
             'unit' => 'sometimes|string|max:50',
             'track_stock' => 'sometimes|boolean',
             'quantity_available' => 'sometimes|integer|min:0|max:100000',
+            // (2026-12-23) สต็อกที่ร้านเห็นตอนเปิดหน้าแก้ (ไม่บังคับ — ชื่อเดียวกับสินค้าร้านค้า) · แอปรุ่นเก่าไม่ส่ง = ตั้งค่าตามเดิม
+            'expected_stock_quantity' => 'nullable|integer',
             'is_organic' => 'boolean',
             'is_available' => 'boolean',
             'freshness_level' => 'nullable|string|in:สด,สดมาก,ผลิตวันนี้',
@@ -1065,7 +1108,8 @@ class FreshMarketApiController extends Controller
         // ส่ง option_groups มา = แทนที่ตัวเลือกทั้งชุด (ไม่ส่ง = ไม่แตะ, [] = ลบทั้งหมด)
         $hasGroups = $request->has('option_groups');
         $optionGroups = $data['option_groups'] ?? [];
-        unset($data['option_groups']);
+        $expectedStock = isset($data['expected_stock_quantity']) ? (int) $data['expected_stock_quantity'] : null;
+        unset($data['option_groups'], $data['expected_stock_quantity']);
 
         if ($listing->status === 'suspended') {
             unset($data['is_available']);
@@ -1074,13 +1118,14 @@ class FreshMarketApiController extends Controller
         // ราคาที่กรอก = ราคาร้าน → store_price (price = ราคาออนไลน์ ซิงก์หลังบันทึก)
         $data = FreshMarketService::normalizePriceUpdate($data);
 
-        return $this->handle(function () use ($seller, $listing, $data, $hasGroups, $optionGroups, $request) {
+        return $this->handle(function () use ($seller, $listing, $data, $hasGroups, $optionGroups, $request, $expectedStock) {
             $optionService = app(\App\Services\FreshMarketOptionService::class);
 
             // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือก/รูปเปลี่ยน
             $this->marketService->assertListingContent($seller, 'api', $data, [], $hasGroups ? (array) $optionGroups : null, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')), $listing);
 
-            \Illuminate\Support\Facades\DB::transaction(function () use ($listing, $data, $hasGroups, $optionGroups, $request, $optionService) {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($listing, $data, $hasGroups, $optionGroups, $request, $optionService, $expectedStock) {
+                $data = FreshMarketService::guardListingStock($listing, $data, $expectedStock);
                 $listing->update($data);
                 $this->marketService->syncListingPrice($listing);
 
@@ -1142,7 +1187,7 @@ class FreshMarketApiController extends Controller
 
     /**
      * POST /api/v1/fresh-market/seller/orders/{id}/action
-     * body: action (accept|prepare|ready|handover|cancel), reason (บังคับเมื่อ cancel)
+     * body: action (accept|prepare|ready|handover|cancel) · cancel ต้องมี reason_code และ/หรือ reason (รายการ: ShopDeclineReasons)
      */
     public function sellerOrderAction(Request $request, int $id): JsonResponse
     {
@@ -1154,7 +1199,6 @@ class FreshMarketApiController extends Controller
 
         $data = $this->validateRequest($request, [
             'action' => 'required|in:accept,prepare,ready,handover,cancel,boost_rider,call_rider',
-            'reason' => 'required_if:action,cancel|nullable|string|max:500',
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ ready / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
             'rider_bonus' => 'nullable|numeric|min:0|max:100000',
@@ -1162,8 +1206,7 @@ class FreshMarketApiController extends Controller
             'rider_pick' => 'nullable|in:nearby,rider',
             'pick_rider_id' => 'nullable|required_if:rider_pick,rider|integer|min:1',
             'package_weight_kg' => 'nullable|numeric|min:0|max:500', // ⚖️ น้ำหนักของที่ร้านกรอก (2026-12-20)
-        ], [
-            'reason.required_if' => 'กรุณาระบุเหตุผลที่ยกเลิก',
+        ] + ShopDeclineReasons::rules($request->input('action') === 'cancel'), ShopDeclineReasons::messages() + [
             'rider_pick.in' => 'วิธีเรียกไรเดอร์ไม่ถูกต้อง',
             'pick_rider_id.required_if' => 'กรุณาเลือกไรเดอร์ 1 คน',
             'package_size.in' => 'ขนาดของไม่ถูกต้อง',
@@ -1181,6 +1224,8 @@ class FreshMarketApiController extends Controller
         return $this->handle(function () use ($order, $data, $request) {
             $updated = $this->marketService->applyAction($order, $data['action'], 'seller', $request->user(), [
                 'reason' => $data['reason'] ?? '',
+                'reason_code' => $data['reason_code'] ?? null,
+                'channel' => 'app',
                 'package_size' => $data['package_size'] ?? null,
                 'rider_bonus' => $data['rider_bonus'] ?? null,
                 'rider_pick' => $data['rider_pick'] ?? null,
@@ -1188,7 +1233,15 @@ class FreshMarketApiController extends Controller
                 'package_weight_kg' => $data['package_weight_kg'] ?? null,
             ]);
 
-            return $this->ok($updated->toApiArray('seller'), FreshMarketOrder::actionLabel($data['action']).'เรียบร้อยแล้ว');
+            // 🛵 (2026-12-23) บอกร้านตรงๆ ว่างานไปหาไรเดอร์ที่เลือกจริงไหม (null = ไม่ได้เลือกไรเดอร์)
+            $pickOutcome = in_array($data['action'], ['ready', 'call_rider'], true)
+                ? app(\App\Services\RiderDispatchService::class)->storePickOutcome($updated, $data['rider_pick'] ?? null, $data['pick_rider_id'] ?? null)
+                : null;
+
+            return $this->ok(
+                $updated->toApiArray('seller') + ['pick_outcome' => $pickOutcome],
+                FreshMarketOrder::actionLabel($data['action']).'เรียบร้อยแล้ว'.($pickOutcome ? ' · '.$pickOutcome['message'] : '')
+            );
         });
     }
 
@@ -1304,10 +1357,11 @@ class FreshMarketApiController extends Controller
         $pricing = $this->marketService->pricingPayload($listing);
 
         return [
+            // สถานะค่า GP ของร้านนี้ (gp_free, gp_free_until, gp_rate_after, gp_note ...)
+            ...array_filter($pricing, fn (string $key) => str_starts_with($key, 'gp_'), ARRAY_FILTER_USE_KEY),
             'price' => $pricing['store_price'],
             'store_price' => $pricing['store_price'],
             'online_price' => round((float) $listing->price, 2),
-            'gp_rate' => $pricing['gp_rate'],
             'vat_rate' => $pricing['vat_rate'],
             'channel_preview' => $pricing['channel_preview'],
         ];
@@ -1318,9 +1372,9 @@ class FreshMarketApiController extends Controller
      */
     protected function sellerProfileData(FreshMarketSeller $seller): array
     {
-        $settings = FreshMarketSetting::getSettings();
-
         return [
+            // ค่า GP ของร้านนี้: gp_rate, gp_free, gp_free_until, gp_rate_after, gp_note ...
+            ...PricingEngine::gpStatePayload(app(PricingEngine::class)->gpStateForFreshSeller($seller)),
             'id' => (int) $seller->id,
             'shop_name' => $seller->shop_name,
             'shop_description' => $seller->shop_description,
@@ -1337,23 +1391,26 @@ class FreshMarketApiController extends Controller
             'status_label' => $seller->status_label,
             'is_verified' => (bool) $seller->is_verified,
             'is_visible_to_buyers' => $seller->isVisibleToBuyers(),
-            // 🪪 (2026-10-13) ร้านขายได้เมื่อเจ้าของร้านยืนยันตัวตนแล้ว — true = แอปพาไปหน้ายืนยันตัวตน
-            'kyc_required' => $seller->needsOwnerKyc(),
+            // 🪪 (2026-12-23) ร้านตลาดสดไม่ต้องยืนยันตัวตนก่อนขายแล้ว — คงคีย์ไว้ให้แอปรุ่นที่ปล่อยไปแล้วอ่านได้ (false เสมอ)
+            'kyc_required' => false,
             // ข้อความสถานะร้านภาษาไทยเมื่อผู้ซื้อยังมองไม่เห็นร้าน (null = ขายได้ตามปกติ)
             'status_message' => $seller->sellingStatusMessage(),
             // ร้านจัดการออเดอร์/สินค้าได้ไหม (ถูกระงับ/ปิดใช้งาน = false)
             'can_operate' => $seller->canOperate(),
-            'subscription_type' => $seller->subscription_type,
-            'subscription_expires_at' => $seller->subscription_expires_at?->toIso8601String(),
-            'has_paid_subscription' => $seller->hasPaidSubscription(),
-            'monthly_subscription_fee' => (float) $settings->monthly_subscription_fee,
-            'fee_mode' => $settings->fee_mode,
+            // ตลาดสดไม่ขายแพ็กเกจแล้ว — คงคีย์เดิมไว้ให้แอปรุ่นเก่าซ่อนกล่องสมาชิกเอง (fee_mode = percentage)
+            'subscription_type' => 'free',
+            'subscription_expires_at' => null,
+            'has_paid_subscription' => false,
+            'monthly_subscription_fee' => 0.0,
+            'fee_mode' => 'percentage',
             'can_create_listing' => $seller->canCreateListing(),
             'max_cashback_percent' => $this->marketService->maxCashbackPercent($seller),
             'outstanding_gp_debt' => $seller->outstandingGpDebt(),
             // ร้านรถเข็น/ตลาดนัด: เปิด/ปิด + ตำแหน่งวันนี้ (จัดการที่ POST /seller/open|location|close)
             'is_mobile' => $seller->isMobileShop(),
             'is_open' => $seller->isOpenNow(),
+            // 🕘 เวลาเปิด-ปิดรายวัน (null = ไม่จำกัดเวลา)
+            'opening_hours' => $seller->opening_hours,
             'presence' => $seller->presencePayload(true),
         ];
     }
@@ -1409,7 +1466,7 @@ class FreshMarketApiController extends Controller
         try {
             return $callback();
         } catch (FreshMarketException $e) {
-            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus());
+            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus(), $e->data());
         } catch (HttpResponseException $e) {
             throw $e;
         } catch (\Throwable $e) {
@@ -1432,13 +1489,16 @@ class FreshMarketApiController extends Controller
         ], $status);
     }
 
-    protected function error(string $code, string $message, int $status): JsonResponse
+    /**
+     * @param  array<string, mixed>  $data  ข้อมูลประกอบ (ว่าง = ไม่ส่งคีย์ data)
+     */
+    protected function error(string $code, string $message, int $status, array $data = []): JsonResponse
     {
         return response()->json([
             'success' => false,
             'message' => $message,
             'code' => $code,
-        ], $status);
+        ] + ($data !== [] ? ['data' => $data] : []), $status);
     }
 
     /**

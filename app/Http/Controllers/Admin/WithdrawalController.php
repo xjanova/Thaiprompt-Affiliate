@@ -62,7 +62,7 @@ class WithdrawalController extends Controller
         $summary = [
             'count' => $withdrawals->total(),
             'net' => (float) WithdrawalRequest::pending()->sum('net_amount'),
-            'unverified' => WithdrawalRequest::pending()->whereDoesntHave('paymentMethod', fn ($q) => $q->where('is_verified', true))->count(),
+            'unverified' => WithdrawalRequest::pending()->whereDoesntHave('paymentMethod', fn ($q) => $q->where('is_verified', true)->whereNull('deleted_at'))->count(),
         ];
         $statusCounts = $this->statusCounts();
 

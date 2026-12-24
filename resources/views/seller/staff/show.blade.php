@@ -114,7 +114,9 @@
                                 <td style="{{ $td }}" class="tp-num">{{ optional($rec->date)->format('d/m/Y') }}</td>
                                 <td style="{{ $td }}" class="tp-num">{{ optional($rec->check_in)->format('H:i') ?? '—' }}</td>
                                 <td style="{{ $td }}" class="tp-num">{{ optional($rec->check_out)->format('H:i') ?? '—' }}</td>
-                                <td style="{{ $td }} text-align:right;" class="tp-num">{{ $rec->work_hours !== null ? number_format((float) $rec->work_hours, 1) : '—' }}</td>
+                                <td style="{{ $td }} text-align:right;" class="tp-num">{{ $rec->work_hours !== null ? number_format((float) $rec->work_hours, 1) : '—' }}
+                                    @if($rec->check_out && (float) $rec->break_hours > 0)<div style="font-size:11px; color:var(--ink2); white-space:nowrap;">หักพัก {{ (int) round((float) $rec->break_hours * 60) }} นาที</div>@endif
+                                </td>
                                 <td style="{{ $td }} text-align:center;">
                                     @if($rec->is_late)<x-seller-kit.pill tone="warn">สาย {{ (int) $rec->late_minutes }} นาที</x-seller-kit.pill>@endif
                                     @if($rec->is_early_leave)<x-seller-kit.pill tone="info">ออกก่อน {{ (int) $rec->early_leave_minutes }} นาที</x-seller-kit.pill>@endif
@@ -172,11 +174,14 @@
         @endif
     </div>
 
-    <form method="POST" action="{{ route('seller.staff.destroy', $employee) }}" class="tp-card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-left:4px solid var(--tp-bad, #d9534f);"
+    <form id="delete" method="POST" action="{{ route('seller.staff.destroy', $employee) }}" class="tp-card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-left:4px solid var(--tp-bad, #d9534f);"
           onsubmit="return confirm('ลบพนักงาน {{ addslashes($employee->full_name) }} ออกจากร้าน? (ระบบเก็บประวัติไว้)');">
         @csrf
         @method('DELETE')
         <div style="font-size:12.5px; color:var(--ink2);">ลบพนักงานออกจากรายชื่อร้าน — ประวัติการลงเวลายังถูกเก็บไว้</div>
+        @if($ownerConfirm)
+            @include('seller.staff.partials.owner-pin', ['id' => 'sd-owner-pin', 'required' => true])
+        @endif
         <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tp-bad, #d9534f);">🗑️ ลบพนักงาน</button>
     </form>
 </div>

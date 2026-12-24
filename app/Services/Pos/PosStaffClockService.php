@@ -10,6 +10,7 @@ use App\Models\PosStaffAssignment;
 use App\Models\User;
 use App\Models\WorkShift;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -57,15 +58,31 @@ class PosStaffClockService
      */
     public function staffForDevice(PosDevice $device): Collection
     {
-        return PosStaffAssignment::forStore($device->store_id)
+        return $this->pinStaffQuery((int) $device->store_id)
             ->forDevice($device->id)
-            ->active()
             ->effective()
-            ->whereNotNull('pin_code')
-            ->whereHas('employee', fn ($q) => $q->whereNotIn('employment_status', ['resigned', 'terminated', 'retired']))
             ->with('employee')
             ->orderBy('staff_code')
             ->get();
+    }
+
+    /**
+     * ร้านนี้มีพนักงานที่ตั้ง PIN และยังทำงานอยู่ไหม (เครื่องไหนก็ได้)
+     */
+    public function storeHasPinStaff(int $storeId): bool
+    {
+        return $this->pinStaffQuery($storeId)->exists();
+    }
+
+    /**
+     * @return Builder<PosStaffAssignment>
+     */
+    private function pinStaffQuery(int $storeId): Builder
+    {
+        return PosStaffAssignment::forStore($storeId)
+            ->active()
+            ->whereNotNull('pin_code')
+            ->whereHas('employee', fn ($q) => $q->whereNotIn('employment_status', ['resigned', 'terminated', 'retired']));
     }
 
     /**
@@ -319,7 +336,7 @@ class PosStaffClockService
             'check_out_location' => $last->clock_out_at ? ($location ?? $attendance->check_out_location) : null,
             'work_hours' => round($records->sum('worked_minutes') / 60, 2),
             'overtime_hours' => round($records->sum('overtime_minutes') / 60, 2),
-            'break_hours' => round($records->sum('break_minutes') / 60, 2),
+            'break_hours' => round($records->sum('break_taken_minutes') / 60, 2),
             'status' => $first->late_minutes > 0 ? 'late' : 'present',
             'is_late' => $first->late_minutes > 0,
             'late_minutes' => $first->late_minutes,

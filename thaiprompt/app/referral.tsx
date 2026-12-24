@@ -2,7 +2,7 @@
  * ชวนเพื่อน — แบบชั้นเดียว (PLAY-08) · ธีมรอยัล น้ำเงินกรมท่า-ทอง
  *
  * แสดงแค่: รหัสแนะนำ (กรอบทองเส้นประ) · QR · ลิงก์สมัคร · ปุ่มคัดลอก + ปุ่มแชร์ในแถบลอยท้ายจอ
- * + ข้อความเดียว "รับค่าแนะนำเมื่อเพื่อนสั่งซื้อครั้งแรก — ดูรายละเอียดบนเว็บไซต์" + ปุ่มเปิดเว็บ
+ * + ข้อความกลางๆ "ชวนเพื่อนมาใช้งานด้วยกัน" (constants/memberTexts.ts · 2026-12-23 เลิกสัญญาค่าแนะนำ เพราะรางวัลปิดอยู่) + ปุ่มเปิดเว็บ
  * ไม่มีอันดับ / เปอร์เซ็นต์คอมมิชชั่น / ตัวเลขรายได้ในแอป (นโยบาย Google Play)
  * ผังสมาชิก (โครงสร้างผังเท่านั้น) อยู่หน้า app/member-tree.tsx (2026-12-18)
  */
@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@/stores/authStore';
 import { getReferralInfo } from '@/services/api/accountApi';
 import { APP_INFO } from '@/config/appConfig';
+import { INVITE_NOTE } from '@/constants/memberTexts';
 import { isTrustedWebUrl } from '@/utils/linking';
 import {
   BrandArt,
@@ -195,12 +196,12 @@ export default function ReferralScreen() {
               </Text>
             </Card3D>
 
-            {/* ---------- ค่าแนะนำ (รายละเอียดอยู่บนเว็บ) ---------- */}
+            {/* ---------- รายละเอียดการชวนเพื่อนอยู่บนเว็บ (ไม่สัญญารางวัลในแอป) ---------- */}
             <Card3D padding={spacing.lg} shadow="sm" style={styles.card}>
               <View style={styles.infoRow}>
-                <IconTile icon="gift" tone="gold" />
+                <IconTile icon="users-three" tone="gold" />
                 <Text style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>
-                  รับค่าแนะนำเมื่อเพื่อนสั่งซื้อครั้งแรก — ดูรายละเอียดบนเว็บไซต์
+                  {INVITE_NOTE}
                 </Text>
               </View>
               <WebsiteButton path="/user" size="sm" icon="globe" style={styles.webButton} />

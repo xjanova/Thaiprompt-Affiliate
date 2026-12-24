@@ -184,6 +184,66 @@ class JuntraServerAffiliateApiTest extends TestCase
         ]);
     }
 
+    /** (2026-12-23) ผู้แนะนำจริงและแม่ผังผู้บริหารที่ชี้ตำแหน่งเงาต้องย้ายตาม — ไม่งั้นค่า GP ข้ามบัญชีจริงของคนเดียวกัน */
+    public function test_merge_repoints_referrer_and_management_links_to_the_surviving_position(): void
+    {
+        [$real, $realMember] = $this->activeMember('REAL0001', $this->rootMember);
+        $this->rootMember->forceFill(['member_type' => MlmMember::TYPE_BUSINESS, 'business_since' => now()])->save();
+        $shadowCode = $this->bill(9122, 722, 99)->json('data.member_code');
+        $shadow = MlmMember::where('member_code', $shadowCode)->firstOrFail();
+        $shadow->forceFill(['member_type' => MlmMember::TYPE_BUSINESS, 'business_since' => now()->subDay(), 'management_sponsor_id' => $this->rootMember->id])->save();
+        $this->bill(9123, 723, 99, referral: $shadowCode)->assertStatus(201);
+        $friend = MlmMember::where('user_id', JuntraAccount::where('juntra_user_id', 723)->value('user_id'))->firstOrFail();
+        $friend->forceFill(['original_sponsor_id' => $shadow->id, 'member_type' => MlmMember::TYPE_BUSINESS, 'business_since' => now(), 'management_sponsor_id' => $shadow->id])->save();
+        $shadow->forceFill(['total_direct_referrals' => 1])->save();
+        $before = (int) $realMember->fresh()->total_direct_referrals;
+
+        $this->ensure(722, 'ลูกค้าผูกแล้ว', thaipromptUserId: $real->id)->assertOk();
+
+        $friend->refresh();
+        $realMember->refresh();
+        $this->assertSame($realMember->id, (int) $friend->original_sponsor_id, 'ผู้แนะนำต้องเป็นบัญชีจริง');
+        $this->assertSame($realMember->id, (int) $friend->management_sponsor_id);
+        $this->assertTrue($realMember->isBusiness(), 'สิทธิ์นักธุรกิจของเงาเป็นของคนเดียวกัน');
+        $this->assertSame($this->rootMember->id, (int) $realMember->management_sponsor_id);
+        $this->assertSame(0, (int) $shadow->fresh()->total_direct_referrals);
+        $this->assertSame($before + 1, (int) $realMember->total_direct_referrals);
+
+        // ไล่สายผู้บริหารจากเพื่อน: ชั้น 1 = บัญชีจริง ไม่ผ่านตำแหน่งที่ปิดแล้ว
+        $chain = app(\App\Services\ManagementTreeService::class)->uplineChain($friend, 5);
+        $this->assertSame([$realMember->id, $this->rootMember->id], collect($chain)->pluck('id')->map(fn ($id) => (int) $id)->all());
+    }
+
+    /** ย้ายแล้วผังจะวน = คงไว้ตามเดิม (บัญชีจริงถูกชวนโดยคนที่เงาชวนมา) */
+    public function test_moving_links_never_creates_a_cycle(): void
+    {
+        $tree = app(\App\Services\ManagementTreeService::class);
+        $business = fn (string $code, ?MlmMember $ref, ?MlmMember $parent) => tap(
+            $this->member(User::factory()->create(), $ref, $code)
+        )->update(['original_sponsor_id' => $ref?->id, 'member_type' => MlmMember::TYPE_BUSINESS, 'business_since' => now(), 'management_sponsor_id' => $parent?->id]);
+
+        $shadow = $business('LOOPSHDW', $this->rootMember, null);
+        $middle = $business('LOOPMID1', $shadow, $shadow);
+        $real = $business('LOOPREAL', $middle, $middle);
+        $other = $business('LOOPOTHR', $shadow, $shadow);
+
+        $result = $tree->moveLinksToSurvivingMember($shadow->fresh(), $real->fresh());
+
+        $this->assertSame([(int) $middle->id], $result['kept']);
+        $this->assertSame($shadow->id, (int) $middle->fresh()->original_sponsor_id);
+        $this->assertSame($shadow->id, (int) $middle->fresh()->management_sponsor_id);
+        $this->assertSame($real->id, (int) $other->fresh()->original_sponsor_id);
+        $this->assertSame($real->id, (int) $other->fresh()->management_sponsor_id);
+        // ไล่จากทุกคนต้องถึงสุดสาย ไม่วน
+        foreach ([$middle, $real, $other] as $m) {
+            $seen = [];
+            for ($id = $m->id; $id !== null; $id = MlmMember::whereKey($id)->value('management_sponsor_id')) {
+                $this->assertArrayNotHasKey($id, $seen, 'ผังผู้บริหารวน');
+                $seen[$id] = true;
+            }
+        }
+    }
+
     /** คงตำแหน่งบัญชีจริง → ตำแหน่งนั้นไม่ใช่ของที่จันทราสร้าง · ลิงก์เชิญเดิมของเงายังพามาหาบัญชีจริง */
     public function test_after_merge_the_old_invite_link_leads_to_the_thaiprompt_position(): void
     {

@@ -74,6 +74,24 @@ class GpSplitPayout extends Model
     }
 
     /**
+     * ออเดอร์อาหาร/ตลาดสดที่มาของ GP — มีเฉพาะแถวที่อ่านผ่าน App\Support\GpPayoutLedger (คอลัมน์ food_order_id)
+     */
+    public function foodOrder(): BelongsTo
+    {
+        return $this->belongsTo(FreshMarketOrder::class, 'food_order_id');
+    }
+
+    /**
+     * เลขออเดอร์สำหรับแสดงผล (ร้านค้าหรืออาหาร) — null = ออเดอร์ถูกลบไปแล้ว
+     */
+    public function displayOrderNumber(): ?string
+    {
+        $number = $this->order?->order_number ?? $this->foodOrder?->order_number;
+
+        return (string) ($number ?? $this->order_id ?? $this->food_order_id ?? '') ?: null;
+    }
+
+    /**
      * ผู้รับเงิน
      */
     public function user(): BelongsTo
@@ -89,7 +107,7 @@ class GpSplitPayout extends Model
         return match ($this->role) {
             self::ROLE_PLATFORM => 'แพลตฟอร์ม',
             self::ROLE_CEO => 'CEO',
-            self::ROLE_KEYMAN => 'คีย์แมน (ฝ่ายบริหาร)',
+            self::ROLE_KEYMAN => 'คีย์แมน / ผู้จัดการเขต',
             self::ROLE_MANAGEMENT => 'ค่าบริหารสายงาน ชั้น '.$this->level,
             self::ROLE_CENTRAL => 'กระเป๋ากลาง (ไม่มีผู้รับ)',
             default => $this->role,

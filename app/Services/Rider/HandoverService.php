@@ -22,6 +22,7 @@ use App\Services\FreshMarketService;
 use App\Services\Media\ProfilePhotoService;
 use App\Services\NotificationService;
 use App\Services\RiderEarningService;
+use App\Services\RiderGpsTrackingService;
 use App\Services\RiderJobService;
 use App\Services\RiderNotificationService;
 use Illuminate\Database\Eloquent\Model;
@@ -1710,7 +1711,7 @@ class HandoverService
         $geofence = max(10, $this->config->intSetting('rider.handover_geofence_m'));
 
         if ($distance > $geofence) {
-            throw HandoverException::tooFar($distance, $geofence);
+            throw HandoverException::tooFar($distance, $geofence, RiderGpsTrackingService::preciseLocationHint($rider));
         }
 
         $serverDistance = $this->serverDistanceToDropoff($job, $rider);

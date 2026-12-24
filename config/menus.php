@@ -132,6 +132,18 @@ return [
             'permissions' => [],
         ],
 
+        [
+            'id' => 'shop-order-cases',
+            'section' => 'daily',
+            'label' => 'ร้านปฏิเสธออเดอร์',
+            'route' => 'admin.shop-order-cases.index',
+            'icon' => 'fas fa-store-slash',
+            'description' => 'ร้านปฏิเสธ/ไม่รับออเดอร์ที่ลูกค้าจ่ายเงินแล้ว · ตรวจเหตุผล ตักเตือน ลดดาวร้าน',
+            'order' => 106,
+            'permissions' => [],
+            'counter' => 'shop_order_cases',
+        ],
+
         // ───────────────────────────── การเงิน ─────────────────────────────
 
         [
@@ -221,7 +233,7 @@ return [
             'order' => 204,
             'permissions' => [],
             'submenu' => [
-                ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'description' => 'โปรฯ GP ฟรี · GP ร้านค้า/ตลาดสด · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
+                ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'description' => 'กติกาค่า GP ร้านค้า/ตลาดสด · แคมเปญฟรีค่า GP · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
                 ['label' => 'แบ่ง GP · CEO · คีย์แมน', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'description' => 'ตั้งสัดส่วน GP ของแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร · ประวัติส่วนแบ่ง · กระเป๋ากลาง'],
                 ['label' => 'ประวัติแบ่ง GP', 'route' => 'admin.pricing.gp-split.payouts', 'icon' => 'fas fa-list-check'],
                 ['label' => 'คำขอใบกำกับภาษี', 'route' => 'admin.tax-invoices.index', 'icon' => 'fas fa-file-invoice', 'description' => 'ร้านที่จด VAT ขอเอกสาร VAT ที่แพลตฟอร์มชำระแทนแล้ว · ตรวจ/ออกเลขที่เอกสาร'],
@@ -300,7 +312,6 @@ return [
             'submenu' => [
                 ['label' => 'รายชื่อผู้ใช้', 'route' => 'admin.users.index', 'icon' => 'fas fa-list'],
                 ['label' => 'บทบาทและสิทธิ์', 'route' => 'admin.roles.index', 'icon' => 'fas fa-user-shield'],
-                ['label' => 'อนุมัตินักพัฒนา', 'route' => 'admin.developers.index', 'icon' => 'fas fa-user-gear'],
                 ['label' => 'แบบบัตรสมาชิก', 'route' => 'admin.id-card.index', 'icon' => 'fas fa-address-card'],
             ],
         ],
@@ -322,6 +333,7 @@ return [
                 ['label' => 'คำขอโอนย้ายทีม', 'route' => 'admin.team-transfer.index', 'icon' => 'fas fa-exchange-alt', 'description' => 'ย้ายสายงาน'],
                 ['label' => 'ย้ายทีมโดยตรง', 'route' => 'admin.team-transfer.direct', 'icon' => 'fas fa-random', 'description' => 'ย้ายทีมแบบตรง'],
                 ['label' => 'แม่แบบรับสมัคร', 'route' => 'admin.recruit-templates.index', 'icon' => 'fas fa-file-alt', 'description' => 'Templates สำหรับรับสมาชิก'],
+                ['label' => 'คลังสื่อการตลาด', 'route' => 'admin.marketing-library.index', 'icon' => 'fas fa-folder-open', 'description' => 'เอกสารให้สมาชิกโหลดตามสิทธิ์ · คลิปช่องไทยพร้อม'],
                 ['label' => 'รับสมัครผ่าน LINE', 'route' => 'admin.line-recruitment.index', 'icon' => 'fab fa-line'],
                 ['label' => 'แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
             ],
@@ -472,22 +484,6 @@ return [
                 ['label' => 'ทิป & สติ๊กเกอร์ของขวัญ', 'route' => 'admin.gifts.index', 'icon' => 'fas fa-gift', 'description' => 'ค่าธรรมเนียม · เพดานต่อครั้ง/ต่อวัน · แคตตาล็อกสติ๊กเกอร์ · ประวัติการส่ง'],
                 ['label' => 'ของแต่งเกียรติยศ', 'route' => 'admin.gifts.cosmetics.index', 'icon' => 'fas fa-crown', 'description' => 'สีชื่อ · ป้ายข้างชื่อ · กรอบรูป · ราคา/วันใช้งาน · เพิกถอน'],
                 ['label' => 'วิดีโอรางวัล', 'route' => 'admin.video-rewards.dashboard', 'covers' => ['admin.video-rewards.'], 'icon' => 'fas fa-circle-play'],
-            ],
-        ],
-
-        [
-            'id' => 'software',
-            'section' => 'shops',
-            'label' => 'ขายซอฟต์แวร์',
-            'icon' => 'fas fa-laptop-code',
-            'route' => null,
-            'order' => 405,
-            'permissions' => [],
-            'submenu' => [
-                ['label' => 'ซอฟต์แวร์ทั้งหมด', 'route' => 'admin.software-products.index', 'icon' => 'fas fa-box'],
-                ['label' => 'หมวดหมู่ซอฟต์แวร์', 'route' => 'admin.software-categories.index', 'icon' => 'fas fa-folder'],
-                ['label' => 'ใบเสนอราคา', 'route' => 'admin.software-quotations.index', 'icon' => 'fas fa-file-invoice'],
-                ['label' => 'แผนผ่อนชำระ', 'route' => 'admin.installment-plans.index', 'icon' => 'fas fa-calendar-check'],
             ],
         ],
 
@@ -986,7 +982,7 @@ return [
                 ['label' => 'รายการขาย', 'route' => 'seller.pos.transactions'],
                 ['label' => 'รายงาน POS', 'route' => 'seller.pos.analytics'],
                 ['label' => 'อุปกรณ์ POS', 'route' => 'seller.pos.devices'],
-                ['label' => 'เครื่อง POS (API Key)', 'route' => 'seller.pos.terminals'],
+                // 'เครื่อง POS (API Key)' ซ่อนไว้ 2026-12-23: โปรแกรม POS บนคอมพิวเตอร์ยังเปิดใช้ไม่ได้ (หน้าเดิมยังเข้าได้เพื่อบล็อก/ลบ Key เก่า)
                 ['label' => 'เซสชันการขาย', 'route' => 'seller.pos.sessions'],
                 ['label' => 'หมวดหมู่', 'route' => 'seller.pos.categories'],
                 ['label' => 'โฆษณา', 'route' => 'seller.pos.advertisements'],
@@ -1004,6 +1000,7 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => 'คำสั่งซื้อ', 'route' => 'seller.orders.index'],
+                ['label' => 'ออเดอร์ที่ต้องชี้แจง', 'route' => 'seller.order-cases.index', 'description' => 'ออเดอร์ที่จ่ายแล้วแต่ร้านปฏิเสธหรือไม่กดรับ'],
                 ['label' => 'รายงานยอดขาย', 'route' => 'seller.reports.sales'],
             ],
         ],
@@ -1313,6 +1310,7 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => '📊 แดชบอร์ดการตลาด', 'route' => 'user.marketing.recruit.index', 'description' => 'ภาพรวมการตลาด'],
+                ['label' => '📁 คลังเอกสารและคลิป', 'route' => 'user.marketing.library.index', 'description' => 'โหลดแผ่นพับ รูป สไลด์ และคลิปช่องไทยพร้อม'],
                 ['label' => 'สร้าง QR Code & Barcode', 'route' => 'qr-barcode.index'],
                 ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator'],
                 ['label' => 'จำลองเงินปันผล', 'route' => 'user.mlm.dividend-simulator'],

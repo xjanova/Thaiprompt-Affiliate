@@ -50,7 +50,7 @@ interface AuthState {
   // Actions
   initialize: () => Promise<void>;
   login: (email: string, password: string) => Promise<boolean>;
-  loginWithLine: () => Promise<{ success: boolean; authUrl?: string; message?: string }>;
+  loginWithLine: (referralCode?: string) => Promise<{ success: boolean; authUrl?: string; state?: string; message?: string }>;
   handleLineCallback: (code: string, state: string, referralCode?: string) => Promise<boolean>;
   // Web-Based Login (PKCE) - ปลอดภัยกว่า direct login
   // provider = เว็บพาไปหน้าอนุญาตของ LINE / Facebook / Google ทันที
@@ -314,19 +314,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   /**
    * Login with LINE - ขอ URL สำหรับ LINE Login
-   * @returns authUrl สำหรับเปิดใน WebBrowser
+   * @param referralCode รหัสชวนเพื่อน (เซิร์ฟเวอร์จำไว้คู่กับ state)
+   * @returns authUrl สำหรับเปิดใน WebBrowser + state ของรอบนี้
    */
-  loginWithLine: async () => {
+  loginWithLine: async (referralCode?: string) => {
     try {
       set({ isLoading: true, error: null });
 
-      const response = await apiGetLineLoginUrl();
+      const response = await apiGetLineLoginUrl(referralCode);
 
       if (response.success && response.data) {
         set({ lineLoginState: response.data.state, isLoading: false });
         return {
           success: true,
           authUrl: response.data.authUrl,
+          state: response.data.state,
         };
       }
 

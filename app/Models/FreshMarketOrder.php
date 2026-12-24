@@ -242,6 +242,11 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         'delivery_distance_km',
     ];
 
+    /**
+     * ไม่ส่งออก API/JSON: เขตของร้านตอนสั่ง ใช้แบ่งกองคีย์แมนภายในเท่านั้น (ไม่อยู่ใน $fillable โดยตั้งใจ)
+     */
+    protected $hidden = ['zone_amp_code'];
+
     protected $casts = [
         'rider_bonus_amount' => 'decimal:2',  // ไรเดอร์รอบ 2
         'rider_package_weight_kg' => 'decimal:2',  // น้ำหนักของ 2026-12-20
@@ -290,6 +295,9 @@ class FreshMarketOrder extends Model implements RiderDeliverable
                     .strtoupper(\Illuminate\Support\Str::random(5));
             }
         });
+
+        // 📍 (2026-12-23) จำเขตของร้านไว้ตั้งแต่ตอนสั่ง (ร้านเคลื่อนที่ = ตำแหน่งตอนนี้) — ใช้แบ่งกองคีย์แมน
+        static::creating(fn (self $order) => app(\App\Services\OrderZoneService::class)->stampFreshMarketOrder($order));
     }
 
     // ===== Relationships =====
@@ -867,6 +875,8 @@ class FreshMarketOrder extends Model implements RiderDeliverable
                 'rider_phone' => in_array($job->status, ['accepted', 'picking_up', 'picked_up', 'delivering'], true)
                     ? $job->rider?->phone : null,
                 'tracking_url' => $this->safeTrackingUrl($job),
+                // ⏱️ (2026-12-23) เวลาถึงโดยประมาณ eta_minutes + eta_target (pickup = ถึงร้าน · dropoff = ถึงจุดส่ง · บอกไม่ได้ = null)
+                ...\App\Support\RiderEta::forJob($job),
                 // 🎓 ไรเดอร์ของงานนี้ผ่านการอบรมไรเดอร์ (ยังไม่มีไรเดอร์ / ยังไม่ผ่าน = null)
                 'training_badge' => $job->rider ? \App\Services\Classroom\TrainingBadge::for((int) $job->rider->user_id, 'rider') : null,
             ] : null,

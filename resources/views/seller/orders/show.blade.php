@@ -14,6 +14,7 @@
     $statusColor = SellerUi::orderStatusColor($order->status);
     $isRider = $order->isRiderDelivery();
     $actions = $allowedActions ?? [];
+    $orderCases = $orderCases ?? collect();
     $riderStatus = $riderSummary['status'] ?? null;
     // ขนาดของ + โบนัสร้าน (2026-12-16)
     $boost = $isRider && (in_array('request_rider', $actions, true) || in_array('boost_rider', $actions, true))
@@ -37,6 +38,14 @@
 {{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ไม่ใช่ผู้ร่วมห้อง/ออเดอร์ไม่มีห้อง = ไม่แสดง --}}
 @include('order-chat._widget', ['chatType' => 'shop', 'chatOrderId' => $order->id])
 
+
+    {{-- ⚖️ ร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว → สถานะเรื่อง + ลิงก์ไปเขียนเหตุผล (2026-12-23) --}}
+    @foreach($orderCases as $orderCase)
+        <div class="sv4-note" style="--c:{{ $orderCase->canGiveReason() ? SellerUi::WARN : ($orderCase->penalty_stars ? SellerUi::BAD : SellerUi::INFO) }};">
+            <b>{{ $orderCase->kindLabel() }} · {{ $orderCase->statusLabel() }}</b> — {{ $orderCase->sellerMessage() }}
+            <a class="sv4-link" href="{{ route('seller.order-cases.index') }}#case-{{ $orderCase->id }}">{{ $orderCase->canGiveReason() ? 'เขียนเหตุผล' : 'ดูรายละเอียด' }}</a>
+        </div>
+    @endforeach
 
     <div style="display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start;">
 
@@ -165,10 +174,11 @@
                                                   confirm-label="ยกเลิกคำสั่งซื้อ" danger data-tour="shop.order.cancel"
                                                   style="display:flex; flex-direction:column; gap:10px;">
                             <input type="hidden" name="action" value="cancel">
-                            <label for="cancel_reason" class="sv4-label" style="margin:0;">ยกเลิกคำสั่งซื้อ <span style="font-weight:500; color:var(--ink2);">(เช่น สินค้าหมด)</span></label>
-                            <input type="text" name="reason" id="cancel_reason" required minlength="3" maxlength="500"
-                                   value="{{ old('reason') }}" class="tp-input" placeholder="ระบุเหตุผลที่ยกเลิก (ลูกค้าจะเห็นข้อความนี้)">
-                            @error('reason')<div class="sv4-err">{{ $message }}</div>@enderror
+                            <div class="sv4-h2">ปฏิเสธ/ยกเลิกคำสั่งซื้อ</div>
+                            @if($order->isPaid())
+                                <div class="sv4-note" style="--c:{{ SellerUi::WARN }};">⚠️ {{ \App\Support\Shop\ShopDeclineReasons::PAID_WARNING }}</div>
+                            @endif
+                            @include('seller.orders.partials.decline-reason-fields', ['fieldId' => 'cancel-reason'])
                             <div><button type="submit" class="tp-btn sv4-btn-danger">✕ ยกเลิกคำสั่งซื้อ</button></div>
                         </x-seller-v4.confirm-form>
                     @endif
@@ -250,6 +260,9 @@
                             @endif
                             <div style="flex:1; min-width:0;">
                                 <div style="font-weight:800; overflow-wrap:anywhere;">{{ $item->product_name }}</div>
+                                @if($itemVariant = ShopPresenter::variantLabel($item))
+                                    <div style="font-size:12.5px; font-weight:700; color:var(--deep1);">ตัวเลือก: {{ $itemVariant }}</div>
+                                @endif
                                 @if($item->product_sku)
                                     <div style="font-size:11px; color:var(--ink2);">SKU: {{ $item->product_sku }}</div>
                                 @endif
@@ -264,17 +277,50 @@
                 </div>
 
                 <div class="sv4-well" style="margin-top:16px;" data-tour="shop.order.earning">
-                    <div class="sv4-kv"><span>ยอดขายของร้าน</span><span class="tp-num">฿{{ number_format($sellerTotal, 2) }}</span></div>
-                    <div class="sv4-kv"><span>ค่า GP แพลตฟอร์ม</span>
-                        <span class="tp-num" style="color:{{ $sellerCommission > 0 ? SellerUi::BAD : SellerUi::OK }};">
-                            {{ $sellerCommission > 0 ? '−฿' . number_format($sellerCommission, 2) : 'ฟรี ฿0.00' }}
-                        </span>
-                    </div>
-                    <hr class="sv4-divider" style="margin:6px 0;">
-                    <div class="sv4-kv" style="font-size:15px;"><span style="color:var(--ink); font-weight:800;">รายได้สุทธิของร้าน</span>
-                        <span class="tp-num" style="color:{{ SellerUi::OK }}; font-size:18px;">฿{{ number_format($sellerEarning, 2) }}</span>
-                    </div>
-                    <div class="sv4-hint">รายได้เข้ากระเป๋าหลังลูกค้าได้รับสินค้าและครบระยะพักเงิน ดูได้ที่ <a href="{{ route('seller.wallet.index') }}" class="sv4-link">กระเป๋าเงิน</a></div>
+                    @if($payout)
+                        {{-- 💰 ยอดเดียวกับที่แอปแสดงและที่เข้ากระเป๋าจริง (OrderDistributionService::sellerPayoutFor) — ทุกบรรทัดบวกลบลงตัว --}}
+                        @php
+                            $payoutRows = array_filter([
+                                'ค่า GP แพลตฟอร์ม' => -$payout['platform_fee'],
+                                'ภาษีมูลค่าเพิ่ม (VAT)' => -$payout['vat_amount'],
+                                'ค่าแนะนำ' => -$payout['referral_amount'],
+                                'ค่าส่งพัสดุที่ร้านได้รับ' => $payout['shipping_income'],
+                                'ส่วนลดคูปองของร้าน' => -$payout['store_discount_deduction'],
+                                'ค่าส่งที่ร้านออกแทนลูกค้า' => -$payout['delivery_subsidy'],
+                                'คูปองค่าส่งของร้าน' => -$payout['store_shipping_discount'],
+                                'โบนัสที่ร้านเติมให้ไรเดอร์' => -$payout['rider_bonus'],
+                            ], fn ($amount) => abs((float) $amount) >= 0.005);
+                            // ส่วนต่างที่เหลือ (เช่น หักหนี้ค้างตอนโอน) → แสดงเป็นบรรทัดเดียวให้ยอดลงตัว
+                            $payoutOther = round((float) $payout['net_payout'] - (float) $payout['items_gross'] - array_sum($payoutRows), 2);
+                            if (abs($payoutOther) >= 0.01) {
+                                $payoutRows['รายการหักอื่น (เช่น หนี้ค้าง)'] = $payoutOther;
+                            }
+                        @endphp
+                        <div class="sv4-kv"><span>ยอดขายของร้าน</span><span class="tp-num">฿{{ number_format($payout['items_gross'], 2) }}</span></div>
+                        @foreach($payoutRows as $payoutLabel => $payoutAmount)
+                            <div class="sv4-kv"><span>{{ $payoutLabel }}</span>
+                                <span class="tp-num" style="color:{{ $payoutAmount < 0 ? SellerUi::BAD : SellerUi::OK }};">{{ $payoutAmount < 0 ? '−' : '+' }}฿{{ number_format(abs($payoutAmount), 2) }}</span>
+                            </div>
+                        @endforeach
+                        <hr class="sv4-divider" style="margin:6px 0;">
+                        <div class="sv4-kv" style="font-size:15px;"><span style="color:var(--ink); font-weight:800;">{{ $payout['final'] ? 'ร้านได้รับจริง' : 'ร้านจะได้รับ (ประมาณการ)' }}</span>
+                            <span class="tp-num" style="color:{{ SellerUi::OK }}; font-size:18px;">฿{{ number_format($payout['net_payout'], 2) }}</span>
+                        </div>
+                    @elseif(in_array($order->status, ['cancelled', 'refunded'], true))
+                        <div class="sv4-kv"><span>ยอดขายของร้าน</span><span class="tp-num">฿{{ number_format($sellerTotal, 2) }}</span></div>
+                        <hr class="sv4-divider" style="margin:6px 0;">
+                        <div class="sv4-kv" style="font-size:15px;"><span style="color:var(--ink); font-weight:800;">ร้านไม่ได้รับเงินจากออเดอร์นี้</span><span class="tp-num">—</span></div>
+                    @else
+                        <div class="sv4-kv"><span>ยอดขายของร้าน</span><span class="tp-num">฿{{ number_format($sellerTotal, 2) }}</span></div>
+                        <div class="sv4-kv"><span>ค่า GP แพลตฟอร์ม</span><span class="tp-num">{{ $sellerCommission > 0 ? '−฿' . number_format($sellerCommission, 2) : 'ฟรี ฿0.00' }}</span></div>
+                        <hr class="sv4-divider" style="margin:6px 0;">
+                        <div class="sv4-kv" style="font-size:15px;"><span style="color:var(--ink); font-weight:800;">ค่าสินค้าหลังหักค่าธรรมเนียม</span>
+                            <span class="tp-num" style="color:{{ SellerUi::OK }}; font-size:18px;">฿{{ number_format($sellerEarning, 2) }}</span>
+                        </div>
+                    @endif
+                    @if(! in_array($order->status, ['cancelled', 'refunded'], true))
+                        <div class="sv4-hint">{{ $order->isRiderDelivery() || $order->isStorePickup() ? 'เงินเข้ากระเป๋าทันทีเมื่อส่งมอบสินค้าให้ลูกค้าแล้ว' : 'เงินเข้ากระเป๋าหลังลูกค้าได้รับสินค้าและครบระยะพักเงิน' }} ดูได้ที่ <a href="{{ route('seller.wallet.index') }}" class="sv4-link">กระเป๋าเงิน</a></div>
+                    @endif
                 </div>
             </div>
 

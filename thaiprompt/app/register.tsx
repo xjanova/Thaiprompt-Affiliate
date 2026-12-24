@@ -26,6 +26,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { APP_INFO } from '@/config/appConfig';
+import { MEMBER_TYPE_TEXTS, type MemberType } from '@/constants/memberTexts';
 import { apiPost, isThaiText } from '@/services/api/client';
 import { useAuthStore } from '@/stores/authStore';
 import { openUrl } from '@/utils/navigation';
@@ -41,17 +42,10 @@ const PHONE_RE = /^0\d{8,9}$/;
 
 type Step = 1 | 2 | 3;
 
-/** ประเภทสมาชิก — server รับ member_type: consumer | business (ไม่ส่ง = ผู้บริโภค) */
-type MemberType = 'consumer' | 'business';
-
+// ข้อความอยู่ที่ constants/memberTexts.ts (ห้ามมีคำเรื่องรายได้ / PV / GP / เปอร์เซ็นต์ ในแอป)
 const MEMBER_TYPES: Array<{ value: MemberType; title: string; desc: string; icon: 'shopping-bag' | 'crown-simple' }> = [
-  { value: 'consumer', title: 'ผู้บริโภค', desc: 'ซื้อสินค้า สะสม PV รับคอมผังผู้บริโภค', icon: 'shopping-bag' },
-  {
-    value: 'business',
-    title: 'นักธุรกิจ',
-    desc: 'ได้ทั้งผังผู้บริโภค และต่อเข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP 20 ชั้น',
-    icon: 'crown-simple',
-  },
+  { value: 'consumer', ...MEMBER_TYPE_TEXTS.consumer, icon: 'shopping-bag' },
+  { value: 'business', ...MEMBER_TYPE_TEXTS.business, icon: 'crown-simple' },
 ];
 
 const STEPS: Array<{ step: Step; label: string }> = [

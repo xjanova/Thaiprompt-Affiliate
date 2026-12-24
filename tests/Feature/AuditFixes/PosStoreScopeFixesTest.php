@@ -21,7 +21,7 @@ use Tests\TestCase;
  *
  * บั๊กที่เทสต์นี้ตรึง:
  *   1. /pos/api/stock/movement และ /pos/api/stock/sync เพิ่ม/ลดสต็อกสินค้าร้านไหนก็ได้ตาม product_id ที่ส่งมา
- *      ไม่ล็อกแถว และตัดจนสต็อกติดลบได้
+ *      (ถอดเส้นทั้งชุดแล้ว 2026-12-23 — ใช้กับหน้า POS ออฟไลน์ที่ไม่เคยทำงานเท่านั้น)
  *   2. /pos/api/products/{id} และ /pos/products/{product} ดึงสินค้าร้านอื่นได้
  *   3. /pos/checkout รับเครื่อง/เซสชัน/สินค้าของร้านอื่น (ตรวจแค่ว่า id มีอยู่) → ตัดสต็อกร้านอื่นได้
  *   4. ใบเสร็จ / รายงานเซสชัน / ปิดเซสชัน ของ /pos/* เปิดได้ทุกร้าน
@@ -61,89 +61,23 @@ class PosStoreScopeFixesTest extends TestCase
     // 1. การเคลื่อนไหวสต็อก
     // =====================================================
 
-    public function test_seller_cannot_move_stock_of_another_stores_product(): void
+    /**
+     * เส้นสต็อก/ซิงก์ของ POS ออฟไลน์ถูกถอด 2026-12-23 — ปรับสต็อกได้จากหน้าสินค้าและการขายเท่านั้น
+     */
+    public function test_offline_stock_and_sync_endpoints_are_gone(): void
     {
+        $mine = $this->makeProduct($this->sellerA, $this->storeA, ['stock_quantity' => 10]);
         $foreign = $this->makeProduct($this->sellerB, $this->storeB, ['stock_quantity' => 10]);
 
-        foreach (['in', 'out', 'sale', 'adjustment', 'return'] as $type) {
-            $this->actingAs($this->sellerA)
-                ->postJson('/pos/api/stock/movement', ['product_id' => $foreign->id, 'type' => $type, 'quantity' => 4])
-                ->assertForbidden()
-                ->assertJsonPath('success', false);
+        foreach ([$mine, $foreign] as $product) {
+            foreach (['stock/movement', 'stock/sync', 'transactions/sync', 'transactions/bulk-sync', 'device/register', 'device/heartbeat'] as $path) {
+                $this->actingAs($this->sellerA)->postJson('/pos/api/'.$path, [
+                    'product_id' => $product->id, 'type' => 'out', 'quantity' => 4,
+                    'movements' => [['product_id' => $product->id, 'type' => 'sale', 'quantity' => -3]],
+                ])->assertNotFound();
+            }
+            $this->assertSame(10, (int) $product->fresh()->stock_quantity);
         }
-
-        // เส้น sync หลายรายการ: ข้ามสินค้าร้านอื่น ไม่นับว่า sync แล้ว
-        $this->actingAs($this->sellerA)
-            ->postJson('/pos/api/stock/sync', ['movements' => [
-                ['product_id' => $foreign->id, 'type' => 'sale', 'quantity' => -3],
-                ['product_id' => $foreign->id, 'type' => 'adjustment', 'quantity' => 7],
-            ]])
-            ->assertOk()
-            ->assertJsonPath('data.synced', 0);
-
-        $this->assertSame(10, (int) $foreign->fresh()->stock_quantity, 'สต็อกของร้านอื่นต้องไม่เปลี่ยน');
-    }
-
-    public function test_seller_can_move_stock_of_their_own_product(): void
-    {
-        $product = $this->makeProduct($this->sellerA, $this->storeA, ['stock_quantity' => 10]);
-
-        $this->actingAs($this->sellerA)
-            ->postJson('/pos/api/stock/movement', ['product_id' => $product->id, 'type' => 'in', 'quantity' => 5])
-            ->assertOk()
-            ->assertJsonPath('success', true);
-        $this->assertSame(15, (int) $product->fresh()->stock_quantity);
-
-        $this->actingAs($this->sellerA)
-            ->postJson('/pos/api/stock/movement', ['product_id' => $product->id, 'type' => 'out', 'quantity' => 3])
-            ->assertOk()
-            ->assertJsonPath('success', true);
-        $this->assertSame(12, (int) $product->fresh()->stock_quantity);
-
-        $this->actingAs($this->sellerA)
-            ->postJson('/pos/api/stock/sync', ['movements' => [
-                ['product_id' => $product->id, 'type' => 'sale', 'quantity' => -2],
-                ['product_id' => $product->id, 'type' => 'adjustment', 'quantity' => 1],
-            ]])
-            ->assertOk()
-            ->assertJsonPath('data.synced', 2);
-        $this->assertSame(11, (int) $product->fresh()->stock_quantity);
-    }
-
-    public function test_stock_movement_never_drives_stock_below_zero(): void
-    {
-        $product = $this->makeProduct($this->sellerA, $this->storeA, ['stock_quantity' => 2]);
-
-        $this->actingAs($this->sellerA)
-            ->postJson('/pos/api/stock/movement', ['product_id' => $product->id, 'type' => 'out', 'quantity' => 5])
-            ->assertStatus(422)
-            ->assertJsonPath('success', false);
-        $this->assertSame(2, (int) $product->fresh()->stock_quantity);
-
-        $this->actingAs($this->sellerA)
-            ->postJson('/pos/api/stock/sync', ['movements' => [
-                ['product_id' => $product->id, 'type' => 'sale', 'quantity' => -5],
-            ]])
-            ->assertOk()
-            ->assertJsonPath('data.synced', 0);
-        $this->assertSame(2, (int) $product->fresh()->stock_quantity);
-
-        // ตัดพอดีหมด → ผ่าน และสต็อกเป็น 0 (ไม่ติดลบ)
-        $this->actingAs($this->sellerA)
-            ->postJson('/pos/api/stock/movement', ['product_id' => $product->id, 'type' => 'sale', 'quantity' => 2])
-            ->assertOk();
-        $this->assertSame(0, (int) $product->fresh()->stock_quantity);
-    }
-
-    public function test_admin_can_still_move_stock_of_any_store(): void
-    {
-        $product = $this->makeProduct($this->sellerA, $this->storeA, ['stock_quantity' => 10]);
-
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
-            ->postJson('/pos/api/stock/movement', ['product_id' => $product->id, 'type' => 'in', 'quantity' => 1])
-            ->assertOk();
-
-        $this->assertSame(11, (int) $product->fresh()->stock_quantity);
     }
 
     // =====================================================

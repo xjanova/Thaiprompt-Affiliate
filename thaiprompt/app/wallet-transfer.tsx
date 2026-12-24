@@ -12,7 +12,7 @@
  * หมายเหตุ: ปิดอยู่หลัง FEATURES.P2P_TRANSFER_ENABLED (PLAY-18) — ปรับหน้าตาให้เข้าธีมแบบเบาๆ ไว้ก่อน
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   ScrollView,
@@ -33,17 +33,16 @@ import { isFeatureEnabled } from '@/config/appConfig';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useAuthStore } from '@/stores/authStore';
 import { getWallet, lookupWalletAddress, transferMoney } from '@/services/api';
+import { newIdempotencyKey } from '@/services/api/client';
 import { formatCurrency } from '@/constants';
+import { roundSatang, toMoney, transferFee, type TransferPolicy } from '@/utils/walletMath';
 import { Button3D, Card3D, GlassIconButton, Icon, IconButton, Screen, type IconName } from '@/components/ui';
 import { ActionBar, InfoRow, MoneyInput, MoneyText, NavyCard } from '@/components/wallet/WalletKit';
 import { useTheme, DARK_THEME, radii, shadowStyle, spacing, typography } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 
-// ค่าธรรมเนียมโอน (ตัวอย่าง - ควรดึงจาก API)
-const TRANSFER_FEE_RATE = 0.01; // 1%
-const TRANSFER_FEE_MIN = 0;
-const TRANSFER_FEE_MAX = 100;
-const MIN_TRANSFER = 10;
+/** ขั้นต่ำของ endpoint โอน (server ตรวจ min:10) — ถ้าแอดมินตั้งสูงกว่านี้ใช้ค่าที่แอดมินตั้ง */
+const API_MIN_TRANSFER = 10;
 
 // ข้อมูลผู้รับ
 interface RecipientInfo {
@@ -99,6 +98,8 @@ function WalletTransferContent() {
 
   // State
   const [walletBalance, setWalletBalance] = useState<number>(0);
+  /** กติกาค่าธรรมเนียมจาก server (null = ยังไม่รู้ → โอนไม่ได้ ไม่เดาค่าธรรมเนียมให้ลูกค้า) */
+  const [policy, setPolicy] = useState<TransferPolicy | null>(null);
   const [walletAddress, setWalletAddress] = useState<string>('');
   const [recipient, setRecipient] = useState<RecipientInfo | null>(null);
   const [amount, setAmount] = useState<string>('');
@@ -110,6 +111,8 @@ function WalletTransferContent() {
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  /** Idempotency-Key ต่อ (ผู้รับ, ยอด, หมายเหตุ) — กดซ้ำหลังเน็ตหลุดใช้คีย์เดิม เงินไม่ออกสองรอบ */
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
 
   // โหลดข้อมูล wallet
   const loadWallet = useCallback(async () => {
@@ -119,7 +122,8 @@ function WalletTransferContent() {
     try {
       const response = await getWallet();
       if (response?.success && response.data) {
-        setWalletBalance(response.data.balance || 0);
+        setWalletBalance(toMoney(response.data.balance));
+        setPolicy(response.data.transferPolicy ?? null);
       }
     } catch (error) {
       console.error('Load wallet error:', error);
@@ -134,19 +138,21 @@ function WalletTransferContent() {
 
   // คำนวณค่าธรรมเนียม
   const amountNum = parseFloat(amount) || 0;
-  const calculateFee = (amt: number): number => {
-    if (amt <= 0) return 0;
-    let fee = amt * TRANSFER_FEE_RATE;
-    fee = Math.max(TRANSFER_FEE_MIN, Math.min(TRANSFER_FEE_MAX, fee));
-    return Math.round(fee * 100) / 100;
-  };
+  const fee = transferFee(policy, amountNum);
+  const totalDeduction = roundSatang(amountNum + fee);
+  const remainingBalance = roundSatang(walletBalance - totalDeduction);
+  const minTransfer = Math.max(API_MIN_TRANSFER, toMoney(policy?.min_amount));
+  /** เพดานโอนที่เหลือวันนี้ (null = ไม่จำกัด) */
+  const dailyRemaining =
+    policy?.daily_remaining === null || policy?.daily_remaining === undefined ? null : toMoney(policy.daily_remaining);
+  const overDailyLimit = dailyRemaining !== null && amountNum > dailyRemaining;
 
-  const fee = calculateFee(amountNum);
-  const totalDeduction = amountNum + fee;
-  const remainingBalance = walletBalance - totalDeduction;
-
-  const isValidAmount = amountNum >= MIN_TRANSFER && totalDeduction <= walletBalance;
+  const isValidAmount = !!policy && amountNum >= minTransfer && totalDeduction <= walletBalance && !overDailyLimit;
   const canTransfer = recipient && isValidAmount;
+
+  // แสดง % เฉพาะเมื่อคิดเป็นเปอร์เซ็นต์จริง (ค่าคงที่ไม่มี %)
+  const feeLabel =
+    policy?.fee_type === 'percentage' ? `ค่าธรรมเนียม (${toMoney(policy.fee_amount)}%)` : 'ค่าธรรมเนียม';
 
   // ค้นหาผู้รับจาก wallet address
   const lookupRecipient = async (address: string) => {
@@ -215,8 +221,10 @@ function WalletTransferContent() {
     }
 
     if (!isValidAmount) {
-      if (amountNum < MIN_TRANSFER) {
-        Alert.alert('จำนวนเงินไม่ถูกต้อง', `โอนขั้นต่ำ ${formatCurrency(MIN_TRANSFER)}`);
+      if (amountNum < minTransfer) {
+        Alert.alert('จำนวนเงินไม่ถูกต้อง', `โอนขั้นต่ำ ${formatCurrency(minTransfer)}`);
+      } else if (overDailyLimit) {
+        Alert.alert('เกินเพดานโอนต่อวัน', `วันนี้ยังโอนได้อีก ${formatCurrency(dailyRemaining ?? 0)}`);
       } else {
         Alert.alert(
           'ยอดเงินไม่พอ',
@@ -231,7 +239,7 @@ function WalletTransferContent() {
       'ยืนยันการโอนเงิน',
       `ผู้รับ: ${recipient.name}\n\n` +
       `จำนวนเงินที่โอน: ${formatCurrency(amountNum)}\n` +
-      `ค่าธรรมเนียม (${(TRANSFER_FEE_RATE * 100).toFixed(0)}%): ${formatCurrency(fee)}\n\n` +
+      `${feeLabel}: ${formatCurrency(fee)}\n\n` +
       `รวมหักจากกระเป๋า: ${formatCurrency(totalDeduction)}\n` +
       `ยอดคงเหลือหลังโอน: ${formatCurrency(remainingBalance)}`,
       [
@@ -248,25 +256,39 @@ function WalletTransferContent() {
       return;
     }
 
+    if (isSubmitting) return;
     setIsSubmitting(true);
+    const signature = `${recipient!.walletAddress}|${amountNum.toFixed(2)}|${note}`;
+    if (!idempotencyRef.current || idempotencyRef.current.signature !== signature) {
+      idempotencyRef.current = { signature, key: newIdempotencyKey() };
+    }
 
     try {
-      const response = await transferMoney({
-        wallet_address: recipient!.walletAddress,
-        amount: amountNum,
-        pin,
-        note,
-      });
+      const response = await transferMoney(
+        {
+          wallet_address: recipient!.walletAddress,
+          amount: amountNum,
+          pin,
+          note,
+        },
+        idempotencyRef.current.key
+      );
 
       if (response?.success) {
+        idempotencyRef.current = null;
         setShowPinModal(false);
+        // ใบสำเร็จใช้ค่าธรรมเนียม/ยอดคงเหลือที่ server หักจริง ไม่ใช่ตัวเลขที่แอปคำนวณไว้
+        const charged = toMoney(response.data?.fee ?? fee);
+        const balanceAfter = toMoney(response.data?.new_balance ?? remainingBalance);
         Alert.alert(
           'โอนเงินสำเร็จ!',
-          `โอน ${formatCurrency(amountNum)} ให้ ${recipient!.name}\nค่าธรรมเนียม ${formatCurrency(fee)}\nยอดคงเหลือ ${formatCurrency(remainingBalance)}`,
+          `โอน ${formatCurrency(amountNum)} ให้ ${recipient!.name}\nค่าธรรมเนียม ${formatCurrency(charged)}\nยอดคงเหลือ ${formatCurrency(balanceAfter)}`,
           [{ text: 'ตกลง', onPress: () => router.back() }]
         );
       } else {
-        Alert.alert('โอนเงินไม่สำเร็จ', response?.message || 'กรุณาตรวจสอบข้อมูลและลองใหม่');
+        // คำขอเดิมยังทำงานอยู่ที่ server → ไม่ใช่โอนไม่สำเร็จ
+        const title = response?.code === 'DUPLICATE_REQUEST' ? 'กำลังทำรายการเดิมอยู่' : 'โอนเงินไม่สำเร็จ';
+        Alert.alert(title, response?.message || 'กรุณาตรวจสอบข้อมูลและลองใหม่');
       }
     } catch (error: any) {
       Alert.alert('เกิดข้อผิดพลาด', error?.message || 'ไม่สามารถโอนเงินได้');
@@ -274,8 +296,6 @@ function WalletTransferContent() {
       setIsSubmitting(false);
     }
   };
-
-  const feeLabel = `ค่าธรรมเนียม (${(TRANSFER_FEE_RATE * 100).toFixed(0)}%)`;
 
   return (
     <Screen
@@ -379,8 +399,18 @@ function WalletTransferContent() {
           />
 
           <Text style={[typography.caption, styles.inputHint, { color: colors.textFaint }]}>
-            โอนขั้นต่ำ {formatCurrency(MIN_TRANSFER)}
+            โอนขั้นต่ำ {formatCurrency(minTransfer)}
+            {dailyRemaining !== null ? ` · วันนี้โอนได้อีก ${formatCurrency(dailyRemaining)}` : ''}
           </Text>
+          {!policy && !isLoading && (
+            <Text
+              onPress={loadWallet}
+              accessibilityRole="button"
+              style={[typography.bodySm, styles.inputHint, { color: colors.danger }]}
+            >
+              โหลดค่าธรรมเนียมไม่สำเร็จ แตะเพื่อลองใหม่
+            </Text>
+          )}
 
           {/* หมายเหตุ */}
           <Text style={[typography.h3, styles.sectionTitle, { color: colors.textStrong }]}>หมายเหตุ (ไม่บังคับ)</Text>

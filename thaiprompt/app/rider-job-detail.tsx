@@ -20,7 +20,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -62,9 +62,10 @@ import {
   isLocationServiceEnabled,
   startJobTracking,
   stopJobTrackingFor,
+  subscribeLocationIgnored,
   type TrackingMode,
 } from '@/services/location';
-import { useRiderPermissionFlow } from '@/components/rider/useRiderPermissionFlow';
+import { showPreciseLocationHelp, useRiderPermissionFlow } from '@/components/rider/useRiderPermissionFlow';
 import { useAcceptJob } from '@/components/rider/useAcceptJob';
 import { RiderSheet } from '@/components/rider/RiderSheet';
 import { JobCompleteCelebration } from '@/components/rider/JobCompleteCelebration';
@@ -83,6 +84,7 @@ import {
   JOB_STEPS,
   RELEASE_REASONS,
   callPhone,
+  failedHalfFeeOf,
   formatAgo,
   formatKm,
   formatMinutes,
@@ -95,6 +97,7 @@ import {
   shopBonusOf,
   carryFeeOf,
   stepIndexForStatus,
+  type NavigationPoint,
 } from '@/components/rider/riderHelpers';
 import {
   ActionIcon,
@@ -279,8 +282,10 @@ const StopBlock: React.FC<{
   point: RiderJobPoint;
   canContact: boolean;
   current: boolean;
+  /** เปิดนำทาง (หน้าจอเลือกโหมดตามพาหนะ + เตือน iOS ก่อนสลับแอป) */
+  onNavigate: (point: NavigationPoint) => unknown;
   isLast?: boolean;
-}> = ({ kind, point, canContact, current, isLast = false }) => {
+}> = ({ kind, point, canContact, current, onNavigate, isLast = false }) => {
   const { colors } = useTheme();
   const isPickup = kind === 'pickup';
   const title = isPickup ? 'จุดรับของ' : 'จุดส่งของ';
@@ -314,7 +319,7 @@ const StopBlock: React.FC<{
               />
             )}
             {!current && (
-              <ActionIcon icon="navigation-arrow" label={`นำทางไป${title}`} onPress={() => openNavigation(point)} />
+              <ActionIcon icon="navigation-arrow" label={`นำทางไป${title}`} onPress={() => onNavigate(point)} />
             )}
           </View>
         </View>
@@ -343,7 +348,7 @@ const StopBlock: React.FC<{
             icon="navigation-arrow"
             variant="navy"
             fullWidth
-            onPress={() => openNavigation(point)}
+            onPress={() => onNavigate(point)}
             style={styles.navButton}
             accessibilityLabel={`นำทางไป${title}`}
           />
@@ -432,6 +437,8 @@ export default function RiderJobDetailScreen() {
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [trackingMode, setTrackingMode] = useState<TrackingMode | 'none' | null>(null);
   const [gpsOff, setGpsOff] = useState(false);
+  /** server ไม่ใช้ตำแหน่งที่เครื่องนี้ส่ง (คลาดเกิน 1 กม.) — หายเองเมื่อส่งครั้งถัดไปที่ใช้ได้ */
+  const [locationIgnored, setLocationIgnored] = useState(false);
   /** ร้านเคลื่อนที่ย้ายจุดรับของก่อนไรเดอร์ไปรับ (push rider_job_update event pickup_moved) */
   const [pickupMoved, setPickupMoved] = useState(params.moved === '1');
 
@@ -458,6 +465,8 @@ export default function RiderJobDetailScreen() {
   const jobIdRef = useRef<number | null>(paramId);
   jobIdRef.current = jobId;
   const bgOfferedRef = useRef(false);
+  /** iOS: เตือนเรื่องตำแหน่งหยุดส่งก่อนสลับไป Google Maps แล้ว (ครั้งเดียวต่อการเปิดหน้านี้) */
+  const navWarnedRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -469,6 +478,8 @@ export default function RiderJobDetailScreen() {
   useEffect(() => {
     setJobId(paramId);
   }, [paramId]);
+
+  useEffect(() => subscribeLocationIgnored((reason) => setLocationIgnored(reason !== null)), []);
 
   /** ตัวติดตามตำแหน่งต้องตรงกับสถานะงาน (ไม่ผูกกับการเปิด/ปิดหน้านี้) */
   const syncTracking = useCallback(async (target: RiderJobDetail) => {
@@ -850,6 +861,27 @@ export default function RiderJobDetailScreen() {
     }
   };
 
+  /**
+   * เปิด Google Maps ตามพาหนะของไรเดอร์ (มอเตอร์ไซค์ = เส้นทางสองล้อ)
+   * iPhone ที่ให้ตำแหน่งแค่ "ขณะใช้แอป": สลับไป Google Maps แล้วตำแหน่งหยุดส่ง → บอกก่อนหนึ่งครั้ง (ไปต่อได้ ไม่บล็อก)
+   */
+  const navigateTo = (point: NavigationPoint) => {
+    const go = () => openNavigation(point, job?.rider?.vehicle_type);
+    if (Platform.OS === 'ios' && trackingMode === 'foreground' && !navWarnedRef.current) {
+      navWarnedRef.current = true;
+      Alert.alert(
+        'ออกจากแอปแล้วตำแหน่งจะหยุดส่ง',
+        'iPhone เครื่องนี้ให้ตำแหน่งแค่ "ขณะใช้แอป" ถ้าสลับไป Google Maps นานๆ ลูกค้าจะไม่เห็นคุณ และระบบอาจคืนงานให้คนอื่น\n\nเปิดเป็น "ตลอดเวลา" จะส่งตำแหน่งต่อได้ (ใช้เฉพาะช่วงมีงาน)',
+        [
+          { text: 'นำทางต่อ', style: 'cancel', onPress: go },
+          { text: 'เปิด "ตลอดเวลา"', onPress: () => upgradeToBackground() },
+        ]
+      );
+      return;
+    }
+    go();
+  };
+
   // ---------- สแกนรับของที่ร้าน (2026-12-17) ----------
 
   /** สแกน QR/กรอกรหัสร้านสำเร็จ → ปิดแผ่น + โหลดงานใหม่ (สถานะ "รับของแล้ว") */
@@ -985,6 +1017,11 @@ export default function RiderJobDetailScreen() {
   const riderTotal = riderTotalOf(job);
   const shopBonus = shopBonusOf(job);
   const carryFee = carryFeeOf(job);
+  /** งานส่งไม่สำเร็จแต่ได้ค่าวิ่งครึ่งหนึ่งเข้ากระเป๋าแล้ว (0 = ไม่ได้) */
+  const halfFee = failedHalfFeeOf(job);
+  /** งานไม่จบสวย: บอกว่า "ไม่ได้รับ" เฉพาะเมื่อรู้แน่ (server รุ่นเก่าไม่บอกค่าวิ่งครึ่งหนึ่ง → ไม่ฟันธง) */
+  const unpaidLabel =
+    job.status === 'cancelled' ? 'ไม่ได้รับ' : job.status === 'failed' ? (typeof job.failed_half_fee === 'number' ? 'ไม่ได้รับ' : 'งานไม่สำเร็จ') : null;
 
   // ---------- หน้าตาเท่านั้น (ไม่กระทบขั้นตอนงาน) ----------
   /** จุดหมายตอนนี้: ยังไม่ได้ของ = จุดรับ · ได้ของแล้ว = จุดส่ง */
@@ -997,7 +1034,8 @@ export default function RiderJobDetailScreen() {
   const heroStats = [
     tripKm ? { key: 'trip', value: tripKm, label: 'ระยะส่ง' } : null,
     toPickup && !finished ? { key: 'pickup', value: toPickup, label: 'ห่างจุดรับ' } : null,
-    eta && !finished ? { key: 'eta', value: eta, label: 'เวลาโดยประมาณ' } : null,
+    // เวลาจากร้านถึงลูกค้าเท่านั้น ไม่รวมช่วงขี่ไปร้าน
+    eta && !finished ? { key: 'eta', value: eta, label: 'ช่วงส่ง' } : null,
   ].filter((s): s is { key: string; value: string; label: string } => !!s);
   const proofPhotos = [
     { key: 'pickup', label: 'ตอนรับของ', uri: job.photos?.pickup },
@@ -1085,6 +1123,17 @@ export default function RiderJobDetailScreen() {
             style={styles.block}
           />
         )}
+        {active && !gpsOff && locationIgnored && (
+          <NoticeCard
+            icon="crosshair"
+            tone="warning"
+            title="เปิดตำแหน่งแม่นยำก่อนนะ"
+            message="ตำแหน่งที่เครื่องส่งมาคลาดเกิน 1 กม. ระบบจึงยังไม่ใช้ ลูกค้าไม่เห็นว่าคุณอยู่ไหน และอาจกดส่งของไม่ได้ ถ้าเปิดไว้แล้ว ลองออกไปที่โล่ง"
+            style={styles.block}
+          >
+            <Button3D title="ดูวิธีเปิด" icon="gear-six" size="sm" variant="navy" onPress={showPreciseLocationHelp} style={styles.alignStart} />
+          </NoticeCard>
+        )}
         {job.status === 'pending' && !!job.locked_by_store && (
           <NoticeCard
             icon="storefront"
@@ -1130,9 +1179,11 @@ export default function RiderJobDetailScreen() {
                 <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
                   {job.status === 'completed'
                     ? 'ค่าส่งที่คุณได้รับ'
-                    : job.status === 'cancelled' || job.status === 'failed'
-                      ? 'ค่าส่งของงานนี้ (ไม่ได้รับ — งานไม่สำเร็จ)'
-                      : 'ค่าส่งที่คุณจะได้รับ'}
+                    : halfFee > 0
+                      ? 'ได้ค่าวิ่งครึ่งหนึ่ง (งานส่งไม่สำเร็จ)'
+                      : unpaidLabel
+                        ? `ค่าส่งของงานนี้ (${unpaidLabel === 'ไม่ได้รับ' ? 'ไม่ได้รับ — งานไม่สำเร็จ' : unpaidLabel})`
+                        : 'ค่าส่งที่คุณจะได้รับ'}
                 </Text>
                 {job.status === 'completed' && (
                   <Pill
@@ -1142,11 +1193,15 @@ export default function RiderJobDetailScreen() {
                   />
                 )}
               </View>
-              <PriceText amount={riderTotal} size="xl" style={[typography.moneyLg, { color: colors.goldLight }]} />
-              {carryFee > 0 && (
+              <PriceText
+                amount={halfFee > 0 ? halfFee : riderTotal}
+                size="xl"
+                style={[typography.moneyLg, { color: colors.goldLight }]}
+              />
+              {carryFee > 0 && halfFee === 0 && (
                 <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>รวมค่าหิ้ว {formatBaht(carryFee)} หลังหักส่วนของระบบ</Text>
               )}
-              {shopBonus > 0 && (
+              {shopBonus > 0 && halfFee === 0 && (
                 <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
                   {job.errand ? 'รวมทิปจากลูกค้า' : 'รวมโบนัสจากร้าน'} {formatBaht(shopBonus)}
                   {job.bonus_raised ? ' (ร้านเพิ่มให้ระหว่างรอ)' : ''}
@@ -1220,7 +1275,7 @@ export default function RiderJobDetailScreen() {
                 icon="navigation-arrow"
                 variant="primary"
                 size="sm"
-                onPress={() => openNavigation({ latitude: live.latitude, longitude: live.longitude })}
+                onPress={() => navigateTo({ latitude: live.latitude, longitude: live.longitude })}
                 style={styles.alignStart}
               />
             </NoticeCard>
@@ -1246,12 +1301,14 @@ export default function RiderJobDetailScreen() {
               point={job.pickup}
               canContact={isMine && !finished}
               current={destination === 'pickup'}
+              onNavigate={navigateTo}
             />
             <StopBlock
               kind="dropoff"
               point={job.dropoff}
               canContact={isMine && !finished}
               current={destination === 'dropoff'}
+              onNavigate={navigateTo}
               isLast
             />
           </Card3D>
@@ -1302,10 +1359,20 @@ export default function RiderJobDetailScreen() {
             )}
             <View style={[styles.feeRow, styles.feeTotal, { borderTopColor: colors.divider }]}>
               <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
-                {job.status === 'cancelled' || job.status === 'failed' ? 'ยอดของงาน (ไม่ได้รับ)' : 'คุณได้รับ'}
+                {halfFee > 0
+                  ? 'ยอดเต็มถ้าส่งสำเร็จ'
+                  : unpaidLabel
+                    ? `ยอดของงาน (${unpaidLabel})`
+                    : 'คุณได้รับ'}
               </Text>
-              <PriceText amount={riderTotal} size="lg" tone="gold" />
+              <PriceText amount={riderTotal} size={halfFee > 0 ? 'sm' : 'lg'} tone={halfFee > 0 ? 'muted' : 'gold'} />
             </View>
+            {halfFee > 0 && (
+              <View style={styles.feeRow}>
+                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ได้ค่าวิ่งครึ่งหนึ่ง (เข้ากระเป๋าแล้ว)</Text>
+                <PriceText amount={halfFee} size="lg" tone="success" />
+              </View>
+            )}
             {handoverRequired && !job.is_cod && (
               <View style={styles.inlineRow}>
                 <Icon name="lock" size={14} color={colors.textMuted} />

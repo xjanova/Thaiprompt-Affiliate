@@ -6,7 +6,6 @@
 @php
     $actions = $actions ?? [];
     $sellerItems = $order->items->where('seller_id', auth()->id());
-    $sellerNet = $sellerItems->sum('seller_earning');
     $ship = \App\Services\Shop\ShopPresenter::shipping($order);
     $isRider = $order->isRiderDelivery();
     $rider = $isRider ? \App\Services\Shop\ShopPresenter::riderSummary($order) : null;
@@ -41,7 +40,7 @@
                 @if($isRider)
                     <span class="sv4-pill" style="{{ $ui::pill($ui::INFO) }}">🛵 ไรเดอร์</span>
                 @endif
-                @if($order->has_unread_messages)
+                @if((int) $order->unread_customer_messages_count > 0)
                     <span class="sv4-pill" style="{{ $ui::pill($ui::BAD) }}">💬 ข้อความใหม่</span>
                 @endif
             </div>
@@ -100,7 +99,9 @@
         <div style="flex:0 1 230px; min-width:200px; display:flex; flex-direction:column; gap:8px;" data-tour="shop.shipping.actions">
             <div style="text-align:right;">
                 <div style="font-size:11px; color:var(--ink2);">รายได้ร้าน</div>
-                <div class="tp-num" style="font-size:19px; font-weight:800; color:{{ $ui::OK }};">฿{{ number_format($sellerNet, 2) }}</div>
+                <div class="tp-num" style="font-size:19px; font-weight:800; color:{{ $ui::OK }};">
+                    @include('seller.orders.partials.payout-amount', ['order' => $order, 'payout' => $payouts[$order->id] ?? null, 'sellerItems' => $sellerItems])
+                </div>
             </div>
 
             @if($mode === 'pending')

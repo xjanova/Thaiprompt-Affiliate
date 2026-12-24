@@ -141,6 +141,8 @@ export interface SellerOrderDetail {
     id: number;
     product_id: number;
     product_name: string;
+    /** สี/ขนาดที่ลูกค้าเลือก (2026-12-23) — ไม่มีตัวเลือก/server รุ่นเก่า = null หรือไม่มีคีย์ */
+    variant_label?: string | null;
     product_image: string | null;
     quantity: number;
     unit_price: number;
@@ -184,8 +186,13 @@ export interface SellerOrderDetail {
       training_badge?: unknown;
     } | null;
     tracking_url?: string | null;
+    /** ⏱️ เวลาถึงโดยประมาณ (นาที) — บอกไม่ได้/server รุ่นเก่า = null หรือไม่มีคีย์ */
+    eta_minutes?: number | null;
+    eta_target?: 'pickup' | 'dropoff' | null;
     delivered_at?: string | null;
   } | null;
+  /** ผลการเลือกไรเดอร์ (ค่าดิบ — parsePickOutcome) เฉพาะคำตอบของ request_rider · ไม่ได้เลือก/server รุ่นเก่า = null หรือไม่มีคีย์ */
+  pick_outcome?: unknown;
   tracking_history: Array<{
     id: number;
     status: string;
@@ -273,8 +280,10 @@ export interface SellerOrderActionBody {
   /** ship — หรือพิมพ์ชื่อขนส่งเอง */
   provider?: string;
   estimated_delivery_at?: string;
-  /** cancel (บังคับ) */
+  /** cancel (บังคับ) — ข้อความเหตุผล */
   reason?: string;
+  /** cancel — รหัสเหตุผลจาก /seller/decline-reasons (server รุ่นเก่าไม่อ่าน ใช้ reason อย่างเดียว) */
+  reason_code?: string;
   /** request_rider / boost_rider — ขนาดของ (small|medium|large) */
   package_size?: string;
   /** request_rider / boost_rider — โบนัสรวมที่ต้องการ (บาท · ลดจากเดิมไม่ได้) */
@@ -352,7 +361,16 @@ export interface StoreRiderCandidate {
   rating: number | null;
   rating_count: number;
   completed_jobs: number;
+  /** ระยะเส้นตรงจากร้าน (ปัด 0.1 กม.) */
   distance_km?: number | null;
+  /** ⏱️ (2026-12-23) เวลาถึงร้านโดยประมาณ (นาที) — ไม่ว่าง/ไม่รู้/server รุ่นเก่า = null หรือไม่มีคีย์ */
+  eta_to_pickup_minutes?: number | null;
+  /** ตำแหน่งล่าสุดเก่ากี่นาที — 5 ขึ้นไปต้องเตือนร้าน */
+  location_age_minutes?: number | null;
+  /** คนที่ติดงาน น่าจะว่างในอีกกี่นาที */
+  free_in_minutes?: number | null;
+  /** คนว่างที่ใกล้ร้านที่สุด (มีได้คนเดียว) */
+  is_nearest?: boolean;
   is_favorite: boolean;
   status?: StoreRiderStatus;
   status_label?: string;

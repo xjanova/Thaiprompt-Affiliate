@@ -121,10 +121,10 @@
                         <li class="nvm-tx">
                             <span class="nvm-tx__ic {{ $met ? 'is-in' : '' }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $met ? 'check' : ($reqIcons[$req->requirement_type] ?? 'award') }}"/></svg></span>
                             <div class="nvm-tx__t nvm-tx__t--wrap">
-                                <b>{{ $req->name_th ?: $req->name }}@if($req->is_required) <em class="nvm-rk-req" title="จำเป็น">*</em>@endif</b>
+                                <b>{{ $req->thai_label }}@if($req->is_required) <em class="nvm-rk-req" title="จำเป็น">*</em>@endif</b>
                                 @if($reqDesc)<small>{{ $reqDesc }}</small>@endif
                                 @unless($met)
-                                    <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ round($reqPct) }}" aria-label="{{ $req->name_th ?: $req->name }}"><i style="width: {{ $reqPct }}%"></i></div>
+                                    <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ round($reqPct) }}" aria-label="{{ $req->thai_label }}"><i style="width: {{ $reqPct }}%"></i></div>
                                 @endunless
                             </div>
                             <div class="nvm-tx__r">

@@ -62,6 +62,8 @@ class ShopPresenceController extends Controller
             'location_label' => 'nullable|string|max:150',
             'closes_at' => 'nullable|string|max:40',
             'live_location_sharing' => 'nullable|boolean',
+            // รหัสของเบราว์เซอร์ที่ร้านเลือกให้ส่งตำแหน่งสด (ส่งมาเฉพาะตอนกดเปิด/เริ่มส่งจากเครื่องนี้)
+            'sharer' => 'nullable|string|max:64',
         ], [
             'latitude.required_with' => 'กรุณาปักหมุดตำแหน่งร้านให้ครบ',
             'longitude.required_with' => 'กรุณาปักหมุดตำแหน่งร้านให้ครบ',
@@ -72,14 +74,21 @@ class ShopPresenceController extends Controller
         }
 
         return $this->run($request, function () use ($seller, $validator) {
-            $result = $this->presence->open($seller, $validator->validated());
+            $data = $validator->validated();
+            $result = $this->presence->open($seller, \Illuminate\Support\Arr::except($data, 'sharer'));
+            if (! empty($data['sharer']) && ! empty($data['live_location_sharing'])) {
+                $this->presence->claimLiveSharing($seller, $data['sharer']);
+            }
 
             return [
                 array_merge($this->ownerPayload($result['seller']), [
                     'just_opened' => $result['just_opened'],
                     'pickups_updated' => $result['pickups_updated'],
                 ]),
-                $result['just_opened'] ? 'เปิดร้านแล้ว ผู้ติดตามร้านจะได้รับแจ้งเตือน' : 'อัปเดตร้านเรียบร้อยแล้ว',
+                $result['just_opened']
+                    ? 'เปิดร้านแล้ว ผู้ติดตามร้านจะได้รับแจ้งเตือน'
+                    // กดเปิดนอกเวลาเปิดที่ตั้งไว้ → บอกตรงๆ ว่าลูกค้ายังสั่งไม่ได้
+                    : ($result['seller']->ownerClosedMessage() ?? 'อัปเดตร้านเรียบร้อยแล้ว'),
             ];
         });
     }
@@ -99,6 +108,8 @@ class ShopPresenceController extends Controller
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
             'location_label' => 'nullable|string|max:150',
+            'sharer' => 'nullable|string|max:64',
+            'claim' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -108,6 +119,12 @@ class ShopPresenceController extends Controller
         $data = $validator->validated();
 
         return $this->run($request, function () use ($seller, $data) {
+            // ส่งตามรอบ (มีรหัสเครื่อง) → ต้องยังเป็นเครื่องที่ร้านเลือก · กดย้ายร้านเอง (ไม่มีรหัส) → ใช้ได้เสมอ
+            if (! empty($data['sharer'])) {
+                empty($data['claim'])
+                    ? $this->presence->assertLiveSharer($seller, $data['sharer'])
+                    : $this->presence->claimLiveSharing($seller, $data['sharer']);
+            }
             $result = $this->presence->updateLocation($seller, $data['latitude'], $data['longitude'], $data['location_label'] ?? null);
             $fresh = $result['seller'];
 
@@ -171,7 +188,7 @@ class ShopPresenceController extends Controller
                 $this->ownerPayload($fresh),
                 $fresh->isMobileShop()
                     ? 'ตั้งเป็นร้านเคลื่อนที่แล้ว กด "เปิดร้านที่นี่วันนี้" เมื่อพร้อมขาย'
-                    : 'ตั้งเป็นร้านประจำที่แล้ว ลูกค้าจะเห็นตำแหน่งตามที่อยู่ร้าน',
+                    : trim('ตั้งเป็นร้านประจำที่แล้ว ลูกค้าจะเห็นตำแหน่งตามที่อยู่ร้าน '.$fresh->ownerClosedMessage()),
             ];
         });
     }

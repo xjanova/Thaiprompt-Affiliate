@@ -50,12 +50,7 @@
         ['auto_approve_sellers', 'อนุมัติร้านใหม่อัตโนมัติ', 'ปิด = สินค้าของร้านจะไม่แสดงจนกว่าแอดมินจะกด "ยืนยันร้าน"'],
         ['rider_dispatch_on_accept', 'เรียกไรเดอร์ทันทีที่ร้านรับออเดอร์', 'ปิด = เรียกไรเดอร์เมื่อร้านกด "พร้อมส่ง"'],
     ];
-    try {
-        $currentGpRate = app(\App\Services\Pricing\PricingEngine::class)->gpRateForFreshListing(new \App\Models\FreshMarketListing);
-    } catch (\Throwable) {
-        $currentGpRate = null;
-    }
-    $gpOverride = \App\Models\Setting::get('pricing.fresh_market_gp_rate');
+    $freshGpRate = \App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE;
     // ตรวจแค่ว่ามีค่าหรือไม่ — ไม่พิมพ์ค่าจริงลงหน้าเว็บ (maskSecret คืนข้อความเสมอ จึงใช้ตัดสินไม่ได้)
     $hasLineSecret = filled($settings->line_channel_secret ?? null);
     $hasLineToken = filled($settings->line_channel_access_token ?? null);
@@ -96,54 +91,17 @@
 
         {{-- ================= ค่าธรรมเนียม ================= --}}
         <section class="tr-card !p-[20px]" x-show="tab === 'fees'">
+            {{-- 🔒 (2026-12-23) อัตราเดียวทุกร้าน ไม่ขายแพ็กเกจ — แสดงอย่างเดียว ไม่มีช่องให้แก้ --}}
             <div class="text-base font-semibold mb-[4px]"><i class="fas fa-percent"></i> ค่าธรรมเนียมร้านค้า</div>
+            <div class="tr-num text-xl font-bold">ตลาดสด {{ \App\Services\Pricing\NewShopGpFree::rateText($freshGpRate) }}% คงที่</div>
             <div class="text-[12.5px] text-tr-muted mb-[14px]">
-                ค่า GP ที่ใช้กับออเดอร์ใหม่ตอนนี้ <b class="tr-num text-tr-ink">{{ $currentGpRate !== null ? rtrim(rtrim(number_format($currentGpRate, 2), '0'), '.').'%' : '-' }}</b>
-                @if ($gpOverride !== null && $gpOverride !== '')
-                    — ใช้ค่าจากหน้า "ส่วนแบ่งรายได้ & GP" ({{ $gpOverride }}%) แทนช่องด้านล่าง
-                @endif
-                (ช่วงโปร GP ฟรีของแพลตฟอร์ม ระบบคิด 0% อัตโนมัติ)
+                {{ \App\Services\Pricing\NewShopGpFree::freshRuleText() }} เท่ากันทุกร้าน ไม่มีค่าสมาชิก ลงขายได้ไม่จำกัด
+                · เปลี่ยนวันสิ้นสุดเดือนฟรีของแต่ละร้านได้ที่หน้ารายละเอียดผู้ขาย
                 @if (\Illuminate\Support\Facades\Route::has('admin.pricing.settings'))
                     · <a href="{{ route('admin.pricing.settings') }}" class="w1-link">ไปหน้า ส่วนแบ่งรายได้ & GP →</a>
                 @endif
             </div>
-            <div class="mb-[16px]">@include('admin.fresh-market.partials.channel-pricing-example', ['exampleGpRate' => $currentGpRate])</div>
-            <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-[14px]">
-                <label>
-                    <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ค่า GP ตลาดสด (%)</span>
-                    <input type="number" name="platform_fee_percentage" step="0.01" min="0" max="50" required class="tr-input" value="{{ old('platform_fee_percentage', $settings->platform_fee_percentage ?? 5) }}">
-                    <span class="block text-xs text-tr-muted mt-[4px]">ตั้งได้ 0 – 50%</span>
-                </label>
-                <label>
-                    <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ค่าสมาชิกรายเดือน (บาท)</span>
-                    <input type="number" name="monthly_subscription_fee" step="0.01" min="0" required class="tr-input" value="{{ old('monthly_subscription_fee', $settings->monthly_subscription_fee ?? 0) }}">
-                </label>
-                <label>
-                    <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ทดลองใช้ฟรี (วัน)</span>
-                    <input type="number" name="free_trial_days" min="0" required class="tr-input" value="{{ old('free_trial_days', $settings->free_trial_days ?? 30) }}">
-                </label>
-                <label>
-                    <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ลงขายได้ (ร้านฟรี)</span>
-                    <input type="number" name="max_listings_free" min="1" required class="tr-input" value="{{ old('max_listings_free', $settings->max_listings_free ?? 5) }}">
-                </label>
-                <label>
-                    <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ลงขายได้ (สมาชิก)</span>
-                    <input type="number" name="max_listings_subscribed" min="0" required class="tr-input" value="{{ old('max_listings_subscribed', $settings->max_listings_subscribed ?? 0) }}">
-                    <span class="block text-xs text-tr-muted mt-[4px]">0 = ไม่จำกัด</span>
-                </label>
-            </div>
-            <div class="mt-[16px]">
-                <span class="block text-[12.5px] text-tr-muted font-semibold mb-[8px]">รูปแบบการเก็บค่าธรรมเนียม</span>
-                @php $feeMode = old('fee_mode', $settings->fee_mode ?? 'both'); @endphp
-                <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-[10px]">
-                    @foreach (['percentage' => ['เก็บ GP ต่อออเดอร์', 'ไม่มีค่าสมาชิก ลงขายได้ไม่จำกัด'], 'subscription' => ['ค่าสมาชิกรายเดือน', 'ไม่หัก GP ต่อออเดอร์'], 'both' => ['ผสม', 'ค่าสมาชิก + หัก GP']] as $modeValue => [$modeLabel, $modeHint])
-                        <label class="flex gap-[10px] items-start [padding:12px_14px] rounded-[14px] [box-shadow:var(--inset-sm)] cursor-pointer">
-                            <input class="mt-[3px] [accent-color:var(--accent1)]" type="radio" name="fee_mode" value="{{ $modeValue }}" @checked($feeMode === $modeValue)>
-                            <span><b class="text-[13px]">{{ $modeLabel }}</b><span class="block text-xs text-tr-muted">{{ $modeHint }}</span></span>
-                        </label>
-                    @endforeach
-                </div>
-            </div>
+            <div>@include('admin.fresh-market.partials.channel-pricing-example', ['exampleGpRate' => $freshGpRate])</div>
         </section>
 
         {{-- ================= ระบบตลาด (market[...]) ================= --}}

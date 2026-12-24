@@ -319,6 +319,17 @@ class RiderNotificationService
             default => [$title, $message],
         };
 
+        // 🥬 ตลาดสด (2026-12-23): ข้อความที่เดิมส่งแยกอีกชุดจาก FreshMarketOrderNotifier::riderEvent รวมไว้ที่นี่ — เหตุการณ์ละ 1 แจ้งเตือน
+        if (self::sourceKey($job) === 'fresh-market') {
+            // งานที่ส่งมอบด้วยรหัส/QR ระบบปิดออเดอร์ให้เอง → ไม่ต้องขอให้กดยืนยัน
+            if ($event === 'completed' && ! $job->handover_required) {
+                $message .= ' กรุณากดยืนยันรับสินค้าและให้คะแนนร้านกับไรเดอร์';
+                $sellerMessage .= ' รอลูกค้ายืนยันรับสินค้า ระบบจะโอนเงินให้หลังยืนยัน';
+            } elseif ($event === 'cancelled') {
+                $sellerMessage .= ' ทีมงานจะเรียกไรเดอร์ให้ใหม่';
+            }
+        }
+
         $base = [
             'type' => 'delivery_update',
             'event' => $event,

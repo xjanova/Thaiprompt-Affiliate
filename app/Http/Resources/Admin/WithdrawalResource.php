@@ -29,6 +29,9 @@ class WithdrawalResource extends JsonResource
             'amount' => (float) $this->amount,
             'fee' => (float) $this->fee,
             'tax' => (float) $this->tax,
+            // ส่วนที่แพลตฟอร์มออกให้ + ภาษีแยกตามที่มาของเงิน ([] = คำขอเก่าหรือไม่หักภาษี)
+            'tax_platform_share' => (float) $this->tax_platform_share,
+            'tax_breakdown' => $this->tax_breakdown ?? [],
             'net_amount' => (float) $this->net_amount,
             'currency' => $this->currency,
 
