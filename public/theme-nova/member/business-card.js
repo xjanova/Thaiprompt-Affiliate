@@ -502,5 +502,9 @@
         return canvas;
     }
 
-    global.TpBusinessCard = { render: render, loadImage: loadImage, TRIM_W: TRIM_W, TRIM_H: TRIM_H, BLEED: BLEED };
+    global.TpBusinessCard = {
+        render: render, loadImage: loadImage, TRIM_W: TRIM_W, TRIM_H: TRIM_H, BLEED: BLEED,
+        // เครื่องมือวาดที่บัตรสมาชิก/ไรเดอร์ (id-card.js) ใช้ร่วมกัน
+        kit: { loadImage: loadImage, fontOf: fontOf, goldStroke: goldStroke, coverDraw: coverDraw, drawQr: drawQr, wrap: wrap, hexToRgb: hexToRgb, SAMPLE: SAMPLE },
+    };
 })(window);

@@ -8,8 +8,6 @@ function nvmBusinessCard(cfg) {
     const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
     const round = (v) => Math.round(v * 100) / 100;
     const same = (v) => JSON.parse(JSON.stringify(v));
-    const touch = window.matchMedia('(pointer: coarse)').matches;
-    const inApp = /Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
     let uid = 0;
     let saveTimer = null;
     let previewTimer = null;
@@ -20,15 +18,16 @@ function nvmBusinessCard(cfg) {
     let redraw = false;
     let thumbRun = 0;
     let drag = null;
-    let readyFile = null;
 
     // Alpine ห่อ object เป็น proxy — PHP ส่ง array ว่างมาเป็น [] ต้องแปลงเป็น object ก่อนใส่คีย์
     const layout = same(cfg.state.layout);
     if (Array.isArray(layout.place)) layout.place = {};
     layout.texts.forEach((t) => { t.id = ++uid; });
 
-    return {
+    // busy, ready, make() และปุ่มบันทึก/แชร์ไฟล์ มาจาก card-export.js
+    return Object.assign(window.TpCardExport(), {
         design: cfg.state.design,
+        category: cfg.designs[cfg.state.design].category,
         title: cfg.state.title,
         line_id: cfg.state.line_id,
         visible: same(cfg.state.visible),
@@ -44,16 +43,14 @@ function nvmBusinessCard(cfg) {
         status: 'idle', // idle | saving | saved | invalid | error
         statusText: '',
         errors: {},
-        busy: '',
         drawError: '',
-        ready: null, // ไฟล์ที่สร้างเสร็จ รอแตะบันทึก (มือถือ)
         ask: null, // กล่องยืนยัน
-        inApp: inApp,
         maxTexts: cfg.maxTexts,
 
         init() {
             this.draw();
             this.thumbs();
+            this.showCategory();
             new ResizeObserver(() => this.draw()).observe(this.$refs.stage);
             document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) this.save(true); });
             if (this.share.needsPreview) this.queuePreview();
@@ -111,10 +108,10 @@ function nvmBusinessCard(cfg) {
             }
         },
 
-        /** ภาพย่อทั้ง 10 แบบใช้ข้อมูลจริงของสมาชิก วาดทีละใบไม่ให้หน้าหน่วง */
+        /** ภาพย่อเฉพาะหมวดที่เปิดอยู่ ใช้ข้อมูลจริงของสมาชิก วาดทีละใบไม่ให้หน้าหน่วง (หมวดอื่นยังไม่โหลดรูปพื้นหลัง) */
         async thumbs() {
             const run = ++thumbRun;
-            for (const id of Object.keys(cfg.designs)) {
+            for (const id of Object.keys(cfg.designs).filter((d) => cfg.designs[d].category === this.category)) {
                 try {
                     const out = await Card.render(Object.assign(this.renderArgs(id), { side: 'front', dpi: 118 }));
                     if (run !== thumbRun) return;
@@ -134,6 +131,22 @@ function nvmBusinessCard(cfg) {
             dirty = true;
             clearTimeout(saveTimer);
             saveTimer = setTimeout(() => this.save(), 700);
+        },
+
+        openCategory(id) {
+            if (this.category === id) return;
+            this.category = id;
+            this.$refs.designs.scrollLeft = 0;
+            this.showCategory();
+            this.thumbs();
+        },
+
+        /** มือถือ: เลื่อนแถบหมวดให้เห็นหมวดที่เปิดอยู่ (เลื่อนเฉพาะแถบ ไม่ขยับทั้งหน้า) */
+        showCategory() {
+            this.$nextTick(() => {
+                const bar = this.$refs.cats, on = bar.querySelector('.is-on');
+                if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+            });
         },
 
         pick(id) {
@@ -250,7 +263,7 @@ function nvmBusinessCard(cfg) {
                 ctx.fillRect(0, 0, c.width, c.height);
                 ctx.imageSmoothingQuality = 'high';
                 ctx.drawImage(img, 0, 0, c.width, c.height);
-                return await this.blob(c, 'image/jpeg', 0.92);
+                return await this.toBlob(c, 'image/jpeg', 0.92);
             } finally {
                 URL.revokeObjectURL(url);
             }
@@ -442,7 +455,7 @@ function nvmBusinessCard(cfg) {
                 const c = await Card.render(Object.assign(this.renderArgs(this.design), { side: 'front', dpi: 1200 / Card.TRIM_W * 25.4 }));
                 const form = new FormData();
                 form.append('hash', hash);
-                form.append('image', await this.blob(c, 'image/jpeg', 0.9), 'preview.jpg');
+                form.append('image', await this.toBlob(c, 'image/jpeg', 0.9), 'preview.jpg');
                 await this.api('POST', cfg.urls.preview, form);
                 if (this.share.hash === hash) this.share.needsPreview = false;
             } catch (e) { /* ดูคอมเมนต์ด้านบน */ }
@@ -479,67 +492,20 @@ function nvmBusinessCard(cfg) {
 
         /* ── ดาวน์โหลด ─────────────────────────────────── */
 
-        blob(canvas, type, q) {
-            return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('สร้างไฟล์ไม่สำเร็จ'))), type, q));
-        },
-
         async exportImage() {
             await this.make('image', async () => {
+                if (! await this.flush()) return null;
                 const c = await Card.render(Object.assign(this.renderArgs(this.design), { side: this.side, dpi: 600 }));
-                return { blob: await this.blob(c, 'image/jpeg', 0.95), name: 'business-card-' + this.side + '.jpg', label: this.side === 'front' ? 'รูปหน้าบัตร' : 'รูปหลังบัตร' };
+                return { blob: await this.toBlob(c, 'image/jpeg', 0.95), name: 'business-card-' + this.side + '.jpg', label: this.side === 'front' ? 'รูปหน้าบัตร' : 'รูปหลังบัตร' };
             });
         },
 
         async exportPdf(kind) {
-            await this.make(kind, async () => ({
+            await this.make(kind, async () => await this.flush() && ({
                 blob: await window.TpBusinessCardPrint.pdf(kind, this.renderArgs(this.design)),
                 name: kind === 'sheet' ? 'business-card-a4.pdf' : 'business-card-print.pdf',
                 label: kind === 'sheet' ? 'PDF แผ่น A4' : 'PDF ส่งโรงพิมพ์',
             }));
         },
-
-        async make(key, build) {
-            if (this.busy) return;
-            this.busy = key;
-            try {
-                if (! await this.flush()) return;
-                const f = await build();
-                if (! touch && ! inApp) { this.saveBlob(f); return; }
-                // มือถือ: ให้แตะอีกครั้งในกล่องนี้ เพราะ iOS ยอมแชร์/บันทึกไฟล์เฉพาะตอนแตะสด ๆ
-                readyFile = new File([f.blob], f.name, { type: f.blob.type });
-                const image = f.blob.type === 'image/jpeg';
-                this.ready = {
-                    label: f.label, image: image,
-                    src: image ? await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f.blob); }) : '',
-                    canShare: !! (navigator.canShare && navigator.canShare({ files: [readyFile] })),
-                };
-            } catch (e) {
-                window.showNotification('สร้างไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง', 'error');
-            } finally {
-                this.busy = '';
-            }
-        },
-
-        saveBlob(f) {
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(f.blob || f);
-            a.download = f.name;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-        },
-
-        readySave() { this.saveBlob(readyFile); },
-
-        async readyShare() {
-            try { await navigator.share({ files: [readyFile] }); } catch (e) { /* ผู้ใช้กดยกเลิก */ }
-        },
-
-        openOutside() {
-            const u = new URL(location.href);
-            u.searchParams.set('openExternalBrowser', '1');
-            location.href = u.toString();
-        },
-    };
+    });
 }

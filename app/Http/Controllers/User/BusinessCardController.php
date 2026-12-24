@@ -39,6 +39,7 @@ class BusinessCardController extends Controller
 
         return view('user.business-card.index', [
             'designs' => $this->cards->designs(),
+            'categories' => config('business_cards.categories'),
             'logos' => $this->cards->logos(),
             'fontsUrl' => $this->cards->fontsUrl(config('business_cards.designs')),
             'state' => [

@@ -417,8 +417,23 @@ class BusinessCardService
             return null;
         }
 
+        return $this->cachedJpeg(
+            self::DIR.'/photos/'.$user->id,
+            $signature,
+            fn () => isset($source['url']) ? $this->download($source['url']) : (string) @file_get_contents($source['file']),
+            $source['file'] ?? null,
+        );
+    }
+
+    /**
+     * รูปที่ย่อและเข้ารหัสใหม่แล้ว เก็บสำเนาไว้ใช้ซ้ำ (โฟลเดอร์ละหนึ่งรูป) — บัตรสมาชิก/ไรเดอร์ใช้ด้วย
+     *
+     * @param  callable(): string  $read  อ่านไฟล์ต้นฉบับ เรียกเฉพาะตอนยังไม่มีสำเนา
+     */
+    public function cachedJpeg(string $directory, string $signature, callable $read, ?string $exifFile = null): ?string
+    {
         $disk = Storage::disk('local');
-        $path = self::DIR.'/photos/'.$user->id.'/'.substr($signature, 0, 24).'.jpg';
+        $path = $directory.'/'.substr($signature, 0, 24).'.jpg';
         if ($disk->exists($path)) {
             return $disk->get($path);
         }
@@ -429,15 +444,14 @@ class BusinessCardService
             return null;
         }
 
-        $bytes = isset($source['url']) ? $this->download($source['url']) : (string) @file_get_contents($source['file']);
-        $jpeg = $this->toJpeg($bytes, 1200, 1200, $source['file'] ?? null);
+        $jpeg = $this->toJpeg($read(), 1200, 1200, $exifFile);
         if ($jpeg === null) {
             Cache::put($failKey, 1, now()->addMinutes(10));
 
             return null;
         }
 
-        $disk->deleteDirectory(dirname($path)); // รูปโปรไฟล์เปลี่ยน → ทิ้งสำเนาของรูปเก่า
+        $disk->deleteDirectory($directory); // รูปเปลี่ยน → ทิ้งสำเนาของรูปเก่า
         $disk->put($path, $jpeg);
 
         return $jpeg;

@@ -68,6 +68,13 @@ Route::prefix('business-card/{token}')->name('business-card.')->middleware('thro
         Route::get('/preview', [\App\Http\Controllers\BusinessCardShareController::class, 'preview'])->name('preview');
     });
 
+// 🪪 ตรวจสอบบัตรสมาชิก/บัตรไรเดอร์จาก QR — สาธารณะ รหัสสุ่ม แสดงเฉพาะสิ่งที่พิมพ์อยู่บนบัตรและสถานะล่าสุด
+Route::prefix('id/{token}')->name('id-card.verify')->middleware('throttle:60,1')->where(['token' => '[a-z0-9]{16}'])
+    ->controller(\App\Http\Controllers\IdCardVerifyController::class)->group(function () {
+        Route::get('/', 'show');
+        Route::get('/photo', 'photo')->name('.photo');
+    });
+
 // Language Switching
 Route::get('/lang/{locale}', [LanguageController::class, 'switch'])->name('lang.switch');
 

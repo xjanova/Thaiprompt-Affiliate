@@ -1,6 +1,6 @@
 {{--
     บัตรแนะนำตัว (นามบัตรอิเล็กทรอนิกส์ + ไฟล์พิมพ์) — User\BusinessCardController::index
-    ตัวแปร: $designs, $logos, $fontsUrl, $state (ค่าที่บันทึก), $values (ข้อมูลเต็มของเจ้าของบัตร), $defaultTitle, $customPhoto, $share
+    ตัวแปร: $designs, $categories, $logos, $fontsUrl, $state (ค่าที่บันทึก), $values (ข้อมูลเต็มของเจ้าของบัตร), $defaultTitle, $customPhoto, $share
     - ตัวอย่างบนจอ รูป และ PDF วาดด้วยตัวเดียวกัน (theme-nova/member/business-card.js) เห็นอย่างไรได้ไฟล์อย่างนั้น
     - ค่าการจัดวางของแต่ละแบบอยู่ที่ config/business_cards.php
 --}}
@@ -99,9 +99,14 @@
         {{-- ── เลือกแบบ ── --}}
         <section class="nvm-card nvm-box" aria-labelledby="nvm-bc-d-h">
             <div class="nvm-sec-h"><div><h2 id="nvm-bc-d-h">เลือกแบบบัตร</h2></div></div>
-            <div class="nvm-bc-grid" role="group" aria-label="แบบบัตร">
+            <div class="nvm-bc-cats" x-ref="cats" role="group" aria-label="หมวดของแบบบัตร">
+                @foreach($categories as $cat => $label)
+                    <button type="button" class="nvm-bc-cat" :class="category === @js($cat) && 'is-on'" :aria-pressed="category === @js($cat)" @click="openCategory(@js($cat))">{{ $label }} <small>{{ collect($designs)->where('category', $cat)->count() }}</small></button>
+                @endforeach
+            </div>
+            <div class="nvm-bc-grid" role="group" aria-label="แบบบัตร" x-ref="designs">
                 @foreach($designs as $id => $d)
-                    <button type="button" class="nvm-bc-opt" :class="design === @js($id) && 'is-on'" :aria-pressed="design === @js($id)" @click="pick(@js($id))">
+                    <button type="button" class="nvm-bc-opt" x-show="category === @js($d['category'])" @if($d['category'] !== $designs[$state['design']]['category']) x-cloak @endif :class="design === @js($id) && 'is-on'" :aria-pressed="design === @js($id)" @click="pick(@js($id))">
                         <canvas data-thumb="{{ $id }}" width="418" height="251" aria-hidden="true"></canvas>
                         <b>{{ $d['name'] }}<svg class="nvm-ico" x-show="design === @js($id)" x-cloak><use href="#nvm-i-check"/></svg></b>
                         <small>{{ $d['mood'] }}</small>
@@ -219,20 +224,7 @@
 </div>
 
 {{-- ไฟล์พร้อมบันทึก (มือถือ) --}}
-<div class="nvm-modal" x-show="ready" x-cloak x-transition.opacity role="dialog" aria-modal="true" aria-labelledby="nvm-bc-r-h" @click.self="ready = null" @keydown.escape.window="ready = null">
-    <div class="nvm-card nvm-modal__box">
-        <h2 id="nvm-bc-r-h" x-text="ready ? ready.label + ' พร้อมแล้ว' : ''"></h2>
-        <p x-text="ready && ready.image ? 'กดค้างที่รูปเพื่อบันทึกลงเครื่อง หรือใช้ปุ่มด้านล่าง' : 'กดปุ่มด้านล่างเพื่อเก็บไฟล์'"></p>
-        <img class="nvm-bc-ready" x-show="ready && ready.image" :src="ready ? ready.src : ''" alt="รูปบัตรที่สร้างเสร็จแล้ว">
-        <p class="nvm-note" x-show="inApp && ready && ! ready.image"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>แอปนี้อาจบันทึกไฟล์ PDF ไม่ได้ ถ้ากดแล้วไม่มีอะไรเกิดขึ้น ให้เปิดหน้านี้ใน Chrome หรือ Safari</p>
-        <div class="nvm-filter__btns nvm-bc-wrap">
-            <button type="button" class="nvm-btn nvm-btn--gold" x-show="ready && ready.canShare" @click="readyShare()"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>แชร์หรือบันทึก</button>
-            <button type="button" class="nvm-btn nvm-btn--line" x-show="! inApp" @click="readySave()"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg>ดาวน์โหลด</button>
-            <button type="button" class="nvm-btn nvm-btn--line" x-show="inApp" @click="openOutside()">เปิดในเบราว์เซอร์</button>
-            <button type="button" class="nvm-btn nvm-btn--line" @click="ready = null">ปิด</button>
-        </div>
-    </div>
-</div>
+@include('user.partials.card-ready-modal')
 
 {{-- ยืนยัน --}}
 <div class="nvm-modal" x-show="ask" x-cloak x-transition.opacity role="dialog" aria-modal="true" aria-labelledby="nvm-bc-a-h" @click.self="ask = null" @keydown.escape.window="ask = null">
@@ -252,5 +244,6 @@
 @push('scripts')
     <script src="{{ $bcV('business-card.js') }}"></script>
     <script src="{{ $bcV('business-card-print.js') }}"></script>
+    <script src="{{ $bcV('card-export.js') }}"></script>
     <script src="{{ $bcV('business-card-editor.js') }}"></script>
 @endpush
