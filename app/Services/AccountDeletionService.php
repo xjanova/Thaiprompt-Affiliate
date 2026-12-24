@@ -631,6 +631,11 @@ class AccountDeletionService
             app(BusinessCardService::class)->purge($userId);
         }
 
+        // บัตรสมาชิก/บัตรไรเดอร์ — QR บนบัตรที่พิมพ์ไปแล้วต้องตรวจสอบไม่ผ่าน
+        if ($this->hasTable('id_cards')) {
+            app(IdCardService::class)->purge($userId);
+        }
+
         // กล่องแจ้งเตือน (เว็บ + แอป) — ไม่ใช่เอกสารการเงิน ลบทิ้งได้
         foreach (['notifications', 'user_notifications'] as $table) {
             if ($this->hasTable($table)) {

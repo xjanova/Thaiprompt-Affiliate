@@ -178,13 +178,13 @@ class NovaUserMiscPagesTest extends TestCase
 
     // ── บั๊ก: บัตรสมาชิก QR ไม่เคยขึ้น / หน้าแรก "สแกน QR" หลอก ─────────
 
-    public function test_id_card_uses_qrcodejs_and_has_qr_slot(): void
+    public function test_id_card_page_draws_the_card_and_has_a_large_qr(): void
     {
         $html = (string) $this->actingAs($this->member())->get(route('user.ranks.id-card'))->assertOk()->getContent();
 
-        $this->assertStringContainsString('qrcodejs@1.0.0', $html);
+        $this->assertStringContainsString('theme-nova/member/id-card.js', $html);
+        $this->assertStringContainsString('x-ref="front"', $html);
         $this->assertStringContainsString('x-ref="qr"', $html);
-        $this->assertStringContainsString('id="virtual-id-card"', $html);
     }
 
     public function test_home_quick_scan_links_to_real_qr_transfer_page(): void

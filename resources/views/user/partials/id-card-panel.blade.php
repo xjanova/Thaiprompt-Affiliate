@@ -1,0 +1,68 @@
+{{--
+    ตัวบัตร + ปุ่มใช้งาน ของบัตรสมาชิกและบัตรไรเดอร์ (ธีมโนวา)
+    ตัวแปร: $card (IdCardService::bundle), $fontsUrl, $file (ชื่อไฟล์ดาวน์โหลด), $photoHint [ข้อความ, ลิงก์, ปุ่ม]|null
+--}}
+@php
+    $idcV = fn ($f) => asset('theme-nova/member/'.$f).'?v='.filemtime(public_path('theme-nova/member/'.$f));
+    $idcLabel = $card['spec']['label'];
+    $idcTall = $card['spec']['size']['h'] > $card['spec']['size']['w'];
+@endphp
+
+@push('styles')
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="{{ $fontsUrl }}">
+    <link rel="stylesheet" href="{{ $idcV('business-card.css') }}">
+    <link rel="stylesheet" href="{{ $idcV('id-card.css') }}">
+@endpush
+
+<div class="nvm-stack" x-data="tpIdCard({{ \Illuminate\Support\Js::from(['card' => $card, 'file' => $file]) }})">
+    <section class="nvm-card nvm-box" aria-label="{{ $idcLabel }}">
+        <div class="nvm-idc {{ $idcTall ? 'nvm-idc--tall' : '' }}" style="--idc-ratio: {{ $card['spec']['size']['w'] }} / {{ $card['spec']['size']['h'] }}">
+            <figure><canvas x-ref="front" role="img" aria-label="{{ $idcLabel }}ของ {{ $card['data']['name'] }} ด้านหน้า"></canvas><figcaption>ด้านหน้า</figcaption></figure>
+            <figure><canvas x-ref="back" role="img" aria-label="ด้านหลังบัตร"></canvas><figcaption>ด้านหลัง</figcaption></figure>
+        </div>
+        <p class="nvm-note" x-show="drawError" x-cloak role="alert"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>แสดงบัตรไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้ว <button type="button" class="nvm-idc-retry" @click="draw()">ลองใหม่</button></span></p>
+        @if($photoHint)
+            <p class="nvm-note nvm-idc-hint"><svg class="nvm-ico"><use href="#nvm-i-camera"/></svg><span>{{ $photoHint[0] }} <a href="{{ $photoHint[1] }}">{{ $photoHint[2] }}</a></span></p>
+        @endif
+        <div class="nvm-idc-acts">
+            <button type="button" class="nvm-btn nvm-btn--gold" @click="show = true"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg>แสดงบัตรเต็มจอ</button>
+            <button type="button" class="nvm-btn nvm-btn--line" @click="exportImage('front')" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg><span x-text="busy === 'front' ? 'กำลังสร้างรูป…' : 'บันทึกรูปหน้าบัตร'">บันทึกรูปหน้าบัตร</span></button>
+            <button type="button" class="nvm-btn nvm-btn--line" @click="exportImage('back')" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg><span x-text="busy === 'back' ? 'กำลังสร้างรูป…' : 'บันทึกรูปหลังบัตร'">บันทึกรูปหลังบัตร</span></button>
+        </div>
+    </section>
+
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-idc-print">
+        <div class="nvm-sec-h"><div><small class="nvm-latin">Print</small><h2 id="nvm-idc-print">พิมพ์เป็นบัตรจริง</h2></div></div>
+        <div class="nvm-idc-prints">
+            <button type="button" class="nvm-idc-print" @click="exportPdf('fold')" :disabled="busy !== ''">
+                <b x-text="busy === 'fold' ? 'กำลังสร้างไฟล์…' : 'พิมพ์เองที่บ้าน (A4)'">พิมพ์เองที่บ้าน (A4)</b>
+                <small>บัตร 1 ใบ หน้ากับหลังติดกัน พิมพ์ขนาดจริง 100% ตัด พับครึ่ง แล้วเคลือบ</small>
+            </button>
+            <button type="button" class="nvm-idc-print" @click="exportPdf('single')" :disabled="busy !== ''">
+                <b x-text="busy === 'single' ? 'กำลังสร้างไฟล์…' : 'ส่งร้านพิมพ์บัตร PVC'">ส่งร้านพิมพ์บัตร PVC</b>
+                <small>ขนาดมาตรฐานเท่าบัตรเครดิต 2 หน้า พร้อมส่วนเผื่อตัด 3 มม.{{ $idcTall ? ' และรอยเจาะสายคล้อง' : '' }}</small>
+            </button>
+        </div>
+    </section>
+
+    {{-- แสดงบัตรให้คนอื่นดู: บัตร + QR ขนาดใหญ่ --}}
+    <div class="nvm-modal" x-show="show" x-cloak x-transition.opacity role="dialog" aria-modal="true" aria-label="แสดง{{ $idcLabel }}" @click.self="show = false" @keydown.escape.window="show = false">
+        <div class="nvm-card nvm-modal__box nvm-idc-show">
+            <img :src="frontSrc" alt="{{ $idcLabel }}ของ {{ $card['data']['name'] }}" class="{{ $idcTall ? 'is-tall' : '' }}">
+            <canvas x-ref="qr" role="img" aria-label="QR ตรวจสอบบัตร"></canvas>
+            <p>สแกนเพื่อตรวจสอบว่าบัตรนี้ใช้ได้</p>
+            <button type="button" class="nvm-btn nvm-btn--line" @click="show = false">ปิด</button>
+        </div>
+    </div>
+
+    @include('user.partials.card-ready-modal')
+</div>
+
+@push('scripts')
+    <script src="{{ $idcV('business-card.js') }}"></script>
+    <script src="{{ $idcV('business-card-print.js') }}"></script>
+    <script src="{{ $idcV('id-card.js') }}"></script>
+    <script src="{{ $idcV('card-export.js') }}"></script>
+    <script src="{{ $idcV('id-card-page.js') }}"></script>
+@endpush

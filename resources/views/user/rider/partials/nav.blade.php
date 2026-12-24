@@ -1,7 +1,7 @@
 {{--
     แท็บเมนูไรเดอร์ธีมโนวา (ใช้ทุกหน้าใน /user/rider)
-    ตัวแปร: $rider (Rider|null), $active (dashboard|jobs|earnings|documents|settings|status|register)
-    - อนุมัติแล้ว/ถูกระงับ → แดชบอร์ด · งาน · รายได้ · เอกสาร · ตั้งค่า
+    ตัวแปร: $rider (Rider|null), $active (dashboard|jobs|earnings|card|documents|settings|status|register)
+    - อนุมัติแล้ว/ถูกระงับ → แดชบอร์ด · งาน · รายได้ · บัตรไรเดอร์ (เฉพาะที่อนุมัติอยู่) · เอกสาร · ตั้งค่า
     - รอตรวจ/ถูกปฏิเสธ/ไม่ใช้งาน → สถานะใบสมัคร · เอกสาร · แก้ไขใบสมัคร
     - ยังไม่สมัคร → ไม่มีแท็บ
 --}}
@@ -18,6 +18,9 @@
             ['key' => 'documents', 'route' => 'user.rider.documents', 'icon' => 'id', 'label' => 'เอกสาร'],
             ['key' => 'settings', 'route' => 'user.rider.settings', 'icon' => 'gear', 'label' => 'ตั้งค่า'],
         ];
+        if ($navStatus === 'approved') {
+            array_splice($navItems, 3, 0, [['key' => 'card', 'route' => 'user.rider.card', 'icon' => 'award', 'label' => 'บัตรไรเดอร์']]);
+        }
     } else {
         $navItems = [
             ['key' => 'status', 'route' => 'user.rider.status', 'icon' => 'clock', 'label' => 'สถานะใบสมัคร'],
