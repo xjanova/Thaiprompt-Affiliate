@@ -149,7 +149,7 @@ class FreshMarketLineDeclineTest extends TestCase
 
         $this->assertStringContainsString('พิมพ์เหตุผลที่ปฏิเสธ', $this->say('พิมพ์เหตุผลเอง')['text']);
         $this->assertStillWaiting('ป้ายปุ่มไม่ใช่เหตุผล');
-        $this->assertStringContainsString('เพราะอะไรคะ', $this->say('📋 เลือกจากรายการ')['text']);
+        $this->assertStringContainsString('เพราะอะไรครับ', $this->say('📋 เลือกจากรายการ')['text']);
         $this->assertStillWaiting('ขอดูรายการอีกครั้ง');
         $this->say('พิมพ์เหตุผลเอง');
         $this->assertStringContainsString('อย่างน้อย 5 ตัวอักษร', $this->say('งด')['text']);
