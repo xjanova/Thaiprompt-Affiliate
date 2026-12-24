@@ -1830,6 +1830,17 @@ Route::prefix('recruit-templates')->name('recruit-templates.')->group(function (
     Route::get('/{recruitTemplate}/preview', [RecruitTemplateController::class, 'preview'])->name('preview');
 });
 
+// คลังสื่อการตลาด: เอกสารให้สมาชิกโหลด + คลิปช่องไทยพร้อม (2026-12-23)
+Route::controller(\App\Http\Controllers\Admin\MarketingLibraryController::class)->prefix('marketing-library')->name('marketing-library.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/create', 'create')->name('create');
+    Route::post('/', 'store')->middleware('throttle:30,1,marketing-library-save')->name('store');
+    Route::get('/{material}/edit', 'edit')->whereNumber('material')->name('edit');
+    Route::put('/{material}', 'update')->whereNumber('material')->middleware('throttle:30,1,marketing-library-save')->name('update');
+    Route::post('/{material}/toggle', 'toggle')->whereNumber('material')->name('toggle');
+    Route::delete('/{material}', 'destroy')->whereNumber('material')->name('destroy');
+});
+
 // =====================================
 // TPIX Native Coin Deployment Wizard
 // =====================================

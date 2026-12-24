@@ -15,7 +15,8 @@
 // v3 (2026-09-26): เปลี่ยนโลโก้/ไอคอนเป็นแบรนด์ Thai Prompt — เปลี่ยนเวอร์ชันเพื่อล้าง /favicon.ico เก่าที่ค้างใน cache
 // v4 (2026-09-27): หน้า /offline เป็นธีมโนวา — เปลี่ยนเวอร์ชันให้ cache หน้าใหม่ + รูปตะเกียงของหน้า offline
 // v5 (2026-12-18): ไม่เก็บหน้าหลังบ้าน/หน้าล็อกอินลงเครื่อง + ไอคอน maskable — เปลี่ยนเวอร์ชันเพื่อล้างหน้าแอดมินที่เคยถูก cache ไว้
-const CACHE_VERSION = 'v5';
+// v6 (2026-12-23): ไม่เก็บคลังเอกสารการตลาด (มีไฟล์เฉพาะกลุ่ม) และไม่เก็บหน้าที่เซิร์ฟเวอร์สั่ง no-store
+const CACHE_VERSION = 'v6';
 const STATIC_CACHE = `tp-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `tp-pages-${CACHE_VERSION}`;
 const API_CACHE = `tp-api-${CACHE_VERSION}`;
@@ -34,7 +35,7 @@ const PRECACHE_ASSETS = [
  * SW คุม scope '/' ทั้งเว็บ — ถ้าไม่กันไว้ หน้าแอดมินที่เปิดสำเร็จจะถูก cache แล้วโผล่ตอนออฟไลน์ให้คนที่ใช้เครื่องต่อเห็น
  * หน้าพวกนี้ยังได้ network-first + หน้า /offline เหมือนเดิม แค่ไม่ cache.put / ไม่ดึงจาก cache
  */
-const PRIVATE_PAGE_PREFIXES = ['/admin', '/login', '/register', '/logout', '/password', '/two-factor', '/business-card', '/user/business-card'];
+const PRIVATE_PAGE_PREFIXES = ['/admin', '/login', '/register', '/logout', '/password', '/two-factor', '/business-card', '/user/business-card', '/user/marketing/library'];
 
 /** URL patterns สำหรับ API caching */
 const API_PATTERNS = [
@@ -217,7 +218,9 @@ async function networkFirstWithOffline(request) {
     try {
         const response = await fetch(request);
 
-        if (response.ok && !isPrivate) {
+        // Cache API ไม่สนใจ no-store เอง ต้องเช็คตรงนี้
+        const noStore = (response.headers.get('Cache-Control') || '').includes('no-store');
+        if (response.ok && !isPrivate && !noStore) {
             // Cache หน้าที่โหลดสำเร็จ
             const cache = await caches.open(PAGES_CACHE);
             cache.put(request, response.clone());
