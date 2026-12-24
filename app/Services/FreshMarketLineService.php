@@ -294,54 +294,89 @@ class FreshMarketLineService
     }
 
     /**
+     * รูปที่ LINE รับได้ในการ์ด: URL เต็ม https และเป็น JPEG/PNG เท่านั้น — ใช้ไม่ได้คืน null (การ์ดไม่มีรูปดีกว่า LINE ปฏิเสธทั้งข้อความ)
+     *
+     * รูปในระบบเก็บเป็น path สั้น (/storage/...) และบางรูปเป็น .webp ซึ่ง LINE ไม่รับ
+     */
+    public static function flexImageUrl(?string $path): ?string
+    {
+        $path = trim((string) $path);
+        if ($path === '') {
+            return null;
+        }
+
+        $clean = (string) parse_url($path, PHP_URL_PATH);
+        if (! preg_match('/\.(?:jpe?g|png)$/i', $clean)) {
+            return null;
+        }
+
+        $url = preg_match('~^https?://~i', $path) ? $path : url($path);
+        // ชื่อไฟล์ภาษาไทย/เว้นวรรค ต้องเข้ารหัสก่อน
+        $url = (string) preg_replace_callback('/[^\x21-\x7E]+/', static fn (array $m): string => rawurlencode($m[0]), $url);
+
+        return str_starts_with($url, 'https://') && strlen($url) <= 2000 ? $url : null;
+    }
+
+    /**
      * สร้าง Flex Message สินค้า
+     *
+     * distance = null → ไม่แสดงระยะทาง · can_order = false (ร้านปิด) → ไม่มีปุ่มสั่งซื้อ
      */
     public function buildListingFlex(array $listing): array
     {
         $primaryColor = $this->settings->line_flex_primary_color ?? '#22C55E';
-        $distance = $listing['distance'] ?? '?';
+        $distance = $listing['distance'] ?? null;
         $shopName = mb_substr($listing['shop_name'] ?? 'ร้านค้า', 0, 20);
         $title = mb_substr($listing['title'] ?? 'สินค้า', 0, 30);
         $priceText = self::baht($listing['price'] ?? 0) . '/' . ($listing['unit'] ?? 'ชิ้น');
+        $image = self::flexImageUrl($listing['image'] ?? null);
+        $canOrder = (bool) ($listing['can_order'] ?? true);
+        $hasDistance = $distance !== null && $distance !== '';
 
-        return [
+        $hero = $image === null ? null : [
+            'type' => 'box',
+            'layout' => 'vertical',
+            'contents' => array_values(array_filter([
+                [
+                    'type' => 'image',
+                    'url' => $image,
+                    'size' => 'full',
+                    'aspectRatio' => '4:3',
+                    'aspectMode' => 'cover',
+                ],
+                // Badge ระยะทาง (ซ้อนทับรูป)
+                $hasDistance ? [
+                    'type' => 'box',
+                    'layout' => 'horizontal',
+                    'position' => 'absolute',
+                    'offsetTop' => '8px',
+                    'offsetEnd' => '8px',
+                    'contents' => [
+                        [
+                            'type' => 'text',
+                            'text' => "📍 {$distance} กม.",
+                            'size' => 'xxs',
+                            'color' => '#FFFFFF',
+                        ],
+                    ],
+                    'backgroundColor' => '#00000088',
+                    'cornerRadius' => '12px',
+                    'paddingAll' => '4px',
+                    'paddingStart' => '8px',
+                    'paddingEnd' => '8px',
+                ] : null,
+            ])),
+            'paddingAll' => '0px',
+        ];
+
+        $shopLine = "🏪 {$shopName}"
+            .($image === null && $hasDistance ? " · 📍 {$distance} กม." : '')
+            .($canOrder ? '' : ' · ร้านปิดอยู่');
+
+        return array_filter([
             'type' => 'bubble',
             'size' => 'kilo',
-            'hero' => [
-                'type' => 'box',
-                'layout' => 'vertical',
-                'contents' => [
-                    [
-                        'type' => 'image',
-                        'url' => $listing['image'] ?? url('/images/fresh-market/default-product.png'),
-                        'size' => 'full',
-                        'aspectRatio' => '4:3',
-                        'aspectMode' => 'cover',
-                    ],
-                    // Badge ระยะทาง (ซ้อนทับรูป)
-                    [
-                        'type' => 'box',
-                        'layout' => 'horizontal',
-                        'position' => 'absolute',
-                        'offsetTop' => '8px',
-                        'offsetEnd' => '8px',
-                        'contents' => [
-                            [
-                                'type' => 'text',
-                                'text' => "📍 {$distance} กม.",
-                                'size' => 'xxs',
-                                'color' => '#FFFFFF',
-                            ],
-                        ],
-                        'backgroundColor' => '#00000088',
-                        'cornerRadius' => '12px',
-                        'paddingAll' => '4px',
-                        'paddingStart' => '8px',
-                        'paddingEnd' => '8px',
-                    ],
-                ],
-                'paddingAll' => '0px',
-            ],
+            'hero' => $hero,
             'body' => [
                 'type' => 'box',
                 'layout' => 'vertical',
@@ -365,7 +400,7 @@ class FreshMarketLineService
                     ],
                     [
                         'type' => 'text',
-                        'text' => "🏪 {$shopName}",
+                        'text' => $shopLine,
                         'size' => 'xs',
                         'color' => '#888888',
                     ],
@@ -376,8 +411,8 @@ class FreshMarketLineService
                 'layout' => 'horizontal',
                 'spacing' => 'sm',
                 'paddingAll' => '10px',
-                'contents' => [
-                    [
+                'contents' => array_values(array_filter([
+                    $canOrder ? [
                         'type' => 'button',
                         'style' => 'primary',
                         'color' => $primaryColor,
@@ -388,7 +423,7 @@ class FreshMarketLineService
                             'data' => 'action=order&listing_id=' . ($listing['id'] ?? 0),
                             'displayText' => 'สั่งซื้อ ' . $title,
                         ],
-                    ],
+                    ] : null,
                     [
                         'type' => 'button',
                         'style' => 'secondary',
@@ -396,12 +431,13 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'uri',
                             'label' => '📋 ดูเพิ่ม',
-                            'uri' => url('/taladsod/listing/' . ($listing['slug'] ?? '')),
+                            // route() เข้ารหัส slug ภาษาไทยให้ — LINE ปฏิเสธลิงก์ที่มีอักษรไทยดิบ
+                            'uri' => ! empty($listing['slug']) ? route('taladsod.listing', $listing['slug']) : route('taladsod.home'),
                         ],
                     ],
-                ],
+                ])),
             ],
-        ];
+        ], static fn ($part): bool => $part !== null);
     }
 
     /**
@@ -582,7 +618,7 @@ class FreshMarketLineService
                     ['type' => 'separator', 'margin' => 'md'],
                     [
                         'type' => 'text',
-                        'text' => '⏳ รอผู้ขายรับออเดอร์ค่ะ',
+                        'text' => '⏳ รอผู้ขายรับออเดอร์ครับ',
                         'size' => 'sm',
                         'color' => '#FF8C00',
                         'margin' => 'md',
