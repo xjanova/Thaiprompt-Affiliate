@@ -26,7 +26,7 @@ import {
 import { OrderAlarmHost } from '@/components/alerts/OrderAlarmHost';
 import { handleIncomingNotification, stopOrderAlarmForData } from '@/components/alerts/orderAlarmService';
 import { stopJobTracking, stopLegacyGpsSharing, syncJobTrackingWithServer } from '@/services/location';
-import { routeForNotification } from '@/utils/notificationRouting';
+import { openNotificationTarget } from '@/utils/openNotification';
 import { isRestrictedNotification } from '@/utils/storePolicy';
 import { router } from 'expo-router';
 import { FONT_ASSETS, setFontsEnabled, useTheme } from '@/theme';
@@ -345,7 +345,7 @@ export default function RootLayout() {
                     onPress: () => {
                       // เปิดหน้าที่เกี่ยวข้อง (เช่น งานไรเดอร์ใหม่ → /rider-jobs) ผ่าน allowlist เดียวกับตอนกดแจ้งเตือน
                       const data = notification?.request?.content?.data as Record<string, unknown> | undefined;
-                      router.push(routeForNotification(data) as never);
+                      openNotificationTarget(data).catch((e) => console.warn('Notification navigation error:', e));
                     },
                   },
                   {
@@ -389,7 +389,7 @@ export default function RootLayout() {
           setTimeout(() => {
             try {
               // path ผ่าน allowlist แล้ว (PLAY-23: ห้ามพาไป path/URL ใดๆ จาก payload ตรงๆ)
-              router.push(routeForNotification(data) as never);
+              openNotificationTarget(data).catch((e) => console.warn('Notification navigation error:', e));
             } catch (navError) {
               console.warn('Notification navigation error:', navError);
             }

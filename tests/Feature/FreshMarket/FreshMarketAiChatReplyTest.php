@@ -246,7 +246,9 @@ class FreshMarketAiChatReplyTest extends TestCase
         $reply = (new FreshMarketChannelManager)->processMessage(self::LINE_USER_ID, 'ส่งถึงบ้านไหมคะ');
 
         // markdown ถูกล้างออก (LINE ไม่แสดงตัวหนา)
-        $this->assertSame('ส่งถึงบ้านได้ค่ะ ถ้าพื้นที่นั้นมีไรเดอร์', $reply['text']);
+        // AI ตอบเป็นผู้หญิงก็ต้องออกเป็นผู้ชาย และมีลิงก์หน้าที่ควรไปต่อท้าย
+        $this->assertStringStartsWith('ส่งถึงบ้านได้ครับ ถ้าพื้นที่นั้นมีไรเดอร์', $reply['text']);
+        $this->assertStringContainsString(route('taladsod.home'), $reply['text']);
 
         $this->assertSame([
             // ปุ่มที่ตรงคำสั่งระบบ → postback พาเข้าขั้นตอนซื้อจริง
@@ -297,7 +299,7 @@ class FreshMarketAiChatReplyTest extends TestCase
             $lineUserId = 'U'.str_repeat($suffix, 32);
             $this->makeConversation(null, true, $lineUserId);
 
-            $reply = (new FreshMarketChannelManager)->processMessage($lineUserId, 'มีผักอะไรบ้างคะ');
+            $reply = (new FreshMarketChannelManager)->processMessage($lineUserId, 'แกงจืดทำยังไงให้อร่อยคะ');
 
             $this->assertStringContainsString('ไม่สามารถตอบได้ชั่วคราว', $reply['text']);
             $this->assertNotEmpty($reply['quick_replies']);
@@ -369,8 +371,13 @@ class FreshMarketAiChatReplyTest extends TestCase
         $this->makeConversation();
         $manager = new FreshMarketChannelManager;
 
-        // คำถาม → บอกทางไปคุยกับ AI ไว้บนสุด + เมนู 5 ปุ่มเดิม
-        $question = $manager->processMessage(self::LINE_USER_ID, 'ส่งถึงบ้านไหมคะ');
+        // เรื่องของไทยพร้อม → ระบบตอบจากข้อมูลจริงได้เลย ไม่ต้องรอ AI
+        $known = $manager->processMessage(self::LINE_USER_ID, 'ส่งถึงบ้านไหมคะ');
+        $this->assertStringContainsString('ค่าส่งเริ่มต้น', $known['text']);
+        $this->assertStringNotContainsString('กดปุ่ม "💬 คุยกับ AI"', $known['text']);
+
+        // เรื่องที่ต้องใช้ AI → บอกทางไปคุยกับ AI ไว้บนสุด + เมนู 5 ปุ่มเดิม
+        $question = $manager->processMessage(self::LINE_USER_ID, 'แกงจืดทำยังไงให้อร่อยคะ');
         $this->assertStringContainsString('กดปุ่ม "💬 คุยกับ AI"', $question['text']);
         $this->assertCount(5, $question['quick_replies']);
 
@@ -391,7 +398,7 @@ class FreshMarketAiChatReplyTest extends TestCase
 
         $reply = (new FreshMarketChannelManager)->processMessage(self::LINE_USER_ID, 'ส่งถึงบ้านไหมคะ');
 
-        $this->assertSame('ได้ค่ะ ถ้าพื้นที่นั้นมีไรเดอร์', $reply['text']);
+        $this->assertStringStartsWith('ได้ครับ ถ้าพื้นที่นั้นมีไรเดอร์', $reply['text']);
     }
 
     // =====================================================
@@ -453,16 +460,16 @@ class FreshMarketAiChatReplyTest extends TestCase
 
         Http::fake([
             'generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [['content' => ['parts' => [['text' => '{"text":"มีผักบุ้งค่ะ","buttons":[]}']]], 'finishReason' => 'STOP']],
+                'candidates' => [['content' => ['parts' => [['text' => '{"text":"ใส่รากผักชีค่ะ","buttons":[]}']]], 'finishReason' => 'STOP']],
                 'usageMetadata' => ['totalTokenCount' => 30],
             ]),
             '*' => Http::response(),
         ]);
         $this->makeConversation(null, true);
 
-        $reply = (new FreshMarketChannelManager)->processMessage(self::LINE_USER_ID, 'มีผักอะไรบ้างคะ');
+        $reply = (new FreshMarketChannelManager)->processMessage(self::LINE_USER_ID, 'แกงจืดทำยังไงให้อร่อยคะ');
 
-        $this->assertSame('มีผักบุ้งค่ะ', $reply['text']);
+        $this->assertSame('ใส่รากผักชีครับ', $reply['text']);
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'api.groq.com'));
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'api.openai.com'));
         Http::assertSent(function (Request $request) {
@@ -476,7 +483,7 @@ class FreshMarketAiChatReplyTest extends TestCase
                 && $request->hasHeader('x-goog-api-key', 'test-gemini-key')
                 && str_contains((string) ($data['systemInstruction']['parts'][0]['text'] ?? ''), 'ไม่มีเก็บเงินปลายทาง')
                 && ($data['contents'][0]['role'] ?? '') === 'user'
-                && end($data['contents'])['parts'][0]['text'] === 'มีผักอะไรบ้างคะ';
+                && end($data['contents'])['parts'][0]['text'] === 'แกงจืดทำยังไงให้อร่อยคะ';
         });
     }
 

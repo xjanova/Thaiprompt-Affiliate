@@ -162,7 +162,7 @@ class FreshMarketWebhookController extends Controller
 
             if ($replyToken && $floodCount === 5) {
                 $this->lineService->replyMessage($replyToken, [
-                    ['type' => 'text', 'text' => '⚠️ ส่งข้อความเร็วเกินไปค่ะ กรุณารอสักครู่นะคะ'],
+                    ['type' => 'text', 'text' => '⚠️ ส่งข้อความเร็วเกินไปครับ กรุณารอสักครู่นะครับ'],
                 ]);
             }
 
@@ -198,7 +198,7 @@ class FreshMarketWebhookController extends Controller
                 // ไม่ต้องทำอะไร - ตอบเป็นมิตร
                 if ($replyToken) {
                     $this->lineService->replyMessage($replyToken, [
-                        ['type' => 'text', 'text' => '😊 น่ารักจังค่ะ! มีอะไรให้พี่ตลาดช่วยไหมคะ?'],
+                        ['type' => 'text', 'text' => '😊 น่ารักจังครับ! มีอะไรให้พี่ตลาดช่วยไหมครับ? พิมพ์ชื่อของที่อยากได้ หรือถามเรื่องไทยพร้อมได้เลย'],
                     ]);
                 }
                 break;
@@ -206,7 +206,7 @@ class FreshMarketWebhookController extends Controller
             default:
                 if ($replyToken) {
                     $this->lineService->replyMessage($replyToken, [
-                        ['type' => 'text', 'text' => 'ขอโทษค่ะ พี่ตลาดรับได้เฉพาะข้อความ รูปภาพ และตำแหน่งค่ะ 😊'],
+                        ['type' => 'text', 'text' => 'ขอโทษครับ พี่ตลาดรับได้เฉพาะข้อความ รูปภาพ และตำแหน่งครับ 😊'],
                     ]);
                 }
         }

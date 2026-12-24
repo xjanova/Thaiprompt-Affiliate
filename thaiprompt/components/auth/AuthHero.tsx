@@ -16,6 +16,7 @@ import React from 'react';
 import { Image, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EveDockButton } from '@/components/eve/tour/EveTour';
 import { GlassIconButton, OnHeaderProvider, RoyalHeader } from '@/components/ui/RoyalHeader';
 import { Text } from '@/components/ui/Text';
 import { APP_INFO } from '@/config/appConfig';
@@ -64,11 +65,14 @@ export const AuthHero: React.FC<AuthHeroProps> = ({ title, subtitle, onBack, rig
         ) : (
           <View style={styles.topSpacer} />
         )}
-        {right ? (
-          <OnHeaderProvider value>
-            <View style={styles.right}>{right}</View>
-          </OnHeaderProvider>
-        ) : null}
+        <View style={styles.actions}>
+          {right ? (
+            <OnHeaderProvider value>
+              <View style={styles.right}>{right}</View>
+            </OnHeaderProvider>
+          ) : null}
+          <EveDockButton />
+        </View>
       </View>
 
       <Animated.View entering={FadeInDown.duration(420)} style={styles.brand}>
@@ -108,6 +112,11 @@ export const AuthHero: React.FC<AuthHeroProps> = ({ title, subtitle, onBack, rig
 };
 
 const styles = StyleSheet.create({
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',

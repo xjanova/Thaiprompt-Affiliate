@@ -61,6 +61,7 @@ import {
   type BrandArtName,
   type IconName,
 } from '@/components/ui';
+import { EveDockButton } from '@/components/eve/tour/EveTour';
 import {
   FollowedShopBubble,
   ListingCard,
@@ -608,6 +609,7 @@ export default function HomeScreen() {
                   </View>
                 )}
                 <View style={styles.flex} />
+                <EveDockButton size={42} />
                 {isAuthenticated && <NotificationBell size={42} />}
                 <Pressable
                   onPress={() => (isAuthenticated ? router.push('/(tabs)/profile' as never) : router.push('/login'))}

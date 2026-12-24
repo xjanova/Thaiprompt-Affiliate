@@ -170,7 +170,7 @@ class FoodShopHoursTest extends HandoverTestCase
         $this->assertContains('action=shop_open', array_column($reply['quick_replies'], 'postback'));
 
         $reply = $call('handleShopOpenPostback');
-        $this->assertStringContainsString('เปิดร้านแล้วค่ะ ลูกค้าสั่งได้เลย', $reply['text']);
+        $this->assertStringContainsString('เปิดร้านแล้วครับ ลูกค้าสั่งได้เลย', $reply['text']);
         $this->assertNotContains('action=shop_open', array_column($reply['quick_replies'], 'postback'));
         $this->assertTrue($seller->fresh()->isOpenNow());
     }

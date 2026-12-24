@@ -304,6 +304,8 @@ const EveTourRows: React.FC = () => {
   const setSound = useEveTourPrefs((p) => p.setSound);
   const avatar = useEveTourPrefs((p) => p.avatar);
   const setAvatar = useEveTourPrefs((p) => p.setAvatar);
+  const docked = useEveTourPrefs((p) => p.docked);
+  const setDocked = useEveTourPrefs((p) => p.setDocked);
 
   useEffect(() => {
     if (!useEveTourPrefs.getState().loaded) useEveTourPrefs.getState().load().catch(() => {});
@@ -314,7 +316,7 @@ const EveTourRows: React.FC = () => {
       <MenuRow
         icon="graduation-cap"
         title="ระบบสอนน้อง Eve"
-        subtitle={enabled ? 'มีปุ่ม สอน ข้างจอ และเริ่มสอนเองในหน้าสมัคร' : 'ปิดอยู่ ไม่มีปุ่ม สอน และไม่เริ่มสอนเอง'}
+        subtitle={enabled ? 'มีปุ่มเรียกน้อง Eve ทุกหน้า และเริ่มสอนเองในหน้าสมัคร' : 'ปิดอยู่ ไม่มีปุ่ม สอน และไม่เริ่มสอนเอง'}
         right={
           <Switch
             value={enabled}
@@ -328,6 +330,25 @@ const EveTourRows: React.FC = () => {
           />
         }
       />
+      {enabled && (
+        <MenuRow
+          icon="squares-four"
+          title="ปุ่ม สอน ลอยข้างจอ"
+          subtitle={docked ? 'ปิดอยู่ น้อง Eve อยู่เป็นไอคอนบนหัวหน้าจอ' : 'ลอยข้างจอ ปิดแล้วไปอยู่บนหัวหน้าจอแทน'}
+          right={
+            <Switch
+              value={!docked}
+              onValueChange={(next) => {
+                selectionHaptic();
+                setDocked(!next);
+              }}
+              trackColor={{ false: colors.border, true: colors.gold }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="เปิดหรือปิดปุ่มสอนที่ลอยข้างจอ"
+            />
+          }
+        />
+      )}
       {enabled && (
         <MenuRow
           icon="megaphone"
