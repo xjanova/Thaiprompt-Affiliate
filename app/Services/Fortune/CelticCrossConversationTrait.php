@@ -1444,7 +1444,11 @@ trait CelticCrossConversationTrait
         //   ⚠️ SCB SMS ไม่มีชื่อผู้โอน → name score ต่ำ → ส่วนใหญ่จะถามยืนยัน "ใช่/ไม่ใช่" ก่อนตัด (ปลอดภัย)
         if (method_exists($this, 'isPaymentClaimRequest')
             && method_exists($this, 'tryFuzzyAutoApproveOnClaim')
-            && $this->isPaymentClaimRequest($messageText)) {
+            && ($this->isPaymentClaimRequest($messageText)
+                // 🔎 (2026-12-24) "เช็ค"/"เช็คทันที" ระหว่างรอโอน = เช็คสถานะ (FB คงพฤติกรรมเดิม)
+                || ($reading->platform !== 'facebook'
+                    && method_exists($this, 'pendingListenIsBareCheckRequest')
+                    && $this->pendingListenIsBareCheckRequest($messageText)))) {
             $celticUpa = $reading->uniquePaymentAmount;
             if ($celticUpa) {
                 $fuzzyResult = $this->tryFuzzyAutoApproveOnClaim($reading, $celticUpa);
