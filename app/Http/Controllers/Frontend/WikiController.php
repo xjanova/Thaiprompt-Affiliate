@@ -120,7 +120,7 @@ class WikiController extends Controller
             $apiEndpoints = 0;
             $routeFiles = [
                 'api.php', 'admin.php', 'user.php', 'seller.php', 'web.php',
-                'hotel-admin.php', 'software_sales.php', 'bot_automation.php',
+                'hotel-admin.php', 'bot_automation.php',
                 'pos.php', 'provider.php', 'sms_payment_api.php', 'forum.php',
                 'taladsod.php',
             ];

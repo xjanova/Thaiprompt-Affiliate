@@ -18,7 +18,6 @@ use App\Http\Controllers\Admin\CryptoManagementController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DebtController;
 use App\Http\Controllers\Admin\Dev\DevReleaseController;
-use App\Http\Controllers\Admin\DeveloperApprovalController;
 use App\Http\Controllers\Admin\ECommerceController;
 use App\Http\Controllers\Admin\EmailController;
 use App\Http\Controllers\Admin\FacebookOAuthController;
@@ -2524,43 +2523,6 @@ Route::prefix('slogans')->name('slogans.')->group(function () {
     // API Routes
     Route::post('/{slogan}/toggle-active', [SloganController::class, 'toggleActive'])->name('toggle-active');
     Route::get('/api/random', [SloganController::class, 'random'])->name('random');
-});
-
-// ============================================
-// Developer Management Routes (จัดการนักพัฒนา)
-// ============================================
-Route::prefix('developers')->name('developers.')->group(function () {
-    // รายการนักพัฒนาทั้งหมด
-    Route::get('/', [DeveloperApprovalController::class, 'index'])
-        ->name('index');
-
-    // รายละเอียดนักพัฒนา
-    Route::get('/{developer}', [DeveloperApprovalController::class, 'show'])
-        ->name('show');
-
-    // อนุมัตินักพัฒนา
-    Route::post('/{developer}/approve', [DeveloperApprovalController::class, 'approve'])
-        ->name('approve');
-
-    // ปฏิเสธนักพัฒนา
-    Route::post('/{developer}/reject', [DeveloperApprovalController::class, 'reject'])
-        ->name('reject');
-
-    // ระงับนักพัฒนา
-    Route::post('/{developer}/suspend', [DeveloperApprovalController::class, 'suspend'])
-        ->name('suspend');
-
-    // ยกเลิกการระงับ
-    Route::post('/{developer}/unsuspend', [DeveloperApprovalController::class, 'unsuspend'])
-        ->name('unsuspend');
-
-    // อัพเดทค่าคอมมิชชั่น
-    Route::post('/{developer}/commission', [DeveloperApprovalController::class, 'updateCommission'])
-        ->name('commission.update');
-
-    // ลบนักพัฒนา
-    Route::delete('/{developer}', [DeveloperApprovalController::class, 'destroy'])
-        ->name('destroy');
 });
 
 /*
