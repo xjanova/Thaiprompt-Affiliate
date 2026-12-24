@@ -29226,7 +29226,7 @@ PROMPT;
                 if ($totalReferrals === 0) {
                     $message .= "💡 ยังไม่มีสมาชิก — เริ่มสร้างทีม!\n"
                         ."พิมพ์ \"แชร์\" เพื่อรับลิงก์เชิญเพื่อน\n"
-                        ."💰 ค่าแนะนำ: {$commissionAmount}/ครั้ง ตลอดไป!";
+                        ."💰 ค่าแนะนำ: {$commissionAmount} ตลอดไป!";
                 } else {
                     $message .= 'กดปุ่มด้านล่างเพื่อดูรายละเอียด 👇';
                 }
@@ -29352,7 +29352,7 @@ PROMPT;
                         .'💰 Wallet: '.number_format($walletBalance, 2)." บาท\n\n"
                         ."💡 ยังไม่มีรายได้ — เริ่มสร้างรายได้!\n"
                         ."พิมพ์ \"แชร์\" ส่งลิงก์ให้เพื่อน\n"
-                        ."💰 ค่าแนะนำ: {$commissionAmount}/ครั้ง";
+                        ."💰 ค่าแนะนำ: {$commissionAmount}";
                 }
 
                 Log::info('Fortune: แสดงรายได้', [
@@ -29493,7 +29493,21 @@ PROMPT;
 
             // 📦 (2026-07-15) โหมดแยกอัตราตามแพคเกจ — ต้องพูดให้ตรงกับที่จ่ายจริง
             //    (เดิมโชว์เลขเดียวโดยอิง deep_reading_price → ถ้าแยกแพคเกจแล้วจะโฆษณาผิด)
-            if ($this->settings->isFortunePackageRatesEnabled()) {
+            if ($this->settings->isFortuneFlatPlanEnabled()) {
+                // 💰 แผนอัตราเดียวทุกช่องทาง (2026-12-24)
+                $min = number_format($this->settings->fortuneFlatMinBill(), 0);
+                $flatL1 = $this->settings->getFortuneLevel1Amount($this->settings->fortuneFlatMinBill());
+                $flatL2 = $this->settings->getFortuneLevel2Amount($this->settings->fortuneFlatMinBill());
+
+                $message .= "แชร์ลิงก์ LINE ให้เพื่อน → เพื่อนเปิดแล้วกดส่งข้อความ → ต่อสายให้ทันที\n\n"
+                    ."🏆 ทุกบิล {$min} บาทขึ้นไป:\n"
+                    .'├─ สายตรง (เพื่อนที่เธอชวนเอง): '.number_format($flatL1, 0)." บาท/บิล\n"
+                    .($flatL2 > 0 ? '└─ ชั้นสอง (คนที่เพื่อนชวนต่อ): '.number_format($flatL2, 0)." บาท/บิล\n" : '')
+                    ."   (มี 2 ชั้นเท่านั้น · บิลต่ำกว่า {$min} บาทไม่มีค่าแนะนำ)\n\n"
+                    ."📌 ตัวเธอเองต้องเคยมีบิลที่ชำระแล้วอย่างน้อย 1 บิล ถึงจะรับค่าแนะนำได้\n\n"
+                    ."📊 ตัวอย่างการคำนวณ (ไม่ใช่การรับประกันรายได้):\n"
+                    .'• สายตรงจ่ายบิล '.$min.' บาท รวม 10 บิล = 10 × '.number_format($flatL1, 0).' = '.number_format(10 * $flatL1, 0)." บาท\n\n";
+            } elseif ($this->settings->isFortunePackageRatesEnabled()) {
                 $deepPrice = number_format($this->getDeepReadingPrice(), 0);
                 $deepL1 = number_format($this->settings->getFortuneLevel1Amount(0, FortuneReading::READING_TYPE_DEEP), 0);
                 $deepL2On = $this->settings->isFortuneLevel2Enabled(FortuneReading::READING_TYPE_DEEP);

@@ -4081,6 +4081,13 @@ Format 2 — JSON array:
                         </p>
                     </div>
 
+                    @if($settings->isFortuneFlatPlanEnabled())
+                        <p class="p-3 rounded-lg text-sm text-tr-gold-ink border border-tr-gold-line bg-tr-raised">
+                            <i class="fas fa-coins" aria-hidden="true"></i> กำลังใช้แผนอัตราเดียว: {{ $settings->fortuneLevel1Text(true, '/บิล') }} — ทับอัตราทั้งหมดในหน้านี้
+                            <a class="underline" href="{{ route('admin.fortune.commissions.manage') }}">แก้ที่หน้าจัดการคอมมิชชัน</a>
+                        </p>
+                    @endif
+
                     {{-- ===== 📦 (2026-07-15) ค่าแนะนำแยกตามแพคเกจ ===== --}}
                     <div class="p-4 rounded-lg border border-tr-gold-line bg-tr-raised">
                         <div class="flex items-center justify-between mb-3">

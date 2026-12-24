@@ -17,6 +17,10 @@
     $rateText = fn ($type, $amount) => $type === 'percent' ? $amount.'%' : '฿'.$amount;
     $l1Rate = $rateText($settings?->fortune_level1_commission_type, $settings?->fortune_level1_commission_amount ?? 10);
     $l2Rate = $settings?->isFortuneLevel2Enabled() ? $rateText($settings->fortune_level2_commission_type, $settings->fortune_level2_commission_amount ?? 5) : 'ปิด';
+    if ($settings?->isFortuneFlatPlanEnabled()) {
+        $l1Rate = '฿'.number_format((float) $settings->fortune_flat_l1_amount, 0);
+        $l2Rate = '฿'.number_format((float) $settings->fortune_flat_l2_amount, 0).' · '.$settings->fortuneFlatConditionText();
+    }
 @endphp
 
 <div x-data="commissionManager()">
@@ -35,6 +39,27 @@
 
         {{-- ตั้งค่าอัตรา (พับได้) --}}
         <section class="tr-card" x-show="showSettings" x-cloak>
+            {{-- 💰 (2026-12-24) แผนอัตราเดียว: เปิดแล้วทับทุกอัตราด้านล่าง --}}
+            <x-royal.section title="แผนอัตราเดียวทุกช่องทาง" icon="fa-coins" hint="จ่ายเป็นบาทต่อบิลที่ถึงยอดขั้นต่ำ บิลต่ำกว่านั้นไม่จ่าย — เปิดแล้วทับทุกอัตราด้านล่าง">
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-switch" x-model="settingsForm.fortune_flat_plan_enabled">
+                    <span class="font-semibold">ใช้แผนอัตราเดียว</span>
+                </label>
+                <div class="grid md:grid-cols-3 gap-4" x-show="settingsForm.fortune_flat_plan_enabled">
+                    <div>
+                        <label class="tr-label" for="s-fm">บิลขั้นต่ำ (บาท)</label>
+                        <input id="s-fm" type="number" step="0.01" min="1" class="tr-input" x-model="settingsForm.fortune_flat_min_bill">
+                    </div>
+                    <div>
+                        <label class="tr-label" for="s-f1">สายตรง (บาท/บิล)</label>
+                        <input id="s-f1" type="number" step="0.01" min="0" class="tr-input" x-model="settingsForm.fortune_flat_l1_amount">
+                    </div>
+                    <div>
+                        <label class="tr-label" for="s-f2">ชั้นสอง (บาท/บิล)</label>
+                        <input id="s-f2" type="number" step="0.01" min="0" class="tr-input" x-model="settingsForm.fortune_flat_l2_amount">
+                    </div>
+                </div>
+            </x-royal.section>
             <x-royal.section title="Level 1 — สายตรง" icon="fa-user">
                 <div class="grid md:grid-cols-2 gap-4">
                     <div>
@@ -265,12 +290,16 @@ function commissionManager() {
         settingsForm: {
             fortune_level1_commission_type: '{{ $settings->fortune_level1_commission_type ?? "fixed" }}',
             fortune_level1_commission_amount: '{{ $settings->fortune_level1_commission_amount ?? 10 }}',
-            fortune_level2_enabled: {{ ($settings?->isFortuneLevel2Enabled() ?? true) ? 'true' : 'false' }},
+            fortune_level2_enabled: {{ ($settings->fortune_level2_enabled ?? true) ? 'true' : 'false' }},
             fortune_level2_commission_type: '{{ $settings->fortune_level2_commission_type ?? "fixed" }}',
             fortune_level2_commission_amount: '{{ $settings->fortune_level2_commission_amount ?? 5 }}',
             fortune_juntra_l1_percent: '{{ $settings->fortune_juntra_l1_percent ?? 10 }}',
             fortune_juntra_l2_enabled: {{ ($settings->fortune_juntra_l2_enabled ?? true) ? 'true' : 'false' }},
             fortune_juntra_l2_percent: '{{ $settings->fortune_juntra_l2_percent ?? 5 }}',
+            fortune_flat_plan_enabled: {{ $settings?->isFortuneFlatPlanEnabled() ? 'true' : 'false' }},
+            fortune_flat_min_bill: '{{ $settings->fortune_flat_min_bill ?? 99 }}',
+            fortune_flat_l1_amount: '{{ $settings->fortune_flat_l1_amount ?? 20 }}',
+            fortune_flat_l2_amount: '{{ $settings->fortune_flat_l2_amount ?? 2 }}',
         },
 
         /**

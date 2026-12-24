@@ -314,6 +314,10 @@ class FortuneCommissionAdminService
             'fortune_juntra_l1_percent' => (float) ($settings->fortune_juntra_l1_percent ?? 10),
             'fortune_juntra_l2_enabled' => (bool) ($settings->fortune_juntra_l2_enabled ?? true),
             'fortune_juntra_l2_percent' => (float) ($settings->fortune_juntra_l2_percent ?? 5),
+            'fortune_flat_plan_enabled' => $settings->isFortuneFlatPlanEnabled(),
+            'fortune_flat_min_bill' => $settings->fortuneFlatMinBill(),
+            'fortune_flat_l1_amount' => (float) ($settings->fortune_flat_l1_amount ?? 20),
+            'fortune_flat_l2_amount' => (float) ($settings->fortune_flat_l2_amount ?? 2),
             'fortune_central_fallback_enabled' => (bool) $settings->isFortuneCentralFallbackEnabled(),
         ];
     }

@@ -206,6 +206,11 @@ class FortuneTellingSetting extends Model
         'fortune_juntra_l1_percent',
         'fortune_juntra_l2_enabled',
         'fortune_juntra_l2_percent',
+        // แผนอัตราเดียวทุกช่องทาง — บิลถึงขั้นต่ำจ่ายบาทคงที่ บิลต่ำกว่านั้นไม่จ่าย (ทับทุกอัตราข้างบน)
+        'fortune_flat_plan_enabled',
+        'fortune_flat_min_bill',
+        'fortune_flat_l1_amount',
+        'fortune_flat_l2_amount',
         // คลิปบรรยายแผน (โฮสต์ที่ จันทรา.online)
         'plan_video_enabled',
         'plan_video_url',
@@ -616,6 +621,10 @@ class FortuneTellingSetting extends Model
         'fortune_juntra_l1_percent' => 'decimal:2',
         'fortune_juntra_l2_enabled' => 'boolean',
         'fortune_juntra_l2_percent' => 'decimal:2',
+        'fortune_flat_plan_enabled' => 'boolean',
+        'fortune_flat_min_bill' => 'decimal:2',
+        'fortune_flat_l1_amount' => 'decimal:2',
+        'fortune_flat_l2_amount' => 'decimal:2',
         'plan_video_enabled' => 'boolean',
         'plan_video_send_on_welcome' => 'boolean',
         'fortune_central_user_id' => 'integer',
@@ -2628,12 +2637,81 @@ PROMPT;
     }
 
     /**
+     * 💰 (2026-12-24) แผนอัตราเดียวทุกช่องทาง: บิล 99 บาทขึ้นไป สายตรง 20 / ชั้นสอง 2 บาทต่อบิล
+     *
+     * เจ้าของสั่ง: "99 ขึ้นไป ปัน 20 บาททุกบิล ชั้นสองบิลละ 2 บาท" · บิลต่ำกว่าขั้นต่ำไม่ปันเลย
+     *   ทับทั้งอัตราเดียว อัตราแยกแพคเกจ และ % ของบิลจันทรา
+     */
+    public function isFortuneFlatPlanEnabled(): bool
+    {
+        return (bool) ($this->fortune_flat_plan_enabled ?? false);
+    }
+
+    public function fortuneFlatMinBill(): float
+    {
+        return (float) ($this->fortune_flat_min_bill ?? 99);
+    }
+
+    /**
+     * อัตราของแผนอัตราเดียว — null เมื่อปิดแผน
+     *
+     * บิลบอทตัดสินจาก "ราคาแพคเกจ" ไม่ใช่ยอดโอน: ยอดโอนขาดได้เล็กน้อย (98.50 = จ่ายครบ 99)
+     *   และลูกค้าโอนเกินบนบิล 39 ไม่ทำให้กลายเป็นบิล 99
+     *
+     * @return array{l1: float, l2_enabled: bool, l2: float}|null
+     */
+    protected function flatPlanRate(float $billAmount, ?string $readingType): ?array
+    {
+        if (! $this->isFortuneFlatPlanEnabled()) {
+            return null;
+        }
+
+        $price = match ($readingType) {
+            FortuneReading::READING_TYPE_DEEP => (float) ($this->deep_reading_price ?? 0),
+            FortuneReading::READING_TYPE_CELTIC_CROSS => (float) ($this->celtic_cross_price ?? 0),
+            default => 0.0,
+        };
+        $qualifies = round($price > 0 ? $price : $billAmount, 2) >= $this->fortuneFlatMinBill();
+        $l2 = (float) ($this->fortune_flat_l2_amount ?? 2);
+
+        return [
+            'l1' => $qualifies ? (float) ($this->fortune_flat_l1_amount ?? 20) : 0.0,
+            'l2_enabled' => $l2 > 0,
+            'l2' => $qualifies ? $l2 : 0.0,
+        ];
+    }
+
+    /**
+     * ราคาบิลที่ใช้ยกตัวอย่างค่าแนะนำให้ลูกค้าดู — แผนอัตราเดียวใช้ยอดขั้นต่ำที่ได้ค่าแนะนำ
+     */
+    public function fortuneExampleBillPrice(): float
+    {
+        return $this->isFortuneFlatPlanEnabled()
+            ? $this->fortuneFlatMinBill()
+            : (float) ($this->deep_reading_price ?? 0);
+    }
+
+    /**
+     * เงื่อนไขของแผนอัตราเดียวสำหรับต่อท้ายข้อความ เช่น "บิล 99 บาทขึ้นไป" ('' = ไม่ได้ใช้แผนนี้)
+     */
+    public function fortuneFlatConditionText(): string
+    {
+        return $this->isFortuneFlatPlanEnabled()
+            ? 'บิล '.number_format($this->fortuneFlatMinBill(), 0).' บาทขึ้นไป'
+            : '';
+    }
+
+    /**
      * ตัวเลขอัตราที่บันทึกลง fortune_commissions.commission_rate (ไว้ตรวจย้อนหลัง)
      *
      * บิลจันทรา = เปอร์เซ็นต์ที่ตั้งไว้ · โหมดแยกแพคเกจ = จำนวนบาทที่จ่าย · อัตราเดียว = ค่าที่ตั้งไว้
      */
     public function getFortuneCommissionRateForRecord(int $level, ?string $readingType, float $amount): float
     {
+        if ($this->isFortuneFlatPlanEnabled()) {
+            return $amount;
+        }
+
         if ($pct = $this->juntraCommissionPercent($readingType)) {
             return $level === 1 ? $pct['l1'] : $pct['l2'];
         }
@@ -2692,6 +2770,10 @@ PROMPT;
      */
     public function getFortuneLevel1Amount(float $readingPrice, ?string $readingType = null): float
     {
+        if ($flat = $this->flatPlanRate($readingPrice, $readingType)) {
+            return round($flat['l1'], 2);
+        }
+
         if ($pct = $this->juntraCommissionPercent($readingType)) {
             return round($readingPrice * $pct['l1'] / 100, 2);
         }
@@ -2719,6 +2801,10 @@ PROMPT;
      */
     public function getFortuneLevel2Amount(float $readingPrice, ?string $readingType = null): float
     {
+        if ($flat = $this->flatPlanRate($readingPrice, $readingType)) {
+            return round($flat['l2'], 2);
+        }
+
         if ($pct = $this->juntraCommissionPercent($readingType)) {
             return $pct['l2_enabled'] ? round($readingPrice * $pct['l2'] / 100, 2) : 0.0;
         }
@@ -2744,6 +2830,10 @@ PROMPT;
      */
     public function isFortuneLevel2Enabled(?string $readingType = null): bool
     {
+        if ($flat = $this->flatPlanRate(0, $readingType)) {
+            return $flat['l2_enabled'];
+        }
+
         if ($pct = $this->juntraCommissionPercent($readingType)) {
             return $pct['l2_enabled'];
         }
@@ -2762,6 +2852,10 @@ PROMPT;
      */
     public function getFortuneLevel1CommissionType(?string $readingType = null): string
     {
+        if ($this->isFortuneFlatPlanEnabled()) {
+            return 'fixed';
+        }
+
         if ($this->juntraCommissionPercent($readingType)) {
             return 'percent';
         }
@@ -2778,6 +2872,10 @@ PROMPT;
      */
     public function getFortuneLevel2CommissionType(?string $readingType = null): string
     {
+        if ($this->isFortuneFlatPlanEnabled()) {
+            return 'fixed';
+        }
+
         if ($this->juntraCommissionPercent($readingType)) {
             return 'percent';
         }
@@ -2796,7 +2894,7 @@ PROMPT;
      */
     public function isFortunePackageRatesEnabled(): bool
     {
-        return (bool) ($this->fortune_pkg_rates_enabled ?? false);
+        return ! $this->isFortuneFlatPlanEnabled() && (bool) ($this->fortune_pkg_rates_enabled ?? false);
     }
 
     /**
@@ -2809,9 +2907,16 @@ PROMPT;
      * คืนค่าเช่น "10" (อัตราเดียว) หรือ "5-10" (แยกแพคเกจ)
      *
      * @param  bool  $withUnit  ต่อท้ายด้วย " บาท" ให้เลย
+     * @param  string  $per  หน่วยต่อท้าย เช่น '/คน' — แผนอัตราเดียวเป็น '/บิล' เสมอ และบอกยอดขั้นต่ำด้วย
      */
-    public function fortuneLevel1Text(bool $withUnit = false): string
+    public function fortuneLevel1Text(bool $withUnit = false, string $per = ''): string
     {
+        if ($this->isFortuneFlatPlanEnabled()) {
+            $text = number_format((float) ($this->fortune_flat_l1_amount ?? 20), 0);
+
+            return $withUnit ? $text.' บาท'.($per !== '' ? '/บิล' : '').' ('.$this->fortuneFlatConditionText().')' : $text;
+        }
+
         if ($this->isFortunePackageRatesEnabled()) {
             $deep = $this->getFortuneLevel1Amount(0, FortuneReading::READING_TYPE_DEEP);
             $celtic = $this->getFortuneLevel1Amount(0, FortuneReading::READING_TYPE_CELTIC_CROSS);
@@ -2821,7 +2926,7 @@ PROMPT;
         } elseif ($this->isFortunePercentRates()) {
             $text = $this->fortunePercentText(1);
 
-            return $withUnit ? $text.' ของค่าดูดวง' : $text;
+            return $withUnit ? $text.' ของค่าดูดวง'.$per : $text;
         } else {
             $text = number_format(
                 $this->getFortuneLevel1Amount((float) ($this->deep_reading_price ?? 0)),
@@ -2829,7 +2934,7 @@ PROMPT;
             );
         }
 
-        return $withUnit ? $text.' บาท' : $text;
+        return $withUnit ? $text.' บาท'.$per : $text;
     }
 
     /**
