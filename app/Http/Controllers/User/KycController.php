@@ -5,8 +5,9 @@ namespace App\Http\Controllers\User;
 use App\Http\Controllers\Controller;
 use App\Models\KycVerification;
 use App\Services\Kyc\KycDocumentStorage;
+use App\Services\Kyc\KycImageConverter;
+use App\Services\Kyc\KycImageTooLargeException;
 use App\Services\OCR\ThaiIdCardOcrService;
-use App\Services\WebPService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -93,6 +94,14 @@ class KycController extends Controller
             'selfie_image.max' => 'ขนาดไฟล์รูปถ่ายตัวเองต้องไม่เกิน 5MB',
         ]);
 
+        // 🐛 (2026-12-24) ไฟล์ไม่ถึง 5MB แต่พิกเซลมหาศาลได้ → ตรวจจากหัวไฟล์ก่อนเปิดรูป (เปิดแล้วหน่วยความจำหมด = 500)
+        $images = app(KycImageConverter::class);
+        foreach (['id_card_image', 'selfie_image'] as $field) {
+            if (! $images->withinPixelLimit($request->file($field))) {
+                return back()->withErrors([$field => (new KycImageTooLargeException)->getMessage()]);
+            }
+        }
+
         // ⚠️ IMPORTANT: ต้องทำ OCR ก่อน WebP conversion เพื่อคุณภาพที่ดีที่สุด
         // เก็บรูป original ชั่วคราวสำหรับ OCR
         // 🔒 (2026-10-29) เดิมวางบน public disk ด้วยนามสกุลจากชื่อไฟล์ที่ลูกค้าส่งมา (เช่น .php ที่ข้างในเป็น PNG จริง)
@@ -153,19 +162,20 @@ class KycController extends Controller
         // Store images with WebP conversion (หลังจาก OCR) — ชื่อไฟล์สุ่มล้วน
         // 🐛 (2026-10-29) เดิมไม่มี try/catch: รูปเสียหาย/แปลงไม่ได้ → 500 และรูปบัตรที่แปลงไปแล้วค้างเป็นไฟล์กำพร้า
         // 🔒 (2026-10-29) เก็บบน private disk (kyc-private/{user_id}) — เดิมอยู่ public disk เปิดจาก /storage/… ได้ทุกคน
-        $webpService = new WebPService;
         $documents = app(KycDocumentStorage::class);
         $directory = $documents->directoryFor($user->id);
         $idCardPath = null;
 
         try {
-            $idCardPath = $webpService->convertAndStore($request->file('id_card_image'), $directory, 90, true, KycDocumentStorage::DISK)['path'];
-            $selfiePath = $webpService->convertAndStore($request->file('selfie_image'), $directory, 90, true, KycDocumentStorage::DISK)['path'];
+            $idCardPath = $images->store($request->file('id_card_image'), $directory);
+            $selfiePath = $images->store($request->file('selfie_image'), $directory);
         } catch (\Throwable $e) {
             Log::warning('KYC image conversion failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
             $documents->delete($idCardPath);
 
-            return back()->with('error', 'อ่านไฟล์รูปไม่ได้ กรุณาถ่ายรูปใหม่เป็น JPG หรือ PNG แล้วส่งอีกครั้ง');
+            return back()->with('error', $e instanceof KycImageTooLargeException
+                ? $e->getMessage()
+                : 'อ่านไฟล์รูปไม่ได้ กรุณาถ่ายรูปใหม่เป็น JPG หรือ PNG แล้วส่งอีกครั้ง');
         }
 
         // Create KYC verification record
