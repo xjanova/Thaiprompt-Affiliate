@@ -76,6 +76,37 @@ class BrandErrandAdminPageTest extends TestCase
     }
 
     /**
+     * แอดมินแก้เมนูหลักและราคาประมาณได้ · บรรทัดที่ผิดไม่ทับของเดิม
+     */
+    public function test_admin_can_edit_the_brand_menu(): void
+    {
+        $this->withoutVite();
+        $brand = ShopBrand::forceCreate(['slug' => 'brand-test', 'name' => 'แบรนด์ทดสอบ', 'is_active' => true]);
+        $url = route('admin.brand-errands.brand-menu', $brand);
+
+        $this->actingAs(User::factory()->create())->post($url, ['menu' => 'ข้าวเปล่า']);
+        $this->assertNull($brand->fresh()->menu_items);
+
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'is_super_admin' => true]));
+        $this->post($url, ['menu' => "ไก่ทอด 1 ชิ้น | 45\r\n\r\nข้าวเปล่า\r\nชุดใหญ่ | 1,299.50 บาท", 'official_url' => 'https://example.com/menu'])->assertSessionHas('success');
+        $saved = [['name' => 'ไก่ทอด 1 ชิ้น', 'price' => 45], ['name' => 'ข้าวเปล่า', 'price' => null], ['name' => 'ชุดใหญ่', 'price' => 1299.5]];
+        $this->assertEquals($saved, $brand->fresh()->menu_items);
+        $this->get(route('admin.brand-errands.index'))->assertOk()->assertSee('ไก่ทอด 1 ชิ้น | 45')->assertSee('ชุดใหญ่ | 1299.5');
+
+        foreach (['ไก่ทอด | ฟรี', 'ไก่ทอด | 0', '| 45', 'เบียร์ 1 กระป๋อง', str_repeat('ก', 121)] as $bad) {
+            $this->post($url, ['menu' => $bad])->assertSessionHasErrors('menu');
+        }
+        $this->post($url, ['menu' => 'ข้าวเปล่า', 'official_url' => 'javascript:alert(1)'])->assertSessionHasErrors('official_url');
+        $this->assertEquals($saved, $brand->fresh()->menu_items);
+
+        $this->from(route('admin.brand-errands.index'))->followingRedirects()
+            ->post($url, ['brand_id' => $brand->id, 'menu' => 'ไก่ทอด | ฟรี'])->assertOk()->assertSee('บรรทัดที่ 1: ราคาต้องเป็นตัวเลข 1 ถึง 10,000');
+
+        $this->post($url, ['menu' => ''])->assertSessionHas('success');
+        $this->assertSame([], $brand->fresh()->menu_items);
+    }
+
+    /**
      * หน้าหลังบ้านต้องไม่เรียก layout หรือชิ้นส่วนที่ถูกลบไปแล้ว
      */
     public function test_admin_views_only_reference_views_that_exist(): void

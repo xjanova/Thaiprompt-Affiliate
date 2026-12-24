@@ -17,6 +17,7 @@ use App\Services\Rider\HandoverService;
 use App\Services\RiderEarningService;
 use App\Services\RiderJobService;
 use App\Services\WalletService;
+use App\Support\ErrandItemRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -202,6 +203,30 @@ class BrandErrandFlowTest extends TestCase
             ->assertSeeInOrder(['ไม่รับฝากซื้อเหล้า', $notice, 'จ่ายและเรียกไรเดอร์'])->assertDontSee('ซึ่งอาจสูงกว่าราคาหน้าร้าน');
         $this->order(300);
         $this->get(route('taladsod.errands.index'))->assertOk()->assertSee('แบรนด์ทดสอบ สาขากลาง');
+    }
+
+    public function test_kfc_core_menu_is_ready_to_tap_and_every_item_can_be_ordered(): void
+    {
+        $kfc = ShopBrand::where('slug', 'kfc')->firstOrFail();
+        $this->assertContains('ไก่ทอด 1 ชิ้น', array_column($kfc->menu_items, 'name'));
+        $this->assertSame([], array_filter(array_column($kfc->menu_items, 'name'), fn ($name) => ErrandItemRules::prohibitedKind($name) !== null));
+        $this->assertEquals($kfc->menu_items, ShopBrand::parseMenu($kfc->menuText()));
+
+        $this->actingAs($this->buyer)->get(route('taladsod.errands.create', $kfc->branches()->where('is_active', true)->firstOrFail()))->assertOk()
+            ->assertSee('เมนูหลัก กดเพื่อเพิ่ม')->assertSee('https://www.kfc.co.th/menu', false);
+
+        // แบรนด์ที่ยังไม่มีเมนู: พิมพ์เองได้เหมือนเดิม ไม่มีหัวข้อเมนูว่าง ๆ
+        $this->get(route('taladsod.errands.create', $this->branch))->assertOk()->assertDontSee('เมนูหลัก กดเพื่อเพิ่ม')->assertSee('เพิ่มรายการ');
+    }
+
+    public function test_menu_migration_keeps_what_the_admin_edited(): void
+    {
+        $kfc = ShopBrand::where('slug', 'kfc')->firstOrFail();
+        $kfc->update(['menu_items' => [], 'official_url' => 'https://example.com/']);
+        (require database_path('migrations/2026_12_24_110000_add_menu_to_shop_brands.php'))->up();
+
+        $this->assertSame([], $kfc->fresh()->menu_items);
+        $this->assertSame('https://example.com/', $kfc->fresh()->official_url);
     }
 
     public function test_removed_brand_disappears_and_old_links_still_land_somewhere(): void

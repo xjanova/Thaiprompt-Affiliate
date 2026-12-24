@@ -36,15 +36,34 @@
             <h2 id="be-brands" class="font-semibold">แบรนด์ที่แสดง</h2>
             <p class="text-xs text-tr-muted mt-1">เจ้าของแบรนด์ขอให้เอาออก กดเอาออกได้ทันที</p>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="divide-y divide-tr-line">
             @foreach($brands as $brand)
-                <form method="POST" action="{{ route('admin.brand-errands.brand', $brand) }}" class="flex items-center gap-2 border border-tr-line rounded-lg px-3 py-2"
+                <div class="py-3 space-y-2">
+                <form method="POST" action="{{ route('admin.brand-errands.brand', $brand) }}" class="flex items-center justify-between gap-2"
                       @if($brand->is_active) data-confirm="ลูกค้าจะไม่เห็นแบรนด์นี้และสั่งใหม่ไม่ได้ งานที่สั่งไปแล้วทำต่อจนจบ" data-confirm-title="เอา {{ $brand->name }} ออก" data-confirm-ok="เอาออก" data-confirm-tone="danger" @endif>
                     @csrf
                     <input type="hidden" name="is_active" value="{{ $brand->is_active ? 0 : 1 }}">
                     <span class="text-sm {{ $brand->is_active ? '' : 'text-tr-muted' }}"><i class="fas {{ $brand->icon }}" aria-hidden="true"></i> {{ $brand->name }} <span class="text-xs text-tr-muted">{{ $brand->is_active ? number_format($brand->branches_count).' สาขา' : 'เอาออกแล้ว' }}</span></span>
                     <button class="tr-btn tr-btn-sm">{{ $brand->is_active ? 'เอาออก' : 'เปิดแสดง' }}</button>
                 </form>
+                @php $editing = (int) old('brand_id') === $brand->id; @endphp
+                <details @if($editing) open @endif>
+                    <summary class="cursor-pointer text-sm py-2">เมนูหลัก {{ count($brand->menu_items ?? []) }} รายการ</summary>
+                    <form method="POST" action="{{ route('admin.brand-errands.brand-menu', $brand) }}" class="space-y-3 pt-2">
+                        @csrf
+                        <input type="hidden" name="brand_id" value="{{ $brand->id }}">
+                        <label class="block text-sm">เมนูที่ลูกค้ากดเลือก
+                            <textarea name="menu" rows="8" class="tr-input w-full mt-1" placeholder="ไก่ทอด 1 ชิ้น | 45">{{ $editing ? old('menu') : $brand->menuText() }}</textarea>
+                        </label>
+                        <p class="text-xs text-tr-muted">บรรทัดละเมนู ใส่ราคาประมาณหลังเครื่องหมาย | ได้ ใช้ชื่ออาหารทั่วไป ห้ามคัดลอกคำโปรโมตหรือรูปจากเว็บแบรนด์</p>
+                        <label class="block text-sm">เว็บของแบรนด์ (ลูกค้ากดไปดูโปรวันนี้)
+                            <input type="url" name="official_url" maxlength="255" class="tr-input w-full mt-1" value="{{ $editing ? old('official_url') : $brand->official_url }}" placeholder="https://">
+                        </label>
+                        @if($editing && $errors->any())<p class="text-sm text-red-600" role="alert">{{ $errors->first() }}</p>@endif
+                        <button class="tr-btn tr-btn-sm tr-btn-primary">บันทึกเมนู</button>
+                    </form>
+                </details>
+                </div>
             @endforeach
         </div>
     </section>

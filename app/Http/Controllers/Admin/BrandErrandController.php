@@ -52,6 +52,29 @@ class BrandErrandController extends Controller
         return back()->with('success', $active ? "เปิด {$brand->name} แล้ว" : "เอา {$brand->name} ออกแล้ว ลูกค้าไม่เห็นและสั่งใหม่ไม่ได้");
     }
 
+    /**
+     * แก้เมนูหลักที่ลูกค้ากดเลือกได้ + ลิงก์เว็บของแบรนด์
+     */
+    public function updateMenu(Request $request, ShopBrand $brand): RedirectResponse
+    {
+        $data = $request->validate([
+            'menu' => 'nullable|string|max:8000',
+            'official_url' => ['nullable', 'string', 'max:255', 'url:https'],
+        ], [
+            'menu.*' => 'ข้อความเมนูยาวเกินไป',
+            'official_url.*' => 'ลิงก์ต้องขึ้นต้นด้วย https:// และไม่เกิน 255 ตัวอักษร',
+        ]);
+
+        try {
+            $items = ShopBrand::parseMenu((string) ($data['menu'] ?? ''));
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->withErrors(['menu' => $e->getMessage()]);
+        }
+        $brand->update(['menu_items' => $items, 'official_url' => $data['official_url'] ?? null]);
+
+        return back()->with('success', "บันทึกเมนู {$brand->name} แล้ว ".count($items).' รายการ');
+    }
+
     /** รูปที่ไรเดอร์แนบตอนแจ้งซื้อไม่ได้ (private) */
     public function evidence(BrandErrand $errand)
     {

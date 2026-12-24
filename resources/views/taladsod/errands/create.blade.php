@@ -13,6 +13,7 @@
         'storeUrl' => route('taladsod.errands.store'),
         'balance' => $balance,
         'maxBudget' => $maxBudget,
+        'menu' => $brand->menu_items ?? [],
     ];
 @endphp
 
@@ -47,12 +48,33 @@
                 <div class="sf-stack">
                     <section class="tp-card ts-stack" aria-labelledby="er-items">
                         <h2 id="er-items" class="ts-h2">1. อยากได้อะไรบ้าง</h2>
+                        @if($brand->menu_items)
+                            <div>
+                                <p class="ts-label" id="er-menu">เมนูหลัก กดเพื่อเพิ่ม</p>
+                                <div class="ts-row" style="gap:8px;" role="group" aria-labelledby="er-menu">
+                                    <template x-for="m in cfg.menu" :key="m.name">
+                                        <button type="button" class="tp-btn tp-btn-sm" style="min-height:44px;" :aria-pressed="picked(m.name) > 0" :disabled="full() && !picked(m.name)" x-on:click="pick(m)">
+                                            <span x-text="m.name"></span>
+                                            <span class="ts-muted ts-small" x-show="m.price">~฿<span x-text="money(m.price)"></span></span>
+                                            <template x-if="picked(m.name) > 0"><span class="ts-pill ts-tone-ok" x-text="'×' + picked(m.name)"></span></template>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                        @endif
+                        @if($brand->official_url)
+                            <p class="ts-help">
+                                ราคาและโปรโมชันต่างกันแต่ละสาขา
+                                <a class="ts-link" href="{{ $brand->official_url }}" target="_blank" rel="noopener noreferrer">ดูโปรวันนี้ที่เว็บ {{ $brand->name }} <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                                อยากได้โปรไหน พิมพ์ชื่อโปรลงในช่องด้านล่าง
+                            </p>
+                        @endif
                         <template x-for="(item, i) in items" :key="item.key">
                             <div class="ts-stack" style="gap:8px;">
                                 <div class="ts-row" style="flex-wrap:nowrap; gap:8px;">
                                     <input type="text" class="tp-input" style="flex:1; min-width:0;" maxlength="120" x-model="item.name" :aria-label="'ชื่อสินค้ารายการที่ ' + (i + 1)" placeholder="ชื่อสินค้า เช่น ไก่ทอด 1 ชิ้น">
                                     <input type="number" class="tp-input" style="width:72px;" min="1" max="50" x-model.number="item.qty" :aria-label="'จำนวนรายการที่ ' + (i + 1)">
-                                    <button type="button" class="tp-btn tp-btn-sm" x-show="items.length > 1" x-on:click="items.splice(i, 1)" :aria-label="'ลบรายการที่ ' + (i + 1)"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                                    <button type="button" class="tp-btn tp-btn-sm" x-show="items.length > 1 || item.name" x-on:click="remove(i)" :aria-label="'ลบรายการที่ ' + (i + 1)"><i class="fas fa-trash" aria-hidden="true"></i></button>
                                 </div>
                                 <input type="text" class="tp-input" maxlength="120" x-model="item.note" :aria-label="'หมายเหตุรายการที่ ' + (i + 1)" placeholder="หมายเหตุ เช่น ไม่เผ็ด (ไม่บังคับ)">
                             </div>
@@ -60,6 +82,7 @@
                         <p class="ts-help">{{ \App\Support\ErrandItemRules::NOTICE }}</p>
                         <button type="button" class="tp-btn tp-btn-sm" style="align-self:flex-start;" x-show="items.length < 15" x-on:click="add()"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มรายการ</button>
 
+                        <p class="ts-small" x-show="estimate() > 0" x-cloak>เมนูที่เลือกรวมประมาณ <b>฿<span x-text="money(estimate())"></span></b> ยังไม่รวมค่าหิ้วและรายการที่ไม่มีราคา</p>
                         <div>
                             <label class="ts-label" for="er-budget">งบสูงสุด (ค่าสินค้า + ค่าหิ้ว) <span class="req">*</span></label>
                             <div class="ts-input-group">
@@ -142,6 +165,20 @@
 
             money(n) { return window.ts.money(n); },
             add() { this.items.push({ key: key++, name: '', qty: 1, note: '' }); },
+            full() { return this.items.length >= 15 && this.items.every((i) => i.name.trim()); },
+            picked(name) { return this.items.filter((i) => i.name.trim() === name).reduce((n, i) => n + (Number(i.qty) || 0), 0); },
+            pick(m) {
+                const same = this.items.find((i) => i.name.trim() === m.name);
+                if (same) { same.qty = Math.min(50, (Number(same.qty) || 0) + 1); return; }
+                const blank = this.items.find((i) => !i.name.trim());
+                if (blank) { blank.name = m.name; blank.qty = 1; return; }
+                if (this.items.length < 15) { this.items.push({ key: key++, name: m.name, qty: 1, note: '' }); }
+            },
+            remove(i) {
+                this.items.splice(i, 1);
+                if (!this.items.length) { this.add(); }
+            },
+            estimate() { return cfg.menu.reduce((sum, m) => sum + (Number(m.price) || 0) * this.picked(m.name), 0); },
             total() { return (Number(this.budget) || 0) + (this.quote ? this.quote.delivery_fee : 0) + (Number(this.tip) || 0); },
 
             setPin(d) {
