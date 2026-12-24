@@ -61,6 +61,11 @@ storage/app/zone-appointments
 # 💼 (2026-12-22) รูปที่สมาชิกอัปโหลดเฉพาะบัตรแนะนำตัว + รูปพรีวิวลิงก์ — เหตุผลเดียวกัน
 storage/app/business-cards
 storage/app/marketing-library
+# 🧾 (2026-12-23) สลิปโอนเติมกระเป๋า / รูปงานฝากซื้อ / บัตรผู้ให้บริการ / ไฟล์แชทออเดอร์ — เหตุผลเดียวกัน
+storage/app/bank-transfer-slips
+storage/app/brand_errands
+storage/app/providers
+storage/app/order-chat
 
 # Uploaded files (ป้องกันไฟล์อัปโหลดถูก track ใน git)
 storage/app/public/*

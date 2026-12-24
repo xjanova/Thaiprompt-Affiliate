@@ -18,6 +18,7 @@ set -u
 LARAVEL_DIR="/home/admin/domains/main.thaiprompt.online/public_html"
 PHP_BIN="/usr/local/php83/bin/php"
 QUEUE_KEY="tp_affiliate_database_queues:tpix-default"
+QUEUE_KEY_DEFAULT="tp_affiliate_database_queues:default"
 QUEUE_KEY_LOW="tp_affiliate_database_queues:tpix-low"
 QUEUES="tpix-default,default,tpix-low"
 MAX_WORKERS=8
@@ -66,16 +67,20 @@ reap_dead() {
 
 # Returns ONLY a number on stdout. All logging to stderr.
 #
-# 🚦 (2026-08-22) นับ backlog รวมทั้ง tpix-default + tpix-low
+# 🚦 (2026-08-22) นับ backlog รวมทั้ง tpix-default + tpix-low (+ default ตั้งแต่ 2026-12-23)
 #    ถ้านับแค่ tpix-default หลังแยกเลน ตัวเลขจะเป็น ~0 ตลอด → ไม่ scale ขึ้นเลย
 #    → คอมเมนต์ค้างสะสมไม่มีวันหมด (เลนช้า ≠ เลนที่ปล่อยให้ตัน)
 desired_count() {
-  local llen llow result
+  local llen llow ldef result
   llen=$(redis-cli LLEN "$QUEUE_KEY" 2>/dev/null) || llen=0
   llen=${llen:-0}
   llow=$(redis-cli LLEN "$QUEUE_KEY_LOW" 2>/dev/null) || llow=0
   llow=${llow:-0}
-  llen=$((llen + llow))
+  # 🔔 (2026-12-23) คิว default = push/อีเมลของออเดอร์ร้านค้า ตลาดสด ไรเดอร์ และงานหาไรเดอร์คนถัดไป
+  #    เดิมไม่ถูกนับ → แจ้งเตือนค้างกี่หมื่นก็ยังมี worker ตัวเดียว (จะเพิ่มก็ต่อเมื่อคิวดูดวงค้างด้วย)
+  ldef=$(redis-cli LLEN "$QUEUE_KEY_DEFAULT" 2>/dev/null) || ldef=0
+  ldef=${ldef:-0}
+  llen=$((llen + llow + ldef))
   if   [ "$llen" -gt "$THRESH_4" ]; then result=$MAX_WORKERS
   elif [ "$llen" -gt "$THRESH_3" ]; then result=3
   elif [ "$llen" -gt "$THRESH_2" ]; then result=2
