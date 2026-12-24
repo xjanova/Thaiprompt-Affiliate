@@ -48,17 +48,6 @@
 - **MarketplaceLinkClick** - Click tracking for affiliate links
 - **MarketplaceSyncLog** - Sync operation audit trail
 
-### Software Sales System
-- **SoftwareProduct** - Customizable software product listings
-- **SoftwareProductCategory** - Software product categories
-- **SoftwareProductOption** - Configurable product options (select, checkbox, radio, number, text)
-- **SoftwareProductOptionValue** - Option values with pricing (fixed or percentage)
-- **SoftwareQuotation** - Automated quotations with status tracking
-- **SoftwareQuotationItem** - Items in quotations
-- **SoftwareQuotationSelectedOption** - Selected options with pricing
-- **InstallmentPlan** - Flexible installment plans with interest rates
-- **InstallmentPayment** - Payment tracking per installment
-
 ### AI & Bot Marketplace (20+ Models)
 - **AiProvider** - AI provider configuration (OpenAI, DeepSeek, Anthropic, Gemini)
 - **AiModel** - Available AI models
@@ -351,25 +340,6 @@ resources/js/
   - Real-time inventory sync
   - Order tracking and commission calculation
 
-### Internal Software Products System
-- **Product Types**: MLM Systems, E-Commerce, Learning Platforms, Chat Bots
-- **Customizable Options**:
-  - Multiple input types: Select, Checkbox, Radio, Number, Text
-  - Multi-level option grouping
-  - Fixed or percentage-based pricing
-  - Setup fees and monthly recurring fees
-- **Quotation System**:
-  - Real-time pricing calculation
-  - Status tracking (draft, sent, accepted, rejected, converted)
-  - Email delivery with PDF
-  - Automatic quotation expiration (30 days)
-- **Installment Plans**:
-  - Flexible payment schedules
-  - Interest rate configuration
-  - Down payment requirement
-  - Late payment penalties
-  - Payment reminders
-
 ### Product Listing Features
 - **Product Display**:
   - Image gallery with WebP optimization
@@ -493,7 +463,6 @@ resources/js/
   - `products/` - Product images
   - `users/` - User profiles
   - `documents/` - Document storage
-  - `software/` - Software product files
 
 ### WebP Conversion System
 - **Job**: ConvertImagesToWebPJob
@@ -524,7 +493,6 @@ resources/js/
 - **LINE Bot Assets**: Avatar images, GIF, Lottie animations, videos
 - **KYC Documents**: ID card images for verification
 - **Hotel Images**: Room and facility photos
-- **Software Images**: Product and feature images
 
 ---
 
@@ -632,7 +600,6 @@ resources/js/
   - Payslip generation
   - Tax calculation
 
-- **QuotationCalculatorService** - Quotation pricing
   - Real-time price calculation
   - Option-based pricing
   - Discount application
@@ -860,7 +827,6 @@ The **Thaiprompt-Affiliate** system is a comprehensive enterprise platform built
 
 ✅ **Advanced MLM System** - Unilevel, Binary, Matrix, and Hybrid plans with commission calculation  
 ✅ **E-Commerce Integration** - Multiple marketplace synchronization with affiliate linking  
-✅ **Software Sales** - Customizable product quotations with installment payment plans  
 ✅ **AI Bot Marketplace** - AI provider integration with knowledge base and conversation history  
 ✅ **LINE Integration** - Official Account chatbot with Flex Messages, Rich Menus, and Broadcast  
 ✅ **Financial System** - Wallet management, crypto support, multiple payment gateways  

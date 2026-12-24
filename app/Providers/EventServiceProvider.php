@@ -31,12 +31,6 @@ class EventServiceProvider extends ServiceProvider
         \App\Events\FoodPassport\QualityCheckFailedEvent::class => [
             \App\Listeners\FoodPassport\NotifyStakeholdersOfQualityIssueListener::class,
         ],
-
-        // Software Sales Events
-        \App\Events\SoftwarePurchased::class => [
-            \App\Listeners\GenerateSoftwareLicense::class,
-            \App\Listeners\SendSoftwarePurchaseEmail::class,
-        ],
     ];
 
     /**

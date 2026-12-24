@@ -144,7 +144,9 @@ class PwaInstallAndGuestPagesTest extends TestCase
     {
         $sw = file_get_contents(public_path('service-worker.js'));
 
-        $this->assertStringContainsString("const CACHE_VERSION = 'v5'", $sw, 'ต้องเปลี่ยนเวอร์ชันเพื่อล้างหน้าแอดมินที่เคยถูก cache');
+        $this->assertStringContainsString("const CACHE_VERSION = 'v6'", $sw, 'ต้องเปลี่ยนเวอร์ชันเพื่อล้างหน้าที่เคยถูก cache');
+        $this->assertMatchesRegularExpression("#PRIVATE_PAGE_PREFIXES = \\[[^\\]]*'/user/marketing/library'#", $sw, 'เอกสารเฉพาะกลุ่มต้องไม่ค้างในเครื่อง');
+        $this->assertStringContainsString("includes('no-store')", $sw);
         $this->assertMatchesRegularExpression("#PRIVATE_PAGE_PREFIXES = \\[[^\\]]*'/admin'[^\\]]*'/login'[^\\]]*'/register'#", $sw);
         $this->assertStringContainsString('response.ok && !isPrivate', $sw);
     }

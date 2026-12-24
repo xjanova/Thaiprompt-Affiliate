@@ -3348,137 +3348,54 @@ class MobileApiController extends Controller
     // =====================================================
 
     /**
-     * ดึงรายการวิดีโอ
+     * คลิปจากช่อง YouTube ของไทยพร้อม (ชุดเดียวกับคลังในเมนูเครื่องมือการตลาด)
+     *
+     * (2026-12-23) เดิมส่งคลิปสมมติ รายได้สมมติ และข้อความ "ได้รับ ฿" ที่ไม่มีเงินเข้าจริง
+     * ตอนนี้ส่งคลิปจริง และรางวัลเป็น 0 เพราะยังไม่มีการจ่ายเงินจากการดูคลิป
      */
-    public function getVideos(Request $request): JsonResponse
+    public function getVideos(Request $request, \App\Services\MarketingLibraryService $library): JsonResponse
     {
-        try {
-            $category = $request->get('category', 'all');
-            $user = Auth::user();
+        $categories = config('marketing_library.clip_categories');
+        $wanted = (string) $request->query('category', 'all');
 
-            // วิดีโอตัวอย่าง
-            $videos = [
-                [
-                    'id' => '1',
-                    'title' => 'วิธีสร้างรายได้ออนไลน์ 2024',
-                    'thumbnail' => '🎬',
-                    'duration' => '2:30',
-                    'reward' => 5,
-                    'platform' => 'tiktok',
-                    'views' => '125K',
-                    'isWatched' => false,
-                    'category' => 'การเงิน',
-                ],
-                [
-                    'id' => '2',
-                    'title' => 'เคล็ดลับการลงทุนสำหรับมือใหม่',
-                    'thumbnail' => '📈',
-                    'duration' => '5:45',
-                    'reward' => 10,
-                    'platform' => 'youtube',
-                    'views' => '89K',
-                    'isWatched' => false,
-                    'category' => 'การลงทุน',
-                ],
-                [
-                    'id' => '3',
-                    'title' => 'ธุรกิจเครือข่ายทำอย่างไรให้สำเร็จ',
-                    'thumbnail' => '👥',
-                    'duration' => '3:15',
-                    'reward' => 7,
-                    'platform' => 'tiktok',
-                    'views' => '256K',
-                    'isWatched' => false,
-                    'category' => 'ธุรกิจเครือข่าย',
-                ],
-                [
-                    'id' => '4',
-                    'title' => 'รีวิวสินค้าขายดี',
-                    'thumbnail' => '🛒',
-                    'duration' => '4:20',
-                    'reward' => 8,
-                    'platform' => 'facebook',
-                    'views' => '67K',
-                    'isWatched' => false,
-                    'category' => 'รีวิว',
-                ],
-                [
-                    'id' => '5',
-                    'title' => 'Crypto 101 สำหรับผู้เริ่มต้น',
-                    'thumbnail' => '🪙',
-                    'duration' => '8:00',
-                    'reward' => 15,
-                    'platform' => 'youtube',
-                    'views' => '432K',
-                    'isWatched' => false,
-                    'category' => 'Crypto',
-                ],
-                [
-                    'id' => '6',
-                    'title' => 'เทคนิคการขายออนไลน์',
-                    'thumbnail' => '💰',
-                    'duration' => '3:45',
-                    'reward' => 6,
-                    'platform' => 'tiktok',
-                    'views' => '198K',
-                    'isWatched' => false,
-                    'category' => 'การขาย',
-                ],
-            ];
+        $videos = $library->visibleTo($request->user())
+            ->filter(fn ($m) => $m->isClip() && in_array('member', $library->allowedAudiences($m), true))
+            ->map(fn ($m) => [
+                'id' => (string) $m->id,
+                'title' => $m->title,
+                // แอปรุ่นเก่าพิมพ์ thumbnail เป็นตัวหนังสือ (เดิมเป็นอีโมจิ) รูปจริงอยู่ใน thumbnail_url
+                'thumbnail' => '🎬',
+                'thumbnail_url' => $m->thumbnailUrl(),
+                'duration' => $m->durationLabel() ?? '',
+                'reward' => 0,
+                'platform' => 'youtube',
+                'views' => '-',
+                'isWatched' => false,
+                'category' => $categories[$m->category] ?? $m->category,
+                'url' => $m->youtubeUrl(),
+            ])
+            ->filter(fn ($v) => in_array($wanted, ['', 'all', $v['category']], true))
+            ->values();
 
-            return response()->json([
-                'success' => true,
-                'data' => $videos,
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => true,
-                'data' => [],
-            ]);
-        }
+        return response()->json(['success' => true, 'data' => $videos]);
     }
 
     /**
-     * ดึงรายได้จากการดูวิดีโอ
+     * รายได้จากการดูวิดีโอ — ยังไม่มีการจ่ายเงินส่วนนี้ จึงเป็น 0 ทั้งหมด
      */
     public function getVideoEarnings(): JsonResponse
     {
-        $user = Auth::user();
-
-        if (! $user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'กรุณาเข้าสู่ระบบ',
-            ], 401);
-        }
-
-        // ข้อมูลรายได้ตัวอย่าง
         return response()->json([
             'success' => true,
-            'data' => [
-                'totalEarned' => 125,
-                'todayEarned' => 35,
-                'videosWatched' => 6,
-                'dailyGoal' => 10,
-                'dailyBonus' => 50,
-            ],
+            'data' => ['totalEarned' => 0, 'todayEarned' => 0, 'videosWatched' => 0, 'dailyGoal' => 0, 'dailyBonus' => 0],
         ]);
     }
 
     /**
-     * บันทึกการดูวิดีโอ
+     * รับแจ้งว่าดูคลิปจบ — ไม่มีรางวัล และไม่บอกว่าได้เงิน
      */
     public function submitVideoWatch(Request $request): JsonResponse
     {
-        $user = Auth::user();
-
-        if (! $user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'กรุณาเข้าสู่ระบบ',
-            ], 401);
-        }
-
         $validator = Validator::make($request->all(), [
             'video_id' => 'required|string',
             'watch_duration' => 'required|integer|min:1',
@@ -3491,27 +3408,11 @@ class MobileApiController extends Controller
             ], 422);
         }
 
-        try {
-            // ตัวอย่าง: ให้รางวัลจากการดูวิดีโอ
-            $reward = rand(5, 15);
-
-            // บันทึกลง DB (สามารถเพิ่มตารางได้ภายหลัง)
-            // VideoWatch::create([...]);
-
-            return response()->json([
-                'success' => true,
-                'message' => "ยินดีด้วย! คุณได้รับ ฿{$reward}",
-                'data' => [
-                    'reward' => $reward,
-                    'newTotal' => 125 + $reward,
-                ],
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'เกิดข้อผิดพลาด',
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'message' => 'ขอบคุณที่ดูคลิปของไทยพร้อม',
+            'data' => ['reward' => 0, 'newTotal' => 0],
+        ]);
     }
 
     // =====================================================

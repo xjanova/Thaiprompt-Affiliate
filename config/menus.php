@@ -312,7 +312,6 @@ return [
             'submenu' => [
                 ['label' => 'รายชื่อผู้ใช้', 'route' => 'admin.users.index', 'icon' => 'fas fa-list'],
                 ['label' => 'บทบาทและสิทธิ์', 'route' => 'admin.roles.index', 'icon' => 'fas fa-user-shield'],
-                ['label' => 'อนุมัตินักพัฒนา', 'route' => 'admin.developers.index', 'icon' => 'fas fa-user-gear'],
                 ['label' => 'แบบบัตรสมาชิก', 'route' => 'admin.id-card.index', 'icon' => 'fas fa-address-card'],
             ],
         ],
@@ -334,6 +333,7 @@ return [
                 ['label' => 'คำขอโอนย้ายทีม', 'route' => 'admin.team-transfer.index', 'icon' => 'fas fa-exchange-alt', 'description' => 'ย้ายสายงาน'],
                 ['label' => 'ย้ายทีมโดยตรง', 'route' => 'admin.team-transfer.direct', 'icon' => 'fas fa-random', 'description' => 'ย้ายทีมแบบตรง'],
                 ['label' => 'แม่แบบรับสมัคร', 'route' => 'admin.recruit-templates.index', 'icon' => 'fas fa-file-alt', 'description' => 'Templates สำหรับรับสมาชิก'],
+                ['label' => 'คลังสื่อการตลาด', 'route' => 'admin.marketing-library.index', 'icon' => 'fas fa-folder-open', 'description' => 'เอกสารให้สมาชิกโหลดตามสิทธิ์ · คลิปช่องไทยพร้อม'],
                 ['label' => 'รับสมัครผ่าน LINE', 'route' => 'admin.line-recruitment.index', 'icon' => 'fab fa-line'],
                 ['label' => 'แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
             ],
@@ -484,22 +484,6 @@ return [
                 ['label' => 'ทิป & สติ๊กเกอร์ของขวัญ', 'route' => 'admin.gifts.index', 'icon' => 'fas fa-gift', 'description' => 'ค่าธรรมเนียม · เพดานต่อครั้ง/ต่อวัน · แคตตาล็อกสติ๊กเกอร์ · ประวัติการส่ง'],
                 ['label' => 'ของแต่งเกียรติยศ', 'route' => 'admin.gifts.cosmetics.index', 'icon' => 'fas fa-crown', 'description' => 'สีชื่อ · ป้ายข้างชื่อ · กรอบรูป · ราคา/วันใช้งาน · เพิกถอน'],
                 ['label' => 'วิดีโอรางวัล', 'route' => 'admin.video-rewards.dashboard', 'covers' => ['admin.video-rewards.'], 'icon' => 'fas fa-circle-play'],
-            ],
-        ],
-
-        [
-            'id' => 'software',
-            'section' => 'shops',
-            'label' => 'ขายซอฟต์แวร์',
-            'icon' => 'fas fa-laptop-code',
-            'route' => null,
-            'order' => 405,
-            'permissions' => [],
-            'submenu' => [
-                ['label' => 'ซอฟต์แวร์ทั้งหมด', 'route' => 'admin.software-products.index', 'icon' => 'fas fa-box'],
-                ['label' => 'หมวดหมู่ซอฟต์แวร์', 'route' => 'admin.software-categories.index', 'icon' => 'fas fa-folder'],
-                ['label' => 'ใบเสนอราคา', 'route' => 'admin.software-quotations.index', 'icon' => 'fas fa-file-invoice'],
-                ['label' => 'แผนผ่อนชำระ', 'route' => 'admin.installment-plans.index', 'icon' => 'fas fa-calendar-check'],
             ],
         ],
 
@@ -1326,6 +1310,7 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => '📊 แดชบอร์ดการตลาด', 'route' => 'user.marketing.recruit.index', 'description' => 'ภาพรวมการตลาด'],
+                ['label' => '📁 คลังเอกสารและคลิป', 'route' => 'user.marketing.library.index', 'description' => 'โหลดแผ่นพับ รูป สไลด์ และคลิปช่องไทยพร้อม'],
                 ['label' => 'สร้าง QR Code & Barcode', 'route' => 'qr-barcode.index'],
                 ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator'],
                 ['label' => 'จำลองเงินปันผล', 'route' => 'user.mlm.dividend-simulator'],
