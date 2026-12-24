@@ -3,11 +3,13 @@
 namespace App\Services\OCR;
 
 use App\Models\Setting;
+use App\Services\Kyc\KycImageConverter;
 use Google\Cloud\Vision\V1\Image;
 use Google\Cloud\Vision\V1\ImageAnnotatorClient;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Interfaces\ImageInterface;
 
 /**
  * Thai ID Card OCR Service
@@ -198,6 +200,18 @@ class ThaiIdCardOcrService
 
             Log::info('OCR: Image validation passed');
 
+            // ยังไม่ได้ตั้งค่า OCR → จบตรงนี้ ไม่ต้องเปิด/ปรับรูปให้เปลืองหน่วยความจำ
+            if (! $this->useRestApi && ! $this->client) {
+                Log::error('OCR: Not configured - no API key or credentials');
+
+                return [
+                    'success' => false,
+                    'error' => 'ระบบ OCR ยังไม่พร้อมใช้งาน',
+                    'error_code' => 'OCR_NOT_CONFIGURED',
+                    'suggestion' => 'กรุณาตั้งค่า Google Cloud Vision API Key ในหน้าตั้งค่าระบบ หรือติดตั้ง Service Account credentials',
+                ];
+            }
+
             // Preprocess image for better OCR results
             $processedContent = $this->preprocessImage($imageContent);
             Log::info('OCR: Image preprocessed', ['processed_size' => strlen($processedContent)]);
@@ -217,18 +231,6 @@ class ThaiIdCardOcrService
             }
 
             if ($result === null) {
-                // ตรวจสอบว่ามี API ใดเลยหรือไม่
-                if (! $this->useRestApi && ! $this->client) {
-                    Log::error('OCR: Not configured - no API key or credentials');
-
-                    return [
-                        'success' => false,
-                        'error' => 'ระบบ OCR ยังไม่พร้อมใช้งาน',
-                        'error_code' => 'OCR_NOT_CONFIGURED',
-                        'suggestion' => 'กรุณาตั้งค่า Google Cloud Vision API Key ในหน้าตั้งค่าระบบ หรือติดตั้ง Service Account credentials',
-                    ];
-                }
-
                 Log::warning('OCR: No text detected from image');
 
                 return [
@@ -404,21 +406,15 @@ class ThaiIdCardOcrService
     protected function preprocessImage(string $imageContent): string
     {
         try {
-            // Use Intervention Image for preprocessing
-            $imageManager = new \Intervention\Image\ImageManager(new \Intervention\Image\Drivers\Gd\Driver);
-            $image = $imageManager->read($imageContent);
+            // ย่อก่อนแล้วค่อยปรับแสง/ความคม — ปรับบนรูปขนาดเต็มทำให้หน่วยความจำหมด (fatal ที่ catch ไม่ได้)
+            return (new KycImageConverter)->process($imageContent, KycImageConverter::MAX_EDGE, function (ImageInterface $image): string {
+                $image->brightness(5);
+                $image->contrast(10);
+                $image->sharpen(10);
 
-            // Auto adjust brightness and contrast
-            $image->brightness(5);
-            $image->contrast(10);
-
-            // Sharpen the image for better text recognition
-            $image->sharpen(10);
-
-            // Convert to high quality JPEG for Google Vision
-            $encoded = $image->toJpeg(95);
-
-            return (string) $encoded;
+                // JPEG คุณภาพสูงสำหรับ Google Vision
+                return (string) $image->toJpeg(95);
+            });
         } catch (\Exception $e) {
             Log::warning('Image preprocessing failed, using original: '.$e->getMessage());
 
