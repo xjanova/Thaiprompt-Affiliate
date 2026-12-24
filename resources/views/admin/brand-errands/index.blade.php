@@ -58,7 +58,8 @@
             <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-tr-muted">
                 <span>จ่ายไว้ <b class="tr-num text-tr-ink">฿{{ number_format($errand->paid_amount, 2) }}</b></span>
                 <span>งบ <b class="tr-num text-tr-ink">฿{{ number_format($errand->budget_amount, 2) }}</b></span>
-                <span>ราคาสินค้า <b class="tr-num text-tr-ink">{{ $errand->item_price === null ? '-' : '฿'.number_format($errand->item_price, 2) }}</b></span>
+                <span>ราคาหน้าร้าน <b class="tr-num text-tr-ink">{{ $errand->item_price === null ? '-' : '฿'.number_format($errand->item_price, 2) }}</b></span>
+                <span>ค่าหิ้ว <b class="tr-num text-tr-ink">฿{{ number_format($errand->service_fee, 2) }}</b></span>
                 <span>ค่าส่ง <b class="tr-num text-tr-ink">฿{{ number_format($errand->delivery_fee, 2) }}</b></span>
                 <span>ทิป <b class="tr-num text-tr-ink">฿{{ number_format($errand->rider_bonus_amount, 2) }}</b></span>
                 <span>คืนแล้ว <b class="tr-num text-tr-ink">฿{{ number_format($errand->refunded_amount, 2) }}</b></span>
@@ -78,8 +79,8 @@
                       data-confirm="เงินจะเข้ากระเป๋าทันทีและแก้ไม่ได้" data-confirm-title="ยืนยันผลการตัดสิน #{{ $errand->order_number }}">
                     @csrf
                     <input type="text" name="note" class="tr-input flex-1 min-w-[180px]" maxlength="300" placeholder="หมายเหตุ" aria-label="หมายเหตุ">
-                    <button class="tr-btn tr-btn-primary" name="decision" value="pay_rider" data-confirm-ok="จ่ายไรเดอร์">จ่ายค่าสินค้าให้ไรเดอร์ คืนที่เหลือ</button>
-                    <button class="tr-btn" name="decision" value="refund" data-confirm-ok="คืนผู้ซื้อ" data-confirm-tone="danger">คืนผู้ซื้อ ไม่จ่ายค่าสินค้า</button>
+                    <button class="tr-btn tr-btn-primary" name="decision" value="pay_rider" data-confirm-ok="จ่ายไรเดอร์">จ่ายค่าสินค้าและค่าหิ้วให้ไรเดอร์ คืนที่เหลือ</button>
+                    <button class="tr-btn" name="decision" value="refund" data-confirm-ok="คืนผู้ซื้อ" data-confirm-tone="danger">คืนผู้ซื้อ ไม่จ่ายไรเดอร์</button>
                 </form>
             @elseif(in_array($errand->status, $E::BEFORE_PICKUP_STATUSES, true))
                 <form method="POST" action="{{ route('admin.brand-errands.cancel', $errand) }}" class="flex flex-wrap items-center gap-2"

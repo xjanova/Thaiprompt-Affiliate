@@ -2118,9 +2118,9 @@ class HandoverService
      */
     private function errandSettlement(BrandErrand $errand, float $riderAmount): array
     {
-        $item = round((float) $errand->item_price, 2);
-        $paid = round($errand->paid_amount - max(0.0, $errand->budget_amount - $item), 2);
-        $riderTotal = round($riderAmount + $item, 2);
+        $goods = $errand->goodsTotal();
+        $paid = round($errand->paid_amount - max(0.0, $errand->budget_amount - $goods), 2);
+        $riderTotal = round($riderAmount + $goods, 2);
         $platform = round($paid - $riderTotal, 2);
 
         return [
@@ -2130,7 +2130,8 @@ class HandoverService
             'referrer_amount' => 0.0,
             'platform_amount' => $platform,
             'lines' => [
-                ['key' => 'items', 'label' => 'ค่าสินค้า', 'amount' => $item, 'note' => 'ราคาที่คุณยืนยัน'],
+                ['key' => 'items', 'label' => 'ค่าสินค้าหน้าร้าน', 'amount' => round((float) $errand->item_price, 2), 'note' => 'ราคาที่คุณยืนยัน'],
+                ['key' => 'service_fee', 'label' => 'ค่าหิ้วของไรเดอร์', 'amount' => round((float) $errand->service_fee, 2), 'note' => null],
                 ['key' => 'delivery', 'label' => 'ค่าส่งที่คุณจ่าย', 'amount' => $errand->delivery_fee, 'note' => null],
                 ['key' => 'rider', 'label' => 'ไรเดอร์ได้รับ', 'amount' => $riderTotal, 'note' => 'รวมค่าสินค้าที่ออกเงินซื้อให้'.($errand->rider_bonus_amount > 0 ? ' และทิป' : '')],
                 ['key' => 'platform', 'label' => 'ค่าบริการแพลตฟอร์ม', 'amount' => $platform, 'note' => null],

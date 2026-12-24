@@ -1,0 +1,215 @@
+<?php
+
+namespace Tests\Feature\Rider;
+
+use App\Exceptions\FreshMarketException;
+use App\Models\BrandErrand;
+use App\Models\Rider;
+use App\Models\RiderJob;
+use App\Models\Setting;
+use App\Models\ShopBrand;
+use App\Models\ShopBrandBranch;
+use App\Models\User;
+use App\Models\WalletTransaction;
+use App\Services\BrandErrandService;
+use App\Services\Rider\HandoverService;
+use App\Services\RiderJobService;
+use App\Services\WalletService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\TestCase;
+
+/**
+ * ฝากไรเดอร์ซื้อครบเส้น: สั่ง → แจ้งราคาหน้าร้าน + ค่าหิ้ว → ยืนยัน → ซื้อ → ส่ง → จ่ายเงิน
+ */
+#[Group('rider')]
+class BrandErrandFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private ShopBrandBranch $branch;
+
+    private User $buyer;
+
+    private Rider $rider;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        Http::fake();
+        Storage::fake('public');
+        Cache::flush();
+        Setting::set('rider.handover_enabled', '0', 'boolean', 'rider');
+        Setting::set('rider.require_deposit', '0', 'boolean', 'rider');
+        Setting::set('rider.dispatch_mode', 'broadcast', 'string', 'rider');
+        Setting::set('rider.errand_enabled', '1', 'boolean', 'rider');
+
+        $brand = ShopBrand::forceCreate(['slug' => 'brand-test', 'name' => 'แบรนด์ทดสอบ', 'icon' => 'fa-store', 'is_active' => true]);
+        $this->branch = ShopBrandBranch::forceCreate(['shop_brand_id' => $brand->id, 'source_ref' => 'node/1', 'label' => 'สาขากลาง', 'latitude' => 13.7291, 'longitude' => 100.5210, 'is_active' => true]);
+        $this->buyer = $this->user(1000);
+
+        $riderUser = $this->user(0);
+        $this->rider = Rider::create([
+            'user_id' => $riderUser->id, 'full_name' => 'ไรเดอร์ทดสอบ', 'phone' => '0812345678', 'status' => 'approved', 'availability' => 'online',
+            'rider_type' => 'delivery', 'vehicle_type' => 'motorcycle', 'last_latitude' => 13.7301, 'last_longitude' => 100.5220,
+            'last_location_update' => now(), 'share_location_consent_at' => now(), 'approved_at' => now(),
+        ])->fresh();
+    }
+
+    public function test_goods_price_and_service_fee_stay_separate_from_quote_to_payout(): void
+    {
+        $errand = $this->order(300);
+        $job = app(RiderJobService::class)->accept(RiderJob::findOrFail($errand->rider_job_id), $this->rider);
+
+        // รวมแล้วเกินงบ = ไม่รับ แม้ราคาของอย่างเดียวไม่เกิน
+        $this->assertCode('INVALID_PRICE', fn () => $this->service()->proposePrice($this->rider, $job, 290, 20));
+        $this->assertCode('INVALID_PRICE', fn () => $this->service()->proposePrice($this->rider, $job, 100, -5));
+
+        $this->service()->proposePrice($this->rider, $job, 189, 30);
+        $this->actingAs($this->buyer)->get(route('taladsod.errands.show', $errand))->assertOk()
+            ->assertSee('ค่าสินค้าหน้าร้าน')->assertSee('฿189.00')->assertSee('ค่าหิ้วของไรเดอร์')->assertSee('฿30.00')->assertSee('฿219.00')
+            ->assertDontSee('ราคาสินค้าจริง');
+
+        // ไรเดอร์ขึ้นค่าหิ้วหลังลูกค้าเปิดหน้า → ยืนยันด้วยยอดเก่าไม่ได้
+        $this->service()->proposePrice($this->rider, $job, 189, 50);
+        $this->post(route('taladsod.errands.approve', $errand), ['price' => 189, 'service_fee' => 30])->assertSessionHas('error');
+        $this->assertSame(BrandErrand::STATUS_PRICED, $errand->fresh()->status);
+
+        $this->post(route('taladsod.errands.approve', $errand), ['price' => 189, 'service_fee' => 50])->assertSessionHas('success');
+        $this->assertSame(BrandErrand::STATUS_BUYING, $errand->fresh()->status);
+
+        // ถ่ายใบเสร็จตอนรับของ → ลูกค้าเปิดดูได้
+        $photo = fn () => UploadedFile::fake()->create('receipt.jpg', 50, 'image/jpeg');
+        $job = app(RiderJobService::class)->markPickedUp($job->fresh(), $this->rider, $photo());
+        $this->get(route('taladsod.errands.show', $errand))->assertOk()->assertSee('ดูรูปใบเสร็จ')->assertSee($job->fresh()->pickup_proof_image);
+
+        // ส่งถึง: ไรเดอร์ได้ค่าสินค้า + ค่าหิ้ว ลูกค้าได้งบที่เหลือคืน · เรียกซ้ำไม่จ่ายซ้ำ
+        app(RiderJobService::class)->deliver($job->fresh(), $this->rider, $photo(), 13.7350, 100.5250, false);
+        $this->service()->settleCompleted($errand->id);
+        $this->service()->settleCompleted($errand->id);
+        $this->assertSame([239.0], $this->paid(BrandErrandService::REF_ITEM, $errand));
+        $this->assertSame([61.0], $this->paid(BrandErrandService::REF_REFUND, $errand));
+        $this->assertSame('released', $errand->fresh()->escrow_status);
+
+        // สรุปเงินหลังรับของแยกค่าหิ้วออกจากค่าสินค้า และยอดรวมผู้รับ = ยอดที่จ่ายจริง
+        $split = app(HandoverService::class)->settlementFor($errand->fresh(), $job->fresh());
+        $lines = array_column($split['lines'], 'amount', 'key');
+        $this->assertSame([189.0, 50.0], [$lines['items'], $lines['service_fee']]);
+        $this->assertEqualsWithDelta($errand->paid_amount - 61, $split['total_paid'], 0.001);
+        $this->assertEqualsWithDelta($split['total_paid'], $split['rider_amount'] + $split['platform_amount'], 0.001);
+    }
+
+    public function test_admin_paying_the_rider_after_a_failed_delivery_includes_the_service_fee(): void
+    {
+        $errand = $this->order(300);
+        app(RiderJobService::class)->accept(RiderJob::findOrFail($errand->rider_job_id), $this->rider);
+        DB::table('brand_errands')->where('id', $errand->id)->update(['status' => BrandErrand::STATUS_REVIEW, 'item_price' => 200, 'service_fee' => 25]);
+
+        $done = $this->service()->resolveReview($errand->fresh(), 'pay_rider', User::factory()->create());
+
+        $this->assertSame([225.0], $this->paid(BrandErrandService::REF_ITEM, $errand));
+        $this->assertEqualsWithDelta($errand->paid_amount - 225, $done->refunded_amount, 0.001);
+    }
+
+    public function test_rider_api_returns_both_amounts_and_old_payload_means_no_fee(): void
+    {
+        $errand = $this->order(300);
+        app(RiderJobService::class)->accept(RiderJob::findOrFail($errand->rider_job_id), $this->rider);
+        $this->withHeader('X-App-Build', (string) config('rider.min_app_build'));
+        $this->actingAs($this->rider->user, 'sanctum');
+        $url = '/api/v1/rider/jobs/'.$errand->rider_job_id.'/errand/price';
+
+        $this->postJson($url, ['price' => 150, 'service_fee' => 20])->assertOk()
+            ->assertJsonPath('data.job.errand.item_price', 150)->assertJsonPath('data.job.errand.service_fee', 20);
+        $this->postJson($url, ['price' => 150])->assertOk()->assertJsonPath('data.job.errand.service_fee', 0);
+        $this->postJson($url, ['price' => 150, 'service_fee' => 'x'])->assertStatus(422);
+    }
+
+    public function test_prohibited_items_are_rejected_before_money_moves(): void
+    {
+        foreach ([['items' => [['name' => 'เบียร์ช้าง', 'qty' => 1]]], ['items' => [['name' => 'ไก่ทอด', 'qty' => 1, 'note' => 'แถมบุหรี่ 1 ซอง']]], ['note' => 'แวะซื้อยาแก้ไอด้วย']] as $change) {
+            $this->submit(300, $change)->assertStatus(422)->assertJsonPath('code', 'ITEM_PROHIBITED');
+        }
+
+        $this->assertSame(0, BrandErrand::count());
+        $this->assertSame(1000.0, (float) app(WalletService::class)->getOrCreateWallet($this->buyer)->fresh()->balance);
+    }
+
+    public function test_pages_show_plain_name_and_disclaimer_next_to_the_order_button(): void
+    {
+        $notice = 'ไทยพร้อมไม่ใช่พันธมิตรหรือตัวแทนของ แบรนด์ทดสอบ';
+        $this->get(route('taladsod.brands.show', 'brand-test'))->assertOk()->assertSee($notice)->assertDontSee('stroke="#d9141e"', false);
+        $this->get(route('taladsod.brands.show', 'kfc'))->assertOk()->assertDontSee('stroke="#d9141e"', false);
+        $this->actingAs($this->buyer)->get(route('taladsod.errands.create', $this->branch))->assertOk()
+            ->assertSeeInOrder(['ไม่รับฝากซื้อเหล้า', $notice, 'จ่ายและเรียกไรเดอร์'])->assertDontSee('ซึ่งอาจสูงกว่าราคาหน้าร้าน');
+        $this->order(300);
+        $this->get(route('taladsod.errands.index'))->assertOk()->assertSee('แบรนด์ทดสอบ สาขากลาง');
+    }
+
+    public function test_banner_migration_only_replaces_untouched_text(): void
+    {
+        $rows = fn () => DB::table('mobile_banners')->whereIn('campaign_key', ['brand-shops-2026-home', 'brand-shops-2026-market'])->orderBy('campaign_key');
+        $this->assertSame(['หาร้านใกล้คุณบนแผนที่', 'หาร้านใกล้คุณบนแผนที่'], $rows()->pluck('title')->all());
+
+        $rows()->update(['title' => 'KFC ใกล้คุณอยู่ตรงไหน?']);
+        DB::table('mobile_banners')->where('campaign_key', 'brand-shops-2026-market')->update(['title' => 'แอดมินแก้เอง']);
+        (require database_path('migrations/2026_12_24_100000_split_errand_service_fee_and_neutral_banner.php'))->up();
+
+        $this->assertSame(['หาร้านใกล้คุณบนแผนที่', 'แอดมินแก้เอง'], $rows()->pluck('title')->all());
+    }
+
+    private function service(): BrandErrandService
+    {
+        return app(BrandErrandService::class);
+    }
+
+    private function user(float $balance): User
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save();
+        app(WalletService::class)->getOrCreateWallet($user)->forceFill(['balance' => $balance])->save();
+
+        return $user;
+    }
+
+    private function submit(float $budget, array $change = [])
+    {
+        $quote = $this->actingAs($this->buyer)->postJson(route('taladsod.errands.quote', $this->branch), ['lat' => 13.7350, 'lng' => 100.5250])->assertOk()->json('data');
+
+        return $this->postJson(route('taladsod.errands.store'), array_merge([
+            'quote_ref' => $quote['quote_ref'], 'budget' => $budget, 'tip' => 0, 'address' => 'บ้านเลขที่ 1 ถนนทดสอบ',
+            'items' => [['name' => 'ไก่ทอด', 'qty' => 2, 'note' => 'ไม่เผ็ด']],
+        ], $change));
+    }
+
+    private function order(float $budget): BrandErrand
+    {
+        $this->submit($budget)->assertOk();
+
+        return BrandErrand::latest('id')->firstOrFail();
+    }
+
+    /**
+     * @return array<int, float>
+     */
+    private function paid(string $ref, BrandErrand $errand): array
+    {
+        return WalletTransaction::where('reference_type', $ref)->where('reference_id', $errand->id)->pluck('amount')->map(fn ($a) => (float) $a)->all();
+    }
+
+    private function assertCode(string $code, callable $do): void
+    {
+        try {
+            $do();
+            $this->fail("ต้องได้ {$code}");
+        } catch (FreshMarketException $e) {
+            $this->assertSame($code, $e->errorCode());
+        }
+    }
+}

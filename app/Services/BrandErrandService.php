@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Services\Ekyc\EkycGate;
+use App\Support\ErrandItemRules;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -23,8 +24,9 @@ use Illuminate\Support\Str;
 /**
  * ฝากไรเดอร์ซื้อของจากสาขาแบรนด์ — ราคา เงินพัก และการคืนเงินทั้งหมดอยู่ที่นี่
  *
- * ผู้ซื้อจ่ายเต็มก่อน = งบค่าสินค้า + ค่าส่ง + ทิป · ไรเดอร์ออกเงินซื้อเอง
- * ส่งสำเร็จ: ไรเดอร์ได้ค่าสินค้าตามราคาที่ลูกค้ายืนยัน (ที่นี่) + ค่าวิ่ง/ทิป (RiderEarningService) · เงินงบที่เหลือคืนผู้ซื้อ
+ * ผู้ซื้อจ่ายเต็มก่อน = งบ (ค่าสินค้า + ค่าหิ้ว) + ค่าส่ง + ทิป · ไรเดอร์ออกเงินซื้อเอง
+ * ราคาหน้าร้าน (item_price) กับค่าหิ้ว (service_fee) แยกกันเสมอ ผู้ซื้อต้องเห็นทั้งสองยอดก่อนยืนยัน
+ * ส่งสำเร็จ: ไรเดอร์ได้ค่าสินค้า + ค่าหิ้วตามที่ลูกค้ายืนยัน (ที่นี่) + ค่าวิ่ง/ทิป (RiderEarningService) · เงินงบที่เหลือคืนผู้ซื้อ
  *
  * ลำดับล็อก: ใบฝากซื้อ → งานไรเดอร์ → กระเป๋าเงิน (เหมือนออเดอร์อื่นของระบบไรเดอร์)
  */
@@ -151,6 +153,7 @@ class BrandErrandService
 
         $branch = ShopBrandBranch::with('brand')->findOrFail($quote['branch_id']);
         $this->assertCanOrder($buyer, $branch);
+        $this->assertItemsAllowed($data);
 
         $budget = round((float) $data['budget'], 2);
         $tip = round((float) ($data['tip'] ?? 0), 2);
@@ -235,44 +238,47 @@ class BrandErrandService
     // =====================================================
 
     /**
-     * ไรเดอร์แจ้งราคาสินค้า (ตั้งเองได้ ไม่เกินงบของลูกค้า) — แก้ได้จนกว่าลูกค้าจะยืนยัน
+     * ไรเดอร์แจ้งราคาหน้าร้าน + ค่าหิ้วของตัวเอง (รวมกันไม่เกินงบของลูกค้า) — แก้ได้จนกว่าลูกค้าจะยืนยัน
      */
-    public function proposePrice(Rider $rider, RiderJob $job, float $price): BrandErrand
+    public function proposePrice(Rider $rider, RiderJob $job, float $price, float $serviceFee = 0.0): BrandErrand
     {
         $price = round($price, 2);
+        $serviceFee = round($serviceFee, 2);
+        $total = round($price + $serviceFee, 2);
 
-        $errand = DB::transaction(function () use ($rider, $job, $price) {
+        $errand = DB::transaction(function () use ($rider, $job, $price, $serviceFee, $total) {
             $errand = $this->lockForRider($rider, $job, [BrandErrand::STATUS_ACCEPTED, BrandErrand::STATUS_PRICED], 'ตอนนี้แจ้งราคาไม่ได้แล้ว');
 
-            if ($price < 1 || $price > $errand->budget_amount) {
-                throw FreshMarketException::make('INVALID_PRICE', 'ราคาต้องไม่เกินงบของลูกค้า ฿'.number_format($errand->budget_amount, 2).' ถ้าราคาจริงสูงกว่านี้ให้กด "ซื้อไม่ได้"');
+            if ($price < 1 || $serviceFee < 0 || $total > $errand->budget_amount) {
+                throw FreshMarketException::make('INVALID_PRICE', 'ค่าสินค้ารวมค่าหิ้วต้องไม่เกินงบของลูกค้า ฿'.number_format($errand->budget_amount, 2).' ถ้าราคาจริงสูงกว่านี้ให้กด "ซื้อไม่ได้"');
             }
 
-            $errand->forceFill(['status' => BrandErrand::STATUS_PRICED, 'item_price' => $price, 'priced_at' => now()])->save();
+            $errand->forceFill(['status' => BrandErrand::STATUS_PRICED, 'item_price' => $price, 'service_fee' => $serviceFee, 'priced_at' => now()])->save();
 
             return $errand;
         });
 
-        $this->tellBuyer($errand, 'ไรเดอร์แจ้งราคาแล้ว', $errand->branchName().' ค่าสินค้า ฿'.number_format($price, 2).' กดยืนยันเพื่อให้ไรเดอร์เริ่มซื้อ');
+        $this->tellBuyer($errand, 'ไรเดอร์แจ้งราคาแล้ว', $errand->branchName().' ค่าสินค้าหน้าร้าน ฿'.number_format($price, 2).' + ค่าหิ้ว ฿'.number_format($serviceFee, 2).' กดยืนยันเพื่อให้ไรเดอร์เริ่มซื้อ');
 
         return $errand;
     }
 
     /**
-     * ผู้ซื้อยืนยันราคา — ต้องตรงกับราคาที่เห็นบนจอ (กันไรเดอร์แก้ราคาระหว่างกด)
+     * ผู้ซื้อยืนยันราคา — ทั้งราคาสินค้าและค่าหิ้วต้องตรงกับที่เห็นบนจอ (กันไรเดอร์แก้ระหว่างกด)
      */
-    public function approvePrice(User $buyer, BrandErrand $errand, float $seenPrice): BrandErrand
+    public function approvePrice(User $buyer, BrandErrand $errand, float $seenPrice, float $seenFee = 0.0): BrandErrand
     {
-        $errand = DB::transaction(function () use ($buyer, $errand, $seenPrice) {
+        $errand = DB::transaction(function () use ($buyer, $errand, $seenPrice, $seenFee) {
             $locked = $this->lockForBuyer($buyer, $errand);
+            $same = abs($locked->item_price - $seenPrice) < 0.005 && abs($locked->service_fee - $seenFee) < 0.005;
 
-            if ($locked->status === BrandErrand::STATUS_BUYING && abs($locked->item_price - $seenPrice) < 0.005) {
+            if ($locked->status === BrandErrand::STATUS_BUYING && $same) {
                 return $locked; // กดซ้ำ
             }
             if ($locked->status !== BrandErrand::STATUS_PRICED) {
                 throw FreshMarketException::make('INVALID_STATUS', 'ยังยืนยันราคาไม่ได้ในสถานะนี้', 409);
             }
-            if (abs($locked->item_price - $seenPrice) >= 0.005) {
+            if (! $same) {
                 throw FreshMarketException::make('PRICE_CHANGED', 'ไรเดอร์เพิ่งแก้ราคา กรุณาดูราคาใหม่ก่อนยืนยัน', 409);
             }
 
@@ -281,7 +287,7 @@ class BrandErrandService
             return $locked;
         });
 
-        $this->tellRider($errand, 'ลูกค้ายืนยันราคาแล้ว ซื้อได้เลย', 'ค่าสินค้า ฿'.number_format($errand->item_price, 2).' ซื้อเสร็จถ่ายรูปใบเสร็จตอนกดรับของ', 'errand_approved');
+        $this->tellRider($errand, 'ลูกค้ายืนยันราคาแล้ว ซื้อได้เลย', 'ค่าสินค้า ฿'.number_format($errand->item_price, 2).' ค่าหิ้ว ฿'.number_format($errand->service_fee, 2).' ซื้อเสร็จถ่ายรูปใบเสร็จตอนกดรับของ', 'errand_approved');
 
         return $errand;
     }
@@ -439,7 +445,7 @@ class BrandErrandService
     // =====================================================
 
     /**
-     * ส่งถึงมือแล้ว: จ่ายค่าสินค้าให้ไรเดอร์ + คืนงบที่เหลือ (ครั้งเดียว เรียกซ้ำได้)
+     * ส่งถึงมือแล้ว: จ่ายค่าสินค้า + ค่าหิ้วให้ไรเดอร์ + คืนงบที่เหลือ (ครั้งเดียว เรียกซ้ำได้)
      */
     public function settleCompleted(int $errandId): void
     {
@@ -449,10 +455,10 @@ class BrandErrandService
                 return;
             }
 
-            $price = round((float) $locked->item_price, 2);
-            $change = round($locked->budget_amount - $price, 2);
-            $this->credit($this->riderUser($locked), $price, 'ค่าสินค้าที่ซื้อแทนลูกค้า #'.$locked->order_number, self::REF_ITEM, $locked);
-            $this->credit($locked->buyer, $change, 'คืนงบค่าสินค้าที่เหลือ #'.$locked->order_number, self::REF_REFUND, $locked);
+            $goods = $locked->goodsTotal();
+            $change = round($locked->budget_amount - $goods, 2);
+            $this->credit($this->riderUser($locked), $goods, $this->goodsLabel($locked).' #'.$locked->order_number, self::REF_ITEM, $locked);
+            $this->credit($locked->buyer, $change, 'คืนงบที่เหลือ #'.$locked->order_number, self::REF_REFUND, $locked);
 
             $locked->forceFill(['escrow_status' => 'released', 'refunded_amount' => max(0.0, $change)])->save();
         });
@@ -461,7 +467,7 @@ class BrandErrandService
     /**
      * แอดมินตัดสินงานที่ส่งไม่สำเร็จหลังซื้อของแล้ว
      *
-     * @param  string  $decision  pay_rider = คืนค่าสินค้าให้ไรเดอร์ ที่เหลือคืนผู้ซื้อ | refund = คืนผู้ซื้อ ไรเดอร์รับผิดชอบค่าสินค้าเอง
+     * @param  string  $decision  pay_rider = จ่ายค่าสินค้า + ค่าหิ้วให้ไรเดอร์ ที่เหลือคืนผู้ซื้อ | refund = คืนผู้ซื้อ ไรเดอร์รับผิดชอบค่าสินค้าเอง
      */
     public function resolveReview(BrandErrand $errand, string $decision, User $admin, ?string $note = null): BrandErrand
     {
@@ -471,12 +477,12 @@ class BrandErrandService
                 throw FreshMarketException::make('INVALID_STATUS', 'รายการนี้ตัดสินไปแล้วหรือยังไม่ถึงขั้นตัดสิน', 409);
             }
 
-            $itemPaid = $decision === 'pay_rider' ? round((float) $locked->item_price, 2) : 0.0;
+            $itemPaid = $decision === 'pay_rider' ? $locked->goodsTotal() : 0.0;
             $refundable = round($locked->paid_amount - $itemPaid, 2);
             // งานล้มเพราะฝั่งลูกค้า → ค่าวิ่งครึ่งหนึ่งที่ระบบจ่ายไรเดอร์ไปแล้ว หักจากเงินคืน (กติกาเดียวกับออเดอร์อื่น)
             $refund = round($refundable - app(RiderEarningService::class)->withheldFromRefund($locked, $refundable), 2);
 
-            $this->credit($this->riderUser($locked), $itemPaid, 'ค่าสินค้าที่ซื้อแทนลูกค้า #'.$locked->order_number, self::REF_ITEM, $locked);
+            $this->credit($this->riderUser($locked), $itemPaid, $this->goodsLabel($locked).' #'.$locked->order_number, self::REF_ITEM, $locked);
             $this->credit($locked->buyer, $refund, 'คืนเงินฝากซื้อ #'.$locked->order_number, self::REF_REFUND, $locked);
 
             DeliveryHandover::where('rider_job_id', $locked->rider_job_id)
@@ -499,7 +505,7 @@ class BrandErrandService
         });
 
         $this->tellBuyer($done, 'ทีมงานตัดสินรายการฝากซื้อแล้ว', 'คืนเงินเข้ากระเป๋า ฿'.number_format($done->refunded_amount, 2));
-        $this->tellRider($done, 'ทีมงานตัดสินงานฝากซื้อแล้ว', $decision === 'pay_rider' ? 'โอนค่าสินค้า ฿'.number_format($done->item_price, 2).' เข้ากระเป๋าแล้ว' : 'คืนเงินให้ลูกค้าแล้ว ไม่มีการจ่ายค่าสินค้า', 'errand_resolved');
+        $this->tellRider($done, 'ทีมงานตัดสินงานฝากซื้อแล้ว', $decision === 'pay_rider' ? 'โอน'.$this->goodsLabel($done).' ฿'.number_format($done->goodsTotal(), 2).' เข้ากระเป๋าแล้ว' : 'คืนเงินให้ลูกค้าแล้ว ไม่มีการจ่ายค่าสินค้า', 'errand_resolved');
 
         return $done;
     }
@@ -568,6 +574,32 @@ class BrandErrandService
         if (! $branch->is_active || ! $branch->brand?->is_active) {
             throw FreshMarketException::make('BRANCH_CLOSED', 'สาขานี้ยังสั่งไม่ได้ กรุณาเลือกสาขาอื่น');
         }
+    }
+
+    /**
+     * ของต้องห้าม (เหล้า บุหรี่ ยา) — ตรวจก่อนหักเงิน ทั้งชื่อ หมายเหตุ และโน้ตถึงไรเดอร์
+     *
+     * @param  array{items: array<int, array{name: string, note?: ?string}>, note?: ?string}  $data
+     */
+    private function assertItemsAllowed(array $data): void
+    {
+        $texts = [];
+        foreach ($data['items'] as $item) {
+            $texts[] = $item['name'];
+            $texts[] = $item['note'] ?? '';
+        }
+        $texts[] = $data['note'] ?? '';
+
+        foreach ($texts as $text) {
+            if ($kind = ErrandItemRules::prohibitedKind($text)) {
+                throw FreshMarketException::make('ITEM_PROHIBITED', '"'.mb_substr(trim($text), 0, 60).'" ฝากซื้อไม่ได้ เพราะเข้าข่าย'.$kind.' กรุณาเอาออกแล้วลองใหม่');
+            }
+        }
+    }
+
+    private function goodsLabel(BrandErrand $errand): string
+    {
+        return $errand->service_fee > 0 ? 'ค่าสินค้าและค่าหิ้วที่ซื้อแทนลูกค้า' : 'ค่าสินค้าที่ซื้อแทนลูกค้า';
     }
 
     private function quoteKey(User $buyer, string $ref): string

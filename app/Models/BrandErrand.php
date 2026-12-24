@@ -6,6 +6,7 @@ use App\Contracts\RiderDeliverable;
 use App\Exceptions\RiderJobException;
 use App\Services\BrandErrandService;
 use App\Services\DeliveryFeeCalculator;
+use App\Support\ErrandItemRules;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,8 @@ use Illuminate\Support\Facades\DB;
  * @property int $id
  * @property string $order_number
  * @property string $status
+ * @property float|null $item_price ราคาหน้าร้านทุกรายการรวมกัน
+ * @property float $service_fee ค่าหิ้วที่ไรเดอร์ตั้ง
  * @property array<int, array{name: string, qty: int, note: ?string}> $items
  */
 class BrandErrand extends Model implements RiderDeliverable
@@ -76,6 +79,7 @@ class BrandErrand extends Model implements RiderDeliverable
         'rider_bonus_amount' => 'float',
         'paid_amount' => 'float',
         'item_price' => 'float',
+        'service_fee' => 'float',
         'rider_compensation' => 'float',
         'refunded_amount' => 'float',
         'rider_start_km' => 'float',
@@ -124,6 +128,14 @@ class BrandErrand extends Model implements RiderDeliverable
     }
 
     /**
+     * เงินที่ไรเดอร์ได้คืนจากงบ = ราคาหน้าร้าน + ค่าหิ้ว
+     */
+    public function goodsTotal(): float
+    {
+        return round((float) $this->item_price + (float) $this->service_fee, 2);
+    }
+
+    /**
      * ชื่อสาขาที่แสดง เช่น "KFC เซ็นทรัลเวิลด์"
      */
     public function branchName(): string
@@ -157,6 +169,7 @@ class BrandErrand extends Model implements RiderDeliverable
             'buyer_note' => $isMine ? $this->buyer_note : null,
             'budget' => $this->budget_amount,
             'item_price' => $this->item_price,
+            'service_fee' => (float) $this->service_fee,
             'tip' => $this->rider_bonus_amount,
             'can_set_price' => $isMine && in_array($this->status, [self::STATUS_ACCEPTED, self::STATUS_PRICED], true),
             'can_report_unavailable' => $isMine && in_array($this->status, [self::STATUS_ACCEPTED, self::STATUS_PRICED, self::STATUS_BUYING], true),
@@ -178,7 +191,7 @@ class BrandErrand extends Model implements RiderDeliverable
             'latitude' => (float) ($branch?->latitude ?? 0),
             'longitude' => (float) ($branch?->longitude ?? 0),
             'phone' => null,
-            'notes' => 'ซื้อแทนลูกค้า: แจ้งราคาก่อน รอลูกค้ายืนยัน แล้วค่อยซื้อ และถ่ายรูปใบเสร็จตอนกดรับของ',
+            'notes' => 'ซื้อแทนลูกค้า: แจ้งราคาหน้าร้านกับค่าหิ้วก่อน รอลูกค้ายืนยัน แล้วค่อยซื้อ และถ่ายรูปใบเสร็จตอนกดรับของ '.ErrandItemRules::NOTICE,
         ];
     }
 
@@ -339,6 +352,7 @@ class BrandErrand extends Model implements RiderDeliverable
     private function resetPricing(): void
     {
         $this->item_price = null;
+        $this->service_fee = 0;
         $this->priced_at = null;
         $this->approved_at = null;
         $this->stuck_alerted_at = null;

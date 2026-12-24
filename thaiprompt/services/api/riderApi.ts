@@ -421,7 +421,10 @@ export interface RiderErrand {
   items: { name: string; qty: number; note?: string | null }[];
   buyer_note: string | null;
   budget: number;
+  /** ราคาหน้าร้าน ไม่รวมค่าหิ้ว */
   item_price: number | null;
+  /** ค่าหิ้วที่ไรเดอร์ตั้ง · server รุ่นเก่าไม่ส่ง */
+  service_fee?: number;
   tip: number;
   can_set_price: boolean;
   can_report_unavailable: boolean;
@@ -760,9 +763,13 @@ export const updateRiderJobStatus = (
   return apiPost<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/status`, { status });
 };
 
-/** POST /rider/jobs/{id}/errand/price — แจ้งราคาสินค้า (ไม่เกินงบ) ให้ลูกค้ายืนยันก่อนซื้อ */
-export const setErrandPrice = (jobId: number, price: number): Promise<ApiResult<{ job: RiderJobDetail }>> =>
-  apiPost<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/errand/price`, { price });
+/** POST /rider/jobs/{id}/errand/price — แจ้งราคาหน้าร้าน + ค่าหิ้ว (รวมไม่เกินงบ) ให้ลูกค้ายืนยันก่อนซื้อ */
+export const setErrandPrice = (
+  jobId: number,
+  price: number,
+  serviceFee: number
+): Promise<ApiResult<{ job: RiderJobDetail }>> =>
+  apiPost<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/errand/price`, { price, service_fee: serviceFee });
 
 /** POST /rider/jobs/{id}/errand/unavailable (multipart) — ซื้อไม่ได้ ต้องอยู่ที่ร้านและแนบรูป → ปิดงาน คืนเงินลูกค้า */
 export const reportErrandUnavailable = (jobId: number, photoUri: string): Promise<ApiResult<{ job: RiderJobDetail }>> => {

@@ -25,10 +25,13 @@ class RiderErrandApiController extends Controller
 
     public function price(Request $request, int $id): JsonResponse
     {
-        $data = $this->validateOrFail($request, ['price' => ['required', 'numeric', 'min:1', 'max:100000']], ['price.*' => 'กรุณากรอกราคาสินค้าเป็นตัวเลข']);
+        $data = $this->validateOrFail($request, [
+            'price' => ['required', 'numeric', 'min:1', 'max:100000'],
+            'service_fee' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+        ], ['price.*' => 'กรุณากรอกราคาสินค้าเป็นตัวเลข', 'service_fee.*' => 'กรุณากรอกค่าหิ้วเป็นตัวเลข ถ้าไม่คิดให้ใส่ 0']);
 
         return $data instanceof JsonResponse ? $data : $this->run($request, $id, 'แจ้งราคาให้ลูกค้าแล้ว รอลูกค้ายืนยันก่อนซื้อ',
-            fn ($rider, $job) => $this->errands->proposePrice($rider, $job, (float) $data['price']));
+            fn ($rider, $job) => $this->errands->proposePrice($rider, $job, (float) $data['price'], (float) ($data['service_fee'] ?? 0)));
     }
 
     public function unavailable(Request $request, int $id): JsonResponse

@@ -1524,6 +1524,14 @@ class RiderJob extends Model
     /**
      * URL ไฟล์บน public disk (null ถ้าไม่มีไฟล์)
      */
+    /**
+     * รูปตอนรับของ (งานฝากซื้อ = รูปใบเสร็จ)
+     */
+    public function pickupProofUrl(): ?string
+    {
+        return $this->publicFileUrl($this->pickup_proof_image);
+    }
+
     private function publicFileUrl(?string $path): ?string
     {
         if (! $path) {

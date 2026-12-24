@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * หน้า "สาขาแบรนด์ดังใกล้คุณ" — แสดงตำแหน่งสาขา (การสั่งอยู่ที่ BrandErrandController เปิดด้วย rider.errand_enabled)
+ * หน้า "ร้านใกล้คุณ" — แสดงตำแหน่งสาขา (การสั่งอยู่ที่ BrandErrandController เปิดด้วย rider.errand_enabled)
  */
 class BrandShopController extends Controller
 {

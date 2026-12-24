@@ -2,6 +2,7 @@
  * การ์ดงานฝากซื้อจากสาขาแบรนด์ (RiderJobDetail.errand)
  *
  * ลำดับ: แจ้งราคา → ลูกค้ายืนยัน → ซื้อ → ถ่ายใบเสร็จตอนกดรับของ (ปุ่มรับของอยู่ที่แถบล่างของหน้างาน)
+ * ราคาหน้าร้านกับค่าหิ้วกรอกแยกช่องเสมอ ลูกค้าเห็นทั้งสองยอดและเทียบกับใบเสร็จได้
  * ห้ามซื้อก่อนลูกค้ายืนยัน เพราะเซิร์ฟเวอร์จะไม่ให้กดรับของและไม่จ่ายค่าสินค้า
  */
 
@@ -29,6 +30,7 @@ export interface RiderErrandCardProps {
 export const RiderErrandCard: React.FC<RiderErrandCardProps> = ({ jobId, errand, onJob, onError }) => {
   const { colors } = useTheme();
   const [price, setPrice] = useState(errand.item_price ? String(errand.item_price) : '');
+  const [fee, setFee] = useState(errand.service_fee ? String(errand.service_fee) : '');
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
@@ -61,15 +63,20 @@ export const RiderErrandCard: React.FC<RiderErrandCardProps> = ({ jobId, errand,
 
   const submitPrice = () => {
     const value = Number(price.replace(/,/g, '').trim());
+    const serviceFee = Number(fee.replace(/,/g, '').trim() || '0');
     if (!Number.isFinite(value) || value < 1) {
-      Alert.alert('ใส่ราคาก่อนนะ', 'กรอกราคาสินค้าทั้งหมดเป็นตัวเลข');
+      Alert.alert('ใส่ราคาก่อนนะ', 'กรอกราคาหน้าร้านของทุกรายการรวมกันเป็นตัวเลข');
       return;
     }
-    if (value > errand.budget) {
-      Alert.alert('ราคาเกินงบ', `ลูกค้าตั้งงบไว้ ${formatBaht(errand.budget)} แจ้งราคาเกินนี้ไม่ได้`);
+    if (!Number.isFinite(serviceFee) || serviceFee < 0) {
+      Alert.alert('ค่าหิ้วไม่ถูกต้อง', 'กรอกค่าหิ้วเป็นตัวเลข ถ้าไม่คิดให้เว้นว่าง');
       return;
     }
-    run(() => setErrandPrice(jobId, value), 'แจ้งราคาไม่สำเร็จ');
+    if (value + serviceFee > errand.budget) {
+      Alert.alert('เกินงบ', `ลูกค้าตั้งงบไว้ ${formatBaht(errand.budget)} ค่าสินค้ารวมค่าหิ้วเกินนี้ไม่ได้`);
+      return;
+    }
+    run(() => setErrandPrice(jobId, value, serviceFee), 'แจ้งราคาไม่สำเร็จ');
   };
 
   const reportUnavailable = () => {
@@ -108,29 +115,46 @@ export const RiderErrandCard: React.FC<RiderErrandCardProps> = ({ jobId, errand,
       )}
 
       <View style={styles.row}>
-        <Text style={[typography.body, styles.flex, { color: colors.text }]}>งบค่าสินค้าสูงสุด</Text>
+        <Text style={[typography.body, styles.flex, { color: colors.text }]}>งบสูงสุด (ค่าสินค้า + ค่าหิ้ว)</Text>
         <Text style={[typography.bodyStrong, { color: colors.text }]}>{formatBaht(errand.budget)}</Text>
       </View>
       {errand.item_price !== null && (
-        <View style={styles.row}>
-          <Text style={[typography.body, styles.flex, { color: colors.text }]}>ราคาที่แจ้งไว้</Text>
-          <Text style={[typography.bodyStrong, { color: colors.text }]}>{formatBaht(errand.item_price)}</Text>
-        </View>
+        <>
+          <View style={styles.row}>
+            <Text style={[typography.body, styles.flex, { color: colors.text }]}>ราคาหน้าร้านที่แจ้งไว้</Text>
+            <Text style={[typography.bodyStrong, { color: colors.text }]}>{formatBaht(errand.item_price)}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={[typography.body, styles.flex, { color: colors.text }]}>ค่าหิ้วของคุณ</Text>
+            <Text style={[typography.bodyStrong, { color: colors.text }]}>{formatBaht(errand.service_fee ?? 0)}</Text>
+          </View>
+        </>
       )}
 
       {errand.can_set_price && (
         <View style={styles.block}>
           <Text style={[typography.caption, { color: colors.textMuted }]}>
-            ตั้งราคารวมทุกรายการ (รวมกำไรของคุณได้) อย่าเพิ่งซื้อจนกว่าลูกค้าจะยืนยัน
+            ใส่ราคาหน้าร้านตามจริง ลูกค้าเทียบกับใบเสร็จได้ ส่วนค่าหิ้วใส่แยกอีกช่อง อย่าเพิ่งซื้อจนกว่าลูกค้าจะยืนยัน
           </Text>
           <FocusInput
             value={price}
             onChangeText={setPrice}
-            placeholder="ราคาสินค้าทั้งหมด (บาท)"
+            placeholder="ราคาหน้าร้านรวมทุกรายการ (บาท)"
             keyboardType="decimal-pad"
             maxLength={9}
-            accessibilityLabel="ราคาสินค้าทั้งหมด"
+            accessibilityLabel="ราคาหน้าร้านรวมทุกรายการ"
           />
+          <FocusInput
+            value={fee}
+            onChangeText={setFee}
+            placeholder="ค่าหิ้วของคุณ (บาท) ไม่คิดก็เว้นว่าง"
+            keyboardType="decimal-pad"
+            maxLength={9}
+            accessibilityLabel="ค่าหิ้วของคุณ"
+          />
+          <Text style={[typography.caption, { color: colors.textMuted }]}>
+            ห้ามซื้อเหล้า เบียร์ บุหรี่ และยาให้ลูกค้า ถ้าลูกค้าขอเพิ่มทางแชทหรือโทรศัพท์ให้ปฏิเสธ
+          </Text>
           <Button3D
             title={errand.item_price === null ? 'แจ้งราคาให้ลูกค้า' : 'แก้ราคา'}
             icon="hand-tap"

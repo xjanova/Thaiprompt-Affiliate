@@ -36,10 +36,11 @@
                 <a href="{{ route('taladsod.brands.show', $brand->slug) }}" class="ts-link ts-small"><i class="fas fa-arrow-left" aria-hidden="true"></i> เลือกสาขาอื่น</a>
                 <h1 class="ts-h1" style="margin-top:6px;">ฝากไรเดอร์ซื้อ</h1>
                 <div class="ts-row" style="gap:10px; margin-top:6px;">
-                    <x-brand-mark :slug="$brand->slug" :icon="$brand->icon" :height="24" />
+                    <i class="fas {{ $brand->icon }}" aria-hidden="true"></i>
                     <b>{{ $branchName }}</b>
                     <span class="ts-muted ts-small">{{ implode(' · ', array_filter([$branch->district, $branch->province])) }}</span>
                 </div>
+                <p class="ts-help" style="margin-top:6px;">ไรเดอร์ไปซื้อที่ร้านแทนคุณ แล้วนำมาส่ง ไทยพร้อมไม่ได้เป็นผู้ขายสินค้านี้</p>
             </div>
 
             <div class="sf-2col">
@@ -56,15 +57,16 @@
                                 <input type="text" class="tp-input" maxlength="120" x-model="item.note" :aria-label="'หมายเหตุรายการที่ ' + (i + 1)" placeholder="หมายเหตุ เช่น ไม่เผ็ด (ไม่บังคับ)">
                             </div>
                         </template>
+                        <p class="ts-help">{{ \App\Support\ErrandItemRules::NOTICE }}</p>
                         <button type="button" class="tp-btn tp-btn-sm" style="align-self:flex-start;" x-show="items.length < 15" x-on:click="add()"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มรายการ</button>
 
                         <div>
-                            <label class="ts-label" for="er-budget">งบค่าสินค้าสูงสุด <span class="req">*</span></label>
+                            <label class="ts-label" for="er-budget">งบสูงสุด (ค่าสินค้า + ค่าหิ้ว) <span class="req">*</span></label>
                             <div class="ts-input-group">
                                 <input id="er-budget" type="number" inputmode="decimal" class="tp-input" min="1" max="{{ (int) $maxBudget }}" step="1" x-model.number="budget" placeholder="เช่น 300">
                                 <span class="suffix">บาท</span>
                             </div>
-                            <p class="ts-help">ไรเดอร์ตั้งราคาสินค้าเอง ซึ่งอาจสูงกว่าราคาหน้าร้าน แต่ไม่เกินงบนี้ คุณเห็นราคาและกดยืนยันก่อนเสมอ เงินที่เหลือคืนเข้ากระเป๋า</p>
+                            <p class="ts-help">ไรเดอร์แจ้งราคาหน้าร้านกับค่าหิ้วแยกกัน รวมแล้วไม่เกินงบนี้ คุณกดยืนยันก่อนเสมอ เงินที่เหลือคืนเข้ากระเป๋า</p>
                         </div>
                     </section>
 
@@ -102,7 +104,7 @@
                         <div class="ts-kv"><span>ค่าวิ่งจากไรเดอร์ถึงคุณ</span><b>฿<span x-text="money(quote?.trip_fee)"></span></b></div>
                         <div class="ts-kv"><span>ค่าอ้อมไปร้าน (ฟรี {{ rtrim(rtrim(number_format($detourFreeKm, 1), '0'), '.') }} กม.แรก)</span><b>฿<span x-text="money(quote?.detour_fee)"></span></b></div>
                         <div class="ts-kv" x-show="quote && quote.delivery_fee > quote.trip_fee + quote.detour_fee"><span>ส่วนเพิ่มให้ถึงค่าส่งขั้นต่ำ</span><b>฿<span x-text="money((quote?.delivery_fee || 0) - (quote?.trip_fee || 0) - (quote?.detour_fee || 0))"></span></b></div>
-                        <div class="ts-kv"><span>งบค่าสินค้า (พักไว้)</span><b>฿<span x-text="money(budget)"></span></b></div>
+                        <div class="ts-kv"><span>งบค่าสินค้า + ค่าหิ้ว (พักไว้)</span><b>฿<span x-text="money(budget)"></span></b></div>
                         <div style="margin:8px 0;">
                             <label class="ts-label" for="er-tip">ทิปไรเดอร์ <span x-show="quote?.min_tip > 0">(อย่างน้อย ฿<span x-text="money(quote?.min_tip)"></span> เพราะอยู่นอกพื้นที่ปกติ)</span></label>
                             <input id="er-tip" type="number" inputmode="decimal" class="tp-input" min="0" max="2000" x-model.number="tip">
@@ -113,6 +115,7 @@
                     </div>
 
                     <p class="ts-err" role="alert" x-show="error" x-text="error" x-cloak></p>
+                    <p class="ts-small" role="note"><b>ไทยพร้อมไม่ใช่พันธมิตรหรือตัวแทนของ {{ $brand->name }}</b></p>
                     <button type="submit" class="ts-btn3d ts-tone-gold" :disabled="!quote || sending">
                         <i class="fas" :class="sending ? 'fa-circle-notch ts-spin' : 'fa-check'" aria-hidden="true"></i> จ่ายและเรียกไรเดอร์
                     </button>
@@ -120,7 +123,6 @@
                         <li>ไม่มีไรเดอร์รับงาน คืนเงินเต็มจำนวน</li>
                         <li>ไม่ยืนยันราคาภายใน {{ $approveMinutes }} นาที ระบบยกเลิกให้</li>
                         <li>ยกเลิกหลังไรเดอร์เดินทางไปแล้ว หรือไรเดอร์ถึงร้านแล้วซื้อไม่ได้ อาจหักค่าเสียเวลาให้ไรเดอร์บางส่วนจากค่าส่ง</li>
-                        <li>ไทยพร้อมไม่ใช่พันธมิตรหรือตัวแทนของ {{ $brand->name }}</li>
                     </ul>
                 </aside>
             </div>
@@ -166,7 +168,7 @@
                 if (this.sending || !this.quote) { return; }
                 this.error = '';
                 if (this.items.some((i) => !i.name.trim())) { this.error = 'กรุณาใส่ชื่อสินค้าให้ครบทุกรายการ'; return; }
-                if (!(this.budget >= 1 && this.budget <= cfg.maxBudget)) { this.error = 'งบค่าสินค้าต้องอยู่ระหว่าง 1 ถึง ' + this.money(cfg.maxBudget) + ' บาท'; return; }
+                if (!(this.budget >= 1 && this.budget <= cfg.maxBudget)) { this.error = 'งบต้องอยู่ระหว่าง 1 ถึง ' + this.money(cfg.maxBudget) + ' บาท'; return; }
                 if (this.address.trim().length < 5) { this.error = 'กรุณาใส่ที่อยู่ให้ไรเดอร์หาเจอ'; return; }
                 this.sending = true;
                 const r = await window.ts.post(cfg.storeUrl, {
