@@ -399,6 +399,39 @@ class AdminWalletManagementTest extends TestCase
         $this->assertSame('active', $wallet->fresh()->status);
     }
 
+    /** ใส่ PIN ผิดครบแล้ว: เปลี่ยนสถานะกระเป๋าของตัวเองผ่านแอปแอดมินทางไหน ล็อกและตัวนับก็ยังอยู่ */
+    public function test_admin_app_cannot_clear_the_wrong_pin_lock_of_the_admins_own_wallet(): void
+    {
+        $admin = $this->admin(super: true);
+        $wallet = $this->walletFor($admin);
+        $call = fn (string $action) => $this->postJson(route("api.admin.finance.wallets.{$action}", $wallet->id), ['reason' => 'ทดสอบ'])->assertOk();
+
+        foreach ([['unlock'], ['lock', 'unlock'], ['suspend', 'unsuspend'], ['suspend', 'unlock'], ['lock', 'unsuspend']] as $actions) {
+            Sanctum::actingAs($admin, ['admin']);
+            $until = now()->addMinutes(30)->startOfSecond();
+            $wallet->forceFill(['failed_attempts' => 5, 'locked_until' => $until, 'status' => 'active'])->save();
+
+            foreach ($actions as $action) {
+                $response = $call($action);
+            }
+
+            $after = $wallet->fresh();
+            $path = implode(' → ', $actions);
+            $this->assertSame('pin_locked', $after->lockReason(), $path);
+            $this->assertSame(5, (int) $after->failed_attempts, $path);
+            $this->assertTrue($after->locked_until->equalTo($until), $path);
+            if (end($actions) === 'unlock') {
+                $response->assertJsonPath('data.wallet.is_locked', true)->assertJsonPath('message', $after->lockMessage());
+            }
+        }
+
+        // แอดมินคนอื่นปลดให้ได้
+        Sanctum::actingAs($this->admin(super: true), ['admin']);
+        $call('unlock')->assertJsonPath('data.wallet.is_locked', false)->assertJsonPath('data.wallet.failed_attempts', 0);
+        $this->assertNull($wallet->fresh()->lockReason());
+        $this->assertSame(0, (int) $wallet->fresh()->failed_attempts);
+    }
+
     // ───────────────────────── ช่องทางเติมเงินที่ยังไม่ตรวจยอดจริง ─────────────────────────
 
     public function test_unverified_stripe_and_paypal_wallet_deposits_never_credit(): void
