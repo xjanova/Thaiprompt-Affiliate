@@ -246,10 +246,10 @@ class StrategyAdvisor
         return \App\Models\VendorPackage::query()
             ->where('is_active', true)
             ->orderBy('sort_order')
-            ->get(['id', 'package_slug', 'display_name', 'commission_rate', 'price'])
+            ->get(['id', 'package_slug', 'package_name', 'display_name', 'commission_rate', 'price'])
             ->map(fn ($package) => [
                 'key' => (string) $package->package_slug,
-                'label' => 'แพ็กเกจ '.$package->display_name,
+                'label' => $package->nameInSentence(),
                 'gp_rate' => max($this->engine->minGpRate(), (float) $package->commission_rate),
                 'monthly_price' => (float) $package->price,
             ])

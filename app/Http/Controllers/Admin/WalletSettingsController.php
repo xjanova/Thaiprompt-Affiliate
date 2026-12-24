@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Wallet;
 use App\Models\WalletSetting;
+use App\Services\Wallet\WalletIncomeSource;
+use App\Services\Wallet\WithdrawalTaxService;
 use App\Support\AdminErrorText;
 use Exception;
 use Illuminate\Http\Request;
@@ -90,7 +92,10 @@ class WalletSettingsController extends Controller
             'total_expense' => Wallet::sum('total_expense'),
         ];
 
-        return view('admin.wallet.wallet-settings', compact('settings', 'groups', 'wallets', 'walletStats'));
+        // กติกาภาษีที่สมาชิกเห็นจริงตามค่าที่ตั้งไว้ (ว่าง = ปิดการหักภาษี)
+        $taxPolicy = app(WithdrawalTaxService::class)->policy();
+
+        return view('admin.wallet.wallet-settings', compact('settings', 'groups', 'wallets', 'walletStats', 'taxPolicy'));
     }
 
     /**
@@ -105,6 +110,10 @@ class WalletSettingsController extends Controller
         $request->validate([
             'value' => 'required',
         ]);
+
+        if ($error = $this->taxRateError((string) $key, $request->value, (float) WalletSetting::get('tax_percentage', 0))) {
+            return redirect()->back()->with('error', $error);
+        }
 
         try {
             $success = WalletSetting::set($key, $request->value);
@@ -130,8 +139,15 @@ class WalletSettingsController extends Controller
             return redirect()->back()->with('error', 'คุณไม่มีสิทธิ์ในการดำเนินการนี้');
         }
 
+        $settings = (array) $request->input('settings', []);
+        $base = $settings['tax_percentage'] ?? WalletSetting::get('tax_percentage', 0);
+        foreach ($settings as $key => $value) {
+            if ($error = $this->taxRateError((string) $key, $value, is_numeric($base) ? (float) $base : 0.0)) {
+                return redirect()->back()->with('error', $error);
+            }
+        }
+
         try {
-            $settings = $request->input('settings', []);
             $count = 0;
 
             foreach ($settings as $key => $value) {
@@ -146,6 +162,28 @@ class WalletSettingsController extends Controller
         } catch (Exception $e) {
             return redirect()->back()->with('error', AdminErrorText::from($e));
         }
+    }
+
+    /**
+     * ตรวจอัตราภาษีก่อนบันทึก (null = ผ่าน หรือไม่ใช่ช่องอัตราภาษี)
+     *
+     * อัตราแยกตามที่มาของเงินต้องไม่เกินอัตราหลัก — ไม่งั้นส่วนที่แพลตฟอร์มออกให้จะติดลบ
+     * (ตอนคิดจริง WithdrawalTaxService จำกัดซ้ำอีกชั้น เผื่อแอดมินลดอัตราหลักทีหลัง)
+     */
+    private function taxRateError(string $key, mixed $value, float $base): ?string
+    {
+        $isBase = $key === 'tax_percentage';
+        if (! $isBase && ! in_array($key, ['tax_rate_rider', 'tax_rate_shop', 'tax_rate_own'], true)) {
+            return null;
+        }
+
+        if (! is_numeric($value) || (float) $value < 0 || (float) $value > 100) {
+            return 'อัตราภาษีต้องเป็นตัวเลข 0 ถึง 100';
+        }
+
+        return ! $isBase && (float) $value > $base
+            ? 'อัตราภาษีนี้ต้องไม่เกินอัตราหลัก '.rtrim(rtrim(number_format($base, 2), '0'), '.').'%'
+            : null;
     }
 
     /**
@@ -175,12 +213,15 @@ class WalletSettingsController extends Controller
 
     /**
      * Get current fee calculation
+     *
+     * เครื่องคิดเลขไม่ผูกกับกระเป๋าใคร แอดมินจึงเลือกที่มาของเงินเอง (source) — การถอนจริงระบบดูจากรายการในกระเป๋าเท่านั้น
      */
     public function calculateFee(Request $request)
     {
         $request->validate([
             'type' => 'required|in:withdrawal,transfer',
-            'amount' => 'required|numeric|min:0',
+            'amount' => 'required|numeric|min:0|max:999999999',
+            'source' => 'nullable|in:'.implode(',', WalletIncomeSource::ALL),
         ]);
 
         $amount = $request->amount;
@@ -188,15 +229,17 @@ class WalletSettingsController extends Controller
 
         if ($type === 'withdrawal') {
             $fee = WalletSetting::calculateWithdrawalFee($amount);
-            $tax = WalletSetting::calculateWithdrawalTax($amount);
-            $netAmount = $amount - $fee - $tax;
+            $quote = app(WithdrawalTaxService::class)->quoteForSource($request->input('source') ?: WalletIncomeSource::GENERAL, (float) $amount);
+            $tax = $quote->tax;
+            $netAmount = round($amount - $fee - $tax, 2);
 
             return response()->json([
                 'amount' => $amount,
                 'fee' => $fee,
-                'tax' => $tax,
+                ...$quote->toArray(),
                 'net_amount' => $netAmount,
                 'formatted' => [
+                    'tax_platform_share' => number_format($quote->platformShare, 2),
                     'amount' => number_format($amount, 2),
                     'fee' => number_format($fee, 2),
                     'tax' => number_format($tax, 2),
@@ -239,7 +282,9 @@ class WalletSettingsController extends Controller
             WalletSetting::set('withdrawal_fee_max', 500);
             WalletSetting::set('tax_enabled', 1);
             WalletSetting::set('tax_percentage', 3);
-            WalletSetting::set('tax_threshold', 1000);
+            WalletSetting::set('tax_rate_rider', 1.5);
+            WalletSetting::set('tax_rate_shop', 0);
+            WalletSetting::set('tax_rate_own', 3);
             WalletSetting::set('transfer_fee_amount', 5);
             WalletSetting::set('transfer_min_amount', 10);
             WalletSetting::set('transfer_daily_limit', 50000);

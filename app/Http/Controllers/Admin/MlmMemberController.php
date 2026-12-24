@@ -138,7 +138,8 @@ class MlmMemberController extends Controller
         $config = $gp->config();
         $appointed = [
             'ceo' => $config['ceo_user_id'] !== null && (int) $config['ceo_user_id'] === (int) $member->user_id,
-            'keyman' => in_array((int) $member->user_id, $config['keymen_user_ids'], true),
+            // คีย์แมน GP หรือผู้จัดการเขตที่อนุมัติแล้ว — ได้ส่วนแบ่งกองคีย์แมนเฉพาะออเดอร์ในเขตที่ดูแล (2026-12-23)
+            'keyman' => app(\App\Services\ZoneMapService::class)->isApproved((int) $member->user_id, $config['keymen_user_ids']),
         ];
         // รวมออเดอร์ร้านค้า + ออเดอร์อาหาร (GpPayoutLedger)
         $gpByRole = GpPayoutLedger::query(fn ($q) => $q

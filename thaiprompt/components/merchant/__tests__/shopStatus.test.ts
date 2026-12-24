@@ -9,10 +9,11 @@ describe('shopStatusInfo', () => {
     expect(shopStatusInfo({})).toBeNull();
   });
 
-  it('ยังไม่ยืนยันตัวตน → ข้อความจาก server + ปุ่มยืนยันตัวตน', () => {
+  it('server รุ่นเก่าที่ยังขอยืนยันตัวตน → ข้อความจาก server + ปุ่มยืนยันตัวตน (ไม่บอกว่าต้องทำก่อนขาย)', () => {
     const info = shopStatusInfo({ is_visible_to_buyers: false, is_verified: false, kyc_required: true, can_operate: true, status_message: 'ร้านรอยืนยันตัวตน' });
     expect(info).toMatchObject({ action: 'kyc', message: 'ร้านรอยืนยันตัวตน' });
-    expect(SHOP_KYC_PATH).toBe('/ekyc?from=seller');
+    expect(info?.title).not.toContain('ยืนยันตัวตน');
+    expect(SHOP_KYC_PATH).toBe('/ekyc?from=profile');
   });
 
   it('รอทีมงานยืนยัน → ไม่มีปุ่ม และไม่ชวนยืนยันตัวตนซ้ำ', () => {

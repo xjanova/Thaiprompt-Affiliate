@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -108,7 +109,7 @@ class FreshMarketSeller extends Model
      * ใช้: ->with('seller:'.FreshMarketSeller::SUMMARY_COLUMNS)
      */
     public const SUMMARY_COLUMNS = 'id,user_id,shop_name,shop_image,rating_average,is_active,is_suspended,is_verified,latitude,longitude,'
-        .'is_mobile,is_open,opened_at,closes_at,location_label,current_latitude,current_longitude,location_updated_at,live_location_sharing,opening_hours';
+        .'is_mobile,is_open,opened_at,closes_at,location_label,current_latitude,current_longitude,location_updated_at,live_location_sharing,opening_hours,gp_free_until';
 
     /** ข้อความตอนร้านปิด (เว็บ/แอปใช้ข้อความเดียวกัน) */
     public const CLOSED_MESSAGE = 'ปิดอยู่ — ติดตามร้านเพื่อรับแจ้งเตือนเมื่อเปิด';
@@ -121,6 +122,12 @@ class FreshMarketSeller extends Model
 
     /** ร้านเคลื่อนที่ที่เปิดส่งตำแหน่งสด แต่ตำแหน่งเงียบเกินกี่นาที = ถือว่าปิด (คำสั่งกวาดจะปิดร้านให้) */
     public const LIVE_LOCATION_STALE_MINUTES = 30;
+
+    /**
+     * ไม่ส่งออก API/JSON: เขตที่ระบบคิดจากที่อยู่ร้าน และวันหมดเดือนฟรีค่า GP (เรื่องของร้าน ผู้ซื้อไม่ต้องเห็น)
+     * ทั้งสองช่องไม่อยู่ใน $fillable โดยตั้งใจ — ร้านตั้งเองไม่ได้
+     */
+    protected $hidden = ['zone_amp_code', 'gp_free_until'];
 
     protected $casts = [
         'rider_bonus' => 'decimal:2',  // ไรเดอร์รอบ 2
@@ -150,6 +157,8 @@ class FreshMarketSeller extends Model
         'closes_at' => 'datetime',
         'live_location_sharing' => 'boolean',
         'opening_hours' => 'array',
+        // เดือนฟรีค่า GP ของร้านใหม่ — เขียนผ่าน NewShopGpFree เท่านั้น
+        'gp_free_until' => 'datetime',
     ];
 
     /**
@@ -160,6 +169,24 @@ class FreshMarketSeller extends Model
         static::creating(function (self $seller) {
             if (empty($seller->referral_code)) {
                 $seller->referral_code = 'TSD'.strtoupper(Str::random(7));
+            }
+        });
+
+        // 📍 (2026-12-23) เขต (อำเภอ) ของที่อยู่ที่ลงทะเบียน — คิดใหม่เฉพาะตอนที่อยู่/หมุดเปลี่ยน (ตำแหน่งร้านเคลื่อนที่ดูตอนสั่ง)
+        static::saving(fn (self $seller) => app(\App\Services\OrderZoneService::class)->stampShop($seller));
+
+        // 🎁 (2026-12-23) ร้านเพิ่งขายได้ (แอดมินยืนยัน / เลิกระงับ / เปิดร้านใหม่) → เริ่มนับเดือนฟรีค่า GP
+        //    ครอบทุกทางที่ is_verified เปลี่ยน · ทำหลัง commit และล้มเองเงียบ ๆ (log) — ห้ามทำให้การยืนยันล้ม
+        static::updated(function (self $seller) {
+            if ($seller->wasChanged(['is_verified', 'is_active', 'is_suspended']) && $seller->is_verified && $seller->canOperate()) {
+                \Illuminate\Support\Facades\DB::afterCommit(
+                    fn () => app(\App\Services\Pricing\NewShopGpFree::class)->grantFreshSeller($seller)
+                );
+            }
+
+            // วันหมดเดือนฟรีเปลี่ยน → ราคาออนไลน์ที่เก็บไว้ของร้านนี้ต้องคิดใหม่
+            if ($seller->wasChanged('gp_free_until')) {
+                \App\Jobs\SyncOnlinePricesJob::freshSellerAfterCommit((int) $seller->id);
             }
         });
     }
@@ -269,29 +296,11 @@ class FreshMarketSeller extends Model
     }
 
     /**
-     * ตรวจสอบว่าลงขายได้อีกหรือไม่
+     * ตรวจสอบว่าลงขายได้อีกหรือไม่ — ตลาดสดไม่ขายแพ็กเกจ (เจ้าของสั่ง 2026-12-23) จึงไม่จำกัดจำนวนลงขาย
      */
     public function canCreateListing(): bool
     {
-        if (! $this->is_active || $this->is_suspended) {
-            return false;
-        }
-
-        $settings = FreshMarketSetting::getSettings();
-
-        // เก็บเฉพาะ GP (ไม่มีแพ็กเกจสมาชิก) → ไม่จำกัดจำนวนลงขาย
-        if ($settings->fee_mode === 'percentage') {
-            return true;
-        }
-
-        // สมาชิกรายเดือน/ช่วงทดลอง (ยังไม่หมดอายุ) → โควต้าสมาชิก (0 = ไม่จำกัด)
-        if ($this->hasPaidSubscription()) {
-            $max = (int) $settings->max_listings_subscribed;
-
-            return $max === 0 || $this->total_listings < $max;
-        }
-
-        return $this->total_listings < (int) $settings->max_listings_free;
+        return $this->canOperate();
     }
 
     /**
@@ -348,9 +357,8 @@ class FreshMarketSeller extends Model
     /**
      * ผู้ซื้อมองเห็นร้านนี้หรือไม่
      *
-     * 🪪 (2026-10-13) ต้อง is_verified เสมอ — ร้านได้ is_verified เมื่อเจ้าของร้านยืนยันตัวตน (eKYC) แล้ว
-     * ตอนเปิดอนุมัติอัตโนมัติ หรือแอดมินกดยืนยันร้านเอง (ดู initialVerifiedFor / promoteAfterOwnerKyc)
-     * เดิม "อนุมัติอัตโนมัติ || is_verified" = ร้านของคนที่ยังไม่ยืนยันตัวตนขายได้ทันที
+     * ต้อง is_verified เสมอ — ร้านได้ is_verified ทันทีที่สมัคร (เปิดอนุมัติอัตโนมัติ) หรือเมื่อแอดมินกดยืนยันร้าน
+     * 🪪 (2026-12-23 เจ้าของสั่ง) ร้านตลาดสดไม่ต้องยืนยันตัวตน (eKYC) ก่อนขาย — ยืนยันเฉพาะตอนถอนเงิน
      */
     public function isVisibleToBuyers(): bool
     {
@@ -373,20 +381,6 @@ class FreshMarketSeller extends Model
     }
 
     /**
-     * ร้านยังขายไม่ได้เพราะเจ้าของร้านยังไม่ยืนยันตัวตน (AI eKYC ในแอป)
-     */
-    public function needsOwnerKyc(): bool
-    {
-        if ($this->is_verified || ! \App\Services\Ekyc\EkycGate::enforced()) {
-            return false;
-        }
-
-        $owner = $this->user;
-
-        return ! $owner || ! $owner->isKycVerified();
-    }
-
-    /**
      * ข้อความสถานะร้านสำหรับเจ้าของร้าน (เว็บ / แอป / LINE) เมื่อผู้ซื้อยังมองไม่เห็นร้าน — null = ขายได้ตามปกติ
      */
     public function sellingStatusMessage(): ?string
@@ -403,64 +397,7 @@ class FreshMarketSeller extends Model
             return null;
         }
 
-        if ($this->needsOwnerKyc()) {
-            return \App\Services\Ekyc\EkycGate::SELLER_PENDING_KYC_MESSAGE.' — ลงสินค้าเตรียมไว้ได้เลย ลูกค้าจะเห็นร้านทันทีที่ยืนยันเสร็จ';
-        }
-
         return 'ร้านรอแอดมินยืนยัน — ลงเมนูเตรียมไว้ได้เลย ลูกค้าจะเห็นร้านเมื่อยืนยันแล้ว';
-    }
-
-    /**
-     * ค่า is_verified ตอนสมัครร้าน (ทุกช่องทาง): เปิดอนุมัติอัตโนมัติ + เจ้าของร้านยืนยันตัวตนแล้ว
-     * (ปิดสวิตช์ ekyc.enforce = กลับไปแบบเดิม — อนุมัติอัตโนมัติอย่างเดียว)
-     */
-    public static function initialVerifiedFor(User $owner): bool
-    {
-        if (! FreshMarketListing::autoApproveSellers()) {
-            return false;
-        }
-
-        return ! \App\Services\Ekyc\EkycGate::enforced() || $owner->isKycVerified();
-    }
-
-    /**
-     * เจ้าของร้านยืนยันตัวตนผ่านแล้ว → ร้านเริ่มขายได้ (เฉพาะตอนเปิดอนุมัติอัตโนมัติ — ปิดอยู่ = รอแอดมินกดยืนยันร้านเหมือนเดิม)
-     *
-     * เรียกจาก User::boot (kyc_status เปลี่ยนเป็น approved — ครอบทั้ง AI อนุมัติเอง, แอดมินอนุมัติ eKYC และ KYC แบบเดิม)
-     * ร้านที่ถูกระงับ/ปิดใช้งานได้ is_verified แต่ยังขายไม่ได้จนกว่าแอดมินเปิดใช้งาน
-     *
-     * @return int จำนวนร้านที่เปลี่ยน
-     */
-    public static function promoteAfterOwnerKyc(User $owner): int
-    {
-        if (! FreshMarketListing::autoApproveSellers()) {
-            return 0;
-        }
-
-        $sellers = self::where('user_id', $owner->id)->where('is_verified', false)->get();
-
-        foreach ($sellers as $seller) {
-            $seller->update(['is_verified' => true]);
-
-            \Illuminate\Support\Facades\Log::info('FreshMarket: เจ้าของร้านยืนยันตัวตนแล้ว ร้านเริ่มขายได้', [
-                'seller_id' => $seller->id,
-                'user_id' => $owner->id,
-            ]);
-
-            if ($seller->canOperate()) {
-                // แจ้งเตือนในแอป (ไม่ใช่ LINE push) — ส่งหลัง commit
-                app(\App\Services\FreshMarketOrderNotifier::class)->sellerAccountEvent(
-                    $seller,
-                    'ร้านของคุณเริ่มขายได้แล้ว',
-                    // ร้านใหม่เริ่มแบบปิดไว้ (2026-12-23) → บอกให้กดเปิดร้านก่อน ลูกค้าจึงสั่งได้
-                    $seller->isOpenNow()
-                        ? 'ยืนยันตัวตนเรียบร้อย ลูกค้าเห็นร้าน '.$seller->shop_name.' และสั่งซื้อได้แล้ว'
-                        : 'ยืนยันตัวตนเรียบร้อย ลูกค้าเห็นร้าน '.$seller->shop_name.' แล้ว '.$seller->ownerClosedMessage()
-                );
-            }
-        }
-
-        return $sellers->count();
     }
 
     /**
@@ -782,18 +719,47 @@ class FreshMarketSeller extends Model
 
     /**
      * อัพเดทคะแนนรีวิวเฉลี่ยจาก orders ที่มี buyer_rating
+     * รวมดาวที่แอดมินลดเพราะปฏิเสธออเดอร์โดยไม่สมควร (ShopOrderCase — เรื่องละ 1 รายการ)
      */
     public function updateRating(): void
     {
+        // ล็อกแถวร้านก่อนนับ: รีวิวใหม่กับแอดมินลดดาวพร้อมกัน ต้องคำนวณทีละฝั่ง ไม่เขียนทับกัน
+        // (ต้องอยู่ใน transaction — ไม่งั้นล็อกหลุดทันทีที่ query จบ)
+        DB::transaction(function () {
+            $locked = static::withTrashed()->whereKey($this->id)->lockForUpdate()->first();
+
+            $totals = $this->ratingTotals(true);
+            $rating = [
+                'rating_average' => ShopOrderCase::averageOf($totals['sum'], $totals['count']),
+                'rating_count' => $totals['count'],
+            ];
+
+            // บันทึกผ่านแถวที่เพิ่งล็อก — ตัว $this อาจถือค่าเก่า แล้ว Eloquent คิดว่าไม่มีอะไรเปลี่ยน
+            $locked?->forceFill($rating)->save();
+            $this->forceFill($rating)->syncOriginalAttributes(array_keys($rating));
+        });
+    }
+
+    /**
+     * ผลรวมดาว + จำนวนที่ใช้คิดคะแนนร้าน (รีวิวของลูกค้า + ดาวที่แอดมินลด)
+     *
+     * @return array{sum: float, count: int}
+     */
+    public function ratingTotals(bool $lock = false): array
+    {
         $stats = $this->orders()
             ->whereNotNull('buyer_rating')
-            ->selectRaw('AVG(buyer_rating) as avg_rating, COUNT(*) as total')
+            ->selectRaw('SUM(buyer_rating) as total_stars, COUNT(*) as total')
+            ->toBase()
             ->first();
 
-        $this->update([
-            'rating_average' => round($stats->avg_rating ?? 0, 2),
-            'rating_count' => $stats->total ?? 0,
-        ]);
+        $penalties = ShopOrderCase::penaltyStars('fresh_market_seller_id', (int) $this->id, $lock);
+        $penaltySum = array_sum(array_map(fn ($stars, $count) => $stars * $count, array_keys($penalties), $penalties));
+
+        return [
+            'sum' => (float) ($stats->total_stars ?? 0) + $penaltySum,
+            'count' => (int) ($stats->total ?? 0) + array_sum($penalties),
+        ];
     }
 
     /**

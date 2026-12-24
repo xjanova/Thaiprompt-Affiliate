@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\DeveloperProfile;
 use App\Models\SeoMeta;
 use App\Models\TPIXToken;
 use App\Models\User;
@@ -21,9 +20,6 @@ class AdminBrokenDetailPagesTest extends TestCase
         $admin = User::factory()->create();
         $admin->forceFill(['role' => 'admin', 'is_super_admin' => true])->save();
         $this->actingAs($admin);
-
-        $developer = DeveloperProfile::forceCreate(['user_id' => $admin->id, 'display_name' => 'ผู้พัฒนาทดสอบ', 'email' => 'dev@example.test']);
-        $this->get(route('admin.developers.show', $developer))->assertOk()->assertSee('ผู้พัฒนาทดสอบ');
 
         $seo = SeoMeta::forceCreate(['page_type' => 'home', 'language' => 'th', 'meta_title' => 'หัวข้อทดสอบ']);
         $this->get(route('admin.seo.edit', $seo))->assertOk()->assertSee('หัวข้อทดสอบ');

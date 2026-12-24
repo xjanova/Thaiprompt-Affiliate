@@ -240,6 +240,13 @@ class SuperAdminMlmSeeder extends Seeder
             return;
         }
 
+        // เจ้าของตั้งหัวสายไว้เองแล้ว (เช่น หัวสายแม่หมอจันทรา) → seed ตอน deploy ห้ามเขียนทับ
+        if ($currentValue && MlmMember::where('member_code', $currentValue)->exists()) {
+            $this->command->info("ℹ️  default_sponsor_member_code ตั้งไว้แล้ว: {$currentValue} (ไม่เขียนทับ)");
+
+            return;
+        }
+
         Setting::set(
             'default_sponsor_member_code',
             $member->member_code,

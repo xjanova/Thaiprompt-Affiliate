@@ -137,6 +137,8 @@ class WalletSetting extends Model
 
     /**
      * Calculate withdrawal fee
+     *
+     * ภาษีตอนถอนไม่ได้คิดที่นี่ — ขึ้นกับที่มาของเงินในกระเป๋า ใช้ App\Services\Wallet\WithdrawalTaxService
      */
     public static function calculateWithdrawalFee(float $amount): float
     {
@@ -155,29 +157,6 @@ class WalletSetting extends Model
         $fee = max($feeMin, min($feeMax, $fee));
 
         return round($fee, 2);
-    }
-
-    /**
-     * Calculate withdrawal tax
-     */
-    public static function calculateWithdrawalTax(float $amount): float
-    {
-        $taxEnabled = static::get('tax_enabled', false);
-
-        if (! $taxEnabled) {
-            return 0;
-        }
-
-        $taxThreshold = static::get('tax_threshold', 0);
-
-        if ($amount < $taxThreshold) {
-            return 0;
-        }
-
-        $taxPercentage = static::get('tax_percentage', 0);
-        $tax = ($amount * $taxPercentage) / 100;
-
-        return round($tax, 2);
     }
 
     /**

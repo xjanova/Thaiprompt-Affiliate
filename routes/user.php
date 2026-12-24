@@ -101,6 +101,13 @@ Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\U
     Route::post('/chat/{user}', 'send')->whereNumber('user')->middleware('throttle:30,1')->name('chat.send');
 });
 
+// 🛡️ ซูเปอร์แอดมินจอง/ยกเลิกเขตแทนสมาชิก (2026-12-23) — เช็คสิทธิ์ใน controller
+Route::prefix('zone-map/admin')->name('zone-map.admin.')->controller(\App\Http\Controllers\User\ZoneMapAdminController::class)->group(function () {
+    Route::get('/members', 'members')->middleware('throttle:60,1,zone-admin-members')->name('members');
+    Route::post('/claims', 'claim')->middleware('throttle:30,1,zone-admin-claim')->name('claim');
+    Route::delete('/claims', 'release')->middleware('throttle:30,1,zone-admin-release')->name('release');
+});
+
 // 📜 หนังสือแต่งตั้งผู้จัดการเขต + ใบประกาศ (2026-12-18) — เฉพาะ CEO และซูเปอร์แอดมิน (เช็คใน controller)
 Route::prefix('zone-appointments')->name('zone-appointments.')->controller(\App\Http\Controllers\User\ZoneAppointmentController::class)->group(function () {
     Route::get('/', 'index')->name('index');
@@ -159,6 +166,8 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
 
     // Withdrawal Routes
     Route::get('/withdraw', [WalletController::class, 'withdraw'])->name('withdraw');
+    // ค่าธรรมเนียม/ภาษี/ยอดโอนจริงของยอดที่กรอก (JSON) — หน้าเว็บไม่คิดเลขเอง
+    Route::get('/withdraw/preview', [WalletController::class, 'withdrawPreview'])->middleware('throttle:60,1,user-withdraw-preview')->name('withdraw.preview');
     Route::post('/withdraw', [WalletController::class, 'submitWithdrawal'])
         ->middleware(['turnstile:withdrawal_request', 'two-factor:withdrawal'])
         ->name('withdraw.submit');
@@ -642,6 +651,13 @@ Route::prefix('marketing')->name('marketing.')->group(function () {
         Route::get('/leads', [\App\Http\Controllers\User\RecruitPageController::class, 'leads'])->name('leads');
         Route::get('/analytics', [\App\Http\Controllers\User\RecruitPageController::class, 'analytics'])->name('analytics');
     });
+
+    // คลังเอกสารและคลิป (2026-12-23) — ทุกไฟล์ตรวจสิทธิ์ใหม่ตอนโหลด
+    Route::controller(\App\Http\Controllers\User\MarketingLibraryController::class)->prefix('library')->name('library.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{material}/cover', 'cover')->whereNumber('material')->middleware('throttle:240,1,marketing-cover')->name('cover');
+        Route::get('/{material}/{key}', 'file')->whereNumber('material')->where('key', '[a-z0-9]{12}')->middleware('throttle:60,1,marketing-file')->name('file');
+    });
 });
 
 // Team Transfer System (User - MLM)
@@ -787,7 +803,7 @@ Route::prefix('rider')->name('rider.')->controller(\App\Http\Controllers\User\Ri
 // ========================================
 Route::prefix('store-rating')->name('store-rating.')->group(function () {
     // ให้คะแนนร้านค้า
-    Route::post('/{store}', [\App\Http\Controllers\User\StoreRatingController::class, 'store'])->name('store');
+    Route::post('/{store}', [\App\Http\Controllers\User\StoreRatingController::class, 'store'])->middleware('throttle:20,1,web-store-rating')->name('store');
 
     // ลบคะแนน
     Route::delete('/{rating}', [\App\Http\Controllers\User\StoreRatingController::class, 'destroy'])->name('destroy');

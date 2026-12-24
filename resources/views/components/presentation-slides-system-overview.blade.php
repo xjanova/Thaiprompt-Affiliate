@@ -139,13 +139,7 @@
                     <div class="text-white/60 text-xs">Logistics</div>
                 </div>
 
-                {{-- Software & POS --}}
-                <div class="bg-gradient-to-br from-violet-500/20 to-purple-500/20 backdrop-blur-sm rounded-xl p-4 border border-violet-500/30 hover:scale-105 transition-transform">
-                    <i class="fas fa-code text-violet-400 text-2xl mb-2"></i>
-                    <div class="text-white font-bold text-sm">Software Sales</div>
-                    <div class="text-white/60 text-xs">License System</div>
-                </div>
-
+                {{-- POS --}}
                 <div class="bg-gradient-to-br from-fuchsia-500/20 to-pink-500/20 backdrop-blur-sm rounded-xl p-4 border border-fuchsia-500/30 hover:scale-105 transition-transform">
                     <i class="fas fa-cash-register text-fuchsia-400 text-2xl mb-2"></i>
                     <div class="text-white font-bold text-sm">POS System</div>

@@ -886,10 +886,11 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
       "rider_applications": {"count": 1, "oldest_minutes": 30},
       "rider_documents": {"count": 1, "oldest_minutes": 12},
       "rider_jobs": {"count": 2, "oldest_minutes": 48, "disputed": 1, "awaiting_release": 1, "manual_needed": 0},
+      "shop_order_cases": {"count": 2, "oldest_minutes": 55},
       "tickets": {"count": 4, "oldest_minutes": 1500},
       "mlm_commissions": {"count": 3, "oldest_minutes": 300, "amount_thb": 350.5, "approved_unpaid": 1}
     },
-    "total": 12,
+    "total": 14,
     "computed_at": "2026-10-06T14:00:00+07:00",
     "generated_at": "2026-10-06T14:00:12+07:00",
     "degraded": []
@@ -898,7 +899,7 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 ```
 
 - นิยามแต่ละคิว = ค่าเริ่มต้นของรายการนั้น: `ekyc` (eKYC `pending`) · `seller_applications` (`pending`) · `rider_applications` (ไรเดอร์ `pending`)
-  · `rider_documents` (อนุมัติแล้วแต่เปลี่ยนเอกสารสำคัญ `documents_changed_at` ไม่ว่าง) · `rider_jobs` (`filter=needs_decision`) · `tickets` (`status=open`) · `mlm_commissions` (`pending`)
+  · `rider_documents` (อนุมัติแล้วแต่เปลี่ยนเอกสารสำคัญ `documents_changed_at` ไม่ว่าง) · `rider_jobs` (`filter=needs_decision`) · `shop_order_cases` (`status=open` ไม่นับเรื่องที่ยังรอร้านชี้แจง) · `tickets` (`status=open`) · `mlm_commissions` (`pending`)
 - `total` = ผลรวม `count` · `rider_jobs.disputed/awaiting_release/manual_needed` = แยกย่อย (อาจซ้อนกันได้: ร้องเรียนระหว่างจัดส่ง = ทั้ง disputed และ awaiting_release)
 - `mlm_commissions.approved_unpaid` = อนุมัติแล้วรอจ่าย (**ไม่นับ** ใน `count`)
 - คิวที่อ่านไม่ได้ = `null` + ชื่ออยู่ใน `degraded` (ไม่ใช่ "ไม่มีงาน") · `oldest_minutes = null` เมื่อคิวว่าง
@@ -1248,3 +1249,65 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 
 - 🚫 ไม่มีการ `lockForUpdate` แบบค้นหาบน `mlm_commissions` เพิ่ม (กติกาโปรเจกต์: gap lock ชนกับ insert ของการแบ่งเงิน = deadlock) — ใช้เส้นทางเดียวกับหน้าเว็บทุกตัวอักษร
 - สิทธิ์: แอดมิน (หน้าเว็บ `role:admin,super_admin` — ไม่มีสิทธิ์ย่อย)
+
+### 9.9 ร้านปฏิเสธ/ไม่รับออเดอร์ที่ลูกค้าจ่ายเงินแล้ว — `approvals/shop-order-cases`
+
+ร้านปฏิเสธ ยกเลิก หรือไม่กดรับออเดอร์ที่จ่ายเงินแล้ว = 1 เรื่องให้แอดมินตรวจเหตุผล (ทั้งร้านค้าออนไลน์และตลาดสด) เงินลูกค้าคืนไปแล้วก่อนถึงคิวนี้ (ยกเว้น `not_accepted` ของร้านค้าออนไลน์: ออเดอร์ยังไม่ถูกยกเลิก ร้านยังกดรับได้) — endpoint นี้ **ไม่เคลื่อนเงิน**
+สิทธิ์: แอดมิน (เท่ากับหน้าเว็บ) · ตรรกะเดียวกับหน้าเว็บ `ShopOrderCaseService`
+
+**`GET approvals/shop-order-cases?status=&kind=&shop_type=&search=&page=&per_page=`**
+
+- `status` = `open` (ค่าเริ่มต้น) | `waiting_reason` | `accepted_reason` | `warned` | `penalized` | `voided` | `all`
+- `kind` = `declined` ปฏิเสธ | `cancelled_after_accept` รับแล้วยกเลิก | `not_accepted` ไม่กดรับ
+- `shop_type` = `order` ร้านค้าออนไลน์ | `fresh_market_order` ตลาดสด · `search` = เลขออเดอร์/ชื่อร้าน/ชื่อผู้ขาย/ชื่อลูกค้า
+
+```json
+{
+  "success": true,
+  "data": {
+    "data": [
+      {
+        "id": 31, "status": "open", "status_label": "รอแอดมินพิจารณา", "kind": "declined", "kind_label": "ปฏิเสธออเดอร์",
+        "shop_type": "fresh_market_order", "shop_type_label": "ตลาดสด", "shop_name": "ร้านป้าดา",
+        "order_id": 512, "order_number": "TSD261223ABCDE", "buyer": {"id": 77, "name": "ลูกค้า", "member_number": "TP000077"},
+        "amount": 200.0, "waited_minutes": 12, "accepted_after_minutes": null,
+        "reason_code": "out_of_stock", "reason": "สินค้าหมด - เหลือชิ้นเดียว", "reason_label": "สินค้าหมด",
+        "reason_given_at": "2026-12-23T14:00:00+07:00", "channel": "app", "recent_case_count": 3,
+        "penalty_stars": null, "admin_note": null, "admin_name": null, "resolved_at": null,
+        "created_at": "2026-12-23T14:00:00+07:00", "opened_at": "2026-12-23T14:00:00+07:00", "waiting_minutes": 55
+      }
+    ],
+    "current_page": 1, "last_page": 1, "per_page": 20, "total": 1
+  }
+}
+```
+
+- `reason = null` = ร้านไม่ได้เขียนเหตุผล (ไม่รับออเดอร์แล้วไม่ชี้แจงใน 24 ชั่วโมง) · `recent_case_count` = จำนวนเรื่องของร้านนี้ใน 90 วัน
+- `waited_minutes` = ลูกค้ารอมากี่นาทีนับตั้งแต่จ่ายเงิน (ตลาดสด = ตั้งแต่สั่ง) **รวมช่วงที่ร้านปิด** เหมือนกันทุก `kind` — ส่วนเกณฑ์เปิดเรื่อง `not_accepted` นับเฉพาะเวลาที่ร้านเปิด
+- 1 ออเดอร์ต่อ 1 ร้านมีเรื่องที่ยังไม่ตัดสินได้เรื่องเดียว: ร้านที่มีเรื่อง `not_accepted` ค้างอยู่แล้วกดปฏิเสธ → `id` เดิม แต่ `kind`/`reason`/`channel` เปลี่ยน (เหตุผลที่เขียนไว้ก่อนต่อท้ายใน `reason`)
+- `shop_name` ของผู้ขายรุ่นเก่าที่ไม่มีหน้าร้าน = `ผู้ขาย <ชื่อ> (ไม่มีหน้าร้าน)` · สินค้าของแพลตฟอร์มเอง (Official Shop) ไม่เปิดเรื่อง `not_accepted`
+- `accepted_after_minutes` มีค่า = ร้านมากดรับทีหลัง (รับช้า) · `reason`/`admin_note` เป็นข้อความที่คนพิมพ์ ต้องแสดงเป็นตัวอักษรล้วน
+
+**`GET approvals/shop-order-cases/{id}`** = ฟิลด์ข้างบน +
+
+```json
+{
+  "seller": {"id": 51, "name": "เจ้าของร้าน", "member_number": "TP000051"},
+  "rating": {"average": 4.67, "count": 3, "penalty_options": [{"stars": 1, "average_after": 3.75}, {"stars": 2, "average_after": 4.0}, {"stars": 3, "average_after": 4.25}, {"stars": 4, "average_after": 4.5}]},
+  "history": [{"status": "voided", "status_label": "ยกเลิกผลพิจารณาแล้ว", "stars": null, "note": "ตรวจใหม่", "admin_name": "แอดมิน", "at": "2026-12-23T15:00:00+07:00"}],
+  "actions": {"can_decide": true, "can_void": false}
+}
+```
+
+- ลดดาว = นับเป็นรีวิว N ดาวเพิ่ม 1 รายการ · `penalty_options` = ดาวที่เลือกได้พร้อมคะแนนหลังลด · `penalty_options = []` = ออเดอร์นี้ลดดาวร้านไปแล้วในอีกเรื่องหนึ่ง (ซ่อนตัวเลือกลดดาว) · `rating = null` = ร้านถูกลบแล้วหรือผู้ขายไม่มีหน้าร้าน (ตักเตือนได้ ลดดาวไม่ได้)
+
+| Endpoint | body | ผล |
+|---|---|---|
+| `POST .../{id}/decide` | `decision` = `accept` เหตุผลสมควร / `warn` ตักเตือน / `penalize` ลดดาว · `penalty_stars` 1–4 (บังคับเมื่อ `penalize`) · `admin_note` ≤ 500 ตัว (บังคับเมื่อ `warn`/`penalize` ร้านเห็นข้อความนี้) | ผลเดิมซ้ำ = 200 `already_decided:true` · ผลอื่น = 409 `ALREADY_DECIDED` · ร้านยังไม่ชี้แจง = 409 `WAITING_REASON` · ดาวที่ไม่ทำให้คะแนนลด = 422 `STARS_TOO_HIGH` · ไม่มีหน้าร้าน/ร้านถูกลบ = 409 `SHOP_NOT_FOUND` · ออเดอร์นี้ลดดาวร้านไปแล้ว = 409 `ALREADY_PENALIZED` |
+| `POST .../{id}/void` | `admin_note` (ไม่บังคับ) | คืนดาวให้ร้านเท่าเดิม แล้วพิจารณาใหม่ได้ · ยังไม่มีผล = 409 `NOT_DECIDED` |
+
+```json
+{"success": true, "data": {"id": 31, "status": "penalized", "status_label": "ลดดาวแล้ว", "penalty_stars": 1, "already_decided": false}, "message": "บันทึกผลพิจารณาแล้ว"}
+```
+
+- จำกัด 60 ครั้ง/นาที · ร้านได้รับแจ้งเตือนทุกครั้งที่ผลเปลี่ยน · แจ้งแอดมินแบบรวม (type `shop_order_case`, `event: admin_review`, `count`, `case_id` เมื่อมีเรื่องเดียว)

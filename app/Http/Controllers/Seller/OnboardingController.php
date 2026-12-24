@@ -254,7 +254,7 @@ class OnboardingController extends Controller
                     // มีร้านอยู่แล้ว (เช่น กดส่งฟอร์มซ้ำ) → อัปเดตร้านเดิม ไม่สร้างใหม่
                     $store->update($storeData);
                 } else {
-                    // 🔒 ร้านใหม่ทุกร้านต้องรอทีมงานอนุมัติ (admin.seller-applications) ก่อนเปิดขาย
+                    // ร้านใหม่เริ่มเป็น pending เสมอ แล้วเข้ากติกาอนุมัติชุดเดียวกับคำขอเปิดร้าน (approveAndNotify หลัง commit)
                     $store = VendorStore::create(array_merge([
                         'user_id' => $user->id,
                         'store_name' => $validated['store_name'],
@@ -311,9 +311,7 @@ class OnboardingController extends Controller
                 ->withInput();
         }
 
-        if ($created) {
-            app(SellerApplicationService::class)->notifyAdmins($user, $outcome['store']);
-        }
+        $outcome['store'] = $this->approveAndNotify($user, $outcome['store'], $created);
 
         // ร้านรออนุมัติ → หลังร้านแสดงหน้า "รอทีมงานอนุมัติ" (ชำระค่าแพ็กเกจได้หลังอนุมัติ)
         if ($outcome['store']->isPendingApproval()) {
@@ -329,6 +327,24 @@ class OnboardingController extends Controller
 
         return redirect()->route('seller.dashboard')
             ->with('success', 'ยินดีต้อนรับสู่ระบบร้านค้า! ร้านของคุณพร้อมใช้งานแล้ว');
+    }
+
+    /**
+     * ร้านรออนุมัติของคนที่เข้าเงื่อนไข (ผ่าน KYC / โหมดอนุมัติอัตโนมัติ) → อนุมัติทันที แล้วแจ้งแอดมิน
+     *
+     * เรียกหลังบันทึกร้านแล้วเท่านั้น — อนุมัติไม่ผ่าน = ร้านยังรอแอดมินตามเดิม
+     */
+    private function approveAndNotify(User $user, VendorStore $store, bool $created): VendorStore
+    {
+        $applications = app(SellerApplicationService::class);
+        $approval = $applications->autoApproveIfEligible($store, $user);
+        $store = $approval['store'] ?? $store;
+
+        if ($created || $approval !== null) {
+            $applications->notifyAdmins($user, $store, $approval !== null);
+        }
+
+        return $store;
     }
 
     /**
@@ -426,7 +442,7 @@ class OnboardingController extends Controller
         DB::beginTransaction();
         try {
             if (! $store) {
-                // สร้าง store ใหม่ — 🔒 รอทีมงานอนุมัติก่อนเปิดขาย (เหมือน createStore)
+                // สร้าง store ใหม่ — เริ่มเป็น pending แล้วเข้ากติกาอนุมัติ (เหมือน createStore)
                 $store = VendorStore::create([
                     'user_id' => $user->id,
                     'package_id' => $freePackage->id,
@@ -452,9 +468,7 @@ class OnboardingController extends Controller
 
             DB::commit();
 
-            if ($created) {
-                app(SellerApplicationService::class)->notifyAdmins($user, $store);
-            }
+            $store = $this->approveAndNotify($user, $store, $created);
 
             if ($store->isPendingApproval()) {
                 return redirect()->route('seller.dashboard')

@@ -633,7 +633,7 @@ export default function CheckoutScreen() {
         promptProfilePhoto('checkout');
         return;
       case 'KYC_REQUIRED':
-        // ยังไม่ยืนยันตัวตน (แอป build ≥ 44) → sheet "ยืนยันตัวตนก่อนสั่งซื้อ" แล้วกลับมาหน้านี้ (ข้อมูลที่เลือกยังอยู่)
+        // ผู้ซื้อไม่ต้องยืนยันตัวตนแล้ว (2026-12-23) — รับไว้เผื่อ server รุ่นเก่า: เปิด sheet แล้วกลับมาหน้านี้ (ข้อมูลที่เลือกยังอยู่)
         guardKycRequired(res, 'checkout');
         return;
       case 'COD_NOT_AVAILABLE':

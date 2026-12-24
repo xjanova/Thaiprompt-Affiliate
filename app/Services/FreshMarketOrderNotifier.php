@@ -87,9 +87,13 @@ class FreshMarketOrderNotifier
             case 'confirm':
             case 'complete':
                 $net = number_format((float) $order->seller_earning, 2);
-                $sellerMsg = $order->payment_method === 'cod' && $order->escrow_status === null
-                    ? 'ออเดอร์เสร็จสมบูรณ์ (เก็บเงินปลายทาง) ระบบหักค่า GP ตามอัตราที่กำหนด'
-                    : "ออเดอร์เสร็จสมบูรณ์ ระบบโอนเงิน ฿{$net} (หลังหัก GP) เข้า Wallet ของคุณแล้ว";
+                // ค่า GP บวกเพิ่มบนราคาร้านแล้ว ไม่ได้หักจากเงินร้าน — ห้ามเขียนว่า "หลังหัก GP"
+                $gpInCash = (float) $order->platform_fee;
+                $sellerMsg = match (true) {
+                    ! ($order->payment_method === 'cod' && $order->escrow_status === null) => "ออเดอร์เสร็จสมบูรณ์ ระบบโอนเงินค่าสินค้าส่วนของร้าน ฿{$net} เข้า Wallet ของคุณแล้ว",
+                    $gpInCash > 0 => 'ออเดอร์เสร็จสมบูรณ์ (เก็บเงินปลายทาง) ค่า GP ฿'.number_format($gpInCash, 2).' ที่ลูกค้าจ่ายรวมมากับเงินสด ระบบเก็บจาก Wallet ของร้าน',
+                    default => 'ออเดอร์เสร็จสมบูรณ์ (เก็บเงินปลายทาง)',
+                };
                 $this->toSeller($order, $sellerUser, "ออเดอร์ #{$num} เสร็จสมบูรณ์", $sellerMsg);
 
                 if ($action === 'complete') {

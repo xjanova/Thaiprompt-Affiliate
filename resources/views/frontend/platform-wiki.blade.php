@@ -880,7 +880,6 @@
                     <li><a href="#payroll">Payroll System</a></li>
                 </ul>
             </li>
-            <li><a href="#software-sales">💻 Software Sales System</a></li>
             <li><a href="#ticket-system">🎫 Support Ticket System</a></li>
             <li><a href="#pos-system">🏪 POS System</a></li>
             <li><a href="#security">🔒 ระบบรักษาความปลอดภัย</a>
@@ -2434,12 +2433,12 @@ class CommissionSimulator {
                     <tr>
                         <td><strong>Vendor (ผู้ขาย)</strong></td>
                         <td>ขายสินค้าของตัวเอง</td>
-                        <td>70-90% ของราคาขาย</td>
+                        <td>ได้เต็มราคาร้านที่ตั้งไว้</td>
                     </tr>
                     <tr>
                         <td><strong>Platform (Admin)</strong></td>
-                        <td>Platform Fee จาก Vendor</td>
-                        <td>10-30% ของราคาขาย</td>
+                        <td>ค่า GP ที่บวกบนราคาร้านตอนลูกค้าสั่งออนไลน์</td>
+                        <td>{{ \App\Services\Pricing\NewShopGpFree::storeRuleText() }} · ตลาดสด {{ \App\Services\Pricing\NewShopGpFree::rateText(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}%</td>
                     </tr>
                     <tr>
                         <td><strong>Affiliate (ผู้แนะนำ)</strong></td>
@@ -2996,11 +2995,16 @@ Step 9: Payment Settlement
 
             <div class="info-box warning">
                 <h4>⚠️ ข้อจำกัดการถอนเงิน</h4>
+                {{-- ตัวเลขจากค่าตั้งจริงทุกตัว --}}
+                @php($withdrawRules = app(\App\Services\WithdrawalService::class)->policyTexts())
                 <ul>
-                    <li><strong>ขั้นต่ำ:</strong> ฿500/ครั้ง</li>
-                    <li><strong>สูงสุด:</strong> ฿100,000/วัน</li>
-                    <li><strong>ค่าธรรมเนียม:</strong> ฿20-50 ต่อครั้ง (ขึ้นอยู่กับ Rank)</li>
-                    <li><strong>ระยะเวลา:</strong> 1-3 วันทำการ</li>
+                    <li><strong>ขั้นต่ำ:</strong> {{ $withdrawRules['min'] }} ต่อครั้ง</li>
+                    <li><strong>สูงสุด:</strong> {{ $withdrawRules['max'] }} ต่อครั้ง</li>
+                    <li><strong>ค่าธรรมเนียม:</strong> {{ $withdrawRules['fee'] }} (เท่ากันทุก Rank)</li>
+                    @if($withdrawRules['tax'])
+                        <li><strong>ภาษี:</strong> {{ $withdrawRules['tax'] }}</li>
+                    @endif
+                    <li><strong>ระยะเวลา:</strong> {{ $withdrawRules['schedule'] }}</li>
                 </ul>
             </div>
 
@@ -4415,89 +4419,6 @@ Step 9: Payment Settlement
                 <li>• จัดการสถานะผู้สมัคร</li>
                 <li>• นัดหมายสัมภาษณ์</li>
             </ul>
-        </section>
-
-        <!-- Software Sales System Section -->
-        <section id="software-sales" class="wiki-section">
-            <h2>💻 Software Sales System - ระบบขายซอฟต์แวร์และ License</h2>
-
-            <p>
-                ระบบจัดการการขาย <strong>Software Products</strong> และ <strong>License Management</strong>
-                สำหรับขายซอฟต์แวร์, SaaS, และบริการต่างๆ
-            </p>
-
-            <h3>📦 Product Types</h3>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 my-6">
-                <div class="feature-card">
-                    <div class="text-4xl mb-3">💿</div>
-                    <h4>Software License</h4>
-                    <p class="text-sm mt-2">ขาย License Keys สำหรับซอฟต์แวร์</p>
-                </div>
-                <div class="feature-card">
-                    <div class="text-4xl mb-3">☁️</div>
-                    <h4>SaaS Subscription</h4>
-                    <p class="text-sm mt-2">บริการแบบ Subscription รายเดือน/รายปี</p>
-                </div>
-                <div class="feature-card">
-                    <div class="text-4xl mb-3">🔧</div>
-                    <h4>Custom Software</h4>
-                    <p class="text-sm mt-2">รับพัฒนาซอฟต์แวร์ตามสั่ง</p>
-                </div>
-            </div>
-
-            <h3>🔑 License Management</h3>
-            <table class="wiki-table">
-                <thead>
-                    <tr>
-                        <th>Feature</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>License Generation</strong></td>
-                        <td>สร้าง License Key อัตโนมัติ</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Activation System</strong></td>
-                        <td>ระบบ Activate License ออนไลน์</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Expiration Tracking</strong></td>
-                        <td>ติดตามวันหมดอายุ License</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Auto Renewal</strong></td>
-                        <td>ต่ออายุอัตโนมัติสำหรับ Subscription</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Device Limit</strong></td>
-                        <td>จำกัดจำนวนอุปกรณ์ที่ใช้งาน</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>📊 Quotation System</h3>
-            <div class="info-box">
-                <h4>ระบบใบเสนอราคา</h4>
-                <p>สร้างใบเสนอราคาแบบมืออาชีพสำหรับลูกค้าองค์กร</p>
-                <ul class="mt-2 space-y-1">
-                    <li>• สร้างใบเสนอราคา PDF อัตโนมัติ</li>
-                    <li>• กำหนดส่วนลดและเงื่อนไข</li>
-                    <li>• ติดตามสถานะ (Draft, Sent, Approved, Rejected)</li>
-                    <li>• แปลงเป็นใบแจ้งหนี้เมื่ออนุมัติ</li>
-                </ul>
-            </div>
-
-            <div class="info-box success">
-                <h4>💰 ค่าคอมมิชชั่นจากการขายซอฟต์แวร์</h4>
-                <p>สมาชิกที่ขายซอฟต์แวร์จะได้รับค่าคอมสูงกว่าสินค้าทั่วไป</p>
-                <ul class="mt-2">
-                    <li>• Direct Sale: <strong>20-30%</strong></li>
-                    <li>• Subscription Renewal: <strong>10% ทุกเดือน</strong></li>
-                    <li>• Upline Bonus: <strong>5%</strong></li>
-                </ul>
-            </div>
         </section>
 
         <!-- Ticket System Section -->

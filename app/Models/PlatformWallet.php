@@ -65,6 +65,9 @@ class PlatformWallet extends Model
 
     const TYPE_OTHER = 'other';
 
+    /** กระเป๋าภาษีหัก ณ ที่จ่ายที่รอนำส่งสรรพากร — ไม่ใช่เงินของแพลตฟอร์ม */
+    public const SLUG_WITHHOLDING_TAX = 'withholding_tax';
+
     /**
      * รายการ transactions ทั้งหมด
      */
@@ -203,7 +206,7 @@ class PlatformWallet extends Model
     public static function getWithholdingTaxWallet(): self
     {
         return static::firstOrCreate(
-            ['slug' => 'withholding_tax'],
+            ['slug' => self::SLUG_WITHHOLDING_TAX],
             [
                 'name' => 'ภาษีหัก ณ ที่จ่าย (รอนำส่ง)',
                 'type' => self::TYPE_OTHER,

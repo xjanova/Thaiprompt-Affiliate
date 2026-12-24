@@ -23,8 +23,6 @@ class EkycGateTest extends TestCase
     use RefreshDatabase;
 
     private const GATED_ROUTES = [
-        '/api/v1/cart/checkout',
-        '/api/v1/fresh-market/orders',
         '/api/v1/seller/application',
         '/api/v1/rider/register',
     ];
@@ -60,20 +58,18 @@ class EkycGateTest extends TestCase
             $this->postJson($route, [], ['X-App-Build' => '43'])
                 ->assertStatus(422)
                 ->assertJsonPath('code', 'KYC_REQUIRED')
-                ->assertJsonPath('message', in_array($route, ['/api/v1/cart/checkout', '/api/v1/fresh-market/orders'], true)
-                    ? 'กรุณาอัปเดตแอปเป็นรุ่นล่าสุด แล้วยืนยันตัวตนก่อนสั่งซื้อ'
-                    : 'กรุณาอัปเดตแอปเป็นรุ่นล่าสุด แล้วยืนยันตัวตนก่อนใช้งานส่วนนี้');
+                ->assertJsonPath('message', 'กรุณาอัปเดตแอปเป็นรุ่นล่าสุด แล้วยืนยันตัวตนก่อนใช้งานส่วนนี้');
         }
 
         // รอตรวจอยู่ → ยังบล็อก แต่บอกสถานะ pending
         $user->forceFill(['kyc_status' => 'pending'])->save();
-        $this->postJson('/api/v1/cart/checkout', [], ['X-App-Build' => '44'])
+        $this->postJson('/api/v1/seller/application', [], ['X-App-Build' => '44'])
             ->assertJsonPath('code', 'KYC_REQUIRED')
             ->assertJsonPath('data.kyc_status', 'pending');
 
         // ปิดการบังคับ → ไม่บล็อก
         config(['ekyc.enforce' => false]);
-        $this->assertNotSame('KYC_REQUIRED', $this->postJson('/api/v1/cart/checkout', [], ['X-App-Build' => '44'])->json('code'));
+        $this->assertNotSame('KYC_REQUIRED', $this->postJson('/api/v1/seller/application', [], ['X-App-Build' => '44'])->json('code'));
         config(['ekyc.enforce' => true]);
 
         // ยืนยันแล้ว → ผ่านด่าน (ไปเจอ validation ของแต่ละเส้นแทน)
@@ -124,8 +120,6 @@ class EkycGateTest extends TestCase
         $routes = app('router')->getRoutes();
 
         foreach ([
-            ['POST', 'api/v1/cart/checkout', 'ekyc.verified'],
-            ['POST', 'api/v1/fresh-market/orders', 'ekyc.verified'],
             ['POST', 'api/v1/seller/application', 'ekyc.verified'],
             ['POST', 'api/v1/rider/register', 'ekyc.verified'],
             ['POST', 'api/v1/rider/availability', 'ekyc.verified:availability=online'],
@@ -134,11 +128,14 @@ class EkycGateTest extends TestCase
             $this->assertContains($middleware, $route->gatherMiddleware(), "{$method} {$uri}");
         }
 
-        // 🪪 (2026-10-13) สมัครร้านตลาดสดได้โดยไม่ต้องยืนยันตัวตนก่อน — ร้านขายได้เมื่อยืนยันแล้ว (FreshMarketSeller)
-        $this->assertNotContains(
-            'ekyc.verified',
-            $routes->match(\Illuminate\Http\Request::create('/api/v1/fresh-market/seller/register', 'POST'))->gatherMiddleware()
-        );
+        // 🪪 (2026-12-23 เจ้าของสั่ง) ผู้ซื้อและร้านตลาดสดไม่ต้องยืนยันตัวตน — ยืนยันเฉพาะตอนถอนเงิน
+        foreach (['cart/checkout', 'fresh-market/orders', 'fresh-market/seller/register'] as $uri) {
+            $this->assertNotContains(
+                'ekyc.verified',
+                $routes->match(\Illuminate\Http\Request::create('/api/v1/'.$uri, 'POST'))->gatherMiddleware(),
+                $uri
+            );
+        }
 
         // เส้น eKYC เองอยู่ใต้ auth:sanctum + throttle แยกตัวนับ
         foreach ([

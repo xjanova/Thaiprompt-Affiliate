@@ -2,7 +2,7 @@
  | รายได้ร้านตลาดสด (taladsod.seller.earnings) — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@sellerEarnings
  | ตัวแปร: $seller, $periods [today|week|month|all => {label, data{orders, gross, gp, net}}], $daily [14 วัน: {date, label, orders, net}],
- |         $pending {orders, held_net, cod_to_collect}, $gpDebt, $gpRate, $gpFree, $gpFreeUntil (Carbon|null),
+ |         $pending {orders, held_net, cod_to_collect}, $gpDebt, $gp (สถานะค่า GP ของร้าน),
  |         $walletBalance, $payouts (WalletTransaction 10), $recentCompleted (ออเดอร์สำเร็จ 15 + items)
  | กราฟ: CSS ล้วน (.nvm-bars — ความสูงส่งผ่านตัวแปร --h)
  --}}
@@ -22,7 +22,7 @@
         'month' => 'images/nova/deco/scroll.webp',
         'all' => 'images/nova/earn/store.webp',
     ];
-    $gpLabel = rtrim(rtrim(number_format((float) $gpRate, 2), '0'), '.');
+    $gpLabel = \App\Services\Pricing\NewShopGpFree::rateText((float) $gp['rate']);
 @endphp
 
 @push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/taladsod.css') }}?v={{ filemtime(public_path('theme-nova/member/taladsod.css')) }}">@endpush
@@ -36,7 +36,7 @@
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">Shop earnings</div>
             <h1 id="nvm-td-se-h">รายได้ร้าน</h1>
-            <p class="nvm-ph__lead">นับจากออเดอร์ที่ลูกค้ายืนยันรับของแล้ว (เสร็จสิ้น) · ยอดสุทธิ = ยอดขาย − GP</p>
+            <p class="nvm-ph__lead">นับจากออเดอร์ที่ลูกค้ายืนยันรับของแล้ว (เสร็จสิ้น) · ยอดขาย = ที่ลูกค้าจ่าย รวม GP ที่บวกบนราคาร้าน · ยอดสุทธิ = เงินที่ร้านได้</p>
             @if($walletUrl)
                 <div class="nvm-hero__actions nvm-td-acts">
                     <a class="nvm-btn nvm-btn--gold" href="{{ $walletUrl }}"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>กระเป๋าเงิน ฿{{ $ui::money($walletBalance) }}</a>
@@ -49,10 +49,10 @@
 
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'earnings'])
 
-@if($gpFree)
+@if($gp['free'])
     <section class="nvm-card nvm-alert nvm-alert--ok" role="status">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg></span>
-        <div class="nvm-alert__txt"><b>ฟรี GP ช่วงเปิดตัว{{ $gpFreeUntil ? ' ถึง '.$ui::date($gpFreeUntil, false) : '' }}</b><p>ออเดอร์ใหม่ไม่ถูกหักค่าธรรมเนียม</p></div>
+        <div class="nvm-alert__txt"><b>ฟรีค่า GP{{ $gp['free_until'] ? ' ถึง '.$ui::date($gp['free_until'], false) : '' }}</b><p>จากนั้น {{ \App\Services\Pricing\NewShopGpFree::rateText($gp['rate_after']) }}% บวกเพิ่มบนราคาร้านตอนลูกค้าสั่งส่งไรเดอร์ ร้านยังได้เต็มราคาที่ตั้งไว้</p></div>
     </section>
 @endif
 
@@ -90,7 +90,7 @@
             <dt>ออเดอร์ที่ยังไม่จบ</dt><dd class="nvm-num">{{ number_format($pending['orders']) }} รายการ</dd>
             <dt>จ่ายแล้วผ่านกระเป๋าเงิน (ระบบถือไว้)</dt><dd class="nvm-num">฿{{ $ui::money($pending['held_net']) }}</dd>
             <dt>เงินสดเก็บปลายทาง (ยังไม่ได้รับ)</dt><dd class="nvm-num">฿{{ $ui::money($pending['cod_to_collect']) }}</dd>
-            <dt>อัตรา GP ตอนนี้</dt><dd>{{ $gpFree ? 'ฟรี' : $gpLabel.'%' }}</dd>
+            <dt>อัตรา GP ตอนนี้</dt><dd>{{ $gp['free'] ? 'ฟรี' : $gpLabel.'%' }}</dd>
         </dl>
         <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>เงินจากกระเป๋าเงินโอนเข้าร้านทันทีที่ลูกค้ายืนยันรับของ (หรือระบบปิดออเดอร์อัตโนมัติหลังส่งถึง)</p>
         @if($gpDebt > 0)

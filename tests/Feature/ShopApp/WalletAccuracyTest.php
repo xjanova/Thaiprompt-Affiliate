@@ -447,7 +447,11 @@ class WalletAccuracyTest extends MoneyTestCase
         foreach (ThaiBankCodes::PAYOUT_BANKS as $name) {
             $banks->assertSee($name);
         }
-        $this->get('/user/wallet/withdraw')->assertOk()->assertSee('this.r2(', false)->assertDontSee('มียอดค้างชำระ ยังถอนเงินไม่ได้');
+        // หน้าถอนไม่คิดเงินเองแล้ว — ตัวเลขทุกตัวมาจาก user.wallet.withdraw.preview
+        $this->get('/user/wallet/withdraw')->assertOk()
+            ->assertSee('nvmWithdraw(', false)
+            ->assertDontSee('this.r2(', false)
+            ->assertDontSee('มียอดค้างชำระ ยังถอนเงินไม่ได้');
         $this->get('/user/wallet/transfer')->assertOk()->assertSee('this.r2(', false);
     }
 }

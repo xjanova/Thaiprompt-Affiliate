@@ -136,6 +136,10 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
         Route::get('/seller/riders', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketIndex'])->name('seller.riders');
         Route::post('/seller/riders/{riderId}/favorite', [\App\Http\Controllers\Seller\StoreRiderController::class, 'favorite'])
             ->whereNumber('riderId')->middleware('throttle:30,1')->name('seller.riders.favorite');
+        // ⚖️ (2026-12-23) ออเดอร์ที่ต้องชี้แจง (จ่ายแล้วแต่ร้านปฏิเสธ/ไม่กดรับ)
+        Route::get('/seller/order-cases', [\App\Http\Controllers\Seller\OrderCaseController::class, 'freshMarketIndex'])->name('seller.order-cases');
+        Route::post('/seller/order-cases/{caseId}/reason', [\App\Http\Controllers\Seller\OrderCaseController::class, 'freshMarketReason'])
+            ->whereNumber('caseId')->middleware('throttle:20,1,web-shop-case-reason')->name('seller.order-cases.reason');
         Route::post('/seller/riders/{riderId}/ban', [\App\Http\Controllers\Seller\StoreRiderController::class, 'ban'])
             ->whereNumber('riderId')->middleware('throttle:20,1')->name('seller.riders.ban');
 

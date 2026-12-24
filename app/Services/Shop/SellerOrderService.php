@@ -14,6 +14,8 @@ use App\Models\VendorStore;
 use App\Services\Rider\RiderSenderBoostService;
 use App\Services\RiderDispatchService;
 use App\Services\SellerPayoutService;
+use App\Support\Shop\ShopDeclineReasons;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -30,6 +32,9 @@ use Illuminate\Support\Facades\Log;
 class SellerOrderService
 {
     public const ACTIONS = ['confirm', 'request_rider', 'boost_rider', 'ship', 'deliver', 'pickup_ready', 'pickup_complete', 'cancel'];
+
+    /** นำหน้าเหตุผลใน orders.cancellation_reason เมื่อร้านเป็นคนยกเลิก (ShopOrderNotifier ใช้แยกว่าต้องบอกเหตุผลลูกค้า) */
+    public const CANCEL_PREFIX = 'ร้านยกเลิก: ';
 
     /** 🏪 กรอกรหัสรับของผิดติดกันได้กี่ครั้งก่อนล็อก */
     public const PICKUP_CODE_MAX_ATTEMPTS = 5;
@@ -110,7 +115,8 @@ class SellerOrderService
     /**
      * ทำตาม action ที่ร้านกด
      *
-     * @param  array<string, mixed>  $data  ship: tracking_number, shipping_provider_id|provider, estimated_delivery_at? · cancel: reason
+     * @param  array<string, mixed>  $data  ship: tracking_number, shipping_provider_id|provider, estimated_delivery_at?
+     *                                      · cancel: reason_code และ/หรือ reason, channel (web | app — ผู้เรียกใส่เอง ไม่รับจากผู้ใช้)
      *                                      · request_rider / boost_rider: package_size?, rider_bonus? (โบนัสรวมที่ต้องการ)
      * @return Order ออเดอร์ล่าสุดหลังทำ
      *
@@ -141,7 +147,7 @@ class SellerOrderService
             );
         }
 
-        return match ($action) {
+        $updated = match ($action) {
             'confirm' => $this->confirm($order, $sellerId),
             'request_rider' => $this->requestRider($order, $sellerId, $data),
             'boost_rider' => $this->boostRider($order, $seller, $data),
@@ -149,8 +155,15 @@ class SellerOrderService
             'deliver' => $this->deliver($order, $sellerId),
             'pickup_ready' => $this->pickupReady($order, $sellerId),
             'pickup_complete' => $this->pickupComplete($order, $sellerId, (string) ($data['code'] ?? '')),
-            'cancel' => $this->cancel($order, $sellerId, (string) ($data['reason'] ?? '')),
+            'cancel' => $this->cancel($order, $sellerId, $data),
         };
+
+        // ร้านเริ่มทำออเดอร์ที่เคยปล่อยไว้ไม่กดรับ → จดว่ารับช้าไปกี่นาที (ให้แอดมินเห็นประกอบการพิจารณา)
+        if ($action !== 'cancel') {
+            app(ShopOrderCaseService::class)->markAccepted($updated, $sellerId);
+        }
+
+        return $updated;
     }
 
     /**
@@ -573,17 +586,37 @@ class SellerOrderService
 
     /**
      * ร้านยกเลิก (สินค้าหมด/ส่งไม่ได้) → คืนเงินผู้ซื้อถ้าจ่ายแล้ว + คืนสต็อก
+     *
+     * ต้องมีเหตุผลเสมอ · ออเดอร์ที่จ่ายเงินแล้วเปิดเรื่องให้แอดมินพิจารณาในธุรกรรมเดียวกัน (ShopOrderCaseService)
+     *
+     * @param  array<string, mixed>  $data  reason_code?, reason?, channel?
      */
-    private function cancel(Order $order, int $sellerId, string $reason): Order
+    private function cancel(Order $order, int $sellerId, array $data): Order
     {
-        $reason = trim($reason);
-        if (mb_strlen($reason) < 3) {
-            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'กรุณาระบุเหตุผลในการยกเลิก', 422);
+        $reason = ShopDeclineReasons::resolve(
+            isset($data['reason_code']) ? (string) $data['reason_code'] : null,
+            isset($data['reason']) ? (string) $data['reason'] : null
+        );
+        if ($reason['error'] !== null) {
+            throw ShopException::make('VALIDATION_ERROR', $reason['error'], 422);
         }
 
-        $order->cancel('ร้านยกเลิก: '.mb_substr($reason, 0, 450), null, 'seller');
+        return DB::transaction(function () use ($order, $sellerId, $reason, $data) {
+            // ตรวจซ้ำหลังล็อกแถว: ร้านกดส่งของ/ลูกค้ากดยกเลิก/กดปุ่มนี้ซ้ำพร้อมกัน → ใช้สถานะล่าสุดเท่านั้น
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->ensureStillAllowed($locked, $sellerId, 'cancel');
 
-        return $order->fresh();
+            $wasPaid = $locked->isPaid();
+            $accepted = $this->sellerItems($locked, $sellerId)->contains(fn (OrderItem $item) => $item->status !== 'pending');
+
+            $result = $locked->cancel(self::CANCEL_PREFIX.mb_substr($reason['display'], 0, 450), null, 'seller', $sellerId);
+
+            if ($wasPaid && ! $result['already']) {
+                app(ShopOrderCaseService::class)->recordOrderDecline($locked, $sellerId, $accepted, $reason, (string) ($data['channel'] ?? ''));
+            }
+
+            return $locked->fresh();
+        }, TransactionGuard::ATTEMPTS);
     }
 
     // =====================================================

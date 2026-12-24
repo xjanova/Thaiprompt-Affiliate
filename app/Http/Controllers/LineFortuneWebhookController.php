@@ -1155,21 +1155,19 @@ class LineFortuneWebhookController extends Controller
     {
         try {
             // 1. หา FortuneReferral จาก token
-            $referral = FortuneReferral::where('referral_token', $token)
-                ->where('status', FortuneReferral::STATUS_PENDING)
-                ->where('expires_at', '>', now())
-                ->first();
+            //    ลิงก์ใช้ได้หลายคนและไม่หมดอายุ — ไม่กรองสถานะ/วันหมดอายุ (claimFor แยกแถวให้แต่ละคน)
+            $referral = FortuneReferral::where('referral_token', $token)->first();
 
-            if (! $referral) {
-                // token หมดอายุหรือไม่ถูกต้อง
-                Log::info('LINE Webhook: ref_ token ไม่ถูกต้องหรือหมดอายุ', [
+            if (! $referral || ! $referral->referrerUser) {
+                // token ไม่ถูกต้อง หรือบัญชีผู้เชิญถูกลบแล้ว
+                Log::info('LINE Webhook: ref_ token ไม่ถูกต้อง', [
                     'token' => $token,
                     'line_user_id' => $lineUserId,
                 ]);
 
                 if ($replyToken) {
                     $this->lineService->replyMessage($replyToken, [
-                        ['type' => 'text', 'text' => "⏰ ลิงก์เชิญนี้หมดอายุแล้วค่ะ\n\nกรุณาขอลิงก์ใหม่จากผู้เชิญนะคะ\n\nหรือพิมพ์ \"ดูดวง\" เพื่อเริ่มดูดวงได้เลยค่ะ 🔮"],
+                        ['type' => 'text', 'text' => "⏰ ลิงก์เชิญนี้ใช้ไม่ได้แล้วค่ะ\n\nกรุณาขอลิงก์ใหม่จากผู้เชิญนะคะ\n\nหรือพิมพ์ \"ดูดวง\" เพื่อเริ่มดูดวงได้เลยค่ะ 🔮"],
                     ]);
                 }
 
@@ -1230,7 +1228,7 @@ class LineFortuneWebhookController extends Controller
             }
 
             // 4. Mark referral as "followed" + บันทึก LINE user ID
-            $referral->markAsFollowed($lineUserId);
+            $referral = $referral->claimFor($lineUserId);
 
             // 5. อัพเดท MlmProspect ที่เชื่อมกัน
             if ($referral->mlm_prospect_id) {
@@ -1255,12 +1253,18 @@ class LineFortuneWebhookController extends Controller
                 'display_name' => $userName,
             ]);
 
-            // 6. ส่ง Welcome + แนะนำให้ดูดวง
+            // 6. ต่อสายใต้ผู้เชิญทันที (ไม่สำเร็จ = แถว followed รอต่อตอนมีบิลแรก)
+            $enrolled = app(\App\Services\FortuneAffiliateService::class)->enrollInvitedLineUser($lineUserId, [
+                'name' => $userName ?: null,
+                'picture_url' => $profile['picture_url'] ?? null,
+            ]);
+
+            // 7. ส่ง Welcome + แนะนำให้ดูดวง
             $referrerName = $referral->referrerUser?->name ?? 'เพื่อน';
 
             if ($replyToken) {
                 $this->lineService->replyMessage($replyToken, [
-                    ['type' => 'text', 'text' => '🎉 ยินดีต้อนรับค่ะ'.($userName ? " คุณ{$userName}" : '')."\n\nคุณ{$referrerName} เชิญคุณมาดูดวงค่ะ\n\n🔮 พิมพ์ \"ดูดวง\" เพื่อเริ่มดูดวงได้เลยนะคะ ✨"],
+                    ['type' => 'text', 'text' => '🎉 ยินดีต้อนรับค่ะ'.($userName ? " คุณ{$userName}" : '')."\n\nคุณ{$referrerName} เชิญคุณมาดูดวงค่ะ".($enrolled ? "\n✅ ต่อสายงานให้เรียบร้อยแล้ว" : '')."\n\n🔮 พิมพ์ \"ดูดวง\" เพื่อเริ่มดูดวงได้เลยนะคะ ✨"],
                 ]);
             }
 
@@ -1653,7 +1657,7 @@ class LineFortuneWebhookController extends Controller
                     ['type' => 'text', 'text' => '💰 รายได้', 'weight' => 'bold', 'margin' => 'md', 'size' => 'md'],
                     [
                         'type' => 'text',
-                        'text' => "• ชวนคนมาดูดวง → {$this->settings->fortuneLevel1Text(true)}/คน (Level 1)\n• เพื่อนชวนต่อ → ส่วนแบ่ง Level 2",
+                        'text' => "• ชวนคนมาดูดวง → {$this->settings->fortuneLevel1Text(true, '/คน')} (Level 1)\n• เพื่อนชวนต่อ → ส่วนแบ่ง Level 2",
                         'wrap' => true,
                         'size' => 'sm',
                         'margin' => 'sm',
@@ -1693,7 +1697,7 @@ class LineFortuneWebhookController extends Controller
             $this->lineService->replyMessage($replyToken, $messages);
         } else {
             // fallback เป็น text เมื่อ reply token หมดอายุ
-            $fallback = "🎉 วิธีเริ่มง่ายๆ 3 ขั้น\n\n1️⃣ ดูดวง {$deepPrice} บาท\n2️⃣ ได้เป็นสมาชิก\n3️⃣ แชร์ลิงก์ได้เลย\n\n💰 ชวนคน → {$this->settings->fortuneLevel1Text(true)}/คน\n\nพิมพ์ \"ดูดวง\" เพื่อเริ่มค่ะ";
+            $fallback = "🎉 วิธีเริ่มง่ายๆ 3 ขั้น\n\n1️⃣ ดูดวง {$deepPrice} บาท\n2️⃣ ได้เป็นสมาชิก\n3️⃣ แชร์ลิงก์ได้เลย\n\n💰 ชวนคน → {$this->settings->fortuneLevel1Text(true, '/คน')}\n\nพิมพ์ \"ดูดวง\" เพื่อเริ่มค่ะ";
             $this->lineService->sendMessageWithReplyFallback($userId, $fallback, null);
         }
         Log::info('💰 LINE Affiliate YES clicked', ['user_id' => $userId]);
@@ -1729,7 +1733,7 @@ class LineFortuneWebhookController extends Controller
                     ['type' => 'separator', 'margin' => 'md'],
                     [
                         'type' => 'text',
-                        'text' => "แม่หมอมีทางให้ค่ะ\n\nชวนเพื่อนมาดูดวง\nได้ค่าชวน {$this->settings->fortuneLevel1Text(true)}/คน\n\n✨ ไม่ต้องลงทุน\n📌 ชวนได้ไม่จำกัด",
+                        'text' => "แม่หมอมีทางให้ค่ะ\n\nชวนเพื่อนมาดูดวง\nได้ค่าชวน {$this->settings->fortuneLevel1Text(true, '/คน')}\n\n✨ ไม่ต้องลงทุน\n📌 ชวนได้ไม่จำกัด",
                         'wrap' => true,
                         'size' => 'sm',
                         'margin' => 'md',
@@ -1762,7 +1766,7 @@ class LineFortuneWebhookController extends Controller
 
         $messages = [[
             'type' => 'flex',
-            'altText' => '💰 รายได้เสริม — ชวนเพื่อนได้ '.$this->settings->fortuneLevel1Text(true).'/คน',
+            'altText' => '💰 รายได้เสริม — ชวนเพื่อนได้ '.$this->settings->fortuneLevel1Text(true, '/คน'),
             'contents' => $flex,
         ]];
 
@@ -1770,7 +1774,7 @@ class LineFortuneWebhookController extends Controller
             $this->lineService->replyMessage($replyToken, $messages);
         } else {
             // fallback: ส่งเป็น text (ไม่ใช่ flex) ถ้าไม่มี reply token
-            $fallbackText = "💰 รายได้เสริม\n\nชวนเพื่อนมาดูดวงกับแม่หมอ ได้ค่าชวน {$this->settings->fortuneLevel1Text(true)}/คน\n\nพิมพ์ \"อยาก\" ถ้าสนใจ หรือ \"ไม่อยาก\" เพื่อข้ามค่ะ";
+            $fallbackText = "💰 รายได้เสริม\n\nชวนเพื่อนมาดูดวงกับแม่หมอ ได้ค่าชวน {$this->settings->fortuneLevel1Text(true, '/คน')}\n\nพิมพ์ \"อยาก\" ถ้าสนใจ หรือ \"ไม่อยาก\" เพื่อข้ามค่ะ";
             $this->lineService->sendMessageWithReplyFallback($userId, $fallbackText, null);
         }
 

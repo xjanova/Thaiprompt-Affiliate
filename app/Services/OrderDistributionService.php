@@ -1316,9 +1316,7 @@ class OrderDistributionService
     protected function officialSellerId(): ?int
     {
         try {
-            $id = Product::getOfficialSellerId();
-
-            return $id > 0 ? (int) $id : null;
+            return Product::findOfficialSellerId();
         } catch (\Throwable $e) {
             Log::warning('Order distribution: resolve official seller failed', ['error' => $e->getMessage()]);
 

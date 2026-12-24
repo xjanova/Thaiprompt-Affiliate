@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\AccountingActivityLog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\ZoneClaim;
+use App\Models\ZoneClaimPeriod;
 use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -56,6 +59,7 @@ class ZoneMapService
      * คนอื่นเห็นแค่รายละเอียดเขต + แชทติดต่อผู้จัดการเขต
      * เจ้าของตัดสิน 2026-12-19 (ข้อ 5): แยกจากรายชื่อคีย์แมน GP (gp_split.keymen_user_ids) — ตั้งเป็นผู้จัดการเขตเพิ่ม
      * ไม่ทำให้คีย์แมนได้ GP น้อยลงอีกต่อไป · ชื่อเมธอดยังเป็น keyman* เพื่อไม่ต้องแก้ผู้เรียกทุกจุด
+     * เจ้าของสั่ง 2026-12-23: ทั้งสองรายชื่อได้ส่วนแบ่งกองคีย์แมน เฉพาะออเดอร์ในเขตของตัวเอง (OrderZoneService)
      *
      * @return array<int, int>
      */
@@ -85,7 +89,7 @@ class ZoneMapService
 
     /**
      * เปิดให้ทุกคนเป็นผู้จัดการเขต (สมัคร/จอง/ปักหมุด) ได้อยู่หรือไม่ — แอดมินเปิด/ปิดที่หน้าแบ่ง GP การ์ด "ผู้จัดการเขต"
-     * ปิด = เฉพาะรายชื่อ zone_map.manager_user_ids (แบบเดิม) · หนังสือแต่งตั้งยังออกได้เฉพาะคนในรายชื่อเสมอ
+     * ปิด = เฉพาะคนที่อนุมัติแล้ว (คีย์แมน GP + ผู้จัดการเขต — approvedIds) · หนังสือแต่งตั้งยังออกได้เฉพาะผู้จัดการเขตเสมอ
      */
     public function openToAll(): bool
     {
@@ -102,13 +106,41 @@ class ZoneMapService
     }
 
     /**
-     * ผู้ใช้คนนี้สมัคร/จองเขต/ปักหมุดออฟฟิศบนแผนที่ได้หรือไม่ (เปิดให้ทุกคน หรืออยู่ในรายชื่อผู้จัดการเขต)
+     * ไอดีคนที่แอดมินอนุมัติให้ดูแลเขตและรับส่วนแบ่งกองคีย์แมน = คีย์แมน GP + ผู้จัดการเขต (เจ้าของสั่ง 2026-12-23)
+     *
+     * แหล่งเดียวของคำว่า "อนุมัติแล้ว": สิทธิ์จองเขต · การยึดเขตค้าง · แผนที่ · การแบ่ง GP (OrderZoneService)
+     * (หนังสือแต่งตั้งใช้เฉพาะรายชื่อผู้จัดการเขต — isKeyman)
+     *
+     * @param  array<int, int>|null  $gpKeymen  รายชื่อคีย์แมน GP ที่ผู้เรียกมีอยู่แล้ว (null = อ่านจากค่าตั้ง)
+     * @return array<int, int>
+     */
+    public function approvedIds(?array $gpKeymen = null): array
+    {
+        $gpKeymen ??= GpSplitService::normalizeUserIds(Setting::get(GpSplitService::KEY_KEYMEN_USER_IDS, []));
+
+        return array_values(array_unique(array_merge($gpKeymen, $this->keymanIds())));
+    }
+
+    /**
+     * ผู้ใช้คนนี้ได้รับอนุมัติให้ดูแลเขตแล้วหรือไม่ (คีย์แมน GP หรือผู้จัดการเขต)
+     *
+     * @param  array<int, int>|null  $gpKeymen
+     */
+    public function isApproved(User|int $user, ?array $gpKeymen = null): bool
+    {
+        $id = $user instanceof User ? (int) $user->id : $user;
+
+        return $id > 0 && in_array($id, $this->approvedIds($gpKeymen), true);
+    }
+
+    /**
+     * ผู้ใช้คนนี้สมัคร/จองเขต/ปักหมุดออฟฟิศบนแผนที่ได้หรือไม่ (เปิดให้ทุกคน หรือได้รับอนุมัติแล้ว)
      */
     public function canManage(User|int $user): bool
     {
         $id = $user instanceof User ? (int) $user->id : $user;
 
-        return $id > 0 && ($this->openToAll() || $this->isKeyman($id));
+        return $id > 0 && ($this->openToAll() || $this->isApproved($id));
     }
 
     /**
@@ -129,11 +161,37 @@ class ZoneMapService
     public function amphoeIndex(): array
     {
         if ($this->index === null) {
-            $raw = @file_get_contents(resource_path('data/zone-map/amphoe-index.json'));
+            $raw = @file_get_contents($this->indexFile());
             $this->index = is_string($raw) ? (json_decode($raw, true) ?: []) : [];
         }
 
         return $this->index;
+    }
+
+    /**
+     * ดัชนีอำเภอสำหรับโค้ดจ่ายเงิน — อ่านไฟล์ไม่ได้ = โยน error ให้ลองใหม่ทีหลัง
+     * (ถ้าคืนดัชนีว่าง ทุกออเดอร์จะกลายเป็น "ไม่รู้เขต" แล้วเงินกองคีย์แมนไหลเข้ากระเป๋ากลางเงียบ ๆ)
+     *
+     * @return array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public function amphoeIndexOrFail(): array
+    {
+        $index = $this->amphoeIndex();
+        if ($index === []) {
+            $this->index = null;
+
+            throw new \RuntimeException('อ่านดัชนีอำเภอไม่ได้ (resources/data/zone-map/amphoe-index.json)');
+        }
+
+        return $index;
+    }
+
+    /**
+     * ที่อยู่ไฟล์ดัชนีอำเภอ
+     */
+    protected function indexFile(): string
+    {
+        return resource_path('data/zone-map/amphoe-index.json');
     }
 
     /**
@@ -159,10 +217,10 @@ class ZoneMapService
      */
     public function mapPayload(User $me): array
     {
-        // แสดงเฉพาะเขต/โปรไฟล์ของคีย์แมนที่กำหนดอยู่ตอนนี้ (ถูกถอดจากคีย์แมน = หายจากแผนที่ ข้อมูลยังอยู่)
+        // แสดงเฉพาะเขต/โปรไฟล์ของคนที่อนุมัติอยู่ตอนนี้ (ถูกถอดจากรายชื่อ = หายจากแผนที่ ข้อมูลยังอยู่)
         // เปิดให้ทุกคน → แสดงของทุกคน
         $open = $this->openToAll();
-        $keymen = $this->keymanIds();
+        $keymen = $this->approvedIds();
         $isKeyman = $this->canManage($me);
 
         $claims = ! $open && $keymen === []
@@ -253,7 +311,7 @@ class ZoneMapService
         $index = $this->amphoeIndex();
         $codes = array_values(array_unique(array_filter($codes, fn ($c) => is_string($c) && isset($index[$c]))));
 
-        // ด่านสุดท้าย: จองได้เฉพาะคีย์แมนที่กำหนด หรือตอนเปิดให้ทุกคน (ผู้เรียกควรเช็คก่อนแล้ว)
+        // ด่านสุดท้าย: จองได้เฉพาะคนที่อนุมัติแล้ว หรือตอนเปิดให้ทุกคน (ผู้เรียกควรเช็คก่อนแล้ว)
         if (! $this->canManage($user)) {
             return ['claimed' => [], 'taken' => [], 'limited' => $codes];
         }
@@ -269,12 +327,16 @@ class ZoneMapService
             $wanted = array_slice($wanted, 0, $room);
 
             if ($wanted !== [] && ! $this->openToAll()) {
-                // อำเภอที่ค้างอยู่กับคนที่ไม่ใช่คีย์แมนแล้ว (จองไว้ก่อนจำกัดสิทธิ์ / ถูกถอดจากคีย์แมน)
-                // ไม่แสดงบนแผนที่ → ปล่อยให้คีย์แมนที่จองตอนนี้ได้ไป แทนที่จะขึ้นว่า "มีผู้จองแล้ว" ทั้งที่ดูว่างอยู่
-                // เปิดให้ทุกคนอยู่ → ทุกการจองแสดงบนแผนที่ ห้ามยึดของใคร
-                ZoneClaim::query()->whereIn('amp_code', $wanted)
-                    ->whereNotIn('user_id', $this->keymanIds())
-                    ->delete();
+                // อำเภอที่ค้างอยู่กับคนที่ไม่ได้รับอนุมัติแล้ว (จองไว้ก่อนจำกัดสิทธิ์ / ถูกถอดจากทั้งสองรายชื่อ)
+                // ไม่แสดงบนแผนที่ → ปล่อยให้คนที่จองตอนนี้ได้ไป แทนที่จะขึ้นว่า "มีผู้จองแล้ว" ทั้งที่ดูว่างอยู่
+                // เปิดให้ทุกคนอยู่ → ทุกการจองแสดงบนแผนที่ ห้ามยึดของใคร (แอดมินย้ายให้เองที่หน้าแบ่ง GP — reassign)
+                $stale = ZoneClaim::query()->whereIn('amp_code', $wanted)
+                    ->whereNotIn('user_id', $this->approvedIds())
+                    ->lockForUpdate()->get();
+                if ($stale->isNotEmpty()) {
+                    $this->closePeriods($stale);
+                    ZoneClaim::query()->whereKey($stale->modelKeys())->delete();
+                }
             }
 
             if ($wanted !== []) {
@@ -291,9 +353,12 @@ class ZoneMapService
             }
 
             $mineNow = ZoneClaim::query()->where('user_id', $user->id)->whereIn('amp_code', $codes)->pluck('amp_code')->all();
+            $claimed = array_values(array_intersect($wanted, $mineNow));
+
+            $this->openPeriods((int) $user->id, $claimed, now());
 
             return [
-                'claimed' => array_values(array_intersect($wanted, $mineNow)),
+                'claimed' => $claimed,
                 'taken' => array_values(array_diff($wanted, $mineNow)),
                 'limited' => $limited,
             ];
@@ -314,11 +379,426 @@ class ZoneMapService
         }
 
         return DB::transaction(function () use ($user, $codes) {
-            $mine = ZoneClaim::query()->where('user_id', $user->id)->whereIn('amp_code', $codes)->lockForUpdate()->pluck('amp_code')->all();
-            ZoneClaim::query()->where('user_id', $user->id)->whereIn('amp_code', $mine)->delete();
+            $claims = ZoneClaim::query()->where('user_id', $user->id)->whereIn('amp_code', $codes)->lockForUpdate()->get();
+            if ($claims->isEmpty()) {
+                return [];
+            }
 
-            return $mine;
+            $this->closePeriods($claims);
+            ZoneClaim::query()->whereKey($claims->modelKeys())->delete();
+
+            return $claims->pluck('amp_code')->all();
         });
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // ซูเปอร์แอดมินจอง/ยกเลิกแทนสมาชิก (เจ้าของสั่ง 2026-12-23)
+    // ------------------------------------------------------------------------------------------------
+
+    /**
+     * ซูเปอร์แอดมินจองอำเภอให้สมาชิกคนอื่น — กติกาเดียวกับที่สมาชิกจองเอง (เพดาน / 1 อำเภอ 1 คน)
+     *
+     * ผู้รับต้องมีสิทธิ์เป็นผู้จัดการเขตอยู่แล้ว (ไม่งั้นการจองจะไม่ขึ้นบนแผนที่และถูกจองทับได้)
+     * ยังไม่เคยลงชื่อ → สร้างโปรไฟล์จากชื่อบัญชีให้ เจ้าตัวแก้ชื่อ/รูปเองได้ภายหลัง
+     *
+     * @param  array<int, string>  $codes
+     * @return array{claimed: array<int, string>, taken: array<int, string>, limited: array<int, string>}
+     */
+    public function claimFor(User $actor, User $target, array $codes, ?string $ip = null): array
+    {
+        // ด่านสุดท้าย (controller เช็คและตอบข้อความให้แล้ว)
+        if (! $actor->isSuperAdmin() || ! $this->canManage($target)) {
+            return ['claimed' => [], 'taken' => [], 'limited' => []];
+        }
+
+        $result = DB::transaction(function () use ($target, $codes) {
+            $profile = ZoneManagerProfile::query()->firstOrCreate(['user_id' => $target->id], [
+                'display_name' => mb_substr(trim(strip_tags((string) $target->name)) ?: 'สมาชิก', 0, 80),
+                'color' => self::defaultColor($target->id),
+            ]);
+
+            $result = $this->claim($target, $codes);
+
+            // จองไม่ได้สักอำเภอ → ไม่ทิ้งโปรไฟล์เปล่าที่เจ้าตัวไม่ได้สมัครเอง
+            if ($profile->wasRecentlyCreated && $result['claimed'] === []) {
+                $profile->delete();
+            }
+
+            return $result;
+        });
+
+        if ($result['claimed'] !== []) {
+            $where = $this->amphoeSummary($result['claimed']);
+            $this->recordAdminAction($actor, $target->id, 'zone.claims_assigned', 'จองเขตให้ '.$target->name.': '.$where, ['new_values' => ['amp_codes' => $result['claimed']]], $ip);
+            $this->notifyClaimChange($actor, $target->id, '🗺️ ผู้ดูแลระบบจองเขตให้คุณ', 'คุณได้ดูแล '.$where);
+        }
+
+        return $result;
+    }
+
+    /**
+     * ซูเปอร์แอดมินยกเลิกการจองของสมาชิกคนใดก็ได้
+     *
+     * ส่งมาเป็นคู่ "อำเภอ => ผู้จองที่แอดมินเห็นตอนกด" — ระหว่างนั้นอำเภอเปลี่ยนมือไปแล้วจะไม่ถูกยกเลิก
+     * (กันหน้าจอค้างไปลบการจองของคนที่แอดมินไม่ได้ตั้งใจ)
+     *
+     * @param  array<int|string, int>  $owners  amp_code => user_id (PHP แปลงคีย์ '1001' เป็น int เอง)
+     * @return array{released: array<int, string>, changed: array<int, string>}
+     */
+    public function releaseByAdmin(User $actor, array $owners, ?string $ip = null): array
+    {
+        $codes = array_map('strval', array_keys($owners));
+        if (! $actor->isSuperAdmin() || $codes === []) {
+            return ['released' => [], 'changed' => []];
+        }
+
+        $rows = DB::transaction(function () use ($codes, $owners) {
+            $match = ZoneClaim::query()->whereIn('amp_code', $codes)->lockForUpdate()->get(['id', 'user_id', 'amp_code', 'created_at'])
+                ->filter(fn (ZoneClaim $c) => (int) $owners[$c->amp_code] === (int) $c->user_id);
+            // ปิดช่วงดูแลเขตด้วย ไม่งั้นคนที่ถูกยกเลิกยังได้ส่วนแบ่งกองคีย์แมนของออเดอร์ใหม่ในเขตนั้น
+            $this->closePeriods($match);
+            ZoneClaim::query()->whereIn('id', $match->pluck('id')->all())->delete();
+
+            return $match->values();
+        });
+
+        foreach ($rows->groupBy('user_id') as $ownerId => $mine) {
+            $list = $mine->pluck('amp_code')->all();
+            $where = $this->amphoeSummary($list);
+            $name = User::query()->whereKey($ownerId)->value('name') ?: 'สมาชิก #'.$ownerId;
+            $this->recordAdminAction($actor, (int) $ownerId, 'zone.claims_released', 'ยกเลิกการจองเขตของ '.$name.': '.$where, ['old_values' => ['amp_codes' => $list]], $ip);
+            $this->notifyClaimChange($actor, (int) $ownerId, '🗺️ การจองเขตของคุณถูกยกเลิก', 'ผู้ดูแลระบบยกเลิกการจอง '.$where);
+        }
+
+        $released = $rows->pluck('amp_code')->all();
+
+        return ['released' => $released, 'changed' => array_values(array_diff($codes, $released))];
+    }
+
+    /**
+     * ค้นหาสมาชิกเพื่อจองเขตให้ (ชื่อ / ชื่อบนแผนที่ / เบอร์ / อีเมล / รหัสแนะนำ / ไอดี)
+     * ผู้เรียกต้องตรวจสิทธิ์ซูเปอร์แอดมินก่อน — ผลลัพธ์ปิดบังเบอร์/อีเมลบางส่วนพอให้แยกคนชื่อซ้ำ
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function searchMembers(string $term, int $limit = 10): array
+    {
+        $term = trim($term);
+        $isId = preg_match('/^\d{1,10}$/', $term) === 1;
+        if (mb_strlen($term) < 2 && ! $isId) {
+            return [];
+        }
+
+        $like = '%'.addcslashes($term, '%_\\').'%';
+        $users = User::query()
+            ->where(function ($q) use ($term, $like, $isId) {
+                $q->where('name', 'like', $like)
+                    ->orWhere('phone', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('referral_code', $term)
+                    ->orWhereIn('id', ZoneManagerProfile::query()->select('user_id')->where('display_name', 'like', $like));
+                if ($isId) {
+                    $q->orWhere('id', (int) $term);
+                }
+            })
+            // พิมพ์ไอดีตรงตัว → ขึ้นบนสุด
+            ->orderByRaw('id = ? desc', [$isId ? (int) $term : 0])
+            ->orderBy('name')
+            ->limit($limit)
+            ->get();
+
+        $ids = $users->modelKeys();
+        $profiles = ZoneManagerProfile::query()->whereIn('user_id', $ids)->get()->keyBy('user_id');
+        $counts = ZoneClaim::query()->whereIn('user_id', $ids)->get(['user_id'])->countBy('user_id');
+
+        return $users->map(function (User $u) use ($profiles, $counts) {
+            $p = $profiles[$u->id] ?? null;
+            $p?->setRelation('user', $u);
+            $phone = (string) $u->phone;
+            $email = (string) $u->email;
+            $hint = array_filter([
+                '#'.$u->id,
+                strlen($phone) >= 4 ? 'โทร ลงท้าย '.substr($phone, -4) : null,
+                str_contains($email, '@') ? mb_substr($email, 0, 2).'***'.strstr($email, '@') : null,
+            ]);
+
+            return [
+                'id' => $u->id,
+                'name' => $p?->display_name ?: ($u->name ?: 'สมาชิก'),
+                'hint' => implode(' · ', $hint),
+                'photo' => $p?->photoUrl() ?? (string) ($u->profile_picture_url ?? ''),
+                'count' => (int) ($counts[$u->id] ?? 0),
+                'eligible' => $this->canManage($u),
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * ชื่ออำเภอแบบสั้นสำหรับข้อความ เช่น "อ.พระนคร จ.กรุงเทพมหานคร และอีก 4 อำเภอ"
+     *
+     * @param  array<int, string>  $codes
+     */
+    public function amphoeSummary(array $codes, int $show = 3): string
+    {
+        $index = $this->amphoeIndex();
+        $names = [];
+        foreach (array_slice($codes, 0, $show) as $code) {
+            $names[] = isset($index[$code]) ? 'อ.'.$index[$code][0].' จ.'.$index[$code][2] : 'อำเภอ '.$code;
+        }
+        $more = count($codes) - count($names);
+
+        return implode(', ', $names).($more > 0 ? ' และอีก '.$more.' อำเภอ' : '');
+    }
+
+    /**
+     * บันทึกว่าแอดมินคนไหนจอง/ยกเลิกแทนใคร (ตาราง accounting_activity_logs ที่มีอยู่ · loggable = เจ้าของเขต)
+     *
+     * @param  array<string, mixed>  $values  old_values หรือ new_values
+     */
+    private function recordAdminAction(User $actor, int $ownerId, string $action, string $description, array $values, ?string $ip): void
+    {
+        try {
+            AccountingActivityLog::create([
+                'user_id' => $actor->id,
+                'loggable_type' => User::class,
+                'loggable_id' => $ownerId,
+                'action' => $action,
+                'description' => $description,
+                'ip_address' => $ip,
+            ] + $values);
+        } catch (\Throwable $e) {
+            // การจองสำเร็จไปแล้ว — บันทึกประวัติล้มต้องไม่ทำให้แอดมินเห็นว่าทำไม่สำเร็จ
+            Log::warning('ZoneMap: record admin action failed', ['action' => $action, 'owner_id' => $ownerId, 'actor_id' => $actor->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * แจ้งเจ้าของเขตว่าแอดมินจอง/ยกเลิกให้ (กระดิ่งเว็บ + แอป · ไม่ใช้ LINE push)
+     */
+    private function notifyClaimChange(User $actor, int $ownerId, string $title, string $body): void
+    {
+        if ($ownerId === (int) $actor->id) {
+            return;
+        }
+
+        try {
+            if (! $owner = User::query()->find($ownerId)) {
+                return;
+            }
+            app(NotificationService::class)->create(
+                $owner,
+                'zone_claim',
+                $title,
+                $body,
+                [],
+                route('user.zone-map.index'),
+                'เปิดแผนที่เขต',
+                'normal',
+                false,
+                false,
+                '🗺️',
+                'purple',
+            );
+        } catch (\Throwable $e) {
+            Log::warning('ZoneMap: notify claim change failed', ['owner_id' => $ownerId, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * ปิดช่วงดูแลเขตของการจองที่กำลังจะถูกลบ (เรียกก่อนลบ ใน transaction เดียวกัน)
+     *
+     * การจองที่ไม่มีช่วงเปิดอยู่ (จองก่อนมีตารางนี้/ถูกใส่ตรง) → บันทึกช่วงย้อนหลังจากวันที่จองให้ ไม่ให้ประวัติหาย
+     *
+     * @param  \Illuminate\Support\Collection<int, ZoneClaim>  $claims
+     */
+    private function closePeriods(\Illuminate\Support\Collection $claims, ?\DateTimeInterface $now = null): void
+    {
+        $now ??= now();
+        foreach ($claims as $claim) {
+            $closed = ZoneClaimPeriod::query()
+                ->where('amp_code', $claim->amp_code)
+                ->where('user_id', $claim->user_id)
+                ->whereNull('ended_at')
+                ->update(['ended_at' => $now, 'updated_at' => $now]);
+
+            if ($closed === 0) {
+                ZoneClaimPeriod::create([
+                    'amp_code' => $claim->amp_code,
+                    'user_id' => $claim->user_id,
+                    'started_at' => $claim->created_at ?? $now,
+                    'ended_at' => $now,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * เริ่มนับช่วงที่ดูแลเขต — ส่วนแบ่งกองคีย์แมนดูว่าใครดูแล ณ วันที่สั่งซื้อ (responsibleAt)
+     *
+     * @param  array<int, string>  $codes
+     */
+    private function openPeriods(int $userId, array $codes, \DateTimeInterface $now): void
+    {
+        if ($codes === []) {
+            return;
+        }
+
+        ZoneClaimPeriod::query()->insert(array_map(fn ($c) => [
+            'amp_code' => $c,
+            'user_id' => $userId,
+            'started_at' => $now,
+            'ended_at' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], $codes));
+    }
+
+    /**
+     * รายชื่อที่อนุมัติเปลี่ยน → เวลาดูแลเขตเริ่มนับจากวันที่ได้รับอนุมัติ (เรียกใน transaction ที่บันทึกรายชื่อ)
+     *
+     * เจ้าของสั่ง 2026-12-23: คนที่จองเขตไว้เฉย ๆ ไม่มีสิทธิ์ในกองคีย์แมน ต้องถูกตั้งเป็นคีย์แมนก่อน
+     *  - เพิ่งได้รับอนุมัติ: ช่วงที่จองค้างไว้เริ่มนับใหม่ตั้งแต่ตอนนี้ → ออเดอร์ก่อนวันอนุมัติเข้ากระเป๋ากลาง
+     *  - ถูกถอดจากรายชื่อ: ปิดช่วงที่ได้รับอนุมัติไว้ แล้วเปิดช่วงใหม่ของการจองที่ค้างอยู่
+     *    → ได้รับอนุมัติอีกครั้งเมื่อไร ออเดอร์ในช่วงแรกยังเป็นของคนเดิม ส่วนช่วงที่ถูกถอดไม่นับ
+     *
+     * @param  array<int, int>  $before  ไอดีที่อนุมัติก่อนบันทึก (คีย์แมน GP + ผู้จัดการเขต)
+     * @param  array<int, int>  $after  ไอดีที่อนุมัติหลังบันทึก
+     */
+    public function approvalChanged(array $before, array $after): void
+    {
+        $this->keymen = null;
+        $now = now();
+        $approved = array_values(array_diff($after, $before));
+        $changed = array_merge($approved, array_values(array_diff($before, $after)));
+        if ($changed === []) {
+            return;
+        }
+
+        foreach (ZoneClaim::query()->whereIn('user_id', $changed)->orderBy('id')->lockForUpdate()->get()->groupBy('user_id') as $userId => $claims) {
+            $codes = $claims->pluck('amp_code')->all();
+
+            if (in_array((int) $userId, $approved, true)) {
+                // ลบช่วงที่ค้างตอนยังไม่อนุมัติ แล้วเริ่มใหม่ (รวมการจองเก่าที่ไม่มีช่วงบันทึกไว้)
+                ZoneClaimPeriod::query()->where('user_id', $userId)->whereIn('amp_code', $codes)->whereNull('ended_at')->delete();
+            } else {
+                $this->closePeriods($claims, $now);
+            }
+            $this->openPeriods((int) $userId, $codes, $now);
+        }
+    }
+
+    /**
+     * เขตที่คนยังไม่ได้รับอนุมัติจองไว้ แยกตามคนที่ถือ (มากสุดก่อน)
+     *
+     * เปิดให้ทุกคนจองได้ → คนที่ไม่อยู่ในรายชื่อจองไว้ได้ แต่ส่วนแบ่งกองคีย์แมนของเขตนั้นเข้ากระเป๋ากลาง
+     * และคนที่อนุมัติแล้วจองทับไม่ได้ — ไม่ยึดให้อัตโนมัติ แอดมินเป็นคนตัดสิน (reassign)
+     *
+     * @return array<int, array{user_id: int, name: string, count: int, areas: array<int, array{code: string, label: string}>}>
+     */
+    public function unapprovedHoldings(): array
+    {
+        $claims = ZoneClaim::query()->whereNotIn('user_id', $this->approvedIds())->orderBy('amp_code')->get(['user_id', 'amp_code']);
+        if ($claims->isEmpty()) {
+            return [];
+        }
+
+        $index = $this->amphoeIndex();
+        $ids = $claims->pluck('user_id')->unique()->all();
+        $profiles = ZoneManagerProfile::query()->whereIn('user_id', $ids)->pluck('display_name', 'user_id');
+        $names = User::query()->whereIn('id', $ids)->pluck('name', 'id');
+
+        return $claims->groupBy('user_id')->map(fn ($rows, $userId) => [
+            'user_id' => (int) $userId,
+            'name' => (string) ($names[$userId] ?? $profiles[$userId] ?? 'สมาชิก'),
+            'count' => $rows->count(),
+            'areas' => $rows->map(fn (ZoneClaim $c) => [
+                'code' => (string) $c->amp_code,
+                'label' => isset($index[$c->amp_code]) ? $index[$c->amp_code][0].' · '.$index[$c->amp_code][2] : 'เขต '.$c->amp_code,
+            ])->values()->all(),
+        ])->sortByDesc('count')->values()->all();
+    }
+
+    /**
+     * แอดมินย้ายเขตจากคนที่ยังไม่ได้รับอนุมัติให้คนที่อนุมัติแล้ว หรือปล่อยเขตให้ว่าง
+     *
+     * - ปิดช่วงดูแลของคนเดิมและเปิดช่วงของคนใหม่ ณ เวลาเดียวกัน ใน transaction เดียว — ออเดอร์ก่อนหน้านี้ยังเป็นของช่วงเดิม
+     * - กดซ้ำ/สองแอดมินกดพร้อมกัน: คนที่สองไม่เจอเขตที่คนเดิมถืออยู่แล้ว → คืนรายการว่าง ไม่เปิดช่วงซ้ำ
+     * - ไม่ใช้เพดาน MAX_CLAIMS_PER_USER (เพดานกันสมาชิกจองกวาดเอง — ตรงนี้แอดมินตั้งใจมอบให้)
+     *
+     * @param  array<int, string>  $codes  รหัสอำเภอที่เลือก
+     * @param  User|null  $to  null = ปล่อยเขต
+     * @return array<int, string> รหัสอำเภอที่ย้าย/ปล่อยได้จริง
+     *
+     * @throws \InvalidArgumentException คนเดิมได้รับอนุมัติแล้ว หรือคนใหม่ยังไม่ได้รับอนุมัติ
+     */
+    public function reassign(int $fromUserId, array $codes, ?User $to): array
+    {
+        $codes = array_values(array_unique(array_filter($codes, 'is_string')));
+        if ($codes === []) {
+            return [];
+        }
+        if ($this->isApproved($fromUserId)) {
+            throw new \InvalidArgumentException('ผู้ถือเขตคนนี้ได้รับอนุมัติแล้ว ย้ายหรือปล่อยเขตแทนไม่ได้');
+        }
+        if ($to && ! $this->isApproved($to)) {
+            throw new \InvalidArgumentException('ผู้รับเขตต้องอยู่ในรายชื่อคีย์แมนหรือผู้จัดการเขต');
+        }
+
+        return DB::transaction(function () use ($fromUserId, $codes, $to) {
+            if ($to) {
+                // แผนที่แสดงเจ้าของเขตจากโปรไฟล์ → คนที่ยังไม่เคยลงชื่อได้โปรไฟล์ตั้งต้น (แก้เองได้ทีหลัง)
+                ZoneManagerProfile::query()->insertOrIgnore([
+                    'user_id' => $to->id,
+                    'display_name' => mb_substr(trim((string) $to->name) ?: 'ผู้จัดการเขต', 0, 80),
+                    'color' => self::defaultColor((int) $to->id),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                // เรียงคิวกับการจองของผู้รับเอง (ล็อกตัวเดียวกับ claim)
+                ZoneManagerProfile::query()->where('user_id', $to->id)->lockForUpdate()->first();
+            }
+
+            $claims = ZoneClaim::query()->where('user_id', $fromUserId)->whereIn('amp_code', $codes)->orderBy('id')->lockForUpdate()->get();
+            if ($claims->isEmpty()) {
+                return [];
+            }
+
+            $now = now();
+            $this->closePeriods($claims, $now);
+
+            if ($to) {
+                // created_at = วันที่คนนี้เริ่มถือเขต
+                ZoneClaim::query()->whereKey($claims->modelKeys())->update(['user_id' => $to->id, 'created_at' => $now, 'updated_at' => $now]);
+                $this->openPeriods((int) $to->id, $claims->pluck('amp_code')->all(), $now);
+            } else {
+                ZoneClaim::query()->whereKey($claims->modelKeys())->delete();
+            }
+
+            return $claims->pluck('amp_code')->all();
+        }, TransactionGuard::ATTEMPTS);
+    }
+
+    /**
+     * ใครดูแลอำเภอนี้อยู่ ณ เวลานั้น (null = ไม่มีคนดูแลตอนนั้น)
+     *
+     * ใช้กับส่วนแบ่ง GP กองคีย์แมน: เงินแบ่งหลังสั่งซื้อหลายวัน คนที่มาจองเขตทีหลังต้องไม่ได้เงินของออเดอร์ก่อนหน้า
+     * ยังไม่ดูว่าแอดมินอนุมัติแล้วหรือยัง — ผู้เรียกเช็คเอง (OrderZoneService)
+     */
+    public function responsibleAt(string $ampCode, \DateTimeInterface $at): ?int
+    {
+        $userId = ZoneClaimPeriod::query()
+            ->where('amp_code', $ampCode)
+            ->where('started_at', '<=', $at)
+            ->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>', $at))
+            ->orderByDesc('started_at')->orderByDesc('id')
+            ->value('user_id');
+
+        // อำเภอที่ไม่มีประวัติเลย → ใช้การจองปัจจุบัน ถ้าจองไว้ก่อนสั่งซื้อ
+        if ($userId === null && ! ZoneClaimPeriod::query()->where('amp_code', $ampCode)->exists()) {
+            $userId = ZoneClaim::query()->where('amp_code', $ampCode)->where('created_at', '<=', $at)->value('user_id');
+        }
+
+        return $userId !== null ? (int) $userId : null;
     }
 
     /**
@@ -431,9 +911,8 @@ class ZoneMapService
             }
         }
 
-        // ผู้จัดการเขต (คีย์แมน) ใช้ชื่อ/รูปบนแผนที่ · คนทั่วไปที่ทักมาใช้ชื่อ/รูปบัญชี
-        $keymen = $this->keymanIds();
-        $ids = $this->openToAll() ? array_keys($rows) : array_values(array_intersect(array_keys($rows), $keymen));
+        // ผู้จัดการเขต (คนที่อนุมัติแล้ว) ใช้ชื่อ/รูปบนแผนที่ · คนทั่วไปที่ทักมาใช้ชื่อ/รูปบัญชี
+        $ids = $this->openToAll() ? array_keys($rows) : array_values(array_intersect(array_keys($rows), $this->approvedIds()));
         $profiles = ZoneManagerProfile::query()->with('user')
             ->whereIn('user_id', $ids)->get()->keyBy('user_id');
         $users = User::query()->whereIn('id', array_keys($rows))->get()->keyBy('id');

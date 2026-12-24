@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\WithdrawalService;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -715,6 +717,15 @@ class FeatureDocumentController extends Controller
      */
     private function getMultiCurrencyWalletData(): array
     {
+        // กติกาถอนเงินบาทจากค่าตั้งจริง (ใช้เหมือนกันทั้งบัญชีธนาคารและพร้อมเพย์)
+        $rules = app(WithdrawalService::class)->policyTexts();
+        $bahtRules = [
+            'fee' => Str::after($rules['fee'], 'ค่าธรรมเนียม '),
+            'time' => $rules['schedule'],
+            'min' => $rules['min'].' ต่อครั้ง',
+            'max' => $rules['max'].' ต่อครั้ง',
+        ];
+
         return [
             'version' => '3.0',
             'updated_at' => '2024-12-03',
@@ -811,20 +822,12 @@ class FeatureDocumentController extends Controller
                     'name' => 'บัญชีธนาคาร',
                     'description' => 'ถอนเข้าบัญชีธนาคารไทย',
                     'icon' => 'fa-building-columns',
-                    'fee' => '10-30 บาท',
-                    'time' => '1-3 วันทำการ',
-                    'min' => '100 บาท',
-                    'max' => '500,000 บาท/วัน',
-                ],
+                ] + $bahtRules,
                 [
                     'name' => 'PromptPay',
                     'description' => 'ถอนเข้า PromptPay',
                     'icon' => 'fa-mobile-alt',
-                    'fee' => '5-15 บาท',
-                    'time' => 'ทันที',
-                    'min' => '100 บาท',
-                    'max' => '100,000 บาท/วัน',
-                ],
+                ] + $bahtRules,
                 [
                     'name' => 'Cryptocurrency',
                     'description' => 'ถอนเป็น TPIX หรือ Stablecoin',
@@ -835,6 +838,9 @@ class FeatureDocumentController extends Controller
                     'max' => 'ไม่จำกัด',
                 ],
             ],
+
+            // ภาษีตอนถอนเงินบาท (null = ปิดการหักภาษี)
+            'withdrawal_tax' => $rules['tax'],
 
             // ฟีเจอร์ความปลอดภัย
             'security_features' => [
@@ -1015,8 +1021,8 @@ class FeatureDocumentController extends Controller
                     'icon' => 'fa-wallet',
                 ],
                 [
-                    'name' => 'Instant Withdrawal',
-                    'description' => 'ถอนเงินได้ทันที',
+                    'name' => 'Bank Withdrawal',
+                    'description' => 'ถอนเข้าบัญชีธนาคารหรือพร้อมเพย์ โอนเป็นรอบ',
                     'icon' => 'fa-money-bill-wave',
                 ],
             ],

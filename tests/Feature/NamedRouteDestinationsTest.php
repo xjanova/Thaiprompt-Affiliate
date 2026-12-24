@@ -9,12 +9,10 @@ use App\Models\KycVerification;
 use App\Models\LineBroadcastMessage;
 use App\Models\LineRegistrationSession;
 use App\Models\Notification;
-use App\Models\Order;
 use App\Models\Service;
 use App\Models\ServiceBookingDispute;
 use App\Models\ServiceBookingPenalty;
 use App\Models\ServiceCategory;
-use App\Models\SoftwareQuotation;
 use App\Models\TpixConfiguration;
 use App\Models\TPIXStake;
 use App\Models\TPIXToken;
@@ -355,33 +353,5 @@ class NamedRouteDestinationsTest extends TestCase
 
         $this->get(route('hotel-admin.hotels.index'))->assertOk()->assertSee(route('admin.hotels.create'), false);
         $this->get(route('hotel-admin.bookings.index'))->assertOk()->assertDontSee('New Booking');
-    }
-
-    /**
-     * แปลงใบเสนอราคาเป็นออเดอร์แล้วต้องไปหน้าออเดอร์ที่เพิ่งสร้าง
-     *
-     * 🚨 convertToOrder ส่ง payment_method = 'pending' ซึ่งไม่อยู่ใน enum ของ orders จึงพังก่อนถึง redirect
-     *    (ยังไม่แก้ เพราะเป็นเรื่องการจ่ายเงิน รายงานไว้ใน PR) เทสต์นี้ล้างค่าให้เพื่อไปถึงบรรทัด redirect
-     */
-    public function test_converting_a_quotation_redirects_to_the_new_order(): void
-    {
-        Order::creating(fn (Order $order) => $order->payment_method = null);
-
-        $user = User::factory()->create();
-        $quotation = SoftwareQuotation::create([
-            'quotation_number' => 'QT-'.Str::random(6),
-            'user_id' => $user->id,
-            'customer_name' => 'สมชาย',
-            'customer_email' => 'somchai@example.com',
-            'subtotal' => 1000,
-            'tax_amount' => 70,
-            'total_amount' => 1070,
-            'status' => 'accepted',
-        ]);
-
-        $response = $this->actingAs($user)->post(route('quotations.convert', $quotation));
-
-        $order = Order::where('user_id', $user->id)->firstOrFail();
-        $response->assertRedirect(route('orders.show', $order->id));
     }
 }

@@ -764,8 +764,8 @@
                                     <i class="fas fa-clock text-green-400 text-sm"></i>
                                 </div>
                                 <div>
-                                    <p class="font-semibold text-white text-sm">ถอนเงินรวดเร็ว</p>
-                                    <p class="text-xs text-slate-400">ระบบถอนเงินอัตโนมัติ ภายใน 24 ชม.</p>
+                                    <p class="font-semibold text-white text-sm">ถอนเงินเข้าบัญชีได้</p>
+                                    <p class="text-xs text-slate-400">{{ app(\App\Services\WithdrawalService::class)->policyTexts()['schedule'] }}</p>
                                 </div>
                             </div>
                             <div class="flex items-start gap-3">

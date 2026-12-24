@@ -14,6 +14,7 @@
  */
 
 import { APP_INFO } from '@/config/appConfig';
+import { normalizeGpState, type GpState } from './gpState';
 import type { RiderBoostOptions } from './merchantApi';
 import { normalizeCustomerLock, type CustomerRiderLock } from './riderSocialApi';
 import {
@@ -185,11 +186,8 @@ export interface FmSellerProfile {
   can_operate?: boolean;
   /** เวลาเปิด-ปิดรายวัน (null = ไม่จำกัดเวลา · undefined = server เก่ายังไม่รองรับ) */
   opening_hours?: unknown;
-  subscription_type: string | null;
-  subscription_expires_at: string | null;
-  has_paid_subscription: boolean;
   can_create_listing: boolean;
-  /** ค่า GP ที่ค้างชำระ (จากออเดอร์เก็บเงินปลายทาง) */
+  /** ค่า GP ของออเดอร์เก็บเงินปลายทางที่ร้านรับเงินไว้แล้วแต่ยังไม่ได้ส่งให้ระบบ */
   outstanding_gp_debt: number;
   is_mobile: boolean;
   is_open: boolean;
@@ -208,6 +206,8 @@ export interface FmSellerStats {
 }
 
 export interface FmSellerDashboard extends FmSellerProfile {
+  /** สถานะค่า GP ของร้าน (null = server รุ่นเก่าไม่ส่ง) */
+  gp: GpState | null;
   stats: FmSellerStats;
 }
 
@@ -299,7 +299,7 @@ export interface FmSellerOrder {
   pick_outcome?: unknown;
   gp_rate: number | null;
   platform_fee: number;
-  /** ค่าสินค้าหลังหัก GP (ออเดอร์ที่ยังไม่ปิด ยังไม่หักต้นทุนไรเดอร์ที่ร้านออก) */
+  /** ค่าสินค้าส่วนของร้าน ไม่รวมค่า GP ที่บวกเพิ่ม (ออเดอร์ที่ยังไม่ปิด ยังไม่หักต้นทุนไรเดอร์ที่ร้านออก) */
   seller_earning: number;
   /** ยอดที่ร้านได้รับจริง = seller_earning − โบนัสไรเดอร์ − ค่าส่งที่ร้านออกแทน (ปิดออเดอร์แล้ว = ยอดที่จ่ายจริง) */
   seller_net: number;
@@ -471,7 +471,7 @@ export const normalizeOwnerPresence = (raw: any): OwnerPresence => ({
   owner_message: toText(raw?.owner_message),
 });
 
-const normalizeDashboard = (raw: any): FmSellerDashboard => {
+export const normalizeDashboard = (raw: any): FmSellerDashboard => {
   const stats = raw?.stats || {};
   const byStatus: Record<string, number> = {};
   if (stats.orders_by_status && typeof stats.orders_by_status === 'object') {
@@ -484,6 +484,7 @@ const normalizeDashboard = (raw: any): FmSellerDashboard => {
     shop_name: toText(raw?.shop_name) || 'ร้านของฉัน',
     is_visible_to_buyers: raw?.is_visible_to_buyers !== false,
     outstanding_gp_debt: num(raw?.outstanding_gp_debt),
+    gp: normalizeGpState(raw),
     is_mobile: toBool(raw?.is_mobile),
     is_open: toBool(raw?.is_open),
     has_pickup_location: toBool(raw?.has_pickup_location),
@@ -695,7 +696,7 @@ export const getFmSellerOrder = async (orderId: number): Promise<ApiResult<FmSel
 };
 
 /**
- * POST /fresh-market/seller/orders/{id}/action — cancel ต้องมีเหตุผล · คืนออเดอร์ล่าสุด
+ * POST /fresh-market/seller/orders/{id}/action — cancel ต้องมีเหตุผล (ข้อความ + รหัสจาก /seller/decline-reasons) · คืนออเดอร์ล่าสุด
  * ready / boost_rider: ส่งขนาดของ + โบนัสไรเดอร์ได้ (2026-12-16)
  * ready / call_rider: วิธีเรียกไรเดอร์ (2026-12-20) rider_pick = nearby | rider + pick_rider_id
  *   ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้วและร้านเลือกคนอื่น = 409 CUSTOMER_RIDER_LOCKED
@@ -704,10 +705,14 @@ export const fmSellerOrderAction = async (
   orderId: number,
   action: FmSellerAction,
   reason?: string,
-  rider?: { package_size?: string; rider_bonus?: number; package_weight_kg?: number; rider_pick?: 'nearby' | 'rider'; pick_rider_id?: number }
+  rider?: { package_size?: string; rider_bonus?: number; package_weight_kg?: number; rider_pick?: 'nearby' | 'rider'; pick_rider_id?: number },
+  reasonCode?: string
 ): Promise<ApiResult<FmSellerOrder>> => {
   const body: Record<string, unknown> = { action };
-  if (action === 'cancel') body.reason = (reason || '').trim();
+  if (action === 'cancel') {
+    body.reason = (reason || '').trim();
+    if (reasonCode) body.reason_code = reasonCode;
+  }
   if ((action === 'ready' || action === 'boost_rider') && rider) {
     if (rider.package_size) body.package_size = rider.package_size;
     if (typeof rider.rider_bonus === 'number') body.rider_bonus = rider.rider_bonus;

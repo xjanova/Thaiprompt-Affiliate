@@ -206,7 +206,7 @@ export default function TaladsodListingEditorScreen() {
   // ---------- บันทึกข้อมูลสินค้า ----------
   const saveDetails = async () => {
     if (!listing || !draft || !baseDraft || !form || detailsSaving) return;
-    const found = validateListingDraft(draft, { mode: 'edit', form });
+    const found = validateListingDraft(draft, { mode: 'edit', form, base: baseDraft });
     setErrors(found);
     if (Object.keys(found).length > 0) {
       resultHaptic('warning');
@@ -594,7 +594,7 @@ export default function TaladsodListingEditorScreen() {
               <Icon name="receipt" size={14} color={colors.textFaint} />
               <Text style={[typography.caption, { color: colors.textFaint }]}>สั่งแล้ว {listing.order_count.toLocaleString('th-TH')}</Text>
             </View>
-            <PriceText amount={previewPrice} size="xs" tone="muted" suffix="ราคาปกติ" />
+            <PriceText amount={previewPrice} size="xs" tone="muted" suffix="ราคาร้าน" />
           </View>
           <View style={[styles.dangerRow, { borderTopColor: colors.divider }]}>
             <IconTile icon="trash" tone="danger" size={40} />

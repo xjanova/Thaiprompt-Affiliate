@@ -328,7 +328,7 @@ class RecruitTemplateController extends Controller
         $mockCustomization->custom_name = 'สมชาย ใจดี';
         $mockCustomization->custom_phone = '081-234-5678';
         $mockCustomization->custom_address = 'กรุงเทพมหานคร ประเทศไทย';
-        $mockCustomization->custom_pitch = 'ร่วมทีมกับผม สร้างรายได้แบบไม่จำกัด เริ่มต้นง่าย ไม่มีความเสี่ยง!';
+        $mockCustomization->custom_pitch = 'ร่วมทีมกับผม สมัครฟรี เริ่มต้นง่าย มีทีมช่วยสอนทุกขั้นตอน';
         $mockCustomization->custom_image = 'https://ui-avatars.com/api/?name=S&background=667eea&color=fff&size=200';
         $mockCustomization->is_active = true;
         $mockCustomization->total_views = 1234;

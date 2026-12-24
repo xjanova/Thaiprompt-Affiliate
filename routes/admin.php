@@ -18,7 +18,6 @@ use App\Http\Controllers\Admin\CryptoManagementController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DebtController;
 use App\Http\Controllers\Admin\Dev\DevReleaseController;
-use App\Http\Controllers\Admin\DeveloperApprovalController;
 use App\Http\Controllers\Admin\ECommerceController;
 use App\Http\Controllers\Admin\EmailController;
 use App\Http\Controllers\Admin\FacebookOAuthController;
@@ -1661,7 +1660,7 @@ Route::prefix('app-banners')->name('app-banners.')->group(function () {
 });
 
 // =====================================================
-// 💰 (2026-09-26) ส่วนแบ่งรายได้ & GP — โปรฯ GP ฟรี / GP มาตรฐาน / GP ตลาดสด / ส่วนแบ่งไรเดอร์ / VAT / ค่าแนะนำ
+// 💰 (2026-09-26) ส่วนแบ่งรายได้ & GP — แคมเปญฟรีค่า GP / GP มาตรฐาน / ส่วนแบ่งไรเดอร์ / VAT / ค่าแนะนำ
 //    ทุกการแก้บันทึกประวัติ (accounting_activity_logs) · ตัวจำลองใช้ PricingEngine ตัวจริง
 // =====================================================
 // 🧾 (2026-12-19) คำขอใบกำกับภาษีของร้านที่จด VAT — VAT ที่แพลตฟอร์มชำระแทนร้าน
@@ -1682,8 +1681,14 @@ Route::prefix('pricing')->name('pricing.')->group(function () {
     // (2026-12-16) แบ่งค่า GP: แพลตฟอร์ม / CEO / ฝ่ายบริหาร / ผังบริหารสายงาน + กระเป๋ากลาง
     Route::get('/gp-split', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'index'])->name('gp-split');
     Route::post('/gp-split', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'update'])->name('gp-split.update');
+    // (2026-12-23) ย้าย/ปล่อยเขตที่คนยังไม่ได้รับอนุมัติถืออยู่
+    Route::post('/gp-split/zones', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'reassignZones'])
+        ->middleware('throttle:60,1,admin-gp-split-zones')
+        ->name('gp-split.zones');
     // (2026-12-18) ประวัติส่วนแบ่ง GP ทั้งหมด — กรอง/แบ่งหน้า · ?export=csv = ส่งออก CSV
     Route::get('/gp-split/payouts', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'payouts'])->name('gp-split.payouts');
+    // (2026-12-23) กองคีย์แมนรายอำเภอ — ออเดอร์ในเขต GP และใครได้ รวมกันเท่ากองพอดี
+    Route::get('/gp-split/zone-totals', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'zoneTotals'])->name('gp-split.zone-totals');
     // (2026-12-18) ช่องค้นหาผู้ใช้สำหรับเลือก CEO / ฝ่ายบริหาร (ชื่อ/อีเมล/เบอร์/รหัสสมาชิก/ไอดี) — JSON สูงสุด 10 คน
     Route::get('/gp-split/users', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'searchUsers'])
         ->middleware('throttle:120,1,admin-gp-split-users')
@@ -1824,6 +1829,17 @@ Route::prefix('recruit-templates')->name('recruit-templates.')->group(function (
     Route::get('/{recruitTemplate}/preview', [RecruitTemplateController::class, 'preview'])->name('preview');
 });
 
+// คลังสื่อการตลาด: เอกสารให้สมาชิกโหลด + คลิปช่องไทยพร้อม (2026-12-23)
+Route::controller(\App\Http\Controllers\Admin\MarketingLibraryController::class)->prefix('marketing-library')->name('marketing-library.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/create', 'create')->name('create');
+    Route::post('/', 'store')->middleware('throttle:30,1,marketing-library-save')->name('store');
+    Route::get('/{material}/edit', 'edit')->whereNumber('material')->name('edit');
+    Route::put('/{material}', 'update')->whereNumber('material')->middleware('throttle:30,1,marketing-library-save')->name('update');
+    Route::post('/{material}/toggle', 'toggle')->whereNumber('material')->name('toggle');
+    Route::delete('/{material}', 'destroy')->whereNumber('material')->name('destroy');
+});
+
 // =====================================
 // TPIX Native Coin Deployment Wizard
 // =====================================
@@ -1962,6 +1978,14 @@ Route::prefix('moderation')->name('moderation.')->controller(\App\Http\Controlle
     Route::get('/blocks', 'blocks')->name('blocks.index');
     Route::delete('/blocks/{block}', 'destroyBlock')->whereNumber('block')->name('blocks.destroy');
     Route::get('/parties/{role}/{user}', 'party')->where('role', 'buyer|store|rider')->whereNumber('user')->name('party');
+});
+
+// ⚖️ (2026-12-23) ร้านปฏิเสธ/ไม่รับออเดอร์ที่จ่ายเงินแล้ว: ตรวจเหตุผล · ตักเตือน · ลดดาวร้าน · ยกเลิกผล
+Route::prefix('shop-order-cases')->name('shop-order-cases.')->controller(\App\Http\Controllers\Admin\ShopOrderCaseController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{case}', 'show')->whereNumber('case')->name('show');
+    Route::post('/{case}/decide', 'decide')->whereNumber('case')->middleware('throttle:60,1,shop-case-decide')->name('decide');
+    Route::post('/{case}/void', 'void')->whereNumber('case')->middleware('throttle:60,1,shop-case-decide')->name('void');
 });
 
 // ============================================
@@ -2499,43 +2523,6 @@ Route::prefix('slogans')->name('slogans.')->group(function () {
     // API Routes
     Route::post('/{slogan}/toggle-active', [SloganController::class, 'toggleActive'])->name('toggle-active');
     Route::get('/api/random', [SloganController::class, 'random'])->name('random');
-});
-
-// ============================================
-// Developer Management Routes (จัดการนักพัฒนา)
-// ============================================
-Route::prefix('developers')->name('developers.')->group(function () {
-    // รายการนักพัฒนาทั้งหมด
-    Route::get('/', [DeveloperApprovalController::class, 'index'])
-        ->name('index');
-
-    // รายละเอียดนักพัฒนา
-    Route::get('/{developer}', [DeveloperApprovalController::class, 'show'])
-        ->name('show');
-
-    // อนุมัตินักพัฒนา
-    Route::post('/{developer}/approve', [DeveloperApprovalController::class, 'approve'])
-        ->name('approve');
-
-    // ปฏิเสธนักพัฒนา
-    Route::post('/{developer}/reject', [DeveloperApprovalController::class, 'reject'])
-        ->name('reject');
-
-    // ระงับนักพัฒนา
-    Route::post('/{developer}/suspend', [DeveloperApprovalController::class, 'suspend'])
-        ->name('suspend');
-
-    // ยกเลิกการระงับ
-    Route::post('/{developer}/unsuspend', [DeveloperApprovalController::class, 'unsuspend'])
-        ->name('unsuspend');
-
-    // อัพเดทค่าคอมมิชชั่น
-    Route::post('/{developer}/commission', [DeveloperApprovalController::class, 'updateCommission'])
-        ->name('commission.update');
-
-    // ลบนักพัฒนา
-    Route::delete('/{developer}', [DeveloperApprovalController::class, 'destroy'])
-        ->name('destroy');
 });
 
 /*
@@ -3190,6 +3177,10 @@ Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
     Route::post('/sellers/{seller}/verify', [FreshMarketController::class, 'verifySeller'])->name('sellers.verify');
     Route::post('/sellers/{seller}/suspend', [FreshMarketController::class, 'suspendSeller'])->name('sellers.suspend');
     Route::post('/sellers/{seller}/activate', [FreshMarketController::class, 'activateSeller'])->name('sellers.activate');
+    // 🎁 (2026-12-23) เปลี่ยนวันสิ้นสุด "ร้านใหม่ฟรีค่า GP เดือนแรก" ของร้านเดียว (บันทึกประวัติ + ต้องใส่เหตุผล)
+    Route::post('/sellers/{seller}/gp-free', [FreshMarketController::class, 'updateSellerGpFree'])
+        ->middleware('throttle:30,1,admin-fm-gp-free')
+        ->name('sellers.gp-free');
 
     // สินค้า
     Route::get('/listings', [FreshMarketController::class, 'listings'])->name('listings');

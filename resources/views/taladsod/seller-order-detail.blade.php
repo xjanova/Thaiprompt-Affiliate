@@ -1,8 +1,8 @@
 {{--
  | รายละเอียดออเดอร์ (ฝั่งร้าน — taladsod.seller.orders.show) — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@sellerOrderShow (ออเดอร์ของร้านอื่น = 403)
- | ตัวแปร: $seller, $order (buyer, listing, riderJob.rider, items), $allowedActions (ของร้าน), $actionLabels [action => ป้ายไทย]
- | ฟอร์ม: PUT taladsod.seller.orders.status {action: accept|prepare|ready|handover|cancel|call_rider, reason (บังคับเมื่อ cancel)} — ยกเลิกมีกล่องยืนยัน
+ | ตัวแปร: $seller, $order (buyer, listing, riderJob.rider, items), $allowedActions (ของร้าน), $actionLabels [action => ป้ายไทย], $orderCases (เรื่องที่ร้านปฏิเสธ/ไม่กดรับออเดอร์นี้)
+ | ฟอร์ม: PUT taladsod.seller.orders.status {action: accept|prepare|ready|handover|cancel|call_rider, reason_code + reason (บังคับเมื่อ cancel)} — ยกเลิกมีกล่องยืนยัน
  | ตรวจการเปลี่ยนแปลง: poll GET taladsod.seller.orders.poll ทุก 20 วินาที (มีอัปเดต = ป้ายให้กดรีเฟรช)
  | ความเป็นส่วนตัว: เบอร์ลูกค้าแสดงเฉพาะหลังร้านรับออเดอร์ (ไม่แสดงตอนรอรับ/ยกเลิก)
  --}}
@@ -27,7 +27,6 @@
     }
     $history = collect($order->status_history ?? [])->reverse()->values();
     $byLabels = ['buyer' => 'ลูกค้า', 'seller' => 'ร้าน', 'admin' => 'ทีมงาน', 'system' => 'ระบบ', 'rider' => 'ไรเดอร์'];
-    $cancelReasons = ['ของหมด', 'ร้านใกล้ปิดแล้ว', 'อยู่นอกพื้นที่ส่ง', 'ลูกค้าขอยกเลิก', 'ติดต่อลูกค้าไม่ได้'];
     $lastUpdatedRaw = \App\Models\FreshMarketOrder::where('seller_id', $seller->id)->max('updated_at');
     $tone = $ui::orderTone($status);
     // ขนาดของ + โบนัสร้าน (2026-12-16): ตัวเลือกตอนกดพร้อมส่ง / เพิ่มโบนัสระหว่างรอไรเดอร์
@@ -44,6 +43,8 @@
     $cfg = [
         'pollUrl' => route('taladsod.seller.orders.poll'),
         'lastUpdated' => $lastUpdatedRaw ? \Illuminate\Support\Carbon::parse($lastUpdatedRaw)->toIso8601String() : null,
+        // ส่งเหตุผลยกเลิกไม่ผ่าน → เปิดกล่องเดิมให้แก้ต่อ
+        'cancelOpen' => $errors->hasAny(['reason', 'reason_code']) && old('action') === 'cancel',
     ];
 @endphp
 
@@ -81,6 +82,22 @@
     <button type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" x-on:click="window.location.reload()">รีเฟรช</button>
 </section>
 
+@if($errors->any())
+    <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
+        <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
+        <div class="nvm-alert__txt"><b>ทำรายการไม่สำเร็จ</b>@foreach($errors->all() as $message)<p>{{ $message }}</p>@endforeach</div>
+    </section>
+@endif
+
+{{-- ⚖️ ร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว → สถานะเรื่อง + ลิงก์ไปเขียนเหตุผล (2026-12-23) --}}
+@foreach($orderCases as $orderCase)
+    <section class="nvm-card nvm-alert {{ $orderCase->canGiveReason() ? '' : ($orderCase->penalty_stars ? 'nvm-alert--bad' : 'nvm-alert--info') }}">
+        <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
+        <div class="nvm-alert__txt"><b>{{ $orderCase->kindLabel() }} · {{ $orderCase->statusLabel() }}</b><p>{{ $orderCase->sellerMessage() }}</p></div>
+        <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('taladsod.seller.order-cases') }}#case-{{ $orderCase->id }}">{{ $orderCase->canGiveReason() ? 'เขียนเหตุผล' : 'ดูรายละเอียด' }}</a>
+    </section>
+@endforeach
+
 {{-- ════════ ปุ่มจัดการ + ไทม์ไลน์ ════════ --}}
 <section class="nvm-card nvm-box" aria-labelledby="sod-flow-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Progress</small><h2 id="sod-flow-h">ขั้นตอนออเดอร์</h2></div></div>
@@ -104,7 +121,7 @@
                 </form>
             @endforeach
             @if(in_array('cancel', $allowedActions, true))
-                <button type="button" class="nvm-btn nvm-btn--line" x-on:click="cancelOpen = true"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ยกเลิกออเดอร์</button>
+                <button type="button" class="nvm-btn nvm-btn--line" x-on:click="cancelOpen = true"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>{{ $status === \App\Models\FreshMarketOrder::STATUS_PENDING ? 'ปฏิเสธออเดอร์' : 'ยกเลิกออเดอร์' }}</button>
             @endif
         </div>
         @if(in_array('ready', $allowedActions, true) && $isRider)
@@ -274,21 +291,19 @@
 @if(in_array('cancel', $allowedActions, true))
     <div class="nvm-modal" x-show="cancelOpen" x-cloak x-transition.opacity x-on:click.self="cancelOpen = false" x-on:keydown.escape.window="cancelOpen = false">
         <form method="POST" action="{{ route('taladsod.seller.orders.status', $order) }}" class="nvm-card nvm-modal__box nvm-form" role="dialog" aria-modal="true" aria-labelledby="sod-cancel-h"
-              x-data="{ reason: '' }" x-on:submit="lock($event)">
+              x-on:submit="lock($event)">
             @csrf
             @method('PUT')
             <input type="hidden" name="action" value="cancel">
             <h2 id="sod-cancel-h">ยกเลิกออเดอร์ #{{ $order->order_number }}</h2>
             <p class="nvm-desc">ลูกค้าจะได้รับแจ้งเหตุผล และได้เงินคืนอัตโนมัติ (ถ้าจ่ายแล้ว){{ $job && $job->isTrackable() ? ' — งานไรเดอร์จะถูกยกเลิกด้วย' : '' }}</p>
-            <div class="nvm-picks">
-                @foreach($cancelReasons as $reason)
-                    <button type="button" :class="reason === @js($reason) ? 'is-on' : ''" x-on:click="reason = @js($reason)">{{ $reason }}</button>
-                @endforeach
-            </div>
-            <textarea name="reason" class="nvm-input nvm-textarea" rows="2" maxlength="500" required x-model="reason" placeholder="เหตุผลที่ยกเลิก" aria-label="เหตุผลที่ยกเลิก"></textarea>
+            @if($order->payment_status === 'paid')
+                <div class="nvm-status is-warn"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>{{ \App\Support\Shop\ShopDeclineReasons::PAID_WARNING }}</span></div>
+            @endif
+            @include('seller.orders.partials.decline-reason-fields', ['fieldId' => 'sod-reason', 'inputClass' => 'nvm-input', 'labelClass' => 'nvm-label', 'errorClass' => 'nvm-err'])
             <div class="nvm-filter__btns">
                 <button type="button" class="nvm-btn nvm-btn--line" x-on:click="cancelOpen = false">ไม่ยกเลิก</button>
-                <button type="submit" class="nvm-btn nvm-btn--bad" :disabled="!reason.trim()"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ยืนยันยกเลิก</button>
+                <button type="submit" class="nvm-btn nvm-btn--bad"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ยืนยันยกเลิก</button>
             </div>
         </form>
     </div>
@@ -309,7 +324,7 @@
         let timer = null;
 
         return {
-            changed: false, cancelOpen: false, submitting: false,
+            changed: false, cancelOpen: !!cfg.cancelOpen, submitting: false,
 
             init() {
                 timer = setTimeout(() => this.poll(), 20000);

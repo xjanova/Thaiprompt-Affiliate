@@ -20,13 +20,15 @@ use Symfony\Component\HttpFoundation\Response;
  *      = บังคับเฉพาะตอนเปิดรับงาน — การปิดรับงาน (offline) ต้องทำได้เสมอ
  *
  * 🔒 (2026-10-13) ตัดสินฝั่งเซิร์ฟเวอร์ ไม่ขึ้นกับ header — เดิมบังคับเฉพาะ X-App-Build ≥ 44
- *    ทำให้เว็บ/LINE/แอปเก่า/curl ที่ไม่ส่ง header สั่งซื้อได้โดยไม่ยืนยันตัวตน (เจ้าของสั่ง: บังคับทุกช่องทาง)
+ *    ทำให้เว็บ/แอปเก่า/curl ที่ไม่ส่ง header หลุดด่าน
  *    แอปรุ่นเก่ากว่า ekyc.min_build (ยังไม่มีหน้า eKYC) → ข้อความให้อัปเดตแอปก่อน (รูปแบบ JSON เดิม)
- *    ด่านเดียวกันในเว็บ/LINE ใช้ App\Services\Ekyc\EkycGate
+ *
+ * 🛒 (2026-12-23 เจ้าของสั่ง) เส้นสั่งซื้อและร้านตลาดสดไม่ใช้ด่านนี้แล้ว — เหลือสมัคร/เปิดรับงานไรเดอร์ สมัครร้านออนไลน์
+ *    และสมัครผู้ให้บริการ · การถอนเงินตรวจ User::isKycVerified() ที่เส้นถอนเงินเอง
  *
  * ⚠️ alias `kyc.verified` เป็นของหน้าเว็บผู้ขาย (EnsureKycVerified — redirect ไป onboarding) ห้ามสลับกัน
  *
- * @example Route::post('/cart/checkout', ...)->middleware('ekyc.verified');
+ * @example Route::post('/rider/register', ...)->middleware('ekyc.verified');
  * @example Route::post('/rider/availability', ...)->middleware('ekyc.verified:availability=online');
  */
 class EnsureEkycVerified
@@ -79,10 +81,7 @@ class EnsureEkycVerified
         $build = EnsureProfilePhoto::appBuild($request);
 
         if ($build > 0 && $build < (int) config('ekyc.min_build', 44)) {
-            // เส้นสั่งซื้อใช้ข้อความที่เจ้าของกำหนด · เส้นอื่น (สมัครไรเดอร์/เปิดรับงาน/สมัครผู้ขาย) ใช้คำกลาง
-            return $request->routeIs('*cart.checkout', '*orders.store')
-                ? EkycGate::UPDATE_APP_MESSAGE
-                : 'กรุณาอัปเดตแอปเป็นรุ่นล่าสุด แล้วยืนยันตัวตนก่อนใช้งานส่วนนี้';
+            return 'กรุณาอัปเดตแอปเป็นรุ่นล่าสุด แล้วยืนยันตัวตนก่อนใช้งานส่วนนี้';
         }
 
         return self::MESSAGE;

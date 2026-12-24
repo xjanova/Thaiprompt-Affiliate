@@ -73,11 +73,11 @@ class ShopException extends RuntimeException
     /** 🕘 ร้านพักรับออเดอร์ หรือ นอกเวลาเปิด (vendor_stores.accepting_orders / opening_hours) */
     public const STORE_CLOSED = 'STORE_CLOSED';
 
+    /** 🚫 ซื้อสินค้าของร้านตัวเอง (รหัสเดียวกับตลาดสด) */
+    public const SELF_PURCHASE = 'SELF_PURCHASE';
+
     /** ไรเดอร์รอบ 2: เงินพักรอแอดมินตัดสินการส่งมอบ — ยกเลิก/คืนเงินทางปกติไม่ได้ */
     public const HANDOVER_PENDING = 'HANDOVER_PENDING';
-
-    /** 🪪 ผู้ซื้อยังไม่ยืนยันตัวตน (AI eKYC) — รหัสเดียวกับ middleware ekyc.verified (App\Services\Ekyc\EkycGate) */
-    public const KYC_REQUIRED = 'KYC_REQUIRED';
 
     /**
      * @param  array<string, mixed>  $context  ข้อมูลประกอบที่ส่งกลับใน data ได้ (ห้ามใส่ข้อมูลลับ)

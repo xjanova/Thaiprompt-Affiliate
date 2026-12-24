@@ -5,7 +5,7 @@
  * - PUT /seller/profile ส่งทุกช่อง (ช่องไม่บังคับที่ลบออก = null) → เติมฟอร์มใหม่จากผลของ server
  * - เวลาเปิด-ปิดรายวัน (opening_hours): ปิดสวิตช์ = ไม่จำกัดเวลา (ส่ง null) · ส่งเฉพาะเมื่อแก้ · server เก่าไม่มีช่องนี้ = ซ่อน
  * - รูปร้าน: อัปโหลดทันที (≤5MB) ไม่ทับฟอร์มที่กำลังแก้ · ออกจากหน้า = ยกเลิกการอัปโหลด
- * - ลูกค้ายังมองไม่เห็นร้าน → ShopStatusCard (เหตุผลจาก server + ปุ่มยืนยันตัวตน) · กลับมาหน้านี้ = เช็คสถานะใหม่
+ * - ลูกค้ายังมองไม่เห็นร้าน → ShopStatusCard (เหตุผลจาก server) · กลับมาหน้านี้ = เช็คสถานะใหม่
  * - ร้านเคลื่อนที่/ประจำที่ สลับที่หน้าร้านของฉัน (การ์ดเปิดร้าน) — หน้านี้แค่บอกสถานะ
  * - ดึงลงเพื่อรีเฟรช: เติมฟอร์มใหม่เฉพาะตอนยังไม่ได้แก้ (ไม่ทับสิ่งที่กำลังพิมพ์)
  * - ยังไม่บันทึกแล้วจะออก → ถามก่อนทิ้งการแก้ไข
@@ -149,7 +149,7 @@ export default function TaladsodShopProfileScreen() {
     [isAuthenticated]
   );
 
-  // เปิดหน้า = โหลดเต็ม · กลับมาจากหน้าอื่น (เช่นยืนยันตัวตนเสร็จ) = เช็คสถานะเงียบๆ
+  // เปิดหน้า = โหลดเต็ม · กลับมาจากหน้าอื่น = เช็คสถานะเงียบๆ
   useFocusEffect(
     useCallback(() => {
       load(loadedRef.current ? 'silent' : 'initial');
@@ -336,6 +336,7 @@ export default function TaladsodShopProfileScreen() {
                 {profile.is_verified ? (
                   <Pill label="ร้านยืนยันแล้ว" tone="success" icon="seal-check" />
                 ) : (
+                  // kyc_required = true เฉพาะ server รุ่นเก่า (ร้านตลาดสดไม่ต้องยืนยันตัวตนแล้ว)
                   <Pill label={profile.kyc_required ? 'รอยืนยันตัวตน' : 'รอทีมงานยืนยัน'} tone="warning" icon="hourglass" />
                 )}
                 {!!profile.status_label && <Pill label={profile.status_label} tone="neutral" />}

@@ -132,7 +132,7 @@
                 <ul class="list-none m-0 p-0 divide-y divide-tr-border [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:py-2 [&>li.is-stack]:flex-col [&>li.is-stack]:items-stretch [&_.amt]:font-bold [&_.amt]:whitespace-nowrap [&_.amt]:text-right [&_.amt_small]:block [&_.amt_small]:text-xs [&_.amt_small]:text-tr-muted">
                     <li><span>แพลตฟอร์ม</span><span class="amt">{{ $fmtPct($gpConfig['platform_percent']) }}%</span></li>
                     <li><span>CEO</span><span class="amt">{{ $fmtPct($gpConfig['ceo_percent']) }}%<small>{{ $gpConfig['ceo_user_id'] !== null ? 'ตั้งแล้ว' : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง' }}</small></span></li>
-                    <li><span>คีย์แมน</span><span class="amt">{{ $fmtPct($gpConfig['keymen_percent']) }}%<small>{{ count($gpConfig['keymen_user_ids']) > 0 ? count($gpConfig['keymen_user_ids']).' คน แบ่งเท่ากัน' : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง' }}</small></span></li>
+                    <li><span>คีย์แมน / ผู้จัดการเขต</span><span class="amt">{{ $fmtPct($gpConfig['keymen_percent']) }}%<small>ผู้ดูแลเขตของร้าน</small></span></li>
                     <li><span>ผังผู้บริหาร (นักธุรกิจ)</span><span class="amt">{{ $fmtPct($gpConfig['management_percent']) }}%<small>ไม่เกิน {{ $mgMax }} ชั้น</small></span></li>
                 </ul>
             </div>
@@ -230,7 +230,7 @@
                     <div>
                         <div class="text-xs font-semibold text-tr-muted" x-text="'คีย์แมน ' + pct(res.gp.keymen.percent) + '%'"></div>
                         <div class="tr-num text-2xl font-bold" x-text="'฿' + money(res.gp.keymen.amount)"></div>
-                        <div class="text-xs text-tr-muted" x-text="res.gp.keymen.count > 0 ? res.gp.keymen.count + ' คน · คนละ ฿' + money(res.gp.keymen.each) : 'ยังไม่ได้ตั้งคีย์แมน → กระเป๋ากลาง'"></div>
+                        <div class="text-xs text-tr-muted" >ผู้ดูแลเขตของร้านได้คนเดียวทั้งก้อน · เขตไม่มีผู้ดูแล → กระเป๋ากลาง</div>
                     </div>
                 </div>
                 <div class="tr-card tr-card-body flex items-center gap-3 [--tc:var(--tr-violet-fill)]">

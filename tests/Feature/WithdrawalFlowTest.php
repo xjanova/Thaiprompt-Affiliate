@@ -81,6 +81,30 @@ class WithdrawalFlowTest extends TestCase
     }
 
     /**
+     * 🪪 (2026-12-23 เจ้าของสั่ง) ผู้ซื้อและร้านตลาดสดไม่ต้องยืนยันตัวตน "ยกเว้นการถอน"
+     * → ถอนต้องยืนยันตัวตนเสมอทั้งเว็บและแอป แม้ปิดสวิตช์ ekyc.enforce (สวิตช์นั้นใช้กับไรเดอร์/ร้านออนไลน์เท่านั้น)
+     */
+    public function test_web_and_app_withdrawal_need_kyc_even_when_the_ekyc_switch_is_off(): void
+    {
+        config(['ekyc.enforce' => false]);
+        $user = $this->makeUser(kycApproved: false);
+        $user->forceFill(['role' => 'user'])->save();
+        [$wallet, $method] = $this->fundWallet($user, 500);
+
+        $this->withoutVite()->actingAs($user)->get('/user/wallet/withdraw')
+            ->assertRedirect(route('user.kyc.index'));
+
+        \Laravel\Sanctum\Sanctum::actingAs($user);
+        $this->withHeader('Idempotency-Key', 'kyc-gate-1')
+            ->postJson('/api/v1/wallet/withdraw', ['amount' => 200, 'payment_method' => 'bank_transfer', 'payment_method_id' => $method->id, 'pin' => '000000'])
+            ->assertStatus(403)
+            ->assertJsonPath('code', 'KYC_REQUIRED');
+
+        $this->assertEquals(500.0, (float) $wallet->fresh()->balance, 'ไม่กันเงินออก');
+        $this->assertSame(0, \App\Models\WithdrawalRequest::where('user_id', $user->id)->count());
+    }
+
+    /**
      * 📧 (2026-12-18) บัญชีที่ได้อีเมลแทนชั่วคราว (สมัครด้วย LINE กดครั้งเดียว / บอท) ต้องเพิ่มอีเมลจริงก่อนถอน
      * แม้ผ่าน KYC แล้ว — ทั้ง service (กัน POST ตรง), หน้าเว็บ (พาไปหน้าโปรไฟล์) และ API ของแอป
      */

@@ -259,6 +259,11 @@ class AffiliateAdminController extends Controller
             'fortune_juntra_l1_percent',
             'fortune_juntra_l2_enabled',
             'fortune_juntra_l2_percent',
+            // แผนอัตราเดียวทับ % ข้างบนเมื่อเปิดอยู่
+            'fortune_flat_plan_enabled',
+            'fortune_flat_min_bill',
+            'fortune_flat_l1_amount',
+            'fortune_flat_l2_amount',
             'fortune_central_fallback_enabled',
         ])]);
     }

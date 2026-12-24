@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Models\ZoneClaim;
 use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
+use App\Services\GpSplitService;
+use App\Services\KeymanZoneReport;
 use App\Services\ZoneMapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,9 +37,17 @@ class ZoneMapApiController extends Controller
     /**
      * ข้อมูลทั้งหมดของแผนที่ (ผู้จัดการ + การจอง + สิทธิ์ของฉัน)
      */
-    public function data(Request $request): JsonResponse
+    public function data(Request $request, KeymanZoneReport $report, GpSplitService $gpSplit): JsonResponse
     {
-        $payload = $this->zones->mapPayload($request->user());
+        $user = $request->user();
+        $payload = $this->zones->mapPayload($user);
+        // ส่วนแบ่งจากออเดอร์ในเขตของฉันเดือนนี้ (เฉพาะคนที่จองเขตได้)
+        if ($payload['me']['keyman']) {
+            $payload['income'] = $report->forMonth(now(), (int) $user->id) + [
+                'percent' => (float) $gpSplit->config()['keymen_percent'],
+                'approved' => $this->zones->isApproved($user),
+            ];
+        }
         // แอปโหลดแผนที่เอง — บอกที่อยู่ไฟล์ + เวอร์ชัน (เปลี่ยนไฟล์ = แอปโหลดใหม่ ไม่ใช้แคชเก่า)
         $payload['topo_url'] = asset('data/thailand-zones.topo.json');
         $payload['topo_version'] = (string) (@filemtime(public_path('data/thailand-zones.topo.json')) ?: 1);

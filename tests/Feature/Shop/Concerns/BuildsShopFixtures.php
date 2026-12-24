@@ -30,8 +30,18 @@ trait BuildsShopFixtures
     {
         Setting::set('pricing.default_gp_rate', (string) $rate, 'float', 'pricing');
         Setting::set('pricing.min_gp_rate', '0', 'float', 'pricing');
-        // migration ตั้งโปรฯ GP ฟรีช่วงเปิดตัวไว้ → ปิดในเทสต์ที่ตรวจตัวเลข GP
+        // แคมเปญฟรีค่า GP ทั้งระบบต้องปิดในเทสต์ที่ตรวจตัวเลข GP
         Setting::set('pricing.gp_free', '0', 'boolean', 'pricing');
+    }
+
+    /**
+     * ร้านที่ใช้เดือนฟรีค่า GP หมดไปแล้ว (ร้านที่เจ้าของเพิ่งยืนยันตัวตนจะเริ่มเดือนฟรีเอง → GP 0) — ใช้ในเทสต์ที่ตรวจตัวเลข GP ปกติ
+     */
+    protected function endFreeGpMonth(VendorStore $store): VendorStore
+    {
+        $store->forceFill(['gp_free_until' => now()->subDay()->endOfDay()->startOfSecond()])->saveQuietly();
+
+        return $store->fresh();
     }
 
     protected function makeCategory(): ProductCategory

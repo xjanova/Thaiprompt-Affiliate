@@ -201,6 +201,10 @@ class FreshMarketSetting extends Model
 
         if (! $settings) {
             $settings = self::create([
+                // ตลาดสด 10% คงที่ ไม่มีค่าสมาชิก (ค่าเริ่มต้นของตารางเป็นโปรแกรมสมาชิกเดิม 3% / both)
+                'platform_fee_percentage' => \App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE,
+                'fee_mode' => 'percentage',
+                'monthly_subscription_fee' => 0,
                 'brand_name' => 'ตลาดสดไทยพร๊อม',
                 'ai_provider' => 'groq',
                 'ai_model' => 'llama-3.3-70b-versatile',
