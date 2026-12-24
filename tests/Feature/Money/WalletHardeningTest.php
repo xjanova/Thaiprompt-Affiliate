@@ -138,6 +138,8 @@ class WalletHardeningTest extends MoneyTestCase
 
         $this->actingAs($sender)->postJson(route('gifts.pin'), ['pin' => self::PIN, 'pin_confirmation' => self::PIN])
             ->assertOk()->assertJsonPath('success', true);
+        // PIN แรกที่ตั้งบนเว็บใช้โอนได้หลังช่วงรอ (ทางยืนยันตัวเพื่อใช้ทันที: OwnerConfirmationTest)
+        $this->travel(25)->hours();
         $this->actingAs($sender)->get(route('user.wallet.transfer'))->assertOk()
             ->assertDontSee('ตั้ง PIN ก่อนโอนเงิน')->assertSee('วันนี้โอนได้อีก');
         $this->actingAs($sender)->get(route('user.wallet.qr-transfer'))->assertOk()->assertDontSee('ตั้ง PIN ก่อนโอนเงิน');

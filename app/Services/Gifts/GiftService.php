@@ -501,7 +501,7 @@ class GiftService
      *
      * ผิด = นับ failed_attempts ของกระเป๋า (ตัวเดียวกับถอน/โอน) ครบ 5 ครั้งล็อก 30 นาที
      *
-     * @throws GiftException PIN_NOT_SET|PIN_REQUIRED|INVALID_PIN|WALLET_LOCKED
+     * @throws GiftException PIN_NOT_SET|PIN_WAITING|PIN_REQUIRED|INVALID_PIN|WALLET_LOCKED
      */
     private function assertPin(User $sender, int $amountCents, mixed $pin): void
     {
@@ -517,6 +517,10 @@ class GiftService
         }
         if (! $wallet || ! $wallet->hasPIN()) {
             throw GiftException::make(GiftException::PIN_NOT_SET, 'กรุณาตั้ง PIN กระเป๋าเงินก่อนส่งของขวัญ (ใช้ยืนยันทุกครั้งที่ส่ง กันกดพลาด)', 422);
+        }
+        // เงินของขวัญเข้ากระเป๋าคนอื่น จึงใช้กติกาเดียวกับโอนเงิน
+        if ($wait = $this->wallets->webPinWaitMessage($wallet)) {
+            throw GiftException::make(GiftException::PIN_WAITING, $wait, 403);
         }
 
         $pin = is_scalar($pin) ? trim((string) $pin) : '';
@@ -543,7 +547,7 @@ class GiftService
     /**
      * สถานะ PIN ของผู้ใช้ (ให้หน้าเว็บ/แอปรู้ล่วงหน้าว่าต้องถาม PIN ไหม / ต้องพาไปตั้ง PIN ไหม)
      *
-     * @return array{required: bool, min_amount: float, has_pin: bool, wallet_locked: bool}
+     * @return array{required: bool, min_amount: float, has_pin: bool, wait_note: string|null, wallet_locked: bool}
      */
     public function pinStatus(?User $user): array
     {
@@ -553,6 +557,7 @@ class GiftService
             'required' => $this->settings->pinRequired(),
             'min_amount' => $this->settings->pinMinAmount(),
             'has_pin' => (bool) $wallet?->hasPIN(),
+            'wait_note' => $wallet?->hasPIN() ? $this->wallets->webPinWaitMessage($wallet) : null,
             'wallet_locked' => $wallet !== null && ! $wallet->isActive(),
         ];
     }

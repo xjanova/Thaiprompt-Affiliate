@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LineLoginLog;
 use App\Models\LineOaSetting;
 use App\Models\User;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -233,7 +234,8 @@ class MobileLineAuthController extends Controller
 
         // สร้าง API token
         $deviceName = $request->device_name ?? 'Mobile App';
-        $token = $user->createToken($deviceName, ['*'])->plainTextToken;
+        $proven = app(OwnerConfirmationService::class)->provesOwner($user, OwnerConfirmationService::LINE);
+        $token = $user->createToken($deviceName, OwnerConfirmationService::tokenAbilities($proven))->plainTextToken;
 
         // Log action
         LineLoginLog::logAction($user->line_user_id, 'mobile_login', $user->id, [

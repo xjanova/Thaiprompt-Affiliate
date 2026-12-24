@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Mail\AccountEmailChangedMail;
 use App\Mail\VerifyAccountEmailMail;
 use App\Models\User;
+use App\Services\Security\AccountSecurityNotice;
+use App\Services\Security\OwnerConfirmationService;
 use App\Support\AccountEmail;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -25,6 +27,7 @@ use Illuminate\Support\Facades\RateLimiter;
  *       สำเร็จ → email_verified_at = null + ส่งลิงก์ยืนยันไปอีเมลใหม่ + แจ้งเตือนอีเมลเดิม
  *   - อีเมลเดิมเป็นอีเมลสังเคราะห์ของระบบ (MODE_NEW_EMAIL_CODE — บัญชี LINE/FB ที่ไม่เคยมีรหัสผ่าน)
  *       → รหัส 6 หลักที่ส่งไป "อีเมลใหม่" ; สำเร็จ = พิสูจน์กล่องใหม่แล้ว → email_verified_at = now()
+ *       → บัญชีที่ไม่ได้เพิ่งสมัครและมี PIN หรือ LINE ต้องยืนยันตัวเจ้าของก่อน (OwnerConfirmationService::EMAIL_ADD)
  *
  * รหัสผูกกับบัญชี + อีเมลใหม่ที่ขอ (purpose) — ขอรหัสสำหรับอีเมลหนึ่ง เอาไปเปลี่ยนเป็นอีเมลอื่นไม่ได้
  */
@@ -42,7 +45,20 @@ class AccountEmailChangeService
     /** ลิงก์ยืนยันอีเมลใหม่ใช้ได้กี่ชั่วโมง */
     public const VERIFY_LINK_HOURS = 24;
 
-    public function __construct(private readonly EmailOtpService $otp) {}
+    public const OWNER_CONFIRM_MESSAGE = 'กรุณายืนยันตัวเจ้าของบัญชีก่อนเพิ่มอีเมล';
+
+    public function __construct(
+        private readonly EmailOtpService $otp,
+        private readonly OwnerConfirmationService $owner,
+        private readonly AccountSecurityNotice $notice,
+    ) {}
+
+    /** ต้องไปยืนยันตัวเจ้าของก่อนเพิ่มอีเมลแรกไหม (ยืนยันแล้ว = ไม่ต้อง จนกว่าจะบันทึกหรือหมดเวลา) */
+    public function needsOwnerConfirm(User $user): bool
+    {
+        return $this->owner->needed($user, OwnerConfirmationService::EMAIL_ADD)
+            && ! $this->owner->hasGrant($user, OwnerConfirmationService::EMAIL_ADD);
+    }
 
     /** บัญชีนี้ยืนยันการเปลี่ยนอีเมลด้วยวิธีไหน */
     public function mode(User $user): string
@@ -107,6 +123,10 @@ class AccountEmailChangeService
             ];
         }
 
+        if ($this->needsOwnerConfirm($user)) {
+            return ['field' => 'email_code', 'message' => self::OWNER_CONFIRM_MESSAGE];
+        }
+
         if ($code === '') {
             return [
                 'field' => 'email_code',
@@ -126,7 +146,10 @@ class AccountEmailChangeService
     {
         if ($mode === self::MODE_NEW_EMAIL_CODE) {
             // กรอกรหัสที่ส่งไปอีเมลใหม่ถูกแล้ว = เป็นเจ้าของกล่องนี้จริง
-            $user->forceFill(['email_verified_at' => now()])->save();
+            // แต่ถ้าไม่ได้ยืนยันตัวเจ้าของบัญชีมาก่อน ช่วงแรกใช้อีเมลนี้ยืนยันตัวเรื่องเงินไม่ได้
+            $ownerConfirmed = $this->owner->takeGrant($user, OwnerConfirmationService::EMAIL_ADD);
+            $user->forceFill(['email_verified_at' => now(), 'email_added_at' => $ownerConfirmed ? null : now()])->save();
+            $this->notice->send($user, 'เพิ่มอีเมลของบัญชีแล้ว', 'มีการเพิ่มอีเมล '.AccountEmail::mask((string) $user->email).' ให้บัญชีของคุณ');
         } else {
             // ยังไม่ได้พิสูจน์กล่องใหม่ — ต้องไม่ถือว่ายืนยันแล้ว (Google login ผูกบัญชีจากอีเมลที่ยืนยันแล้วเท่านั้น)
             $user->forceFill(['email_verified_at' => null])->save();

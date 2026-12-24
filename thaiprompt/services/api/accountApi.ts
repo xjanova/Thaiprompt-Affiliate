@@ -463,6 +463,12 @@ export const uploadPayoutAccountProof = (id: number, uri: string): Promise<ApiRe
 export const setDefaultPayoutAccount = (id: number): Promise<ApiResult<PayoutAccount>> =>
   apiPost<PayoutAccount>(`/wallet/bank-accounts/${id}/default`, {});
 
+export interface WalletPinSaved {
+  has_pin: true;
+  /** มีค่า = PIN นี้ต้องรอก่อนโอนเงินหรือส่งของขวัญ (ข้อความพร้อมแสดง) */
+  wait_note?: string;
+}
+
 /** POST /wallet/pin — PIN_TOO_WEAK, CURRENT_PIN_REQUIRED, INVALID_PIN */
-export const setWalletPin = (body: { pin: string; pin_confirmation: string; current_pin?: string }): Promise<ApiResult<{ has_pin: true }>> =>
-  apiPost<{ has_pin: true }>('/wallet/pin', body);
+export const setWalletPin = (body: { pin: string; pin_confirmation: string; current_pin?: string }): Promise<ApiResult<WalletPinSaved>> =>
+  apiPost<WalletPinSaved>('/wallet/pin', body);

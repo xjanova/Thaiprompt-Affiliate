@@ -93,8 +93,16 @@
                     </ul>
                 </div>
 
-                {{-- Action Buttons --}}
-                <form method="POST" action="{{ route('mobile-login.authorize') }}">
+                {{-- Action Buttons — บัญชีที่ไม่ได้เพิ่งสมัครต้องยืนยันตัวก่อน (MobileLoginController::approvalState) --}}
+                @if($approval !== 'ready')
+                    <p class="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-200 text-sm" role="status">
+                        {{ $approval === 'confirm'
+                            ? 'เพื่อความปลอดภัย ต้องยืนยันว่าเป็นเจ้าของบัญชีก่อนอนุญาต'
+                            : 'บัญชีนี้ยังไม่มีวิธียืนยันตัวบนเว็บ กรุณาเข้าสู่ระบบใหม่เพื่อใช้ในแอป' }}
+                    </p>
+                @endif
+
+                <form method="POST" action="{{ route($approval === 'sign-in' ? 'mobile-login.switch-account' : 'mobile-login.authorize') }}">
                     @csrf
                     <input type="hidden" name="token" value="{{ $token }}">
                     <input type="hidden" name="state" value="{{ $state }}">
@@ -105,7 +113,7 @@
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                             </svg>
-                            อนุญาต
+                            {{ ['ready' => 'อนุญาต', 'confirm' => 'ยืนยันตัวเพื่ออนุญาต', 'sign-in' => 'เข้าสู่ระบบใหม่'][$approval] }}
                         </span>
                     </button>
                 </form>
@@ -121,6 +129,7 @@
                     </button>
                 </form>
 
+                @if($approval !== 'sign-in')
                 {{-- ไม่ใช่บัญชีนี้ → ออกจากระบบเว็บในเบราว์เซอร์นี้ แล้วเลือกวิธีเข้าสู่ระบบใหม่ --}}
                 <form method="POST" action="{{ route('mobile-login.switch-account') }}" class="mt-4 text-center">
                     @csrf
@@ -135,6 +144,7 @@
                         ใช้บัญชีอื่น
                     </button>
                 </form>
+                @endif
             </div>
 
             {{-- Security Notice --}}

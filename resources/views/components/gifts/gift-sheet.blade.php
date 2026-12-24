@@ -88,7 +88,7 @@
                     if (!res.ok || !body.success) throw new Error(body.message || 'โหลดสติ๊กเกอร์ไม่สำเร็จ');
                     this.catalog = body.data;
                     this.catalog.cosmetics = this.catalog.cosmetics || [];
-                    this.catalog.pin = this.catalog.pin || { required: false, min_amount: 0, has_pin: true, wallet_locked: false };
+                    this.catalog.pin = this.catalog.pin || { required: false, min_amount: 0, has_pin: true, wait_note: null, wallet_locked: false };
                     if (!this.selected && this.catalog.items.length) this.selected = this.catalog.items[0].code;
                     if (!this.selectedCosmetic && this.catalog.cosmetics.length) this.selectedCosmetic = this.catalog.cosmetics[0].code;
                     if (!this.catalog.items.length) this.tab = this.catalog.cosmetics.length ? 'cosmetic' : 'tip';
@@ -167,8 +167,9 @@
                         return;
                     }
                     this.catalog.pin.has_pin = true;
+                    this.catalog.pin.wait_note = body.data?.wait_note || null;
                     this.newPin = ''; this.newPin2 = '';
-                    this.pinNote = 'ตั้ง PIN แล้ว ใส่ PIN เพื่อยืนยันการส่งได้เลย';
+                    this.pinNote = this.catalog.pin.wait_note ? 'ตั้ง PIN แล้ว' : 'ตั้ง PIN แล้ว ใส่ PIN เพื่อยืนยันการส่งได้เลย';
                 } catch (e) {
                     this.pinNote = 'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง';
                 } finally {
@@ -199,6 +200,7 @@
                 if (this.sending) return;
                 if (this.pinNeeded()) {
                     if (!this.catalog.pin.has_pin) { this.error = 'กรุณาตั้ง PIN กระเป๋าเงินก่อน'; return; }
+                    if (this.catalog.pin.wait_note) { this.error = 'PIN ยังใช้ไม่ได้ กรุณายืนยันตัวก่อน'; return; }
                     if (!/^\d{6}$/.test(this.pin)) { this.error = 'กรุณาใส่ PIN 6 หลักเพื่อยืนยัน'; return; }
                 }
                 this.sending = true;
@@ -239,6 +241,7 @@
                     if (!res.ok || !body.success) {
                         if (body.code === 'INSUFFICIENT_BALANCE') this.needTopup = true;
                         if (body.code === 'PIN_NOT_SET') this.catalog.pin.has_pin = false;
+                        if (body.code === 'PIN_WAITING') this.catalog.pin.wait_note = body.message;
                         if (body.code === 'INVALID_PIN' && body.data && body.data.attempts_remaining !== undefined) {
                             body.message = (body.message || 'PIN ไม่ถูกต้อง') + ' (เหลืออีก ' + body.data.attempts_remaining + ' ครั้งก่อนกระเป๋าถูกล็อก)';
                         }
@@ -282,6 +285,7 @@
         'catalogUrl' => route('gifts.catalog'),
         'sendUrl' => route('gifts.send'),
         'pinUrl' => route('gifts.pin'),
+        'confirmUrl' => route('account.confirm', 'wallet-pin'),
         'topupUrl' => \Illuminate\Support\Facades\Route::has('user.wallet.topup') ? route('user.wallet.topup') : url('/user/wallet/topup'),
         'csrf' => csrf_token(),
         'recipientRole' => (string) $recipientRole,
@@ -461,7 +465,16 @@
 
  {{-- 🔐 PIN กระเป๋าเงิน --}}
                     <div x-show="pinNeeded()" class="mt-4 rounded-2xl border border-gray-200 p-4 dark:border-gray-700">
-                        <template x-if="catalog.pin.has_pin">
+                        {{-- PIN แรกที่ตั้งบนเว็บยังใช้ไม่ได้ช่วงแรก --}}
+                        <template x-if="catalog.pin.has_pin && catalog.pin.wait_note">
+                            <div>
+                                <p class="text-sm font-semibold text-gray-800 dark:text-gray-100">🔐 PIN ยังใช้ส่งของขวัญไม่ได้</p>
+                                <p class="mt-1 text-xs text-gray-600 dark:text-gray-300" x-text="catalog.pin.wait_note"></p>
+                                <a :href="cfg.confirmUrl + '?back=' + encodeURIComponent(location.pathname + location.search)"
+                                   class="mt-2 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-gray-900 text-sm font-bold text-white dark:bg-white dark:text-gray-900">ยืนยันตัวเพื่อใช้ทันที</a>
+                            </div>
+                        </template>
+                        <template x-if="catalog.pin.has_pin && !catalog.pin.wait_note">
                             <div>
                                 <label for="gift-pin" class="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-200">🔐 ใส่ PIN กระเป๋าเงิน (6 หลัก) เพื่อยืนยัน</label>
                                 <input id="gift-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" x-model="pin" @keydown.enter.prevent="submit()"

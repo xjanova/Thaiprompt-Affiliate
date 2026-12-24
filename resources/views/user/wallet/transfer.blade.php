@@ -52,6 +52,8 @@
 <div class="nvm-split">
     @if(! $hasPin)
         @include('user.wallet.partials.pin-setup')
+    @elseif($pinWait)
+        @include('user.wallet.partials.pin-wait')
     @else
     <section class="nvm-card nvm-box" aria-labelledby="nvm-tff-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Send</small><h2 id="nvm-tff-h">แบบฟอร์มโอนเงิน</h2></div></div>

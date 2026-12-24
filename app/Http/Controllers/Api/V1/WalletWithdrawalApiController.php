@@ -12,6 +12,9 @@ use App\Models\WithdrawalRequest;
 use App\Services\DebtCollectionService;
 use App\Services\NotificationService;
 use App\Services\PayoutAccountVerificationService;
+use App\Services\Pos\PosCurrentStaffService;
+use App\Services\Security\AccountSecurityNotice;
+use App\Services\Security\OwnerConfirmationService;
 use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
@@ -511,8 +514,21 @@ class WalletWithdrawalApiController extends Controller
             }
         }
 
+        // 🔒 แอปที่ยังไม่พิสูจน์ตัวเจ้าของ ตั้ง PIN แรก หรือเปลี่ยนระหว่างช่วงรอ = ต้องรอเหมือนตั้งบนเว็บ
+        $webPin = app(PosCurrentStaffService::class);
+        $mustWait = OwnerConfirmationService::tokenUnproven($user) && (! $hadPin || $webPin->webPinUsableAt($wallet));
+
         $wallet->setPIN($pin);
         $wallet->resetFailedAttempts();
+
+        if ($mustWait) {
+            $webPin->rememberWebPin($wallet, $hadPin ? 'เปลี่ยน PIN ในแอประหว่างช่วงรอ' : 'ตั้ง PIN ครั้งแรกในแอปที่ยังไม่ยืนยันตัว');
+            $waitNote = $this->wallets->webPinWaitMessage($wallet);
+            app(AccountSecurityNotice::class)->send($user, 'ตั้ง PIN กระเป๋าเงินแล้ว', 'มีการตั้ง PIN กระเป๋าเงินของคุณในแอป');
+
+            return $this->ok('บันทึก PIN แล้ว '.$waitNote, ['has_pin' => true, 'wait_note' => $waitNote]);
+        }
+
         $this->wallets->logAction($wallet, 'pin_changed', $hadPin ? 'เปลี่ยน PIN ในแอป' : 'ตั้ง PIN ครั้งแรกในแอป');
 
         $this->notifySecurityChange($user, $hadPin ? 'เปลี่ยน PIN กระเป๋าเงินแล้ว' : 'ตั้ง PIN กระเป๋าเงินแล้ว',

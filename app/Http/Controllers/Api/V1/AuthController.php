@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Models\User;
 use App\Services\PushTokenService;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -48,7 +49,8 @@ class AuthController extends Controller
             ], 403);
         }
 
-        $token = $user->createToken('mobile-app')->plainTextToken;
+        $proven = app(OwnerConfirmationService::class)->provesOwner($user, OwnerConfirmationService::PASSWORD);
+        $token = $user->createToken('mobile-app', OwnerConfirmationService::tokenAbilities($proven))->plainTextToken;
 
         // ดึง wallet_address จาก wallet relationship
         $walletAddress = $user->wallet?->wallet_address;

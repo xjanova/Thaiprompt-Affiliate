@@ -356,7 +356,7 @@ class CartRiderQuoteTest extends TestCase
         $this->assertSame($shape, $job->route_polyline);
 
         $summary = $job->toApiSummary();
-        $this->assertSame(['delivery_fee' => 60.0, 'rider_earnings' => 48.0, 'shop_bonus' => 15.0, 'rider_total' => 63.0], $summary['earnings_breakdown']);
+        $this->assertSame(['delivery_fee' => 60.0, 'rider_earnings' => 48.0, 'shop_bonus' => 15.0, 'carry_fee' => 0.0, 'rider_total' => 63.0], $summary['earnings_breakdown']);
         $this->assertSame('valhalla', $summary['distance_source']);
         $this->assertSame($shape, $summary['route_polyline']);
 
