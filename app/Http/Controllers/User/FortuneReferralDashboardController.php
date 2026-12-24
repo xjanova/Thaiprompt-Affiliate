@@ -88,7 +88,7 @@ class FortuneReferralDashboardController extends Controller
         }
 
         // คำนวณตัวอย่าง
-        $readingPrice = (float) ($settings->deep_reading_price ?? 99);
+        $readingPrice = $settings->fortuneExampleBillPrice();
         $level1Amount = $settings->getFortuneLevel1Amount($readingPrice);
         $level2Amount = $settings->isFortuneLevel2Enabled() ? $settings->getFortuneLevel2Amount($readingPrice) : 0;
 

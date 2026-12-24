@@ -4880,12 +4880,14 @@ PROMPT;
         if ($mode === 'static') {
             $commissionAmount = $this->settings->getFortuneStaticCommissionAmount();
             $commissionText = number_format($commissionAmount, 0).' บาท';
-            $level1Commission = number_format($this->settings->getFortuneLevel1Amount((float) ($this->settings->deep_reading_price ?? 0)), 0);
-            $level2Commission = number_format($this->settings->getFortuneLevel2Amount((float) ($this->settings->deep_reading_price ?? 0)), 0);
+            $level1Commission = number_format($this->settings->getFortuneLevel1Amount($this->settings->fortuneExampleBillPrice()), 0);
+            $level2Commission = number_format($this->settings->getFortuneLevel2Amount($this->settings->fortuneExampleBillPrice()), 0);
 
             // 📦 (2026-07-15) โหมดแยกอัตราตามแพคเกจ — commissionText ต้องพูดเป็นช่วง
             //    ไม่งั้น AI จะบอกลูกค้าเลขเดียวทั้งที่จ่ายไม่เท่ากันตามแพคเกจ
-            if ($this->settings->isFortunePackageRatesEnabled()) {
+            if ($this->settings->isFortuneFlatPlanEnabled()) {
+                $commissionText = $this->settings->fortuneLevel1Text(true);
+            } elseif ($this->settings->isFortunePackageRatesEnabled()) {
                 $deepL1 = $this->settings->getFortuneLevel1Amount(0, \App\Models\FortuneReading::READING_TYPE_DEEP);
                 $celticL1 = $this->settings->getFortuneLevel1Amount(0, \App\Models\FortuneReading::READING_TYPE_CELTIC_CROSS);
                 $lo = min($deepL1, $celticL1);
@@ -5029,6 +5031,18 @@ PROMPT;
      */
     protected function buildAffiliatePlanLines(string $mode, string $level1Commission, string $level2Commission): string
     {
+        // 💰 แผนอัตราเดียว — บาทคงที่ต่อบิลที่ถึงขั้นต่ำ ทุกช่องทาง
+        if ($mode === 'static' && $this->settings->isFortuneFlatPlanEnabled()) {
+            $min = number_format($this->settings->fortuneFlatMinBill(), 0);
+            $lines = "- ค่าแนะนำคิดจากบิล {$min} บาทขึ้นไปเท่านั้น — บิลต่ำกว่า {$min} บาทไม่มีค่าแนะนำ ห้ามบอกลูกค้าว่าได้\n"
+                ."- ชั้น 1 (สายตรง): ได้ {$level1Commission} บาท ทุกบิลที่เพื่อนที่ชวนเองจ่าย\n";
+            if ($this->settings->isFortuneLevel2Enabled()) {
+                $lines .= "- ชั้น 2 (ชั้นหลาน): ได้ {$level2Commission} บาท ทุกบิลที่คนของสายตรงจ่าย\n";
+            }
+
+            return $lines.'- ค่าแนะนำมีไม่เกิน 2 ชั้น · แชร์ลิงก์ LINE ให้เพื่อน เพื่อนเปิดแล้วกดส่งข้อความในแชท = ต่อสายทันที';
+        }
+
         // โหมดแยกอัตราตามแพคเกจ — ใช้ได้เฉพาะ static (pv คิดจาก PV คนละระบบ)
         if ($mode === 'static' && $this->settings->isFortunePackageRatesEnabled()) {
             $deepPrice = number_format((float) ($this->settings->deep_reading_price ?? 39), 0);
