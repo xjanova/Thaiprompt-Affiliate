@@ -167,6 +167,8 @@
                 <a href="{{ $nvLoginUrl }}" class="nv-btn nv-btn--ghost nv-hide-m">เข้าสู่ระบบ</a>
                 <a href="{{ $nvRegisterUrl }}" class="nv-btn nv-btn--gold">สมัครสมาชิก</a>
             @endauth
+            {{-- น้อง Eve ที่ผู้ใช้ปิดปุ่มลอยไว้ (โผล่เฉพาะหน้าที่มีวิดเจ็ต) --}}
+            <x-eve.dock class="nv-ibtn" />
             <button type="button" class="nv-ibtn nv-nav__burger" @click="open = !open; searchOpen = false" :aria-expanded="open.toString()" aria-controls="nv-panel" aria-label="เปิดเมนู">
                 <i class="fas" :class="open ? 'fa-xmark' : 'fa-bars'" aria-hidden="true"></i>
             </button>

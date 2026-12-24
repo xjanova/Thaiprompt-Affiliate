@@ -49,15 +49,16 @@ jest.mock('@/services/api/eveTourApi', () => ({
 }));
 
 import { useEveTourPrefs } from '@/stores/eveTourPrefsStore';
-import { EveTourHost, EveTourProvider, TourTarget, useEveTour } from '../EveTour';
+import { EveDockButton, EveTourHost, EveTourProvider, TourTarget, useEveTour } from '../EveTour';
 
 let api: ReturnType<typeof useEveTour> = null;
 const Grab = () => { api = useEveTour(); return null; };
 
 /** จอสมัครจำลอง: phase 1 = ชื่อ + ปุ่มถัดไป · phase 2 = รหัสผ่าน */
-const App = ({ phase = 1, name = '' }: { phase?: number; name?: string }) => (
+const App = ({ phase = 1, name = '', header = false }: { phase?: number; name?: string; header?: boolean }) => (
   <EveTourProvider>
     <Grab />
+    {header && <EveDockButton />}
     {phase === 1 && <TourTarget id="name" filled={!!name}><Text>name</Text></TourTarget>}
     {phase === 1 && <TourTarget id="next1"><Text>next</Text></TourTarget>}
     {phase === 2 && <TourTarget id="password" filled={false}><Text>pw</Text></TourTarget>}
@@ -98,7 +99,7 @@ beforeEach(async () => {
   mockRoute.segments = ['register'];
   mockRoute.path = '/register';
   mockSpoken.length = 0;
-  useEveTourPrefs.setState({ enabled: true, sound: true, avatar: true, loaded: true });
+  useEveTourPrefs.setState({ enabled: true, sound: true, avatar: true, docked: false, loaded: true });
   await act(async () => {
     r = TestRenderer.create(<App />, {
       createNodeMock: () => ({ measureInWindow: (cb: (...a: number[]) => void) => cb(10, 100, 200, 40) }),
@@ -111,6 +112,55 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => { r.unmount(); });
   jest.useRealTimers();
+});
+
+const LAUNCH = 'ให้น้อง Eve สอนการใช้งานหน้านี้';
+const CLOSE = 'ปิดปุ่มลอยของน้อง Eve';
+/** ปุ่มที่ผู้ใช้เห็นตามป้ายอ่านหน้าจอ (นับตัวที่กดได้ชั้นนอกสุดครั้งเดียว) */
+const labelled = (label: string) => r.root.findAll(
+  (n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function', { deep: false });
+const hit = async (label: string) => { await act(async () => { labelled(label)[0].props.onPress(); }); };
+
+describe('ปิดปุ่มลอย', () => {
+  it('จอมีหัว: ปิดแล้วเหลือไอคอนบนหัวอันเดียว กดแล้วเปิดแผ่นบทสอน และปิดแผ่นแล้วปุ่มลอยไม่กลับมา', async () => {
+    await show({ header: true });
+    expect(labelled(LAUNCH)).toHaveLength(1);   // ยังลอยอยู่ = หัวไม่มีไอคอนซ้ำ
+    await hit(CLOSE);
+    expect(useEveTourPrefs.getState()).toMatchObject({ docked: true, enabled: true });
+    expect(labelled(CLOSE)).toHaveLength(0);
+    expect(labelled(LAUNCH)).toHaveLength(1);
+    expect(r.root.findByType(EveDockButton).findAll((n) => n.props.accessibilityLabel === LAUNCH).length).toBeGreaterThan(0);
+
+    await hit(LAUNCH);
+    expect(texts()).toContain('ให้น้อง Eve ลอยข้างจอเหมือนเดิม');
+    await press('ปิด');
+    expect(labelled(CLOSE)).toHaveLength(0);
+  });
+
+  it('จอไม่มีหัว: ยังมีแท็บชิดขอบให้กดเรียก', async () => {
+    await hit(CLOSE);
+    expect(labelled(LAUNCH)).toHaveLength(1);
+    await hit(LAUNCH);
+    expect(texts()).toContain('ให้น้อง Eve ลอยข้างจอเหมือนเดิม');
+  });
+
+  it('สอนจบแล้วปุ่มลอยไม่กลับมาเอง · กดให้ลอยเหมือนเดิมแล้วกลับมา', async () => {
+    await show({ header: true });
+    await hit(CLOSE);
+    await act(async () => { api!.start('reg'); });
+    expect(labelled(LAUNCH)).toHaveLength(0);   // ระหว่างสอนไม่มีปุ่มเรียกซ้ำ
+    await act(async () => { api!.stop(); });
+    expect(labelled(CLOSE)).toHaveLength(0);
+    await hit(LAUNCH);
+    await press('ให้น้อง Eve ลอยข้างจอเหมือนเดิม');
+    expect(useEveTourPrefs.getState().docked).toBe(false);
+    expect(labelled(CLOSE)).toHaveLength(1);
+  });
+
+  it('ยังอ่านค่าไม่เสร็จ = ยังไม่แสดงปุ่มลอย (ไม่โผล่แวบ)', async () => {
+    await act(async () => { useEveTourPrefs.setState({ loaded: false }); });
+    expect(labelled(LAUNCH)).toHaveLength(0);
+  });
 });
 
 describe('เดินขั้นให้ตรงหน้าจอ', () => {

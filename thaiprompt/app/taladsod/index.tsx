@@ -32,6 +32,7 @@ import {
   tapHaptic,
   type IconName,
 } from '@/components/ui';
+import { EveDockButton } from '@/components/eve/tour/EveTour';
 import { Field, FormSheet } from '@/components/shop';
 import {
   FollowedShopBubble,
@@ -618,6 +619,7 @@ export default function TaladsodHomeScreen() {
             <View style={styles.topRow}>
               <GlassIconButton icon="caret-left" weight="bold" accessibilityLabel="ย้อนกลับ" onPress={goBack} />
               <View style={styles.flex} />
+              <EveDockButton />
               <HeaderIconButton
                 icon="receipt"
                 label="ออเดอร์ตลาดสดของฉัน"
