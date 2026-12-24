@@ -730,20 +730,38 @@ export const addNotificationReceivedListener = (
 /**
  * ฟังการกด notification (พร้อม error handling)
  *
+ * แตะแจ้งเตือนตอนแอปปิดอยู่: ระบบส่ง event ตั้งแต่โหลดโมดูล ก่อนที่แอปจะลงทะเบียนตัวฟัง (รอหน้าโหลดก่อน)
+ * → event หาย แอปเปิดมาหน้าแรกเฉยๆ จึงต้องหยิบการแตะล่าสุดที่ระบบเก็บไว้มาทำต่อเอง
+ *
  * @param callback - Function ที่จะทำงานเมื่อกด notification
  * @returns Subscription
  */
 export const addNotificationResponseListener = (
   callback: (response: Notifications.NotificationResponse) => void
 ): Notifications.Subscription => {
+  const handle = (response: Notifications.NotificationResponse) => {
+    try {
+      callback(response);
+    } catch (e) {
+      console.error('Notification response callback error:', e);
+    }
+    try {
+      // จัดการแล้ว → ล้างทิ้ง ไม่ให้โหลดแอปใหม่แล้วพาไปหน้าเดิมซ้ำ
+      Notifications.clearLastNotificationResponse();
+    } catch {
+      // แพลตฟอร์มที่ไม่รองรับ (เว็บ) — ไม่มีของค้างอยู่แล้ว
+    }
+  };
+
   try {
-    return Notifications.addNotificationResponseReceivedListener((response) => {
-      try {
-        callback(response);
-      } catch (e) {
-        console.error('Notification response callback error:', e);
-      }
-    });
+    const subscription = Notifications.addNotificationResponseReceivedListener(handle);
+    try {
+      const pending = Notifications.getLastNotificationResponse();
+      if (pending) handle(pending);
+    } catch {
+      // แพลตฟอร์มที่ไม่รองรับ (เว็บ)
+    }
+    return subscription;
   } catch (e) {
     console.error('Add notification response listener error:', e);
     // Return a dummy subscription that does nothing

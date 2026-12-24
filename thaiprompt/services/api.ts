@@ -309,8 +309,11 @@ export const validateToken = async (): Promise<boolean> => {
  */
 export const getCurrentUser = async (): Promise<User | null> => {
   try {
-    const response = await apiClient.get<ApiResponse<User>>(API_ENDPOINTS.ME);
-    return response.data.data || null;
+    const response = await apiClient.get<ApiResponse<User & { created_at?: string }>>(API_ENDPOINTS.ME);
+    const user = response.data.data;
+    if (!user) return null;
+    // /me ส่งวันสมัครเป็น created_at (ตอน login ส่ง createdAt) → "สมาชิกตั้งแต่" หายหลังรีเฟรชโปรไฟล์
+    return { ...user, createdAt: user.createdAt ?? user.created_at ?? '' };
   } catch (error) {
     console.error('Get current user error:', error);
     return null;

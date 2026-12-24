@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from '@jest/globals';
 import { carryFeeNet } from '../../components/rider/riderHelpers';
-import { riderFlowPath, routeForNotification } from '../notificationRouting';
+import { inboxNotificationData, riderFlowPath, routeForNotification } from '../notificationRouting';
 
 describe('routeForNotification — เรียกช่าง/บริการ + คำขอเปิดร้าน', () => {
   it('ช่าง (service_booking_provider_*) → หน้างานช่าง', () => {
@@ -21,6 +21,10 @@ describe('routeForNotification — เรียกช่าง/บริกา�
     expect(routeForNotification({ type: 'service_booking_booking_accepted', booking_id: 12 })).toBe('/services/bookings/12');
     expect(routeForNotification({ type: 'service_booking_service_completed', booking_id: 3 })).toBe('/services/bookings/3');
     expect(routeForNotification({ type: 'service_booking_booking_cancelled' })).toBe('/services/bookings');
+  });
+
+  it('"ช่างกำลังเดินทาง" ส่งถึงลูกค้า → หน้าการจอง ไม่ใช่หน้างานของช่าง', () => {
+    expect(routeForNotification({ type: 'service_booking_provider_on_way', booking_id: 12 })).toBe('/services/bookings/12');
   });
 
   it('ผลสมัครเป็นช่าง → /provider', () => {
@@ -357,5 +361,69 @@ describe('routeForNotification — แชทผู้จัดการเขต
   it('ไม่มีผู้ส่ง / ผู้ส่งผิดรูป → รายการแชท', () => {
     expect(routeForNotification({ type: 'zone_chat' })).toBe('/zone-map/chat');
     expect(routeForNotification({ type: 'zone_chat', sender_id: '../x' })).toBe('/zone-map/chat');
+  });
+});
+
+describe('แจ้งเตือนเรื่องเงิน / ร้าน / เขต — server แนบแค่ลิงก์หน้าเว็บ', () => {
+  const web = 'https://main.thaiprompt.online';
+
+  it.each([
+    ['deposit', '/user/wallet', '/wallet-history'],
+    ['transfer', '/user/wallet/transactions', '/wallet-history'],
+    ['debt', '/user/wallet/debts', '/wallet-history'],
+    ['order_refunded', '/user/wallet', '/wallet-history'],
+    ['seller_earning_paid', '/seller/wallet', '/wallet-history'],
+    ['withdrawal', '/user/wallet/withdrawals', '/wallet-withdraw'],
+    ['wallet_security', '/user/wallet', '/wallet-withdraw'],
+    ['wallet', '/user/wallet/payment-methods', '/wallet-withdraw'],
+    ['wallet', '/user/wallet', '/wallet-history'],
+    ['rider_earning', '/user/rider/earnings', '/rider-earnings'],
+    ['rider_deposit', '/user/rider', '/rider'],
+    ['seller_store_status', '/seller/dashboard', '/merchant'],
+    ['zone_claim', '/user/zone-map', '/zone-map'],
+    ['kyc', '/user/kyc/create', '/ekyc/result'],
+  ])('%s (%s) → %s', (type, url, expected) => {
+    expect(routeForNotification({ type, url: `${web}${url}` })).toBe(expected);
+  });
+
+  it('งานของแอดมิน (ลิงก์ /admin) → ไม่พาไปหน้าของตัวแอดมินเอง', () => {
+    expect(routeForNotification({ type: 'withdrawal', url: `${web}/admin/wallet/withdrawals/3` })).toBe('/notifications');
+    expect(routeForNotification({ type: 'kyc', url: '/admin/kyc/3' })).toBe('/notifications');
+  });
+
+  it('ลูกค้ารีวิวร้าน → ออเดอร์ที่ถูกรีวิว', () => {
+    expect(routeForNotification({ type: 'seller_review', source: 'shop', order_id: 5 })).toBe('/merchant/order/5');
+    expect(routeForNotification({ type: 'seller_review', source: 'fresh-market', order_id: 6 })).toBe('/merchant/taladsod/orders?focus=6');
+    expect(routeForNotification({ type: 'seller_review', source: 'shop', order_id: null })).toBe('/merchant');
+  });
+
+  it('คืนเงินบิลที่ปิดแล้ว → ออเดอร์ใบนั้น', () => {
+    expect(routeForNotification({ type: 'order_payment_refunded', order_id: 8 })).toBe('/order/8');
+  });
+});
+
+describe('inboxNotificationData — กล่องแจ้งเตือนเก็บชนิดแบบย่อ', () => {
+  const open = (type: string, data: Record<string, unknown>, actionUrl?: string) =>
+    routeForNotification(inboxNotificationData({ type, data, actionUrl }));
+
+  it('ของร้านไม่พาไปหน้าออเดอร์ของผู้ซื้อ', () => {
+    expect(open('order', { source_notification_id: 1, source_type: 'seller_earning_paid', order_number: 'A1' })).toBe('/wallet-history');
+    expect(open('order', { source_notification_id: 2, source_type: 'seller_application' })).toBe('/merchant');
+    expect(open('order', { source_notification_id: 3, source_type: 'seller_gp_free_ending', shop_type: 'fresh', seller_id: 4 })).toBe(
+      '/merchant/taladsod/earnings'
+    );
+    // ของในสต็อกไม่พอ (NotificationService::notifyOrderStockShort) — data ไม่มี type
+    expect(open('order', { source_notification_id: 4, source_type: 'shop_order', role: 'seller', order_id: 12 })).toBe('/merchant/order/12');
+  });
+
+  it('ชนิดจริงชนะ type ที่เป็นข้อมูลของเรื่องนั้น', () => {
+    expect(open('system', { source_notification_id: 5, source_type: 'kyc', type: 'ekyc' })).toBe('/ekyc/result');
+  });
+
+  it('แถวที่ไม่ได้คัดลอกจากเว็บ → ใช้ data.type แล้วค่อย type ของแถว (source_type = ชื่อคลาสออเดอร์)', () => {
+    expect(open('rider', { type: 'delivery_update', source_type: 'Order', source_id: 7 })).toBe('/order/7');
+    expect(open('ticket', {})).toBe('/support');
+    expect(open('order', { source_notification_id: 4, source_type: 'brand_errand', errand_id: 9 })).toBe('/taladsod/errand/9');
+    expect(routeForNotification(inboxNotificationData({ type: 'general' }))).toBe('/notifications');
   });
 });

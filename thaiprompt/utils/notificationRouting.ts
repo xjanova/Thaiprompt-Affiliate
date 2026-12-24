@@ -18,7 +18,7 @@
  *       — แอปรุ่นเก่าไม่รู้จัก type นี้ จึงตกไปหน้าแจ้งเตือนแทน
  *   - ticket                                  → /support
  *   - kyc_result {decision?}                  → /ekyc/result (ผลยืนยันตัวตนด้วย AI / เจ้าหน้าที่ตรวจเสร็จ — หน้าผลโหลดสถานะล่าสุดเอง)
- *   - service_booking_provider_* {booking_id} → ช่าง /provider/job/{id}
+ *   - service_booking_provider_* {booking_id} → ช่าง /provider/job/{id} (ยกเว้น provider_on_way = ถึงลูกค้า)
  *   - service_booking_* {booking_id}          → ลูกค้า /services/bookings/{id}
  *   - service_provider_approved / _rejected {provider_id} → /provider
  *   - seller_application                      → /merchant
@@ -43,6 +43,12 @@
  *   - handover_disputed (แอดมิน)              → ไม่มีหน้าในแอป (ใช้ data.url ถ้าปลอดภัย)
  *   - 🔊 rider_nearby {role, source, order_id, job_id} → ไรเดอร์ใกล้/ถึง: ร้าน → ออเดอร์ร้าน · ผู้ซื้อ → หน้าออเดอร์ · ไรเดอร์ → หน้างาน
  *   - 🔊 handover_nearby (ผู้ซื้อ)             → ไรเดอร์ถึงแล้ว งานส่งมอบด้วยรหัส → หน้ารับของ /handover/{source}/{id}
+ * แจ้งเตือนเรื่องเงิน / ร้าน / เขต (2026-12-24) — server แนบแค่ลิงก์หน้าเว็บ แอปจึงเลือกหน้าในแอปเอง
+ *   - deposit · transfer · refund · debt · order_refunded · seller_earning_paid → /wallet-history
+ *   - order_payment_refunded {order_id}       → หน้าออเดอร์ของผู้ซื้อ
+ *   - seller_review {source, order_id?}       → ออเดอร์ที่ถูกรีวิวของร้าน
+ *   - withdrawal · wallet_security · wallet ที่ชี้หน้าบัญชีรับเงิน → /wallet-withdraw
+ *   - rider_earning → /rider-earnings · rider_deposit → /rider · seller_store_status → /merchant · zone_claim → /zone-map · kyc → /ekyc/result
  *   - 🛍️ brand_errand {errand_id} และ push ขั้นตอนไรเดอร์ของผู้ซื้อที่มี errand_id → /taladsod/errand/{id}
  * นอกนั้นใช้ data.url เฉพาะ path ภายในที่อยู่ใน allowlist (PLAY-23) ไม่งั้นไปหน้าแจ้งเตือน
  */
@@ -209,10 +215,39 @@ export const riderFlowPath = (type: string, data: PushData, recipient: string): 
 };
 
 /**
+ * ข้อมูลของรายการในกล่องแจ้งเตือน → รูปแบบเดียวกับ payload ของ push
+ *
+ * กล่องแจ้งเตือนเก็บ type แบบย่อ (order / wallet / rider / system ...) ส่วนชนิดจริงอยู่ใน data.source_type
+ * (SendNotificationPush::mirrorToAppInbox) — ใช้ชนิดย่อตรงๆ จะพาร้านไปหน้าออเดอร์ของผู้ซื้อ เช่น "รายได้จากการขายเข้ากระเป๋าแล้ว"
+ *
+ * @example inboxNotificationData({ type: 'order', data: { source_notification_id: 5, source_type: 'seller_earning_paid' } }).type // 'seller_earning_paid'
+ */
+export const inboxNotificationData = (item: {
+  type?: unknown;
+  data?: unknown;
+  actionUrl?: unknown;
+}): PushData => {
+  const data: PushData = { ...(item.data && typeof item.data === 'object' ? (item.data as PushData) : {}) };
+  // source_type มีสองความหมาย: ชนิดแจ้งเตือน (แถวที่คัดลอกมาจากเว็บ) หรือชื่อคลาสออเดอร์ (payload ไรเดอร์รุ่นเก่า)
+  const mirroredType = data.source_notification_id && typeof data.source_type === 'string' ? data.source_type : '';
+  if (mirroredType) {
+    // commission.type / kyc.type ฯลฯ เป็นข้อมูลของเรื่องนั้น ไม่ใช่ชนิดแจ้งเตือน → ยึดชนิดจริงเสมอ
+    data.type = mirroredType;
+  } else if (!data.type) {
+    data.type = item.type;
+  }
+  if (!data.url && item.actionUrl) data.url = item.actionUrl;
+  return data;
+};
+
+/**
  * @returns path ภายในแอป (ผ่าน allowlist แล้ว)
  */
 export const routeForNotification = (data: PushData | null | undefined): string => {
   if (!data || typeof data !== 'object') return '/notifications';
+
+  // แจ้งเตือนงานแอดมิน (เช่น มีคำขอถอนเงิน/ยืนยันตัวตนรอตรวจ) ใช้ชนิดเดียวกับของสมาชิก — ห้ามพาไปหน้าของตัวแอดมินเอง
+  if (typeof data.url === 'string' && /^(https?:\/\/[^/]+)?\/admin([/?#]|$)/i.test(data.url)) return '/notifications';
 
   const type = typeof data.type === 'string' ? data.type : '';
   const role = typeof data.role === 'string' ? data.role : '';
@@ -230,7 +265,9 @@ export const routeForNotification = (data: PushData | null | undefined): string 
   //   service_booking_provider_* → ช่าง: หน้างาน · service_booking_* → ลูกค้า: หน้าการจอง
   if (type.startsWith('service_booking_')) {
     const bookingId = toId(data.booking_id ?? data.bookingId);
-    path = type.startsWith('service_booking_provider_')
+    // ยกเว้น provider_on_way = "ช่างกำลังเดินทาง" ที่ส่งถึงลูกค้า (ชื่อ event ขึ้นต้นด้วย provider_ เหมือนกัน)
+    const forProvider = type.startsWith('service_booking_provider_') && type !== 'service_booking_provider_on_way';
+    path = forProvider
       ? bookingId ? `/provider/job/${bookingId}` : '/provider'
       : bookingId ? `/services/bookings/${bookingId}` : '/services/bookings';
     return isAllowedInternalRoute(path) ? path : '/notifications';
@@ -330,6 +367,48 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       path = liveId ? `/live/${liveId}` : '/live';
       break;
     }
+    case 'deposit':
+    case 'transfer':
+    case 'refund':
+    case 'debt':
+    case 'order_refunded':
+    case 'seller_earning_paid':
+      // เงินเข้า/ออกกระเป๋า (รายได้ร้านก็เข้ากระเป๋าใบเดียวกัน) → ประวัติกระเป๋าเงิน
+      path = '/wallet-history';
+      break;
+    case 'order_payment_refunded':
+      // จ่ายเข้าบิลที่ปิดแล้ว ระบบคืนเข้ากระเป๋า → ออเดอร์ใบนั้น
+      path = orderId ? `/order/${orderId}` : '/wallet-history';
+      break;
+    case 'withdrawal':
+    case 'wallet_security':
+      // สถานะคำขอถอนเงิน / เพิ่มบัญชีรับเงิน-ตั้ง PIN → หน้าถอนเงิน (มีคำขอล่าสุด + บัญชีรับเงิน)
+      path = '/wallet-withdraw';
+      break;
+    case 'wallet':
+      // ผลตรวจบัญชีรับเงิน → หน้าถอนเงิน (ส่งรูปสมุดบัญชีใหม่ได้) · เรื่องอื่น → ประวัติกระเป๋าเงิน
+      path =
+        typeof data.url === 'string' && data.url.includes('/wallet/payment-methods')
+          ? '/wallet-withdraw'
+          : '/wallet-history';
+      break;
+    case 'rider_earning':
+      path = '/rider-earnings';
+      break;
+    case 'rider_deposit':
+      path = '/rider';
+      break;
+    case 'seller_review':
+      // ลูกค้าให้ดาว → ออเดอร์ที่ถูกรีวิว (รีวิวที่ไม่ผูกออเดอร์ → หน้าร้าน)
+      if (!orderId) path = '/merchant';
+      else path = data.source === 'fresh-market' ? `/merchant/taladsod/orders?focus=${orderId}` : `/merchant/order/${orderId}`;
+      break;
+    case 'seller_store_status':
+      path = '/merchant';
+      break;
+    case 'zone_claim':
+      path = '/zone-map';
+      break;
     case 'mlm_commission_reversed':
       // คอมมิชชันถูกเรียกคืนเพราะออเดอร์ถูกคืนเงิน → ประวัติกระเป๋าเงิน (เว็บส่ง url=/user/wallet ซึ่งไม่ใช่หน้าในแอป)
       path = '/wallet-history';
@@ -380,6 +459,7 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       }
       break;
     }
+    case 'kyc':
     case 'kyc_result':
       // ผลยืนยันตัวตน (อนุมัติ/ไม่ผ่าน/ให้ถ่ายใหม่) — หน้าผลดึง GET /ekyc/status เอง ไม่เชื่อค่าจาก payload
       path = '/ekyc/result';
