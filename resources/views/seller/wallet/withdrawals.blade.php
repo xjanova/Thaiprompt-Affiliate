@@ -87,7 +87,12 @@
                                 </td>
                                 <td style="padding:15px 20px; text-align:right;">
                                     <p class="tp-num" style="font-weight:800; color:var(--ink); margin:0; font-size:14.5px;">฿{{ number_format($withdrawal->amount, 2) }}</p>
-                                    @if($withdrawal->fee > 0)<p style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ค่าธรรมเนียม: ฿{{ number_format($withdrawal->fee, 2) }}</p>@endif
+                                    <p class="tp-num" style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ค่าธรรมเนียม: ฿{{ number_format($withdrawal->fee, 2) }}</p>
+                                    <p class="tp-num" style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ภาษี: ฿{{ number_format($withdrawal->tax, 2) }}</p>
+                                    @foreach($withdrawal->taxLineTexts() as $taxLine)
+                                        <p class="tp-num" style="font-size:11px; color:var(--ink2); margin:2px 0 0;">{{ $taxLine }}</p>
+                                    @endforeach
+                                    <p class="tp-num" style="font-size:12.5px; font-weight:800; color:var(--ink); margin:3px 0 0;">ได้รับ: ฿{{ number_format($withdrawal->net_amount, 2) }}</p>
                                 </td>
                                 <td style="padding:15px 20px; text-align:center;" @if($loop->first) data-tour="shop.withdrawals.status" @endif>
                                     <span class="tp-pill" style="background:color-mix(in srgb, {{ $wc }} 18%, transparent); color:{{ $wc }}; font-size:11px; font-weight:700;">{{ $withdrawal->status_label }}</span>

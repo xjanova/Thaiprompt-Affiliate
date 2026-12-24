@@ -96,7 +96,10 @@ export const walletReferenceLabel = (referenceType: unknown, isIncome: boolean):
   const type = referenceType.toLowerCase();
   if (isMlmType(type)) return NEUTRAL_REFERRAL_LABEL;
   if (isRestrictedFinanceType(type)) return fallback;
-  if (type.includes('withdraw')) return 'ถอนเงิน';
+  // เงินประกันไรเดอร์ (rider_deposit / rider_deposit_topup = เงินออก · rider_deposit_refund = ได้คืน) — ชื่อมีคำว่า deposit แต่ไม่ใช่การเติมเงิน
+  if (type.startsWith('rider_deposit')) return type.includes('refund') ? 'คืนเงินประกันไรเดอร์' : 'เงินประกันไรเดอร์';
+  // เงินเข้าของรายการถอน = คำขอที่ถูกยกเลิก/ปฏิเสธ (withdrawal_refund)
+  if (type.includes('withdraw')) return isIncome ? 'คืนเงินคำขอถอน' : 'ถอนเงิน';
   if (type.includes('topup') || type.includes('deposit')) return 'เติมเงิน';
   if (type.includes('refund')) return 'คืนเงิน';
   if (type.includes('transfer')) return 'โอนเงิน';

@@ -15,6 +15,7 @@ use App\Services\Rider\CustomerRiderLockService;
 use App\Services\Rider\RiderDepositService;
 use App\Services\Rider\RiderPartyGuard;
 use App\Services\Rider\RiderSenderBoostService;
+use App\Support\RiderEta;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -634,7 +635,7 @@ class RiderDispatchService
         }
 
         // เรียงจากใกล้ไรเดอร์ที่สุดใน SQL ก่อน limit (ระยะประมาณแบบระนาบ — ระยะจริงคำนวณด้านล่าง)
-        $this->orderByApproxDistance($query, 'pickup_latitude', 'pickup_longitude', $lat, $lng);
+        RiderEta::orderByApproxDistance($query, 'pickup_latitude', 'pickup_longitude', $lat, $lng);
 
         $jobs = $query->orderBy('id')->limit(200)->get();
 
@@ -953,7 +954,7 @@ class RiderDispatchService
                     ->whereNull('active_jobs.deleted_at');
             });
 
-        $this->orderByApproxDistance($riderQuery, 'last_latitude', 'last_longitude', $lat, $lng);
+        RiderEta::orderByApproxDistance($riderQuery, 'last_latitude', 'last_longitude', $lat, $lng);
 
         $riders = $riderQuery->orderBy('riders.id')->limit(300)->get();
 
@@ -1168,6 +1169,66 @@ class RiderDispatchService
         } catch (\Throwable $e) {
             Log::warning('RiderDispatch: store pick failed (normal dispatch)', ['job_id' => $job->id, 'error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * ผลของวิธีเรียกที่ร้านเลือก — ให้หน้าร้าน (แอป/เว็บ) บอกได้ว่างานไปหาใครจริง (2026-12-23)
+     *
+     * เดิมตอบข้อความเดียวกันเสมอ ทั้งที่ไรเดอร์ที่เลือกอาจไปรับงานอื่นแล้วและระบบยิงหาทุกคนแทน → ร้านนั่งรอผิดคน
+     * อ่านจากงานจริงหลังสร้าง (ไม่ใช่จากคำขอ) → กดซ้ำ/กดจากสองเครื่องได้คำตอบตรงกับงานที่วิ่งอยู่
+     *
+     * @param  string|null  $pick  rider_pick ที่ร้านส่งมา (nearby|rider|null)
+     * @return array{status: string, message: string}|null null = ร้านไม่ได้เลือกไรเดอร์ / ไม่มีงานไรเดอร์
+     */
+    public function storePickOutcome(Model $source, ?string $pick, mixed $riderId = null): ?array
+    {
+        if (! in_array($pick, ['nearby', 'rider'], true)) {
+            return null;
+        }
+
+        /** @var RiderJob|null $job */
+        $job = RiderJob::forSource($source)->latest('id')->first();
+        if (! $job || $job->isTerminal()) {
+            return null;
+        }
+
+        $locked = $job->dispatch_type === 'locked' && $job->preferred_rider_id !== null;
+
+        if ($locked && $job->preferred_by_role === 'buyer') {
+            return [
+                'status' => 'buyer_locked_rider',
+                'message' => 'ลูกค้าเลือกไรเดอร์ '.$this->pickedRiderName((int) $job->preferred_rider_id).' ไว้แล้ว ระบบส่งงานให้คนนั้นรับก่อน ถ้าไม่รับจะแจ้งไรเดอร์ใกล้ร้านต่อให้',
+            ];
+        }
+
+        if ($pick !== 'rider') {
+            return null;
+        }
+
+        if ($locked && $job->preferred_by_role === 'store') {
+            return [
+                'status' => 'sent',
+                'message' => 'ส่งงานให้ '.$this->pickedRiderName((int) $job->preferred_rider_id).' รับก่อนแล้ว ถ้าไม่รับทันเวลาระบบจะแจ้งไรเดอร์ใกล้ร้านทุกคนต่อให้',
+            ];
+        }
+
+        // ไรเดอร์ที่เลือกได้งานไปแล้ว (รับทันทีหลังระบบยิงหาทุกคน)
+        if ($job->rider_id !== null && is_numeric($riderId) && (int) $job->rider_id === (int) $riderId) {
+            return ['status' => 'sent', 'message' => $this->pickedRiderName((int) $job->rider_id).' รับงานนี้แล้ว'];
+        }
+
+        return [
+            'status' => 'unavailable_opened_to_all',
+            'message' => 'ไรเดอร์ที่เลือกไม่ว่างแล้ว ระบบแจ้งไรเดอร์ใกล้ร้านทุกคนแทน',
+        ];
+    }
+
+    /**
+     * ชื่อแบบย่อของไรเดอร์ที่ได้สิทธิ์รับก่อน (แบบเดียวกับในรายการเลือกไรเดอร์)
+     */
+    private function pickedRiderName(int $riderId): string
+    {
+        return \App\Services\Rider\RiderSocialService::displayName(Rider::whereKey($riderId)->value('full_name'));
     }
 
     /**
@@ -1420,22 +1481,6 @@ class RiderDispatchService
         }
 
         return $rider;
-    }
-
-    /**
-     * เรียงผลค้นตามระยะประมาณจากจุด ($lat, $lng) ใน SQL (ระยะระนาบยกกำลังสอง ปรับลองจิจูดด้วย cos ของละติจูด)
-     *
-     * ใช้แค่จัดลำดับก่อน limit ให้ได้แถวที่ใกล้ที่สุด — ระยะจริง (haversine) ยังคำนวณใน PHP เหมือนเดิม
-     * ใช้แค่ + − × จึงไม่ผูกกับฟังก์ชันเฉพาะของ MySQL
-     */
-    private function orderByApproxDistance($query, string $latColumn, string $lngColumn, float $lat, float $lng): void
-    {
-        $lngScale = round(cos(deg2rad($lat)) ** 2, 8);
-
-        $query->orderByRaw(
-            "(({$latColumn} - ?) * ({$latColumn} - ?)) + (({$lngColumn} - ?) * ({$lngColumn} - ?) * ?)",
-            [$lat, $lat, $lng, $lng, $lngScale]
-        );
     }
 
     /**

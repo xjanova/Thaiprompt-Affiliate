@@ -228,13 +228,6 @@ class MlmGlobalSettingController extends Controller
         $mgmtCents = $share((float) $config['management_percent'], $cents);
         $platformCents = $cents - $ceoCents - $keymenCents - $mgmtCents;
 
-        // คีย์แมนแบ่งเท่ากัน เศษสตางค์ตกแพลตฟอร์ม
-        $keymenCount = count($config['keymen_user_ids']);
-        $keymanEachCents = $keymenCount > 0 ? intdiv($keymenCents, $keymenCount) : 0;
-        if ($keymenCount > 0) {
-            $platformCents += $keymenCents - $keymanEachCents * $keymenCount;
-        }
-
         $weightSum = array_sum(array_column($config['management_levels'], 'percentage'));
         $levels = [];
         $mgmtAllocated = 0;
@@ -263,9 +256,8 @@ class MlmGlobalSettingController extends Controller
             ],
             'keymen' => [
                 'percent' => (float) $config['keymen_percent'],
+                // ทั้งก้อนให้ผู้ดูแลเขตของร้านที่เกิดออเดอร์คนเดียว (ไม่มีผู้ดูแลที่อนุมัติ → กระเป๋ากลาง)
                 'amount' => $keymenCents / 100,
-                'count' => $keymenCount,
-                'each' => $keymanEachCents / 100,
             ],
             'management' => [
                 'percent' => (float) $config['management_percent'],

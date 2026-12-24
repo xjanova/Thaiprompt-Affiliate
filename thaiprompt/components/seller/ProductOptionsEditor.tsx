@@ -14,130 +14,19 @@ import { Button3D, Chip } from '@/components/ui';
 import { Field } from '@/components/shop';
 import { ToggleRow } from './SellerKit';
 import { useTheme, spacing, typography } from '@/theme';
-
-export const MAX_OPTION_GROUPS = 2;
-export const MAX_OPTION_VALUES = 20;
-export const MAX_OPTION_ROWS = 100;
-
-export interface OptionGroupState {
-  name: string;
-  values: string[];
-}
-
-export interface OptionRowState {
-  key: string;
-  values: string[];
-  price: string;
-  stock: string;
-  orig_stock: number | null;
-  sku: string;
-  active: boolean;
-}
-
-export interface OptionsState {
-  enabled: boolean;
-  groups: OptionGroupState[];
-  rows: OptionRowState[];
-}
-
-/** รูปที่ server ส่งมา (SellerProductService::present → options) */
-export interface ApiOptionsState {
-  enabled: boolean;
-  options: { name: string; values: string[] }[];
-  rows: { values: string[]; price: string | number; stock: number; orig_stock?: number | null; sku?: string | null; active: boolean }[];
-}
-
-const keyOf = (values: string[]) => JSON.stringify(values.map((v) => String(v).trim().toLowerCase()));
-
-export const emptyOptions = (): OptionsState => ({ enabled: false, groups: [], rows: [] });
-
-export const optionsFromApi = (api: ApiOptionsState | null | undefined): OptionsState => {
-  if (!api || !api.enabled) return emptyOptions();
-  return {
-    enabled: true,
-    groups: (api.options ?? []).map((g) => ({ name: g.name ?? '', values: Array.isArray(g.values) ? [...g.values] : [] })),
-    rows: (api.rows ?? []).map((r) => ({
-      key: keyOf(r.values ?? []),
-      values: [...(r.values ?? [])],
-      price: String(r.price ?? ''),
-      stock: String(r.stock ?? 0),
-      orig_stock: typeof r.orig_stock === 'number' ? r.orig_stock : r.stock ?? null,
-      sku: r.sku ?? '',
-      active: !!r.active,
-    })),
-  };
-};
-
-/** สร้างตารางทุกแบบใหม่จากกลุ่ม คงค่าที่กรอกไว้ของแบบเดิม */
-export const rebuildRows = (groups: OptionGroupState[], previous: OptionRowState[], defaultPrice: string): OptionRowState[] => {
-  const known = new Map(previous.map((r) => [r.key, r]));
-  const filled = groups.filter((g) => g.values.length > 0);
-  let combos: string[][] = filled.length ? [[]] : [];
-  filled.forEach((g) => {
-    const next: string[][] = [];
-    combos.forEach((prefix) => g.values.forEach((v) => next.push([...prefix, v])));
-    combos = next;
-  });
-  return combos.slice(0, MAX_OPTION_ROWS).map((values) => {
-    const key = keyOf(values);
-    const old = known.get(key);
-    return old
-      ? { ...old, values }
-      : { key, values, price: defaultPrice, stock: '0', orig_stock: null, sku: '', active: true };
-  });
-};
-
-export const optionsTotalStock = (state: OptionsState): number =>
-  state.rows.filter((r) => r.active).reduce((sum, r) => sum + Math.max(0, parseInt(r.stock, 10) || 0), 0);
-
-export const optionsToJson = (state: OptionsState): string =>
-  state.enabled
-    ? JSON.stringify({
-        enabled: true,
-        options: state.groups.map((g) => ({ name: g.name.trim(), values: g.values })),
-        rows: state.rows.map((r) => ({
-          values: r.values,
-          price: r.price.trim(),
-          stock: r.stock.trim() === '' ? '0' : r.stock.trim(),
-          orig_stock: r.orig_stock,
-          sku: r.sku.trim(),
-          active: r.active,
-        })),
-      })
-    : JSON.stringify({ enabled: false });
-
-/** ตรวจก่อนส่ง (ข้อความไทย) — null = ผ่าน */
-export const validateOptions = (state: OptionsState, maxPrice: number): string | null => {
-  if (!state.enabled) return null;
-  const groups = state.groups.filter((g) => g.name.trim() !== '' || g.values.length > 0);
-  if (groups.length === 0) return 'เพิ่มกลุ่มตัวเลือกอย่างน้อย 1 กลุ่ม หรือปิดการใช้ตัวเลือก';
-  const names = new Set<string>();
-  for (const g of groups) {
-    const name = g.name.trim();
-    if (!name) return 'ตั้งชื่อกลุ่มตัวเลือก เช่น สี หรือ ขนาด';
-    if (names.has(name.toLowerCase())) return `ชื่อกลุ่ม "${name}" ซ้ำกัน`;
-    names.add(name.toLowerCase());
-    if (g.values.length === 0) return `กลุ่ม "${name}" ต้องมีตัวเลือกอย่างน้อย 1 ค่า`;
-  }
-  if (state.rows.length === 0) return 'เพิ่มตัวเลือกอย่างน้อย 1 แบบ';
-  for (const r of state.rows) {
-    const label = r.values.join(' / ');
-    const price = Number(r.price);
-    if (!r.price.trim() || !Number.isFinite(price) || price <= 0 || price > maxPrice) {
-      return `ราคาของตัวเลือก "${label}" ต้องมากกว่า 0 และไม่เกิน ${maxPrice.toLocaleString('th-TH')} บาท`;
-    }
-    const stock = r.stock.trim() === '' ? 0 : Number(r.stock);
-    if (!Number.isInteger(stock) || stock < 0 || stock > 1_000_000) return `สต็อกของตัวเลือก "${label}" ต้องเป็นจำนวนเต็ม 0 ถึง 1,000,000`;
-    if (r.sku.length > 100) return `SKU ของตัวเลือก "${label}" ยาวเกิน 100 ตัวอักษร`;
-  }
-  if (!state.rows.some((r) => r.active)) return 'ต้องเปิดขายอย่างน้อย 1 ตัวเลือก';
-  return null;
-};
+import {
+  MAX_OPTION_GROUPS,
+  MAX_OPTION_VALUES,
+  rebuildRows,
+  type OptionGroupState,
+  type OptionRowState,
+  type OptionsState,
+} from './productOptions';
 
 export interface ProductOptionsEditorProps {
   value: OptionsState;
   onChange: (next: OptionsState) => void;
-  /** ราคาขายหลัก (ใช้เป็นราคาเริ่มต้นของแบบใหม่) */
+  /** ราคาร้านของสินค้าหลัก (ใช้เป็นราคาเริ่มต้นของแบบใหม่) */
   defaultPrice: string;
   disabled?: boolean;
   error?: string | null;
@@ -270,7 +159,7 @@ export const ProductOptionsEditor: React.FC<ProductOptionsEditorProps> = ({ valu
                 <Text style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>
                   {`ราคาและสต็อกของแต่ละแบบ (${value.rows.length} แบบ)`}
                 </Text>
-                <Button3D title="ใช้ราคาขายทุกแบบ" size="sm" variant="ghost" disabled={disabled || !defaultPrice.trim()} onPress={fillPrice} />
+                <Button3D title="ใช้ราคาร้านทุกแบบ" size="sm" variant="ghost" disabled={disabled || !defaultPrice.trim()} onPress={fillPrice} />
               </View>
               {value.rows.map((row) => (
                 <View key={row.key} style={[styles.row, { borderColor: colors.border, opacity: row.active ? 1 : 0.6 }]}>
@@ -278,7 +167,7 @@ export const ProductOptionsEditor: React.FC<ProductOptionsEditorProps> = ({ valu
                   <View style={styles.rowFields}>
                     <View style={styles.flex}>
                       <Field
-                        label="ราคา (บาท)"
+                        label="ราคาร้าน (บาท)"
                         value={row.price}
                         onChangeText={(v) => setRow(row.key, { price: v.replace(/[^0-9.]/g, '').slice(0, 12) })}
                         keyboardType="decimal-pad"

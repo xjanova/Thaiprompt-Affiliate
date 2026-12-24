@@ -91,6 +91,7 @@ class PlatformRevenueController extends Controller
      * - Admin Shop: รายได้สินค้าของแพลตฟอร์ม
      * - Admin Services: รายได้บริการ
      * - Refund Pool: กองทุนสำหรับ Refund
+     * - ภาษีหัก ณ ที่จ่าย: เงินรอนำส่งสรรพากร (ไม่นับเป็นรายได้)
      *
      * @return \Illuminate\View\View
      */
@@ -125,13 +126,15 @@ class PlatformRevenueController extends Controller
             return $wallet;
         });
 
-        // คำนวณ totals
+        // คำนวณ totals — ภาษีหัก ณ ที่จ่ายรอนำส่งสรรพากร ไม่ใช่รายได้ จึงแยกออกจากยอดรายได้/รายจ่าย
+        $own = $wallets->where('slug', '!=', PlatformWallet::SLUG_WITHHOLDING_TAX);
         $totals = [
             'total_balance' => $wallets->sum('balance'),
-            'today_income' => $wallets->sum('today_income'),
-            'today_expense' => $wallets->sum('today_expense'),
-            'month_income' => $wallets->sum('month_income'),
-            'month_expense' => $wallets->sum('month_expense'),
+            'today_income' => $own->sum('today_income'),
+            'today_expense' => $own->sum('today_expense'),
+            'month_income' => $own->sum('month_income'),
+            'month_expense' => $own->sum('month_expense'),
+            'withheld_tax' => (float) $wallets->where('slug', PlatformWallet::SLUG_WITHHOLDING_TAX)->sum('balance'),
         ];
 
         return view('admin.platform-revenue.wallets', [

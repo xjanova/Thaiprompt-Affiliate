@@ -655,7 +655,8 @@ class ProductController extends Controller
     /**
      * ข้อมูลราคาสำหรับฟอร์มสินค้า V4 (อ่านอย่างเดียว — ผู้ขายตั้ง GP เองไม่ได้)
      *
-     * gpInfo = อัตรา GP ที่ใช้จริงพร้อมเหตุผล, gpPromoActive = โปรฯ GP ฟรีช่วงเปิดตัว,
+     * gpInfo = อัตรา GP ที่ใช้จริงพร้อมเหตุผล, gpPromoActive = สินค้านี้ GP 0% เพราะช่วงฟรี,
+     * gpState = สถานะค่า GP ของร้าน (ฟรีถึงเมื่อไร หลังจากนั้นเท่าไร),
      * vatRegistered = ร้านจด VAT (ถอด VAT 7/107), mlmEnabled = ระบบค่าแนะนำเปิดอยู่ (ฟีเจอร์เฉพาะเว็บ)
      * pvValue = PV ต่อชิ้นที่ใช้จริง (แถว mlm_product_pv ถ้ามี)
      *
@@ -679,7 +680,8 @@ class ProductController extends Controller
 
         return [
             'gpInfo' => $gpInfo,
-            'gpPromoActive' => $engine->gpPromoActive(),
+            'gpPromoActive' => PricingEngine::isFreeGpSource($gpInfo['source'] ?? null),
+            'gpState' => $engine->gpStateForStore($store),
             'vatRegistered' => $engine->storeVatRegistered($store),
             // VAT ผู้ซื้อ (> 0 = ลูกค้าจ่าย VAT เพิ่มตอนชำระ ไม่หักจากเงินร้าน)
             'buyerVatRate' => $engine->buyerVatRate(),
@@ -784,7 +786,7 @@ class ProductController extends Controller
     /**
      * เขียนอัตรา GP ที่แพลตฟอร์มคิดจริงลง products.commission_rate (ค่าแสดงผลเท่านั้น)
      *
-     * ผู้ขายกำหนด GP เองไม่ได้ — อัตรามาจาก PricingEngine (admin_gp_rate → แพ็กเกจร้าน → ค่ากลาง)
+     * ผู้ขายกำหนด GP เองไม่ได้ — อัตรามาจาก PricingEngine (admin_gp_rate → แคมเปญ → เดือนฟรีของร้านใหม่ → แพ็กเกจร้าน → ค่ากลาง)
      * อ่านไม่ได้ให้คงค่าเดิมไว้ (ไม่ทำให้การบันทึกสินค้าล้ม)
      */
     private function syncDisplayedGpRate(Product $product): void

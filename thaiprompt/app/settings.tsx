@@ -549,7 +549,7 @@ export default function SettingsScreen() {
           <MenuRow
             icon="seal-check"
             title="ยืนยันตัวตน"
-            subtitle="ถ่ายบัตร + ใบหน้า ใช้ได้ทั้งสั่งของ รับงาน เปิดร้าน และถอนเงิน"
+            subtitle="ถ่ายบัตร + ใบหน้า ใช้ตอนถอนเงิน รับงาน หรือเปิดร้านค้าออนไลน์"
             onPress={() => router.push('/ekyc?from=profile' as never)}
           />
         )}

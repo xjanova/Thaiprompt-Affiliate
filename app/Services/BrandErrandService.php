@@ -12,7 +12,6 @@ use App\Models\ShopBrandBranch;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
-use App\Services\Ekyc\EkycGate;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -561,9 +560,6 @@ class BrandErrandService
     {
         if (! $this->enabled()) {
             throw FreshMarketException::make('ERRAND_DISABLED', 'บริการฝากซื้อยังไม่เปิดให้บริการ', 403);
-        }
-        if (EkycGate::buyerBlocked($buyer)) {
-            throw EkycGate::freshMarketException();
         }
         if (! $branch->is_active || ! $branch->brand?->is_active) {
             throw FreshMarketException::make('BRANCH_CLOSED', 'สาขานี้ยังสั่งไม่ได้ กรุณาเลือกสาขาอื่น');

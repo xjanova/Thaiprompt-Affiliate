@@ -10,7 +10,9 @@ use App\Models\MlmPvTransaction;
 use App\Models\PlatformWallet;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Models\ZoneClaim;
 use App\Services\Pricing\PricingEngine;
+use App\Support\GpPayoutLedger;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -135,12 +137,13 @@ class MlmAdminOverviewService
 
     /**
      * @param  array<string, mixed>  $config  GpSplitService::config()
-     * @return array{ceo: ?array, keymen: array<int, array>, ceo_percent: float, keymen_percent: float, keymen_each_percent: float}
+     * @return array{ceo: ?array, keymen: array<int, array>, ceo_percent: float, keymen_percent: float, keymen_areas: int}
      */
     public function appointees(array $config): array
     {
         $ceoId = $config['ceo_user_id'];
-        $keymenIds = $config['keymen_user_ids'];
+        // กองคีย์แมนจ่ายให้ทั้งคีย์แมน GP และผู้จัดการเขตที่อนุมัติแล้ว ตามเขตของร้าน (2026-12-23 — OrderZoneService)
+        $keymenIds = app(ZoneMapService::class)->approvedIds($config['keymen_user_ids']);
         $ids = array_values(array_unique(array_filter(array_merge([$ceoId], $keymenIds))));
 
         $users = $ids === [] ? collect() : User::withTrashed()
@@ -161,10 +164,11 @@ class MlmAdminOverviewService
         $monthStart = Carbon::now()->startOfMonth();
         $received = [];
         if ($ids !== []) {
-            $rows = GpSplitPayout::query()
+            // รวมออเดอร์ร้านค้า + ออเดอร์อาหาร (GpPayoutLedger) ทุกจุดในไฟล์นี้
+            $rows = GpPayoutLedger::query(fn ($q) => $q
                 ->whereIn('role', [GpSplitPayout::ROLE_CEO, GpSplitPayout::ROLE_KEYMAN])
                 ->where('status', GpSplitPayout::STATUS_PAID)
-                ->whereIn('user_id', $ids)
+                ->whereIn('user_id', $ids))
                 ->selectRaw('role, user_id, SUM(amount) as total, SUM(CASE WHEN created_at >= ? THEN amount ELSE 0 END) as month', [$monthStart])
                 ->groupBy('role', 'user_id')
                 ->get();
@@ -199,15 +203,13 @@ class MlmAdminOverviewService
             ];
         };
 
-        // ตัวหารเหมือนตอนแบ่งจริง: นับเฉพาะไอดีที่ยังมีแถวผู้ใช้ (รวมที่ถูกลบแบบ soft) — ไอดีที่ไม่มีเลยไม่นับ
-        $count = count(array_filter($keymenIds, fn ($id) => $users->has((int) $id)));
-
         return [
             'ceo' => $ceoId ? $person((int) $ceoId, GpSplitPayout::ROLE_CEO) : null,
             'keymen' => array_map(fn ($id) => $person((int) $id, GpSplitPayout::ROLE_KEYMAN), $keymenIds),
             'ceo_percent' => (float) $config['ceo_percent'],
             'keymen_percent' => (float) $config['keymen_percent'],
-            'keymen_each_percent' => $count > 0 ? round((float) $config['keymen_percent'] / $count, 4) : 0.0,
+            // จำนวนอำเภอที่มีผู้ดูแลที่อนุมัติแล้ว
+            'keymen_areas' => $keymenIds === [] ? 0 : ZoneClaim::query()->whereIn('user_id', $keymenIds)->count(),
         ];
     }
 
@@ -223,8 +225,7 @@ class MlmAdminOverviewService
     {
         $monthStart = Carbon::now()->startOfMonth();
 
-        $byRole = GpSplitPayout::query()
-            ->where('status', '!=', GpSplitPayout::STATUS_REVERSED)
+        $byRole = GpPayoutLedger::query(fn ($q) => $q->where('status', '!=', GpSplitPayout::STATUS_REVERSED))
             ->selectRaw('role, SUM(amount) as total, SUM(CASE WHEN created_at >= ? THEN amount ELSE 0 END) as month', [$monthStart])
             ->groupBy('role')
             ->get()
@@ -245,7 +246,7 @@ class MlmAdminOverviewService
             'errors' => GpSplitService::validateConfig($config),
             'gp_free' => $promoActive,
             'gp_free_until' => $promoActive ? $this->pricing->gpPromoEndsAt() : null,
-            'orders_split' => (int) GpSplitPayout::query()->distinct()->count('order_id'),
+            'orders_split' => (int) GpPayoutLedger::query()->selectRaw(GpPayoutLedger::DISTINCT_ORDER_SQL.' as n')->value('n'),
             'central_balance' => round($central, 2),
             'roles' => [
                 GpSplitPayout::ROLE_PLATFORM => $role(GpSplitPayout::ROLE_PLATFORM),
@@ -382,10 +383,11 @@ class MlmAdminOverviewService
         $weights = collect($config['management_levels'])->keyBy('level')->map(fn ($r) => (float) $r['percentage']);
         $wSum = (float) $weights->sum();
 
-        $paid = GpSplitPayout::query()
+        $managementThisMonth = fn () => GpPayoutLedger::query(fn ($q) => $q
             ->where('role', GpSplitPayout::ROLE_MANAGEMENT)
             ->where('status', GpSplitPayout::STATUS_PAID)
-            ->where('created_at', '>=', $monthStart)
+            ->where('created_at', '>=', $monthStart));
+        $paid = $managementThisMonth()
             ->selectRaw('level, COUNT(*) as c, SUM(amount) as s')
             ->groupBy('level')
             ->get()
@@ -435,10 +437,7 @@ class MlmAdminOverviewService
             'levels' => $levels,
             'levels_set' => $weights->filter(fn ($w) => $w > 0)->count(),
             'paid_month' => round((float) $paid->sum('s'), 2),
-            'earners_month' => (int) GpSplitPayout::query()
-                ->where('role', GpSplitPayout::ROLE_MANAGEMENT)
-                ->where('status', GpSplitPayout::STATUS_PAID)
-                ->where('created_at', '>=', $monthStart)
+            'earners_month' => (int) $managementThisMonth()
                 ->distinct()
                 ->count('user_id'),
             'recent' => $recent,
@@ -542,7 +541,7 @@ class MlmAdminOverviewService
 
         if ($gp['gp_free']) {
             $until = $gp['gp_free_until'] ? 'ถึง '.$gp['gp_free_until']->locale('th')->translatedFormat('j M Y') : 'ไม่มีวันสิ้นสุด';
-            $items[] = ['state' => 'warn', 'title' => 'ร้านค้ายังอยู่ในช่วง GP ฟรี ('.$until.')', 'detail' => 'ร้านยังไม่จ่าย GP — CEO · คีย์แมน · ผังผู้บริหารจึงยังไม่มีเงินเข้า', 'route' => 'admin.pricing.settings'];
+            $items[] = ['state' => 'warn', 'title' => 'เปิดแคมเปญฟรีค่า GP ทุกร้านอยู่ ('.$until.')', 'detail' => 'ออเดอร์ใหม่ไม่มีค่า GP — CEO · คีย์แมน · ผังผู้บริหารจึงยังไม่มีเงินเข้า', 'route' => 'admin.pricing.settings'];
         }
 
         $ceo = $appointees['ceo'];
@@ -560,9 +559,11 @@ class MlmAdminOverviewService
             $items[] = ['state' => 'warn', 'title' => 'ยังไม่ได้ตั้งคีย์แมน', 'detail' => 'ส่วนคีย์แมน '.$pct($appointees['keymen_percent']).' ของ GP เข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
         } elseif ($badKeymen !== []) {
             $who = implode(', ', array_map(fn ($k) => '#'.$k['id'].' '.$k['problem'], $badKeymen));
-            $items[] = ['state' => 'bad', 'title' => 'มีคีย์แมนที่รับเงินไม่ได้ '.count($badKeymen).' คน', 'detail' => $who.' — ไอดีที่ไม่พบไม่ถูกนับเป็นตัวหาร · ที่ถูกลบ/กระเป๋าถูกระงับ ส่วนของคนนั้นเข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
+            $items[] = ['state' => 'bad', 'title' => 'มีคีย์แมนที่รับเงินไม่ได้ '.count($badKeymen).' คน', 'detail' => $who.' — ส่วนแบ่งของเขตที่คนนั้นดูแลเข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
+        } elseif ($appointees['keymen_areas'] === 0) {
+            $items[] = ['state' => 'warn', 'title' => 'คีย์แมนยังไม่มีเขตที่ดูแล', 'detail' => 'ส่วนคีย์แมน '.$pct($appointees['keymen_percent']).' ของ GP จ่ายตามเขตของร้าน — ยังไม่มีใครจองเขต จึงเข้ากระเป๋ากลางทั้งหมด', 'route' => 'admin.pricing.gp-split'];
         } else {
-            $items[] = ['state' => 'ok', 'title' => 'คีย์แมน '.count($keymen).' คน', 'detail' => 'แบ่งเท่ากันคนละ '.$pct($appointees['keymen_each_percent']).' ของ GP', 'route' => 'admin.pricing.gp-split'];
+            $items[] = ['state' => 'ok', 'title' => 'คีย์แมน '.count($keymen).' คน ดูแล '.$appointees['keymen_areas'].' อำเภอ', 'detail' => 'ได้ '.$pct($appointees['keymen_percent']).' ของ GP เฉพาะออเดอร์ของร้านในเขตที่ตัวเองดูแล', 'route' => 'admin.pricing.gp-split'];
         }
 
         $root = $management['root'];
@@ -804,11 +805,11 @@ class MlmAdminOverviewService
         $children = $this->businessChildrenOf($ids);
 
         $userIds = $rows->pluck('user_id')->filter()->unique()->values()->all();
-        $paid = $userIds === [] ? collect() : GpSplitPayout::query()
+        $paid = $userIds === [] ? collect() : GpPayoutLedger::query(fn ($q) => $q
             ->where('role', GpSplitPayout::ROLE_MANAGEMENT)
             ->where('status', GpSplitPayout::STATUS_PAID)
             ->where('created_at', '>=', Carbon::now()->startOfMonth())
-            ->whereIn('user_id', $userIds)
+            ->whereIn('user_id', $userIds))
             ->selectRaw('user_id, SUM(amount) as s')
             ->groupBy('user_id')
             ->pluck('s', 'user_id');

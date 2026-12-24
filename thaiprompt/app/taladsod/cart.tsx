@@ -580,7 +580,8 @@ export default function TaladsodCartScreen() {
                             {q.state === 'ready' && q.quote.available
                               ? `ค่าส่งไรเดอร์ (${[
                                   q.quote.distance_km !== null ? formatDistance(q.quote.distance_km) : null,
-                                  q.quote.estimated_duration_minutes ? `~${formatDuration(q.quote.estimated_duration_minutes)}` : null,
+                                  // เวลาวิ่งร้าน → ลูกค้าอย่างเดียว ยังไม่รวมเตรียมของ (ช่วงเวลาเต็มอยู่หน้าชำระเงิน)
+                                  q.quote.estimated_duration_minutes ? `ช่วงส่ง ~${formatDuration(q.quote.estimated_duration_minutes)}` : null,
                                 ]
                                   .filter(Boolean)
                                   .join(' · ')})`

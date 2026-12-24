@@ -55,3 +55,36 @@ export const VOICE_ROLE_LABEL: Record<VoiceAlertRole, string> = {
   buyer: 'สำหรับผู้ซื้อ',
   rider: 'สำหรับไรเดอร์',
 };
+
+// =====================================================
+// 🚨 แจ้งเตือนสำคัญ (ดังแม้ปิดเสียง)
+// =====================================================
+
+/**
+ * คลิปที่ต้องดังเสมอ แม้เครื่องปิดเสียง/สั่นอยู่ — ใช้ช่อง Android `al_{key}` ที่เล่นผ่าน "เสียงปลุก" ของเครื่อง
+ * ต้องตรงกับ NongPromptVoice::ALARM_KEYS ฝั่งเซิร์ฟเวอร์ (มี test ตรวจ)
+ * แยกเป็นช่องใหม่ เพราะ Android ไม่ยอมให้แก้ชนิดเสียงของช่อง np_ ที่สร้างไปแล้ว
+ */
+export const ALARM_KEYS = [
+  'seller_new_order',
+  'seller_order_reminder',
+  'seller_order_urgent',
+  'seller_rider_near',
+  'seller_rider_arrived',
+  'rider_new_job',
+] as const;
+
+export type AlarmKey = (typeof ALARM_KEYS)[number];
+
+/** แอปรุ่นแรกที่มีช่อง al_ (ต้องตรงกับ NongPromptVoice::ALARM_MIN_APP_VERSION) */
+export const ALARM_MIN_APP_VERSION = '3.403.0';
+
+/** ช่องแจ้งเตือนสำคัญของคลิป */
+export const alarmChannelId = (key: AlarmKey): string => `al_${key}`;
+
+/** กลุ่มช่องแจ้งเตือนสำคัญในหน้าตั้งค่า Android */
+export const ALARM_CHANNEL_GROUP = 'nongprom_alarm';
+export const ALARM_CHANNEL_GROUP_NAME = 'แจ้งเตือนสำคัญ (ดังแม้ปิดเสียง)';
+
+export const isAlarmKey = (key: unknown): key is AlarmKey =>
+  typeof key === 'string' && (ALARM_KEYS as readonly string[]).includes(key);

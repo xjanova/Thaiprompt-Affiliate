@@ -29,6 +29,18 @@ export interface ZoneManager {
   office: ZoneOffice | null;
 }
 
+/** ส่วนแบ่งจากออเดอร์ในเขตของฉันเดือนนี้ (กองคีย์แมน ได้ตามออเดอร์ในเขต ไม่หารจำนวนคน) */
+export interface ZoneIncome {
+  orders: number;
+  gp: number;
+  /** ที่เข้ากระเป๋าแล้ว ยังไม่หักค่าถอนและภาษี */
+  paid: number;
+  percent: number;
+  /** บริษัทอนุมัติเป็นคีย์แมน/ผู้จัดการเขตแล้ว (จองเขตอย่างเดียวยังไม่ได้ส่วนแบ่ง) */
+  approved: boolean;
+  rows: { ampCode: string | null; label: string; orders: number; gp: number; amount: number }[];
+}
+
 export interface ZoneMapData {
   me: {
     id: number;
@@ -40,6 +52,8 @@ export interface ZoneMapData {
     suggestedPhoto: string;
     unread: number;
   };
+  /** null = ไม่ใช่ผู้จัดการเขต หรือ server รุ่นเก่ายังไม่ส่งมา */
+  income: ZoneIncome | null;
   managers: ZoneManager[];
   /** amp_code → user_id */
   claims: Record<string, number>;
@@ -129,6 +143,27 @@ export const normalizeManager = (raw: any): ZoneManager | null => {
   };
 };
 
+export const normalizeZoneIncome = (raw: any): ZoneIncome | null => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const money = (v: unknown): number => Math.max(0, float(v) ?? 0);
+  return {
+    orders: Math.max(0, int(raw.orders)),
+    gp: money(raw.gp),
+    paid: money(raw.paid),
+    percent: money(raw.percent),
+    approved: raw.approved === true,
+    rows: (Array.isArray(raw.rows) ? raw.rows : [])
+      .filter((r: any) => r && typeof r === 'object')
+      .map((r: any) => ({
+        ampCode: strOrNull(r.amp_code),
+        label: str(r.label).trim() || 'เขตของคุณ',
+        orders: Math.max(0, int(r.orders)),
+        gp: money(r.gp),
+        amount: money(r.amount),
+      })),
+  };
+};
+
 export const normalizeZoneMapData = (raw: any): ZoneMapData => {
   const me = raw?.me || {};
   const claims: Record<string, number> = {};
@@ -148,6 +183,7 @@ export const normalizeZoneMapData = (raw: any): ZoneMapData => {
       suggestedPhoto: photo(me.suggested_photo),
       unread: Math.max(0, int(me.unread)),
     },
+    income: normalizeZoneIncome(raw?.income),
     managers: (Array.isArray(raw?.managers) ? raw.managers : []).map(normalizeManager).filter(Boolean) as ZoneManager[],
     claims,
     total: Math.max(0, int(raw?.total)),

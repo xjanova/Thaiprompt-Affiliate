@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Pos\PosPlatformVatService;
+use App\Services\Pos\PosReceiptNumberService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -50,6 +51,13 @@ class PosTransaction extends Model
         'notes',
         'refund_reason',
         'refunded_at',
+        // เลขที่หน้าจอสร้างตอนเปิดหน้าต่างชำระเงิน — ส่งซ้ำได้บิลเดิม (unique ต่อร้าน)
+        'client_sale_id',
+        // พนักงานที่ลงเวลาใช้เครื่องอยู่ตอนขาย (null = บัญชีร้าน)
+        'pos_staff_assignment_id',
+        // กะที่จ่ายเงินคืน + พนักงานที่กดคืน
+        'refund_session_id',
+        'refund_staff_assignment_id',
     ];
 
     protected $casts = [
@@ -109,6 +117,27 @@ class PosTransaction extends Model
     }
 
     /**
+     * พนักงานที่ขายบิลนี้ (ลบพนักงานไปแล้วยังต้องเห็นชื่อในบิลเก่า)
+     */
+    public function staff(): BelongsTo
+    {
+        return $this->belongsTo(PosStaffAssignment::class, 'pos_staff_assignment_id')->withTrashed();
+    }
+
+    public function refundStaff(): BelongsTo
+    {
+        return $this->belongsTo(PosStaffAssignment::class, 'refund_staff_assignment_id')->withTrashed();
+    }
+
+    /**
+     * กะที่จ่ายเงินคืนของบิลนี้ (อาจเป็นคนละกะกับตอนขาย)
+     */
+    public function refundSession(): BelongsTo
+    {
+        return $this->belongsTo(PosSession::class, 'refund_session_id');
+    }
+
+    /**
      * Scopes
      */
     public function scopeCompleted($query)
@@ -154,34 +183,37 @@ class PosTransaction extends Model
         return $this->status === 'refunded';
     }
 
+    /**
+     * คืนเงินทั้งบิลได้หรือไม่ — ลงมือคืนที่ PosRefundService (ล็อกแถว · คืนสต็อก · ลงยอดกะ) ที่เดียว
+     */
     public function canBeRefunded(): bool
     {
-        return $this->status === 'completed' && ! $this->isRefunded();
+        return $this->status === 'completed';
     }
 
-    public function refund(?string $reason = null, ?int $userId = null): void
+    /**
+     * ชื่อคนขายที่แสดงในบิลและรายงาน — พนักงานที่ลงเวลาอยู่ตอนขาย ไม่มีก็ใช้บัญชีร้าน
+     */
+    public function sellerName(): string
     {
-        if (! $this->canBeRefunded()) {
-            throw new \Exception('Transaction cannot be refunded');
-        }
+        return $this->staff?->staff_name_th ?? $this->user?->name ?? '-';
+    }
 
-        // ทำในธุรกรรมเดียว: เปลี่ยนสถานะ (hook ยกเลิก VAT ที่หัก) + คืนสต็อก
-        \Illuminate\Support\Facades\DB::transaction(function () use ($reason, $userId) {
-            $this->update([
-                'status' => 'refunded',
-                'payment_status' => 'refunded',
-                'refund_reason' => $reason,
-                'refunded_at' => now(),
-                'approved_by' => $userId,
-            ]);
+    /** ชื่อวิธีชำระเงินที่แสดงให้ร้านและลูกค้าเห็น */
+    public const PAYMENT_LABELS = [
+        'cash' => 'เงินสด',
+        'card' => 'บัตร',
+        'qr' => 'QR พร้อมเพย์',
+        'bank_transfer' => 'โอนเงิน',
+        'e-wallet' => 'E-Wallet',
+        'credit' => 'เครดิต',
+        'multiple' => 'หลายวิธี',
+        'other' => 'อื่น ๆ',
+    ];
 
-            // Restore stock for each item
-            foreach ($this->items as $item) {
-                if ($item->product) {
-                    $item->product->increment('stock_quantity', $item->quantity);
-                }
-            }
-        });
+    public static function paymentLabel(?string $method): string
+    {
+        return self::PAYMENT_LABELS[$method] ?? 'อื่น ๆ';
     }
 
     /**
@@ -252,9 +284,12 @@ class PosTransaction extends Model
         return 'POS-'.date('Ymd').'-'.strtoupper(substr(md5(uniqid()), 0, 8));
     }
 
+    /**
+     * เลขใบเสร็จ — ใช้ตัวออกเลขต่อร้านตัวเดียวกันทุกหน้าขาย
+     */
     public function generateReceiptNumber(): string
     {
-        return 'RCP-'.date('YmdHis').'-'.str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+        return app(PosReceiptNumberService::class)->next($this->store_id);
     }
 
     /**

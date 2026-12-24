@@ -7,14 +7,6 @@
  | ข้อมูลและการคำนวณเหมือนเดิมทุกตัว เปลี่ยนแค่หน้าตา (คลาส tp-* + ตัวแปรสีของธีม)
  --}}
 @php
-    $srPaidTotal = $salesData->sum(fn ($item) => $item->order->payment_status === 'paid' ? $item->seller_earning : 0);
-    $srAvg = $salesData->count() > 0 ? $srPaidTotal / $salesData->count() : 0;
-    $srStatus = [
-        'completed' => ['สำเร็จ', '#5aa07e'],
-        'processing' => ['กำลังดำเนินการ', '#5689b8'],
-        'pending' => ['รอดำเนินการ', '#e0a52e'],
-        'cancelled' => ['ยกเลิก', '#d9534f'],
-    ];
     $srTh = 'padding:13px 16px; font-size:11px; font-weight:700; color:var(--ink2); letter-spacing:.4px;';
 @endphp
 
@@ -28,10 +20,10 @@
     {{-- ตัวเลขสรุป --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:14px;" data-tour="shop.sales.stats">
         @foreach([
-            ['💰', 'ยอดขายรวม', '฿'.number_format($srPaidTotal, 2)],
-            ['📦', 'รายการทั้งหมด', number_format($salesData->total())],
-            ['📈', 'ยอดขายเฉลี่ย', '฿'.number_format($srAvg, 2)],
-            ['✅', 'สำเร็จ', number_format($salesData->where('status', 'completed')->count())],
+            ['💰', 'รายได้สินค้ารวม (หลังหักค่าธรรมเนียม)', '฿'.number_format($salesTotals['earning_total'], 2)],
+            ['📦', 'รายการทั้งหมด', number_format($salesTotals['line_count'])],
+            ['📈', 'เฉลี่ยต่อรายการ', '฿'.number_format($salesTotals['average'], 2)],
+            ['✅', 'สำเร็จ', number_format($salesTotals['completed_count'])],
         ] as [$srIcon, $srLabel, $srValue])
             <div class="tp-card" style="padding:18px 20px; display:flex; align-items:center; gap:14px;">
                 <span class="tp-tile" style="width:46px; height:46px; border-radius:14px; font-size:21px; flex:none;">{{ $srIcon }}</span>
@@ -64,7 +56,11 @@
                     </thead>
                     <tbody>
                         @foreach($salesData as $item)
-                            @php [$srLabel, $srColor] = $srStatus[$item->status] ?? [$item->status, '#9a8f7c']; @endphp
+                            @php
+                                $srLabel = \App\Support\Seller\SellerUi::itemStatusLabel($item->status);
+                                $srColor = \App\Support\Seller\SellerUi::orderStatusColor($item->status);
+                                $srVariant = \App\Services\Shop\ShopPresenter::variantLabel($item);
+                            @endphp
                             <tr style="border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">
                                 <td style="padding:14px 16px;">
                                     <a href="{{ route('seller.orders.show', $item->order_id) }}" style="color:var(--deep1); font-weight:700; text-decoration:none;">
@@ -72,9 +68,9 @@
                                     </a>
                                 </td>
                                 <td style="padding:14px 16px;">
-                                    <p style="font-weight:700; color:var(--ink); margin:0; font-size:13.5px;">{{ $item->product->name ?? 'N/A' }}</p>
-                                    @if($item->variant_name)
-                                        <p style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">{{ $item->variant_name }}</p>
+                                    <p style="font-weight:700; color:var(--ink); margin:0; font-size:13.5px;">{{ $item->product_name ?: ($item->product->name ?? '-') }}</p>
+                                    @if($srVariant)
+                                        <p style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ตัวเลือก: {{ $srVariant }}</p>
                                     @endif
                                 </td>
                                 <td style="padding:14px 16px; text-align:center;">
@@ -82,7 +78,7 @@
                                 </td>
                                 <td style="padding:14px 16px; text-align:right;" @if($loop->first) data-tour="shop.sales.earning" @endif>
                                     <p class="tp-num" style="font-weight:800; color:#5aa07e; margin:0;">฿{{ number_format($item->seller_earning, 2) }}</p>
-                                    <p style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ราคา: ฿{{ number_format($item->price * $item->quantity, 2) }}</p>
+                                    <p style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ยอดขาย: ฿{{ number_format((float) $item->total, 2) }}</p>
                                 </td>
                                 <td style="padding:14px 16px; text-align:center;">
                                     <span class="tp-pill" style="color:{{ $srColor }}; background:color-mix(in srgb, {{ $srColor }} 14%, transparent);">{{ $srLabel }}</span>

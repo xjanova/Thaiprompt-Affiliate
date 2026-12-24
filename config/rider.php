@@ -21,4 +21,15 @@ return [
     // หน้าดาวน์โหลดแอป (ลิงก์ในแบนเนอร์หน้าเว็บ + ข้อความ LINE + คำตอบ API)
     'app_download_path' => '/app/download',
 
+    // ⏱️ เวลาเผื่อสำหรับบอกช่วงเวลาที่ผู้ซื้อจะได้ของ (นาที) — หน้าชำระเงินแสดงเป็นช่วง "ประมาณ 30–45 นาที" ไม่ใช่เวลานาฬิกา
+    //   ช่วงเวลา = ร้านเตรียมของ + ไรเดอร์ไปรับที่ร้าน + เวลาวิ่งส่ง (DeliveryFeeCalculator::etaRange)
+    'eta' => [
+        // ร้านอาหาร/ตลาดสด: รับออเดอร์ + ทำอาหาร
+        'prep_minutes_food' => (int) env('RIDER_ETA_PREP_FOOD', 15),
+        // ร้านค้าทั่วไป: หยิบของ + แพ็ค
+        'prep_minutes_parcel' => (int) env('RIDER_ETA_PREP_PARCEL', 10),
+        // หาไรเดอร์ + ไรเดอร์วิ่งไปที่ร้าน
+        'rider_to_shop_minutes' => (int) env('RIDER_ETA_TO_SHOP', 10),
+    ],
+
 ];

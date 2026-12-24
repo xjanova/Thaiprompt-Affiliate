@@ -9,6 +9,7 @@ use App\Models\WalletDebt;
 use App\Models\WalletSetting;
 use App\Models\WithdrawalRequest;
 use App\Services\Wallet\WalletFeeLedger;
+use App\Services\Wallet\WithdrawalTaxService;
 use App\Support\AccountEmail;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -20,14 +21,63 @@ class WithdrawalService
 
     protected $notificationService;
 
-    public function __construct(WalletService $walletService, NotificationService $notificationService)
+    protected $taxService;
+
+    public function __construct(WalletService $walletService, NotificationService $notificationService, WithdrawalTaxService $taxService)
     {
         $this->walletService = $walletService;
         $this->notificationService = $notificationService;
+        $this->taxService = $taxService;
     }
 
     /** ข้อความเมื่อยังไม่มีอีเมลจริง — API จับคำว่า "อีเมล" เป็นรหัส EMAIL_REQUIRED */
     public const EMAIL_REQUIRED_MESSAGE = 'กรุณาเพิ่มอีเมลจริงของคุณก่อนถอนเงิน — ไปที่หน้าโปรไฟล์ แล้วเปลี่ยนอีเมล';
+
+    /** ข้อความเมื่อหักค่าธรรมเนียม/ภาษีแล้วไม่เหลือยอดโอน — API ใช้ตรวจก่อนถึงขั้นตอน PIN ด้วย */
+    public const AMOUNT_TOO_SMALL_MESSAGE = 'ยอดถอนน้อยเกินไป หลังหักค่าธรรมเนียมและภาษีแล้วไม่เหลือยอดโอน';
+
+    /** ข้อความเมื่อยอดสุทธิที่คิดตอนส่งคำขอไม่ตรงกับที่หน้าจอแสดง (เงินเข้า/ออกระหว่างกรอก หรือแอดมินเปลี่ยนอัตรา) */
+    public const AMOUNTS_CHANGED_MESSAGE = 'ยอดที่จะได้รับเปลี่ยนไปจากที่แสดงไว้ กรุณาตรวจยอดใหม่ แล้วกดยืนยันอีกครั้ง';
+
+    /** ข้อความเมื่อลบบัญชีรับเงินที่ยังมีคำขอถอนค้างอยู่ */
+    public const PAYOUT_ACCOUNT_IN_USE_MESSAGE = 'บัญชีนี้มีคำขอถอนเงินที่ยังไม่เสร็จ ลบได้หลังโอนเงินเสร็จ';
+
+    /**
+     * 🏦 (2026-12-23) ลบบัญชีรับเงิน — กติกาเดียวของเว็บและแอป
+     *
+     * มีคำขอถอนที่ยังไม่จบใช้บัญชีนี้ → ไม่ลบ (ลบแล้วแอดมินอนุมัติไม่ได้ ต้องปฏิเสธคำขอ)
+     * ล็อกแถวบัญชีก่อนตรวจ: createWithdrawalRequest ล็อกแถวเดียวกัน → ลบกับยื่นถอนพร้อมกันไม่หลุด
+     *
+     * @return bool false = ยังลบไม่ได้เพราะมีคำขอค้าง
+     */
+    public function deletePayoutAccount(PaymentMethod $method): bool
+    {
+        return DB::transaction(function () use ($method) {
+            $locked = PaymentMethod::whereKey($method->id)->lockForUpdate()->first();
+            if (! $locked) {
+                return true; // ถูกลบไปแล้ว (กดซ้ำ)
+            }
+
+            $inUse = WithdrawalRequest::where('user_id', $locked->user_id)
+                ->where('payment_method_id', $locked->id)
+                ->open()
+                ->exists();
+            if ($inUse) {
+                return false;
+            }
+
+            $wasDefault = (bool) $locked->is_default;
+            $locked->delete();
+
+            // ลบบัญชีหลัก → ยกบัญชีล่าสุดที่ยังใช้งานขึ้นแทน (หน้าถอนจะได้มีบัญชีเลือกไว้เสมอ)
+            if ($wasDefault) {
+                PaymentMethod::where('user_id', $locked->user_id)->where('is_active', true)
+                    ->latest('id')->first()?->update(['is_default' => true]);
+            }
+
+            return true;
+        });
+    }
 
     /**
      * 📧 (2026-12-18) ต้องมีอีเมลจริงก่อนถอนเงิน (Admin/Super Admin ข้าม)
@@ -56,14 +106,111 @@ class WithdrawalService
     }
 
     /**
+     * ค่าธรรมเนียม ภาษี (พร้อมที่มา) และยอดโอนจริงของยอดถอนที่กรอก — ทุกหน้าพรีวิวใช้ตัวนี้ สูตรเดียวกับตอนสร้างคำขอ
+     *
+     * @return array{amount: float, fee: float, tax: float, tax_platform_share: float, tax_breakdown: array, tax_effective_rate: float, tax_note: string, net_amount: float}
+     */
+    public function amounts(User $user, float $amount): array
+    {
+        $amount = round($amount, 2);
+        $fee = WalletSetting::calculateWithdrawalFee($amount);
+        $quote = $this->taxService->quote($this->walletService->getOrCreateWallet($user), $amount);
+
+        return ['amount' => $amount, 'fee' => $fee] + $quote->toArray() + ['net_amount' => round($amount - $fee - $quote->tax, 2)];
+    }
+
+    /**
+     * กติกาค่าธรรมเนียมถอนเงินเป็นข้อความสั้น (จากค่าตั้งจริง)
+     */
+    public function feeText(): string
+    {
+        $number = fn ($value): string => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
+        $amount = (float) WalletSetting::get('withdrawal_fee_amount', 0);
+        $min = (float) WalletSetting::get('withdrawal_fee_min', 0);
+        $max = (float) WalletSetting::get('withdrawal_fee_max', 999999);
+
+        if ($amount <= 0 && $min <= 0) {
+            return 'ไม่มีค่าธรรมเนียมการถอน';
+        }
+
+        if ((string) WalletSetting::get('withdrawal_fee_type', 'percentage') !== 'percentage') {
+            return 'ค่าธรรมเนียม '.$number(max($min, min($max, $amount))).' บาทต่อครั้ง';
+        }
+
+        return 'ค่าธรรมเนียม '.$number($amount).'% ของยอดถอน'
+            .($min > 0 ? ' ขั้นต่ำ '.$number($min).' บาท' : '')
+            .($max > 0 && $max < 999999 ? ' สูงสุด '.$number($max).' บาท' : '');
+    }
+
+    /**
+     * กติกาถอนเงินทั้งหมดเป็นข้อความ สำหรับหน้าคู่มือ/หน้าแนะนำ — แก้ค่าตั้งแล้วข้อความเปลี่ยนตาม
+     *
+     * @return array{min: string, max: string, fee: string, tax: ?string, schedule: string}
+     */
+    public function policyTexts(): array
+    {
+        $baht = fn (string $key, float $default): string => rtrim(rtrim(number_format((float) WalletSetting::get($key, $default), 2), '0'), '.').' บาท';
+
+        return [
+            'min' => $baht('withdrawal_min_amount', 100),
+            'max' => $baht('withdrawal_max_amount', 100000),
+            'fee' => $this->feeText(),
+            'tax' => $this->taxService->summary(),
+            'schedule' => 'ตรวจและโอนเข้าบัญชีเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน',
+        ];
+    }
+
+    /**
+     * พรีวิวของหน้าเว็บถอนเงิน (สมาชิกและร้านค้า) = amounts() + เหตุผลที่ยังส่งคำขอไม่ได้
+     *
+     * @return array{amount: float, fee: float, tax: float, net_amount: float, can_submit: bool, errors: array<int, string>}
+     */
+    public function preview(User $user, float $amount): array
+    {
+        $data = $this->amounts($user, $amount);
+
+        $errors = WalletSetting::validateWithdrawalAmount($data['amount']);
+        if ($data['net_amount'] <= 0) {
+            $errors[] = self::AMOUNT_TOO_SMALL_MESSAGE;
+        }
+        if ($data['amount'] > $this->walletService->getOrCreateWallet($user)->availableAmount()) {
+            $errors[] = 'ยอดเงินในกระเป๋าไม่เพียงพอ';
+        }
+        // มียอดค้างชำระ = ถอนไม่ได้ทุกยอด → ขึ้นเป็นเหตุผลแรก
+        if ($debtMessage = DebtCollectionService::withdrawalBlockedMessage((int) $user->id)) {
+            array_unshift($errors, $debtMessage);
+        }
+
+        return $data + ['can_submit' => $errors === [], 'errors' => array_values($errors)];
+    }
+
+    /**
+     * ยอดสุทธิหลังหักค่าธรรมเนียมและภาษี — ไม่เหลือยอดโอน = ห้ามสร้างคำขอ
+     *
+     * @throws Exception
+     */
+    protected function assertNetIsPositive(float $amount, float $fee, float $tax): float
+    {
+        $net = round($amount - $fee - $tax, 2);
+        if ($net <= 0) {
+            throw new Exception(self::AMOUNT_TOO_SMALL_MESSAGE);
+        }
+
+        return $net;
+    }
+
+    /**
      * Create withdrawal request
+     *
+     * @param  float|null  $expectedNetAmount  ยอดสุทธิที่หน้าจอแสดงให้ลูกค้า (null = ไม่ตรวจ)
      */
     public function createWithdrawalRequest(
         User $user,
         float $amount,
         ?int $paymentMethodId = null,
         ?string $userNote = null,
-        ?string $pin = null
+        ?string $pin = null,
+        ?float $expectedNetAmount = null
     ): WithdrawalRequest {
         // 🐛 แก้ 2026-12-18: ปัดยอดเป็น 2 ตำแหน่งก่อนทำรายการ — เดิมถอน 100.005 กันเงินจากกระเป๋า 100.00
         //    แต่บันทึก/จ่ายคำขอ 100.01 (API ของแอปปัดอยู่แล้ว เส้นทางอื่นไม่ได้ปัด)
@@ -103,15 +250,10 @@ class WithdrawalService
             throw new Exception(implode(', ', $errors));
         }
 
-        // Calculate fees and tax
-        $fee = WalletSetting::calculateWithdrawalFee($amount);
-        $tax = WalletSetting::calculateWithdrawalTax($amount);
-        $netAmount = $amount - $fee - $tax;
-
         // ค่าธรรมเนียมขั้นต่ำ/แบบคงที่สูงกว่ายอดถอน → ยอดโอนจริงติดลบหรือเป็นศูนย์ ห้ามสร้างคำขอ
-        if (round($netAmount, 2) <= 0) {
-            throw new Exception('ยอดถอนน้อยเกินไป หลังหักค่าธรรมเนียมและภาษีแล้วไม่เหลือยอดโอน');
-        }
+        // (ตรวจคร่าว ๆ ก่อน ตัวเลขที่บันทึกจริงคิดใหม่หลังล็อกกระเป๋าด้านล่าง)
+        $fee = WalletSetting::calculateWithdrawalFee($amount);
+        $this->assertNetIsPositive($amount, $fee, $this->taxService->quote($wallet, $amount)->tax);
 
         // Check balance
         if ($wallet->balance < $amount) {
@@ -153,20 +295,27 @@ class WithdrawalService
             $wallet,
             $amount,
             $fee,
-            $tax,
-            $netAmount,
             $paymentMethod,
             $requireVerifiedBank,
             $userNote,
-            $pin
+            $pin,
+            $expectedNetAmount
         ) {
             $paymentType = null;
             $paymentDetails = null;
 
+            // 🔒 lock แถวบัญชีก่อน แล้วตามด้วยกระเป๋าทันที (ห้ามสลับ)
+            //    - ตอนอนุมัติล็อก คำขอ → บัญชี → กระเป๋า ถ้าที่นี่ล็อกกระเป๋าก่อนจะรอกันเป็นวง (deadlock)
+            //    - ห้ามมีการอ่านแบบไม่ล็อกคั่นกลาง ไม่งั้นรายการกระเป๋าที่อ่านต่อจากนี้จะเป็นภาพเก่าก่อนได้ล็อก
+            $lockedMethod = $paymentMethod
+                ? PaymentMethod::whereKey($paymentMethod->id)->lockForUpdate()->first()
+                : null;
+            $wallet = Wallet::whereKey($wallet->id)->lockForUpdate()->firstOrFail();
+
             if ($paymentMethod) {
-                // 🔒 lock แถวบัญชีแล้วตรวจซ้ำ — แอดมินเพิกถอน/ผู้ใช้แก้เลขบัญชีระหว่างทาง ต้องไม่หลุดด่าน
-                //    และเก็บรายละเอียดบัญชีจากแถวที่ lock แล้ว (ชุดเดียวกับที่ผ่านการยืนยัน)
-                $paymentMethod = PaymentMethod::whereKey($paymentMethod->id)->lockForUpdate()->first();
+                // ตรวจซ้ำหลัง lock — แอดมินเพิกถอน/ผู้ใช้แก้เลขบัญชีระหว่างทาง ต้องไม่หลุดด่าน
+                // และเก็บรายละเอียดบัญชีจากแถวที่ lock แล้ว (ชุดเดียวกับที่ผ่านการยืนยัน)
+                $paymentMethod = $lockedMethod;
 
                 if ($requireVerifiedBank) {
                     PayoutAccountVerificationService::assertUsableForWithdrawal($paymentMethod, $user);
@@ -178,13 +327,26 @@ class WithdrawalService
                 $paymentDetails = $this->getPaymentMethodDetails($paymentMethod);
             }
 
+            if ((float) $wallet->balance < $amount) {
+                throw new Exception('ยอดเงินในกระเป๋าไม่เพียงพอ');
+            }
+
+            // 🧾 คิดภาษีใหม่จากที่มาของเงินหลังล็อกกระเป๋า — ตัวเลขชุดนี้คือของจริงที่บันทึกและโอน
+            $quote = $this->taxService->quote($wallet, $amount);
+            $netAmount = $this->assertNetIsPositive($amount, $fee, $quote->tax);
+
+            // หน้าจอส่งยอดสุทธิที่ลูกค้าเห็นมาด้วย → ไม่ตรงให้ดูยอดใหม่ก่อน (แอปรุ่นเก่าไม่ส่ง = ไม่ตรวจ)
+            if ($expectedNetAmount !== null && abs(round($expectedNetAmount, 2) - $netAmount) >= 0.005) {
+                throw new Exception(self::AMOUNTS_CHANGED_MESSAGE);
+            }
+
             // Create withdrawal request
-            $request = WithdrawalRequest::create([
+            $request = new WithdrawalRequest([
                 'user_id' => $user->id,
                 'wallet_id' => $wallet->id,
                 'amount' => $amount,
                 'fee' => $fee,
-                'tax' => $tax,
+                'tax' => $quote->tax,
                 'net_amount' => $netAmount,
                 'currency' => $wallet->currency,
                 'status' => 'pending',
@@ -193,6 +355,10 @@ class WithdrawalService
                 'payment_details' => $paymentDetails,
                 'user_note' => $userNote,
             ]);
+            $request->forceFill([
+                'tax_platform_share' => $quote->platformShare,
+                'tax_breakdown' => $quote->lines ?: null,
+            ])->save();
 
             // Reserve balance (deduct from wallet)
             // 🔒 (2026-07-16) เดิมส่ง PIN ว่างเสมอ — กระเป๋าที่ตั้ง PIN ไว้จะ throw

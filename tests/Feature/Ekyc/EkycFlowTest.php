@@ -54,7 +54,7 @@ class EkycFlowTest extends TestCase
             ->assertJsonPath('data.verified', false)
             ->assertJsonPath('data.can_start', true)
             ->assertJsonPath('data.attempts_left', 3)
-            ->assertJsonPath('data.required_for', ['order', 'rider', 'seller']);
+            ->assertJsonPath('data.required_for', ['rider', 'seller']);
 
         $start = $this->startSession()->assertCreated()->assertJsonPath('success', true);
         $sid = (string) $start->json('data.session_id');

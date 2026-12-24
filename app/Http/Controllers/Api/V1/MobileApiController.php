@@ -618,9 +618,10 @@ class MobileApiController extends Controller
 
         // จำ state ไว้ฝั่ง server — หน้า callback ของเว็บใช้แยกว่าเป็นคำขอจากแอป
         // และ mobile-callback ใช้ยืนยันว่า state นี้เราออกให้จริง (ใช้ได้ครั้งเดียว)
+        // (2026-12-23) เก็บรหัสชวนเพื่อนไว้คู่กับ state ด้วย — Android อาจปิดแอประหว่างอยู่หน้า LINE แล้วแอปลืมรหัส
         Cache::put(
             LineLoginController::MOBILE_STATE_CACHE_PREFIX.$state,
-            true,
+            ['referral_code' => \App\Services\Auth\MobileAppLogin::referralCode($request->query('referral_code'))],
             now()->addMinutes(LineLoginController::MOBILE_STATE_TTL_MINUTES)
         );
 
@@ -673,12 +674,17 @@ class MobileApiController extends Controller
 
         // state ต้องเป็นตัวที่ getLineLoginUrl ออกให้ และยังไม่เคยใช้
         // (กัน code ถูกแลกซ้ำ เช่น deep link กับ auth session ยิงเข้ามาพร้อมกัน)
-        if (! Cache::pull(LineLoginController::MOBILE_STATE_CACHE_PREFIX.$request->state)) {
+        $issuedState = Cache::pull(LineLoginController::MOBILE_STATE_CACHE_PREFIX.$request->state);
+        if (! $issuedState) {
             return response()->json([
                 'success' => false,
                 'message' => 'ลิงก์เข้าสู่ระบบหมดอายุแล้ว กดเข้าสู่ระบบด้วย LINE ใหม่อีกครั้งนะ',
             ], 400);
         }
+
+        // รหัสที่แอปส่งมาก่อน → ไม่มี = รหัสที่จำไว้ตอนขอลิงก์ (state เก่าก่อน 2026-12-23 เก็บแค่ true)
+        $referralInput = $request->input('referral_code')
+            ?: (is_array($issuedState) ? ($issuedState['referral_code'] ?? null) : null);
 
         $lineService = app(\App\Services\LineService::class);
         $tokenService = app(\App\Services\LineTokenService::class);
@@ -739,10 +745,10 @@ class MobileApiController extends Controller
             // หา sponsor จาก referral code — รับทั้ง member_code (รหัสที่หน้า "ชวนเพื่อน" แชร์) และรหัสเก่า
             $sponsorId = null;
             $sponsorMember = null;
-            if ($request->referral_code) {
-                $sponsorMember = app(ReferralShareService::class)->sponsorFromCode($request->referral_code);
+            if ($referralInput) {
+                $sponsorMember = app(ReferralShareService::class)->sponsorFromCode($referralInput);
                 // รหัสของสมาชิกที่ถูกระงับไม่ถูกจดเป็นผู้ชวน (2026-12-16)
-                $sponsorId = app(ReferralShareService::class)->sponsorUserIdFromCode($request->referral_code);
+                $sponsorId = app(ReferralShareService::class)->sponsorUserIdFromCode($referralInput);
             }
 
             // สร้าง referral code
@@ -829,15 +835,21 @@ class MobileApiController extends Controller
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'balance' => $wallet->balance ?? 0,
-                    'availableBalance' => $wallet->available_balance ?? $wallet->balance ?? 0,
-                    'pendingBalance' => $wallet->pending_balance ?? 0,
-                    'totalIncome' => $statistics['total_income'] ?? 0,
-                    'totalExpense' => $statistics['total_expense'] ?? 0,
-                    'thisMonthIncome' => $statistics['this_month_income'] ?? 0,
-                    'thisMonthExpense' => $statistics['this_month_expense'] ?? 0,
+                    // 💰 (2026-12-23) ส่งเป็นตัวเลขเสมอ — เดิมคอลัมน์ decimal ออกมาเป็นข้อความ แอปเอาไปบวกแล้วกลายเป็นต่อสตริง
+                    'balance' => $wallet->availableAmount(),
+                    // คำขอถอนถูกหักจาก balance ตั้งแต่ตอนส่งคำขอ → ใช้ได้ = balance · รอดำเนินการ = คำขอที่ยังไม่จบ
+                    'availableBalance' => $wallet->availableAmount(),
+                    'pendingBalance' => $wallet->pendingWithdrawalAmount(),
+                    'totalIncome' => round((float) ($statistics['total_income'] ?? 0), 2),
+                    'totalExpense' => round((float) ($statistics['total_expense'] ?? 0), 2),
+                    'thisMonthIncome' => $statistics['this_month_income'],
+                    'thisMonthExpense' => $statistics['this_month_expense'],
+                    // เงินคืนเดือนนี้ (ไม่ใช่รายรับ — ลดรายจ่ายไปแล้ว)
+                    'thisMonthRefund' => $statistics['this_month_refund'],
                     'currency' => $wallet->currency ?? 'THB',
                     'walletAddress' => $wallet->wallet_address ?? null,
+                    // กติกาค่าธรรมเนียมโอน (ชุดเดียวกับหน้าเว็บ) — แอปห้ามคิดค่าธรรมเนียมเอง
+                    'transferPolicy' => $walletService->transferFeePolicy($wallet),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -889,8 +901,7 @@ class MobileApiController extends Controller
     public function getWalletTransactions(Request $request): JsonResponse
     {
         $user = Auth::user();
-        $page = $request->get('page', 1);
-        $perPage = min($request->get('per_page', 15), 50);
+        $perPage = max(1, min((int) $request->get('per_page', 15), 50));
         $type = $request->get('type'); // in, out, all
 
         try {
@@ -899,13 +910,14 @@ class MobileApiController extends Controller
 
             $query = $wallet->transactions()
                 ->with('relatedWallet.user:id,name')
-                ->latest();
+                ->latest()
+                ->latest('id');
 
-            // กรองตามประเภท
+            // กรองทิศทางจากประเภทรายการ — amount เป็นค่าบวกทุกแถว ใช้เครื่องหมายไม่ได้ (WalletTransaction::isIncoming)
             if ($type === 'in') {
-                $query->where('amount', '>', 0);
+                $query->incoming();
             } elseif ($type === 'out') {
-                $query->where('amount', '<', 0);
+                $query->outgoing();
             }
 
             $transactions = $query->paginate($perPage);
@@ -916,8 +928,9 @@ class MobileApiController extends Controller
                     'items' => $transactions->map(function ($tx) {
                         return [
                             'id' => $tx->id,
-                            'type' => $tx->amount > 0 ? 'in' : 'out',
-                            'amount' => abs($tx->amount),
+                            'type' => $tx->isIncoming() ? 'in' : 'out',
+                            'isRefund' => $tx->isRefund(),
+                            'amount' => round(abs((float) $tx->amount), 2),
                             'title' => $tx->description ?? $this->getTransactionTitle($tx),
                             'status' => $tx->status ?? 'completed',
                             'date' => $tx->created_at->format('d M Y H:i'),
@@ -3094,7 +3107,7 @@ class MobileApiController extends Controller
             return response()->json([
                 'success' => false,
                 'code' => 'WALLET_LOCKED',
-                'message' => 'กระเป๋าเงินถูกล็อกชั่วคราว (กรอก PIN ผิดหลายครั้งหรือถูกระงับ) กรุณาลองใหม่ภายหลัง',
+                'message' => $senderWallet->lockMessage() ?? 'กระเป๋าเงินใช้งานไม่ได้ชั่วคราว กรุณาลองใหม่',
             ], 403);
         }
 
@@ -3335,137 +3348,54 @@ class MobileApiController extends Controller
     // =====================================================
 
     /**
-     * ดึงรายการวิดีโอ
+     * คลิปจากช่อง YouTube ของไทยพร้อม (ชุดเดียวกับคลังในเมนูเครื่องมือการตลาด)
+     *
+     * (2026-12-23) เดิมส่งคลิปสมมติ รายได้สมมติ และข้อความ "ได้รับ ฿" ที่ไม่มีเงินเข้าจริง
+     * ตอนนี้ส่งคลิปจริง และรางวัลเป็น 0 เพราะยังไม่มีการจ่ายเงินจากการดูคลิป
      */
-    public function getVideos(Request $request): JsonResponse
+    public function getVideos(Request $request, \App\Services\MarketingLibraryService $library): JsonResponse
     {
-        try {
-            $category = $request->get('category', 'all');
-            $user = Auth::user();
+        $categories = config('marketing_library.clip_categories');
+        $wanted = (string) $request->query('category', 'all');
 
-            // วิดีโอตัวอย่าง
-            $videos = [
-                [
-                    'id' => '1',
-                    'title' => 'วิธีสร้างรายได้ออนไลน์ 2024',
-                    'thumbnail' => '🎬',
-                    'duration' => '2:30',
-                    'reward' => 5,
-                    'platform' => 'tiktok',
-                    'views' => '125K',
-                    'isWatched' => false,
-                    'category' => 'การเงิน',
-                ],
-                [
-                    'id' => '2',
-                    'title' => 'เคล็ดลับการลงทุนสำหรับมือใหม่',
-                    'thumbnail' => '📈',
-                    'duration' => '5:45',
-                    'reward' => 10,
-                    'platform' => 'youtube',
-                    'views' => '89K',
-                    'isWatched' => false,
-                    'category' => 'การลงทุน',
-                ],
-                [
-                    'id' => '3',
-                    'title' => 'ธุรกิจเครือข่ายทำอย่างไรให้สำเร็จ',
-                    'thumbnail' => '👥',
-                    'duration' => '3:15',
-                    'reward' => 7,
-                    'platform' => 'tiktok',
-                    'views' => '256K',
-                    'isWatched' => false,
-                    'category' => 'ธุรกิจเครือข่าย',
-                ],
-                [
-                    'id' => '4',
-                    'title' => 'รีวิวสินค้าขายดี',
-                    'thumbnail' => '🛒',
-                    'duration' => '4:20',
-                    'reward' => 8,
-                    'platform' => 'facebook',
-                    'views' => '67K',
-                    'isWatched' => false,
-                    'category' => 'รีวิว',
-                ],
-                [
-                    'id' => '5',
-                    'title' => 'Crypto 101 สำหรับผู้เริ่มต้น',
-                    'thumbnail' => '🪙',
-                    'duration' => '8:00',
-                    'reward' => 15,
-                    'platform' => 'youtube',
-                    'views' => '432K',
-                    'isWatched' => false,
-                    'category' => 'Crypto',
-                ],
-                [
-                    'id' => '6',
-                    'title' => 'เทคนิคการขายออนไลน์',
-                    'thumbnail' => '💰',
-                    'duration' => '3:45',
-                    'reward' => 6,
-                    'platform' => 'tiktok',
-                    'views' => '198K',
-                    'isWatched' => false,
-                    'category' => 'การขาย',
-                ],
-            ];
+        $videos = $library->visibleTo($request->user())
+            ->filter(fn ($m) => $m->isClip() && in_array('member', $library->allowedAudiences($m), true))
+            ->map(fn ($m) => [
+                'id' => (string) $m->id,
+                'title' => $m->title,
+                // แอปรุ่นเก่าพิมพ์ thumbnail เป็นตัวหนังสือ (เดิมเป็นอีโมจิ) รูปจริงอยู่ใน thumbnail_url
+                'thumbnail' => '🎬',
+                'thumbnail_url' => $m->thumbnailUrl(),
+                'duration' => $m->durationLabel() ?? '',
+                'reward' => 0,
+                'platform' => 'youtube',
+                'views' => '-',
+                'isWatched' => false,
+                'category' => $categories[$m->category] ?? $m->category,
+                'url' => $m->youtubeUrl(),
+            ])
+            ->filter(fn ($v) => in_array($wanted, ['', 'all', $v['category']], true))
+            ->values();
 
-            return response()->json([
-                'success' => true,
-                'data' => $videos,
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => true,
-                'data' => [],
-            ]);
-        }
+        return response()->json(['success' => true, 'data' => $videos]);
     }
 
     /**
-     * ดึงรายได้จากการดูวิดีโอ
+     * รายได้จากการดูวิดีโอ — ยังไม่มีการจ่ายเงินส่วนนี้ จึงเป็น 0 ทั้งหมด
      */
     public function getVideoEarnings(): JsonResponse
     {
-        $user = Auth::user();
-
-        if (! $user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'กรุณาเข้าสู่ระบบ',
-            ], 401);
-        }
-
-        // ข้อมูลรายได้ตัวอย่าง
         return response()->json([
             'success' => true,
-            'data' => [
-                'totalEarned' => 125,
-                'todayEarned' => 35,
-                'videosWatched' => 6,
-                'dailyGoal' => 10,
-                'dailyBonus' => 50,
-            ],
+            'data' => ['totalEarned' => 0, 'todayEarned' => 0, 'videosWatched' => 0, 'dailyGoal' => 0, 'dailyBonus' => 0],
         ]);
     }
 
     /**
-     * บันทึกการดูวิดีโอ
+     * รับแจ้งว่าดูคลิปจบ — ไม่มีรางวัล และไม่บอกว่าได้เงิน
      */
     public function submitVideoWatch(Request $request): JsonResponse
     {
-        $user = Auth::user();
-
-        if (! $user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'กรุณาเข้าสู่ระบบ',
-            ], 401);
-        }
-
         $validator = Validator::make($request->all(), [
             'video_id' => 'required|string',
             'watch_duration' => 'required|integer|min:1',
@@ -3478,27 +3408,11 @@ class MobileApiController extends Controller
             ], 422);
         }
 
-        try {
-            // ตัวอย่าง: ให้รางวัลจากการดูวิดีโอ
-            $reward = rand(5, 15);
-
-            // บันทึกลง DB (สามารถเพิ่มตารางได้ภายหลัง)
-            // VideoWatch::create([...]);
-
-            return response()->json([
-                'success' => true,
-                'message' => "ยินดีด้วย! คุณได้รับ ฿{$reward}",
-                'data' => [
-                    'reward' => $reward,
-                    'newTotal' => 125 + $reward,
-                ],
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'เกิดข้อผิดพลาด',
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'message' => 'ขอบคุณที่ดูคลิปของไทยพร้อม',
+            'data' => ['reward' => 0, 'newTotal' => 0],
+        ]);
     }
 
     // =====================================================

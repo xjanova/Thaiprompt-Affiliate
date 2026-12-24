@@ -575,7 +575,7 @@ class TpixPaymentFlowTest extends TestCase
     }
 
     /**
-     * ผู้ขาย Official Shop — getOfficialSellerId() จำ id ไว้ใน static ข้ามเทสต์ (แถวถูก rollback แล้ว)
+     * ผู้ขาย Official Shop — getOfficialSellerId() สร้างบัญชีให้เมื่อยังไม่มี
      * → สร้างผู้ใช้ด้วย id นั้นถ้ายังไม่มี (แบบเดียวกับ StorefrontV4PagesTest)
      */
     private function officialSeller(): \App\Models\User

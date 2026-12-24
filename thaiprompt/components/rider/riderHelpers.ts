@@ -103,6 +103,13 @@ export const riderTotalOf = (job: { rider_earnings: number; earnings_breakdown?:
 export const shopBonusOf = (job: { earnings_breakdown?: { shop_bonus?: unknown } | null }): number =>
   Math.max(0, num(job.earnings_breakdown?.shop_bonus, 0));
 
+/**
+ * ค่าวิ่งครึ่งหนึ่งที่ไรเดอร์ได้จริงจากงานที่ส่งไม่สำเร็จ (0 = ไม่ได้ / server รุ่นเก่าไม่ส่งมา)
+ * เฉพาะงานสถานะ failed — ตัวเลขมาจาก server (ยอดที่เข้ากระเป๋าจริง) แอปไม่คำนวณเอง
+ */
+export const failedHalfFeeOf = (job: { status?: string; failed_half_fee?: unknown }): number =>
+  job.status === 'failed' ? Math.max(0, num(job.failed_half_fee, 0)) : 0;
+
 /** ระยะคิดตามถนนจริงหรือไม่ (valhalla/google) — haversine = เส้นตรงโดยประมาณ */
 export const isRoadDistance = (source: string | null | undefined): boolean => source === 'valhalla' || source === 'google';
 
@@ -306,22 +313,43 @@ const hasCoords = (lat: unknown, lng: unknown): boolean => {
   return Number.isFinite(la) && Number.isFinite(lo) && !(la === 0 && lo === 0);
 };
 
+/** จุดหมายที่นำทางไปได้ (มีพิกัด หรืออย่างน้อยมีชื่อ/ที่อยู่ให้ค้นหา) */
+export type NavigationPoint = Pick<RiderJobPoint, 'latitude' | 'longitude'> & { address?: string | null; name?: string | null };
+
 /**
- * เปิด Google Maps นำทางไปจุดหมาย (ไม่มีพิกัด → ค้นหาด้วยที่อยู่)
+ * โหมดเดินทางของ Google Maps ตามพาหนะของไรเดอร์
+ * มอเตอร์ไซค์ต้องใช้ two-wheeler — โหมดรถยนต์พาขึ้นทางด่วน/ทางที่ห้ามมอเตอร์ไซค์ได้
+ * ไม่รู้พาหนะ = driving (แบบเดิม)
  */
-export const openNavigation = async (
-  point: Pick<RiderJobPoint, 'latitude' | 'longitude'> & { address?: string | null; name?: string | null }
-): Promise<void> => {
-  let url: string | null = null;
+export const mapsTravelMode = (vehicleType: string | null | undefined): string => {
+  switch (vehicleType) {
+    case 'motorcycle':
+      return 'two-wheeler';
+    case 'bicycle':
+      return 'bicycling';
+    case 'walk':
+      return 'walking';
+    default:
+      return 'driving';
+  }
+};
+
+/** ลิงก์ Google Maps ไปจุดหมาย — ไม่มีทั้งพิกัดและที่อยู่ = null */
+export const navigationUrl = (point: NavigationPoint, vehicleType?: string | null): string | null => {
   if (hasCoords(point.latitude, point.longitude)) {
     const dest = `${num(point.latitude)},${num(point.longitude)}`;
-    url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=driving`;
-  } else {
-    const query = [point.name, point.address].filter(Boolean).join(' ').trim();
-    if (query) {
-      url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-    }
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=${mapsTravelMode(vehicleType)}`;
   }
+  const query = [point.name, point.address].filter(Boolean).join(' ').trim();
+  return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : null;
+};
+
+/**
+ * เปิด Google Maps นำทางไปจุดหมาย (ไม่มีพิกัด → ค้นหาด้วยที่อยู่)
+ * @param vehicleType พาหนะของไรเดอร์ — เส้นทางมอเตอร์ไซค์ต่างจากรถยนต์
+ */
+export const openNavigation = async (point: NavigationPoint, vehicleType?: string | null): Promise<void> => {
+  const url = navigationUrl(point, vehicleType);
 
   if (!url) {
     Alert.alert('ยังไม่มีตำแหน่ง', 'จุดนี้ยังไม่มีพิกัดหรือที่อยู่ให้นำทาง');

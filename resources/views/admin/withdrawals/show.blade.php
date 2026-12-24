@@ -43,6 +43,12 @@
                         <dt>ภาษี ({{ (float) $withdrawal->amount > 0 ? rtrim(rtrim(number_format((float) $withdrawal->tax / (float) $withdrawal->amount * 100, 2), "0"), ".") : 0 }}%)</dt>
                         <dd class="tr-num text-tr-danger">− ฿{{ number_format($withdrawal->tax, 2) }}</dd>
                     </div>
+                    @foreach($withdrawal->taxLineTexts() as $taxLine)
+                        <div><dt>{{ $loop->first ? 'ที่มาของเงิน' : '' }}</dt><dd class="tr-num tr-hint">{{ $taxLine }}</dd></div>
+                    @endforeach
+                    @if((float) $withdrawal->tax_platform_share > 0)
+                        <div><dt>ภาษีที่แพลตฟอร์มออกให้</dt><dd class="tr-num">฿{{ number_format($withdrawal->tax_platform_share, 2) }}<span class="block tr-hint">ไม่หักจากผู้ถอน · ลงบัญชีให้ตอนโอนสำเร็จ</span></dd></div>
+                    @endif
                 </dl>
             </x-royal.card>
 

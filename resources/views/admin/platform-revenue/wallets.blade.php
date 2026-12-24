@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    $trIcons = ['fee' => 'fa-coins', 'vat' => 'fa-receipt', 'mlm_pool' => 'fa-users', 'admin_shop' => 'fa-store', 'admin_services' => 'fa-bell-concierge', 'refund_pool' => 'fa-rotate-left'];
+    $trIcons = ['fee' => 'fa-coins', 'vat' => 'fa-receipt', 'mlm_pool' => 'fa-users', 'admin_shop' => 'fa-store', 'admin_services' => 'fa-bell-concierge', 'refund_pool' => 'fa-rotate-left', 'withholding_tax' => 'fa-landmark'];
     $trHelp = [
         'fee' => ['Platform Fee', 'ค่าธรรมเนียมที่แพลตฟอร์มเก็บจากทุกธุรกรรมการซื้อขาย'],
         'vat' => ['VAT', 'ภาษีมูลค่าเพิ่มที่เก็บจากธุรกรรม สำหรับนำส่งสรรพากร'],
@@ -12,6 +12,7 @@
         'admin_shop' => ['Admin Shop', 'รายได้จากสินค้าที่แพลตฟอร์มขายเอง'],
         'admin_services' => ['Admin Services', 'รายได้จากบริการต่างๆ เช่น โฆษณา, Premium features'],
         'refund_pool' => ['Refund Pool', 'กองทุนสำรองสำหรับการคืนเงินลูกค้า'],
+        'withholding_tax' => ['ภาษีหัก ณ ที่จ่าย', 'ภาษีที่หักตอนสมาชิกถอนเงิน รวมส่วนที่แพลตฟอร์มออกให้ไรเดอร์ รอนำส่งสรรพากร ไม่นับเป็นรายได้'],
     ];
 @endphp
 <div class="space-y-4 md:space-y-5">
@@ -25,6 +26,7 @@
         ['label' => 'จ่ายออกวันนี้', 'value' => '-฿'.number_format($totals['today_expense'], 2), 'icon' => 'fa-arrow-down', 'tone' => 'danger'],
         ['label' => 'รายได้เดือนนี้', 'value' => '+฿'.number_format($totals['month_income'], 2), 'icon' => 'fa-calendar-plus', 'tone' => 'info'],
         ['label' => 'จ่ายออกเดือนนี้', 'value' => '-฿'.number_format($totals['month_expense'], 2), 'icon' => 'fa-calendar-minus', 'tone' => 'warning'],
+        ['label' => 'ภาษีรอนำส่ง (ไม่ใช่รายได้)', 'value' => '฿'.number_format($totals['withheld_tax'], 2), 'icon' => 'fa-landmark'],
     ]" />
 
     @if($wallets->isEmpty())

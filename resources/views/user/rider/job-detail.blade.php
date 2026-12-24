@@ -25,14 +25,25 @@
     $isActive = in_array($status, \App\Models\RiderJob::ACTIVE_STATUSES, true);
     $steps = array_map(fn ($s) => $s + ['sub' => $s['at'] ? $ui::time($s['at']) : null], $ui::progressSteps($status, $timeline));
 
+    // เงินที่ได้จริงของงานนี้: ส่งไม่สำเร็จหลังรับของ = ได้ค่าวิ่งครึ่งหนึ่ง · งานยกเลิก/ไม่สำเร็จที่ไม่ได้เงิน = บอกตรงๆ ว่าไม่ได้รับ
+    $halfFee = (float) ($jobData['failed_half_fee'] ?? 0);
+    $halfFeeNotice = $status === 'failed' && $halfFee <= 0 && $isMine ? \App\Services\RiderEarningService::failedHalfFeeNotice($job) : null;
+    $earnUnpaid = in_array($status, ['failed', 'cancelled'], true) && $halfFee <= 0;
+    [$earnLabel, $earnAmount] = match (true) {
+        $halfFee > 0 => ['ได้ค่าวิ่งครึ่งหนึ่ง (ส่งไม่สำเร็จ)', $halfFee],
+        $halfFeeNotice !== null => ['ยอดเต็มถ้าส่งสำเร็จ', (float) ($jobData['rider_earnings'] ?? 0)],
+        $earnUnpaid => ['ยอดของงาน (ไม่ได้รับ)', (float) ($jobData['rider_earnings'] ?? 0)],
+        default => ['รายได้ของคุณ', (float) ($jobData['rider_earnings'] ?? 0)],
+    };
+
     $completedAt = $ui::carbon($jobData['completed_at'] ?? null);
     $celebrate = $isMine && $status === 'completed' && $completedAt && $completedAt->gt(now()->subMinutes(30));
 
     $pickupMap = $ui::mapUrl($pickup['latitude'] ?? null, $pickup['longitude'] ?? null, $pickup['address'] ?? null);
-    $pickupNav = $ui::directionsUrl($pickup['latitude'] ?? null, $pickup['longitude'] ?? null, $pickup['address'] ?? null);
+    $pickupNav = $ui::directionsUrl($pickup['latitude'] ?? null, $pickup['longitude'] ?? null, $pickup['address'] ?? null, $rider->vehicle_type ?? null);
     $dropApprox = !empty($drop['is_approximate']);
     $dropMap = $dropApprox ? null : $ui::mapUrl($drop['latitude'] ?? null, $drop['longitude'] ?? null, $drop['address'] ?? null);
-    $dropNav = $dropApprox ? null : $ui::directionsUrl($drop['latitude'] ?? null, $drop['longitude'] ?? null, $drop['address'] ?? null);
+    $dropNav = $dropApprox ? null : $ui::directionsUrl($drop['latitude'] ?? null, $drop['longitude'] ?? null, $drop['address'] ?? null, $rider->vehicle_type ?? null);
 
     $timelineRows = array_filter([
         ['สร้างงาน', $timeline['created_at'] ?? null, 'plus', ''],
@@ -65,8 +76,8 @@
                 <div class="nvm-eyebrow nvm-latin">{{ $jobData['job_type_text'] ?? 'ส่งของ' }} · {{ $ui::date($jobData['created_at'] ?? null) }}</div>
                 <h1 id="nvm-rd-job-h">งาน <span class="nvm-num">#{{ $jobData['job_number'] }}</span></h1>
                 <div class="nvm-bal" data-tour="rider.job.summary">
-                    <small>รายได้ของคุณ</small>
-                    <b class="nvm-foil nvm-num">฿{{ $ui::money($jobData['rider_earnings'] ?? 0) }}</b>
+                    <small>{{ $earnLabel }}</small>
+                    <b class="nvm-foil nvm-num">฿{{ $ui::money($earnAmount) }}</b>
                     <em>{{ $ui::distance($jobData['distance_km'] ?? null) }} · ~{{ (int) ($jobData['estimated_duration_minutes'] ?? 0) }} นาที</em>
                 </div>
                 <div class="nvm-pills" data-tour="rider.job.status">
@@ -185,7 +196,7 @@
 
             {{-- ตำแหน่งสดของลูกค้า — มีเฉพาะเมื่อลูกค้ายินยอมแชร์ + งานยังวิ่ง + อัปเดตไม่เกิน 5 นาที --}}
             @if($customerLive)
-                @php $liveUrl = $ui::directionsUrl($customerLive['latitude'] ?? null, $customerLive['longitude'] ?? null); @endphp
+                @php $liveUrl = $ui::directionsUrl($customerLive['latitude'] ?? null, $customerLive['longitude'] ?? null, null, $rider->vehicle_type ?? null); @endphp
                 <div class="nvm-status nvm-gap-t" data-tour="rider.job.live">
                     <svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>
                     <span>ลูกค้าแชร์ตำแหน่งสดกับคุณ<small class="nvm-num">อัปเดต {{ $ui::time($customerLive['updated_at'] ?? null) }} น.</small></span>
@@ -210,7 +221,7 @@
         <div class="nvm-minis">
             <div class="nvm-mini"><small>ค่าส่งรวม</small><b class="nvm-num">฿{{ $ui::money($jobData['total_fee'] ?? 0) }}</b></div>
             <div class="nvm-mini"><small>ค่าบริการระบบ</small><b class="nvm-num">฿{{ $ui::money($jobData['platform_fee'] ?? 0) }}</b></div>
-            <div class="nvm-mini {{ $codAmount > 0 ? '' : 'nvm-mini--wide' }}"><small>รายได้ของคุณ</small><b class="nvm-num is-in">฿{{ $ui::money($jobData['rider_earnings'] ?? 0) }}</b></div>
+            <div class="nvm-mini {{ $codAmount > 0 ? '' : 'nvm-mini--wide' }}"><small>{{ $earnLabel }}</small><b class="nvm-num {{ $earnUnpaid ? '' : 'is-in' }}">฿{{ $ui::money($earnAmount) }}</b></div>
             @if($codAmount > 0)
                 <div class="nvm-mini"><small>เก็บเงินปลายทาง</small><b class="nvm-num is-out">฿{{ $ui::money($codAmount) }}</b></div>
             @endif
@@ -223,6 +234,11 @@
             @else
                 <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ต้องมีเงินในกระเป๋าพอสำหรับยอดนำส่ง (เงินปลายทาง − รายได้ของคุณ) ระบบหักอัตโนมัติหลังส่งสำเร็จ</p>
             @endif
+        @endif
+        @if($halfFee > 0)
+            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>งานนี้ส่งไม่สำเร็จหลังรับของแล้ว คุณได้ค่าวิ่งครึ่งหนึ่ง ฿{{ $ui::money($halfFee) }} เข้ากระเป๋าแล้ว (ยอดเต็มถ้าส่งสำเร็จ ฿{{ $ui::money($jobData['rider_earnings'] ?? 0) }})</p>
+        @elseif($halfFeeNotice)
+            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>{{ $halfFeeNotice }}</p>
         @endif
         @if(!empty($jobData['items_summary']) || !empty($jobData['description']))
             <div class="nvm-field nvm-gap-t">

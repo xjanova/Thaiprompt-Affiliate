@@ -8,6 +8,9 @@ use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\RiderLocation;
 use App\Services\Marketplace\MarketTimeouts;
+use App\Support\RiderEta;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -28,6 +31,17 @@ use Illuminate\Support\Str;
  */
 class RiderGpsTrackingService
 {
+    /**
+     * พิกัดที่คลาดเคลื่อนเกินนี้ (เมตร) ใช้เป็นตำแหน่งไรเดอร์ไม่ได้ (2026-12-23)
+     *
+     * เครื่องที่อนุญาตแค่ "ตำแหน่งโดยประมาณ" (Android 12+ / ปิด Precise Location บน iPhone) ส่งพิกัดห่างจริงเป็นกิโล
+     * → ร้านเห็นระยะผิด ผู้ซื้อเห็นหมุดผิดที่ สแกนที่หน้าร้านไม่ผ่าน · แอปที่ไม่ส่ง accuracy มา ใช้ได้ตามเดิม
+     */
+    public const MAX_USABLE_ACCURACY_M = 1000;
+
+    /** จำว่าได้พิกัดหยาบล่าสุดเมื่อไหร่ นานกี่นาที */
+    private const COARSE_PING_TTL_MINUTES = 60;
+
     public FreshMarketSetting $settings;
 
     protected RiderNotificationService $notifier;
@@ -115,6 +129,8 @@ class RiderGpsTrackingService
                 'job_status' => $job->status,
                 'job_status_text' => $job->status_text,
                 'reason' => $job->isTrackable() ? 'consent_missing' : 'job_not_active',
+                'eta_minutes' => null,
+                'eta_target' => null,
             ];
         }
 
@@ -126,6 +142,7 @@ class RiderGpsTrackingService
             : true;
 
         $latest = RiderLocation::where('job_id', $job->id)
+            ->where(fn ($q) => $q->whereNull('accuracy')->orWhere('accuracy', '<=', self::MAX_USABLE_ACCURACY_M))
             ->orderByDesc('recorded_at')
             ->first(['speed', 'heading']);
 
@@ -140,6 +157,9 @@ class RiderGpsTrackingService
             'gps_active' => (bool) $job->gps_active,
             'speed' => $latest?->speed !== null ? (float) $latest->speed : null,
             'heading' => $latest?->heading !== null ? (float) $latest->heading : null,
+            // ⏱️ (2026-12-23) เวลาถึงโดยประมาณ: ก่อนรับของ = ถึงร้าน (pickup) · หลังรับของ = ถึงจุดส่ง (dropoff)
+            //    ตำแหน่งเก่ากว่า 5 นาที = null ทั้งคู่
+            ...RiderEta::forJob($job, $this->config),
         ];
     }
 
@@ -153,6 +173,7 @@ class RiderGpsTrackingService
         }
 
         $locations = RiderLocation::forJob($job->id)
+            ->where(fn ($q) => $q->whereNull('accuracy')->orWhere('accuracy', '<=', self::MAX_USABLE_ACCURACY_M))
             ->orderBy('recorded_at', 'desc')
             ->limit(max(1, min(500, $limit)))
             ->get(['latitude', 'longitude', 'speed', 'recorded_at'])
@@ -177,13 +198,18 @@ class RiderGpsTrackingService
      * - อัปเดต last_latitude/last_longitude/last_location_update ของไรเดอร์ทุกครั้ง
      * - มีงานค้าง → บันทึก rider_locations (เส้นทาง) + ถ้า GPS เคยหาย ให้กลับมาทำงานต่อ
      * - ไม่มีงาน → ไม่เก็บประวัติ (ลดข้อมูลส่วนบุคคล)
+     * - พิกัดหยาบเกิน MAX_USABLE_ACCURACY_M → ไม่ใช้เป็นตำแหน่ง (recordCoarsePing) ตอบ location_ignored = true
      *
      * @param  array<string, mixed>  $data  latitude, longitude, accuracy?, speed?, heading?, battery_level? ...
-     * @return array{has_active_job: bool, job_id: ?int, is_tracking: bool, gps_resumed: bool}
+     * @return array{has_active_job: bool, job_id: ?int, is_tracking: bool, gps_resumed: bool, location_ignored: bool}
      */
     public function recordRiderLocation(Rider $rider, array $data): array
     {
         $clean = RiderLocation::sanitize($data);
+
+        if (self::isCoarseAccuracy($clean['accuracy'])) {
+            return $this->recordCoarsePing($rider, $data);
+        }
 
         $rider->forceFill([
             'last_latitude' => $clean['latitude'],
@@ -193,7 +219,7 @@ class RiderGpsTrackingService
 
         $job = $rider->activeJob();
         if (! $job) {
-            return ['has_active_job' => false, 'job_id' => null, 'is_tracking' => false, 'gps_resumed' => false];
+            return ['has_active_job' => false, 'job_id' => null, 'is_tracking' => false, 'gps_resumed' => false, 'location_ignored' => false];
         }
 
         RiderLocation::recordLocation($rider->id, $data, $job->id);
@@ -209,7 +235,93 @@ class RiderGpsTrackingService
             $resumed = true;
         }
 
-        return ['has_active_job' => true, 'job_id' => (int) $job->id, 'is_tracking' => true, 'gps_resumed' => $resumed];
+        return ['has_active_job' => true, 'job_id' => (int) $job->id, 'is_tracking' => true, 'gps_resumed' => $resumed, 'location_ignored' => false];
+    }
+
+    /**
+     * พิกัดนี้คลาดเคลื่อนเกินกว่าจะใช้เป็นตำแหน่งได้ไหม (ไม่ส่ง accuracy = ใช้ได้ตามเดิม)
+     */
+    public static function isCoarseAccuracy(mixed $accuracy): bool
+    {
+        return is_numeric($accuracy) && (float) $accuracy > self::MAX_USABLE_ACCURACY_M;
+    }
+
+    /**
+     * ได้พิกัดหยาบ — ไม่ทับตำแหน่งล่าสุด ไม่แจ้งใกล้ถึง/ถึงแล้ว ไม่ต่ออายุสถานะเปิดรับงาน
+     *
+     * แต่รู้ว่าเครื่องไรเดอร์ยังติดต่อได้ → จำเวลาไว้ (lastSignalAt ใช้) งานที่ถืออยู่จะไม่ถูกปลด/นับยกเลิกเพราะ "GPS หาย"
+     * มีงานค้างอยู่ → เก็บประวัติพร้อมค่า accuracy ไว้เป็นหลักฐานให้แอดมิน (แผนที่ผู้ซื้อไม่ใช้จุดพวกนี้)
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{has_active_job: bool, job_id: ?int, is_tracking: bool, gps_resumed: bool, location_ignored: bool}
+     */
+    private function recordCoarsePing(Rider $rider, array $data): array
+    {
+        try {
+            Cache::put(self::coarsePingKey((int) $rider->id), now()->getTimestamp(), now()->addMinutes(self::COARSE_PING_TTL_MINUTES));
+        } catch (\Throwable $e) {
+            Log::warning('RiderGPS: cannot remember coarse ping', ['rider_id' => $rider->id, 'error' => $e->getMessage()]);
+        }
+
+        $job = $rider->activeJob();
+        if ($job) {
+            // คอลัมน์ accuracy เก็บได้ไม่เกิน 8 หลัก — ค่าเพี้ยนจากเครื่องต้องไม่ทำให้การส่งตำแหน่งล้ม
+            $data['accuracy'] = min(99999999.0, (float) $data['accuracy']);
+            RiderLocation::recordLocation($rider->id, $data, $job->id);
+        }
+
+        return [
+            'has_active_job' => $job !== null,
+            'job_id' => $job ? (int) $job->id : null,
+            'is_tracking' => $job !== null && (bool) $job->gps_active,
+            'gps_resumed' => false,
+            'location_ignored' => true,
+        ];
+    }
+
+    private static function coarsePingKey(int $riderId): string
+    {
+        return 'rider:coarse-ping:'.$riderId;
+    }
+
+    /**
+     * ได้พิกัดหยาบจากไรเดอร์คนนี้ล่าสุดเมื่อไหร่ (null = ไม่มีในชั่วโมงที่ผ่านมา)
+     */
+    public static function lastCoarsePingAt(?Rider $rider): ?Carbon
+    {
+        if (! $rider) {
+            return null;
+        }
+
+        try {
+            $at = Cache::get(self::coarsePingKey((int) $rider->id));
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return is_numeric($at) ? Carbon::createFromTimestamp((int) $at, config('app.timezone')) : null;
+    }
+
+    /**
+     * ตอนนี้เครื่องไรเดอร์ส่งได้แต่พิกัดหยาบไหม (พิกัดหยาบเพิ่งเข้ามา และใหม่กว่าพิกัดแม่นล่าสุด)
+     */
+    public static function sendsCoarseLocation(?Rider $rider): bool
+    {
+        $coarseAt = self::lastCoarsePingAt($rider);
+
+        return $coarseAt !== null
+            && $coarseAt->gte(now()->subMinutes(RiderEta::STALE_MINUTES))
+            && ($rider->last_location_update === null || $coarseAt->gt($rider->last_location_update));
+    }
+
+    /**
+     * ข้อความต่อท้ายตอนตรวจระยะไม่ผ่าน — บอกสาเหตุจริงเมื่อเครื่องส่งได้แต่พิกัดหยาบ (null = ตำแหน่งปกติ)
+     */
+    public static function preciseLocationHint(?Rider $rider): ?string
+    {
+        return self::sendsCoarseLocation($rider)
+            ? 'ถ้าคุณอยู่ที่จุดแล้ว เครื่องส่งตำแหน่งไม่แม่นยำ กรุณาเปิด "ตำแหน่งที่แม่นยำ" ให้แอปในตั้งค่าเครื่อง'
+            : null;
     }
 
     /**
@@ -389,11 +501,14 @@ class RiderGpsTrackingService
 
     /**
      * เวลาที่ได้สัญญาณจากไรเดอร์ล่าสุดของงานนี้
+     *
+     * นับพิกัดหยาบด้วย (2026-12-23): เครื่องยังติดต่อได้ แค่ตำแหน่งไม่แม่น — ไม่ใช่เหตุให้ปลดงานและนับเป็นการยกเลิก
      */
     protected function lastSignalAt(RiderJob $job): ?\Illuminate\Support\Carbon
     {
         $candidates = array_filter([
             $job->rider?->last_location_update,
+            self::lastCoarsePingAt($job->rider),
             $job->accepted_at,
             $job->picked_up_at,
         ]);
@@ -490,7 +605,9 @@ class RiderGpsTrackingService
                 $job->rider,
                 $job,
                 'GPS ขาดการเชื่อมต่อ',
-                "ระบบไม่ได้รับตำแหน่งของคุณ ({$currentWarnings}/{$maxWarnings}) กรุณาเปิด GPS และเปิดแอปค้างไว้ระหว่างส่งงาน #{$job->job_number}",
+                self::sendsCoarseLocation($job->rider)
+                    ? "ตำแหน่งของคุณคลาดเคลื่อนเกิน 1 กม. ลูกค้าจึงติดตามไม่ได้ กรุณาเปิด \"ตำแหน่งที่แม่นยำ\" ให้แอปในตั้งค่าเครื่อง (งาน #{$job->job_number})"
+                    : "ระบบไม่ได้รับตำแหน่งของคุณ ({$currentWarnings}/{$maxWarnings}) กรุณาเปิด GPS และเปิดแอปค้างไว้ระหว่างส่งงาน #{$job->job_number}",
                 'gps_lost'
             );
 

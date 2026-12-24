@@ -9,6 +9,7 @@ use App\Models\MlmMember;
 use App\Models\Rank;
 use App\Services\ConsumerTreeReadService;
 use App\Services\MlmGenealogyService;
+use App\Services\RankTeamVolumeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -65,7 +66,7 @@ class MlmDashboardController extends Controller
     /**
      * แดชบอร์ด MLM ของสมาชิก
      */
-    public function index()
+    public function index(ConsumerTreeReadService $consumer, RankTeamVolumeService $teamVolume)
     {
         $user = Auth::user();
         // หมายเหตุ: MlmMember ไม่มี relation 'rank' (eager-load 'rank' เดิมทำให้ dashboard 500 — RelationNotFoundException)
@@ -93,8 +94,14 @@ class MlmDashboardController extends Controller
         $commissionTypes = self::COMMISSION_TYPES;
         $commissionStatuses = self::COMMISSION_STATUSES;
 
+        // (2026-12-23) ทีมทั้งหมด / PV ทีม นับสดจากผังผู้บริโภค 5 ชั้น — แหล่งเดียวกับหน้าทีม หน้าผัง และเงื่อนไขยศ
+        // คอลัมน์ total_team_members เดินตามสาย binary (คนล้นผังปนมา) และ total_team_pv ไม่มีใครเขียนแล้ว
+        $teamTotal = (int) $consumer->summary($member)['team_total'];
+        $teamPv = $teamVolume->teamPv($member);
+
         return view('user.mlm.dashboard', compact(
-            'member', 'recentCommissions', 'retentionStatus', 'rankInfo', 'referralUrl', 'commissionTypes', 'commissionStatuses'
+            'member', 'recentCommissions', 'retentionStatus', 'rankInfo', 'referralUrl', 'commissionTypes', 'commissionStatuses',
+            'teamTotal', 'teamPv'
         ));
     }
 

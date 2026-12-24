@@ -448,7 +448,7 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
         result.code === 'TOO_FAR_FROM_DROPOFF'
           ? [
               { text: 'ปิด', style: 'cancel' as const },
-              { text: 'นำทางไปจุดส่ง', onPress: () => openNavigation(jobRef.current.dropoff) },
+              { text: 'นำทางไปจุดส่ง', onPress: () => openNavigation(jobRef.current.dropoff, jobRef.current.rider?.vehicle_type) },
             ]
           : [{ text: 'ตกลง' }];
       const show = () => Alert.alert(text.title, text.message, buttons);

@@ -253,9 +253,23 @@ class SellerPanelPart2PagesTest extends TestCase
     // POS
     // ------------------------------------------------------------------
 
+    /**
+     * เปิดหน้าขาย → ระบบสร้างอุปกรณ์ Web POS แล้วให้ใส่เงินสดเริ่มต้นก่อนขาย
+     * (2026-12-23 — เดิมเปิดกะ 0 บาทให้เองเงียบ ๆ นับเงินปิดกะไม่ได้)
+     */
+    protected function openWebShift(): void
+    {
+        $terminal = route('seller.pos.terminal');
+        $open = $this->actingAs($this->seller)->get($terminal)->assertRedirectContains('/pos/session/open')->headers->get('Location');
+        $this->post($open, ['opening_cash' => 200, 'from' => 'terminal'])->assertRedirect($terminal);
+        $this->get($terminal)->assertOk();
+    }
+
     public function test_pos_pages_render_on_seller_v4_with_data(): void
     {
         $d = $this->makePosData();
+
+        $this->openWebShift();
 
         $urls = [
             route('seller.pos.index'),
@@ -323,8 +337,7 @@ class SellerPanelPart2PagesTest extends TestCase
     {
         $product = $this->makeProduct($this->store, ['stock_quantity' => 5]);
 
-        // เปิดหน้าขายก่อน → ระบบสร้างอุปกรณ์ Web POS + เซสชันให้
-        $this->actingAs($this->seller)->get(route('seller.pos.terminal'))->assertOk();
+        $this->openWebShift();
         $device = PosDevice::where('store_id', $this->store->id)->firstOrFail();
         $session = PosSession::where('pos_device_id', $device->id)->firstOrFail();
 
@@ -355,7 +368,7 @@ class SellerPanelPart2PagesTest extends TestCase
         [, $otherStore] = $this->makeSeller();
         $foreign = $this->makeProduct($otherStore, ['stock_quantity' => 5]);
 
-        $this->actingAs($this->seller)->get(route('seller.pos.terminal'))->assertOk();
+        $this->openWebShift();
         $device = PosDevice::where('store_id', $this->store->id)->firstOrFail();
         $session = PosSession::where('pos_device_id', $device->id)->firstOrFail();
 
@@ -423,13 +436,14 @@ class SellerPanelPart2PagesTest extends TestCase
             ->assertRedirect(route('seller.pos.labels.index'));
     }
 
-    public function test_api_key_creation_without_name_works(): void
+    /** โปรแกรม POS บนคอมพิวเตอร์ยังเปิดใช้ไม่ได้ → ไม่ออก Key ใหม่ (2026-12-23) */
+    public function test_api_key_creation_is_closed(): void
     {
-        $this->actingAs($this->seller)->post(route('seller.pos.api-keys.store'), [])
-            ->assertRedirect()
-            ->assertSessionHas('new_api_key');
+        $this->actingAs($this->seller)->post(route('seller.pos.api-keys.store'), ['name' => 'เครื่อง 1'])
+            ->assertRedirect(route('seller.pos.terminals'))
+            ->assertSessionHas('error');
 
-        $this->assertSame(1, PosApiKey::where('shop_id', $this->store->id)->count());
+        $this->assertSame(0, PosApiKey::where('shop_id', $this->store->id)->count());
     }
 
     // ------------------------------------------------------------------
@@ -727,7 +741,8 @@ class SellerPanelPart2PagesTest extends TestCase
         $this->assertV4Page(route('seller.staff.show', $employee));
         $this->assertV4Page(route('seller.staff.edit', $employee));
 
-        // แก้ไขพนักงาน (ฟอร์มหน้า edit ส่งแผนก/ตำแหน่งปัจจุบันเสมอ)
+        // แก้ไขพนักงาน (ฟอร์มหน้า edit ส่งแผนก/ตำแหน่งปัจจุบันเสมอ) — ลดสิทธิ์ของคนที่ใช้เครื่องขายได้ เจ้าของต้องยืนยันด้วย PIN กระเป๋าเงิน
+        \App\Models\Wallet::firstOrCreate(['user_id' => $this->seller->id], ['balance' => 0, 'currency' => 'THB', 'status' => 'active'])->setPIN('482916');
         $this->actingAs($this->seller)->put(route('seller.staff.update', $employee), [
             'first_name' => 'Somchai',
             'last_name' => 'Jaidee',
@@ -737,6 +752,7 @@ class SellerPanelPart2PagesTest extends TestCase
             'employment_type' => 'full_time',
             'employment_status' => 'probation',
             'pos_permissions' => ['sales'],
+            'pin' => '482916',
         ])->assertRedirect(route('seller.staff.index'))->assertSessionMissing('error');
         $this->assertSame('probation', $employee->fresh()->employment_status);
         $this->assertTrue(\App\Models\PosStaffAssignment::where('employee_id', $employee->id)->firstOrFail()->verifyPin('1234'), 'PIN เดิมต้องยังใช้ได้เมื่อไม่ได้เปลี่ยน');

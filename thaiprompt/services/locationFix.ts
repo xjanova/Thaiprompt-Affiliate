@@ -87,6 +87,19 @@ export const pickFix = (
   };
 };
 
+/**
+ * ผู้ใช้ให้สิทธิ์แค่ "ตำแหน่งโดยประมาณ" หรือไม่ (อ่านจากผลสิทธิ์ของ expo-location)
+ * Android 12+ = accuracy 'coarse' · iOS 14+ = accuracy 'reduced' · ไม่ได้รับสิทธิ์เลย/ระบบไม่บอก = false
+ */
+export const isApproximatePermission = (
+  permission:
+    | { status?: string; android?: { accuracy?: string } | null; ios?: { accuracy?: string } | null }
+    | null
+    | undefined
+): boolean =>
+  permission?.status === 'granted' &&
+  (permission.android?.accuracy === 'coarse' || permission.ios?.accuracy === 'reduced');
+
 /** ความแม่นยำหยาบเกินจะใช้ปักหมุดโดยไม่เตือน */
 export const isCoarseFix = (accuracy: number | null | undefined): boolean =>
   typeof accuracy === 'number' && accuracy > COARSE_ACCURACY_M;
@@ -105,4 +118,15 @@ export const withinGeofence = (distanceM: number | null | undefined, geofenceM: 
 export const chooseHandoverFix = <T extends { distanceM: number | null }>(before: T, after: T | null, geofenceM: number): T => {
   if (!after) return before;
   return withinGeofence(after.distanceM, geofenceM) ? after : before;
+};
+
+/**
+ * server ไม่ใช้ตำแหน่งที่ส่งไปเพราะอะไร (คำตอบของ POST /rider/location) — null = ใช้ตามปกติ
+ * server รุ่นเก่าไม่ส่ง location_ignored มา = ถือว่าใช้ตามปกติ
+ */
+export const ignoredReasonOf = (
+  data: { location_ignored?: unknown; ignored_reason?: unknown } | null | undefined
+): string | null => {
+  if (data?.location_ignored !== true) return null;
+  return typeof data.ignored_reason === 'string' && data.ignored_reason ? data.ignored_reason : 'low_accuracy';
 };

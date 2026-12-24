@@ -131,3 +131,10 @@
     }
 </script>
 @endpush
+
+{{-- 🔔 หน้านี้ใช้ร่วมกับร้านอาหาร (layouts.user-nova) ซึ่งไม่มีเสียงเตือนของร้านในเปลือก --}}
+@if(! str_starts_with($layout ?? 'layouts.seller-v4', 'layouts.seller'))
+    @push('scripts')
+        <x-seller.order-alert />
+    @endpush
+@endif

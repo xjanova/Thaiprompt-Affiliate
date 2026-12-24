@@ -72,7 +72,7 @@
                             <ul class="nvm-rk-conds" aria-label="เงื่อนไขของระดับ{{ $rankName($rank) }}">
                                 @foreach($rank->activeRequirements as $req)
                                     @php
-                                        $reqName = $req->name_th ?: $req->name;
+                                        $reqName = $req->thai_label;
                                         $target = $num($req->target_value);
                                         // ชื่อจาก RankSeeder มีตัวเลขในตัวอยู่แล้ว ("แนะนำ 5 คน") — ต่อท้ายเฉพาะชื่อที่ยังไม่บอกเป้า
                                         $showTarget = (float) $req->target_value > 0 && ! str_contains($reqName, $target) && ! str_contains($reqName, number_format((float) $req->target_value));

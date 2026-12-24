@@ -51,8 +51,8 @@
     ], fn ($t) => $t[3] !== '' && $nvR($t[3]));
 
     $kpis = [
-        ['PV สะสม', 'Total PV', number_format((float) $member->total_pv), 'images/nova/deco/crystal.webp', 'PV ทีม '.number_format((float) $member->total_team_pv)],
-        ['แนะนำตรง', 'Direct', number_format((int) $member->total_direct_referrals).' คน', 'images/nova/mascot/welcome.webp', 'ทีมทั้งหมด '.number_format((int) $member->total_team_members).' คน'],
+        ['PV สะสม', 'Total PV', number_format((float) $member->total_pv), 'images/nova/deco/crystal.webp', 'PV ทีม '.number_format($teamPv)],
+        ['แนะนำตรง', 'Direct', number_format((int) $member->total_direct_referrals).' คน', 'images/nova/mascot/welcome.webp', 'ทีมทั้งหมด '.number_format($teamTotal).' คน'],
         ['รายได้สะสม', 'Earnings', $baht($member->total_earnings), 'images/nova/deco/coins.webp', 'รายได้สายงานทั้งหมด'],
         ['ยศปัจจุบัน', 'Rank', $rankName($rankInfo['current']) ?? 'ยังไม่มียศ', 'images/nova/deco/lotus.webp', number_format($rankInfo['points']).' คะแนน'],
     ];

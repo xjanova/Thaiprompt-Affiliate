@@ -391,7 +391,7 @@ class Product extends Model
             return null;
         }
 
-        return VendorStore::where('user_id', $this->seller_id)->orderBy('id')->first();
+        return VendorStore::currentFor((int) $this->seller_id);
     }
 
     /**
@@ -612,6 +612,50 @@ class Product extends Model
     }
 
     /**
+     * Scope: แถวที่หยิบขายได้ตรง ๆ (หน้าขายหน้าร้าน) = ไม่รวมสินค้าหลักที่มีตัวเลือก สี/ขนาด
+     *
+     * เงื่อนไขเดียวกับ hasVariantOptions() — แถวตัวเลือกยังอยู่ในผลลัพธ์ (ชื่อมีตัวเลือกต่อท้าย)
+     * ยกเว้นตัวเลือกของสินค้าที่ร้านปิดขายหรือลบแล้ว (กติกาเดียวกับหน้าร้านออนไลน์)
+     */
+    public function scopeSellableRows($query)
+    {
+        return $query->where(fn ($q) => $q
+            ->whereHas('parentProduct', fn ($parent) => $parent->where('is_active', true))
+            ->orWhere(fn ($own) => $own->whereNull('parent_product_id')
+                ->where(fn ($options) => $options->whereNull('variant_options')->orWhereJsonLength('variant_options', 0))));
+    }
+
+    /**
+     * Scope: ค้นสินค้าที่หน้าขายหน้าร้าน — ชื่อ / SKU / บาร์โค้ด รวมรหัสของสินค้าหลัก
+     *
+     * ป้ายบาร์โค้ดมักติดรหัสสินค้าหลัก ยิงแล้วต้องได้ตัวเลือก (สี/ขนาด) ของสินค้านั้นมาให้เลือก
+     */
+    public function scopePosSearch($query, ?string $search)
+    {
+        $like = '%'.$search.'%';
+
+        return $query->where(fn ($q) => $q->where('name', 'like', $like)
+            ->orWhere('sku', 'like', $like)
+            ->orWhere('barcode', 'like', $like)
+            ->orWhereHas('parentProduct', fn ($parent) => $parent->where('sku', 'like', $like)->orWhere('barcode', 'like', $like)));
+    }
+
+    /**
+     * รหัสของสินค้าหลัก (SKU / บาร์โค้ด ตัวพิมพ์เล็ก) สำหรับแถวตัวเลือก — หน้าขายใช้จับคู่ตอนยิงบาร์โค้ด
+     *
+     * @return array<int, string>
+     */
+    public function parentCodes(): array
+    {
+        $parent = $this->variantParent();
+
+        return array_values(array_unique(array_filter([
+            mb_strtolower((string) $parent?->sku),
+            mb_strtolower((string) $parent?->barcode),
+        ])));
+    }
+
+    /**
      * Scope: In stock products
      */
     public function scopeInStock($query)
@@ -650,9 +694,7 @@ class Product extends Model
      */
     public function scopeOfficialShop($query)
     {
-        $officialSellerId = self::getOfficialSellerId();
-
-        return $query->where('seller_id', $officialSellerId);
+        return $query->where('seller_id', self::findOfficialSellerId() ?? 0);
     }
 
     /**
@@ -663,38 +705,59 @@ class Product extends Model
      */
     public function scopeNotOfficialShop($query)
     {
-        $officialSellerId = self::getOfficialSellerId();
+        return $query->where('seller_id', '!=', self::findOfficialSellerId() ?? 0);
+    }
 
-        return $query->where('seller_id', '!=', $officialSellerId);
+    /** ช่องจำ id ผู้ขายของ Official Shop ใน container (อายุเท่ากับแอปรอบนั้น) */
+    private const OFFICIAL_SELLER_BINDING = 'shop.official_seller_id';
+
+    /**
+     * ผู้ขายของ Official Shop คือใคร (null = ยังไม่มีบัญชี) — ใช้ตอน "เทียบว่าใช่ร้านทางการไหม" ไม่สร้างบัญชีให้
+     *
+     * จำไว้ใน container ไม่ใช่ static: static อยู่ข้ามการบูตแอปในโปรเซสเดียวกัน พอ id เดิมไปเป็นของสมาชิกคนอื่น
+     * ร้านนั้นจะถูกมองเป็นร้านทางการและไม่ถูกคิด GP
+     */
+    public static function findOfficialSellerId(): ?int
+    {
+        if (app()->bound(self::OFFICIAL_SELLER_BINDING)) {
+            return app(self::OFFICIAL_SELLER_BINDING);
+        }
+
+        $id = User::where('email', self::officialSellerEmail())->value('id');
+        if ($id === null) {
+            return null;
+        }
+
+        app()->instance(self::OFFICIAL_SELLER_BINDING, (int) $id);
+
+        return (int) $id;
     }
 
     /**
-     * ดึง Official Shop Seller ID
+     * ดึง Official Shop Seller ID ไว้บันทึกเป็นผู้ขาย — ยังไม่มีบัญชี = สร้างให้
      */
     public static function getOfficialSellerId(): int
     {
-        static $officialSellerId = null;
-
-        if ($officialSellerId === null) {
-            $email = config('shop.official_shop.seller_email', 'official-shop@thaiprompt.com');
-            $seller = User::where('email', $email)->first();
-
-            if ($seller) {
-                $officialSellerId = $seller->id;
-            } else {
-                // ถ้าไม่พบ ให้สร้างใหม่
-                $seller = User::create([
-                    'name' => config('shop.official_shop.name', 'Official Shop'),
-                    'email' => $email,
-                    'password' => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(32)),
-                    'role' => 'seller',
-                    'email_verified_at' => now(),
-                ]);
-                $officialSellerId = $seller->id;
-            }
+        $id = self::findOfficialSellerId();
+        if ($id !== null) {
+            return $id;
         }
 
-        return $officialSellerId;
+        $seller = User::create([
+            'name' => config('shop.official_shop.name', 'Official Shop'),
+            'email' => self::officialSellerEmail(),
+            'password' => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(32)),
+            'role' => 'seller',
+            'email_verified_at' => now(),
+        ]);
+        app()->instance(self::OFFICIAL_SELLER_BINDING, (int) $seller->id);
+
+        return (int) $seller->id;
+    }
+
+    private static function officialSellerEmail(): string
+    {
+        return (string) config('shop.official_shop.seller_email', 'official-shop@thaiprompt.com');
     }
 
     /**
@@ -702,7 +765,9 @@ class Product extends Model
      */
     public function isOfficialShopProduct(): bool
     {
-        return $this->seller_id === self::getOfficialSellerId();
+        $officialSellerId = self::findOfficialSellerId();
+
+        return $officialSellerId !== null && (int) $this->seller_id === $officialSellerId;
     }
 
     /**

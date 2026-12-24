@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\Pricing\PlatformShareAdvisor;
 use App\Services\Pricing\PricingEngine;
+use App\Services\Pricing\StrategyAdvisor;
 use App\Services\SellerPayoutService;
 use App\Services\SettingAuditService;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,8 @@ use Illuminate\Support\Facades\Validator;
  * หน้าแอดมิน "ส่วนแบ่งรายได้ & GP" (admin.pricing.settings)
  *
  * รวมค่าตั้งเรื่องเงินที่แบ่งกันระหว่าง แพลตฟอร์ม / ร้านค้า / ไรเดอร์ ไว้หน้าเดียว:
- *  - โปรฯ GP ฟรีช่วงเปิดตัว + วันสิ้นสุด, อัตรา GP มาตรฐาน/ขั้นต่ำ (อีคอมเมิร์ซ), GP ตลาดสด
+ *  - แคมเปญพิเศษฟรีค่า GP ทุกร้าน (ปกติปิด) + วันสิ้นสุด, อัตรา GP มาตรฐาน/ขั้นต่ำ (อีคอมเมิร์ซ)
+ *    (ร้านใหม่ฟรีเดือนแรก = NewShopGpFree นับทีละร้าน · ตลาดสด 10% คงที่ — แสดงอย่างเดียว ตั้งที่นี่ไม่ได้)
  *  - ค่าแนะนำ (เฉพาะเว็บ), อัตรา VAT, ร้านทางการจด VAT
  *  - ส่วนแบ่งไรเดอร์จากค่าส่ง (ค่าส่งอื่นๆ อยู่หน้า admin.riders.settings)
  *  - วันปล่อยเงินร้านอัตโนมัติหลังส่งพัสดุ
@@ -37,28 +39,23 @@ class PricingSettingsController extends Controller
     public const FIELDS = [
         'gp_free' => [
             'key' => 'pricing.gp_free', 'type' => 'boolean', 'group' => 'pricing',
-            'label' => 'โปรฯ GP ฟรีช่วงเปิดตัว',
-            'help' => 'เปิดอยู่ = ไม่เก็บ GP ทุกสินค้า (ยกเว้นสินค้าที่แอดมินตั้ง GP รายสินค้า) ทั้งอีคอมเมิร์ซและตลาดสด',
+            'label' => 'แคมเปญพิเศษ: ฟรีค่า GP ทุกร้านทั้งระบบ',
+            'help' => 'ปกติปิดไว้ · เปิด = ทุกร้านทั้งร้านออนไลน์และตลาดสดไม่มีค่า GP (ยกเว้นสินค้าที่แอดมินตั้ง GP รายสินค้า) · ร้านเปิดใหม่ฟรีเดือนแรกอยู่แล้วโดยไม่ต้องเปิดสวิตช์นี้',
         ],
         'gp_free_until' => [
             'key' => 'pricing.gp_free_until', 'type' => 'date', 'group' => 'pricing',
-            'label' => 'วันสิ้นสุดโปรฯ GP ฟรี',
-            'help' => 'ว่าง = ฟรีจนกว่าจะปิดเอง · ใส่วันที่ = ฟรีถึงสิ้นวันนั้น แล้วเก็บตามอัตรามาตรฐานอัตโนมัติ',
+            'label' => 'วันสิ้นสุดแคมเปญ',
+            'help' => 'ว่าง = ฟรีจนกว่าจะปิดเอง · ใส่วันที่ = ฟรีถึงสิ้นวันนั้น แล้วแต่ละร้านกลับไปใช้อัตราของตัวเองอัตโนมัติ',
         ],
         'default_gp_rate' => [
             'key' => 'pricing.default_gp_rate', 'type' => 'float', 'group' => 'pricing', 'min' => 0, 'max' => 50, 'unit' => '%',
             'label' => 'อัตรา GP มาตรฐาน (อีคอมเมิร์ซ)',
-            'help' => 'ใช้กับร้านที่ไม่มีแพ็กเกจ/อัตราเฉพาะ เมื่อไม่ได้อยู่ในโปรฯ GP ฟรี',
+            'help' => 'ใช้กับร้านที่ไม่มีแพ็กเกจและไม่มีอัตราของร้าน หลังหมดเดือนฟรีของร้านใหม่',
         ],
         'min_gp_rate' => [
             'key' => 'pricing.min_gp_rate', 'type' => 'float', 'group' => 'pricing', 'min' => 0, 'max' => 50, 'unit' => '%',
             'label' => 'อัตรา GP ขั้นต่ำ',
             'help' => 'แพ็กเกจร้านที่ตั้งต่ำกว่านี้จะถูกปรับขึ้นเป็นอัตรานี้ (ต้องไม่เกินอัตรามาตรฐาน)',
-        ],
-        'fresh_market_gp_rate' => [
-            'key' => 'pricing.fresh_market_gp_rate', 'type' => 'float', 'group' => 'pricing', 'min' => 0, 'max' => 50, 'unit' => '%',
-            'label' => 'อัตรา GP ตลาดสด',
-            'help' => 'หักจากยอดขายของร้านตลาดสด (ไม่มี VAT/ค่าแนะนำ) เมื่อไม่ได้อยู่ในโปรฯ GP ฟรี',
         ],
         'referral_pool_percent' => [
             'key' => 'pricing.referral_pool_percent', 'type' => 'float', 'group' => 'pricing', 'min' => 0, 'max' => 30, 'unit' => '%',
@@ -97,7 +94,7 @@ class PricingSettingsController extends Controller
      *
      * @var array<int, string>
      */
-    public const GP_PRICE_FIELDS = ['gp_free', 'gp_free_until', 'default_gp_rate', 'min_gp_rate', 'fresh_market_gp_rate'];
+    public const GP_PRICE_FIELDS = ['gp_free', 'gp_free_until', 'default_gp_rate', 'min_gp_rate'];
 
     public function __construct(
         private readonly SettingAuditService $audit,
@@ -131,6 +128,9 @@ class PricingSettingsController extends Controller
                 'distance_km' => 3.0,
             ], $engine),
             'formulaSteps' => PricingEngine::formulaStepsTh(),
+            'freshGpRate' => PricingEngine::FRESH_MARKET_GP_RATE,
+            // อัตรา GP ของแต่ละแพ็กเกจที่ใช้จริง (แสดงอย่างเดียว — แก้ที่หน้าแพ็กเกจร้าน)
+            'packageRates' => (new StrategyAdvisor($engine))->packageGpOptions(),
             'updateUrl' => route('admin.pricing.settings.update'),
             'simulateUrl' => route('admin.pricing.simulate'),
             'riderSettingsUrl' => route('admin.riders.settings'),
@@ -312,11 +312,6 @@ class PricingSettingsController extends Controller
     {
         $engine ??= new PricingEngine;
 
-        $freshRaw = $engine->setting(PricingEngine::KEY_FRESH_MARKET_GP_RATE, null);
-        $freshRate = is_numeric($freshRaw)
-            ? (float) $freshRaw
-            : (float) $engine->setting(PricingEngine::KEY_FRESH_PLATFORM_FEE, PricingEngine::DEFAULT_FRESH_MARKET_GP_RATE);
-
         $until = trim((string) ($engine->setting(PricingEngine::KEY_GP_FREE_UNTIL, '') ?? ''));
         if ($until !== '') {
             try {
@@ -333,7 +328,6 @@ class PricingSettingsController extends Controller
             'gp_free_until' => $until,
             'default_gp_rate' => round($engine->defaultGpRate(), 2),
             'min_gp_rate' => round($engine->minGpRate(), 2),
-            'fresh_market_gp_rate' => round(max(0.0, min(100.0, $freshRate)), 2),
             'referral_pool_percent' => round($engine->referralPoolPercent(), 2),
             'vat_rate' => round($engine->vatRate(), 2),
             'buyer_vat_enabled' => $engine->buyerVatEnabled(),
@@ -389,10 +383,10 @@ class PricingSettingsController extends Controller
                 : (bool) $current['gp_free'];
             $until = array_key_exists('gp_free_until', $data) ? trim((string) $data['gp_free_until']) : '';
 
-            // วันที่ที่ส่งมาใหม่ต้องไม่ย้อนหลัง (ถ้าเปิดโปรฯ) — ค่าเดิมที่เลยวันแล้วไม่บังคับให้แก้
+            // วันที่ที่ส่งมาใหม่ต้องไม่ย้อนหลัง (ถ้าเปิดแคมเปญ) — ค่าเดิมที่เลยวันแล้วไม่บังคับให้แก้
             if ($gpFree && $until !== '' && $until !== $current['gp_free_until']
                 && \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $until)->endOfDay()->isPast()) {
-                $v->errors()->add('settings.gp_free_until', 'วันสิ้นสุดโปรฯ ต้องเป็นวันนี้หรือหลังจากนี้');
+                $v->errors()->add('settings.gp_free_until', 'วันสิ้นสุดแคมเปญต้องเป็นวันนี้หรือหลังจากนี้');
             }
         });
 
@@ -492,7 +486,7 @@ class PricingSettingsController extends Controller
         $promoActive = (bool) $s['gp_free'] && ($promoEnd === null || now()->lessThanOrEqualTo($promoEnd));
 
         $shopGp = $promoActive ? 0.0 : max((float) $s['default_gp_rate'], (float) $s['min_gp_rate']);
-        $freshGp = $promoActive ? 0.0 : (float) $s['fresh_market_gp_rate'];
+        $freshGp = $promoActive ? 0.0 : PricingEngine::FRESH_MARKET_GP_RATE;
         $price = max(0.0, (float) $in['price']);
         $qty = max(1, (int) $in['quantity']);
 
@@ -573,7 +567,7 @@ class PricingSettingsController extends Controller
      */
     private function keys(): array
     {
-        return array_values(array_map(fn ($spec) => $spec['key'], self::FIELDS));
+        return array_keys($this->labelsByKey());
     }
 
     /**
@@ -581,7 +575,8 @@ class PricingSettingsController extends Controller
      */
     private function labelsByKey(): array
     {
-        $labels = [];
+        // ค่าที่ยกเลิกแล้วแต่ยังมีประวัติการแก้เดิม → ประวัติยังอ่านรู้เรื่อง
+        $labels = [PricingEngine::KEY_FRESH_MARKET_GP_RATE => 'อัตรา GP ตลาดสด (เดิม — ตอนนี้ 10% คงที่)'];
         foreach (self::FIELDS as $spec) {
             $labels[$spec['key']] = $spec['label'];
         }

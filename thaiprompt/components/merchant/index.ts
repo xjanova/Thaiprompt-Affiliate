@@ -26,10 +26,17 @@ export {
 } from './OptionGroupsEditor';
 export type { DraftGroup, DraftOption, OptionGroupsEditorProps } from './OptionGroupsEditor';
 
+export { ShopStatusCard } from './ShopStatusCard';
+export { SHOP_KYC_PATH, shopStatusInfo } from './shopStatus';
+export type { ShopStatusInfo, ShopStatusSource } from './shopStatus';
+
 export { useShopLocationConsent, hasShopLocationConsent } from './useShopLocationConsent';
 
 export { IconTile, HeroCard, NoticeBanner } from './MerchantUi';
 export type { IconTileProps, IconTileTone, HeroCardProps, NoticeBannerProps } from './MerchantUi';
+
+export { GpStateNote } from './GpStateNote';
+export type { GpStateNoteProps } from './GpStateNote';
 
 export * from './fmHelpers';
 

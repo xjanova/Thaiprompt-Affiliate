@@ -19,7 +19,6 @@ return Application::configure(basePath: dirname(__DIR__))
             // Provider routes (Service Booking)
             Route::middleware('web')->group(base_path('routes/provider.php'));
 
-
             // Fresh Market routes (ตลาดสดไทยพร๊อม)
             Route::middleware('web')->group(base_path('routes/taladsod.php'));
 
@@ -125,9 +124,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'tpix.staking.eligible' => \App\Http\Middleware\CheckStakingEligibility::class,
             // Maintenance mode middleware
             'maintenance' => \App\Http\Middleware\CheckMaintenanceMode::class,
-            // Developer & Software License middleware
-            'developer.approved' => \App\Http\Middleware\CheckDeveloperApproved::class,
-            'license.owner' => \App\Http\Middleware\CheckLicenseOwnership::class,
             // SMS Payment Checker middleware
             'smschecker' => \App\Http\Middleware\VerifySmsCheckerDevice::class,
             // 🔐 Passport OAuth scope middleware (ไม่ auto-register บน Laravel 11 —
@@ -163,7 +159,7 @@ return Application::configure(basePath: dirname(__DIR__))
         //    (ค่าเริ่มต้นกันแค่ password — token บอท Telegram ที่เจ้าของกรอกในหน้าช่องทาง จะถูกเก็บ plaintext ใน session)
         $exceptions->dontFlash(['telegram_bot_token']);
         // 🔐 (2026-10-29) ฟอร์มเปลี่ยนรหัสผ่านสมาชิกใช้ชื่อ new_password — ค่าเริ่มต้นกันแค่ password → รหัสใหม่ค้างใน session
-        $exceptions->dontFlash(['new_password', 'new_password_confirmation', 'pin']);
+        $exceptions->dontFlash(['new_password', 'new_password_confirmation', 'pin', 'pin_confirmation']);
         // 🔐 (2026-12-22) คีย์ช่องทางชำระเงินต้องไม่ค้างใน session
         $exceptions->dontFlash(['credentials', 'test_credentials']);
 

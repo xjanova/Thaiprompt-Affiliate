@@ -14,3 +14,8 @@
  | ส่วนเสริมเหมือนเดิม: @section('title') / @section('content') / @push('styles') / @push('scripts')
  --}}
 @extends('layouts.user-nova', ['nvmV4Bridge' => true, 'nvmArea' => 'seller'])
+
+{{-- 🔔 เสียงเตือนออเดอร์ใหม่/ไรเดอร์ถึง (ทุกหน้าของร้าน) --}}
+@push('scripts')
+    <x-seller.order-alert />
+@endpush

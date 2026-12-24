@@ -51,6 +51,8 @@
     </div>
 </div>
 
+{{-- กติกาถอนเงินจากค่าตั้งจริง (ขั้นต่ำ ค่าธรรมเนียม ภาษี รอบโอน) --}}
+@php($withdrawRules = app(\App\Services\WithdrawalService::class)->policyTexts())
 <script>
 function userGuideManager() {
     return {
@@ -143,11 +145,11 @@ function userGuideManager() {
             },
             {
                 question: 'ถอนเงินขั้นต่ำเท่าไหร่?',
-                answer: 'ถอนเงินขั้นต่ำ 100 บาท โดยจะโอนเข้าบัญชีธนาคารภายใน 24 ชั่วโมง'
+                answer: @js('ถอนเงินขั้นต่ำ '.$withdrawRules['min'].' '.$withdrawRules['schedule'])
             },
             {
-                question: 'มีค่าธรรมเนียมการถอนเงินหรือไม่?',
-                answer: 'ไม่มีค่าธรรมเนียมการถอนเงิน ระบบจะโอนเต็มจำนวนที่คุณถอน'
+                question: 'ถอนเงินมีค่าธรรมเนียมหรือภาษีหรือไม่?',
+                answer: @js($withdrawRules['fee'].($withdrawRules['tax'] ? ' · '.$withdrawRules['tax'] : ''))
             }
         ],
     };

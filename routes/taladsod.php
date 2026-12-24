@@ -122,6 +122,10 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
             ->middleware('throttle:60,1,web-fm-seller-orders-poll')
             ->name('seller.orders.poll');
         // สินค้าทั้งหมดของร้าน + รายได้ร้าน (2026-09-26)
+        // 🔔 เรื่องที่ต้องส่งเสียงบนเว็บร้าน (ออเดอร์ใหม่/ไรเดอร์ถึง) — ใช้ทั้งหน้าร้านค้าและร้านอาหาร จึงอยู่กลุ่มที่ล็อกอินแล้วเข้าได้ทุกบทบาท
+        Route::get('/seller/order-alerts', [\App\Http\Controllers\Seller\OrderAlertController::class, 'index'])
+            ->middleware('throttle:60,1,web-seller-order-alerts')
+            ->name('seller.order-alerts');
         Route::get('/seller/listings', [HomeController::class, 'sellerListings'])->name('seller.listings');
         Route::get('/seller/earnings', [HomeController::class, 'sellerEarnings'])->name('seller.earnings');
         Route::get('/seller/orders/{order}', [HomeController::class, 'sellerOrderShow'])->name('seller.orders.show');
@@ -132,6 +136,10 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
         Route::get('/seller/riders', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketIndex'])->name('seller.riders');
         Route::post('/seller/riders/{riderId}/favorite', [\App\Http\Controllers\Seller\StoreRiderController::class, 'favorite'])
             ->whereNumber('riderId')->middleware('throttle:30,1')->name('seller.riders.favorite');
+        // ⚖️ (2026-12-23) ออเดอร์ที่ต้องชี้แจง (จ่ายแล้วแต่ร้านปฏิเสธ/ไม่กดรับ)
+        Route::get('/seller/order-cases', [\App\Http\Controllers\Seller\OrderCaseController::class, 'freshMarketIndex'])->name('seller.order-cases');
+        Route::post('/seller/order-cases/{caseId}/reason', [\App\Http\Controllers\Seller\OrderCaseController::class, 'freshMarketReason'])
+            ->whereNumber('caseId')->middleware('throttle:20,1,web-shop-case-reason')->name('seller.order-cases.reason');
         Route::post('/seller/riders/{riderId}/ban', [\App\Http\Controllers\Seller\StoreRiderController::class, 'ban'])
             ->whereNumber('riderId')->middleware('throttle:20,1')->name('seller.riders.ban');
 

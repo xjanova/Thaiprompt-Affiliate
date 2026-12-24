@@ -73,6 +73,12 @@ class WalletPaymentProvider implements PaymentProviderInterface
             // Deduct from wallet
             $wallet->decrement('balance', $transaction->amount);
 
+            // 💰 (2026-12-23) นับรายจ่ายสะสมด้วย เหมือนการหักเงินทุกทางของ WalletService (เดิมหักแต่ยอดคงเหลือ)
+            $wallet->update([
+                'total_expense' => round((float) ($wallet->total_expense ?? 0) + (float) $transaction->amount, 2),
+                'last_transaction_at' => now(),
+            ]);
+
             // Create wallet transaction
             // ⚠️ ใช้ type='withdrawal' แทน 'payment' (ไม่มีใน enum)
             // ⚠️ ใช้ status='completed' แทน 'approved' (ไม่มีใน enum)
@@ -134,6 +140,12 @@ class WalletPaymentProvider implements PaymentProviderInterface
 
             // Add refund amount to wallet
             $wallet->increment('balance', $amount);
+
+            // 💰 (2026-12-23) เงินคืนลดรายจ่ายสะสม (ไม่ต่ำกว่า 0) ไม่นับเป็นรายรับ
+            $wallet->update([
+                'total_expense' => $wallet->totalExpenseAfterRefund($amount),
+                'last_transaction_at' => now(),
+            ]);
 
             // Create refund wallet transaction
             $walletTransaction = WalletTransaction::create([

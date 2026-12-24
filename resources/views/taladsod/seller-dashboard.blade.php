@@ -1,12 +1,13 @@
 {{--
  | หน้าร้านวันนี้ (แดชบอร์ดผู้ขายตลาดสด — taladsod.seller.dashboard) — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@sellerDashboard (ยังไม่มีร้าน → หน้าสมัคร)
- | ตัวแปร: $seller (listings 10), $recentOrders, $stats (object), $pendingOrders, $gpDebt, $gpRate, $gpFree, $maxCashbackPercent,
- |         $referralLinks{token, web_url, line_url}|null, $subscription{type, expires_at, is_paid, monthly_fee, fee_mode, can_create_listing},
+ | ตัวแปร: $seller (listings 10), $recentOrders, $stats (object), $pendingOrders, $gpDebt, $gp (สถานะค่า GP ของร้าน), $maxCashbackPercent,
+ |         $referralLinks{token, web_url, line_url}|null, $canCreateListing (bool),
  |         $presence (presencePayload(true) + has_fixed_location, followers_count, live_send_interval_seconds),
  |         $presenceEndpoints{presence, open, location, close, mobile_mode}
  | เปิดร้าน: POST open {latitude?, longitude?, location_label?, closes_at? (HH:MM), live_location_sharing}
- | ตำแหน่งสด: POST location {latitude, longitude, location_label?} ทุก 30 วินาทีระหว่างเปิดหน้านี้ · ปิดร้าน: POST close · โหมดร้าน: POST mobile_mode {is_mobile}
+ | การ์ดร้านมี 3 แบบ: ปิดอยู่ (ฟอร์มเปิดร้าน) · เปิดไว้แล้วแต่ยังไม่ถึงเวลาเปิด (outside_hours) · เปิดอยู่
+ | ตำแหน่งสด: POST location {latitude, longitude, location_label?} ทุก 30 วินาทีระหว่างเปิดหน้านี้ (เริ่มเองเมื่อถึงเวลาเปิด ก่อนนั้นไม่ส่ง) · ปิดร้าน: POST close · โหมดร้าน: POST mobile_mode {is_mobile}
  | ออเดอร์ใหม่: poll GET taladsod.seller.orders.poll ทุก 20 วินาที
  --}}
 @extends('layouts.user-nova')
@@ -19,6 +20,9 @@
     $closesHm = ! empty($presence['closes_at']) ? $ui::time($presence['closes_at']) : '';
     $latestOrderId = (int) ($recentOrders->max('id') ?? 0);
     $isOpen = ! empty($presence['is_open']);
+    // กดเปิดร้านไว้แล้ว แต่ยังไม่ถึงเวลาเปิดที่ตั้งไว้ (ข้อความเดียวกับการ์ดในแอป)
+    $isWaiting = ! $isOpen && ! empty($presence['outside_hours']);
+    $waitingText = ($presence['owner_message'] ?? null) ?: 'ตอนนี้อยู่นอกเวลาเปิดที่ตั้งไว้ ร้านจะรับออเดอร์เองเมื่อถึงเวลา';
     $isMobile = ! empty($presence['is_mobile']);
 
     $presenceCfg = [
@@ -28,6 +32,7 @@
         'ordersUrl' => route('taladsod.seller.orders', ['status' => 'pending']),
         'pending' => (int) $pendingOrders,
         'latestOrderId' => $latestOrderId,
+        'sellerId' => (int) $seller->id,
         'closesAt' => $closesHm !== '—' ? $closesHm : '',
         'fixed' => $seller->hasPickupLocation() ? ['lat' => (float) $seller->latitude, 'lng' => (float) $seller->longitude] : null,
     ];
@@ -77,13 +82,10 @@
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'dashboard'])
 
 @if(! $visible)
-    {{-- สถานะร้าน: ถูกระงับ / รอเจ้าของร้านยืนยันตัวตน (ในแอปหรือบนเว็บ) / รอแอดมินยืนยัน — ข้อความเดียวกับแอปและ LINE --}}
+    {{-- สถานะร้าน: ถูกระงับ / ปิดใช้งาน / รอแอดมินยืนยัน — ข้อความเดียวกับแอปและ LINE --}}
     <section class="nvm-card nvm-alert" role="status">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
         <div class="nvm-alert__txt"><b>ลูกค้ายังไม่เห็นร้านของคุณ</b><p>{{ $seller->sellingStatusMessage() }}</p></div>
-        @if($seller->needsOwnerKyc())
-            <x-ekyc-verify-actions />
-        @endif
     </section>
 @endif
 
@@ -100,13 +102,14 @@
         <div>
             <h2 id="sd-presence-h">
                 <span class="nvm-td-dot {{ $isOpen ? 'is-ok is-live' : '' }}" :class="p.is_open ? 'is-ok is-live' : ''"></span>
-                <span x-text="p.is_open ? 'ร้านเปิดอยู่' : 'ร้านปิดอยู่'">{{ $isOpen ? 'ร้านเปิดอยู่' : 'ร้านปิดอยู่' }}</span>
+                <span x-text="p.is_open ? 'ร้านเปิดอยู่' : (waiting ? 'ยังไม่ถึงเวลาเปิด' : 'ร้านปิดอยู่')">{{ $isOpen ? 'ร้านเปิดอยู่' : ($isWaiting ? 'ยังไม่ถึงเวลาเปิด' : 'ร้านปิดอยู่') }}</span>
             </h2>
             <p x-show="p.is_open" @if(! $isOpen) x-cloak @endif>
                 <span x-text="p.opened_at ? ('เปิดตั้งแต่ ' + window.ts.hhmm(p.opened_at) + ' น.') : 'เปิดรับออเดอร์ตามปกติ'"></span>
                 <template x-if="p.closes_at"><span> · ปิดอัตโนมัติ <span x-text="window.ts.hhmm(p.closes_at)"></span> น.</span></template>
             </p>
-            <p x-show="!p.is_open" @if($isOpen) x-cloak @endif>ลูกค้าเห็นร้านแต่สั่งไม่ได้ · ผู้ติดตามได้แจ้งเตือนทันทีที่คุณเปิดร้าน</p>
+            <p x-show="waiting" @if(! $isWaiting) x-cloak @endif>ลูกค้ายังสั่งไม่ได้</p>
+            <p x-show="!p.is_open && !waiting" @if($isOpen || $isWaiting) x-cloak @endif>ลูกค้าเห็นร้านแต่สั่งไม่ได้ · ผู้ติดตามได้แจ้งเตือนทันทีที่คุณเปิดร้าน</p>
         </div>
         <label class="nvm-td-switch" title="ร้านเคลื่อนที่ (รถเข็น/ตลาดนัด)">
             <span class="nvm-sw"><input type="checkbox" :checked="p.is_mobile" @checked($isMobile) x-on:change="askMobile($event.target.checked); $event.target.checked = p.is_mobile" :disabled="busy !== ''"><i></i></span>
@@ -114,8 +117,16 @@
         </label>
     </div>
 
+    {{-- กดเปิดไว้แล้ว รอเวลาเปิดที่ตั้งไว้: ไม่ต้องกดเปิดซ้ำ --}}
+    <div data-presence="waiting" x-show="waiting" @if(! $isWaiting) x-cloak @endif class="nvm-form nvm-gap-t">
+        <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span x-text="p.owner_message || 'ตอนนี้อยู่นอกเวลาเปิดที่ตั้งไว้ ร้านจะรับออเดอร์เองเมื่อถึงเวลา'">{{ $waitingText }}</span></p>
+        <span class="nvm-help" x-show="p.is_mobile && p.live_location_sharing" @if(! $isMobile || empty($presence['live_location_sharing'])) x-cloak @endif>ระบบจะเริ่มส่งตำแหน่งสดจากเครื่องที่กดเปิดร้านเมื่อถึงเวลาเปิด ก่อนนั้นยังไม่ส่ง — ตอนเริ่มขายให้เปิดหน้านี้ค้างไว้</span>
+        <a class="nvm-btn nvm-btn--gold nvm-w-full" href="{{ route('taladsod.seller.profile') }}"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>แก้เวลาเปิด-ปิด</a>
+        <button type="button" class="nvm-btn nvm-btn--line nvm-w-full" x-on:click="confirmClose = true" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-out"/></svg>ปิดร้าน</button>
+    </div>
+
     {{-- ปิดอยู่: ตั้งค่าแล้วกดเปิด --}}
-    <div x-show="!p.is_open" @if($isOpen) x-cloak @endif class="nvm-form nvm-gap-t">
+    <div data-presence="closed" x-show="!p.is_open && !waiting" @if($isOpen || $isWaiting) x-cloak @endif class="nvm-form nvm-gap-t">
         <div class="nvm-td-cols">
             <div class="nvm-field" x-show="p.is_mobile" @if(! $isMobile) x-cloak @endif>
                 <label class="nvm-label" for="sd-label">วันนี้ขายที่ไหน</label>
@@ -138,7 +149,7 @@
     </div>
 
     {{-- เปิดอยู่ --}}
-    <div x-show="p.is_open" @if(! $isOpen) x-cloak @endif class="nvm-td-2col nvm-gap-t">
+    <div data-presence="open" x-show="p.is_open" @if(! $isOpen) x-cloak @endif class="nvm-td-2col nvm-gap-t">
         <div class="nvm-form">
             <div class="nvm-td-map" x-ref="map" x-show="p.location" aria-label="แผนที่ตำแหน่งร้านตอนนี้"></div>
             <p class="nvm-note is-bad" x-show="!p.location"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ร้านยังไม่มีตำแหน่ง — ลูกค้าจะหาร้านบนแผนที่ไม่เจอ</p>
@@ -151,7 +162,11 @@
                         <span class="nvm-sw"><input type="checkbox" :checked="p.live_location_sharing" x-on:change="setLive($event.target)" :disabled="busy !== ''"><i></i></span>
                         ส่งตำแหน่งสดทุก 30 วินาที
                     </label>
-                    <div class="nvm-td-live" x-show="p.live_location_sharing">
+                    <div class="nvm-td-live" x-show="p.live_location_sharing && !sending" x-cloak>
+                        <p>เครื่องนี้ยังไม่ได้ส่งตำแหน่ง ถ้าคุณขายอยู่กับเครื่องนี้ กดเริ่มส่งได้เลย</p>
+                        <button type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" x-on:click="shareFromHere()" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>เริ่มส่งตำแหน่งจากเครื่องนี้</button>
+                    </div>
+                    <div class="nvm-td-live" x-show="p.live_location_sharing && sending" x-cloak>
                         <span class="nvm-td-dot is-ok is-live"></span> ส่งล่าสุด <b x-text="lastSent ? window.ts.timeAgo(lastSent) : 'รอส่งครั้งแรก'"></b>
                         <p>เปิดหน้านี้ค้างไว้ระหว่างขาย (หน้าจอจะไม่ดับเอง) — ถ้าตำแหน่งเงียบเกิน {{ \App\Models\FreshMarketSeller::LIVE_LOCATION_STALE_MINUTES }} นาที ระบบปิดร้านให้อัตโนมัติ</p>
                         <span class="nvm-err" x-show="liveWarning" x-text="liveWarning"></span>
@@ -227,10 +242,12 @@
         {{-- ════════ ค่าธรรมเนียม GP ════════ --}}
         <section class="nvm-card nvm-box" aria-labelledby="sd-gp-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Selling fee</small><h2 id="sd-gp-h">ค่าธรรมเนียมการขาย (GP)</h2></div></div>
-            @if($gpFree)
-                <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>ฟรี GP ช่วงเปิดตัว<small>ร้านได้รับเต็มราคาสินค้า</small></span></div>
+            @if($gp['free'])
+                <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>ฟรีค่า GP{{ $gp['free_until'] ? ' ถึง '.$ui::date($gp['free_until'], false) : '' }}<small>จากนั้น {{ \App\Services\Pricing\NewShopGpFree::rateText($gp['rate_after']) }}% เท่ากันทุกร้าน ราคาร้านของคุณไม่เปลี่ยน</small></span></div>
+            @elseif($gp['pending'])
+                <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>ฟรีค่า GP เดือนแรก<small>เริ่มนับเมื่อร้านผ่านการตรวจและพร้อมขาย จากนั้น {{ \App\Services\Pricing\NewShopGpFree::rateText($gp['rate_after']) }}%</small></span></div>
             @else
-                <dl class="nvm-kv"><dt>อัตรา GP ตอนนี้</dt><dd>{{ rtrim(rtrim(number_format((float) $gpRate, 2), '0'), '.') }}% บวกเพิ่มบนราคาร้าน (เฉพาะส่งไรเดอร์)</dd></dl>
+                <dl class="nvm-kv"><dt>อัตรา GP ตอนนี้</dt><dd>{{ \App\Services\Pricing\NewShopGpFree::rateText($gp['rate']) }}% บวกเพิ่มบนราคาร้าน (เฉพาะส่งไรเดอร์)</dd></dl>
             @endif
             <p class="nvm-help">ร้านได้ราคาร้านเต็มทุกช่องทาง — ส่งไรเดอร์ระบบบวก GP บนราคาที่ลูกค้าเห็น · รับเองที่ร้านไม่มี GP · ตลาดสดไม่มี VAT</p>
             @if($gpDebt > 0)
@@ -238,34 +255,6 @@
             @endif
             <a href="{{ route('taladsod.seller.earnings') }}" class="nvm-btn nvm-btn--line nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>ดูรายได้และเงินเข้า</a>
         </section>
-
-        {{-- ════════ สมาชิกรายเดือน (เฉพาะโหมดที่ใช้สมาชิก) ════════ --}}
-        @if(($subscription['fee_mode'] ?? 'percentage') !== 'percentage')
-            <section class="nvm-card nvm-box" aria-labelledby="sd-sub-h" x-data="{ ask: false, sending: false }">
-                <div class="nvm-sec-h"><div><small class="nvm-latin">Membership</small><h2 id="sd-sub-h">สมาชิกร้าน</h2></div></div>
-                <dl class="nvm-kv">
-                    <dt>แพ็กเกจ</dt><dd>{{ $subscription['is_paid'] ? 'สมาชิกรายเดือน' : 'ฟรี' }}</dd>
-                    @if($subscription['expires_at'])
-                        <dt>ใช้ได้ถึง</dt><dd class="nvm-num">{{ $ui::date($subscription['expires_at'], false) }}</dd>
-                    @endif
-                </dl>
-                @unless($subscription['can_create_listing'])
-                    <p class="nvm-note is-bad"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ลงขายครบโควต้าแล้ว — สมัครสมาชิกเพื่อลงขายเพิ่ม</p>
-                @endunless
-                <button type="button" class="nvm-btn nvm-btn--gold nvm-gap-t" x-on:click="ask = true"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>{{ $subscription['is_paid'] ? 'ต่ออายุ' : 'สมัครสมาชิก' }} ฿{{ $ui::money($subscription['monthly_fee']) }}/เดือน</button>
-                <div class="nvm-modal" x-show="ask" x-cloak x-transition.opacity x-on:click.self="ask = false" x-on:keydown.escape.window="ask = false">
-                    <form method="POST" action="{{ route('taladsod.seller.subscribe') }}" class="nvm-card nvm-modal__box" role="dialog" aria-modal="true" aria-labelledby="sd-sub-ask-h" x-on:submit="sending = true">
-                        @csrf
-                        <h2 id="sd-sub-ask-h">ยืนยันชำระค่าสมาชิก ฿{{ $ui::money($subscription['monthly_fee']) }}</h2>
-                        <p>ระบบหักเงินจากกระเป๋าเงินของคุณทันที</p>
-                        <div class="nvm-filter__btns">
-                            <button type="button" class="nvm-btn nvm-btn--line" x-on:click="ask = false">ยกเลิก</button>
-                            <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="sending">ยืนยันชำระ</button>
-                        </div>
-                    </form>
-                </div>
-            </section>
-        @endif
 
         {{-- ════════ ลิงก์ชวนลูกค้า ════════ --}}
         @if($referralLinks)
@@ -310,7 +299,7 @@
                 </a>
             @endforeach
         </div>
-        @if($subscription['can_create_listing'])
+        @if($canCreateListing)
             <a href="{{ route('taladsod.listing.create') }}" class="nvm-btn nvm-btn--gold nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>ลงขายใหม่</a>
         @endif
     @else
@@ -341,7 +330,7 @@
         <h2 id="sd-mode-h" x-text="confirmMobile ? 'เปลี่ยนเป็นร้านเคลื่อนที่?' : 'เปลี่ยนเป็นร้านประจำที่?'"></h2>
         <p x-text="confirmMobile
             ? 'ร้านจะปิดไว้ก่อน แล้วกด “เปิดร้านที่นี่วันนี้” เมื่อไปถึงจุดขาย ลูกค้าเห็นตำแหน่งเฉพาะตอนร้านเปิด'
-            : 'ลูกค้าจะเห็นร้านตามที่อยู่ที่ลงทะเบียนไว้ และร้านเปิดตามปกติ'"></p>
+            : 'ลูกค้าจะเห็นร้านตามที่อยู่ที่ลงทะเบียนไว้ สถานะเปิดหรือปิดร้านคงเดิม'"></p>
         <div class="nvm-filter__btns">
             <button type="button" class="nvm-btn nvm-btn--line" x-on:click="confirmMobile = null">ยกเลิก</button>
             <button type="button" class="nvm-btn nvm-btn--gold" x-on:click="setMobile(confirmMobile)" :disabled="busy !== ''">ยืนยัน</button>
@@ -363,19 +352,27 @@
         let marker = null;
         let liveTimer = null;
         let pollTimer = null;
+        let presenceAt = Date.now();
         let wakeLock = null;
         let latestOrderId = cfg.latestOrderId || 0;
+        const SHARE_KEY = 'ts_live_share_' + cfg.sellerId;
+        let shareToken = null; // รหัสของเครื่องนี้ มีเฉพาะเครื่องที่ร้านเลือกให้ส่งตำแหน่งสด
+        try { shareToken = localStorage.getItem(SHARE_KEY); } catch (e) { /* โหมดส่วนตัว */ }
+        const newToken = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
 
         return {
             p: cfg.p, busy: '', error: '',
             label: cfg.p.location_label || '', closesAt: cfg.closesAt || '', liveWanted: !!cfg.p.live_location_sharing,
-            lastSent: cfg.p.location_updated_at || null, liveWarning: '',
+            lastSent: cfg.p.location_updated_at || null, liveWarning: '', sending: false,
             confirmClose: false, confirmMobile: null,
             pending: cfg.pending || 0,
 
+            // กดเปิดร้านไว้แล้ว แต่ยังไม่ถึงเวลาเปิดที่ตั้งไว้
+            get waiting() { return !this.p.is_open && !!this.p.outside_hours; },
+
             init() {
                 this.$nextTick(() => this.drawMap());
-                if (this.p.is_open && this.p.is_mobile && this.p.live_location_sharing) { this.startLive(); }
+                this.syncLive(false);
                 pollTimer = setTimeout(() => this.pollOrders(), 20000);
                 document.addEventListener('visibilitychange', () => {
                     if (document.visibilityState === 'visible') {
@@ -396,10 +393,12 @@
             async openShop() {
                 this.busy = 'open';
                 this.error = '';
+                const token = this.p.is_mobile && this.liveWanted ? newToken() : null;
                 const body = {
                     location_label: this.label || null,
                     closes_at: this.closesAt || null,
-                    live_location_sharing: this.p.is_mobile && this.liveWanted ? 1 : 0
+                    live_location_sharing: token ? 1 : 0,
+                    sharer: token
                 };
                 // ร้านเคลื่อนที่ (หรือร้านที่ยังไม่มีที่อยู่ประจำ) ต้องใช้ตำแหน่งตอนนี้
                 if (this.p.is_mobile || !this.p.has_fixed_location) {
@@ -420,9 +419,10 @@
                     return;
                 }
                 this.apply(r);
+                this.rememberShare(token);
                 this.lastSent = new Date().toISOString();
                 window.ts.notify(r.message, 'success');
-                if (this.p.is_mobile && this.p.live_location_sharing) { this.startLive(); }
+                this.syncLive(false);
             },
 
             async saveClosesAt() {
@@ -447,6 +447,7 @@
                 this.busy = '';
                 this.confirmClose = false;
                 if (!r.ok) { this.error = r.message; return; }
+                this.rememberShare(false);
                 this.stopLive();
                 this.apply(r);
                 window.ts.notify(r.message, 'success');
@@ -465,6 +466,7 @@
                         this.lastSent = new Date().toISOString();
                         this.$nextTick(() => this.drawMap());
                         window.ts.notify('ย้ายตำแหน่งร้านแล้ว', 'success');
+                        if (!r.data.is_open) { await this.loadPresence(); }
                     }
                 } catch (e) {
                     this.error = e.message;
@@ -482,11 +484,13 @@
                     // ปิดส่งตำแหน่งสด = ใช้จุดที่ร้านอยู่ตอนนี้ได้เลย ไม่ต้องขอ GPS ใหม่
                     const here = (!on && this.p.location) ? { lat: Number(this.p.location.latitude), lng: Number(this.p.location.longitude) } : null;
                     const pos = here || await window.ts.geo();
+                    const token = on ? newToken() : null;
                     const r = await window.ts.post(cfg.endpoints.open, {
-                        latitude: pos.lat, longitude: pos.lng, location_label: this.label || null, live_location_sharing: on ? 1 : 0
+                        latitude: pos.lat, longitude: pos.lng, location_label: this.label || null, live_location_sharing: on ? 1 : 0, sharer: token
                     });
                     if (!r.ok) { this.error = r.message; return; }
                     this.apply(r);
+                    this.rememberShare(token);
                     this.lastSent = new Date().toISOString();
                     if (this.p.live_location_sharing) { this.startLive(); } else { this.stopLive(); }
                     window.ts.notify(on ? 'เริ่มส่งตำแหน่งสดแล้ว' : 'หยุดส่งตำแหน่งสดแล้ว', 'success');
@@ -509,6 +513,7 @@
                 this.busy = '';
                 this.confirmMobile = null;
                 if (!r.ok) { this.error = r.message; return; }
+                this.rememberShare(false);
                 this.stopLive();
                 this.apply(r);
                 window.ts.notify(r.message, 'success');
@@ -516,16 +521,77 @@
 
             // ===== ส่งตำแหน่งสด =====
 
+            // เครื่องที่ร้านเลือกให้ส่งตำแหน่งเท่านั้นที่เริ่มส่งเองได้
+            // (คอมที่บ้านเปิดหน้านี้ค้างไว้ดูออเดอร์ ต้องไม่ส่งตำแหน่งบ้านทับตำแหน่งรถเข็น)
+            rememberShare(token) {
+                shareToken = token || null;
+                try { if (token) { localStorage.setItem(SHARE_KEY, token); } else { localStorage.removeItem(SHARE_KEY); } } catch (e) { /* โหมดส่วนตัว: จำเฉพาะหน้านี้ */ }
+            },
+
+            shouldShare() { return !!(this.p.is_open && this.p.is_mobile && this.p.live_location_sharing); },
+
+            // เริ่ม/หยุดส่งให้ตรงกับสถานะร้านล่าสุด — ก่อนถึงเวลาเปิดไม่ส่ง ถึงเวลาแล้วเริ่มเอง
+            syncLive(sendNow) {
+                if (!this.shouldShare()) {
+                    if (liveTimer) { this.stopLive(); }
+                    return;
+                }
+                if (liveTimer || !shareToken) { return; }
+                this.startLive();
+                if (sendNow) { this.sendLive(); }
+            },
+
+            // ร้านกดเอง: ให้เครื่องนี้เป็นเครื่องที่ส่งตำแหน่งสด
+            async shareFromHere() {
+                this.busy = 'live';
+                this.error = '';
+                try {
+                    const pos = await window.ts.geo();
+                    const token = newToken();
+                    const r = await window.ts.post(cfg.endpoints.location, { latitude: pos.lat, longitude: pos.lng, sharer: token, claim: 1 });
+                    if (!r.ok) {
+                        this.error = r.message;
+                        if (r.status === 409) { await this.loadPresence(); }
+                        return;
+                    }
+                    this.rememberShare(token);
+                    this.lastSent = new Date().toISOString();
+                    this.syncLive(false);
+                } catch (e) {
+                    this.error = e.message;
+                } finally {
+                    this.busy = '';
+                }
+            },
+
+            // ร้านที่ตั้งเวลาเปิด-ปิดเปิด/ปิดเองตามเวลา → ถามสถานะล่าสุดเป็นระยะ (รอเปิดอยู่ = ทุก 20 วินาที, เปิดอยู่ = ทุก 1 นาที)
+            async refreshPresence() {
+                const watching = this.waiting || (this.p.is_open && this.p.opening_hours);
+                if (!watching || this.busy !== '' || Date.now() - presenceAt < (this.waiting ? 15000 : 55000)) { return; }
+                await this.loadPresence();
+                this.syncLive(true);
+            },
+
+            async loadPresence() {
+                presenceAt = Date.now();
+                const before = this.p;
+                const r = await window.ts.get(cfg.endpoints.presence);
+                // ระหว่างรอคำตอบ ร้านกดปุ่มอื่นแล้วสถานะเปลี่ยน → ใช้ผลของปุ่มนั้น
+                if (r.ok && this.p === before) { this.apply(r); }
+            },
+
             startLive() {
                 clearInterval(liveTimer);
                 const every = Math.max(15, Number(this.p.live_send_interval_seconds) || 30) * 1000;
                 liveTimer = setInterval(() => this.sendLive(), every);
+                this.sending = true;
                 this.requestWakeLock();
             },
 
             stopLive() {
                 clearInterval(liveTimer);
                 liveTimer = null;
+                this.sending = false;
                 this.liveWarning = '';
                 if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
             },
@@ -538,17 +604,27 @@
                 }
                 try {
                     const pos = await window.ts.geo({ maximumAge: 10000, timeout: 20000 });
-                    const r = await window.ts.post(cfg.endpoints.location, { latitude: pos.lat, longitude: pos.lng });
+                    if (!liveTimer) { return; } // กดหยุดระหว่างรอพิกัด
+                    const r = await window.ts.post(cfg.endpoints.location, { latitude: pos.lat, longitude: pos.lng, sharer: shareToken });
                     if (r.ok) {
                         this.lastSent = new Date().toISOString();
                         this.liveWarning = '';
                         this.p = Object.assign({}, this.p, { location: r.data.location, location_updated_at: r.data.location_updated_at });
                         this.$nextTick(() => this.drawMap());
+                        // เลยเวลาปิดที่ตั้งไว้แล้ว → หยุดส่ง แล้วโหลดสถานะล่าสุด
+                        if (r.data.is_open === false) {
+                            this.stopLive();
+                            await this.loadPresence();
+                        }
+                    } else if (r.code === 'NOT_SHARING_DEVICE') {
+                        // ร้านเลือกเครื่องอื่นไปแล้ว → เครื่องนี้เลิกส่งจนกว่าจะกดเริ่มส่งอีก
+                        this.rememberShare(null);
+                        this.stopLive();
+                        window.ts.notify(r.message, 'info');
                     } else if (r.status === 409) {
                         // ร้านถูกปิด (หมดเวลา/ปิดจากเครื่องอื่น) → โหลดสถานะล่าสุด
                         this.stopLive();
-                        const s = await window.ts.get(cfg.endpoints.presence);
-                        this.apply(s);
+                        await this.loadPresence();
                         window.ts.notify(r.message, 'info');
                     } else {
                         this.liveWarning = r.message;
@@ -595,36 +671,23 @@
                     if (r.ok && r.data) {
                         const newest = Number(r.data.latest_order_id) || 0;
                         if (newest > latestOrderId && Number(r.data.pending) > 0) {
+                            // เสียงเตือน (คลิปน้องพร้อม ดังซ้ำจนกว่าจะเปิดดู) อยู่ในคอมโพเนนต์ components/seller/order-alert
                             window.ts.notify('มีออเดอร์ใหม่เข้ามา!', 'success');
-                            this.beep();
                         }
                         latestOrderId = Math.max(latestOrderId, newest);
                         this.pending = Number(r.data.pending) || 0;
                         window.dispatchEvent(new CustomEvent('ts-pending-count', { detail: { count: this.pending } }));
                     }
+                    await this.refreshPresence();
                 }
                 pollTimer = setTimeout(() => this.pollOrders(), 20000);
-            },
-
-            beep() {
-                try {
-                    const Ctx = window.AudioContext || window.webkitAudioContext;
-                    if (!Ctx) { return; }
-                    const ctx = new Ctx();
-                    const osc = ctx.createOscillator();
-                    const gain = ctx.createGain();
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.frequency.value = 880;
-                    gain.gain.setValueAtTime(0.15, ctx.currentTime);
-                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-                    osc.start();
-                    osc.stop(ctx.currentTime + 0.6);
-                } catch (e) {
-                    // เบราว์เซอร์ไม่ให้เล่นเสียงก่อนผู้ใช้แตะหน้าจอ — ข้ามได้
-                }
             }
         };
     };
 </script>
+@endpush
+
+{{-- 🔔 เสียงเตือนออเดอร์ใหม่/ไรเดอร์ถึง --}}
+@push('scripts')
+    <x-seller.order-alert />
 @endpush

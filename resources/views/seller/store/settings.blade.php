@@ -28,7 +28,7 @@
     ];
     $bannerY = (int) old('banner_position_y', $store->banner_position_y ?? 0);
     $sections = [
-        ['basic', '🏪 ข้อมูลร้าน'], ['contact', '📞 ติดต่อ'], ['business', '🏢 ธุรกิจ'], ['tax', '🧾 ภาษี'],
+        ['opening', '🕘 เปิด-ปิดร้าน'], ['basic', '🏪 ข้อมูลร้าน'], ['contact', '📞 ติดต่อ'], ['business', '🏢 ธุรกิจ'], ['tax', '🧾 ภาษี'],
         ['sales', '💳 การขาย'], ['rider', '🛵 ไรเดอร์'], ['social', '📱 โซเชียล'],
     ];
 @endphp
@@ -55,6 +55,33 @@
           x-data="{ busy: false }" @submit="busy = true" style="display:flex; flex-direction:column; gap:18px;">
         @csrf
         @method('PUT')
+
+        {{-- ── เปิด/พักร้าน + เวลาเปิด-ปิด (กติกาเดียวกับแอป) ───────── --}}
+        @php
+            $acceptingOrders = (bool) old('accepting_orders', $store->accepting_orders ?? true);
+        @endphp
+        <section id="opening" class="tp-card ss-anchor" style="padding:20px;" x-data="{ on: @js($acceptingOrders) }" data-tour="shop.store.opening">
+            <div class="sv4-row" style="flex-wrap:wrap;">
+                <div>
+                    <div class="sv4-h2">🕘 รับออเดอร์</div>
+                    <div class="sv4-sub">ปิดสวิตช์เมื่อหยุดขายชั่วคราว ลูกค้าจะสั่งซื้อไม่ได้จนกว่าจะเปิดอีกครั้ง</div>
+                </div>
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+                    <span style="font-size:12.5px; font-weight:700;" x-text="on ? 'เปิดรับออเดอร์' : 'พักร้านอยู่'">{{ $acceptingOrders ? 'เปิดรับออเดอร์' : 'พักร้านอยู่' }}</span>
+                    <input type="hidden" name="accepting_orders" value="0">
+                    <span class="sv4-switch"><input type="checkbox" name="accepting_orders" value="1" x-model="on" @checked($acceptingOrders)><span></span></span>
+                </label>
+                @error('accepting_orders')<div class="sv4-err" style="flex-basis:100%;">{{ $message }}</div>@enderror
+            </div>
+            <div style="margin-top:14px;" x-show="! on" @if($acceptingOrders) x-cloak @endif>
+                <label for="closed_message" class="sv4-label">ข้อความบอกลูกค้าตอนพักร้าน</label>
+                <input type="text" name="closed_message" id="closed_message" maxlength="255" class="tp-input"
+                       value="{{ old('closed_message', $store->closed_message) }}" placeholder="เช่น หยุดสงกรานต์ เปิดอีกครั้ง 17 เมษายน">
+                @error('closed_message')<div class="sv4-err">{{ $message }}</div>@enderror
+            </div>
+            <div class="sv4-label" style="margin:18px 0 8px;">เวลาเปิดร้าน</div>
+            <x-seller.opening-hours :value="$store->opening_hours" />
+        </section>
 
         {{-- ── ข้อมูลร้าน ─────────────────────────────────────── --}}
         <section id="basic" class="tp-card ss-anchor" style="padding:20px;">
@@ -296,12 +323,6 @@
 
             <div class="sv4-grid" style="margin-top:14px;" data-tour="shop.store.cod-reviews">
                 {{-- hidden 0 ก่อน checkbox: ไม่ติ๊ก = ส่ง 0 มา → old() หลัง validation error จำค่า "ปิด" ได้ ไม่เด้งกลับเป็นค่าใน DB --}}
-                <label class="sv4-well" style="display:flex; align-items:center; gap:12px; cursor:pointer;">
-                    <input type="hidden" name="enable_cod" value="0">
-                    <span class="sv4-switch"><input type="checkbox" name="enable_cod" value="1" @checked((bool) old('enable_cod', $store->enable_cod))><span></span></span>
-                    <span><span style="font-weight:800; font-size:13px;">รับชำระเงินปลายทาง (COD)</span>
-                        <span class="sv4-hint" style="display:block; margin-top:1px;">ลูกค้าจ่ายเงินตอนรับของ</span></span>
-                </label>
                 <label class="sv4-well" style="display:flex; align-items:center; gap:12px; cursor:pointer;">
                     <input type="hidden" name="enable_reviews" value="0">
                     <span class="sv4-switch"><input type="checkbox" name="enable_reviews" value="1" @checked((bool) old('enable_reviews', $store->enable_reviews))><span></span></span>

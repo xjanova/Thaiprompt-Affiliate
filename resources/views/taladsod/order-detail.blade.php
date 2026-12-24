@@ -165,6 +165,7 @@
                             </div>
                         </template>
                         {{-- GPS ขาดช่วง (is_stale) = จุดสีเหลืองไม่กะพริบ + บอกเหตุผล (ไม่หลอกว่าเป็นตำแหน่งสด) --}}
+                        <p style="margin:0; font-size:14px; font-weight:700;" x-show="riderLoc && etaText" x-cloak><i class="fas fa-clock" style="color:var(--accent2);" aria-hidden="true"></i> <span x-text="etaText"></span></p>
                         <p class="ts-muted ts-small" style="margin:0;" x-show="riderLoc && updatedAt"><span class="ts-dot" :class="stale ? 'ts-tone-warn' : 'live ts-tone-ok'" style="display:inline-block; margin-right:6px;"></span>ตำแหน่งไรเดอร์อัปเดต <span x-text="window.ts.timeAgo(updatedAt)"></span><span x-show="stale && reasonText" x-text="' · ' + reasonText"></span></p>
 
                         {{-- แชร์ตำแหน่งของฉัน --}}
@@ -411,7 +412,7 @@
 
         return {
             dialog: null, changed: false,
-            rider: null, riderLoc: null, updatedAt: null, stale: false, hasJob: false, reasonText: '',
+            rider: null, riderLoc: null, updatedAt: null, stale: false, hasJob: false, reasonText: '', etaText: '',
             sharing: false, canShare: false, shareBusy: false, lastShared: null, shareError: '',
 
             init() {
@@ -468,6 +469,8 @@
                     this.riderLoc = { lat: Number(d.rider_location.latitude), lng: Number(d.rider_location.longitude) };
                     this.updatedAt = d.rider_location.updated_at;
                     this.stale = !!d.rider_location.is_stale;
+                    // ⏱️ เวลาถึงโดยประมาณ (ก่อนรับของ = ถึงร้าน · หลังรับของ = ถึงจุดส่ง) — ตำแหน่งเก่า = ไม่บอก
+                    this.etaText = d.eta_minutes ? (d.eta_target === 'pickup' ? 'ไรเดอร์ถึงร้าน' : 'ไรเดอร์ถึงจุดส่ง') + 'ประมาณ ' + d.eta_minutes + ' นาที' : '';
                     this.$nextTick(() => this.drawMap(d.pickup));
                 } else {
                     this.riderLoc = null;

@@ -24,11 +24,18 @@ class StoreRatingController extends Controller
     /**
      * บันทึกคะแนนร้านค้า
      *
+     * ให้ได้เฉพาะลูกค้าที่จ่ายเงินและได้รับของจากร้านนี้แล้ว (1 ออเดอร์ = 1 คะแนน) — ดาวที่แอดมินหักจากการปฏิเสธออเดอร์
+     * คิดรวมในค่าเฉลี่ยเดียวกัน ถ้าเจ้าของร้านให้ดาวร้านตัวเองได้ จะลบล้างผลการพิจารณาได้ทันที
+     *
      * @return JsonResponse|RedirectResponse
      */
     public function store(Request $request, VendorStore $store)
     {
         $user = $request->user();
+
+        if ((int) $store->user_id === (int) $user->id) {
+            return $this->refuse($request, 'ให้คะแนนร้านของตัวเองไม่ได้');
+        }
 
         // ตรวจสอบข้อมูล
         $validator = Validator::make($request->all(), [
@@ -40,8 +47,10 @@ class StoreRatingController extends Controller
             'images' => 'nullable|array|max:5',
             'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
             'is_anonymous' => 'boolean',
-            'order_id' => 'nullable|exists:orders,id',
+            'order_id' => 'required|integer',
         ], [
+            'order_id.required' => 'ให้คะแนนได้จากออเดอร์ที่ได้รับสินค้าแล้วเท่านั้น',
+            'order_id.integer' => 'คำสั่งซื้อไม่ถูกต้อง',
             'rating.required' => 'กรุณาให้คะแนนร้านค้า',
             'rating.min' => 'คะแนนต้องอยู่ระหว่าง 1-5',
             'rating.max' => 'คะแนนต้องอยู่ระหว่าง 1-5',
@@ -61,20 +70,20 @@ class StoreRatingController extends Controller
             return back()->withErrors($validator)->withInput();
         }
 
-        // ตรวจสอบ order (ถ้ามี)
-        $orderId = $request->input('order_id');
-        if ($orderId) {
-            $order = Order::find($orderId);
-            if (! $order || $order->user_id !== $user->id) {
-                if ($request->wantsJson()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'คำสั่งซื้อไม่ถูกต้อง',
-                    ], 403);
-                }
-
-                return back()->with('error', 'คำสั่งซื้อไม่ถูกต้อง');
-            }
+        // ต้องเป็นออเดอร์ของผู้ให้คะแนนเอง จ่ายเงินแล้ว ได้รับของแล้ว และมีสินค้าของร้านนี้อยู่ในออเดอร์
+        $orderId = (int) $request->input('order_id');
+        $received = Order::whereKey($orderId)
+            ->where('user_id', $user->id)
+            ->whereIn('status', ['delivered', 'completed'])
+            ->where('payment_status', 'paid')
+            // ออเดอร์รุ่นเก่าไม่มี store_id บนหัวออเดอร์ → ดูจากผู้ขายของรายการแทน
+            ->where(fn ($q) => $q
+                ->where('store_id', $store->id)
+                ->orWhere(fn ($old) => $old->whereNull('store_id')
+                    ->whereHas('items', fn ($i) => $i->where('seller_id', $store->user_id))))
+            ->exists();
+        if (! $received) {
+            return $this->refuse($request, 'ให้คะแนนได้จากออเดอร์ของร้านนี้ที่ได้รับสินค้าแล้วเท่านั้น');
         }
 
         // อัพโหลดรูปภาพ
@@ -107,6 +116,16 @@ class StoreRatingController extends Controller
         }
 
         return back()->with('success', 'ให้คะแนนร้านค้าสำเร็จ');
+    }
+
+    /**
+     * ไม่มีสิทธิ์ให้คะแนน — ตอบตามชนิดคำขอ (JSON 403 / กลับหน้าเดิมพร้อมข้อความ)
+     */
+    private function refuse(Request $request, string $message): JsonResponse|RedirectResponse
+    {
+        return $request->wantsJson()
+            ? response()->json(['success' => false, 'message' => $message], 403)
+            : back()->with('error', $message);
     }
 
     /**

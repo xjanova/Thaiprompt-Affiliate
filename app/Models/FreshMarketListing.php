@@ -236,8 +236,8 @@ class FreshMarketListing extends Model
      *
      * - สินค้าเปิดขาย (active + is_available)
      * - ร้านเปิดอยู่ ไม่ถูกระงับ
-     * - ร้านได้รับการยืนยันแล้วเสมอ (is_verified) — เจ้าของร้านยืนยันตัวตน (eKYC) ตอนเปิดอนุมัติอัตโนมัติ
-     *   หรือแอดมินกดยืนยันร้านเอง (2026-10-13: เลิกปล่อยร้านที่ยังไม่ยืนยันเมื่อเปิดอนุมัติอัตโนมัติ)
+     * - ร้านได้รับการยืนยันแล้วเสมอ (is_verified) — ได้ทันทีที่สมัครตอนเปิดอนุมัติอัตโนมัติ หรือแอดมินกดยืนยันร้านเอง
+     *   (2026-12-23: ไม่ผูกกับการยืนยันตัวตน eKYC ของเจ้าของร้านแล้ว — eKYC ใช้ตอนถอนเงินเท่านั้น)
      */
     public function scopeVisibleToBuyers($query)
     {
@@ -249,7 +249,7 @@ class FreshMarketListing extends Model
     }
 
     /**
-     * อนุมัติร้านอัตโนมัติหรือไม่ (ค่าเริ่มต้น: เปิด) — เปิด = ร้านขายได้ทันทีที่เจ้าของร้านยืนยันตัวตน (eKYC)
+     * อนุมัติร้านอัตโนมัติหรือไม่ (ค่าเริ่มต้น: เปิด) — เปิด = ร้านขายได้ทันทีที่สมัคร
      * ปิด = รอแอดมินกดยืนยันร้านทุกร้าน
      */
     public static function autoApproveSellers(): bool
@@ -283,7 +283,8 @@ class FreshMarketListing extends Model
                 'longitude as fm_shop_lng',
             ])
             ->selectRaw(
-                'CASE WHEN is_open = 1 AND (closes_at IS NULL OR closes_at > ?) THEN 1 ELSE 0 END AS fm_shop_open',
+                'CASE WHEN is_open = 1 AND (closes_at IS NULL OR closes_at > ?) AND '
+                    .\App\Support\Shop\StoreHours::openNowSql('opening_hours').' THEN 1 ELSE 0 END AS fm_shop_open',
                 [now()->toDateTimeString()]
             );
 

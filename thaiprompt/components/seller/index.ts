@@ -21,15 +21,38 @@ export type { PhotoSource, PickedImages } from './pickImages';
 
 export { parseMoney, parseInteger, formatInputNumber } from './formNumbers';
 
+export { stockChangedText, stockChangedTo, withExpectedStock } from './stockEdit';
+
+export { deliveryMethodInfo } from './deliveryMethod';
+export type { DeliveryMethodInfo } from './deliveryMethod';
+
+export { DAY_LABELS, OpeningHoursEditor } from './OpeningHoursEditor';
+export type { OpeningHoursEditorProps } from './OpeningHoursEditor';
+export { hoursForSave, serializeHours } from './openingHours';
+
 export { ProductImageStrip } from './ProductImageStrip';
 export type { ProductImageStripProps, StripImage } from './ProductImageStrip';
 
+export { ProductOptionsEditor } from './ProductOptionsEditor';
+export type { ProductOptionsEditorProps } from './ProductOptionsEditor';
+
 export {
-  ProductOptionsEditor,
   emptyOptions,
+  isRemovingOptions,
   optionsFromApi,
+  optionsPayload,
   optionsToJson,
   optionsTotalStock,
+  rebaseOptionStock,
   validateOptions,
-} from './ProductOptionsEditor';
-export type { ApiOptionsState, OptionsState, ProductOptionsEditorProps } from './ProductOptionsEditor';
+} from './productOptions';
+export type { ApiOptionsState, OptionsPayload, OptionsState } from './productOptions';
+
+export {
+  EMPTY_PRODUCT_FORM,
+  productFormFrom,
+  productInputFrom,
+  serializeProductForm,
+  validateProductForm,
+} from './productForm';
+export type { ProductFormErrors, ProductFormState, ProductTextKey } from './productForm';

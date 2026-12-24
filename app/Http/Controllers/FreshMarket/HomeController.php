@@ -11,10 +11,12 @@ use App\Models\FreshMarketReferral;
 use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketSetting;
 use App\Models\Setting;
+use App\Models\ShopOrderCase;
 use App\Services\AppBannerService;
-use App\Services\Ekyc\EkycGate;
 use App\Services\FreshMarketService;
 use App\Services\FreshMarketShopPresenceService;
+use App\Services\Shop\ShopOrderCaseService;
+use App\Support\Shop\ShopDeclineReasons;
 use App\Support\TaladsodWebUi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -109,13 +111,13 @@ class HomeController extends Controller
         // แบนเนอร์แคมเปญ (แอดมินจัดการที่ /admin/app-banners — ตำแหน่ง taladsod) + ร้านที่เปิดอยู่ตอนนี้
         $banners = $this->webBanners('taladsod');
         $openShops = $this->openShopCards(12);
-        $gpFree = $this->gpPromoActive();
+        $gpOffer = app(\App\Services\Pricing\PricingEngine::class)->newFreshShopOfferText();
         $nearbyShopsUrl = route('taladsod.api.nearby-shops');
 
         // ผู้ขายแนะนำ — เฉพาะร้านที่มีสินค้าจริงและผู้ซื้อเห็นได้
         $topSellers = FreshMarketSeller::active()
             ->where('total_listings', '>', 0)
-            ->where('is_verified', true) // ร้านต้องยืนยันแล้วเสมอ (เจ้าของยืนยันตัวตน / แอดมินยืนยันร้าน)
+            ->where('is_verified', true) // ร้านที่ปิดอนุมัติอัตโนมัติต้องรอแอดมินยืนยันก่อน
             ->orderByDesc('rating_average')
             ->limit(6)
             ->get();
@@ -131,7 +133,7 @@ class HomeController extends Controller
             'topSellers',
             'banners',
             'openShops',
-            'gpFree',
+            'gpOffer',
             'nearbyShopsUrl'
         ));
     }
@@ -648,11 +650,6 @@ class HomeController extends Controller
                 ->route('taladsod.orders.show', $order)
                 ->with('success', 'สั่งซื้อสำเร็จ! หมายเลข: '.$order->order_number);
         } catch (FreshMarketException $e) {
-            // 🪪 ยังไม่ยืนยันตัวตน → บอกให้ไปยืนยันในแอป (ข้อความมีลิงก์ + แถบปุ่มดาวน์โหลดใน layout)
-            if ($e->errorCode() === EkycGate::CODE) {
-                return back()->withInput()->with('error', EkycGate::buyerWebMessage())->with(EkycGate::FLASH_KEY, true);
-            }
-
             return back()->withInput()->with('error', $e->getMessage());
         } catch (\App\Services\TpixPay\TpixPayException $e) {
             return back()->withInput()->with('error', $e->getMessage());
@@ -810,11 +807,11 @@ class HomeController extends Controller
 
         $message = match (true) {
             (bool) $seller->is_verified => 'สมัครเป็นผู้ขายสำเร็จ! 🎉',
-            // 🪪 สมัครได้ทุกช่องทาง แต่ขายได้เมื่อเจ้าของร้านยืนยันตัวตนแล้ว (ในแอปหรือบนเว็บ)
-            $seller->needsOwnerKyc() => 'สมัครเป็นผู้ขายสำเร็จ! '.EkycGate::SELLER_PENDING_KYC_MESSAGE
-                .' ทำในแอป (Android) ที่ '.EkycGate::downloadUrl().' หรือส่งเอกสารบนเว็บที่ '.EkycGate::webVerifyUrl(),
             default => 'สมัครเป็นผู้ขายสำเร็จ! ร้านของคุณรอแอดมินยืนยันก่อนสินค้าจะแสดงต่อผู้ซื้อ',
         };
+
+        // 🚪 (2026-12-23) ร้านใหม่เริ่มแบบปิด เจ้าของต้องกดเปิดร้านเอง
+        $message .= ' '.FreshMarketSeller::START_CLOSED_MESSAGE;
 
         return redirect()->route('taladsod.seller.dashboard')->with('success', $message);
     }
@@ -860,14 +857,7 @@ class HomeController extends Controller
         $gpDebt = $seller->outstandingGpDebt();
         $maxCashbackPercent = $this->marketService->maxCashbackPercent($seller);
         $referralLinks = $this->referralLinksFor($seller);
-        $subscription = [
-            'type' => $seller->subscription_type,
-            'expires_at' => $seller->subscription_expires_at,
-            'is_paid' => $seller->hasPaidSubscription(),
-            'monthly_fee' => (float) FreshMarketSetting::getSettings()->monthly_subscription_fee,
-            'fee_mode' => FreshMarketSetting::getSettings()->fee_mode,
-            'can_create_listing' => $seller->canCreateListing(),
-        ];
+        $canCreateListing = $seller->canCreateListing();
 
         // ร้านรถเข็น/ตลาดนัด: การ์ด "เปิดร้านที่นี่วันนี้ / ส่งตำแหน่งสด / ปิดร้าน" (AJAX ไปที่ presenceEndpoints)
         $presence = array_merge($seller->presencePayload(true), [
@@ -883,13 +873,12 @@ class HomeController extends Controller
             'mobile_mode' => route('taladsod.seller.mobile-mode'),
         ];
 
-        // อัตรา GP ตลาดสดตอนนี้ + โปรฯ GP ฟรีช่วงเปิดตัว (การ์ดค่าธรรมเนียมบนแดชบอร์ด)
-        $gpRate = $this->currentFreshGpRate($seller);
-        $gpFree = $this->gpPromoActive();
+        // ค่า GP ของร้านนี้: ฟรีถึงเมื่อไร หลังจากนั้นเท่าไร (การ์ดค่าธรรมเนียมบนแดชบอร์ด)
+        $gp = $this->freshGpState($seller);
 
         return view('taladsod.seller-dashboard', compact(
-            'seller', 'recentOrders', 'stats', 'gpDebt', 'maxCashbackPercent', 'referralLinks', 'subscription', 'pendingOrders',
-            'presence', 'presenceEndpoints', 'gpRate', 'gpFree'
+            'seller', 'recentOrders', 'stats', 'gpDebt', 'maxCashbackPercent', 'referralLinks', 'canCreateListing', 'pendingOrders',
+            'presence', 'presenceEndpoints', 'gp'
         ));
     }
 
@@ -941,8 +930,10 @@ class HomeController extends Controller
         $order->load(['buyer', 'listing', 'riderJob.rider', 'items']);
         $allowedActions = $order->allowedActions('seller');
         $actionLabels = collect($allowedActions)->mapWithKeys(fn ($a) => [$a => FreshMarketOrder::actionLabel($a)])->all();
+        // ⚖️ เรื่องที่ร้านปฏิเสธ/ไม่กดรับออเดอร์ใบนี้ (ลิงก์ไปหน้าชี้แจง)
+        $orderCases = app(ShopOrderCaseService::class)->casesForOrder(ShopOrderCase::SOURCE_FRESH, (int) $order->id, (int) $seller->user_id);
 
-        return view('taladsod.seller-order-detail', compact('seller', 'order', 'allowedActions', 'actionLabels'));
+        return view('taladsod.seller-order-detail', compact('seller', 'order', 'allowedActions', 'actionLabels', 'orderCases'));
     }
 
     /**
@@ -958,7 +949,6 @@ class HomeController extends Controller
 
         $validated = $request->validate([
             'action' => 'required|in:accept,prepare,ready,handover,cancel,boost_rider,call_rider',
-            'reason' => 'required_if:action,cancel|nullable|string|max:500',
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ ready / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
             'rider_bonus' => 'nullable|numeric|min:0|max:100000',
@@ -969,18 +959,18 @@ class HomeController extends Controller
             // กดจากหน้ารายการออเดอร์ → กลับไปหน้ารายการ (คงตัวกรองสถานะไว้)
             'return_to' => 'nullable|in:list,detail',
             'return_status' => 'nullable|string|max:30',
-        ], [
-            'reason.required_if' => 'กรุณาระบุเหตุผลที่ยกเลิก',
+        ] + ShopDeclineReasons::rules($request->input('action') === 'cancel'), [
             'rider_pick.in' => 'วิธีเรียกไรเดอร์ไม่ถูกต้อง',
             'pick_rider_id.required_if' => 'กรุณาเลือกไรเดอร์ 1 คน',
-            'reason.max' => 'เหตุผลยาวได้ไม่เกิน 500 ตัวอักษร',
             'action.*' => 'คำสั่งไม่ถูกต้อง',
             'package_weight_kg.*' => 'น้ำหนักต้องเป็นตัวเลข 0 – 500 กก.',
-        ]);
+        ] + ShopDeclineReasons::messages());
 
         return $this->runOrderAction(function () use ($order, $validated) {
             $this->marketService->applyAction($order, $validated['action'], 'seller', auth()->user(), [
                 'reason' => $validated['reason'] ?? '',
+                'reason_code' => $validated['reason_code'] ?? null,
+                'channel' => 'web',
                 'package_size' => $validated['package_size'] ?? null,
                 'rider_bonus' => $validated['rider_bonus'] ?? null,
                 'rider_pick' => $validated['rider_pick'] ?? null,
@@ -989,6 +979,13 @@ class HomeController extends Controller
             ]);
 
             $message = FreshMarketOrder::actionLabel($validated['action']).'เรียบร้อยแล้ว';
+
+            // 🛵 (2026-12-23) บอกร้านตรงๆ ว่างานไปหาไรเดอร์ที่เลือกจริงไหม
+            if (in_array($validated['action'], ['ready', 'call_rider'], true)) {
+                $pickOutcome = app(\App\Services\RiderDispatchService::class)
+                    ->storePickOutcome($order, $validated['rider_pick'] ?? null, $validated['pick_rider_id'] ?? null);
+                $message .= $pickOutcome ? ' · '.$pickOutcome['message'] : '';
+            }
 
             if (($validated['return_to'] ?? null) === 'list') {
                 $status = FreshMarketOrder::normalizeStatus($validated['return_status'] ?? null);
@@ -1080,9 +1077,9 @@ class HomeController extends Controller
         }
 
         $canCreate = $seller->canCreateListing();
-        $gpRate = $this->currentFreshGpRate($seller);
+        $gp = $this->freshGpState($seller);
 
-        return view('taladsod.seller-listings', compact('seller', 'listings', 'statusFilter', 'counts', 'canCreate', 'gpRate'));
+        return view('taladsod.seller-listings', compact('seller', 'listings', 'statusFilter', 'counts', 'canCreate', 'gp'));
     }
 
     /**
@@ -1105,9 +1102,7 @@ class HomeController extends Controller
             'daily' => $summary['daily'],
             'pending' => $summary['pending'],
             'gpDebt' => $summary['gp_debt'],
-            'gpRate' => $summary['gp_rate'],
-            'gpFree' => $summary['gp_free'],
-            'gpFreeUntil' => $summary['gp_free_until'],
+            'gp' => $summary['gp'],
             'walletBalance' => $summary['wallet_balance'],
             'payouts' => $summary['payouts'],
             'recentCompleted' => $summary['recent_completed'],
@@ -1149,19 +1144,37 @@ class HomeController extends Controller
             'sub_district' => 'nullable|string|max:100',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-        ], [
+        ] + \App\Services\Seller\SellerStoreSettingsService::foodShopImageRules(false), [
             'latitude.required' => 'กรุณาปักหมุดตำแหน่งร้าน',
             'longitude.required' => 'กรุณาปักหมุดตำแหน่งร้าน',
             'phone.regex' => 'รูปแบบเบอร์โทรไม่ถูกต้อง',
-        ] + $this->thaiRuleMessages(), $this->thaiAttributes());
+        ] + \App\Services\Seller\SellerStoreSettingsService::foodShopImageMessages() + $this->thaiRuleMessages(), $this->thaiAttributes());
 
-        $seller->update($validated);
+        // 🕘 เวลาเปิด-ปิดรายวัน + 🖼️ รูปร้าน — กติกา/ตัวบันทึกเดียวกับแอป
+        $settings = app(\App\Services\Seller\SellerStoreSettingsService::class);
+        $hours = $settings->openingHoursFromForm($request);
+        unset($validated['shop_image']);
+        $seller->update($validated + $hours);
+
+        if ($request->hasFile('shop_image')) {
+            if (! $seller->canOperate()) {
+                return redirect()->route('taladsod.seller.profile')->with('error', FreshMarketSeller::SUSPENDED_ACTION_MESSAGE);
+            }
+
+            try {
+                $settings->uploadFoodShopImage($seller, $request->file('shop_image'));
+            } catch (\Throwable $e) {
+                Log::warning('Fresh market shop image upload failed', ['seller_id' => $seller->id, 'error' => $e->getMessage()]);
+
+                return redirect()->route('taladsod.seller.profile')->with('error', 'บันทึกข้อมูลร้านแล้ว แต่เปลี่ยนรูปร้านไม่สำเร็จ กรุณาลองใหม่');
+            }
+        }
 
         return redirect()->route('taladsod.seller.profile')->with('success', 'บันทึกข้อมูลร้านเรียบร้อยแล้ว');
     }
 
     /**
-     * สมัคร/ต่ออายุสมาชิกรายเดือน (หักจาก wallet)
+     * ตลาดสดไม่มีแพ็กเกจแล้ว — บอกเหตุผลเสมอ (คงเส้นทางไว้ให้หน้าเก่าที่ยังเปิดค้างอยู่)
      */
     public function subscribe(): RedirectResponse
     {
@@ -1171,14 +1184,7 @@ class HomeController extends Controller
             return redirect()->route('taladsod.register-seller')->with('info', 'กรุณาสมัครเป็นผู้ขายก่อนค่ะ');
         }
 
-        return $this->runOrderAction(function () use ($seller) {
-            $updated = $this->marketService->subscribeSeller($seller);
-
-            return redirect()->route('taladsod.seller.dashboard')->with(
-                'success',
-                'ต่ออายุสมาชิกสำเร็จ ใช้งานได้ถึง '.$updated->subscription_expires_at?->format('d/m/Y')
-            );
-        });
+        return $this->runOrderAction(fn () => $this->marketService->subscribeSeller($seller));
     }
 
     /**
@@ -1204,11 +1210,10 @@ class HomeController extends Controller
 
         $categories = FreshMarketCategory::active()->orderBy('sort_order')->get();
         $maxCashbackPercent = $this->marketService->maxCashbackPercent($seller);
-        // อัตรา GP ตลาดสดตอนนี้ (แสดง "ราคา − GP = รับจริง" บนฟอร์ม)
-        $gpRate = $this->currentFreshGpRate($seller);
-        $gpFree = $this->gpPromoActive();
+        // ค่า GP ของร้านนี้ (ฟอร์มแสดง "ราคาร้าน + GP = ราคาออนไลน์" และร้านได้ราคาร้านเต็ม)
+        $gp = $this->freshGpState($seller);
 
-        return view('taladsod.create-listing', compact('seller', 'categories', 'maxCashbackPercent', 'gpRate', 'gpFree'));
+        return view('taladsod.create-listing', compact('seller', 'categories', 'maxCashbackPercent', 'gp'));
     }
 
     /**
@@ -1321,10 +1326,9 @@ class HomeController extends Controller
         // กลุ่มตัวเลือกปัจจุบัน (รวมที่ปิดขาย) สำหรับเติมฟอร์มแก้ไข
         $listing->load('optionGroups.options');
         $optionGroups = app(\App\Services\FreshMarketOptionService::class)->groupsForApi($listing, true);
-        $gpRate = $this->currentFreshGpRate($seller);
-        $gpFree = $this->gpPromoActive();
+        $gp = $this->freshGpState($seller);
 
-        return view('taladsod.edit-listing', compact('listing', 'seller', 'categories', 'maxCashbackPercent', 'optionGroups', 'gpRate', 'gpFree'));
+        return view('taladsod.edit-listing', compact('listing', 'seller', 'categories', 'maxCashbackPercent', 'optionGroups', 'gp'));
     }
 
     /**
@@ -1361,6 +1365,8 @@ class HomeController extends Controller
             'unit' => 'required|string|max:50',
             'track_stock' => 'nullable|boolean',
             'quantity_available' => ($tracksStock ? 'required' : 'nullable').'|integer|min:0|max:100000',
+            // จำนวนที่ร้านเห็นตอนเปิดฟอร์ม (กติกาเดียวกับแอป — FreshMarketService::guardListingStock)
+            'expected_stock_quantity' => 'nullable|integer',
             'is_organic' => 'boolean',
             'is_available' => 'boolean',
             'freshness_level' => 'nullable|string|in:สด,สดมาก,ผลิตวันนี้',
@@ -1384,7 +1390,8 @@ class HomeController extends Controller
 
         $syncGroups = $request->has('option_groups') || $request->boolean('option_groups_present');
         $optionGroups = $validated['option_groups'] ?? [];
-        unset($validated['option_groups'], $validated['option_groups_present']);
+        $expectedStock = isset($validated['expected_stock_quantity']) ? (int) $validated['expected_stock_quantity'] : null;
+        unset($validated['option_groups'], $validated['option_groups_present'], $validated['expected_stock_quantity']);
         $validated['track_stock'] = $tracksStock;
 
         // รูปสินค้า: รูปเดิมที่เหลือ + รูปใหม่ (ลบได้เฉพาะรูปของสินค้านี้เอง)
@@ -1428,7 +1435,9 @@ class HomeController extends Controller
                 default => $finalImages[0] ?? null,
             };
 
-            DB::transaction(function () use ($listing, $validated, $syncGroups, $optionGroups, $request) {
+            DB::transaction(function () use ($listing, $validated, $syncGroups, $optionGroups, $request, $expectedStock) {
+                $validated = FreshMarketService::guardListingStock($listing, $validated, $expectedStock);
+
                 // ราคาที่ร้านกรอก = ราคาร้าน → store_price แล้วซิงก์ราคาออนไลน์ (ราคาร้าน + GP)
                 // ออเดอร์ที่สั่งไปแล้วใช้ราคาที่ล็อกไว้บนรายการออเดอร์ ไม่เปลี่ยนตาม
                 $listing->update(FreshMarketService::normalizePriceUpdate($validated));
@@ -1440,6 +1449,15 @@ class HomeController extends Controller
             });
         } catch (FreshMarketException $e) {
             $this->deletePublicImages($uploaded);
+
+            // สต็อกเปลี่ยนระหว่างแก้ → เก็บทุกช่องที่กรอก ยกเว้นจำนวน เพื่อให้ฟอร์มแสดงและส่งจำนวนล่าสุด
+            // จำนวนที่กรอกไว้บอกใต้ช่อง (ไม่งั้นร้านกดบันทึกซ้ำโดยไม่รู้ว่ายอดที่เติมหายไป)
+            if ($e->errorCode() === 'STOCK_CHANGED') {
+                return back()
+                    ->withInput($request->except(['quantity_available', 'quantity', 'expected_stock_quantity']))
+                    ->with('unsaved_quantity', (int) $validated['quantity_available'])
+                    ->with('error', 'สต็อกเปลี่ยนไปแล้ว (ตอนนี้เหลือ '.number_format((int) $listing->fresh()?->quantity_available).') จำนวนที่กรอกไว้ยังไม่ได้บันทึก กรุณากรอกจำนวนใหม่');
+            }
 
             return back()->withInput()->with('error', $e->getMessage());
         } catch (\Throwable $e) {
@@ -1549,10 +1567,11 @@ class HomeController extends Controller
             $viewer = auth()->user();
 
             $shops = FreshMarketSeller::active()
-                ->where('is_verified', true) // ร้านต้องยืนยันแล้วเสมอ (เจ้าของยืนยันตัวตน / แอดมินยืนยันร้าน)
+                ->where('is_verified', true) // ร้านที่ปิดอนุมัติอัตโนมัติต้องรอแอดมินยืนยันก่อน
                 ->where('total_listings', '>', 0)
                 ->where('is_open', true)
                 ->where(fn ($q) => $q->whereNull('closes_at')->orWhere('closes_at', '>', now()))
+                ->whereRaw(\App\Support\Shop\StoreHours::openNowSql('opening_hours')) // เวลาเปิดรายวันของร้าน
                 ->orderByDesc('live_location_sharing')
                 ->orderByDesc('opened_at')
                 ->limit($limit * 2)
@@ -1579,19 +1598,13 @@ class HomeController extends Controller
     }
 
     /**
-     * โปรฯ "GP ฟรีช่วงเปิดตัว" ยังมีผลอยู่หรือไม่ (อ่านไม่ได้ = ถือว่าไม่มีโปรฯ)
+     * สถานะค่า GP ของร้านนี้ (rate, free, free_until, rate_after, note ...) — ชุดเดียวกับที่แอปได้รับ
+     *
+     * @return array<string, mixed>
      */
-    protected function gpPromoActive(): bool
+    protected function freshGpState(FreshMarketSeller $seller): array
     {
-        return app(\App\Services\FreshMarketSellerEarningsService::class)->gpPromoActive();
-    }
-
-    /**
-     * อัตรา GP ตลาดสดที่ร้านนี้โดนหักตอนนี้ (%)
-     */
-    protected function currentFreshGpRate(FreshMarketSeller $seller): float
-    {
-        return app(\App\Services\FreshMarketSellerEarningsService::class)->currentGpRate($seller);
+        return app(\App\Services\FreshMarketSellerEarningsService::class)->gpState($seller);
     }
 
     /**

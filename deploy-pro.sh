@@ -1135,20 +1135,6 @@ verify_route_fixes() {
         print_error "✗ routes/web.php not found"
     fi
 
-    # Check routes/software_sales.php
-    local software_routes_file="routes/software_sales.php"
-    if [ -f "$software_routes_file" ]; then
-        local match_count=$(grep -c "Route::match(\['GET', 'HEAD'\]" "$software_routes_file" 2>/dev/null || echo "0")
-
-        print_info "📊 Route Analysis (software_sales.php):"
-        echo "  • Routes with GET+HEAD support: $match_count"
-        echo ""
-
-        if [ "$match_count" -gt 0 ]; then
-            print_success "✓ Software sales route fixes implemented"
-        fi
-    fi
-
     echo ""
     print_success "✓ Route fix verification completed"
 }
@@ -1613,7 +1599,7 @@ echo ""
 
 print_info "🔍 Route Fix Summary:"
 echo "  • Fixed: 60+ public routes now support GET + HEAD methods"
-echo "  • Files modified: routes/web.php, routes/software_sales.php"
+echo "  • Files modified: routes/web.php"
 echo "  • SEO Impact: Resolved MethodNotAllowedHttpException for crawlers"
 echo "  • Compliance: HTTP/1.1 RFC 7231 compliant"
 echo ""

@@ -11,6 +11,40 @@ class WalletTransaction extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /**
+     * 💰 (2026-12-23) ประเภท "เงินเข้า" — ใช้ร่วมกันทุกที่ (ประวัติในแอป / เครื่องหมาย + - บนเว็บ / สรุปรายรับ)
+     *
+     * คอลัมน์ amount เก็บเป็นค่าบวกทุกประเภท → ห้ามดูทิศทางจากเครื่องหมายของ amount
+     * ('cashback' กับ 'carbon_credit_*' ไม่อยู่ใน enum ปัจจุบัน แต่มีโค้ดที่เขียน/แสดงค่าเหล่านี้อยู่)
+     */
+    public const INCOMING_TYPES = ['deposit', 'transfer_in', 'commission', 'refund', 'bonus', 'cashback', 'carbon_credit_sale'];
+
+    /** ประเภท "เงินออก" — คู่กับ INCOMING_TYPES */
+    public const OUTGOING_TYPES = ['withdrawal', 'transfer_out', 'fee', 'carbon_credit_purchase'];
+
+    /**
+     * รายการ "คืนเงิน" ที่ถูกบันทึกเป็นประเภท deposit (ตลาดสด / ฝากซื้อ) — ไม่ใช่รายได้
+     */
+    public const REFUND_DEPOSIT_REFERENCES = ['fresh_market_refund', 'brand_errand_refund'];
+
+    /**
+     * เงินคืนของเงินที่ "ไม่เคยออกจากกระเป๋า" (จ่ายจากธนาคาร/บัตร/เหรียญ หรือถูกหักก่อนเงินเข้ากระเป๋า) → ไม่ลดรายจ่ายกระเป๋า
+     * pos_vat_refund = VAT ขายหน้าร้านที่หักจากรายได้ร้านก่อนโอน แล้วบิลถูกยกเลิก (PosPlatformVatService)
+     */
+    public const EXTERNAL_REFUND_REFERENCES = ['unusable_order_payment', 'tpix_payment', 'pos_vat_refund'];
+
+    /**
+     * reference_type ของเงินคืน → reference_type ของรายการจ่ายจากกระเป๋าที่คู่กัน (reference_id เดียวกัน)
+     *
+     * ไม่มีรายการจ่ายคู่กัน = ลูกค้าจ่ายช่องทางอื่น (เช่น พร้อมเพย์) → ไม่ลดรายจ่ายกระเป๋า
+     */
+    public const REFUND_PAYMENT_REFERENCES = [
+        'Order' => 'order',
+        'fresh_market_refund' => 'fresh_market_payment',
+        'brand_errand_refund' => 'brand_errand_payment',
+        'service_booking_refund' => 'service_booking',
+    ];
+
     protected $fillable = [
         'wallet_id',
         'user_id',
@@ -78,6 +112,95 @@ class WalletTransaction extends Model
     public function relatedWallet()
     {
         return $this->belongsTo(Wallet::class, 'related_wallet_id');
+    }
+
+    /**
+     * รายการนี้เป็นเงินเข้าหรือไม่
+     *
+     * ประเภทที่ระบบไม่รู้จัก → เทียบยอดก่อน/หลัง (ไม่เดาว่าเป็นรายรับ)
+     */
+    public function isIncoming(): bool
+    {
+        if (in_array($this->type, self::INCOMING_TYPES, true)) {
+            return true;
+        }
+
+        if (in_array($this->type, self::OUTGOING_TYPES, true)) {
+            return false;
+        }
+
+        return (float) $this->balance_after > (float) $this->balance_before;
+    }
+
+    /**
+     * เฉพาะเงินเข้า (กติกาเดียวกับ isIncoming)
+     */
+    public function scopeIncoming($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereIn('type', self::INCOMING_TYPES)
+                ->orWhere(function ($unknown) {
+                    $unknown->whereNotIn('type', array_merge(self::INCOMING_TYPES, self::OUTGOING_TYPES))
+                        ->whereColumn('balance_after', '>', 'balance_before');
+                });
+        });
+    }
+
+    /**
+     * เฉพาะเงินออก (กติกาเดียวกับ isIncoming)
+     */
+    public function scopeOutgoing($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereIn('type', self::OUTGOING_TYPES)
+                ->orWhere(function ($unknown) {
+                    $unknown->whereNotIn('type', array_merge(self::INCOMING_TYPES, self::OUTGOING_TYPES))
+                        ->whereColumn('balance_after', '<=', 'balance_before');
+                });
+        });
+    }
+
+    /**
+     * ประเภท + อ้างอิงนี้เป็น "เงินคืน" หรือไม่ (เงินคืนไม่ใช่รายได้)
+     */
+    public static function isRefundEntry(?string $type, ?string $referenceType): bool
+    {
+        return $type === 'refund'
+            || ($type === 'deposit' && in_array($referenceType, self::REFUND_DEPOSIT_REFERENCES, true));
+    }
+
+    /**
+     * รายการนี้เป็นเงินคืนหรือไม่
+     */
+    public function isRefund(): bool
+    {
+        return self::isRefundEntry($this->type, $this->reference_type);
+    }
+
+    /**
+     * เฉพาะเงินคืน (กติกาเดียวกับ isRefund)
+     */
+    public function scopeRefunds($query)
+    {
+        return $query->where(function ($q) {
+            $q->where('type', 'refund')
+                ->orWhere(function ($deposit) {
+                    $deposit->where('type', 'deposit')->whereIn('reference_type', self::REFUND_DEPOSIT_REFERENCES);
+                });
+        });
+    }
+
+    /**
+     * ตัดเงินคืนออก (ใช้รวมรายรับ)
+     */
+    public function scopeNotRefunds($query)
+    {
+        return $query->where('type', '!=', 'refund')
+            ->where(function ($q) {
+                $q->where('type', '!=', 'deposit')
+                    ->orWhereNull('reference_type')
+                    ->orWhereNotIn('reference_type', self::REFUND_DEPOSIT_REFERENCES);
+            });
     }
 
     /**
@@ -153,7 +276,7 @@ class WalletTransaction extends Model
      */
     public function getFormattedAmountAttribute(): string
     {
-        $sign = in_array($this->type, ['deposit', 'transfer_in', 'commission', 'refund', 'bonus', 'cashback']) ? '+' : '-';
+        $sign = $this->isIncoming() ? '+' : '-';
 
         return $sign.number_format(abs($this->amount), 2).' '.$this->currency;
     }

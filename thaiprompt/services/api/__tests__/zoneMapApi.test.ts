@@ -76,6 +76,23 @@ describe('ตัวแปลงข้อมูล', () => {
     expect(d.topoVersion).toBe('1734');
   });
 
+  it('ส่วนแบ่งจากออเดอร์ในเขต: ครบ / server รุ่นเก่าไม่ส่ง / ข้อมูลเพี้ยน', () => {
+    const d = normalizeZoneMapData({
+      income: { orders: 3, gp: '300.00', pool: 60, paid: 60, central: 0, percent: 20, approved: true, rows: [{ amp_code: '5019', label: 'อ.สารภี จ.เชียงใหม่', user_id: 7, orders: 3, gp: 300, amount: 60 }] },
+    });
+    expect(d.income).toEqual({
+      orders: 3, gp: 300, paid: 60, percent: 20, approved: true,
+      rows: [{ ampCode: '5019', label: 'อ.สารภี จ.เชียงใหม่', orders: 3, gp: 300, amount: 60 }],
+    });
+    expect(normalizeZoneMapData({}).income).toBeNull();
+    expect(normalizeZoneMapData({ income: [] }).income).toBeNull();
+    // อนุมัติแล้วต้องเป็น true จริงๆ เท่านั้น · ยอดเพี้ยน/ติดลบ = 0
+    expect(normalizeZoneMapData({ income: { approved: 1, paid: -5, gp: 'x', rows: [null, { amount: 'x' }] } }).income).toEqual({
+      orders: 0, gp: 0, paid: 0, percent: 0, approved: false,
+      rows: [{ ampCode: null, label: 'เขตของคุณ', orders: 0, gp: 0, amount: 0 }],
+    });
+  });
+
   it('ข้อมูลหาย/ผิดชนิด → ค่าปลอดภัย ไม่ล้ม', () => {
     const d = normalizeZoneMapData(null);
     expect(d.me.keyman).toBe(false);

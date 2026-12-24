@@ -8,6 +8,7 @@ use App\Models\Wallet;
 use App\Services\Gifts\CosmeticService;
 use App\Services\Gifts\GiftService;
 use App\Services\NotificationService;
+use App\Services\Pos\PosCurrentStaffService;
 use App\Services\WalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -215,6 +216,9 @@ class GiftController extends Controller
             throw GiftException::make('PIN_ALREADY_SET', 'คุณตั้ง PIN ไว้แล้ว — เปลี่ยน PIN ได้ที่แอป (หน้าถอนเงิน)', 409);
         }
 
+        // เครื่องขายหน้าร้านที่ล็อกอินบัญชีเจ้าของไว้ ยังใช้ PIN นี้ยืนยันคืนเงิน/หยิบเงินแทนเจ้าของไม่ได้ทันที
+        // (บันทึกก่อนตั้ง: บันทึกไม่ได้ = ไม่ตั้ง PIN)
+        app(PosCurrentStaffService::class)->rememberWebPin($wallet);
         $wallet->setPIN($pin);
         $wallet->resetFailedAttempts();
 

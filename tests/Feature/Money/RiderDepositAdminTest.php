@@ -13,6 +13,8 @@ use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Services\Rider\RiderDepositService;
 use App\Services\RiderEarningService;
+use App\Services\WalletService;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -231,6 +233,129 @@ class RiderDepositAdminTest extends MoneyTestCase
         app(RiderEarningService::class)->settle($this->makeJob($rider->fresh(), 'completed'));
 
         $this->assertEqualsWithDelta($before + 32.0, $this->walletBalance($rider->user), 0.001, 'ได้ค่าวิ่งเต็ม ไม่ถูกหักต่อ');
+    }
+
+    // =====================================================
+    // ยอดสะสมของกระเป๋า: เงินประกันที่จ่ายนอกระบบไม่ใช่รายจ่ายของกระเป๋า
+    // =====================================================
+
+    public function test_refunding_a_cash_deposit_to_the_wallet_leaves_other_spending_alone(): void
+    {
+        [$rider, $wallet] = $this->riderWhoSpent(1000, 800);
+        app(RiderDepositService::class)->recordLumpSum($rider, 500, 'cash');
+
+        $record = app(RiderDepositService::class)->refund($rider->fresh(), 500, 'wallet');
+
+        $this->assertSame([1000.0, 800.0, 700.0], $this->walletTotals($wallet));
+        $this->assertEquals(0, WalletTransaction::find($record->wallet_transaction_id)->metadata['wallet_paid_amount']);
+        $this->assertRecomputeKeeps($wallet);
+        $month = app(WalletService::class)->getWalletStatistics($wallet->fresh());
+        $this->assertEquals([1000, 800, 500], [$month['this_month_income'], $month['this_month_expense'], $month['this_month_refund']]);
+    }
+
+    public function test_only_the_part_taken_from_this_wallet_lowers_the_spending(): void
+    {
+        [$rider, $wallet] = $this->riderWhoSpent(1000, 100);
+        $service = app(RiderDepositService::class);
+        $service->recordLumpSum($rider, 200, 'transfer');
+        $service->topUp($rider->fresh(), 300);
+        $this->assertSame([1000.0, 400.0, 600.0], $this->walletTotals($wallet));
+
+        // วางไว้ 500 (จากกระเป๋า 300) คืน 400 → รายจ่ายลดได้ไม่เกิน 300
+        $service->refund($rider->fresh(), 400, 'wallet', null, 'หักค่ากล่อง');
+
+        $this->assertSame([1000.0, 100.0, 1000.0], $this->walletTotals($wallet));
+        $this->assertRecomputeKeeps($wallet);
+    }
+
+    public function test_job_installments_count_as_taken_from_the_wallet(): void
+    {
+        [$rider, $wallet] = $this->riderWhoSpent(1000, 100);
+        $this->collectByInstallment($rider, 64);
+        app(RiderDepositService::class)->recordLumpSum($rider->fresh(), 436, 'cash');
+        $this->assertSame(164.0, $this->walletTotals($wallet)[1]);
+
+        app(RiderDepositService::class)->refund($rider->fresh(), 500, 'wallet');
+
+        $this->assertSame(100.0, $this->walletTotals($wallet)[1]);
+        $this->assertRecomputeKeeps($wallet);
+    }
+
+    public function test_a_second_deposit_round_does_not_count_the_first_round_again(): void
+    {
+        [$rider, $wallet] = $this->riderWhoSpent(1000, 0);
+        $service = app(RiderDepositService::class);
+        $service->topUp($rider, 500);
+        $service->refund($rider->fresh(), 500, 'wallet');
+        $this->assertSame([1000.0, 0.0, 1000.0], $this->walletTotals($wallet));
+
+        // กลับมาทำงานใหม่ วางเงินสดทั้งก้อน แล้วเลิกอีกครั้ง (มีรายจ่ายอื่น 250)
+        app(WalletService::class)->deductForService($wallet->fresh(), 250, 'จ่ายค่าของ', 'order', 12);
+        $service->recordLumpSum($rider->fresh(), 500, 'cash');
+        $service->refund($rider->fresh(), 500, 'wallet');
+
+        $this->assertSame([1000.0, 250.0, 1250.0], $this->walletTotals($wallet));
+        $this->assertRecomputeKeeps($wallet);
+    }
+
+    public function test_recompute_works_out_old_deposit_refunds_from_the_records(): void
+    {
+        [$rider, $wallet] = $this->riderWhoSpent(1000, 100);
+        $service = app(RiderDepositService::class);
+        $service->recordLumpSum($rider, 200, 'cash');
+        $service->topUp($rider->fresh(), 300);
+        $record = $service->refund($rider->fresh(), 500, 'wallet');
+        $this->travel(1)->hours();
+        // รอบถัดไป: วางเงินสดบางส่วน เติมจากกระเป๋าบางส่วน แล้วคืนนอกระบบ
+        $service->recordLumpSum($rider->fresh(), 400, 'cash');
+        $service->topUp($rider->fresh(), 100);
+        $service->refund($rider->fresh(), 500, 'cash');
+        $this->travel(1)->hours();
+        $service->recordLumpSum($rider->fresh(), 440, 'cash');
+        $service->topUp($rider->fresh(), 60);
+        $last = $service->refund($rider->fresh(), 500, 'wallet');
+
+        // ข้อมูลเก่า: รายการคืนไม่มีตัวเลขนี้ และยอดสะสมถูกลดเกินจริง
+        foreach ([$record, $last] as $old) {
+            $tx = WalletTransaction::find($old->wallet_transaction_id);
+            $tx->update(['metadata' => collect($tx->metadata)->except('wallet_paid_amount')->all()]);
+        }
+        $wallet->fresh()->update(['total_expense' => 0]);
+
+        Artisan::call('wallet:recompute-totals', ['--apply' => true, '--user' => $rider->user_id]);
+        // จ่ายของ 100 + เติมประกัน (300 + 100 + 60) − คืนส่วนที่มาจากกระเป๋า (300 + 60) = 200
+        $this->assertSame([1000.0, 200.0], array_slice($this->walletTotals($wallet), 0, 2));
+
+        // ไม่มีบันทึกให้ย้อนดู → ไม่ถือว่าเคยจ่ายจากกระเป๋า
+        WalletTransaction::whereKey($last->wallet_transaction_id)->update(['reference_id' => 999999]);
+        $this->assertSame(260.0, app(WalletService::class)->lifetimeTotals($wallet->fresh())['expense']);
+    }
+
+    /** @return array{0: Rider, 1: Wallet} ไรเดอร์ที่มีรายรับและรายจ่ายอื่นในกระเป๋าอยู่แล้ว */
+    private function riderWhoSpent(float $income, float $expense): array
+    {
+        $rider = $this->makeRider();
+        $wallet = Wallet::where('user_id', $rider->user_id)->sole();
+        app(WalletService::class)->deposit($wallet, $income, 'เติมเงิน');
+        if ($expense > 0) {
+            app(WalletService::class)->deductForService($wallet->fresh(), $expense, 'จ่ายค่าของ', 'order', 11);
+        }
+
+        return [$rider, $wallet];
+    }
+
+    /** @return array{0: float, 1: float, 2: float} รายรับสะสม / รายจ่ายสะสม / คงเหลือ */
+    private function walletTotals(Wallet $wallet): array
+    {
+        $wallet = $wallet->fresh();
+
+        return [(float) $wallet->total_income, (float) $wallet->total_expense, (float) $wallet->balance];
+    }
+
+    private function assertRecomputeKeeps(Wallet $wallet): void
+    {
+        [$income, $expense] = $this->walletTotals($wallet);
+        $this->assertSame(['income' => $income, 'expense' => $expense, 'skip' => null], app(WalletService::class)->lifetimeTotals($wallet->fresh()));
     }
 
     // =====================================================

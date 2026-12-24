@@ -22,6 +22,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/session/{session}/close', [PosCashierController::class, 'closeSession'])->name('session.close');
     Route::post('/session/{session}/close', [PosCashierController::class, 'closeSession'])->name('session.close.post');
     Route::get('/session/{session}/report', [PosCashierController::class, 'sessionReport'])->name('session.report');
+    // ใส่เงินเข้า / หยิบเงินออกจากลิ้นชักระหว่างกะ
+    Route::post('/session/{session}/cash', [PosCashierController::class, 'moveCash'])->name('session.cash');
 
     // Product Search & Management
     Route::get('/products/search', [PosCashierController::class, 'searchProducts'])->name('products.search');
@@ -32,6 +34,9 @@ Route::middleware(['auth'])->group(function () {
 
     // Receipt
     Route::get('/receipt/{transaction}', [PosCashierController::class, 'receipt'])->name('receipt');
+
+    // คืนเงินทั้งบิล / ยกเลิกบิล (เจ้าของร้าน หรือพนักงานที่มีสิทธิ์คืนเงิน)
+    Route::post('/transactions/{transaction}/refund', [PosCashierController::class, 'refund'])->name('transactions.refund');
 });
 
 // Customer Display (public, no auth required)
@@ -63,7 +68,7 @@ Route::middleware(['auth'])->prefix('api/display')->name('api.display.')->group(
 
 /*
 |--------------------------------------------------------------------------
-| POS PWA API Routes (สำหรับ Offline-First PWA)
+| POS API Routes (ข้อมูลอ่านอย่างเดียว + ลูกค้าหน้าร้าน + ลงเวลา)
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth'])->prefix('api')->name('api.')->group(function () {
@@ -119,39 +124,11 @@ Route::middleware(['auth'])->prefix('api')->name('api.')->group(function () {
     Route::get('/settings', [PosApiController::class, 'getSettings'])->name('settings');
 
     // ============================================
-    // Transactions Sync API
+    // Transactions API (ขาย/ซิงก์ออฟไลน์ถูกถอด 2026-12-23 — บันทึกการขายผ่าน pos.checkout ทางเดียว)
     // ============================================
     Route::prefix('transactions')->name('transactions.')->group(function () {
-        // Sync รายการขายเดี่ยว
-        Route::post('/sync', [PosApiController::class, 'syncTransaction'])->name('sync');
-
-        // Sync หลายรายการขาย
-        Route::post('/bulk-sync', [PosApiController::class, 'bulkSyncTransactions'])->name('bulk-sync');
-
         // ดึงรายการขายล่าสุด
         Route::get('/recent', [PosApiController::class, 'getRecentTransactions'])->name('recent');
-    });
-
-    // ============================================
-    // Stock Sync API
-    // ============================================
-    Route::prefix('stock')->name('stock.')->group(function () {
-        // Sync การเคลื่อนไหวสต็อกหลายรายการ
-        Route::post('/sync', [PosApiController::class, 'syncStockMovements'])->name('sync');
-
-        // บันทึกการเคลื่อนไหวสต็อกเดี่ยว
-        Route::post('/movement', [PosApiController::class, 'recordStockMovement'])->name('movement');
-    });
-
-    // ============================================
-    // Device API
-    // ============================================
-    Route::prefix('device')->name('device.')->group(function () {
-        // ลงทะเบียน/อัพเดท Device
-        Route::post('/register', [PosApiController::class, 'registerDevice'])->name('register');
-
-        // Heartbeat
-        Route::post('/heartbeat', [PosApiController::class, 'heartbeat'])->name('heartbeat');
     });
 
     // ============================================
@@ -171,27 +148,15 @@ Route::middleware(['auth'])->prefix('api')->name('api.')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| POS PWA Pages (Additional Routes)
+| หน้า POS ออฟไลน์เดิม (ถอด 2026-12-23)
 |--------------------------------------------------------------------------
+| หน้าเหล่านี้ไม่เคยทำงาน (สคริปต์โหลดไม่ขึ้น, ซิงก์แล้ว 500, รายงานเป็นตัวเลขตัวอย่าง)
+| คงชื่อ route ไว้ให้ลิงก์/ไอคอนที่เคยบันทึกไว้พาไปหน้าที่ใช้ได้จริง
 */
 Route::middleware(['auth'])->group(function () {
-    // PWA Main App
-    Route::get('/app', function () {
-        return view('pos.pwa.index');
-    })->name('app');
-
-    // Offline page
-    Route::get('/offline', function () {
-        return view('pos.offline');
-    })->name('offline');
-
-    // รายงาน
-    Route::get('/reports', function () {
-        return view('pos.pwa.reports');
-    })->name('reports');
-
-    // จัดการสินค้า/สต็อก
-    Route::get('/inventory', function () {
-        return view('pos.pwa.inventory');
-    })->name('inventory');
+    Route::get('/app', fn () => redirect()->route('seller.pos.terminal'))->name('app');
+    Route::get('/offline', fn () => redirect()->route('seller.pos.terminal'))->name('offline');
+    Route::get('/reports', fn () => redirect()->route('seller.pos.analytics'))->name('reports');
+    Route::get('/reports/today', fn () => redirect()->route('seller.pos.analytics'));
+    Route::get('/inventory', fn () => redirect()->route('seller.products.index'))->name('inventory');
 });

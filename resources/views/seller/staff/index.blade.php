@@ -91,17 +91,23 @@
                                 </td>
                                 <td style="{{ $td }} text-align:center;">@include('seller.staff.partials.status', ['status' => $employee->employment_status])</td>
                                 <td style="{{ $td }} text-align:center;">
-                                    <x-seller-kit.pill :tone="($employee->posAssignment && $employee->posAssignment->is_active) ? 'ok' : 'muted'">{{ ($employee->posAssignment && $employee->posAssignment->is_active) ? '🔑 มี PIN' : 'ไม่ได้ใช้' }}</x-seller-kit.pill>
+                                    @php $posOn = $employee->posAssignment?->is_active; $hasPin = $posOn && $employee->posAssignment->pin_code; @endphp
+                                    <x-seller-kit.pill :tone="$hasPin ? 'ok' : ($posOn ? 'warn' : 'muted')">{{ $hasPin ? '🔑 มี PIN' : ($posOn ? 'ยังไม่ตั้ง PIN' : 'ไม่ได้ใช้') }}</x-seller-kit.pill>
                                 </td>
                                 <td style="{{ $td }} text-align:right; white-space:nowrap;" @if($loop->first) data-tour="shop.staff.actions" @endif>
                                     <a href="{{ route('seller.staff.show', $employee) }}" class="tp-btn tp-btn-sm">ดู</a>
                                     <a href="{{ route('seller.staff.edit', $employee) }}" class="tp-btn tp-btn-sm">แก้ไข</a>
+                                    @if($hasPin)
+                                        {{-- ใช้เครื่องขายได้อยู่ → ลบที่หน้าพนักงาน ซึ่งมีช่อง PIN ของเจ้าของร้าน --}}
+                                        <a href="{{ route('seller.staff.show', $employee) }}#delete" class="tp-btn tp-btn-sm" style="color:var(--tp-bad, #d9534f);" aria-label="ลบพนักงาน">🗑️</a>
+                                    @else
                                     <form method="POST" action="{{ route('seller.staff.destroy', $employee) }}" style="display:inline;"
                                           onsubmit="return confirm('ลบพนักงาน {{ addslashes($employee->full_name) }} ออกจากร้าน? (เก็บประวัติไว้ในระบบ)');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tp-bad, #d9534f);">🗑️</button>
                                     </form>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach

@@ -2,6 +2,8 @@
 
 namespace App\Support\Seller;
 
+use App\Models\EarningsLedger;
+
 /**
  * ตัวช่วยแสดงผลของหน้าผู้ขายธีม V4 (สีสถานะ / ป้ายภาษาไทย)
  *
@@ -114,6 +116,34 @@ final class SellerUi
             'cancelled', 'failed' => self::BAD,
             default => self::MUTED,
         };
+    }
+
+    /**
+     * ส่วนที่หักจากแถวรายได้ (ยอดขาย − total = ร้านได้สุทธิ เสมอ)
+     *
+     * other = ทุกอย่างที่ไม่ใช่ GP/VAT/ค่าแนะนำ (โบนัสไรเดอร์ ค่าส่งที่ร้านออก คูปองของร้าน หนี้ที่หัก) — เดิมไม่แสดงที่ไหนเลยในหน้าร้าน
+     *
+     * @return array{other: float, other_label: string, total: float}
+     */
+    public static function earningDeductions(EarningsLedger $row): array
+    {
+        $breakdown = is_array($row->breakdown) ? $row->breakdown : [];
+        $rider = is_array($breakdown['rider_costs'] ?? null) ? $breakdown['rider_costs'] : [];
+        $calc = is_array($breakdown['calculations'] ?? null) ? $breakdown['calculations'] : [];
+        $other = round((float) $row->other_deductions + (float) $row->debt_deduction, 2);
+
+        $parts = $other <= 0 ? [] : array_keys(array_filter([
+            'โบนัสไรเดอร์' => (float) ($rider['rider_bonus'] ?? 0) > 0,
+            'ค่าส่งที่ร้านออก' => (float) ($rider['delivery_subsidy'] ?? 0) > 0,
+            'คูปองร้าน' => (float) ($rider['store_shipping_discount'] ?? 0) > 0 || (float) ($calc['store_discount_deduction'] ?? 0) > 0,
+            'หักหนี้' => (float) $row->debt_deduction > 0,
+        ]));
+
+        return [
+            'other' => $other,
+            'other_label' => implode(' · ', $parts),
+            'total' => round((float) $row->platform_fee + (float) $row->vat_amount + (float) $row->mlm_commission + $other, 2),
+        ];
     }
 
     /**

@@ -29,7 +29,7 @@ class PackageController extends Controller
     public function index()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         $packages = VendorPackage::active()
             ->ordered()
@@ -56,7 +56,7 @@ class PackageController extends Controller
         ]);
 
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->firstOrFail();
+        $store = VendorStore::currentQuery($user)->firstOrFail();
         $package = VendorPackage::active()->findOrFail($packageId);
 
         if ($this->subscriptions->isCustomPricing($package)) {
@@ -91,7 +91,7 @@ class PackageController extends Controller
     public function payment($subscriptionId)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->firstOrFail();
+        $store = VendorStore::currentQuery($user)->firstOrFail();
 
         $subscription = VendorSubscription::where('store_id', $store->id)
             ->where('id', $subscriptionId)
@@ -114,7 +114,7 @@ class PackageController extends Controller
     public function processPayment(Request $request, $subscriptionId)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->firstOrFail();
+        $store = VendorStore::currentQuery($user)->firstOrFail();
 
         $subscription = VendorSubscription::where('store_id', $store->id)
             ->where('id', $subscriptionId)

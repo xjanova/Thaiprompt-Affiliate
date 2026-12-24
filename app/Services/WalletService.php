@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Exceptions\WalletAdminException;
+use App\Models\RiderDepositRecord;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletAdminAdjustment;
 use App\Models\WalletLog;
 use App\Models\WalletSetting;
 use App\Models\WalletTransaction;
+use App\Services\Rider\RiderDepositService;
 use App\Services\Wallet\WalletFeeLedger;
 use Exception;
 use Illuminate\Database\QueryException;
@@ -74,6 +76,9 @@ class WalletService
      * @param  bool  $allowInactiveWallet  true = ข้ามด่าน "กระเป๋าต้องใช้งานได้" (ล็อกแถว + บันทึกยอดเหมือนเดิมทุกอย่าง)
      *                                     🐛 แก้ 2026-12-18: ใช้เฉพาะการ "คืนเงินที่ระบบกันไว้" (เช่น ปฏิเสธ/ยกเลิกคำขอถอน)
      *                                     เดิมกระเป๋าที่ถูกระงับ/ล็อก PIN คืนเงินไม่ได้ คำขอถอนจึงค้าง pending ตลอด
+     *
+     * 💰 (2026-12-23) เงินคืน (WalletTransaction::isRefundEntry) ไม่นับเป็นรายรับสะสม
+     *    → ลดรายจ่ายสะสมแทน เฉพาะเงินที่เคยจ่ายออกจากกระเป๋านี้จริง (กติกาเดียวกับ getWalletStatistics)
      */
     public function deposit(
         Wallet $wallet,
@@ -121,11 +126,10 @@ class WalletService
             ]);
 
             // Update wallet balance
-            $wallet->update([
-                'balance' => $balanceAfter,
-                'total_income' => round((float) ($wallet->total_income ?? 0) + $amount, 2),
-                'last_transaction_at' => now(),
-            ]);
+            $wallet->update(array_merge(
+                ['balance' => $balanceAfter, 'last_transaction_at' => now()],
+                $this->totalsAfterCredit($wallet, $transaction)
+            ));
 
             // Log action
             $this->logAction(
@@ -138,6 +142,101 @@ class WalletService
 
             return $transaction;
         });
+    }
+
+    /**
+     * ยอดสะสมที่ต้องอัปเดตหลังมีเงินเข้า 1 รายการ (กระเป๋าต้องถูกล็อกแล้ว · รายการถูกสร้างแล้ว)
+     *
+     * - เงินเข้าทั่วไป → total_income เพิ่ม
+     * - เงินคืนของเงินที่จ่ายจากกระเป๋านี้ → total_expense ลด (ไม่ต่ำกว่า 0)
+     * - เงินคืนของเงินที่จ่ายช่องทางอื่น (พร้อมเพย์/บัตร/เหรียญ) → ไม่แตะทั้งสองยอด
+     *
+     * @return array<string, float>
+     */
+    public function totalsAfterCredit(Wallet $wallet, WalletTransaction $transaction): array
+    {
+        $amount = (float) $transaction->amount;
+
+        if (! $transaction->isRefund()) {
+            return ['total_income' => round((float) ($wallet->total_income ?? 0) + $amount, 2)];
+        }
+
+        $walletPaid = $this->walletPaidRefundTotal(collect([$transaction]));
+
+        return $walletPaid > 0
+            ? ['total_expense' => $wallet->totalExpenseAfterRefund($walletPaid)]
+            : [];
+    }
+
+    /**
+     * ยอดเงินคืนเฉพาะส่วนที่ "เคยจ่ายออกจากกระเป๋าใบเดียวกัน"
+     *
+     * ออเดอร์ที่จ่ายด้วยพร้อมเพย์/บัตร แล้วคืนเข้ากระเป๋า ไม่เคยเป็นรายจ่ายของกระเป๋า → เอาไปลดรายจ่ายไม่ได้
+     * เงินประกันไรเดอร์วางได้หลายทาง (หักจากกระเป๋า + เงินสด/โอน) → นับเฉพาะส่วนที่หักจากกระเป๋า
+     *
+     * @param  \Illuminate\Support\Collection<int, WalletTransaction>  $refunds
+     */
+    public function walletPaidRefundTotal(\Illuminate\Support\Collection $refunds): float
+    {
+        // เงินคืนที่ต้องหารายการจ่ายคู่กัน: "กระเป๋า|reference ฝั่งจ่าย|id"
+        $keyOf = function (WalletTransaction $tx): ?string {
+            $payRef = WalletTransaction::REFUND_PAYMENT_REFERENCES[$tx->reference_type] ?? null;
+
+            return $payRef && $tx->reference_id ? "{$tx->wallet_id}|{$payRef}|{$tx->reference_id}" : null;
+        };
+
+        $needed = $refunds->filter(fn (WalletTransaction $tx) => $keyOf($tx) !== null);
+        $paid = [];
+
+        foreach ($needed->groupBy(fn (WalletTransaction $tx) => $tx->wallet_id.'|'.WalletTransaction::REFUND_PAYMENT_REFERENCES[$tx->reference_type]) as $group => $rows) {
+            [$walletId, $payRef] = explode('|', $group, 2);
+
+            foreach ($rows->pluck('reference_id')->unique()->chunk(500) as $ids) {
+                $debits = fn () => WalletTransaction::where('wallet_id', $walletId)->outgoing()->where('status', 'completed');
+
+                $found = $debits()->where('reference_type', $payRef)->whereIn('reference_id', $ids->all())->pluck('reference_id');
+
+                // รายการจ่ายออเดอร์เก่า (ก่อน 2026-10-04) ไม่มี reference — เลขออเดอร์อยู่ใน metadata
+                if ($payRef === 'order' && $found->unique()->count() < $ids->count()) {
+                    $found = $found->concat(
+                        $debits()->whereNull('reference_type')->whereIn('metadata->order_id', $ids->all())
+                            ->get(['id', 'metadata'])->map(fn (WalletTransaction $tx) => $tx->metadata['order_id'] ?? null)
+                    );
+                }
+
+                foreach ($found->filter() as $id) {
+                    $paid["{$group}|{$id}"] = true;
+                }
+            }
+        }
+
+        return round((float) $refunds->sum(function (WalletTransaction $tx) use ($keyOf, $paid): float {
+            if (in_array($tx->reference_type, WalletTransaction::EXTERNAL_REFUND_REFERENCES, true)) {
+                return 0.0;
+            }
+
+            if ($tx->reference_type === RiderDepositService::REF_REFUND) {
+                return $this->depositRefundPaidFromWallet($tx);
+            }
+
+            $key = $keyOf($tx);
+
+            return $key === null || isset($paid[$key]) ? (float) $tx->amount : 0.0;
+        }), 2);
+    }
+
+    /**
+     * ส่วนของเงินประกันไรเดอร์ที่คืน ซึ่งเคยหักจากกระเป๋าใบนี้จริง
+     *
+     * รายการเก่าที่ไม่ได้จดยอดนี้ไว้ → ย้อนคำนวณจาก rider_deposit_records · ไม่มีบันทึก = ไม่ถือว่าจ่ายจากกระเป๋า
+     */
+    private function depositRefundPaidFromWallet(WalletTransaction $tx): float
+    {
+        $paid = $tx->metadata['wallet_paid_amount']
+            ?? RiderDepositRecord::find($tx->reference_id)?->collectedFromWallet((int) $tx->wallet_id, (int) $tx->id)
+            ?? 0;
+
+        return max(0.0, min((float) $tx->amount, (float) $paid));
     }
 
     /**
@@ -562,12 +661,9 @@ class WalletService
      */
     public function getWalletStatistics(Wallet $wallet): array
     {
-        $thirtyDaysAgo = now()->subDays(30);
-        $monthStart = now()->startOfMonth();
-
-        // ประเภทธุรกรรมฝั่งรายรับ / รายจ่าย (ใช้ซ้ำหลายคิวรี)
-        $incomeTypes = ['deposit', 'transfer_in', 'commission', 'bonus'];
-        $expenseTypes = ['withdrawal', 'transfer_out', 'fee'];
+        // 💰 (2026-12-23) กติกาเดียวทั้ง 30 วันและเดือนนี้: เงินคืนลดรายจ่าย (ไม่ต่ำกว่า 0) ไม่นับเป็นรายรับ
+        $last30Days = $this->periodTotals($wallet, now()->subDays(30));
+        $thisMonth = $this->periodTotals($wallet, now()->startOfMonth());
 
         $latest = $wallet->transactions()->latest()->first();
 
@@ -576,24 +672,13 @@ class WalletService
             'total_income' => $wallet->total_income,
             'total_expense' => $wallet->total_expense,
             'transactions_count' => $wallet->transactions()->count(),
-            'last_30_days_income' => $wallet->transactions()
-                ->where('created_at', '>=', $thirtyDaysAgo)
-                ->whereIn('type', $incomeTypes)
-                ->sum('amount'),
-            'last_30_days_expense' => $wallet->transactions()
-                ->where('created_at', '>=', $thirtyDaysAgo)
-                ->whereIn('type', $expenseTypes)
-                ->sum('amount'),
-            // เดือนนี้ — MobileApiController::getWallet() อ่าน 2 คีย์นี้อยู่
-            // ก่อนหน้านี้ไม่เคยถูกสร้าง แอปมือถือจึงได้ 0 เสมอ
-            'this_month_income' => $wallet->transactions()
-                ->where('created_at', '>=', $monthStart)
-                ->whereIn('type', $incomeTypes)
-                ->sum('amount'),
-            'this_month_expense' => $wallet->transactions()
-                ->where('created_at', '>=', $monthStart)
-                ->whereIn('type', $expenseTypes)
-                ->sum('amount'),
+            'last_30_days_income' => $last30Days['income'],
+            'last_30_days_expense' => $last30Days['expense'],
+            'last_30_days_refund' => $last30Days['refund'],
+            // เดือนนี้ — MobileApiController::getWallet() อ่านคีย์เหล่านี้อยู่
+            'this_month_income' => $thisMonth['income'],
+            'this_month_expense' => $thisMonth['expense'],
+            'this_month_refund' => $thisMonth['refund'],
             // สรุปธุรกรรมล่าสุดแบบย่อ (ไม่มี ip_address / user_agent / metadata)
             'last_transaction' => $latest ? [
                 'transaction_id' => $latest->transaction_id,
@@ -605,6 +690,91 @@ class WalletService
                 'status_label' => $latest->status_label,
                 'created_at' => $latest->created_at?->toDateTimeString(),
             ] : null,
+        ];
+    }
+
+    /**
+     * กติกาค่าธรรมเนียม/เพดานการโอน ให้หน้าเว็บและแอปแสดงก่อนกด (ตัวจริงคำนวณ/ตรวจใน transferWithFee)
+     *
+     * @return array{daily_limit: float|null, daily_remaining: float|null, fee_type: string, fee_amount: float, fee_min: float, fee_max: float, min_amount: float}
+     */
+    public function transferFeePolicy(?Wallet $wallet = null): array
+    {
+        return [
+            // เพดานโอนต่อวัน (null = ไม่จำกัด)
+            'daily_limit' => WalletSetting::transferDailyLimit() ?: null,
+            'daily_remaining' => $wallet ? $this->transferRemainingToday($wallet) : null,
+            'fee_type' => (string) WalletSetting::get('transfer_fee_type', 'fixed'),
+            'fee_amount' => (float) WalletSetting::get('transfer_fee_amount', 0),
+            'fee_min' => (float) WalletSetting::get('transfer_fee_min', 0),
+            'fee_max' => (float) WalletSetting::get('transfer_fee_max', 999999),
+            'min_amount' => (float) WalletSetting::get('transfer_min_amount', 0),
+        ];
+    }
+
+    /** รายการดึงคืนค่าแนะนำดูดวง — ทุกทางเขียนยอดสะสมแบบ "ลดรายรับ" ไม่ใช่เพิ่มรายจ่าย */
+    private const INCOME_REVERSAL_MODES = ['fortune_commission_reversal', 'fortune_clawback_debt_collect'];
+
+    /**
+     * 🧮 (2026-12-23) คำนวณยอดสะสมตลอดอายุกระเป๋าใหม่จากรายการที่สำเร็จ (อ่านอย่างเดียว — ใช้โดย wallet:recompute-totals)
+     *
+     * กติกาเดียวกับที่เขียนยอดสะสมทุกวันนี้:
+     * - income  = เงินเข้าที่ไม่ใช่เงินคืน − ค่าแนะนำที่ถูกดึงคืน (ทั้งส่วนที่หักได้และส่วนที่กลายเป็นหนี้)
+     * - expense = เงินออก − เงินคืนของเงินที่จ่ายจากกระเป๋านี้ (ไม่ต่ำกว่า 0)
+     *
+     * skip ≠ null = คำนวณจากรายการไม่ได้ครบ ห้ามเขียนทับ:
+     * - 'merged'     กระเป๋ารวมมาจากบัญชีจันทรา (ยอดสะสมเดิมยกมาทั้งก้อน ไม่มีรายการย้อนหลัง)
+     * - 'incomplete' ผลรวมรายการไม่เท่ากับยอดคงเหลือ (มีเงินที่เข้า/ออกโดยไม่มีรายการ)
+     *
+     * @return array{income: float, expense: float, skip: string|null}
+     */
+    public function lifetimeTotals(Wallet $wallet): array
+    {
+        $base = fn () => WalletTransaction::where('wallet_id', $wallet->id)->where('status', 'completed');
+
+        $in = round((float) $base()->incoming()->sum('amount'), 2);
+        $out = round((float) $base()->outgoing()->sum('amount'), 2);
+        $refunds = $base()->refunds()->get(['id', 'wallet_id', 'type', 'amount', 'reference_type', 'reference_id', 'metadata']);
+
+        // ค่าแนะนำที่ถูกดึงคืน: ส่วนที่หักจากกระเป๋าทันที + ส่วนที่ตั้งเป็นหนี้ (หักเก็บทีหลังไม่ลดรายรับซ้ำ)
+        $reversedNow = round((float) $base()->outgoing()->where('metadata->mode', self::INCOME_REVERSAL_MODES[0])->sum('amount'), 2);
+        $reversalRows = round((float) $base()->outgoing()->whereIn('metadata->mode', self::INCOME_REVERSAL_MODES)->sum('amount'), 2);
+        $reversedAsDebt = round((float) \App\Models\WalletDebt::where('user_id', $wallet->user_id)
+            ->where('source_type', 'FortuneClawback')->sum('original_amount'), 2);
+
+        $skip = match (true) {
+            $base()->where('metadata->mode', 'juntra_account_merge')->exists() => 'merged',
+            abs(round($in - $out - (float) $wallet->balance, 2)) >= 0.01 => 'incomplete',
+            default => null,
+        };
+
+        return [
+            'income' => round(max(0.0, $in - (float) $refunds->sum('amount') - $reversedNow - $reversedAsDebt), 2),
+            'expense' => round(max(0.0, $out - $reversalRows - $this->walletPaidRefundTotal($refunds)), 2),
+            'skip' => $skip,
+        ];
+    }
+
+    /**
+     * รายรับ / รายจ่าย / เงินคืน ของกระเป๋าตั้งแต่วันที่กำหนด
+     *
+     * - income  = เงินเข้า ไม่รวมเงินคืน
+     * - expense = เงินออก − เงินคืนของเงินที่จ่ายจากกระเป๋านี้ (ไม่ต่ำกว่า 0)
+     * - refund  = เงินคืนทั้งหมดในช่วงนั้น (ไว้แสดงแยกบรรทัด)
+     *
+     * @return array{income: float, expense: float, refund: float}
+     */
+    public function periodTotals(Wallet $wallet, \DateTimeInterface $since): array
+    {
+        $base = fn () => WalletTransaction::where('wallet_id', $wallet->id)->where('created_at', '>=', $since);
+
+        $refunds = $base()->refunds()->get(['id', 'wallet_id', 'type', 'amount', 'reference_type', 'reference_id', 'metadata']);
+        $spent = (float) $base()->outgoing()->sum('amount');
+
+        return [
+            'income' => round((float) $base()->incoming()->notRefunds()->sum('amount'), 2),
+            'expense' => round(max(0.0, $spent - $this->walletPaidRefundTotal($refunds)), 2),
+            'refund' => round((float) $refunds->sum('amount'), 2),
         ];
     }
 
@@ -1418,12 +1588,13 @@ class WalletService
             'completed_at' => now(),
         ]);
 
-        $locked->update([
-            'balance' => $balanceAfter,
-            'total_income' => $isCredit ? round((float) ($locked->total_income ?? 0) + $amount, 2) : $locked->total_income,
-            'total_expense' => $isCredit ? $locked->total_expense : round((float) ($locked->total_expense ?? 0) + $amount, 2),
-            'last_transaction_at' => now(),
-        ]);
+        $locked->update(array_merge(
+            ['balance' => $balanceAfter, 'last_transaction_at' => now()],
+            // เงินคืนโดยแอดมินลดรายจ่ายสะสม (กติกาเดียวกับ deposit())
+            $isCredit
+                ? $this->totalsAfterCredit($locked, $transaction)
+                : ['total_expense' => round((float) ($locked->total_expense ?? 0) + $amount, 2)]
+        ));
 
         $this->logAction(
             $locked,

@@ -5,13 +5,14 @@
  *   1. ensureForeground()  — ตำแหน่ง "ขณะใช้แอป" (จำเป็นสำหรับออนไลน์รับงาน) → แจ้ง server gps=true
  *   2. offerBackground()   — ตำแหน่ง "ตลอดเวลา" (ไม่บังคับ) ใช้เฉพาะช่วงมีงาน → ข้ามได้
  *   3. requestConsent()    — ยินยอมให้ลูกค้าเห็นตำแหน่งระหว่างส่ง (ต้องทำครั้งเดียวก่อนรับงานแรก)
+ *   4. requirePrecise()    — Android ที่ให้แค่ "ตำแหน่งโดยประมาณ" เริ่มรับงานไม่ได้ (คลาดเป็นกิโลเมตร ส่งมอบไม่ผ่านรัศมี)
  *
  * ทุกฟังก์ชันคืน Promise<boolean> — true = ได้สิทธิ์/ยินยอมแล้ว
  * เอา `element` ไปวางในหน้าจอหนึ่งครั้ง
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ConsentSheet, resultHaptic } from '@/components/ui';
@@ -37,12 +38,25 @@ const openSettingsAlert = (title: string, message: string) => {
   ]);
 };
 
+/** บอกวิธีเปิดตำแหน่งแม่นยำ + ปุ่มไปตั้งค่าเครื่อง (ใช้ทั้งตอนกดเริ่มรับงานและการ์ดเตือนในหน้าไรเดอร์) */
+export const showPreciseLocationHelp = () =>
+  openSettingsAlert(
+    'เปิดตำแหน่งแม่นยำก่อนนะ',
+    `ตอนนี้เครื่องให้แค่ "ตำแหน่งโดยประมาณ" ซึ่งคลาดได้เป็นกิโลเมตร ร้านจะเห็นระยะผิด และส่งของถึงหน้าบ้านแล้วระบบก็ยังไม่ให้กดส่ง\n\n${
+      Platform.OS === 'ios'
+        ? 'ไปที่การตั้งค่า > ตำแหน่งที่ตั้ง แล้วเปิด "ตำแหน่งที่ตั้งที่แม่นยำ"'
+        : 'ไปที่การตั้งค่า > สิทธิ์ > ตำแหน่ง แล้วเปิด "ใช้ตำแหน่งที่แม่นยำ"'
+    }`
+  );
+
 export interface RiderPermissionFlow {
   /** วางไว้ใน JSX ของหน้าจอ */
   element: React.ReactNode;
   ensureForeground: () => Promise<boolean>;
   offerBackground: (options?: { force?: boolean }) => Promise<boolean>;
   requestConsent: () => Promise<boolean>;
+  /** true = ใช้ตำแหน่งแม่นยำได้ (หรือไม่ใช่ Android) · false = แจ้งวิธีเปิดให้แล้ว */
+  requirePrecise: () => Promise<boolean>;
   /** สิทธิ์ล่าสุดที่อ่านจากเครื่อง */
   permissions: LocationPermissionState | null;
   refreshPermissions: () => Promise<LocationPermissionState>;
@@ -140,6 +154,14 @@ export const useRiderPermissionFlow = (options: { onServerUpdated?: () => void }
       finish(false);
     }
   }, [finish, refreshPermissions, syncServerGps]);
+
+  /** Android ให้แค่ตำแหน่งโดยประมาณ → บล็อก + พาไปตั้งค่า (iPhone เตือนในหน้าไรเดอร์ ไม่บล็อก) */
+  const requirePrecise = useCallback(async (): Promise<boolean> => {
+    const state = await refreshPermissions();
+    if (Platform.OS !== 'android' || !state.approximate) return true;
+    showPreciseLocationHelp();
+    return false;
+  }, [refreshPermissions]);
 
   // ---------- 2) ตำแหน่งตลอดเวลา (ไม่บังคับ) ----------
   const offerBackground = useCallback(
@@ -267,7 +289,7 @@ export const useRiderPermissionFlow = (options: { onServerUpdated?: () => void }
     </>
   );
 
-  return { element, ensureForeground, offerBackground, requestConsent, permissions, refreshPermissions };
+  return { element, ensureForeground, offerBackground, requestConsent, requirePrecise, permissions, refreshPermissions };
 };
 
 export default useRiderPermissionFlow;

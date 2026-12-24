@@ -1,7 +1,7 @@
 {{--
  | แก้ไขสินค้า (taladsod.listing.edit) — ร้านตลาดสด — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@editListing (สินค้าของร้านอื่น = 403)
- | ตัวแปร: $listing, $seller, $categories, $maxCashbackPercent, $optionGroups (API รวมตัวเลือกที่ปิดขาย), $gpRate, $gpFree
+ | ตัวแปร: $listing, $seller, $categories, $maxCashbackPercent, $optionGroups (API รวมตัวเลือกที่ปิดขาย), $gp (สถานะค่า GP ของร้าน)
  | ส่งฟอร์ม PUT taladsod.listing.update (multipart) — ฟิลด์ตาม partials/listing-form + is_available, remove_images[], main_image, option_groups_present=1
  | ลบสินค้า: DELETE taladsod.listing.destroy {return_to=listings} (มีกล่องยืนยัน)
  --}}
@@ -73,3 +73,8 @@
 
 </div>
 @endsection
+
+{{-- 🔔 เสียงเตือนออเดอร์ใหม่/ไรเดอร์ถึง --}}
+@push('scripts')
+    <x-seller.order-alert />
+@endpush

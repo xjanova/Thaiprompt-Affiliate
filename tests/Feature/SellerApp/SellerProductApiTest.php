@@ -44,7 +44,7 @@ class SellerProductApiTest extends TestCase
     }
 
     /**
-     * ผู้ขายที่ผ่าน KYC + ร้านเปิดอยู่
+     * ผู้ขายที่ผ่าน KYC + ร้านเปิดอยู่ (หมดเดือนฟรีค่า GP แล้ว → ใช้อัตราปกติ)
      *
      * @return array{0: User, 1: VendorStore}
      */
@@ -53,7 +53,7 @@ class SellerProductApiTest extends TestCase
         [$seller, $store] = $this->makeSellerWithStore();
         $seller->forceFill(['kyc_status' => 'approved'])->save();
 
-        return [$seller->fresh(), $store];
+        return [$seller->fresh(), $this->endFreeGpMonth($store)];
     }
 
     public function test_gate_blocks_non_sellers_unverified_and_suspended_stores(): void

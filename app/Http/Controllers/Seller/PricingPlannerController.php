@@ -27,7 +27,7 @@ use InvalidArgumentException;
  *  - POST seller.pricing.plan     วางแผน 3 กลยุทธ์ + คำแนะนำ/คำเตือนภาษาไทย
  *  - POST seller.pricing.apply    "ใช้ราคานี้กับสินค้า" (เฉพาะสินค้าของตัวเอง + บันทึกประวัติ)
  *
- * อัตรา GP ผู้ขายกำหนดเองไม่ได้ — ระบบอ่านจากแพลตฟอร์ม (โปรฯ GP ฟรีช่วงเปิดตัว → แพ็กเกจร้าน → ค่ากลาง)
+ * อัตรา GP ผู้ขายกำหนดเองไม่ได้ — ระบบอ่านจากแพลตฟอร์ม (แคมเปญ → เดือนฟรีของร้านใหม่ → แพ็กเกจร้าน → ค่ากลาง)
  */
 class PricingPlannerController extends Controller
 {
@@ -74,8 +74,8 @@ class PricingPlannerController extends Controller
             'productStorePrice' => $product !== null ? $engine->storePriceOf($product) : null,
             'productOptions' => $productOptions,
             'gpInfo' => $gpInfo,
-            'gpPromoActive' => $engine->gpPromoActive(),
-            'gpPromoEndsAt' => $engine->gpPromoEndsAt(),
+            'gpPromoActive' => PricingEngine::isFreeGpSource($gpInfo['source']),
+            'gpState' => $engine->gpStateForStore($store),
             'packages' => $this->safePackages($advisor),
             'formulaSteps' => PricingEngine::formulaStepsTh(),
             'vatRegistered' => $engine->storeVatRegistered($store),
@@ -163,7 +163,7 @@ class PricingPlannerController extends Controller
                     'buyer_vat_rate' => $engine->buyerVatRate(),
                     'gp_label_th' => $gpInfo['label_th'],
                     'gp_source' => $gpInfo['source'],
-                    'gp_promo_active' => $engine->gpPromoActive(),
+                    'gp_promo_active' => PricingEngine::isFreeGpSource($gpInfo['source']),
                     'storefront' => $storefront,
                 ],
             ]);
@@ -247,7 +247,7 @@ class PricingPlannerController extends Controller
                 'message' => 'วางแผนราคาแล้ว',
                 'data' => $plan + [
                     'gp' => $gpInfo,
-                    'gp_promo_active' => $engine->gpPromoActive(),
+                    'gp_promo_active' => PricingEngine::isFreeGpSource($gpInfo['source']),
                     'referral_pool_enabled' => $referralPool,
                     'market' => $market,
                     'product' => $product !== null ? [
@@ -393,7 +393,7 @@ class PricingPlannerController extends Controller
 
     private function storeFor(int $userId): ?VendorStore
     {
-        return VendorStore::where('user_id', $userId)->orderBy('id')->first();
+        return VendorStore::currentFor($userId);
     }
 
     /**

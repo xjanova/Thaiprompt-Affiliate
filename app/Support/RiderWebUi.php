@@ -233,16 +233,35 @@ final class RiderWebUi
 
     /**
      * ลิงก์นำทางไปยังจุดหมายใน Google Maps
+     *
+     * @param  string|null  $vehicleType  พาหนะของไรเดอร์ (ไม่ส่ง = โหมดรถยนต์แบบเดิม เช่น ลูกค้านำทางไปร้านเอง)
      */
-    public static function directionsUrl(float|int|string|null $lat, float|int|string|null $lng, ?string $query = null): ?string
+    public static function directionsUrl(float|int|string|null $lat, float|int|string|null $lng, ?string $query = null, ?string $vehicleType = null): ?string
     {
+        $base = 'https://www.google.com/maps/dir/?api=1&travelmode='.self::travelMode($vehicleType).'&destination=';
+
         if (self::validPoint($lat, $lng)) {
-            return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='.rawurlencode(((float) $lat).','.((float) $lng));
+            return $base.rawurlencode(((float) $lat).','.((float) $lng));
         }
 
         $query = trim((string) $query);
 
-        return $query !== '' ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='.rawurlencode($query) : null;
+        return $query !== '' ? $base.rawurlencode($query) : null;
+    }
+
+    /**
+     * โหมดเดินทางของ Google Maps ตามพาหนะ (ตรงกับ mapsTravelMode ในแอป)
+     *
+     * มอเตอร์ไซค์ต้องใช้ two-wheeler — โหมดรถยนต์พาขึ้นทางด่วน/ทางที่ห้ามมอเตอร์ไซค์ได้
+     */
+    public static function travelMode(?string $vehicleType): string
+    {
+        return match ($vehicleType) {
+            'motorcycle' => 'two-wheeler',
+            'bicycle' => 'bicycling',
+            'walk' => 'walking',
+            default => 'driving',
+        };
     }
 
     /**

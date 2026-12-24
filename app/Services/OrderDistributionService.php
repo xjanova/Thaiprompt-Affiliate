@@ -282,7 +282,7 @@ class OrderDistributionService
         }
 
         try {
-            $storeId = $order->store_id ?: \App\Models\VendorStore::where('user_id', $sellerIds[0])->orderBy('id')->value('id');
+            $storeId = $order->store_id ?: \App\Models\VendorStore::currentQuery((int) $sellerIds[0])->value('id');
             $rate = (float) $order->vat_percentage > 0 ? (float) $order->vat_percentage : PricingEngine::DEFAULT_VAT_RATE;
 
             \App\Models\PlatformVatRecord::recordOnce(
@@ -336,7 +336,7 @@ class OrderDistributionService
             }
         } else {
             // สินค้าถูกลบถาวร → ใช้อัตรา GP ตอนซื้อ (บรรทัดเก่าไม่มี snapshot: ไม่ต่ำกว่าขั้นต่ำ) และสถานะ VAT ของร้านผู้ขาย
-            $store = VendorStore::where('user_id', $item->seller_id)->orderBy('id')->first();
+            $store = VendorStore::currentFor((int) $item->seller_id);
             $opts = [
                 'gp_rate' => $hasSnapshot
                     ? $snapshotGpRate
@@ -1316,9 +1316,7 @@ class OrderDistributionService
     protected function officialSellerId(): ?int
     {
         try {
-            $id = Product::getOfficialSellerId();
-
-            return $id > 0 ? (int) $id : null;
+            return Product::findOfficialSellerId();
         } catch (\Throwable $e) {
             Log::warning('Order distribution: resolve official seller failed', ['error' => $e->getMessage()]);
 

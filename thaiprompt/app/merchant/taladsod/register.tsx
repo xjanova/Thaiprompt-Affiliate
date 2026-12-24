@@ -5,6 +5,8 @@
  * - ฟอร์มเดียวกับเว็บ: ชื่อร้าน* แนะนำร้าน เบอร์โทร* ที่อยู่* ตำบล/อำเภอ/จังหวัด หมุดร้าน* + ยอมรับเงื่อนไขการขาย*
  *   ตรวจในเครื่องด้วยกฎเดียวกับ server · error ราย field จาก server แสดงใต้ช่องนั้น
  * - POST /seller/register (กดซ้ำ/สมัครไว้แล้ว = 409 SELLER_EXISTS → ถือว่าสำเร็จ พาไปหน้าร้าน)
+ * - สมัครแล้วแต่ลูกค้ายังมองไม่เห็นร้าน → บอกเหตุผลจาก server (status_message)
+ * - ร้านตลาดสดไม่ต้องยืนยันตัวตน (2026-12-23) — ส่วนที่รับ kyc_required / KYC_REQUIRED มีไว้เผื่อ server รุ่นเก่าเท่านั้น
  * - ยังไม่ได้ส่งแล้วจะออก → ถามก่อนทิ้งข้อมูล
  */
 
@@ -17,7 +19,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { getFmSellerProfile, registerFmSeller } from '@/services/api/taladsodSellerManageApi';
 import { BrandArt, Button3D, Card3D, EmptyState, Icon, Screen, resultHaptic, selectionHaptic, type IconName } from '@/components/ui';
 import { StickyBar } from '@/components/shop';
-import { NoticeBanner } from '@/components/merchant';
+import { NoticeBanner, SHOP_KYC_PATH, shopStatusInfo } from '@/components/merchant';
 import {
   ShopInfoForm,
   emptyShopDraft,
@@ -129,23 +131,35 @@ export default function TaladsodRegisterSellerScreen() {
     if (res.success || res.code === 'SELLER_EXISTS') {
       resultHaptic('success');
       doneRef.current = true;
-      const pending = res.success && !res.data.is_verified;
+      // ลูกค้ายังมองไม่เห็นร้าน → บอกเหตุผลจาก server (ปุ่มยืนยันตัวตนขึ้นเฉพาะ server รุ่นเก่าที่ยังขอ)
+      const waiting = res.success ? shopStatusInfo(res.data) : null;
       Alert.alert(
         res.success ? 'สมัครเปิดร้านสำเร็จ' : 'มีร้านอยู่แล้ว',
         res.success
-          ? pending
-            ? 'ร้านของคุณรอทีมงานยืนยันก่อนสินค้าจะแสดงต่อลูกค้า ระหว่างนี้ลงเมนูรอไว้ได้เลย'
-            : 'ลงเมนูแรก แล้วกด "เปิดร้านที่นี่วันนี้" เพื่อเริ่มขายได้เลย'
+          ? waiting
+            ? waiting.message
+            : 'ร้านยังปิดอยู่ ลงเมนูแรก แล้วกด "เปิดร้าน" ที่หน้าร้านเมื่อพร้อมขาย'
           : 'บัญชีนี้สมัครร้านตลาดสดไว้แล้ว พาไปหน้าร้านของคุณนะ',
-        [{ text: 'ไปหน้าร้าน', onPress: goShop }],
+        waiting?.action === 'kyc'
+          ? [
+              { text: 'ไปหน้าร้าน', style: 'cancel', onPress: goShop },
+              {
+                text: 'ยืนยันตัวตน',
+                onPress: () => {
+                  goShop();
+                  router.push(SHOP_KYC_PATH as never);
+                },
+              },
+            ]
+          : [{ text: 'ไปหน้าร้าน', onPress: goShop }],
         { cancelable: false }
       );
       return;
     }
 
     resultHaptic('error');
-    // ยังไม่ยืนยันตัวตน (แอป build ≥ 44) → sheet ยืนยันตัวตน ข้อมูลที่กรอกยังอยู่ กลับมากดสมัครต่อได้
-    if (guardKycRequired(res, 'seller')) {
+    // server รุ่นเก่ายังขอยืนยันตัวตน → sheet ข้อความกลางๆ ข้อมูลที่กรอกยังอยู่ กลับมากดสมัครต่อได้
+    if (guardKycRequired(res, 'profile')) {
       setFormError(res.message);
       return;
     }
@@ -252,7 +266,7 @@ export default function TaladsodRegisterSellerScreen() {
                 </View>
                 <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
                   ฉันยอมรับเงื่อนไขการใช้งาน และเงื่อนไขการขายในตลาดสด: ขายสินค้าที่ถูกกฎหมาย ปลอดภัย ราคาตรงกับหน้าร้าน
-                  รับ/ยกเลิกออเดอร์ตามจริง และยินยอมให้หักค่าธรรมเนียมการขาย (GP) ตามที่ประกาศ
+                  รับ/ยกเลิกออเดอร์ตามจริง และรับทราบว่าระบบบวกค่า GP ตามอัตราที่ประกาศเพิ่มบนราคาร้าน
                 </Text>
               </Pressable>
               <Button3D

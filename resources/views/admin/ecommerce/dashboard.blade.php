@@ -86,9 +86,10 @@
                 <div class="flex gap-[8px] flex-wrap items-center">
                     @if($gpInfo)
                         @if($gpInfo['promo_active'])
-                            <span class="tr-pill" style="{{ $pill($c['ok']) }}"><i class="fas fa-gift" aria-hidden="true"></i> โปรฯ GP ฟรี{{ $gpInfo['promo_ends_at'] ? ' ถึง '.$gpInfo['promo_ends_at']->format('d/m/Y') : '' }}</span>
+                            <span class="tr-pill" style="{{ $pill($c['ok']) }}"><i class="fas fa-gift" aria-hidden="true"></i> แคมเปญฟรีค่า GP ทุกร้าน{{ $gpInfo['promo_ends_at'] ? ' ถึง '.$gpInfo['promo_ends_at']->format('d/m/Y') : '' }}</span>
                         @else
-                            <span class="tr-pill">GP กลาง {{ rtrim(rtrim(number_format($gpInfo['default_rate'], 2), '0'), '.') }}% · ขั้นต่ำ {{ rtrim(rtrim(number_format($gpInfo['min_rate'], 2), '0'), '.') }}%</span>
+                            <span class="tr-pill">ร้านใหม่ฟรีค่า GP เดือนแรก</span>
+                            <span class="tr-pill">GP ร้านไม่มีแพ็กเกจ {{ rtrim(rtrim(number_format($gpInfo['default_rate'], 2), '0'), '.') }}% · ขั้นต่ำ {{ rtrim(rtrim(number_format($gpInfo['min_rate'], 2), '0'), '.') }}%</span>
                         @endif
                         <span class="tr-pill">{{ $gpInfo['mlm_enabled'] ? 'ระบบค่าแนะนำ: เปิด' : 'ระบบค่าแนะนำ: ปิด' }}</span>
                     @endif

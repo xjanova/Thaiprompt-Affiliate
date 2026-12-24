@@ -11,6 +11,7 @@ import {
   chooseHandoverFix,
   FRESH_FIX_MAX_AGE_MS,
   fixAgeMs,
+  isApproximatePermission,
   isCoarseFix,
   pickFix,
   RECENT_FIX_MAX_AGE_MS,
@@ -23,6 +24,21 @@ const NOW = 1_800_000_000_000;
 const fix = (latitude: number, longitude: number, ageMs: number | null, accuracy: number | null = 12): RawFix => ({
   coords: { latitude, longitude, accuracy },
   timestamp: ageMs === null ? undefined : NOW - ageMs,
+});
+
+describe('isApproximatePermission — ให้แค่ตำแหน่งโดยประมาณ (eta-6)', () => {
+  it('Android coarse / iOS reduced = ใช่ (เข้าออนไลน์ไม่ได้)', () => {
+    expect(isApproximatePermission({ status: 'granted', android: { accuracy: 'coarse' } })).toBe(true);
+    expect(isApproximatePermission({ status: 'granted', ios: { accuracy: 'reduced' } })).toBe(true);
+  });
+
+  it('แม่นยำ / ไม่ได้รับสิทธิ์ / ระบบไม่บอก = ไม่ใช่ (ห้ามบล็อกผิดคน)', () => {
+    expect(isApproximatePermission({ status: 'granted', android: { accuracy: 'fine' } })).toBe(false);
+    expect(isApproximatePermission({ status: 'granted', ios: { accuracy: 'full' } })).toBe(false);
+    expect(isApproximatePermission({ status: 'denied', android: { accuracy: 'none' } })).toBe(false);
+    expect(isApproximatePermission({ status: 'granted' })).toBe(false);
+    expect(isApproximatePermission(null)).toBe(false);
+  });
 });
 
 describe('pickFix — พิกัดที่ยอมใช้', () => {

@@ -35,6 +35,7 @@ class PricingEngineProductDbTest extends TestCase
 
         // ค่า pricing เริ่มต้นมาจาก data migration — CI โหลด schema dump ที่ข้ามมันไป ต้องใส่เอง (ก่อนตั้งค่าทับด้านล่าง)
         $this->runDataMigration('2026_09_25_120000_add_admin_gp_rate_and_pricing_settings.php');
+        $this->runDataMigration('2026_12_23_191200_start_new_shop_gp_free_rule.php');
 
         $this->categoryId = (int) DB::table('product_categories')->insertGetId([
             'name' => 'หมวดทดสอบราคา',
@@ -45,7 +46,7 @@ class PricingEngineProductDbTest extends TestCase
 
         $this->setMlm(false);
 
-        // ค่าที่ migration seed คือโปรฯ GP ฟรีช่วงเปิดตัว (0/0/0 + gp_free) — เทสต์ลำดับอำนาจ GP ใช้อัตราจริง
+        // ค่าที่ migration seed คืออัตรามาตรฐาน/ขั้นต่ำ 0 — เทสต์ลำดับอำนาจ GP ใช้อัตราจริง
         Setting::set('pricing.gp_free', '0', 'boolean', 'pricing');
         Setting::set('pricing.default_gp_rate', '15', 'float', 'pricing');
         Setting::set('pricing.min_gp_rate', '5', 'float', 'pricing');
@@ -103,18 +104,19 @@ class PricingEngineProductDbTest extends TestCase
         return Product::findOrFail($id);
     }
 
-    public function test_migration_adds_admin_gp_rate_and_launch_pricing_defaults(): void
+    public function test_migrations_leave_the_campaign_off_and_the_switch_still_works(): void
     {
         $this->assertTrue(Schema::hasColumn('products', 'admin_gp_rate'));
 
         // ค่าที่ migration seed (อ่านจากตารางตรงๆ เพราะ setUp ตั้งค่าทับเพื่อเทสต์อื่น)
         $seeded = DB::table('settings')->whereIn('key', [
-            'pricing.fresh_market_gp_rate', 'pricing.referral_pool_percent',
+            'pricing.gp_free', 'pricing.fresh_market_gp_rate', 'pricing.referral_pool_percent',
         ])->pluck('value', 'key');
-        $this->assertSame('0', (string) $seeded['pricing.fresh_market_gp_rate'], 'GP ตลาดสดช่วงเปิดตัว = 0');
+        $this->assertSame('0', (string) $seeded['pricing.gp_free'], 'ฟรีทั้งระบบปิดแล้ว ใช้เดือนฟรีของร้านใหม่แทน');
+        $this->assertSame('10', (string) $seeded['pricing.fresh_market_gp_rate']);
         $this->assertSame(0.0, (float) $seeded['pricing.referral_pool_percent']);
 
-        // โปรฯ GP ฟรีช่วงเปิดตัว: ร้านที่มีแพ็กเกจ 10% ก็ต้องได้ GP 0 จนกว่าแอดมินจะปิดโปรฯ
+        // แอดมินเปิดแคมเปญพิเศษ: ร้านที่มีแพ็กเกจ 10% ก็ต้องได้ GP 0 จนกว่าแอดมินจะปิด
         Setting::set('pricing.gp_free', '1', 'boolean', 'pricing');
         $seller = $this->sellerWithPackageStore(10);
         $info = (new PricingEngine)->gpRateInfoForProduct($this->product($seller));

@@ -17,6 +17,7 @@ import { Button3D, Card3D, Chip, EmptyState, Icon, IconButton, Screen } from '@/
 import { openInGoogleMaps } from '@/components/ui/LiveMap';
 import { resultHaptic, selectionHaptic } from '@/components/ui/haptics';
 import { PersonAvatar } from '@/components/people/PersonAvatar';
+import { ZoneIncomeCard } from '@/components/zoneMap/ZoneIncomeCard';
 import { ZoneMapCanvas, type ZoneLevel } from '@/components/zoneMap/ZoneMapCanvas';
 import {
   claimAmphoes,
@@ -505,6 +506,8 @@ export default function ZoneMapScreen() {
           </View>
         </Card3D>
       ) : null}
+
+      {me?.keyman && data?.income ? <ZoneIncomeCard income={data.income} /> : null}
 
       {/* จังหวัดที่ดูอยู่: จอง/ยกเลิกทั้งจังหวัด (ผู้จัดการเขต) */}
       {me?.keyman && level === 'province' && provinceStats && !sel ? (

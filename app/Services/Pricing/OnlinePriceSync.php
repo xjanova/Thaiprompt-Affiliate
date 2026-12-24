@@ -3,6 +3,7 @@
 namespace App\Services\Pricing;
 
 use App\Models\FreshMarketListing;
+use App\Models\FreshMarketSeller;
 use App\Models\Product;
 use Illuminate\Support\Facades\Log;
 
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Log;
  *
  * ทุกหน้าที่แสดงราคา/ตะกร้า/เช็คเอาต์อ่าน price ตรง ๆ จึงต้องเก็บราคาออนไลน์ไว้ในคอลัมน์
  * เรียกเมื่อ: ร้านบันทึกสินค้า, แอดมินเปลี่ยน GP (ค่าตั้ง/แพ็กเกจ/อัตราร้าน/อัตราสินค้า),
- * และรายวันผ่าน `php artisan pricing:sync-online-prices` (จับโปร GP ฟรีหมดอายุ)
+ * และรายวันผ่าน `php artisan pricing:sync-online-prices` (จับเดือนฟรีของร้านใหม่/แคมเปญที่หมดเมื่อสิ้นวัน)
  *
  * ไม่แตะ: สินค้า affiliate (ราคามาจากร้านนอก) และแถวที่ยังไม่มี store_price
  */
@@ -48,19 +49,24 @@ class OnlinePriceSync
             return false;
         }
 
-        // อัตรา GP ชุดเดียวกับตอนสั่งซื้อ (FreshMarketService::gpRateFor — สมาชิกรายเดือนโหมด subscription = 0)
-        // ถ้าใช้ PricingEngine ตรง ๆ รอบซิงก์รายวันจะบวก GP ให้ร้านสมาชิกทั้งที่ตอนสั่งซื้อไม่เก็บ
+        // อัตรา GP ชุดเดียวกับตอนสั่งซื้อ (FreshMarketService::gpRateFor)
         return app(\App\Services\FreshMarketService::class)->syncListingPrice($listing);
     }
 
     /**
-     * ซิงก์ทั้งระบบ (หรือเฉพาะร้าน) — คืนจำนวนแถวที่ราคาเปลี่ยน
+     * ซิงก์ทั้งระบบ (หรือเฉพาะร้านของผู้ขายคนเดียว ทั้งร้านออนไลน์และร้านตลาดสด) — คืนจำนวนแถวที่ราคาเปลี่ยน
      *
+     * @param  int|null  $sellerId  user_id ของเจ้าของร้าน (products.seller_id) — ไม่ใช่ fresh_market_sellers.id
      * @return array{products: int, fresh_listings: int}
      */
     public function syncAll(?int $sellerId = null): array
     {
         $changed = ['products' => 0, 'fresh_listings' => 0];
+
+        // listing ตลาดสดเก็บ fresh_market_sellers.id → แปลงจาก user_id ก่อน (รวมร้านที่ปิดไว้ เปิดใหม่แล้วราคายังถูก)
+        $freshSellerIds = $sellerId !== null
+            ? FreshMarketSeller::withTrashed()->where('user_id', $sellerId)->pluck('id')->all()
+            : null;
 
         Product::query()
             ->whereNotNull('store_price')
@@ -76,13 +82,41 @@ class OnlinePriceSync
                 }
             });
 
+        $changed['fresh_listings'] = $this->syncFreshListings($freshSellerIds);
+
+        return $changed;
+    }
+
+    /**
+     * ซิงก์สินค้าตลาดสดของร้านเดียว — คืนจำนวนรายการที่ราคาเปลี่ยน
+     *
+     * @param  int  $freshSellerId  fresh_market_sellers.id
+     */
+    public function syncFreshSeller(int $freshSellerId): int
+    {
+        return $this->syncFreshListings([$freshSellerId]);
+    }
+
+    /**
+     * @param  array<int, int>|null  $freshSellerIds  fresh_market_sellers.id (null = ทั้งตลาด)
+     */
+    private function syncFreshListings(?array $freshSellerIds): int
+    {
+        if ($freshSellerIds === []) {
+            return 0;
+        }
+
+        $changed = 0;
+
         FreshMarketListing::query()
             ->whereNotNull('store_price')
-            ->when($sellerId !== null, fn ($q) => $q->where('seller_id', $sellerId))
+            ->when($freshSellerIds !== null, fn ($q) => $q->whereIn('seller_id', $freshSellerIds))
+            // โหลดร้านมาเป็นชุด (รวมร้านที่ปิดไว้) — เดือนฟรีอยู่ที่ร้าน ไม่ query ทีละรายการ
+            ->with(['seller' => fn ($q) => $q->withTrashed()])
             ->chunkById(200, function ($listings) use (&$changed) {
                 foreach ($listings as $listing) {
                     try {
-                        $changed['fresh_listings'] += $this->syncFreshListing($listing) ? 1 : 0;
+                        $changed += $this->syncFreshListing($listing) ? 1 : 0;
                     } catch (\Throwable $e) {
                         Log::warning('OnlinePriceSync: fresh listing failed', ['listing_id' => $listing->id, 'error' => $e->getMessage()]);
                     }

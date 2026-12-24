@@ -11,6 +11,7 @@ use App\Models\Wallet;
 use App\Services\GpSplitService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Concerns\PlacesOrdersInZones;
 use Tests\TestCase;
 
 /**
@@ -20,7 +21,7 @@ use Tests\TestCase;
  */
 class GpSplitManagementTreeTest extends TestCase
 {
-    use RefreshDatabase;
+    use PlacesOrdersInZones, RefreshDatabase;
 
     private MlmPlan $plan;
 
@@ -79,7 +80,9 @@ class GpSplitManagementTreeTest extends TestCase
 
     private function buyerOrder(): Order
     {
-        return (new Order)->forceFill(['id' => 999001, 'user_id' => $this->chain[0]->user_id]);
+        // ร้านของออเดอร์อยู่ใน อ.สารภี — คีย์แมนที่จองเขตนี้ (claimZone) ได้ส่วนแบ่งกองคีย์แมน
+        return (new Order)->forceFill(['id' => 999001, 'user_id' => $this->chain[0]->user_id, 'store_id' => 990001, 'created_at' => now()])
+            ->setRelation('store', $this->storeInZone());
     }
 
     private function assertSumsToGp(array $rows, float $gp): void
@@ -131,6 +134,7 @@ class GpSplitManagementTreeTest extends TestCase
         Wallet::create(['user_id' => $ceo->id, 'balance' => 0, 'currency' => 'THB', 'status' => 'locked']);
 
         $keyman = User::factory()->create();
+        $this->claimZone($keyman);
 
         // ตั้งคีย์แมนที่รับเงินได้ → แถวกระเป๋ากลางมีเฉพาะส่วนของ CEO
         $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $this->config([
@@ -152,6 +156,7 @@ class GpSplitManagementTreeTest extends TestCase
         User::whereKey($this->chain[1]->user_id)->first()->delete(); // soft delete ผู้ใช้ของ upline1
         $ceo = User::factory()->create();
         $keyman = User::factory()->create();
+        $this->claimZone($keyman);
 
         // ตั้ง CEO + คีย์แมนที่รับเงินได้ → แถวกระเป๋ากลางมีเฉพาะส่วนของ upline1
         $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $this->config([
@@ -168,33 +173,40 @@ class GpSplitManagementTreeTest extends TestCase
         $this->assertSumsToGp($rows, 100.0);
     }
 
-    public function test_frozen_keyman_share_goes_to_central_and_other_keymen_keep_their_equal_share(): void
+    public function test_frozen_area_keyman_share_goes_to_central_not_to_other_keymen(): void
     {
         $k1 = User::factory()->create();
         $k2 = User::factory()->create();
+        $this->claimZone($k1, '5015');
+        $this->claimZone($k2);
         Wallet::create(['user_id' => $k2->id, 'balance' => 0, 'currency' => 'THB', 'status' => 'locked']);
 
         $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $this->config(['keymen_user_ids' => [$k1->id, $k2->id]]));
 
-        $keymen = array_values(array_filter($rows, fn ($r) => $r['role'] === GpSplitPayout::ROLE_KEYMAN));
-        $this->assertCount(1, $keymen);
-        $this->assertSame($k1->id, $keymen[0]['user_id']);
-        $this->assertEqualsWithDelta(10.0, $keymen[0]['amount'], 0.001);
+        $this->assertEmpty(array_filter($rows, fn ($r) => $r['role'] === GpSplitPayout::ROLE_KEYMAN), 'คีย์แมนเขตอื่นต้องไม่ได้แทน');
+        $central = array_values(array_filter($rows, fn ($r) => $r['role'] === GpSplitPayout::ROLE_CENTRAL));
+        $this->assertEqualsWithDelta(30.0, $central[0]['amount'], 0.001, 'CEO 10 (ไม่ได้ตั้ง) + คีย์แมน 20');
         $this->assertSumsToGp($rows, 100.0);
     }
 
-    public function test_deleted_keyman_still_counts_so_the_others_keep_their_equal_share(): void
+    public function test_deleted_area_keyman_share_goes_to_central_and_the_area_keyman_gets_the_whole_pool(): void
     {
         $k1 = User::factory()->create();
         $k2 = User::factory()->create();
-        $k2->delete(); // soft delete
+        $this->claimZone($k1);
+        $config = $this->config(['keymen_user_ids' => [$k1->id, $k2->id]]);
 
-        $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $this->config(['keymen_user_ids' => [$k1->id, $k2->id]]));
-
+        // ผู้ดูแลเขตได้ทั้งก้อน 20% ไม่หารกับคีย์แมนคนอื่น
+        $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $config);
         $keymen = array_values(array_filter($rows, fn ($r) => $r['role'] === GpSplitPayout::ROLE_KEYMAN));
         $this->assertCount(1, $keymen);
         $this->assertSame($k1->id, $keymen[0]['user_id']);
-        $this->assertEqualsWithDelta(10.0, $keymen[0]['amount'], 0.001, 'ไม่ใช่ 20.00 จากการหารใหม่');
+        $this->assertEqualsWithDelta(20.0, $keymen[0]['amount'], 0.001);
+        $this->assertSumsToGp($rows, 100.0);
+
+        $k1->delete(); // soft delete
+        $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $config);
+        $this->assertEmpty(array_filter($rows, fn ($r) => $r['role'] === GpSplitPayout::ROLE_KEYMAN));
         $this->assertSumsToGp($rows, 100.0);
     }
 }

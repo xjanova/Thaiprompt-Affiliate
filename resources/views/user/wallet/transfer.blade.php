@@ -157,12 +157,14 @@
                 to: o.to, amount: o.amount, busy: false,
                 who: '', whoErr: '', looked: '',
                 init() { if (this.to) this.lookup(); },
+                // ปัดสตางค์แบบเดียวกับ PHP round() — Math.round(n * 100) เฉย ๆ ต่ำไป 0.01 บางยอด
+                r2(n) { return Math.round(Number((n * 100).toFixed(6))) / 100; },
                 get amt() { var a = parseFloat(this.amount); return isNaN(a) || a <= 0 ? 0 : a; },
                 get fee() {
                     if (this.amt <= 0) return 0;
                     var f = this.policy.fee_type === 'percentage' ? this.amt * this.policy.fee_amount / 100 : this.policy.fee_amount;
                     f = Math.max(this.policy.fee_min, Math.min(this.policy.fee_max, f));
-                    return Math.round(f * 100) / 100;
+                    return this.r2(f);
                 },
                 get dayOver() { return this.policy.daily_remaining !== null && this.amt > this.policy.daily_remaining; },
                 get total() { return Math.round((this.amt + this.fee) * 100) / 100; },

@@ -100,6 +100,9 @@
                             @if($w->fee > 0 || $w->tax > 0)
                                 <small class="nvm-num">ขอถอน {{ $baht($w->amount) }}@if($w->fee > 0) · ค่าธรรมเนียม {{ $baht($w->fee) }}@endif @if($w->tax > 0) · ภาษี {{ $baht($w->tax) }}@endif</small>
                             @endif
+                            @foreach($w->taxLineTexts() as $taxLine)
+                                <small class="nvm-num">{{ $taxLine }}</small>
+                            @endforeach
                             @if($w->user_note)<small>หมายเหตุ: {{ \Illuminate\Support\Str::limit($w->user_note, 80) }}</small>@endif
                             @if($w->isRejected() && $w->rejection_reason)
                                 <small class="nvm-err">เหตุผลที่ปฏิเสธ: {{ $w->rejection_reason }}</small>

@@ -113,6 +113,9 @@
                         <span class="text-[12.5px] text-tr-muted">{{ $gpInfo['label_th'] }}</span>
                     </div>
                     <div class="text-xs text-tr-muted mt-[3px]">อัตรา GP ที่สินค้าทั่วไปของร้านนี้โดนตอนนี้ (สินค้าที่แอดมินตั้งอัตราเฉพาะจะต่างออกไป)</div>
+                    <div class="text-[12.5px] mt-[8px]"><i class="fas fa-gift" aria-hidden="true"></i>
+                        {{ $gpFreeUntil ? 'ฟรีค่า GP ถึง '.$gpFreeUntil->format('d/m/Y').($gpFreeUntil->isPast() ? ' (จบแล้ว)' : '') : 'ยังไม่ได้เริ่มเดือนฟรีค่า GP' }}
+                        · <a href="{{ route('admin.storefront.vendor-stores.edit', $store) }}" class="[color:var(--deep1)] font-semibold">เปลี่ยนวัน</a></div>
                 </div>
             @endif
             @if($earnings)

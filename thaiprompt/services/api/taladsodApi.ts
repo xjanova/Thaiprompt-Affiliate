@@ -26,6 +26,7 @@ import {
 } from './client';
 import { normalizeTpixPayment, normalizeTpixTag, type TpixPayment, type TpixPriceTag } from './tpixApi';
 import { parseTrainingBadge, type TrainingBadge } from '@/components/badges/trainingBadge';
+import { parseRiderEta } from '@/components/rider/riderEtaText';
 import {
   normalizeCustomerLock,
   normalizeDeliveredFavorite,
@@ -693,6 +694,11 @@ export interface FmQuote {
   /** ค่าส่งเต็ม */
   total_fee: number;
   estimated_duration_minutes: number | null;
+  /** ⏱️ ช่วงเวลาที่จะได้ของ (นาที) = เตรียมของ + ไรเดอร์ไปร้าน + วิ่งส่ง — server รุ่นเก่าไม่ส่ง */
+  prep_minutes?: number | null;
+  rider_to_shop_minutes?: number | null;
+  eta_min_minutes?: number | null;
+  eta_max_minutes?: number | null;
   max_distance_km: number | null;
   subtotal: number;
   grand_total: number;
@@ -734,6 +740,10 @@ const normalizeQuote = (raw: any): FmQuote => {
     distance_km: nullableNum(raw?.distance_km ?? r?.distance_km),
     total_fee: totalFee,
     estimated_duration_minutes: nullableNum(raw?.estimated_duration_minutes ?? r?.estimated_minutes),
+    prep_minutes: nullableNum(pick('prep_minutes')),
+    rider_to_shop_minutes: nullableNum(pick('rider_to_shop_minutes')),
+    eta_min_minutes: nullableNum(pick('eta_min_minutes')),
+    eta_max_minutes: nullableNum(pick('eta_max_minutes')),
     max_distance_km: nullableNum(raw?.max_distance_km),
     subtotal: num(raw?.subtotal),
     grand_total: num(raw?.grand_total),
@@ -830,7 +840,16 @@ export interface FmOrder {
     is_mobile: boolean;
     is_open: boolean;
   } | null;
-  rider_job: { id: number; status: string; rider_name: string | null; rider_phone: string | null; tracking_url: string | null } | null;
+  rider_job: {
+    id: number;
+    status: string;
+    rider_name: string | null;
+    rider_phone: string | null;
+    tracking_url: string | null;
+    /** ⏱️ เวลาถึงโดยประมาณ (นาที) — บอกไม่ได้ = null */
+    eta_minutes: number | null;
+    eta_target: 'pickup' | 'dropoff' | null;
+  } | null;
   buyer_latitude: number | null;
   buyer_longitude: number | null;
   created_at: string | null;
@@ -937,6 +956,7 @@ export const normalizeFmOrder = (raw: any): FmOrder => {
             rider_name: str(j.rider_name),
             rider_phone: str(j.rider_phone),
             tracking_url: str(j.tracking_url),
+            ...parseRiderEta(j),
           }
         : null,
     buyer_latitude: nullableNum(raw?.buyer_latitude),
@@ -1033,6 +1053,9 @@ export interface RiderLocationInfo {
     is_stale: boolean;
   } | null;
   location_available: boolean;
+  /** ⏱️ เวลาถึงโดยประมาณ (นาที) — ตำแหน่งเก่า/งานจบ/server รุ่นเก่า = null · target: pickup = ถึงร้าน, dropoff = ถึงจุดส่ง */
+  eta_minutes: number | null;
+  eta_target: 'pickup' | 'dropoff' | null;
   reason: RiderLocationReason | null;
   reason_text: string | null;
   pickup: { latitude: number; longitude: number; address: string | null } | null;
@@ -1107,6 +1130,7 @@ const normalizeRiderLocation = (raw: any, source: DeliverySource, orderId: numbe
           }
         : null,
     location_available: bool(raw?.location_available),
+    ...parseRiderEta(raw),
     reason: str(raw?.reason),
     reason_text: str(raw?.reason_text),
     pickup:

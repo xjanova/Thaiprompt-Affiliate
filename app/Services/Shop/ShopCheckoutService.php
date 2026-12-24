@@ -15,8 +15,6 @@ use App\Models\ShopCheckoutIdempotencyKey;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
-use App\Services\Ekyc\EkycGate;
-use App\Services\Ekyc\EkycService;
 use App\Services\Payment\PaymentService;
 use App\Services\Pricing\PricingEngine;
 use App\Services\Rider\RiderSocialService;
@@ -74,14 +72,6 @@ class ShopCheckoutService
      */
     public function checkout(User $user, array $input, ?string $idempotencyKey = null, ?callable $lineSource = null): array
     {
-        // 🪪 ผู้ซื้อต้องยืนยันตัวตน (AI eKYC ในแอป) ก่อนสั่งซื้อ — กันซ้ำในเซอร์วิส ไม่พึ่ง header ของแอป
-        //    (ผู้เรียก: แอป POST /cart/checkout + เว็บ CheckoutController — POS/แอดมินไม่ใช้เส้นนี้)
-        if (EkycGate::buyerBlocked($user)) {
-            throw ShopException::make(ShopException::KYC_REQUIRED, EkycGate::BUYER_MESSAGE, 422, [
-                'kyc_status' => EkycService::publicStatus($user),
-            ]);
-        }
-
         $this->source = ($input['source'] ?? null) === 'web' ? 'web' : 'mobile_app';
 
         $paymentMethod = PaymentMethod::normalize((string) ($input['payment_method'] ?? ''));
@@ -279,6 +269,11 @@ class ShopCheckoutService
 
         foreach ($groups as $group) {
             $groupStore = $storesById->get($group['store_id'] ?? null);
+            // 🚫 (2026-12-23) ซื้อของร้านตัวเองไม่ได้ (กติกาเดียวกับตลาดสด) — ไม่งั้นย้ายเงินในกระเป๋าเป็น "ยอดขายร้าน"
+            //    เพื่อเลี่ยงภาษีตอนถอน และปั้นยอดขายร้านได้
+            if (in_array((int) $user->id, [(int) ($group['seller_id'] ?? 0), (int) ($groupStore?->user_id ?? 0)], true)) {
+                throw ShopException::make(ShopException::SELF_PURCHASE, "ร้าน {$group['store_name']} เป็นร้านของคุณเอง สั่งซื้อไม่ได้ กรุณานำสินค้าออกจากตะกร้า", 403, ['store_id' => $group['store_id']]);
+            }
             // 🚩 (2026-12-19) ผู้ซื้อ/ร้านถูกแบนบทบาท หรือบล็อกกันอยู่ → สั่งไม่ได้
             if ($groupStore && ($partyReason = app(\App\Services\Moderation\PartyModerationService::class)->orderBlockReason((int) $user->id, (int) $groupStore->user_id))) {
                 throw ShopException::make('PARTY_BLOCKED', "ร้าน {$group['store_name']}: {$partyReason}", 403, ['store_id' => $group['store_id']]);

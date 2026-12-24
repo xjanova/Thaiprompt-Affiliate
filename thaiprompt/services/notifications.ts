@@ -19,11 +19,19 @@ import { registerPushToken, removePushToken } from './api';
 import { APP_INFO } from '@/config/appConfig';
 import { isRestrictedNotification } from '@/utils/storePolicy';
 import {
+  ALARM_CHANNEL_GROUP,
+  ALARM_CHANNEL_GROUP_NAME,
+  ALARM_KEYS,
   VOICE_ALERT_CLIPS,
   VOICE_CHANNEL_GROUP,
+  alarmChannelId,
+  isAlarmKey,
   voiceChannelId,
   voiceSoundFile,
+  type AlarmKey,
 } from '@/constants/voiceAlerts';
+import { IMPORTANCE_NONE, type AlarmChannelState } from '@/components/alerts/alertHealth';
+import { LOCAL_ALERT_MARK, type ForegroundAlert } from '@/components/alerts/foregroundAlert';
 
 // Key สำหรับเก็บ device_id
 const DEVICE_ID_STORAGE_KEY = 'device_id';
@@ -91,6 +99,39 @@ export const clearStoredPushToken = async (): Promise<void> => {
 
 let isNotificationHandlerSet = false;
 let isRegistering = false;
+
+/** ผู้ที่อยากรู้เมื่อการลงทะเบียนเครื่องเริ่ม/จบ (แถบเตือน "แจ้งเตือนพร้อมไหม") */
+const registrationListeners = new Set<() => void>();
+const setRegistering = (value: boolean): void => {
+  isRegistering = value;
+  registrationListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // ผู้ฟังพังหนึ่งรายไม่กระทบการลงทะเบียน
+    }
+  });
+};
+
+/** ฟังตอนการลงทะเบียนเครื่องเริ่ม/จบ */
+export const addPushRegistrationListener = (listener: () => void): { remove: () => void } => {
+  registrationListeners.add(listener);
+  return { remove: () => registrationListeners.delete(listener) };
+};
+
+/**
+ * เซิร์ฟเวอร์รู้จักเครื่องนี้แล้วไหม (เคยรับ token ของบัญชีนี้ — ออกจากระบบแล้วค่านี้ถูกล้าง)
+ *
+ * @returns null = กำลังลงทะเบียนอยู่ ยังตอบไม่ได้
+ */
+export const getPushRegistrationState = async (): Promise<boolean | null> => {
+  try {
+    if (await SecureStore.getItemAsync(PUSH_TOKEN_STORAGE_KEY)) return true;
+  } catch {
+    // อ่านไม่ได้ → ดูจากสถานะการลงทะเบียนแทน
+  }
+  return isRegistering ? null : false;
+};
 
 // =====================================================
 // Configuration
@@ -307,7 +348,7 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
     return null;
   }
 
-  isRegistering = true;
+  setRegistering(true);
 
   try {
     // ตั้งค่า handler ก่อน (ถ้ายังไม่ได้ตั้ง)
@@ -320,11 +361,7 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
     }
 
     // ช่องแจ้งเตือน Android ต้องมีก่อนข้อความแรกจะมาถึง (เซิร์ฟเวอร์ระบุ channelId มาในข้อความ)
-    if (Platform.OS === 'android') {
-      await setupAndroidChannels().catch((e) => {
-        console.warn('⚠️ Android channels setup error (non-critical):', e);
-      });
-    }
+    await ensureNotificationChannels();
 
     const token = await fetchPushToken();
     if (!token) {
@@ -339,7 +376,7 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
     console.error('Register push notification error:', error);
     return null;
   } finally {
-    isRegistering = false;
+    setRegistering(false);
   }
 };
 
@@ -361,63 +398,166 @@ export const unregisterPushNotifications = async (token?: string): Promise<void>
   }
 };
 
-/**
- * ตั้งค่า Android Notification Channels
- */
-const setupAndroidChannels = async (): Promise<void> => {
-  try {
-    // Default channel
-    await Notifications.setNotificationChannelAsync('default', {
+/** ช่องแจ้งเตือนทั่วไป (ไม่มีเสียงน้องพร้อม) */
+const BASIC_CHANNELS: Array<{ id: string; options: Notifications.NotificationChannelInput }> = [
+  {
+    id: 'default',
+    options: {
       name: 'ทั่วไป',
       description: 'การแจ้งเตือนทั่วไป',
       importance: Notifications.AndroidImportance.DEFAULT,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#3B82F6',
-    });
-
-    // High priority channel for important notifications
-    await Notifications.setNotificationChannelAsync('important', {
+    },
+  },
+  {
+    id: 'important',
+    options: {
       name: 'สำคัญ',
       description: 'การแจ้งเตือนที่สำคัญ',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#EF4444',
       sound: 'default',
-    });
-
-    // Order/Rider channel
-    await Notifications.setNotificationChannelAsync('orders', {
+    },
+  },
+  {
+    id: 'orders',
+    options: {
       name: 'ออเดอร์',
       description: 'การแจ้งเตือนเกี่ยวกับออเดอร์',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 500, 250, 500],
       lightColor: '#10B981',
       sound: 'default',
-    });
-
-    // Messages/Tickets channel
-    await Notifications.setNotificationChannelAsync('messages', {
+    },
+  },
+  {
+    id: 'messages',
+    options: {
       name: 'ข้อความ',
       description: 'การแจ้งเตือนข้อความใหม่',
       importance: Notifications.AndroidImportance.DEFAULT,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#8B5CF6',
-    });
-
-    // Promotions channel
-    await Notifications.setNotificationChannelAsync('promotions', {
+    },
+  },
+  {
+    id: 'promotions',
+    options: {
       name: 'โปรโมชั่น',
       description: 'ข่าวสารและโปรโมชั่น',
       importance: Notifications.AndroidImportance.LOW,
       lightColor: '#F59E0B',
+    },
+  },
+];
+
+/** ช่องแจ้งเตือนมีเฉพาะ Android 8 (API 26) ขึ้นไป */
+const hasChannels = (): boolean => Platform.OS === 'android' && Number(Platform.Version) >= 26;
+
+let channelsPromise: Promise<void> | null = null;
+
+/**
+ * สร้างช่องแจ้งเตือนทั้งหมดของแอป (Android) — เรียกตอนเปิดแอปเสมอ ทั้งล็อกอินและยังไม่ล็อกอิน
+ *
+ * เรียกซ้ำได้: ช่องที่มีแล้วไม่ถูกรีเซ็ต (ค่าที่ผู้ใช้ปรับเองในตั้งค่าเครื่องยังอยู่) · เรียกพร้อมกันหลายจุด = ทำรอบเดียว
+ * ช่องไหนสร้างไม่สำเร็จไม่ทำให้ช่องอื่นหายไปด้วย — ช่องที่ไม่มีในเครื่อง = Android ไม่แสดงแจ้งเตือนเลย
+ */
+export const ensureNotificationChannels = (): Promise<void> => {
+  if (Platform.OS !== 'android') return Promise.resolve();
+  if (!channelsPromise) {
+    channelsPromise = (async () => {
+      // ช่องสำคัญก่อน — แอปถูกปิดกลางคันก็ยังได้ช่องที่ขาดไม่ได้
+      await setupAlarmChannels();
+      for (const { id, options } of BASIC_CHANNELS) {
+        try {
+          await Notifications.setNotificationChannelAsync(id, options);
+        } catch (e) {
+          console.warn(`⚠️ Notification channel ${id} error (non-critical):`, e);
+        }
+      }
+      await setupVoiceChannels();
+    })().finally(() => {
+      channelsPromise = null;
     });
-
-    await setupVoiceChannels();
-
-    console.log('✅ Android notification channels set up');
-  } catch (error) {
-    console.error('Setup Android channels error:', error);
   }
+  return channelsPromise;
+};
+
+/**
+ * 🚨 ช่อง al_* — แจ้งเตือนที่ต้องดังแม้เครื่องปิดเสียง/สั่นอยู่
+ *
+ * - usage ALARM: Android เล่นผ่าน "ระดับเสียงปลุก" ของเครื่อง สวิตช์ปิดเสียงและโหมดสั่นจึงไม่มีผล
+ *   และโหมดห้ามรบกวนแบบปกติ (ที่ยอมให้นาฬิกาปลุกดัง) ก็ยังดัง
+ * - bypassDnd มีผลเมื่อผู้ใช้อนุญาต "เข้าถึงโหมดห้ามรบกวน" ให้แอปแล้วเท่านั้น
+ *   → เรียกฟังก์ชันนี้ซ้ำหลังผู้ใช้อนุญาต Android จะเปิดค่านี้ให้ช่องเดิม (ถ้าผู้ใช้ไม่เคยปรับช่องนั้นเอง)
+ *
+ * @returns สภาพจริงของแต่ละช่องหลังสร้าง (ตามที่ Android ตอบ ไม่ใช่ค่าที่ขอ)
+ */
+const setupAlarmChannels = async (): Promise<AlarmChannelState[]> => {
+  if (!hasChannels()) return [];
+
+  try {
+    await Notifications.setNotificationChannelGroupAsync(ALARM_CHANNEL_GROUP, {
+      name: ALARM_CHANNEL_GROUP_NAME,
+      description: 'ออเดอร์เข้า ไรเดอร์ถึงร้าน และงานใหม่ของไรเดอร์',
+    });
+  } catch (e) {
+    console.warn('⚠️ Alarm channel group error (non-critical):', e);
+  }
+
+  const states: AlarmChannelState[] = [];
+  for (const key of ALARM_KEYS) {
+    const clip = VOICE_ALERT_CLIPS.find((c) => c.key === key);
+    let channel: Notifications.NotificationChannel | null = null;
+    try {
+      channel = await Notifications.setNotificationChannelAsync(alarmChannelId(key), {
+        name: clip?.name ?? key,
+        description: clip?.text ?? null,
+        groupId: ALARM_CHANNEL_GROUP,
+        importance: Notifications.AndroidImportance.MAX,
+        sound: voiceSoundFile(key),
+        vibrationPattern: [0, 700, 300, 700, 300, 700],
+        enableVibrate: true,
+        lightColor: '#E0553F',
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        bypassDnd: true,
+        audioAttributes: {
+          usage: Notifications.AndroidAudioUsage.ALARM,
+          contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+        },
+      });
+    } catch (e) {
+      console.warn(`⚠️ Alarm channel ${key} error (non-critical):`, e);
+    }
+    states.push(alarmChannelState(key, channel));
+  }
+  return states;
+};
+
+const alarmChannelState = (key: AlarmKey, channel: Notifications.NotificationChannel | null): AlarmChannelState => ({
+  key,
+  exists: channel !== null,
+  importance: channel?.importance ?? IMPORTANCE_NONE,
+  hasSound: channel ? channel.sound !== null && channel.sound !== undefined : false,
+  bypassDnd: channel?.bypassDnd === true,
+});
+
+/**
+ * สภาพช่องแจ้งเตือนสำคัญของเครื่องตอนนี้ (สร้างซ้ำก่อนอ่าน — ได้ผลของการอนุญาตห้ามรบกวนที่เพิ่งกดทันที)
+ * Android ต่ำกว่า 8 / iOS ไม่มีช่อง → รายการว่าง
+ */
+export const getAlarmChannelHealth = async (): Promise<{ groupBlocked: boolean; channels: AlarmChannelState[] }> => {
+  if (!hasChannels()) return { groupBlocked: false, channels: [] };
+  const channels = await setupAlarmChannels();
+  let groupBlocked = false;
+  try {
+    groupBlocked = (await Notifications.getNotificationChannelGroupAsync(ALARM_CHANNEL_GROUP))?.isBlocked === true;
+  } catch {
+    // Android 8 ไม่มีการปิดทั้งกลุ่ม → ดูรายช่องอย่างเดียว
+  }
+  return { groupBlocked, channels };
 };
 
 /**
@@ -426,6 +566,7 @@ const setupAndroidChannels = async (): Promise<void> => {
  * ผู้ใช้ปิด/ปรับทีละช่องได้เองในตั้งค่า Android (กลุ่ม "เสียงน้องพร้อม")
  */
 const setupVoiceChannels = async (): Promise<void> => {
+  if (!hasChannels()) return;
   try {
     await Notifications.setNotificationChannelGroupAsync(VOICE_CHANNEL_GROUP, {
       name: 'เสียงน้องพร้อม',
@@ -459,6 +600,7 @@ const setupVoiceChannels = async (): Promise<void> => {
 
 /**
  * 🔊 ฟังเสียงน้องพร้อมของคลิปนี้ (แจ้งเตือนในเครื่องทันที ผ่านช่องจริงของคลิป — ได้ยินแบบเดียวกับตอนมีออเดอร์จริง)
+ * คลิปสำคัญ (ALARM_KEYS) เล่นผ่านช่อง al_ จึงดังแม้เครื่องปิดเสียงอยู่ เหมือนตอนของจริงเข้ามา
  *
  * @returns false = ไม่มีสิทธิ์แจ้งเตือน / ไม่รู้จักคลิป
  */
@@ -470,9 +612,7 @@ export const previewVoiceAlert = async (key: string): Promise<boolean> => {
     const { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') return false;
 
-    if (Platform.OS === 'android') {
-      await setupVoiceChannels();
-    }
+    await ensureNotificationChannels();
 
     await Notifications.scheduleNotificationAsync({
       content: {
@@ -481,12 +621,85 @@ export const previewVoiceAlert = async (key: string): Promise<boolean> => {
         sound: voiceSoundFile(clip.key),
         data: { type: 'voice_preview', voice: clip.key },
       },
-      trigger: Platform.OS === 'android' ? { channelId: voiceChannelId(clip.key) } : null,
+      trigger:
+        Platform.OS === 'android'
+          ? { channelId: isAlarmKey(clip.key) ? alarmChannelId(clip.key) : voiceChannelId(clip.key) }
+          : null,
     });
     return true;
   } catch (e) {
     console.warn('⚠️ Voice preview error:', e);
     return false;
+  }
+};
+
+/**
+ * 🔔 แสดงแจ้งเตือนที่มาถึงตอนเปิดแอปค้างอยู่ เป็นแจ้งเตือนในเครื่อง — มีเสียง สั่น และเด้งบนจอ
+ *
+ * ทำไม: ข้อความ FCM แบบ data-only ที่มาถึงตอนแอปอยู่หน้าจอ expo-notifications ไม่แสดงให้เลย
+ * (NotificationsHandler.kt คืนทันทีเมื่อ isDataOnly) ร้านที่เปิดแอปทิ้งไว้จึงไม่ได้ยินอะไร
+ *
+ * - ใช้ช่องเดียวกับที่ข้อความระบุมา (al_ / np_) และ data ชุดเดิม → กดแล้วไปหน้าเดิม
+ * - identifier เดิม = อัปเดตรายการเดิมในถาดแล้วดังซ้ำ (ใช้กับเสียงเตือนวนของออเดอร์ที่ยังรอ)
+ *
+ * @returns false = แสดงไม่ได้ (ไม่มีสิทธิ์ / ผู้ใช้ปิดช่องนี้ไว้) ผู้เรียกควรบอกบนจอด้วยวิธีอื่น
+ */
+export const presentLocalAlert = async (alert: ForegroundAlert): Promise<boolean> => {
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') return false;
+
+    let channelId = alert.channelId || 'orders';
+    if (hasChannels()) {
+      let channel = await Notifications.getNotificationChannelAsync(channelId);
+      if (!channel) {
+        // เซิร์ฟเวอร์ใหม่กว่าแอปส่งช่องที่เครื่องนี้ไม่มี → ใช้ช่องออเดอร์ (ไม่มีช่อง = Android ไม่แสดงเลย)
+        await ensureNotificationChannels();
+        channel = await Notifications.getNotificationChannelAsync(channelId);
+        if (!channel) {
+          channelId = 'orders';
+          channel = await Notifications.getNotificationChannelAsync(channelId);
+        }
+      }
+      if (channel && channel.importance === Notifications.AndroidImportance.NONE) return false;
+    }
+
+    await Notifications.scheduleNotificationAsync({
+      identifier: alert.identifier,
+      content: {
+        title: alert.title,
+        body: alert.body,
+        sound: alert.sound,
+        data: { ...alert.data, [LOCAL_ALERT_MARK]: 1 },
+        priority: Notifications.AndroidNotificationPriority.MAX,
+        interruptionLevel: 'timeSensitive',
+      },
+      trigger: Platform.OS === 'android' ? { channelId } : null,
+    });
+    return true;
+  } catch (e) {
+    console.warn('⚠️ Present local alert error:', e);
+    return false;
+  }
+};
+
+/** ลบแจ้งเตือนออกจากถาดตามรหัส (ไม่มีอยู่แล้วก็ไม่เป็นไร) */
+export const dismissAlerts = async (identifiers: string[]): Promise<void> => {
+  for (const id of identifiers) {
+    try {
+      await Notifications.dismissNotificationAsync(id);
+    } catch {
+      // ถูกปัดทิ้งไปแล้ว
+    }
+  }
+};
+
+/** แจ้งเตือนของแอปที่ยังค้างอยู่ในถาด (อ่านไม่ได้ = ว่าง) */
+export const getPresentedAlerts = async (): Promise<Notifications.Notification[]> => {
+  try {
+    return await Notifications.getPresentedNotificationsAsync();
+  } catch {
+    return [];
   }
 };
 

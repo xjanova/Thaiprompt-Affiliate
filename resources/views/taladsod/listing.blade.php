@@ -26,7 +26,7 @@
     $seller = $listing->seller;
     $presence = $shopPresence ?? [];
     $shopOpen = (bool) ($presence['is_open'] ?? false);
-    $shopLive = (bool) ($presence['live_location_sharing'] ?? false);
+    $shopLive = $shopOpen && (bool) ($presence['live_location_sharing'] ?? false);
     $available = $listing->isAvailableForPurchase();
     $canOrder = ! $isOwner && $available && (bool) ($presence['can_order'] ?? false);
     $images = collect(is_array($listing->images) ? $listing->images : [])
@@ -345,7 +345,7 @@
                                 </div>
                                 <div x-show="quote" x-cloak class="ts-row" style="margin-top:8px; gap:6px;">
                                     <span class="ts-pill solid ts-tone-ok" x-show="quote && quote.available">ค่าส่ง ฿<span x-text="quote ? money(quote.fee ?? quote.total_fee) : ''"></span></span>
-                                    <span class="ts-muted ts-small" x-show="quote && quote.available" x-text="quote ? ('ระยะ ' + window.ts.distance(quote.distance_km) + ' · ประมาณ ' + quote.estimated_duration_minutes + ' นาที') : ''"></span>
+                                    <span class="ts-muted ts-small" x-show="quote && quote.available" x-text="quote ? ('ระยะ ' + window.ts.distance(quote.distance_km) + ' · ' + (quote.eta_max_minutes ? 'ได้ของประมาณ ' + quote.eta_min_minutes + '–' + quote.eta_max_minutes + ' นาที' : 'ช่วงส่งประมาณ ' + quote.estimated_duration_minutes + ' นาที')) : ''"></span>
                                 </div>
                                 <p class="ts-err" x-show="quoteError" x-text="quoteError" x-cloak></p>
                                 <button type="button" class="tp-btn tp-btn-sm" style="margin-top:8px;" x-on:click="checkDelivery()" :disabled="quoting">

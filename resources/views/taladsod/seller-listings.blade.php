@@ -2,7 +2,7 @@
  | สินค้า/เมนูทั้งหมดของร้าน (taladsod.seller.listings) — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@sellerListings
  | ตัวแปร: $seller, $listings (paginator + category, option_groups_count), $statusFilter (all|selling|hidden|sold_out|suspended),
- |         $counts [filter => จำนวน], $canCreate, $gpRate
+ |         $counts [filter => จำนวน], $canCreate, $gp (สถานะค่า GP ของร้าน)
  | ลบ: DELETE taladsod.listing.destroy {return_to=listings} (มีกล่องยืนยัน)
  --}}
 @extends('layouts.user-nova')
@@ -31,12 +31,12 @@
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">My menu</div>
             <h1 id="nvm-td-sl-h">สินค้าและเมนูของร้าน</h1>
-            <p class="nvm-ph__lead">GP ตอนนี้ {{ rtrim(rtrim(number_format((float) $gpRate, 2), '0'), '.') }}% บวกเพิ่มบนราคาร้านเฉพาะออเดอร์ส่งไรเดอร์ (ร้านได้ราคาร้านเต็ม) · ไม่มี VAT · ลูกค้าเห็นเฉพาะสินค้าที่ "เปิดขาย"</p>
+            <p class="nvm-ph__lead">{{ $gp['note'] }} บวกเพิ่มบนราคาร้านเฉพาะออเดอร์ส่งไรเดอร์ (ร้านได้ราคาร้านเต็ม) · ไม่มี VAT · ลูกค้าเห็นเฉพาะสินค้าที่ "เปิดขาย"</p>
             <div class="nvm-hero__actions nvm-td-acts">
                 @if($canCreate)
                     <a class="nvm-btn nvm-btn--gold" href="{{ route('taladsod.listing.create') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>ลงขายสินค้าใหม่</a>
                 @else
-                    <span class="nvm-pill nvm-pill--warn">ลงขายครบโควต้าแล้ว — ต่ออายุสมาชิกที่หน้าร้านวันนี้</span>
+                    <span class="nvm-pill nvm-pill--warn">ร้านยังลงขายไม่ได้ในขณะนี้</span>
                 @endif
             </div>
         </div>
@@ -134,3 +134,8 @@
 
 </div>
 @endsection
+
+{{-- 🔔 เสียงเตือนออเดอร์ใหม่/ไรเดอร์ถึง --}}
+@push('scripts')
+    <x-seller.order-alert />
+@endpush

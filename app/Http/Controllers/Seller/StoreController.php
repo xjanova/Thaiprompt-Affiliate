@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
 use App\Models\VendorStore;
+use App\Services\Seller\SellerStoreSettingsService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
@@ -34,14 +36,37 @@ class StoreController extends Controller
     }
 
     /**
-     * Update the store settings
+     * ช่อง "เปิด/พักร้าน + ค่าส่ง/ยอดขั้นต่ำ" ใช้กติกาและตัวบันทึกเดียวกับแอป (SellerStoreSettingsService)
      */
-    public function update(Request $request)
+    private const SHARED_FIELDS = ['accepting_orders', 'closed_message', 'minimum_order_amount', 'shipping_fee', 'free_shipping_threshold'];
+
+    /**
+     * สวิตช์พัก/เปิดรับออเดอร์จากแดชบอร์ด (แก้ช่องเดียว ไม่แตะค่าอื่นของร้าน)
+     */
+    public function toggleAcceptingOrders(Request $request, SellerStoreSettingsService $settings)
+    {
+        $data = $request->validate(['accepting_orders' => 'required|boolean'], [
+            'accepting_orders.required' => 'กรุณาเลือกว่าจะเปิดหรือพักร้าน',
+            'accepting_orders.boolean' => 'ค่าสวิตช์ไม่ถูกต้อง',
+        ]);
+
+        $user = $request->user();
+        $store = VendorStore::currentQuery($user)->firstOrFail();
+        $accepting = (bool) $data['accepting_orders'];
+        $settings->update($user, $store, ['accepting_orders' => $accepting], $request->ip());
+
+        return back()->with('success', $accepting ? 'เปิดรับออเดอร์แล้ว' : 'พักร้านแล้ว ลูกค้าสั่งซื้อไม่ได้จนกว่าจะเปิดอีกครั้ง');
+    }
+
+    /**
+     * บันทึกการตั้งค่าร้าน
+     */
+    public function update(Request $request, SellerStoreSettingsService $settings)
     {
         $user = auth()->user();
         $store = VendorStore::currentQuery($user)->firstOrFail();
 
-        $validated = $request->validate([
+        $validated = $request->validate(array_intersect_key($settings->rules(), array_flip(self::SHARED_FIELDS)) + [
             'store_name' => 'required|string|max:255',
             'store_description' => 'nullable|string',
             'store_email' => 'nullable|email|max:255',
@@ -65,9 +90,6 @@ class StoreController extends Controller
             'store_logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'store_banner' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:4096',
             'banner_position_y' => 'nullable|numeric',
-            'minimum_order_amount' => 'nullable|numeric|min:0',
-            'shipping_fee' => 'nullable|numeric|min:0',
-            'free_shipping_threshold' => 'nullable|numeric|min:0',
             // 🚚 (2026-12-19) ร้านตั้งค่าส่งตามน้ำหนักเอง: กิโลแรก + กิโลถัดไป (ว่าง = ใช้อัตรามาตรฐานระบบ)
             'weight_first_kg_fee' => 'nullable|numeric|min:0|max:100000',
             'weight_extra_kg_fee' => 'nullable|numeric|min:0|max:100000',
@@ -99,7 +121,12 @@ class StoreController extends Controller
             'weight_extra_kg_fee.max' => 'ค่าส่งกิโลถัดไปสูงเกินไป',
             'rider_max_distance_km.numeric' => 'ระยะส่งไกลสุดต้องเป็นตัวเลข',
             'rider_max_distance_km.max' => 'ระยะส่งไกลสุดมากเกินไป',
-        ]);
+        ] + $settings->messages());
+
+        // แยกช่องที่ใช้ตัวบันทึกเดียวกับแอปออกไป (ว่าง → 0 ในคอลัมน์ NOT NULL, จัดรูปแบบเวลา) — เดิมส่งว่างแล้วหน้า 500
+        $shared = array_intersect_key($validated, array_flip(self::SHARED_FIELDS));
+        $validated = array_diff_key($validated, $shared);
+        $shared += $settings->openingHoursFromForm($request);
 
         // ค่าส่งที่คิดเงินต้องเริ่มที่ ฿10 + ระยะส่งไกลสุดไม่เกินเพดานระบบ (กติกาเดียวกับแอป)
         $feeErrors = \App\Services\ShippingService::minimumFeeErrors($request->only(['shipping_fee', 'weight_first_kg_fee']), [
@@ -124,8 +151,8 @@ class StoreController extends Controller
         }
 
         // สวิตช์: ฟอร์ม V4 ส่ง hidden 0 + checkbox 1 (ไม่ติ๊ก = "0") → ต้องอ่านด้วย boolean() ไม่ใช่ has()
-        // (has() จะเป็น true เสมอเพราะมี hidden 0 → ปิด COD/รีวิวไม่ได้) · ไม่ส่งช่องมาเลย = ปิด เหมือนเดิม
-        $validated['enable_cod'] = $request->boolean('enable_cod');
+        // (has() จะเป็น true เสมอเพราะมี hidden 0 → ปิดรีวิวไม่ได้) · ไม่ส่งช่องมาเลย = ปิด เหมือนเดิม
+        // COD: ไม่มีเก็บเงินปลายทางแล้ว ฟอร์มไม่แสดงสวิตช์นี้ → ไม่แตะค่าเดิมของร้าน
         $validated['enable_reviews'] = $request->boolean('enable_reviews');
         $validated['rider_delivery_enabled'] = $request->boolean('rider_delivery_enabled');
         $validated['pickup_latitude'] = is_numeric($request->input('pickup_latitude')) ? round((float) $request->input('pickup_latitude'), 7) : null;
@@ -201,7 +228,10 @@ class StoreController extends Controller
 
         $oldVat = (bool) $store->vat_registered;
 
-        $store->update($validated);
+        DB::transaction(function () use ($store, $validated, $settings, $user, $shared, $request) {
+            $store->update($validated);
+            $settings->update($user, $store, $shared, $request->ip());
+        });
 
         // บันทึกประวัติการเปลี่ยนสถานะ VAT (กระทบเงินที่ร้านได้รับทุกออเดอร์หลังจากนี้)
         if ($vatChanged) {

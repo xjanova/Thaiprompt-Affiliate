@@ -48,8 +48,9 @@ class ExpoPushService
      * @param  string  $title  หัวข้อ
      * @param  string  $body  เนื้อหา
      * @param  array  $data  ข้อมูลเพิ่มเติม
+     * @param  array{ttl?: ?int, tag?: ?string, time_sensitive?: bool}  $delivery  วิธีส่ง (ดู OrderPushPolicy)
      */
-    public function send(array $pushTokens, string $title, string $body, array $data = [], ?array $voiceClip = null): array
+    public function send(array $pushTokens, string $title, string $body, array $data = [], ?array $voiceClip = null, array $delivery = []): array
     {
         $results = [
             'success' => 0,
@@ -64,6 +65,7 @@ class ExpoPushService
         // 🔊 เสียงน้องพร้อม: ช่อง np_* + ไฟล์เสียงในแอป — ผู้เรียกต้องคัดเฉพาะเครื่องที่รองรับมาแล้ว (sendToUser)
         $channelId = $voiceClip['channel'] ?? self::androidChannelFor($data);
         $sound = $voiceClip['sound'] ?? 'default';
+        $ttl = isset($delivery['ttl']) ? max(10, (int) $delivery['ttl']) : null;
 
         // สร้าง messages สำหรับแต่ละ token
         $messages = [];
@@ -90,11 +92,14 @@ class ExpoPushService
                 'sound' => $sound,
                 'priority' => 'high',
                 'channelId' => $channelId,
-            ];
+            ]
+                + ($ttl !== null ? ['ttl' => $ttl] : [])
+                // iOS: เรื่องของร้าน/ไรเดอร์ที่รอไม่ได้ ทะลุโหมดโฟกัส (ไม่ทะลุสวิตช์ปิดเสียงข้างเครื่อง)
+                + (! empty($delivery['time_sensitive']) ? ['interruptionLevel' => 'time-sensitive'] : []);
         }
 
         if ($fcmTokens !== []) {
-            $this->sendViaFcm($fcmTokens, $title, $body, $data, $channelId, $results, $sound);
+            $this->sendViaFcm($fcmTokens, $title, $body, $data, $channelId, $results, $sound, $ttl, $delivery['tag'] ?? null);
         }
 
         if (empty($messages)) {
@@ -114,8 +119,7 @@ class ExpoPushService
                     ->post(self::EXPO_PUSH_URL, $chunk);
 
                 if ($response->successful()) {
-                    $responseData = $response->json();
-                    $this->processResponse($responseData, $results);
+                    $this->processResponse((array) $response->json(), $results, array_column($chunk, 'to'));
                 } else {
                     Log::error('Expo Push API error', [
                         'status' => $response->status(),
@@ -197,9 +201,17 @@ class ExpoPushService
 
     /**
      * ส่งไปยัง User เฉพาะ
+     *
+     * @param  array{alarm?: bool, ttl?: ?int, tag?: ?string}|null  $delivery  วิธีส่งจากสะพาน SendNotificationPush
+     *                                                                         (null = โค้ดอื่นยิงเอง · คลิปเสียงปลุกใช้ช่องเสียงปลุกเสมอ)
      */
-    public function sendToUser(int $userId, string $title, string $body, array $data = []): array
+    public function sendToUser(int $userId, string $title, string $body, array $data = [], ?array $delivery = null): array
     {
+        // สะพานเพิ่งส่งเรื่องเดียวกันของออเดอร์/งานเดียวกันไปแล้ว (สะพานไม่หน่วงเวลาแล้ว อาจถึงก่อน) → ไม่เด้งซ้ำ
+        if ($delivery === null && self::pushedByBridge($userId, $title, $body, $data)) {
+            return ['success' => 1, 'failed' => 0, 'errors' => [], 'duplicate' => true];
+        }
+
         $voiceClip = NongPromptVoice::clip(is_string($data['voice'] ?? null) ? $data['voice'] : null);
 
         $devices = MobileDevice::where('user_id', $userId)
@@ -223,15 +235,15 @@ class ExpoPushService
         }
 
         $results = $voiceClip === null
-            ? $this->send($tokens, $title, $body, $data)
-            : $this->sendWithVoice($devices, $title, $body, $data, $voiceClip);
+            ? $this->send($tokens, $title, $body, $data, null, $delivery ?? [])
+            : $this->sendWithVoice($devices, $title, $body, $data, $voiceClip, $delivery ?? []);
 
         // 🔔 (2026-09-25) จดไว้ว่าเพิ่งส่งหัวข้อ+ข้อความนี้ให้ผู้ใช้นี้แล้ว — ให้สะพาน
         //    NotificationService → push (App\Jobs\SendNotificationPush) ไม่ยิงซ้ำ
         //    เมื่อโค้ดต้นทางทั้งสร้างแจ้งเตือนในระบบและยิง push เองในเหตุการณ์เดียวกัน
         //    (จดอย่างเดียว ไม่เปลี่ยนพฤติกรรมการส่งของผู้เรียกเดิม)
         if ($results['success'] > 0) {
-            self::rememberPushed($userId, $title, $body);
+            self::rememberPushed($userId, $title, $body, $data, $delivery !== null);
         }
 
         // Log ผลลัพธ์
@@ -252,14 +264,23 @@ class ExpoPushService
     }
 
     /**
-     * 🔊 ส่งแบบมีเสียงน้องพร้อม — แยกเครื่องที่รองรับ (แอปรุ่นใหม่ + ไม่ได้ปิดเสียง) ออกจากเครื่องอื่น
-     * เครื่องรองรับ → ช่อง np_* + ไฟล์เสียง · เครื่องอื่น → ช่องเดิม (ช่องที่ไม่มีในเครื่อง = แจ้งเตือนไม่แสดงเลย)
+     * 🔊 ส่งแบบมีเสียงน้องพร้อม — แยกเครื่องตามที่รองรับ (ช่องที่ไม่มีในเครื่อง = แจ้งเตือนไม่แสดงเลย)
+     *
+     * 1. คลิปเสียงปลุก + ปลุกได้ (ร้านเปิดอยู่) + แอปรุ่นที่มีช่อง al_* → ช่อง al_* ดังแม้เครื่องปิดเสียง
+     *    ⚠️ ไม่ดูสวิตช์เสียงน้องพร้อมในแอป — เจ้าของระบบสั่งให้ออเดอร์/ไรเดอร์ถึงร้านดังเสมอ
+     * 2. แอปรุ่นที่มีเสียงน้องพร้อม + ไม่ได้ปิดเสียง → ช่อง np_*
+     * 3. เครื่องอื่น → ช่องเดิม + เสียง default
      *
      * @param  \Illuminate\Support\Collection<int, MobileDevice>  $devices
      * @param  array{key: string, channel: string, sound: string}  $voiceClip
+     * @param  array{alarm?: bool, ttl?: ?int, tag?: ?string}  $delivery
      */
-    private function sendWithVoice($devices, string $title, string $body, array $data, array $voiceClip): array
+    private function sendWithVoice($devices, string $title, string $body, array $data, array $voiceClip, array $delivery = []): array
     {
+        $alarm = NongPromptVoice::isAlarm($voiceClip['key']) && ($delivery['alarm'] ?? true);
+        $delivery['time_sensitive'] = $alarm;
+
+        $alarmTokens = [];
         $voiceTokens = [];
         $plainTokens = [];
         foreach ($devices as $device) {
@@ -268,7 +289,9 @@ class ExpoPushService
                 continue;
             }
 
-            if (NongPromptVoice::deviceSupports($device->app_version, $device->getAttribute('voice_alerts'))) {
+            if ($alarm && NongPromptVoice::deviceSupportsAlarm($device->app_version)) {
+                $alarmTokens[] = $token;
+            } elseif (NongPromptVoice::deviceSupports($device->app_version, $device->getAttribute('voice_alerts'))) {
                 $voiceTokens[] = $token;
             } else {
                 $plainTokens[] = $token;
@@ -276,16 +299,22 @@ class ExpoPushService
         }
 
         // token เดียวกันอยู่สองแถว (ย้ายเครื่อง/ลงทะเบียนซ้ำ) → ส่งแบบเสียงครั้งเดียวพอ
-        $voiceTokens = array_values(array_unique($voiceTokens));
-        $plainTokens = array_values(array_diff(array_unique($plainTokens), $voiceTokens));
+        $alarmTokens = array_values(array_unique($alarmTokens));
+        $voiceTokens = array_values(array_diff(array_unique($voiceTokens), $alarmTokens));
+        $plainTokens = array_values(array_diff(array_unique($plainTokens), $alarmTokens, $voiceTokens));
 
-        $voiced = $this->send($voiceTokens, $title, $body, $data, $voiceClip);
-        $plain = $this->send($plainTokens, $title, $body, $data);
+        $alarmClip = ['channel' => NongPromptVoice::alarmChannel($voiceClip['key'])] + $voiceClip;
+
+        $parts = [
+            $this->send($alarmTokens, $title, $body, $data, $alarmClip, $delivery),
+            $this->send($voiceTokens, $title, $body, $data, $voiceClip, $delivery),
+            $this->send($plainTokens, $title, $body, $data, null, $delivery),
+        ];
 
         return [
-            'success' => $voiced['success'] + $plain['success'],
-            'failed' => $voiced['failed'] + $plain['failed'],
-            'errors' => array_merge($voiced['errors'], $plain['errors']),
+            'success' => array_sum(array_column($parts, 'success')),
+            'failed' => array_sum(array_column($parts, 'failed')),
+            'errors' => array_merge(...array_column($parts, 'errors')),
         ];
     }
 
@@ -315,20 +344,67 @@ class ExpoPushService
 
     /**
      * ผู้ใช้นี้เพิ่งได้รับ push หัวข้อ+ข้อความนี้ (ผ่าน sendToUser) ภายใน 2 นาทีหรือไม่
+     *
+     * ส่ง $data มาด้วย = คนละออเดอร์/คนละงานไม่นับว่าซ้ำ แม้ข้อความเหมือนกันทุกตัว
+     * (เช่น งานไรเดอร์สองงานที่รายได้และระยะทางเท่ากัน — เดิมงานที่สองไม่ดังเลย)
      */
-    public static function wasRecentlyPushed(int $userId, string $title, string $body): bool
+    public static function wasRecentlyPushed(int $userId, string $title, string $body, array $data = []): bool
     {
-        try {
-            return \Illuminate\Support\Facades\Cache::has(self::recentPushKey($userId, $title, $body));
-        } catch (\Throwable $e) {
+        $recent = self::recentPush($userId, $title, $body);
+        if ($recent === null) {
             return false;
         }
+
+        $ref = self::pushReference($data);
+
+        return $ref === '' || $recent['ref'] === '' || $recent['ref'] === $ref;
     }
 
-    private static function rememberPushed(int $userId, string $title, string $body): void
+    /** สะพานเพิ่งส่งข้อความนี้ของออเดอร์/งานเดียวกันให้ผู้ใช้นี้ไปแล้ว */
+    private static function pushedByBridge(int $userId, string $title, string $body, array $data): bool
+    {
+        $ref = self::pushReference($data);
+        $recent = $ref !== '' ? self::recentPush($userId, $title, $body) : null;
+
+        return $recent !== null && $recent['bridge'] && $recent['ref'] === $ref;
+    }
+
+    /** ออเดอร์/งานที่ข้อความนี้พูดถึง ('' = ไม่ผูกกับออเดอร์หรืองาน) */
+    private static function pushReference(array $data): string
+    {
+        foreach (['job_id', 'order_id'] as $key) {
+            if (! empty($data[$key]) && is_scalar($data[$key])) {
+                return $key.':'.$data[$key];
+            }
+        }
+
+        return '';
+    }
+
+    /** @return array{ref: string, bridge: bool}|null */
+    private static function recentPush(int $userId, string $title, string $body): ?array
     {
         try {
-            \Illuminate\Support\Facades\Cache::put(self::recentPushKey($userId, $title, $body), true, self::RECENT_PUSH_TTL);
+            $value = \Illuminate\Support\Facades\Cache::get(self::recentPushKey($userId, $title, $body));
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return match (true) {
+            is_array($value) => ['ref' => (string) ($value['ref'] ?? ''), 'bridge' => (bool) ($value['bridge'] ?? false)],
+            $value === null, $value === false => null,
+            default => ['ref' => '', 'bridge' => false], // ค่าที่จดก่อนอัปเดตระบบ
+        };
+    }
+
+    private static function rememberPushed(int $userId, string $title, string $body, array $data, bool $bridge): void
+    {
+        try {
+            \Illuminate\Support\Facades\Cache::put(
+                self::recentPushKey($userId, $title, $body),
+                ['ref' => self::pushReference($data), 'bridge' => $bridge],
+                self::RECENT_PUSH_TTL
+            );
         } catch (\Throwable $e) {
             // cache ใช้ไม่ได้ → อย่างมากเด้งซ้ำ 1 ครั้ง ห้ามทำให้การส่ง push ล้ม
         }
@@ -407,8 +483,10 @@ class ExpoPushService
      *
      * @param  list<string>  $tokens
      * @param  array{success: int, failed: int, errors: array<int, string>}  $results
+     * @param  int|null  $ttl  อายุข้อความ (วินาที) null = 24 ชม.
+     * @param  string|null  $tag  ป้าย: expo-notifications ใช้ data.tag เป็นเลขแจ้งเตือน → อันใหม่แทนที่อันเก่าที่ป้ายเดียวกัน
      */
-    private function sendViaFcm(array $tokens, string $title, string $body, array $data, string $channelId, array &$results, string $sound = 'default'): void
+    private function sendViaFcm(array $tokens, string $title, string $body, array $data, string $channelId, array &$results, string $sound = 'default', ?int $ttl = null, ?string $tag = null): void
     {
         $client = app(FcmHttpV1Client::class);
 
@@ -428,10 +506,12 @@ class ExpoPushService
             'body' => json_encode($data === [] ? new \stdClass : $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'channelId' => $channelId,
             'sound' => $sound,
-        ];
+        ] + ($tag !== null && $tag !== '' ? ['tag' => $tag] : []);
+
+        $extra = $ttl !== null ? ['android' => ['ttl' => $ttl.'s']] : [];
 
         foreach ($tokens as $token) {
-            $result = $client->send($token, $payload);
+            $result = $client->send($token, $payload, null, null, $extra);
 
             if ($result->ok) {
                 $results['success']++;
@@ -464,21 +544,37 @@ class ExpoPushService
 
     /**
      * ประมวลผล response จาก Expo API
+     *
+     * ใบตอบเรียงลำดับเดียวกับข้อความที่ส่ง → token ที่ Expo บอกว่า DeviceNotRegistered (ถอนแอป/ลงใหม่)
+     * ถูกล้างออกจาก mobile_devices ไม่ยิงซ้ำ (แบบเดียวกับทาง FCM)
+     *
+     * @param  list<string>  $tokens  token ตามลำดับข้อความในก้อนนี้
      */
-    private function processResponse(array $responseData, array &$results): void
+    private function processResponse(array $responseData, array &$results, array $tokens = []): void
     {
-        if (! isset($responseData['data'])) {
+        if (! isset($responseData['data']) || ! is_array($responseData['data'])) {
+            // ตอบ 200 แต่ไม่มีใบตอบ = ไม่รู้ว่าส่งถึงใคร → นับว่าไม่สำเร็จ (งานออเดอร์จะได้ลองใหม่)
+            $results['failed'] += count($tokens);
+            $results['errors'][] = 'Expo: no tickets in response';
+
             return;
         }
 
-        foreach ($responseData['data'] as $item) {
+        foreach (array_values($responseData['data']) as $index => $item) {
             if (isset($item['status']) && $item['status'] === 'ok') {
                 $results['success']++;
-            } else {
-                $results['failed']++;
-                if (isset($item['message'])) {
-                    $results['errors'][] = $item['message'];
-                }
+
+                continue;
+            }
+
+            $results['failed']++;
+            if (isset($item['message'])) {
+                $results['errors'][] = $item['message'];
+            }
+
+            if (($item['details']['error'] ?? null) === 'DeviceNotRegistered' && isset($tokens[$index])) {
+                MobileDevice::where('push_token', $tokens[$index])->update(['push_token' => null]);
+                Log::info('ExpoPushService: ล้าง Expo token ที่ใช้ไม่ได้แล้ว');
             }
         }
     }

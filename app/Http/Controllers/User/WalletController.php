@@ -14,6 +14,7 @@ use App\Services\DebtCollectionService;
 use App\Services\Payment\CompanyBankAccount;
 use App\Services\Payment\PaymentService;
 use App\Services\PaymentGatewayService;
+use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
 use Exception;
@@ -500,7 +501,7 @@ class WalletController extends Controller
         // 🏦 (2026-12-21) เปิดอยู่ = เลือกได้เฉพาะบัญชีที่แอดมินยืนยันแล้ว (หน้าเว็บปิดตัวเลือกอื่นพร้อมบอกสถานะ)
         $requireVerifiedBank = \App\Services\PayoutAccountVerificationService::requiredForWithdrawal();
 
-        // นโยบายค่าธรรมเนียม/ภาษี — ส่งให้หน้าเว็บแสดงยอดสุทธิก่อนกดยืนยัน
+        // นโยบายค่าธรรมเนียม — ไว้เขียนเงื่อนไขบนหน้า (ยอดจริงของยอดที่กรอกมาจาก withdrawPreview ที่เดียว)
         // (เดิมหน้าเว็บไม่บอกค่าธรรมเนียมเลย ลูกค้าจะงงว่าทำไมได้เงินไม่เต็ม)
         $feePolicy = [
             'min_amount' => (float) \App\Models\WalletSetting::get('withdrawal_min_amount', 0),
@@ -509,12 +510,44 @@ class WalletController extends Controller
             'fee_amount' => (float) \App\Models\WalletSetting::get('withdrawal_fee_amount', 0),
             'fee_min' => (float) \App\Models\WalletSetting::get('withdrawal_fee_min', 0),
             'fee_max' => (float) \App\Models\WalletSetting::get('withdrawal_fee_max', 999999),
-            'tax_enabled' => (bool) \App\Models\WalletSetting::get('tax_enabled', false),
-            'tax_threshold' => (float) \App\Models\WalletSetting::get('tax_threshold', 0),
-            'tax_percentage' => (float) \App\Models\WalletSetting::get('tax_percentage', 0),
         ];
 
-        return view('user.wallet.withdraw', compact('wallet', 'paymentMethods', 'feePolicy', 'requireVerifiedBank'));
+        // 🧾 กติกาภาษีตามที่มาของเงิน (ที่มาที่ผู้ใช้มีเงินอยู่จริงขึ้นก่อน · ว่าง = ปิดการหักภาษี)
+        $taxes = app(WithdrawalTaxService::class);
+        $taxPolicy = $taxes->policy($user);
+        $taxMixedNote = $taxes->mixedNote();
+
+        // 🧾 (2026-12-23) มียอดค้างชำระ → บอกก่อนกรอกฟอร์ม (null = ไม่มี)
+        $debtMessage = \App\Services\DebtCollectionService::withdrawalBlockedMessage((int) $user->id);
+
+        return view('user.wallet.withdraw', compact('wallet', 'paymentMethods', 'feePolicy', 'taxPolicy', 'taxMixedNote', 'requireVerifiedBank', 'debtMessage'));
+    }
+
+    /**
+     * ค่าธรรมเนียม ภาษี และยอดที่จะได้รับจริงของยอดถอนที่กรอก (JSON) — GET /user/wallet/withdraw/preview?amount=
+     *
+     * สูตรเดียวกับตอนสร้างคำขอจริง (WithdrawalService) หน้าเว็บไม่คิดเลขเอง
+     */
+    public function withdrawPreview(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'amount' => 'required|numeric|min:0.01|max:99999999|decimal:0,2',
+        ], [
+            'amount.required' => 'กรุณาระบุจำนวนเงิน',
+            'amount.numeric' => 'จำนวนเงินต้องเป็นตัวเลข',
+            'amount.min' => 'จำนวนเงินต้องมากกว่า 0',
+            'amount.max' => 'จำนวนเงินสูงเกินไป',
+            'amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first('amount')], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->withdrawalService->preview($request->user(), (float) $request->input('amount')),
+        ]);
     }
 
     /**
@@ -533,8 +566,10 @@ class WalletController extends Controller
             'amount' => 'required|numeric|min:0.01|decimal:0,2',
             'payment_method_id' => 'required|exists:payment_methods,id',
             'user_note' => 'nullable|string|max:500',
+            'expected_net_amount' => 'nullable|numeric',
             'pin' => $wallet->hasPIN() ? 'required|string' : 'nullable|string',
         ], [
+            'expected_net_amount.numeric' => WithdrawalService::AMOUNTS_CHANGED_MESSAGE,
             'amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
             'pin.required' => 'กรุณากรอก PIN กระเป๋าเงิน',
         ]);
@@ -545,14 +580,15 @@ class WalletController extends Controller
                 $request->amount,
                 $request->payment_method_id,
                 $request->user_note,
-                $request->pin
+                $request->pin,
+                $request->filled('expected_net_amount') ? (float) $request->input('expected_net_amount') : null
             );
 
             return redirect()->route('user.wallet.withdrawals')
                 ->with('success', 'ส่งคำขอถอนเงินเรียบร้อยแล้ว รหัสคำขอ: '.$withdrawal->request_id);
         } catch (Exception $e) {
             // คืนยอด/บัญชี/หมายเหตุที่กรอกไว้ (ไม่คืน PIN) — ลูกค้าไม่ต้องพิมพ์ใหม่ทั้งฟอร์ม
-            return redirect()->back()->withInput($request->except('pin'))->with('error', $this->userErrorText($e));
+            return redirect()->back()->withInput($request->except(['pin', 'expected_net_amount']))->with('error', $this->userErrorText($e));
         }
     }
 
@@ -781,14 +817,13 @@ class WalletController extends Controller
      */
     public function deletePaymentMethod($id)
     {
-        try {
-            $paymentMethod = auth()->user()->paymentMethods()->findOrFail($id);
-            $wasDefault = (bool) $paymentMethod->is_default;
-            $paymentMethod->delete();
+        // เลขบัญชีของคนอื่น/ลบไปแล้ว = 404
+        $paymentMethod = auth()->user()->paymentMethods()->findOrFail($id);
 
-            // ลบบัญชีค่าเริ่มต้น → ยกบัญชีล่าสุดที่ยังใช้งานขึ้นแทน (หน้าถอนจะได้มีบัญชีเลือกไว้เสมอ)
-            if ($wasDefault) {
-                auth()->user()->paymentMethods()->active()->latest()->first()?->update(['is_default' => true]);
+        try {
+            // 🏦 (2026-12-23) กติกาเดียวกับแอป: มีคำขอถอนที่ยังไม่จบใช้บัญชีนี้ → ลบไม่ได้
+            if (! $this->withdrawalService->deletePayoutAccount($paymentMethod)) {
+                return redirect()->back()->with('error', \App\Services\WithdrawalService::PAYOUT_ACCOUNT_IN_USE_MESSAGE);
             }
 
             return redirect()->back()->with('success', 'ลบช่องทางการรับเงินเรียบร้อยแล้ว');
@@ -1448,16 +1483,8 @@ class WalletController extends Controller
      */
     private function transferFeePolicy(?Wallet $wallet = null): array
     {
-        return [
-            // เพดานโอนต่อวัน (null = ไม่จำกัด) — ใช้เตือนก่อนกด ตัวจริงตรวจใน WalletService
-            'daily_limit' => WalletSetting::transferDailyLimit() ?: null,
-            'daily_remaining' => $wallet ? $this->walletService->transferRemainingToday($wallet) : null,
-            'fee_type' => WalletSetting::get('transfer_fee_type', 'fixed'),
-            'fee_amount' => (float) WalletSetting::get('transfer_fee_amount', 0),
-            'fee_min' => (float) WalletSetting::get('transfer_fee_min', 0),
-            'fee_max' => (float) WalletSetting::get('transfer_fee_max', 999999),
-            'min_amount' => (float) WalletSetting::get('transfer_min_amount', 0),
-        ];
+        // ชุดเดียวกับที่ส่งให้แอป (WalletService)
+        return $this->walletService->transferFeePolicy($wallet);
     }
 
     /**

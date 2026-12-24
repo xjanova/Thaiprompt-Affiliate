@@ -256,10 +256,24 @@ class MlmMember extends Model
     /**
      * รับสมาชิกใหม่ใต้ตัวเองได้ไหม — สมาชิกที่ถูกระงับ (suspended) ใช้รหัสชวนไม่ได้ทุกช่องทาง (เจ้าของสั่ง 2026-12-16)
      * สมาชิกที่ไม่ active ในเดือนนั้น (inactive) ยังชวนได้ตามเดิม
+     *
+     * 🔒 (2026-12-23) บัญชีผู้ใช้ที่ถูกลบหรือถูกบล็อก = เหมือนสมาชิกถูกระงับ — เดิมดูแค่ status ของแถวสมาชิก
+     *    ซึ่งการบล็อก (User::suspend) ไม่แตะ และการลบบัญชีตั้งเป็น inactive → ลิงก์เก่ายังรับคนเข้าใต้บัญชีที่ปิดไปแล้ว
      */
     public function canSponsorNewMembers(): bool
     {
-        return $this->status !== 'suspended';
+        return $this->status !== 'suspended' && $this->hasOpenAccount();
+    }
+
+    /**
+     * บัญชีผู้ใช้ของสมาชิกยังเปิดอยู่ (มีจริง ไม่ถูกลบ ไม่ถูกบล็อก)
+     *
+     * ถาม DB ตรง ๆ ไม่อ่านจาก $this->user — บางจุดโหลด relation มาแค่บางคอลัมน์ (user:id,name) blocked_at จะเป็น null เสมอ
+     */
+    public function hasOpenAccount(): bool
+    {
+        return $this->user_id !== null
+            && User::whereKey($this->user_id)->whereNull('blocked_at')->exists();
     }
 
     /** คำนำหน้ารหัสสมาชิกใหม่ (ข้อ 14 เจ้าของตัดสิน 2026-12-19: "TP" แทน "MLM") */

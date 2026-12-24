@@ -6,7 +6,7 @@
 
 import type { Tone } from '@/theme';
 import type { IconName } from '@/components/ui/iconPaths';
-import type { FmOrderStatus, FmSellerAction, FmOrderFilter, FmListingStatus } from '@/services/api/taladsodSellerApi';
+import type { FmOrderStatus, FmSellerAction, FmOrderFilter, FmListingStatus, OwnerPresence } from '@/services/api/taladsodSellerApi';
 
 // =====================================================
 // สถานะออเดอร์
@@ -109,14 +109,6 @@ export const sortFmActions = (actions: string[]): FmSellerAction[] => {
   const order: FmSellerAction[] = ['accept', 'prepare', 'ready', 'handover', 'cancel'];
   return order.filter((a) => actions.includes(a));
 };
-
-export const FM_CANCEL_REASONS = [
-  'ของหมด',
-  'ร้านปิดแล้ว / ไม่สะดวกทำ',
-  'ลูกค้าขอยกเลิก',
-  'อยู่ไกลเกินส่ง',
-  'ติดต่อลูกค้าไม่ได้',
-];
 
 // =====================================================
 // สถานะงานไรเดอร์ (มุมมองร้าน)
@@ -238,3 +230,23 @@ export const resolveClosingTime = (hhmm: string, now: Date = new Date()): Date |
 
 export const toHHMM = (date: Date): string =>
   `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+// =====================================================
+// ตำแหน่งสดของร้าน
+// =====================================================
+
+type LiveShareState = Pick<
+  OwnerPresence,
+  'is_mobile' | 'has_fixed_location' | 'is_open' | 'outside_hours' | 'live_location_sharing'
+>;
+
+/** ต้องใช้ GPS เมื่อเป็นร้านเคลื่อนที่ หรือร้านยังไม่มีที่อยู่ประจำ */
+export const needsGpsFor = (p: Pick<OwnerPresence, 'is_mobile' | 'has_fixed_location'>): boolean =>
+  p.is_mobile || !p.has_fixed_location;
+
+/** ควรส่งตำแหน่งสดตอนนี้ไหม — ร้านเปิดรับออเดอร์จริงเท่านั้น (ก่อนถึงเวลาเปิดที่ตั้งไว้ไม่ส่ง) */
+export const shouldShareLive = (p: LiveShareState): boolean => p.is_open && needsGpsFor(p) && p.live_location_sharing;
+
+/** เปิดร้านและเลือกส่งตำแหน่งสดไว้แล้ว แต่ยังไม่ถึงเวลาเปิด → รอ แล้วเริ่มส่งเองเมื่อร้านเปิด */
+export const isWaitingToShareLive = (p: LiveShareState): boolean =>
+  !p.is_open && p.outside_hours && needsGpsFor(p) && p.live_location_sharing;

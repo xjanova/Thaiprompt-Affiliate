@@ -4,9 +4,11 @@
     ตัวแปรจาก Admin\PricingSettingsController::index():
       $settings          ค่าปัจจุบัน [field => value] (ชนิดจริง)
       $fields            PricingSettingsController::FIELDS [field => {key, type, group, label, min?, max?, unit?, help}]
-      $stats             ตัวเลขประกอบ {completed_orders, shop_orders, fresh_orders, shops, fresh_sellers, riders}
+      $stats             ตัวเลขประกอบ {completed_orders, shop_orders, fresh_orders, shops, fresh_sellers, gp_free_shops, riders}
       $mlmEnabled        ระบบแนะนำ (เว็บ) เปิดอยู่หรือไม่
-      $advice            PlatformShareAdvisor::advise() {items[], milestone{}, promo_active, promo_ends_at}
+      $advice            PlatformShareAdvisor::advise() {items[], promo_active, promo_ends_at}
+      $freshGpRate       GP ตลาดสด 10% คงที่ (แสดงอย่างเดียว)
+      $packageRates      อัตรา GP ของแต่ละแพ็กเกจร้าน [{label, gp_rate}] (แสดงอย่างเดียว)
       $history           ประวัติการแก้ [{at, at_human, user, key, label, old, new}]
       $sample            ผลจำลองเริ่มต้น (ราคา 100 บาท) รูปแบบเดียวกับ JSON ของ admin.pricing.simulate
       $formulaSteps      ขั้นตอนสูตรภาษาไทย
@@ -60,10 +62,10 @@
             <span class="tr-pill py-2 px-3 text-xs bg-tr-gold" x-cloak x-show="result.effective.promo_active"
                   style="display:none; color:var(--ps-on)">
                 <i class="fas fa-gift"></i>
-                <span x-text="result.effective.promo_ends_at ? ('โปรฯ GP ฟรี ถึง ' + result.effective.promo_ends_at) : 'โปรฯ GP ฟรี (ไม่มีกำหนดสิ้นสุด)'"></span>
+                <span x-text="result.effective.promo_ends_at ? ('แคมเปญฟรีค่า GP ทุกร้าน ถึง ' + result.effective.promo_ends_at) : 'แคมเปญฟรีค่า GP ทุกร้าน (ไม่มีกำหนดสิ้นสุด)'"></span>
             </span>
             <span class="tr-pill py-2 px-3 text-xs" x-cloak x-show="!result.effective.promo_active" style="display:none">
-                <i class="fas fa-percent"></i> <span x-text="'เก็บ GP ' + fmtRate(result.effective.shop_gp_rate) + '%'"></span>
+                <i class="fas fa-percent"></i> <span x-text="'ร้านใหม่ฟรีเดือนแรก · ตลาดสด ' + fmtRate(result.effective.fresh_gp_rate) + '%'"></span>
             </span>
             <a href="{{ $riderSettingsUrl }}" class="tr-btn"><i class="fas fa-motorcycle" aria-hidden="true"></i> ตั้งค่าไรเดอร์</a>
     </x-royal.page-header>
@@ -85,14 +87,14 @@
         <div class="tr-stat">
             <i class="fas fa-store" aria-hidden="true"></i>
             <span class="tr-stat-t">
-                <span class="tr-stat-l">GP อีคอมเมิร์ซที่ใช้ตอนนี้</span>
+                <span class="tr-stat-l">GP ร้านออนไลน์ที่ไม่มีแพ็กเกจ</span>
                 <span class="tr-stat-v"><b><span x-text="fmtRate(result.effective.shop_gp_rate)">{{ rtrim(rtrim(number_format($sample['effective']['shop_gp_rate'], 2), '0'), '.') }}</span>%</b></span>
             </span>
         </div>
         <div class="tr-stat">
             <i class="fas fa-carrot" aria-hidden="true"></i>
             <span class="tr-stat-t">
-                <span class="tr-stat-l">GP ตลาดสดที่ใช้ตอนนี้</span>
+                <span class="tr-stat-l">GP ตลาดสด (หลังเดือนฟรี)</span>
                 <span class="tr-stat-v"><b><span x-text="fmtRate(result.effective.fresh_gp_rate)">{{ rtrim(rtrim(number_format($sample['effective']['fresh_gp_rate'], 2), '0'), '.') }}</span>%</b></span>
             </span>
         </div>
@@ -104,10 +106,10 @@
             </span>
         </div>
         <div class="tr-stat">
-            <i class="fas fa-flag-checkered" aria-hidden="true"></i>
+            <i class="fas fa-gift" aria-hidden="true"></i>
             <span class="tr-stat-t">
-                <span class="tr-stat-l">ออเดอร์สำเร็จ (เป้าก่อนเริ่มเก็บ GP)</span>
-                <span class="tr-stat-v"><b>{{ number_format($advice['milestone']['completed']) }} <small>/ {{ number_format($advice['milestone']['target']) }}</small></b><span class="tr-hint">{{ $advice['milestone']['percent'] }}%</span></span>
+                <span class="tr-stat-l">ร้านที่ยังอยู่ในเดือนฟรีค่า GP</span>
+                <span class="tr-stat-v"><b>{{ number_format($stats['gp_free_shops']) }} <small>ร้าน</small></b></span>
             </span>
         </div>
     </div>
@@ -120,13 +122,26 @@
               style="flex:1 1 460px">
             @csrf
 
-            {{-- โปรโมชันเปิดตัว --}}
+            {{-- กติกาค่า GP ปัจจุบัน (อ่านอย่างเดียว) --}}
+            <div class="tr-card p-5">
+                <div class="text-base font-semibold mb-3"><i class="fas fa-list-ol text-tr-gold-ink"></i> ค่า GP คิดตามลำดับนี้</div>
+                <ol class="m-0 pl-5 text-sm text-tr-ink" style="line-height:1.9">
+                    <li>ร้านทางการของแพลตฟอร์ม = 0%</li>
+                    <li>สินค้าที่แอดมินตั้งอัตรา GP รายสินค้า</li>
+                    <li>แคมเปญพิเศษฟรีค่า GP ทุกร้าน (สวิตช์ด้านล่าง ปกติปิด)</li>
+                    <li>ร้านเปิดใหม่ฟรีเดือนแรก นับแยกทีละร้านตั้งแต่วันที่ร้านพร้อมขาย (แก้วันได้ที่หน้าร้านแต่ละร้าน)</li>
+                    <li>ร้านออนไลน์: ตามแพ็กเกจร้าน แล้วอัตราของร้าน แล้วอัตรามาตรฐาน (ไม่ต่ำกว่าขั้นต่ำ) · ร้านตลาดสด: {{ rtrim(rtrim(number_format($freshGpRate, 2), '0'), '.') }}% เท่ากันทุกร้าน</li>
+                </ol>
+                <div class="ps-help">{{ \App\Services\Pricing\NewShopGpFree::MARKUP_NOTE }}</div>
+            </div>
+
+            {{-- แคมเปญพิเศษทั้งระบบ --}}
             <div class="tr-card p-5" style="border-left:4px solid var(--accent1)">
                 <div class="flex items-center gap-2.5 mb-3">
                     <div class="grid shrink-0 place-items-center rounded-xl border border-tr-gold-line bg-tr-raised text-tr-gold-ink w-9 h-9 text-base"><i class="fas fa-gift"></i></div>
                     <div>
-                        <div class="text-base font-semibold">โปรโมชันเปิดตัว: ไม่เก็บค่า GP</div>
-                        <div class="text-xs text-tr-muted">ดึงร้านเล็ก รถเข็น ตลาดนัด เข้าระบบโดยไม่มีค่าใช้จ่าย</div>
+                        <div class="text-base font-semibold">แคมเปญพิเศษ: ฟรีค่า GP ทุกร้านทั้งระบบ</div>
+                        <div class="text-xs text-tr-muted">ใช้เฉพาะช่วงจัดแคมเปญ — ร้านเปิดใหม่ได้ฟรีเดือนแรกอยู่แล้ว ไม่ต้องเปิดสวิตช์นี้</div>
                     </div>
                 </div>
 
@@ -134,7 +149,7 @@
                     <input type="hidden" name="settings[gp_free]" value="0">
                     <input type="checkbox" name="settings[gp_free]" value="1" x-model="form.gp_free" @checked($settings['gp_free'])>
                     <span class="ps-track"><span class="ps-knob"></span></span>
-                    <span class="text-sm font-bold" x-text="form.gp_free ? 'เปิดโปรฯ GP ฟรีอยู่' : 'ปิดโปรฯ (เก็บ GP ตามอัตรามาตรฐาน)'">{{ $fields['gp_free']['label'] }}</span>
+                    <span class="text-sm font-bold" x-text="form.gp_free ? 'เปิดแคมเปญอยู่ — ทุกร้านไม่มีค่า GP' : 'ปิดอยู่ (แต่ละร้านใช้อัตราของตัวเอง)'">{{ $fields['gp_free']['label'] }}</span>
                 </label>
                 <div class="ps-help">{{ $fields['gp_free']['help'] }}</div>
 
@@ -155,7 +170,9 @@
             {{-- GP อีคอมเมิร์ซ --}}
             <div class="tr-card p-5">
                 <div class="text-base font-semibold mb-1"><i class="fas fa-bag-shopping text-tr-gold-ink"></i> GP อีคอมเมิร์ซ</div>
-                <div class="text-xs text-tr-muted mb-3.5">ลำดับอัตรา: ร้านทางการ = 0 → GP ที่แอดมินตั้งรายสินค้า → โปรฯ GP ฟรี → แพ็กเกจร้าน → อัตรามาตรฐาน (ไม่ต่ำกว่าขั้นต่ำ)</div>
+                <div class="text-xs text-tr-muted mb-3.5">
+                    ร้านส่วนใหญ่ใช้อัตราตามแพ็กเกจ@if($packageRates !== []): {{ collect($packageRates)->map(fn ($p) => $p['label'].' '.rtrim(rtrim(number_format((float) $p['gp_rate'], 2), '0'), '.').'%')->implode(' · ') }}@endif — สองช่องนี้ใช้กับร้านที่ไม่มีแพ็กเกจ
+                </div>
 
                 @foreach(['default_gp_rate', 'min_gp_rate'] as $field)
                     <div class="mb-4">
@@ -178,7 +195,14 @@
             <div class="tr-card p-5">
                 <div class="text-base font-semibold mb-3.5"><i class="fas fa-basket-shopping text-tr-gold-ink"></i> ตลาดสด &amp; ไรเดอร์</div>
 
-                @foreach(['fresh_market_gp_rate', 'rider_share_percent'] as $field)
+                {{-- ตลาดสดไม่ขายแพ็กเกจ → อัตราเดียวทุกร้าน เปลี่ยนจากหน้านี้ไม่ได้ --}}
+                <div class="mb-4">
+                    <span class="ps-label">อัตรา GP ตลาดสด</span>
+                    <div class="tr-num text-xl font-bold">{{ rtrim(rtrim(number_format($freshGpRate, 2), '0'), '.') }}% คงที่</div>
+                    <div class="ps-help">เท่ากันทุกร้านหลังหมดเดือนฟรี ตลาดสดไม่ขายแพ็กเกจ ไม่มี VAT และค่าแนะนำ</div>
+                </div>
+
+                @foreach(['rider_share_percent'] as $field)
                     <div class="mb-4">
                         <label class="ps-label" for="ps-{{ $field }}">{{ $fields[$field]['label'] }}</label>
                         <div class="ps-num-row">
@@ -186,7 +210,7 @@
                                    name="settings[{{ $field }}]" value="{{ $settings[$field] }}" x-model.number="form.{{ $field }}"
                                    class="tr-input tr-num min-h-[44px]" inputmode="decimal">
                             <span class="text-tr-muted font-bold">{{ $fields[$field]['unit'] }}</span>
-                            <input type="range" class="tp-range" min="{{ $fields[$field]['min'] }}" max="{{ $fields[$field]['max'] }}" step="{{ $field === 'rider_share_percent' ? 1 : 0.5 }}"
+                            <input type="range" class="tp-range" min="{{ $fields[$field]['min'] }}" max="{{ $fields[$field]['max'] }}" step="1"
                                    x-model.number="form.{{ $field }}" aria-label="{{ $fields[$field]['label'] }}">
                         </div>
                         <div class="ps-help">{{ $fields[$field]['help'] }}</div>

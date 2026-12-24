@@ -87,7 +87,7 @@ class ShopCartService
         $canonical = $this->canonicalAttributes($attributes);
         $cart = $this->cartFor($user);
 
-        return DB::transaction(function () use ($cart, $productId, $quantity, $canonical) {
+        return DB::transaction(function () use ($user, $cart, $productId, $quantity, $canonical) {
             Cart::whereKey($cart->id)->lockForUpdate()->first();
 
             $product = Product::whereKey($productId)->lockForUpdate()->first();
@@ -96,6 +96,11 @@ class ShopCartService
             }
 
             $this->assertPurchasable($product);
+
+            // 🚫 ของร้านตัวเอง → บอกตั้งแต่หยิบใส่ตะกร้า (หน้าสั่งซื้อตรวจซ้ำอีกครั้ง)
+            if (in_array((int) $user->id, [(int) $product->seller_id, (int) ($product->resolveStore()?->user_id ?? 0)], true)) {
+                throw ShopException::make(ShopException::SELF_PURCHASE, 'ไม่สามารถสั่งซื้อสินค้าของร้านตัวเองได้', 403, ['product_id' => (int) $product->id]);
+            }
 
             $lines = CartItem::where('cart_id', $cart->id)->get();
 
@@ -407,6 +412,8 @@ class ShopCartService
             'shop_bonus' => null, 'shop_subsidy' => null, 'rider_total' => null, 'surcharge' => null,
             'free_delivery' => DeliveryFeeCalculator::storeFreeDelivery($store),
             'subsidy_capped' => false, 'bonus_capped' => false,
+            // ⏱️ (2026-12-23) ช่วงเวลาที่ลูกค้าจะได้ของ (นาที) = เตรียมของ + ไรเดอร์ไปร้าน + วิ่งส่ง
+            'prep_minutes' => null, 'rider_to_shop_minutes' => null, 'eta_min_minutes' => null, 'eta_max_minutes' => null,
         ];
 
         if (! $group['has_physical']) {
@@ -429,6 +436,9 @@ class ShopCartService
 
                 $rider['distance_km'] = (float) $quote['distance_km'];
                 $rider['estimated_minutes'] = (int) $quote['estimated_duration_minutes'];
+                foreach (['prep_minutes', 'rider_to_shop_minutes', 'eta_min_minutes', 'eta_max_minutes'] as $etaKey) {
+                    $rider[$etaKey] = isset($quote[$etaKey]) ? (int) $quote[$etaKey] : null;
+                }
                 $rider['distance_source'] = $quote['distance_source'];
                 $rider['route_polyline'] = $quote['route_polyline'];
 

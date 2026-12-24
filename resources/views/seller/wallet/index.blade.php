@@ -58,9 +58,13 @@
                               :href="route('seller.commissions')" />
             <x-seller-v4.stat label="โอนเข้ากระเป๋าแล้ว" :value="'฿' . number_format((float) $summary['paid_amount'], 2)" icon="✅" :color="SellerUi::OK"
                               :hint="number_format((int) $summary['paid_count']) . ' ออเดอร์'" :href="route('seller.commissions')" />
+            @if((int) ($summary['awaiting_handover_count'] ?? 0) > 0)
+                <x-seller-v4.stat label="รอส่งมอบ (ประมาณการ)" :value="'฿' . number_format((float) $summary['awaiting_handover_amount'], 2)" icon="🛵" :color="SellerUi::INFO"
+                                  :hint="number_format((int) $summary['awaiting_handover_count']) . ' ออเดอร์ไรเดอร์ที่ลูกค้าจ่ายแล้ว'" :href="route('seller.orders.pending-shipping')" />
+            @endif
         </div>
         <div class="sv4-note" style="--c:var(--accent1);" data-tour="shop.wallet.release">
-            💡 รายได้จากการขายเข้ากระเป๋าอัตโนมัติหลังลูกค้าได้รับสินค้า + พักเงิน {{ (int) $summary['holding_days'] }} วัน
+            💡 ส่งพัสดุ: เข้ากระเป๋าหลังลูกค้าได้รับสินค้า + พักเงิน {{ (int) $summary['holding_days'] }} วัน · ส่งด้วยไรเดอร์หรือรับที่ร้าน: เข้าทันทีเมื่อส่งมอบ
             @if(! empty($summary['next_release_at']))
                 · รอบถัดไปประมาณ <b>{{ \Illuminate\Support\Carbon::parse($summary['next_release_at'])->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</b>
             @endif
@@ -92,7 +96,7 @@
                     <tbody>
                         @foreach($recentEarnings as $earning)
                             @php
-                                $deduct = (float) $earning->platform_fee + (float) $earning->vat_amount + (float) $earning->mlm_commission;
+                                $deduct = SellerUi::earningDeductions($earning)['total'];
                             @endphp
                             <tr>
                                 <td>
