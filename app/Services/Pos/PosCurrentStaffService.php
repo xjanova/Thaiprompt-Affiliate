@@ -27,12 +27,14 @@ class PosCurrentStaffService
     /** ต่อท้ายเหตุผลของรายการที่เจ้าของร้านยืนยันเอง (ไม่มีพนักงานลงเวลาอยู่) */
     public const OWNER_PIN_NOTE = ' (เจ้าของร้านยืนยันด้วย PIN)';
 
-    /** PIN ครั้งแรกที่ตั้งบนเว็บ ต้องรอกี่ชั่วโมงจึงใช้ยืนยันแทนเจ้าของที่เครื่องขายได้ */
+    /** PIN ครั้งแรกที่ตั้งบนเว็บ ต้องรอกี่ชั่วโมงจึงใช้โอนเงินออก หรือยืนยันแทนเจ้าของที่เครื่องขายได้ */
     public const WEB_PIN_WAIT_HOURS = 24;
 
     private const SESSION_KEY = 'pos_current_staff';
 
     private const WEB_FIRST_PIN = 'web_first_pin';
+
+    private const WEB_PIN_CONFIRMED = 'web_pin_confirmed';
 
     /** ความยาวช่องเหตุผลของการคืนเงินและเงินเข้า-ออก */
     private const REASON_LENGTH = 255;
@@ -224,32 +226,50 @@ class PosCurrentStaffService
         $usableAt = $this->webPinUsableAt($wallet);
 
         return $usableAt
-            ? 'รอใช้ PIN กระเป๋าเงินที่เพิ่งตั้งบนเว็บ ใช้ยืนยันได้หลัง '.$usableAt->timezone('Asia/Bangkok')->format('d/m H:i').' น.'
+            ? 'รอใช้ PIN กระเป๋าเงินที่เพิ่งตั้ง ใช้ยืนยันได้หลัง '.self::webPinTimeText($usableAt)
             : null;
     }
 
     /**
-     * PIN ครั้งแรกที่ตั้งบนเว็บ ยังใช้ยืนยันแทนเจ้าของไม่ได้ช่วงแรก
+     * PIN ครั้งแรกที่ตั้งบนเว็บ ยังใช้โอนเงินออกหรือยืนยันแทนเจ้าของไม่ได้ช่วงแรก
      *
-     * เครื่องหน้าร้านมักล็อกอินบัญชีเจ้าของค้างไว้ พนักงานจึงตั้ง PIN เองแล้วคืนเงินเองได้ถ้าใช้ได้ทันที
+     * เครื่องหน้าร้านมักล็อกอินบัญชีเจ้าของค้างไว้ พนักงานจึงตั้ง PIN เองแล้วโอนเงินหรือคืนเงินเองได้ถ้าใช้ได้ทันที
      * ช่วงรอนี้เจ้าของเห็นแจ้งเตือน "ตั้ง PIN กระเป๋าเงินแล้ว" ก่อน · ตั้งในแอปใช้ได้ทันที
+     * เว้นแต่แอปเข้าบัญชีมาโดยยังไม่พิสูจน์ตัวเจ้าของ (OwnerConfirmationService::provesOwner) ต้องรอเหมือนกัน
+     * · ยืนยันตัวบนเว็บแล้วใช้ได้ทันที (confirmWebPin)
      * (เก็บในประวัติกระเป๋าเงิน ไม่ใช่แคช: แคชถูกล้างทุกครั้งที่อัปเดตระบบ)
      */
-    public function rememberWebPin(Wallet $wallet): void
+    public function rememberWebPin(Wallet $wallet, string $description = 'ตั้ง PIN ครั้งแรกบนเว็บ'): void
+    {
+        $this->logWebPin($wallet, $description, self::WEB_FIRST_PIN);
+    }
+
+    /**
+     * เจ้าของยืนยันตัวแล้ว (OwnerConfirmationService) → PIN ที่ตั้งบนเว็บใช้ได้ทันที
+     */
+    public function confirmWebPin(Wallet $wallet): void
+    {
+        $this->logWebPin($wallet, 'ยืนยันตัวเจ้าของแล้ว PIN ที่ตั้งบนเว็บใช้ได้ทันที', self::WEB_PIN_CONFIRMED);
+    }
+
+    private function logWebPin(Wallet $wallet, string $description, string $source): void
     {
         WalletLog::create([
             'wallet_id' => $wallet->id,
             'user_id' => $wallet->user_id,
             'action' => 'pin_changed',
-            'description' => 'ตั้ง PIN ครั้งแรกบนเว็บ',
+            'description' => $description,
             'severity' => 'info',
-            'metadata' => ['source' => self::WEB_FIRST_PIN],
+            'metadata' => ['source' => $source],
         ]);
     }
 
-    private function webPinUsableAt(Wallet $wallet): ?Carbon
+    /**
+     * PIN ที่ตั้งบนเว็บเริ่มใช้ได้เมื่อไร (null = ใช้ได้แล้ว หรือไม่ได้ตั้งบนเว็บ)
+     */
+    public function webPinUsableAt(Wallet $wallet): ?Carbon
     {
-        // ดูครั้งล่าสุดเท่านั้น: เจ้าของเปลี่ยน PIN ในแอปแล้ว = ไม่ต้องรอ
+        // ดูครั้งล่าสุดเท่านั้น: เจ้าของเปลี่ยน PIN ในแอป หรือยืนยันตัวแล้ว = ไม่ต้องรอ
         $last = WalletLog::where('wallet_id', $wallet->id)->where('action', 'pin_changed')->latest('id')->first();
         if (($last?->metadata['source'] ?? null) !== self::WEB_FIRST_PIN) {
             return null;
@@ -258,6 +278,11 @@ class PosCurrentStaffService
         $usableAt = $last->created_at->copy()->addHours(self::WEB_PIN_WAIT_HOURS);
 
         return $usableAt->isFuture() ? $usableAt : null;
+    }
+
+    public static function webPinTimeText(Carbon $usableAt): string
+    {
+        return $usableAt->copy()->timezone('Asia/Bangkok')->format('d/m H:i').' น.';
     }
 
     /**
@@ -311,16 +336,8 @@ class PosCurrentStaffService
             throw new PosException(PosException::OWNER_PIN_REQUIRED, $note, 403);
         }
 
-        try {
-            $this->wallets->verifyPinOrCountFailure($wallet, mb_substr($pin, 0, 20), 'Invalid PIN attempt (POS owner confirm)');
-        } catch (\Exception $e) {
-            $wallet->refresh();
-            if ($wallet->isActive() && $e->getMessage() !== 'Invalid PIN') {
-                throw $e; // ระบบขัดข้อง ไม่ใช่ใส่ PIN ผิด
-            }
-
-            throw new PosException(PosException::OWNER_PIN_REQUIRED, $wallet->lockMessage()
-                ?? 'PIN กระเป๋าเงินไม่ถูกต้อง ใส่ผิดได้อีก '.max(0, Wallet::MAX_PIN_ATTEMPTS - (int) $wallet->failed_attempts).' ครั้ง');
+        if ($error = $this->wallets->pinError($wallet, $pin, 'Invalid PIN attempt (POS owner confirm)')) {
+            throw new PosException(PosException::OWNER_PIN_REQUIRED, $error);
         }
     }
 

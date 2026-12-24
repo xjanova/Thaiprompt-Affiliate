@@ -558,8 +558,9 @@ class DashboardController extends Controller
         $emailChangeMode = $emailChange->mode($user);
         $emailIsReal = AccountEmail::isDeliverable($user->email);
         $currentEmailMasked = $emailIsReal ? AccountEmail::mask((string) $user->email) : null;
+        $emailNeedsConfirm = $emailChange->needsOwnerConfirm($user);
 
-        return view('user.profile', compact('user', 'emailChangeMode', 'emailIsReal', 'currentEmailMasked'));
+        return view('user.profile', compact('user', 'emailChangeMode', 'emailIsReal', 'currentEmailMasked', 'emailNeedsConfirm'));
     }
 
     /**
@@ -706,6 +707,11 @@ class DashboardController extends Controller
 
         if (! $emailChange->isChange($user, $request->input('new_email'))) {
             return response()->json(['success' => false, 'message' => 'อีเมลใหม่ต้องไม่ซ้ำกับอีเมลปัจจุบัน'], 422);
+        }
+
+        // หน้าโปรไฟล์เปิดค้างจนการยืนยันตัวหมดเวลา → หน้าเดิมเปลี่ยนเป็นปุ่มยืนยันตัว
+        if ($emailChange->needsOwnerConfirm($user)) {
+            return response()->json(['success' => false, 'code' => 'OWNER_CONFIRM_REQUIRED', 'message' => AccountEmailChangeService::OWNER_CONFIRM_MESSAGE], 403);
         }
 
         $result = $emailChange->sendCode($user, (string) $request->input('new_email'));

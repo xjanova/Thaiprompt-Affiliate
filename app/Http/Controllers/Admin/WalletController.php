@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletAdminAdjustment;
 use App\Models\WalletTransaction;
+use App\Services\Pos\PosCurrentStaffService;
+use App\Services\Security\AccountSecurityNotice;
 use App\Services\WalletService;
 use App\Support\AdminErrorText;
 use Exception;
@@ -346,7 +348,8 @@ class WalletController extends Controller
         $this->authorize('restore', $wallet);
 
         try {
-            $wallet->unlock();
+            // กระเป๋าของตัวเอง: ล็อกเพราะใส่ PIN ผิดยังอยู่ (ต้องรอ หรือให้แอดมินคนอื่นปลด)
+            $wallet->unlock(keepPinLock: (int) $wallet->user_id === (int) auth()->id());
             $this->walletService->logAction($wallet, 'wallet_unlocked', 'Wallet unlocked by admin: '.auth()->user()->name, 'info');
 
             return redirect()->back()->with('success', 'ปลดล็อกกระเป๋าเงินเรียบร้อยแล้ว');
@@ -424,27 +427,57 @@ class WalletController extends Controller
         $user = auth()->user();
         $wallet = $this->walletService->getOrCreateWallet($user);
 
-        return view('admin.wallet.settings', compact('wallet'));
+        $pinWait = $wallet->hasPIN() ? $this->walletService->webPinWaitMessage($wallet) : null;
+
+        return view('admin.wallet.settings', compact('wallet', 'pinWait'));
     }
 
     /**
-     * Set or update PIN
+     * ตั้งหรือเปลี่ยน PIN กระเป๋าเงินของแอดมินที่ล็อกอินอยู่ (กติกาเดียวกับ PIN ของสมาชิก)
+     *
+     * 🔒 (2026-12-23) มี PIN แล้วต้องใส่ PIN เดิม และ PIN แรกต้องรอหรือยืนยันตัวก่อนโอนเงินออก
+     *    ลืม PIN เดิม = ให้ Super Admin รีเซ็ตที่หน้ากระเป๋าเงินของบัญชีนั้น
      */
-    public function setPin(Request $request)
+    public function setPin(Request $request, PosCurrentStaffService $webPin, AccountSecurityNotice $notice)
     {
-        $request->validate([
-            'pin' => 'required|string|min:4|max:6|regex:/^[0-9]+$/',
-            'pin_confirmation' => 'required|same:pin',
-        ]);
-
         $user = auth()->user();
         $wallet = $this->walletService->getOrCreateWallet($user);
+        $hadPin = $wallet->hasPIN();
+
+        $request->validate([
+            'current_pin' => [$hadPin ? 'required' : 'nullable', 'string', 'max:20'],
+            'pin' => ['required', 'string', 'regex:/^\d{6}$/'],
+            'pin_confirmation' => ['required', 'string', 'same:pin'],
+        ], [
+            'current_pin.required' => 'กรุณากรอก PIN เดิม',
+            'pin.required' => 'กรุณากรอก PIN ใหม่',
+            'pin.regex' => 'PIN ต้องเป็นตัวเลข 6 หลัก',
+            'pin_confirmation.required' => 'กรุณากรอก PIN ใหม่อีกครั้ง',
+            'pin_confirmation.same' => 'PIN ยืนยันไม่ตรงกัน',
+        ]);
+
+        if (Wallet::isWeakPin((string) $request->pin)) {
+            return redirect()->back()->withErrors(['pin' => 'PIN ง่ายเกินไป กรุณาตั้ง PIN ที่คาดเดายากกว่านี้']);
+        }
 
         try {
-            $wallet->setPIN($request->pin);
-            $this->walletService->logAction($wallet, 'pin_changed', 'PIN code updated', 'info');
+            if ($hadPin && ($error = $this->walletService->pinError($wallet, (string) $request->current_pin, 'Invalid PIN attempt (admin change PIN)'))) {
+                return redirect()->back()->withErrors(['current_pin' => $error]);
+            }
 
-            return redirect()->back()->with('success', 'PIN ถูกตั้งค่าเรียบร้อยแล้ว');
+            // PIN แรก หรือเปลี่ยนระหว่างช่วงรอ = เริ่มนับช่วงรอใหม่
+            // บันทึกก่อนตั้ง: บันทึกไม่ได้ = ไม่ตั้ง PIN
+            if (! $hadPin || $webPin->webPinUsableAt($wallet)) {
+                $webPin->rememberWebPin($wallet, $hadPin ? 'เปลี่ยน PIN บนหน้าแอดมินระหว่างช่วงรอ' : 'ตั้ง PIN ครั้งแรกบนหน้าแอดมิน');
+            } else {
+                $this->walletService->logAction($wallet, 'pin_changed', 'เปลี่ยน PIN บนหน้าแอดมิน', 'info');
+            }
+            $wallet->setPIN($request->pin);
+
+            $notice->send($user, $hadPin ? 'เปลี่ยน PIN กระเป๋าเงินแล้ว' : 'ตั้ง PIN กระเป๋าเงินแล้ว',
+                'มีการ'.($hadPin ? 'เปลี่ยน' : 'ตั้ง').' PIN กระเป๋าเงินของคุณบนหน้าแอดมิน');
+
+            return redirect()->back()->with('success', $hadPin ? 'เปลี่ยน PIN เรียบร้อยแล้ว' : 'ตั้ง PIN เรียบร้อยแล้ว');
         } catch (Exception $e) {
             return redirect()->back()->with('error', AdminErrorText::from($e));
         }
@@ -569,8 +602,13 @@ class WalletController extends Controller
         $wallet = $this->walletService->getOrCreateWallet($user);
 
         try {
-            $wallet->unlock();
+            $wallet->unlock(keepPinLock: true);
             $this->walletService->logAction($wallet, 'wallet_unlocked', 'Wallet unlocked by user', 'info');
+
+            // ปลดล็อกที่กดเองแล้ว แต่ใส่ PIN ผิดครบ 5 ครั้งไว้ → ยังต้องรอ
+            if ($message = $wallet->lockMessage()) {
+                return redirect()->back()->with('warning', $message);
+            }
 
             return redirect()->back()->with('success', 'กระเป๋าเงินถูกปลดล็อกเรียบร้อยแล้ว');
         } catch (Exception $e) {

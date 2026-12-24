@@ -6,6 +6,7 @@ use App\Http\Middleware\RequireTwoFactor;
 use App\Models\OtpSetting;
 use App\Models\OtpVerification;
 use App\Models\User;
+use App\Models\Wallet;
 use App\Services\AccountDeletionService;
 use App\Services\ImageUploadService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -400,9 +401,14 @@ class UserAccountSecurityFixesTest extends TestCase
     {
         $user = $this->member(['email' => 'real.member@gmail.com', 'line_user_id' => 'U-linked-real', 'line_verified' => true]);
 
+        // ต้องยืนยันตัวเจ้าของก่อน (2026-12-23 — OwnerConfirmationTest)
         $this->actingAs($user)->from('/user/profile')
             ->post(route('line.unlink'))
-            ->assertRedirect('/user/profile')
+            ->assertRedirect(route('account.confirm', 'line-unlink'));
+        $this->assertSame('U-linked-real', $user->fresh()->line_user_id);
+
+        $this->actingAs($user)->post(route('account.confirm.submit', 'line-unlink'), ['method' => 'password', 'password' => 'password'])
+            ->assertRedirect(route('user.profile'))
             ->assertSessionHas('success');
 
         $this->assertNull($user->fresh()->line_user_id);
@@ -412,8 +418,12 @@ class UserAccountSecurityFixesTest extends TestCase
     {
         $user = $this->member(['email' => 'line_googlelinked@line.local', 'line_user_id' => 'U-linked-google', 'google_id' => 'g-still-linked']);
 
+        Wallet::create(['user_id' => $user->id, 'balance' => 0, 'currency' => 'THB', 'status' => 'active'])->setPIN('482913');
+
         $this->actingAs($user)->from('/user/profile')
             ->post(route('line.unlink'))
+            ->assertRedirect(route('account.confirm', 'line-unlink'));
+        $this->actingAs($user)->post(route('account.confirm.submit', 'line-unlink'), ['method' => 'pin', 'pin' => '482913'])
             ->assertSessionHas('success');
 
         $this->assertNull($user->fresh()->line_user_id);

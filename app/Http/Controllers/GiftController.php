@@ -7,8 +7,8 @@ use App\Models\GiftSend;
 use App\Models\Wallet;
 use App\Services\Gifts\CosmeticService;
 use App\Services\Gifts\GiftService;
-use App\Services\NotificationService;
 use App\Services\Pos\PosCurrentStaffService;
+use App\Services\Security\AccountSecurityNotice;
 use App\Services\WalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -202,7 +202,7 @@ class GiftController extends Controller
         }
 
         $pin = (string) $request->input('pin');
-        if (preg_match('/^(\d)\1{5}$/', $pin) || in_array($pin, ['123456', '654321', '012345', '543210'], true)) {
+        if (Wallet::isWeakPin($pin)) {
             throw GiftException::make('PIN_TOO_WEAK', 'PIN ง่ายเกินไป กรุณาตั้ง PIN ที่คาดเดายากกว่านี้', 422);
         }
 
@@ -216,20 +216,19 @@ class GiftController extends Controller
             throw GiftException::make('PIN_ALREADY_SET', 'คุณตั้ง PIN ไว้แล้ว — เปลี่ยน PIN ได้ที่แอป (หน้าถอนเงิน)', 409);
         }
 
-        // เครื่องขายหน้าร้านที่ล็อกอินบัญชีเจ้าของไว้ ยังใช้ PIN นี้ยืนยันคืนเงิน/หยิบเงินแทนเจ้าของไม่ได้ทันที
+        // เครื่องที่ล็อกอินบัญชีเจ้าของค้างไว้ ยังใช้ PIN นี้โอนเงิน ส่งของขวัญ หรือยืนยันแทนเจ้าของที่เครื่องขายไม่ได้ทันที
         // (บันทึกก่อนตั้ง: บันทึกไม่ได้ = ไม่ตั้ง PIN)
         app(PosCurrentStaffService::class)->rememberWebPin($wallet);
         $wallet->setPIN($pin);
         $wallet->resetFailedAttempts();
 
-        try {
-            app(NotificationService::class)->create($user, 'security', '🔐 ตั้ง PIN กระเป๋าเงินแล้ว',
-                'PIN กระเป๋าเงินของคุณถูกตั้งเมื่อ '.now()->format('d/m/Y H:i').' ถ้าไม่ใช่คุณ กรุณาติดต่อทีมงานทันที', ['type' => 'security']);
-        } catch (\Throwable $e) {
-            Log::warning('Gift setPin notify failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
-        }
+        app(AccountSecurityNotice::class)->send($user, 'ตั้ง PIN กระเป๋าเงินแล้ว', 'มีการตั้ง PIN กระเป๋าเงินของคุณบนเว็บ');
 
-        return response()->json(['success' => true, 'data' => ['has_pin' => true], 'message' => 'ตั้ง PIN สำเร็จ']);
+        return response()->json([
+            'success' => true,
+            'data' => ['has_pin' => true, 'wait_note' => $wallets->webPinWaitMessage($wallet)],
+            'message' => 'ตั้ง PIN สำเร็จ',
+        ]);
     }
 
     protected function perPage(Request $request): int

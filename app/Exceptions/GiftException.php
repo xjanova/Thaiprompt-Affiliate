@@ -40,6 +40,9 @@ class GiftException extends RuntimeException
 
     public const PIN_NOT_SET = 'PIN_NOT_SET';
 
+    /** PIN แรกที่ตั้งบนเว็บยังใช้ไม่ได้ช่วงแรก (รหัสเดียวกับโอนเงิน) */
+    public const PIN_WAITING = 'PIN_WAITING';
+
     public const INVALID_PIN = 'INVALID_PIN';
 
     public const WALLET_LOCKED = 'WALLET_LOCKED';

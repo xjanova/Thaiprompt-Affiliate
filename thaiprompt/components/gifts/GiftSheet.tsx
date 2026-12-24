@@ -309,9 +309,10 @@ export const GiftSheet: React.FC<GiftSheetProps> = ({
       setPinStatus((p) => (p ? { ...p, has_pin: true } : p));
       setNewPin('');
       setNewPin2('');
+      const waitNote = res.success ? res.data.wait_note : undefined;
       setPinNote({
-        text: res.success ? 'ตั้ง PIN แล้ว ใส่ PIN เพื่อยืนยันการส่งได้เลย' : 'บัญชีนี้มี PIN อยู่แล้ว ใส่ PIN เดิมเพื่อยืนยันได้เลย',
-        ok: true,
+        text: waitNote ?? (res.success ? 'ตั้ง PIN แล้ว ใส่ PIN เพื่อยืนยันการส่งได้เลย' : 'บัญชีนี้มี PIN อยู่แล้ว ใส่ PIN เดิมเพื่อยืนยันได้เลย'),
+        ok: !waitNote,
       });
       resultHaptic('success');
       return;

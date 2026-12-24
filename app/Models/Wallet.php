@@ -178,22 +178,18 @@ class Wallet extends Model
      */
     public function lockPermanent(): void
     {
-        $this->update([
-            'status' => 'locked',
-            'locked_until' => null,
-        ]);
+        // ไม่ล้าง locked_until: ล็อกเองแล้วปลดเอง ต้องไม่ล้างล็อกที่เกิดจากใส่ PIN ผิด
+        $this->update(['status' => 'locked']);
     }
 
     /**
      * Unlock wallet
+     *
+     * @param  bool  $keepPinLock  true = เจ้าของปลดของตัวเอง: ตัวนับ PIN ผิดและเวลาล็อกคงอยู่
      */
-    public function unlock(): void
+    public function unlock(bool $keepPinLock = false): void
     {
-        $this->update([
-            'status' => 'active',
-            'locked_until' => null,
-            'failed_attempts' => 0,
-        ]);
+        $this->update(['status' => 'active'] + ($keepPinLock ? [] : ['locked_until' => null, 'failed_attempts' => 0]));
     }
 
     /** ใส่ PIN ผิดได้กี่ครั้งก่อนล็อกชั่วคราว */
@@ -243,6 +239,13 @@ class Wallet extends Model
     public function resetFailedAttempts(): void
     {
         $this->update(['failed_attempts' => 0]);
+    }
+
+    /** PIN ที่เดาง่ายเกินไป (เลขซ้ำทั้งหมด หรือเลขเรียง) */
+    public static function isWeakPin(#[\SensitiveParameter] string $pin): bool
+    {
+        return preg_match('/^(\d)\1+$/', $pin) === 1
+            || in_array($pin, ['123456', '654321', '012345', '543210'], true);
     }
 
     /**
