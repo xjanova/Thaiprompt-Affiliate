@@ -195,6 +195,7 @@ class BrandErrandFlowTest extends TestCase
 
     public function test_pages_show_plain_name_and_disclaimer_next_to_the_order_button(): void
     {
+        $this->importBrands();
         $notice = 'ไทยพร้อมเป็นแค่ระบบกลางที่ช่วยให้ลูกค้าฝากไรเดอร์ซื้อของได้สะดวก ไม่ใช่ผู้ขาย พันธมิตร หรือตัวแทนของ แบรนด์ทดสอบ';
         $this->get(route('taladsod.brands.show', 'brand-test'))->assertOk()->assertSee($notice)->assertSee(route('contact').'#brand-owner', false)->assertDontSee('stroke="#d9141e"', false);
         $this->get(route('contact'))->assertOk()->assertSee('id="brand-owner"', false)->assertSee('เจ้าของแบรนด์ที่อยู่ในระบบฝากซื้อ');
@@ -207,6 +208,7 @@ class BrandErrandFlowTest extends TestCase
 
     public function test_kfc_core_menu_is_ready_to_tap_and_every_item_can_be_ordered(): void
     {
+        $this->importBrands();
         $kfc = ShopBrand::where('slug', 'kfc')->firstOrFail();
         $this->assertContains('ไก่ทอด 1 ชิ้น', array_column($kfc->menu_items, 'name'));
         $this->assertSame([], array_filter(array_column($kfc->menu_items, 'name'), fn ($name) => ErrandItemRules::prohibitedKind($name) !== null));
@@ -221,6 +223,7 @@ class BrandErrandFlowTest extends TestCase
 
     public function test_menu_migration_keeps_what_the_admin_edited(): void
     {
+        $this->importBrands();
         $kfc = ShopBrand::where('slug', 'kfc')->firstOrFail();
         $kfc->update(['menu_items' => [], 'official_url' => 'https://example.com/']);
         (require database_path('migrations/2026_12_24_110000_add_menu_to_shop_brands.php'))->up();
@@ -231,6 +234,7 @@ class BrandErrandFlowTest extends TestCase
 
     public function test_removed_brand_disappears_and_old_links_still_land_somewhere(): void
     {
+        $this->importBrands();
         $running = $this->order(300);
         ShopBrand::where('slug', 'kfc')->update(['is_active' => false]);
         $this->get(route('taladsod.brands.show', 'no-such-brand'))->assertNotFound();
@@ -250,6 +254,7 @@ class BrandErrandFlowTest extends TestCase
 
     public function test_banner_migration_only_replaces_untouched_text(): void
     {
+        $this->importBrands();
         $rows = fn () => DB::table('mobile_banners')->whereIn('campaign_key', ['brand-shops-2026-home', 'brand-shops-2026-market'])->orderBy('campaign_key');
         $this->assertSame(['หาร้านใกล้คุณบนแผนที่', 'หาร้านใกล้คุณบนแผนที่'], $rows()->pluck('title')->all());
 
@@ -258,6 +263,18 @@ class BrandErrandFlowTest extends TestCase
         (require database_path('migrations/2026_12_24_100000_split_errand_service_fee_and_neutral_banner.php'))->up();
 
         $this->assertSame(['หาร้านใกล้คุณบนแผนที่', 'แอดมินแก้เอง'], $rows()->pluck('title')->all());
+    }
+
+    /**
+     * ใส่แบรนด์ สาขา เมนู และแบนเนอร์ด้วย migration ตัวจริง
+     *
+     * CI โหลดฐานจาก schema dump ที่มีแต่โครงตาราง แถวที่ migration เคยใส่จึงไม่มี (รันซ้ำบนฐานที่มีแล้วก็ไม่เปลี่ยนอะไร)
+     */
+    private function importBrands(): void
+    {
+        foreach (['2026_12_22_170100_import_shop_brand_branches_and_banners', '2026_12_24_100000_split_errand_service_fee_and_neutral_banner', '2026_12_24_110000_add_menu_to_shop_brands'] as $name) {
+            (require database_path("migrations/{$name}.php"))->up();
+        }
     }
 
     private function service(): BrandErrandService
