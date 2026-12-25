@@ -5,16 +5,19 @@
 @section('content')
 <x-chatbot.page title="Analytics" icon="fas fa-chart-line" :subtitle="$bot->display_name" :back="route('chatbot.show', $bot->id)">
     <x-slot:actions>
-        <select aria-label="ช่วงเวลา" class="pl-4 pr-10 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
-            <option value="7">7 วันที่ผ่านมา</option>
-            <option value="30" selected>30 วันที่ผ่านมา</option>
-            <option value="90">90 วันที่ผ่านมา</option>
-        </select>
+        {{-- pageshow: กดย้อนกลับแล้วตัวเลือกต้องตรงกับตัวเลขในหน้า --}}
+        <form method="GET" action="{{ route('chatbot.analytics', $bot->id) }}" x-data @pageshow.window="$el.reset()">
+            <select name="days" aria-label="ช่วงเวลา" @change="$el.form.submit()" class="pl-4 pr-10 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                @foreach($periods as $period)
+                    <option value="{{ $period }}" @selected($period === $days)>{{ $period }} วันที่ผ่านมา</option>
+                @endforeach
+            </select>
+        </form>
     </x-slot:actions>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6">
-        <x-chatbot.stat label="บทสนทนาทั้งหมด" :value="number_format($stats['total_conversations'] ?? 0)" icon="fas fa-comments" tone="from-blue-500 to-cyan-500" />
-        <x-chatbot.stat label="ข้อความทั้งหมด" :value="number_format($stats['total_messages'] ?? 0)" icon="fas fa-paper-plane" tone="from-green-500 to-emerald-500" />
+        <x-chatbot.stat label="บทสนทนา" :value="number_format($stats['total_conversations'] ?? 0)" icon="fas fa-comments" tone="from-blue-500 to-cyan-500" />
+        <x-chatbot.stat label="ข้อความ" :value="number_format($stats['total_messages'] ?? 0)" icon="fas fa-paper-plane" tone="from-green-500 to-emerald-500" />
         <x-chatbot.stat label="Tokens ที่ใช้" :value="number_format($stats['total_tokens'] ?? 0)" icon="fas fa-microchip" tone="from-purple-500 to-pink-500" />
         <x-chatbot.stat label="ค่าใช้จ่าย" :value="'$'.number_format($stats['total_cost'] ?? 0, 4)" icon="fas fa-dollar-sign" tone="from-amber-500 to-orange-500" />
     </div>
