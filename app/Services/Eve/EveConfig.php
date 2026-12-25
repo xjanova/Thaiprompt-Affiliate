@@ -52,6 +52,10 @@ class EveConfig
         'quota_seller' => 200,
         'quota_admin' => 500,
 
+        // ส่งรูปให้ดู และกดไมค์พูดแทนพิมพ์
+        'photo_chat_enabled' => true,
+        'voice_chat_enabled' => true,
+
         // ช่วยลงสินค้าจากรูปถ่าย (คิดค่าบริการต่อครั้งจาก wallet ของร้าน)
         'product_helper_enabled' => true,
         'product_helper_fee' => '5',                  // บาทต่อครั้ง (เก็บเป็นข้อความ รองรับทศนิยม)

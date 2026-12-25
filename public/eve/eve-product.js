@@ -173,6 +173,21 @@ function eveProduct(config) {
             if (result.ok) this.askNext();
         },
 
+        /** รูปที่แนบจากช่องพิมพ์ของแชท (มีข้อความมาด้วย = ข้อมูลสินค้า ส่งต่อให้อ่านหลังรูปขึ้นแล้ว) */
+        async takePhoto(detail) {
+            if (!detail || !detail.file) return;
+            this.evpLoaded = true;
+            if (this.draft && this.draft.status === 'done') this.close();
+            await this.upload({ target: { files: [detail.file] } });
+            if (!this.draft) {
+                // ยังไม่มีการ์ดให้แสดงข้อผิดพลาด → บอกในแชท
+                var message = this.error, link = this.errorLink;
+                this.clear();
+                if (message) this.say(message, null, link);
+                if (detail.text) this.input = detail.text;
+            } else if (detail.text) { this.input = detail.text; this.send(); }
+        },
+
         /** ย่อรูปก่อนส่ง — รูปจากกล้องมือถือ 5-12MB ส่งผ่านเน็ตมือถือช้าและชนเพดานอัปโหลด */
         async shrink(file) {
             var bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
