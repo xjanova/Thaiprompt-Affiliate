@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Classroom\ClassroomLiveText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -119,6 +120,8 @@ class ClassroomLesson extends Model
 
     /**
      * เนื้อหาบทความเป็น HTML ที่ปลอดภัย (Markdown · HTML ดิบถูก escape · ลิงก์อันตรายถูกตัด)
+     *
+     * ตัวเลขของแผนและลิงก์หน้าเครื่องมือเติมจากค่าจริงตอนเปิดอ่าน (ClassroomLiveText)
      */
     public function contentHtml(): string
     {
@@ -127,7 +130,7 @@ class ClassroomLesson extends Model
             return '';
         }
 
-        return (string) \Illuminate\Support\Str::markdown($content, [
+        return (string) \Illuminate\Support\Str::markdown(app(ClassroomLiveText::class)->fill($content), [
             'html_input' => 'escape',
             'allow_unsafe_links' => false,
             'max_nesting_level' => 20,

@@ -362,7 +362,7 @@ class ClassroomPresenter
             'category' => $course->category_id ? self::categoryPayload($course->relationLoaded('category') ? $course->category : $course->category()->first()) : null,
             'level' => (string) ($course->level ?: 'beginner'),
             'level_label' => $course->levelLabel(),
-            'cover_url' => $course->cover_url,
+            'cover_url' => $course->coverImageUrl(),
             'is_featured' => (bool) ($course->is_featured ?? false),
             'xp_reward' => (int) ($course->xp_reward ?? 0),
             'certificate_enabled' => (bool) ($course->certificate_enabled ?? true),
