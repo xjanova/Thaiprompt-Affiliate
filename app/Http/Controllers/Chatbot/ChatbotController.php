@@ -196,28 +196,32 @@ class ChatbotController extends Controller
     }
 
     /**
-     * หน้า Analytics
+     * หน้า Analytics: ตัวเลขทุกตัวนับเฉพาะช่วงที่เลือก (?days=7|30|90 ค่าอื่นใช้ 30)
      */
-    public function analytics($id)
+    public function analytics(Request $request, $id)
     {
         $user = Auth::user();
 
-        $bot = AiBotProfile::where('owner_id', $user->id)
-            ->with(['conversations', 'usageLogs'])
-            ->findOrFail($id);
+        $bot = AiBotProfile::where('owner_id', $user->id)->findOrFail($id);
+
+        $periods = [7, 30, 90];
+        $days = in_array($request->integer('days'), $periods, true) ? $request->integer('days') : 30;
+        $since = now()->subDays($days);
+        $usage = $bot->usageLogs()->where('created_at', '>=', $since);
 
         $stats = [
-            'total_conversations' => $bot->conversations()->count(),
-            'total_messages' => $bot->conversations()->sum('total_messages'),
-            'total_tokens' => $bot->usageLogs()->sum('total_tokens'),
-            'total_cost' => $bot->usageLogs()->sum('cost'),
-            'avg_response_time' => $bot->usageLogs()->avg('response_time_ms'),
-            'success_rate' => ($total = $bot->usageLogs()->count())
-                ? $bot->usageLogs()->where('status', 'success')->count() / $total * 100
+            // บทสนทนาเดียวคุยต่อกันได้หลายเดือน จึงนับอันที่มีข้อความในช่วงนี้ ไม่ใช่อันที่เริ่มในช่วงนี้
+            'total_conversations' => $bot->conversations()->whereHas('messages', fn ($query) => $query->where('created_at', '>=', $since))->count(),
+            'total_messages' => $bot->messages()->where('ai_messages.created_at', '>=', $since)->count(),
+            'total_tokens' => $usage->sum('total_tokens'),
+            'total_cost' => $usage->sum('cost'),
+            'avg_response_time' => $usage->avg('response_time_ms'),
+            'success_rate' => ($total = $usage->count())
+                ? $usage->clone()->where('status', 'success')->count() / $total * 100
                 : null,
         ];
 
-        return view('chatbot.analytics', compact('bot', 'stats'));
+        return view('chatbot.analytics', compact('bot', 'stats', 'periods', 'days'));
     }
 
     /**
