@@ -59,7 +59,7 @@
      }">
 
     {{-- หัวข้อ --}}
-    <div class="rounded-2xl border border-amber-200/70 bg-gradient-to-br from-amber-50 to-rose-50 p-5 shadow-sm dark:border-amber-800/50 dark:from-amber-900/20 dark:to-rose-900/20">
+    <div class="rounded-2xl border border-amber-200/70 bg-gradient-to-br from-amber-50 to-rose-50 p-5 shadow-sm dark:border-amber-800/50 dark:from-amber-900/20 dark:to-rose-900/20" data-tour="service.fav-riders.rule">
         <h1 class="text-xl font-bold text-gray-900 dark:text-white">💛 ไรเดอร์คนโปรด</h1>
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">
             ตอนชำระเงิน เลือกไรเดอร์คนโปรดให้มาส่งออเดอร์ได้ (ร้านเปลี่ยนเองไม่ได้) — ล็อกได้เฉพาะตอนเขาว่าง ออนไลน์ และอยู่ในระยะของร้าน
@@ -78,7 +78,7 @@
 
     {{-- คนโปรด --}}
     <section class="rounded-2xl border border-gray-200 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-gray-700 dark:bg-gray-800/80">
-        <h2 class="mb-3 font-semibold text-gray-900 dark:text-gray-100">คนโปรดของฉัน <span class="text-sm font-normal text-gray-500 dark:text-gray-400" x-text="'(' + favorites.length + ')'"></span></h2>
+        <h2 class="mb-3 font-semibold text-gray-900 dark:text-gray-100" data-tour="service.fav-riders.favorites">คนโปรดของฉัน <span class="text-sm font-normal text-gray-500 dark:text-gray-400" x-text="'(' + favorites.length + ')'"></span></h2>
 
         <template x-if="favorites.length === 0">
             <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">ยังไม่มีไรเดอร์คนโปรด — กด 💛 ที่ไรเดอร์ซึ่งเคยส่งของให้คุณด้านล่าง หรือในหน้าออเดอร์ที่ส่งถึงแล้ว</p>
@@ -86,7 +86,7 @@
 
         <ul class="divide-y divide-gray-100 dark:divide-gray-700">
             <template x-for="r in favorites" :key="'f' + r.id">
-                <li class="flex items-center gap-3 py-3">
+                <li class="flex items-center gap-3 py-3" data-tour="service.fav-riders.row">
                     <template x-if="r.photo_url"><img :src="r.photo_url" alt="" class="h-11 w-11 flex-none rounded-full object-cover" loading="lazy"></template>
                     <template x-if="! r.photo_url"><span class="grid h-11 w-11 flex-none place-items-center rounded-full bg-amber-100 text-lg dark:bg-gray-700">🛵</span></template>
                     <div class="min-w-0 flex-1">
@@ -108,7 +108,7 @@
 
     {{-- เคยส่งให้ฉัน --}}
     <section class="rounded-2xl border border-gray-200 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-gray-700 dark:bg-gray-800/80">
-        <h2 class="mb-3 font-semibold text-gray-900 dark:text-gray-100">ไรเดอร์ที่เคยส่งของให้ฉัน</h2>
+        <h2 class="mb-3 font-semibold text-gray-900 dark:text-gray-100" data-tour="service.fav-riders.recent">ไรเดอร์ที่เคยส่งของให้ฉัน</h2>
 
         <template x-if="recent.length === 0">
             <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">ยังไม่มีไรเดอร์คนอื่นที่เคยส่งของให้คุณ</p>

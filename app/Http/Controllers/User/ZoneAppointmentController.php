@@ -5,11 +5,13 @@ namespace App\Http\Controllers\User;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\ZoneManagerAppointment;
+use App\Services\Media\SafeImage;
 use App\Services\ZoneAppointmentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Intervention\Image\Interfaces\ImageInterface;
 
 /**
  * ออกหนังสือแต่งตั้งผู้จัดการเขต + ใบประกาศ (เจ้าของสั่ง 2026-12-18)
@@ -213,33 +215,10 @@ class ZoneAppointmentController extends Controller
      */
     private function toPng(string $bytes): ?string
     {
-        if ($bytes === '' || ! function_exists('imagecreatefromstring')) {
+        try {
+            return (new SafeImage)->process($bytes, 1200, 1200, fn (ImageInterface $image): string => (string) $image->toPng());
+        } catch (\RuntimeException) {
             return null;
         }
-
-        $im = @imagecreatefromstring($bytes);
-        if (! $im) {
-            return null;
-        }
-
-        $w = imagesx($im);
-        $h = imagesy($im);
-        $scale = min(1, 1200 / max($w, $h));
-        $nw = max(1, (int) round($w * $scale));
-        $nh = max(1, (int) round($h * $scale));
-
-        $out = imagecreatetruecolor($nw, $nh);
-        imagealphablending($out, false);
-        imagesavealpha($out, true);
-        imagefill($out, 0, 0, imagecolorallocatealpha($out, 0, 0, 0, 127));
-        imagecopyresampled($out, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
-
-        ob_start();
-        imagepng($out);
-        $png = (string) ob_get_clean();
-        imagedestroy($im);
-        imagedestroy($out);
-
-        return $png !== '' ? $png : null;
     }
 }

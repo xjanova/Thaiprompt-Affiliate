@@ -39,7 +39,7 @@
             $stars = (int) ($review->rating ?? 0);
         @endphp
         <article class="nvm-card nvm-box nvm-sn-review" x-data="{ ask: false }" aria-label="รีวิว {{ $review->service->name ?? 'บริการ' }}">
-            <div class="nvm-sn-review__head">
+            <div class="nvm-sn-review__head" data-tour="service.reviews.item">
                 <div class="nvm-sn-review__who">
                     <span class="nvm-sn-review__av" aria-hidden="true">{{ mb_substr($review->service->name ?? 'บ', 0, 1) }}</span>
                     <div>
@@ -61,7 +61,7 @@
                 <blockquote>{{ $review->review }}</blockquote>
             @endif
 
-            <div class="nvm-sn-review__acts" x-show="! ask">
+            <div class="nvm-sn-review__acts" data-tour="service.reviews.actions" x-show="! ask">
                 <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.service-reviews.edit', $review) }}"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>แก้ไขรีวิว</a>
                 <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="ask = true"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ลบ</button>
             </div>
@@ -82,7 +82,7 @@
     @endif
 @else
     <section class="nvm-card nvm-box">
-        <div class="nvm-empty">
+        <div class="nvm-empty" data-tour="service.reviews.empty">
             <img src="{{ asset('images/nova/account/chat.webp') }}" alt="" width="86" height="86" loading="lazy">
             <b>ยังไม่มีรีวิว</b>
             คะแนนและรีวิวที่คุณให้กับบริการที่ใช้เสร็จแล้วจะแสดงที่นี่

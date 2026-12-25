@@ -241,7 +241,7 @@
 </section>
 
 {{-- ── สารบัญ ───────────────────────────────────────────── --}}
-<nav class="nvm-card nvm-box" aria-labelledby="nvm-um-wg-toc">
+<nav class="nvm-card nvm-box" data-tour="learn.wealth.contents" aria-labelledby="nvm-um-wg-toc">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Contents</small><h2 id="nvm-um-wg-toc">สารบัญ</h2></div></div>
     <div class="nvm-um-toc">
         @foreach($toc as [$anchor, $icon, $no, $name])
@@ -262,7 +262,7 @@
         <p>ระบบของเราคือโอกาสทองที่จะเปลี่ยนความพยายามของคุณให้กลายเป็นรายได้ที่มั่นคง ไม่ว่าคุณจะเป็นมือใหม่หรือมืออาชีพ เรามีเครื่องมือและระบบที่จะช่วยให้คุณประสบความสำเร็จ</p>
     </div>
 
-    <h3 class="nvm-um-h3">ขั้นตอนเริ่มต้น 5 ขั้นตอน</h3>
+    <h3 class="nvm-um-h3" data-tour="learn.wealth.start">ขั้นตอนเริ่มต้น 5 ขั้นตอน</h3>
     <ol class="nvm-steps nvm-steps--lg">
         @foreach($startSteps as [$title, $desc])
             <li><div><b>{{ $title }}</b><p>{{ $desc }}</p></div></li>
@@ -357,7 +357,7 @@
         @endforeach
     </div>
 
-    <div class="nvm-um-total">
+    <div class="nvm-um-total" data-tour="learn.wealth.example">
         <h3>ตัวอย่างรายได้รวม 1 เดือน (ยศ Gold)</h3>
         <div class="nvm-minis">
             @foreach($goldExample as [$lbl, $amt])
@@ -374,7 +374,7 @@
 
 {{-- ── บทที่ 4: ระบบยศและอันดับ ─────────────────────────── --}}
 <section id="chapter-4" class="nvm-card nvm-box nvm-um-chap" aria-labelledby="ch4-h">
-    <div class="nvm-sec-h"><div><small class="nvm-latin">Chapter 4</small><h2 id="ch4-h">ระบบยศและอันดับ</h2></div></div>
+    <div class="nvm-sec-h" data-tour="learn.wealth.ranks"><div><small class="nvm-latin">Chapter 4</small><h2 id="ch4-h">ระบบยศและอันดับ</h2></div></div>
     <p class="nvm-desc">ระบบยศช่วยให้คุณมีเป้าหมายที่ชัดเจน และรับสิทธิพิเศษมากขึ้นเมื่อคุณพัฒนาทีม</p>
 
     <div class="nvm-um-ranks">
@@ -453,7 +453,7 @@
 
 {{-- ── บทที่ 10: FAQ ────────────────────────────────────── --}}
 <section id="chapter-10" class="nvm-card nvm-box nvm-um-chap" aria-labelledby="ch10-h">
-    <div class="nvm-sec-h"><div><small class="nvm-latin">Chapter 10</small><h2 id="ch10-h">คำถามที่พบบ่อย (FAQ)</h2></div></div>
+    <div class="nvm-sec-h" data-tour="learn.wealth.faq"><div><small class="nvm-latin">Chapter 10</small><h2 id="ch10-h">คำถามที่พบบ่อย (FAQ)</h2></div></div>
     <div class="nvm-um-faq">
         @foreach($faqs as $i => [$q, $a])
             <details @if($i === 0) open @endif>
@@ -465,7 +465,7 @@
 </section>
 
 {{-- ── ชวนเริ่มต้น ──────────────────────────────────────── --}}
-<section class="nvm-card nvm-refer nvm-box nvm-um-cta" aria-labelledby="nvm-um-wg-cta">
+<section class="nvm-card nvm-refer nvm-box nvm-um-cta" data-tour="learn.wealth.next" aria-labelledby="nvm-um-wg-cta">
     <img class="nvm-refer__coins" src="{{ asset('images/nova/deco/coins.webp') }}" alt="" width="120" height="120" loading="lazy">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Ready?</small><h2 id="nvm-um-wg-cta">พร้อมเริ่มต้นแล้วหรือยัง?</h2></div></div>
     <p>คุณมีทุกอย่างที่ต้องการแล้ว ขาดแค่การเริ่มต้น! หากมีคำถาม ติดต่อทีมสนับสนุนได้ทันที</p>

@@ -276,7 +276,7 @@ class OrderApiController extends Controller
         try {
             $paths = [];
             foreach ((array) $request->file('images', []) as $image) {
-                $paths[] = $image->store('reviews', 'public');
+                $paths[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'reviews');
             }
 
             $review = ProductReview::create([
@@ -566,7 +566,7 @@ class OrderApiController extends Controller
             // อัพโหลดไฟล์แนบ (ถ้ามี)
             if ($request->hasFile('attachment')) {
                 $file = $request->file('attachment');
-                $attachmentPath = $file->store('order-messages/'.$order->id, 'public');
+                $attachmentPath = app(\App\Services\ImageUploadService::class)->storeCompressed($file, 'order-messages/'.$order->id);
                 $attachmentType = $this->getAttachmentType($file->getMimeType());
             }
 

@@ -1,0 +1,80 @@
+{
+  "id": "order.live",
+  "group": "order",
+  "title": "ดูไลฟ์สดขายของ",
+  "summary": "หาไลฟ์ที่กำลังถ่ายทอด ไลฟ์ที่กำลังจะเริ่ม และไลฟ์ย้อนหลังของร้านค้า",
+  "pages": {
+    "web": [
+      "live.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้ารวมไลฟ์สด",
+      "body": "หน้านี้รวมไลฟ์ของร้านค้า ดูได้โดยไม่ต้องเข้าสู่ระบบ แต่ต้องเข้าสู่ระบบถ้าจะคอมเมนต์หรือสั่งซื้อค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "closed",
+      "title": "ระบบไลฟ์ยังไม่เปิด",
+      "body": "ถ้าเห็นข้อความนี้ แปลว่ายังดูไลฟ์ไม่ได้ในตอนนี้ กด ไปหน้าร้านค้า ด้านบนเพื่อเลือกซื้อตามปกติ",
+      "target": {
+        "web": "order.live.closed"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "now",
+      "title": "กำลังไลฟ์ตอนนี้",
+      "body": "แตะการ์ดเพื่อเข้าไปดู ป้าย สด คือกำลังถ่ายทอดอยู่ ตัวเลขข้างรูปตาคือจำนวนคนดู ถ้ายังไม่มีร้านไหนไลฟ์ จะมีข้อความบอกตรงนี้",
+      "target": {
+        "web": "order.live.now"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "upcoming",
+      "title": "กำลังจะไลฟ์",
+      "body": "ป้ายบนการ์ดบอกวันและเวลาเริ่ม เปิดการ์ดแล้วกด แจ้งเตือนเมื่อไลฟ์ เพื่อรับแจ้งเตือนตอนร้านเริ่ม",
+      "target": {
+        "web": "order.live.upcoming"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "replays",
+      "title": "ไลฟ์ย้อนหลัง",
+      "body": "ดูไลฟ์ที่จบแล้วและสินค้าที่ร้านนำมาขายได้ แต่ราคาไลฟ์จะไม่มีแล้ว สินค้ากลับเป็นราคาปกติ",
+      "target": {
+        "web": "order.live.replays"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "next",
+      "title": "เข้าไปดูไลฟ์",
+      "body": "ราคาไลฟ์ใช้ได้เฉพาะตอนที่ร้านกำลังไลฟ์ ในห้องไลฟ์มีสินค้าให้กดใส่ตะกร้าและช่องคอมเมนต์คุยกับร้าน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

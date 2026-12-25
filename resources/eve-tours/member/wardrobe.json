@@ -1,0 +1,71 @@
+{
+  "id": "member.wardrobe",
+  "group": "member",
+  "title": "ตู้ของขวัญและของแต่ง",
+  "summary": "สวมหรือถอดสีชื่อ ป้าย และกรอบรูปที่ได้รับ",
+  "pages": {
+    "web": [
+      "gifts.wardrobe"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตู้ของขวัญและของแต่ง",
+      "body": "หน้านี้เก็บของแต่งที่คนอื่นมอบให้ มี 3 แบบ คือ สีชื่อ ป้ายข้างชื่อ และกรอบรูป ซื้อให้ตัวเองไม่ได้ และหน้านี้ไม่ได้ใช้ส่งของขวัญค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "preview",
+      "title": "คนอื่นจะเห็นคุณแบบนี้",
+      "body": "ตัวอย่างนี้เปลี่ยนทันทีเมื่อสวมหรือถอดของ ใช้ดูว่าชื่อและรูปของคุณจะเป็นอย่างไร",
+      "target": {
+        "web": "member.wardrobe.preview"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีของแต่ง",
+      "body": "ตู้ยังว่างอยู่ เมื่อมีคนมอบของแต่งให้ จะขึ้นที่นี่เอง ไม่ต้องกดรับ",
+      "target": {
+        "web": "member.wardrobe.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "item",
+      "title": "ของแต่ละชิ้น",
+      "body": "บอกชื่อ คนที่มอบให้ และอายุการใช้ ถาวร คือใช้ได้ตลอด ถ้ามีวันที่ จะใช้ได้ถึงวันนั้น ของที่หมดอายุหรือถูกเพิกถอนจะสวมไม่ได้",
+      "target": {
+        "web": "member.wardrobe.item"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "toggle",
+      "title": "สวมและถอด",
+      "body": "กด สวม เพื่อใช้ กด ถอด เพื่อเลิกใช้ ของยังอยู่ในตู้\nสีชื่อและกรอบรูปใช้ได้อย่างละ 1 ชิ้น สวมชิ้นใหม่จะแทนชิ้นเดิม\nป้ายข้างชื่อใช้พร้อมกันได้ตามจำนวนที่เขียนไว้ด้านบน ถ้าครบแล้วต้องถอดป้ายเดิมก่อน",
+      "target": {
+        "web": "member.wardrobe.toggle"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

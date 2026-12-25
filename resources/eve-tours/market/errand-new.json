@@ -1,0 +1,119 @@
+{
+  "id": "market.errand-new",
+  "group": "market",
+  "title": "ฝากไรเดอร์ซื้อของ",
+  "summary": "ใส่ของที่ต้องการ ตั้งงบ ปักหมุด คิดค่าส่ง แล้วจ่ายเงินเรียกไรเดอร์",
+  "pages": {
+    "web": [
+      "taladsod.errands.create"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ฝากไรเดอร์ซื้อ",
+      "body": "ไรเดอร์จะไปซื้อของที่สาขานี้แทนคุณแล้วนำมาส่ง คุณจ่ายจากกระเป๋าเงินก่อน ระบบพักเงินไว้ และคืนส่วนที่เหลือหลังส่งถึงค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "menu",
+      "title": "เมนูหลัก",
+      "body": "กดเมนูเพื่อเพิ่มลงรายการ กดซ้ำเพื่อเพิ่มจำนวน ราคาที่แสดงเป็นราคาประมาณ ราคาจริงแต่ละสาขาต่างกัน",
+      "target": {
+        "web": "market.errand-new.menu"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "item",
+      "title": "ของที่ต้องการ",
+      "body": "พิมพ์ชื่อสินค้าให้ชัด บอกขนาดหรือรสด้วย ใส่จำนวนทางขวา และหมายเหตุด้านล่างถ้ามี กด เพิ่มรายการ เพื่อใส่อย่างอื่น ใส่ได้ไม่เกิน 15 รายการ\nไม่รับฝากซื้อเหล้า เบียร์ บุหรี่ ยา และของผิดกฎหมาย",
+      "target": {
+        "web": "market.errand-new.item"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "budget",
+      "title": "งบสูงสุด",
+      "body": "ใส่งบที่รวมค่าสินค้าหน้าร้านกับค่าหิ้วของไรเดอร์ ควรตั้งเผื่อราคาจริงไว้ ถ้าเกินงบไรเดอร์จะซื้อให้ไม่ได้ ไรเดอร์จะแจ้งราคาและค่าหิ้วให้คุณยืนยันก่อนซื้อ เงินที่เหลือคืนเข้ากระเป๋า",
+      "target": {
+        "web": "market.errand-new.budget"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pin",
+      "title": "ปักหมุดจุดส่ง",
+      "body": "กด ใช้ตำแหน่งปัจจุบัน หรือแตะแผนที่ให้ตรงจุดที่จะรับของ ต้องปักหมุดก่อนจึงจะคิดค่าส่งได้ ถ้าย้ายหมุดต้องคิดค่าส่งใหม่",
+      "target": {
+        "web": "market.errand-new.pin"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "address",
+      "title": "ที่อยู่จัดส่ง",
+      "body": "กรอกบ้านเลขที่ ซอย ถนน และจุดสังเกตให้ไรเดอร์หาเจอ",
+      "target": {
+        "web": "market.errand-new.address"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "quote",
+      "title": "คิดค่าส่ง",
+      "body": "กด คิดค่าส่ง ระบบจะหาไรเดอร์ว่างใกล้สาขาแล้วบอกราคา ถ้าไม่มีไรเดอร์ว่างหรือจุดส่งไกลเกินไป จะมีข้อความบอก ให้ลองใหม่ภายหลังหรือเลือกสาขาอื่น ราคานี้ใช้ได้ 5 นาที",
+      "target": {
+        "web": "market.errand-new.quote"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "สรุปยอด",
+      "body": "คิดค่าส่งแล้วจะเห็น\nค่าวิ่งจากไรเดอร์ถึงคุณ\nค่าอ้อมไปร้าน ระยะแรกที่ฟรีเขียนไว้ในบรรทัดนั้น\nงบค่าสินค้าและค่าหิ้ว\nทิปไรเดอร์ ถ้าอยู่ไกลอาจต้องใส่ขั้นต่ำ\nยอดที่จ่ายจากกระเป๋าตอนนี้ ถ้าเงินไม่พอกด เติมเงิน แต่หน้านี้จะไม่เก็บสิ่งที่กรอกไว้",
+      "target": {
+        "web": "market.errand-new.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "จ่ายและเรียกไรเดอร์",
+      "body": "กดแล้วระบบตัดเงินทันทีและเริ่มหาไรเดอร์ ถ้าไม่มีใครรับงาน คืนเงินเต็มจำนวน\nมีงานที่ยังไม่จบพร้อมกันได้ไม่เกิน 3 งาน อ่านเงื่อนไขการยกเลิกใต้ปุ่มก่อนกด",
+      "target": {
+        "web": "market.errand-new.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

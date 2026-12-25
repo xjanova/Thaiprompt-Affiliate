@@ -29,7 +29,7 @@
     </div>
 </section>
 
-<section class="nvm-card nvm-box">
+<section data-tour="order.review.product" class="nvm-card nvm-box">
     <div class="nvm-os-who">
         <span class="nvm-os-thumb nvm-os-thumb--xl">@if($rvImg)<img src="{{ $rvImg }}" alt="{{ $item->product_name }}">@else<svg class="nvm-ico"><use href="#nvm-i-bag"/></svg>@endif</span>
         <div class="nvm-os-who__t">
@@ -51,7 +51,7 @@
 
         <div class="nvm-field">
             <span class="nvm-label" id="rv-rating-lbl">ให้คะแนนสินค้านี้ <em>*</em></span>
-            <div class="nvm-os-stars" role="radiogroup" aria-labelledby="rv-rating-lbl">
+            <div data-tour="order.review.stars" class="nvm-os-stars" role="radiogroup" aria-labelledby="rv-rating-lbl">
                 <template x-for="star in 5" :key="star">
                     <button type="button" role="radio" @click="rating = star" :aria-label="star + ' ดาว'" :aria-checked="(rating === star).toString()" :class="star <= rating && 'is-on'">★</button>
                 </template>
@@ -64,13 +64,13 @@
 
         <div class="nvm-field">
             <label class="nvm-label" for="rv-title">หัวข้อ (ไม่บังคับ)</label>
-            <input id="rv-title" type="text" name="title" maxlength="200" value="{{ old('title') }}" class="nvm-input @error('title') is-bad @enderror" placeholder="เช่น สินค้าดีมาก คุ้มราคา">
+            <input data-tour="order.review.title" id="rv-title" type="text" name="title" maxlength="200" value="{{ old('title') }}" class="nvm-input @error('title') is-bad @enderror" placeholder="เช่น สินค้าดีมาก คุ้มราคา">
             @error('title')<span class="nvm-err">{{ $message }}</span>@enderror
         </div>
 
         <div class="nvm-field">
             <label class="nvm-label" for="rv-comment">รีวิว <em>*</em></label>
-            <textarea id="rv-comment" name="comment" rows="6" maxlength="1000" required class="nvm-input nvm-textarea @error('comment') is-bad @enderror" x-model="comment"
+            <textarea data-tour="order.review.comment" id="rv-comment" name="comment" rows="6" maxlength="1000" required class="nvm-input nvm-textarea @error('comment') is-bad @enderror" x-model="comment"
                       placeholder="เล่าประสบการณ์การใช้งาน คุณภาพ การจัดส่ง หรือสิ่งที่ประทับใจ">{{ old('comment') }}</textarea>
             <div class="nvm-os-count nvm-num"><span x-text="comment.length"></span>/1000</div>
             <span class="nvm-err" x-show="errors.comment" x-text="errors.comment" x-cloak></span>
@@ -82,7 +82,7 @@
             <span class="nvm-help">สูงสุด 5 รูป รูปละไม่เกิน 2MB (PNG / JPG)</span>
             {{-- ช่องไฟล์จริงที่ส่งไปกับฟอร์ม (เติมไฟล์ผ่าน DataTransfer) --}}
             <input type="file" name="images[]" multiple x-ref="files" accept="image/png,image/jpeg" class="nvm-sr" tabindex="-1" aria-hidden="true">
-            <label class="nvm-drop-zone nvm-os-drop" :class="images.length >= 5 && 'is-full'">
+            <label data-tour="order.review.photos" class="nvm-drop-zone nvm-os-drop" :class="images.length >= 5 && 'is-full'">
                 <img src="{{ asset('images/nova/account/profile.webp') }}" alt="" width="72" height="72" loading="lazy">
                 <b>แตะเพื่อเลือกรูปภาพ</b>
                 <small class="nvm-num" x-text="images.length + '/5 รูป'">0/5 รูป</small>
@@ -104,7 +104,7 @@
 
         <x-turnstile point="review" class="nvm-turnstile" />
 
-        <div class="nvm-os-form-foot">
+        <div data-tour="order.review.submit" class="nvm-os-form-foot">
             <a class="nvm-btn nvm-btn--line" href="{{ route('orders.show', $order->id) }}">ยกเลิก</a>
             <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="busy ? 'กำลังส่ง…' : 'ส่งรีวิว'">ส่งรีวิว</span></button>
         </div>

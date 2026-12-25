@@ -1,0 +1,107 @@
+{
+  "id": "service.booking-detail",
+  "group": "service",
+  "title": "รายละเอียดการจอง",
+  "summary": "อ่านสถานะ ติดต่อผู้ให้บริการ ยกเลิก และให้คะแนน",
+  "pages": {
+    "web": [
+      "user.bookings.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดการจอง",
+      "body": "หน้านี้บอกว่าการจองถึงขั้นไหนแล้ว ใครเป็นผู้ให้บริการ นัดเมื่อไร และจ่ายไปเท่าไรค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะตอนนี้",
+      "body": "ป้ายแรกคือสถานะการจอง ถัดมาคือวันเวลานัด และสถานะการจ่ายเงิน เช่น ชำระเงินแล้ว หรือ คืนเงินแล้ว",
+      "target": {
+        "web": "service.booking.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "actions",
+      "title": "สิ่งที่ทำได้ตอนนี้",
+      "body": "ติดตามตำแหน่ง ใช้ได้เมื่อผู้ให้บริการรับงานแล้ว\nยกเลิกการจอง ต้องใส่เหตุผลแล้วกด ยืนยันยกเลิก ทำได้ก่อนผู้ให้บริการออกเดินทาง ถ้าจ่ายแล้วเงินคืนเข้ากระเป๋า ยกเลิกแล้วย้อนกลับไม่ได้\nให้คะแนนบริการ ใช้ได้เมื่องานเสร็จ",
+      "target": {
+        "web": "service.booking.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "provider",
+      "title": "ผู้ให้บริการ",
+      "body": "ดูชื่อ คะแนน และรีวิวของผู้ให้บริการ ปุ่ม โทรติดต่อ แสดงเฉพาะช่วงที่รับงานแล้วจนถึงกำลังให้บริการ",
+      "target": {
+        "web": "service.booking.provider"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "timeline",
+      "title": "ขั้นตอนของงาน",
+      "body": "ใต้หัวข้อนี้คือลำดับงาน ขั้นที่ทำแล้วมีเครื่องหมายถูก ขั้นที่เขียนว่า สถานะปัจจุบัน คือตอนนี้\nถ้าขึ้น กำลังหาผู้ให้บริการ ให้รอ ระบบหาต่อให้เอง ถ้าหาไม่ได้จะยกเลิกและคืนเงินให้",
+      "target": {
+        "web": "service.booking.timeline"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "review",
+      "title": "ให้คะแนน",
+      "body": "แตะดาว 1 ถึง 5 ดวง เขียนความคิดเห็นได้ถ้าต้องการ แล้วกด ส่งคะแนน แก้หรือลบภายหลังได้ที่หน้า รีวิวบริการของฉัน",
+      "target": {
+        "web": "service.booking.review"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "price",
+      "title": "ราคา",
+      "body": "แยกให้ดูค่าบริการ ค่าเดินทาง ตัวเลือกเสริม ภาษี และราคารวมทั้งหมด",
+      "target": {
+        "web": "service.booking.price"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "help",
+      "title": "มีปัญหากับการจอง",
+      "body": "กด ติดต่อฝ่ายสนับสนุน เพื่อสร้างตั๋วถึงทีมงาน ใส่เลขที่จองที่อยู่ด้านบนของหน้าไว้ในรายละเอียดด้วย",
+      "target": {
+        "web": "service.booking.help"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

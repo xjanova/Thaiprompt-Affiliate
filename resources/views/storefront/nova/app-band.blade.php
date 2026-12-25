@@ -39,7 +39,7 @@
                 <li><i class="fas fa-circle-check" aria-hidden="true"></i>กระเป๋าเงินในตัว เติม โอน ถอน ได้ในแอป</li>
                 <li><i class="fas fa-circle-check" aria-hidden="true"></i>ผู้ขาย ไรเดอร์ และร้านตลาดสด จัดการงานได้จากมือถือ</li>
             </ul>
-            <div class="nv-appband__get">
+            <div data-tour="site.home.app" class="nv-appband__get">
                 <div>
                     <div class="nv-appband__cta">
                         @if($abApkHref)

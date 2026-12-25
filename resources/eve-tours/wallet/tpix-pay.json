@@ -1,0 +1,83 @@
+{
+  "id": "wallet.tpix-pay",
+  "group": "wallet",
+  "title": "ชำระด้วยเหรียญ TPIX",
+  "summary": "โอนเหรียญให้ตรงยอดและตรงเครือข่าย แล้วรอระบบยืนยัน",
+  "pages": {
+    "web": [
+      "tpix-pay.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ชำระด้วยเหรียญ TPIX",
+      "body": "หน้านี้บอกจำนวนเหรียญที่ต้องโอนและที่อยู่กระเป๋ารับเงิน โอนแล้วเรียกคืนไม่ได้ ให้ตรวจทุกอย่างก่อนโอนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "amount",
+      "title": "ยอดที่ต้องโอน",
+      "body": "โอนให้ตรงทุกหลักรวมทศนิยม กด คัดลอกยอด แล้ววาง อย่าพิมพ์เองหรือปัดเศษ ด้านล่างมีเวลาที่ยอดนี้ใช้ได้",
+      "target": {
+        "web": "wallet.tpix-pay.amount"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "wallet",
+      "title": "จ่ายด้วยกระเป๋าในเครื่อง",
+      "body": "ถ้ามี MetaMask กดปุ่มนี้ ระบบกรอกยอดและเครือข่ายให้ ตรวจแล้วกดยืนยันในแอปกระเป๋าเอง อย่าบอกรหัสกู้กระเป๋าให้ใคร หน้านี้ไม่ขอรหัสนั้น",
+      "target": {
+        "web": "wallet.tpix-pay.wallet"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "qr",
+      "title": "สแกนหรือโอนเอง",
+      "body": "สแกน QR จากแอปกระเป๋า หรือคัดลอกที่อยู่กระเป๋ารับเงินไปโอนเอง ใช้เหรียญ TPIX บนเครือข่าย TPIX Chain เท่านั้น โอนผิดเครือข่ายระบบจะไม่พบเหรียญ",
+      "target": {
+        "web": "wallet.tpix-pay.qr"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "hash",
+      "title": "วางเลขธุรกรรม",
+      "body": "โอนแล้วไม่วางก็ได้ ระบบหาเอง ถ้าต้องการให้เร็วขึ้น คัดลอก Transaction Hash จากแอปกระเป๋ามาวางแล้วกด ยืนยัน",
+      "target": {
+        "web": "wallet.tpix-pay.hash"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "after",
+      "title": "หลังโอน",
+      "body": "เปิดหน้านี้รอไว้ สถานะเปลี่ยนเอง ถ้าเหรียญมาถึงหลังหมดเวลา ระบบคิดมูลค่าตามราคาตอนนั้นแล้วเติมเป็นเงินบาทเข้ากระเป๋าให้ ถ้าหมดเวลาและยังไม่ได้โอน ให้ออกยอดใหม่ก่อน",
+      "target": {
+        "web": "wallet.tpix-pay.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

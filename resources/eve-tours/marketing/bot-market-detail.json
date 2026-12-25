@@ -1,0 +1,50 @@
+{
+  "id": "marketing.bot-market-detail",
+  "group": "marketing",
+  "title": "รายละเอียดบอทในตลาด",
+  "summary": "อ่านความสามารถ ราคา และเจ้าของของบอท ตอนนี้ยังกดเช่าไม่ได้",
+  "pages": {
+    "web": [
+      "marketplace.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดบอทในตลาด",
+      "body": "หน้านี้บอกว่าบอทตัวนี้ทำอะไรได้ ใครเป็นเจ้าของ และราคาเท่าไร ตอนนี้ยังไม่เปิดให้เช่าค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "info",
+      "title": "ข้อมูลบอท",
+      "body": "อ่านคำอธิบาย โมเดล AI และฟีเจอร์ก่อน ด้านล่างคือจำนวนผู้เช่าและข้อความ คะแนน ยังไม่มีระบบให้คะแนนจริง จึงขึ้น 0 เสมอ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "price",
+      "title": "ราคาเช่า",
+      "body": "ราคามีแบบต่อเดือนและต่อข้อความ ปุ่มขึ้นว่า ยังไม่เปิดให้เช่า และกดไม่ได้ ถ้าคุณเช่าบอทนี้อยู่แล้ว ตรงนี้จะเป็นข้อมูลการเช่าและปุ่ม จัดการการเช่า",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "owner",
+      "title": "ติดต่อเจ้าของ",
+      "body": "ปุ่มติดต่อจะเปิดแอปอีเมลเพื่อเขียนถึงเจ้าของบอท อย่าโอนเงินค่าเช่ากันเองนอกระบบ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

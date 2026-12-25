@@ -50,7 +50,7 @@
     </div>
 </section>
 
-<section class="nvm-tr-stats" aria-label="สรุปผู้มุ่งหวัง">
+<section class="nvm-tr-stats" aria-label="สรุปผู้มุ่งหวัง" data-tour="marketing.recruit-leads.stats">
     <div class="nvm-mini"><small>ผู้มุ่งหวังทั้งหมด</small><b class="nvm-num">{{ number_format($stats['total']) }}</b></div>
     <div class="nvm-mini"><small>กำลังติดตาม</small><b class="nvm-num is-in">{{ number_format($stats['active']) }}</b></div>
     <div class="nvm-mini"><small>สมัครแล้ว</small><b class="nvm-num is-gold">{{ number_format($stats['converted']) }}</b></div>
@@ -60,7 +60,7 @@
 <section class="nvm-card nvm-box" aria-labelledby="nvm-rl-list-h">
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">Lead list</small><h2 id="nvm-rl-list-h">รายชื่อผู้มุ่งหวัง</h2></div>
-        <nav class="nvm-tabs" aria-label="กรองตามสถานะ">
+        <nav class="nvm-tabs" data-tour="marketing.recruit-leads.tabs" aria-label="กรองตามสถานะ">
             @foreach($tabs as $key => [$label, $count])
                 <a href="{{ route('user.marketing.recruit.leads', ['status' => $key]) }}" class="{{ $currentStatus === $key ? 'is-on' : '' }}" @if($currentStatus === $key) aria-current="page" @endif>{{ $label }} ({{ number_format($count) }})</a>
             @endforeach
@@ -81,7 +81,7 @@
                         @endphp
                         <tr>
                             <td>
-                                <div class="nvm-tr-who">
+                                <div class="nvm-tr-who" data-tour="marketing.recruit-leads.row">
                                     <span class="nvm-avatar"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg></span>
                                     <div>
                                         @if($lead->status === 'converted' && $lead->mlmMember)
@@ -130,7 +130,7 @@
             <div class="nvm-pager nvm-gap-t">{{ $leads->links() }}</div>
         @endif
     @else
-        <div class="nvm-empty">
+        <div class="nvm-empty" data-tour="marketing.recruit-leads.empty">
             <img src="{{ asset('images/nova/mascot/present.webp') }}" alt="" width="86" height="86" loading="lazy">
             <b>ยังไม่มีผู้มุ่งหวัง{{ $currentStatus !== 'all' ? 'ในสถานะนี้' : '' }}</b>
             แชร์ลิงก์หน้า Recruit ของคุณเพื่อเริ่มสร้างรายชื่อผู้มุ่งหวัง

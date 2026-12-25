@@ -262,6 +262,18 @@ html.eve-nobar .eve-edge{display:flex}
                         </div>
                     </template>
 
+                    {{-- 💬 Eve ถามกลับ → กดเลือกแทนการพิมพ์ (กดแล้วส่งเป็นข้อความเต็มที่อ่านเจตนาออกแน่นอน)
+                         แสดงเฉพาะข้อความล่าสุด ตัวเลือกของคำถามเก่ากดแล้วจะสับสน --}}
+                    <template x-if="m.choices && m.choices.length && i === messages.length - 1">
+                        <div class="flex flex-wrap gap-1.5 mt-0.5" role="group" aria-label="ตัวเลือกคำตอบ">
+                            <template x-for="(c,ci) in m.choices" :key="ci">
+                                <button type="button" @click="choose(c.text)" :disabled="busy"
+                                        class="min-h-[36px] px-3 py-1.5 text-xs rounded-full border whitespace-nowrap border-violet-300 bg-violet-50 text-violet-800 hover:bg-purple-100 disabled:opacity-50"
+                                        x-text="c.label"></button>
+                            </template>
+                        </div>
+                    </template>
+
                     {{-- 🧭 ปุ่มลัดพาไปหน้าที่ถูกต้อง — url มาจากเซิร์ฟเวอร์ (resolve จากชื่อ route)
                          ไม่ใช่ลิงก์ที่ AI แต่งเอง จึงไม่มีทางพาไปหน้าที่ไม่มีอยู่จริง --}}
                     <template x-if="m.actions && m.actions.length">
@@ -678,11 +690,20 @@ function eveWidget() {
             }
         },
 
-        // พิมพ์ขอให้สอน ("สอนหน่อย" "หน้านี้ใช้ยังไง") → เปิดเมนูสอนเลย ไม่ต้องยิง AI
+        // ขอให้สอน "หน้านี้" ("สอนหน่อย" "หน้านี้ใช้ยังไง" "กดตรงไหน") → เปิดเมนูสอนเลย ไม่ต้องยิง AI
+        // ⚠️ ต้องเป็นคำขอลอยๆ เท่านั้น: "สอนถอนเงินหน่อย" บอกเรื่องมาแล้ว ให้เซิร์ฟเวอร์ตอบเรื่องถอนเงิน
+        //    ไม่งั้นจะได้เมนูสอนของหน้าที่บังเอิญยืนอยู่ ซึ่งเป็นคนละเรื่องกับที่ถาม
         looksLikeTourRequest(text) {
-            const t = (text || '').trim();
-            if (!t) return false;
-            return /(สอน|วิธีใช้|ใช้งานยังไง|ใช้งานอย่างไร|ใช้ยังไง|ใช้อย่างไร|ใช้ไม่เป็น|แนะนำการใช้งาน|หน้านี้ทำอะไร|หน้านี้คืออะไร|ต้องกดตรงไหน|กดตรงไหน)/.test(t);
+            const t = (text || '').toLowerCase()
+                .replace(/(ค่ะ|คะ|ครับ|คับ|จ้า|จ้ะ|นะ|หน่อย|ที|ด้วย|น้องอีฟ|น้อง ?eve|อีฟ|eve|ช่วย|รบกวน|ขอ|อยากให้|[\s!?.,~])/g, '');
+            return /^(หน้านี้|ตรงนี้|อันนี้|เว็บ(นี้)?|ระบบ(นี้)?|ต้อง)*(สอน|สอนใช้|สอนใช้งาน|สอนการใช้งาน|สอนวิธีใช้|วิธีใช้|วิธีใช้งาน|ใช้งานยังไง|ใช้งานอย่างไร|ใช้ยังไง|ใช้อย่างไร|ใช้ไม่เป็น|แนะนำการใช้งาน|ทำอะไร|ทำอะไรได้|ทำอะไรได้บ้าง|คืออะไร|กดตรงไหน)(หน้านี้|ตรงนี้|เว็บนี้|ระบบนี้)*$/.test(t);
+        },
+
+        // กดตัวเลือกที่ Eve ถามกลับ = พิมพ์ข้อความนั้นส่งเอง
+        choose(text) {
+            if (this.busy || !text) return;
+            this.input = text;
+            this.send();
         },
 
         async send() {
@@ -746,7 +767,9 @@ function eveWidget() {
                 const srch  = data?.data?.search || null;
                 // tours = บทสอนของหน้านี้ที่เซิร์ฟเวอร์แนบมาเมื่อถามวิธีใช้ (กดแล้วเริ่มสปอตไลต์)
                 const tours = data?.data?.tours || [];
-                this.messages.push({ role: 'assistant', content: reply, products: prods, actions: acts, search: srch, tours });
+                // choices = ตัวเลือกให้กดเมื่อ Eve ต้องถามกลับก่อนว่าหมายถึงเรื่องไหน
+                const choices = data?.data?.choices || [];
+                this.messages.push({ role: 'assistant', content: reply, products: prods, actions: acts, search: srch, tours, choices });
                 this.emotion = this.moodToEmotion(data?.data?.mood);
                 this.scroll();
                 this.speak(reply);

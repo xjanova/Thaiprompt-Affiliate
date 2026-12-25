@@ -42,12 +42,12 @@
             <div class="nvm-eyebrow nvm-latin">Staking pool · {{ $symbol }}</div>
             <h1 id="nvm-dx-sp-h">{{ $poolName }}</h1>
             <p class="nvm-ph__lead">{{ $pool->description ?: 'Stake '.$symbol.' เพื่อรับรางวัลตามอัตรา APY ของพูล' }}</p>
-            <div class="nvm-pills">
+            <div data-tour="crypto.staking-pool.head" class="nvm-pills">
                 <span class="nvm-pill nvm-pill--{{ $statusPill[0] }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $statusPill[1] }}"/></svg>{{ $statusPill[2] }}</span>
                 <span class="nvm-pill nvm-pill--gold">APY <span class="nvm-num">{{ $num($pool->apy, 2) }}%</span></span>
             </div>
             @if($pool->status === 'active')
-                <div class="nvm-hero__actions">
+                <div data-tour="crypto.staking-pool.start" class="nvm-hero__actions">
                     <a class="nvm-btn nvm-btn--gold" href="{{ route('user.staking.stake-form', $pool->id) }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>{{ $myStake ? 'Stake เพิ่ม' : 'Stake เลย' }}</a>
                 </div>
             @endif
@@ -69,17 +69,17 @@
                     @endif
                 </div>
             @else
-                <div class="nvm-status {{ $locked ? 'is-warn' : '' }}">
+                <div data-tour="crypto.staking-pool.lock" class="nvm-status {{ $locked ? 'is-warn' : '' }}">
                     <svg class="nvm-ico"><use href="#nvm-i-{{ $locked ? 'lock' : 'check' }}"/></svg>
                     <span>{{ $locked ? 'อยู่ในช่วงล็อก' : 'ปลดล็อกแล้ว ถอนได้' }}<small>{{ $locked ? 'ปลดล็อก '.$thDate($myStake->unlock_at).' · ถอน Stake ได้หลังวันปลดล็อก รับรางวัลได้ตลอด' : 'ถอนพร้อมรับรางวัลสะสมได้ทันที' }}</small></span>
                 </div>
-                <div class="nvm-minis nvm-gap-t">
+                <div data-tour="crypto.staking-pool.mine" class="nvm-minis nvm-gap-t">
                     <div class="nvm-mini"><small>จำนวนที่ Stake</small><b class="nvm-num">{{ $num($myStake->amount) }} {{ $symbol }}</b></div>
                     <div class="nvm-mini"><small>รางวัลสะสม</small><b class="nvm-num is-in">{{ $num($myStake->rewards_earned) }}</b></div>
                     <div class="nvm-mini"><small>รับรางวัลไปแล้ว</small><b class="nvm-num">{{ $num($myStake->rewards_claimed) }}</b></div>
                     <div class="nvm-mini"><small>เริ่ม Stake</small><b class="nvm-num">{{ $thDate($myStake->staked_at ?? $myStake->created_at) }}</b></div>
                 </div>
-                <div class="nvm-filter__btns nvm-gap-t">
+                <div data-tour="crypto.staking-pool.actions" class="nvm-filter__btns nvm-gap-t">
                     <button type="button" class="nvm-btn nvm-btn--line" @click="ask('claim')" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>รับรางวัล</button>
                     <button type="button" class="nvm-btn nvm-btn--bad" @click="ask('unstake')" :disabled="busy || {{ $locked ? 'true' : 'false' }}" @if($locked) title="ถอนได้หลัง {{ $thDate($myStake->unlock_at) }}" @endif><svg class="nvm-ico"><use href="#nvm-i-out"/></svg>ถอน Stake</button>
                 </div>
@@ -108,7 +108,7 @@
         </section>
     </div>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-dx-pi-h">
+    <aside data-tour="crypto.staking-pool.info" class="nvm-card nvm-box" aria-labelledby="nvm-dx-pi-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Pool info</small><h2 id="nvm-dx-pi-h">ข้อมูลพูล</h2></div></div>
         <dl class="nvm-kv">
             <dt>เหรียญ</dt><dd>{{ $pool->token->name }} ({{ $symbol }})</dd>

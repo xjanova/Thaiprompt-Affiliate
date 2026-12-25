@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\FortuneConsentImage;
 use App\Models\FortuneTellingSetting;
+use App\Services\Media\SafeImage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Intervention\Image\Interfaces\ImageInterface;
 
 /**
  * จัดการ "กติกาก่อนจองคิว" (Consent Gate)
@@ -284,47 +286,31 @@ class FortuneConsentController extends Controller
             return null;
         }
 
-        [$srcW, $srcH, $type] = $info;
-
-        $srcImg = match ($type) {
-            IMAGETYPE_JPEG => @imagecreatefromjpeg($sourcePath),
-            IMAGETYPE_PNG => @imagecreatefrompng($sourcePath),
-            default => null,
-        };
-
-        if (! $srcImg) {
+        if (! in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG], true)) {
             return null;
         }
 
-        if ($srcW <= $maxWidth) {
-            $newW = $srcW;
-            $newH = $srcH;
-        } else {
-            $newW = $maxWidth;
-            $newH = (int) round($maxWidth * $srcH / $srcW);
+        // พื้นโปร่งใสของ PNG กลายเป็นขาวตอนเข้ารหัส JPEG
+        try {
+            $jpeg = (new SafeImage)->process(
+                (string) file_get_contents($sourcePath),
+                $maxWidth,
+                null,
+                fn (ImageInterface $image): string => (string) $image->toJpeg($quality)
+            );
+        } catch (\RuntimeException) {
+            return null;
         }
 
-        $newImg = imagecreatetruecolor($newW, $newH);
-
-        // PNG transparency → fill ขาว (JPEG ไม่มี alpha)
-        $white = imagecolorallocate($newImg, 255, 255, 255);
-        imagefilledrectangle($newImg, 0, 0, $newW, $newH, $white);
-
-        imagecopyresampled($newImg, $srcImg, 0, 0, 0, 0, $newW, $newH, $srcW, $srcH);
-
-        $saved = imagejpeg($newImg, $destPath, $quality);
-
-        imagedestroy($srcImg);
-        imagedestroy($newImg);
-
-        if (! $saved) {
+        $size = getimagesizefromstring($jpeg);
+        if ($size === false || @file_put_contents($destPath, $jpeg) === false) {
             return null;
         }
 
         return [
-            'width' => $newW,
-            'height' => $newH,
-            'size' => @filesize($destPath) ?: 0,
+            'width' => $size[0],
+            'height' => $size[1],
+            'size' => strlen($jpeg),
         ];
     }
 }

@@ -415,6 +415,8 @@ class WalletWithdrawalApiController extends Controller
 
         try {
             app(PayoutAccountVerificationService::class)->storeProof($method, $request->file('verification_proof'));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->error($e->getMessage(), 'IMAGE_TOO_LARGE', 422);
         } catch (\Throwable $e) {
             Log::warning('API bank account proof upload failed', ['payment_method_id' => $id, 'error' => $e->getMessage()]);
 

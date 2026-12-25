@@ -322,7 +322,7 @@
                     @endif
 
                     {{-- Email Field --}}
-                    <div>
+                    <div data-tour="member.login.email">
                         <label for="email" class="block text-sm font-medium text-slate-300 mb-2">
                             <i class="fas fa-envelope mr-2 text-blue-400"></i>อีเมล
                         </label>
@@ -337,7 +337,7 @@
                     </div>
 
                     {{-- Password Field --}}
-                    <div x-data="{ showPassword: false }">
+                    <div data-tour="member.login.password" x-data="{ showPassword: false }">
                         <label for="password" class="block text-sm font-medium text-slate-300 mb-2">
                             <i class="fas fa-lock mr-2 text-purple-400"></i>รหัสผ่าน
                         </label>
@@ -357,7 +357,7 @@
                     </div>
 
                     {{-- Remember Me --}}
-                    <div class="flex items-center justify-between">
+                    <div data-tour="member.login.options" class="flex items-center justify-between">
                         <label class="flex items-center cursor-pointer group">
                             <input type="checkbox"
                                    name="remember"
@@ -383,7 +383,7 @@
                     @endif
 
                     {{-- Submit Button --}}
-                    <button type="submit"
+                    <button data-tour="member.login.submit" type="submit"
                             class="btn-shine w-full bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 hover:from-blue-500 hover:via-purple-500 hover:to-pink-500 text-white py-3 sm:py-3.5 rounded-xl font-semibold text-base shadow-lg hover:shadow-purple-500/25 hover:-translate-y-0.5 transition-all duration-300">
                         <i class="fas fa-sign-in-alt mr-2"></i>
                         เข้าสู่ระบบ
@@ -403,7 +403,7 @@
                         <span class="bg-transparent px-4 text-slate-500 text-sm absolute">หรือ</span>
                     </div>
 
-                    <a href="{{ route('line.login') }}"
+                    <a data-tour="member.login.social" href="{{ route('line.login') }}"
                        class="w-full flex items-center justify-center gap-3 px-4 py-3 bg-[#06C755] hover:bg-[#05B34D] text-white font-semibold rounded-xl shadow-lg hover:shadow-green-500/25 hover:-translate-y-0.5 transition-all duration-300">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
@@ -460,7 +460,7 @@
                 @endif
 
                 {{-- Register Link --}}
-                <div class="mt-6 pt-5 border-t border-white/10 text-center">
+                <div data-tour="member.login.register" class="mt-6 pt-5 border-t border-white/10 text-center">
                     <p class="text-slate-400 text-sm">
                         ยังไม่มีบัญชี?
                         <a href="{{ route('register') }}" class="text-blue-400 hover:text-blue-300 font-semibold ml-1 transition-colors">
@@ -658,5 +658,8 @@
         })();
     </script>
     <x-pwa.install />
+    {{-- น้อง Eve: ต้องอยู่ก่อนสแตก scripts เสมอ ไม่งั้นสคริปต์ของเธอไม่ถูกพิมพ์ กล่องแชทจะค้างเปิด --}}
+    <x-eve.page-widget />
+    @stack('scripts')
 </body>
 </html>

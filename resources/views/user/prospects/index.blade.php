@@ -55,7 +55,7 @@
             @endif
             @unless($notMlm)
                 <div class="nvm-hero__actions">
-                    <a class="nvm-btn nvm-btn--gold" href="{{ route('user.prospects.create') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>สร้างลิงก์เชิญใหม่</a>
+                    <a class="nvm-btn nvm-btn--gold" href="{{ route('user.prospects.create') }}" data-tour="marketing.prospects.create"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>สร้างลิงก์เชิญใหม่</a>
                 </div>
             @endunless
         </div>
@@ -64,7 +64,7 @@
 </section>
 
 @if($notMlm)
-    <section class="nvm-card nvm-alert" role="status">
+    <section class="nvm-card nvm-alert" role="status" data-tour="marketing.prospects.not-member">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
         <div class="nvm-alert__txt">
             <b>คุณยังไม่ได้เป็นสมาชิกสายงาน</b>
@@ -74,7 +74,7 @@
     </section>
 @endif
 
-<section class="nvm-tr-stats nvm-tr-stats--5" aria-label="สรุปผู้มุ่งหวัง">
+<section class="nvm-tr-stats nvm-tr-stats--5" aria-label="สรุปผู้มุ่งหวัง" data-tour="marketing.prospects.stats">
     <div class="nvm-mini"><small>ทั้งหมด</small><b class="nvm-num">{{ number_format($total) }}</b></div>
     <div class="nvm-mini"><small>รอดำเนินการ</small><b class="nvm-num is-warn">{{ number_format((int) ($stats['pending'] ?? 0)) }}</b></div>
     <div class="nvm-mini"><small>กำลังดำเนินการ</small><b class="nvm-num is-info">{{ number_format((int) ($stats['in_progress'] ?? 0)) }}</b></div>
@@ -85,7 +85,7 @@
 <section class="nvm-card nvm-box" aria-labelledby="nvm-pp-list-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Invitations</small><h2 id="nvm-pp-list-h">ลิงก์เชิญทั้งหมด</h2></div></div>
 
-    <form method="GET" action="{{ route('user.prospects.index') }}" class="nvm-filter nvm-tr-filter">
+    <form method="GET" action="{{ route('user.prospects.index') }}" class="nvm-filter nvm-tr-filter" data-tour="marketing.prospects.filter">
         <div class="nvm-field">
             <label class="nvm-label" for="pp-search">ค้นหา</label>
             <input type="search" id="pp-search" name="search" value="{{ request('search') }}" maxlength="100" placeholder="ชื่อ LINE หรือ Token" class="nvm-input">
@@ -131,7 +131,7 @@
                         @php [$stLabel, $stTone] = $statusInfo($prospect); @endphp
                         <tr>
                             <td>
-                                <div class="nvm-tr-who">
+                                <div class="nvm-tr-who" data-tour="marketing.prospects.row">
                                     <span class="nvm-avatar">
                                         @if($prospect->line_picture_url)
                                             <img src="{{ $prospect->line_picture_url }}" alt="" loading="lazy">
@@ -172,7 +172,7 @@
             <div class="nvm-pager nvm-gap-t">{{ $prospects->links() }}</div>
         @endif
     @else
-        <div class="nvm-empty">
+        <div class="nvm-empty" data-tour="marketing.prospects.empty">
             <img src="{{ asset('images/nova/deco/gift.webp') }}" alt="" width="86" height="86" loading="lazy">
             <b>ยังไม่มีผู้มุ่งหวัง</b>
             เริ่มสร้างเครือข่ายโดยสร้างลิงก์เชิญ แล้วแชร์ให้เพื่อน

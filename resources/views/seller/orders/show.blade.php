@@ -41,7 +41,7 @@
 
     {{-- ⚖️ ร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว → สถานะเรื่อง + ลิงก์ไปเขียนเหตุผล (2026-12-23) --}}
     @foreach($orderCases as $orderCase)
-        <div class="sv4-note" style="--c:{{ $orderCase->canGiveReason() ? SellerUi::WARN : ($orderCase->penalty_stars ? SellerUi::BAD : SellerUi::INFO) }};">
+        <div @if($loop->first) data-tour="shop.order.case" @endif class="sv4-note" style="--c:{{ $orderCase->canGiveReason() ? SellerUi::WARN : ($orderCase->penalty_stars ? SellerUi::BAD : SellerUi::INFO) }};">
             <b>{{ $orderCase->kindLabel() }} · {{ $orderCase->statusLabel() }}</b> — {{ $orderCase->sellerMessage() }}
             <a class="sv4-link" href="{{ route('seller.order-cases.index') }}#case-{{ $orderCase->id }}">{{ $orderCase->canGiveReason() ? 'เขียนเหตุผล' : 'ดูรายละเอียด' }}</a>
         </div>

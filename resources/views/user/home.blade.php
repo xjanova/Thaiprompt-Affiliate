@@ -71,7 +71,7 @@
                     <h1 id="nvm-um-home-h">{{ $user->name }}</h1>
                 </div>
             </div>
-            <div class="nvm-bal">
+            <div data-tour="member.home.balance" class="nvm-bal">
                 <small>ยอดเงินคงเหลือ</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b>
             </div>
@@ -85,7 +85,7 @@
                     <a class="nvm-pill nvm-pill--glass" href="{{ route('user.notifications.index') }}"><svg class="nvm-ico"><use href="#nvm-i-bell"/></svg>แจ้งเตือนใหม่ {{ $unreadNotifications > 99 ? '99+' : number_format($unreadNotifications) }}</a>
                 @endif
             </div>
-            <div class="nvm-hero__actions">
+            <div data-tour="member.home.actions" class="nvm-hero__actions">
                 @if($nvR('user.wallet.deposit'))
                     <a class="nvm-btn nvm-btn--gold" href="{{ route('user.wallet.deposit') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เติมเงิน</a>
                 @endif
@@ -99,7 +99,7 @@
 </section>
 
 {{-- ── บริการทั้งหมด ───────────────────────────────────────── --}}
-<section aria-labelledby="nvm-um-hub-h">
+<section data-tour="member.home.services" aria-labelledby="nvm-um-hub-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Services</small><h2 id="nvm-um-hub-h">บริการทั้งหมด</h2></div></div>
     <div class="nvm-um-hubs">
         @foreach($hubs as $hub)
@@ -131,7 +131,7 @@
 
 {{-- ── เมนูด่วน ─────────────────────────────────────────── --}}
 @if(count($quick))
-    <nav class="nvm-tiles nvm-tiles--4 nvm-um-quick" aria-label="เมนูด่วน">
+    <nav data-tour="member.home.quick" class="nvm-tiles nvm-tiles--4 nvm-um-quick" aria-label="เมนูด่วน">
         @foreach($quick as [$img, $label, $route])
             <a class="nvm-card nvm-tile" href="{{ route($route) }}">
                 <img src="{{ asset($img) }}" alt="" width="76" height="76" loading="lazy">
@@ -142,7 +142,7 @@
 @endif
 
 {{-- ── สรุปตัวเลข ────────────────────────────────────────── --}}
-<section class="nvm-um-grid" aria-label="สรุปคอมมิชชั่นและทีม">
+<section data-tour="member.home.stats" class="nvm-um-grid" aria-label="สรุปคอมมิชชั่นและทีม">
     <a class="nvm-card nvm-kpi" href="{{ route('user.commissions') }}">
         <img class="nvm-kpi__img" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="78" height="78" loading="lazy">
         <div class="nvm-kpi__lbl">คอมมิชชั่นรอดำเนินการ</div>
@@ -167,7 +167,7 @@
 </section>
 
 {{-- ── คอมมิชชั่นล่าสุด ──────────────────────────────────── --}}
-<section class="nvm-card nvm-box" aria-labelledby="nvm-um-act-h">
+<section data-tour="member.home.latest" class="nvm-card nvm-box" aria-labelledby="nvm-um-act-h">
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">Recent commissions</small><h2 id="nvm-um-act-h">คอมมิชชั่นล่าสุด</h2></div>
         <a href="{{ route('user.commissions') }}">ดูทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>

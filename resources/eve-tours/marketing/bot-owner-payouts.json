@@ -1,0 +1,59 @@
+{
+  "id": "marketing.bot-owner-payouts",
+  "group": "marketing",
+  "title": "ประวัติถอนรายได้บอท",
+  "summary": "ดูสถานะคำขอถอนรายได้จากบอทให้เช่า",
+  "pages": {
+    "web": [
+      "owner-dashboard.payouts"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติถอนรายได้บอท",
+      "body": "หน้านี้ใช้ติดตามคำขอถอนรายได้จากค่าเช่าบอทที่ส่งไปแล้วค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "ยอดตามสถานะ",
+      "body": "รอจ่าย ยังไม่ได้ขอถอน\nกำลังดำเนินการ ส่งคำขอแล้ว รอทีมงาน\nจ่ายแล้ว โอนแล้ว",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "request",
+      "title": "ขอถอนเพิ่ม",
+      "body": "ถ้ายอดรอจ่ายตั้งแต่ 100 บาท จะมีปุ่ม ขอถอนเงิน กดแล้วไปหน้ารายงานรายได้เพื่อกรอกคำขอ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "table",
+      "title": "อ่านตาราง",
+      "body": "คำขอ 1 ครั้งอาจแสดงหลายแถว เพราะแยกตามรายได้แต่ละรายการ แถวที่ Reference เหมือนกันคือคำขอเดียวกัน เลขนี้ใช้แจ้งทีมงานเมื่อมีปัญหา",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "time",
+      "title": "ระยะเวลา",
+      "body": "กรอบท้ายหน้าบอกยอดขั้นต่ำและเวลาดำเนินการ ถ้าเกินเวลาแล้วยังขึ้น กำลังดำเนินการ ให้เปิดตั๋วช่วยเหลือ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

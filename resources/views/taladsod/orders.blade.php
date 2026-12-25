@@ -31,7 +31,7 @@
             <a href="{{ route('taladsod.home') }}" class="tp-btn"><i class="fas fa-basket-shopping" aria-hidden="true"></i> สั่งเพิ่ม</a>
         </div>
 
-        <div class="sf-scroll" role="tablist" aria-label="กรองตามสถานะ">
+        <div data-tour="market.orders.filters" class="sf-scroll" role="tablist" aria-label="กรองตามสถานะ">
             @foreach($filters as $key => $label)
                 @php $isOn = ($key === 'all' && ! $statusFilter) || $key === $statusFilter; @endphp
                 <a href="{{ route('taladsod.orders', $key === 'all' ? [] : ['status' => $key]) }}" class="sf-chip {{ $isOn ? 'is-on' : '' }}" role="tab" aria-selected="{{ $isOn ? 'true' : 'false' }}">{{ $label }}</a>
@@ -46,7 +46,7 @@
                     $more = max(0, $lines->count() - 1);
                     $tone = $ui::orderTone($order->order_status);
                 @endphp
-                <article class="tp-card tp-card-hover" style="padding:16px;">
+                <article data-tour="market.orders.card" class="tp-card tp-card-hover" style="padding:16px;">
                     <div class="ts-row" style="justify-content:space-between; gap:8px;">
                         <div class="ts-row" style="gap:8px; min-width:0;">
                             <span class="ts-avatar" style="width:38px; height:38px; border-radius:12px; font-size:14px;">{{ $ui::initial($order->seller?->shop_name) }}</span>
@@ -98,7 +98,7 @@
                     </div>
                 </article>
             @empty
-                <div class="tp-card ts-empty" style="padding:44px 18px;">
+                <div data-tour="market.orders.empty" class="tp-card ts-empty" style="padding:44px 18px;">
                     <span class="em tp-tile" aria-hidden="true"><i class="fas fa-receipt"></i></span>
                     <b style="font-size:16px;">{{ $statusFilter ? 'ไม่มีออเดอร์ในสถานะนี้' : 'ยังไม่มีออเดอร์ตลาดสด' }}</b>
                     <span class="ts-muted">ร้านอร่อยใกล้บ้านรออยู่ สั่งครั้งแรกได้เลย</span>

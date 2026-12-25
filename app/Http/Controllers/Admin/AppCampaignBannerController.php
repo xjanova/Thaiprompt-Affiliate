@@ -459,7 +459,7 @@ class AppCampaignBannerController extends Controller
     {
         $file = $request->file('image');
         if ($file instanceof UploadedFile && $file->isValid()) {
-            $path = $file->store(self::IMAGE_DIR, 'public');
+            $path = app(\App\Services\ImageUploadService::class)->storeCompressed($file, self::IMAGE_DIR);
             if ($path === false) {
                 throw new \RuntimeException('store banner image failed');
             }

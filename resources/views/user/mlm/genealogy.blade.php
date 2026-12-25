@@ -35,7 +35,7 @@
 <div class="nvt-grid">
     {{-- ซ้าย: รักษายอด · อัตราคอม · ความหมายสี --}}
     <div class="nvt-col nvt-col--left">
-        <section class="nvm-card nvt-box" aria-labelledby="nvt-ret-h">
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-ret-h" data-tour="network.genealogy.retention">
             <h2 class="nvt-h" id="nvt-ret-h"><span><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>สถานะรักษายอด PV</span><small>{{ now()->locale('th')->translatedFormat('F') }}</small></h2>
             @if($ret['retention_enabled'])
                 <div class="nvt-ret tone-{{ $tone }}">
@@ -58,7 +58,7 @@
             @endif
         </section>
 
-        <section class="nvm-card nvt-box" aria-labelledby="nvt-rate-h">
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-rate-h" data-tour="network.genealogy.rates">
             <h2 class="nvt-h" id="nvt-rate-h"><span><svg class="nvm-ico"><use href="#nvm-i-leaf"/></svg>อัตราคอมจากคะแนน PV</span></h2>
             @if(count($summary['rates']))
                 <table class="nvt-rates">
@@ -90,7 +90,7 @@
             <p class="nvt-empty">ยังไม่มีสมาชิกในทีม — แชร์ลิงก์ด้านล่างเพื่อเริ่มสร้างทีม</p>
         @endif
 
-        <div class="nvt-rings" role="group" aria-label="วงแหวนสมาชิกชั้น 1 ถึง 5">
+        <div class="nvt-rings" role="group" data-tour="network.genealogy.rings" aria-label="วงแหวนสมาชิกชั้น 1 ถึง 5">
             <template x-for="ring in rings" :key="ring.level">
                 <div class="nvt-ring" :style="`width:${radius(ring.level) * 2}%;height:${radius(ring.level) * 2}%`">
                     <span class="nvt-ring__tag">ชั้น <span x-text="ring.level"></span> <small x-text="'(' + fmt(ring.count) + ' คน)'"></small></span>
@@ -134,7 +134,7 @@
             @endif
         </section>
 
-        <section class="nvm-card nvt-box" aria-labelledby="nvt-ref-h">
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-ref-h" data-tour="network.genealogy.link">
             <h2 class="nvt-h" id="nvt-ref-h"><span><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>ลิงก์เชิญเข้าทีม</span></h2>
             <p class="nvt-muted">เพื่อนสมัครผ่านลิงก์นี้จะอยู่ในผังผู้บริโภคของคุณ และเลือกได้ว่าจะเป็นนักธุรกิจด้วยหรือไม่</p>
             <div class="nvm-copy nvm-copy--box">
@@ -144,7 +144,7 @@
         </section>
 
         @unless($isBiz)
-            <a class="nvm-card nvt-cta nvt-cta--link" href="{{ route('user.mlm.management') }}">
+            <a class="nvm-card nvt-cta nvt-cta--link" data-tour="network.genealogy.upgrade" href="{{ route('user.mlm.management') }}">
                 <svg class="nvm-ico nvt-cta__crown"><use href="#nvm-i-crown"/></svg>
                 <h3>อัปเกรดเป็นนักธุรกิจ</h3>
                 <p>เข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP ลึก 20 ชั้น — ผังผู้บริโภคของคุณยังอยู่เหมือนเดิม</p>
@@ -158,7 +158,7 @@
 <section class="nvm-card nvt-box" aria-labelledby="nvt-col-h">
     <h2 class="nvt-h" id="nvt-col-h"><span><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>ไล่ดูทีมทีละชั้น</span><small>สูงสุด 5 ชั้น</small></h2>
 
-    <div class="nvt-tools">
+    <div class="nvt-tools" data-tour="network.genealogy.search">
         <label class="nvt-search">
             <svg class="nvm-ico"><use href="#nvm-i-search"/></svg>
             <span class="nvm-sr">ค้นหาชื่อหรือรหัสสมาชิกในผังผู้บริโภค</span>
@@ -193,7 +193,7 @@
 
     <p class="nvt-err" x-show="err" x-text="err" x-cloak></p>
 
-    <div class="nvt-cols" x-ref="cols">
+    <div class="nvt-cols" data-tour="network.genealogy.columns" x-ref="cols">
         <template x-for="(c, i) in cols" :key="'col' + i + c.owner.code">
             <div class="nvt-colm">
                 <div class="nvt-colm__h">ชั้น <span x-text="c.level"></span>

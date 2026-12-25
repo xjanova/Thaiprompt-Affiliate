@@ -104,6 +104,8 @@ class SellerStoreApiController extends Controller
 
         try {
             $fresh = $this->settings->uploadImage($store, $request->file($field), $kind);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->fail('VALIDATION_ERROR', $e->getMessage(), 422);
         } catch (\Throwable $e) {
             Log::error('Seller store image upload failed (app)', ['store_id' => $store->id, 'kind' => $kind, 'error' => $e->getMessage()]);
 

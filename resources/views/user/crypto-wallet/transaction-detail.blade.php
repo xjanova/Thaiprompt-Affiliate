@@ -30,7 +30,7 @@
             <a class="nvm-ph__back" href="{{ route('user.crypto-wallet.transactions') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ประวัติธุรกรรม</a>
             <div class="nvm-eyebrow nvm-latin">Transaction detail</div>
             <h1 id="nvm-cwtd-h">{{ $transaction->typeLabel() }} {{ $code }}</h1>
-            <div class="nvm-bal">
+            <div data-tour="crypto.transaction.amount" class="nvm-bal">
                 <small>จำนวน</small>
                 <b class="nvm-foil nvm-num">{{ $transaction->is_incoming ? '+' : '-' }}{{ number_format((float) $transaction->amount, 8) }}</b><em>{{ $code }}</em>
             </div>
@@ -43,12 +43,12 @@
     <section class="nvm-card nvm-box" aria-labelledby="nvm-cwtd-info-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Details</small><h2 id="nvm-cwtd-info-h">ข้อมูลธุรกรรม</h2></div></div>
 
-        <div class="nvm-status {{ $state[0] }}">
+        <div data-tour="crypto.transaction.status" class="nvm-status {{ $state[0] }}">
             <svg class="nvm-ico"><use href="#nvm-i-{{ $state[1] }}"/></svg>
             <span>{{ $state[2] }}<small class="nvm-num">{{ $transaction->created_at?->format('d/m/Y H:i:s') }}</small></span>
         </div>
 
-        <dl class="nvm-kv nvm-gap-t">
+        <dl data-tour="crypto.transaction.detail" class="nvm-kv nvm-gap-t">
             <dt>รหัสธุรกรรม</dt><dd class="nvm-cw-mono">{{ $transaction->transaction_id }}</dd>
             <dt>ประเภท</dt><dd>{{ $transaction->typeLabel() }}</dd>
             <dt>สกุลเงิน</dt><dd>{{ $code }} · {{ strtoupper((string) $transaction->network) }}</dd>
@@ -88,12 +88,12 @@
 
     <aside class="nvm-stack">
         @if($explorerUrl)
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-cwtd-ex-h">
+            <section data-tour="crypto.transaction.explorer" class="nvm-card nvm-box" aria-labelledby="nvm-cwtd-ex-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Blockchain</small><h2 id="nvm-cwtd-ex-h">ตรวจบนบล็อกเชน</h2></div></div>
                 <a class="nvm-btn nvm-btn--gold nvm-btn--block" href="{{ $explorerUrl }}" target="_blank" rel="noopener noreferrer"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg>ดูบน Block Explorer</a>
             </section>
         @endif
-        <div class="nvm-filter__btns">
+        <div data-tour="crypto.transaction.actions" class="nvm-filter__btns">
             <a class="nvm-btn nvm-btn--line" href="{{ route('user.crypto-wallet.transactions') }}">กลับไปรายการ</a>
             @if($transaction->isPending())
                 <a class="nvm-btn nvm-btn--gold" href="{{ route('user.crypto-wallet.transaction.detail', $transaction->id) }}"><svg class="nvm-ico"><use href="#nvm-i-history"/></svg>รีเฟรชสถานะ</a>

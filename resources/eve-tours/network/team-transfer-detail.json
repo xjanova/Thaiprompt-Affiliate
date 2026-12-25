@@ -1,0 +1,83 @@
+{
+  "id": "network.team-transfer-detail",
+  "group": "network",
+  "title": "รายละเอียดคำขอย้ายทีม",
+  "summary": "ดูว่าคำขออยู่ขั้นไหน ชำระค่าธรรมเนียม หรือยกเลิกคำขอ",
+  "pages": {
+    "web": [
+      "user.team-transfer.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดคำขอ",
+      "body": "หน้านี้บอกว่าคำขอย้ายทีมของคุณถึงขั้นไหน และตอนนี้ต้องรอใครหรือต้องทำอะไรค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะตอนนี้",
+      "body": "รออนุมัติ รอแม่ทีมเดิม\nอนุมัติแล้ว ถึงคิวคุณชำระค่าธรรมเนียม\nชำระเงินแล้ว รอทีมงานย้ายให้\nเสร็จสมบูรณ์ ย้ายเรียบร้อย\nปฏิเสธ หรือ ยกเลิก คำขอนี้จบแล้ว สร้างใหม่ได้",
+      "target": {
+        "web": "network.transfer-show.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "flow",
+      "title": "ย้ายจากใครไปหาใคร",
+      "body": "ตรวจชื่อและรหัสของแม่ทีมเดิมกับแม่ทีมใหม่ให้ถูกก่อนชำระเงิน ถ้าคำขอถูกปฏิเสธ เหตุผลจะอยู่ในกรอบนี้",
+      "target": {
+        "web": "network.transfer-show.flow"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "timeline",
+      "title": "ความคืบหน้า",
+      "body": "แสดงขั้นที่ผ่านแล้วพร้อมวันและเวลา ขั้นที่ยังไม่ถึงจะยังไม่แสดง",
+      "target": {
+        "web": "network.transfer-show.timeline"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "fee",
+      "title": "ค่าธรรมเนียม",
+      "body": "บอกยอดที่ต้องจ่ายและจ่ายแล้วหรือยัง ก่อนชำระ ตรวจว่ากระเป๋าเงินมียอดพอ ถ้าไม่พอให้เติมเงินก่อน",
+      "target": {
+        "web": "network.transfer-show.fee"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "actions",
+      "title": "ปุ่มที่กดได้",
+      "body": "ชำระ แสดงเมื่อแม่ทีมเดิมอนุมัติแล้ว กดแล้วระบบถามยืนยันก่อนหักเงิน\nยกเลิกคำขอ แสดงเฉพาะก่อนชำระ\nถ้าขึ้นว่า ไม่มีรายการที่ต้องทำในขั้นตอนนี้ ให้รอหรือดูสถานะด้านบน",
+      "target": {
+        "web": "network.transfer-show.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

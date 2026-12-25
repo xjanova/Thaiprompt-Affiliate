@@ -22,7 +22,7 @@
 
             <!-- Type Selection -->
             <div class="backdrop-blur-lg bg-white/10 dark:bg-gray-800/30 rounded-3xl shadow-2xl border border-white/20 p-8">
-                <div class="flex flex-col md:flex-row gap-4">
+                <div class="flex flex-col md:flex-row gap-4" data-tour="marketing.qr.type">
                     <button @click="type = 'qrcode'"
                             :class="type === 'qrcode' ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-white/10 text-gray-300 hover:bg-white/20'"
                             class="flex-1 py-6 rounded-2xl font-bold text-xl transition-all duration-300 transform hover:scale-105">
@@ -52,7 +52,7 @@
                     <!-- Format Selection -->
                     <div>
                         <label class="block text-sm font-medium text-gray-300 mb-2">รูปแบบข้อมูล</label>
-                        <select x-model="qrFormat" @change="updatePlaceholder()" class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                        <select data-tour="marketing.qr.format" x-model="qrFormat" @change="updatePlaceholder()" class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent">
                             <option value="text">ข้อความทั่วไป (Text)</option>
                             <option value="url">ลิงก์เว็บไซต์ (URL)</option>
                             <option value="email">อีเมล (Email)</option>
@@ -66,7 +66,7 @@
                     <!-- Dynamic Input Fields -->
                     <div x-show="qrFormat === 'text' || qrFormat === 'url'">
                         <label class="block text-sm font-medium text-gray-300 mb-2">เนื้อหา</label>
-                        <textarea x-model="qrContent" @input="generateQR()" :placeholder="placeholder"
+                        <textarea data-tour="marketing.qr.content" x-model="qrContent" @input="generateQR()" :placeholder="placeholder"
                                   class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent h-32 resize-none"></textarea>
                     </div>
 
@@ -119,7 +119,7 @@
                     </div>
 
                     <!-- Color Customization -->
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-2 gap-4" data-tour="marketing.qr.color">
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">สีโค้ด</label>
                             <input type="color" x-model="qrColor" @input="generateQR()"
@@ -153,7 +153,7 @@
                         </div>
 
                         <!-- Action Buttons -->
-                        <div class="flex flex-wrap gap-3 justify-center">
+                        <div class="flex flex-wrap gap-3 justify-center" data-tour="marketing.qr.download">
                             <button @click="downloadQR()" class="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-green-500/50 transition-all duration-300 transform hover:scale-105">
                                 <i class="fas fa-download mr-2"></i>ดาวน์โหลด PNG
                             </button>

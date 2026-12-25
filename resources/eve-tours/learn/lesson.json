@@ -1,0 +1,83 @@
+{
+  "id": "learn.lesson",
+  "group": "learn",
+  "title": "เรียนให้จบบท",
+  "summary": "วิธีเรียนวิดีโอ บทความ และแบบฝึกหัด ให้ระบบนับว่าจบบท",
+  "pages": {
+    "web": [
+      "user.classroom.lesson"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าบทเรียน",
+      "body": "บทเรียนมี 3 แบบ คือวิดีโอ บทความ และแบบฝึกหัด แต่ละแบบจบบทไม่เหมือนกัน น้อง Eve จะบอกวิธีของบทที่คุณเปิดอยู่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "content",
+      "title": "เนื้อหาบทนี้",
+      "body": "ถ้าเป็นวิดีโอ กดปุ่มเล่นที่กลางภาพ\nถ้าเป็นบทความ เลื่อนอ่านจากบนลงล่าง\nถ้าเป็นแบบฝึกหัด ในกรอบบอกจำนวนข้อและเกณฑ์ผ่าน",
+      "target": {
+        "web": "learn.lesson.content"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "watched",
+      "title": "จบบทวิดีโอ",
+      "body": "แถบนี้บอกเวลาที่ดูแล้วเทียบกับเวลาที่ต้องดู ต้องเปิดหน้านี้ไว้ระหว่างดู ถ้ากดข้ามไปข้างหน้าระบบไม่เพิ่มเวลาให้\nดูครบแล้วจะขึ้นว่า ดูบทนี้ครบแล้ว ไม่ต้องกดส่ง",
+      "target": {
+        "web": "learn.lesson.watched"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "read",
+      "title": "จบบทความ",
+      "body": "ระบบนับเวลาอ่านถอยหลัง ระหว่างนั้นปุ่มยังกดไม่ได้ เมื่อครบเวลา กด อ่านจบแล้ว เพื่อบันทึก ถ้าไม่กด บทนี้จะยังไม่นับว่าจบ",
+      "target": {
+        "web": "learn.lesson.read"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "answers",
+      "title": "จบแบบฝึกหัด",
+      "body": "เลือกคำตอบให้ครบทุกข้อแล้วกด ส่งคำตอบ ข้อที่ไม่ตอบนับว่าผิด ข้อที่เลือกได้มากกว่า 1 ข้อต้องเลือกให้ครบ\nส่งแล้วระบบบอกคะแนนและคำอธิบาย ถ้ายังไม่ผ่าน กด ทำใหม่อีกครั้ง ได้ไม่จำกัดครั้ง",
+      "target": {
+        "web": "learn.lesson.answers"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "nav",
+      "title": "ไปบทถัดไป",
+      "body": "จบบทแล้วกด บทถัดไป ถ้าเป็นบทสุดท้าย ปุ่มจะเป็น ไปทำแบบทดสอบ หรือ กลับหน้าคอร์ส\nปุ่ม บทก่อนหน้า ใช้กลับไปทบทวน",
+      "target": {
+        "web": "learn.lesson.nav"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

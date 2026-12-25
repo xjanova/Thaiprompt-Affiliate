@@ -27,7 +27,7 @@
         ['key' => 'profile', 'label' => 'ตั้งค่าร้าน', 'icon' => 'gear', 'href' => route('taladsod.seller.profile')],
     ];
 @endphp
-<nav class="nvm-tabs nvm-td-nav" aria-label="เมนูร้านตลาดสด" x-data="{ pending: {{ $snPending }} }" x-on:ts-pending-count.window="pending = Number($event.detail.count) || 0">
+<nav data-tour="market-shop.nav" class="nvm-tabs nvm-td-nav" aria-label="เมนูร้านตลาดสด" x-data="{ pending: {{ $snPending }} }" x-on:ts-pending-count.window="pending = Number($event.detail.count) || 0">
     @foreach($snItems as $item)
         <a href="{{ $item['href'] }}" class="{{ $snActive === $item['key'] ? 'is-on' : '' }}" @if($snActive === $item['key']) aria-current="page" @endif>
             <svg class="nvm-ico"><use href="#nvm-i-{{ $item['icon'] }}"/></svg>{{ $item['label'] }}

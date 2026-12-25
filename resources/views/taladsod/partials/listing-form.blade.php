@@ -92,17 +92,17 @@
     <section class="nvm-card nvm-box" aria-labelledby="lf-info-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Product</small><h2 id="lf-info-h">ข้อมูลสินค้า</h2></div></div>
         <div class="nvm-form">
-            <div class="nvm-field">
+            <div data-tour="market-shop.listing.title" class="nvm-field">
                 <label class="nvm-label" for="lf-title">ชื่อสินค้า/เมนู <em>*</em></label>
                 <input id="lf-title" type="text" name="title" class="nvm-input @error('title') is-bad @enderror" required maxlength="200" value="{{ old('title', $lf->title ?? '') }}" placeholder="เช่น ผัดกะเพราราดข้าว, ผักบุ้งจีนปลอดสาร">
                 @error('title')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
-            <div class="nvm-field">
+            <div data-tour="market-shop.listing.desc" class="nvm-field">
                 <label class="nvm-label" for="lf-desc">รายละเอียด</label>
                 <textarea id="lf-desc" name="description" class="nvm-input nvm-textarea" rows="3" maxlength="2000" placeholder="วัตถุดิบ ปริมาณ จุดเด่น เช่น ผัดไฟแรง หอมใบกะเพรา">{{ old('description', $lf->description ?? '') }}</textarea>
             </div>
             <div class="nvm-td-cols">
-                <div class="nvm-field">
+                <div data-tour="market-shop.listing.category" class="nvm-field">
                     <label class="nvm-label" for="lf-cat">หมวดหมู่ <em>*</em></label>
                     <select id="lf-cat" name="category_id" class="nvm-input @error('category_id') is-bad @enderror" required>
                         <option value="">เลือกหมวดหมู่</option>
@@ -135,7 +135,7 @@
         <div class="nvm-sec-h"><div><small class="nvm-latin">Price & stock</small><h2 id="lf-price-h">ราคาและจำนวน</h2></div></div>
         <div class="nvm-form">
             <div class="nvm-td-cols">
-                <div class="nvm-field">
+                <div data-tour="market-shop.listing.price" class="nvm-field">
                     <label class="nvm-label" for="lf-price">ราคาร้าน (บาท) <em>*</em></label>
                     <input id="lf-price" type="number" name="price" class="nvm-input @error('price') is-bad @enderror" required min="1" max="1000000" step="0.01" inputmode="decimal" x-model.number="price" value="{{ old('price', $lfStorePrice ?? '') }}" aria-describedby="lf-price-help">
                     <span class="nvm-help" id="lf-price-help">ราคาที่ลูกค้ารับเองที่ร้าน — ร้านได้ราคานี้เต็มทุกช่องทาง</span>
@@ -146,7 +146,7 @@
                     <input id="lf-compare" type="number" name="compare_at_price" class="nvm-input @error('compare_at_price') is-bad @enderror" min="1" step="0.01" inputmode="decimal" value="{{ old('compare_at_price', $lf->compare_at_price ?? '') }}">
                     @error('compare_at_price')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
-                <div class="nvm-field">
+                <div data-tour="market-shop.listing.unit" class="nvm-field">
                     <label class="nvm-label" for="lf-unit">หน่วยขาย <em>*</em></label>
                     <input id="lf-unit" type="text" name="unit" class="nvm-input @error('unit') is-bad @enderror" required maxlength="50" list="lf-units" value="{{ old('unit', $lf->unit ?? 'จาน') }}">
                     <datalist id="lf-units">
@@ -159,7 +159,7 @@
             </div>
 
             {{-- ร้านได้จริงแต่ละช่องทาง (สูตรเดียวกับ PricingEngine::channelPreview — ตลาดสดไม่มี VAT) --}}
-            <div class="nvm-td-calc" x-show="price > 0" @if(! $formCfg['price']) x-cloak @endif aria-live="polite">
+            <div data-tour="market-shop.listing.calc" class="nvm-td-calc" x-show="price > 0" @if(! $formCfg['price']) x-cloak @endif aria-live="polite">
                 <div class="flex flex-wrap items-center gap-2 mb-2">
                     <b>ลูกค้าจ่ายเท่าไร · ร้านได้เท่าไร</b>
                     @if($gp['free'])
@@ -190,7 +190,7 @@
                 @endif
             </div>
 
-            <div class="nvm-opts nvm-opts--2" role="radiogroup" aria-label="วิธีนับจำนวนสินค้า">
+            <div data-tour="market-shop.listing.stock" class="nvm-opts nvm-opts--2" role="radiogroup" aria-label="วิธีนับจำนวนสินค้า">
                 <label class="nvm-opt">
                     <input type="radio" value="0" :checked="!trackStock" x-on:change="trackStock = false" @checked(! $formCfg['trackStock'])>
                     <span><b>ทำตามสั่ง / ไม่จำกัดจำนวน</b><small>เหมาะกับอาหารปรุงสด</small></span>
@@ -219,7 +219,7 @@
             </div>
 
             @if($isEdit)
-                <label class="nvm-td-switch {{ $lf->status === 'suspended' ? 'is-dim' : '' }}">
+                <label data-tour="market-shop.listing.available" class="nvm-td-switch {{ $lf->status === 'suspended' ? 'is-dim' : '' }}">
                     <input type="hidden" name="is_available" value="0">
                     <span class="nvm-sw"><input type="checkbox" name="is_available" value="1" @checked(old('is_available', $lf->is_available)) @disabled($lf->status === 'suspended')><i></i></span>
                     เปิดขายสินค้านี้
@@ -241,7 +241,7 @@
     </section>
 
     {{-- ════════ รูปสินค้า ════════ --}}
-    <section class="nvm-card nvm-box" aria-labelledby="lf-img-h">
+    <section data-tour="market-shop.listing.images" class="nvm-card nvm-box" aria-labelledby="lf-img-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Photos · สูงสุด 5 รูป รูปละไม่เกิน 5MB</small><h2 id="lf-img-h">รูปสินค้า</h2></div></div>
         <div class="nvm-form">
             @if($isEdit && count($currentImages) > 0)
@@ -292,7 +292,7 @@
                 <input type="hidden" name="option_groups_present" value="1">
             @endif
 
-            <div class="nvm-picks" aria-label="เพิ่มกลุ่มตัวเลือกด่วน">
+            <div data-tour="market-shop.listing.options" class="nvm-picks" aria-label="เพิ่มกลุ่มตัวเลือกด่วน">
                 <button type="button" x-on:click="addTemplate('meat')" :disabled="groups.length >= 10">+ เลือกเนื้อสัตว์</button>
                 <button type="button" x-on:click="addTemplate('spicy')" :disabled="groups.length >= 10">+ ความเผ็ด</button>
                 <button type="button" x-on:click="addTemplate('extra')" :disabled="groups.length >= 10">+ ท็อปปิ้ง</button>

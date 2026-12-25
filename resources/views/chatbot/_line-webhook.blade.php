@@ -2,9 +2,7 @@
      แสดงที่อยู่เฉพาะเมื่อกรอกค่า LINE ครบ ห้ามพิมพ์ Channel Secret หรือ Access Token ลงหน้านี้ --}}
 @php $connected = $line?->is_active && $line->verifyCredentials(); @endphp
 
-<section class="mt-6 bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-100 dark:border-gray-700 p-6">
-    <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-2">Webhook URL ของ LINE</h2>
-
+<x-chatbot.card title="Webhook URL ของ LINE" icon="fas fa-link">
     @if($connected)
         <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">วางที่อยู่นี้ใน LINE Developers เพื่อให้บอทตอบแชทของ LINE OA ร้าน</p>
 
@@ -42,4 +40,4 @@
             กรอกค่าเชื่อมต่อ LINE
         </a>
     @endif
-</section>
+</x-chatbot.card>

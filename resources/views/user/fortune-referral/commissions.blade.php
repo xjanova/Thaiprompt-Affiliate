@@ -48,7 +48,7 @@
             <div class="nvm-eyebrow nvm-latin">Fortune referral</div>
             <h1 id="nvm-fr-c-h">คอมมิชชั่นดูดวง</h1>
             <p class="nvm-ph__lead">รายได้จากการแนะนำเพื่อนมาดูดวง — Level 1 (สายตรง) และ Level 2 (ชั้นหลาน)</p>
-            <div class="nvm-pills">
+            <div class="nvm-pills" data-tour="network.fortune-commissions.links">
                 <a class="nvm-pill nvm-pill--gold" href="{{ route('user.fortune-referral.recruit') }}"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>ชวนเพื่อนดูดวง</a>
                 <a class="nvm-pill nvm-pill--glass" href="{{ route('user.fortune-referral.tree') }}"><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>ผังสายงานดูดวง</a>
             </div>
@@ -57,7 +57,7 @@
     </div>
 </section>
 
-<section class="nvm-kpis" aria-label="สรุปคอมมิชชั่นดูดวง">
+<section class="nvm-kpis" aria-label="สรุปคอมมิชชั่นดูดวง" data-tour="network.fortune-commissions.kpis">
     @foreach($kpis as [$label, $en, $value, $img, $foot])
         <div class="nvm-card nvm-kpi nvm-rv">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
@@ -75,7 +75,7 @@
         <span class="nvm-help">{{ number_format($commissions->total()) }} รายการ</span>
     </div>
 
-    <nav class="nvm-tabs nvm-fr-tabs" aria-label="กรองตามชั้น">
+    <nav class="nvm-tabs nvm-fr-tabs" data-tour="network.fortune-commissions.tabs" aria-label="กรองตามชั้น">
         @foreach($tabs as $key => $label)
             <a href="{{ route('user.fortune-referral.commissions', ['level' => $key]) }}"
                class="{{ $levelFilter === (string) $key ? 'is-on' : '' }}"
@@ -92,7 +92,7 @@
                     $avatar = $from?->profile_picture_url;
                     [$tone, $statusText] = $statusChip[$commission->status] ?? ['bad', 'ปฏิเสธ'];
                 @endphp
-                <li class="nvm-tx nvm-fr-tx">
+                <li class="nvm-tx nvm-fr-tx" data-tour="network.fortune-commissions.row">
                     <span class="nvm-avatar nvm-fr-av" aria-hidden="true">
                         {{ mb_substr($fromName, 0, 1) }}
                         @if($avatar)<img src="{{ $avatar }}" alt="" loading="lazy" onerror="this.remove()">@endif
@@ -123,7 +123,7 @@
             <div class="nvm-pager nvm-gap-t">{{ $commissions->links() }}</div>
         @endif
     @else
-        <div class="nvm-empty">
+        <div class="nvm-empty" data-tour="network.fortune-commissions.empty">
             <img src="{{ asset('images/nova/deco/crystal.webp') }}" alt="" width="86" height="86" loading="lazy">
             <b>ยังไม่มีคอมมิชชั่นดูดวง</b>
             @if($levelFilter !== 'all')

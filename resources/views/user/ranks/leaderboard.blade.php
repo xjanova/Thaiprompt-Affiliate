@@ -27,7 +27,7 @@
             <div class="nvm-eyebrow nvm-latin">Leaderboard</div>
             <h1 id="nvm-lb-h">กระดานผู้นำ</h1>
             <p class="nvm-ph__lead">อันดับคะแนนสะสมของสมาชิกที่มียศแล้ว {{ $total ? number_format($total).' อันดับแรก' : '' }}</p>
-            <div class="nvm-pills">
+            <div class="nvm-pills" data-tour="network.leaderboard.me">
                 @if($myPosition)
                     <span class="nvm-pill nvm-pill--gold"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>อันดับของคุณ <span class="nvm-num">#{{ number_format($myPosition) }}</span></span>
                 @else
@@ -49,7 +49,7 @@
 
 {{-- ── โพเดียม 3 อันดับแรก (บนจอกว้างเรียง 2-1-3) ────────── --}}
 @if($podium)
-<ol class="nvm-rk-podium" aria-label="3 อันดับแรก">
+<ol class="nvm-rk-podium" data-tour="network.leaderboard.podium" aria-label="3 อันดับแรก">
     @foreach($podium as $i => $row)
         <li class="nvm-card nvm-rk-pod nvm-rk-pod--{{ $i + 1 }} {{ $row['user']->id === $me->id ? 'is-me' : '' }}">
             <span class="nvm-rk-pod__no nvm-num">{{ $i + 1 }}</span>
@@ -70,7 +70,7 @@
     @if($total)
         <div class="nvm-table-wrap">
             <table class="nvm-table nvm-rk-table">
-                <thead>
+                <thead data-tour="network.leaderboard.table">
                     <tr><th scope="col">อันดับ</th><th scope="col">สมาชิก</th><th scope="col">ระดับ</th><th scope="col" class="r">คะแนน</th></tr>
                 </thead>
                 <tbody>

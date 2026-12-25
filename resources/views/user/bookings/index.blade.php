@@ -48,7 +48,7 @@
                 <b class="nvm-foil nvm-num">{{ number_format((int) ($stats['total'] ?? 0)) }}<span> รายการ</span></b>
             </div>
             @if(RouteFacade::has('user.services.index'))
-                <div class="nvm-os-acts nvm-os-acts--ph">
+                <div class="nvm-os-acts nvm-os-acts--ph" data-tour="service.bookings.new">
                     <a class="nvm-btn nvm-btn--gold" href="{{ route('user.services.index') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>จองบริการใหม่</a>
                 </div>
             @endif
@@ -87,7 +87,7 @@
 <section class="nvm-card nvm-box" aria-labelledby="nvm-os-bkl-h">
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">Bookings</small><h2 id="nvm-os-bkl-h">รายการจอง</h2></div>
-        <nav class="nvm-tabs" aria-label="กรองสถานะการจอง">
+        <nav class="nvm-tabs" data-tour="service.bookings.tabs" aria-label="กรองสถานะการจอง">
             @foreach($bkTabs as $key => [$label, $count])
                 <a href="{{ route('user.bookings.index', $key === '' ? [] : ['status' => $key]) }}" class="{{ $bkStatus === $key ? 'is-on' : '' }}" @if($bkStatus === $key) aria-current="page" @endif>
                     {{ $label }}<span class="nvm-chip nvm-num">{{ number_format((int) $count) }}</span>
@@ -101,7 +101,7 @@
             @foreach($bookings as $booking)
                 @php $tn = $bkTone($booking->status); @endphp
                 <article class="nvm-card nvm-os-order" aria-label="การจอง #{{ $booking->booking_number }}">
-                    <div class="nvm-os-order__head">
+                    <div class="nvm-os-order__head" data-tour="service.bookings.card">
                         <div>
                             <div class="nvm-os-order__no">
                                 <a href="{{ route('user.bookings.show', $booking) }}">{{ $booking->service?->name ?? 'บริการ' }}</a>
@@ -125,7 +125,7 @@
                         @endif
                     </ul>
 
-                    <div class="nvm-os-acts">
+                    <div class="nvm-os-acts" data-tour="service.bookings.actions">
                         <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.bookings.show', $booking) }}"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg>ดูรายละเอียด</a>
                         @if(in_array($booking->status, $bkTrackable, true))
                             <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('user.bookings.track', $booking) }}"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>ติดตาม</a>
@@ -148,7 +148,7 @@
             <div class="nvm-pager nvm-gap-t">{{ $bookings->links() }}</div>
         @endif
     @else
-        <div class="nvm-empty">
+        <div class="nvm-empty" data-tour="service.bookings.empty">
             <img src="{{ asset('images/nova/wallet/empty.webp') }}" alt="" width="86" height="86" loading="lazy">
             <b>{{ $bkStatus === '' ? 'ยังไม่มีการจอง' : 'ไม่มีการจองในสถานะนี้' }}</b>
             {{ $bkStatus === '' ? 'ค้นหาบริการที่ต้องการแล้วจองได้เลย' : 'ลองเลือกสถานะอื่น' }}

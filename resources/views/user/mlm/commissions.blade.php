@@ -42,7 +42,7 @@
     </div>
 </section>
 
-<section class="nvm-kpis" aria-label="สรุปคอมมิชชั่น">
+<section class="nvm-kpis" aria-label="สรุปคอมมิชชั่น" data-tour="network.mlm-commissions.kpis">
     @foreach($kpis as [$label, $en, $value, $img, $foot])
         <div class="nvm-card nvm-kpi nvm-rv">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
@@ -56,7 +56,7 @@
 
 <section class="nvm-card nvm-box" aria-labelledby="nvm-mlc-f-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Filter</small><h2 id="nvm-mlc-f-h">ค้นหารายการ</h2></div></div>
-    <form method="GET" action="{{ route('user.mlm.commissions') }}" class="nvm-filter">
+    <form method="GET" action="{{ route('user.mlm.commissions') }}" class="nvm-filter" data-tour="network.mlm-commissions.filter">
         <div class="nvm-field">
             <label class="nvm-label" for="mlc-type">ประเภท</label>
             <select id="mlc-type" name="type" class="nvm-input">
@@ -102,7 +102,7 @@
                             $void = in_array($commission->status, ['rejected', 'cancelled', 'clawback'], true);
                             $from = $commission->fromMember;
                         @endphp
-                        <tr>
+                        <tr data-tour="network.mlm-commissions.row">
                             <td class="nvm-num nvm-ml-nowrap">{{ $commission->created_at?->format('d/m/Y') }}<small class="nvm-ml-sub">{{ $commission->created_at?->format('H:i') }}</small></td>
                             <td class="nvm-ml-nowrap">
                                 <span class="nvm-chip nvm-chip--gold">{{ $commissionTypes[$commission->type] ?? 'คอมมิชชั่น' }}</span>
@@ -128,7 +128,7 @@
             <div class="nvm-pager nvm-gap-t">{{ $commissions->links() }}</div>
         @endif
     @else
-        <div class="nvm-empty">
+        <div class="nvm-empty" data-tour="network.mlm-commissions.empty">
             <img src="{{ asset('images/nova/wallet/empty.webp') }}" alt="" width="86" height="86" loading="lazy">
             @if($filtered)
                 <b>ไม่พบรายการตามเงื่อนไข</b>
