@@ -116,7 +116,7 @@ final class EveTextMatcher
      * ให้คะแนนท่อนข้อความหลายท่อนกับคำถามเดียว — คำที่หายากในชุดนี้มีน้ำหนักมาก คำที่มีทุกท่อนแทบไม่มีน้ำหนัก
      *
      * @param  array<int|string, string>  $flats  ท่อนข้อความที่ squash() แล้ว
-     * @return array<int|string, array{score: float, hits: array<int, string>}>  เฉพาะท่อนที่มีอะไรตรง
+     * @return array<int|string, array{score: float, hits: array<int, string>}> เฉพาะท่อนที่มีอะไรตรง
      */
     public static function rank(string $plain, array $flats): array
     {
