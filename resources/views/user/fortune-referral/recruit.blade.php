@@ -60,14 +60,14 @@
 
             @if($referralLink !== '')
                 <p>ส่งลิงก์นี้ให้เพื่อน เมื่อเพื่อนเข้ามาดูดวงผ่านลิงก์ คุณจะได้ค่าแนะนำอัตโนมัติ</p>
-                <div class="nvm-refer__code">
+                <div class="nvm-refer__code" data-tour="network.fortune-recruit.link">
                     <code>{{ $referralLink }}</code>
                     <button type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" x-data
                             @click="nvmCopy(@js($referralLink), 'คัดลอกลิงก์เชิญแล้ว')">
                         <svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอก
                     </button>
                 </div>
-                <div class="nvm-filter__btns nvm-fr-share">
+                <div class="nvm-filter__btns nvm-fr-share" data-tour="network.fortune-recruit.share">
                     <a class="nvm-btn nvm-btn--ghost nvm-btn--sm" href="https://line.me/R/share?text={{ urlencode($shareText) }}" target="_blank" rel="noopener">
                         <svg class="nvm-ico"><use href="#nvm-i-line"/></svg>แชร์ LINE
                     </a>
@@ -89,7 +89,7 @@
             @if($packageRates)
                 {{-- 📦 (2026-07-15) โหมดค่าแนะนำแยกตามแพคเกจ --}}
                 <p class="nvm-help">ค่าแนะนำขึ้นกับแพคเกจที่เพื่อนเลือก — เพื่อนจ่ายจริงเมื่อไหร่ คุณได้เมื่อนั้น</p>
-                <div class="nvm-fr-pkgs nvm-gap-t">
+                <div class="nvm-fr-pkgs nvm-gap-t" data-tour="network.fortune-recruit.rates">
                     @foreach($packageRates as $pkg)
                         <div class="nvm-fr-pkg">
                             <div class="nvm-fr-pkg__h"><b>{{ $pkg['label'] }}</b><span class="nvm-num">{{ number_format($pkg['price'], 0) }} บาท</span></div>
@@ -109,7 +109,7 @@
                 <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ค่าแนะนำมี 2 ชั้นเท่านั้น · ชวนได้ไม่จำกัดจำนวนคน ไม่มีเพดานรายได้</p>
             @else
                 <p class="nvm-help">ราคาดูดวง: <b class="nvm-num">{{ number_format($readingPrice, 0) }} บาท{{ $settings->isFortuneFlatPlanEnabled() ? 'ขึ้นไป' : '' }}</b></p>
-                <ul class="nvm-txs">
+                <ul class="nvm-txs" data-tour="network.fortune-recruit.rates">
                     <li class="nvm-tx">
                         <span class="nvm-tx__ic is-in"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg></span>
                         <div class="nvm-tx__t nvm-tx__t--wrap">
@@ -132,7 +132,7 @@
             @endif
 
             {{-- จำลองรายได้ --}}
-            <div class="nvm-fr-sim">
+            <div class="nvm-fr-sim" data-tour="network.fortune-recruit.example">
                 <h3 class="nvm-fr-sim__h">จำลองรายได้ @if($packageRates)<small>(ถ้าเพื่อนเลือก {{ $simLabel }})</small>@endif</h3>
                 <div class="nvm-minis">
                     <div class="nvm-mini">
@@ -155,7 +155,7 @@
         </section>
     </div>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-fr-how-h">
+    <aside class="nvm-card nvm-box" aria-labelledby="nvm-fr-how-h" data-tour="network.fortune-recruit.how">
         <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-fr-how-h">ได้ค่าแนะนำอย่างไร</h2></div></div>
         <ol class="nvm-steps">
             <li>คัดลอกหรือแชร์ลิงก์เชิญของคุณให้เพื่อน</li>

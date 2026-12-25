@@ -29,7 +29,7 @@
 </section>
 
 @if($notMlm)
-    <section class="nvm-card nvm-alert" role="status">
+    <section class="nvm-card nvm-alert" role="status" data-tour="marketing.prospect-create.not-member">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
         <div class="nvm-alert__txt">
             <b>คุณยังไม่ได้เป็นสมาชิกสายงาน</b>
@@ -44,7 +44,7 @@
             <p class="nvm-desc">กดปุ่มด้านล่าง ระบบจะสร้างลิงก์เชิญพิเศษพร้อม QR Code ให้ทันที แล้วพาไปหน้าแชร์</p>
             <form method="POST" action="{{ route('user.prospects.store') }}" class="nvm-gap-t" x-data="{ sending: false }" @submit="sending = true" @pageshow.window="if ($event.persisted) sending = false">
                 @csrf
-                <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="sending"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg><span x-text="sending ? 'กำลังสร้าง…' : 'สร้างลิงก์เชิญเลย'">สร้างลิงก์เชิญเลย</span></button>
+                <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" data-tour="marketing.prospect-create.make" :disabled="sending"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg><span x-text="sending ? 'กำลังสร้าง…' : 'สร้างลิงก์เชิญเลย'">สร้างลิงก์เชิญเลย</span></button>
             </form>
 
             <ul class="nvm-ky-perks nvm-gap-t">
@@ -65,7 +65,7 @@
                 </ol>
             </section>
 
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-ppc-note-h">
+            <section class="nvm-card nvm-box" aria-labelledby="nvm-ppc-note-h" data-tour="marketing.prospect-create.notes">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Good to know</small><h2 id="nvm-ppc-note-h">หมายเหตุสำคัญ</h2></div></div>
                 <ul class="nvm-ky-perks">
                     <li><svg class="nvm-ico"><use href="#nvm-i-user"/></svg>หนึ่งลิงก์ใช้ได้กับหนึ่งคน สร้างได้ไม่จำกัด</li>

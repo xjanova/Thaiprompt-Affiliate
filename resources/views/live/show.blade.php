@@ -50,7 +50,7 @@
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
             {{-- ===== คอลัมน์ซ้าย: วิดีโอ + สินค้า ===== --}}
             <div class="flex min-w-0 flex-col gap-4">
-                <div class="overflow-hidden rounded-[22px] bg-black shadow-[var(--card-shadow-sm)]">
+                <div data-tour="order.live-room.video" class="overflow-hidden rounded-[22px] bg-black shadow-[var(--card-shadow-sm)]">
                     <div class="relative aspect-video w-full">
                         {{-- เครื่องเล่น Cloudflare Stream --}}
                         <template x-if="playerSrc">
@@ -103,7 +103,7 @@
                                 </a>
                             @endif
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div data-tour="order.live-room.follow" class="flex items-center gap-2">
                             <button type="button" @click="like()" :disabled="status !== 'live'"
                                     class="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--surf)] px-3.5 text-sm font-bold text-rose-500 shadow-[var(--raise)] transition active:scale-95 disabled:opacity-50"
                                     aria-label="กดหัวใจให้ไลฟ์นี้">
@@ -130,7 +130,7 @@
                         ร้านยังไม่ได้ใส่สินค้าในไลฟ์นี้
                     </div>
 
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div data-tour="order.live-room.products" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <template x-for="p in sortedProducts" :key="p.id">
                             <article class="flex gap-3 rounded-[22px] bg-[var(--surf)] p-3 shadow-[var(--card-shadow-sm)]"
                                      :class="p.is_pinned ? 'ring-2 ring-[var(--accent1)]' : ''">
@@ -205,7 +205,7 @@
                 {{-- 🎁 ส่งของขวัญให้ผู้ไลฟ์ (2026-12-19) — เฉพาะผู้ชมที่ล็อกอิน ไม่ใช่เจ้าของไลฟ์ ระหว่างออกอากาศ --}}
                 @auth
                     @unless($detail['viewer']['is_host'] ?? false)
-                        <div x-show="status === 'live'" class="flex items-center justify-between gap-3 border-t border-black/5 px-4 py-2">
+                        <div data-tour="order.live-room.gift" x-show="status === 'live'" class="flex items-center justify-between gap-3 border-t border-black/5 px-4 py-2">
                             <span class="text-xs text-[var(--ink2)]">ส่งของขวัญให้ร้าน 🌹 🏎️ 🐋 🚀</span>
                             <x-gifts.gift-sheet recipient-role="host" context-type="live_session" :context-id="$live->id"
                                                 :recipient-name="$detail['session']['store']['name'] ?? null" :compact="true" label="ส่งของขวัญให้ผู้ไลฟ์" />
@@ -213,7 +213,7 @@
                     @endunless
                 @endauth
 
-                <form @submit.prevent="sendComment()" class="border-t border-black/5 p-3">
+                <form data-tour="order.live-room.comment" @submit.prevent="sendComment()" class="border-t border-black/5 p-3">
                     <div x-show="commentError" x-text="commentError" class="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600" role="alert"></div>
 
                     <template x-if="canComment">

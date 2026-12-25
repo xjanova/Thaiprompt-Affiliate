@@ -1,0 +1,81 @@
+{
+  "id": "shop.order-cases",
+  "group": "shop",
+  "title": "ออเดอร์ที่ต้องชี้แจง",
+  "summary": "ดูออเดอร์ที่จ่ายแล้วแต่ร้านไม่รับ และส่งเหตุผลให้แอดมินพิจารณา",
+  "pages": {
+    "web": [
+      "seller.order-cases.index",
+      "taladsod.seller.order-cases"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ออเดอร์ที่ต้องชี้แจง",
+      "body": "หน้านี้รวมออเดอร์ที่ลูกค้าจ่ายเงินแล้ว แต่ร้านปฏิเสธ ยกเลิก หรือไม่กดรับ ร้านเขียนเหตุผลได้ที่นี่ แล้วแอดมินจะพิจารณา ใช้หน้าเดียวกันทั้งร้านค้าออนไลน์และร้านตลาดสดค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "ยังเหลือกี่เรื่อง",
+      "body": "บอกจำนวนออเดอร์ที่ยังไม่ได้เขียนเหตุผล ถ้าเหตุผลไม่สมควร แอดมินอาจตักเตือนหรือลดดาวของร้าน ร้านที่ดาวน้อยลงจะแสดงอยู่หลังร้านอื่น",
+      "target": {
+        "web": "shop.cases.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filters",
+      "title": "กรองรายการ",
+      "body": "แตะ ต้องเขียนเหตุผล เพื่อทำเรื่องที่ค้างก่อน\nรอแอดมินพิจารณา คือส่งแล้ว\nพิจารณาแล้ว คือมีผลแล้ว",
+      "target": {
+        "web": "shop.cases.filters"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "detail",
+      "title": "รายละเอียดเรื่อง",
+      "body": "บอกว่าเป็นเรื่องอะไร ลูกค้าจ่ายเท่าไร รอนานแค่ไหน และเหตุผลที่ร้านเคยแจ้ง ใต้กรอบมีข้อความบอกกำหนดส่งหรือผลพิจารณา",
+      "target": {
+        "web": "shop.cases.detail"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "form",
+      "title": "ส่งเหตุผล",
+      "body": "เลือกเหตุผลที่ตรงกับความจริง ถ้าเลือก เหตุผลอื่น ต้องพิมพ์อย่างน้อย 5 ตัวอักษร แล้วกด ส่งเหตุผล ส่งได้ครั้งเดียว แก้ทีหลังไม่ได้ ลูกค้าและแอดมินเห็นข้อความนี้",
+      "target": {
+        "web": "shop.cases.form"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "deadline",
+      "title": "กำหนดเวลาและวิธีป้องกัน",
+      "body": "ควรส่งภายใน 24 ชั่วโมง เลยเวลาแล้วยังส่งได้จนกว่าแอดมินจะพิจารณา\nไม่อยากมีเรื่องค้าง ให้ปิดร้านเมื่อไม่พร้อมขาย และปิดขายสินค้าที่หมด",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

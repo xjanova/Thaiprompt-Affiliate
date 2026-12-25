@@ -1,0 +1,83 @@
+{
+  "id": "crypto.pools",
+  "group": "crypto",
+  "title": "พูลสภาพคล่อง",
+  "summary": "เข้าใจว่าพูลคืออะไร อ่านตัวเลขในการ์ด และความเสี่ยงก่อนใส่เหรียญ",
+  "pages": {
+    "web": [
+      "user.dex.pools"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "พูลสภาพคล่อง",
+      "body": "พูลคือที่รวมเหรียญ 2 ชนิดที่สมาชิกใส่ไว้ เพื่อให้คนอื่นมาแลก หน้านี้ใช้ดูพูลที่เปิดอยู่ ผู้ที่ใส่เหรียญมีโอกาสได้คืนน้อยกว่าที่ใส่ จึงควรอ่านความเสี่ยงก่อนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "risk",
+      "title": "ความเสี่ยงที่ต้องรู้",
+      "body": "เมื่อราคาเหรียญในคู่เปลี่ยน จำนวนเหรียญแต่ละฝั่งของคุณจะเปลี่ยนตาม มูลค่าที่ถอนได้อาจน้อยกว่าเก็บเหรียญไว้เฉยๆ เรียกว่า Impermanent Loss และเหรียญเองก็อาจราคาตกได้",
+      "target": {
+        "web": "crypto.pools.risk"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "สรุปทุกพูล",
+      "body": "มูลค่าในพูลรวม เป็นหน่วย TPIX ไม่ใช่บาท\nปริมาณแลก 24 ชม. คือมีการแลกมากแค่ไหนใน 1 วัน\nค่าธรรมเนียมสะสม เป็นของทั้งพูล ไม่ใช่ของคุณคนเดียว",
+      "target": {
+        "web": "crypto.pools.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "ค้นหาพูล",
+      "body": "พิมพ์ชื่อเหรียญ รายการจะกรองให้ทันที หรือติ๊ก เฉพาะพูลที่ฉันมีส่วน เพื่อดูพูลที่เคยใส่เหรียญไว้",
+      "target": {
+        "web": "crypto.pools.filter"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "card",
+      "title": "การ์ดพูล",
+      "body": "ชื่อคู่คือเหรียญ 2 ชนิดในพูล\nAPY เป็นค่าคำนวณจากช่วงสั้นๆ เปลี่ยนได้ตลอด ไม่ใช่ผลตอบแทนที่รับประกัน อย่าใช้ตัวเลขนี้ตัดสินใจอย่างเดียว\nรายละเอียด เปิดดูจำนวนเหรียญและราคาในพูล\nเพิ่ม พาไปหน้าใส่เหรียญของพูลนี้",
+      "target": {
+        "web": "crypto.pools.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "ปุ่มด้านบน",
+      "body": "เพิ่มสภาพคล่อง ไปหน้าใส่เหรียญเข้าพูล ยังไม่มีการหักเหรียญจนกว่าจะกดยืนยันในหน้านั้น\nตำแหน่งของฉัน ดูเหรียญที่ใส่ไว้แล้วและถอนออก",
+      "target": {
+        "web": "crypto.pools.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

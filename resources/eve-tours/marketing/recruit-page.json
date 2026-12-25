@@ -1,0 +1,131 @@
+{
+  "id": "marketing.recruit-page",
+  "group": "marketing",
+  "title": "หน้าแนะนำสมาชิก",
+  "summary": "ใส่ชื่อ รูป และคำชวนบนหน้ารับสมัครส่วนตัว เปิดใช้งาน แล้วแชร์ลิงก์หรือ QR",
+  "pages": {
+    "web": [
+      "user.marketing.recruit.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าแนะนำสมาชิก",
+      "body": "หน้านี้ใช้แต่งหน้าเว็บส่วนตัวสำหรับชวนคนสมัคร เรียกว่าหน้า Recruit แล้วนำลิงก์หรือ QR ไปแชร์ ต้องเป็นสมาชิกสายงานก่อน ลิงก์จึงจะเปิดได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "สถิติ",
+      "body": "ภาพรวมการเข้าชม ผู้มุ่งหวัง และคนที่สมัครสำเร็จ ใช้ดูแนวโน้ม รายชื่อสมาชิกใหม่จริงให้ดูที่หน้า ทีมของฉัน",
+      "target": {
+        "web": "marketing.recruit.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อที่แสดง",
+      "body": "ชื่อที่คนเปิดหน้าจะเห็น เว้นว่างได้ ระบบจะใช้ชื่อจากโปรไฟล์",
+      "target": {
+        "web": "marketing.recruit.name"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "contact",
+      "title": "เบอร์โทรและที่อยู่",
+      "body": "ช่องเบอร์โทรและที่อยู่ไม่บังคับ ทุกคนที่มีลิงก์จะเห็นข้อมูลนี้ กรอกเฉพาะที่ยอมให้คนทั่วไปเห็น ไม่ควรใส่ที่อยู่บ้าน",
+      "target": {
+        "web": "marketing.recruit.phone"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pitch",
+      "title": "คำชักชวนส่วนตัว",
+      "body": "เขียนแนะนำตัวและบอกว่าทำอะไร ไม่เกิน 1,000 ตัวอักษร เว้นว่างได้ ระบบจะใช้ข้อความมาตรฐาน อย่าเขียนรับประกันรายได้",
+      "target": {
+        "web": "marketing.recruit.pitch"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "image",
+      "title": "รูปภาพ",
+      "body": "เลือกรูป JPG, PNG หรือ GIF ไม่เกิน 2 MB ไม่ใส่ก็ได้ ระบบจะใช้รูปโปรไฟล์",
+      "target": {
+        "web": "marketing.recruit.image"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "active",
+      "title": "เปิดใช้งานหน้า Recruit",
+      "body": "สวิตช์นี้ต้องเปิดอยู่ คนอื่นจึงจะเปิดลิงก์ได้ ถ้าปิด คนที่กดลิงก์จะเจอหน้าไม่พร้อมใช้งาน",
+      "target": {
+        "web": "marketing.recruit.active"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึก",
+      "body": "แก้เสร็จแล้วกด บันทึกการเปลี่ยนแปลง ทุกครั้ง ถ้าออกจากหน้าก่อนกด ข้อมูลที่แก้จะหาย",
+      "target": {
+        "web": "marketing.recruit.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "share",
+      "title": "ลิงก์และ QR",
+      "body": "กด คัดลอก เพื่อนำลิงก์ไปวางในแชท หรือใช้ปุ่ม LINE, Facebook และ X ด้านล่าง ถ้าจะพิมพ์ลงกระดาษให้กด ดาวน์โหลด QR Code",
+      "target": {
+        "web": "marketing.recruit.link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "view",
+      "title": "ตรวจก่อนแชร์",
+      "body": "กด ดูหน้า Recruit เพื่อดูแบบที่คนอื่นเห็น ปุ่ม ผู้มุ่งหวัง ดูคนที่เข้ามา ปุ่ม สถิติการตลาด ดูยอดรายวัน",
+      "target": {
+        "web": "marketing.recruit.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

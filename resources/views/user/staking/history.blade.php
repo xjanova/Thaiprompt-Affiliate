@@ -47,7 +47,7 @@
     </div>
 </section>
 
-<section class="nvm-kpis nvm-kpis--3" aria-label="สรุปการ Stake">
+<section data-tour="crypto.staking-history.summary" class="nvm-kpis nvm-kpis--3" aria-label="สรุปการ Stake">
     <div class="nvm-card nvm-kpi">
         <div class="nvm-kpi__lbl">รายการทั้งหมด</div>
         <div class="nvm-kpi__en nvm-latin">Total stakes</div>
@@ -69,11 +69,11 @@
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">History</small><h2 id="nvm-dx-shsl-h">รายการทั้งหมด</h2></div>
         @if($stakes->isNotEmpty())
-            <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="download()"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg>ส่งออกหน้านี้ (CSV {{ number_format(count($csvRows)) }} แถว)</button>
+            <button data-tour="crypto.staking-history.export" type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="download()"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg>ส่งออกหน้านี้ (CSV {{ number_format(count($csvRows)) }} แถว)</button>
         @endif
     </div>
 
-    <form method="GET" action="{{ route('user.staking.history') }}" class="nvm-filter">
+    <form data-tour="crypto.staking-history.filter" method="GET" action="{{ route('user.staking.history') }}" class="nvm-filter">
         <div class="nvm-field">
             <label class="nvm-label" for="nvm-dx-hs-st">สถานะ</label>
             <select id="nvm-dx-hs-st" name="status" class="nvm-input">
@@ -134,7 +134,7 @@
                 <tbody>
                     @foreach($stakes as $stake)
                         @php [$tone, $label] = $stakeChip[$stake->status] ?? ['', $stake->status]; @endphp
-                        <tr>
+                        <tr data-tour="crypto.staking-history.row">
                             <td class="nvm-num">{{ $thDate($stake->created_at) }}</td>
                             <td>
                                 @if($stake->pool)

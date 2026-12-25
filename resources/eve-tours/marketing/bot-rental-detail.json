@@ -1,0 +1,59 @@
+{
+  "id": "marketing.bot-rental-detail",
+  "group": "marketing",
+  "title": "รายละเอียดการเช่าบอท",
+  "summary": "ดูราคา วันหมดอายุ ประวัติธุรกรรม และยกเลิกการเช่า 1 รายการ",
+  "pages": {
+    "web": [
+      "my-rentals.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดการเช่าบอท",
+      "body": "หน้านี้แสดงข้อมูลการเช่าบอท 1 รายการ ใช้ดูวันหมดอายุและเงินที่จ่ายไปค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "detail",
+      "title": "ข้อมูลการเช่า",
+      "body": "ดูประเภท สถานะ ราคา และวันหมดอายุ แบบรายเดือนบอกจำนวนวันที่เหลือ แบบต่อข้อความบอกจำนวนข้อความและยอดรวม",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "renew",
+      "title": "ต่ออายุอัตโนมัติ",
+      "body": "ถ้าขึ้นว่า เปิด จะมีปุ่ม ปิด อยู่ข้างกัน ปิดแล้วใช้ได้จนถึงวันหมดอายุ ตอนนี้ยังไม่เปิดให้ต่ออายุ จึงเปิดกลับไม่ได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "history",
+      "title": "ประวัติธุรกรรม",
+      "body": "รายการเงินที่จ่ายของการเช่านี้ พร้อมวันเวลาและสถานะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "cancel",
+      "title": "ยกเลิกการเช่า",
+      "body": "กด ยกเลิกการเช่า อ่านคำเตือน ใส่เหตุผลหรือเว้นไว้ แล้วกด ยืนยันยกเลิก บอทจะใช้ไม่ได้ทันทีและระบบไม่คืนเงินให้เอง ถ้ากดแล้วไม่มีหน้าต่างขึ้น ให้ยกเลิกจากหน้า การเช่าของฉัน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

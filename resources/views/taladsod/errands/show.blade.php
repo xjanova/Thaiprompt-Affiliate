@@ -35,7 +35,7 @@
         @include('taladsod.partials.nav', ['active' => 'brands'])
 
         <section class="ts-stack" style="padding-top:8px;">
-            <div>
+            <div data-tour="market.errand.status">
                 <a href="{{ route('taladsod.errands.index') }}" class="ts-link ts-small"><i class="fas fa-arrow-left" aria-hidden="true"></i> รายการฝากซื้อของฉัน</a>
                 <h1 class="ts-h1" style="margin-top:6px;">{{ $errand->branchName() }}</h1>
                 <div class="ts-row" style="gap:8px; margin-top:6px;">
@@ -49,7 +49,7 @@
             </template>
 
             @if($status === $E::STATUS_PRICED)
-                <div class="tp-card ts-stack" role="region" aria-label="ยืนยันราคา">
+                <div data-tour="market.errand.price" class="tp-card ts-stack" role="region" aria-label="ยืนยันราคา">
                     <h2 class="ts-h2">ไรเดอร์แจ้งราคาแล้ว {{ $baht($errand->goodsTotal()) }}</h2>
                     <div class="ts-kv"><span>ค่าสินค้าหน้าร้าน</span><b>{{ $baht($errand->item_price) }}</b></div>
                     <div class="ts-kv"><span>ค่าหิ้วของไรเดอร์</span><b>{{ $baht($errand->service_fee) }}</b></div>
@@ -64,7 +64,7 @@
             @endif
 
             @if($status === $E::STATUS_DELIVERING && $handover)
-                <div class="tp-card ts-stack" role="region" aria-label="รับของ">
+                <div data-tour="market.errand.receive" class="tp-card ts-stack" role="region" aria-label="รับของ">
                     <h2 class="ts-h2">รับของจากไรเดอร์</h2>
                     @if(! empty($handover['code']))
                         <p class="ts-muted ts-small">ตรวจของให้ครบก่อน แล้วบอกรหัสนี้กับไรเดอร์เพื่อปิดงาน</p>
@@ -102,7 +102,7 @@
             @if($errors->any())<p class="ts-err" role="alert">{{ $errors->first() }}</p>@endif
 
             <div class="ts-grid" style="--ts-min:300px; align-items:start;">
-                <div class="tp-card ts-stack">
+                <div data-tour="market.errand.items" class="tp-card ts-stack">
                     <h2 class="ts-h2">รายการ</h2>
                     @foreach($errand->items as $item)
                         <div class="ts-kv"><span>{{ $item['name'] }}@if(! empty($item['note'])) <small>({{ $item['note'] }})</small>@endif</span><b>x{{ $item['qty'] }}</b></div>
@@ -111,7 +111,7 @@
                     @if($errand->buyer_note)<div class="ts-muted ts-small">โน้ต: {{ $errand->buyer_note }}</div>@endif
                 </div>
 
-                <div class="tp-card">
+                <div data-tour="market.errand.money" class="tp-card">
                     <h2 class="ts-h2">เงิน</h2>
                     <div class="ts-kv"><span>จ่ายไว้</span><b>{{ $baht($errand->paid_amount) }}</b></div>
                     <div class="ts-kv"><span>· งบค่าสินค้า + ค่าหิ้ว</span><span>{{ $baht($errand->budget_amount) }}</span></div>
@@ -126,7 +126,7 @@
                 </div>
 
                 @if($showRider)
-                    <div class="tp-card ts-stack">
+                    <div data-tour="market.errand.rider" class="tp-card ts-stack">
                         <h2 class="ts-h2">ไรเดอร์</h2>
                         <b>{{ $errand->rider->full_name }}</b>
                         <div class="ts-row">
@@ -138,7 +138,7 @@
             </div>
 
             @if($canCancel)
-                <form method="POST" action="{{ route('taladsod.errands.cancel', $errand) }}" x-on:submit="ask($event, {{ \Illuminate\Support\Js::from($cancelText) }})">
+                <form data-tour="market.errand.cancel" method="POST" action="{{ route('taladsod.errands.cancel', $errand) }}" x-on:submit="ask($event, {{ \Illuminate\Support\Js::from($cancelText) }})">
                     @csrf
                     <button type="submit" class="tp-btn" :disabled="busy"><i class="fas fa-xmark" aria-hidden="true"></i> {{ $status === $E::STATUS_PRICED ? 'ไม่รับราคานี้ ยกเลิก' : 'ยกเลิกรายการ' }}</button>
                     @if($compensation > 0)<p class="ts-help">ไรเดอร์เดินทางไปแล้ว ถ้ายกเลิกตอนนี้จะหักค่าเสียเวลาประมาณ {{ $baht($compensation) }} จากเงินคืน</p>@endif

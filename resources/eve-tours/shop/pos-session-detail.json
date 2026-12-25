@@ -1,0 +1,83 @@
+{
+  "id": "shop.pos-session-detail",
+  "group": "shop",
+  "title": "รายละเอียดกะการขาย",
+  "summary": "ตรวจยอดขายและเงินสดในลิ้นชักของหนึ่งกะ",
+  "pages": {
+    "web": [
+      "seller.pos.sessions.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เซสชันการขาย",
+      "body": "เซสชันคือกะขายหนึ่งรอบ ตั้งแต่เปิดกะจนปิดกะ หน้านี้ใช้ตรวจว่าขายได้เท่าไรและเงินสดตรงไหม ด้านบนมีปุ่ม รายงานกะ และปุ่ม ปิดกะ ถ้ากะยังเปิดอยู่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "สรุปกะ",
+      "body": "จำนวนบิล ยอดขายรวม และระยะเวลา ช่อง ผลต่างเงินสด ขึ้นหลังปิดกะ ติดลบคือเงินขาด",
+      "target": {
+        "web": "shop.pos-session.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "cash",
+      "title": "เงินสดในลิ้นชัก",
+      "body": "เงินที่ควรมี คิดจากเงินเปิดกะ บวกขายเงินสดและเงินที่ใส่เข้า ลบเงินคืนและเงินที่หยิบออก เทียบกับยอดนับจริงตอนปิดกะ",
+      "target": {
+        "web": "shop.pos-session.cash"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "methods",
+      "title": "แยกวิธีจ่าย",
+      "body": "ดูว่าลูกค้าจ่ายเงินสด บัตร หรือ QR เท่าไร ใช้เทียบกับยอดเงินเข้าในแอปธนาคาร",
+      "target": {
+        "web": "shop.pos-session.methods"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "staff",
+      "title": "ยอดขายรายพนักงาน",
+      "body": "นับตามพนักงานที่ลงเวลาอยู่ตอนขาย",
+      "target": {
+        "web": "shop.pos-session.staff"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "bills",
+      "title": "บิลในกะนี้",
+      "body": "กดเลขรายการเพื่อเปิดบิล พิมพ์ใบเสร็จซ้ำ หรือคืนเงิน ยอดรวมแถวล่างไม่นับบิลที่คืนเงินแล้ว",
+      "target": {
+        "web": "shop.pos-session.bills"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

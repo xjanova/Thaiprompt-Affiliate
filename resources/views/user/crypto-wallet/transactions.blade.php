@@ -49,7 +49,7 @@
 
 <section class="nvm-card nvm-box" aria-label="ตัวกรองธุรกรรม">
     <form method="GET" action="{{ route('user.crypto-wallet.transactions') }}" class="nvm-filter">
-        <div class="nvm-field">
+        <div data-tour="crypto.transactions.type" class="nvm-field">
             <label class="nvm-label" for="cw-f-type">ประเภท</label>
             <select id="cw-f-type" name="type" class="nvm-input">
                 <option value="">ทั้งหมด</option>
@@ -67,7 +67,7 @@
                 @endforeach
             </select>
         </div>
-        <div class="nvm-field">
+        <div data-tour="crypto.transactions.status" class="nvm-field">
             <label class="nvm-label" for="cw-f-st">สถานะ</label>
             <select id="cw-f-st" name="status" class="nvm-input">
                 <option value="">ทั้งหมด</option>
@@ -76,7 +76,7 @@
                 @endforeach
             </select>
         </div>
-        <div class="nvm-filter__btns">
+        <div data-tour="crypto.transactions.filter" class="nvm-filter__btns">
             @if($filtered)
                 <a class="nvm-btn nvm-btn--line" href="{{ route('user.crypto-wallet.transactions') }}">ล้าง</a>
             @endif
@@ -86,7 +86,7 @@
 </section>
 
 <section class="nvm-card nvm-box" aria-labelledby="nvm-cwt-list-h">
-    <div class="nvm-sec-h"><div><small class="nvm-latin">History</small><h2 id="nvm-cwt-list-h">รายการธุรกรรม</h2></div></div>
+    <div data-tour="crypto.transactions.list" class="nvm-sec-h"><div><small class="nvm-latin">History</small><h2 id="nvm-cwt-list-h">รายการธุรกรรม</h2></div></div>
     @if($transactions->count() > 0)
         <div class="nvm-table-wrap">
             <table class="nvm-table nvm-cw-table">
@@ -103,7 +103,7 @@
                 <tbody>
                     @foreach($transactions as $tx)
                         @php $txCode = $tx->currency?->code ?? '-'; @endphp
-                        <tr>
+                        <tr data-tour="crypto.transactions.row">
                             <td>
                                 <b>{{ $tx->typeLabel() }}</b>
                                 <div class="nvm-cw-mono nvm-cw-muted">{{ \Illuminate\Support\Str::limit((string) $tx->transaction_id, 14) }}</div>

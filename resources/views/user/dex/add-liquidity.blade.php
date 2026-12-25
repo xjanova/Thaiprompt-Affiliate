@@ -53,7 +53,7 @@
         @else
             <form class="nvm-form" @submit.prevent="submit()" novalidate>
                 @csrf
-                <div class="nvm-dx-leg">
+                <div data-tour="crypto.add-liquidity.a" class="nvm-dx-leg">
                     <div class="nvm-dx-leg__top">
                         <label for="nvm-dx-a">เหรียญ A</label>
                         <span>คงเหลือ <b class="nvm-num" x-text="fmt(balanceOf(aId))"></b></span>
@@ -70,7 +70,7 @@
 
                 <div class="nvm-dx-flip" aria-hidden="true"><button type="button" tabindex="-1" @click="flip()"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg></button></div>
 
-                <div class="nvm-dx-leg">
+                <div data-tour="crypto.add-liquidity.b" class="nvm-dx-leg">
                     <div class="nvm-dx-leg__top">
                         <label for="nvm-dx-b">เหรียญ B</label>
                         <span>คงเหลือ <b class="nvm-num" x-text="fmt(balanceOf(bId))"></b></span>
@@ -85,7 +85,7 @@
                     <button type="button" class="nvm-dx-max" x-show="bId" @click="amountB = String(balanceOf(bId)); syncFromB()">ใช้ทั้งหมด</button>
                 </div>
 
-                <dl class="nvm-kv" x-show="aId && bId" x-cloak>
+                <dl data-tour="crypto.add-liquidity.summary" class="nvm-kv" x-show="aId && bId" x-cloak>
                     <dt>สถานะพูล</dt><dd x-text="pool() ? (hasReserves() ? 'มีพูลอยู่แล้ว' : 'มีพูลแต่ยังว่าง') : 'คู่ใหม่ (คุณเป็นผู้กำหนดราคาแรก)'"></dd>
                     <dt>อัตรา</dt><dd class="nvm-num" x-text="rateText()"></dd>
                     <dt>สัดส่วนในพูลโดยประมาณ</dt><dd class="nvm-num" x-text="shareText()"></dd>
@@ -93,7 +93,7 @@
 
                 <p class="nvm-note is-bad" x-show="warning()" x-cloak role="alert"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span x-text="warning()"></span></p>
 
-                <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="! canSubmit() || busy">
+                <button data-tour="crypto.add-liquidity.submit" type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="! canSubmit() || busy">
                     <svg class="nvm-ico"><use href="#nvm-i-plus"/></svg><span x-text="busy ? 'กำลังเพิ่มสภาพคล่อง...' : 'เพิ่มสภาพคล่อง'">เพิ่มสภาพคล่อง</span>
                 </button>
             </form>
@@ -102,7 +102,7 @@
 
     <aside class="nvm-stack">
         <section class="nvm-card nvm-box" aria-labelledby="nvm-dx-top-h">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Pools</small><h2 id="nvm-dx-top-h">พูลที่เปิดอยู่</h2></div></div>
+            <div data-tour="crypto.add-liquidity.pools" class="nvm-sec-h"><div><small class="nvm-latin">Pools</small><h2 id="nvm-dx-top-h">พูลที่เปิดอยู่</h2></div></div>
             @if($topPools->isEmpty())
                 <p class="nvm-help">ยังไม่มีพูลที่เปิดอยู่ คุณเปิดคู่ใหม่ได้จากฟอร์มนี้</p>
             @else
@@ -122,7 +122,7 @@
                 </ul>
             @endif
         </section>
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-dx-how-h">
+        <section data-tour="crypto.add-liquidity.know" class="nvm-card nvm-box" aria-labelledby="nvm-dx-how-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-dx-how-h">ควรรู้ก่อนฝาก</h2></div></div>
             <ol class="nvm-steps">
                 <li>ฝากสองเหรียญในมูลค่าเท่ากันตามสัดส่วนของพูล</li>

@@ -1,0 +1,59 @@
+{
+  "id": "shop.label-history-detail",
+  "group": "shop",
+  "title": "รายละเอียดการพิมพ์ฉลาก",
+  "summary": "ดูฉลากชุดที่เคยพิมพ์และพิมพ์ซ้ำ",
+  "pages": {
+    "web": [
+      "seller.pos.labels.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายการพิมพ์ฉลาก",
+      "body": "หน้านี้แสดงฉลากชุดหนึ่งที่เคยสั่งพิมพ์ ปุ่ม พิมพ์ซ้ำ อยู่ด้านบน กดแล้วเปิดหน้าตัวอย่างในแท็บใหม่ ถ้าไม่เห็นปุ่ม แปลว่าชุดนี้พิมพ์ซ้ำไม่ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "info",
+      "title": "รายละเอียดการพิมพ์",
+      "body": "ประเภท ขนาดกระดาษ จำนวนแผ่น เครื่องพิมพ์ และเวลา ถ้าพิมพ์ไม่สำเร็จจะบอกข้อผิดพลาดในกรอบนี้",
+      "target": {
+        "web": "shop.label-show.info"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "items",
+      "title": "สินค้าในชุดนี้",
+      "body": "ชื่อสินค้า บาร์โค้ด ราคา และจำนวนดวงที่พิมพ์ พิมพ์ซ้ำแล้วราคาจะเป็นราคาปัจจุบัน ไม่ใช่ราคาในตารางนี้",
+      "target": {
+        "web": "shop.label-show.items"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "manage",
+      "title": "ลบออกจากประวัติ",
+      "body": "ลบเฉพาะรายการพิมพ์ ระบบถามยืนยันก่อน สินค้าในร้านไม่หาย",
+      "target": {
+        "web": "shop.label-show.manage"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

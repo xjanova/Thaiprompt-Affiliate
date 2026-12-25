@@ -99,7 +99,7 @@
     <div class="sf-wrap" style="max-width:980px;">
 
         {{-- ════════ หัว: สถานะงาน ════════ --}}
-        <section class="tp-card" style="margin-top:18px; padding:20px;">
+        <section data-tour="market.track.status" class="tp-card" style="margin-top:18px; padding:20px;">
             <div class="ts-row" style="justify-content:space-between; gap:12px;">
                 <div style="min-width:0;">
                     <div class="sf-kicker">ติดตามการจัดส่ง</div>
@@ -141,7 +141,7 @@
         </section>
 
         {{-- ════════ แผนที่ / สถานะแทนแผนที่ ════════ --}}
-        <section class="tp-card ts-stack" style="margin-top:16px; padding:14px;">
+        <section data-tour="market.track.map" class="tp-card ts-stack" style="margin-top:16px; padding:14px;">
             <div x-show="expired" x-cloak class="ts-empty">
                 <span class="em tp-tile" aria-hidden="true"><i class="fas fa-hourglass-half"></i></span>
                 <b>ลิงก์ติดตามนี้หมดอายุแล้ว</b>
@@ -171,7 +171,7 @@
 
         <div class="ts-grid" style="--ts-min:280px; margin-top:16px; align-items:start;">
             {{-- ════════ ไรเดอร์ ════════ --}}
-            <section class="tp-card ts-stack">
+            <section data-tour="market.track.rider" class="tp-card ts-stack">
                 <h2 class="ts-h2"><i class="fas fa-motorcycle" style="color:var(--accent2);" aria-hidden="true"></i> ไรเดอร์ของคุณ</h2>
                 @if($rider)
                     <div class="ts-row" style="gap:14px; flex-wrap:nowrap;">
@@ -204,7 +204,7 @@
 
                 {{-- แชร์ตำแหน่งของฉันให้ไรเดอร์ (เฉพาะเจ้าของออเดอร์) --}}
                 <template x-if="share">
-                    <div class="tp-inset ts-stack" style="border-radius:18px; padding:14px; gap:10px;">
+                    <div data-tour="market.track.share" class="tp-inset ts-stack" style="border-radius:18px; padding:14px; gap:10px;">
                         <label class="ts-switch">
                             <input type="checkbox" :checked="sharing" x-on:change="toggleShare($event.target)" :disabled="shareBusy || !canShare">
                             <span class="track"></span>
@@ -222,7 +222,7 @@
             </section>
 
             {{-- ════════ จุดรับ / จุดส่ง ════════ --}}
-            <section class="tp-card ts-stack">
+            <section data-tour="market.track.route" class="tp-card ts-stack">
                 <h2 class="ts-h2"><i class="fas fa-route" style="color:var(--accent2);" aria-hidden="true"></i> เส้นทาง</h2>
                 <ol class="sf-tl">
                     <li class="sf-tl-item">

@@ -1,0 +1,92 @@
+{
+  "id": "order.payment-processing",
+  "group": "order",
+  "title": "สแกนหรือโอนจ่ายคำสั่งซื้อ",
+  "summary": "โอนเงินให้ตรงยอดด้วย QR พร้อมเพย์หรือบัญชีธนาคาร แล้วรอระบบยืนยัน",
+  "pages": {
+    "web": [
+      "checkout.processing"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้ารอการชำระเงิน",
+      "body": "หน้านี้ใช้จ่ายเงินด้วย QR พร้อมเพย์หรือโอนธนาคาร คำสั่งซื้อถูกสร้างแล้ว แต่ร้านจะเริ่มเตรียมของหลังได้รับเงินค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "promptpay",
+      "title": "สแกน QR พร้อมเพย์",
+      "body": "เปิดแอปธนาคาร สแกน QR นี้ แล้วตรวจชื่อผู้รับและยอดก่อนโอน\nจ่ายจากมือถือเครื่องเดียวกัน ให้บันทึกภาพหน้าจอแล้วเปิดในแอปธนาคาร\nกด คัดลอกยอด ถ้าต้องพิมพ์ยอดเอง",
+      "target": {
+        "web": "order.processing.promptpay"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "bank",
+      "title": "โอนผ่านธนาคาร",
+      "body": "คัดลอกเลขบัญชีและยอดไปใช้ในแอปธนาคาร ตรวจชื่อบัญชีให้ตรงก่อนโอน ถ้าขึ้นว่าโอนเข้าบัญชีของร้านโดยตรง เงินจะไปที่ร้านนั้น ถ้ามี บัญชีอื่น กดเพื่อเลือกธนาคารที่สะดวก",
+      "target": {
+        "web": "order.processing.bank"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "exact",
+      "title": "โอนให้ตรงทุกหลัก",
+      "body": "ยอดอาจมีเศษสตางค์เพิ่มเล็กน้อย เพื่อให้ระบบรู้ว่าเป็นคำสั่งซื้อของคุณ ต้องโอนตรงทั้งบาทและสตางค์ ถ้าปัดเศษ ระบบจะยืนยันเองไม่ได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "รอระบบยืนยัน",
+      "body": "โอนแล้วเปิดหน้านี้ไว้ ระบบตรวจให้ทุก 10 วินาที เมื่อเงินเข้าจะพาไปหน้าสั่งซื้อสำเร็จเอง\nตัวเลข หมดอายุใน คือเวลาที่เหลือ ถ้าหมดเวลาแล้วยังไม่ได้โอน อย่าใช้ QR เดิม",
+      "target": {
+        "web": "order.processing.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "siblings",
+      "title": "ยังมีรายการอื่นต้องจ่าย",
+      "body": "ถ้าสั่งจากหลายร้าน ระบบแยกเป็นคำสั่งซื้อละร้าน ต้องจ่ายแยกทีละรายการ กด ชำระรายการนี้ ให้ครบทุกแถว",
+      "target": {
+        "web": "order.processing.siblings"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "next",
+      "title": "จ่ายภายหลังได้",
+      "body": "กด ดูคำสั่งซื้อ เพื่อไปหน้ารายละเอียด กลับมาจ่ายได้จากปุ่ม ชำระเงินตอนนี้ ในหน้านั้น ถ้ายอดเดิมหมดอายุ ระบบจะออกรายการใหม่ให้\nโอนแล้วแต่สถานะไม่เปลี่ยน เก็บสลิปไว้แล้วติดต่อทีมงาน อย่าโอนซ้ำ",
+      "target": {
+        "web": "order.processing.next"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

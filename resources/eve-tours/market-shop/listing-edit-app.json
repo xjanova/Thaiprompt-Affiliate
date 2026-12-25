@@ -1,0 +1,68 @@
+{
+  "id": "market-shop.listing-edit-app",
+  "group": "market-shop",
+  "title": "แก้สินค้าตลาดสด",
+  "summary": "แก้รูป ข้อมูล ตัวเลือก หรือลบสินค้าในแอป",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/taladsod/listing/[id]"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แก้สินค้า",
+      "body": "หน้านี้แบ่งเป็น 3 ส่วน คือ รูป ข้อมูล และตัวเลือก แต่ละส่วนบันทึกแยกกันค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "photos",
+      "title": "รูปสินค้า",
+      "body": "แตะ เพิ่มรูป หรือแตะรูปเดิมเพื่อตั้งเป็นรูปหลักหรือลบ รูปเปลี่ยนทันที ไม่ต้องกดบันทึก",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "details",
+      "title": "ข้อมูลและราคา",
+      "body": "แก้ชื่อ หมวดหมู่ ราคา จำนวน และสวิตช์ เปิดขาย แล้วแตะ บันทึกข้อมูลสินค้า ออเดอร์ที่สั่งไปแล้วใช้ราคาเดิม",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "options",
+      "title": "ตัวเลือกสินค้า",
+      "body": "เพิ่มหรือแก้กลุ่มตัวเลือก ท็อปปิ้งที่หมดให้ปิดสวิตช์ของตัวเลือกนั้น แล้วแตะ บันทึกตัวเลือก ส่วนนี้ไม่ได้บันทึกไปกับข้อมูลด้านบน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "unsaved",
+      "title": "ป้ายยังไม่บันทึก",
+      "body": "ถ้ามุมขวาบนขึ้นว่า ยังไม่บันทึก แปลว่ายังมีส่วนที่ไม่ได้กดบันทึก ออกจากหน้านี้แล้วการแก้จะหาย",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "delete",
+      "title": "ลบสินค้า",
+      "body": "อยู่ล่างสุด ลบแล้วกู้คืนไม่ได้ และลบไม่ได้ถ้ายังมีออเดอร์ค้าง ถ้าหยุดขายชั่วคราว ให้ปิดสวิตช์ เปิดขาย แทน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

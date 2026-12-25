@@ -43,7 +43,7 @@
     <div class="nvm-alert__txt"><b>ตัวเลขนี้เป็นการประมาณเท่านั้น</b><small>ไม่ใช่การรับประกันรายได้ รายได้จริงขึ้นกับยอดขายจริงของคุณและทีม</small></div>
 </div>
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-mls-set-h">
+<section class="nvm-card nvm-box" aria-labelledby="nvm-mls-set-h" data-tour="marketing.income-sim.settings">
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">System settings</small><h2 id="nvm-mls-set-h">ค่าตั้งของระบบ</h2></div>
         <button type="button" class="nvm-btn nvm-btn--ghost nvm-btn--sm" @click="showSettingsHelp = ! showSettingsHelp" :aria-expanded="showSettingsHelp.toString()">
@@ -71,7 +71,7 @@
     <div class="nvm-form">
         <div class="nvm-field">
             <label class="nvm-label" for="mls-rank">ยศของคุณ (ไม่บังคับ)</label>
-            <select id="mls-rank" class="nvm-input" x-model="selectedRankId" @change="updateRankInfo()">
+            <select data-tour="marketing.income-sim.rank" id="mls-rank" class="nvm-input" x-model="selectedRankId" @change="updateRankInfo()">
                 <option value="">ไม่เลือกยศ (คำนวณแบบพื้นฐาน)</option>
                 <template x-for="rank in ranks" :key="rank.id">
                     <option :value="rank.id" x-text="rankLabel(rank)"></option>
@@ -90,7 +90,7 @@
             <span>ไม่ได้เลือกยศ จะไม่มีคอมมิชชั่นส่วนตัว และ Unilevel/Binary ไม่มีตัวคูณจากยศ (1.00x)</span>
         </p>
 
-        <div class="nvm-ml-inputs">
+        <div class="nvm-ml-inputs" data-tour="marketing.income-sim.inputs">
             @foreach([
                 ['personalSales', 'ยอดขายของคุณ', 'บาท/เดือน', 1000, 0, null, 'personal'],
                 ['teamSize', 'จำนวนสมาชิกในทีม', 'คน', 1, 0, null, 'team'],
@@ -108,7 +108,7 @@
             @endforeach
         </div>
 
-        <div class="nvm-filter__btns">
+        <div class="nvm-filter__btns" data-tour="marketing.income-sim.run">
             <button type="button" class="nvm-btn nvm-btn--gold" @click="startSimulation()" :disabled="isRunning">
                 <svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg><span x-text="isRunning ? 'กำลังจำลอง...' : 'เริ่มจำลอง'"></span>
             </button>

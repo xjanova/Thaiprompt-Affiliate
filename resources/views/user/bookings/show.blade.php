@@ -66,7 +66,7 @@
             <div class="nvm-eyebrow nvm-latin">Booking detail</div>
             <h1 id="nvm-os-bs-h">{{ $bk->service?->name ?? 'บริการ' }}</h1>
             <p class="nvm-ph__lead nvm-num">#{{ $bk->booking_number }}@if($bk->service?->category) · {{ $bk->service->category->name }}@endif</p>
-            <div class="nvm-pills">
+            <div class="nvm-pills" data-tour="service.booking.status">
                 <span class="nvm-pill nvm-pill--{{ $pill }}">{{ $bk->status_text }}</span>
                 @if($bk->scheduled_at)
                     <span class="nvm-pill nvm-pill--glass nvm-num"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>{{ $fmt($bk->scheduled_at) }} น.</span>
@@ -82,7 +82,7 @@
                 <b class="nvm-foil nvm-num">฿{{ number_format((float) $bk->total_amount, 2) }}</b>
             </div>
             @if($trackable || $bk->canCancel() || $canReview)
-                <div class="nvm-os-acts nvm-os-acts--ph">
+                <div class="nvm-os-acts nvm-os-acts--ph" data-tour="service.booking.actions">
                     @if($trackable)
                         <a class="nvm-btn nvm-btn--gold" href="{{ route('user.bookings.track', $bk) }}"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>ติดตามตำแหน่ง</a>
                     @endif
@@ -106,7 +106,7 @@
 
         {{-- ── ผู้ให้บริการ ── --}}
         @if($provider)
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-os-bs-pv-h">
+            <section class="nvm-card nvm-box" data-tour="service.booking.provider" aria-labelledby="nvm-os-bs-pv-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Provider</small><h2 id="nvm-os-bs-pv-h">ผู้ให้บริการ</h2></div></div>
                 <div class="nvm-os-who">
                     <span class="nvm-os-who__av">@if($photoUrl)<img src="{{ $photoUrl }}" alt="" loading="lazy">@else<svg class="nvm-ico"><use href="#nvm-i-user"/></svg>@endif</span>
@@ -129,7 +129,7 @@
 
         {{-- ── ไทม์ไลน์สถานะ ── --}}
         <section class="nvm-card nvm-box" aria-labelledby="nvm-os-bs-tl-h">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Status</small><h2 id="nvm-os-bs-tl-h">สถานะการให้บริการ</h2></div></div>
+            <div class="nvm-sec-h" data-tour="service.booking.timeline"><div><small class="nvm-latin">Status</small><h2 id="nvm-os-bs-tl-h">สถานะการให้บริการ</h2></div></div>
             <ol class="nvm-os-tl">
                 @foreach($flow as $key => [$label, $icon, $at])
                     @php
@@ -187,7 +187,7 @@
 
         {{-- ── ให้คะแนนบริการ (เสร็จสิ้นแล้ว + ยังไม่เคยให้) ── --}}
         @if($canReview)
-            <section class="nvm-card nvm-box" id="review" aria-labelledby="nvm-os-bs-rv-h" x-data="{ rating: {{ (int) old('rating', 0) }}, busy: false }">
+            <section class="nvm-card nvm-box" data-tour="service.booking.review" id="review" aria-labelledby="nvm-os-bs-rv-h" x-data="{ rating: {{ (int) old('rating', 0) }}, busy: false }">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Rate the service</small><h2 id="nvm-os-bs-rv-h">ให้คะแนนบริการ</h2></div></div>
                 <form method="POST" action="{{ route('user.service-reviews.store', $bk) }}" class="nvm-form" @submit="if (busy || rating < 1) { $event.preventDefault(); return; } busy = true">
                     @csrf
@@ -221,7 +221,7 @@
 
     <aside class="nvm-stack">
         {{-- ── รายละเอียดราคา ── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-bs-pr-h">
+        <section class="nvm-card nvm-box" data-tour="service.booking.price" aria-labelledby="nvm-os-bs-pr-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Price</small><h2 id="nvm-os-bs-pr-h">รายละเอียดราคา</h2></div></div>
             <dl class="nvm-kv">
                 <dt>ค่าบริการ</dt><dd class="nvm-num">฿{{ number_format((float) $bk->base_price, 2) }}</dd>
@@ -271,7 +271,7 @@
             </section>
         @endif
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-bs-hp-h">
+        <section class="nvm-card nvm-box" data-tour="service.booking.help" aria-labelledby="nvm-os-bs-hp-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Help</small><h2 id="nvm-os-bs-hp-h">ต้องการความช่วยเหลือ?</h2></div></div>
             <p class="nvm-desc">มีปัญหาหรือข้อสงสัยเกี่ยวกับการจองนี้ แจ้งทีมงานผ่านตั๋วช่วยเหลือได้เลย</p>
             {{-- 🐛 เดิมเป็นลิงก์ "#" ที่ไม่พาไปไหน --}}

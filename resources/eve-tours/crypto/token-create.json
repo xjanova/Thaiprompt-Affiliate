@@ -1,0 +1,119 @@
+{
+  "id": "crypto.token-create",
+  "group": "crypto",
+  "title": "สร้างเหรียญใหม่",
+  "summary": "กรอกฟอร์มสร้างเหรียญ 4 ขั้น และรู้ว่าอะไรแก้ภายหลังไม่ได้",
+  "pages": {
+    "web": [
+      "user.tokens.create"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สร้างเหรียญของคุณ",
+      "body": "หน้านี้เป็นฟอร์ม 4 ขั้นสำหรับสร้างเหรียญ ส่งแล้วจะเป็นร่างให้ทีมงานตรวจก่อน ชื่อย่อและจำนวนเหรียญแก้ภายหลังไม่ได้ จึงต้องคิดให้ดีก่อนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "ฟอร์มมี 4 ขั้น",
+      "body": "แถบนี้บอกว่าอยู่ขั้นไหน กดย้อนกลับไปขั้นก่อนได้ แต่ข้ามไปข้างหน้าไม่ได้ถ้าช่องบังคับยังไม่ครบ ช่องที่มี * คือต้องกรอก",
+      "target": {
+        "web": "crypto.token-create.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ขั้น 1: ชื่อเหรียญ",
+      "body": "ตั้งชื่อเต็มของเหรียญ ไม่เกิน 100 ตัวอักษร อย่าใช้ชื่อหรือแบรนด์ของคนอื่น",
+      "target": {
+        "web": "crypto.token-create.name"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "symbol",
+      "title": "ขั้น 1: สัญลักษณ์",
+      "body": "ชื่อย่อของเหรียญ ใช้ตัวอักษรอังกฤษและตัวเลขเท่านั้น ห้ามเว้นวรรค ไม่เกิน 20 ตัว ระบบจะแปลงเป็นตัวพิมพ์ใหญ่ให้",
+      "target": {
+        "web": "crypto.token-create.symbol"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "supply",
+      "title": "ขั้น 1: จำนวนและทศนิยม",
+      "body": "จำนวนทั้งหมด คือมีเหรียญกี่เหรียญ ใส่ตัวเลขล้วน ไม่ใส่จุลภาค\nทศนิยม คือแบ่งเหรียญย่อยได้กี่ตำแหน่ง ถ้าไม่แน่ใจใช้ 18",
+      "target": {
+        "web": "crypto.token-create.supply"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "features",
+      "title": "ขั้น 2: คุณสมบัติ",
+      "body": "Mintable สร้างเหรียญเพิ่มได้\nBurnable เผาเหรียญทิ้งได้\nPausable หยุดการโอนทั้งหมดได้\nFreezable ระงับบางคนได้\nเลือกเท่าที่จำเป็น เพราะ 3 ตัวที่ไม่ใช่ Burnable ให้อำนาจผู้สร้างมาก ผู้ถืออาจไม่ไว้ใจ",
+      "target": {
+        "web": "crypto.token-create.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "links",
+      "title": "ขั้น 3: ราคาและลิงก์",
+      "body": "ทุกช่องไม่บังคับ ราคาเริ่มต้นเป็นตัวเลขที่คุณตั้งเอง ไม่ได้ทำให้เหรียญขายได้ราคานั้น\nลิงก์เว็บไซต์ต้องขึ้นต้นด้วย https://",
+      "target": {
+        "web": "crypto.token-create.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "next",
+      "title": "ขั้น 4: ตรวจแล้วส่ง",
+      "body": "กด ถัดไป จนถึงขั้น ตรวจสอบ อ่านทุกบรรทัด ติ๊กว่าตรวจแล้ว จึงกด สร้างเหรียญ ได้ การกด ถัดไป ยังไม่ส่งข้อมูล ถ้าผิดให้กด ก่อนหน้า กลับไปแก้",
+      "target": {
+        "web": "crypto.token-create.next"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "after",
+      "title": "หลังส่ง",
+      "body": "เหรียญจะอยู่ใน เหรียญที่ฉันสร้าง ที่หน้าตลาดเหรียญ สถานะเป็นร่างจนกว่าทีมงานจะตรวจ ให้กลับมาดูสถานะเอง\nค่า Gas โดยประมาณ คือค่าใช้เครือข่าย ถ้ามีตัวเลขแสดง ให้ถือเป็นค่าประมาณ",
+      "target": {
+        "web": "crypto.token-create.after"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

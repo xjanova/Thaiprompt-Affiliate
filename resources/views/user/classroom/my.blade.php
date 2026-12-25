@@ -38,7 +38,7 @@
 @include('user.classroom.partials.stats', ['summary' => $summary])
 
 <section aria-labelledby="nvm-cv-prog-h" class="nvm-stack">
-    <h2 id="nvm-cv-prog-h" class="nvm-cv-title">📚 กำลังเรียน</h2>
+    <h2 id="nvm-cv-prog-h" class="nvm-cv-title" data-tour="learn.my-courses.progress">📚 กำลังเรียน</h2>
     @if(empty($inProgress))
         <section class="nvm-card nvm-box">
             <div class="nvm-empty">
@@ -59,7 +59,7 @@
 
 @if(! empty($finished))
     <section aria-labelledby="nvm-cv-done-h" class="nvm-stack">
-        <h2 id="nvm-cv-done-h" class="nvm-cv-title">🎓 เรียนจบแล้ว</h2>
+        <h2 id="nvm-cv-done-h" class="nvm-cv-title" data-tour="learn.my-courses.finished">🎓 เรียนจบแล้ว</h2>
         <div class="nvm-cv-grid">
             @foreach($finished as $c)
                 @include('user.classroom.partials.course-card', ['c' => $c])
@@ -69,7 +69,7 @@
 @endif
 
 <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-cert-h">
-    <div class="nvm-sec-h">
+    <div class="nvm-sec-h" data-tour="learn.my-courses.certificates">
         <div><small class="nvm-latin">Certificates</small><h2 id="nvm-cv-cert-h">ใบประกาศของฉัน</h2></div>
         <a href="{{ route('user.classroom.certificates') }}">ดูทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
     </div>

@@ -67,7 +67,7 @@
             <h1 style="margin:0; font-size:clamp(32px,5.5vw,46px); line-height:1.12; font-weight:700; letter-spacing:-1px; color:var(--ink);"><span style="background:linear-gradient(135deg,var(--accent1),var(--deep1)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;">ไทยพร้อม</span> แพลตฟอร์ม<br/>เพื่อชีวิตที่ดีกว่า</h1>
             <div style="font-family:'Sora','Anuphan'; font-size:14px; font-weight:600; color:var(--deep2); margin-top:8px; letter-spacing:.3px;">ThaiPrompt · one platform for a better life</div>
             <p style="font-size:15px; color:var(--ink2); line-height:1.7; margin:18px 0 22px; max-width:470px;">รวมทุกโซลูชันในที่เดียว — อีคอมเมิร์ซ &amp; ตลาดสด, ไรเดอร์, จัดการด้วย AI, กระเป๋าเงินดิจิทัล และระบบปันผลโปร่งใสด้วย Blockchain ของเราเอง</p>
-            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <div data-tour="site.about.start" style="display:flex; gap:12px; flex-wrap:wrap;">
                 <a href="{{ $shopUrl }}" style="text-decoration:none; display:inline-grid; place-items:center; padding:14px 26px; border-radius:14px; font-weight:700; font-size:14px; color:var(--on-accent,#fff); background:linear-gradient(135deg,var(--accent1),var(--accent2)); box-shadow:var(--raise); text-shadow:0 1px 2px rgba(0,0,0,.14);">🛒 ช้อปสินค้าเลย</a>
                 <a href="#products" style="text-decoration:none; display:inline-grid; place-items:center; padding:14px 24px; border-radius:14px; font-weight:600; font-size:14px; color:var(--ink); background:var(--card-bg); box-shadow:var(--raise);">ดูสินค้าแนะนำ</a>
             </div>
@@ -110,7 +110,7 @@
 
     {{-- ════════ PRODUCTS (สินค้าแนะนำจาก DB จริง) ════════ --}}
     <section id="products" style="max-width:1180px; margin:0 auto; padding:54px clamp(16px,3vw,40px) 20px;">
-        <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:24px;">
+        <div data-tour="site.about.products" style="display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:24px;">
             <div>
                 <div style="font-size:12.5px; color:var(--deep2); font-weight:700; letter-spacing:.4px;">สินค้าแนะนำ · FEATURED</div>
                 <h2 style="margin:6px 0 4px; font-size:clamp(23px,4vw,30px); font-weight:700; letter-spacing:-.4px; color:var(--ink);">ช้อปสินค้าคุณภาพ ราคาดี</h2>
@@ -172,7 +172,7 @@
         <div style="position:relative; overflow:hidden; border-radius:20px; height:clamp(92px,13vw,164px); margin-bottom:26px;">
             <x-art.backdrop image="hero-about" tone="light" :opacity="1" mask="edges" focus="center bottom" />
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px;">
+        <div data-tour="site.about.services" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px;">
             @foreach($services as $x)
                 <a href="{{ $x['url'] }}" style="text-decoration:none; display:block; border-radius:22px; overflow:hidden; background:var(--card-bg); box-shadow:var(--card-shadow); border:var(--card-border);">
                     {{-- ภาพประกอบบริการ (เจนเอง) — ไม่มีไฟล์ = ข้ามไปใช้อีโมจิด้านล่างเหมือนเดิม
@@ -205,7 +205,7 @@
                 <div style="font-size:12.5px; color:var(--deep2); font-weight:700; letter-spacing:.4px;">ThaiPrompt Wallet</div>
                 <h2 style="margin:8px 0 12px; font-size:28px; font-weight:700; letter-spacing:-.4px; color:var(--ink);">กระเป๋าเงินดิจิทัล <span style="color:var(--deep1);">ปลอดภัย โปร่งใส</span></h2>
                 <p style="font-size:14px; color:var(--ink2); line-height:1.7; margin:0 0 22px;">จัดการเงิน ปันผล และเหรียญ TPX ได้จากแอปเดียว ทุกธุรกรรมบันทึกบน Blockchain ของเรา ตรวจสอบได้ทุกขั้นตอน</p>
-                <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                <div data-tour="site.about.wallet" style="display:flex; gap:12px; flex-wrap:wrap;">
                     <a href="{{ $primaryCtaUrl }}" style="text-decoration:none; display:inline-grid; place-items:center; padding:13px 24px; border-radius:13px; font-weight:700; font-size:13.5px; color:var(--on-accent,#fff); background:linear-gradient(135deg,var(--accent1),var(--accent2)); box-shadow:var(--raise); text-shadow:0 1px 2px rgba(0,0,0,.14);">{{ $authUser ? 'ไปที่กระเป๋าเงิน' : 'เปิดกระเป๋า TPX' }}</a>
                     <a href="{{ $shopUrl }}" style="text-decoration:none; display:inline-grid; place-items:center; padding:13px 22px; border-radius:13px; font-weight:600; font-size:13.5px; color:var(--ink); background:var(--surf); box-shadow:var(--raise);">เริ่มช้อป</a>
                 </div>

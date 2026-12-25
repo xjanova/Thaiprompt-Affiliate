@@ -2,7 +2,7 @@
     ปุ่มบทก่อน/บทถัดไป ของหน้าบทความ/แบบฝึกหัด (ใช้ภายใน x-data ที่มี completed + quizUnlocked)
     ตัวแปร: lesson (ClassroomPresenter::lessonDetail)
 --}}
-<div class="nvm-cv-row nvm-cv-row--between nvm-cv-nav">
+<div class="nvm-cv-row nvm-cv-row--between nvm-cv-nav" data-tour="learn.lesson.nav">
     @if($lesson['previous_lesson'])
         <a href="{{ route('user.classroom.lesson', $lesson['previous_lesson']['id']) }}" class="nvm-btn nvm-btn--line nvm-cv-back"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>บทก่อนหน้า</a>
     @else

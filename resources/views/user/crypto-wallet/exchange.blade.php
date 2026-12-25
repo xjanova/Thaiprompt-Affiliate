@@ -30,7 +30,7 @@
             <div class="nvm-eyebrow nvm-latin">Exchange</div>
             <h1 id="nvm-cwx-h">แลกเปลี่ยนสกุลเงิน</h1>
             <p class="nvm-ph__lead">ซื้อหรือขายเหรียญคริปโตด้วยเงินบาทในกระเป๋าเงินของคุณ</p>
-            <div class="nvm-pills">
+            <div data-tour="crypto.exchange.wallets" class="nvm-pills">
                 <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>กระเป๋าบาท ฿{{ number_format((float) ($thbWallet->balance ?? 0), 2) }}</span>
                 <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>คริปโต {{ number_format(count($cryptoBalances)) }} สกุล</span>
             </div>
@@ -45,7 +45,7 @@
     <section class="nvm-card nvm-box" x-data="{ tab: @js($tab) }" aria-labelledby="nvm-cwx-f-h">
         <div class="nvm-sec-h">
             <div><small class="nvm-latin">Trade</small><h2 id="nvm-cwx-f-h">ซื้อ / ขายเหรียญ</h2></div>
-            <div class="nvm-tabs" role="tablist" aria-label="เลือกซื้อหรือขาย">
+            <div data-tour="crypto.exchange.tabs" class="nvm-tabs" role="tablist" aria-label="เลือกซื้อหรือขาย">
                 <button type="button" role="tab" :class="{ 'is-on': tab === 'buy' }" :aria-selected="tab === 'buy'" @click="tab = 'buy'"><svg class="nvm-ico"><use href="#nvm-i-cart"/></svg>ซื้อ</button>
                 <button type="button" role="tab" :class="{ 'is-on': tab === 'sell' }" :aria-selected="tab === 'sell'" @click="tab = 'sell'"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>ขาย</button>
             </div>
@@ -54,7 +54,7 @@
         {{-- ซื้อเหรียญด้วยเงินบาท --}}
         <form x-show="tab === 'buy'" @if($tab !== 'buy') x-cloak @endif method="POST" action="{{ route('user.crypto-wallet.exchange.buy') }}" class="nvm-form" x-data="{ busy: false }" @submit="busy = true" @pageshow.window="busy = false">
             @csrf
-            <div class="nvm-field">
+            <div data-tour="crypto.exchange.buy-coin" class="nvm-field">
                 <label class="nvm-label" for="cw-buy-coin">เหรียญที่ต้องการซื้อ <em>*</em></label>
                 <select id="cw-buy-coin" name="currency_code" required class="nvm-input">
                     <option value="">เลือกสกุลเงิน</option>
@@ -63,12 +63,12 @@
                     @endforeach
                 </select>
             </div>
-            <div class="nvm-field">
+            <div data-tour="crypto.exchange.buy-amount" class="nvm-field">
                 <label class="nvm-label" for="cw-buy-thb">จำนวนเงินบาทที่ใช้ <em>*</em></label>
                 <div class="nvm-amount"><span>฿</span><input id="cw-buy-thb" type="number" name="thb_amount" step="0.01" min="100" max="1000000" inputmode="decimal" required class="nvm-input" placeholder="0.00" value="{{ old('thb_amount') }}"></div>
                 <span class="nvm-help">ขั้นต่ำ ฿100 · มีอยู่ ฿{{ number_format((float) ($thbWallet->balance ?? 0), 2) }}</span>
             </div>
-            <div class="nvm-field">
+            <div data-tour="crypto.exchange.buy-pin" class="nvm-field">
                 <label class="nvm-label" for="cw-buy-pin">PIN กระเป๋าเงินบาท (6 หลัก) <em>*</em></label>
                 <input id="cw-buy-pin" type="password" name="pin" required minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="off" class="nvm-input nvm-pin" placeholder="••••••">
             </div>
@@ -116,7 +116,7 @@
 
     <div class="nvm-stack">
         <section class="nvm-card nvm-box" aria-labelledby="nvm-cwx-p-h">
-            <div class="nvm-sec-h">
+            <div data-tour="crypto.exchange.prices" class="nvm-sec-h">
                 <div><small class="nvm-latin">Prices</small><h2 id="nvm-cwx-p-h">ราคาปัจจุบัน</h2></div>
                 @if($nvR('user.crypto-wallet.exchange.history'))
                     <a href="{{ route('user.crypto-wallet.exchange.history') }}">ประวัติ<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>

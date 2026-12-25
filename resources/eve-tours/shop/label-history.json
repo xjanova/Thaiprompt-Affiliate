@@ -1,0 +1,47 @@
+{
+  "id": "shop.label-history",
+  "group": "shop",
+  "title": "ประวัติการพิมพ์ฉลาก",
+  "summary": "ค้นรายการที่เคยพิมพ์ เปิดดู พิมพ์ซ้ำ หรือลบ",
+  "pages": {
+    "web": [
+      "seller.pos.labels.history"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติการพิมพ์ฉลาก",
+      "body": "หน้านี้เก็บรายการฉลากที่คุณเคยสั่งพิมพ์จากระบบ POS ใช้เปิดดูและพิมพ์ชุดเดิมซ้ำโดยไม่ต้องเลือกสินค้าใหม่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "ค้นหารายการ",
+      "body": "เลือกประเภท สถานะ และช่วงวันที่ แล้วกด กรอง กด ล้าง เพื่อกลับไปดูทั้งหมด",
+      "target": {
+        "web": "shop.label-history.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการที่พิมพ์",
+      "body": "แต่ละแถวบอกประเภท จำนวนดวง สถานะ และเวลา กด ดู เพื่อเปิดรายละเอียดและพิมพ์ซ้ำ ปุ่มถังขยะลบเฉพาะประวัติ สินค้าไม่หาย บนมือถือเลื่อนตารางไปด้านข้างได้",
+      "target": {
+        "web": "shop.label-history.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "wallet.nfc-history",
+  "group": "wallet",
+  "title": "ประวัติการ์ด NFC",
+  "summary": "ดูว่าการ์ดใช้จ่ายที่ไหน เมื่อไร และเหลือเงินเท่าไร",
+  "pages": {
+    "web": [
+      "user.nfc.transactions"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติการ์ด NFC",
+      "body": "หน้านี้แสดงรายการทั้งหมดของการ์ดใบที่เลือก ใช้ตรวจว่ามีใครใช้การ์ดโดยที่คุณไม่รู้หรือไม่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "head",
+      "title": "การ์ดที่กำลังดู",
+      "body": "บอกชื่อการ์ด เลขการ์ดบางส่วน ยอดคงเหลือ และจำนวนรายการ กดชื่อการ์ดด้านบนเพื่อกลับไปหน้าจัดการ",
+      "target": {
+        "web": "wallet.nfc-history.head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการทั้งหมด",
+      "body": "ตารางบอกเวลา ประเภท สถานที่ จำนวนเงิน ยอดคงเหลือหลังรายการ และสถานะ เครื่องหมายลบคือจ่ายออก บวกคือเงินเข้าการ์ด\nบนมือถือเลื่อนตารางซ้ายขวาได้ ถ้าพบรายการแปลก ให้กลับไปปิดการ์ดแล้วติดต่อฝ่ายสนับสนุน",
+      "target": {
+        "web": "wallet.nfc-history.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "id": "network.commissions",
+  "group": "network",
+  "title": "คอมมิชชั่นของฉัน",
+  "summary": "ดูยอดที่ได้รับ ยอดที่รอ และประวัติคอมมิชชั่นสายงานกับ Marketplace",
+  "pages": {
+    "web": [
+      "user.commissions"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คอมมิชชั่นของฉัน",
+      "body": "หน้านี้รวมคอมมิชชั่นจากสายงานและจาก Marketplace ไว้ด้วยกัน พร้อมสถานะของแต่ละรายการค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "earned",
+      "title": "ยอดที่ได้รับแล้ว",
+      "body": "ตัวเลขใหญ่รวมทั้งรายการที่จ่ายแล้ว และรายการที่อนุมัติแล้วแต่ยังรอโอน จึงอาจมากกว่าเงินที่เข้ากระเป๋าจริง",
+      "target": {
+        "web": "network.commissions.earned"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kpis",
+      "title": "แยกตามสถานะ",
+      "body": "ทั้งหมด คือจำนวนรายการ\nรอดำเนินการ คือยอดที่ยังไม่ผ่านการตรวจ\nอนุมัติแล้ว คือจำนวนรายการที่รอโอนเข้ากระเป๋า\nจ่ายแล้ว คือยอดที่เข้ากระเป๋าแล้ว",
+      "target": {
+        "web": "network.commissions.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "wallet",
+      "title": "ไปกระเป๋าเงิน",
+      "body": "กดปุ่มนี้เพื่อดูยอดเงินและถอนเงิน ยอดที่ยังไม่ขึ้นว่า จ่ายแล้ว จะยังไม่อยู่ในกระเป๋า",
+      "target": {
+        "web": "network.commissions.wallet"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "อ่านแต่ละรายการ",
+      "body": "บรรทัดบนคือประเภท บรรทัดล่างคือวันเวลา ที่มา และอัตรา ด้านขวาคือจำนวนเงินและสถานะ รายการที่ ยกเลิก ปฏิเสธ หรือ เรียกคืน ไม่นับเป็นรายได้",
+      "target": {
+        "web": "network.commissions.row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีคอมมิชชั่น",
+      "body": "ยังไม่มีรายการในบัญชีนี้ กด ดูทีมของฉัน เพื่อดูคนในทีมและลิงก์แนะนำ",
+      "target": {
+        "web": "network.commissions.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "other",
+      "title": "เงินที่ไม่อยู่ในหน้านี้",
+      "body": "ค่าบริหารสายงานจากค่า GP ดูที่หน้า ผังผู้บริหาร\nค่าแนะนำดูดวง ดูที่หน้า คอมมิชชั่นดูดวง\nส่วนแบ่งของผู้จัดการเขต ดูที่หน้า ผู้จัดการเขต",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

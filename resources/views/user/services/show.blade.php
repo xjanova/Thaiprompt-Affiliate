@@ -114,7 +114,7 @@
 
         <section class="nvm-card nvm-box" aria-labelledby="nvm-sns-d-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">About</small><h2 id="nvm-sns-d-h">รายละเอียดบริการ</h2></div></div>
-            <div class="nvm-minis">
+            <div class="nvm-minis" data-tour="service.detail.about">
                 <div class="nvm-mini"><small>ระยะเวลา</small><b>{{ $service->duration_minutes ? $service->duration_text : '60 นาที' }}</b></div>
                 <div class="nvm-mini"><small>ราคาเริ่มต้น</small><b class="nvm-num">{{ $baht($service->base_price) }}</b><x-tpix-price :thb="$service->base_price" /></div>
                 <div class="nvm-mini">
@@ -163,14 +163,14 @@
         <form class="nvm-form" action="{{ route('user.services.store-booking', $service) }}" method="POST" @submit="submit($event)">
             @csrf
 
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="service.detail.time">
                 <label class="nvm-label" for="nvm-sns-at">วันและเวลานัดหมาย <em>*</em></label>
                 <input id="nvm-sns-at" class="nvm-input nvm-num @error('scheduled_at') is-bad @enderror" type="datetime-local" name="scheduled_at" required :min="minAt" value="{{ old('scheduled_at') }}">
                 @error('scheduled_at')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
 
             @if($options->isNotEmpty())
-                <fieldset class="nvm-field">
+                <fieldset class="nvm-field" data-tour="service.detail.options">
                     <legend class="nvm-label">ตัวเลือกเพิ่มเติม</legend>
                     <div class="nvm-opts nvm-opts--2">
                         @foreach($options as $option)
@@ -187,7 +187,7 @@
             @endif
 
             @if($service->requires_location)
-                <div class="nvm-sn-loc">
+                <div class="nvm-sn-loc" data-tour="service.detail.location">
                     <span class="nvm-label">ที่อยู่รับบริการ <em>*</em></span>
                     <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="locate()" :disabled="locating">
                         <svg class="nvm-ico"><use href="#nvm-i-pin"/></svg><span x-text="locating ? 'กำลังหาตำแหน่ง…' : (lat ? 'อัปเดตตำแหน่งปัจจุบัน' : 'ใช้ตำแหน่งปัจจุบัน')">ใช้ตำแหน่งปัจจุบัน</span>
@@ -217,7 +217,7 @@
                 </div>
             @endif
 
-            <div class="nvm-sn-2col">
+            <div class="nvm-sn-2col" data-tour="service.detail.contact">
                 <div class="nvm-field">
                     <label class="nvm-label" for="nvm-sns-cn">ชื่อผู้ติดต่อ</label>
                     <input id="nvm-sns-cn" class="nvm-input" type="text" name="contact_name" maxlength="255" value="{{ old('contact_name', $user->name) }}" autocomplete="name">
@@ -234,7 +234,7 @@
                 <textarea id="nvm-sns-note" class="nvm-input nvm-textarea" name="customer_notes" rows="2" maxlength="1000" placeholder="ข้อมูลเพิ่มเติมสำหรับผู้ให้บริการ">{{ old('customer_notes') }}</textarea>
             </div>
 
-            <fieldset class="nvm-field">
+            <fieldset class="nvm-field" data-tour="service.detail.payment">
                 <legend class="nvm-label">ช่องทางการชำระเงิน <em>*</em></legend>
                 <div class="nvm-opts">
                     @foreach($payments as [$value, $icon, $label, $hint])
@@ -261,7 +261,7 @@
                 @error('payment_method')<span class="nvm-err">{{ $message }}</span>@enderror
             </fieldset>
 
-            <dl class="nvm-kv" aria-live="polite">
+            <dl class="nvm-kv" data-tour="service.detail.total" aria-live="polite">
                 <dt>ค่าบริการพื้นฐาน</dt><dd class="nvm-num">{{ $baht($bookCfg['base']) }}</dd>
                 <dt x-show="optionsPrice > 0" x-cloak>ตัวเลือกเพิ่มเติม</dt><dd class="nvm-num" x-show="optionsPrice > 0" x-cloak x-text="money(optionsPrice)"></dd>
                 <dt x-show="distance > 0" @if($bookCfg['distance'] <= 0) x-cloak @endif>ค่าเดินทาง</dt><dd class="nvm-num" x-show="distance > 0" @if($bookCfg['distance'] <= 0) x-cloak @endif x-text="money(distance)">{{ $baht($bookCfg['distance']) }}</dd>
@@ -270,7 +270,7 @@
             </dl>
             <p class="nvm-note" x-show="priceStale" x-cloak><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>คำนวณราคาล่าสุดไม่สำเร็จ ยอดที่แสดงเป็นยอดประมาณ ระบบจะคิดราคาจริงตอนยืนยันการจอง</p>
 
-            <button type="submit" class="nvm-btn nvm-btn--gold nvm-w-full" :disabled="busy || ! canSubmit()">
+            <button type="submit" class="nvm-btn nvm-btn--gold nvm-w-full" data-tour="service.detail.submit" :disabled="busy || ! canSubmit()">
                 <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="busy ? 'กำลังจอง…' : 'ยืนยันการจอง'">ยืนยันการจอง</span>
             </button>
         </form>

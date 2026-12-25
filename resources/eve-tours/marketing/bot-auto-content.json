@@ -1,0 +1,41 @@
+{
+  "id": "marketing.bot-auto-content",
+  "group": "marketing",
+  "title": "Auto Content ของบอท",
+  "summary": "หน้าที่จะใช้ตั้งข้อความต้อนรับและข้อความตามเวลา ตอนนี้ยังบันทึกไม่ได้",
+  "pages": {
+    "web": [
+      "chatbot.auto-content"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "Auto Content ของบอท",
+      "body": "หน้านี้เตรียมไว้สำหรับข้อความต้อนรับ ข้อความตามเวลา และปุ่มตอบด่วน ส่วนนี้กำลังพัฒนา ตอนนี้ยังบันทึกไม่ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "not-saved",
+      "title": "อย่าเพิ่งกรอก",
+      "body": "สิ่งที่พิมพ์ในหน้านี้จะไม่ถูกเก็บ และบอทจะไม่ส่งข้อความใดจากหน้านี้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "instead",
+      "title": "ระหว่างนี้ทำอย่างไร",
+      "body": "ตั้งข้อความทักทายและข้อความตามเวลาใน LINE Official Account Manager ของร้านได้ ส่วนวิธีพูดของบอทให้เขียนในช่อง คำสั่งประจำตัวบอท ที่หน้าแก้ไขบอท",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -59,11 +59,11 @@
 <div class="nvt-grid nvt-grid--team">
     {{-- ซ้าย: รายชื่อทีม --}}
     <section class="nvm-card nvt-box" aria-labelledby="nvt-tl-h">
-        <h2 class="nvt-h" id="nvt-tl-h"><span><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>รายชื่อทีมของฉัน</span>
+        <h2 class="nvt-h" id="nvt-tl-h" data-tour="network.team.count"><span><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>รายชื่อทีมของฉัน</span>
             <small>แนะนำตรง {{ number_format($teamStats['total']) }} คน · ใช้งาน {{ number_format($teamStats['active']) }} · สมัครเดือนนี้ {{ number_format($teamStats['this_month']) }}</small>
         </h2>
 
-        <form method="GET" action="{{ route('user.mlm.team') }}" class="nvt-tools">
+        <form method="GET" action="{{ route('user.mlm.team') }}" class="nvt-tools" data-tour="network.team.search">
             <input type="hidden" name="type" value="{{ $type === 'all' ? '' : $type }}">
             <label class="nvt-search">
                 <svg class="nvm-ico"><use href="#nvm-i-search"/></svg>
@@ -72,7 +72,7 @@
             </label>
         </form>
 
-        <div class="nvt-filter" role="group" aria-label="กรองประเภทสมาชิก">
+        <div class="nvt-filter" role="group" aria-label="กรองประเภทสมาชิก" data-tour="network.team.filter">
             @foreach($filters as [$key, $label, $n, $cls])
                 <a href="{{ route('user.mlm.team', array_filter(['type' => $key === 'all' ? null : $key, 'q' => $q ?: null])) }}"
                    class="nvt-filter__a {{ $cls }} {{ $type === $key ? 'is-on' : '' }}">{{ $label }} ({{ number_format($n) }})</a>
@@ -91,7 +91,7 @@
                                 $refName = $refId === $member->id ? 'คุณ' : ($ref?->user?->name ?? '-');
                                 $biz = $row->isBusiness();
                             @endphp
-                            <tr tabindex="0" :class="{ 'is-sel': sel === @js($row->member_code) }"
+                            <tr tabindex="0" data-tour="network.team.row" :class="{ 'is-sel': sel === @js($row->member_code) }"
                                 @click="show(@js($row->member_code))" @keydown.enter="show(@js($row->member_code))">
                                 <td><b>{{ $row->user?->name ?? 'สมาชิก' }}</b><br><small class="nvt-muted nvt-num">{{ $row->member_code }}</small></td>
                                 <td>
@@ -123,7 +123,7 @@
 
     {{-- ขวา: เส้นทางสายงาน · ลิงก์เชิญ --}}
     <div class="nvt-col">
-        <section class="nvm-card nvt-box" aria-labelledby="nvt-path-h" aria-live="polite">
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-path-h" aria-live="polite" data-tour="network.team.path">
             <h2 class="nvt-h" id="nvt-path-h"><span><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>เส้นทางสายงาน</span><small x-text="data ? data.target.name + ' (' + data.target.code + ')' : ''"></small></h2>
 
             <p class="nvt-empty" x-show="! data && ! loading && ! err">แตะชื่อสมาชิกในรายการเพื่อดูว่าเขาต่อสายกับคุณอย่างไรในแต่ละผัง</p>
@@ -170,7 +170,7 @@
             </template>
         </section>
 
-        <section class="nvm-card nvt-box" aria-labelledby="nvt-tref-h">
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-tref-h" data-tour="network.team.link">
             <h2 class="nvt-h" id="nvt-tref-h"><span><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>ลิงก์แนะนำของฉัน</span></h2>
             <p class="nvt-muted">คนที่สมัครผ่านลิงก์นี้เลือกได้ว่าจะเป็น <b>ผู้บริโภค</b> (ค่าเริ่มต้น) หรือ <b>นักธุรกิจ</b> ที่ต่อเข้าผังผู้บริหารด้วย</p>
             <div class="nvm-copy nvm-copy--box">

@@ -200,7 +200,7 @@
 </section>
 
 {{-- ── กระเป๋าเงิน (ซ้อนขอบล่างฮีโร่) ───────────────────── --}}
-<section class="nvm-card nvm-wallet" aria-label="กระเป๋าเงิน">
+<section data-tour="member.dashboard.wallet" class="nvm-card nvm-wallet" aria-label="กระเป๋าเงิน">
     <img class="nvm-wallet__icon" src="{{ asset('images/nova/icons/wallet.webp') }}" alt="" width="62" height="62">
     <div>
         <div class="nvm-wallet__lbl">ยอดเงินในกระเป๋า</div>
@@ -221,7 +221,7 @@
 @if($showKycAlert && $nvR('user.kyc.index'))
     <section class="nvm-card nvm-kyc {{ $kyc === 'rejected' ? 'nvm-kyc--bad' : '' }} nvm-rv">
         <span class="nvm-kyc__ic"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg></span>
-        <div class="nvm-kyc__txt">
+        <div data-tour="member.dashboard.kyc" class="nvm-kyc__txt">
             @if($kyc === 'rejected')
                 <b>เอกสารยืนยันตัวตนไม่ผ่าน กรุณาส่งใหม่</b>
                 <p>ดูเหตุผลและส่งเอกสารใหม่ได้ที่หน้ายืนยันตัวตน เพื่อปลดล็อกการถอนเงิน</p>
@@ -235,7 +235,7 @@
 @endif
 
 {{-- ── การ์ดตัวเลข 4 ใบ ─────────────────────────────────── --}}
-<section class="nvm-kpis" aria-label="สรุปตัวเลข">
+<section data-tour="member.dashboard.kpis" class="nvm-kpis" aria-label="สรุปตัวเลข">
     @foreach($kpis as $k)
         <{{ $k['href'] ? 'a' : 'div' }} @if($k['href']) href="{{ $k['href'] }}" @endif class="nvm-card nvm-kpi nvm-rv">
             <img class="nvm-kpi__img" src="{{ asset('images/nova/'.$k['img']) }}" alt="" width="78" height="78">
@@ -265,7 +265,7 @@
 <div class="nvm-row2">
     <section class="nvm-card nvm-chart nvm-rv" aria-labelledby="nvm-chart-h"
              x-data="nvmChart(@js($chartValues), @js($chartLabels))">
-        <div class="nvm-sec-h">
+        <div data-tour="member.dashboard.chart" class="nvm-sec-h">
             <div><small class="nvm-latin">Earnings</small><h2 id="nvm-chart-h">รายได้รายเดือน</h2></div>
             <div class="nvm-seg" role="group" aria-label="ช่วงเวลา">
                 <button type="button" :class="range === 6 ? 'is-on' : ''" :aria-pressed="range === 6" @click="range = 6">6 เดือน</button>
@@ -288,7 +288,7 @@
     </section>
 
     <section class="nvm-card nvm-rank nvm-rv" aria-labelledby="nvm-rank-h">
-        <div class="nvm-sec-h">
+        <div data-tour="member.dashboard.rank" class="nvm-sec-h">
             <div><small class="nvm-latin">Rank progress</small><h2 id="nvm-rank-h">ระดับสมาชิก</h2></div>
             @if($nvR('user.ranks.dashboard'))
                 <a href="{{ route('user.ranks.dashboard') }}">สิทธิ์ทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -348,7 +348,7 @@
             <a href="{{ route('user.home') }}">ทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
         @endif
     </div>
-    <div class="nvm-svc">
+    <div data-tour="member.dashboard.services" class="nvm-svc">
         @foreach($services as $s)
             <a href="{{ $s['url'] }}" @if(! empty($s['ext'])) target="_blank" rel="noopener" @endif>
                 @if(! empty($s['tag']))<span class="nvm-svc__tag">{{ $s['tag'] }}</span>@endif
@@ -368,7 +368,7 @@
 {{-- ── รักษายอด / กิจกรรม / ชวนเพื่อน ───────────────────── --}}
 <div class="nvm-row3">
     <section class="nvm-card nvm-box nvm-rv" aria-labelledby="nvm-pv-h">
-        <div class="nvm-sec-h"><div><small class="nvm-latin">Retention</small><h2 id="nvm-pv-h">สถานะรักษายอด</h2></div></div>
+        <div data-tour="member.dashboard.retention" class="nvm-sec-h"><div><small class="nvm-latin">Retention</small><h2 id="nvm-pv-h">สถานะรักษายอด</h2></div></div>
         @if(! $rt)
             <div class="nvm-empty">
                 <img src="{{ asset('images/nova/deco/scroll.webp') }}" alt="" width="86" height="86">
@@ -408,7 +408,7 @@
     </section>
 
     <section class="nvm-card nvm-box nvm-rv" aria-labelledby="nvm-act-h">
-        <div class="nvm-sec-h">
+        <div data-tour="member.dashboard.activity" class="nvm-sec-h">
             <div><small class="nvm-latin">Activity</small><h2 id="nvm-act-h">กิจกรรมล่าสุด</h2></div>
             @if($nvR('user.commissions') && count($recentActivities))
                 <a href="{{ route('user.commissions') }}">ดูทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -441,7 +441,7 @@
 
     <section class="nvm-card nvm-box nvm-refer nvm-rv" aria-labelledby="nvm-ref-h">
         <img class="nvm-refer__coins" src="{{ asset('images/nova/deco/coins.webp') }}" alt="" aria-hidden="true">
-        <div class="nvm-sec-h"><div><small class="nvm-latin">Invite &amp; earn</small><h2 id="nvm-ref-h">ชวนเพื่อน รับค่าแนะนำ</h2></div></div>
+        <div data-tour="member.dashboard.referral" class="nvm-sec-h"><div><small class="nvm-latin">Invite &amp; earn</small><h2 id="nvm-ref-h">ชวนเพื่อน รับค่าแนะนำ</h2></div></div>
         @if($referralUrl)
             <p>เพื่อนสมัครผ่านลิงก์ของคุณ รับคอมมิชชั่นทุกครั้งที่เพื่อนซื้อสินค้า</p>
             <div class="nvm-refer__code" x-data="nvmCopy(@js($referralUrl))">

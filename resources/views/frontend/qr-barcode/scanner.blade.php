@@ -21,7 +21,7 @@
         <div x-data="qrScanner()" x-init="init()">
             <!-- Scanner Mode Selection -->
             <div class="backdrop-blur-lg bg-white/10 dark:bg-gray-800/30 rounded-3xl shadow-2xl border border-white/20 p-8 mb-8">
-                <div class="flex flex-col md:flex-row gap-4">
+                <div class="flex flex-col md:flex-row gap-4" data-tour="marketing.qr-scan.mode">
                     <button @click="scanMode = 'camera'"
                             :class="scanMode === 'camera' ? 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white shadow-lg shadow-blue-500/50' : 'bg-white/10 text-gray-300 hover:bg-white/20'"
                             class="flex-1 py-6 rounded-2xl font-bold text-xl transition-all duration-300 transform hover:scale-105">
@@ -71,7 +71,7 @@
                 </div>
 
                 <!-- Camera Controls -->
-                <div class="flex gap-4 justify-center">
+                <div class="flex gap-4 justify-center" data-tour="marketing.qr-scan.camera">
                     <button @click="startCamera()" x-show="!cameraActive" class="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-green-500/50 transition-all duration-300">
                         <i class="fas fa-play mr-2"></i>เปิดกล้อง
                     </button>

@@ -1,0 +1,68 @@
+{
+  "id": "marketing.prospect-create",
+  "group": "marketing",
+  "title": "สร้างลิงก์เชิญสมาชิก",
+  "summary": "กดสร้างลิงก์เชิญ 1 ลิงก์สำหรับเพื่อน 1 คน แล้วไปหน้าแชร์",
+  "pages": {
+    "web": [
+      "user.prospects.create"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สร้างลิงก์เชิญ",
+      "body": "หน้านี้มีปุ่มเดียวสำหรับสร้างลิงก์เชิญเพื่อนสมัครผ่าน LINE ไม่ต้องกรอกอะไรเลยค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "not-member",
+      "title": "ยังไม่ได้เป็นสมาชิกสายงาน",
+      "body": "บัญชีนี้ยังสร้างลิงก์ไม่ได้ กด ไปหน้าสายงาน เพื่อดูวิธีเข้าร่วมก่อน",
+      "target": {
+        "web": "marketing.prospect-create.not-member"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "make",
+      "title": "สร้างลิงก์เชิญเลย",
+      "body": "กดปุ่มนี้ครั้งเดียว ระบบจะสร้างลิงก์แล้วพาไปหน้าที่มี QR และปุ่มแชร์ ถ้ากดหลายครั้งจะได้หลายลิงก์",
+      "target": {
+        "web": "marketing.prospect-create.make"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "notes",
+      "title": "หมายเหตุสำคัญ",
+      "body": "เพื่อนต้องเพิ่มเพื่อน LINE OA ของไทยพร้อมก่อนสมัคร ลิงก์นี้มีรหัสแนะนำของคุณ เพื่อนที่สมัครผ่านลิงก์จะอยู่ในสายงานของคุณ",
+      "target": {
+        "web": "marketing.prospect-create.notes"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "after",
+      "title": "หลังสร้างลิงก์",
+      "body": "ส่งลิงก์ให้เพื่อนพร้อมข้อความของคุณเอง บอกตรงๆ ว่าชวนสมัครอะไร และอย่ารับปากเรื่องรายได้ ค่าแนะนำขึ้นกับยอดซื้อจริงตามเงื่อนไข ไม่ใช่แค่มีคนสมัคร",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

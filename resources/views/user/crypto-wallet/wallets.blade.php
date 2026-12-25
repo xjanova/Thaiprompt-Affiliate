@@ -34,11 +34,11 @@
 @include('user.crypto-wallet.partials.flash', ['errorTitle' => 'ทำรายการไม่สำเร็จ'])
 
 <div class="nvm-cw-grid">
-    <button type="button" class="nvm-card nvm-alert nvm-alert--ok nvm-cw-pick" @click="create = true">
+    <button data-tour="crypto.wallets.create" type="button" class="nvm-card nvm-alert nvm-alert--ok nvm-cw-pick" @click="create = true">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg></span>
         <span class="nvm-alert__txt"><b>สร้างกระเป๋าใหม่</b><small>Custodial — ระบบดูแลกุญแจให้ ป้องกันด้วย PIN</small></span>
     </button>
-    <div class="nvm-card nvm-alert nvm-alert--info nvm-cw-pick is-off" aria-disabled="true">
+    <div data-tour="crypto.wallets.external" class="nvm-card nvm-alert nvm-alert--info nvm-cw-pick is-off" aria-disabled="true">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg></span>
         <span class="nvm-alert__txt"><b>เชื่อมต่อกระเป๋าภายนอก</b><small>MetaMask, WalletConnect</small></span>
         <span class="nvm-chip">เร็วๆ นี้</span>
@@ -48,7 +48,7 @@
 @forelse($wallets as $wallet)
     @php $walletName = $wallet->name ?: 'กระเป๋า #'.$wallet->id; @endphp
     <section class="nvm-card nvm-cw-wallet {{ $wallet->is_default ? 'is-default' : '' }}" aria-labelledby="nvm-cww-{{ $wallet->id }}">
-        <div class="nvm-cw-wallet__head">
+        <div data-tour="crypto.wallets.card" class="nvm-cw-wallet__head">
             <div class="nvm-cw-wallet__name">
                 <span class="nvm-cw-wallet__ic"><svg class="nvm-ico"><use href="#nvm-i-{{ $wallet->wallet_type === 'custodial' ? 'lock' : 'wallet' }}"/></svg></span>
                 <div>
@@ -69,7 +69,7 @@
         </div>
 
         <div>
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Addresses</small><h2>ที่อยู่ในกระเป๋า</h2></div></div>
+            <div data-tour="crypto.wallets.addresses" class="nvm-sec-h"><div><small class="nvm-latin">Addresses</small><h2>ที่อยู่ในกระเป๋า</h2></div></div>
             @if($wallet->cryptoAddresses->isNotEmpty())
                 <ul class="nvm-txs">
                     @foreach($wallet->cryptoAddresses->take(5) as $address)
@@ -105,7 +105,7 @@
             <div><b>{{ $wallet->last_activity_at ? $wallet->last_activity_at->locale('th')->diffForHumans() : '-' }}</b><small>ใช้งานล่าสุด</small></div>
         </div>
 
-        <div class="nvm-cw-wallet__acts">
+        <div data-tour="crypto.wallets.actions" class="nvm-cw-wallet__acts">
             @if(! $wallet->is_default && $wallet->status === 'active')
                 <form method="POST" action="{{ route('user.crypto-wallet.wallet.set-default', $wallet->id) }}">
                     @csrf

@@ -1,0 +1,71 @@
+{
+  "id": "shop.notifications",
+  "group": "shop",
+  "title": "การแจ้งเตือนร้าน",
+  "summary": "อ่าน จัดการ และลบการแจ้งเตือนในแผงร้านค้า",
+  "pages": {
+    "web": [
+      "seller.notifications.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "การแจ้งเตือน",
+      "body": "หน้านี้รวมการแจ้งเตือนทั้งหมดของบัญชีคุณ เช่น ออเดอร์ใหม่ เงินเข้า และข้อความจากระบบ ร้านและสมาชิกใช้รายการชุดเดียวกันค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "read-all",
+      "title": "อ่านทั้งหมด",
+      "body": "กดเพื่อเปลี่ยนทุกรายการเป็นอ่านแล้ว ปุ่มนี้ขึ้นเมื่อมีรายการที่ยังไม่อ่าน ควรดูรายการสำคัญก่อนกด",
+      "target": {
+        "web": "shop.notifications.read-all"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "stats",
+      "title": "ตัวเลขสรุป",
+      "body": "จำนวนทั้งหมดและจำนวนที่ยังไม่อ่าน ส่วนช่อง การเงิน และ สำคัญ นับเฉพาะรายการในหน้านี้",
+      "target": {
+        "web": "shop.notifications.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "select",
+      "title": "เลือกหลายรายการ",
+      "body": "ติ๊กช่องนี้เพื่อเลือกทั้งหน้า หรือติ๊กทีละรายการ แล้วปุ่ม อ่านแล้ว กับ ลบ จะขึ้นด้านขวา ลบแล้วกู้คืนไม่ได้",
+      "target": {
+        "web": "shop.notifications.select"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "item",
+      "title": "การแจ้งเตือน 1 รายการ",
+      "body": "จุดสีฟ้าคือยังไม่อ่าน ถ้ามีปุ่มในรายการ กดเพื่อไปหน้าที่ต้องจัดการ ปุ่มจุดสามจุดทางขวาใช้ทำเครื่องหมายว่าอ่านแล้ว เก็บถาวร หรือลบ",
+      "target": {
+        "web": "shop.notifications.item"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

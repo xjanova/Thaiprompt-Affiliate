@@ -1,0 +1,83 @@
+{
+  "id": "learn.course",
+  "group": "learn",
+  "title": "เปิดหลักสูตรและเริ่มเรียน",
+  "summary": "ดูเงื่อนไข ลงทะเบียน เลือกบทเรียน และสอบท้ายคอร์ส",
+  "pages": {
+    "web": [
+      "user.classroom.course"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าหลักสูตร",
+      "body": "หน้านี้บอกว่าหลักสูตรมีกี่บท ต้องทำอะไรจึงจบ และเป็นจุดเริ่มเรียนหรือเริ่มสอบค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "เงื่อนไขและความคืบหน้า",
+      "body": "ดูจำนวนบท เวลาเรียน มีสอบหรือไม่ ต้องตอบถูกกี่ข้อ และจะได้อะไรเมื่อจบ แถบด้านล่างบอกว่าเรียนไปแล้วกี่บท",
+      "target": {
+        "web": "learn.course.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "start",
+      "title": "เริ่มเรียน",
+      "body": "ครั้งแรกกด เริ่มเรียน เพื่อลงทะเบียน ไม่มีค่าใช้จ่าย ระบบจะเปิดบทแรกให้\nครั้งต่อไปปุ่มจะเป็น เรียนต่อ เพื่อไปบทที่ค้างไว้\nเรียนจบแล้วจะเห็นปุ่ม ดูใบประกาศ ถ้าหลักสูตรนั้นมีใบประกาศ",
+      "target": {
+        "web": "learn.course.start"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "lessons",
+      "title": "บทเรียน",
+      "body": "บทเรียนเรียงตามลำดับ ควรเรียนจากบทแรก\nวิดีโอ ต้องดูอย่างน้อย 90% ของความยาว กดข้ามไปข้างหน้าระบบไม่นับเวลา\nบทความ ต้องอ่านครบเวลาแล้วกดยืนยัน\nแบบฝึกหัด ต้องตอบถูกถึงเกณฑ์",
+      "target": {
+        "web": "learn.course.lessons"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "lesson-row",
+      "title": "บทเรียน 1 บท",
+      "body": "แถวบอกชนิดบท เวลา และเกณฑ์ผ่าน เครื่องหมายถูกแปลว่าจบบทนั้นแล้ว แตะแถวเพื่อเปิดบทเรียน",
+      "target": {
+        "web": "learn.course.lesson-row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "quiz",
+      "title": "แบบทดสอบท้ายคอร์ส",
+      "body": "ปุ่ม เริ่มสอบ จะกดได้เมื่อเรียนครบทุกบท กดแล้วเริ่มจับเวลา 30 นาทีทันที จึงควรกดเมื่อพร้อม\nถ้าสอบไม่ผ่าน ระบบอาจให้รอสักครู่ก่อนสอบใหม่ เวลาที่เหลือแสดงในกรอบนี้\nถ้าทำค้างไว้ กด ทำข้อสอบต่อ ก่อนหมดเวลา",
+      "target": {
+        "web": "learn.course.quiz"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}
