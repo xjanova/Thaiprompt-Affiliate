@@ -101,6 +101,9 @@
 {{-- ── ยืนยันตัวตน · เชื่อมต่อ LINE · อัปเกรดเป็นนักธุรกิจ (ทำเสร็จแล้วการ์ดหาย) ── --}}
 <x-nova.account-steps :user="$user" :member="$mlmMember" />
 
+{{-- ── ป้ายชวนเข้าห้องเรียน ── --}}
+<x-nova.learn-banner :user="$user" />
+
 {{-- ── บริการทั้งหมด ───────────────────────────────────────── --}}
 <section aria-labelledby="nvm-um-hub-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Services</small><h2 id="nvm-um-hub-h">บริการทั้งหมด</h2></div></div>
@@ -143,6 +146,9 @@
         @endforeach
     </nav>
 @endif
+
+{{-- ── ป้ายแนะนำเครื่องมือ ── --}}
+<x-nova.tools-banner />
 
 {{-- ── สรุปตัวเลข ────────────────────────────────────────── --}}
 <section class="nvm-um-grid" aria-label="สรุปคอมมิชชั่นและทีม">

@@ -220,6 +220,9 @@
 {{-- ── ยืนยันตัวตน · เชื่อมต่อ LINE · อัปเกรดเป็นนักธุรกิจ (ทำเสร็จแล้วการ์ดหาย) ── --}}
 <x-nova.account-steps :user="$user" :member="$mlmMember" :kyc="$kyc" />
 
+{{-- ── ป้ายชวนเข้าห้องเรียน ── --}}
+<x-nova.learn-banner :user="$user" />
+
 {{-- ── การ์ดตัวเลข 4 ใบ ─────────────────────────────────── --}}
 <section class="nvm-kpis" aria-label="สรุปตัวเลข">
     @foreach($kpis as $k)
@@ -350,6 +353,9 @@
     </div>
 </section>
 @endif
+
+{{-- ── ป้ายแนะนำเครื่องมือ ── --}}
+<x-nova.tools-banner />
 
 {{-- ── รักษายอด / กิจกรรม / ชวนเพื่อน ───────────────────── --}}
 <div class="nvm-row3">
