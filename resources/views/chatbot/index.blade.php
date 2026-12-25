@@ -173,7 +173,7 @@
                                 </div>
                                 <div>
                                     <h3 class="text-lg font-bold text-gray-900 dark:text-white truncate">
-                                        {{ $bot->display_name ?? $bot->name }}
+                                        {{ $bot->display_name }}
                                     </h3>
                                     <p class="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-1">
                                         <i class="fas fa-microchip text-xs"></i>

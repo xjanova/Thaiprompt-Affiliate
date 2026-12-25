@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AiBotProfile extends Model
@@ -17,9 +19,8 @@ class AiBotProfile extends Model
         'provider_id',
         'model_id',
         'name',
-        'description',
         'display_name',
-        'avatar_url',
+        'description',
         'system_prompt',
         'temperature',
         'max_tokens',
@@ -29,10 +30,6 @@ class AiBotProfile extends Model
         'response_scope',
         'enable_knowledge_base',
         'enable_web_search',
-        'enable_code_interpreter',
-        'line_oa_channel_id',
-        'line_oa_channel_secret',
-        'line_oa_access_token',
         'is_public',
         'is_rentable',
         'is_active',
@@ -49,7 +46,6 @@ class AiBotProfile extends Model
         'response_scope' => 'array',
         'enable_knowledge_base' => 'boolean',
         'enable_web_search' => 'boolean',
-        'enable_code_interpreter' => 'boolean',
         'is_public' => 'boolean',
         'is_rentable' => 'boolean',
         'is_active' => 'boolean',
@@ -184,6 +180,23 @@ class AiBotProfile extends Model
     }
 
     /**
+     * ค่าเชื่อม LINE OA ของบอท — เก็บใน chatbot_platform_integrations ที่เดียว (ค่าลับเข้ารหัส)
+     * ห้ามเพิ่มคอลัมน์ LINE ใน ai_bot_profiles อีก
+     */
+    public function lineIntegration(): HasOne
+    {
+        return $this->hasOne(ChatbotPlatformIntegration::class, 'bot_profile_id')->where('platform_type', 'line');
+    }
+
+    /**
+     * ชื่อที่แสดงให้ผู้ใช้เห็น — บอทเดิมและบอทที่สร้างผ่าน API ไม่มีชื่อแสดง ให้ใช้ name แทน
+     */
+    protected function displayName(): Attribute
+    {
+        return Attribute::get(fn (?string $value, array $attributes) => filled($value) ? $value : ($attributes['name'] ?? ''));
+    }
+
+    /**
      * Scope: Only active bots
      */
     public function scopeActive($query)
@@ -221,9 +234,7 @@ class AiBotProfile extends Model
      */
     public function hasLineOaConfigured(): bool
     {
-        return ! empty($this->line_oa_channel_id)
-            && ! empty($this->line_oa_channel_secret)
-            && ! empty($this->line_oa_access_token);
+        return (bool) $this->lineIntegration?->verifyCredentials();
     }
 
     /**

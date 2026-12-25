@@ -197,6 +197,10 @@ class MenuService
                 // ออกหนังสือแต่งตั้งผู้จัดการเขตได้: ไอดี CEO (gp_split.ceo_user_id) หรือซูเปอร์แอดมิน
                 return app(\App\Services\ZoneAppointmentService::class)->canManage($user);
 
+            case 'hasBotPackage':
+                // ระบบบอทแชท/ตลาดบอท: เฉพาะร้านที่ซื้อแพ็กเกจหรือฟีเจอร์เสริมที่มีแชทบอท AI
+                return \App\Models\VendorStore::userHasBotPackage($user);
+
             default:
                 // ถ้าไม่รู้จัก condition ให้ผ่าน
                 return true;

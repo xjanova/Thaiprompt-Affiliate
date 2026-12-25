@@ -50,7 +50,7 @@
                     </div>
 
                     @php
-                        $integration = $bot->platformIntegrations->where('platform', $key)->first();
+                        $integration = $bot->platformIntegrations->where('platform_type', $key)->first();
                     @endphp
 
                     @if($integration && $integration->is_active)

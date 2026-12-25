@@ -24,7 +24,7 @@
                     <div class="row mb-3">
                         <div class="col-4 text-muted">บอท:</div>
                         <div class="col-8">
-                            <strong>{{ $rental->botProfile->name }}</strong>
+                            <strong>{{ $rental->botProfile->display_name }}</strong>
                         </div>
                     </div>
 
@@ -116,7 +116,7 @@
                 <a href="{{ route('my-rentals.show', $rental->id) }}" class="btn btn-primary">
                     <i class="fas fa-eye"></i> ดูรายละเอียดการเช่า
                 </a>
-                <a href="{{ route('storefront.index') }}" class="btn btn-outline-secondary">
+                <a href="{{ route('chatbot.marketplace.index') }}" class="btn btn-outline-secondary">
                     <i class="fas fa-store"></i> กลับไปตลาด
                 </a>
             </div>

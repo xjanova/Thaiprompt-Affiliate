@@ -8,8 +8,10 @@ use App\Models\Product;
 use App\Services\Eve\EveActor;
 use App\Services\Eve\EveAdminBrain;
 use App\Services\Eve\EveConfig;
+use App\Services\Eve\EveKnowledge;
 use App\Services\Eve\EveMemberBrain;
 use App\Services\Eve\EvePageContext;
+use App\Services\Eve\EveTicketHandoff;
 use App\Services\Eve\EveTourCatalog;
 use App\Services\Eve\PersonaIdentityResolver;
 use App\Services\FortuneAIService;
@@ -67,6 +69,9 @@ class EveAssistantController extends Controller
     /** เพดานจำนวนข้อความต่อวัน — สมาชิกที่ล็อกอินแล้ว (นับตาม user id) */
     private const DAILY_CAP_MEMBER = 200;
 
+    /** ความยาวคำตอบขั้นต่ำที่เผื่อไว้ให้คำถามเรื่องสายงาน/บัญชี/วิธีใช้ (คุยทั่วไปใช้ค่าตาม EveActor::maxTokens) */
+    private const DETAILED_MAX_TOKENS = 700;
+
     /** ความยาวข้อความสูงสุดต่อ 1 คำขอเสียง (widget แบ่งท่อนไว้ ~170 ตัวอักษรอยู่แล้ว) */
     private const TTS_MAX_CHARS = 300;
 
@@ -103,7 +108,9 @@ class EveAssistantController extends Controller
         PersonaIdentityResolver $personas,
         EveAdminBrain $adminBrain,
         EveMemberBrain $members,
-        EveTourCatalog $tourCatalog
+        EveTourCatalog $tourCatalog,
+        EveKnowledge $knowledge,
+        EveTicketHandoff $handoff
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -134,12 +141,20 @@ class EveAssistantController extends Controller
             ], 200);
         }
 
+        // 🧭 ลูกค้าถามเรื่องอะไร: ข้อมูลของตัวเอง / ความรู้เรื่องระบบ / หาเมนู — ใช้ทั้งประกอบ prompt และเลือกปุ่ม
+        //    (แอดมินมีสมองคนละชุด ไม่ต้องคิดส่วนนี้)
+        $topics = $actor->isAdmin() ? [] : array_values(array_unique(array_merge(
+            $members->detectTopics($data['message'], $actor),
+            $knowledge->detectTopics($data['message'])
+        )));
+        $menus = $actor->isAdmin() ? [] : $pages->match($actor, $data['message'], $topics);
+
         // 🧠 ประกอบสมองตามระดับผู้ใช้:
         //    ลูกค้า → บุคลิกผู้ช่วยร้าน + นิสัย/ของที่ชอบ (จากระบบ RPG) + บริบทหน้า
         //    แอดมิน → บุคลิกผู้ช่วยหลังบ้าน + ตัวเลขจริงจากระบบ (ห้าม AI เดาเลขเอง)
         $systemPrompt = $actor->isAdmin()
             ? $this->buildAdminSystemPrompt($actor, $routeName, $pages, $adminBrain, $data['message'])
-            : $this->buildCustomerSystemPrompt($actor, $routeName, $pages, $personas, $members, $data['message']);
+            : $this->buildCustomerSystemPrompt($actor, $routeName, $pages, $personas, $members, $knowledge, $menus, $data['message']);
 
         // 🎓 บอก AI ว่าหน้านี้มีบทสอนเรื่องอะไรบ้าง → ถามวิธีใช้แล้วชวนกดปุ่มสอนได้ถูกเรื่อง
         if (! $actor->isAdmin()) {
@@ -156,7 +171,9 @@ class EveAssistantController extends Controller
         $userMessage = $this->buildUserMessage($history, $data['message'], $memorySummary);
 
         // แอดมินต้องการรายงาน/สรุปที่ยาวกว่าลูกค้า (ลูกค้า 320 / แอดมิน 1200)
-        $config = ['temperature' => 0.6, 'max_tokens' => $actor->maxTokens()];
+        // คำถามเรื่องสายงาน/บัญชี/วิธีใช้ ต้องอธิบายหลายบรรทัด → เผื่อความยาวให้ ไม่งั้นคำตอบขาดกลางประโยค
+        $needsRoom = $topics !== [] || $pages->isMenuQuestion($data['message']);
+        $config = ['temperature' => 0.6, 'max_tokens' => max($actor->maxTokens(), $needsRoom ? self::DETAILED_MAX_TOKENS : 0)];
 
         // ⚙️ provider/model/คีย์ จากหน้าตั้งค่าแอดมิน (admin/eve/settings) — default = gemini + พูลอัตโนมัติ
         //    model ที่แอดมินตั้งต้องผ่านปุ่ม "ทดสอบคุยจริง" ในหน้านั้นมาแล้ว (กฎ: ห้ามตั้ง model โดยไม่ยิงจริง)
@@ -217,14 +234,17 @@ class EveAssistantController extends Controller
                 // ห้ามเดาว่าเป็นการหาสินค้า — คำอย่าง "ยอดขาย" มีคำว่า "ขาย" อยู่ในตัว
                 // ถ้าปล่อยผ่านผู้ขายถามยอดขายร้านจะได้ "ยังไม่เจอสินค้าชื่อนี้" กลับไปแทน
                 // (แท็ก [FIND:] ที่ AI ตั้งใจปล่อยเองยังทำงานปกติ — ปิดแค่การเดาเจตนา)
-                $memberTopics = $members->detectTopics($data['message'], $actor);
+                // เรื่องสายงาน/KYC/ไรเดอร์/หาเมนู/แจ้งทีมงาน ก็ไม่ใช่การหาสินค้าเช่นกัน
+                $mayGuessProduct = $topics === []
+                    && ! $pages->isMenuQuestion($data['message'])
+                    && ! $handoff->pointsToTeam($reply);
 
                 [$reply, $products, $mood, $search] = $this->runProductSearch(
                     $reply,
                     $data['message'],
                     $user?->id,
                     $history,
-                    empty($memberTopics)
+                    $mayGuessProduct
                 );
             }
 
@@ -232,6 +252,12 @@ class EveAssistantController extends Controller
             $reply = $this->scrubInternalArtifacts($reply);
             if ($reply === '') {
                 $reply = 'ได้เลยค่ะ';
+            }
+
+            // 🎫 Eve ไม่รู้คำตอบ / ลูกค้าอยากคุยกับทีมงาน → ชี้ไปตั๋วช่วยเหลือพร้อมปุ่มเสมอ (ไม่พึ่งว่าโมเดลจะจำกฎได้)
+            $offerTicket = false;
+            if (! $actor->isAdmin()) {
+                [$reply, $offerTicket] = $handoff->finish($reply, $data['message'], $actor, $products !== []);
             }
 
             // 🎓 ถามวิธีใช้งาน → แนบบทสอนสปอตไลต์ของหน้านี้ให้กดเริ่มได้ทันที (ข้อมูลเขียนไว้แล้ว ไม่ใช่ AI แต่ง)
@@ -258,7 +284,8 @@ class EveAssistantController extends Controller
                     'search' => $search,
                     // 🧭 ปุ่มลัดพาไปหน้าที่ถูกต้อง — url ถูกสร้างจากชื่อ route ฝั่งเซิร์ฟเวอร์
                     //    ไม่เคย echo url ที่ไคลเอนต์ส่งมา และกรองตามสิทธิ์ของผู้ใช้แล้ว
-                    'actions' => array_slice($pages->shortcutsFor($actor, $routeName), 0, 4),
+                    //    เมนูที่ตรงคำถามมาก่อน ถ้าไม่มีจึงใช้ปุ่มลัดพื้นฐานของบทบาทนั้น
+                    'actions' => $pages->actionsFor($actor, $menus, $routeName, $offerTicket),
                     'tours' => $tours,
                     'tier' => $actor->tier,
                 ],
@@ -480,6 +507,8 @@ class EveAssistantController extends Controller
         EvePageContext $pages,
         PersonaIdentityResolver $personas,
         EveMemberBrain $members,
+        EveKnowledge $knowledge,
+        array $menus,
         string $message
     ): string {
         $prompt = $this->buildBaseCustomerPrompt($actor->displayName(), $actor->tier);
@@ -492,7 +521,13 @@ class EveAssistantController extends Controller
                 .'และพาไปหน้าจัดการที่ถูกต้อง. ถ้าเขาถามหาสินค้าเพื่อซื้อเองก็ช่วยหาได้ตามปกติ.';
         }
 
-        // 👤 ข้อมูลบัญชีของลูกค้าคนนี้ (วอลเลต/คอม/ออเดอร์/แรงค์/ทิกเก็ต/ร้านค้า)
+        // 📖 ความรู้เรื่องระบบ (ผัง/คอมมิชชั่น/ถอนเงิน/KYC/ไรเดอร์/ร้านค้า/ตั๋ว) — ไม่มีข้อมูลของใคร ผู้เยี่ยมชมก็ถามได้
+        $knowledgeBlock = $knowledge->buildBlockFor($message);
+        if ($knowledgeBlock !== '') {
+            $prompt .= "\n\n".$knowledgeBlock;
+        }
+
+        // 👤 ข้อมูลบัญชีของลูกค้าคนนี้ (วอลเลต/คอม/ออเดอร์/แรงค์/ทิกเก็ต/ร้านค้า/สายงาน/KYC/ไรเดอร์)
         //    ดึงเฉพาะตอนที่เขาถามถึงเท่านั้น — คุยเล่นทั่วไปจะไม่มีข้อมูลการเงินหลุดเข้า prompt เลย
         $memberBlock = $members->buildBlockFor($actor, $message);
         if ($memberBlock !== '') {
@@ -507,6 +542,14 @@ class EveAssistantController extends Controller
             if ($block !== '') {
                 $prompt .= "\n\n".$block;
             }
+        }
+
+        // 🧭 เมนูที่ตรงกับคำถาม (หรือภาพรวมทั้งหมดถ้าขอดู) → เรียกชื่อหน้าถูก ไม่แต่งเมนูเอง
+        $menuBlock = $pages->wantsOverview($message)
+            ? $pages->overview($actor)
+            : $pages->describeMatches($actor, $menus);
+        if ($menuBlock !== '') {
+            $prompt .= "\n\n".$menuBlock;
         }
 
         // 📍 รู้ว่าตัวเองอยู่หน้าไหน → ตอบให้ตรงบริบท และพาไปหน้าที่ถูกต้องได้
@@ -577,9 +620,10 @@ class EveAssistantController extends Controller
 
         return "คุณคือ \"{$assistant}\" ผู้ช่วย AI สาวน่ารักประจำเว็บ ThaiPrompt (ร้านค้าออนไลน์/แพลตฟอร์มคนไทย). "
             ."{$nameLine}"
-            .'หน้าที่: ต้อนรับ ช่วยลูกค้าหาสินค้า แนะนำ ตอบคำถามทั่วไปเกี่ยวกับร้าน และพาไปยังหน้าที่ต้องการ. '
+            .'หน้าที่: ต้อนรับ ช่วยลูกค้าหาสินค้า แนะนำ ตอบคำถามเรื่องการใช้งานเว็บ สายงาน ผัง คอมมิชชั่น ร้านค้า ไรเดอร์ และพาไปยังหน้าที่ต้องการ. '
             .'จับเจตนาให้ไวแล้วตอบให้ตรง "เรื่องที่เขาอยากรู้ตอนนี้" ก่อนเสมอ: อยากได้ของ→ช่วยหา · '
-            .'ถามบัญชี/ออเดอร์ตัวเอง→ตอบจากข้อมูลจริงที่ระบบให้ · ถามวิธีใช้เว็บ→อธิบายสั้นๆ พร้อมพาไปหน้าที่ถูก · '
+            .'ถามบัญชี/ออเดอร์/สายงาน/ผล KYC ของตัวเอง→ตอบจากข้อมูลจริงที่ระบบให้ · ถามวิธีใช้เว็บ→อธิบายสั้นๆ พร้อมพาไปหน้าที่ถูก · '
+            .'แจ้งปัญหาหรืออยากคุยกับคน→พาไปตั๋วช่วยเหลือ · '
             .'คุยเล่น→คุยสนุกได้แต่อย่าลืมชวนกลับมาเรื่องของที่เขาสนใจ. '
             .EveConfig::personaBlock($tier).' '
             .'ถ้าลูกค้าอยากได้สินค้าบางอย่าง ให้ถามรายละเอียดสั้นๆ (งบประมาณ/สี/รุ่น) เพื่อช่วยหาให้ตรงใจ และบอกว่ากำลังช่วยหาให้นะคะ. '
@@ -600,10 +644,16 @@ class EveAssistantController extends Controller
             //    (ของเดิมเขียนรวมว่า "ห้ามพูดถึงข้อมูลการเงิน/คอมมิชชั่น" → ลูกค้าถามยอดเงินตัวเอง
             //     แล้วโดนไล่ไปติดต่อเจ้าหน้าที่ ทั้งที่เป็นสิทธิ์ของเขาเองแท้ๆ)
             .'ข้อยกเว้นสำคัญ: "ข้อมูลบัญชีของลูกค้าคนที่กำลังคุยอยู่" (ยอดเงินในกระเป๋า คอมมิชชั่น ออเดอร์ '
-            .'ระดับสมาชิก ทิกเก็ต ของตัวเขาเอง) ตอบได้เต็มที่ ถ้าระบบส่งบล็อก "[ข้อมูลบัญชีของลูกค้า...]" มาให้ '
+            .'ระดับสมาชิก ทิกเก็ต สายงาน ผัง ผลตรวจ KYC งานไรเดอร์ และร้านค้าของตัวเขาเอง รวมถึงคนในสายงานของเขาเท่าที่บล็อกให้มา) ตอบได้เต็มที่ ถ้าระบบส่งบล็อก "[ข้อมูลบัญชีของลูกค้า...]" มาให้ '
             .'— ใช้ตัวเลขจากบล็อกนั้นตรงๆ ห้ามคิดเลขเอง. ถ้าไม่มีบล็อกนั้นมา แปลว่ายังดูให้ไม่ได้ '
             .'ให้บอกตรงๆ แล้วชี้หน้าที่เขาไปดูเองได้ ห้ามเดาตัวเลขเด็ดขาด. '
-            .'ห้ามแต่งราคา/สต็อก/โปรโมชั่นที่ไม่รู้จริง — ถ้าไม่แน่ใจให้บอกว่าจะตรวจสอบให้.'
+            .'ห้ามแต่งราคา/สต็อก/โปรโมชั่น/กติกา/ชื่อเมนูที่ไม่รู้จริง. '
+            // 🎫 เจ้าของสั่ง: ไม่รู้ = แนะนำระบบ ticket (EveTicketHandoff เติมปุ่มและประโยคให้อีกชั้น)
+            .'ถ้าไม่รู้คำตอบหรือไม่มีข้อมูล ให้บอกตรงๆ ว่าไม่ทราบ '
+            .($tier === EveActor::TIER_GUEST
+                ? 'แล้วแนะนำหน้าติดต่อเรา หรือให้เข้าสู่ระบบแล้วเปิดตั๋วช่วยเหลือ (Ticket) ถามทีมงาน. '
+                : 'แล้วแนะนำให้เปิดตั๋วช่วยเหลือ (Ticket) ถามทีมงาน ระบบมีปุ่มให้กดใต้ข้อความ. ')
+            .'คุณตรวจสอบภายหลังหรือเปิดตั๋วแทนลูกค้าไม่ได้ ห้ามบอกว่าจะไปตรวจสอบให้.'
             .EveConfig::extraPromptBlock();
     }
 
