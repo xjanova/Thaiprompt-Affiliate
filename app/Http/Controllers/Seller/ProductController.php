@@ -388,10 +388,8 @@ class ProductController extends Controller
 
             // Handle main image upload
             if ($request->hasFile('main_image')) {
-                // Delete old image if exists
-                if ($product->main_image_url) {
-                    $this->imageUploadService->deleteImage($product->main_image_url);
-                }
+                // อัปโหลดรูปใหม่ให้ผ่านก่อน แล้วค่อยลบรูปเดิม
+                $oldMainImage = $product->getRawOriginal('main_image_url');
                 $product->main_image_url = $this->imageUploadService->uploadImage(
                     $request->file('main_image'),
                     'products',
@@ -508,6 +506,9 @@ class ProductController extends Controller
             }
 
             DB::commit();
+
+            // 🐛 (2026-12-25) เดิมส่ง URL จาก accessor เข้า deleteImage() ไฟล์เก่าจึงไม่เคยถูกลบ · ออเดอร์เก่ายังใช้รูปอยู่ = ไม่ลบ
+            app(SellerProductService::class)->deleteFileIfUnused($oldMainImage ?? null);
 
             return redirect()->route('seller.products.index')
                 ->with('success', 'อัพเดตสินค้าเรียบร้อยแล้ว');

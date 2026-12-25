@@ -391,6 +391,9 @@ class PayoutAccountVerificationService
 
         try {
             return (new WebPService)->convertAndStore($file, $directory, 85, true, KycDocumentStorage::DISK)['path'];
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // รูปใหญ่เกินที่เปิดได้ → บอกผู้ใช้ให้ย่อ ไม่เก็บไฟล์ดิบที่มี EXIF/พิกัด GPS ไว้
+            throw $e;
         } catch (\Throwable $e) {
             Log::info('Payout proof: webp conversion failed, storing original', ['error' => class_basename($e)]);
         }

@@ -4,13 +4,10 @@ namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
 use App\Models\VendorStore;
+use App\Services\ImageUploadService;
 use App\Services\Seller\SellerStoreSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
 
 class StoreController extends Controller
 {
@@ -188,13 +185,11 @@ class StoreController extends Controller
             unset($validated['vat_registered']);
         }
 
+        $oldStoreImages = [];
+
         // Handle logo upload with WebP conversion
         if ($request->hasFile('store_logo')) {
-            // Delete old logo if exists
-            if ($store->store_logo && Storage::exists($store->store_logo)) {
-                Storage::delete($store->store_logo);
-            }
-
+            $oldStoreImages['stores/logos'] = $store->getRawOriginal('store_logo');
             $logoPath = $this->convertAndSaveAsWebP(
                 $request->file('store_logo'),
                 'stores/logos',
@@ -206,11 +201,7 @@ class StoreController extends Controller
 
         // Handle banner upload with WebP conversion
         if ($request->hasFile('store_banner')) {
-            // Delete old banner if exists
-            if ($store->store_banner && Storage::exists($store->store_banner)) {
-                Storage::delete($store->store_banner);
-            }
-
+            $oldStoreImages['stores/banners'] = $store->getRawOriginal('store_banner');
             $bannerPath = $this->convertAndSaveAsWebP(
                 $request->file('store_banner'),
                 'stores/banners',
@@ -232,6 +223,11 @@ class StoreController extends Controller
             $store->update($validated);
             $settings->update($user, $store, $shared, $request->ip());
         });
+
+        // 🐛 (2026-12-25) เดิมหาไฟล์เก่าผิดที่ (ค่าในฐานมี "storage/" นำหน้า) รูปเก่าจึงไม่เคยถูกลบ
+        foreach ($oldStoreImages as $directory => $old) {
+            $settings->deleteReplacedImage($old, $directory);
+        }
 
         // บันทึกประวัติการเปลี่ยนสถานะ VAT (กระทบเงินที่ร้านได้รับทุกออเดอร์หลังจากนี้)
         if ($vatChanged) {
@@ -269,7 +265,7 @@ class StoreController extends Controller
     /**
      * แปลงและบันทึกรูปภาพเป็นรูปแบบ WebP
      *
-     * ใช้ Intervention Image v3 API สำหรับการแปลงรูปภาพ
+     * แปลงไม่ได้ (ไฟล์แปลก) = เก็บไฟล์เดิม
      *
      * @param  \Illuminate\Http\UploadedFile  $file  ไฟล์รูปภาพที่อัปโหลด
      * @param  string  $directory  โฟลเดอร์ที่จะบันทึก
@@ -280,28 +276,10 @@ class StoreController extends Controller
     private function convertAndSaveAsWebP($file, $directory, $maxWidth = 1920, $maxHeight = 1080)
     {
         try {
-            // สร้างชื่อไฟล์ unique
-            $filename = Str::random(40).'.webp';
-            $fullPath = $directory.'/'.$filename;
-
-            // สร้าง ImageManager ด้วย GD driver (Intervention Image v3)
-            $manager = new ImageManager(new Driver);
-
-            // โหลดรูปภาพโดยใช้ Intervention Image v3 API
-            $image = $manager->read($file->getPathname());
-
-            // ปรับขนาดรูปภาพโดยรักษาสัดส่วน (ไม่ขยายถ้าเล็กกว่า)
-            if ($image->width() > $maxWidth || $image->height() > $maxHeight) {
-                $image->scaleDown(width: $maxWidth, height: $maxHeight);
-            }
-
-            // เข้ารหัสเป็น WebP ที่คุณภาพ 85
-            $encodedImage = $image->toWebp(quality: 85);
-
-            // บันทึกลง storage
-            Storage::disk('public')->put($fullPath, (string) $encodedImage);
-
-            return $fullPath;
+            return app(ImageUploadService::class)->uploadImage($file, $directory, $maxWidth, $maxHeight, 85);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // รูปใหญ่เกินที่เปิดได้ → แจ้งผู้ขาย ไม่เอาไฟล์ดิบขนาดใหญ่ขึ้นหน้าร้าน
+            throw $e;
         } catch (\Exception $e) {
             // Fallback: ถ้าแปลง WebP ไม่สำเร็จ ให้บันทึกไฟล์ต้นฉบับ
             \Log::error('WebP conversion failed: '.$e->getMessage());

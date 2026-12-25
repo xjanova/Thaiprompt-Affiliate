@@ -170,6 +170,7 @@ class StoreRating extends Model
 
             if ($existing) {
                 // อัพเดทคะแนนเดิม
+                $oldImages = (array) $existing->images;
                 $existing->update([
                     'rating' => $data['rating'],
                     'service_rating' => $data['service_rating'] ?? null,
@@ -179,6 +180,15 @@ class StoreRating extends Model
                     'images' => $data['images'] ?? null,
                 ]);
                 $rating = $existing;
+
+                // รูปรีวิวที่ถูกแทน → ลบไฟล์หลังบันทึกสำเร็จ (เฉพาะไฟล์ในโฟลเดอร์ของรีวิวร้าน)
+                $unused = array_filter(
+                    array_diff($oldImages, (array) $existing->images),
+                    fn ($path): bool => is_string($path) && str_starts_with($path, 'store-ratings/') && ! str_contains($path, '..')
+                );
+                if ($unused !== []) {
+                    DB::afterCommit(fn () => \Illuminate\Support\Facades\Storage::disk('public')->delete(array_values($unused)));
+                }
             } else {
                 // สร้างคะแนนใหม่
                 $rating = static::create([

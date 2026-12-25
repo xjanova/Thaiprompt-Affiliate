@@ -109,7 +109,7 @@ class ZoneMapApiController extends Controller
 
         if ($request->hasFile('photo')) {
             $old = $profile->photo_path;
-            $profile->photo_path = $request->file('photo')->store('zone-managers', 'public');
+            $profile->photo_path = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('photo'), 'zone-managers');
             if ($old && $old !== $profile->photo_path) {
                 Storage::disk('public')->delete($old);
             }

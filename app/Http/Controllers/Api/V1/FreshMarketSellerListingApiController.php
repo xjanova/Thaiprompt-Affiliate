@@ -142,7 +142,7 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
         }
 
         foreach ($request->file('images', []) as $image) {
-            $current[] = '/storage/'.$image->store('fresh-market', 'public');
+            $current[] = '/storage/'.app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'fresh-market', format: 'jpg');
         }
 
         $main = $listing->main_image_url && in_array($listing->main_image_url, $current, true)
