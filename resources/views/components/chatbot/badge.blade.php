@@ -1,4 +1,4 @@
-{{-- ป้ายสถานะ · tone ใช้ชื่อเดียวกับ payout_status_color ของ OwnerEarning --}}
+{{-- ป้ายสถานะ · tone ใช้ชื่อเดียวกับ status_color ของ OwnerPayout --}}
 @props(['tone' => 'secondary'])
 
 <span {{ $attributes->class(['inline-block px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap', [

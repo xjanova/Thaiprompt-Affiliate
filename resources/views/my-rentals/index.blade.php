@@ -73,6 +73,8 @@
             </div>
         </div>
 
+        <x-chatbot.flash />
+
         <!-- Filters -->
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6 mb-8 border border-gray-100 dark:border-slate-700">
             <form method="GET" class="flex flex-wrap gap-4 items-end">

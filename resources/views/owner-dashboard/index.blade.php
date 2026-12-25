@@ -4,12 +4,11 @@
 
 @section('content')
 <x-chatbot.page title="📊 แดชบอร์ดเจ้าของบอท">
-    {{-- เดือนนี้ --}}
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6">
         <x-chatbot.stat label="รายได้เดือนนี้" :value="'฿'.number_format($earningsSummary['total_net'], 2)" icon="fas fa-coins" tone="from-green-500 to-emerald-500" />
         <x-chatbot.stat label="ผู้เช่าปัจจุบัน" :value="$bots->sum('rentals_count')" icon="fas fa-robot" tone="from-blue-500 to-purple-600" />
-        <x-chatbot.stat label="รอจ่าย" :value="'฿'.number_format($earningsSummary['pending_payout'], 2)" icon="fas fa-hourglass-half" tone="from-amber-500 to-orange-500" />
-        <x-chatbot.stat label="จ่ายแล้ว" :value="'฿'.number_format($earningsSummary['paid_out'], 2)" icon="fas fa-check" tone="from-blue-500 to-cyan-500" />
+        <x-chatbot.stat label="ถอนได้" :value="'฿'.number_format($balance['available'], 2)" icon="fas fa-hourglass-half" tone="from-amber-500 to-orange-500" />
+        <x-chatbot.stat label="จ่ายแล้ว" :value="'฿'.number_format($balance['paid'], 2)" icon="fas fa-check" tone="from-blue-500 to-cyan-500" />
     </div>
 
     <x-chatbot.card title="💎 สรุปรวมทั้งหมด" class="mb-6">
@@ -62,7 +61,7 @@
 
         <div class="space-y-6 min-w-0">
             <x-chatbot.card title="🤖 บอทของฉัน">
-                <x-slot:actions><a href="{{ route('admin.ai-bots.index') }}" class="py-2 font-medium text-purple-600 dark:text-purple-400 hover:underline">จัดการ</a></x-slot:actions>
+                <x-slot:actions><a href="{{ route('chatbot.index') }}" class="py-2 font-medium text-purple-600 dark:text-purple-400 hover:underline">จัดการ</a></x-slot:actions>
                 @if($botStats->isNotEmpty())
                     <ul class="divide-y divide-gray-100 dark:divide-gray-700">
                         @foreach($botStats as $stat)
@@ -91,7 +90,7 @@
                     <x-chatbot.button :href="route('owner-dashboard.earnings')" tone="outline" icon="fas fa-chart-line" class="w-full">รายงานรายได้</x-chatbot.button>
                     <x-chatbot.button :href="route('owner-dashboard.rentals')" tone="outline" icon="fas fa-users" class="w-full">จัดการผู้เช่า</x-chatbot.button>
                     <x-chatbot.button :href="route('owner-dashboard.payouts')" tone="outline" icon="fas fa-money-bill-wave" class="w-full">ประวัติการจ่ายเงิน</x-chatbot.button>
-                    <x-chatbot.button :href="route('admin.ai-bots.create')" tone="outline" icon="fas fa-plus" class="w-full">สร้างบอทใหม่</x-chatbot.button>
+                    <x-chatbot.button :href="route('chatbot.create')" tone="outline" icon="fas fa-plus" class="w-full">สร้างบอทใหม่</x-chatbot.button>
                 </div>
             </x-chatbot.card>
         </div>
@@ -110,7 +109,8 @@ function earningsChart(monthly) {
             for (let i = 11; i >= 0; i--) {
                 const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
                 labels.push(date.toLocaleDateString('th-TH', { month: 'short', year: '2-digit' }));
-                data.push(monthly[date.toISOString().slice(0, 7)] || 0);
+                // ใช้ปีและเดือนตามเวลาเครื่อง (toISOString เป็นเวลา UTC เที่ยงคืนของไทยจะกลายเป็นเดือนก่อน)
+                data.push(monthly[date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0')] || 0);
             }
 
             const chart = new Chart(this.$el, {
