@@ -322,6 +322,65 @@ class ChatbotManageBotTest extends TestCase
         $this->get(route('chatbot.marketplace.index', ['search' => 'ผู้ช่วยหลัก']))->assertOk()->assertSee('ผู้ช่วยหลัก');
     }
 
+    public function test_keywords_page_shows_what_the_api_saved(): void
+    {
+        $bot = $this->oldBot();
+        $long = str_repeat('a', 300);
+        Sanctum::actingAs($this->seller);
+        foreach ([
+            ['keywords' => ['สวัสดี', 'hello', '0'], 'match_type' => 'exact', 'response_text' => 'ยินดีต้อนรับค่ะ'],
+            ['keywords' => ['<b>ลด&แถม</b>'], 'match_type' => 'partial', 'response_text' => '<script>alert(1)</script>'],
+            ['keywords' => ['/^(ราคา|price)\s*\d+$/iu', $long], 'match_type' => 'regex', 'response_text' => str_repeat('b', 80)],
+        ] as $row) {
+            $this->postJson("/api/v1/chatbot/bots/{$bot->id}/keywords", $row)->assertCreated();
+        }
+
+        $this->actingAs($this->seller)->get(route('chatbot.keywords', $bot))->assertOk()
+            ->assertSeeInOrder(['>สวัสดี</code>', '>hello</code>', '>0</code>', 'ยินดีต้อนรับค่ะ', 'ตรงทุกตัว'], false)
+            ->assertSeeInOrder(['<b>ลด&แถม</b>', '<script>alert(1)</script>', 'มีคำนี้'])
+            ->assertDontSee('<b>ลด', false)->assertDontSee('<script>alert(1)', false)
+            ->assertSeeInOrder(['/^(ราคา|price)\s*\d+$/iu', $long, str_repeat('b', 50).'...', 'รูปแบบ (Regex)'])
+            ->assertDontSee(str_repeat('b', 51));
+    }
+
+    public function test_keywords_page_opens_when_a_row_has_no_words_or_answer(): void
+    {
+        $bot = $this->oldBot();
+        foreach (['null', '[]', '[null, ""]', '"คำเดียว"'] as $json) {
+            DB::table('chatbot_keyword_responses')->insert(['bot_profile_id' => $bot->id, 'keywords' => $json, 'response_text' => '']);
+        }
+
+        $page = $this->actingAs($this->seller)->get(route('chatbot.keywords', $bot))->assertOk()->assertSee('>คำเดียว</code>', false);
+        $this->assertSame(1, substr_count($page->getContent(), '</code>'), 'แถวที่ไม่มีคำต้องไม่มีกล่องว่าง');
+    }
+
+    public function test_marketplace_page_shows_the_stored_model_and_no_made_up_values(): void
+    {
+        $bot = $this->oldBot(['is_public' => true, 'is_rentable' => true, 'system_prompt' => 'คำสั่งลับของเจ้าของบอท']);
+        $visitor = $this->sellerOn($this->botPackage());
+
+        $this->actingAs($visitor)->get(route('marketplace.show', $bot))->assertOk()
+            ->assertSeeInOrder(['<strong>Model:</strong> GPT-4o mini', 'ผู้เช่าปัจจุบัน', 'เช่าทั้งหมด'], false)
+            ->assertSee('ไม่มีคำอธิบาย')
+            ->assertDontSee('⭐')->assertDontSee('ฟีเจอร์:')->assertDontSee('คำสั่งลับของเจ้าของบอท');
+
+        $other = $this->model($this->provider, 'long', '<i>'.str_repeat('โมเดลชื่อยาว', 10).'</i>');
+        $bot->update(['model_id' => $other->id, 'description' => 'ตอบเรื่องกาแฟ', 'enable_web_search' => true]);
+        $this->get(route('marketplace.show', $bot))->assertOk()
+            ->assertSee($other->display_name)->assertDontSee('<i>โมเดล', false)
+            ->assertSee('ตอบเรื่องกาแฟ')->assertSee('Web Search')->assertDontSee('RAG Knowledge Base');
+    }
+
+    public function test_marketplace_page_opens_after_the_owner_account_is_deleted(): void
+    {
+        $bot = $this->oldBot(['is_public' => true, 'is_rentable' => true]);
+        $visitor = $this->sellerOn($this->botPackage());
+        $this->seller->delete();
+
+        $this->actingAs($visitor)->get(route('marketplace.show', $bot))->assertOk()
+            ->assertSee('ไม่ระบุเจ้าของ')->assertDontSee('ติดต่อเจ้าของ');
+    }
+
     public function test_seller_cannot_touch_someone_elses_bot(): void
     {
         $bot = $this->oldBot(['owner_id' => $this->sellerOn($this->botPackage())->id]);

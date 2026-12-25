@@ -25,38 +25,35 @@
                         <div class="w-24 h-24 sm:w-32 sm:h-32 flex-shrink-0 mx-auto sm:mx-0 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-5xl sm:text-6xl shadow-lg" aria-hidden="true">🤖</div>
                         <div class="flex-1 min-w-0">
                             <h1 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2 break-words">{{ $bot->display_name }}</h1>
-                            <p class="text-gray-600 dark:text-gray-400 mb-4 break-words">{{ $bot->description }}</p>
+                            <p class="text-gray-600 dark:text-gray-400 mb-4 break-words">{{ $bot->description ?: 'ไม่มีคำอธิบาย' }}</p>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4 text-gray-700 dark:text-gray-300">
-                                <p><strong>เจ้าของ:</strong> {{ $bot->owner->name }}</p>
+                                <p><strong>เจ้าของ:</strong> {{ $bot->owner->name ?? 'ไม่ระบุเจ้าของ' }}</p>
                                 <p><strong>AI Provider:</strong> {{ $bot->provider->name }}</p>
-                                @if($bot->category)
-                                    <p><strong>หมวดหมู่:</strong> {{ $bot->category }}</p>
-                                @endif
-                                <p><strong>Model:</strong> {{ $bot->model_name }}</p>
+                                <p class="min-w-0 break-words"><strong>Model:</strong> {{ $bot->model->display_name ?? '-' }}</p>
                             </div>
 
-                            <div class="text-gray-700 dark:text-gray-300">
-                                <strong>ฟีเจอร์:</strong>
-                                <div class="flex flex-wrap gap-2 mt-2">
-                                    @foreach(array_filter([
-                                        $bot->enable_knowledge_base ? '📚 RAG Knowledge Base' : null,
-                                        $bot->max_context_messages > 0 ? "💬 Context: {$bot->max_context_messages} messages" : null,
-                                        $bot->enable_web_search ? '🔍 Web Search' : null,
-                                    ]) as $feature)
-                                        <span class="px-3 py-1 rounded-full text-sm bg-gray-100 dark:bg-gray-700">{{ $feature }}</span>
-                                    @endforeach
+                            @if($bot->enable_knowledge_base || $bot->enable_web_search)
+                                <div class="text-gray-700 dark:text-gray-300">
+                                    <strong>ฟีเจอร์:</strong>
+                                    <div class="flex flex-wrap gap-2 mt-2">
+                                        @foreach(array_filter([
+                                            $bot->enable_knowledge_base ? '📚 RAG Knowledge Base' : null,
+                                            $bot->enable_web_search ? '🔍 Web Search' : null,
+                                        ]) as $feature)
+                                            <span class="px-3 py-1 rounded-full text-sm bg-gray-100 dark:bg-gray-700">{{ $feature }}</span>
+                                        @endforeach
+                                    </div>
                                 </div>
-                            </div>
+                            @endif
                         </div>
                     </div>
 
-                    <dl class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-100 dark:border-gray-700 text-center">
+                    <dl class="grid grid-cols-3 gap-4 mt-6 pt-6 border-t border-gray-100 dark:border-gray-700 text-center">
                         @foreach([
                             'ผู้เช่าปัจจุบัน' => $rentalStats['active_rentals'],
                             'เช่าทั้งหมด' => $rentalStats['total_rentals'],
                             'ข้อความ' => number_format($rentalStats['total_messages']),
-                            'คะแนน' => '⭐ 0.0',
                         ] as $label => $value)
                             <div class="flex flex-col-reverse">
                                 <dt class="text-sm text-gray-600 dark:text-gray-400">{{ $label }}</dt>
@@ -65,25 +62,6 @@
                         @endforeach
                     </dl>
                 </x-chatbot.card>
-
-                @if($bot->personality || $bot->instructions)
-                    <x-chatbot.card title="📝 บุคลิกและคำสั่ง">
-                        <div class="space-y-4 text-gray-700 dark:text-gray-300">
-                            @if($bot->personality)
-                                <div>
-                                    <strong>บุคลิก:</strong>
-                                    <p class="break-words">{{ $bot->personality }}</p>
-                                </div>
-                            @endif
-                            @if($bot->instructions)
-                                <div>
-                                    <strong>คำสั่งพิเศษ:</strong>
-                                    <pre class="mt-2 p-4 rounded-xl bg-gray-900 text-gray-100 text-sm whitespace-pre-wrap break-words">{{ $bot->instructions }}</pre>
-                                </div>
-                            @endif
-                        </div>
-                    </x-chatbot.card>
-                @endif
 
                 @if($bot->enable_knowledge_base && $bot->knowledgeBases->isNotEmpty())
                     <x-chatbot.card title="📚 ฐานความรู้">
@@ -154,13 +132,16 @@
                     </div>
                 @endif
 
-                <x-chatbot.card title="👤 ติดต่อเจ้าของ">
-                    <p class="font-bold text-gray-900 dark:text-white break-words">{{ $bot->owner->name }}</p>
-                    <p class="mb-4 text-sm text-gray-600 dark:text-gray-400 break-all">{{ $bot->owner->email }}</p>
-                    <a href="mailto:{{ $bot->owner->email }}" class="w-full inline-flex items-center justify-center px-6 py-3 rounded-xl border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                        <i class="fas fa-envelope mr-2" aria-hidden="true"></i>ส่งข้อความ
-                    </a>
-                </x-chatbot.card>
+                {{-- บัญชีเจ้าของที่ถูกลบ (soft delete) ไม่มีข้อมูลติดต่อให้แสดง --}}
+                @if($bot->owner)
+                    <x-chatbot.card title="👤 ติดต่อเจ้าของ">
+                        <p class="font-bold text-gray-900 dark:text-white break-words">{{ $bot->owner->name }}</p>
+                        <p class="mb-4 text-sm text-gray-600 dark:text-gray-400 break-all">{{ $bot->owner->email }}</p>
+                        <a href="mailto:{{ $bot->owner->email }}" class="w-full inline-flex items-center justify-center px-6 py-3 rounded-xl border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                            <i class="fas fa-envelope mr-2" aria-hidden="true"></i>ส่งข้อความ
+                        </a>
+                    </x-chatbot.card>
+                @endif
             </div>
         </div>
     </div>
