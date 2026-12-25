@@ -137,12 +137,12 @@ class ServiceProviderApiController extends Controller
 
         try {
             $provider = DB::transaction(function () use ($request, $validated, $user, &$stored) {
-                $idCardPath = $request->file('id_card_photo')->store('providers/id-cards', 'local'); // ดิสก์ส่วนตัว (เดิม 'private' ไม่มีอยู่จริง → สมัครพังทุกครั้ง)
+                $idCardPath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('id_card_photo'), 'providers/id-cards', 'local', 2400); // ดิสก์ส่วนตัว (เดิม 'private' ไม่มีอยู่จริง → สมัครพังทุกครั้ง)
                 $stored[] = ['local', $idCardPath];
 
                 $profilePath = null;
                 if ($request->hasFile('profile_photo')) {
-                    $profilePath = $request->file('profile_photo')->store('providers/profiles', 'public');
+                    $profilePath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('profile_photo'), 'providers/profiles');
                     $stored[] = ['public', $profilePath];
                 }
 
@@ -265,7 +265,7 @@ class ServiceProviderApiController extends Controller
                     $fields['auto_accept_bookings'] = (bool) $validated['auto_accept'];
                 }
                 if ($request->hasFile('profile_photo')) {
-                    $newPhoto = $request->file('profile_photo')->store('providers/profiles', 'public');
+                    $newPhoto = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('profile_photo'), 'providers/profiles');
                     $fields['profile_photo'] = $newPhoto;
                 }
 

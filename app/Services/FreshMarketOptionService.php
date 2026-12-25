@@ -634,7 +634,7 @@ class FreshMarketOptionService
     public function storeImage(UploadedFile $image, ?int $listingId = null): string
     {
         $dir = $listingId ? self::IMAGE_DIR.'/'.$listingId : self::IMAGE_DIR;
-        $path = $image->store($dir, 'public');
+        $path = app(\App\Services\ImageUploadService::class)->storeCompressed($image, $dir, format: 'jpg');
 
         return '/storage/'.$path;
     }

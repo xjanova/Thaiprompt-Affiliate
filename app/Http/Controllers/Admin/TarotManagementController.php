@@ -173,15 +173,13 @@ class TarotManagementController extends Controller
 
         // Handle image upload - แปลงเป็น WebP และ resize ให้พอดีกับขนาดการ์ด
         if ($request->hasFile('image')) {
-            // ลบรูปเก่า (ใช้ raw value จาก DB ไม่ใช่ accessor)
+            // อัพโหลดรูปใหม่ให้ผ่านก่อน แล้วค่อยลบรูปเก่า (ใช้ raw value จาก DB ไม่ใช่ accessor)
             $oldImagePath = $card->getRawImageUrl();
+            $path = $this->imageService->uploadTarotCard($request->file('image'));
+            $data['image_url'] = '/storage/'.$path;
             if ($oldImagePath) {
                 $this->imageService->deleteTarotImage($oldImagePath);
             }
-
-            // อัพโหลดรูปใหม่
-            $path = $this->imageService->uploadTarotCard($request->file('image'));
-            $data['image_url'] = '/storage/'.$path;
 
             // Log for debugging
             \Log::info('Tarot card image uploaded', [
@@ -244,16 +242,15 @@ class TarotManagementController extends Controller
 
             $file = $request->file('image');
 
-            // ลบรูปเก่า
             $oldImagePath = $card->getRawImageUrl();
-            if ($oldImagePath) {
-                $this->imageService->deleteTarotImage($oldImagePath);
-            }
 
             // ลองอัพโหลดแบบ WebP ก่อน
             try {
                 $path = $this->imageService->uploadTarotCard($file);
                 $imageUrl = '/storage/'.$path;
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                // รูปใหญ่เกินที่เปิดได้ → แจ้งแอดมิน ไม่เก็บไฟล์ดิบ
+                throw $e;
             } catch (\Exception $e) {
                 // Fallback: อัพโหลดแบบปกติถ้า WebP ไม่ทำงาน
                 \Log::warning('WebP conversion failed, using fallback', ['error' => $e->getMessage()]);
@@ -263,8 +260,11 @@ class TarotManagementController extends Controller
                 $imageUrl = '/storage/'.$path;
             }
 
-            // อัพเดท database
+            // อัพเดท database แล้วค่อยลบรูปเก่า
             $card->update(['image_url' => $imageUrl]);
+            if ($oldImagePath) {
+                $this->imageService->deleteTarotImage($oldImagePath);
+            }
 
             \Log::info('Tarot card image uploaded via AJAX', [
                 'card_id' => $card->id,
