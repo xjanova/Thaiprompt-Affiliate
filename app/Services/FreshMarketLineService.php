@@ -178,7 +178,7 @@ class FreshMarketLineService
     /**
      * ส่ง Flex Message
      */
-    public function sendFlexMessage(string $userId, array $flexContent, string $altText = 'ตลาดสดไทยพร๊อม'): bool
+    public function sendFlexMessage(string $userId, array $flexContent, string $altText = 'ตลาดสดไทยพร้อม'): bool
     {
         return $this->pushMessage($userId, [
             [
@@ -192,7 +192,7 @@ class FreshMarketLineService
     /**
      * ตอบกลับด้วย Flex Message
      */
-    public function replyFlexMessage(string $replyToken, array $flexContent, string $altText = 'ตลาดสดไทยพร๊อม'): bool
+    public function replyFlexMessage(string $replyToken, array $flexContent, string $altText = 'ตลาดสดไทยพร้อม'): bool
     {
         return $this->replyMessage($replyToken, [
             [

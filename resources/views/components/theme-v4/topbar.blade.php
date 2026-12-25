@@ -41,8 +41,8 @@
         <i class="fas fa-bars"></i>
     </button>
 
-    {{-- โลโก้ (โลโก้แนวนอน "ไทยพร๊อมท์" แทนกล่อง TP + ตัวหนังสือ) --}}
-    <a href="{{ route($tpDashRoute) }}" style="display:flex; align-items:center; flex:none; text-decoration:none; color:inherit;" title="ไทยพร๊อมท์">
+    {{-- โลโก้ (โลโก้แนวนอน "ไทยพร้อม" แทนกล่อง TP + ตัวหนังสือ) --}}
+    <a href="{{ route($tpDashRoute) }}" style="display:flex; align-items:center; flex:none; text-decoration:none; color:inherit;" title="ไทยพร้อม">
         <x-theme-v4.brand-logo :height="40" />
     </a>
 

@@ -38,7 +38,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketService - Core Business Logic ตลาดสดไทยพร๊อม
+ * FreshMarketService - Core Business Logic ตลาดสดไทยพร้อม
  *
  * จัดการ: สินค้า, ค้นหา, ออเดอร์ (วงจรชีวิตครบ), เงิน (escrow/COD/GP/คืนเงิน), ไรเดอร์, คะแนน
  *

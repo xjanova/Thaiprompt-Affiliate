@@ -11,7 +11,7 @@
 @extends('layouts.frontend-v4')
 
 @section('title', $layoutSettings->meta_title ?: $store->store_name)
-@section('meta_description', \Illuminate\Support\Str::limit(strip_tags((string) ($layoutSettings->meta_description ?: ($store->store_description ?: 'ร้านค้าออนไลน์บนไทยพร๊อมท์'))), 160))
+@section('meta_description', \Illuminate\Support\Str::limit(strip_tags((string) ($layoutSettings->meta_description ?: ($store->store_description ?: 'ร้านค้าออนไลน์บนไทยพร้อม'))), 160))
 
 @section('meta')
     @if($layoutSettings->meta_keywords)

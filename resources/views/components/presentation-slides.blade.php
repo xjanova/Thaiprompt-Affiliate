@@ -3,7 +3,7 @@
     $secondaryColor = \App\Models\Setting::get('secondary_color', '#8B5CF6');
     $accentColor = \App\Models\Setting::get('accent_color', '#EC4899');
     $logo = \App\Models\Setting::get('logo');
-    $appName = \App\Models\Setting::get('app_name', 'ไทยพร๊อม');
+    $appName = \App\Models\Setting::get('app_name', 'ไทยพร้อม');
 @endphp
 
 <!-- Premium Presentation Slides Section -->

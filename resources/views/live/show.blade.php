@@ -11,7 +11,7 @@
 @extends('layouts.frontend-v4')
 
 @section('title', $detail['session']['title'].' · ไลฟ์สด')
-@section('meta_description', 'ดูไลฟ์สด '.$detail['session']['title'].' จากร้าน '.($detail['session']['store']['name'] ?? 'ร้านค้า').' บนไทยพร๊อมท์')
+@section('meta_description', 'ดูไลฟ์สด '.$detail['session']['title'].' จากร้าน '.($detail['session']['store']['name'] ?? 'ร้านค้า').' บนไทยพร้อม')
 
 @php
     $liveConfig = [

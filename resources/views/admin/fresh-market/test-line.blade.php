@@ -81,7 +81,7 @@
             </label>
             <label>
                 <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ข้อความ <span class="[color:var(--w-bad)]">*</span></span>
-                <textarea name="message" rows="4" required class="tr-textarea ![resize:vertical]">{{ old('message', 'ทดสอบการส่งข้อความจากระบบตลาดสดไทยพร๊อม') }}</textarea>
+                <textarea name="message" rows="4" required class="tr-textarea ![resize:vertical]">{{ old('message', 'ทดสอบการส่งข้อความจากระบบตลาดสดไทยพร้อม') }}</textarea>
                 @error('message')<span class="block text-[12px] [color:var(--w-bad)] mt-[4px]">{{ $message }}</span>@enderror
             </label>
             <div>

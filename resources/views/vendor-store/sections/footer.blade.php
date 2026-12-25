@@ -59,7 +59,7 @@
                 <div class="sf-prose" style="margin-top:18px; padding-top:16px; border-top:1px solid color-mix(in srgb, var(--ink2) 20%, transparent); font-size:13.5px;">{!! $vftContent !!}</div>
             @endif
             <div class="tp-muted" style="margin-top:16px; padding-top:14px; border-top:1px solid color-mix(in srgb, var(--ink2) 20%, transparent); text-align:center; font-size:12px;">
-                © {{ date('Y') + 543 }} {{ $store->store_name }} · ขายบนไทยพร๊อมท์
+                © {{ date('Y') + 543 }} {{ $store->store_name }} · ขายบนไทยพร้อม
             </div>
         </div>
     </section>

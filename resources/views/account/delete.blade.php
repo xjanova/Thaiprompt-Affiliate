@@ -8,7 +8,7 @@
 @extends('layouts.frontend-v4')
 
 @section('title', 'ลบบัญชีผู้ใช้')
-@section('meta_description', 'วิธีลบบัญชีไทยพร๊อมท์ และข้อมูลที่จะถูกลบเมื่อลบบัญชี')
+@section('meta_description', 'วิธีลบบัญชีไทยพร้อม และข้อมูลที่จะถูกลบเมื่อลบบัญชี')
 
 @section('content')
 {{-- แถบหัว/ท้ายสาธารณะ — หน้านี้เดิมไม่มีเมนูให้กลับไปหน้าอื่น --}}
@@ -17,7 +17,7 @@
 
     <div style="text-align:center;">
         <div class="tp-tile" style="width:64px; height:64px; border-radius:20px; font-size:30px; margin:0 auto 14px;">🗑️</div>
-        <h1 style="font-size:clamp(24px,4vw,32px); font-weight:800; color:var(--ink); margin:0;">ลบบัญชีไทยพร๊อมท์</h1>
+        <h1 style="font-size:clamp(24px,4vw,32px); font-weight:800; color:var(--ink); margin:0;">ลบบัญชีไทยพร้อม</h1>
         <p class="tp-muted" style="margin:8px 0 0; font-size:14px;">คุณขอลบบัญชีและข้อมูลส่วนบุคคลได้ทุกเมื่อ ตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล (PDPA)</p>
     </div>
 
@@ -36,10 +36,10 @@
     <div class="tp-card" style="padding:22px 24px;">
         <div class="tp-section-h" style="margin-bottom:12px;">วิธีลบบัญชี</div>
         <ol style="margin:0; padding-left:20px; color:var(--ink2); font-size:14px; line-height:1.9;">
-            <li><strong style="color:var(--ink);">ในแอปไทยพร๊อมท์</strong> — ไปที่ ตั้งค่า → ลบบัญชี แล้วยืนยัน</li>
+            <li><strong style="color:var(--ink);">ในแอปไทยพร้อม</strong> — ไปที่ ตั้งค่า → ลบบัญชี แล้วยืนยัน</li>
             <li><strong style="color:var(--ink);">บนเว็บไซต์</strong> — เข้าสู่ระบบ แล้วใช้แบบฟอร์มด้านล่างของหน้านี้</li>
             <li><strong style="color:var(--ink);">ทางอีเมล</strong> — กรณีเข้าสู่ระบบไม่ได้ ส่งอีเมลจากอีเมลที่ใช้สมัครไปที่
-                <a href="mailto:{{ $supportEmail }}?subject={{ rawurlencode('ขอลบบัญชีไทยพร๊อมท์') }}" style="color:var(--deep1); font-weight:600;">{{ $supportEmail }}</a>
+                <a href="mailto:{{ $supportEmail }}?subject={{ rawurlencode('ขอลบบัญชีไทยพร้อม') }}" style="color:var(--deep1); font-weight:600;">{{ $supportEmail }}</a>
                 หัวข้อ "ขอลบบัญชี" ทีมงานจะยืนยันตัวตนและดำเนินการภายใน 30 วัน</li>
         </ol>
     </div>

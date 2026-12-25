@@ -246,7 +246,7 @@
                             <span class="sf-radio"></span>
                             <span class="tp-tile" style="width:40px; height:40px; font-size:17px;"><i class="fas fa-wallet"></i></span>
                             <span style="flex:1; min-width:0;">
-                                <strong style="display:block;">กระเป๋าเงินไทยพร๊อมท์</strong>
+                                <strong style="display:block;">กระเป๋าเงินไทยพร้อม</strong>
                                 <span class="tp-muted" style="display:block; font-size:12.5px;">ยอดคงเหลือ <span class="tp-num" style="font-weight:800; color:var(--ink);" x-text="money(cfg.walletBalance)"></span> · ตัดเงินทันที</span>
                                 <span x-show="payment === 'wallet' && walletShort()" x-cloak class="block" style="font-size:12.5px; color:var(--sf-sale, #e0564f); font-weight:700; margin-top:4px;">
                                     ยอดไม่พอ ขาดอีก <span class="tp-num" x-text="money(grand() - cfg.walletBalance)"></span>

@@ -338,7 +338,7 @@
             <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-[14px]">
                 <label>
                     <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ชื่อแบรนด์</span>
-                    <input type="text" name="brand_name" maxlength="100" required class="tr-input" value="{{ old('brand_name', $settings->brand_name ?? 'ตลาดสดไทยพร๊อม') }}">
+                    <input type="text" name="brand_name" maxlength="100" required class="tr-input" value="{{ old('brand_name', $settings->brand_name ?? 'ตลาดสดไทยพร้อม') }}">
                 </label>
                 <label>
                     <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">สีหลักของการ์ด LINE (Flex)</span>

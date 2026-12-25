@@ -9,16 +9,16 @@ use Illuminate\Database\Seeder;
 class FreshMarketSeeder extends Seeder
 {
     /**
-     * สร้างข้อมูลเริ่มต้นสำหรับระบบตลาดสดไทยพร๊อม
+     * สร้างข้อมูลเริ่มต้นสำหรับระบบตลาดสดไทยพร้อม
      */
     public function run(): void
     {
-        $this->command->info('🏪 กำลัง seed ข้อมูลตลาดสดไทยพร๊อม...');
+        $this->command->info('🏪 กำลัง seed ข้อมูลตลาดสดไทยพร้อม...');
 
         $this->seedSettings();
         $this->seedCategories();
 
-        $this->command->info('✅ Seed ข้อมูลตลาดสดไทยพร๊อม สำเร็จ!');
+        $this->command->info('✅ Seed ข้อมูลตลาดสดไทยพร้อม สำเร็จ!');
     }
 
     /**
@@ -56,8 +56,8 @@ class FreshMarketSeeder extends Seeder
             'cashback_enabled' => true,
             'line_flex_primary_color' => '#22C55E',
             'ai_enabled_in_idle' => true,
-            'brand_name' => 'ตลาดสดไทยพร๊อม',
-            'welcome_message' => "🏪 สวัสดีครับ! ยินดีต้อนรับสู่ \"ตลาดสดไทยพร๊อม\"\n\nพี่ตลาดพร้อมช่วยคุณครับ!\n🛒 ซื้อของสด → พิมพ์ \"อยากซื้อ\" หรือส่งพิกัดมาเลย\n🏷️ ขายของ → พิมพ์ \"ลงขาย\" แล้วส่งรูปมา\n📍 ค้นหาร้าน → ส่งตำแหน่ง GPS\n\nมีอะไรให้ช่วยครับ? 😊",
+            'brand_name' => 'ตลาดสดไทยพร้อม',
+            'welcome_message' => "🏪 สวัสดีครับ! ยินดีต้อนรับสู่ \"ตลาดสดไทยพร้อม\"\n\nพี่ตลาดพร้อมช่วยคุณครับ!\n🛒 ซื้อของสด → พิมพ์ \"อยากซื้อ\" หรือส่งพิกัดมาเลย\n🏷️ ขายของ → พิมพ์ \"ลงขาย\" แล้วส่งรูปมา\n📍 ค้นหาร้าน → ส่งตำแหน่ง GPS\n\nมีอะไรให้ช่วยครับ? 😊",
         ]);
 
         $this->command->info('  ✅ สร้าง Settings เริ่มต้นสำเร็จ');

@@ -61,7 +61,7 @@
             <span class="nv-ccard__ic"><i class="fas fa-building" aria-hidden="true"></i></span>
             <span class="nv-ccard__en">COMPANY</span>
             <b class="nv-ccard__title">บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด (XMAN ENTERPRISE CO., LTD.)</b>
-            <span class="nv-ccard__text">ไทยพร๊อมท์ (Thaiprompt / TP-Affiliate) ดำเนินการและให้บริการโดยบริษัทนี้ · เลขทะเบียนนิติบุคคล 0675563000120</span>
+            <span class="nv-ccard__text">ไทยพร้อม (Thaiprompt / TP-Affiliate) ดำเนินการและให้บริการโดยบริษัทนี้ · เลขทะเบียนนิติบุคคล 0675563000120</span>
             <span class="nv-ccard__text">โทร <a href="tel:0885782958">088-5782958</a> · <a href="mailto:{{ $ctEmail }}">{{ $ctEmail }}</a></span>
             <span class="nv-ccard__text"><a href="https://main.thaiprompt.online">main.thaiprompt.online</a> · <a href="https://xman4289.com" target="_blank" rel="noopener noreferrer">xman4289.com</a></span>
         </div>

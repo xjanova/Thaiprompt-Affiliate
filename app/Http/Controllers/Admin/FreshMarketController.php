@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketController - Admin Panel ตลาดสดไทยพร๊อม
+ * FreshMarketController - Admin Panel ตลาดสดไทยพร้อม
  *
  * จัดการ: Dashboard, Settings, Categories, Sellers, Listings, Orders (ยกเลิก/คืนเงิน/ปิด/เรียกไรเดอร์ใหม่), Commissions
  * ทุก action ที่กระทบเงิน/สถานะ บันทึก audit (status_history ในออเดอร์ + activity log)

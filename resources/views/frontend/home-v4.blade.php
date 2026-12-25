@@ -5,7 +5,7 @@
 --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ไทยพร๊อมท์ · แพลตฟอร์มเพื่อชีวิตที่ดีกว่า')
+@section('title', 'ไทยพร้อม · แพลตฟอร์มเพื่อชีวิตที่ดีกว่า')
 
 @php
     $shopUrl = \Illuminate\Support\Facades\Route::has('storefront.index') ? route('storefront.index') : url('/storefront');
@@ -65,7 +65,7 @@
     <section style="position:relative; z-index:1; max-width:1180px; margin:0 auto; padding:54px clamp(16px,3vw,40px) 30px; display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:44px; align-items:center;">
         <div>
             <div style="display:inline-flex; align-items:center; gap:9px; padding:7px 14px; border-radius:20px; background:var(--a1soft); color:var(--deep1); font-size:12px; font-weight:700; margin-bottom:18px;"><span style="width:8px; height:8px; border-radius:50%; background:var(--sf-ok,#4f9e7e); box-shadow:0 0 0 4px rgba(79,158,126,.18);"></span>แพลตฟอร์มคนไทย • เพื่อคนไทย • เพื่อเอเชีย</div>
-            <h1 style="margin:0; font-size:clamp(32px,5.5vw,46px); line-height:1.12; font-weight:700; letter-spacing:-1px; color:var(--ink);"><span style="background:linear-gradient(135deg,var(--accent1),var(--deep1)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;">ไทยพร๊อมท์</span> แพลตฟอร์ม<br/>เพื่อชีวิตที่ดีกว่า</h1>
+            <h1 style="margin:0; font-size:clamp(32px,5.5vw,46px); line-height:1.12; font-weight:700; letter-spacing:-1px; color:var(--ink);"><span style="background:linear-gradient(135deg,var(--accent1),var(--deep1)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;">ไทยพร้อม</span> แพลตฟอร์ม<br/>เพื่อชีวิตที่ดีกว่า</h1>
             <div style="font-family:'Sora','Anuphan'; font-size:14px; font-weight:600; color:var(--deep2); margin-top:8px; letter-spacing:.3px;">ThaiPrompt · one platform for a better life</div>
             <p style="font-size:15px; color:var(--ink2); line-height:1.7; margin:18px 0 22px; max-width:470px;">รวมทุกโซลูชันในที่เดียว — อีคอมเมิร์ซ &amp; ตลาดสด, ไรเดอร์, จัดการด้วย AI, กระเป๋าเงินดิจิทัล และระบบปันผลโปร่งใสด้วย Blockchain ของเราเอง</p>
             <div style="display:flex; gap:12px; flex-wrap:wrap;">
@@ -240,7 +240,7 @@
                 <img src="{{ asset($tpCtaArt) }}" alt="" aria-hidden="true" loading="lazy" decoding="async"
                      style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.30; mix-blend-mode:soft-light; pointer-events:none;">
             @endif
-            <div style="position:relative; z-index:1;"><h2 style="margin:0; font-size:clamp(23px,4vw,30px); font-weight:700; letter-spacing:-.4px; text-shadow:0 1px 3px rgba(0,0,0,.14);">พร้อมเริ่มต้นกับไทยพร๊อมท์แล้วหรือยัง?</h2><div style="font-family:'Sora','Anuphan'; font-size:14px; font-weight:600; opacity:.92; margin-top:6px;">หนึ่งแอป ครบทุกบริการ เพื่อชีวิตที่ดีกว่า</div></div>
+            <div style="position:relative; z-index:1;"><h2 style="margin:0; font-size:clamp(23px,4vw,30px); font-weight:700; letter-spacing:-.4px; text-shadow:0 1px 3px rgba(0,0,0,.14);">พร้อมเริ่มต้นกับไทยพร้อมแล้วหรือยัง?</h2><div style="font-family:'Sora','Anuphan'; font-size:14px; font-weight:600; opacity:.92; margin-top:6px;">หนึ่งแอป ครบทุกบริการ เพื่อชีวิตที่ดีกว่า</div></div>
             <a href="{{ $primaryCtaUrl }}" style="position:relative; z-index:1; text-decoration:none; flex:none; display:inline-grid; place-items:center; padding:16px 32px; border-radius:15px; font-weight:700; font-size:15px; color:var(--deep1); background:var(--on-accent,#fff); box-shadow:0 8px 22px rgba(0,0,0,.16);">{{ $primaryCtaLabel }} →</a>
         </div>
     </section>

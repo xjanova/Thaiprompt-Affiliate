@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Fresh Market API Controller (ตลาดสดไทยพร๊อม)
+ * Fresh Market API Controller (ตลาดสดไทยพร้อม)
  *
  * รูปแบบตอบกลับ: {"success": bool, "message": "ข้อความไทย", "data": ...}
  * ผิดพลาด: {"success": false, "message": "...", "code": "UPPER_SNAKE"} + HTTP status ที่ถูกต้อง
