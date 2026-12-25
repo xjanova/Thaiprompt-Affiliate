@@ -74,9 +74,9 @@
     @if(session('error'))<div x-data x-init="$dispatch('notify',{type:'error',message:@js(session('error'))})"></div>@endif
     @if(session('info'))<div x-data x-init="$dispatch('notify',{type:'info',message:@js(session('info'))})"></div>@endif
     @if(session('warning'))<div x-data x-init="$dispatch('notify',{type:'info',message:@js(session('warning'))})"></div>@endif
+    {{-- น้อง Eve: เฉพาะหน้าที่มีบทสอน · หน้าที่มีแถบสั่งซื้อติดล่างจอ (มือถือ) ยกปุ่มขึ้นไม่ให้บัง · ต้องอยู่ก่อนสแตก scripts เสมอ --}}
+    <x-eve.page-widget :mobile-offset="request()->routeIs('taladsod.listing', 'taladsod.checkout') ? 96 : 18" />
     @stack('scripts')
     <x-pwa.install />
-    {{-- น้อง Eve: เฉพาะหน้าที่มีบทสอน · หน้าที่มีแถบสั่งซื้อติดล่างจอ (มือถือ) ยกปุ่มขึ้นไม่ให้บัง --}}
-    <x-eve.page-widget :mobile-offset="request()->routeIs('taladsod.listing', 'taladsod.checkout') ? 96 : 18" />
 </body>
 </html>

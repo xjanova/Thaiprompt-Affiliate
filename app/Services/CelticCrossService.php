@@ -5056,7 +5056,8 @@ class CelticCrossService
                 ? $held->whereNotNull('answered_at')->sortByDesc('sequence')->take(3)->pluck('question')
                 : $reading->celticQuestions()
                     ->whereNotNull('answered_at')
-                    ->orderByDesc('sequence')
+                    // celticQuestions() เรียงข้อแรก→ข้อล่าสุดมาแล้ว ต้องใช้ reorder() ไม่งั้นได้ 3 ข้อแรกแทน 3 ข้อล่าสุด
+                    ->reorder('sequence', 'desc')
                     ->limit(3)
                     ->pluck('question'))
                 ->map(function ($q) {

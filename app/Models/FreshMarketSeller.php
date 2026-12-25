@@ -557,6 +557,12 @@ class FreshMarketSeller extends Model
             return 'ตอนนี้อยู่นอกเวลาเปิดที่ตั้งไว้'.($next ? ' '.$next : '').' แก้เวลาได้ที่หน้าตั้งค่าร้าน';
         }
 
+        // 🎓 ร้านใหม่ที่ยังสอบไม่ผ่าน กดเปิดร้านไม่ได้ → บอกตั้งแต่หน้าร้าน
+        $training = app(\App\Services\Classroom\TrainingGate::class);
+        if ($training->blocks($this, ClassroomCourse::ROLE_SELLER)) {
+            return $training->message(ClassroomCourse::ROLE_SELLER);
+        }
+
         return self::START_CLOSED_MESSAGE;
     }
 

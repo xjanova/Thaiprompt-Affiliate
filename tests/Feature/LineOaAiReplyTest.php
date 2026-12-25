@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AiBotProfile;
+use App\Models\AiConversation;
 use App\Models\AiModel;
 use App\Models\AiProvider;
 use App\Models\AiUsageLog;
@@ -27,6 +28,7 @@ use Tests\TestCase;
  *   - EmbeddingService อ่านคีย์จากคอลัมน์ที่ไม่มี → คลังความรู้ว่างเสมอ
  *   - webhook หยิบบอทตัวแรกที่เปิดอยู่ของใครก็ได้ (รวมบอทของสมาชิก)
  *   - gpt-6-luna เป็นรุ่น reasoning: ส่ง max_tokens / temperature ไปแล้วโดน 400
+ *   - AI ได้ข้อความเก่าสุดเรียงกลับหลัง คุยยาวแล้วไม่ได้คำถามล่าสุด
  */
 class LineOaAiReplyTest extends TestCase
 {
@@ -148,8 +150,8 @@ class LineOaAiReplyTest extends TestCase
 
     public function test_reply_still_returned_when_usage_log_cannot_be_saved(): void
     {
-        // ลูกค้า LINE ที่ยังไม่ผูกบัญชี → conversation ไม่มี user_id → บันทึก usage log ไม่ได้
-        // ต้องไม่ขวางคำตอบที่ส่งให้ลูกค้า
+        // บันทึก usage log ไม่ได้ต้องไม่ขวางคำตอบที่ส่งให้ลูกค้า
+        AiUsageLog::creating(fn () => throw new \RuntimeException('บันทึกไม่ได้'));
         $this->fakeOpenAiReply('ตอบได้ตามปกติค่ะ');
 
         $manager = new ConversationManager($this->makeBot($this->admin));
@@ -159,6 +161,71 @@ class LineOaAiReplyTest extends TestCase
 
         $this->assertTrue($result['success']);
         $this->assertSame('ตอบได้ตามปกติค่ะ', $result['message']);
+        $this->assertSame(0, AiUsageLog::count());
+    }
+
+    public function test_usage_of_a_line_guest_is_logged_under_the_bot_owner(): void
+    {
+        // ลูกค้า LINE ที่ยังไม่ผูกบัญชี → conversation ไม่มี user_id แต่ ai_usage_logs.user_id ห้ามว่าง
+        $this->fakeOpenAiReply('สวัสดีค่ะ');
+
+        $manager = new ConversationManager($this->makeBot($this->admin));
+        $manager->sendMessage($manager->startConversation(null, 'U-line-guest'), 'สวัสดี');
+
+        $this->assertSame($this->admin->id, AiUsageLog::sole()->user_id);
+    }
+
+    /**
+     * คุยกันหลายรอบ ห่างกันรอบละ 1 นาที — ข้อความที่บันทึกในวินาทีเดียวกันจะไม่เห็นว่าเรียงผิด
+     */
+    private function chat(ConversationManager $manager, AiConversation $conversation, int $rounds, array $options = []): void
+    {
+        for ($i = 1; $i <= $rounds; $i++) {
+            $this->travel(1)->minutes();
+            $manager->sendMessage($conversation, "คำถามที่ {$i}", $options);
+        }
+    }
+
+    public function test_ai_reads_the_latest_messages_in_the_order_they_were_sent(): void
+    {
+        $this->fakeOpenAiReply('คำตอบ');
+        $manager = new ConversationManager($this->makeBot($this->admin));
+        $conversation = $manager->startConversation(null, 'U-line-long');
+
+        $this->chat($manager, $conversation, 3, ['context_size' => 4]);
+
+        $second = Http::recorded()[1][0]['messages'];
+        $this->assertSame(['คำถามที่ 1', 'คำตอบ', 'คำถามที่ 2'], array_column(array_slice($second, 1), 'content'), 'ต้องเรียงถูกตั้งแต่ข้อความที่ 2');
+
+        $sent = Http::recorded()->last()[0]['messages'];
+        $this->assertSame(['คำถามที่ 2', 'คำตอบ', 'คำถามที่ 3'], array_column(array_slice($sent, 1), 'content'));
+        $this->assertSame(['system', 'user', 'assistant', 'user'], array_column($sent, 'role'), 'ต้องเริ่มที่คำถาม ไม่ใช่คำตอบที่คำถามถูกตัดไปแล้ว');
+    }
+
+    public function test_ai_still_gets_the_new_question_in_a_long_chat(): void
+    {
+        $this->fakeOpenAiReply('คำตอบ');
+        $manager = new ConversationManager($this->makeBot($this->admin));
+        $conversation = $manager->startConversation(null, 'U-line-longer');
+
+        $this->chat($manager, $conversation, 12); // เกินเพดาน 20 ข้อความย้อนหลัง
+
+        $sent = Http::recorded()->last()[0]['messages'];
+        $this->assertSame(['role' => 'user', 'content' => 'คำถามที่ 12'], end($sent));
+        $this->assertNotContains('คำถามที่ 1', array_column($sent, 'content'));
+        $this->assertSame(['คำตอบ', 'คำถามที่ 12', 'คำตอบ'], array_column($conversation->getContext(3), 'content'));
+    }
+
+    public function test_pruning_keeps_the_latest_messages(): void
+    {
+        $this->fakeOpenAiReply('คำตอบ');
+        $manager = new ConversationManager($this->makeBot($this->admin));
+        $conversation = $manager->startConversation(null, 'U-line-prune');
+        $this->chat($manager, $conversation, 3);
+
+        $this->assertSame(4, $manager->pruneOldMessages($conversation, 2));
+
+        $this->assertSame(['คำถามที่ 3', 'คำตอบ'], $conversation->messages()->orderBy('id')->pluck('content')->all());
     }
 
     public function test_hybrid_bot_pushes_ai_reply_to_customer(): void

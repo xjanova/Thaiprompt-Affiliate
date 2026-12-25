@@ -15,7 +15,7 @@ class OpenAiService extends BaseAiService
         $startTime = microtime(true);
 
         try {
-            $response = Http::timeout(120)
+            $response = Http::timeout($options['timeout'] ?? 120)
                 ->withHeaders([
                     'Authorization' => 'Bearer '.$this->getApiKey(),
                     'Content-Type' => 'application/json',
