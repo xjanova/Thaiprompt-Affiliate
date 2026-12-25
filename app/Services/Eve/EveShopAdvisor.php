@@ -17,7 +17,7 @@ use Throwable;
  * 📈 ที่ปรึกษาร้านค้าของน้อง Eve — วิเคราะห์ยอดขายร้านของคนที่กำลังคุย แล้วบอกว่าควรทำอะไรก่อน
  *
  * เซิร์ฟเวอร์คำนวณตัวเลขและจัดลำดับ "สิ่งที่ควรทำ" ให้เสร็จ โมเดลมีหน้าที่เรียบเรียงเท่านั้น (ห้ามคิดเลขเอง)
- * ครอบคลุมร้านค้าออนไลน์ ขายหน้าร้าน (POS) และร้านตลาดสด · ใช้นิยามรายรับเดียวกับหน้าแดชบอร์ดของแต่ละร้าน
+ * ครอบคลุมร้าน e-commerce ขายหน้าร้าน (POS) และร้านตลาดไทยพร้อม · ใช้นิยามรายรับเดียวกับหน้าแดชบอร์ดของแต่ละร้าน
  *
  * 🔒 ความเป็นส่วนตัว:
  *   - ร้านเลือกจาก User ที่มาจาก Auth เท่านั้น ห้ามรับรหัสร้านจากข้อความ
@@ -68,10 +68,10 @@ class EveShopAdvisor
 
         // มีร้านแบบไหนดูตลาดแบบนั้น ยังไม่มีร้านดูได้ทั้งสองแบบ
         if ($store || ! $fresh) {
-            $lines = [...$lines, ...$this->part(fn () => $this->market('online', 'ร้านค้าออนไลน์', (int) $user->id))];
+            $lines = [...$lines, ...$this->part(fn () => $this->market('online', 'ร้าน e-commerce', (int) $user->id))];
         }
         if ($fresh || ! $store) {
-            $lines = [...$lines, ...$this->part(fn () => $this->market('fresh', 'ตลาดสด', (int) ($fresh->id ?? 0)))];
+            $lines = [...$lines, ...$this->part(fn () => $this->market('fresh', 'ตลาดไทยพร้อม', (int) ($fresh->id ?? 0)))];
         }
 
         return $lines;
@@ -122,7 +122,7 @@ class EveShopAdvisor
 
         return [
             ...$this->report(
-                'ร้านค้าออนไลน์ "'.($this->safeText($store->store_name) ?: 'ยังไม่ตั้งชื่อ').'"',
+                'ร้าน e-commerce "'.($this->safeText($store->store_name) ?: 'ยังไม่ตั้งชื่อ').'"',
                 $sales, 'o.created_at', 'COALESCE(SUM(i.seller_earning), 0)', 'o.user_id', $sold, $products
             ),
             ...$this->part(fn () => $this->posLines($store)),
@@ -132,7 +132,7 @@ class EveShopAdvisor
     /** @return array<int, string> */
     private function freshShop(FreshMarketSeller $shop): array
     {
-        // เงื่อนไขเดียวกับหน้ารายได้ร้านตลาดสด: ออเดอร์สำเร็จ นับตามวันที่สำเร็จ
+        // เงื่อนไขเดียวกับหน้ารายได้ร้านตลาดไทยพร้อม: ออเดอร์สำเร็จ นับตามวันที่สำเร็จ
         $orders = fn (): Builder => DB::table('fresh_market_orders as o')
             ->whereNull('o.deleted_at')
             ->where('o.seller_id', $shop->id);
@@ -176,7 +176,7 @@ class EveShopAdvisor
         }
 
         return $this->report(
-            'ร้านตลาดสด "'.($this->safeText($shop->shop_name) ?: 'ยังไม่ตั้งชื่อ').'"',
+            'ร้านตลาดไทยพร้อม "'.($this->safeText($shop->shop_name) ?: 'ยังไม่ตั้งชื่อ').'"',
             $sales, 'o.completed_at', 'COALESCE(SUM(o.seller_earning), 0)', 'o.buyer_id', $sold, $products, $extra
         );
     }

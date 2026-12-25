@@ -335,7 +335,7 @@ class EvePageContext
         return ! $actor->isGuest() && $this->meets($actor, 'rider');
     }
 
-    /** คนคนนี้มีร้านตลาดสดไหม — เจ้าของร้านตลาดสดยังเป็นสมาชิกทั่วไป (role ไม่ใช่ seller) */
+    /** คนคนนี้มีร้านตลาดไทยพร้อมไหม — เจ้าของร้านตลาดไทยพร้อมยังเป็นสมาชิกทั่วไป (role ไม่ใช่ seller) */
     public function hasFreshShop(EveActor $actor): bool
     {
         return ! $actor->isGuest() && $this->meets($actor, 'fresh_seller');
