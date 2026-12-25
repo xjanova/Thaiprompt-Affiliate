@@ -24,7 +24,7 @@ import { Platform } from 'react-native';
 import { stopGpsSharing as apiStopGpsSharing } from './api';
 import { getCurrentJob, sendRiderLocation, type RiderAvailability, type RiderLocationBody } from './api/riderApi';
 import { palette } from '@/theme/tokens';
-import { BROWSE_FIX_MAX_AGE_MS, ignoredReasonOf, isApproximatePermission, pickFix } from './locationFix';
+import { BROWSE_FIX_MAX_AGE_MS, ignoredReasonOf, isApproximatePermission, pickFix, RECENT_FIX_MAX_ERROR_M } from './locationFix';
 
 export { BROWSE_FIX_MAX_AGE_MS, FRESH_FIX_MAX_AGE_MS, RECENT_FIX_MAX_AGE_MS, isCoarseFix } from './locationFix';
 
@@ -232,14 +232,24 @@ const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T | null> =>
  * @param options.maxAgeMs ตำแหน่งล่าสุดของเครื่องที่ยอมใช้แทน ต้องไม่เก่ากว่านี้ (ค่าเริ่มต้น 5 นาที = แค่ดูรายการ/ค้นหา)
  *   งานที่ผูกกับเงินหรือหมุด (ส่งมอบของ, ปักหมุดร้าน/ที่อยู่, รับงาน) ต้องส่ง FRESH_FIX_MAX_AGE_MS / RECENT_FIX_MAX_AGE_MS
  *   — พิกัดเก่าเกิน = null ให้หน้าจอบอกผู้ใช้ว่า "ยังหาตำแหน่งไม่เจอ" ดีกว่าส่งพิกัดผิดที่ขึ้นไป
+ * @param options.preferRecent เรื่องที่แข่งกับเวลา (รับงาน): เครื่องมีตำแหน่งที่แม่นพอและไม่เก่ากว่า maxAgeMs อยู่แล้ว → ใช้เลย ไม่รอวัดใหม่หลายวินาที
  */
 export const getCurrentCoords = async (
-  options: { accuracy?: 'high' | 'balanced'; timeoutMs?: number; maxAgeMs?: number } = {}
+  options: { accuracy?: 'high' | 'balanced'; timeoutMs?: number; maxAgeMs?: number; preferRecent?: boolean } = {}
 ): Promise<Coords | null> => {
-  const { accuracy = 'balanced', timeoutMs = 8000, maxAgeMs = BROWSE_FIX_MAX_AGE_MS } = options;
+  const { accuracy = 'balanced', timeoutMs = 8000, maxAgeMs = BROWSE_FIX_MAX_AGE_MS, preferRecent = false } = options;
   try {
     const fg = await Location.getForegroundPermissionsAsync();
     if (fg.status !== 'granted') return null;
+
+    if (preferRecent) {
+      const recent = await withTimeout(
+        Location.getLastKnownPositionAsync({ maxAge: maxAgeMs, requiredAccuracy: RECENT_FIX_MAX_ERROR_M }),
+        500
+      );
+      const picked = pickFix(null, recent, Date.now(), maxAgeMs);
+      if (picked?.accuracy !== undefined && picked.accuracy <= RECENT_FIX_MAX_ERROR_M) return picked;
+    }
 
     const fresh = await withTimeout(
       Location.getCurrentPositionAsync({

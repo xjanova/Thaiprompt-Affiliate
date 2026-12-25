@@ -75,7 +75,9 @@ import { riderEtaText } from '@/components/rider/riderEtaText';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
+import { takeNotificationAccept } from '@/components/alerts/notificationActions';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
 import { normalizeCustomerLock } from '@/services/api/riderSocialApi';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
@@ -151,7 +153,8 @@ const SellerChatPanel: React.FC<{ orderId: number; canSend: boolean; isRider: bo
 };
 
 export default function MerchantOrderDetailScreen() {
-  const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
+  // open = เปิดขั้นนั้นทันที (มาจากปุ่มบนกระดานออเดอร์): rider | ship | pickup
+  const { id, tab, open } = useLocalSearchParams<{ id: string; tab?: string; open?: string }>();
   const orderId = /^\d+$/.test(String(id || '')) ? Number(id) : 0;
   const { colors } = useTheme();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -238,6 +241,8 @@ export default function MerchantOrderDetailScreen() {
   const rider = detail?.rider ?? null;
   const riderActive = !!rider && ACTIVE_RIDER_STATUSES.includes(rider.status);
   const isOpen = !!order && !['completed', 'cancelled', 'refunded'].includes(order.status);
+  // เตรียมของตามออเดอร์/ยื่น QR ให้ไรเดอร์สแกน → จอไม่ดับ · ออเดอร์จบแล้วปล่อยตามปกติ
+  useKeepScreenOn('merchant-order-detail', isOpen);
 
   // เรื่องที่แอดมินตรวจของออเดอร์นี้ (จ่ายแล้วเท่านั้น) — โหลดใหม่เมื่อสถานะเปลี่ยน
   const orderStatus = order?.status;
@@ -371,6 +376,25 @@ export default function MerchantOrderDetailScreen() {
     setPickupError(null);
     setPickupScanOpen(true);
   };
+
+  // ปุ่ม "รับออเดอร์" บนแจ้งเตือน → ยืนยันรับให้ทันทีที่โหลดเสร็จ
+  useEffect(() => {
+    if (!detail || !takeNotificationAccept('shop_order', orderId)) return;
+    if ((detail.allowed_actions || []).includes('confirm')) confirmOrder();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail]);
+
+  // มาจากปุ่มบนกระดาน → เปิดแผ่นของขั้นนั้นครั้งเดียว · server ไม่อนุญาตแล้ว = อยู่หน้ารายละเอียดเฉยๆ
+  const openedFromBoardRef = useRef(false);
+  useEffect(() => {
+    if (!open || !detail || openedFromBoardRef.current) return;
+    openedFromBoardRef.current = true;
+    const can = (action: SellerOrderAction) => (detail.allowed_actions || []).includes(action);
+    if (open === 'rider' && can('request_rider')) requestRider();
+    else if (open === 'ship' && can('ship')) openShip();
+    else if (open === 'pickup' && can('pickup_complete')) openPickupScan('camera');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, detail]);
 
   /**
    * ส่งข้อความดิบจาก QR หรือรหัส 6 หลักให้ server ตรวจ (แอปไม่ตรวจรหัสเอง)

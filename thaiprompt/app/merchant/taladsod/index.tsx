@@ -80,6 +80,8 @@ import {
 import { SkeletonBlock, SkeletonCard } from '@/components/merchant/SkeletonBlock';
 import { OrderCasesEntry } from '@/components/merchant/OrderCaseKit';
 import { AlertHealthBanner } from '@/components/alerts/AlertHealthBanner';
+import { BoardEntryCard } from '@/components/merchant/BoardEntryCard';
+import { WorkModeBar } from '@/components/work/WorkModeBar';
 import { useTheme, palette, radii, spacing, typography, type Tone } from '@/theme';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { parseTrainingBadges } from '@/components/badges/trainingBadge';
@@ -752,10 +754,12 @@ export default function TaladsodSellerScreen() {
       />
       {/* เครื่องนี้ยังไม่พร้อมให้ออเดอร์ดัง → บอกพร้อมปุ่มแก้ (พร้อมแล้ว = ไม่แสดง) */}
       {state.kind === 'ready' && <AlertHealthBanner role="shop" style={styles.statusCard} />}
+      {state.kind === 'ready' && <BoardEntryCard style={styles.statusCard} />}
       <View style={styles.bannerWrap}>
         <BannerSlider placement="merchant" height={132} autoPlay={false} refreshKey={bannerKey} />
       </View>
       {renderBody()}
+      {state.kind === 'ready' && <WorkModeBar mode="shop" style={styles.workMode} />}
       {state.kind === 'ready' && (
         <Button3D title="ช่วยเหลือร้านค้า" icon="lifebuoy" variant="ghost" size="sm" onPress={() => router.push('/support')} style={styles.help} />
       )}
@@ -781,6 +785,9 @@ const styles = StyleSheet.create({
   },
   statusCard: {
     marginBottom: spacing.lg,
+  },
+  workMode: {
+    marginTop: spacing.xl,
   },
   bannerWrap: {
     marginHorizontal: -spacing.screen,

@@ -52,7 +52,8 @@ export const useAcceptJob = ({ flow, onGone, onAccepted }: UseAcceptJobOptions) 
   const attempt = useCallback(
     async (jobId: number, retry: number): Promise<void> => {
       // เซิร์ฟเวอร์ใช้พิกัดนี้ตัดสินว่าอยู่ใกล้จุดรับของไหม → ต้องไม่ใช่ตำแหน่งเก่า (เก่าเกิน 60 วิ = ไม่ส่ง ให้เซิร์ฟเวอร์ใช้ตำแหน่งล่าสุดที่รู้)
-      const coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 6000, maxAgeMs: RECENT_FIX_MAX_AGE_MS });
+      // แย่งงานกันเป็นวินาที: มีตำแหน่งแม่นๆ ไม่เกิน 60 วิอยู่แล้วก็ใช้เลย
+      const coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 6000, maxAgeMs: RECENT_FIX_MAX_AGE_MS, preferRecent: true });
       const result = await acceptRiderJob(
         jobId,
         coords ? { latitude: coords.latitude, longitude: coords.longitude } : undefined
@@ -133,7 +134,11 @@ export const useAcceptJob = ({ flow, onGone, onAccepted }: UseAcceptJobOptions) 
           return;
         }
         case 'OFFLINE':
-          Alert.alert('ยังไม่ได้เริ่มรับงาน', 'กด "เริ่มรับงาน" ก่อน แล้วค่อยรับงานนะ');
+          // เปิดงานจากแจ้งเตือนมาตรงๆ ได้แล้ว หน้านั้นไม่มีปุ่มเริ่มรับงาน → พาไปหน้าที่มี (อยู่หน้านั้นอยู่แล้ว = ไม่เปิดซ้อน)
+          Alert.alert('ยังไม่ได้เริ่มรับงาน', 'กด "เริ่มรับงาน" ก่อน แล้วค่อยรับงานนะ', [
+            { text: 'ไว้ก่อน', style: 'cancel' },
+            { text: 'ไปหน้าเริ่มรับงาน', onPress: () => router.navigate('/rider-jobs' as never) },
+          ]);
           return;
         case 'TOO_FAR':
           Alert.alert('งานนี้ไกลเกินไป', 'งานนี้อยู่ไกลจากตำแหน่งของคุณเกินระยะรับงาน ลองงานที่ใกล้กว่านะ');

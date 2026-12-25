@@ -66,7 +66,8 @@ class FreshMarketOrderNotifier
 
         switch ($action) {
             case 'accept':
-                $this->toBuyer($order, $buyer, "ร้านรับออเดอร์ #{$num} แล้ว", "{$shop} กำลังเตรียมสินค้าให้คุณ", 'buyer_shop_accepted');
+                $due = $order->prep_due_at ? ' น่าจะเสร็จประมาณ '.$order->prep_due_at->format('H:i').' น.' : '';
+                $this->toBuyer($order, $buyer, "ร้านรับออเดอร์ #{$num} แล้ว", "{$shop} กำลังเตรียมสินค้าให้คุณ{$due}", 'buyer_shop_accepted');
                 break;
 
             case 'prepare':
@@ -74,10 +75,15 @@ class FreshMarketOrderNotifier
                 break;
 
             case 'ready':
-                $msg = $order->delivery_type === 'rider'
-                    ? 'สินค้าพร้อมแล้ว กำลังหาไรเดอร์ไปรับสินค้า'
-                    : "สินค้าพร้อมให้มารับที่ {$shop} แล้ว";
+                $rider = $this->riderBeforePickup($order);
+                $msg = match (true) {
+                    $order->delivery_type !== 'rider' => "สินค้าพร้อมให้มารับที่ {$shop} แล้ว",
+                    // เรียกไรเดอร์ล่วงหน้าแล้วมีคนรับงาน (2026-12-25)
+                    $rider !== null => 'สินค้าพร้อมแล้ว ไรเดอร์กำลังไปรับสินค้า',
+                    default => 'สินค้าพร้อมแล้ว กำลังหาไรเดอร์ไปรับสินค้า',
+                };
                 $this->toBuyer($order, $buyer, "ออเดอร์ #{$num} พร้อมแล้ว", $msg);
+                $this->toRider($rider, 'ของพร้อมแล้ว', "ออเดอร์ #{$num} ของ {$shop} ทำเสร็จแล้ว ไปรับได้เลย", 'food_ready');
                 break;
 
             case 'handover':
@@ -132,6 +138,46 @@ class FreshMarketOrderNotifier
                     $this->toSeller($order, $sellerUser, "ออเดอร์ #{$num} ถูกยกเลิก", $sellerMsg);
                 }
                 break;
+        }
+    }
+
+    /**
+     * ⏱️ ร้านขอเวลาทำเพิ่ม (2026-12-25) → บอกผู้ซื้อ + ไรเดอร์ที่รับงานไปแล้ว (จะได้ไม่ไปยืนรอ)
+     */
+    public function prepExtended(FreshMarketOrder $order): void
+    {
+        $order->loadMissing(['seller', 'buyer']);
+        $shop = $order->seller?->shop_name ?? 'ร้านค้า';
+        $due = $order->prep_due_at?->format('H:i').' น.';
+
+        $this->toBuyer($order, $order->buyer, "ออเดอร์ #{$order->order_number} ขอเวลาอีกนิด", "{$shop} ขอเวลาทำเพิ่ม น่าจะเสร็จประมาณ {$due}");
+        $this->toRider($this->riderBeforePickup($order), 'ร้านขอเวลาเพิ่ม', "ออเดอร์ #{$order->order_number} ของ {$shop} น่าจะเสร็จประมาณ {$due}", 'food_delayed');
+    }
+
+    /**
+     * งานไรเดอร์ที่มีคนรับแล้วและยังไม่ได้รับของ (null = ยังไม่มีไรเดอร์ / รับของไปแล้ว)
+     */
+    private function riderBeforePickup(FreshMarketOrder $order): ?\App\Models\RiderJob
+    {
+        if ($order->delivery_type !== 'rider' || ! $order->rider_job_id) {
+            return null;
+        }
+
+        $job = \App\Models\RiderJob::with('rider')->find($order->rider_job_id);
+
+        return $job && $job->rider && in_array($job->status, ['accepted', 'picking_up'], true) ? $job : null;
+    }
+
+    private function toRider(?\App\Models\RiderJob $job, string $title, string $message, string $event): void
+    {
+        if (! $job) {
+            return;
+        }
+
+        try {
+            app(RiderNotificationService::class)->notifyRider($job->rider, $job, $title, $message, $event);
+        } catch (\Throwable $e) {
+            Log::warning('FreshMarketNotifier: แจ้งไรเดอร์ล้มเหลว', ['job_id' => $job->id, 'error' => $e->getMessage()]);
         }
     }
 

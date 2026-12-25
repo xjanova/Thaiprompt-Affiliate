@@ -108,6 +108,22 @@ class RiderSenderBoostService
     }
 
     /**
+     * ออเดอร์นี้มีเรื่องเงินที่ร้านต้องตัดสินใจเองก่อนเรียกไรเดอร์ไหม (2026-12-25)
+     *
+     * ของหนักที่ยังไม่ได้ตั้งค่าของหนัก = ใช่ → ระบบห้ามเรียกไรเดอร์ล่วงหน้าให้เอง (จะหักเงินร้านโดยร้านไม่รู้)
+     */
+    public function needsShopDecision(Order|FreshMarketOrder $source): bool
+    {
+        if (! $this->canBoostSource($source)) {
+            return false;
+        }
+
+        $required = (float) $this->fees->weightRule($this->cargo()->resolveWeight($source))['required_bonus'];
+
+        return $required > 0 && round(max(0.0, (float) $source->rider_bonus_amount), 2) < $required;
+    }
+
+    /**
      * บันทึกขนาด/โบนัสลงออเดอร์ แล้วสร้างงาน — สร้างงานไม่สำเร็จ (นอกพื้นที่ ฯลฯ) = คืนค่าเดิมให้ออเดอร์
      * (ไม่ให้โบนัสค้างบนออเดอร์ที่ไม่มีงาน แล้วไปหักรายได้ร้านทีหลัง)
      *

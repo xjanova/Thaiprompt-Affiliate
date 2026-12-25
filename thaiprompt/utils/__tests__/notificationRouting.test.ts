@@ -236,10 +236,13 @@ describe('routeForNotification — ไรเดอร์รอบ 2 (ส่ง�
     expect(routeForNotification({ type: 'handover_completed', role: 'admin', source: 'shop', order_id: 15 })).toBe('/notifications');
   });
 
-  it('งานที่ผู้ซื้อล็อกเรียก → หน้างานนั้นทันที · งานปกติ → รายการงาน', () => {
+  it('งานใหม่ทุกแบบ → หน้างานใบนั้นทันที · ไม่มีเลขงาน/เลขเพี้ยน → รายการงาน', () => {
     expect(routeForNotification({ type: 'rider_job_offer', job_id: 7, locked: true })).toBe('/rider-job-detail?id=7');
     expect(routeForNotification({ type: 'rider_job_offer', job_id: 7, locked: '1' })).toBe('/rider-job-detail?id=7');
-    expect(routeForNotification({ type: 'rider_job_offer', job_id: 7 })).toBe('/rider-jobs');
+    expect(routeForNotification({ type: 'rider_job_offer', job_id: 7 })).toBe('/rider-job-detail?id=7');
+    expect(routeForNotification({ type: 'rider_job_offer', job_id: '7', screen: 'rider-jobs' })).toBe('/rider-job-detail?id=7');
+    expect(routeForNotification({ type: 'rider_job_offer' })).toBe('/rider-jobs');
+    expect(routeForNotification({ type: 'rider_job_offer', job_id: '7/../../admin' })).toBe('/rider-jobs');
   });
 
   it('ทุก push ปลายทางอยู่ใน allowlist จริง', () => {

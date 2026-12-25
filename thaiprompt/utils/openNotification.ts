@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 import { router } from 'expo-router';
 import { openWebsite } from '@/components/ui/WebsiteButton';
 import { useAuthStore } from '@/stores/authStore';
+import { waitForHome } from './homeReady';
 import { routeForNotification, websitePathForNotification } from './notificationRouting';
 
 /** รอตรวจ token ไม่เกินเท่านี้ (ms) แล้วไปต่อ */
@@ -38,6 +39,8 @@ export const openNotificationTarget = async (
   { fallbackToInbox = true }: { fallbackToInbox?: boolean } = {}
 ): Promise<void> => {
   await waitForAuth();
+  // ล็อกอินอยู่ = หน้าต้อนรับกำลังจะพาไปแท็บหลัก → รอให้จบก่อน ไม่งั้นหน้าที่เปิดโดนทับหาย
+  if (useAuthStore.getState().isAuthenticated) await waitForHome();
 
   // เรื่องที่มีเฉพาะบนเว็บ (ตั๋วช่วยเหลือ) → เปิดเว็บแบบล็อกอินให้ · เปิดไม่ได้ → บอกผู้ใช้ แล้วไปกล่องแจ้งเตือนให้แตะใหม่ได้
   const webPath = websitePathForNotification(data);

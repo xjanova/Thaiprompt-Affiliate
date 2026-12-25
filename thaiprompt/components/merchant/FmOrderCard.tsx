@@ -5,6 +5,8 @@
  * - ปุ่มแสดงตาม allowed_actions ที่ server ส่งมาเท่านั้น — ขั้นถัดไปเป็นปุ่มทองใหญ่ ยกเลิกเป็นปุ่มรองเล็ก
  * - onAction คืน Promise → ปุ่มหมุนโหลดและกันกดซ้ำให้เอง
  * - เรียกไรเดอร์ใหม่ (2026-12-18): พร้อมส่งแต่ไม่มีงานไรเดอร์ที่ดำเนินอยู่ (can_call_rider) → ข้อความ + ปุ่ม call_rider
+ * - กดรับพร้อมบอกเวลา (2026-12-25): ปุ่มใหญ่ 10/15/20 นาทีแทนปุ่มรับ · กำลังทำ = นับถอยหลัง + ขอเวลาเพิ่ม + เรียกไรเดอร์ก่อน (PrepTime)
+ * - กดตอนเน็ตหลุด (2026-12-25): แทนปุ่มด้วย "รอเน็ตกลับมา แล้วแอปส่งให้เอง" (services/actionQueue)
  * - สแกนรับของที่ร้าน (2026-12-17): ไรเดอร์รับงานแล้วยังไม่ได้รับของ → การ์ด "ให้ไรเดอร์สแกนรับของ" (RiderPickupQrCard)
  */
 
@@ -18,8 +20,11 @@ import { fmImageUrl, type FmSellerAction, type FmSellerOrder } from '@/services/
 import { useTheme, radii, spacing, toneColors, typography } from '@/theme';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { riderEtaText } from '@/components/rider/riderEtaText';
+import { dropQueued, useQueuedAction } from '@/services/actionQueue';
 import type { OrderCase } from '@/services/api/orderCasesApi';
 import { OrderCaseLink } from './OrderCaseKit';
+import { PREP_EXTEND_MINUTES, PrepStatus, PrepTimePicker, QueuedNotice } from './PrepTime';
+import type { FmActionInput } from './useFmOrderActions';
 import { PICKUP_QR_JOB_STATUSES, RiderPickupQrCard } from './RiderPickupQrCard';
 import {
   FM_STATUS_ICON,
@@ -33,7 +38,7 @@ import {
 
 export interface FmOrderCardProps {
   order: FmSellerOrder;
-  onAction: (order: FmSellerOrder, action: FmSellerAction) => unknown;
+  onAction: (order: FmSellerOrder, action: FmSellerAction, input?: FmActionInput) => unknown;
   /** ไฮไลต์ (มาจากแจ้งเตือน) */
   highlighted?: boolean;
   /** เวลาปัจจุบัน (ให้หน้าจอส่งมาเพื่อไม่ให้ทุกการ์ดตั้งนาฬิกาเอง) */
@@ -84,8 +89,12 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({
   const tone = FM_STATUS_TONE[status] || 'neutral';
   const t = toneColors(tone, colors);
   const actions = sortFmActions(order.allowed_actions);
-  const primary = actions.filter((a) => a !== 'cancel');
-  const canCancel = actions.includes('cancel');
+  // ปุ่มที่กดไว้ตอนเน็ตหลุดยังรอส่ง → ซ่อนปุ่มสถานะ (กดซ้อนจะเรียงผิดขั้น)
+  const queued = useQueuedAction('fm_order', order.id);
+  // รอรับ หรือรับไปแล้วแบบไม่บอกเวลา (เว็บ/LINE) → ให้กดเลือกเวลาทำแทนปุ่มเดิม
+  const askPrep = order.supports_prep_time && (actions.includes('accept') || (actions.includes('prepare') && !order.prep_due_at));
+  const primary = queued ? [] : actions.filter((a) => a !== 'cancel' && !(askPrep && (a === 'accept' || a === 'prepare')));
+  const canCancel = !queued && actions.includes('cancel');
   const isCod = order.payment_method === 'cod';
   const riderEta = riderEtaText(order.rider_job, 'shop');
 
@@ -311,6 +320,26 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({
           </MetaRow>
         )}
 
+        {/* ---------- เวลาทำ ---------- */}
+        <PrepStatus
+          order={order}
+          now={now}
+          onExtend={() => onAction(order, 'extend_prep', { prepMinutes: PREP_EXTEND_MINUTES })}
+          onCallRider={() => onAction(order, 'call_rider')}
+          style={styles.block}
+        />
+        {!!queued && <QueuedNotice item={queued} onCancel={() => dropQueued('fm_order', order.id)} style={styles.block} />}
+        {askPrep && !queued && (
+          <View style={styles.block}>
+            <PrepTimePicker
+              title={actions.includes('accept') ? undefined : 'เริ่มทำ ใช้เวลากี่นาที'}
+              onPick={(minutes) => onAction(order, 'accept', { prepMinutes: minutes })}
+              onSkip={actions.includes('accept') ? () => onAction(order, 'accept') : () => onAction(order, 'prepare')}
+              skipLabel={actions.includes('accept') ? undefined : 'เริ่มทำโดยไม่บอกเวลา'}
+            />
+          </View>
+        )}
+
         {/* ---------- ปุ่ม ---------- */}
         {primary.length > 0 && (
           <View style={styles.actions}>
@@ -331,7 +360,7 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({
           </View>
         )}
         {/* เรียกไรเดอร์ใหม่ (2026-12-18): เรียกไม่สำเร็จตอนกดพร้อมส่ง / งานถูกยกเลิกก่อนไรเดอร์รับของ */}
-        {order.can_call_rider && (
+        {order.can_call_rider && !queued && (
           <View style={[styles.callRider, { backgroundColor: colors.inset, borderColor: colors.border }]}>
             <View style={styles.metaRow}>
               <Icon name="warning-circle" size={16} color={colors.warning} weight="fill" style={styles.metaIcon} />
@@ -476,6 +505,9 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   caseLink: {
+    marginTop: spacing.md,
+  },
+  block: {
     marginTop: spacing.md,
   },
   pickupQr: {

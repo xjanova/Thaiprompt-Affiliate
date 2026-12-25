@@ -81,6 +81,45 @@ class OrderAlarmPushTest extends HandoverTestCase
         $this->assertSame('np_buyer_shop_accepted', $this->sends[4]['data']['channelId']);
     }
 
+    public function test_action_buttons_are_sent_only_with_jobs_and_orders_waiting_for_accept(): void
+    {
+        $cases = [
+            ['rider_job_offer', ['type' => 'rider_job_offer', 'job_id' => 7, 'voice' => 'rider_new_job']],
+            ['fm_new_order', ['type' => 'fresh_market_order', 'role' => 'seller', 'order_id' => 5, 'voice' => 'seller_new_order']],
+            ['shop_new_order', ['type' => 'shop_order', 'role' => 'seller', 'order_id' => 6, 'voice' => 'seller_order_reminder']],
+            // ผู้ซื้อ / ร้านกดรับไปแล้ว / ไม่มีเลขงาน = ไม่มีปุ่ม
+            [null, ['type' => 'fresh_market_order', 'role' => 'buyer', 'order_id' => 5, 'voice' => 'buyer_shop_accepted']],
+            [null, ['type' => 'fresh_market_order', 'role' => 'seller', 'order_id' => 5]],
+            [null, ['type' => 'rider_job_offer', 'voice' => 'rider_new_job']],
+            [null, []],
+        ];
+        foreach ($cases as [$expected, $data]) {
+            $this->assertSame($expected, ExpoPushService::actionCategoryFor($data));
+        }
+
+        $user = User::factory()->create();
+        $this->device($user, self::FCM, '3.404.0');
+        app(ExpoPushService::class)->sendToUser($user->id, 'งานใหม่', 'ก', $cases[0][1]);
+        $this->assertSame('rider_job_offer', $this->last()['categoryId']);
+        app(ExpoPushService::class)->sendToUser($user->id, 'ร้านรับแล้ว', 'ข', $cases[3][1]);
+        $this->assertArrayNotHasKey('categoryId', $this->last());
+
+        // iOS ผ่าน Expo
+        Http::fake(['*' => Http::response(['data' => [['status' => 'ok']]])]);
+        app(ExpoPushService::class)->send([self::IOS], 'ออเดอร์ใหม่', 'ค', $cases[1][1]);
+        Http::assertSent(fn (HttpRequest $request) => $request->data()[0]['categoryId'] === 'fm_new_order');
+    }
+
+    public function test_action_button_ids_match_the_app(): void
+    {
+        $ts = (string) file_get_contents(base_path('thaiprompt/components/alerts/notificationActions.ts'));
+        foreach (['rider_job_offer', 'fm_new_order', 'shop_new_order'] as $id) {
+            $this->assertStringContainsString("'{$id}'", $ts);
+            // expo-notifications ไม่รับรหัสที่มี : หรือ -
+            $this->assertSame(1, preg_match('/^[a-z_]+$/', $id));
+        }
+    }
+
     public function test_server_alarm_list_matches_the_app(): void
     {
         $ts = (string) file_get_contents(base_path('thaiprompt/constants/voiceAlerts.ts'));

@@ -1188,6 +1188,7 @@ class FreshMarketApiController extends Controller
     /**
      * POST /api/v1/fresh-market/seller/orders/{id}/action
      * body: action (accept|prepare|ready|handover|cancel) · cancel ต้องมี reason_code และ/หรือ reason (รายการ: ShopDeclineReasons)
+     * ⏱️ (2026-12-25) accept + prep_minutes = รับพร้อมบอกเวลา เริ่มทำเลย · extend_prep + prep_minutes = ขอเวลาเพิ่ม (นาที)
      */
     public function sellerOrderAction(Request $request, int $id): JsonResponse
     {
@@ -1198,7 +1199,8 @@ class FreshMarketApiController extends Controller
         }
 
         $data = $this->validateRequest($request, [
-            'action' => 'required|in:accept,prepare,ready,handover,cancel,boost_rider,call_rider',
+            'action' => 'required|in:accept,prepare,ready,handover,cancel,boost_rider,call_rider,extend_prep',
+            'prep_minutes' => 'nullable|integer|min:1|max:120',
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ ready / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
             'rider_bonus' => 'nullable|numeric|min:0|max:100000',
@@ -1213,6 +1215,7 @@ class FreshMarketApiController extends Controller
             'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
             'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
             'package_weight_kg.*' => 'น้ำหนักต้องเป็นตัวเลข 0 – 500 กก.',
+            'prep_minutes.*' => 'เวลาทำต้องเป็นตัวเลข 1 – 120 นาที',
         ]);
 
         $order = FreshMarketOrder::where('id', $id)->where('seller_id', $seller->id)->first();
@@ -1231,6 +1234,7 @@ class FreshMarketApiController extends Controller
                 'rider_pick' => $data['rider_pick'] ?? null,
                 'pick_rider_id' => $data['pick_rider_id'] ?? null,
                 'package_weight_kg' => $data['package_weight_kg'] ?? null,
+                'prep_minutes' => $data['prep_minutes'] ?? null,
             ]);
 
             // 🛵 (2026-12-23) บอกร้านตรงๆ ว่างานไปหาไรเดอร์ที่เลือกจริงไหม (null = ไม่ได้เลือกไรเดอร์)

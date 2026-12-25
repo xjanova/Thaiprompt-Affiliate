@@ -34,9 +34,9 @@ import {
   takeBroadcastHandoff,
   clearBroadcastHandoff,
   useBroadcastPermissions,
-  useKeepScreenOn,
   type BroadcastHandoff,
 } from '@/components/merchant/live';
+import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
 import { useAuthStore } from '@/stores/authStore';
 import {
   SELLER_LIVE_IDLE_POLL_MS,
@@ -227,7 +227,7 @@ export default function SellerLiveBroadcastScreen() {
   const webActive = isWeb && perm.state.kind === 'granted' && !!WebView;
 
   // กันจอดับตลอดที่อยู่หน้านี้และกล้องเปิดอยู่
-  useKeepScreenOn(webActive);
+  useKeepScreenOn('seller-live-broadcast', webActive);
 
   // ---------- ไลฟ์จบ → หยุดกล้อง ----------
   const markEnded = useCallback(() => {

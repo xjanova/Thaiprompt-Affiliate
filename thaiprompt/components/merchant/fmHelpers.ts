@@ -6,6 +6,7 @@
 
 import type { Tone } from '@/theme';
 import type { IconName } from '@/components/ui/iconPaths';
+import { msUntil } from '@/utils/serverClock';
 import type { FmOrderStatus, FmSellerAction, FmOrderFilter, FmListingStatus, OwnerPresence } from '@/services/api/taladsodSellerApi';
 
 // =====================================================
@@ -98,6 +99,8 @@ export const fmActionLook = (action: FmSellerAction, deliveryType: 'pickup' | 'r
       return { label: 'ยังไม่มีคนรับ? เพิ่มโบนัส', icon: 'coins', variant: 'secondary', done: 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์อีกรอบ' };
     case 'call_rider':
       return { label: 'เรียกไรเดอร์ใหม่', icon: 'moped', variant: 'primary', done: 'เรียกไรเดอร์ใหม่แล้ว ระบบกำลังหาไรเดอร์ให้' };
+    case 'extend_prep':
+      return { label: 'ขอเวลาเพิ่ม', icon: 'clock', variant: 'secondary', done: 'ขอเวลาเพิ่มแล้ว ลูกค้าได้รับแจ้งเตือน' };
     case 'cancel':
     default:
       return { label: 'ยกเลิก', icon: 'x-circle', variant: 'danger', done: 'ยกเลิกออเดอร์แล้ว' };
@@ -213,6 +216,31 @@ export const clockTh = (iso: string | null | undefined, now: Date = new Date()):
   tomorrow.setDate(now.getDate() + 1);
   const prefix = sameDay ? '' : d.toDateString() === tomorrow.toDateString() ? 'พรุ่งนี้ ' : `${d.getDate()}/${d.getMonth() + 1} `;
   return `${prefix}${hh}:${mm} น.`;
+};
+
+export interface PrepCountdown {
+  text: string;
+  tone: Tone;
+  /** นาทีที่เหลือ (ติดลบ = เลยเวลามาแล้ว) */
+  minutes: number;
+}
+
+/**
+ * นับถอยหลังเวลาทำ — "เหลือ 4 นาที" / "ถึงเวลาแล้ว" / "เลยเวลามา 3 นาที" (นับตามเวลา server)
+ * ปัดเป็นนาทีที่ใกล้ที่สุด: นาฬิกาเครื่องช้ากว่า server แค่วินาทีเดียว ปัดขึ้นจะกลายเป็น "เหลือ 16 นาที" ทั้งที่เพิ่งกด 15
+ * ไม่มีเวลา/เวลาใช้ไม่ได้ = null
+ */
+export const prepCountdown = (
+  dueAt: string | null | undefined,
+  now: number = Date.now(),
+  clockOffset: number = 0
+): PrepCountdown | null => {
+  const left = msUntil(dueAt, clockOffset, now);
+  if (left === null) return null;
+  const minutes = left >= 0 ? Math.round(left / 60_000) : -Math.floor(-left / 60_000);
+  if (minutes > 0) return { text: `เหลือ ${minutes} นาที`, tone: minutes <= 3 ? 'warning' : 'gold', minutes };
+  if (minutes === 0) return { text: 'ถึงเวลาแล้ว', tone: 'warning', minutes: 0 };
+  return { text: `เลยเวลามา ${-minutes} นาที`, tone: 'danger', minutes };
 };
 
 /** เวลาปิดร้านแบบ HH:MM → Date จริง (ผ่านไปแล้ว = พรุ่งนี้) — ตรงกับกติกาของ server */

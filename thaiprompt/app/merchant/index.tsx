@@ -56,6 +56,8 @@ import {
 } from '@/services/api/sellerStoreApi';
 import { ToggleRow, deliveryMethodInfo } from '@/components/seller';
 import { AlertHealthBanner } from '@/components/alerts/AlertHealthBanner';
+import { BoardEntryCard } from '@/components/merchant/BoardEntryCard';
+import { WorkModeBar } from '@/components/work/WorkModeBar';
 import { DARK_THEME, useTheme, radii, spacing, typography } from '@/theme';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { parseTrainingBadges } from '@/components/badges/trainingBadge';
@@ -696,10 +698,12 @@ export default function MerchantScreen() {
       </TourTarget>
       {/* เครื่องนี้ยังไม่พร้อมให้ออเดอร์ดัง → บอกพร้อมปุ่มแก้ (พร้อมแล้ว = ไม่แสดง) */}
       {state.kind === 'ready' && <AlertHealthBanner role="shop" style={styles.alertHealth} />}
+      {state.kind === 'ready' && <BoardEntryCard style={styles.alertHealth} />}
       <View style={styles.bannerWrap}>
         <BannerSlider placement="merchant" height={140} autoPlay={false} />
       </View>
       {renderBody()}
+      {state.kind === 'ready' && <WorkModeBar mode="shop" style={styles.workMode} />}
       {state.kind !== 'loading' && state.kind !== 'not_seller' && (
         <TourTarget id="shop.dash-app.help" style={{ alignSelf: 'center' }}>
           <Button3D title="ช่วยเหลือร้านค้า" icon="lifebuoy" variant="ghost" size="sm" onPress={() => router.push('/support')} style={styles.help} />
@@ -712,6 +716,9 @@ export default function MerchantScreen() {
 const styles = StyleSheet.create({
   alertHealth: {
     marginBottom: spacing.lg,
+  },
+  workMode: {
+    marginTop: spacing.xl,
   },
   switchRow: {
     borderTopWidth: 0,

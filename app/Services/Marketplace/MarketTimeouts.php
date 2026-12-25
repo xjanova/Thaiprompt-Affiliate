@@ -34,6 +34,9 @@ class MarketTimeouts
 
     public const PREP_AUTO_CANCEL_DEFAULT = 90;
 
+    /** เรียกไรเดอร์ก่อนของเสร็จกี่นาที (2026-12-25 · 0 = ไม่เรียกล่วงหน้า รอร้านกด "พร้อม") */
+    public const RIDER_CALL_LEAD_DEFAULT = 10;
+
     /** ข้อความที่แอปแสดงใต้ปุ่มยกเลิก (buyer_cancel_note) */
     public const NOTE_PREP = 'ร้านเตรียมอาหารเกิน %d นาที ยกเลิกและรับเงินคืนเต็มจำนวนได้';
 
@@ -75,6 +78,14 @@ class MarketTimeouts
             $this->prepBuyerCancelMinutes() + 1,
             (int) Setting::get('fresh_market.prep_auto_cancel_minutes', self::PREP_AUTO_CANCEL_DEFAULT)
         );
+    }
+
+    /**
+     * ร้านบอกเวลาทำไว้ → เรียกไรเดอร์ล่วงหน้ากี่นาที (เผื่อเวลากดรับงาน + ขี่มาร้าน)
+     */
+    public function riderCallLeadMinutes(): int
+    {
+        return $this->memo['rider_call_lead'] ??= min(60, max(0, (int) Setting::get('fresh_market.rider_call_lead_minutes', self::RIDER_CALL_LEAD_DEFAULT)));
     }
 
     public function noRiderBuyerCancelMinutes(): int
