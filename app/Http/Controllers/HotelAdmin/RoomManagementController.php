@@ -86,8 +86,7 @@ class RoomManagementController extends Controller
 
         // Handle main image upload
         if ($request->hasFile('main_image')) {
-            $validated['main_image'] = $request->file('main_image')
-                ->store('rooms/images', 'public');
+            $validated['main_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('main_image'), 'rooms/images');
         }
 
         // Handle gallery images upload
@@ -95,7 +94,7 @@ class RoomManagementController extends Controller
             $galleryImages = [];
 
             foreach ($request->file('gallery_images') as $image) {
-                $galleryImages[] = $image->store('rooms/gallery', 'public');
+                $galleryImages[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'rooms/gallery');
             }
 
             $validated['gallery_images'] = $galleryImages;
@@ -155,13 +154,11 @@ class RoomManagementController extends Controller
 
         // Handle main image upload
         if ($request->hasFile('main_image')) {
+            $validated['main_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('main_image'), 'rooms/images');
             // Delete old image
             if ($roomType->main_image) {
                 Storage::disk('public')->delete($roomType->main_image);
             }
-
-            $validated['main_image'] = $request->file('main_image')
-                ->store('rooms/images', 'public');
         }
 
         // Handle gallery images upload
@@ -169,7 +166,7 @@ class RoomManagementController extends Controller
             $galleryImages = [];
 
             foreach ($request->file('gallery_images') as $image) {
-                $galleryImages[] = $image->store('rooms/gallery', 'public');
+                $galleryImages[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'rooms/gallery');
             }
 
             // Merge with existing gallery images

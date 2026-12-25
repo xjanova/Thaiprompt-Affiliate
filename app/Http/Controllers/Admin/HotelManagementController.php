@@ -113,14 +113,14 @@ class HotelManagementController extends Controller
         try {
             // Handle main image upload
             if ($request->hasFile('main_image')) {
-                $validated['main_image'] = $request->file('main_image')->store('hotels', 'public');
+                $validated['main_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('main_image'), 'hotels');
             }
 
             // Handle gallery images
             $galleryImages = [];
             if ($request->hasFile('gallery_images')) {
                 foreach ($request->file('gallery_images') as $image) {
-                    $galleryImages[] = $image->store('hotels/gallery', 'public');
+                    $galleryImages[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'hotels/gallery');
                 }
             }
             $validated['gallery_images'] = $galleryImages;
@@ -228,11 +228,11 @@ class HotelManagementController extends Controller
         try {
             // Handle main image upload
             if ($request->hasFile('main_image')) {
+                $validated['main_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('main_image'), 'hotels');
                 // Delete old image
                 if ($hotel->main_image) {
                     Storage::disk('public')->delete($hotel->main_image);
                 }
-                $validated['main_image'] = $request->file('main_image')->store('hotels', 'public');
             }
 
             // รูปแกลเลอรี่ที่อัปโหลดเพิ่ม — ต่อท้ายของเดิม
@@ -240,7 +240,7 @@ class HotelManagementController extends Controller
             if ($request->hasFile('gallery_images')) {
                 $gallery = $hotel->gallery_images ?? [];
                 foreach ($request->file('gallery_images') as $image) {
-                    $gallery[] = $image->store('hotels/gallery', 'public');
+                    $gallery[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'hotels/gallery');
                 }
                 $validated['gallery_images'] = $gallery;
             }

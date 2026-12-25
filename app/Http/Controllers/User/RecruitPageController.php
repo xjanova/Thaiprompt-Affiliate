@@ -119,14 +119,14 @@ class RecruitPageController extends Controller
 
             // จัดการอัพโหลดรูปภาพ
             if ($request->hasFile('custom_image')) {
+                // อัพโหลดรูปใหม่
+                $path = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('custom_image'), 'recruit-images', format: 'jpg');
+                $validated['custom_image'] = $path;
+
                 // ลบรูปเก่า (ถ้ามี และไม่ใช่ URL)
                 if ($customization->custom_image && ! filter_var($customization->custom_image, FILTER_VALIDATE_URL)) {
                     Storage::disk('public')->delete($customization->custom_image);
                 }
-
-                // อัพโหลดรูปใหม่
-                $path = $request->file('custom_image')->store('recruit-images', 'public');
-                $validated['custom_image'] = $path;
             }
 
             // อัพเดทข้อมูล

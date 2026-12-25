@@ -5,6 +5,8 @@ export default {
     "./resources/**/*.js",
     "./resources/**/*.vue",
   ],
+  // ใช้จากค่าสีใน app/Models/VideoLevel.php (ป้ายระดับแพลตินัม) ซึ่งอยู่นอก content ด้านบน
+  safelist: ['to-slate-400'],
   darkMode: 'class',
   theme: {
     extend: {
