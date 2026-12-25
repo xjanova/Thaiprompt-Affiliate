@@ -64,7 +64,7 @@
                     สะสมคะแนนจากการแนะนำและยอดขาย เพื่อรับยศแรกและสิทธิพิเศษ
                 @endif
             </p>
-            <div class="nvm-pills">
+            <div class="nvm-pills" data-tour="network.ranks.points">
                 <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg><span class="nvm-num">{{ number_format($points) }}</span> คะแนน</span>
                 @if($currentRank)
                     <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>อันดับ <span class="nvm-num">#{{ number_format($leaderboardPosition) }}</span></span>
@@ -95,7 +95,7 @@
                 @endif
             </div>
 
-            <div class="nvm-meter">
+            <div class="nvm-meter" data-tour="network.ranks.next">
                 <div class="nvm-meter__row"><span>คะแนนสะสม</span><b class="nvm-num">{{ number_format($points) }} / {{ number_format((int) $nextRank->min_points) }}</b></div>
                 <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ round($pointsPercent) }}" aria-label="คะแนนสู่ระดับ{{ $nextName }}"><i style="width: {{ $pointsPercent }}%"></i></div>
             </div>
@@ -108,7 +108,7 @@
                 @endif
             </p>
 
-            <h3 class="nvm-rk-h3">เงื่อนไขที่ต้องทำให้ครบ</h3>
+            <h3 class="nvm-rk-h3" data-tour="network.ranks.conditions">เงื่อนไขที่ต้องทำให้ครบ</h3>
             @if($nextRankRequirements->count())
                 <ul class="nvm-txs">
                     @foreach($nextRankRequirements as $req)
@@ -175,10 +175,10 @@
                     @endforeach
                 </div>
             @endif
-            <a class="nvm-btn nvm-btn--line" href="{{ route('user.ranks.id-card') }}"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>ดูบัตรสมาชิก</a>
+            <a class="nvm-btn nvm-btn--line" href="{{ route('user.ranks.id-card') }}" data-tour="network.ranks.card"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>ดูบัตรสมาชิก</a>
         </section>
 
-        <section class="nvm-card nvm-box" aria-label="ทางลัด">
+        <section class="nvm-card nvm-box" aria-label="ทางลัด" data-tour="network.ranks.shortcuts">
             <ul class="nvm-txs">
                 <li class="nvm-tx nvm-rk-link">
                     <span class="nvm-tx__ic"><svg class="nvm-ico"><use href="#nvm-i-history"/></svg></span>
@@ -197,7 +197,7 @@
 
 {{-- ── สิทธิ์ที่มีตอนนี้ / สิ่งที่จะได้เมื่อเลื่อนระดับ ───── --}}
 @if(count($myPerks) || count($nextPerks))
-<div class="nvm-rk-cols">
+<div class="nvm-rk-cols" data-tour="network.ranks.perks">
     @foreach([[$myPerks, 'Your perks', 'สิทธิพิเศษของคุณตอนนี้', 'nvm-rk-mine'], [$nextPerks, 'Unlock next', $nextName ? 'ปลดล็อกเมื่อขึ้นระดับ'.$nextName : null, 'nvm-rk-unlock']] as [$list, $en, $title, $id])
         @if(count($list) && $title)
             <section class="nvm-card nvm-box" aria-labelledby="{{ $id }}">
@@ -223,7 +223,7 @@
 {{-- ── เส้นทางทุกระดับ ──────────────────────────────────── --}}
 @if($allRanks->count())
 <section class="nvm-card nvm-box" aria-labelledby="nvm-rk-road-h">
-    <div class="nvm-sec-h">
+    <div class="nvm-sec-h" data-tour="network.ranks.roadmap">
         <div><small class="nvm-latin">Roadmap</small><h2 id="nvm-rk-road-h">เส้นทางสู่ความสำเร็จ</h2></div>
         <a href="{{ route('user.ranks.progress') }}">ดูเงื่อนไขทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
     </div>

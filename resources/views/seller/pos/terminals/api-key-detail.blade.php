@@ -27,7 +27,7 @@
     @include('seller.pos.partials.nav')
 
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px;">
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.pos-key.info" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">รายละเอียด Key</div>
             <div class="tp-inset-sm" style="padding:10px 14px; border-radius:12px;">
                 <div style="font-size:11px; color:var(--ink2);">API Key</div>
@@ -42,7 +42,7 @@
             <div style="font-size:11.5px; color:var(--ink2); line-height:1.6;">ลืม Key? สร้าง Key ใหม่ที่หน้าเครื่อง POS แล้วบล็อก/ลบ Key เดิม เพื่อความปลอดภัย</div>
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.pos-key.manage" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">จัดการ</div>
             <form method="POST" action="{{ route('seller.pos.api-keys.toggle-block', $apiKey) }}" style="display:flex; flex-direction:column; gap:8px;"
                   onsubmit="return confirm('{{ $apiKey->is_blocked ? 'ปลดบล็อก API Key นี้?' : 'บล็อก API Key นี้? เครื่องที่ใช้ Key นี้จะซิงก์ไม่ได้ทันที' }}');">
@@ -63,7 +63,7 @@
     </div>
 
     <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div class="tp-section-h" style="padding:16px 18px;">🖥️ เครื่องที่ใช้ Key นี้ ({{ number_format($terminals->count()) }})</div>
+        <div data-tour="shop.pos-key.terminals" class="tp-section-h" style="padding:16px 18px;">🖥️ เครื่องที่ใช้ Key นี้ ({{ number_format($terminals->count()) }})</div>
         @forelse($terminals as $terminal)
             @php
                 $tActive = $posCtl::terminalIsActive($terminal);

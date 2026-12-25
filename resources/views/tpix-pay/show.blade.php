@@ -112,7 +112,7 @@
         </template>
 
         {{-- ===== ยอดที่ต้องโอน + การคำนวณ ===== --}}
-        <div class="tp-card" style="text-align:center; padding:clamp(18px, 4vw, 30px);" x-show="!d.is_settled">
+        <div data-tour="wallet.tpix-pay.amount" class="tp-card" style="text-align:center; padding:clamp(18px, 4vw, 30px);" x-show="!d.is_settled">
             <div class="tp-muted" style="font-size:12.5px;">ยอดที่ต้องโอน (ตรงทุกหลัก)</div>
             <div style="display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:2px;">
                 <span class="tp-num" style="font-size:clamp(26px, 6vw, 38px); font-weight:800; color:var(--deep1); word-break:break-all;" x-text="d.amount_tpix_exact + ' TPIX'"></span>
@@ -151,7 +151,7 @@
         </div>
 
         {{-- ===== 1) จ่ายด้วยกระเป๋าในเบราว์เซอร์ ===== --}}
-        <div class="tp-card sf-stack" style="gap:12px;" x-show="!d.is_settled && d.status !== 'cancelled'">
+        <div data-tour="wallet.tpix-pay.wallet" class="tp-card sf-stack" style="gap:12px;" x-show="!d.is_settled && d.status !== 'cancelled'">
             <div class="tp-section-h"><i class="fas fa-wallet" style="color:var(--deep1);"></i> จ่ายด้วยกระเป๋าคริปโต</div>
             <button type="button" class="sf-btn3d is-block" @click="payWithWallet()" :disabled="sending">
                 <i class="fas" :class="sending ? 'fa-spinner fa-spin' : 'fa-bolt'"></i>
@@ -161,7 +161,7 @@
         </div>
 
         {{-- ===== 2) สแกน QR / โอนเอง ===== --}}
-        <div class="tp-card" x-show="!d.is_settled && d.status !== 'cancelled'">
+        <div data-tour="wallet.tpix-pay.qr" class="tp-card" x-show="!d.is_settled && d.status !== 'cancelled'">
             <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-qrcode" style="color:var(--deep1);"></i> สแกน QR หรือโอนจากกระเป๋าใดก็ได้</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; align-items:center;">
                 <div style="text-align:center;">
@@ -186,7 +186,7 @@
         </div>
 
         {{-- ===== 3) วางเลขธุรกรรม ===== --}}
-        <div class="tp-card sf-stack" style="gap:10px;" x-show="!d.is_settled && d.status !== 'cancelled'">
+        <div data-tour="wallet.tpix-pay.hash" class="tp-card sf-stack" style="gap:10px;" x-show="!d.is_settled && d.status !== 'cancelled'">
             <div class="tp-section-h"><i class="fas fa-receipt" style="color:var(--deep1);"></i> โอนแล้ว? วางเลขธุรกรรมเพื่อยืนยันทันที</div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <input type="text" x-model.trim="txInput" inputmode="text" autocomplete="off" spellcheck="false"
@@ -203,7 +203,7 @@
             <div class="sf-note" :class="msgType === 'error' ? 'sf-note-err' : (msgType === 'ok' ? 'sf-note-ok' : 'sf-note-info')" x-text="msg"></div>
         </template>
 
-        <div class="tp-card" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;" x-show="!d.is_settled && d.status !== 'cancelled'">
+        <div data-tour="wallet.tpix-pay.status" class="tp-card" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;" x-show="!d.is_settled && d.status !== 'cancelled'">
             <span class="tp-tile" style="width:46px; height:46px; font-size:18px;"><i class="fas fa-rotate" :class="checking && 'fa-spin'"></i></span>
             <div style="flex:1; min-width:200px;">
                 <div style="font-weight:800; color:var(--ink);">ตรวจสถานะบนเชนอัตโนมัติ</div>

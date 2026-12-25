@@ -95,7 +95,7 @@
         </div>
         <div class="flex flex-wrap gap-2">
             @if ($isKeyman)
-            <button type="button" @click="openOfficeTab(); $refs.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })" class="inline-flex min-h-[48px] items-center gap-2 rounded-xl px-5 {{ $goldBtn }}">
+            <button data-tour="network.zone-map.office" type="button" @click="openOfficeTab(); $refs.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })" class="inline-flex min-h-[48px] items-center gap-2 rounded-xl px-5 {{ $goldBtn }}">
                 <span class="text-lg">🏢</span> ปักหมุดออฟฟิศ
             </button>
             @endif
@@ -129,7 +129,7 @@
                     </div>
                 </div>
 
-                <label class="relative mt-3 block">
+                <label class="relative mt-3 block" data-tour="network.zone-map.search">
                     <span class="sr-only">ค้นหา</span>
                     <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-indigo-200/60">🔍</span>
                     <input type="search" x-model.debounce.250ms="search" placeholder="ค้นหาชื่อ จังหวัด หรืออำเภอ" class="{{ $input }} py-2.5 pl-9 pr-3">
@@ -145,7 +145,7 @@
                     </div>
                 </template>
 
-                <div class="mt-3 grid max-h-[30rem] flex-1 content-start gap-1 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3 xl:max-h-[calc(100vh-30rem)] xl:min-h-[12rem] xl:grid-cols-1">
+                <div data-tour="network.zone-map.managers" class="mt-3 grid max-h-[30rem] flex-1 content-start gap-1 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3 xl:max-h-[calc(100vh-30rem)] xl:min-h-[12rem] xl:grid-cols-1">
                     {{-- ข้อความ "ยังไม่มีผู้จัดการเขต" ต้องกินเต็มแถวของ grid --}}
                     <template x-for="m in filteredManagers" :key="m.id">
                         <div class="flex items-center gap-1 rounded-xl transition"
@@ -183,7 +183,7 @@
                 </div>
 
                 @if ($isKeyman)
-                <button type="button" @click="tab = 'profile'; $refs.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })"
+                <button data-tour="network.zone-map.profile" type="button" @click="tab = 'profile'; $refs.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })"
                         class="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl text-base {{ $goldBtn }}">
                     👥 <span x-text="me.profile ? 'แก้ไขโปรไฟล์ของฉัน' : 'สมัครเป็นผู้จัดการเขต'"></span>
                 </button>
@@ -197,7 +197,7 @@
         <section class="order-1 min-w-0 xl:order-2">
             {{-- breadcrumb + ระดับการแสดงผล --}}
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <nav class="flex flex-wrap items-center gap-1 rounded-xl bg-[#140a35]/80 px-3 py-2 text-sm ring-1 ring-fuchsia-400/30 backdrop-blur" aria-label="ระดับแผนที่">
+                <nav data-tour="network.zone-map.crumbs" class="flex flex-wrap items-center gap-1 rounded-xl bg-[#140a35]/80 px-3 py-2 text-sm ring-1 ring-fuchsia-400/30 backdrop-blur" aria-label="ระดับแผนที่">
                     <span class="mr-1">🏠</span>
                     <template x-for="(c, i) in crumbs" :key="i">
                         <span class="flex items-center gap-1">
@@ -215,7 +215,7 @@
             </div>
 
             <div class="relative overflow-hidden rounded-3xl bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,.25),rgba(10,6,40,.2)_70%)] ring-1 ring-fuchsia-400/25">
-                <div x-ref="mapBox" class="relative h-[62vh] min-h-[420px] w-full sm:h-[68vh] lg:h-[calc(100vh-12rem)] lg:min-h-[600px] 2xl:min-h-[720px]"
+                <div x-ref="mapBox" data-tour="network.zone-map.map" class="relative h-[62vh] min-h-[420px] w-full sm:h-[68vh] lg:h-[calc(100vh-12rem)] lg:min-h-[600px] 2xl:min-h-[720px]"
                      @mouseleave="hover.show = false">
                     {{-- กำลังโหลด --}}
                     <div x-show="!ready && !loadError" class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-indigo-100">
@@ -302,7 +302,7 @@
 
         {{-- ========== ขวา: ออฟฟิศ / พื้นที่ / โปรไฟล์ / แชท ========== --}}
         <aside class="order-2 min-w-0 space-y-4 xl:order-3">
-            <div x-ref="panel" class="{{ $glass }} scroll-mt-24 overflow-hidden">
+            <div x-ref="panel" data-tour="network.zone-map.panel" class="{{ $glass }} scroll-mt-24 overflow-hidden">
                 {{-- การ์ดตัวฉัน --}}
                 <template x-if="myManager">
                     <div class="flex items-center gap-3 border-b border-white/10 bg-gradient-to-r from-violet-600/30 to-transparent p-4">
@@ -546,7 +546,7 @@
             </div>
 
             {{-- ---- แชทผู้จัดการเขต ---- --}}
-            <div x-ref="chatBox" class="{{ $glass }} scroll-mt-24 overflow-hidden">
+            <div x-ref="chatBox" data-tour="network.zone-map.chat" class="{{ $glass }} scroll-mt-24 overflow-hidden">
                 <div class="flex items-center gap-2 border-b border-white/10 px-4 py-3">
                     <button type="button" x-show="chat.peer" x-cloak @click="backToThreads()" class="-ml-1 rounded-lg px-2 py-1 text-lg hover:bg-white/10" aria-label="กลับไปรายการแชท">‹</button>
                     <template x-if="chat.peer">

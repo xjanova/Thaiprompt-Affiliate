@@ -1,0 +1,92 @@
+{
+  "id": "crypto.wallets",
+  "group": "crypto",
+  "title": "จัดการกระเป๋าคริปโต",
+  "summary": "สร้างกระเป๋าเพิ่ม ตั้งกระเป๋าหลัก และลบกระเป๋าที่ไม่ใช้",
+  "pages": {
+    "web": [
+      "user.crypto-wallet.wallets"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "จัดการกระเป๋าคริปโต",
+      "body": "หน้านี้รวมกระเป๋าเหรียญทุกใบของคุณ ใช้สร้างกระเป๋า เลือกกระเป๋าหลัก และลบใบที่ไม่ใช้ การฝาก ถอน และแลกเหรียญใช้กระเป๋าหลักเท่านั้นค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "create",
+      "title": "สร้างกระเป๋าใหม่",
+      "body": "กดแล้วตั้งชื่อ กรอก PIN 6 หลัก 2 ครั้ง แล้วกด สร้างกระเป๋า\nครั้งแรกระบบจะสร้างให้ 2 ใบ คือ Master Wallet ซึ่งเป็นกระเป๋าหลัก และใบที่คุณตั้งชื่อ\nมีกระเป๋าได้ไม่เกิน 5 ใบ การใช้งานทั่วไปใช้ชุดแรกก็พอ",
+      "target": {
+        "web": "crypto.wallets.create"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pin",
+      "title": "PIN ผูกกับ Master Wallet",
+      "body": "PIN ที่ตั้งครั้งแรกอยู่กับ Master Wallet กระเป๋าที่สร้างเพิ่มภายหลังยังไม่มี PIN ของตัวเอง ถ้าตั้งใบอื่นเป็นกระเป๋าหลัก ตอนถอนหรือขายเหรียญอาจขึ้นว่า PIN ไม่ถูกต้อง ให้กลับมาตั้ง Master Wallet เป็นกระเป๋าหลักเหมือนเดิม",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "external",
+      "title": "เชื่อมต่อกระเป๋าภายนอก",
+      "body": "ปุ่มนี้ยังไม่เปิดให้ใช้ ตอนนี้ใช้ได้เฉพาะกระเป๋าที่ระบบดูแลให้ ถ้ามีใครส่งลิงก์ให้เชื่อมต่อกระเป๋าหรือขอรหัสของคุณ อย่ากดและอย่าให้",
+      "target": {
+        "web": "crypto.wallets.external"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "ชื่อและสถานะกระเป๋า",
+      "body": "ป้าย กระเป๋าหลัก คือใบที่ระบบใช้ทำรายการ\nใช้งานได้ คือปกติ\nถูกล็อก หรือ ถูกระงับ ต้องติดต่อทีมงานก่อนใช้ต่อ",
+      "target": {
+        "web": "crypto.wallets.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "addresses",
+      "title": "ที่อยู่ในกระเป๋า",
+      "body": "ใต้หัวข้อนี้แสดงเหรียญและยอดในกระเป๋า\nถ้าขึ้นว่า ยังรับฝากไม่ได้ ห้ามให้ใครโอนเหรียญนั้นเข้ามา เพราะเหรียญจะหายและกู้คืนไม่ได้",
+      "target": {
+        "web": "crypto.wallets.addresses"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "ตั้งหลักหรือลบกระเป๋า",
+      "body": "ตั้งเป็นกระเป๋าหลัก เปลี่ยนใบที่ใช้ทำรายการได้ทันที ปุ่มนี้มีเฉพาะใบที่ไม่ใช่กระเป๋าหลัก\nลบกระเป๋า จะมีหน้าต่างถามยืนยันก่อน ต้องไม่มียอดเหลือ และลบแล้วกู้คืนเองไม่ได้ อย่าลบ Master Wallet เพราะเป็นใบที่มี PIN",
+      "target": {
+        "web": "crypto.wallets.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

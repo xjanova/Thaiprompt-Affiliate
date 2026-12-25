@@ -5,6 +5,7 @@ namespace App\Services\ProductSafety;
 use App\Exceptions\FreshMarketException;
 use App\Models\Setting;
 use App\Services\AiApiKeyPoolService;
+use App\Services\Media\SafeImage;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -12,8 +13,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
+use Intervention\Image\Interfaces\ImageInterface;
 
 /**
  * ด่าน AI ตรวจสินค้าก่อนบันทึก (OpenAI gpt-6-luna) — เจ้าของสั่ง 2026-12-22
@@ -371,9 +371,12 @@ PROMPT;
     private function toJpeg(string $path): ?string
     {
         try {
-            return (string) (new ImageManager(new Driver))->read($path)
-                ->scaleDown(width: 768, height: 768)
-                ->toJpeg(quality: 75);
+            return (new SafeImage)->process(
+                (string) file_get_contents($path),
+                768,
+                768,
+                fn (ImageInterface $image): string => (string) $image->toJpeg(quality: 75)
+            );
         } catch (\Throwable) {
             return null;
         }

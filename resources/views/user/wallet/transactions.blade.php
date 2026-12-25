@@ -40,7 +40,7 @@
 </section>
 
 @if(count($tiles))
-    <nav class="nvm-tiles nvm-tiles--4 no-print" aria-label="เมนูกระเป๋าเงิน">
+    <nav data-tour="wallet.transactions.menu" class="nvm-tiles nvm-tiles--4 no-print" aria-label="เมนูกระเป๋าเงิน">
         @foreach($tiles as [$img, $label, $route])
             <a class="nvm-card nvm-tile" href="{{ route($route) }}">
                 <img src="{{ asset($img) }}" alt="" width="76" height="76" loading="lazy">
@@ -50,7 +50,7 @@
     </nav>
 @endif
 
-<section class="nvm-kpis nvm-kpis--3" aria-label="สรุปยอด">
+<section data-tour="wallet.transactions.stats" class="nvm-kpis nvm-kpis--3" aria-label="สรุปยอด">
     <div class="nvm-card nvm-kpi">
         <img class="nvm-kpi__img" src="{{ asset('images/nova/wallet/deposit.webp') }}" alt="" width="78" height="78" loading="lazy">
         <div class="nvm-kpi__lbl">รายรับทั้งหมด</div>
@@ -72,7 +72,7 @@
 </section>
 
 {{-- ── ตัวกรอง ──────────────────────────────────────────── --}}
-<section class="nvm-card nvm-box no-print" aria-labelledby="nvm-flt-h">
+<section data-tour="wallet.transactions.filter" class="nvm-card nvm-box no-print" aria-labelledby="nvm-flt-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Filter</small><h2 id="nvm-flt-h">ตัวกรอง</h2></div></div>
     <form method="GET" action="{{ route('user.wallet.transactions') }}" class="nvm-filter">
         <label class="nvm-field">
@@ -102,7 +102,7 @@
 </section>
 
 {{-- ── รายการ ───────────────────────────────────────────── --}}
-<section class="nvm-card nvm-box" aria-labelledby="nvm-list-h">
+<section data-tour="wallet.transactions.list" class="nvm-card nvm-box" aria-labelledby="nvm-list-h">
     <div class="nvm-sec-h">
         <div>
             <small class="nvm-latin">All transactions</small>

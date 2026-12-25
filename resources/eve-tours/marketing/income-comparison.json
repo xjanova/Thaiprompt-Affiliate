@@ -1,0 +1,71 @@
+{
+  "id": "marketing.income-comparison",
+  "group": "marketing",
+  "title": "เปรียบเทียบแผนรายได้",
+  "summary": "ดูตัวอย่างสมมติ 3 ระดับว่ายอดขายและขนาดทีมต่างกันแล้วผลต่างกันอย่างไร",
+  "pages": {
+    "web": [
+      "user.mlm.income-comparison"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เปรียบเทียบแผนรายได้",
+      "body": "หน้านี้มีตัวอย่างสมมติ 3 ระดับ ให้เห็นว่ายอดขายและขนาดทีมมีผลอย่างไร ไม่ใช่แพ็กเกจให้ซื้อหรือสมัครค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "warning",
+      "title": "อ่านก่อนดูตัวเลข",
+      "body": "ทุกตัวเลขเป็นการประมาณคร่าวๆ จากยอดสมมติ และสมมติกำไรขายปลีกที่ 20% รายได้จริงขึ้นกับยอดขายจริง",
+      "target": {
+        "web": "marketing.compare.warning"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "plan",
+      "title": "การ์ดตัวอย่าง",
+      "body": "แต่ละใบบอกยอดขายตัวเอง จำนวนทีม และยอดขายทีมที่สมมติ แล้วคิดเป็นผลโดยประมาณต่อเดือน กด ดูรายละเอียด เพื่อเปิดกราฟแยกส่วนด้านล่าง",
+      "target": {
+        "web": "marketing.compare.plan"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "chart",
+      "title": "กราฟเทียบ",
+      "body": "แท่ง 3 แท่งคือผลต่อเดือนของแต่ละตัวอย่าง แท่งที่สูงใช้ยอดขายและทีมที่ใหญ่กว่ามาก",
+      "target": {
+        "web": "marketing.compare.chart"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "own",
+      "title": "ลองตัวเลขของคุณ",
+      "body": "กด จำลองด้วยตัวเลขของคุณ เพื่อไปหน้าจำลองรายได้ แล้วใส่ยอดขายและขนาดทีมที่เป็นจริงตอนนี้",
+      "target": {
+        "web": "marketing.compare.own"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

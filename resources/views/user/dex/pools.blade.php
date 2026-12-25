@@ -37,7 +37,7 @@
             <div class="nvm-eyebrow nvm-latin">TPIX DEX · Liquidity</div>
             <h1 id="nvm-dx-pl-h">พูลสภาพคล่อง</h1>
             <p class="nvm-ph__lead">ฝากเหรียญเป็นคู่เข้าพูล แล้วรับส่วนแบ่งค่าธรรมเนียมจากทุกการแลกเปลี่ยนในพูลนั้น</p>
-            <div class="nvm-hero__actions">
+            <div data-tour="crypto.pools.actions" class="nvm-hero__actions">
                 <a class="nvm-btn nvm-btn--gold" href="{{ route('user.dex.add-liquidity') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เพิ่มสภาพคล่อง</a>
                 <a class="nvm-btn nvm-btn--ghost" href="{{ route('user.dex.my-positions') }}"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>ตำแหน่งของฉัน</a>
             </div>
@@ -46,7 +46,7 @@
     </div>
 </section>
 
-<section class="nvm-kpis" aria-label="สรุปพูลทั้งหมด">
+<section data-tour="crypto.pools.summary" class="nvm-kpis" aria-label="สรุปพูลทั้งหมด">
     @foreach([
         ['มูลค่าในพูลรวม', 'Total value locked', $num($stats['tvl'], 2).' TPIX'],
         ['ปริมาณแลก 24 ชม.', 'Volume 24h', $num($stats['volume_24h'], 2)],
@@ -72,7 +72,7 @@
             <div><a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('user.dex.add-liquidity') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เพิ่มสภาพคล่อง</a></div>
         </div>
     @else
-        <div class="nvm-filter">
+        <div data-tour="crypto.pools.filter" class="nvm-filter">
             <div class="nvm-field">
                 <label class="nvm-label" for="nvm-dx-q">ค้นหาพูล</label>
                 <input id="nvm-dx-q" type="search" class="nvm-input" placeholder="เช่น TPIX" x-model.debounce.200ms="q">
@@ -92,7 +92,7 @@
         <div class="nvm-dx-pools nvm-gap-t">
             @foreach($pools as $pool)
                 @php $isMine = in_array($pool->id, $myPoolIds, true); @endphp
-                <article class="nvm-card nvm-dx-pool" x-show="visible({{ $pool->id }})" :style="'--o:' + rank({{ $pool->id }})" x-data="{ open: false }">
+                <article data-tour="crypto.pools.card" class="nvm-card nvm-dx-pool" x-show="visible({{ $pool->id }})" :style="'--o:' + rank({{ $pool->id }})" x-data="{ open: false }">
                     <div class="nvm-dx-pool__head">
                         <span class="nvm-dx-pair" aria-hidden="true">
                             <span class="nvm-dx-coin">{{ $abbr($pool->tokenA->symbol) }}</span>
@@ -135,7 +135,7 @@
     @endif
 </section>
 
-<section class="nvm-card nvm-alert nvm-alert--info" role="note">
+<section data-tour="crypto.pools.risk" class="nvm-card nvm-alert nvm-alert--info" role="note">
     <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
     <div class="nvm-alert__txt">
         <b>ความเสี่ยงของการให้สภาพคล่อง</b>

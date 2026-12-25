@@ -2,12 +2,13 @@
 
 namespace App\Services;
 
+use App\Services\Media\ImageTooLargeException;
+use App\Services\Media\SafeImage;
 use Exception;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
+use Intervention\Image\Interfaces\ImageInterface;
 
 class ImageUploadService
 {
@@ -16,18 +17,13 @@ class ImageUploadService
      */
     public const AVATAR_DIRECTORY = 'avatars';
 
-    protected ImageManager $manager;
-
-    public function __construct()
-    {
-        // Initialize ImageManager with GD driver (Intervention Image v3)
-        $this->manager = new ImageManager(new Driver);
-    }
-
     /**
      * Upload and optimize image (saves as WebP for better performance)
      *
      * @param  string  $disk  disk ที่เก็บ — เอกสารส่วนตัว (KYC) ใช้ 'local' ซึ่งเว็บเปิดตรงไม่ได้
+     *
+     * @throws \Illuminate\Validation\ValidationException รูปมีพิกเซลเกินที่เปิดได้ (ข้อความไทย)
+     * @throws Exception ไฟล์เสีย/บันทึกไม่สำเร็จ
      */
     public function uploadImage(
         UploadedFile $file,
@@ -42,23 +38,63 @@ class ImageUploadService
             $filename = Str::random(40).'.webp';
             $path = "{$directory}/{$filename}";
 
-            // Read and process image with Intervention Image v3
-            $image = $this->manager->read($file->getPathname());
-
-            // Resize if larger than max dimensions while maintaining aspect ratio
-            if ($image->width() > $maxWidth || $image->height() > $maxHeight) {
-                // Use scaleDown to resize proportionally
-                $image->scaleDown(width: $maxWidth, height: $maxHeight);
-            }
-
-            // Encode as WebP and save
-            $encoded = $image->toWebp(quality: $quality);
-            Storage::disk($disk)->put($path, (string) $encoded);
+            // เปิดแบบคุมหน่วยความจำ ย่อให้พอดีกรอบ (ไม่ขยาย) แล้วเก็บเป็น WebP
+            Storage::disk($disk)->put($path, $this->toWebP($file, $maxWidth, $maxHeight, $quality));
 
             return $path;
+        } catch (ImageTooLargeException $e) {
+            throw $e->toValidation();
         } catch (Exception $e) {
             throw new Exception('Failed to upload image: '.$e->getMessage());
         }
+    }
+
+    /**
+     * @throws ImageTooLargeException
+     */
+    private function toWebP(UploadedFile $file, int $maxWidth, int $maxHeight, int $quality): string
+    {
+        return (new SafeImage)->process(
+            (string) file_get_contents($file->getPathname()),
+            $maxWidth,
+            $maxHeight,
+            fn (ImageInterface $image): string => (string) $image->toWebp(quality: $quality)
+        );
+    }
+
+    /**
+     * เก็บรูปแบบย่อ — ใช้แทน $file->store() ทุกจุดที่เป็นรูปแสดงผล (รีวิว แบนเนอร์ โรงแรม โปรไฟล์ ฯลฯ)
+     *
+     * เก็บไฟล์เดิมเมื่อ: ไม่ใช่รูป · GIF (อาจเป็นภาพเคลื่อนไหว) · รูปแบบที่ GD เปิดไม่ได้
+     *
+     * @param  string  $format  'webp' หรือ 'jpg' (รูปที่ต้องส่งเข้า LINE — LINE ไม่รับ WebP)
+     * @return string|false path บน disk
+     *
+     * @throws \Illuminate\Validation\ValidationException รูปมีพิกเซลเกินที่เปิดได้ (ข้อความไทย)
+     */
+    public function storeCompressed(UploadedFile $file, string $directory, string $disk = 'public', int $maxEdge = 1600, string $format = 'webp'): string|false
+    {
+        $mime = (string) $file->getMimeType();
+        if (! str_starts_with($mime, 'image/') || $mime === 'image/gif' || str_starts_with($mime, 'image/svg')) {
+            return $file->store($directory, $disk);
+        }
+
+        try {
+            $bytes = (new SafeImage)->process(
+                (string) file_get_contents($file->getPathname()),
+                $maxEdge,
+                $maxEdge,
+                fn (ImageInterface $image): string => (string) ($format === 'jpg' ? $image->toJpeg(quality: 85) : $image->toWebp(quality: 85))
+            );
+        } catch (ImageTooLargeException $e) {
+            throw $e->toValidation();
+        } catch (Exception $e) {
+            return $file->store($directory, $disk);
+        }
+
+        $path = $directory.'/'.Str::random(40).'.'.$format;
+
+        return Storage::disk($disk)->put($path, $bytes) ? $path : false;
     }
 
     /**
@@ -158,19 +194,21 @@ class ImageUploadService
         int $height = 300
     ): string {
         try {
-            $imageData = Storage::disk('public')->get($sourcePath);
-            $image = $this->manager->read($imageData);
-
             // Create thumbnail with crop (cover maintains aspect ratio and crops)
-            $image->cover($width, $height);
+            $encoded = (new SafeImage)->process(
+                (string) Storage::disk('public')->get($sourcePath),
+                null,
+                null,
+                fn (ImageInterface $image): string => (string) $image->cover($width, $height)->toWebp(quality: 85),
+                WebPService::MAX_OUTPUT_PIXELS
+            );
 
             // Generate thumbnail path
             $pathInfo = pathinfo($sourcePath);
             $thumbnailPath = $pathInfo['dirname'].'/thumb_'.$pathInfo['basename'];
 
             // Save thumbnail
-            $encoded = $image->toWebp(quality: 85);
-            Storage::disk('public')->put($thumbnailPath, (string) $encoded);
+            Storage::disk('public')->put($thumbnailPath, $encoded);
 
             return $thumbnailPath;
         } catch (Exception $e) {
@@ -208,14 +246,14 @@ class ImageUploadService
             $errors[] = "ขนาดไฟล์ต้องไม่เกิน {$maxSizeKB} KB";
         }
 
-        // Check image dimensions
-        try {
-            $image = $this->manager->read($file->getPathname());
-            if ($image->width() < 100 || $image->height() < 100) {
-                $errors[] = 'ขนาดรูปภาพต้องมีขนาดอย่างน้อย 100x100 พิกเซล';
-            }
-        } catch (Exception $e) {
+        // ดูขนาดจากหัวไฟล์ ไม่ต้องเปิดรูปทั้งใบ
+        $info = @getimagesize($file->getPathname());
+        if (! is_array($info)) {
             $errors[] = 'ไฟล์รูปภาพไม่ถูกต้อง';
+        } elseif ($info[0] < 100 || $info[1] < 100) {
+            $errors[] = 'ขนาดรูปภาพต้องมีขนาดอย่างน้อย 100x100 พิกเซล';
+        } elseif ($info[0] * $info[1] > SafeImage::MAX_SOURCE_PIXELS) {
+            $errors[] = (new ImageTooLargeException)->getMessage();
         }
 
         return $errors;
@@ -227,16 +265,19 @@ class ImageUploadService
     public function convertToWebP(string $sourcePath): string
     {
         try {
-            $imageData = Storage::disk('public')->get($sourcePath);
-            $image = $this->manager->read($imageData);
+            $encoded = (new SafeImage)->process(
+                (string) Storage::disk('public')->get($sourcePath),
+                null,
+                null,
+                fn (ImageInterface $image): string => (string) $image->toWebp(quality: 85),
+                WebPService::MAX_OUTPUT_PIXELS
+            );
 
             // Generate WebP path
             $pathInfo = pathinfo($sourcePath);
             $webpPath = $pathInfo['dirname'].'/'.$pathInfo['filename'].'.webp';
 
-            // Convert and save as WebP
-            $encoded = $image->toWebp(quality: 85);
-            Storage::disk('public')->put($webpPath, (string) $encoded);
+            Storage::disk('public')->put($webpPath, $encoded);
 
             return $webpPath;
         } catch (Exception $e) {
@@ -268,19 +309,14 @@ class ImageUploadService
             $filename = Str::random(40).'.webp';
             $path = "{$directory}/{$filename}";
 
-            // อ่านและประมวลผลรูป
-            $image = $this->manager->read($file->getPathname());
-
             // 🃏 (2026-06-08) ย่อให้พอดีกรอบ 9:16 โดยคงสัดส่วนต้นฉบับ — "ไม่ครอป ไม่ยืด"
             //   เดิม cover(400×600 = 2:3) บังคับเต็มกรอบ → ครอปหัว/ตีนไพ่ที่ออกแบบมาเป็น 9:16 ทิ้งถาวร
             //   ใหม่ scaleDown(540×960 = 9:16) → เก็บภาพไพ่เต็มใบไม่ขาด (display ใช้ object-contain คู่กัน)
-            $image->scaleDown($width, $height);
-
-            // Encode เป็น WebP และบันทึก
-            $encoded = $image->toWebp(quality: $quality);
-            Storage::disk('public')->put($path, (string) $encoded);
+            Storage::disk('public')->put($path, $this->toWebP($file, $width, $height, $quality));
 
             return $path;
+        } catch (ImageTooLargeException $e) {
+            throw $e->toValidation();
         } catch (Exception $e) {
             throw new Exception('อัพโหลดรูปไพ่ไม่สำเร็จ: '.$e->getMessage());
         }

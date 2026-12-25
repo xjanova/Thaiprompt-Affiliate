@@ -42,7 +42,7 @@
             <div class="nvm-eyebrow nvm-latin">Token market</div>
             <h1 id="nvm-tki-h">ตลาดเหรียญ TPIX</h1>
             <p class="nvm-ph__lead">ค้นหาเหรียญลูกบน TPIX Blockchain หรือสร้างเหรียญของคุณเอง</p>
-            <div class="nvm-hero__actions">
+            <div data-tour="crypto.tokens.actions" class="nvm-hero__actions">
                 <a class="nvm-btn nvm-btn--gold" href="{{ route('user.tokens.create') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>สร้างเหรียญของคุณ</a>
                 <a class="nvm-btn nvm-btn--ghost" href="{{ route('user.tokens.tutorial') }}"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>คู่มือสร้างเหรียญ</a>
             </div>
@@ -51,7 +51,7 @@
     </div>
 </section>
 
-<form class="nvm-card nvm-box" method="GET" action="{{ route('user.tokens.index') }}" aria-label="ค้นหาเหรียญ">
+<form data-tour="crypto.tokens.search" class="nvm-card nvm-box" method="GET" action="{{ route('user.tokens.index') }}" aria-label="ค้นหาเหรียญ">
     <div class="nvm-filter">
         <div class="nvm-field">
             <label class="nvm-label" for="tki-search">ค้นหา</label>
@@ -80,7 +80,7 @@
 
 @if($myTokens->isNotEmpty())
     <section class="nvm-card nvm-box" aria-labelledby="nvm-tki-my-h">
-        <div class="nvm-sec-h">
+        <div data-tour="crypto.tokens.mine" class="nvm-sec-h">
             <div><small class="nvm-latin">My tokens</small><h2 id="nvm-tki-my-h">เหรียญที่ฉันสร้าง</h2></div>
             <span class="nvm-chip nvm-num">{{ number_format($myTokens->count()) }} เหรียญ</span>
         </div>
@@ -111,7 +111,7 @@
 @endif
 
 <section aria-labelledby="nvm-tki-all-h">
-    <div class="nvm-sec-h">
+    <div data-tour="crypto.tokens.all" class="nvm-sec-h">
         <div><small class="nvm-latin">All tokens</small><h2 id="nvm-tki-all-h">เหรียญทั้งหมด</h2></div>
         <span class="nvm-chip nvm-num">{{ number_format($tokens->total()) }} เหรียญ</span>
     </div>

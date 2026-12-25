@@ -1,0 +1,35 @@
+{
+  "id": "shop.label-shipping",
+  "group": "shop",
+  "title": "ใบปะหน้าพัสดุ",
+  "summary": "พิมพ์ใบปะหน้าส่งของได้จากหน้าไหน",
+  "pages": {
+    "web": [
+      "seller.pos.labels.print-shipping"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ใบปะหน้าพัสดุ",
+      "body": "หน้านี้บอกทางไปพิมพ์ใบปะหน้า ตัวใบปะหน้าพิมพ์จากหน้าออเดอร์ ไม่ได้พิมพ์จากหน้านี้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "how",
+      "title": "ไปหน้าออเดอร์",
+      "body": "กด ออเดอร์รอจัดส่ง เปิดออเดอร์ที่จะส่ง แล้วกดปุ่มพิมพ์ใบปะหน้า ระบบใส่ชื่อ ที่อยู่ และเบอร์โทรผู้รับให้เอง\nถ้าต้องการพิมพ์ป้ายราคาหรือบาร์โค้ดสินค้า กด หน้าพิมพ์ฉลาก",
+      "target": {
+        "web": "shop.label-shipping.how"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

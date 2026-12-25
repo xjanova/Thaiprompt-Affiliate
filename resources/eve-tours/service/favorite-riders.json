@@ -1,0 +1,71 @@
+{
+  "id": "service.favorite-riders",
+  "group": "service",
+  "title": "ไรเดอร์คนโปรด",
+  "summary": "เพิ่ม เอาออก และเลือกไรเดอร์คนโปรดให้มาส่งของ",
+  "pages": {
+    "web": [
+      "user.favorite-riders.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ไรเดอร์คนโปรด",
+      "body": "หน้านี้เก็บไรเดอร์ที่คุณชอบ เพื่อเลือกให้มาส่งของตอนสั่งซื้อครั้งต่อไปค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rule",
+      "title": "ใช้ตอนไหน",
+      "body": "ตอนชำระเงินของที่ส่งด้วยไรเดอร์ เลือกไรเดอร์คนโปรดที่ว่าง ออนไลน์ และอยู่ในระยะของร้านได้ ถ้าเขาไม่รับภายในเวลาที่เขียนในกรอบนี้ ระบบจะหาคนอื่นให้",
+      "target": {
+        "web": "service.fav-riders.rule"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "favorites",
+      "title": "คนโปรดของฉัน",
+      "body": "ใต้หัวข้อนี้คือไรเดอร์ที่บันทึกไว้ ตัวเลขในวงเล็บคือจำนวนคน",
+      "target": {
+        "web": "service.fav-riders.favorites"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "ข้อมูลไรเดอร์",
+      "body": "บอกคะแนน จำนวนงานที่สำเร็จ และเคยส่งให้คุณกี่ครั้ง ป้ายด้านล่างบอกว่าตอนนี้ว่างหรือไม่\nแตะรูปหัวใจด้านขวาแล้วยืนยัน เพื่อเอาออกจากคนโปรด",
+      "target": {
+        "web": "service.fav-riders.row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "recent",
+      "title": "เพิ่มคนโปรด",
+      "body": "ใต้หัวข้อนี้คือไรเดอร์ที่เคยส่งของถึงคุณ แตะรูปหัวใจสีขาวด้านขวาเพื่อเพิ่ม เพิ่มได้เฉพาะคนที่เคยส่งของให้คุณสำเร็จ ถ้ารายการว่าง ให้สั่งของแบบส่งด้วยไรเดอร์ก่อน",
+      "target": {
+        "web": "service.fav-riders.recent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

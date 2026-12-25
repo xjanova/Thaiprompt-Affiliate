@@ -46,7 +46,7 @@
 </section>
 
 {{-- ยังไม่ถึง/เลยช่วงติดตาม --}}
-<section class="nvm-card nvm-alert nvm-alert--info" role="status" x-show="! trackable" @if($trackable) x-cloak @endif>
+<section class="nvm-card nvm-alert nvm-alert--info" data-tour="service.track.waiting" role="status" x-show="! trackable" @if($trackable) x-cloak @endif>
     <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
     <div class="nvm-alert__txt">
         <b>ยังติดตามตำแหน่งไม่ได้ตอนนี้</b>
@@ -57,12 +57,12 @@
 <div class="nvm-split">
     <div class="nvm-stack">
         <section class="nvm-card nvm-box" aria-labelledby="nvm-os-bt-map-h">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Map</small><h2 id="nvm-os-bt-map-h">ตำแหน่งบนแผนที่</h2></div></div>
+            <div class="nvm-sec-h" data-tour="service.track.map"><div><small class="nvm-latin">Map</small><h2 id="nvm-os-bt-map-h">ตำแหน่งบนแผนที่</h2></div></div>
             {{-- ซ่อนกล่องแผนที่จนกว่าจะมีพิกัด (ไม่ให้เห็นกล่องเทาว่างเปล่า) — ResizeObserver ใน partials/map จัด invalidateSize ให้ตอนโชว์ --}}
             <div class="nvm-os-map nvm-os-map--lg" x-ref="map" x-show="hasMap" x-cloak role="img" aria-label="แผนที่ตำแหน่งผู้ให้บริการและสถานที่ให้บริการ"></div>
             <p class="nvm-help nvm-gap-t" x-show="! hasMap" x-cloak>ยังไม่มีพิกัดให้แสดงบนแผนที่</p>
 
-            <div class="nvm-minis nvm-gap-t">
+            <div class="nvm-minis nvm-gap-t" data-tour="service.track.eta">
                 <div class="nvm-mini"><small>ระยะทาง</small><b class="nvm-num" x-text="distance !== null ? distance + ' กม.' : '—'">—</b></div>
                 <div class="nvm-mini"><small>ถึงในอีกประมาณ</small><b class="nvm-num" x-text="eta !== null ? eta + ' นาที' : '—'">—</b></div>
                 <div class="nvm-mini"><small>อัปเดตล่าสุด</small><b class="nvm-num" x-text="updatedAt || '—'">—</b></div>
@@ -72,7 +72,7 @@
     </div>
 
     <aside class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-bt-pv-h">
+        <section class="nvm-card nvm-box" data-tour="service.track.provider" aria-labelledby="nvm-os-bt-pv-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Provider</small><h2 id="nvm-os-bt-pv-h">ผู้ให้บริการ</h2></div></div>
             <div class="nvm-os-who">
                 <span class="nvm-os-who__av"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg></span>
@@ -85,7 +85,7 @@
             </div>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-bt-sh-h" x-show="trackable" @if(! $trackable) x-cloak @endif>
+        <section class="nvm-card nvm-box" data-tour="service.track.share" aria-labelledby="nvm-os-bt-sh-h" x-show="trackable" @if(! $trackable) x-cloak @endif>
             <div class="nvm-sec-h"><div><small class="nvm-latin">Share location</small><h2 id="nvm-os-bt-sh-h">แชร์ตำแหน่งของฉัน</h2></div></div>
             <p class="nvm-desc">ช่วยให้ผู้ให้บริการหาคุณเจอง่ายขึ้น ส่งเฉพาะตอนที่หน้านี้เปิดอยู่ ปิดได้ทุกเมื่อ</p>
             <label class="nvm-check nvm-os-share nvm-gap-t">

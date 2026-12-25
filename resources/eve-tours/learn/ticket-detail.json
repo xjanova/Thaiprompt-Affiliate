@@ -1,0 +1,95 @@
+{
+  "id": "learn.ticket-detail",
+  "group": "learn",
+  "title": "คุยกับทีมงานในตั๋ว",
+  "summary": "อ่านสถานะ ตอบกลับทีมงาน และปิดตั๋วเมื่อปัญหาหมดแล้ว",
+  "pages": {
+    "web": [
+      "user.tickets.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดตั๋ว",
+      "body": "หน้านี้คือบทสนทนาระหว่างคุณกับทีมงานในเรื่องที่แจ้งไว้ ใช้อ่านคำตอบ ตอบกลับ และปิดตั๋วเมื่อจบเรื่องค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะตั๋ว",
+      "body": "ป้ายแรกคือสถานะ\nเปิด ทีมงานได้รับเรื่องแล้ว\nกำลังดำเนินการ กำลังตรวจหรือแก้ไข\nรอลูกค้า ทีมงานรอคำตอบจากคุณ\nแก้ไขแล้ว และ ปิด คือจบเรื่องแล้ว\nป้ายถัดมาคือหมวดและความเร่งด่วน",
+      "target": {
+        "web": "learn.ticket.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "note",
+      "title": "สิ่งที่ต้องทำต่อ",
+      "body": "แถบนี้บอกว่าตอนนี้รอใคร ถ้าเขียนว่า ทีมงานรอข้อมูลจากคุณ ให้เลื่อนลงไปตอบด้านล่าง",
+      "target": {
+        "web": "learn.ticket.note"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "thread",
+      "title": "บทสนทนา",
+      "body": "ข้อความเรียงจากเก่าไปใหม่ ข้อความแรกคือเรื่องที่คุณแจ้ง ข้อความที่มีป้าย ทีมงาน คือคำตอบจากเรา",
+      "target": {
+        "web": "learn.ticket.thread"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "reply",
+      "title": "ตอบกลับ",
+      "body": "พิมพ์ข้อความแล้วกด ส่งข้อความ ใช้ตอบคำถามหรือให้ข้อมูลเพิ่ม ห้ามใส่รหัสผ่าน PIN หรือ OTP\nถ้าตั๋วเป็นสถานะ แก้ไขแล้ว แต่ยังมีปัญหา ตอบกลับที่นี่ได้ ระบบจะเปิดตั๋วให้ใหม่",
+      "target": {
+        "web": "learn.ticket.reply"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "info",
+      "title": "ข้อมูลตั๋ว",
+      "body": "ดูเลขที่ตั๋ว วันที่สร้าง และเวลาตอบล่าสุด ใช้เลขที่ตั๋วอ้างอิงเมื่อต้องคุยเรื่องนี้อีก",
+      "target": {
+        "web": "learn.ticket.info"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "close",
+      "title": "ปิดตั๋ว",
+      "body": "เมื่อปัญหาหมดแล้ว กด ปัญหาหมดแล้ว ปิดตั๋ว แล้วกด ยืนยันปิดตั๋ว อีกครั้ง\nปิดแล้วตอบต่อในตั๋วนี้ไม่ได้ ถ้ามีปัญหาอีกต้องสร้างตั๋วใหม่",
+      "target": {
+        "web": "learn.ticket.close"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

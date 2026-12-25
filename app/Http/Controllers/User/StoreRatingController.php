@@ -90,7 +90,7 @@ class StoreRatingController extends Controller
         $images = [];
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
-                $path = $image->store('store-ratings', 'public');
+                $path = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'store-ratings');
                 $images[] = $path;
             }
         }

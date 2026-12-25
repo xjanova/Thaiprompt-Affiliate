@@ -1,0 +1,107 @@
+{
+  "id": "learn.classroom",
+  "group": "learn",
+  "title": "ห้องเรียน",
+  "summary": "เลือกหลักสูตร ค้นหา ดูคะแนน และเปิดคู่มือจากหน้าจอจริง",
+  "pages": {
+    "web": [
+      "user.classroom.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ห้องเรียน",
+      "body": "หน้านี้รวมหลักสูตรที่เรียนได้ฟรี มีวิดีโอ บทความ และแบบฝึกหัด เรียนหรือไม่เรียนก็ได้ ใช้งานระบบส่วนอื่นได้ตามปกติค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "สรุปการเรียน",
+      "body": "XP คือแต้มจากการเรียน ใช้คิดเลเวลและอันดับเท่านั้น ไม่ใช่เงินและแลกเงินไม่ได้\nแตะช่องเพื่อดูตราสัญลักษณ์ หรือใบประกาศ\nเรียนต่อเนื่อง คือจำนวนวันที่เรียนติดกัน",
+      "target": {
+        "web": "learn.classroom.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "links",
+      "title": "ทางลัด",
+      "body": "คอร์สของฉัน ดูหลักสูตรที่ลงทะเบียนไว้\nตราและอันดับ ดูตราที่ได้และอันดับ XP\nใบประกาศของฉัน เปิดหรือพิมพ์ใบประกาศ",
+      "target": {
+        "web": "learn.classroom.links"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "mine",
+      "title": "เรียนต่อ",
+      "body": "หลักสูตรที่คุณลงทะเบียนไว้จะอยู่ใต้หัวข้อนี้ แตะการ์ดเพื่อเรียนต่อจากบทที่ค้างไว้",
+      "target": {
+        "web": "learn.classroom.mine"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "search",
+      "title": "ค้นหาหลักสูตร",
+      "body": "พิมพ์ชื่อหลักสูตรแล้วกด ค้นหา\nปุ่มด้านบนเลือกกลุ่มผู้เรียน เช่น ร้านค้า ไรเดอร์ ผู้ซื้อ ปุ่มด้านล่างเลือกหมวด\nถ้าไม่เจอ กด ล้าง เพื่อดูทั้งหมด",
+      "target": {
+        "web": "learn.classroom.search"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "card",
+      "title": "การ์ดหลักสูตร",
+      "body": "การ์ดบอกชื่อ จำนวนบท เวลาเรียน XP ที่ได้ และมีใบประกาศหรือไม่ แตะการ์ดเพื่อเปิดหลักสูตร ถ้ายังไม่ได้ลงทะเบียน ให้กด เริ่มเรียน ในหน้าถัดไป",
+      "target": {
+        "web": "learn.classroom.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "role",
+      "title": "อบรมตามบทบาท",
+      "body": "หลักสูตรสำหรับผู้ขาย ไรเดอร์ และผู้ซื้อ เรียนครบทุกบทแล้วสอบผ่าน จะได้ป้าย ผ่านการอบรม ข้างป้ายยืนยันตัวตน และคะแนนความประพฤติตามที่เขียนบนการ์ด\nถ้าขึ้นว่า กติกาอัปเดตแล้ว ควรทบทวน ให้เข้าไปสอบอีกครั้ง",
+      "target": {
+        "web": "learn.classroom.role"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "guides",
+      "title": "คู่มือจากหน้าจอจริง",
+      "body": "คู่มือทีละขั้นพร้อมภาพหน้าจอและหมายเลขชี้ปุ่ม ไม่ต้องสอบ เปิดอ่านซ้ำได้ แตะการ์ดเพื่อเปิด",
+      "target": {
+        "web": "learn.classroom.guides"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

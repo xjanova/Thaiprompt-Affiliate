@@ -1,0 +1,95 @@
+{
+  "id": "crypto.portfolio",
+  "group": "crypto",
+  "title": "พอร์ตคริปโตของฉัน",
+  "summary": "ดูมูลค่าและสัดส่วนของเหรียญที่ถืออยู่",
+  "pages": {
+    "web": [
+      "user.crypto-wallet.portfolio"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "พอร์ตของฉัน",
+      "body": "หน้านี้แสดงว่าคุณถือเหรียญอะไรบ้าง และแต่ละเหรียญคิดเป็นกี่ส่วนของทั้งหมด ดูได้อย่างเดียว ไม่มีการตัดเงินค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "total",
+      "title": "มูลค่ารวม",
+      "body": "คิดจากจำนวนเหรียญในกระเป๋าหลักคูณราคาล่าสุด เป็นค่าประมาณ ราคาลงเมื่อไร ตัวเลขนี้ก็ลดลงตาม",
+      "target": {
+        "web": "crypto.portfolio.total"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "ตัวเลขสรุป",
+      "body": "เหรียญที่ถืออยู่ คือจำนวนชนิดเหรียญที่มียอด\nธุรกรรมทั้งหมด คือจำนวนรายการที่เคยทำ",
+      "target": {
+        "web": "crypto.portfolio.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "share",
+      "title": "สัดส่วนสินทรัพย์",
+      "body": "แต่ละแถบคือ 1 เหรียญ เปอร์เซ็นต์มากแปลว่ามูลค่าส่วนใหญ่อยู่ที่เหรียญนั้น ถ้าราคาเหรียญนั้นลง มูลค่ารวมจะลดมากตามไปด้วย ตารางด้านล่างบอกจำนวนและมูลค่าเป็นบาท",
+      "target": {
+        "web": "crypto.portfolio.share"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "note",
+      "title": "ไม่มีตัวเลขกำไรขาดทุน",
+      "body": "ระบบยังไม่ได้บันทึกว่าคุณซื้อเหรียญมาราคาเท่าไร จึงไม่แสดงกำไรหรือขาดทุน ถ้าอยากรู้ให้ดูราคาตอนซื้อในหน้าประวัติการแลกเปลี่ยนแล้วเทียบเอง",
+      "target": {
+        "web": "crypto.portfolio.note"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "menu",
+      "title": "ทางลัด",
+      "body": "ไปหน้าฝากเหรียญ ถอนเหรียญ แลกเปลี่ยน หรือราคาตลาด",
+      "target": {
+        "web": "crypto.portfolio.menu"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "recent",
+      "title": "ธุรกรรมล่าสุด",
+      "body": "แสดงไม่เกิน 20 รายการ กด ทั้งหมด เพื่อดูประวัติเต็มและค้นตามประเภทได้",
+      "target": {
+        "web": "crypto.portfolio.recent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

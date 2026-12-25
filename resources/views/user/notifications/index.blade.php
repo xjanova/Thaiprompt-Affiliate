@@ -45,11 +45,11 @@
             <div class="nvm-eyebrow nvm-latin">Notifications</div>
             <h1 id="nvm-nt-h">แจ้งเตือน</h1>
             <p class="nvm-ph__lead">ความเคลื่อนไหวของเงิน คอมมิชชั่น ทีม และประกาศจากระบบ รวมไว้ที่เดียว</p>
-            <div class="nvm-bal">
+            <div data-tour="member.notifications.unread" class="nvm-bal">
                 <small>ยังไม่ได้อ่าน</small>
                 <b class="nvm-foil nvm-num">{{ number_format($unreadCount) }}<span> รายการ</span></b>
             </div>
-            <div class="nvm-pills">
+            <div data-tour="member.notifications.shortcuts" class="nvm-pills">
                 @if($unreadCount > 0)
                     <form method="POST" action="{{ route('user.notifications.read-all') }}" x-data="{ busy: false }" @submit="busy = true">
                         @csrf
@@ -66,7 +66,7 @@
 <section class="nvm-card nvm-box" aria-labelledby="nvm-ntl-h" x-data="nvmNotifs(@js($ids))">
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">Inbox</small><h2 id="nvm-ntl-h">รายการแจ้งเตือน</h2></div>
-        <nav class="nvm-tabs" aria-label="กรองแจ้งเตือน">
+        <nav data-tour="member.notifications.filter" class="nvm-tabs" aria-label="กรองแจ้งเตือน">
             @foreach($tabs as $key => $label)
                 <a href="{{ route('user.notifications.index', $key ? ['filter' => $key] : []) }}" class="{{ (string) $filter === (string) $key ? 'is-on' : '' }}" @if((string) $filter === (string) $key) aria-current="page" @endif>
                     {{ $label }}@if(($tabCount[$key] ?? 0) > 0)<span class="nvm-chip {{ $key === 'unread' ? 'nvm-chip--info' : 'nvm-chip--warn' }} nvm-num">{{ $tabCount[$key] > 99 ? '99+' : $tabCount[$key] }}</span>@endif
@@ -76,7 +76,7 @@
     </div>
 
     @if($notifications->count())
-        <div class="nvm-nt-bar">
+        <div data-tour="member.notifications.select" class="nvm-nt-bar">
             <label class="nvm-check">
                 <input type="checkbox" :checked="all" @change="toggleAll($event.target.checked)">
                 <span x-text="sel.length ? 'เลือกแล้ว ' + sel.length + ' รายการ' : 'เลือกทั้งหมดในหน้านี้'">เลือกทั้งหมดในหน้านี้</span>
@@ -103,7 +103,7 @@
         <ul class="nvm-nts">
             @foreach($notifications as $n)
                 @php $t = $tone($n->color); @endphp
-                <li class="nvm-nt {{ $n->is_read ? '' : 'is-new' }}" :class="sel.includes({{ (int) $n->id }}) ? 'is-sel' : ''" x-data="{ ask: false }">
+                <li data-tour="member.notifications.item" class="nvm-nt {{ $n->is_read ? '' : 'is-new' }}" :class="sel.includes({{ (int) $n->id }}) ? 'is-sel' : ''" x-data="{ ask: false }">
                     <label class="nvm-nt__pick">
                         <span class="nvm-sr">เลือก {{ $n->title }}</span>
                         <input type="checkbox" value="{{ (int) $n->id }}" x-model.number="sel">
@@ -134,7 +134,7 @@
                             </div>
                         </form>
                     </div>
-                    <div class="nvm-nt__acts" x-show="! ask">
+                    <div data-tour="member.notifications.buttons" class="nvm-nt__acts" x-show="! ask">
                         @unless($n->is_read)
                             <form method="POST" action="{{ route('user.notifications.read', $n->id) }}">
                                 @csrf

@@ -30,7 +30,7 @@
         <h1 class="nv-page-hero__title">คำถาม<span class="nv-foil">ที่พบบ่อย</span></h1>
         <p class="nv-page-hero__sub">คำตอบเรื่องการสมัครสมาชิก ค่าคอมมิชชั่น และการติดต่อทีมงาน</p>
 
-        <div class="nv-contact__grid">
+        <div data-tour="site.faq.list" class="nv-contact__grid">
             @foreach($faqItems as $item)
                 <div class="nv-ccard">
                     <b class="nv-ccard__title">{{ $item['q'] }}</b>
@@ -39,7 +39,7 @@
             @endforeach
         </div>
 
-        <a href="{{ route('contact') }}" class="nv-btn nv-btn--ghost nv-btn--lg nv-page-hero__back"><i class="fas fa-envelope" aria-hidden="true"></i> ติดต่อเรา</a>
+        <a data-tour="site.faq.contact" href="{{ route('contact') }}" class="nv-btn nv-btn--ghost nv-btn--lg nv-page-hero__back"><i class="fas fa-envelope" aria-hidden="true"></i> ติดต่อเรา</a>
     </div>
 </section>
 <x-nova.footer />

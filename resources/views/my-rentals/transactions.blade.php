@@ -92,7 +92,7 @@
                                 <div class="small text-muted">{{ $transaction->created_at->format('H:i') }}</div>
                             </td>
                             <td>
-                                <div class="fw-bold">{{ $transaction->rental->botProfile->name }}</div>
+                                <div class="fw-bold">{{ $transaction->rental->botProfile->display_name }}</div>
                                 <div class="small text-muted">
                                     @if($transaction->rental->rental_type === 'monthly')
                                         รายเดือน

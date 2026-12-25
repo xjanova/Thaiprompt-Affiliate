@@ -55,7 +55,7 @@
 
 <div class="nvm-split">
     <div class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-nfcs-bal-h">
+        <section data-tour="wallet.nfc-card.balance" class="nvm-card nvm-box" aria-labelledby="nvm-nfcs-bal-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Balance</small><h2 id="nvm-nfcs-bal-h">ยอดเงินในการ์ด</h2></div></div>
             <div class="nvm-sn-nfc {{ $enabled ? '' : 'is-off' }}">
                 <div class="nvm-sn-nfc__top">
@@ -90,7 +90,7 @@
             </div>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-nfcs-tx-h">
+        <section data-tour="wallet.nfc-card.recent" class="nvm-card nvm-box" aria-labelledby="nvm-nfcs-tx-h">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Recent activity</small><h2 id="nvm-nfcs-tx-h">ธุรกรรมล่าสุด</h2></div>
                 @if($card->transactions->isNotEmpty())
@@ -114,7 +114,7 @@
     </div>
 
     <div class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-nfcs-st-h">
+        <section data-tour="wallet.nfc-card.status" class="nvm-card nvm-box" aria-labelledby="nvm-nfcs-st-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Status</small><h2 id="nvm-nfcs-st-h">สถานะการ์ด</h2></div></div>
             <dl class="nvm-kv">
                 <dt>สถานะ</dt><dd><span class="nvm-chip {{ $statusChip ? 'nvm-chip--'.$statusChip : '' }}">{{ $card->status_label }}</span></dd>
@@ -137,7 +137,7 @@
             </div>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-nfcs-lim-h">
+        <section data-tour="wallet.nfc-card.limits" class="nvm-card nvm-box" aria-labelledby="nvm-nfcs-lim-h">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Limits</small><h2 id="nvm-nfcs-lim-h">วงเงินการใช้จ่าย</h2></div>
                 <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="limits = true"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>แก้ไข</button>
@@ -155,7 +155,7 @@
             <dl class="nvm-kv nvm-gap-t"><dt>วงเงินต่อรายการ</dt><dd class="nvm-num">{{ $baht($card->transaction_limit) }}</dd></dl>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-nfcs-auto-h">
+        <section data-tour="wallet.nfc-card.auto" class="nvm-card nvm-box" aria-labelledby="nvm-nfcs-auto-h">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Auto top-up</small><h2 id="nvm-nfcs-auto-h">เติมเงินอัตโนมัติ</h2></div>
                 <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="auto = true"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>ตั้งค่า</button>

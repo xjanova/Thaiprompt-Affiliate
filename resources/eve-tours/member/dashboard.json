@@ -1,0 +1,131 @@
+{
+  "id": "member.dashboard",
+  "group": "member",
+  "title": "แดชบอร์ดของฉัน",
+  "summary": "อ่านยอดเงิน รายได้ ระดับ และสถานะรักษายอดของบัญชี",
+  "pages": {
+    "web": [
+      "user.dashboard"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แดชบอร์ดของฉัน",
+      "body": "หน้านี้สรุปบัญชีทั้งหมด ด้านบนสุดบอกระดับสมาชิกและสถานะยืนยันตัวตน ถัดลงมาเป็นเงิน รายได้ และทีมค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "wallet",
+      "title": "กระเป๋าเงิน",
+      "body": "ตัวเลขใหญ่คือเงินที่ใช้ได้ตอนนี้ คอมมิชชั่นรอรับยังไม่รวมอยู่ในยอดนี้\nปุ่ม เติมเงิน ถอนเงิน โอนเงิน และ ประวัติ พาไปหน้าของแต่ละงาน",
+      "target": {
+        "web": "member.dashboard.wallet"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kyc",
+      "title": "ยืนยันตัวตนก่อนถอนเงิน",
+      "body": "กล่องนี้ขึ้นเมื่อยังไม่ได้ส่งเอกสาร หรือเอกสารไม่ผ่าน กด ยืนยันตัวตนตอนนี้ หรือ ส่งเอกสารใหม่ เพื่อทำต่อ ถ้ายังไม่ผ่านจะถอนเงินไม่ได้",
+      "target": {
+        "web": "member.dashboard.kyc"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "kpis",
+      "title": "ตัวเลขสำคัญ",
+      "body": "รายได้เดือนนี้ เทียบกับเดือนก่อนเป็นเปอร์เซ็นต์\nคอมมิชชั่นรอรับ ยังรอตรวจและอนุมัติ\nทีมทั้งหมด คนที่คุณแนะนำโดยตรง\nคะแนนระดับ ใช้เลื่อนระดับสมาชิก\nแตะการ์ดเพื่อดูรายละเอียด",
+      "target": {
+        "web": "member.dashboard.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "chart",
+      "title": "กราฟรายได้",
+      "body": "การ์ดนี้แสดงรายได้แยกตามเดือน กด 6 เดือน หรือ 12 เดือน เพื่อเปลี่ยนช่วง แท่งสีทองคือเดือนล่าสุด ถ้ายังไม่มีรายได้จะไม่มีกราฟ",
+      "target": {
+        "web": "member.dashboard.chart"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rank",
+      "title": "ระดับสมาชิก",
+      "body": "วงแหวนบอกว่าใกล้ระดับถัดไปแค่ไหน ข้อความด้านล่างบอกคะแนนที่ยังขาด กด ดูวิธีเลื่อนระดับ เพื่อดูเงื่อนไข ระดับ 2 ขึ้นไปจะมีปุ่ม ดูบัตรสมาชิก VIP",
+      "target": {
+        "web": "member.dashboard.rank"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "services",
+      "title": "บริการของคุณ",
+      "body": "แตะรูปเพื่อเข้าบริการ เช่น ช้อปปิ้ง ตลาดสด ไรเดอร์ และชวนเพื่อน ถ้ายังไม่มีร้าน จะเห็นการ์ด เปิดร้าน สำหรับสมัคร ถ้ามีร้านแล้วจะเป็น ร้านของฉัน",
+      "target": {
+        "web": "member.dashboard.services"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "retention",
+      "title": "สถานะรักษายอด",
+      "body": "การ์ดนี้บอกว่าเดือนนี้มีสิทธิ์รับคอมมิชชั่นหรือไม่ PV คือคะแนนจากการซื้อสินค้า ดูจำนวนที่ต้องมีและที่ทำได้แล้วบนแถบ\nถ้าขึ้นว่า ยังไม่ถึงเกณฑ์ คอมมิชชั่นจะถูกระงับจนกว่าจะซื้อครบ\nบางบัญชีขึ้นว่า ไม่ต้องรักษายอดเดือนนี้ คือไม่ต้องทำอะไร",
+      "target": {
+        "web": "member.dashboard.retention"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "activity",
+      "title": "กิจกรรมล่าสุด",
+      "body": "แสดงคอมมิชชั่น 6 รายการล่าสุด พร้อมบอกว่ารออนุมัติ อนุมัติแล้ว จ่ายเข้ากระเป๋าแล้ว หรือถูกยกเลิก กด ดูทั้งหมด เพื่อดูรายการเก่า",
+      "target": {
+        "web": "member.dashboard.activity"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "referral",
+      "title": "ลิงก์ชวนเพื่อน",
+      "body": "กด คัดลอก แล้วส่งลิงก์ให้เพื่อน หรือกด LINE Facebook เพื่อแชร์ กด QR เพื่อให้เพื่อนสแกน\nถ้ายังไม่เข้าแผนสมาชิก จะเห็นปุ่ม เข้าร่วมแผนสมาชิก แทนลิงก์",
+      "target": {
+        "web": "member.dashboard.referral"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

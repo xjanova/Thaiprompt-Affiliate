@@ -1,0 +1,71 @@
+{
+  "id": "wallet.transactions",
+  "group": "wallet",
+  "title": "ประวัติธุรกรรม",
+  "summary": "ค้นรายการเงินเข้าออกย้อนหลังด้วยประเภทและช่วงวันที่",
+  "pages": {
+    "web": [
+      "user.wallet.transactions"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติธุรกรรม",
+      "body": "หน้านี้รวมรายการเงินเข้าและเงินออกทั้งหมดของกระเป๋าค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "menu",
+      "title": "เมนูลัด",
+      "body": "ไปหน้าฝากเงิน ถอนเงิน โอนเงิน หรือดูรายการถอนได้จากตรงนี้",
+      "target": {
+        "web": "wallet.transactions.menu"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "ตัวเลขสรุป",
+      "body": "รายรับและรายจ่ายทั้งหมดเป็นยอดสะสมตั้งแต่เปิดกระเป๋า ไม่เปลี่ยนตามตัวกรอง ส่วนช่องที่สามคือจำนวนรายการที่เจอ",
+      "target": {
+        "web": "wallet.transactions.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "ตัวกรอง",
+      "body": "เลือกประเภทธุรกรรม วันที่เริ่มต้น และวันที่สิ้นสุด แล้วกด กรอง ไม่ต้องเลือกครบทุกช่อง กด ล้าง เพื่อกลับมาดูทั้งหมด",
+      "target": {
+        "web": "wallet.transactions.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการธุรกรรม",
+      "body": "เครื่องหมายบวกคือเงินเข้า ลบคือเงินออก แต่ละแถวบอกยอดก่อนหน้าและยอดคงเหลือหลังรายการ\nถ้าต้องแจ้งปัญหา ให้จดรหัส ID ของรายการ กด พิมพ์ เพื่อพิมพ์หรือบันทึกเป็นไฟล์",
+      "target": {
+        "web": "wallet.transactions.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

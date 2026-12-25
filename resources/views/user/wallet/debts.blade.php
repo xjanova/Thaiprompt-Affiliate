@@ -44,7 +44,7 @@
     </div>
 </section>
 
-<div class="nvm-kpis">
+<div data-tour="wallet.debts.stats" class="nvm-kpis">
     <div class="nvm-card nvm-kpi">
         <img class="nvm-kpi__img" src="{{ asset('images/nova/wallet/scale.webp') }}" alt="" width="48" height="48" loading="lazy">
         <div class="nvm-kpi__lbl">ค้างชำระ <span class="nvm-kpi__en nvm-latin">Owed</span></div>
@@ -72,7 +72,7 @@
 </div>
 
 @if($hasDebt)
-    <section class="nvm-card nvm-alert nvm-alert--info">
+    <section data-tour="wallet.debts.auto" class="nvm-card nvm-alert nvm-alert--info">
         <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="56" height="56" loading="lazy">
         <div class="nvm-alert__txt">
             <b>หักชำระอัตโนมัติจากรายได้ใหม่</b>
@@ -81,10 +81,10 @@
     </section>
 @endif
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-dbl-h">
+<section data-tour="wallet.debts.list" class="nvm-card nvm-box" aria-labelledby="nvm-dbl-h">
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">History</small><h2 id="nvm-dbl-h">รายการหนี้</h2></div>
-        <nav class="nvm-tabs" aria-label="กรองสถานะ">
+        <nav data-tour="wallet.debts.filter" class="nvm-tabs" aria-label="กรองสถานะ">
             <a href="{{ route('user.wallet.debts') }}" class="{{ ! $filter ? 'is-on' : '' }}">ทั้งหมด</a>
             @foreach($statusMeta as $key => [$text])
                 <a href="{{ route('user.wallet.debts', ['status' => $key]) }}" class="{{ $filter === $key ? 'is-on' : '' }}">{{ $text }}</a>

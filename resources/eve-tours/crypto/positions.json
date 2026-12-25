@@ -1,0 +1,71 @@
+{
+  "id": "crypto.positions",
+  "group": "crypto",
+  "title": "ตำแหน่งสภาพคล่องของฉัน",
+  "summary": "ดูเหรียญที่ใส่ไว้ในพูลและไปหน้าถอน",
+  "pages": {
+    "web": [
+      "user.dex.my-positions"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตำแหน่งของฉัน",
+      "body": "หน้านี้แสดงเหรียญที่คุณใส่ไว้ในพูล ใช้ตรวจมูลค่าและไปหน้าถอนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "ตัวเลขสรุป",
+      "body": "จำนวนตำแหน่ง คือจำนวนครั้งที่ใส่เหรียญและยังไม่ถอนหมด\nมูลค่ารวม เป็นหน่วย TPIX โดยประมาณ เปลี่ยนตามราคา\nค่าธรรมเนียมที่ได้ อาจแสดงเป็น 0 แม้มีการแลกในพูล ให้ดูจำนวนเหรียญที่จะได้คืนในหน้าถอนเป็นหลัก",
+      "target": {
+        "web": "crypto.positions.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "head",
+      "title": "แต่ละตำแหน่ง",
+      "body": "การ์ด 1 ใบคือการใส่เหรียญ 1 ครั้ง ถ้าใส่พูลเดิมหลายครั้งจะมีหลายใบ แยกถอนได้",
+      "target": {
+        "web": "crypto.positions.head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "detail",
+      "title": "รายละเอียด",
+      "body": "สองบรรทัดแรกคือจำนวนเหรียญที่ใส่ไว้ตอนแรก\nLP Token คือหลักฐานส่วนแบ่ง\nมูลค่าปัจจุบัน เป็นค่าประมาณ อาจต่ำกว่าตอนที่ใส่",
+      "target": {
+        "web": "crypto.positions.detail"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "เพิ่มหรือถอน",
+      "body": "เพิ่ม ไปหน้าใส่เหรียญเข้าพูลเดิม จะได้การ์ดใหม่อีกใบ\nถอน ไปหน้าเลือกว่าจะถอนกี่เปอร์เซ็นต์ กดปุ่มนี้ยังไม่มีการถอน",
+      "target": {
+        "web": "crypto.positions.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "marketing.bot-integrations",
+  "group": "marketing",
+  "title": "เชื่อมบอทกับ LINE",
+  "summary": "ดูว่าเชื่อม LINE แล้วหรือยัง และนำ Webhook URL ไปตั้งใน LINE Developers",
+  "pages": {
+    "web": [
+      "chatbot.integrations"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เชื่อมบอทกับช่องทางแชท",
+      "body": "หน้านี้ดูว่าบอทเชื่อมกับช่องทางไหนแล้ว ตอนนี้กรอกค่าเชื่อมได้เฉพาะ LINE Official Account ช่องทางอื่นยังพัฒนาอยู่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "credentials",
+      "title": "กรอกค่า LINE ที่ไหน",
+      "body": "ปุ่มเชื่อมต่อในหน้านี้ยังใช้ไม่ได้ ให้กลับไปหน้ารายละเอียดบอท กด แก้ไข แล้วกรอก Channel ID, Channel Secret และ Access Token ให้ครบ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "webhook",
+      "title": "Webhook URL ของ LINE",
+      "body": "ถ้าท้ายหน้ามีกรอบชื่อ Webhook URL ของ LINE พร้อมที่อยู่ ให้คัดลอกไปวางใน LINE Developers แล้วทำตามขั้นตอนในกรอบ ถ้าไม่มีกรอบชื่อนี้ แปลว่าการตอบแชท LINE ยังไม่เปิดใช้ อย่าเพิ่งเปลี่ยนค่า Webhook เดิมของร้าน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "test",
+      "title": "ลองใช้จริง",
+      "body": "ตั้งเสร็จแล้วให้ทักแชท LINE ของร้านจากบัญชีอื่น บอทตอบเฉพาะข้อความตัวอักษรในแชทส่วนตัว ไม่ตอบในกลุ่ม ถ้าบอทเงียบ ให้ดูว่าบอทเปิดใช้งานอยู่และแพ็กเกจยังไม่หมดอายุ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -17,7 +17,7 @@
 
 <section class="nvm-ph" aria-labelledby="nvm-nfct-h">
     <div class="nvm-ph__in">
-        <div class="nvm-ph__txt">
+        <div data-tour="wallet.nfc-history.head" class="nvm-ph__txt">
             <a class="nvm-ph__back" href="{{ route('user.nfc.show', $card) }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>{{ $card->card_name ?? 'การ์ด NFC' }}</a>
             <div class="nvm-eyebrow nvm-latin">Card history</div>
             <h1 id="nvm-nfct-h">ประวัติการทำธุรกรรม</h1>
@@ -31,7 +31,7 @@
     </div>
 </section>
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-nfct-l-h">
+<section data-tour="wallet.nfc-history.list" class="nvm-card nvm-box" aria-labelledby="nvm-nfct-l-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Transactions</small><h2 id="nvm-nfct-l-h">รายการทั้งหมด</h2></div></div>
 
     @if($transactions->count() > 0)

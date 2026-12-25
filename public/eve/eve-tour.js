@@ -40,7 +40,9 @@
         var r = el.getBoundingClientRect();
         if (r.width < 1 || r.height < 1) return false;
         var cs = window.getComputedStyle(el);
-        return cs.visibility !== 'hidden' && cs.display !== 'none' && parseFloat(cs.opacity || '1') > 0.02;
+        // .nvm-rv = ส่วนที่ค่อยๆ โผล่ตอนเลื่อนถึง (ยังจางอยู่ก่อนเลื่อน) → นับว่ามีบนหน้า ตัวขับจะเลื่อนไปหาเอง
+        var reveals = el.classList && el.classList.contains('nvm-rv');
+        return cs.visibility !== 'hidden' && cs.display !== 'none' && (reveals || parseFloat(cs.opacity || '1') > 0.02);
     }
     function findTarget(key) {
         if (!key) return null;

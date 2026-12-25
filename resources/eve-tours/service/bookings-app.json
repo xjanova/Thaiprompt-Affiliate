@@ -1,0 +1,51 @@
+{
+  "id": "service.bookings-app",
+  "group": "service",
+  "title": "การจองบริการของฉัน",
+  "summary": "ดูงานที่กำลังดำเนินการและประวัติการจอง",
+  "pages": {
+    "web": [],
+    "app": [
+      "services/bookings",
+      "services/bookings/index"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "การจองบริการของฉัน",
+      "body": "หน้านี้รวมการจองช่างและบริการทั้งหมดของคุณค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "เลือกแท็บ",
+      "body": "กำลังดำเนินการ คืองานที่ยังไม่จบ ประวัติ คืองานที่เสร็จแล้วหรือยกเลิกแล้ว",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "การ์ดการจอง",
+      "body": "บอกชื่อบริการ วันเวลานัด เลขที่จอง ยอดเงิน สถานะ และชื่อช่างเมื่อมีผู้รับงาน แตะการ์ดเพื่อเปิดรายละเอียด",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "refresh",
+      "title": "ดูสถานะล่าสุด",
+      "body": "ดึงหน้าจอลงเพื่อโหลดใหม่ เลื่อนถึงท้ายรายการจะโหลดการจองเก่าเพิ่มให้เอง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

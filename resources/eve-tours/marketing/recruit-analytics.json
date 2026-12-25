@@ -1,0 +1,83 @@
+{
+  "id": "marketing.recruit-analytics",
+  "group": "marketing",
+  "title": "สถิติการตลาด",
+  "summary": "อ่านยอดเข้าชม ยอดสมัคร อุปกรณ์ และที่มาของคนที่เปิดหน้า Recruit",
+  "pages": {
+    "web": [
+      "user.marketing.recruit.analytics"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สถิติการตลาด",
+      "body": "หน้านี้บอกว่ามีคนเปิดหน้า Recruit ของคุณเท่าไร มาจากไหน และสมัครกี่คน ใช้ดูว่าควรแชร์ที่ไหนต่อค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "days",
+      "title": "เลือกช่วงเวลา",
+      "body": "แตะ 7 วัน 30 วัน หรือ 90 วัน ตัวเลขทั้งหน้าจะเปลี่ยนตาม เปิดมาครั้งแรกเป็น 30 วัน",
+      "target": {
+        "web": "marketing.recruit-stats.days"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "funnel",
+      "title": "เส้นทางสู่การสมัคร",
+      "body": "อ่านจากซ้ายไปขวา เข้าชม คลิกสมัคร เป็นผู้มุ่งหวัง และสมัครสำเร็จ เปอร์เซ็นต์เทียบกับยอดเข้าชม คนเดิมที่เปิดซ้ำใน 24 ชั่วโมงนับเป็น 1 ครั้ง",
+      "target": {
+        "web": "marketing.recruit-stats.funnel"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "daily",
+      "title": "กราฟรายวัน",
+      "body": "แท่งคู่ในแต่ละวันคือยอดเข้าชมกับผู้มุ่งหวัง วันที่แท่งสูงคือวันที่คนเปิดมาก ลองนึกว่าวันนั้นแชร์อะไรไว้ที่ไหน",
+      "target": {
+        "web": "marketing.recruit-stats.daily"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "device",
+      "title": "อุปกรณ์",
+      "body": "บอกว่าคนเปิดด้วยมือถือ คอมพิวเตอร์ หรือแท็บเล็ต ถ้าส่วนใหญ่ใช้มือถือ ให้เปิดหน้า Recruit ในมือถือตรวจว่าอ่านง่าย",
+      "target": {
+        "web": "marketing.recruit-stats.device"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "referrer",
+      "title": "มาจากเว็บไหน",
+      "body": "รายชื่อเว็บที่คนกดลิงก์มา สูงสุด 10 อันดับ คนที่เปิดจากแชทหรือสแกน QR มักไม่ขึ้นในรายการนี้",
+      "target": {
+        "web": "marketing.recruit-stats.referrer"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "id": "market.shop-page-app",
+  "group": "market",
+  "title": "หน้าร้านตลาดสดในแอป",
+  "summary": "ดูว่าร้านเปิดไหม ติดตามร้าน ดูตำแหน่ง และเลือกเมนู",
+  "pages": {
+    "web": [],
+    "app": [
+      "taladsod/shop/[id]"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าร้าน",
+      "body": "หน้านี้บอกว่าร้านเปิดอยู่ไหม อยู่ที่ไหน และมีเมนูอะไรบ้างค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "head",
+      "title": "การ์ดร้านด้านบน",
+      "body": "ดูชื่อร้าน สถานะเปิดหรือปิด เวลาปิด คะแนนรีวิว ระยะทางจากคุณ และจำนวนผู้ติดตาม",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "follow",
+      "title": "ติดตามร้าน",
+      "body": "แตะ ติดตาม ข้างชื่อร้าน เพื่อรับแจ้งเตือนเมื่อร้านเปิด แตะ ติดตามแล้ว อีกครั้งเพื่อเลิกติดตาม",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "map",
+      "title": "แผนที่ร้าน",
+      "body": "เมื่อร้านเปิดและปักหมุดไว้ จะมีแผนที่ใต้การ์ดร้าน รถเข็นย้ายที่ได้ ให้ดูตำแหน่งก่อนไปรับทุกครั้ง ถ้าร้านปิดจะไม่มีแผนที่",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "menu",
+      "title": "เมนูของร้าน",
+      "body": "เลื่อนลงดูเมนู แล้วแตะเมนูที่ต้องการเพื่อเลือกตัวเลือกและใส่ตะกร้า ถ้าร้านปิด ดูเมนูได้แต่ยังสั่งไม่ได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "cart-bar",
+      "title": "แถบตะกร้าด้านล่าง",
+      "body": "เมื่อมีของในตะกร้า แถบล่างจะบอกจำนวนและยอดเงิน แตะ ดูตะกร้า เพื่อไปตรวจและสั่งซื้อ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

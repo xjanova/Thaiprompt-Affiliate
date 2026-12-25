@@ -1,0 +1,119 @@
+{
+  "id": "wallet.withdraw",
+  "group": "wallet",
+  "title": "ถอนเงินเข้าบัญชี",
+  "summary": "เตรียมบัญชีรับเงิน กรอกยอด ดูค่าธรรมเนียมและภาษี แล้วส่งคำขอถอนเงิน",
+  "pages": {
+    "web": [
+      "user.wallet.withdraw"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ถอนเงินเข้าบัญชี",
+      "body": "หน้านี้ใช้ส่งคำขอถอนเงินจากกระเป๋า ก่อนถอนต้องมีอีเมลจริง ผ่านการยืนยันตัวตน (KYC) และมีบัญชีรับเงิน ถ้าขาดอีเมลหรือ KYC ระบบจะพาไปหน้าที่ต้องทำก่อนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "balance",
+      "title": "ยอดที่ถอนได้",
+      "body": "เงินในกระเป๋าตอนนี้ ไรเดอร์ที่ถือเงินเก็บปลายทางอยู่ ถอนได้เฉพาะส่วนที่ไม่ถูกกันไว้นำส่ง",
+      "target": {
+        "web": "wallet.withdraw.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "blocked",
+      "title": "ยังถอนไม่ได้",
+      "body": "กล่องนี้บอกเหตุผลที่ยังถอนไม่ได้\nมียอดค้างชำระ: รอระบบหักจากรายได้จนครบ\nยอดไม่ถึงขั้นต่ำ: รอให้มีเงินมากขึ้น\nไม่มีบัญชี หรือบัญชียังไม่ผ่านการยืนยัน: ไปหน้าบัญชีรับเงิน แล้วเพิ่มบัญชีหรือส่งรูปหน้าสมุดบัญชี",
+      "target": {
+        "web": "wallet.withdraw.blocked"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "method",
+      "title": "เลือกบัญชีรับเงิน",
+      "body": "กดเลือกบัญชีที่จะให้โอนเข้า ตรวจชื่อและเลข 4 ตัวท้าย บัญชีที่จางและกดไม่ได้คือบัญชีที่แอดมินยังไม่ยืนยัน เหตุผลเขียนไว้ใต้บัญชี",
+      "target": {
+        "web": "wallet.withdraw.method"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "amount",
+      "title": "จำนวนเงินที่ถอน",
+      "body": "พิมพ์จำนวนเงิน มีทศนิยมได้ไม่เกิน 2 ตำแหน่ง หรือกด ถอนทั้งหมด ขั้นต่ำและสูงสุดเขียนไว้ใต้ช่อง",
+      "target": {
+        "web": "wallet.withdraw.amount"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "summary",
+      "title": "ยอดที่จะได้รับ",
+      "body": "ยอดที่จะได้รับ คือยอดถอนหักค่าธรรมเนียมและภาษีแล้ว ถ้าเงินมาจากหลายทาง ระบบแยกให้ดูว่าแต่ละส่วนหักภาษีเท่าไร ถ้ามีข้อความสีแดง แปลว่ายังส่งคำขอไม่ได้ ให้แก้ตามข้อความนั้น",
+      "target": {
+        "web": "wallet.withdraw.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "submit",
+      "title": "ยืนยันการถอนเงิน",
+      "body": "ถ้ากระเป๋าตั้ง PIN ไว้ ให้กรอก PIN 6 หลักก่อน ผิดครบ 5 ครั้งกระเป๋าถูกล็อก 30 นาที\nกด ยืนยันการถอนเงิน แล้วยอดถอนทั้งก้อนถูกหักจากกระเป๋าทันที จากนั้นรอทีมงานตรวจและโอน\nถ้าระบบแจ้งว่ายอดที่จะได้รับเปลี่ยนไป ให้ดูยอดใหม่แล้วกดอีกครั้ง",
+      "target": {
+        "web": "wallet.withdraw.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "rules",
+      "title": "เงื่อนไขการถอนเงิน",
+      "body": "อ่านขั้นต่ำ ค่าธรรมเนียม และรอบโอนได้ที่นี่\nภาษีคิดทุกครั้งที่ถอน อัตราดูจากที่มาของเงิน เช่น รายได้ไรเดอร์ ยอดขายร้านค้าออนไลน์ หรือเงินที่เติมเอง แต่ละแบบอาจไม่เท่ากัน แบบที่เขียนว่า มีในกระเป๋าคุณ คือเงินที่คุณมีอยู่ตอนนี้",
+      "target": {
+        "web": "wallet.withdraw.rules"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "requests",
+      "title": "คำขอถอนเงินของฉัน",
+      "body": "ส่งคำขอแล้วมาที่นี่เพื่อดูสถานะ หรือยกเลิกคำขอที่ยังรอตรวจ",
+      "target": {
+        "web": "wallet.withdraw.requests"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

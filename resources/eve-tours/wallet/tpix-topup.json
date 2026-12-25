@@ -1,0 +1,59 @@
+{
+  "id": "wallet.tpix-topup",
+  "group": "wallet",
+  "title": "เติมเงินด้วยเหรียญ TPIX",
+  "summary": "กรอกยอดเงินบาท ดูราคาเหรียญ แล้วออกยอดเหรียญที่ต้องโอน",
+  "pages": {
+    "web": [
+      "tpix-pay.topup"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เติมเงินด้วยเหรียญ TPIX",
+      "body": "หน้านี้ใช้เติมเงินบาทเข้ากระเป๋าโดยจ่ายเป็นเหรียญ TPIX เหมาะกับคนที่มีเหรียญและเคยโอนเหรียญแล้ว ถ้าไม่มีเหรียญให้ใช้พร้อมเพย์ที่หน้าฝากเงินค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "amount",
+      "title": "จำนวนเงินที่ต้องการเติม",
+      "body": "กรอกเป็นเงินบาท ขั้นต่ำ 20 บาท ถ้ามีเพดานต่อรายการ จะเขียนไว้เหนือปุ่ม",
+      "target": {
+        "web": "wallet.tpix-topup.amount"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "price",
+      "title": "ราคาและยอดโดยประมาณ",
+      "body": "บอกราคาเหรียญตอนนี้และจำนวนเหรียญโดยประมาณ ยอดจริงออกให้ในหน้าถัดไป ราคาเหรียญเปลี่ยนได้ตลอด",
+      "target": {
+        "web": "wallet.tpix-topup.price"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "submit",
+      "title": "ออกยอดเหรียญ",
+      "body": "กด ออกยอดเหรียญที่ต้องโอน เพื่อไปหน้าจ่าย ขั้นนี้ยังไม่ตัดเหรียญ ถ้าปุ่มกดไม่ได้ แปลว่าระบบยังดึงราคาไม่ได้ ให้ลองใหม่ภายหลัง",
+      "target": {
+        "web": "wallet.tpix-topup.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "id": "site.contact",
+  "group": "site",
+  "title": "ติดต่อทีมงาน",
+  "summary": "เลือกช่องทางติดต่อทีมงาน หรือหาคำตอบเองจากคู่มือและคำถามที่พบบ่อย",
+  "pages": {
+    "web": [
+      "contact"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าติดต่อเรา",
+      "body": "หน้านี้รวมช่องทางติดต่อทีมงานไทยพร้อม ไม่มีแบบฟอร์มให้กรอก ใช้อีเมลหรือโทรได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "channels",
+      "title": "เลือกช่องทาง",
+      "body": "ส่งอีเมลถึงเรา เปิดแอปอีเมลพร้อมที่อยู่ของทีมงาน\nคู่มือการใช้งาน สอนวิธีใช้แต่ละส่วน\nคำถามที่พบบ่อย คำตอบสั้นๆ เรื่องที่คนถามมาก\nโครงการของเรา เปิดหน้า GitHub ของผู้พัฒนา",
+      "target": {
+        "web": "site.contact.channels"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "company",
+      "title": "ข้อมูลบริษัท",
+      "body": "ชื่อบริษัท เบอร์โทร อีเมล และเว็บไซต์ แตะเบอร์หรืออีเมลเพื่อโทรหรือเขียนอีเมลได้เลย",
+      "target": {
+        "web": "site.contact.company"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "brand",
+      "title": "สำหรับเจ้าของแบรนด์",
+      "body": "ถ้าเป็นเจ้าของแบรนด์และไม่ต้องการให้แบรนด์อยู่ในระบบ แจ้งชื่อแบรนด์ทางอีเมลในกล่องนี้",
+      "target": {
+        "web": "site.contact.brand"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tips",
+      "title": "แจ้งปัญหาให้แก้ได้เร็ว",
+      "body": "บอกหมายเลขคำสั่งซื้อ วันเวลา และแนบภาพหน้าจอ ห้ามส่งรหัสผ่านหรือรหัส OTP ให้ใคร\nถ้ามีบัญชีแล้ว เปิดตั๋วช่วยเหลือในหน้าสมาชิกได้ด้วย จะตามคำตอบได้ในที่เดียว",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

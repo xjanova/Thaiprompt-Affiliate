@@ -285,7 +285,7 @@ export const TrainingInviteCard: React.FC<TrainingInviteCardProps> = ({ role, va
               {title}
             </Text>
             <Text numberOfLines={1} style={[typography.caption, { color: colors.goldDeep }]}>
-              {points || 'อบรมสั้นๆ ไม่บังคับ'}
+              {points || 'อบรมสั้นๆ ก่อนเริ่มงาน'}
             </Text>
           </View>
           <Icon name="caret-right" size={16} color={colors.textFaint} weight="bold" />
@@ -310,7 +310,7 @@ export const TrainingInviteCard: React.FC<TrainingInviteCardProps> = ({ role, va
             <TrainingSeal size={44} needsRefresh={status === 'needs_refresh'} compact />
           </View>
           <View style={styles.flex}>
-            <Text style={[typography.overline, { color: colors.goldLight }]}>ห้องเรียน · ไม่บังคับ</Text>
+            <Text style={[typography.overline, { color: colors.goldLight }]}>ห้องเรียน</Text>
             <Text numberOfLines={2} style={[typography.h3, { color: colors.onHeader }]}>
               {title}
             </Text>

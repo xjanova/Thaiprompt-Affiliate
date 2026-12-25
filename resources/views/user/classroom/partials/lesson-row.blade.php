@@ -18,7 +18,7 @@
         default => $lrDuration,
     };
 @endphp
-<a href="{{ route('user.classroom.lesson', $lesson['id']) }}" class="nvm-cv-lesson">
+<a href="{{ route('user.classroom.lesson', $lesson['id']) }}" class="nvm-cv-lesson" data-tour="learn.course.lesson-row">
     @if($lrType === 'video' && $lesson['thumbnail_url'] !== '')
         <img class="nvm-cv-lesson__thumb" src="{{ $lesson['thumbnail_url'] }}" alt="" width="104" height="59" loading="lazy">
     @else

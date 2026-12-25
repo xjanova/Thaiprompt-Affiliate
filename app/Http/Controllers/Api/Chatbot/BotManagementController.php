@@ -57,12 +57,16 @@ class BotManagementController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
+            'display_name' => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'provider_id' => 'required|exists:ai_providers,id',
             'model_id' => 'required|exists:ai_models,id',
             'system_prompt' => 'nullable|string',
             'temperature' => 'nullable|numeric|min:0|max:2',
             'max_tokens' => 'nullable|integer|min:1|max:100000',
+            'top_p' => 'nullable|numeric|min:0|max:1',
+            'presence_penalty' => 'nullable|numeric|min:-2|max:2',
+            'frequency_penalty' => 'nullable|numeric|min:-2|max:2',
             'is_rentable' => 'boolean',
             'rental_price_per_month' => 'nullable|numeric|min:0',
             'rental_price_per_message' => 'nullable|numeric|min:0',
@@ -81,6 +85,7 @@ class BotManagementController extends Controller
         $bot = AiBotProfile::create([
             'owner_id' => $user->id,
             'name' => $request->name,
+            'display_name' => $request->display_name,
             'description' => $request->description,
             'provider_id' => $request->provider_id,
             'model_id' => $request->model_id,
@@ -137,15 +142,21 @@ class BotManagementController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => 'sometimes|string|max:255',
+            'display_name' => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'system_prompt' => 'nullable|string',
-            'temperature' => 'nullable|numeric|min:0|max:2',
-            'max_tokens' => 'nullable|integer|min:1|max:100000',
+            // คอลัมน์ตัวเลขชุดนี้เป็น NOT NULL — ส่ง null มาต้องได้ 422 ไม่ใช่ 500
+            'temperature' => 'sometimes|numeric|min:0|max:2',
+            'max_tokens' => 'sometimes|integer|min:1|max:100000',
+            'top_p' => 'sometimes|numeric|min:0|max:1',
+            'presence_penalty' => 'sometimes|numeric|min:-2|max:2',
+            'frequency_penalty' => 'sometimes|numeric|min:-2|max:2',
             'is_active' => 'boolean',
             'is_public' => 'boolean',
             'is_rentable' => 'boolean',
             'rental_price_per_month' => 'nullable|numeric|min:0',
             'rental_price_per_message' => 'nullable|numeric|min:0',
+            'commission_rate' => 'nullable|numeric|min:0|max:100',
         ]);
 
         if ($validator->fails()) {
@@ -157,6 +168,7 @@ class BotManagementController extends Controller
 
         $bot->update($request->only([
             'name',
+            'display_name',
             'description',
             'system_prompt',
             'temperature',
@@ -243,6 +255,7 @@ class BotManagementController extends Controller
 
         $newBot = $originalBot->replicate();
         $newBot->name = $originalBot->name.' (Copy)';
+        $newBot->display_name = $originalBot->display_name.' (Copy)';
         $newBot->is_public = false;
         $newBot->save();
 

@@ -100,7 +100,7 @@
             <div class="nvm-eyebrow nvm-latin">Wealth guide pro</div>
             <h1 id="nvm-um-wp-h">คู่มือเส้นทางเศรษฐี PRO</h1>
             <p class="nvm-ph__lead">ฉบับสมบูรณ์ พร้อมแผนภาพ 3 มิติ เครื่องคำนวณ และ Roadmap สู่ Diamond</p>
-            <div class="nvm-hero__actions">
+            <div class="nvm-hero__actions" data-tour="learn.wealth-pro.jump">
                 <a class="nvm-btn nvm-btn--gold" href="#income-overview"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>เริ่มต้นสร้างรายได้</a>
                 <a class="nvm-btn nvm-btn--ghost" href="#3d-mindmap"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>ดู 3D Mind Map</a>
                 <a class="nvm-btn nvm-btn--ghost" href="#income-calculator"><svg class="nvm-ico"><use href="#nvm-i-history"/></svg>คำนวณรายได้</a>
@@ -130,7 +130,7 @@
         <p class="nvm-um-3d__hint"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ลาก = หมุนดู · ล้อเมาส์ = ซูม · คลิกจุด = ดูรายละเอียด</p>
     </div>
 
-    <div class="nvm-um-nodes">
+    <div class="nvm-um-nodes" data-tour="learn.wealth-pro.nodes">
         @foreach($mapNodes as [$icon, $label, $clr])
             <button type="button" class="nvm-um-node-btn" style="--c: {{ $clr }}" onclick="window.focusMindMapNode && window.focusMindMapNode(@js($label))">
                 <svg class="nvm-ico"><use href="#nvm-i-{{ $icon }}"/></svg><span>{{ $label }}</span>
@@ -155,7 +155,7 @@
 
 {{-- ── 6 ช่องทางรายได้ ───────────────────────────────────── --}}
 <section id="income-overview" class="nvm-um-chap" aria-labelledby="nvm-um-wp-6">
-    <div class="nvm-sec-h"><div><small class="nvm-latin">Six income streams</small><h2 id="nvm-um-wp-6">6 ช่องทางรายได้ครบวงจร</h2></div></div>
+    <div class="nvm-sec-h" data-tour="learn.wealth-pro.streams"><div><small class="nvm-latin">Six income streams</small><h2 id="nvm-um-wp-6">6 ช่องทางรายได้ครบวงจร</h2></div></div>
     <p class="nvm-desc">สร้างรายได้จากหลากหลายช่องทาง ไม่พึ่งพาช่องทางเดียว มั่นคงและยั่งยืน</p>
 
     <div class="nvm-um-streams nvm-gap-t">
@@ -309,7 +309,7 @@
     <p class="nvm-desc">ประมาณการรายได้ตามเป้าหมายของคุณ (ใช้อัตราตามที่แสดงในหน้านี้)</p>
 
     <div class="nvm-um-grid nvm-um-grid--wide nvm-gap-t">
-        <form class="nvm-form" onsubmit="event.preventDefault(); calculateIncome();">
+        <form class="nvm-form" data-tour="learn.wealth-pro.form" onsubmit="event.preventDefault(); calculateIncome();">
             <div class="nvm-field">
                 <label class="nvm-label" for="calc-direct-sales">จำนวนสมาชิกที่แนะนำต่อเดือน</label>
                 <input type="number" id="calc-direct-sales" value="5" min="0" class="nvm-input nvm-num" inputmode="numeric">
@@ -329,7 +329,7 @@
             <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>คำนวณรายได้</button>
         </form>
 
-        <div class="nvm-um-panel" aria-live="polite">
+        <div class="nvm-um-panel" data-tour="learn.wealth-pro.result" aria-live="polite">
             <b class="nvm-um-panel__t">รายได้ประมาณการต่อเดือน</b>
             <dl class="nvm-kv nvm-um-kv">
                 <dt>Direct Commission (10%)</dt><dd class="nvm-num" id="result-direct">฿0</dd>
@@ -348,7 +348,7 @@
 
 {{-- ── Roadmap สู่ Diamond ───────────────────────────────── --}}
 <section id="rank-roadmap" class="nvm-card nvm-box nvm-um-chap" aria-labelledby="nvm-um-wp-road">
-    <div class="nvm-sec-h"><div><small class="nvm-latin">Roadmap</small><h2 id="nvm-um-wp-road">Roadmap สู่ Diamond</h2></div></div>
+    <div class="nvm-sec-h" data-tour="learn.wealth-pro.roadmap"><div><small class="nvm-latin">Roadmap</small><h2 id="nvm-um-wp-road">Roadmap สู่ Diamond</h2></div></div>
     <p class="nvm-desc">เส้นทางชัดเจนจากมือใหม่สู่ระดับ Diamond พร้อมเป้าหมายที่วัดผลได้</p>
 
     <div class="nvm-um-ranks nvm-gap-t">
@@ -383,7 +383,7 @@
 </section>
 
 {{-- ── เริ่มต้นวันนี้ ──────────────────────────────────────── --}}
-<section class="nvm-card nvm-refer nvm-box nvm-um-cta" aria-labelledby="nvm-um-wp-go">
+<section class="nvm-card nvm-refer nvm-box nvm-um-cta" data-tour="learn.wealth-pro.next" aria-labelledby="nvm-um-wp-go">
     <img class="nvm-refer__coins" src="{{ asset('images/nova/deco/coins.webp') }}" alt="" width="120" height="120" loading="lazy">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Start today</small><h2 id="nvm-um-wp-go">เริ่มต้นวันนี้!</h2></div></div>
     <p>ทุกการเดินทางเริ่มต้นด้วยก้าวแรก — ก้าวของคุณคืออะไร?</p>

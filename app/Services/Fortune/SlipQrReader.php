@@ -65,6 +65,9 @@ class SlipQrReader
 
         try {
             $bytes = $this->shrinkForDecode($bytes);
+            if ($bytes === null) {
+                return null;
+            }
 
             $reader = new \Zxing\QrReader($bytes, \Zxing\QrReader::SOURCE_TYPE_BLOB);
             $text = $reader->text();
@@ -85,12 +88,12 @@ class SlipQrReader
     }
 
     /**
-     * ⚡ ย่อรูปก่อนถอด QR — คืนไบต์เดิมถ้าย่อไม่ได้/ไม่จำเป็น (ห้าม throw)
+     * ⚡ ย่อรูปก่อนถอด QR — คืนไบต์เดิมถ้าย่อไม่ได้/ไม่จำเป็น · null = รูปใหญ่เกิน ไม่ถอด (ห้าม throw)
      *
      * สกรีนช็อตมือถือด้านยาว 2400px ทำให้ตัวถอดใช้เวลาหลักวินาที ย่อเหลือ 1000px
      * เร็วขึ้นหลายเท่าโดยยังอ่าน QR ออก (QR ในสลิปกินพื้นที่ ~40-50% ของความกว้าง)
      */
-    protected function shrinkForDecode(string $bytes): string
+    protected function shrinkForDecode(string $bytes): ?string
     {
         $info = @getimagesizefromstring($bytes);
         if ($info === false) {
@@ -105,8 +108,9 @@ class SlipQrReader
 
         // 🧠 กันหน่วยความจำระเบิด — รูปกล้องความละเอียดสูงคลายเป็น truecolor กินราว 4 ไบต์/พิกเซล
         //   (12MP ≈ 48MB) ถ้าใหญ่เกินเพดานนี้ ไม่คุ้มเสี่ยง → ปล่อยผ่านไปให้ SlipOK ตัดสิน
+        //   🐛 (2026-12-25) เดิมคืนไบต์เดิม ตัวถอด QR จึงเปิดรูปเต็มอยู่ดี (และใช้อีก 16 ไบต์/พิกเซล) → ต้องหยุดเลย
         if (((int) $w * (int) $h) > self::MAX_PIXELS) {
-            return $bytes;
+            return null;
         }
 
         $src = @imagecreatefromstring($bytes);
