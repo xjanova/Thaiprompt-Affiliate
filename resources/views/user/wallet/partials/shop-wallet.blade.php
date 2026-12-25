@@ -23,7 +23,7 @@
         </div>
         <div class="nvm-field">
             <label class="nvm-label" for="mv-amount">จำนวนเงิน (บาท)</label>
-            <div class="nvm-amount"><span>฿</span><input id="mv-amount" type="number" name="move_amount" step="0.01" min="0.01" inputmode="decimal" value="{{ old('move_amount') }}" required></div>
+            <div class="nvm-amount"><span>฿</span><input id="mv-amount" class="nvm-input" type="number" name="move_amount" step="0.01" min="0.01" inputmode="decimal" value="{{ old('move_amount') }}" required></div>
         </div>
         @if($wallet->hasPIN())
             <div class="nvm-field">

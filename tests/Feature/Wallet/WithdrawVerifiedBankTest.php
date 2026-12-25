@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\UsesShopWallet;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
@@ -36,6 +37,7 @@ class WithdrawVerifiedBankTest extends TestCase
 {
     use BuildsShopFixtures;
     use RefreshDatabase;
+    use UsesShopWallet;
 
     protected function setUp(): void
     {
@@ -223,7 +225,7 @@ class WithdrawVerifiedBankTest extends TestCase
         [$seller] = $this->makeSellerWithStore();
         $seller->forceFill(['kyc_status' => 'approved', 'email' => 'seller.'.$seller->id.'@example.com'])->save();
         $seller = $seller->fresh();
-        $this->fund($seller);
+        $this->setShopBalance($seller, 500);
         $method = $this->bankAccount($seller, verified: false);
 
         $this->actingAs($seller)
@@ -232,7 +234,7 @@ class WithdrawVerifiedBankTest extends TestCase
             ->assertRedirect(route('seller.wallet.withdraw'))
             ->assertSessionHasErrors(['amount' => PayoutAccountVerificationService::NOT_VERIFIED_MESSAGE]);
 
-        $this->assertSame(500.0, $this->balance($seller));
+        $this->assertSame(500.0, $this->shopBalance($seller));
     }
 
     public function test_api_withdraw_returns_bank_not_verified_without_using_a_pin_attempt(): void

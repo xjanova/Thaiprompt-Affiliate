@@ -17,6 +17,7 @@ use App\Services\GpSplitService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\Concerns\PlacesOrdersInZones;
+use Tests\Concerns\UsesShopWallet;
 use Tests\TestCase;
 
 /**
@@ -29,6 +30,7 @@ use Tests\TestCase;
 class FreshMarketGpSplitTest extends TestCase
 {
     use PlacesOrdersInZones, RefreshDatabase;
+    use UsesShopWallet;
 
     private FreshMarketService $service;
 
@@ -283,7 +285,7 @@ class FreshMarketGpSplitTest extends TestCase
         $this->assertSame(0, FreshMarketGpSplitPayout::where('fresh_market_order_id', $order->id)->count());
         $this->assertSame(0.0, $this->balanceOf($this->ceo));
         $this->assertSame(0.0, $this->balanceOf($this->keyman));
-        $this->assertSame(100.0, $this->balanceOf($this->sellerUser));
+        $this->assertSame(100.0, $this->shopBalance($this->sellerUser));
     }
 
     public function test_orders_completed_before_start_are_not_split(): void

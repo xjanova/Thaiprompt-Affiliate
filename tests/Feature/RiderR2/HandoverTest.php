@@ -74,7 +74,7 @@ class HandoverTest extends HandoverTestCase
         // ร้าน: 100 − GP 10 − โบนัส 10 = 80 ปล่อยเข้ากระเป๋าทันที (ไม่พัก)
         $ledger = EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)->firstOrFail();
         $this->assertSame(EarningsLedger::STATUS_PAID, $ledger->status);
-        $this->assertEqualsWithDelta(80.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(80.0, $this->shopBalance($seller), 0.001);
 
         // สรุปการแบ่งเงินจากรายการจริง
         $settlement = $done['settlement'];
@@ -93,7 +93,7 @@ class HandoverTest extends HandoverTestCase
         app(RiderEarningService::class)->settle($job->fresh());
         $this->assertEqualsWithDelta(42.0, $this->riderEarningCredits($job), 0.001);
         $this->assertSame(1, EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)->count());
-        $this->assertEqualsWithDelta(80.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(80.0, $this->shopBalance($seller), 0.001);
 
         // แจ้งเตือน handover_completed ถึงผู้ซื้อ ไรเดอร์ ร้าน (ครั้งเดียว)
         foreach ([$buyer->id, $rider->user_id, $seller->id] as $userId) {
@@ -433,7 +433,7 @@ class HandoverTest extends HandoverTestCase
         $this->assertSame('completed', $job->fresh()->status);
         $this->assertSame('delivered', $order->fresh()->status);
         $this->assertEqualsWithDelta(37.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(85.0, $this->walletOf($seller), 0.001, '100 − GP 10 − โบนัส 5');
+        $this->assertEqualsWithDelta(85.0, $this->shopBalance($seller), 0.001, '100 − GP 10 − โบนัส 5');
 
         $this->buyerGet($buyer, $order)->assertOk()
             ->assertJsonPath('data.handover.status', 'released')
@@ -499,7 +499,7 @@ class HandoverTest extends HandoverTestCase
         $this->assertSame('refunded', $order->fresh()->status);
         $this->assertEqualsWithDelta(140.0, $this->walletOf($buyer), 0.001, 'คืนเต็มจำนวนรวมค่าส่ง');
         $this->assertSame(0.0, $this->riderEarningCredits($job), 'ไรเดอร์ไม่ได้ค่าส่ง');
-        $this->assertEqualsWithDelta(0.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(0.0, $this->shopBalance($seller), 0.001);
         $this->assertSame(0, EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)->count());
 
         $handover = $this->handoverOf($job);
@@ -551,7 +551,7 @@ class HandoverTest extends HandoverTestCase
         $this->assertSame(DeliveryHandover::STATUS_RELEASED, $this->handoverOf($job)->status);
         $this->assertSame('admin', $this->handoverOf($job)->method);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001);
         $this->assertSame(1, Notification::where('user_id', $buyer->id)->where('type', 'handover_resolved')->count());
     }
 
@@ -579,7 +579,7 @@ class HandoverTest extends HandoverTestCase
         app(\App\Services\OrderDistributionService::class)->processPendingOrders();
 
         $this->assertEqualsWithDelta(42.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(80.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(80.0, $this->shopBalance($seller), 0.001);
         $this->assertSame(1, WalletTransaction::where('reference_type', 'EarningsLedger')->where('user_id', $seller->id)->count());
         $this->assertSame(1, Notification::where('user_id', $buyer->id)->where('type', 'handover_completed')->count());
     }

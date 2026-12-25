@@ -84,14 +84,14 @@ class SellerPackagePaymentTest extends MoneyTestCase
             $this->assertStringContainsString('ไม่พอ', $e->getMessage());
         }
 
-        Wallet::where('user_id', $seller->id)->update(['balance' => 5000]);
+        $this->setShopBalance($seller, 5000);
 
         $paid = $service->payWithWallet($subscription->fresh(), $seller->fresh());
         $again = $service->payWithWallet($subscription->fresh(), $seller->fresh());
 
         $this->assertSame('paid', $paid->payment_status);
         $this->assertSame('active', $again->status);
-        $this->assertEqualsWithDelta(2001.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(2001.00, $this->shopBalance($seller), 0.001);
         $this->assertSame(1, WalletTransaction::where('reference_type', VendorSubscriptionService::WALLET_REFERENCE_TYPE)
             ->where('reference_id', $subscription->id)
             ->count());
@@ -116,7 +116,8 @@ class SellerPackagePaymentTest extends MoneyTestCase
         $subscription = $service->createPendingSubscription($store->fresh(), $premium, 'monthly');
 
         $wallet = Wallet::where('user_id', $seller->id)->sole();
-        $wallet->forceFill(['balance' => 5000, 'pin_hash' => Hash::make('123456'), 'failed_attempts' => 0])->save();
+        $this->setShopBalance($seller, 5000);
+        $wallet->forceFill(['pin_hash' => Hash::make('123456'), 'failed_attempts' => 0])->save();
 
         // กรอก PIN ผิด 5 ครั้ง → กระเป๋าล็อกชั่วคราว
         for ($i = 1; $i <= 5; $i++) {
@@ -141,7 +142,7 @@ class SellerPackagePaymentTest extends MoneyTestCase
         }
 
         $this->assertSame(5, (int) $wallet->fresh()->failed_attempts, 'ระหว่างล็อกไม่นับการเดาเพิ่ม');
-        $this->assertEqualsWithDelta(5000.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(5000.00, $this->shopBalance($seller), 0.001);
         $this->assertSame('pending', $subscription->fresh()->payment_status);
 
         // พ้นเวลาล็อก + PIN ถูก → จ่ายได้ และล้างตัวนับการกรอกผิด
@@ -150,6 +151,6 @@ class SellerPackagePaymentTest extends MoneyTestCase
 
         $this->assertSame('paid', $paid->payment_status);
         $this->assertSame(0, (int) $wallet->fresh()->failed_attempts);
-        $this->assertEqualsWithDelta(2001.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(2001.00, $this->shopBalance($seller), 0.001);
     }
 }

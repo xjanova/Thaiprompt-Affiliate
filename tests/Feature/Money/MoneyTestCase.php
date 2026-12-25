@@ -16,6 +16,7 @@ use App\Models\Wallet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Tests\Concerns\UsesShopWallet;
 use Tests\TestCase;
 
 /**
@@ -26,6 +27,7 @@ use Tests\TestCase;
 abstract class MoneyTestCase extends TestCase
 {
     use RefreshDatabase;
+    use UsesShopWallet;
 
     protected ProductCategory $category;
 

@@ -22,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\UsesShopWallet;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
@@ -37,6 +38,7 @@ class FreshMarketEkycLaunchGateTest extends TestCase
 {
     use BuildsShopFixtures;
     use RefreshDatabase;
+    use UsesShopWallet;
 
     protected FreshMarketService $service;
 
@@ -422,21 +424,21 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         $this->assertSame('held', $held->escrow_status);
         $this->assertNotNull($held->buyer_confirmed_at);
         $this->assertSame('settlement_held', collect($held->status_history)->last()['action'] ?? null);
-        $this->assertSame(0.0, $this->balanceOf($this->sellerUser));
+        $this->assertSame(0.0, $this->shopBalance($this->sellerUser));
         $this->assertSame(0, WalletTransaction::where('reference_type', FreshMarketService::REF_PAYOUT)->count());
 
         // ตัวกวาดปิดออเดอร์อัตโนมัติข้ามร้านที่ถูกระงับ (ไม่จ่าย และไม่ลองซ้ำทุกรอบ)
         FreshMarketOrder::whereKey($held->id)->update(['delivered_at' => now()->subDays(3)]);
         $this->assertSame(0, $this->service->autoCompleteDeliveredOrders());
         $this->assertSame(FreshMarketOrder::STATUS_DELIVERED, $held->fresh()->order_status);
-        $this->assertSame(0.0, $this->balanceOf($this->sellerUser));
+        $this->assertSame(0.0, $this->shopBalance($this->sellerUser));
 
         // แอดมินตัดสิน: ปิดออเดอร์ = จ่ายร้าน (ครั้งเดียว)
         $completed = $this->service->completeOrder($held->fresh(), 'admin', $admin);
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
         $this->assertSame('released', $completed->escrow_status);
         // รับเองที่ร้าน = ราคาร้าน ไม่มี GP (2026-12-19) → ร้านได้ 50 เต็ม
-        $this->assertSame(50.0, $this->balanceOf($this->sellerUser));
+        $this->assertSame(50.0, $this->shopBalance($this->sellerUser));
 
         // แอดมินตัดสินอีกออเดอร์: ยกเลิก = คืนเงินผู้ซื้อ
         $cancelled = $this->service->cancelOrder($pending->fresh(), 'ร้านถูกระงับ', 'admin', $admin);
@@ -455,7 +457,7 @@ class FreshMarketEkycLaunchGateTest extends TestCase
 
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
         // รับเองที่ร้าน = ราคาร้าน ไม่มี GP (2026-12-19) → ร้านได้ 50 เต็ม
-        $this->assertSame(50.0, $this->balanceOf($this->sellerUser));
+        $this->assertSame(50.0, $this->shopBalance($this->sellerUser));
     }
 
     // =====================================================

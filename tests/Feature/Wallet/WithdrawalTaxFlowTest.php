@@ -12,6 +12,7 @@ use App\Models\WithdrawalRequest;
 use App\Services\Payment\PaymentService;
 use App\Services\PlatformRevenueService;
 use App\Services\Wallet\WalletFeeLedger;
+use App\Services\WalletService;
 use App\Services\WithdrawalService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,10 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         // ถอน 500 = ร้าน 300 (0%) + ไรเดอร์ 200 (1.5% = 3) · ค่าธรรมเนียม 10
         $keys = ['amount', 'fee', 'tax', 'tax_platform_share', 'tax_breakdown', 'tax_effective_rate', 'tax_note', 'net_amount'];
         $member = $this->actingAs($seller)->getJson(route('user.wallet.withdraw.preview', ['amount' => '500']))->assertOk()->json('data');
+        // เงินชุดเดียวกันในกระเป๋าร้าน → หน้าร้านต้องคิดได้เท่ากัน
+        $shopWallet = $this->setShopBalance($seller, 0);
+        app(WalletService::class)->deposit($shopWallet, 600, 'เงินเข้า', 'EarningsLedger', 1);
+        app(WalletService::class)->deposit($shopWallet->fresh(), 400, 'เงินเข้า', 'rider_job', 1);
         $shop = $this->getJson(route('seller.wallet.withdraw.preview', ['amount' => '500']))->assertOk()->json('data');
         Sanctum::actingAs($seller);
         $app = $this->getJson('/api/v1/wallet/withdraw/preview?amount=500')->assertOk()->json('data');
@@ -252,6 +257,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
     {
         $seller = $this->fillMixed($this->seller());
         $request = $this->withdrawPin($seller, 500);
+        $this->setShopBalance($seller, 500);
         $general = 'หักภาษี ณ ที่จ่าย 3% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ';
         $shop = 'ยอดขายจากร้านค้าออนไลน์ไม่ถูกหักภาษีตอนถอน';
 
