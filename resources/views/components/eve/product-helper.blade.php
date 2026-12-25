@@ -22,7 +22,7 @@
 
 <link rel="stylesheet" href="{{ asset('eve/eve-product.css') }}?v={{ @filemtime(public_path('eve/eve-product.css')) ?: 1 }}">
 <div class="evp" x-data="eveProduct({{ Js::from($eveProductConfig) }})"
-     @eve-product:draft.window="receive($event.detail)" @eve-product:start.window="begin($event.detail && $event.detail.channel)"
+     @eve-product:draft.window="receive($event.detail)" @eve-product:photo.window="takePhoto($event.detail)" @eve-product:start.window="begin($event.detail && $event.detail.channel)"
      @focus.window="refreshBalance()" @pageshow.window="refreshBalance()">
     {{-- กล้อง (มือถือเปิดกล้องหลังทันที) และเลือกจากเครื่อง --}}
     <input type="file" x-ref="evpCamera" accept="image/jpeg,image/png,image/webp" capture="environment" class="evp-file" tabindex="-1" aria-hidden="true" @change="upload($event)">

@@ -147,6 +147,20 @@
             </div>
             </x-royal.section>
 
+            <x-royal.section title="ส่งรูปและไมค์ในแชท" icon="fa-microphone" hint="ปุ่มรูปและปุ่มไมค์ข้างช่องพิมพ์ของน้อง Eve — ไม่เก็บไฟล์รูปและเสียงไว้บนเซิร์ฟเวอร์">
+            <label class="flex items-center gap-2 cursor-pointer min-h-[44px]">
+                <input type="checkbox" class="tr-check" name="photo_chat_enabled" value="1" @checked($config['photo_chat_enabled'])>
+                <span class="text-sm">ส่งรูปให้ Eve ดูได้</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer min-h-[44px]">
+                <input type="checkbox" class="tr-check" name="voice_chat_enabled" value="1" @checked($config['voice_chat_enabled'])>
+                <span class="text-sm">กดไมค์พูดกับ Eve ได้</span>
+            </label>
+            <p class="text-tr-muted text-xs mt-2">
+                <i class="fas fa-circle-info"></i> ไมค์ใช้ตัวถอดเสียงฟรีของเบราว์เซอร์ก่อน เครื่องที่ไม่มี (เช่น เปิดในแอป LINE) จะใช้ ElevenLabs ซึ่งมีค่าใช้จ่าย จำกัดรวมไม่เกิน 1 ชั่วโมงเสียงต่อวัน
+            </p>
+            </x-royal.section>
+
             <x-royal.section title="ช่วยลงสินค้าจากรูปถ่าย" icon="fa-camera" hint="ร้านถ่ายรูป บอกข้อมูล แล้ว Eve แต่งรูปและลงสินค้าให้ — หักเงินจากกระเป๋าร้านเมื่อร้านกด OK เท่านั้น ทำไม่สำเร็จระบบคืนเงินเอง">
             <label class="flex items-center gap-2 cursor-pointer min-h-[44px]">
                 <input type="checkbox" class="tr-check" name="product_helper_enabled" value="1" @checked($config['product_helper_enabled'])>
