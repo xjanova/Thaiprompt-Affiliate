@@ -854,6 +854,39 @@ class NotificationService
     }
 
     /**
+     * แจ้งเจ้าของตั๋วว่าทีมงานเปลี่ยนสถานะตั๋ว (ข้อความตามสถานะปัจจุบันของตั๋ว)
+     *
+     * แอปหาเลขตั๋วจากลิงก์ /user/tickets/{id} — ห้ามเปลี่ยนลิงก์นี้
+     * ห้ามแนบ resolution_notes: เป็นบันทึกของทีมงาน หน้าตั๋วของลูกค้าไม่ได้แสดง
+     */
+    public function notifyTicketStatusChanged(User $user, $ticket): Notification
+    {
+        [$title, $nextStep] = match ($ticket->status) {
+            'open' => ['ตั๋วซัพพอร์ตของคุณเปิดอยู่', 'ทีมงานเปิดตั๋วนี้ไว้เพื่อดูแลต่อ'],
+            'in_progress' => ['ทีมงานกำลังดำเนินการตั๋วของคุณ', 'กำลังตรวจสอบและแก้ไขปัญหาของคุณ'],
+            'waiting_customer' => ['ทีมงานรอข้อมูลจากคุณ', 'ตอบกลับในตั๋วเพื่อให้ทีมงานช่วยต่อได้'],
+            'resolved' => ['ตั๋วซัพพอร์ตของคุณแก้ไขแล้ว', 'ถ้ายังมีปัญหา ตอบกลับในตั๋วได้เลย ระบบจะเปิดตั๋วให้ใหม่'],
+            'closed' => ['ตั๋วซัพพอร์ตของคุณปิดแล้ว', 'ถ้ายังต้องการความช่วยเหลือ สร้างตั๋วใหม่ได้ทุกเมื่อ'],
+            default => ['สถานะตั๋วซัพพอร์ตของคุณเปลี่ยนแล้ว', 'เปิดดูสถานะล่าสุดได้ในตั๋ว'],
+        };
+
+        return $this->createForModel(
+            $user,
+            $ticket,
+            'ticket',
+            $title,
+            "ตั๋ว: {$ticket->subject} · {$nextStep}",
+            [
+                'ticket_number' => $ticket->ticket_number,
+                'subject' => $ticket->subject,
+                'ticket_status' => $ticket->status,
+            ],
+            route('user.tickets.show', $ticket->id),
+            'ดูตั๋ว'
+        );
+    }
+
+    /**
      * Get default icon for notification type
      */
     protected function getDefaultIcon(string $type): string
