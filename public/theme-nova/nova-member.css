@@ -848,7 +848,7 @@ input[type="file"].nvm-input::file-selector-button { margin-right: 12px; height:
 .nvm-2fa-regen .nvm-confirm { text-align: left; }
 @media (max-width: 767px) {
     .nvm-2fa-qr { justify-content: center; }
-    .nvm-2fa-qr__side { min-width: 0; width: 100%; align-items: stretch; }
+    .nvm-2fa-qr__side { flex-basis: 100%; min-width: 0; align-items: stretch; }
     .nvm-input.nvm-otp { max-width: none; }
     .nvm-2fa-apps { padding: 0 8px; }
     .nvm-2fa-done .nvm-btn { width: 100%; }

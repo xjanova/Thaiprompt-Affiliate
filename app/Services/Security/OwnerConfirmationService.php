@@ -26,6 +26,7 @@ use Illuminate\Support\Str;
  *   - ให้แอปเข้าบัญชีจากเบราว์เซอร์ที่ล็อกอินอยู่แล้ว (APP_LOGIN)
  *   - ออก QR จับคู่แอปแอดมิน (ADMIN_PAIR — แอดมินที่ใช้ 2FA อยู่ ยืนยันด้วยรหัส 2FA ในแอปแทน)
  *   - เพิ่มอีเมลแรกให้บัญชีที่ระบบตั้งอีเมลให้ (EMAIL_ADD)
+ *   - เปิด 2FA ครั้งแรก (TWO_FACTOR — คนที่เปิดก่อนจะเป็นคนถือรหัส เจ้าของจริงถอนเงินไม่ได้)
  *
  * หลักฐานที่ใช้ได้ (แสดงเฉพาะที่บัญชีนั้นมี):
  *   pin      PIN กระเป๋าเงินที่พ้นช่วงรอแล้ว
@@ -49,7 +50,9 @@ class OwnerConfirmationService
 
     public const ADMIN_PAIR = 'admin-pair';
 
-    public const PURPOSES = [self::LINE_LINK, self::LINE_UNLINK, self::WALLET_PIN, self::APP_LOGIN, self::EMAIL_ADD, self::ADMIN_PAIR];
+    public const TWO_FACTOR = 'two-factor';
+
+    public const PURPOSES = [self::LINE_LINK, self::LINE_UNLINK, self::WALLET_PIN, self::APP_LOGIN, self::EMAIL_ADD, self::ADMIN_PAIR, self::TWO_FACTOR];
 
     public const PIN = 'pin';
 
@@ -79,8 +82,8 @@ class OwnerConfirmationService
     /** ยืนยันแล้วต้องทำต่อให้เสร็จภายในกี่นาที */
     public const GRANT_MINUTES = 10;
 
-    /** เพิ่มอีเมลต้องรอรหัสจากกล่องใหม่ด้วย จึงให้เวลานานกว่า */
-    public const EMAIL_GRANT_MINUTES = 30;
+    /** เพิ่มอีเมลต้องรอรหัสจากกล่องใหม่ เปิด 2FA ต้องติดตั้งแอปและสแกน QR จึงให้เวลานานกว่า */
+    public const LONG_GRANT_MINUTES = 30;
 
     /** ล็อกอิน LINE ใหม่ต้องกลับมาภายในกี่นาที */
     private const LINE_RETURN_MINUTES = 10;
@@ -115,6 +118,7 @@ class OwnerConfirmationService
             self::APP_LOGIN => ! $this->isRecent($user->created_at),
             self::EMAIL_ADD => $this->emailAddNeedsConfirm($user),
             self::ADMIN_PAIR => ! $this->twoFactorInUse($user),
+            self::TWO_FACTOR => $this->twoFactorNeedsConfirm($user),
         };
     }
 
@@ -194,6 +198,19 @@ class OwnerConfirmationService
         return ! AccountEmail::isDeliverable($user->email)
             && ! $this->isRecent($user->created_at)
             && $this->methods($user, self::EMAIL_ADD) !== [];
+    }
+
+    /**
+     * เปิด 2FA ครั้งแรก: บัญชีที่มี PIN หรือ LINE หรือยืนยันทางอื่นได้ ต้องยืนยันก่อน เว้นแต่เพิ่งสมัคร
+     * (เปิดอยู่แล้วแล้วเปลี่ยนวิธี ใช้รหัส 2FA ปัจจุบันยืนยันแทน — TwoFactorController::requireFreshVerification)
+     */
+    private function twoFactorNeedsConfirm(User $user): bool
+    {
+        if ($user->twoFactorSettings?->enabled || $this->isRecent($user->created_at)) {
+            return false;
+        }
+
+        return $user->line_user_id || $this->wallet($user)?->hasPIN() || $this->methods($user, self::TWO_FACTOR) !== [];
     }
 
     /**
@@ -312,6 +329,7 @@ class OwnerConfirmationService
             self::APP_LOGIN => 'ให้แอปเข้าสู่ระบบบัญชีนี้',
             self::ADMIN_PAIR => 'จับคู่แอปแอดมินกับบัญชีนี้',
             self::EMAIL_ADD => 'เพิ่มอีเมลของบัญชี',
+            self::TWO_FACTOR => 'เปิดความปลอดภัย 2 ชั้น (2FA)',
             self::LINE_UNLINK => 'ยกเลิกการเชื่อมต่อ LINE',
             self::LINE_LINK => 'เชื่อมต่อหรือเปลี่ยนบัญชี LINE',
         };
@@ -412,7 +430,7 @@ class OwnerConfirmationService
     {
         Session::put('owner_confirm.grant.'.$purpose, [
             'user_id' => $user->id,
-            'until' => now()->addMinutes($purpose === self::EMAIL_ADD ? self::EMAIL_GRANT_MINUTES : self::GRANT_MINUTES)->getTimestamp(),
+            'until' => now()->addMinutes(in_array($purpose, [self::EMAIL_ADD, self::TWO_FACTOR], true) ? self::LONG_GRANT_MINUTES : self::GRANT_MINUTES)->getTimestamp(),
         ]);
     }
 
