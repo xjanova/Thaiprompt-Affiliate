@@ -82,13 +82,13 @@ class GpSplitPayout extends Model
     }
 
     /**
-     * เลขออเดอร์สำหรับแสดงผล (ร้านค้าหรืออาหาร) — null = ออเดอร์ถูกลบไปแล้ว
+     * เลขออเดอร์สำหรับแสดงผล (ร้านค้า อาหาร หรืองานที่คิดค่าเที่ยว/ค่าหิ้ว) — null = ออเดอร์ถูกลบไปแล้ว
      */
     public function displayOrderNumber(): ?string
     {
-        $number = $this->order?->order_number ?? $this->foodOrder?->order_number;
+        $number = $this->order?->order_number ?? $this->foodOrder?->order_number ?? $this->fee_order_number;
 
-        return (string) ($number ?? $this->order_id ?? $this->food_order_id ?? '') ?: null;
+        return (string) ($number ?? $this->order_id ?? $this->food_order_id ?? $this->fee_source_id ?? '') ?: null;
     }
 
     /**

@@ -409,7 +409,7 @@
                         <div class="tr-num text-xl font-bold mt-1.5" x-text="'฿' + fmt(result.rider.total_fee)"></div>
                         <div class="text-xs text-tr-muted">
                             ไรเดอร์ <span class="tr-num font-bold" style="color:var(--ps-ok)" x-text="'฿' + fmt(result.rider.rider_earnings)"></span>
-                            · แพลตฟอร์ม <span class="tr-num" x-text="'฿' + fmt(result.rider.platform_fee)"></span>
+                            · ระบบหัก <span class="tr-num" x-text="'฿' + fmt(result.rider.platform_fee)"></span> (ครึ่งหนึ่งแบ่งต่อตามหน้าแบ่งค่า GP)
                         </div>
                         <div class="text-xs mt-1" x-show="!result.rider.within_service_area" x-cloak style="color:var(--ps-bad)">
                             เกินระยะส่งสูงสุด <span class="tr-num" x-text="fmt(result.rider.max_distance_km)"></span> กม.

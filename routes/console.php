@@ -802,6 +802,14 @@ Schedule::command('gp:split-fresh-market --limit=100')
     ->name('gp-split-fresh-market')
     ->runInBackground();
 
+// 15b3) 🛵 (2026-12-25) ค่าเที่ยวไรเดอร์/ค่าหิ้ว — งานที่เงินเข้าแพลตฟอร์มแล้วแต่การแบ่งตอนปิดงานล้ม ทุก 30 นาที
+Schedule::command('gp:split-rider-fees --limit=100')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('gp-split-rider-fees')
+    ->runInBackground();
+
 // 15c) 🎥 (2026-12-16) ไลฟ์สด — ทุกนาที: จบไลฟ์เกินเวลา/ผู้ไลฟ์หลุด, คิดค่าส่งต่อรายนาที, นับคนดู
 Schedule::command('live:tick')
     ->everyMinute()

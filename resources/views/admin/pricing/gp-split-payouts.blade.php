@@ -3,8 +3,8 @@
 
     ตัวแปรจาก Admin\GpSplitSettingsController::payouts():
       $filters       {source, order, user, role, status, from, to} (สตริง · ว่าง = ไม่กรอง)
-      $payouts       GpSplitPayout จาก GpPayoutLedger (ร้านค้า + อาหาร · paginate 50 · withQueryString) โหลด order / foodOrder + user (รวมที่ถูกลบ)
-      $sourceLabels  [source => ชื่อไทย] (shop = ร้านค้า, food = อาหาร)
+      $payouts       GpSplitPayout จาก GpPayoutLedger (ทุกแหล่ง · paginate 50 · withQueryString) โหลด order / foodOrder + user (รวมที่ถูกลบ)
+      $sourceLabels  [source => ชื่อไทย] (shop = ร้านค้า, food = อาหาร, trip = ค่าเที่ยวไรเดอร์, errand = ค่าหิ้ว)
       $sum           ยอดรวมตามตัวกรอง (ไม่รวมแถวที่ดึงคืนแล้ว)
       $roleLabels    [role => ชื่อไทย]
       $statusLabels  [status => ชื่อไทย]
@@ -21,7 +21,7 @@
 
 @section('content')
 <div class="space-y-4 md:space-y-5">
-    <x-royal.page-header title="ประวัติส่วนแบ่ง GP" icon="fa-list" sub="ทุกก้อนที่ระบบแบ่งจาก GP ของออเดอร์ที่ส่งสำเร็จ — แพลตฟอร์ม / CEO / คีย์แมน / ค่าบริหารสายงาน / กระเป๋ากลาง" :back="route('admin.pricing.gp-split')">
+    <x-royal.page-header title="ประวัติส่วนแบ่ง GP" icon="fa-list" sub="ทุกก้อนที่ระบบแบ่งจาก GP ค่าเที่ยวไรเดอร์ และค่าหิ้วของงานที่ส่งสำเร็จ — แพลตฟอร์ม / CEO / คีย์แมน / ค่าบริหารสายงาน / กระเป๋ากลาง" :back="route('admin.pricing.gp-split')">
         <a href="{{ route('admin.pricing.gp-split.payouts', array_merge(array_filter($filters, fn ($v) => $v !== ''), ['export' => 'csv'])) }}" class="tr-btn">
             <i class="fas fa-file-csv" aria-hidden="true"></i> ส่งออก CSV (ตามตัวกรอง)
         </a>
@@ -58,12 +58,12 @@
         </x-royal.toolbar>
 
         @if($payouts->isEmpty())
-            <x-royal.empty :title="$hasFilter ? 'ไม่พบรายการตามตัวกรอง' : 'ยังไม่มีออเดอร์ที่แบ่ง GP'" />
+            <x-royal.empty :title="$hasFilter ? 'ไม่พบรายการตามตัวกรอง' : 'ยังไม่มีรายการที่แบ่ง'" />
         @else
             <div class="tr-table-wrap">
                 <table class="tr-table">
                     <thead>
-                        <tr><th>วันที่</th><th>ออเดอร์</th><th>ส่วน</th><th>ผู้รับ</th><th class="num">GP ออเดอร์</th><th class="num">จำนวนเงิน</th><th>สถานะ</th><th>หมายเหตุ</th></tr>
+                        <tr><th>วันที่</th><th>ออเดอร์</th><th>ส่วน</th><th>ผู้รับ</th><th class="num">ยอดที่นำมาแบ่ง</th><th class="num">จำนวนเงิน</th><th>สถานะ</th><th>หมายเหตุ</th></tr>
                     </thead>
                     <tbody>
                         @foreach($payouts as $row)
@@ -92,7 +92,7 @@
                                         —
                                     @endif
                                 </td>
-                                <td data-label="GP ออเดอร์" class="num">฿{{ number_format((float) $row->gp_amount, 2) }}</td>
+                                <td data-label="ยอดที่นำมาแบ่ง" class="num">฿{{ number_format((float) $row->gp_amount, 2) }}</td>
                                 <td data-label="จำนวนเงิน" class="num"><b>฿{{ number_format((float) $row->amount, 2) }}</b></td>
                                 <td data-label="สถานะ">{{ $statusLabels[$row->status] ?? $row->status }}</td>
                                 <td data-label="หมายเหตุ" class="tr-hint max-w-[280px]" style="overflow-wrap:anywhere">{{ $row->note }}</td>

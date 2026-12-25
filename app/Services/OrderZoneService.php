@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\BrandErrand;
 use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketSeller;
 use App\Models\Order;
@@ -27,6 +28,10 @@ class OrderZoneService
 {
     /** ค่าใน orders/fresh_market_orders.zone_amp_code: ตอนสั่งหาเขตของร้านไม่ได้ (null = ยังไม่ได้หา/ออเดอร์เก่า) */
     public const UNKNOWN = '0000';
+
+    private const NO_SHOP_ZONE = 'ไม่รู้เขตของร้านตอนสั่งซื้อ (ร้านยังไม่ได้ตั้งอำเภอ/จุดรับของ ชื่ออำเภอใช้ไม่ได้ หรือหมุดอยู่นอกแผนที่)';
+
+    private const NO_PICKUP = 'ไม่รู้เขตของจุดที่ไรเดอร์ไปรับของ';
 
     /** ช่องที่บอกตำแหน่งร้านค้า */
     private const STORE_LOCATION = ['pickup_latitude', 'pickup_longitude', 'store_city', 'store_state'];
@@ -69,6 +74,60 @@ class OrderZoneService
         $code ??= $order->zone_amp_code ?? ($seller ? $this->sellerAmphoe($seller) : null);
 
         return $this->resolve($code, $order->created_at, $keymenIds);
+    }
+
+    /**
+     * เขตและผู้ดูแลของค่าเที่ยวไรเดอร์ 1 งาน (เจ้าของสั่ง 2026-12-25) — เขตเดียวกับ GP ของออเดอร์นั้น
+     *
+     * งานที่ไม่มีออเดอร์ต้นทาง (หรือออเดอร์ถูกลบ) → อำเภอของจุดที่ไรเดอร์ไปรับของ
+     *
+     * @param  array<int, int>  $keymenIds
+     * @return array{amp_code: ?string, label: ?string, user_id: ?int, problem: ?string}
+     */
+    public function forRiderJob(RiderJob $job, array $keymenIds): array
+    {
+        $source = $job->deliverableSource();
+
+        return match (true) {
+            $source instanceof Order => $this->forOrder($source, $keymenIds),
+            $source instanceof FreshMarketOrder => $this->forFreshMarketOrder($source, $keymenIds),
+            $source instanceof BrandErrand => $this->forErrand($source, $keymenIds),
+            default => $this->resolve(
+                $this->locator->locate(self::coordinate($job->pickup_latitude), self::coordinate($job->pickup_longitude)),
+                $job->created_at,
+                $keymenIds,
+                self::NO_PICKUP
+            ),
+        };
+    }
+
+    /**
+     * เขตและผู้ดูแลของรายการฝากซื้อ = อำเภอของสาขาแบรนด์ที่ไรเดอร์ไปซื้อ (จุดรับของที่จำไว้กับงานตอนสั่ง)
+     *
+     * @param  array<int, int>  $keymenIds
+     * @return array{amp_code: ?string, label: ?string, user_id: ?int, problem: ?string}
+     */
+    public function forErrand(BrandErrand $errand, array $keymenIds): array
+    {
+        $job = $errand->rider_job_id ? RiderJob::withTrashed()->find($errand->rider_job_id, ['id', 'pickup_latitude', 'pickup_longitude']) : null;
+        $branch = $errand->branch;
+
+        return $this->resolve(
+            $this->locator->locate(
+                self::coordinate($job?->pickup_latitude ?? $branch?->latitude),
+                self::coordinate($job?->pickup_longitude ?? $branch?->longitude),
+                $branch?->district,
+                $branch?->province
+            ),
+            $errand->created_at,
+            $keymenIds,
+            self::NO_PICKUP
+        );
+    }
+
+    private static function coordinate(mixed $value): ?float
+    {
+        return is_numeric($value) ? (float) $value : null;
     }
 
     /**
@@ -316,10 +375,10 @@ class OrderZoneService
      * @param  array<int, int>  $keymenIds
      * @return array{amp_code: ?string, label: ?string, user_id: ?int, problem: ?string}
      */
-    private function resolve(?string $code, ?\DateTimeInterface $orderedAt, array $keymenIds): array
+    private function resolve(?string $code, ?\DateTimeInterface $orderedAt, array $keymenIds, string $unknown = self::NO_SHOP_ZONE): array
     {
         if ($code === null || $code === self::UNKNOWN) {
-            return ['amp_code' => null, 'label' => null, 'user_id' => null, 'problem' => 'ไม่รู้เขตของร้านตอนสั่งซื้อ (ร้านยังไม่ได้ตั้งอำเภอ/จุดรับของ ชื่ออำเภอใช้ไม่ได้ หรือหมุดอยู่นอกแผนที่)'];
+            return ['amp_code' => null, 'label' => null, 'user_id' => null, 'problem' => $unknown];
         }
 
         $label = $this->locator->label($code);

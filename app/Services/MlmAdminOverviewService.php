@@ -534,36 +534,36 @@ class MlmAdminOverviewService
         if ($gp['errors'] !== []) {
             $items[] = ['state' => 'bad', 'title' => 'ค่าตั้งการแบ่ง GP ไม่ถูกต้อง', 'detail' => $gp['errors'][0].' — ระบบจะยังไม่แบ่ง GP จนกว่าจะแก้', 'route' => 'admin.pricing.gp-split'];
         } elseif (! $gp['enabled']) {
-            $items[] = ['state' => 'warn', 'title' => 'ปิดการแบ่งค่า GP อยู่', 'detail' => 'ออเดอร์ที่ส่งสำเร็จจะไม่ถูกแบ่งให้ CEO · คีย์แมน · ผังผู้บริหาร', 'route' => 'admin.pricing.gp-split'];
+            $items[] = ['state' => 'warn', 'title' => 'ปิดการแบ่งค่า GP อยู่', 'detail' => 'GP ค่าเที่ยว และค่าหิ้วจะไม่ถูกแบ่งให้ CEO · คีย์แมน · ผังผู้บริหาร', 'route' => 'admin.pricing.gp-split'];
         } else {
-            $items[] = ['state' => 'ok', 'title' => 'เปิดการแบ่งค่า GP', 'detail' => 'แบ่งอัตโนมัติเมื่อออเดอร์ส่งสำเร็จ (แบ่งแล้ว '.number_format($gp['orders_split']).' ออเดอร์)', 'route' => 'admin.pricing.gp-split'];
+            $items[] = ['state' => 'ok', 'title' => 'เปิดการแบ่งค่า GP', 'detail' => 'แบ่งอัตโนมัติเมื่อออเดอร์ส่งสำเร็จ (แบ่งแล้ว '.number_format($gp['orders_split']).' รายการ รวมค่าเที่ยวและค่าหิ้ว)', 'route' => 'admin.pricing.gp-split'];
         }
 
         if ($gp['gp_free']) {
             $until = $gp['gp_free_until'] ? 'ถึง '.$gp['gp_free_until']->locale('th')->translatedFormat('j M Y') : 'ไม่มีวันสิ้นสุด';
-            $items[] = ['state' => 'warn', 'title' => 'เปิดแคมเปญฟรีค่า GP ทุกร้านอยู่ ('.$until.')', 'detail' => 'ออเดอร์ใหม่ไม่มีค่า GP — CEO · คีย์แมน · ผังผู้บริหารจึงยังไม่มีเงินเข้า', 'route' => 'admin.pricing.settings'];
+            $items[] = ['state' => 'warn', 'title' => 'เปิดแคมเปญฟรีค่า GP ทุกร้านอยู่ ('.$until.')', 'detail' => 'ออเดอร์ใหม่ไม่มีค่า GP — CEO · คีย์แมน · ผังผู้บริหารได้เฉพาะส่วนจากค่าเที่ยวไรเดอร์และค่าหิ้ว', 'route' => 'admin.pricing.settings'];
         }
 
         $ceo = $appointees['ceo'];
         if (! $ceo) {
-            $items[] = ['state' => 'warn', 'title' => 'ยังไม่ได้ตั้ง CEO', 'detail' => 'ส่วน CEO '.$pct($appointees['ceo_percent']).' ของ GP เข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
+            $items[] = ['state' => 'warn', 'title' => 'ยังไม่ได้ตั้ง CEO', 'detail' => 'ส่วน CEO '.$pct($appointees['ceo_percent']).' ของยอดที่นำมาแบ่งเข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
         } elseif (! $ceo['usable']) {
             $items[] = ['state' => 'bad', 'title' => 'บัญชี CEO รับเงินไม่ได้', 'detail' => 'ไอดี #'.$ceo['id'].' '.$ceo['problem'].' — ส่วน CEO เข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
         } else {
-            $items[] = ['state' => 'ok', 'title' => 'CEO: '.($ceo['name'] ?? '#'.$ceo['id']), 'detail' => 'รับ '.$pct($appointees['ceo_percent']).' ของ GP', 'route' => 'admin.pricing.gp-split'];
+            $items[] = ['state' => 'ok', 'title' => 'CEO: '.($ceo['name'] ?? '#'.$ceo['id']), 'detail' => 'รับ '.$pct($appointees['ceo_percent']).' ของยอดที่นำมาแบ่ง (GP ค่าเที่ยว ค่าหิ้ว)', 'route' => 'admin.pricing.gp-split'];
         }
 
         $keymen = $appointees['keymen'];
         $badKeymen = array_filter($keymen, fn ($k) => ! $k['usable']);
         if ($keymen === []) {
-            $items[] = ['state' => 'warn', 'title' => 'ยังไม่ได้ตั้งคีย์แมน', 'detail' => 'ส่วนคีย์แมน '.$pct($appointees['keymen_percent']).' ของ GP เข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
+            $items[] = ['state' => 'warn', 'title' => 'ยังไม่ได้ตั้งคีย์แมน', 'detail' => 'ส่วนคีย์แมน '.$pct($appointees['keymen_percent']).' ของยอดที่นำมาแบ่งเข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
         } elseif ($badKeymen !== []) {
             $who = implode(', ', array_map(fn ($k) => '#'.$k['id'].' '.$k['problem'], $badKeymen));
             $items[] = ['state' => 'bad', 'title' => 'มีคีย์แมนที่รับเงินไม่ได้ '.count($badKeymen).' คน', 'detail' => $who.' — ส่วนแบ่งของเขตที่คนนั้นดูแลเข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
         } elseif ($appointees['keymen_areas'] === 0) {
-            $items[] = ['state' => 'warn', 'title' => 'คีย์แมนยังไม่มีเขตที่ดูแล', 'detail' => 'ส่วนคีย์แมน '.$pct($appointees['keymen_percent']).' ของ GP จ่ายตามเขตของร้าน — ยังไม่มีใครจองเขต จึงเข้ากระเป๋ากลางทั้งหมด', 'route' => 'admin.pricing.gp-split'];
+            $items[] = ['state' => 'warn', 'title' => 'คีย์แมนยังไม่มีเขตที่ดูแล', 'detail' => 'ส่วนคีย์แมน '.$pct($appointees['keymen_percent']).' ของยอดที่นำมาแบ่ง จ่ายตามเขตของร้าน — ยังไม่มีใครจองเขต จึงเข้ากระเป๋ากลางทั้งหมด', 'route' => 'admin.pricing.gp-split'];
         } else {
-            $items[] = ['state' => 'ok', 'title' => 'คีย์แมน '.count($keymen).' คน ดูแล '.$appointees['keymen_areas'].' อำเภอ', 'detail' => 'ได้ '.$pct($appointees['keymen_percent']).' ของ GP เฉพาะออเดอร์ของร้านในเขตที่ตัวเองดูแล', 'route' => 'admin.pricing.gp-split'];
+            $items[] = ['state' => 'ok', 'title' => 'คีย์แมน '.count($keymen).' คน ดูแล '.$appointees['keymen_areas'].' อำเภอ', 'detail' => 'ได้ '.$pct($appointees['keymen_percent']).' ของยอดที่นำมาแบ่ง เฉพาะร้านและจุดรับของในเขตที่ตัวเองดูแล', 'route' => 'admin.pricing.gp-split'];
         }
 
         $root = $management['root'];
@@ -576,7 +576,7 @@ class MlmAdminOverviewService
         }
 
         if ($tiers['business'] === 0) {
-            $items[] = ['state' => 'warn', 'title' => 'ยังไม่มีนักธุรกิจในผังผู้บริหาร', 'detail' => 'ค่าบริหารสายงาน '.$pct($config['management_percent']).' ของ GP เข้ากระเป๋ากลางทั้งก้อน — โปรโมตสมาชิกได้ที่หน้าสมาชิกรายคน', 'route' => 'admin.mlm.members.index'];
+            $items[] = ['state' => 'warn', 'title' => 'ยังไม่มีนักธุรกิจในผังผู้บริหาร', 'detail' => 'ค่าบริหารสายงาน '.$pct($config['management_percent']).' ของยอดที่นำมาแบ่งเข้ากระเป๋ากลางทั้งก้อน — โปรโมตสมาชิกได้ที่หน้าสมาชิกรายคน', 'route' => 'admin.mlm.members.index'];
         } else {
             $items[] = ['state' => 'ok', 'title' => 'นักธุรกิจ '.number_format($tiers['business']).' คน', 'detail' => 'อยู่ในผังผู้บริหาร รับค่าบริหารสายงาน', 'route' => 'admin.mlm.members.index'];
         }

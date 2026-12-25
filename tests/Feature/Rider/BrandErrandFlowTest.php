@@ -4,18 +4,24 @@ namespace Tests\Feature\Rider;
 
 use App\Exceptions\FreshMarketException;
 use App\Models\BrandErrand;
+use App\Models\MlmMember;
+use App\Models\MlmPlan;
 use App\Models\PlatformTransaction;
 use App\Models\Rider;
+use App\Models\RiderFeeSplitPayout;
 use App\Models\RiderJob;
 use App\Models\Setting;
 use App\Models\ShopBrand;
 use App\Models\ShopBrandBranch;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Models\ZoneClaim;
 use App\Services\BrandErrandService;
+use App\Services\GpSplitService;
 use App\Services\Rider\HandoverService;
 use App\Services\RiderEarningService;
 use App\Services\RiderJobService;
+use App\Services\ThaiAmphoeLocator;
 use App\Services\WalletService;
 use App\Support\ErrandItemRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -263,6 +269,58 @@ class BrandErrandFlowTest extends TestCase
         (require database_path('migrations/2026_12_24_100000_split_errand_service_fee_and_neutral_banner.php'))->up();
 
         $this->assertSame(['หาร้านใกล้คุณบนแผนที่', 'แอดมินแก้เอง'], $rows()->pluck('title')->all());
+    }
+
+    /** (เจ้าของสั่ง 2026-12-25) ค่าหิ้วแบ่งสูตรเดียวกับค่าเที่ยว: 50 บาท = ไรเดอร์ 40 · CEO 0.50 · คีย์แมน 1 · 20 ชั้น 2.50 · ที่เหลือแพลตฟอร์ม 6 */
+    public function test_the_service_fee_is_shared_with_the_ceo_keyman_and_business_line_but_never_the_goods_or_tip(): void
+    {
+        [$ceo, $keyman, $leaderUser] = [$this->user(0), $this->user(0), $this->user(0)];
+        // สาขาทดสอบอยู่ อ.บางรัก กทม. (1004)
+        $amp = app(ThaiAmphoeLocator::class)->locate(13.7291, 100.5210);
+        $this->assertNotNull($amp);
+        $claim = new ZoneClaim(['user_id' => $keyman->id, 'amp_code' => $amp, 'pro_code' => substr($amp, 0, 2)]);
+        $claim->forceFill(['created_at' => now()->subYear()])->save();
+        foreach ([
+            GpSplitService::KEY_ENABLED => ['1', 'boolean'], GpSplitService::KEY_PLATFORM_PERCENT => ['20', 'float'], GpSplitService::KEY_CEO_PERCENT => ['10', 'float'],
+            GpSplitService::KEY_KEYMEN_PERCENT => ['20', 'float'], GpSplitService::KEY_MANAGEMENT_PERCENT => ['50', 'float'],
+            GpSplitService::KEY_CEO_USER_ID => [(string) $ceo->id, 'string'], GpSplitService::KEY_KEYMEN_USER_IDS => [json_encode([$keyman->id]), 'json'],
+            GpSplitService::KEY_MANAGEMENT_LEVELS => [json_encode(GpSplitService::defaultLevels()), 'json'],
+            GpSplitService::KEY_RIDER_FEE_SINCE => [now()->subMinute()->toDateTimeString(), 'string'],
+        ] as $key => [$value, $type]) {
+            Setting::set($key, $value, $type, 'gp_split');
+        }
+        $plan = MlmPlan::create(['name' => 'Hybrid', 'name_th' => 'ไฮบริด', 'slug' => 'hybrid-errand-fee', 'type' => 'hybrid', 'is_active' => true, 'is_default' => true]);
+        $member = fn (User $user, ?MlmMember $sponsor, string $type) => MlmMember::create([
+            'user_id' => $user->id, 'mlm_plan_id' => $plan->id, 'member_code' => 'ERR'.$user->id, 'original_sponsor_id' => $sponsor?->id, 'unilevel_sponsor_id' => $sponsor?->id,
+            'unilevel_level' => $sponsor ? 2 : 1, 'unilevel_path' => $sponsor ? '/'.$sponsor->id : '', 'member_type' => $type,
+            'business_since' => $type === 'business' ? now() : null, 'status' => 'active', 'is_qualified' => true, 'joined_at' => now(),
+        ]);
+        $member($this->buyer, $member($leaderUser, null, 'business'), 'consumer');
+
+        $this->submit(300, ['tip' => 20])->assertOk();
+        $errand = BrandErrand::latest('id')->firstOrFail();
+        $job = app(RiderJobService::class)->accept(RiderJob::findOrFail($errand->rider_job_id), $this->rider);
+        $this->service()->proposePrice($this->rider, $job, 189, 50);
+        $this->actingAs($this->buyer)->post(route('taladsod.errands.approve', $errand), ['price' => 189, 'service_fee' => 50])->assertSessionHas('success');
+        $photo = fn () => UploadedFile::fake()->create('receipt.jpg', 50, 'image/jpeg');
+        $job = app(RiderJobService::class)->markPickedUp($job->fresh(), $this->rider, $photo());
+        app(RiderJobService::class)->deliver($job->fresh(), $this->rider, $photo(), 13.7350, 100.5250, false);
+        $this->service()->settleCompleted($errand->id);
+        $this->artisan('gp:split-rider-fees')->assertSuccessful();
+
+        $rows = RiderFeeSplitPayout::where('source_type', RiderFeeSplitPayout::SOURCE_ERRAND)->where('source_id', $errand->id)->get();
+        $got = fn (User $user) => (float) $rows->where('user_id', $user->id)->sum(fn ($r) => (float) $r->amount);
+        $this->assertSame([0.5, 1.0, 0.4, 0.0], [$got($ceo), $got($keyman), $got($leaderUser), $got($this->buyer)]);
+        $this->assertEqualsWithDelta(5.0, $rows->sum(fn ($r) => (float) $r->amount), 0.0001);
+        $this->assertSame($errand->order_number, $rows->first()->order_number);
+        $this->assertSame([40.0], $this->paid(BrandErrandService::REF_SERVICE_FEE, $errand));
+        $this->assertSame([189.0], $this->paid(BrandErrandService::REF_ITEM, $errand));
+
+        // ค่าวิ่งของงานเดียวกันแบ่งแยกอีกก้อน จากค่าวิ่งล้วน ไม่รวมทิป
+        $trip = RiderFeeSplitPayout::where('source_type', RiderFeeSplitPayout::SOURCE_TRIP)->where('source_id', $job->id)->get();
+        $this->assertEqualsWithDelta(intdiv((int) round((float) $job->fresh()->platform_fee * 100), 2) / 100, $trip->sum(fn ($r) => (float) $r->amount), 0.0001);
+        $this->assertSame(2, DB::table('rider_fee_splits')->count());
+        $this->assertSame(2, DB::table('rider_fee_splits')->where('zone_user_id', $keyman->id)->count());
     }
 
     /**

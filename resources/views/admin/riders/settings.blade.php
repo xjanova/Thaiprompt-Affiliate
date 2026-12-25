@@ -14,7 +14,7 @@
 @include('admin.riders.partials.v4-kit')
 @php
     $groups = [
-        'fees' => ['title' => 'ค่าส่งและส่วนแบ่งรายได้', 'icon' => 'fa-coins', 'hint' => 'ลูกค้าจ่ายค่าส่งตามสูตรนี้ ไรเดอร์ได้ส่วนแบ่งตามเปอร์เซ็นต์ ที่เหลือเป็นรายได้แพลตฟอร์ม',
+        'fees' => ['title' => 'ค่าส่งและส่วนแบ่งรายได้', 'icon' => 'fa-coins', 'hint' => 'ลูกค้าจ่ายค่าส่งตามสูตรนี้ ไรเดอร์ได้ส่วนแบ่งตามเปอร์เซ็นต์ ที่เหลือระบบหักไว้: ครึ่งหนึ่งเป็นของแพลตฟอร์ม อีกครึ่งแบ่งต่อด้วยสัดส่วนเดียวกับ GP',
             'fields' => ['base_fee', 'free_km', 'per_km_fee', 'min_fee', 'max_distance_km', 'road_factor', 'rider_share_percent']],
         'dispatch' => ['title' => 'การกระจายงาน', 'icon' => 'fa-bullhorn', 'hint' => 'ระบบแจ้งไรเดอร์ใกล้ร้านก่อน ถ้าไม่มีคนรับจะขยายรัศมีตามรอบ แล้วส่งให้แอดมินจัดเอง',
             'fields' => ['dispatch_mode', 'offer_radius_km', 'max_offer_radius_km', 'max_dispatch_rounds', 'rebroadcast_interval_minutes', 'offer_timeout_seconds', 'pending_timeout_minutes', 'max_release_count']],
@@ -56,7 +56,7 @@
     $fieldHints = [
         'base_fee' => 'รวมระยะทางช่วงแรกตาม "ระยะที่รวมในค่าส่งเริ่มต้น"',
         'road_factor' => 'ระยะเส้นตรงบนแผนที่ × ตัวคูณนี้ = ระยะถนนจริงโดยประมาณ',
-        'rider_share_percent' => 'ไรเดอร์ได้กี่ % ของค่าส่ง ที่เหลือเข้าแพลตฟอร์ม',
+        'rider_share_percent' => 'ไรเดอร์ได้กี่ % ของค่าส่ง ที่เหลือระบบหักไว้ (ครึ่งหนึ่งแบ่งต่อ ดูหน้าแบ่งค่า GP)',
         'pending_timeout_minutes' => 'งานที่ไม่มีคนรับเกินเวลานี้จะขึ้น "ต้องจัดเอง" ในจอมอนิเตอร์',
         'require_deposit' => 'เปิดแล้วไรเดอร์ที่ยังไม่มีเงินประกันจะเปิดรับงานไม่ได้ · ถ้าเปิดผ่อนจากค่าวิ่งด้วย ไรเดอร์ต้องเลือกยอดหักต่อบิลก่อน แล้วรับงานได้ระหว่างผ่อน',
         'deposit_installment_enabled' => 'ไรเดอร์เลือกยอดหักต่อบิลเองในแอปหรือเว็บ ระบบหักทุกบิลจนครบยอด · ไม่หักเกินยอดที่ขาด ไม่เกินรายได้ของบิลนั้น · ครบแล้วขึ้นสีเขียว',
@@ -181,7 +181,7 @@
                             </div>
                             <div class="gap-x-3 gap-y-1.5 grid grid-cols-[1fr_auto] text-sm">
                                 <span><i class="text-tr-success fas fa-motorcycle"></i> ไรเดอร์ได้ (<span x-text="share()"></span>%)</span><b class="tr-num" x-text="'฿' + money(quote(km).rider_earnings)"></b>
-                                <span><i class="fas fa-building text-tr-gold-ink"></i> แพลตฟอร์มได้</span><b class="tr-num" x-text="'฿' + money(quote(km).platform_fee)"></b>
+                                <span><i class="fas fa-building text-tr-gold-ink"></i> ระบบหัก (แบ่งต่อครึ่งหนึ่ง)</span><b class="tr-num" x-text="'฿' + money(quote(km).platform_fee)"></b>
                                 <span class="text-tr-muted">เวลาโดยประมาณ</span><b class="tr-num" x-text="quote(km).estimated_duration_minutes + ' นาที'"></b>
                             </div>
                             <div class="text-tr-danger mt-2.5 text-xs" x-show="!quote(km).within_service_area" x-cloak>
@@ -194,7 +194,7 @@
                                 <table class="w-full border-collapse text-xs">
                                     <thead>
                                         <tr class="text-tr-muted text-right">
-                                            <th class="text-left py-1 px-0">ระยะ</th><th class="p-1">ลูกค้าจ่าย</th><th class="p-1">ไรเดอร์</th><th class="py-1 px-0">แพลตฟอร์ม</th>
+                                            <th class="text-left py-1 px-0">ระยะ</th><th class="p-1">ลูกค้าจ่าย</th><th class="p-1">ไรเดอร์</th><th class="py-1 px-0">ระบบหัก</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -245,7 +245,7 @@
                         <th>ระยะทาง</th>
                         <th class="num">ลูกค้าจ่าย</th>
                         <th class="num">ไรเดอร์ได้</th>
-                        <th class="num">แพลตฟอร์มได้</th>
+                        <th class="num">ระบบหัก</th>
                         <th class="num">เวลาโดยประมาณ</th>
                         <th>พื้นที่บริการ</th>
                     </tr>
@@ -256,7 +256,7 @@
                             <td data-label="ระยะทาง" class="tr-num">{{ number_format((float) $example['distance_km'], 1) }} กม.</td>
                             <td data-label="ลูกค้าจ่าย" class="num font-bold">฿{{ number_format((float) $example['total_fee'], 2) }}</td>
                             <td data-label="ไรเดอร์ได้" class="num text-tr-success">฿{{ number_format((float) $example['rider_earnings'], 2) }}</td>
-                            <td data-label="แพลตฟอร์มได้" class="num">฿{{ number_format((float) $example['platform_fee'], 2) }}</td>
+                            <td data-label="ระบบหัก" class="num">฿{{ number_format((float) $example['platform_fee'], 2) }}</td>
                             <td data-label="เวลาโดยประมาณ" class="num">{{ (int) $example['estimated_duration_minutes'] }} นาที</td>
                             <td data-label="พื้นที่บริการ">
                                 @include('admin.riders.partials.pill', ['pillTone' => ! empty($example['within_service_area']) ? 'ok' : 'bad', 'pillText' => ! empty($example['within_service_area']) ? 'ส่งได้' : 'เกินระยะ', 'pillIcon' => null, 'pillTitle' => null])

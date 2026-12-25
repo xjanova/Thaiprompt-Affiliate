@@ -33,12 +33,16 @@ export interface ZoneManager {
 export interface ZoneIncome {
   orders: number;
   gp: number;
+  /** เที่ยวส่งของไรเดอร์ + งานหิ้วในเขต (server รุ่นเก่าไม่ส่ง = 0) */
+  jobs: number;
   /** ที่เข้ากระเป๋าแล้ว ยังไม่หักค่าถอนและภาษี */
   paid: number;
   percent: number;
+  /** ได้กี่ % ของค่าเที่ยว/ค่าหิ้ว (0 = server รุ่นเก่ายังไม่แบ่งค่าเที่ยว) */
+  feePercent: number;
   /** บริษัทอนุมัติเป็นคีย์แมน/ผู้จัดการเขตแล้ว (จองเขตอย่างเดียวยังไม่ได้ส่วนแบ่ง) */
   approved: boolean;
-  rows: { ampCode: string | null; label: string; orders: number; gp: number; amount: number }[];
+  rows: { ampCode: string | null; label: string; orders: number; gp: number; jobs: number; amount: number }[];
 }
 
 export interface ZoneMapData {
@@ -149,8 +153,10 @@ export const normalizeZoneIncome = (raw: any): ZoneIncome | null => {
   return {
     orders: Math.max(0, int(raw.orders)),
     gp: money(raw.gp),
+    jobs: Math.max(0, int(raw.jobs)),
     paid: money(raw.paid),
     percent: money(raw.percent),
+    feePercent: money(raw.fee_percent),
     approved: raw.approved === true,
     rows: (Array.isArray(raw.rows) ? raw.rows : [])
       .filter((r: any) => r && typeof r === 'object')
@@ -159,6 +165,7 @@ export const normalizeZoneIncome = (raw: any): ZoneIncome | null => {
         label: str(r.label).trim() || 'เขตของคุณ',
         orders: Math.max(0, int(r.orders)),
         gp: money(r.gp),
+        jobs: Math.max(0, int(r.jobs)),
         amount: money(r.amount),
       })),
   };

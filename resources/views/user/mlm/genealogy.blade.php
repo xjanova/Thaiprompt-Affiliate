@@ -147,7 +147,7 @@
             <a class="nvm-card nvt-cta nvt-cta--link" data-tour="network.genealogy.upgrade" href="{{ route('user.mlm.management') }}">
                 <svg class="nvm-ico nvt-cta__crown"><use href="#nvm-i-crown"/></svg>
                 <h3>อัปเกรดเป็นนักธุรกิจ</h3>
-                <p>เข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP ลึก 20 ชั้น — ผังผู้บริโภคของคุณยังอยู่เหมือนเดิม</p>
+                <p>เข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP ค่าเที่ยวไรเดอร์ และค่าหิ้ว ลึก 20 ชั้น — ผังผู้บริโภคของคุณยังอยู่เหมือนเดิม</p>
                 <span class="nvm-btn nvm-btn--gold">ดูผังผู้บริหาร<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></span>
             </a>
         @endunless

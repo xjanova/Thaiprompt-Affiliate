@@ -21,6 +21,9 @@ class GpRuleTextsMigrationTest extends TestCase
 
     private const FILE = '2026_12_23_191300_update_gp_rule_texts.php';
 
+    /** (2026-12-25) ค่าเที่ยวไรเดอร์และค่าหิ้วแบ่งให้ผัง 20 ชั้นด้วย */
+    private const RIDER_FEE_FILE = '2026_12_26_100100_update_rider_fee_split_texts.php';
+
     private const OLD_GP = '**GP** คือค่าธรรมเนียมการขายที่ **ร้านค้าจ่าย** ให้แพลตฟอร์ม อยู่ในราคาสินค้าอยู่แล้ว ลูกค้าไม่ต้องจ่ายเพิ่ม เมื่อออเดอร์ **ส่งถึงมือลูกค้าสำเร็จ** ระบบจะแบ่งค่า GP ส่วนหนึ่งเป็น **ค่าบริหารสายงาน** ให้ผังผู้บริหาร';
 
     public function test_existing_texts_become_the_same_as_a_fresh_seed_and_admin_texts_stay(): void
@@ -65,6 +68,48 @@ class GpRuleTextsMigrationTest extends TestCase
         foreach (['แพลตฟอร์มหักจากยอดขาย', 'ขาย − GP = รับจริง', '**ร้านค้าจ่าย** ให้แพลตฟอร์ม'] as $old) {
             $this->assertStringNotContainsString($old, $all);
         }
+    }
+
+    public function test_rider_fee_texts_turn_the_old_lessons_into_the_seeded_ones_and_a_second_run_changes_nothing(): void
+    {
+        ClassroomCourse::query()->delete();
+        (new ClassroomSeeder)->run();
+        (new ClassroomCurriculumSeeder)->run();
+        $texts = fn () => [
+            ClassroomLesson::orderBy('id')->get(['id', 'summary', 'content'])->toArray(),
+            ClassroomQuestion::orderBy('id')->get(['id', 'question', 'choices', 'explanation', 'correct_index'])->toArray(),
+        ];
+        $seeded = $texts();
+
+        // รันบนฉบับใหม่แล้วต้องไม่เปลี่ยนอะไร (ติดตั้งใหม่: seeder มาหลัง migration)
+        $this->runDataMigration(self::RIDER_FEE_FILE);
+        $this->assertSame($seeded, $texts());
+
+        // ย้อนเป็นข้อความเดิมก่อนอัปเดต → รัน migration → ต้องได้เท่ากับฉบับใหม่ทุกตัวอักษร
+        $migration = require database_path('migrations/'.self::RIDER_FEE_FILE);
+        $changes = fn (string $method) => (fn () => $this->{$method}())->call($migration);
+        foreach ($changes('lessons') as $change) {
+            $lesson = ClassroomLesson::where('title', $change['title'])->firstOrFail();
+            foreach ($change['content'] as [$old, $new]) {
+                $this->assertStringContainsString($new, $lesson->content);
+                $lesson->content = str_replace($new, $old, $lesson->content);
+            }
+            if (isset($change['summary'])) {
+                $this->assertSame($change['summary'][1], $lesson->summary);
+                $lesson->summary = $change['summary'][0];
+            }
+            $lesson->save();
+        }
+        foreach ($changes('questions') as $change) {
+            $question = ClassroomQuestion::where('question', $change['question'])->where('explanation', $change['explanation'])->firstOrFail();
+            $this->assertSame($change['choices'], $question->choices);
+            $question->forceFill(['question' => $change['old_question'], 'explanation' => $change['old_explanation'], 'choices' => ['เดิม']])->save();
+        }
+        $this->assertNotSame($seeded, $texts());
+
+        $this->runDataMigration(self::RIDER_FEE_FILE);
+        $this->runDataMigration(self::RIDER_FEE_FILE);
+        $this->assertSame($seeded, $texts());
     }
 
     private function lesson(ClassroomCourse $course, string $title, string $content): ClassroomLesson
