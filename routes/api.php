@@ -835,7 +835,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         });
     });
 
-    // ===== Fresh Market API (ตลาดสดไทยพร๊อม) =====
+    // ===== Fresh Market API (ตลาดสดไทยพร้อม) =====
     Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
         // Public endpoints
         Route::get('/config', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'config'])->name('config');

@@ -113,7 +113,7 @@ $slide1 = $slider->slides()->create([
 // 3. เพิ่ม Layer: Heading
 $slide1->layers()->create([
     'type' => 'heading',
-    'content' => 'ยินดีต้อนรับสู่ไทยพร๊อม',
+    'content' => 'ยินดีต้อนรับสู่ไทยพร้อม',
     'position' => [
         'mode' => 'default',
         'align' => 'center',

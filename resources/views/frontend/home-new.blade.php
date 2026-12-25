@@ -23,7 +23,7 @@
 
 @section('title', 'ThaiPrompt — แพลตฟอร์มเดียว เพื่อคนไทยและเอเชีย')
 
-@section('meta_description', 'ThaiPrompt (ไทยพร๊อมท์) แพลตฟอร์มคนไทย รวม Rider, ตลาดสด, AI Management, Wallet, ปันผลโปร่งใส ด้วย Blockchain ของเราเอง')
+@section('meta_description', 'ThaiPrompt (ไทยพร้อม) แพลตฟอร์มคนไทย รวม Rider, ตลาดสด, AI Management, Wallet, ปันผลโปร่งใส ด้วย Blockchain ของเราเอง')
 
 @php
     // ดึงข้อมูลจาก SiteSetting (ที่แอดมินตั้งค่าใน admin/site-settings)
@@ -969,7 +969,7 @@
                 </div>
 
                 <h1 class="hero-h1">
-                    <span class="gold">ไทยพร๊อมท์</span> แพลตฟอร์ม<br>
+                    <span class="gold">ไทยพร้อม</span> แพลตฟอร์ม<br>
                     <span class="blue">เพื่อชีวิตที่ดีกว่า</span>
                 </h1>
 
@@ -1637,7 +1637,7 @@
                         <div class="footer-brand-mark">TP</div>
                         <div style="display:flex; flex-direction:column; line-height:1;">
                             <strong style="color:#fff; font-family:Prompt; font-weight:800; font-size:17px;">
-                                ThaiPrompt <span style="color:var(--gold-400)">ไทยพร๊อมท์</span>
+                                ThaiPrompt <span style="color:var(--gold-400)">ไทยพร้อม</span>
                             </strong>
                             <span style="color:rgba(255,255,255,.5); font-size:11px; margin-top:3px;">POS · Blockchain · AI Management</span>
                         </div>
@@ -1690,7 +1690,7 @@
             </div>
 
             <div class="footer-bottom">
-                <span>© {{ date('Y') }} {{ $appName }}. ไทยพร๊อมท์ — แพลตฟอร์มคนไทย เพื่อคนไทยและเอเชีย · v{{ $version }}</span>
+                <span>© {{ date('Y') }} {{ $appName }}. ไทยพร้อม — แพลตฟอร์มคนไทย เพื่อคนไทยและเอเชีย · v{{ $version }}</span>
                 <span>www.thaiprompt.online</span>
             </div>
         </div>

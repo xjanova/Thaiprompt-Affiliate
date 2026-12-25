@@ -5,7 +5,7 @@
 @extends('layouts.frontend-v4')
 
 @section('title', 'สินค้าแนะนำ - ร้านค้าทางการ')
-@section('meta_description', 'สินค้าแนะนำจากร้านค้าทางการของไทยพร๊อมท์ คัดสรรคุณภาพ ของแท้ 100%')
+@section('meta_description', 'สินค้าแนะนำจากร้านค้าทางการของไทยพร้อม คัดสรรคุณภาพ ของแท้ 100%')
 
 @php
     $ofeFav = [];
@@ -27,7 +27,7 @@
 <main style="flex:1; padding-bottom:40px;">
     @include('shop.official._hero', [
         'ohTitle' => 'สินค้าแนะนำจากร้านค้าทางการ',
-        'ohSubtitle' => 'คัดสรรโดยทีมไทยพร๊อมท์ — สินค้าขายดีและคุ้มค่าที่สุดของร้านทางการ',
+        'ohSubtitle' => 'คัดสรรโดยทีมไทยพร้อม — สินค้าขายดีและคุ้มค่าที่สุดของร้านทางการ',
         'ohStats' => [
             ['value' => $stats['featured'] ?? $products->total(), 'label' => 'สินค้าแนะนำ'],
             ['value' => $stats['official'] ?? 0, 'label' => 'สินค้าทั้งร้าน'],

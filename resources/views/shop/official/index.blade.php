@@ -5,8 +5,8 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ร้านค้าทางการ ไทยพร๊อมท์ - สินค้าของแท้')
-@section('meta_description', 'ร้านค้าทางการของไทยพร๊อมท์ สินค้าคุณภาพจากแพลตฟอร์มโดยตรง รับประกันของแท้ 100%')
+@section('title', 'ร้านค้าทางการ ไทยพร้อม - สินค้าของแท้')
+@section('meta_description', 'ร้านค้าทางการของไทยพร้อม สินค้าคุณภาพจากแพลตฟอร์มโดยตรง รับประกันของแท้ 100%')
 
 @php
     $ofQ = fn (string $key) => is_scalar(request($key)) ? (string) request($key) : '';
@@ -36,7 +36,7 @@
 
 <main style="flex:1; padding-bottom:40px;">
     @include('shop.official._hero', [
-        'ohTitle' => 'ร้านค้าทางการ ไทยพร๊อมท์',
+        'ohTitle' => 'ร้านค้าทางการ ไทยพร้อม',
         'ohSubtitle' => 'สินค้าคัดสรรจากแพลตฟอร์มโดยตรง รับประกันของแท้ บริการหลังการขายครบ',
         'ohStats' => [
             ['value' => $stats['official'] ?? 0, 'label' => 'สินค้า'],

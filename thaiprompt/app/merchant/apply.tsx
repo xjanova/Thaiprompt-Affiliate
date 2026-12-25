@@ -370,7 +370,7 @@ export default function SellerApplyScreen() {
                 <View style={styles.introRow}>
                   <BrandArt name="store" size={72} />
                   <View style={styles.flex}>
-                    <Text style={[typography.h3, { color: colors.textStrong }]}>เปิดร้านบนไทยพร๊อมท์</Text>
+                    <Text style={[typography.h3, { color: colors.textStrong }]}>เปิดร้านบนไทยพร้อม</Text>
                     <Text style={[typography.caption, { color: colors.textMuted }]}>
                       ส่งพัสดุหรือให้ไรเดอร์ในพื้นที่ไปส่งก็ได้
                     </Text>

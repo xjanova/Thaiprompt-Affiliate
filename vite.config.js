@@ -17,7 +17,7 @@ export default defineConfig({
                 'resources/js/workflow-diagram.js', // n8n-style Workflow Diagram
                 'resources/js/mlm-genealogy-v3.js', // MLM Genealogy V3 - ผังสายงานยกเครื่องใหม่
                 'resources/js/zone-map.js', // แผนที่เขตผู้จัดการสายงาน (D3)
-                'resources/js/taladsod/app.js', // ตลาดสดไทยพร๊อม - Fresh Market
+                'resources/js/taladsod/app.js', // ตลาดสดไทยพร้อม - Fresh Market
             ],
             refresh: true,
         }),

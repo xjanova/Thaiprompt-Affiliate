@@ -70,8 +70,8 @@ class ThaipromptRichMenuService
             $richMenuData = [
                 'size' => ['width' => self::WIDTH, 'height' => self::HEIGHT],
                 'selected' => true,
-                'name' => 'ไทยพร๊อม - เมนูหลัก',
-                'chatBarText' => '📱 เมนูไทยพร๊อม',
+                'name' => 'ไทยพร้อม - เมนูหลัก',
+                'chatBarText' => '📱 เมนูไทยพร้อม',
                 'areas' => $areas,
             ];
 
@@ -106,7 +106,7 @@ class ThaipromptRichMenuService
                 'description' => 'Rich Menu สำหรับ Thaiprompt OA หลัก',
                 'size' => 'full',
                 'selected' => true,
-                'chat_bar_text' => '📱 เมนูไทยพร๊อม',
+                'chat_bar_text' => '📱 เมนูไทยพร้อม',
                 'areas' => $areas,
                 'editor_config' => $config ?? $this->getDefaultEditorConfig(),
                 'editor_mode' => $editorMode,
@@ -138,7 +138,7 @@ class ThaipromptRichMenuService
     }
 
     /**
-     * คืน default editor config สำหรับ Rich Menu 6 ปุ่ม ไทยพร๊อม
+     * คืน default editor config สำหรับ Rich Menu 6 ปุ่ม ไทยพร้อม
      */
     public function getDefaultEditorConfig(): array
     {
@@ -149,7 +149,7 @@ class ThaipromptRichMenuService
                 'bg_gradient_start' => '#0b1029',
                 'bg_gradient_end' => '#2a1b5e',
                 'grid_line_color' => '#3b3f6b',
-                'branding_text' => '~~ ไทยพร๊อม ~~',
+                'branding_text' => '~~ ไทยพร้อม ~~',
                 'branding_color' => '#60A5FA',
             ],
             'buttons' => [
@@ -188,7 +188,7 @@ class ThaipromptRichMenuService
                 ],
                 [
                     'label' => 'ดูดวง',
-                    'subtitle' => 'ดูดวงไทยพร๊อม',
+                    'subtitle' => 'ดูดวงไทยพร้อม',
                     'icon' => 'crystal_ball',
                     'text_color' => '#F472B6',
                     'subtitle_color' => '#F9A8D4',

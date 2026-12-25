@@ -63,7 +63,7 @@
             </div>
         </div>
         <div class="nv-foot__copy">
-            <span>© {{ date('Y') + 543 }} ไทยพร๊อมท์ · Thai Prompt — แพลตฟอร์มคนไทย เพื่อคนไทย · พัฒนาโดย <a href="https://xman4289.com" target="_blank" rel="noopener noreferrer">บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด</a></span>
+            <span>© {{ date('Y') + 543 }} ไทยพร้อม · Thai Prompt — แพลตฟอร์มคนไทย เพื่อคนไทย · พัฒนาโดย <a href="https://xman4289.com" target="_blank" rel="noopener noreferrer">บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด</a></span>
             <span><a href="{{ $rfUser ? $rfDashUrl : $rfLoginUrl }}">{{ $rfUser ? 'แดชบอร์ด' : 'เข้าสู่ระบบ' }}</a> · THAIPROMPT.ONLINE</span>
         </div>
     </div>

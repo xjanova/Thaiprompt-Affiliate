@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * FreshMarketSeller - ผู้ขายในตลาดสดไทยพร๊อม
+ * FreshMarketSeller - ผู้ขายในตลาดสดไทยพร้อม
  *
  * @property int $id
  * @property int $user_id

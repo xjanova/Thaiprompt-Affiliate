@@ -1,5 +1,5 @@
 {{--
-    Layout หลักของตลาดสดไทยพร๊อม (Thai Fresh Market)
+    Layout หลักของตลาดสดไทยพร้อม (Thai Fresh Market)
 
     ธีมสีหลัก:
     - เขียว (#22C55E) - ปุ่มหลักและสีเด่น
@@ -20,7 +20,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#22C55E">
 
-    <title>@yield('title', 'ตลาดสดไทยพร๊อม') - {{ config('app.brand_name', 'Thai Prompt') }}</title>
+    <title>@yield('title', 'ตลาดสดไทยพร้อม') - {{ config('app.brand_name', 'Thai Prompt') }}</title>
 
     {{-- Meta Tags สำหรับ SEO --}}
     <meta name="description" content="@yield('meta_description', 'ตลาดสดออนไลน์ ค้นหาอาหารสดจากผู้ขายใกล้บ้านคุณ ผักสด ผลไม้ เนื้อสัตว์ อาหารทะเล')">
@@ -96,7 +96,7 @@
                     <a href="{{ route('taladsod.home') }}" class="flex items-center gap-2 group">
                         <span class="text-2xl group-hover:animate-swing transition-transform">🏪</span>
                         <span class="text-lg sm:text-xl font-bold bg-gradient-to-r from-green-600 to-green-500 bg-clip-text text-transparent">
-                            ตลาดสดไทยพร๊อม
+                            ตลาดสดไทยพร้อม
                         </span>
                     </a>
                 </div>
@@ -344,7 +344,7 @@
                 <div class="lg:col-span-1">
                     <div class="flex items-center gap-2 mb-4">
                         <span class="text-2xl">🏪</span>
-                        <span class="text-lg font-bold text-white">ตลาดสดไทยพร๊อม</span>
+                        <span class="text-lg font-bold text-white">ตลาดสดไทยพร้อม</span>
                     </div>
                     <p class="text-sm text-gray-400 leading-relaxed mb-4">
                         แพลตฟอร์มตลาดสดออนไลน์ เชื่อมต่อผู้ซื้อกับผู้ขายในละแวกใกล้เคียง สินค้าสดใหม่ทุกวัน ส่งตรงจากชาวสวนและเกษตรกรไทย
@@ -457,7 +457,7 @@
             {{-- Copyright --}}
             <div class="border-t border-gray-800 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <p class="text-sm text-gray-500">
-                    &copy; {{ date('Y') }} ตลาดสดไทยพร๊อม สงวนลิขสิทธิ์ทุกประการ
+                    &copy; {{ date('Y') }} ตลาดสดไทยพร้อม สงวนลิขสิทธิ์ทุกประการ
                 </p>
                 <div class="flex items-center gap-4 text-sm text-gray-500">
                     <a href="{{ url('/privacy-policy') }}" class="hover:text-green-400 transition-colors">นโยบายความเป็นส่วนตัว</a>

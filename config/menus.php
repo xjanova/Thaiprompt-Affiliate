@@ -452,7 +452,7 @@ return [
         [
             'id' => 'fresh-market',
             'section' => 'shops',
-            'label' => 'ตลาดสดไทยพร๊อม',
+            'label' => 'ตลาดสดไทยพร้อม',
             'icon' => 'fas fa-carrot',
             'route' => null,
             'order' => 403,

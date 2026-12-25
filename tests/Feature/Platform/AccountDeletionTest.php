@@ -174,7 +174,7 @@ class AccountDeletionTest extends TestCase
     {
         $this->get('/account/delete')
             ->assertOk()
-            ->assertSee('ลบบัญชีไทยพร๊อมท์')
+            ->assertSee('ลบบัญชีไทยพร้อม')
             ->assertSee(ContactInfo::supportEmail())
             ->assertSee(route('account.delete.login'), false);
 
