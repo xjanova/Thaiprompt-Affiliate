@@ -1280,3 +1280,13 @@ Schedule::command('eve:product-sweep')
     ->name('eve-product-sweep')
     ->evenInMaintenanceMode()
     ->runInBackground();
+
+// ☀️ (2026-12-25) รายงานเช้าของร้าน: ยอดเมื่อวาน ออเดอร์รอจัดการ ของหมด/ใกล้หมด — แจ้งในเว็บ + push แอป (ไม่ใช่ LINE push)
+//    ส่งวันละครั้งต่อเจ้าของร้าน (ตาราง shop_morning_reports) รันซ้ำได้
+Schedule::command('shop:morning-report')
+    ->dailyAt('07:30')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('shop-morning-report')
+    ->evenInMaintenanceMode()
+    ->runInBackground();

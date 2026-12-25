@@ -318,6 +318,9 @@
     @endif
 </section>
 
+{{-- ════════ รายงานเช้า (เปิด/ปิด) ════════ --}}
+<x-seller.morning-report data-tour="market-shop.dashboard.morning" />
+
 {{-- กล่องยืนยันปิดร้าน --}}
 <div class="nvm-modal" x-show="confirmClose" x-cloak x-transition.opacity x-on:click.self="confirmClose = false" x-on:keydown.escape.window="confirmClose = false">
     <div class="nvm-card nvm-modal__box" role="dialog" aria-modal="true" aria-labelledby="sd-close-h">
