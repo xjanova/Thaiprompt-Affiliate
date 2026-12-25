@@ -24,7 +24,7 @@
                     <div class="row mb-3">
                         <div class="col-4 text-muted">บอท:</div>
                         <div class="col-8">
-                            <strong>{{ $rental->botProfile->name }}</strong>
+                            <strong>{{ $rental->botProfile->display_name }}</strong>
                         </div>
                     </div>
 

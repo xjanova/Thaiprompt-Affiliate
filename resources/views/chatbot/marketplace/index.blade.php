@@ -57,7 +57,7 @@
                                 <i class="fas fa-robot text-white text-xl"></i>
                             </div>
                             <div class="min-w-0">
-                                <h2 class="text-lg font-bold text-gray-900 dark:text-white truncate">{{ $bot->name }}</h2>
+                                <h2 class="text-lg font-bold text-gray-900 dark:text-white truncate">{{ $bot->display_name }}</h2>
                                 <p class="text-sm text-gray-500 dark:text-gray-400 truncate">โดย {{ $bot->owner?->name ?? 'ไม่ระบุเจ้าของ' }}</p>
                             </div>
                         </div>
