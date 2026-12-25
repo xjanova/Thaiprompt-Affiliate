@@ -360,6 +360,7 @@ class ChatbotLineWebhookTest extends TestCase
         $this->assertSame(['เมนูวันนี้: ลาเต้ 60 บาท'], $this->replies());
         $this->assertCount(0, $this->sentTo(self::AI));
         $this->assertSame(2, AiConversation::sole()->total_messages);
+        $this->assertSame(1, ChatbotKeywordResponse::sole()->usage_count, 'หน้า Analytics ใช้ยอดนี้จัดอันดับ keyword');
     }
 
     public function test_one_customer_cannot_flood_the_bot(): void

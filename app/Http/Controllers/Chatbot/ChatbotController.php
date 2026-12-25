@@ -196,7 +196,7 @@ class ChatbotController extends Controller
     }
 
     /**
-     * หน้า Analytics: ตัวเลขทุกตัวนับเฉพาะช่วงที่เลือก (?days=7|30|90 ค่าอื่นใช้ 30)
+     * หน้า Analytics: ตัวเลขนับเฉพาะช่วงที่เลือก (?days=7|30|90 ค่าอื่นใช้ 30) ยกเว้น Keywords ยอดนิยมที่เป็นยอดสะสม
      */
     public function analytics(Request $request, $id)
     {
@@ -206,7 +206,8 @@ class ChatbotController extends Controller
 
         $periods = [7, 30, 90];
         $days = in_array($request->integer('days'), $periods, true) ? $request->integer('days') : 30;
-        $since = now()->subDays($days);
+        // นับเป็นวันเต็มรวมวันนี้ ยอดรวมกับกราฟจึงใช้ช่วงเดียวกัน และแท่งแรกไม่ใช่ข้อมูลครึ่งวัน
+        $since = today()->subDays($days - 1);
         $usage = $bot->usageLogs()->where('created_at', '>=', $since);
 
         $stats = [
@@ -221,7 +222,30 @@ class ChatbotController extends Controller
                 : null,
         ];
 
-        return view('chatbot.analytics', compact('bot', 'stats', 'periods', 'days'));
+        // created_at บันทึกตามเวลาของแอป (Asia/Bangkok) DATE() จึงตัดวันตรงกับ $since
+        $conversations = $bot->messages()->where('ai_messages.created_at', '>=', $since)
+            ->selectRaw('DATE(ai_messages.created_at) AS day, COUNT(DISTINCT ai_messages.conversation_id) AS total')
+            ->groupBy('day')->pluck('total', 'day');
+        $tokens = $usage->clone()->selectRaw('DATE(created_at) AS day, SUM(total_tokens) AS total')
+            ->groupBy('day')->pluck('total', 'day');
+
+        // ไล่ทีละวัน วันที่ไม่มีข้อมูลต้องเป็น 0 ไม่ใช่หายไปจากกราฟ
+        $daily = collect(range(0, $days - 1))->map(function (int $offset) use ($since, $conversations, $tokens) {
+            $day = $since->copy()->addDays($offset);
+
+            return [
+                'date' => $day->toDateString(),
+                'label' => $day->locale('th')->translatedFormat('j M'),
+                'conversations' => (int) $conversations->get($day->toDateString(), 0),
+                'tokens' => (int) $tokens->get($day->toDateString(), 0),
+            ];
+        });
+
+        // usage_count เป็นยอดสะสมตั้งแต่สร้าง แยกตามช่วงเวลาไม่ได้
+        $topKeywords = $bot->keywordResponses()->where('usage_count', '>', 0)
+            ->orderByDesc('usage_count')->orderBy('id')->limit(5)->get();
+
+        return view('chatbot.analytics', compact('bot', 'stats', 'periods', 'days', 'daily', 'topKeywords'));
     }
 
     /**
