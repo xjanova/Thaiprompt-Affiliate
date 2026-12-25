@@ -267,8 +267,6 @@ const accountVerifyState = (
   return { label: 'ยังไม่ยืนยัน', tone: 'warning' };
 };
 
-};
-
 const PinSetupCard = ({ onDone }: { onDone: () => void }) => {
   const [pin, setPin] = useState('');
   const [confirm, setConfirm] = useState('');
