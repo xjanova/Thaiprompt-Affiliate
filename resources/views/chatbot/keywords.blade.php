@@ -31,9 +31,18 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-700 text-gray-900 dark:text-white">
                         @foreach($bot->keywordResponses as $keyword)
                             <tr>
-                                <td class="px-6 py-4"><code class="px-2 py-1 rounded bg-gray-100 dark:bg-gray-700">{{ $keyword->keyword }}</code></td>
-                                <td class="px-6 py-4">{{ Str::limit($keyword->response, 50) }}</td>
-                                <td class="px-6 py-4 whitespace-nowrap">{{ $keyword->match_type == 'exact' ? 'ตรงทุกตัว' : 'มีคำนี้' }}</td>
+                                <td class="px-6 py-4">
+                                    {{-- หนึ่งแถวมีได้หลายคำ --}}
+                                    <div class="flex flex-wrap gap-2 max-w-xs">
+                                        @forelse(array_filter((array) $keyword->keywords, 'filled') as $word)
+                                            <code class="max-w-full px-2 py-1 rounded bg-gray-100 dark:bg-gray-700 break-words">{{ $word }}</code>
+                                        @empty
+                                            -
+                                        @endforelse
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4">{{ filled($keyword->response_text) ? Str::limit($keyword->response_text, 50) : '-' }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">{{ ['exact' => 'ตรงทุกตัว', 'partial' => 'มีคำนี้', 'regex' => 'รูปแบบ (Regex)'][$keyword->match_type] ?? $keyword->match_type }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     @if($keyword->is_active)
                                         <span class="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">ใช้งาน</span>
