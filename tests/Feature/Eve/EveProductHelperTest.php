@@ -440,6 +440,20 @@ class EveProductHelperTest extends TestCase
         $this->assertCount(1, Storage::disk('local')->allFiles('eve-products'), 'เหลือเฉพาะรูปต้นฉบับ');
     }
 
+    /** งานใน CLI (คิว/เทสต์) ต้องไม่ตั้งเพดานเวลาให้ทั้งโปรเซส ไม่งั้นชุดเทสต์ทั้งหมดใน CI ตายกลางทาง */
+    public function test_job_in_cli_leaves_the_process_time_limit_alone(): void
+    {
+        $this->fakeOpenAi();
+        $user = $this->freshShop();
+        $draft = $this->readyDraft($user);
+        $before = ini_get('max_execution_time');
+
+        $this->ok($user, $draft)->assertOk();
+
+        $this->assertSame('done', EveProductDraft::where('uuid', $draft['id'])->value('status'));
+        $this->assertSame($before, ini_get('max_execution_time'));
+    }
+
     /** เซิร์ฟเวอร์ตายกลางทาง → ตัวกวาดคืนเงิน และงานที่ฟื้นมาทีหลังต้องไม่สร้างสินค้าให้ฟรี */
     public function test_sweeper_refunds_a_dead_job_and_a_late_job_creates_nothing(): void
     {

@@ -28,9 +28,10 @@ class MakeEveProductJob implements ShouldQueue
 
     public function handle(EveProductMaker $maker): void
     {
-        // ร้านปิดหน้าเว็บระหว่างรอ = งานต้องเดินต่อจนจบ
-        ignore_user_abort(true);
-        if (function_exists('set_time_limit')) {
+        // ⚠️ ขยายเวลาเฉพาะในเว็บ — CLI (คิว/เทสต์) ไม่มีเพดาน ถ้าตั้งจะกลายเป็นเพดานของทั้งโปรเซส
+        if (PHP_SAPI !== 'cli') {
+            // ร้านปิดหน้าเว็บระหว่างรอ = งานต้องเดินต่อจนจบ
+            @ignore_user_abort(true);
             @set_time_limit($this->timeout);
         }
 
