@@ -139,9 +139,9 @@
           "id": "product-price",
           "title": "ตั้งราคาขาย และดูค่า GP",
           "body": "ใส่ราคาขาย ถ้ามีโปรลดราคาให้ใส่ราคาก่อนลด (ต้องเป็นราคาที่เคยขายจริง) ใส่ต้นทุนต่อชิ้นไว้ให้ระบบช่วยคำนวณกำไร ลูกค้าไม่เห็นต้นทุน กล่องค่า GP บอกอัตราที่ระบบบวกเพิ่มบนราคาร้านตอนขายออนไลน์ ร้านได้รับเต็มราคาที่ตั้งไว้ และร้านเปิดใหม่ฟรีค่า GP เดือนแรก",
-          "shot": { "url": "/seller/products/create", "focus": "input[name=price]", "top": 230, "fill": [["input[name=price]", "65"], ["input[name=cost_price]", "38"]] },
+          "shot": { "url": "/seller/products/create", "focus": "input[name=store_price]", "top": 230, "fill": [["input[name=store_price]", "65"], ["input[name=cost_price]", "38"]] },
           "marks": [
-            { "sel": "input[name=price]", "text": "ราคาขาย" },
+            { "sel": "input[name=store_price]", "text": "ราคาขาย" },
             { "sel": "input[name=compare_at_price]", "text": "ราคาก่อนลด (ไม่บังคับ)" },
             { "sel": "input[name=cost_price]", "text": "ต้นทุนต่อชิ้น ลูกค้าไม่เห็น" },
             { "sel": "text=ค่า GP แพลตฟอร์ม >> nth=0", "text": "อัตรา GP ที่บวกบนราคาร้าน" }
@@ -175,7 +175,7 @@
           "id": "product-save",
           "title": "เลือกหมวดหมู่ แล้วบันทึกสินค้า",
           "body": "เลือกหมวดหมู่ให้ตรงกับสินค้า ลูกค้าจะหาเจอง่ายขึ้น ใส่น้ำหนักถ้าส่งเป็นพัสดุ แล้วกด \"บันทึกสินค้า\" สินค้าจะขึ้นหน้าร้านทันที ด้านล่างมีกล่อง \"คุณจะได้รับ\" บอกเงินที่ร้านได้ต่อชิ้น",
-          "shot": { "url": "/seller/products/create", "focus": "select[name=category_id]", "top": 330, "fill": [["input[name=price]", "65"]] },
+          "shot": { "url": "/seller/products/create", "focus": "select[name=category_id]", "top": 330, "fill": [["input[name=store_price]", "65"]] },
           "marks": [
             { "sel": "select[name=category_id]", "text": "เลือกหมวดหมู่" },
             { "sel": "button:has-text(\"บันทึกสินค้า\")", "text": "กดบันทึกสินค้า" },
