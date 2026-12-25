@@ -1,0 +1,131 @@
+{
+  "id": "network.genealogy",
+  "group": "network",
+  "title": "ผังผู้บริโภค (PV)",
+  "summary": "อ่านสถานะรักษายอด อัตราแต่ละชั้น วงแหวน 5 ชั้น และไล่ดูทีมทีละชั้น",
+  "pages": {
+    "web": [
+      "user.mlm.genealogy"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ผังผู้บริโภค (PV)",
+      "body": "ผังนี้คือทีมของคุณลึก 5 ชั้น คอมมิชชั่นของผังนี้คิดจากคะแนน PV เมื่อคนในทีมซื้อสินค้า น้อง Eve จะอธิบายวิธีอ่านทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "me",
+      "title": "ตัวเลขเดือนนี้",
+      "body": "PV ส่วนตัว คือคะแนนจากการซื้อของคุณเอง\nPV ทีม คือคะแนนรวมของคนในทีม 5 ชั้น\nคอมมิชชั่น PV คือยอดของเดือนนี้ รวมรายการที่ยังรอดำเนินการด้วย จึงอาจยังไม่เข้ากระเป๋าทั้งหมด",
+      "target": {
+        "web": "network.tree.me"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "switch",
+      "title": "สลับไปผังผู้บริหาร",
+      "body": "ปุ่มซ้ายคือผังที่ดูอยู่ ปุ่มขวาพาไปผังผู้บริหาร ซึ่งนับเฉพาะนักธุรกิจและคิดจากค่า GP เงินของสองผังแยกกัน",
+      "target": {
+        "web": "network.tree.switch"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "retention",
+      "title": "สถานะรักษายอด",
+      "body": "ถ้าระบบรักษายอดเปิดอยู่ กรอบนี้บอกเป้าหมาย PV ของเดือน ทำได้แล้วเท่าไร และขาดอีกเท่าไร บิลดูดวงที่ชำระแล้วในเดือนนี้ก็ถือว่ารักษายอดแล้ว\nช่วงผ่อนผัน คือยังได้สิทธิ์ชั่วคราวหลังซื้อครั้งล่าสุด\nถ้า ยังไม่ถึงเกณฑ์ คุณจะไม่ได้คอมมิชชั่น PV ของออเดอร์ที่เกิดช่วงนั้น และไม่ได้ย้อนหลัง",
+      "target": {
+        "web": "network.genealogy.retention"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rates",
+      "title": "อัตราแต่ละชั้น",
+      "body": "ตารางนี้บอกว่าชั้นไหนคิดกี่เปอร์เซ็นต์ของคะแนน PV ชั้น 1 คือคนที่คุณแนะนำเอง บริษัทปรับอัตราได้ ให้ยึดตัวเลขในตารางนี้",
+      "target": {
+        "web": "network.genealogy.rates"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rings",
+      "title": "วงแหวน 5 ชั้น",
+      "body": "คุณอยู่ตรงกลาง วงในสุดคือชั้น 1 วงนอกสุดคือชั้น 5 กดจุดเพื่อดูชื่อ รหัส และ PV ของคนนั้น\nสีจุดบอกสถานะรักษายอด เขียวคือรักษายอดแล้ว เหลืองคือช่วงผ่อนผัน แดงคือยังไม่ถึงเกณฑ์ ขอบม่วงคือเป็นนักธุรกิจด้วย",
+      "target": {
+        "web": "network.genealogy.rings"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "link",
+      "title": "ลิงก์เชิญเข้าทีม",
+      "body": "กด คัดลอก แล้วส่งให้เพื่อน เมื่อเพื่อนสมัครผ่านลิงก์นี้ เพื่อนจะอยู่ในผังผู้บริโภคของคุณ",
+      "target": {
+        "web": "network.genealogy.link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "upgrade",
+      "title": "อยากเป็นนักธุรกิจ",
+      "body": "กรอบนี้แสดงเมื่อคุณยังเป็นผู้บริโภค กดเพื่อไปหน้าผังผู้บริหาร ซึ่งมีแบบฟอร์มอัปเกรด การกดตรงนี้ยังไม่เปลี่ยนประเภทสมาชิก",
+      "target": {
+        "web": "network.genealogy.upgrade"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "search",
+      "title": "ค้นหาในผัง",
+      "body": "พิมพ์ชื่อหรือรหัสสมาชิกอย่างน้อย 2 ตัวอักษร ผลจะขึ้นเอง กดชื่อที่ต้องการ ระบบจะเปิดผังลงไปถึงคนนั้น",
+      "target": {
+        "web": "network.genealogy.search"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "columns",
+      "title": "ไล่ดูทีมทีละชั้น",
+      "body": "ช่องแรกคือคนที่คุณแนะนำเอง กดชื่อที่มีคำว่า ทีม และจำนวนคน เพื่อเปิดชั้นถัดไปด้านขวา บนมือถือให้ปัดไปทางซ้ายเพื่อดูชั้นที่ลึกกว่า แถบด้านบนกดย้อนกลับได้",
+      "target": {
+        "web": "network.genealogy.columns"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

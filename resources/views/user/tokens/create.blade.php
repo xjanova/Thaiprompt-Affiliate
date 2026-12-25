@@ -79,7 +79,7 @@
         @csrf
 
         <div class="nvm-sec-h">
-            <div class="nvm-tabs" role="tablist" aria-label="ขั้นตอนการสร้างเหรียญ">
+            <div data-tour="crypto.token-create.tabs" class="nvm-tabs" role="tablist" aria-label="ขั้นตอนการสร้างเหรียญ">
                 @foreach(['ข้อมูลพื้นฐาน', 'คุณสมบัติ', 'ราคาและลิงก์', 'ตรวจสอบ'] as $i => $label)
                     <button type="button" role="tab" :class="step === {{ $i + 1 }} && 'is-on'" :aria-selected="step === {{ $i + 1 }}" x-on:click="goTo({{ $i + 1 }})">{{ $i + 1 }}. {{ $label }}</button>
                 @endforeach
@@ -88,12 +88,12 @@
 
         {{-- ขั้นที่ 1: ข้อมูลพื้นฐาน --}}
         <div class="nvm-form" x-ref="step1" x-show="step === 1">
-            <div class="nvm-field">
+            <div data-tour="crypto.token-create.name" class="nvm-field">
                 <label class="nvm-label" for="tkc-name">ชื่อเหรียญ <em>*</em></label>
                 <input id="tkc-name" class="nvm-input @error('name') is-bad @enderror" type="text" name="name" x-model="f.name" required maxlength="100" placeholder="เช่น CoffeeCoin">
                 @error('name')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
-            <div class="nvm-field">
+            <div data-tour="crypto.token-create.symbol" class="nvm-field">
                 <label class="nvm-label" for="tkc-symbol">สัญลักษณ์ <em>*</em></label>
                 <input id="tkc-symbol" class="nvm-input @error('symbol') is-bad @enderror" type="text" name="symbol" x-model="f.symbol" required maxlength="20" pattern="[A-Za-z0-9]+" autocapitalize="characters" placeholder="เช่น COFFEE">
                 @error('symbol')<span class="nvm-err">{{ $message }}</span>@else<span class="nvm-help">ตัวอักษรอังกฤษและตัวเลขเท่านั้น ไม่เกิน 20 ตัว</span>@enderror
@@ -103,7 +103,7 @@
                 <textarea id="tkc-desc" class="nvm-input nvm-textarea @error('description') is-bad @enderror" name="description" x-model="f.description" maxlength="1000" placeholder="วัตถุประสงค์และการใช้งานของเหรียญ"></textarea>
                 @error('description')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
-            <div class="nvm-minis">
+            <div data-tour="crypto.token-create.supply" class="nvm-minis">
                 <div class="nvm-field">
                     <label class="nvm-label" for="tkc-supply">จำนวนทั้งหมด <em>*</em></label>
                     <input id="tkc-supply" class="nvm-input nvm-num @error('total_supply') is-bad @enderror" type="number" name="total_supply" x-model="f.total_supply" required min="1" step="1" inputmode="numeric" placeholder="1000000">
@@ -175,7 +175,7 @@
             </label>
         </div>
 
-        <div class="nvm-filter__btns nvm-gap-t">
+        <div data-tour="crypto.token-create.next" class="nvm-filter__btns nvm-gap-t">
             <button type="button" class="nvm-btn nvm-btn--line" x-show="step > 1" x-cloak x-on:click="goTo(step - 1)">ก่อนหน้า</button>
             <button type="button" class="nvm-btn nvm-btn--gold" x-show="step < 4" x-on:click="goTo(step + 1)">ถัดไป<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></button>
             <button type="submit" class="nvm-btn nvm-btn--gold" x-show="step === 4" x-cloak x-bind:disabled="! agreed || submitting">
@@ -184,7 +184,7 @@
         </div>
     </form>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-tkc-a-h">
+    <aside data-tour="crypto.token-create.after" class="nvm-card nvm-box" aria-labelledby="nvm-tkc-a-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-tkc-a-h">ขั้นตอนหลังส่ง</h2></div></div>
         <ol class="nvm-steps">
             <li>ระบบบันทึกเหรียญเป็นร่าง ดูได้ที่ "เหรียญที่ฉันสร้าง" ในตลาดเหรียญ</li>

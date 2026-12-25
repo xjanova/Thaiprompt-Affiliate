@@ -40,9 +40,9 @@
 
 <div class="nvm-split">
     <section class="nvm-card nvm-box" aria-labelledby="nvm-dx-form-h">
-        <div class="nvm-sec-h">
+        <div data-tour="crypto.swap.form" class="nvm-sec-h">
             <div><small class="nvm-latin">Swap</small><h2 id="nvm-dx-form-h">แลกเหรียญ</h2></div>
-            <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="showSettings = ! showSettings" :aria-expanded="showSettings.toString()">
+            <button data-tour="crypto.swap.settings" type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="showSettings = ! showSettings" :aria-expanded="showSettings.toString()">
                 <svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>ตั้งค่า
             </button>
         </div>
@@ -69,7 +69,7 @@
                 </div>
 
                 {{-- ฝั่งจ่าย --}}
-                <div class="nvm-dx-leg">
+                <div data-tour="crypto.swap.pay" class="nvm-dx-leg">
                     <div class="nvm-dx-leg__top">
                         <label for="nvm-dx-in">จ่าย</label>
                         <span>คงเหลือ <b class="nvm-num" x-text="fmt(balanceOf(fromId))"></b></span>
@@ -91,7 +91,7 @@
                 </div>
 
                 {{-- ฝั่งรับ --}}
-                <div class="nvm-dx-leg">
+                <div data-tour="crypto.swap.receive" class="nvm-dx-leg">
                     <div class="nvm-dx-leg__top">
                         <label for="nvm-dx-out">รับ (ประมาณ)</label>
                         <span>คงเหลือ <b class="nvm-num" x-text="fmt(balanceOf(toId))"></b></span>
@@ -107,7 +107,7 @@
                     </div>
                 </div>
 
-                <dl class="nvm-kv" x-show="q" x-cloak>
+                <dl data-tour="crypto.swap.summary" class="nvm-kv" x-show="q" x-cloak>
                     <dt>อัตราแลก</dt><dd class="nvm-num" x-text="q ? ('1 ' + symbolOf(fromId) + ' ≈ ' + fmt(q.price) + ' ' + symbolOf(toId)) : '-'"></dd>
                     <dt>ผลกระทบต่อราคา</dt><dd class="nvm-num" x-text="q ? fmt(Math.abs(q.price_impact), 2) + '%' : '-'"></dd>
                     <dt>ค่าธรรมเนียม</dt><dd class="nvm-num" x-text="q ? fmt(q.fee) + ' ' + symbolOf(toId) : '-'"></dd>
@@ -117,7 +117,7 @@
 
                 <p class="nvm-note is-bad" x-show="warning" x-cloak role="alert"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span x-text="warning"></span></p>
 
-                <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="! canSubmit() || busy">
+                <button data-tour="crypto.swap.submit" type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="! canSubmit() || busy">
                     <svg class="nvm-ico"><use href="#nvm-i-swap"/></svg><span x-text="buttonLabel()">แลกเหรียญ</span>
                 </button>
             </form>
@@ -125,7 +125,7 @@
     </section>
 
     <aside class="nvm-card nvm-box" aria-labelledby="nvm-dx-recent-h">
-        <div class="nvm-sec-h">
+        <div data-tour="crypto.swap.recent" class="nvm-sec-h">
             <div><small class="nvm-latin">Recent</small><h2 id="nvm-dx-recent-h">การแลกล่าสุดของฉัน</h2></div>
             @if($recentSwaps->isNotEmpty())
                 <a href="{{ route('user.dex.swap-history') }}">ทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>

@@ -31,7 +31,7 @@
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">ของแต่งเกียรติยศที่คนอื่นมอบให้คุณ — เลือกสวมได้ สีชื่อ 1 สี · ป้ายข้างชื่อ <span x-text="limits.max_badges"></span> อัน · กรอบรูป 1 อัน</p>
 
         {{-- ตัวอย่างหน้าตาที่คนอื่นเห็น --}}
-        <div class="mt-4 flex items-center gap-3 rounded-2xl bg-white/80 p-3 dark:bg-gray-900/60">
+        <div data-tour="member.wardrobe.preview" class="mt-4 flex items-center gap-3 rounded-2xl bg-white/80 p-3 dark:bg-gray-900/60">
             <x-gifts.alpine-frame cosmetics="equipped">
                 <span class="grid h-12 w-12 place-items-center rounded-full bg-gray-100 text-2xl dark:bg-gray-800">🙂</span>
             </x-gifts.alpine-frame>
@@ -44,7 +44,7 @@
 
     <p x-show="error" x-text="error" class="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300" role="alert"></p>
 
-    <div x-show="items.length === 0" class="mt-6 rounded-[22px] bg-[var(--surf)] p-8 text-center text-sm text-[var(--ink2)] shadow-[var(--card-shadow-sm)]">
+    <div data-tour="member.wardrobe.empty" x-show="items.length === 0" class="mt-6 rounded-[22px] bg-[var(--surf)] p-8 text-center text-sm text-[var(--ink2)] shadow-[var(--card-shadow-sm)]">
         ยังไม่มีของแต่ง — เมื่อมีคนมอบสีชื่อ ป้าย หรือกรอบรูปให้คุณ จะมาอยู่ที่นี่
     </div>
 
@@ -53,7 +53,7 @@
             <h2 class="mb-2 text-base font-extrabold text-gray-900 dark:text-white" x-text="group.label"></h2>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <template x-for="c in itemsOf(group.kind)" :key="c.id">
-                    <article class="flex items-center gap-3 rounded-[18px] bg-[var(--surf)] p-3 shadow-[var(--card-shadow-sm)]"
+                    <article data-tour="member.wardrobe.item" class="flex items-center gap-3 rounded-[18px] bg-[var(--surf)] p-3 shadow-[var(--card-shadow-sm)]"
                              :class="[c.equipped ? 'ring-2 ring-amber-400' : '', c.usable ? '' : 'opacity-55']">
                         <div class="grid h-14 w-14 flex-none place-items-center">
                             <template x-if="c.kind === 'name_color'">
@@ -74,7 +74,7 @@
                             <div class="truncate text-xs text-gray-600 dark:text-gray-300" x-text="'ได้รับจาก ' + c.given_by"></div>
                             <div class="text-[11px]" :class="c.usable ? 'text-gray-500 dark:text-gray-400' : 'text-red-600 dark:text-red-400'" x-text="statusText(c)"></div>
                         </div>
-                        <button type="button" x-show="c.usable || c.equipped" @click="toggle(c)" :disabled="busy === c.id"
+                        <button data-tour="member.wardrobe.toggle" type="button" x-show="c.usable || c.equipped" @click="toggle(c)" :disabled="busy === c.id"
                                 class="min-h-[44px] flex-none rounded-xl px-4 text-sm font-bold transition active:scale-95 disabled:opacity-50"
                                 :class="c.equipped ? 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100' : 'bg-gradient-to-r from-amber-500 to-rose-500 text-white'"
                                 x-text="busy === c.id ? '...' : (c.equipped ? 'ถอด' : 'สวม')"></button>

@@ -48,7 +48,7 @@
 
     <section class="sf-wrap sf-section">
         <div class="tp-card" style="display:flex; flex-wrap:wrap; align-items:center; gap:12px; justify-content:space-between;">
-            <form method="GET" action="{{ route('storefront.stores') }}" role="search" style="flex:1 1 260px; display:flex; gap:8px; max-width:520px;">
+            <form data-tour="site.stores.search" method="GET" action="{{ route('storefront.stores') }}" role="search" style="flex:1 1 260px; display:flex; gap:8px; max-width:520px;">
                 @if($stFeatured)
                     <input type="hidden" name="featured" value="1">
                 @endif
@@ -57,7 +57,7 @@
                 <input id="st-search" type="search" name="search" value="{{ $stSearch }}" class="tp-input" placeholder="ค้นหาชื่อร้าน..." style="height:44px;">
                 <button type="submit" class="tp-btn tp-btn-primary" style="height:44px;"><i class="fas fa-magnifying-glass"></i> ค้นหา</button>
             </form>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <div data-tour="site.stores.filter" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
                 <a href="{{ route('storefront.stores', array_filter(['search' => $stSearch, 'sort_by' => $sortBy])) }}" class="sf-chip {{ $stFeatured ? '' : 'is-on' }}">ทั้งหมด</a>
                 <a href="{{ route('storefront.stores', array_filter(['search' => $stSearch, 'sort_by' => $sortBy, 'featured' => 1])) }}" class="sf-chip {{ $stFeatured ? 'is-on' : '' }}"><i class="fas fa-star"></i> ร้านแนะนำ</a>
                 <form method="GET" action="{{ route('storefront.stores') }}" style="display:flex; align-items:center; gap:6px;">
@@ -79,7 +79,7 @@
     </section>
 
     <section class="sf-wrap">
-        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:14px;">
+        <div data-tour="site.stores.grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:14px;">
             @if($stores->onFirstPage() && $stSearch === '' && ! $stFeatured)
                 <x-theme-v4.store-card :official="true" />
             @endif
@@ -89,7 +89,7 @@
         </div>
 
         @if($stores->isEmpty())
-            <div class="tp-card" style="text-align:center; padding:40px 16px; margin-top:14px;">
+            <div data-tour="site.stores.empty" class="tp-card" style="text-align:center; padding:40px 16px; margin-top:14px;">
                 <div style="font-size:44px;" aria-hidden="true">🏪</div>
                 <h2 style="margin:10px 0 6px; font-size:18px; font-weight:800; color:var(--ink);">ไม่พบร้านค้า</h2>
                 <p class="tp-muted" style="margin:0 0 14px; font-size:13.5px;">ลองค้นหาด้วยชื่ออื่น หรือดูร้านทั้งหมด</p>
@@ -98,7 +98,7 @@
         @endif
 
         @if($stores->hasPages())
-            <div style="margin-top:20px;">
+            <div data-tour="site.stores.pager" style="margin-top:20px;">
                 {{ $stores->withQueryString()->links(view()->exists('vendor.pagination.tp-v4') ? 'vendor.pagination.tp-v4' : null) }}
             </div>
         @endif

@@ -90,5 +90,6 @@
     @vite('resources/js/echo-setup.js')
 
     @stack('scripts')
+    <x-eve.page-widget />
 </body>
 </html>

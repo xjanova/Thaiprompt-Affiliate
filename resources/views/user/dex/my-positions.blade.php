@@ -41,7 +41,7 @@
     </div>
 </section>
 
-<section class="nvm-kpis" aria-label="สรุปตำแหน่งของฉัน">
+<section data-tour="crypto.positions.summary" class="nvm-kpis" aria-label="สรุปตำแหน่งของฉัน">
     @foreach([
         ['จำนวนตำแหน่ง', 'Positions', number_format($positions->count())],
         ['มูลค่ารวม', 'Total value', $num($totalValue, 2).' TPIX'],
@@ -74,7 +74,7 @@
                     $roi = $position->roi;
                 @endphp
                 <article class="nvm-card nvm-dx-pool">
-                    <div class="nvm-dx-pool__head">
+                    <div data-tour="crypto.positions.head" class="nvm-dx-pool__head">
                         <span class="nvm-dx-pair" aria-hidden="true"><span class="nvm-dx-coin">{{ $abbr($pool->tokenA->symbol) }}</span><span class="nvm-dx-coin nvm-dx-coin--b">{{ $abbr($pool->tokenB->symbol) }}</span></span>
                         <div>
                             <b>{{ $pool->tokenA->symbol }} / {{ $pool->tokenB->symbol }}</b>
@@ -87,14 +87,14 @@
                             <span class="nvm-chip {{ $roi >= 0 ? 'nvm-chip--ok' : 'nvm-chip--bad' }}">ROI <span class="nvm-num">{{ $num($roi, 2) }}%</span></span>
                         @endif
                     </div>
-                    <dl class="nvm-kv">
+                    <dl data-tour="crypto.positions.detail" class="nvm-kv">
                         <dt>{{ $pool->tokenA->symbol }}</dt><dd class="nvm-num">{{ $num($position->token_a_amount) }}</dd>
                         <dt>{{ $pool->tokenB->symbol }}</dt><dd class="nvm-num">{{ $num($position->token_b_amount) }}</dd>
                         <dt>LP Token</dt><dd class="nvm-num">{{ $num($position->lp_tokens) }}</dd>
                         <dt>มูลค่าปัจจุบัน</dt><dd class="nvm-num">{{ $num($position->getCurrentValueTPIX()) }} TPIX</dd>
                         <dt>ค่าธรรมเนียมที่ได้</dt><dd class="nvm-num">{{ $num($position->fees_earned) }}</dd>
                     </dl>
-                    <div class="nvm-dx-pool__acts">
+                    <div data-tour="crypto.positions.actions" class="nvm-dx-pool__acts">
                         <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.dex.add-liquidity', ['pool' => $pool->id]) }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เพิ่ม</a>
                         <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('user.dex.remove-liquidity', $position->id) }}"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg>ถอน</a>
                     </div>

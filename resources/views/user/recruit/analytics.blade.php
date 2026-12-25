@@ -38,7 +38,7 @@
             <h1 id="nvm-ra-h">สถิติการตลาด</h1>
             <p class="nvm-ph__lead">ดูว่ามีคนเข้าหน้า Recruit เท่าไร มาจากไหน และสมัครสำเร็จกี่คน ในช่วง {{ $days }} วันล่าสุด</p>
             <div class="nvm-hero__actions">
-                <nav class="nvm-tabs" aria-label="เลือกช่วงเวลา">
+                <nav class="nvm-tabs" data-tour="marketing.recruit-stats.days" aria-label="เลือกช่วงเวลา">
                     @foreach([7, 30, 90] as $d)
                         <a href="{{ route('user.marketing.recruit.analytics', ['days' => $d]) }}" class="{{ (int) $days === $d ? 'is-on' : '' }}" @if((int) $days === $d) aria-current="page" @endif>{{ $d }} วัน</a>
                     @endforeach
@@ -51,7 +51,7 @@
 
 <section class="nvm-card nvm-box" aria-labelledby="nvm-ra-fn-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Conversion funnel</small><h2 id="nvm-ra-fn-h">เส้นทางสู่การสมัคร ({{ $days }} วันล่าสุด)</h2></div></div>
-    <div class="nvm-tr-funnel">
+    <div class="nvm-tr-funnel" data-tour="marketing.recruit-stats.funnel">
         @foreach($funnelSteps as [$icon, $label, $value, $rate])
             <div class="nvm-mini">
                 <span class="nvm-tx__ic is-in"><svg class="nvm-ico"><use href="#nvm-i-{{ $icon }}"/></svg></span>
@@ -64,7 +64,7 @@
 </section>
 
 <div class="nvm-split">
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-ra-day-h">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-ra-day-h" data-tour="marketing.recruit-stats.daily">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Daily</small><h2 id="nvm-ra-day-h">การเข้าชมและผู้มุ่งหวังรายวัน</h2></div></div>
         <div class="nvm-tr-legend"><span><i></i>การเข้าชม</span><span><i class="is-lead"></i>ผู้มุ่งหวัง</span></div>
         <div class="nvm-tr-chart">
@@ -85,7 +85,7 @@
         @endif
     </section>
 
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-ra-dev-h">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-ra-dev-h" data-tour="marketing.recruit-stats.device">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Devices</small><h2 id="nvm-ra-dev-h">การเข้าชมตามอุปกรณ์</h2></div></div>
         @forelse($deviceBreakdown as $device)
             @php $share = round($device->count / $deviceTotal * 100, 1); @endphp
@@ -103,7 +103,7 @@
     </section>
 </div>
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-ra-ref-h">
+<section class="nvm-card nvm-box" aria-labelledby="nvm-ra-ref-h" data-tour="marketing.recruit-stats.referrer">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Top referrers</small><h2 id="nvm-ra-ref-h">แหล่งอ้างอิงยอดนิยม (10 อันดับ)</h2></div></div>
     @if($topReferrers->count() > 0)
         <ul class="nvm-txs">

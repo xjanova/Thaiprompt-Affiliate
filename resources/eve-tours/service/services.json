@@ -1,0 +1,83 @@
+{
+  "id": "service.services",
+  "group": "service",
+  "title": "ค้นหาบริการ",
+  "summary": "ค้นหา กรอง และเลือกบริการถึงที่ก่อนจอง",
+  "pages": {
+    "web": [
+      "user.services.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ค้นหาบริการ",
+      "body": "หน้านี้ใช้หาบริการถึงที่ เช่น นวด ตัดผม ล้างแอร์ ทำความสะอาด เลือกบริการแล้วจึงไปจองวันเวลาในหน้าถัดไปค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "พิมพ์หาบริการ",
+      "body": "พิมพ์คำสั้นๆ เช่น ล้างแอร์ แล้วกด ค้นหา ถ้าไม่เจอ ให้ลองคำอื่นหรือเลือกจากหมวดด้านล่าง",
+      "target": {
+        "web": "service.services.search"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "categories",
+      "title": "เลือกหมวด",
+      "body": "แตะหมวดที่ต้องการ ตัวเลขคือจำนวนบริการที่เปิดอยู่ในหมวดนั้น แตะ ทั้งหมด เพื่อกลับมาดูทุกหมวด",
+      "target": {
+        "web": "service.services.categories"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "filter",
+      "title": "กรองและเรียงลำดับ",
+      "body": "เลือกหมวด ช่วงราคา คะแนนขั้นต่ำ หรือลำดับการแสดง ถ้าใส่ช่วงราคา ต้องกด ใช้ตัวกรอง ด้วย\nกรองแล้วไม่พบบริการ ให้กด ล้างตัวกรอง",
+      "target": {
+        "web": "service.services.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "view",
+      "title": "รูปแบบรายการ",
+      "body": "ตาราง แสดงเป็นการ์ดเรียงกัน รายการ แสดงทีละแถว เลือกแบบที่อ่านง่าย",
+      "target": {
+        "web": "service.services.view"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "card",
+      "title": "การ์ดบริการ",
+      "body": "ดูชื่อบริการ เวลาที่ใช้ ราคาเริ่มต้น และคะแนน ป้าย บริการถึงที่ แปลว่าต้องระบุที่อยู่ตอนจอง แตะการ์ดเพื่อดูรายละเอียดและจอง",
+      "target": {
+        "web": "service.services.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

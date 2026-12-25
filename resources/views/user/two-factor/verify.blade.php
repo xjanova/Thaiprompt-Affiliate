@@ -51,7 +51,7 @@
         {{-- รหัสจากแอป --}}
         <form x-show="mode === 'code'" @submit.prevent="send()" class="nvm-form" x-ref="codeForm">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Authenticator code</small><h2 id="nvm-2fv-form-h">รหัสจากแอป</h2></div></div>
-            <div class="nvm-field">
+            <div data-tour="member.two-factor-verify.code" class="nvm-field">
                 <label class="nvm-sr" for="nvm-2fv-code">รหัส 6 หลักจากแอป Authenticator</label>
                 <input id="nvm-2fv-code" x-ref="code" type="text" x-model="code" @input="code = code.replace(/\D/g, '').slice(0, 6); if (code.length === 6) send()"
                        inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required autofocus placeholder="000000"
@@ -60,15 +60,15 @@
                 <span class="nvm-err" x-show="err" x-cloak x-text="err" role="alert"></span>
             </div>
             @if($rememberDays)
-                <label class="nvm-check">
+                <label data-tour="member.two-factor-verify.remember" class="nvm-check">
                     <input type="checkbox" x-model="remember">
                     <span>จำอุปกรณ์นี้ {{ $rememberDays }} วัน (เฉพาะเครื่องส่วนตัว)</span>
                 </label>
             @endif
-            <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy || code.length !== 6">
+            <button data-tour="member.two-factor-verify.submit" type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy || code.length !== 6">
                 <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="busy ? 'กำลังตรวจรหัส…' : 'ยืนยัน'">ยืนยัน</span>
             </button>
-            <button type="button" class="nvm-2fv__switch" @click="switchTo('recovery')">ใช้มือถือไม่ได้? ใช้รหัสกู้คืนแทน</button>
+            <button data-tour="member.two-factor-verify.recovery" type="button" class="nvm-2fv__switch" @click="switchTo('recovery')">ใช้มือถือไม่ได้? ใช้รหัสกู้คืนแทน</button>
         </form>
 
         {{-- รหัสกู้คืน --}}
@@ -93,7 +93,7 @@
         </form>
     </section>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-2fv-help-h">
+    <aside data-tour="member.two-factor-verify.help" class="nvm-card nvm-box" aria-labelledby="nvm-2fv-help-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Need help</small><h2 id="nvm-2fv-help-h">หารหัสไม่เจอ?</h2></div></div>
         <ol class="nvm-steps">
             <li>เปิดแอป Google Authenticator หรือ Microsoft Authenticator ในมือถือที่ใช้ตอนเปิด 2FA</li>

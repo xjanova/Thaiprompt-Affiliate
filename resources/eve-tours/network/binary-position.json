@@ -1,0 +1,71 @@
+{
+  "id": "network.binary-position",
+  "group": "network",
+  "title": "ตำแหน่งในระบบ Binary",
+  "summary": "ดูว่าคุณอยู่ขาไหน อ่านยอดขาซ้ายและขาขวา และความสมดุลของทีม",
+  "pages": {
+    "web": [
+      "user.mlm.binary-position"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตำแหน่งในระบบ Binary",
+      "body": "หน้านี้ใช้ได้เฉพาะสมาชิกที่แผนมีแบบ Binary ถ้าแผนของคุณไม่มี ระบบจะพากลับไปแดชบอร์ดสายงานค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "position",
+      "title": "ตำแหน่งของคุณ",
+      "body": "ป้ายบอกว่าคุณอยู่ขาซ้ายหรือขาขวาของคนที่อยู่เหนือคุณ อยู่ชั้นที่เท่าไร และอยู่ใต้รหัสอะไร",
+      "target": {
+        "web": "network.binary.position"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "legs",
+      "title": "ยอดแต่ละขา",
+      "body": "PV คงเหลือ คือคะแนนที่ยังไม่ได้จับคู่\nPV ยกยอด คือคะแนนที่เหลือจากรอบก่อน\nสมาชิกที่อยู่ใต้คุณโดยตรง ถ้าขึ้นว่า ยังว่าง แปลว่าขานั้นยังไม่มีคน",
+      "target": {
+        "web": "network.binary.legs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "balance",
+      "title": "ความสมดุลของทีม",
+      "body": "แถบสีเทียบ PV ขาซ้ายกับขาขวา ระบบจับคู่ตามขาที่มี PV น้อยกว่า ค่าคอมต่อคู่และแบบการจับคู่ดูได้ในกรอบนี้ บริษัทปรับค่าได้",
+      "target": {
+        "web": "network.binary.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "link",
+      "title": "ชวนสมาชิกเข้าทีม",
+      "body": "กด คัดลอก แล้วส่งลิงก์ให้เพื่อน คุณเลือกขาให้เพื่อนเองไม่ได้ ระบบหาตำแหน่งว่างให้โดยอัตโนมัติ",
+      "target": {
+        "web": "network.binary.link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -57,14 +57,14 @@
             @endforeach
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.staff-show.job" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">💼 การจ้างงาน</div>
             @foreach($jobRows as [$rLabel, $rValue])
                 <div style="display:flex; justify-content:space-between; gap:10px; font-size:13px;"><span style="color:var(--ink2);">{{ $rLabel }}</span><span class="tp-num" style="text-align:right;">{{ $rValue }}</span></div>
             @endforeach
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.staff-show.pos" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">🔑 เครื่อง POS</div>
             @if($assign)
                 <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--ink2);">รหัสพนักงานบนเครื่อง</span><span class="tp-num" style="font-weight:700;">{{ $assign->staff_code }}</span></div>
@@ -89,7 +89,7 @@
     </div>
 
     <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div class="tp-section-h" style="padding:16px 18px;">🕘 การลงเวลาล่าสุด (10 วัน)</div>
+        <div data-tour="shop.staff-show.attendance" class="tp-section-h" style="padding:16px 18px;">🕘 การลงเวลาล่าสุด (10 วัน)</div>
         @if($attendance->count() > 0)
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:620px;" x-data="{ editing: {{ (int) old('record_id') }} }">
@@ -174,7 +174,7 @@
         @endif
     </div>
 
-    <form id="delete" method="POST" action="{{ route('seller.staff.destroy', $employee) }}" class="tp-card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-left:4px solid var(--tp-bad, #d9534f);"
+    <form data-tour="shop.staff-show.delete" id="delete" method="POST" action="{{ route('seller.staff.destroy', $employee) }}" class="tp-card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-left:4px solid var(--tp-bad, #d9534f);"
           onsubmit="return confirm('ลบพนักงาน {{ addslashes($employee->full_name) }} ออกจากร้าน? (ระบบเก็บประวัติไว้)');">
         @csrf
         @method('DELETE')

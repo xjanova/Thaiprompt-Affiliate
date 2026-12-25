@@ -1,0 +1,92 @@
+{
+  "id": "network.fortune-commissions",
+  "group": "network",
+  "title": "คอมมิชชั่นดูดวง",
+  "summary": "ดูค่าแนะนำจากเพื่อนที่มาดูดวง แยกสายตรงและชั้นหลาน พร้อมสถานะ",
+  "pages": {
+    "web": [
+      "user.fortune-referral.commissions"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คอมมิชชั่นดูดวง",
+      "body": "หน้านี้รวมค่าแนะนำที่ได้เมื่อเพื่อนชำระค่าดูดวง แยกจากคอมมิชชั่นสายงานของการซื้อสินค้าค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "links",
+      "title": "ทางไปหน้าอื่น",
+      "body": "ชวนเพื่อนดูดวง เปิดหน้าที่มีลิงก์เชิญ\nผังสายงานดูดวง เปิดดูว่าใครอยู่ในสายของคุณ",
+      "target": {
+        "web": "network.fortune-commissions.links"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kpis",
+      "title": "ยอดสรุป",
+      "body": "Level 1 สายตรง คือเพื่อนที่คุณชวนเอง\nLevel 2 ชั้นหลาน คือคนที่เพื่อนของคุณชวนต่อ\nยอดทั้งหมดไม่นับรายการที่ถูกปฏิเสธ",
+      "target": {
+        "web": "network.fortune-commissions.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "เลือกชั้นที่จะดู",
+      "body": "กดแท็บเพื่อดูเฉพาะชั้นนั้น ถ้าไม่เห็นรายการ ให้กลับไปที่แท็บ ทั้งหมด",
+      "target": {
+        "web": "network.fortune-commissions.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "อ่านแต่ละรายการ",
+      "body": "บอกชื่อเพื่อน เลขบิล ราคาดูดวง และค่าแนะนำที่ได้ สถานะ จ่ายแล้ว คือเข้ากระเป๋าเงินแล้ว สถานะ ปฏิเสธ คือไม่ได้รับ เช่น บิลถูกยกเลิก",
+      "target": {
+        "web": "network.fortune-commissions.row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีรายการ",
+      "body": "กด ชวนเพื่อนมาดูดวง เพื่อเปิดหน้าลิงก์เชิญ ค่าแนะนำจะขึ้นหลังเพื่อนชำระค่าดูดวงสำเร็จเท่านั้น",
+      "target": {
+        "web": "network.fortune-commissions.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "rule",
+      "title": "เพื่อนจ่ายแล้วแต่ไม่ได้ค่าแนะนำ",
+      "body": "ตัวคุณเองต้องเคยมีบิลดูดวงที่ชำระแล้วอย่างน้อย 1 บิล และสถานะสมาชิกต้องใช้งานอยู่ ถ้าไม่ครบ ค่าแนะนำของบิลนั้นจะไม่เข้าคุณ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

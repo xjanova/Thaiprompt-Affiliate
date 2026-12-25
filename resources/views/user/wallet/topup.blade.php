@@ -53,7 +53,7 @@
                   x-data="{ amount: @js((string) old('amount', '')), busy: false, get amt() { var a = parseFloat(this.amount); return isNaN(a) ? 0 : a; }, get ok() { return this.amt >= {{ $min }} && this.amt <= {{ $max }}; } }"
                   @submit="if (! ok) { $event.preventDefault(); return; } busy = true" @pageshow.window="busy = false">
                 @csrf
-                <div class="nvm-field">
+                <div data-tour="wallet.topup.amount" class="nvm-field">
                     <label class="nvm-label" for="tu-amount">จำนวนเงิน (บาท) <em>*</em></label>
                     {{-- 🐛 (2026-10-29) เดิมช่องกรอกเองกับยอดที่ส่งจริงเป็นคนละตัว — ลบตัวเลขลงต่ำกว่า 100 ยอดที่ส่งยังเป็นค่าเก่า
                          ตอนนี้ช่องเดียว ส่งตามที่เห็นบนจอ --}}
@@ -67,7 +67,7 @@
                     <span class="nvm-err" x-show="amt > 0 && amt < {{ $min }}" x-cloak>ยอดขั้นต่ำ ฿{{ number_format($min) }}</span>
                     <span class="nvm-err" x-show="amt > {{ $max }}" x-cloak>เติมได้สูงสุด ฿{{ number_format($max) }} ต่อรายการ</span>
                 </div>
-                <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="! ok || busy">
+                <button data-tour="wallet.topup.next" type="submit" class="nvm-btn nvm-btn--gold" :disabled="! ok || busy">
                     <svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>
                     <span x-text="busy ? 'กำลังสร้างรายการ…' : (ok ? 'ต่อไป · เติม ฿' + amt.toLocaleString('th-TH') : 'ต่อไป · เลือกช่องทางชำระ')">ต่อไป · เลือกช่องทางชำระ</span>
                 </button>
@@ -87,7 +87,7 @@
     </div>
 
     <aside class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-tus-h">
+        <section data-tour="wallet.topup.steps" class="nvm-card nvm-box" aria-labelledby="nvm-tus-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-tus-h">ขั้นตอนเติมเงิน</h2></div></div>
             <ol class="nvm-steps">
                 <li>เลือกยอดแล้วกด "ต่อไป"</li>
@@ -96,7 +96,7 @@
                 <li>ระบบตรวจเจอแล้ว เงินเข้ากระเป๋าอัตโนมัติ</li>
             </ol>
         </section>
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-tuu-h">
+        <section data-tour="wallet.topup.use" class="nvm-card nvm-box" aria-labelledby="nvm-tuu-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Use your balance</small><h2 id="nvm-tuu-h">ใช้เงินในกระเป๋าได้ที่</h2></div></div>
             <div class="nvm-pills">
                 <span class="nvm-chip nvm-chip--gold">ซื้อสินค้าในร้านค้า</span>

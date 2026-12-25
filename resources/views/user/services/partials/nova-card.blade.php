@@ -10,7 +10,7 @@
     $snColor = preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) $service->category?->color) ? $service->category->color : null;
     $snRating = (float) ($service->average_rating ?? 0);
 @endphp
-<a class="nvm-card nvm-sn-svc" href="{{ route('user.services.show', $service) }}" @if($snColor) style="--c: {{ $snColor }}" @endif>
+<a class="nvm-card nvm-sn-svc" data-tour="service.services.card" href="{{ route('user.services.show', $service) }}" @if($snColor) style="--c: {{ $snColor }}" @endif>
     <div class="nvm-sn-svc__img">
         @if($snImgUrl)
             <img src="{{ $snImgUrl }}" alt="{{ $service->name }}" loading="lazy">

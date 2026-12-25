@@ -44,7 +44,7 @@
 <div class="container">
 
     <!-- สารบัญ -->
-    <div class="toc">
+    <div data-tour="site.privacy.toc" class="toc">
         <h2>📋 สารบัญ</h2>
         <div class="toc-grid">
             <a href="#intro"><span class="num">01</span> บทนำ</a>
@@ -359,7 +359,7 @@
     </div>
 
     <!-- 13. ติดต่อเรา -->
-    <div class="section" id="contact">
+    <div data-tour="site.privacy.contact" class="section" id="contact">
         <h2><span class="icon">📬</span> 13. ติดต่อเรา</h2>
         <p>หากคุณมีคำถาม ข้อกังวล หรือต้องการใช้สิทธิ์เกี่ยวกับข้อมูลส่วนบุคคลของคุณ สามารถติดต่อเราได้ที่:</p>
         <div class="contact-grid">

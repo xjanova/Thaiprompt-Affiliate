@@ -1,0 +1,47 @@
+{
+  "id": "order.official-shop-success",
+  "group": "order",
+  "title": "ซื้อด้วย Coins สำเร็จ",
+  "summary": "อ่านผลการซื้อด้วย Coins และไปดูคำสั่งซื้อต่อ",
+  "pages": {
+    "web": [
+      "official-shop.purchase-success"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ซื้อสำเร็จแล้ว",
+      "body": "หน้านี้แสดงหลังซื้อสินค้าร้านทางการด้วย Coins ระบบหัก Coins และชำระเรียบร้อยแล้ว ไม่ต้องจ่ายเพิ่มค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "detail",
+      "title": "รายละเอียดคำสั่งซื้อ",
+      "body": "เลขที่คำสั่งซื้อ วันที่ รายการสินค้า และ Coins ที่ใช้ จดหรือถ่ายภาพเลขที่ไว้ใช้ติดต่อทีมงานได้",
+      "target": {
+        "web": "order.official-success.detail"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "next",
+      "title": "ไปต่อที่ไหน",
+      "body": "ดูประวัติคำสั่งซื้อ พาไปหน้าคำสั่งซื้อของฉัน กลับร้านค้าทางการ พาไปเลือกสินค้าต่อ ลิงก์ Video Coins ด้านล่างใช้ดูยอด Coins ที่เหลือ",
+      "target": {
+        "web": "order.official-success.next"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

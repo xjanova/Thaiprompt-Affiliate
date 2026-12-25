@@ -39,7 +39,7 @@
 
     @include('seller.pos.partials.nav')
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px;">
+    <div data-tour="shop.pos-session.stats" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px;">
         <x-seller-kit.stat label="จำนวนรายการ" :value="number_format($transactions->count())" icon="🧾" tone="info" />
         <x-seller-kit.stat label="ยอดขายรวม" :value="'฿'.number_format((float) $session->total_sales, 2)" icon="💰" tone="gold" :hint="$report['refund_total'] > 0 ? 'คืนเงินในกะนี้ ฿'.number_format($report['refund_total'], 2) : null" />
         <x-seller-kit.stat label="ระยะเวลากะ" :value="$duration" icon="⏱️" tone="violet" />
@@ -63,7 +63,7 @@
             <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--ink2);">พนักงาน</span><span>{{ $session->user->name ?? '-' }}</span></div>
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.pos-session.cash" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">💵 เงินสดในลิ้นชัก</div>
             @foreach($cashRows as [$cLabel, $cValue, $cTone])
                 @continue(is_null($cValue) && $cTone === 'bad' || is_null($cValue) && $cLabel === 'ใส่เงินเข้า')
@@ -74,7 +74,7 @@
             @endforeach
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;" data-testid="pos-payment-split">
+        <div data-tour="shop.pos-session.methods" class="tp-card" style="display:flex; flex-direction:column; gap:10px;" data-testid="pos-payment-split">
             <div class="tp-section-h">💳 ยอดขายแยกวิธีจ่าย</div>
             @forelse($report['by_method'] as $m)
                 <div style="display:flex; justify-content:space-between; gap:10px; font-size:13px;"><span style="color:var(--ink2);">{{ $m['label'] }} · {{ number_format($m['count']) }} บิล</span><span class="tp-num" style="font-weight:800;">฿{{ number_format($m['total'], 2) }}</span></div>
@@ -83,7 +83,7 @@
             @endforelse
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;" data-testid="pos-staff-sales">
+        <div data-tour="shop.pos-session.staff" class="tp-card" style="display:flex; flex-direction:column; gap:10px;" data-testid="pos-staff-sales">
             <div class="tp-section-h">👤 ยอดขายรายพนักงาน</div>
             @forelse($report['by_staff'] as $s)
                 <div style="display:flex; justify-content:space-between; gap:10px; font-size:13px;"><span style="color:var(--ink2);">{{ $s['name'] }} · {{ number_format($s['count']) }} บิล</span><span class="tp-num" style="font-weight:800;">฿{{ number_format($s['total'], 2) }}</span></div>
@@ -102,7 +102,7 @@
     </div>
 
     <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div class="tp-section-h" style="padding:16px 18px;">🧾 รายการขายในเซสชันนี้</div>
+        <div data-tour="shop.pos-session.bills" class="tp-section-h" style="padding:16px 18px;">🧾 รายการขายในเซสชันนี้</div>
         @if($transactions->count() > 0)
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:640px;">

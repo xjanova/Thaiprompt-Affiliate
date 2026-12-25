@@ -1,0 +1,101 @@
+{
+  "id": "marketing.qr-create",
+  "group": "marketing",
+  "title": "สร้าง QR Code และบาร์โค้ด",
+  "summary": "เลือกชนิด กรอกข้อมูล ปรับสีและขนาด แล้วดาวน์โหลดรูปไปใช้",
+  "pages": {
+    "web": [
+      "qr-barcode.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สร้าง QR Code และบาร์โค้ด",
+      "body": "เครื่องมือนี้ทำ QR Code หรือบาร์โค้ดแล้วโหลดเป็นรูปไปใช้ ใช้ได้โดยไม่เสียเงินค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "type",
+      "title": "เลือกชนิด",
+      "body": "QR Code ใช้กับลิงก์ ข้อความ เบอร์โทร หรือ WiFi ส่วน Barcode ใช้กับรหัสสินค้า หน้านี้เปิดมาเป็น QR Code",
+      "target": {
+        "web": "marketing.qr.type"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "format",
+      "title": "รูปแบบข้อมูล",
+      "body": "เลือกว่า QR นี้เก็บอะไร เช่น ลิงก์เว็บไซต์ อีเมล เบอร์โทรศัพท์ WiFi หรือนามบัตร ช่องกรอกด้านล่างจะเปลี่ยนตาม",
+      "target": {
+        "web": "marketing.qr.format"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "content",
+      "title": "กรอกข้อมูล",
+      "body": "ถ้าเป็นลิงก์ ให้วางลิงก์เต็มที่ขึ้นต้นด้วย https:// แทนข้อความเดิมในช่อง รูป QR จะเปลี่ยนเองขณะพิมพ์",
+      "target": {
+        "web": "marketing.qr.content"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "style",
+      "title": "สีและขนาด",
+      "body": "แนะนำให้ใช้โค้ดสีเข้มบนพื้นสีอ่อน ถ้าสีใกล้กันเครื่องจะสแกนไม่ติด ถ้าจะพิมพ์ลงกระดาษให้เลื่อนขนาดให้ใหญ่ขึ้นที่แถบถัดไป",
+      "target": {
+        "web": "marketing.qr.color"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "download",
+      "title": "ดาวน์โหลด",
+      "body": "ดาวน์โหลด PNG เป็นรูปทั่วไป ใช้ส่งแชทหรือวางในเอกสาร\nดาวน์โหลด SVG เหมาะกับงานพิมพ์ ขยายแล้วไม่แตก\nคัดลอก ใช้ได้กับบางเบราว์เซอร์",
+      "target": {
+        "web": "marketing.qr.download"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "barcode",
+      "title": "ถ้าจะทำบาร์โค้ด",
+      "body": "เลือก Barcode ด้านบน แล้วเลือกรูปแบบ CODE128 ใช้ได้กับตัวอักษรอังกฤษและตัวเลขทั่วไป ส่วน EAN13 ต้องกรอกตัวเลขตามจำนวนหลักให้ถูก ถ้าหลักไม่ถูกรูปจะไม่เปลี่ยน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "test",
+      "title": "ลองสแกนก่อนใช้",
+      "body": "หน้านี้ไม่ได้เก็บ QR ที่ทำไว้ให้ ต้องโหลดเก็บเอง ก่อนพิมพ์หรือแจก ให้ใช้มือถืออีกเครื่องสแกนดูว่าเปิดถูกหน้า",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -74,7 +74,7 @@
 
 <section class="nvm-ph nvm-pf-hero" aria-labelledby="nvm-pf-h">
     <div class="nvm-ph__in">
-        <div class="nvm-pf-av" id="nvm-pf-avatar">
+        <div data-tour="member.profile.photo" class="nvm-pf-av" id="nvm-pf-avatar">
             <label class="nvm-pf-av__pick">
                 <span class="nvm-pf-av__img {{ $hasPhoto ? '' : 'is-art' }}" :class="{ 'is-art': ! preview && current === fallback }">
                     <img :src="preview || current" src="{{ $hasPhoto ? $avatarUrl : $avatarArt }}" alt="รูปโปรไฟล์ของ {{ $user->name }}" width="132" height="132" referrerpolicy="no-referrer" x-on:error="current = fallback">
@@ -162,14 +162,14 @@
             <div class="nvm-sec-h"><div><small class="nvm-latin">Personal</small><h2 id="nvm-pf-me-h">ข้อมูลส่วนตัว</h2></div></div>
 
                 <div class="nvm-form">
-                    <div class="nvm-field">
+                    <div data-tour="member.profile.name" class="nvm-field">
                         <label class="nvm-label" for="pf-name">ชื่อ-นามสกุล <em>*</em></label>
                         <input id="pf-name" type="text" name="name" required maxlength="255" autocomplete="name" class="nvm-input @error('name') is-bad @enderror" value="{{ old('name', $user->name) }}">
                         @error('name')<span class="nvm-err">{{ $message }}</span>@enderror
                     </div>
 
                     {{-- อีเมล — 🔒 เปลี่ยนอีเมลต้องยืนยันตัวตน (AccountEmailChangeService) ช่องยืนยันโผล่เมื่ออีเมลต่างจากเดิม --}}
-                    <div class="nvm-field"
+                    <div data-tour="member.profile.email" class="nvm-field"
                          x-data="emailChangeBox({
                              current: @js((string) $user->email),
                              initial: @js((string) old('email', $user->email)),
@@ -238,7 +238,7 @@
                         </template>
                     </div>
 
-                    <div class="nvm-pf-2">
+                    <div data-tour="member.profile.contact" class="nvm-pf-2">
                         <div class="nvm-field">
                             <label class="nvm-label" for="pf-phone">เบอร์โทรศัพท์</label>
                             <input id="pf-phone" type="tel" name="phone" inputmode="tel" autocomplete="tel" maxlength="13" placeholder="0812345678" class="nvm-input @error('phone') is-bad @enderror" value="{{ old('phone', $user->phone) }}">
@@ -266,7 +266,7 @@
                 </div>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-pf-addr-h">
+        <section data-tour="member.profile.address" class="nvm-card nvm-box" aria-labelledby="nvm-pf-addr-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Billing address</small><h2 id="nvm-pf-addr-h">ที่อยู่ออกใบเสร็จ</h2></div></div>
             <div class="nvm-form">
                 <div class="nvm-field">
@@ -298,7 +298,7 @@
         </section>
 
         {{-- แถบบันทึก (ติดล่างจอเมื่อมีการแก้ไข) --}}
-        <div class="nvm-card nvm-pf-save" :class="dirty ? 'is-dirty' : ''">
+        <div data-tour="member.profile.save" class="nvm-card nvm-pf-save" :class="dirty ? 'is-dirty' : ''">
             <span class="nvm-help" x-show="dirty" x-cloak><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>มีการเปลี่ยนแปลงที่ยังไม่บันทึก</span>
             <span class="nvm-help" x-show="! dirty">แก้ไขข้อมูลด้านบน แล้วกดบันทึก</span>
             <div class="nvm-filter__btns">
@@ -310,7 +310,7 @@
 
     {{-- เปลี่ยนรหัสผ่าน — 🔒 ฟอร์มแยกจากโปรไฟล์ ผ่าน turnstile + 2FA (password_change) ตาม route --}}
     @php $pwErrors = collect($pwErrorKeys)->flatMap(fn ($k) => $errors->get($k)); @endphp
-    <section class="nvm-card nvm-box" id="nvm-pf-pw" aria-labelledby="nvm-pf-pw-h">
+    <section data-tour="member.profile.password" class="nvm-card nvm-box" id="nvm-pf-pw" aria-labelledby="nvm-pf-pw-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Password</small><h2 id="nvm-pf-pw-h">เปลี่ยนรหัสผ่าน</h2></div></div>
         @if($pwErrors->isNotEmpty())
             {{-- กลับมาจากบันทึกจะอยู่บนสุดของหน้า เลื่อนมาให้เห็นข้อผิดพลาด --}}
@@ -369,7 +369,7 @@
         @endif
 
         {{-- ยืนยันตัวตน --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-pf-kyc-h">
+        <section data-tour="member.profile.kyc" class="nvm-card nvm-box" aria-labelledby="nvm-pf-kyc-h">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Identity</small><h2 id="nvm-pf-kyc-h">ข้อมูลบัตรประชาชน</h2></div>
                 <a href="{{ route('user.kyc.index') }}">KYC<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -396,7 +396,7 @@
         </section>
 
         {{-- ลิงก์ที่เกี่ยวข้อง --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-pf-more-h">
+        <section data-tour="member.profile.more" class="nvm-card nvm-box" aria-labelledby="nvm-pf-more-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">More settings</small><h2 id="nvm-pf-more-h">ตั้งค่าอื่นๆ</h2></div></div>
             <div class="nvm-txs">
                 @if(RouteFacade::has('shipping-addresses.index'))

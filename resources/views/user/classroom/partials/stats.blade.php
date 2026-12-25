@@ -5,7 +5,7 @@
 @php
     $stLevel = $summary['level'] ?? ['level' => 1, 'progress_pct' => 0, 'next_level_xp' => 100];
 @endphp
-<section class="nvm-cv-stats" aria-label="สรุปการเรียนของฉัน">
+<section class="nvm-cv-stats" data-tour="learn.classroom.stats" aria-label="สรุปการเรียนของฉัน">
     <a href="{{ route('user.classroom.achievements') }}" class="nvm-cv-stat">
         <small>แต้มประสบการณ์</small>
         <b class="nvm-num">{{ number_format((int) $summary['xp']) }} <em>XP</em></b>

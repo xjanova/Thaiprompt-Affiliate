@@ -1,0 +1,80 @@
+{
+  "id": "network.team-transfer",
+  "group": "network",
+  "title": "คำขอย้ายทีมของฉัน",
+  "summary": "ดูสถานะคำขอย้ายทีม ชำระค่าธรรมเนียม ยกเลิก และรู้ว่าต้องรอใคร",
+  "pages": {
+    "web": [
+      "user.team-transfer.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คำขอย้ายทีมของฉัน",
+      "body": "หน้านี้รวมคำขอย้ายไปอยู่กับแม่ทีมคนใหม่ ใช้ติดตามว่าคำขออยู่ขั้นไหนและต้องทำอะไรต่อค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "actions",
+      "title": "เริ่มจากตรงนี้",
+      "body": "สร้างคำขอใหม่ เปิดแบบฟอร์มขอย้ายทีม\nคำขอที่ต้องอนุมัติ ใช้เมื่อลูกทีมของคุณขอย้ายออก",
+      "target": {
+        "web": "network.transfer.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "order",
+      "title": "ลำดับการย้ายทีม",
+      "body": "1. ส่งคำขอ\n2. แม่ทีมเดิมอนุมัติหรือปฏิเสธ\n3. คุณชำระค่าธรรมเนียมจากกระเป๋าเงิน\n4. ทีมงานย้ายให้\nการย้ายนี้เปลี่ยนเฉพาะผังผู้บริโภค ทีมใต้คุณย้ายตามไปด้วย ส่วนผังผู้บริหารไม่เปลี่ยน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "เลขคำขอและสถานะ",
+      "body": "ป้ายด้านขวาคือสถานะ\nรออนุมัติ รอแม่ทีมเดิม\nอนุมัติแล้ว ถึงคิวคุณชำระเงิน\nชำระเงินแล้ว หรือ กำลังดำเนินการ รอทีมงาน\nเสร็จสมบูรณ์ ย้ายแล้ว\nปฏิเสธ อ่านเหตุผลในกรอบสีแดง",
+      "target": {
+        "web": "network.transfer.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "acts",
+      "title": "ปุ่มของแต่ละคำขอ",
+      "body": "ดูรายละเอียด เปิดดูความคืบหน้า\nชำระ แสดงเมื่อแม่ทีมเดิมอนุมัติแล้ว กดแล้วระบบถามยืนยันก่อนหักเงินจากกระเป๋า\nยกเลิกคำขอ แสดงเฉพาะก่อนชำระเงิน หลังชำระแล้วยกเลิกเองไม่ได้",
+      "target": {
+        "web": "network.transfer.acts"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีคำขอ",
+      "body": "ถ้าต้องการย้ายทีม กด สร้างคำขอย้ายทีม และเตรียมรหัสสมาชิกของแม่ทีมคนใหม่ไว้",
+      "target": {
+        "web": "network.transfer.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

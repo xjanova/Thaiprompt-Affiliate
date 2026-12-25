@@ -81,7 +81,7 @@
         </nav>
 
         {{-- ════════ หัวออเดอร์ + ขั้นตอน ════════ --}}
-        <section class="tp-card" style="padding:20px;">
+        <section data-tour="market.order.status" class="tp-card" style="padding:20px;">
             <div class="ts-row" style="justify-content:space-between; gap:12px;">
                 <div style="min-width:0;">
                     <div class="sf-kicker">ออเดอร์ตลาดสด</div>
@@ -137,7 +137,7 @@
             <div class="sf-stack">
                 {{-- ════════ ติดตามไรเดอร์สด ════════ --}}
                 @if($showLive)
-                    <section class="tp-card ts-stack" aria-labelledby="od-live-h">
+                    <section data-tour="market.order.rider" class="tp-card ts-stack" aria-labelledby="od-live-h">
                         <div class="ts-row" style="justify-content:space-between;">
                             <h2 id="od-live-h" class="ts-h2"><i class="fas fa-motorcycle" style="color:var(--accent2);" aria-hidden="true"></i> ติดตามไรเดอร์</h2>
                             @if($trackingUrl)
@@ -187,7 +187,7 @@
                 @endif
 
                 {{-- ════════ รายการสินค้า ════════ --}}
-                <section class="tp-card" aria-labelledby="od-items-h">
+                <section data-tour="market.order.items" class="tp-card" aria-labelledby="od-items-h">
                     <h2 id="od-items-h" class="ts-h2" style="margin-bottom:6px;"><i class="fas fa-bowl-food" style="color:var(--accent2);" aria-hidden="true"></i> รายการสินค้า</h2>
                     @foreach($lines as $item)
                         <div class="ts-line">
@@ -234,7 +234,7 @@
                         @endif
                     </section>
                 @elseif($canReview && ! in_array('confirm', $allowedActions, true))
-                    <section id="review" class="tp-card" x-data="{ rating: {{ (int) old('buyer_rating', 5) }}, riderRating: {{ (int) old('rider_rating', 0) }} }">
+                    <section data-tour="market.order.review" id="review" class="tp-card" x-data="{ rating: {{ (int) old('buyer_rating', 5) }}, riderRating: {{ (int) old('rider_rating', 0) }} }">
                         <form method="POST" action="{{ route('taladsod.orders.review', $order) }}" class="ts-stack" x-data="{ sending: false }" x-on:submit="sending = true">
                             @csrf
                             <h2 class="ts-h2"><i class="fas fa-star" style="color:var(--sf-star, #e6b347);" aria-hidden="true"></i> ให้คะแนนร้าน</h2>
@@ -265,7 +265,7 @@
             <aside class="sf-sticky sf-stack" aria-label="ข้อมูลออเดอร์">
                 {{-- ปุ่มของผู้ซื้อ --}}
                 @if(in_array('confirm', $allowedActions, true) || in_array('cancel', $allowedActions, true))
-                    <div class="tp-card ts-stack">
+                    <div data-tour="market.order.actions" class="tp-card ts-stack">
                         @if(in_array('confirm', $allowedActions, true))
                             <p style="margin:0; font-size:13.5px;">ได้รับสินค้าครบแล้ว? กดยืนยันเพื่อปิดออเดอร์และโอนเงินให้ร้าน</p>
                             <button type="button" class="ts-btn3d ts-tone-ok block lg" x-on:click="dialog = 'confirm'"><i class="fas fa-circle-check" aria-hidden="true"></i> ได้รับสินค้าแล้ว</button>
@@ -281,7 +281,7 @@
                 @endif
 
                 {{-- ร้าน --}}
-                <div class="tp-card ts-stack">
+                <div data-tour="market.order.shop" class="tp-card ts-stack">
                     <h2 class="ts-h2"><i class="fas fa-store" style="color:var(--accent2);" aria-hidden="true"></i> ร้าน</h2>
                     @if($shop)
                         <a href="{{ route('taladsod.seller', $shop->id) }}" class="ts-row" style="gap:10px; flex-wrap:nowrap; text-decoration:none; color:var(--ink);">
@@ -322,7 +322,7 @@
                 @endif
 
                 {{-- จ่ายเงิน --}}
-                <div class="tp-card ts-stack" style="gap:4px;">
+                <div data-tour="market.order.payment" class="tp-card ts-stack" style="gap:4px;">
                     <h2 class="ts-h2" style="margin-bottom:6px;"><i class="fas fa-wallet" style="color:var(--accent2);" aria-hidden="true"></i> การชำระเงิน</h2>
                     <div class="ts-kv"><span>วิธีจ่าย</span><b>{{ $ui::paymentShortLabel($order->payment_method) }}</b></div>
                     <div class="ts-kv"><span>สถานะ</span><b>{{ $order->payment_status_label }}</b></div>

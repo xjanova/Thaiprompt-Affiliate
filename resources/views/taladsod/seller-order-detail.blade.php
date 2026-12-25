@@ -103,7 +103,7 @@
     <div class="nvm-sec-h"><div><small class="nvm-latin">Progress</small><h2 id="sod-flow-h">ขั้นตอนออเดอร์</h2></div></div>
 
     @if(count($allowedActions) > 0)
-        <div class="nvm-td-acts">
+        <div data-tour="market-shop.order.actions" class="nvm-td-acts">
             @foreach($allowedActions as $action)
                 @continue($action === 'cancel')
                 <form method="POST" action="{{ route('taladsod.seller.orders.status', $order) }}" x-on:submit="lock($event)" class="nvm-td-grow">
@@ -146,7 +146,7 @@
         </form>
     @endif
 
-    <ol class="nvm-td-tl nvm-gap-t">
+    <ol data-tour="market-shop.order.timeline" class="nvm-td-tl nvm-gap-t">
         @foreach($steps as $step)
             <li class="is-{{ $step['state'] }}">
                 <span class="nvm-td-tl__dot"><svg class="nvm-ico"><use href="#nvm-i-{{ $step['state'] === 'stopped' ? 'x' : $ui::novaStepIcon($step['key']) }}"/></svg></span>
@@ -166,7 +166,7 @@
 
 <div class="nvm-split">
     {{-- ════════ รายการที่ต้องเตรียม ════════ --}}
-    <section class="nvm-card nvm-box" aria-labelledby="sod-items-h">
+    <section data-tour="market-shop.order.items" class="nvm-card nvm-box" aria-labelledby="sod-items-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">To prepare</small><h2 id="sod-items-h">รายการที่ต้องเตรียม</h2></div></div>
         <ul class="nvm-td-prep">
             @foreach($lines as $item)
@@ -195,7 +195,7 @@
 
     <div class="nvm-stack">
         {{-- ════════ ยอดเงิน ════════ --}}
-        <section class="nvm-card nvm-box" aria-labelledby="sod-money-h">
+        <section data-tour="market-shop.order.money" class="nvm-card nvm-box" aria-labelledby="sod-money-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Money</small><h2 id="sod-money-h">ยอดเงิน</h2></div></div>
             <dl class="nvm-kv">
                 <dt>ยอดสินค้า</dt><dd class="nvm-num">฿{{ $ui::money($order->total_amount) }}</dd>
@@ -214,7 +214,7 @@
         </section>
 
         {{-- ════════ ลูกค้า / จัดส่ง ════════ --}}
-        <section class="nvm-card nvm-box" aria-labelledby="sod-buyer-h">
+        <section data-tour="market-shop.order.buyer" class="nvm-card nvm-box" aria-labelledby="sod-buyer-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Customer</small><h2 id="sod-buyer-h">ลูกค้า</h2></div></div>
             <dl class="nvm-kv">
                 <dt>ชื่อ</dt><dd>{{ $order->buyer?->name ?? 'ลูกค้า' }}</dd>
@@ -236,7 +236,7 @@
 
         {{-- ════════ ไรเดอร์ ════════ --}}
         @if($isRider)
-            <section class="nvm-card nvm-box" aria-labelledby="sod-rider-h">
+            <section data-tour="market-shop.order.rider" class="nvm-card nvm-box" aria-labelledby="sod-rider-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Rider</small><h2 id="sod-rider-h">ไรเดอร์</h2></div></div>
                 @if($job)
                     <dl class="nvm-kv">

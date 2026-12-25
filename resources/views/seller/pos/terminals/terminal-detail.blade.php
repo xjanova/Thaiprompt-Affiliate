@@ -32,7 +32,7 @@
     @include('seller.pos.partials.nav')
 
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px;">
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.pos-machine.info" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">ข้อมูลเครื่อง</div>
             @foreach($rows as [$rLabel, $rValue])
                 <div style="display:flex; justify-content:space-between; gap:10px; font-size:13px;">
@@ -45,7 +45,7 @@
             @endif
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.pos-machine.manage" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">จัดการเครื่อง</div>
             <div style="font-size:12.5px; color:var(--ink2); line-height:1.6;">ปิดเครื่องชั่วคราวเมื่อไม่ได้ใช้ หรือลบเครื่องที่เลิกใช้แล้วออกจากร้าน</div>
             <form method="POST" action="{{ route('seller.pos.terminals.toggle-status', $terminal) }}">

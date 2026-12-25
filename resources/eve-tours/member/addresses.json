@@ -1,0 +1,71 @@
+{
+  "id": "member.addresses",
+  "group": "member",
+  "title": "ที่อยู่จัดส่ง",
+  "summary": "ดู แก้ ลบ และตั้งที่อยู่เริ่มต้น",
+  "pages": {
+    "web": [
+      "shipping-addresses.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ที่อยู่จัดส่ง",
+      "body": "หน้านี้เก็บที่อยู่สำหรับรับของ บันทึกไว้ครั้งเดียว ตอนสั่งซื้อก็เลือกได้เลย มีได้หลายที่ เช่น บ้านและที่ทำงานค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "add",
+      "title": "เพิ่มที่อยู่ใหม่",
+      "body": "กด เพิ่มที่อยู่ใหม่ เพื่อไปหน้ากรอกที่อยู่ น้อง Eve จะสอนต่อในหน้านั้น",
+      "target": {
+        "web": "member.addresses.add"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีที่อยู่",
+      "body": "ถ้ายังไม่เคยบันทึก กด เพิ่มที่อยู่จัดส่ง ที่อยู่แรกจะเป็นค่าเริ่มต้นให้เอง",
+      "target": {
+        "web": "member.addresses.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "card",
+      "title": "ที่อยู่แต่ละรายการ",
+      "body": "ตรวจชื่อผู้รับ เบอร์โทร และที่อยู่ให้ถูกต้อง ป้าย ค่าเริ่มต้น คือที่อยู่ที่ระบบเลือกให้ตอนสั่งซื้อ",
+      "target": {
+        "web": "member.addresses.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "buttons",
+      "title": "ปุ่มใต้ที่อยู่",
+      "body": "ตั้งเป็นค่าเริ่มต้น ใช้ที่อยู่นี้เป็นหลัก\nแก้ไข เปิดหน้าแก้ข้อมูล\nลบ ระบบจะถามก่อน ลบแล้วคำสั่งซื้อเดิมไม่เปลี่ยน\nถ้าแก้ที่อยู่หลังสั่งซื้อแล้ว คำสั่งซื้อนั้นยังส่งไปที่เดิม",
+      "target": {
+        "web": "member.addresses.buttons"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

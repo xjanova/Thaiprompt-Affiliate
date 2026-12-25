@@ -1,0 +1,51 @@
+{
+  "id": "member.addresses-app",
+  "group": "member",
+  "title": "ที่อยู่จัดส่ง",
+  "summary": "ดู แก้ ลบ และตั้งที่อยู่หลัก",
+  "pages": {
+    "web": [],
+    "app": [
+      "addresses",
+      "addresses/index"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ที่อยู่จัดส่ง",
+      "body": "หน้านี้เก็บที่อยู่สำหรับรับของ บันทึกไว้ครั้งเดียว ตอนสั่งซื้อก็เลือกได้เลย เก็บได้ไม่เกิน 20 ที่อยู่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "อ่านการ์ดที่อยู่",
+      "body": "ป้าย ที่อยู่หลัก คือที่อยู่ที่แอปเลือกให้ตอนสั่งซื้อ\nป้าย ปักหมุดแล้ว ส่งด้วยไรเดอร์ได้ คือพร้อมใช้ทุกแบบ\nป้าย ยังไม่ปักหมุด ส่งพัสดุได้ แต่ให้ไรเดอร์ส่งไม่ได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "buttons",
+      "title": "ปุ่มใต้ที่อยู่",
+      "body": "แก้ไข เปลี่ยนข้อมูลหรือปักหมุดเพิ่ม\nตั้งเป็นหลัก ใช้ที่อยู่นี้เป็นค่าเริ่มต้น\nลบ แอปจะถามก่อนลบ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "add",
+      "title": "เพิ่มที่อยู่ใหม่",
+      "body": "แตะ เพิ่มที่อยู่ใหม่ ล่างสุด ถ้ายังไม่มีที่อยู่เลย ปุ่มจะชื่อ เพิ่มที่อยู่ น้อง Eve สอนการกรอกต่อในหน้าถัดไป",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

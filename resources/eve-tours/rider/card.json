@@ -1,0 +1,59 @@
+{
+  "id": "rider.card",
+  "group": "rider",
+  "title": "บัตรไรเดอร์",
+  "summary": "เปิดบัตรให้ร้านและลูกค้าดู บันทึกรูป หรือพิมพ์เป็นบัตรจริง",
+  "pages": {
+    "web": [
+      "user.rider.card"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "บัตรไรเดอร์",
+      "body": "บัตรนี้ใช้ยืนยันว่าคุณเป็นไรเดอร์ของไทยพร้อม เปิดได้เฉพาะไรเดอร์ที่อนุมัติแล้วและไม่ถูกระงับค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "ตัวบัตร",
+      "body": "มีด้านหน้าและด้านหลัง ลูกค้าสแกน QR บนบัตรแล้วเห็นชื่อ รูป และสถานะล่าสุดของคุณ ถ้าบัตรยังไม่มีรูป จะมีลิงก์ ไปที่เอกสาร ให้อัปโหลดรูปหน้าตรง แล้วรูปจะขึ้นบนบัตรเอง",
+      "target": {
+        "web": "network.id-card.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "buttons",
+      "title": "เปิดและบันทึก",
+      "body": "แสดงบัตรเต็มจอ ใช้ตอนรับหรือส่งของ มีบัตรและ QR ขนาดใหญ่ให้สแกน\nบันทึกรูปหน้าบัตร และ บันทึกรูปหลังบัตร ใช้เก็บเป็นรูปในเครื่อง",
+      "target": {
+        "web": "network.id-card.buttons"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "print",
+      "title": "พิมพ์เป็นบัตรจริง",
+      "body": "พิมพ์เองที่บ้าน (A4) ให้พิมพ์ขนาดจริง 100% แล้วตัด พับครึ่ง และเคลือบ\nส่งร้านพิมพ์บัตร PVC ได้ไฟล์ขนาดมาตรฐานพร้อมส่วนเผื่อตัด ส่งไฟล์นี้ให้ร้านพิมพ์ได้เลย\nถ้ากดในแอป LINE หรือ Facebook แล้วไม่มีไฟล์ ให้เปิดหน้านี้ใน Chrome หรือ Safari",
+      "target": {
+        "web": "network.id-card.print"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

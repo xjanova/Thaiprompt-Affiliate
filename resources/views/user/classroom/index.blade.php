@@ -50,7 +50,7 @@
 
 {{-- สรุปผู้เรียน (XP ใช้จัดอันดับ/เลเวลเท่านั้น ไม่ใช่เงิน) --}}
 @include('user.classroom.partials.stats', ['summary' => $summary])
-<div class="nvm-cv-row">
+<div class="nvm-cv-row" data-tour="learn.classroom.links">
     <a href="{{ route('user.classroom.my') }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>คอร์สของฉัน</a>
     <a href="{{ route('user.classroom.achievements') }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>ตราและอันดับ</a>
     <a href="{{ route('user.classroom.certificates') }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ใบประกาศของฉัน</a>
@@ -59,7 +59,7 @@
 @if(! empty($myCourses))
     <section aria-labelledby="nvm-cv-my-h" class="nvm-stack">
         <div class="nvm-cv-row nvm-cv-row--between">
-            <h2 id="nvm-cv-my-h" class="nvm-cv-title">📚 คอร์สของฉัน · เรียนต่อ</h2>
+            <h2 id="nvm-cv-my-h" class="nvm-cv-title" data-tour="learn.classroom.mine">📚 คอร์สของฉัน · เรียนต่อ</h2>
             @if($myCourseTotal > count($myCourses))
                 <a href="{{ route('user.classroom.my') }}" class="nvm-cv-go">ดูทั้งหมด {{ $myCourseTotal }} คอร์ส<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
             @endif
@@ -97,7 +97,7 @@
                 @endforeach
             </ul>
         @endif
-        <form method="GET" action="{{ route('user.classroom.index') }}#catalog" class="nvm-cv-search" role="search">
+        <form method="GET" action="{{ route('user.classroom.index') }}#catalog" class="nvm-cv-search" data-tour="learn.classroom.search" role="search">
             @if($audFilter !== '')
                 <input type="hidden" name="audience" value="{{ $audFilter }}">
             @endif
@@ -152,7 +152,7 @@
         </div>
     </section>
 @elseif(! empty($courses))
-    <div class="nvm-cv-row nvm-cv-row--between">
+    <div class="nvm-cv-row nvm-cv-row--between" data-tour="learn.classroom.role">
         <h2 class="nvm-cv-title">🎓 อบรมตามบทบาท</h2>
         <span class="nvm-help">สอบผ่านรับป้าย "ผ่านการอบรม" (ไม่บังคับ)</span>
     </div>
@@ -211,7 +211,7 @@
 
 @if(! empty($guides))
     <section aria-labelledby="nvm-cg-list-h" class="nvm-stack">
-        <div class="nvm-cv-row nvm-cv-row--between">
+        <div class="nvm-cv-row nvm-cv-row--between" data-tour="learn.classroom.guides">
             <h2 id="nvm-cg-list-h" class="nvm-cv-title">📖 คู่มือใช้งานจากหน้าจอจริง</h2>
             <span class="nvm-help">ไม่ต้องสอบ อ่านทบทวนได้ทุกเมื่อ</span>
         </div>

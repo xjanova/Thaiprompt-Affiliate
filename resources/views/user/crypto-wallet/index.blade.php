@@ -42,7 +42,7 @@
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">Crypto wallet</div>
             <h1 id="nvm-cw-h">กระเป๋าคริปโต</h1>
-            <div class="nvm-bal">
+            <div data-tour="crypto.wallet-home.total" class="nvm-bal">
                 <small>มูลค่ารวมทั้งหมด (ประมาณ)</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b>
             </div>
@@ -66,7 +66,7 @@
 @include('user.crypto-wallet.partials.flash', ['errorTitle' => 'สร้างกระเป๋าไม่สำเร็จ'])
 
 @if($wallet && count($tiles))
-    <nav class="nvm-tiles" aria-label="เมนูกระเป๋าคริปโต">
+    <nav data-tour="crypto.wallet-home.menu" class="nvm-tiles" aria-label="เมนูกระเป๋าคริปโต">
         @foreach($tiles as [$img, $label, $en, $route])
             <a class="nvm-card nvm-tile" href="{{ route($route) }}">
                 <img src="{{ asset($img) }}" alt="" width="76" height="76" loading="lazy">
@@ -79,7 +79,7 @@
 
 <div class="nvm-split">
     <section class="nvm-card nvm-box" aria-labelledby="nvm-cw-bal-h">
-        <div class="nvm-sec-h">
+        <div data-tour="crypto.wallet-home.balances" class="nvm-sec-h">
             <div><small class="nvm-latin">Balances</small><h2 id="nvm-cw-bal-h">ยอดคงเหลือแต่ละเหรียญ</h2></div>
             @if($wallet && $nvR('user.crypto-wallet.portfolio'))
                 <a href="{{ route('user.crypto-wallet.portfolio') }}">ดูพอร์ต<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -119,7 +119,7 @@
         @endif
     </section>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-cw-me-h">
+    <aside data-tour="crypto.wallet-home.mine" class="nvm-card nvm-box" aria-labelledby="nvm-cw-me-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">My wallet</small><h2 id="nvm-cw-me-h">กระเป๋าของฉัน</h2></div></div>
         @if($wallet)
             <dl class="nvm-kv">
@@ -154,14 +154,14 @@
                 <img src="{{ asset('images/nova/deco/coins.webp') }}" alt="" width="86" height="86" loading="lazy">
                 <b>คุณยังไม่มีกระเป๋าคริปโต</b>
                 ตั้ง PIN 6 หลัก ใช้เวลาไม่ถึงนาที
-                <div><button type="button" class="nvm-btn nvm-btn--gold" @click="create = true"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>สร้างกระเป๋าใหม่</button></div>
+                <div><button data-tour="crypto.wallet-home.create" type="button" class="nvm-btn nvm-btn--gold" @click="create = true"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>สร้างกระเป๋าใหม่</button></div>
             </div>
         @endif
     </aside>
 </div>
 
 <section class="nvm-card nvm-box" aria-labelledby="nvm-cw-tx-h">
-    <div class="nvm-sec-h">
+    <div data-tour="crypto.wallet-home.recent" class="nvm-sec-h">
         <div><small class="nvm-latin">Recent activity</small><h2 id="nvm-cw-tx-h">ธุรกรรมล่าสุด</h2></div>
         @if($wallet && $nvR('user.crypto-wallet.transactions'))
             <a href="{{ route('user.crypto-wallet.transactions') }}">ดูทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>

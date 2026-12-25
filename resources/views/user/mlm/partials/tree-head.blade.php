@@ -11,7 +11,7 @@
     $initial = mb_strtoupper(mb_substr(trim((string) $me->name) ?: 'U', 0, 1));
     $hasPic = $me->profile_picture || $me->line_picture_url;
 @endphp
-<section class="nvm-card nvt-head" aria-label="ข้อมูลสมาชิก">
+<section class="nvm-card nvt-head" aria-label="ข้อมูลสมาชิก" data-tour="network.tree.me">
     {{-- nvm-ml-who: เทสต์ NovaMlmPagesTest ใช้หาส่วนหัว (ห้ามโหลดรูปบุคคลที่สาม) --}}
     <div class="nvt-who nvm-ml-who">
         <span class="nvt-av">
@@ -36,7 +36,7 @@
     @endif
 </section>
 
-<nav class="nvt-switch" aria-label="สลับผัง">
+<nav class="nvt-switch" aria-label="สลับผัง" data-tour="network.tree.switch">
     <a href="{{ route('user.mlm.genealogy') }}" class="is-pv {{ $tree === 'pv' ? 'is-on' : '' }}" @if($tree === 'pv') aria-current="page" @endif>
         <svg class="nvm-ico"><use href="#nvm-i-bag"/></svg>
         <span>ผังผู้บริโภค (PV) <small>คอมจากคะแนน PV</small></span>

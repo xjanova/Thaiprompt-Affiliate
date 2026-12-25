@@ -1,0 +1,83 @@
+{
+  "id": "crypto.transactions",
+  "group": "crypto",
+  "title": "ประวัติธุรกรรมคริปโต",
+  "summary": "ค้นและอ่านรายการเหรียญเข้าออก",
+  "pages": {
+    "web": [
+      "user.crypto-wallet.transactions"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติธุรกรรม",
+      "body": "หน้านี้รวมรายการเหรียญเข้าและออกทั้งหมด ทั้งฝาก ถอน ซื้อ ขาย และโอนกับสมาชิก ใช้ตรวจสอบย้อนหลังค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "type",
+      "title": "เลือกประเภท",
+      "body": "ถ้ามีรายการมาก เลือกประเภทที่อยากดู เช่น ฝาก หรือ ซื้อเหรียญ ช่องถัดไปเลือกเฉพาะสกุลเงินได้ ถ้าไม่เลือกจะแสดงทั้งหมด",
+      "target": {
+        "web": "crypto.transactions.type"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "เลือกสถานะ",
+      "body": "รอดำเนินการ หรือ รอการยืนยัน คือยังไม่เสร็จ\nสำเร็จ คือเสร็จแล้ว\nล้มเหลว หรือ ยกเลิกแล้ว คือรายการไม่เกิดผล",
+      "target": {
+        "web": "crypto.transactions.status"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "กดกรอง",
+      "body": "เลือกแล้วต้องกด กรอง รายการจึงจะเปลี่ยน กด ล้าง เพื่อกลับมาดูทั้งหมด",
+      "target": {
+        "web": "crypto.transactions.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการธุรกรรม",
+      "body": "เครื่องหมาย + คือเหรียญเข้า เครื่องหมาย - คือเหรียญออก บนโทรศัพท์ให้ปัดตารางไปด้านข้างเพื่อดูสถานะ เวลา และปุ่ม ดู",
+      "target": {
+        "web": "crypto.transactions.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "เปิดดูทีละรายการ",
+      "body": "กด ดู ที่ท้ายแถวเพื่อเปิดรายละเอียด เช่น ที่อยู่ปลายทาง ค่าธรรมเนียม และเลขธุรกรรม",
+      "target": {
+        "web": "crypto.transactions.row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

@@ -46,14 +46,14 @@
     <div class="nvm-stack nvm-ml-noprint">
         <section class="nvm-card nvm-box" aria-labelledby="nvm-mlsc-p-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Presets</small><h2 id="nvm-mlsc-p-h">สถานการณ์ตัวอย่าง</h2></div></div>
-            <div class="nvm-ml-presets">
+            <div class="nvm-ml-presets" data-tour="marketing.scenario.preset">
                 <button type="button" class="nvm-btn nvm-btn--line" @click="preset('perfect')"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ทุกคนแอคทีฟ</button>
                 <button type="button" class="nvm-btn nvm-btn--line" @click="preset('realistic')"><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>สมจริง (แอคทีฟ ~70%)</button>
                 <button type="button" class="nvm-btn nvm-btn--line" @click="preset('rollup')"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>ตัวอย่าง Rollup</button>
             </div>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-mlsc-s-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-mlsc-s-h" data-tour="marketing.scenario.settings">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Settings</small><h2 id="nvm-mlsc-s-h">ตั้งค่าผัง</h2></div></div>
             <div class="nvm-form">
                 <div class="nvm-field">
@@ -81,7 +81,7 @@
     <section class="nvm-card nvm-box nvm-ml-tree" aria-labelledby="nvm-mlsc-t-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Team tree</small><h2 id="nvm-mlsc-t-h">ผังทีมสมมติ</h2></div></div>
         <div class="nvm-ml-tree__canvas nvm-ml-simtree" x-ref="canvas" role="img" aria-label="ผังทีมสมมติ แตะสมาชิกเพื่อสลับสถานะ"></div>
-        <ul class="nvm-ml-legend">
+        <ul class="nvm-ml-legend" data-tour="marketing.scenario.legend">
             <li><i class="is-ok"></i>แอคทีฟ (ได้รับค่าคอม)</li>
             <li><i class="is-bad"></i>ไม่แอคทีฟ (ค่าคอมถูกส่งขึ้นไป)</li>
             <li><i class="is-line"></i>สายงานปกติ</li>
@@ -90,7 +90,7 @@
     </section>
 
     <div class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-mlsc-r-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-mlsc-r-h" data-tour="marketing.scenario.summary">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Summary</small><h2 id="nvm-mlsc-r-h">สรุปรายได้</h2></div></div>
             <div class="nvm-minis">
                 <div class="nvm-mini nvm-mini--wide"><small>ค่าคอมที่คุณได้</small><b class="nvm-num is-in">฿<span x-text="fmt(rootCommission)"></span></b></div>
@@ -112,7 +112,7 @@
             </div>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-mlsc-ru-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-mlsc-ru-h" data-tour="marketing.scenario.rollup">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Rollup</small><h2 id="nvm-mlsc-ru-h">รายละเอียด Rollup</h2></div><span class="nvm-chip" x-show="rollups.length" x-text="rollups.length + ' เส้นทาง'"></span></div>
             <p class="nvm-desc" x-show="! rollups.length">ไม่มี Rollup ทุกคนแอคทีฟ แตะสมาชิกในผังเพื่อปิดการแอคทีฟ</p>
             <ul class="nvm-ml-rollups" x-show="rollups.length">
@@ -123,7 +123,7 @@
             <p class="nvm-help" x-show="rollups.length > 30" x-text="'และอีก ' + (rollups.length - 30) + ' เส้นทาง'"></p>
         </section>
 
-        <section class="nvm-card nvm-box nvm-ml-noprint" aria-labelledby="nvm-mlsc-x-h">
+        <section class="nvm-card nvm-box nvm-ml-noprint" aria-labelledby="nvm-mlsc-x-h" data-tour="marketing.scenario.save">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Save</small><h2 id="nvm-mlsc-x-h">บันทึก</h2></div></div>
             <div class="nvm-filter__btns">
                 <button type="button" class="nvm-btn nvm-btn--line" @click="saveImage()"><svg class="nvm-ico"><use href="#nvm-i-camera"/></svg>บันทึกรูปผัง</button>

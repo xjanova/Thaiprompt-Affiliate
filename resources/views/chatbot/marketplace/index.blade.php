@@ -11,7 +11,7 @@
             <div class="px-6 py-10 md:px-8 md:py-12 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
                 <div>
                     <h1 class="text-3xl md:text-4xl font-bold text-white mb-2">ตลาดบอทแชท</h1>
-                    <p class="text-white/80 text-lg">เลือกเช่าบอทที่ร้านอื่นเปิดให้ใช้ แล้วนำไปตอบลูกค้าของคุณ</p>
+                    <p class="text-white/80 text-lg">ดูบอทของร้านอื่นและราคาเช่าได้ ตอนนี้ยังไม่เปิดให้เช่า</p>
                 </div>
                 <a href="{{ route('chatbot.index') }}"
                    class="inline-flex items-center justify-center gap-2 px-6 py-3 bg-white text-purple-600 font-bold rounded-2xl shadow-lg hover:shadow-xl transition">

@@ -47,7 +47,7 @@
                 <div><small class="nvm-latin">Your codes</small><h2 id="nvm-2fr-list-h">รหัสกู้คืนของคุณ</h2></div>
                 <span class="nvm-chip nvm-chip--gold nvm-num">{{ count($codes) }} รหัส</span>
             </div>
-            <ol class="nvm-2fa-codes">
+            <ol data-tour="member.recovery.codes" class="nvm-2fa-codes">
                 @foreach($codes as $code)
                     <li>
                         <code class="nvm-num">{{ $code }}</code>
@@ -55,12 +55,12 @@
                     </li>
                 @endforeach
             </ol>
-            <div class="nvm-2fa-codes__acts">
+            <div data-tour="member.recovery.keep" class="nvm-2fa-codes__acts">
                 <button type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" @click="download()"><i class="fa-solid fa-download" aria-hidden="true"></i>ดาวน์โหลด .txt</button>
                 <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="copyAll()"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอกทั้งหมด</button>
                 <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="print()"><i class="fa-solid fa-print" aria-hidden="true"></i>พิมพ์</button>
             </div>
-            <div class="nvm-2fa-done">
+            <div data-tour="member.recovery.done" class="nvm-2fa-done">
                 <label class="nvm-check">
                     <input type="checkbox" x-model="saved">
                     <span>ฉันเก็บรหัสทั้ง {{ count($codes) }} รหัสไว้ในที่ปลอดภัยแล้ว</span>
@@ -88,7 +88,7 @@
             <b>ไม่มีรหัสให้แสดง</b>
             รหัสกู้คืนแสดงครั้งเดียวตอนสร้างเท่านั้น@if($remaining > 0) · ตอนนี้ยังเหลือรหัสที่ยังไม่ได้ใช้ {{ $remaining }} รหัส@endif
             <br>หาไม่เจอ? สร้างชุดใหม่ได้ ชุดเดิมจะใช้ไม่ได้อีก
-            <div class="nvm-2fa-regen" x-data="{ ask: false, busy: false }" @pageshow.window="busy = false">
+            <div data-tour="member.recovery.regen" class="nvm-2fa-regen" x-data="{ ask: false, busy: false }" @pageshow.window="busy = false">
                 <button type="button" class="nvm-btn nvm-btn--gold" x-show="! ask" @click="ask = true"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>สร้างรหัสชุดใหม่</button>
                 <form method="POST" action="{{ route('user.two-factor.regenerate-recovery-codes') }}" class="nvm-confirm" x-show="ask" x-cloak @submit="busy = true">
                     @csrf

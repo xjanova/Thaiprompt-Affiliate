@@ -108,11 +108,11 @@
                                 @else
                                     <span class="badge bg-secondary">ปิด</span>
                                 @endif
-                                @if($rental->isActive())
+                                @if($rental->isActive() && $rental->auto_renew)
                                     <form method="POST" action="{{ route('my-rentals.toggle-auto-renew', $rental->id) }}" class="d-inline">
                                         @csrf
                                         <button type="submit" class="btn btn-sm btn-outline-secondary ms-2">
-                                            เปลี่ยน
+                                            ปิด
                                         </button>
                                     </form>
                                 @endif
@@ -225,7 +225,7 @@
                         </button>
                     @else
                         <a href="{{ route('marketplace.show', $rental->bot_profile_id) }}" class="btn btn-primary w-100 mb-2">
-                            <i class="fas fa-redo"></i> เช่าอีกครั้ง
+                            <i class="fas fa-robot"></i> ดูหน้าบอท
                         </a>
                     @endif
 

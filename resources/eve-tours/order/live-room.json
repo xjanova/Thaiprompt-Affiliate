@@ -1,0 +1,83 @@
+{
+  "id": "order.live-room",
+  "group": "order",
+  "title": "ซื้อของในห้องไลฟ์",
+  "summary": "ดูไลฟ์ อ่านราคาไลฟ์ ใส่ตะกร้า และคอมเมนต์คุยกับร้าน",
+  "pages": {
+    "web": [
+      "live.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ห้องไลฟ์ของร้าน",
+      "body": "หน้านี้ใช้ดูไลฟ์ของร้าน 1 ร้านพร้อมสั่งซื้อสินค้าที่ร้านนำมาขายค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "video",
+      "title": "จอไลฟ์",
+      "body": "ป้าย สด แปลว่ากำลังถ่ายทอด ถ้ายังไม่ถึงเวลา จะบอกเวลาเริ่ม ถ้าจบแล้วจะขึ้นป้าย จบแล้ว",
+      "target": {
+        "web": "order.live-room.video"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "follow",
+      "title": "หัวใจและแจ้งเตือน",
+      "body": "ปุ่มหัวใจใช้ให้กำลังใจร้าน กดได้ตอนกำลังไลฟ์\nแจ้งเตือนเมื่อไลฟ์ เปิดรับแจ้งเตือนเมื่อร้านนี้เริ่มไลฟ์ครั้งต่อไป ต้องเข้าสู่ระบบก่อน กดอีกครั้งเพื่อปิด",
+      "target": {
+        "web": "order.live-room.follow"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "products",
+      "title": "สินค้าในไลฟ์",
+      "body": "ป้าย ราคาไลฟ์ บอกว่าลดกี่เปอร์เซ็นต์ บางชิ้นจำกัดจำนวนรวมและจำนวนต่อคน\nใส่ตะกร้า เก็บไว้ก่อน ยังไม่ตัดเงิน\nซื้อเลย พาไปหน้าชำระเงิน\nราคาไลฟ์ใช้ได้เฉพาะตอนกำลังไลฟ์ ควรสั่งให้เสร็จก่อนไลฟ์จบ",
+      "target": {
+        "web": "order.live-room.products"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "comment",
+      "title": "คอมเมนต์คุยกับร้าน",
+      "body": "พิมพ์คำถามเรื่องสินค้าแล้วกดปุ่มส่ง ยาวได้ไม่เกิน 300 ตัวอักษร ต้องเข้าสู่ระบบก่อน ทุกคนในไลฟ์เห็นข้อความนี้ จึงไม่ควรพิมพ์เบอร์โทร ที่อยู่ หรือเลขบัญชี",
+      "target": {
+        "web": "order.live-room.comment"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "gift",
+      "title": "ส่งของขวัญ",
+      "body": "ไม่บังคับ ใช้ส่งสติ๊กเกอร์ให้ร้านระหว่างไลฟ์ ตัดเงินจากกระเป๋าเงินของคุณตามราคาที่แสดง ดูราคาและผู้รับให้แน่ใจก่อนกดยืนยัน",
+      "target": {
+        "web": "order.live-room.gift"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}
