@@ -15,6 +15,7 @@ use App\Services\Eve\EveMemberBrain;
 use App\Services\Eve\EvePageContext;
 use App\Services\Eve\EveTicketHandoff;
 use App\Services\Eve\EveTourCatalog;
+use App\Services\Eve\EveZoneGuide;
 use App\Services\Eve\PersonaIdentityResolver;
 use App\Services\FortuneAIService;
 use App\Services\Tts\GttsProvider;
@@ -114,7 +115,8 @@ class EveAssistantController extends Controller
         EveKnowledge $knowledge,
         EveTicketHandoff $handoff,
         EveBusinessUpgrade $businessUpgrade,
-        EveClassroomGuide $classroom
+        EveClassroomGuide $classroom,
+        EveZoneGuide $zoneGuide
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -134,14 +136,18 @@ class EveAssistantController extends Controller
         // 📍 หน้าปัจจุบัน — ถ้าไม่รู้จักชื่อ route นี้ จะได้ null แล้วเงียบไป (ไม่พูดถึงหน้า)
         $routeName = is_string($data['page'] ?? null) && $pages->lookup($data['page']) ? $data['page'] : null;
 
-        // 👑 ขออัปเกรดเป็นนักธุรกิจ → เซิร์ฟเวอร์ทำให้เลย ไม่ผ่าน AI จึงไม่กินโควตาและไม่ตอบมั่ว
-        if ($upgrade = $businessUpgrade->handle($actor, $data['message'], fn () => $this->loadMemberMemory($this->memoryOwnerId($actor), [])[0])) {
+        // 👑 ขออัปเกรดเป็นนักธุรกิจ → เซิร์ฟเวอร์ทำให้เลย · 🗺️ ให้เลือกเขตผู้จัดการ → เซิร์ฟเวอร์เลือกเขตว่างจริงให้
+        //    ทั้งสองเรื่องไม่ผ่าน AI จึงไม่กินโควตาและไม่ตอบมั่ว
+        $recent = fn () => $this->loadMemberMemory($this->memoryOwnerId($actor), [])[0];
+        $done = $businessUpgrade->handle($actor, $data['message'], $recent)
+            ?? $zoneGuide->handle($actor, $data['message'], $routeName, $recent);
+        if ($done) {
             $memoryOwnerId = $this->memoryOwnerId($actor);
-            $this->saveMemberMemory($memoryOwnerId, $this->loadMemberMemory($memoryOwnerId, [])[0], $data['message'], $upgrade['reply']);
+            $this->saveMemberMemory($memoryOwnerId, $this->loadMemberMemory($memoryOwnerId, [])[0], $data['message'], $done['reply']);
 
             return response()->json([
                 'success' => true,
-                'data' => $upgrade + ['products' => [], 'search' => null, 'tours' => [], 'tier' => $actor->tier],
+                'data' => $done + ['products' => [], 'search' => null, 'tours' => [], 'tier' => $actor->tier],
             ]);
         }
 

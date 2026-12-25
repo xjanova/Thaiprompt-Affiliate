@@ -21,7 +21,7 @@ class EvePageMapTest extends TestCase
     private const NOT_PAGES = [
         'user.', 'seller.', 'user.line-required', 'user.user-guide.index',
         'gifts.catalog', 'gifts.targets', 'gifts.received', 'gifts.sent', 'gifts.cosmetics',
-        'user.zone-map.chat.threads', 'user.zone-map.admin.members',
+        'user.zone-map.chat.threads', 'user.zone-map.admin.members', 'user.zone-map.suggest',
         'user.mlm.settings', 'user.mlm.plan-team', 'user.mlm.management.level', 'user.mlm.management.search', 'user.mlm.consumer.children', 'user.mlm.consumer.search',
         'user.moderation.reports.index', 'user.moderation.blocks.index', 'user.favorite-riders.lock-options',
         'user.wallet.deposit.bank-qr', 'user.two-factor.generate-authenticator',

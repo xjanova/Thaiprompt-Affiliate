@@ -22,6 +22,7 @@
             'claim' => route('user.zone-map.claim'),
             'office' => route('user.zone-map.office'),
             'chat' => url('/user/zone-map/chat'),
+            'suggest' => route('user.zone-map.suggest'),
         ],
         'superAdmin' => $isSuperAdmin,
     ];
@@ -49,6 +50,8 @@
         radial-gradient(36rem 24rem at 100% 10%, rgba(219,39,119,.28), transparent 70%),
         radial-gradient(42rem 30rem at 50% 110%, rgba(56,189,248,.18), transparent 70%),
         linear-gradient(160deg, #0d0630 0%, #170a45 45%, #0a0b2e 100%); }
+    /* มีการ์ดจองอยู่ล่างจอ → หลบปุ่มลอยน้อง Eve ไม่ให้ทับปุ่มจอง */
+    @media (max-width: 1023px) { html.zm-card-open .eve-floating { display: none; } }
     /* สีของแผนที่ (SVG ที่ D3 สร้าง — fill เปลี่ยนตามข้อมูลจึงใช้คลาส Tailwind ไม่ได้) */
     #zone-map-app .zm-area { stroke: rgba(10,6,40,.85); stroke-width: .7; fill-opacity: .88; transition: fill .6s ease, opacity .45s ease, fill-opacity .3s; animation: zm-in .8s cubic-bezier(.2,.8,.2,1) backwards; }
     #zone-map-app .zm-area.zm-free { fill-opacity: .55; }
@@ -75,7 +78,7 @@
 @endpush
 
 @section('content')
-<div id="zone-map-app" x-ignore x-data="zoneMap(@js($zmCfg))" class="relative min-h-[calc(100vh-5rem)] w-full overflow-hidden p-3 pb-28 text-slate-100 shadow-2xl sm:rounded-[1.75rem] sm:ring-1 sm:ring-fuchsia-500/30 md:p-5 md:pb-28 2xl:p-6">
+<div id="zone-map-app" x-ignore x-data="zoneMap(@js($zmCfg))" class="relative min-h-[calc(100vh-5rem)] w-full overflow-clip p-3 pb-28 text-slate-100 shadow-2xl sm:rounded-[1.75rem] sm:ring-1 sm:ring-fuchsia-500/30 md:p-5 md:pb-28 2xl:p-6">
 
     {{-- ===== หัวเรื่อง ===== --}}
     <div class="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -195,6 +198,21 @@
 
         {{-- ========== กลาง: แผนที่ ========== --}}
         <section class="order-1 min-w-0 xl:order-2">
+            {{-- เลือกจังหวัด/อำเภอแล้วแผนที่บินไปเอง · คนที่จองได้ให้น้อง Eve เลือกเขตว่างให้ได้ (เจ้าของสั่ง 2026-12-25) --}}
+            <div x-ref="picker" class="{{ $glass }} relative z-30 mb-3 scroll-mt-20 p-3 md:p-4">
+                <div class="grid grid-cols-2 items-end gap-2 md:gap-3 {{ $isKeyman ? 'md:max-xl:grid-cols-[1fr_1fr_auto]' : '' }}">
+                    @include('user.zone-map.partials.combo', ['kind' => 'province', 'label' => 'จังหวัด', 'placeholder' => 'พิมพ์หรือเลือก'])
+                    @include('user.zone-map.partials.combo', ['kind' => 'amphoe', 'label' => 'อำเภอ / เขต', 'placeholder' => 'พิมพ์หรือเลือก'])
+                    @if ($isKeyman)
+                    <button type="button" @click="eveChoose()" :disabled="!ready || eve.loading" class="col-span-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 {{ $violetBtn }} disabled:opacity-60 md:max-xl:col-span-1">
+                        <span class="shrink-0 overflow-hidden rounded-full bg-white/90"><x-eve.avatar :size="30" crop /></span>
+                        <span x-text="eve.loading ? 'กำลังเลือกให้…' : 'ให้น้อง Eve เลือกเขตให้'">ให้น้อง Eve เลือกเขตให้</span>
+                    </button>
+                    @endif
+                </div>
+                <p x-show="eve.note" x-cloak class="mt-2 rounded-xl bg-violet-500/20 px-3 py-2 text-sm ring-1 ring-violet-300/40" role="status" x-text="eve.note"></p>
+            </div>
+
             {{-- breadcrumb + ระดับการแสดงผล --}}
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <nav class="flex flex-wrap items-center gap-1 rounded-xl bg-[#140a35]/80 px-3 py-2 text-sm ring-1 ring-fuchsia-400/30 backdrop-blur" aria-label="ระดับแผนที่">
@@ -206,7 +224,7 @@
                         </span>
                     </template>
                 </nav>
-                <div class="flex items-center gap-1 rounded-xl bg-[#140a35]/80 p-1 text-xs ring-1 ring-fuchsia-400/30 backdrop-blur">
+                <div class="hidden items-center gap-1 rounded-xl bg-[#140a35]/80 p-1 text-xs ring-1 sm:flex ring-fuchsia-400/30 backdrop-blur">
                     <span class="px-2 text-indigo-100/70">ระดับการแสดงผล :</span>
                     <span class="rounded-lg px-3 py-1 font-semibold ring-1" :class="level === 'country' ? 'bg-amber-400 text-indigo-950 ring-amber-200' : 'ring-white/15'">ภาค</span>
                     <span class="rounded-lg px-3 py-1 font-semibold ring-1" :class="level === 'region' ? 'bg-amber-400 text-indigo-950 ring-amber-200' : 'ring-white/15'">จังหวัด</span>
@@ -214,7 +232,7 @@
                 </div>
             </div>
 
-            <div class="relative overflow-hidden rounded-3xl bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,.25),rgba(10,6,40,.2)_70%)] ring-1 ring-fuchsia-400/25">
+            <div class="relative overflow-clip rounded-3xl bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,.25),rgba(10,6,40,.2)_70%)] ring-1 ring-fuchsia-400/25">
                 <div x-ref="mapBox" class="relative h-[62vh] min-h-[420px] w-full sm:h-[68vh] lg:h-[calc(100vh-12rem)] lg:min-h-[600px] 2xl:min-h-[720px]"
                      @mouseleave="hover.show = false">
                     {{-- กำลังโหลด --}}
@@ -265,7 +283,7 @@
 
                 {{-- การ์ดชื่อพื้นที่ (ทอง) --}}
                 <template x-if="areaTitle">
-                    <div class="pointer-events-none absolute left-3 top-3 z-10 rounded-2xl bg-gradient-to-br from-amber-300/25 to-amber-600/10 px-3 py-1.5 shadow-[0_0_24px_-6px_rgba(251,191,36,.8)] ring-1 ring-amber-300/70 backdrop-blur-md md:left-40 md:px-4 md:py-2.5 lg:left-44">
+                    <div :class="selectedInfo ? 'max-lg:hidden' : ''" class="pointer-events-none absolute left-3 top-3 z-10 rounded-2xl bg-gradient-to-br from-amber-300/25 to-amber-600/10 px-3 py-1.5 shadow-[0_0_24px_-6px_rgba(251,191,36,.8)] ring-1 ring-amber-300/70 backdrop-blur-md md:left-40 md:px-4 md:py-2.5 lg:left-44">
                         <div class="flex items-center gap-2">
                             <span class="text-lg drop-shadow-[0_0_8px_rgba(251,191,36,.9)] md:text-2xl">📍</span>
                             <div>
@@ -277,14 +295,36 @@
                 </template>
 
                 {{-- ปุ่มซูม --}}
-                <div class="absolute bottom-4 right-3 z-10 flex flex-col overflow-hidden rounded-xl bg-[#140a35]/85 ring-1 ring-fuchsia-400/30 backdrop-blur md:bottom-auto md:left-3 md:right-auto md:top-[16.5rem] lg:top-[19rem]">
+                <div class="absolute right-3 top-3 z-10 flex flex-col overflow-hidden rounded-xl bg-[#140a35]/85 ring-1 ring-fuchsia-400/30 backdrop-blur md:left-3 md:right-auto md:top-[16.5rem] lg:top-[19rem]">
                     <button type="button" @click="zoomBy(1.6)" class="h-11 w-11 text-xl hover:bg-white/10" aria-label="ซูมเข้า">＋</button>
                     <button type="button" @click="zoomBy(1 / 1.6)" class="h-11 w-11 border-t border-white/10 text-xl hover:bg-white/10" aria-label="ซูมออก">－</button>
                     <button type="button" @click="resetView()" class="h-11 w-11 border-t border-white/10 hover:bg-white/10" aria-label="ดูทั้งประเทศ">🎯</button>
                 </div>
 
+                {{-- การ์ดจองลอยบนแผนที่ (จอเล็ก) — เห็นแผนที่กับปุ่มจองพร้อมกัน ไม่ต้องเลื่อนหา · จอใหญ่ใช้แผงขวา
+                     sticky = แผนที่ยาวเลยจอลงไป การ์ดก็ยังอยู่เหนือแถบเมนูล่าง (กล่องแม่ต้องใช้ overflow-clip ไม่ใช่ hidden) --}}
+                <div class="pointer-events-none absolute inset-2 z-20 flex flex-col justify-end lg:hidden">
+                <template x-if="selectedInfo">
+                    <div x-ref="card" class="pointer-events-auto sticky bottom-[5.75rem] mx-auto w-full max-w-lg space-y-2 rounded-2xl bg-[#140a35]/95 p-3 shadow-[0_0_30px_-6px_rgba(217,70,239,.8)] ring-1 ring-fuchsia-300/50 backdrop-blur-xl">
+                        <div class="flex items-start gap-2">
+                            <div class="min-w-0 flex-1">
+                                <div class="truncate text-lg font-extrabold leading-tight text-amber-300" x-text="selectedInfo.title"></div>
+                                <div class="text-xs text-indigo-100/80"><span x-text="selectedInfo.province"></span> · <span x-text="!selectedInfo.owner ? '{{ $isKeyman ? 'ว่าง พร้อมให้จอง' : 'ยังไม่มีผู้จัดการเขต' }}' : (selectedInfo.mine ? 'คุณดูแลพื้นที่นี้' : 'ดูแลโดย ' + selectedInfo.owner.name)"></span></div>
+                            </div>
+                            <button type="button" @click="$refs.panel.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="min-h-[40px] shrink-0 rounded-lg px-3 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/10">รายละเอียด</button>
+                            <button type="button" @click="clearCombo('amphoe')" class="-mr-1 h-10 w-10 shrink-0 rounded-lg text-lg hover:bg-white/10" aria-label="ปิด">✕</button>
+                        </div>
+                        @if ($isKeyman)
+                            @include('user.zone-map.partials.eve-hint')
+                            @include('user.zone-map.partials.book')
+                        @endif
+                        <button type="button" x-show="selectedInfo.owner && !selectedInfo.mine" @click="openChat(selectedInfo.owner.id, selectedInfo.code); $refs.chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[48px] w-full rounded-xl {{ $violetBtn }}">💬 แชทหาผู้จัดการเขต</button>
+                    </div>
+                </template>
+                </div>
+
                 {{-- สัญลักษณ์บนแผนที่ --}}
-                <div x-show="ready" x-cloak class="absolute bottom-4 left-3 z-10 hidden max-w-[16rem] rounded-2xl bg-[#140a35]/85 p-3 text-xs ring-1 ring-fuchsia-400/30 backdrop-blur md:block">
+                <div x-show="ready" x-cloak :class="selectedInfo ? 'max-lg:!hidden' : ''" class="absolute bottom-4 left-3 z-10 hidden max-w-[16rem] rounded-2xl bg-[#140a35]/85 p-3 text-xs ring-1 ring-fuchsia-400/30 backdrop-blur md:block">
                     <div class="mb-2 text-sm font-bold">สัญลักษณ์บนแผนที่</div>
                     <div class="space-y-1.5">
                         <div class="flex items-center gap-2"><span class="w-4 text-center">🏢</span> หมุดออฟฟิศ (สำนักงาน)</div>
@@ -333,8 +373,8 @@
                     <template x-if="selectedInfo">
                         <div class="space-y-3">
                             <div>
-                                <div class="text-xs text-indigo-100/70" x-text="selectedInfo.region + ' · จ.' + selectedInfo.province"></div>
-                                <h2 class="text-2xl font-extrabold text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,.5)]" x-text="'อ.' + selectedInfo.name"></h2>
+                                <div class="text-xs text-indigo-100/70" x-text="selectedInfo.region + ' · ' + selectedInfo.province"></div>
+                                <h2 class="text-2xl font-extrabold text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,.5)]" x-text="selectedInfo.title"></h2>
                             </div>
                             <template x-if="!selectedInfo.owner">
                                 @if ($isKeyman)
@@ -355,7 +395,8 @@
 
                             <div class="grid gap-2">
                                 @if ($isKeyman)
-                                <button type="button" x-show="!selectedInfo.owner" @click="claimSelected()" :disabled="busy" class="min-h-[50px] rounded-xl {{ $goldBtn }} disabled:opacity-60">📅 จองพื้นที่นี้</button>
+                                @include('user.zone-map.partials.eve-hint')
+                                @include('user.zone-map.partials.book')
                                 <button type="button" x-show="selectedInfo.mine" @click="releaseSelected()" :disabled="busy" class="min-h-[50px] rounded-xl bg-rose-500/10 font-bold text-rose-300 ring-1 ring-rose-400/50 transition hover:bg-rose-500/20 disabled:opacity-60">✖ ยกเลิกการจอง</button>
                                 @endif
                                 <button type="button" x-show="selectedInfo.owner && !selectedInfo.mine" @click="openChat(selectedInfo.owner.id, selectedInfo.code); $refs.chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[50px] rounded-xl {{ $violetBtn }}">💬 {{ $isKeyman ? 'แชทหาเจ้าของพื้นที่' : 'แชทหาผู้จัดการเขต' }}</button>
@@ -383,7 +424,7 @@
                                 @endif
                             </div>
                             @if ($isKeyman)
-                            <p class="text-sm text-indigo-100/70">คลิกอำเภอบนแผนที่เพื่อดูรายละเอียดและจอง</p>
+                            <p class="text-sm text-indigo-100/70">เลือกอำเภอจากช่องเหนือแผนที่ หรือคลิกบนแผนที่ แล้วกดจอง</p>
                             <button type="button" x-show="provinceInfo.free > 0" @click="claimProvince()" :disabled="busy" class="min-h-[46px] w-full rounded-xl {{ $goldBtn }} disabled:opacity-60">จองอำเภอที่ว่างทั้งจังหวัด</button>
                             <button type="button" x-show="provinceInfo.mine > 0" @click="releaseProvince()" :disabled="busy" class="min-h-[46px] w-full rounded-xl font-semibold text-rose-300 ring-1 ring-rose-400/50 transition hover:bg-rose-500/10 disabled:opacity-60">ยกเลิกพื้นที่ของฉันในจังหวัดนี้</button>
                             @else
@@ -402,16 +443,15 @@
                             @if ($isKeyman)
                             <p class="text-base font-bold text-white">เลือกพื้นที่ที่อยากดูแล</p>
                             <ol class="list-inside list-decimal space-y-1">
-                                <li>คลิกภาคบนแผนที่เพื่อซูมเข้า</li>
-                                <li>คลิกจังหวัดเพื่อดูเส้นแบ่งอำเภอ</li>
-                                <li>คลิกอำเภอแล้วกด <b class="text-amber-300">จองพื้นที่นี้</b></li>
+                                <li>เลือกจังหวัดและอำเภอเหนือแผนที่ แผนที่จะพาไปเอง</li>
+                                <li>ยังไม่รู้จะเลือกเขตไหน กด <b class="text-white">ให้น้อง Eve เลือกเขตให้</b></li>
+                                <li>กด <b class="text-amber-300">จองพื้นที่นี้</b></li>
                             </ol>
                             <p x-show="me.profile" class="rounded-xl bg-fuchsia-500/10 px-3 py-2 ring-1 ring-fuchsia-400/30">ตอนนี้คุณดูแล <b x-text="myCount"></b> อำเภอ (สูงสุด <span x-text="maxClaims"></span>)</p>
                             @else
                             <p class="text-base font-bold text-white">ติดต่อผู้จัดการเขต</p>
                             <ol class="list-inside list-decimal space-y-1">
-                                <li>คลิกภาคบนแผนที่เพื่อซูมเข้า</li>
-                                <li>คลิกจังหวัด แล้วคลิกอำเภอที่สนใจ</li>
+                                <li>เลือกจังหวัดและอำเภอเหนือแผนที่ หรือคลิกบนแผนที่</li>
                                 <li>ดูว่าใครเป็นผู้จัดการเขต แล้วกด <b class="text-amber-300">💬 แชทหาผู้จัดการเขต</b></li>
                             </ol>
                             <p class="rounded-xl bg-fuchsia-500/10 px-3 py-2 ring-1 ring-fuchsia-400/30">หรือกด 💬 ข้างชื่อผู้จัดการเขตในรายชื่อได้เลย — ผู้จัดการเขตจะได้รับแจ้งเตือนทั้งในแอปและบนเว็บ</p>

@@ -54,6 +54,7 @@ class EvePageContext
         'shop' => ['seller.dashboard', 'taladsod.seller.dashboard', 'user.seller-apply.index', 'taladsod.register-seller'],
         'store' => ['seller.dashboard'],
         'bot' => ['chatbot.index', 'seller.packages', 'user.seller-apply.index'],
+        'zone' => ['user.zone-map.index'],
     ];
 
     /** ลูกค้าถามหาเมนู/หน้า ไม่ใช่หาสินค้า */

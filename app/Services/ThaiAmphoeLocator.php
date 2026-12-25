@@ -207,11 +207,21 @@ class ThaiAmphoeLocator
     /**
      * อำเภอเมืองของจังหวัด (กรุงเทพฯ ไม่มี)
      */
-    private function capitalCode(string $pro): ?string
+    public function capitalCode(string $pro): ?string
     {
         $names = $this->names();
 
         return self::CAPITALS[$pro] ?? $names['districts'][$pro]['เมือง'.($names['titles'][$pro] ?? '')] ?? null;
+    }
+
+    /**
+     * ชื่อจังหวัด/อำเภอทั้งหมดที่รู้จัก รวมชื่อที่คนเรียกกัน (กทม โคราช) — ให้ตัวค้นหาชื่อในข้อความใช้
+     *
+     * @return array{provinces: array<string, string>, districts: array<string, array<string, string>>, titles: array<string, string>}
+     */
+    public function placeNames(): array
+    {
+        return $this->names();
     }
 
     /**

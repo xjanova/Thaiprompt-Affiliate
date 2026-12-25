@@ -223,9 +223,7 @@ class ZoneMapService
         $keymen = $this->approvedIds();
         $isKeyman = $this->canManage($me);
 
-        $claims = ! $open && $keymen === []
-            ? collect()
-            : ZoneClaim::query()->when(! $open, fn ($q) => $q->whereIn('user_id', $keymen))->get(['user_id', 'amp_code']);
+        $claims = $this->visibleClaims($open, $keymen);
         $countByUser = $claims->countBy('user_id');
 
         $profiles = ! $open && $keymen === []
@@ -273,6 +271,23 @@ class ZoneMapService
             'max_claims' => self::MAX_CLAIMS_PER_USER,
             'palette' => self::PALETTE,
         ];
+    }
+
+    /**
+     * การจองที่แสดงบนแผนที่ตอนนี้ (อำเภอที่ไม่อยู่ในนี้ = ว่าง จองได้)
+     *
+     * @param  bool|null  $open  เปิดให้ทุกคนจองอยู่ไหม (null = อ่านจากค่าตั้ง)
+     * @param  array<int, int>|null  $approved  คนที่อนุมัติแล้ว (null = อ่านจากค่าตั้ง)
+     * @return \Illuminate\Support\Collection<int, ZoneClaim>
+     */
+    public function visibleClaims(?bool $open = null, ?array $approved = null): \Illuminate\Support\Collection
+    {
+        $open ??= $this->openToAll();
+        $approved ??= $open ? [] : $this->approvedIds();
+
+        return ! $open && $approved === []
+            ? collect()
+            : ZoneClaim::query()->when(! $open, fn ($q) => $q->whereIn('user_id', $approved))->get(['user_id', 'amp_code']);
     }
 
     /**

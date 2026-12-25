@@ -11,6 +11,7 @@ use App\Models\ZoneMessage;
 use App\Services\GpSplitService;
 use App\Services\KeymanZoneReport;
 use App\Services\ZoneMapService;
+use App\Services\ZoneSuggestionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -125,6 +126,20 @@ class ZoneMapController extends Controller
             'message' => 'บันทึกข้อมูลผู้จัดการเขตแล้ว',
             'manager' => $this->zones->managerRow($profile->load('user'), ZoneClaim::where('user_id', $user->id)->count()),
         ]);
+    }
+
+    /**
+     * น้อง Eve เลือกเขตว่างให้ (ยังไม่จอง — ผู้ใช้กดจองเอง)
+     */
+    public function suggest(Request $request, ZoneSuggestionService $suggestions): JsonResponse
+    {
+        if ($denied = $this->denyNonKeyman($request)) {
+            return $denied;
+        }
+
+        $data = $request->validate(['province' => ['nullable', 'digits:2']], ['province.digits' => 'รหัสจังหวัดไม่ถูกต้อง']);
+
+        return response()->json(['success' => true, 'data' => $suggestions->suggest($request->user(), $data['province'] ?? null)]);
     }
 
     /**

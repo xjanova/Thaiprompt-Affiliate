@@ -5,6 +5,8 @@
  * - คลิกพื้นที่เพื่อซูมลงทีละระดับ · ระดับจังหวัดคลิกอำเภอเพื่อจอง/ยกเลิก/แชทหาเจ้าของ
  * - หมุดรูปผู้จัดการบนอำเภอที่จองแล้ว · หมุดออฟฟิศสีทอง (ปักเอง/ย้ายได้จาก Google Maps)
  * - แชทหากันแบบดึงข้อมูลเป็นรอบ (หยุดดึงเมื่อแท็บถูกซ่อน)
+ * - ช่องเลือกจังหวัด/อำเภอเหนือแผนที่ (พิมพ์หรือเลือก) → แผนที่บินไปที่นั่น · ปุ่ม "ให้น้อง Eve เลือกให้" (cfg.urls.suggest)
+ * - เปิดด้วยลิงก์ ?zone=<รหัสอำเภอ>&from=eve / ?province=<รหัสจังหวัด> หรือ event zone-map:go จากแชทน้อง Eve → บินไปรอให้กดจอง
  * - ซูเปอร์แอดมิน (cfg.superAdmin): จองให้สมาชิกคนอื่น / ยกเลิกการจองของใครก็ได้
  *
  * ⚠️ app.js เรียก Alpine.start() ไปก่อนไฟล์นี้โหลด → กล่องหลักมี x-ignore แล้วไฟล์นี้ปลดและ initTree เอง
@@ -31,6 +33,19 @@ const REGION_HUES = {
 };
 
 const SVGNS = 'http://www.w3.org/2000/svg';
+
+// ชื่อที่คนพิมพ์กันจริงแต่ไม่ตรงกับไฟล์แผนที่ (ชุดเดียวกับ ThaiAmphoeLocator ฝั่งเซิร์ฟเวอร์)
+const PLACE_ALIASES = { 10: 'กทม', 14: 'อยุธยา', 30: 'โคราช', 1028: 'สาธร', 4906: 'หว้านใหญ่', 9310: 'ป่าพะยอม', 9508: 'กรงปินัง' };
+
+const BANGKOK = '10';
+const ampTitle = (p) => (p.pro_code === BANGKOK ? 'เขต' : 'อ.') + p.amp_th;
+const proTitle = (p) => (p.pro_code === BANGKOK ? '' : 'จ.') + p.pro_th;
+
+// ตัดช่องว่างและคำนำหน้าออก ให้ "อ. แม่ริม" กับ "แม่ริม" หาเจอเหมือนกัน
+const placeKey = (s) => s.replace(/[\s-]+/g, '').replace(/^(จังหวัด|จ\.|อำเภอ|อ\.|เขต)/, '').replace(/ฯ/g, '');
+
+// จอที่แผงขวาอยู่ข้างแผนที่ (lg ของ Tailwind) — เล็กกว่านี้ใช้การ์ดจองลอยบนแผนที่แทน
+const isWide = () => window.matchMedia('(min-width: 1024px)').matches;
 
 // ---------------------------------------------------------------------------
 // TopoJSON → GeoJSON (ถอดเองแบบย่อ ไม่ต้องเพิ่มแพ็กเกจ)
@@ -171,6 +186,13 @@ function zoneMap(cfg) {
         // ซูเปอร์แอดมิน: กล่องเลือกสมาชิกที่จะจองให้
         assign: { open: false, codes: [], label: '', q: '', results: [], searched: false, loading: false },
         _assignSeq: 0,
+        // ช่องเลือกจังหวัด/อำเภอ: q = ข้อความในช่อง · typed = กำลังพิมพ์ค้นหา (ยังไม่พิมพ์ = แสดงทั้งหมด) · at = แถวที่เลือกด้วยคีย์บอร์ด
+        combo: {
+            province: { q: '', open: false, typed: false, at: 0 },
+            amphoe: { q: '', open: false, typed: false, at: 0 },
+        },
+        // เขตที่น้อง Eve เลือกให้ (เรียงจากเหมาะที่สุด) · note = ข้อความเมื่อเลือกให้ไม่ได้
+        eve: { loading: false, list: [], note: '' },
 
         // ---------------- ค่าที่คำนวณ ----------------
         get managerById() {
@@ -203,12 +225,12 @@ function zoneMap(cfg) {
             if (!this.ready || q.length < 2) return [];
             const out = [];
             for (const p of M.pro) {
-                if (p.properties.pro_th.includes(q)) out.push({ kind: 'province', code: p.properties.pro_code, label: 'จ.' + p.properties.pro_th });
+                if (p.properties.pro_th.includes(q)) out.push({ kind: 'province', code: p.properties.pro_code, label: proTitle(p.properties) });
                 if (out.length >= 4) break;
             }
             for (const a of M.amp) {
                 if (out.length >= 8) break;
-                if (a.properties.amp_th.includes(q)) out.push({ kind: 'amphoe', code: a.properties.amp_code, label: 'อ.' + a.properties.amp_th + ' จ.' + a.properties.pro_th });
+                if (a.properties.amp_th.includes(q)) out.push({ kind: 'amphoe', code: a.properties.amp_code, label: ampTitle(a.properties) + ' ' + proTitle(a.properties) });
             }
             return out;
         },
@@ -221,7 +243,8 @@ function zoneMap(cfg) {
             return {
                 code: p.amp_code,
                 name: p.amp_th,
-                province: p.pro_th,
+                title: ampTitle(p),
+                province: proTitle(p),
                 region: REGIONS[p.reg_royin] || '',
                 owner: owner ? this.managerById[owner] || { id: owner, name: 'ผู้จัดการเขต', color: '#94a3b8', photo: '' } : null,
                 mine: owner === this.me.id,
@@ -240,6 +263,49 @@ function zoneMap(cfg) {
                 else if (o === this.me.id) mine++;
             }
             return { name: f.properties.pro_th, region: REGIONS[f.properties.reg_royin] || '', count: amps.length, free, mine };
+        },
+        // ---------------- ช่องเลือกจังหวัด/อำเภอ ----------------
+        get provinceOptions() {
+            if (!this.ready) return [];
+            const free = {};
+            const all = {};
+            for (const a of M.amp) {
+                const p = a.properties.pro_code;
+                all[p] = (all[p] || 0) + 1;
+                if (!this.claims[a.properties.amp_code]) free[p] = (free[p] || 0) + 1;
+            }
+            const list = M.proSorted.map(({ properties: p }) => {
+                const n = free[p.pro_code] || 0;
+                const taken = all[p.pro_code] - n;
+                return {
+                    code: p.pro_code,
+                    label: p.pro_th,
+                    sub: '',
+                    status: this.me.keyman ? (n ? 'ว่าง ' + n : 'เต็มแล้ว') : (taken ? 'มีผู้ดูแล ' + taken : 'ยังไม่มีผู้ดูแล'),
+                    tone: this.me.keyman === (n > 0) ? 'free' : 'taken',
+                };
+            });
+            return this.matchPlaces(list, this.combo.province);
+        },
+        // ยังไม่เลือกจังหวัด → พิมพ์ชื่ออำเภอหาจากทั้งประเทศได้เลย
+        get amphoeOptions() {
+            if (!this.ready) return [];
+            const c = this.combo.amphoe;
+            if (!this.province && (!c.typed || !placeKey(c.q))) return [];
+            const list = M.ampSorted.filter((a) => !this.province || a.properties.pro_code === this.province).map(({ properties: p }) => {
+                const o = this.claims[p.amp_code];
+                return {
+                    code: p.amp_code,
+                    label: p.amp_th,
+                    sub: this.province ? '' : proTitle(p),
+                    status: !o ? (this.me.keyman ? 'ว่าง' : 'ยังไม่มีผู้ดูแล') : (o === this.me.id ? 'ของฉัน' : 'มีผู้ดูแล'),
+                    tone: !o ? 'free' : (o === this.me.id ? 'mine' : 'taken'),
+                };
+            });
+            return this.matchPlaces(list, c).slice(0, 60);
+        },
+        get selectedHint() {
+            return this.selected ? this.eve.list.find((z) => z.code === this.selected) || null : null;
         },
         get legend() {
             // อ่าน ready ก่อน — ข้อมูลแผนที่ (M) ไม่ใช่ค่า reactive จึงต้องผูกกับ ready ให้คำนวณใหม่ตอนโหลดเสร็จ
@@ -292,8 +358,99 @@ function zoneMap(cfg) {
             if (this.province && M.proByCode[this.province]) c.push({ label: M.proByCode[this.province].properties.pro_th, go: () => this.goProvince(this.province) });
             return c;
         },
+        comboOptions(kind) {
+            return kind === 'province' ? this.provinceOptions : this.amphoeOptions;
+        },
+
+        // ชื่อที่ขึ้นต้นด้วยคำที่พิมพ์มาก่อน แล้วจึงชื่อที่มีคำนั้นอยู่ข้างใน
+        matchPlaces(list, c) {
+            const q = c.typed ? placeKey(c.q) : '';
+            if (!q) return list;
+            const names = (o) => [o.label.replace('-', ''), PLACE_ALIASES[o.code] || ''];
+            const starts = list.filter((o) => names(o).some((n) => n.startsWith(q)));
+            const inside = list.filter((o) => !starts.includes(o) && names(o).some((n) => n.includes(q)));
+            return starts.concat(inside);
+        },
+
+        openCombo(kind, el) {
+            for (const k in this.combo) if (k !== kind) this.closeCombo(k);
+            const c = this.combo[kind];
+            if (!c.open) {
+                Object.assign(c, { open: true, typed: false });
+                const now = kind === 'province' ? this.province : this.selected;
+                c.at = Math.max(0, this.comboOptions(kind).findIndex((o) => o.code === now));
+                el?.select();
+                this.showComboRow(kind);
+            }
+        },
+
+        typeCombo(kind) {
+            Object.assign(this.combo[kind], { open: true, typed: true, at: 0 });
+        },
+
+        moveCombo(kind, step) {
+            const c = this.combo[kind];
+            const n = this.comboOptions(kind).length;
+            if (!c.open) return this.openCombo(kind);
+            if (n) c.at = (c.at + step + n) % n;
+            this.showComboRow(kind);
+        },
+
+        showComboRow(kind) {
+            this.$nextTick(() => {
+                const row = document.getElementById('zm-' + kind + '-' + this.combo[kind].at);
+                if (row) row.parentElement.scrollTop = row.offsetTop - row.parentElement.clientHeight / 2;
+            });
+        },
+
+        enterCombo(kind) {
+            const c = this.combo[kind];
+            const o = this.comboOptions(kind)[c.at];
+            if (c.open && o) this.chooseCombo(kind, o.code);
+        },
+
+        // ปิดโดยไม่ได้เลือก → ข้อความในช่องกลับเป็นที่ที่แผนที่แสดงอยู่
+        closeCombo(kind) {
+            Object.assign(this.combo[kind], { open: false, typed: false });
+            this.syncCombo();
+        },
+
+        syncCombo() {
+            if (!this.ready) return;
+            const { province, amphoe } = this.combo;
+            if (!province.typed) province.q = M.proByCode[this.province]?.properties.pro_th || '';
+            if (!amphoe.typed) amphoe.q = M.ampByCode[this.selected]?.properties.amp_th || '';
+        },
+
+        chooseCombo(kind, code) {
+            this.eve.note = '';
+            document.activeElement?.blur?.();
+            this.closeCombo(kind);
+            if (kind === 'province') this.goProvince(code);
+            else this.flyTo(code);
+            this.syncCombo();
+            this.showMap();
+        },
+
+        clearCombo(kind) {
+            this.eve.note = '';
+            if (kind === 'province') {
+                this.goCountry();
+            } else {
+                this.selected = null;
+                if (this.province) this.goProvince(this.province);
+            }
+            this.closeCombo(kind);
+        },
+
         // ---------------- เริ่มต้น ----------------
         async init() {
+            // ช่องเลือกตามที่กดบนแผนที่เสมอ
+            this.$watch('selected', (code) => {
+                this.syncCombo();
+                document.documentElement.classList.toggle('zm-card-open', !!code);
+            });
+            this.$watch('province', () => this.syncCombo());
             // เปลี่ยนอำเภอ/จังหวัดระหว่างเลือกคน → ปิดกล่อง กันจองผิดพื้นที่
             this.$watch('selected', () => this.closeAssign());
             this.$watch('province', () => this.closeAssign());
@@ -312,6 +469,8 @@ function zoneMap(cfg) {
                 M.ampByCode = Object.fromEntries(M.amp.map((f) => [f.properties.amp_code, f]));
                 M.proByCode = Object.fromEntries(M.pro.map((f) => [f.properties.pro_code, f]));
                 M.regByKey = Object.fromEntries(M.reg.map((f) => [f.properties.reg_royin, f]));
+                M.proSorted = [...M.pro].sort((a, b) => a.properties.pro_th.localeCompare(b.properties.pro_th, 'th'));
+                M.ampSorted = [...M.amp].sort((a, b) => a.properties.amp_th.localeCompare(b.properties.amp_th, 'th'));
                 this.buildMap();
                 this.ready = true;
                 this.animateCounter();
@@ -324,6 +483,12 @@ function zoneMap(cfg) {
             if (!this.me.profile) {
                 this.profileForm.display_name = this.me.suggested_name;
             }
+
+            this.openZoneFromUrl();
+            // แชทน้อง Eve ในหน้านี้: กดปุ่มเขตแล้วบินไปเลย ไม่ต้องโหลดหน้าใหม่
+            window.addEventListener('zone-map:go', (ev) => {
+                if (ev.detail && this.goZone(ev.detail)) ev.detail.handled = true;
+            });
 
             // กล่องแชทเปิดไว้ตั้งแต่แรก (ตามแบบ) — โหลดรายการห้องแชท
             // ?chat=<user_id> (มาจากการกดแจ้งเตือนข้อความใหม่) → เปิดห้องคุยกับคนนั้นเลย
@@ -516,7 +681,8 @@ function zoneMap(cfg) {
             clearTimeout(this._rz);
             this._rz = setTimeout(() => {
                 this.measure();
-                M.svg.call(M.zoomer.transform, this.fitTransform(this.currentBounds(), 0.9));
+                if (this.selected && this._flown === this.selected) this.zoomToAmp(this.selected, false);
+                else M.svg.call(M.zoomer.transform, this.fitTransform(this.currentBounds(), 0.9));
             }, 150);
         },
 
@@ -526,13 +692,15 @@ function zoneMap(cfg) {
             return [[0, 0], [M.W, M.H]];
         },
 
-        fitTransform([[a, b], [c, d]], pad = 0.88) {
-            const k = Math.min(80, pad / Math.max((c - a) / M.cw, (d - b) / M.ch));
-            return zoomIdentity.translate(M.cw / 2 - k * (a + c) / 2, M.ch / 2 - k * (b + d) / 2).scale(k);
+        // bottom = ความสูงด้านล่างที่มีการ์ดบังอยู่ (จัดให้อยู่กลางส่วนที่มองเห็น)
+        fitTransform([[a, b], [c, d]], pad = 0.88, bottom = 0) {
+            const h = M.ch - bottom;
+            const k = Math.min(80, pad / Math.max((c - a) / M.cw, (d - b) / h));
+            return zoomIdentity.translate(M.cw / 2 - k * (a + c) / 2, h / 2 - k * (b + d) / 2).scale(k);
         },
 
-        zoomTo(bounds, pad) {
-            M.svg.transition().duration(900).call(M.zoomer.transform, this.fitTransform(bounds, pad));
+        zoomTo(bounds, pad, bottom) {
+            M.svg.transition().duration(900).call(M.zoomer.transform, this.fitTransform(bounds, pad, bottom));
         },
 
         zoomBy(f) {
@@ -590,7 +758,7 @@ function zoneMap(cfg) {
                     .map((f) => ({ key: 'p' + f.properties.pro_code, c: M.path.centroid(f), t: f.properties.pro_th, size: 12 }));
             } else {
                 items = M.amp.filter((f) => f.properties.pro_code === this.province)
-                    .map((f) => ({ key: 'a' + f.properties.amp_code, c: M.path.centroid(f), t: 'อ.' + f.properties.amp_th, size: 11, pinned: !!this.claims[f.properties.amp_code] }));
+                    .map((f) => ({ key: 'a' + f.properties.amp_code, c: M.path.centroid(f), t: ampTitle(f.properties), size: 11, pinned: !!this.claims[f.properties.amp_code] }));
             }
             M.root.select('.zm-labels').selectAll('text').data(items, (d) => d.key).join(
                 (enter) => enter.append('text').attr('class', 'zm-label').attr('text-anchor', 'middle'),
@@ -706,8 +874,8 @@ function zoneMap(cfg) {
                 x: ev.clientX - r.left,
                 y: ev.clientY - r.top,
                 title: this.level === 'country' ? REGIONS[d.properties.reg_royin]
-                    : this.level === 'region' ? 'จ.' + d.properties.pro_th : 'อ.' + d.properties.amp_th,
-                sub: this.level === 'province' ? (m ? 'ดูแลโดย ' + m.name : 'ว่าง — คลิกเพื่อจอง') : 'คลิกเพื่อซูมเข้า',
+                    : this.level === 'region' ? proTitle(d.properties) : ampTitle(d.properties),
+                sub: this.level === 'province' ? (m ? 'ดูแลโดย ' + m.name : (this.me.keyman ? 'ว่าง — คลิกเพื่อจอง' : 'ยังไม่มีผู้จัดการเขต')) : 'คลิกเพื่อซูมเข้า',
             };
         },
 
@@ -760,13 +928,118 @@ function zoneMap(cfg) {
             this.selected = code;
             this.tab = 'area';
             this.paintGlow();
-            this.$nextTick(() => this.$refs.panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+            // จอเล็กมีการ์ดจองลอยบนแผนที่แล้ว ไม่ต้องเลื่อนหน้าหนีแผนที่
+            if (isWide()) this.$nextTick(() => this.$refs.panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+        },
+
+        // เลือกอำเภอแล้วบินไปให้เห็นชัด ๆ (จากช่องเลือก / น้อง Eve / ลิงก์)
+        flyTo(code) {
+            if (!M.ampByCode[code]) return false;
+            this.focusManager = null;
+            this.selectAmp(code);
+            this.paint();
+            this.zoomToAmp(code);
+            return true;
+        },
+
+        zoomToAmp(code, animate = true) {
+            this._flown = code;
+            // รอการ์ดจองขึ้นก่อน จะได้รู้ว่าบังแผนที่ไปเท่าไร
+            this.$nextTick(() => {
+                const bounds = M.path.bounds(M.ampByCode[code]);
+                const bottom = this.hiddenBelow();
+                if (animate) this.zoomTo(bounds, 0.5, bottom);
+                else M.svg.call(M.zoomer.transform, this.fitTransform(bounds, 0.5, bottom));
+            });
+        },
+
+        // จอเล็ก: ความสูงส่วนล่างของแผนที่ที่การ์ดจองกับขอบจอบังอยู่ เมื่อเลื่อนให้ช่องเลือกอยู่บนสุดของจอแล้ว (ดู showMap)
+        hiddenBelow() {
+            const card = this.$refs.card;
+            if (isWide() || !card) return 0;
+            const top = this.$refs.mapBox.getBoundingClientRect().top - this.$refs.picker.getBoundingClientRect().top
+                + parseFloat(getComputedStyle(this.$refs.picker).scrollMarginTop);
+            const visible = window.innerHeight - parseFloat(getComputedStyle(card).bottom) - top - card.offsetHeight;
+            return Math.max(card.offsetHeight, Math.min(M.ch - 140, M.ch - visible));
+        },
+
+        // เลื่อนหน้าให้เห็นแผนที่ (จอเล็ก หรือกดมาจากส่วนอื่นของหน้า)
+        showMap() {
+            this.$nextTick(() => {
+                const r = this.$refs.mapBox.getBoundingClientRect();
+                const seen = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+                const card = !isWide() && this.selected; // การ์ดจองกินที่ครึ่งล่าง ต้องเลื่อนแผนที่ขึ้นเสมอ
+                if (card || seen < Math.min(r.height, window.innerHeight) * 0.7) this.$refs.picker.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
         },
 
         pickPlace(r) {
             this.search = '';
             if (r.kind === 'province') this.goProvince(r.code);
-            else this.selectAmp(r.code);
+            else this.flyTo(r.code);
+            this.showMap();
+        },
+
+        // ---------------- น้อง Eve เลือกเขตให้ ----------------
+        async eveChoose() {
+            if (this.eve.loading) return;
+            Object.assign(this.eve, { loading: true, note: '' });
+            try {
+                const asked = this.province;
+                const at = this.selected;
+                const { data } = await api(this.cfg.urls.suggest + (asked ? '?province=' + asked : ''));
+                // ผู้ใช้เลือกที่อื่นเองระหว่างรอ → ไม่ดึงแผนที่กลับ
+                if (this.province !== asked || this.selected !== at) return;
+                if (data.status === 'ok') {
+                    this.eve.list = data.zones;
+                    this.flyTo(data.zones[0].code);
+                    this.showMap();
+                } else if (data.status === 'need_province') {
+                    this.eve.note = 'บอกจังหวัดที่อยากดูแลก่อนนะคะ เลือกแล้วกดปุ่มนี้อีกครั้ง Eve จะเลือกอำเภอที่ยังว่างให้';
+                    this.$refs.comboProvince?.focus();
+                } else if (data.status === 'full') {
+                    this.eve.note = 'คุณจองครบ ' + this.maxClaims + ' อำเภอแล้วค่ะ ยกเลิกเขตที่ไม่ได้ดูแลก่อน แล้วค่อยจองเขตใหม่';
+                } else {
+                    this.eve.note = (asked ? proTitle(M.proByCode[asked].properties) + ' ' : '') + 'มีผู้ดูแลครบทุกเขตแล้วค่ะ ลองเลือกจังหวัดอื่น';
+                }
+            } catch (e) {
+                notify(e.message, 'error');
+            } finally {
+                this.eve.loading = false;
+            }
+        },
+
+        // เขตถัดไปที่ Eve เลือกไว้ (ข้ามเขตที่มีคนจองไปแล้วระหว่างนี้)
+        get eveNext() {
+            const list = this.eve.list;
+            const at = list.findIndex((z) => z.code === this.selected);
+            for (let i = 1; at >= 0 && i < list.length; i++) {
+                const z = list[(at + i) % list.length];
+                if (!this.claims[z.code]) return z;
+            }
+            return null;
+        },
+
+        // ไปที่เขต/จังหวัดตามที่น้อง Eve หรือลิงก์บอก · รหัสที่ไม่มีจริง = ไม่ทำอะไร
+        goZone({ zone = '', province = '', eve = false }) {
+            if (!this.ready) return false;
+            if (M.ampByCode[zone]) {
+                if (eve && !this.eve.list.some((z) => z.code === zone)) this.eve.list = [{ code: zone, reason: '' }];
+                this.flyTo(zone);
+            } else if (M.proByCode[province]) {
+                this.goProvince(province);
+            } else {
+                return false;
+            }
+            this.showMap();
+            return true;
+        },
+
+        openZoneFromUrl() {
+            const q = new URLSearchParams(window.location.search);
+            if (q.has('zone') || q.has('province')) {
+                this.goZone({ zone: q.get('zone') || '', province: q.get('province') || '', eve: q.get('from') === 'eve' });
+            }
         },
 
         toggleFocus(m) {
@@ -792,7 +1065,7 @@ function zoneMap(cfg) {
         ensureProfile() {
             if (!this.me.keyman) {
                 // server ปฏิเสธอยู่แล้ว (403) — กันกดแล้วรอเปล่า ๆ
-                notify('เฉพาะคีย์แมนที่บริษัทกำหนดเท่านั้นที่เป็นผู้จัดการเขตได้', 'info');
+                notify('เฉพาะคนที่บริษัทกำหนดเป็นผู้จัดการเขตเท่านั้นที่จองเขตได้', 'info');
                 return false;
             }
             if (this.me.profile) return true;
@@ -833,13 +1106,17 @@ function zoneMap(cfg) {
             }
         },
 
-        claimSelected() {
-            if (this.selected) this.claimCodes([this.selected]);
+        // จองเขตที่เลือกอยู่ — ยังไม่เคยลงชื่อก็กดครั้งเดียวได้ (บันทึกชื่อในช่องให้ก่อน แล้วจองต่อเลย)
+        async claimSelected() {
+            const code = this.selected;
+            if (!code || this.busy) return;
+            if (this.me.keyman && !this.me.profile && !(await this.saveProfile(true))) return;
+            await this.claimCodes([code]);
         },
 
         releaseSelected() {
             const i = this.selectedInfo;
-            if (i) this.releaseCodes([i.code], 'อ.' + i.name);
+            if (i) this.releaseCodes([i.code], i.title);
         },
 
         claimProvince() {
@@ -870,7 +1147,7 @@ function zoneMap(cfg) {
 
         openAssignSelected() {
             const i = this.selectedInfo;
-            if (i && !i.owner) this.openAssign([i.code], 'อ.' + i.name);
+            if (i && !i.owner) this.openAssign([i.code], i.title);
         },
 
         openAssignProvince() {
@@ -941,7 +1218,7 @@ function zoneMap(cfg) {
 
         adminReleaseSelected() {
             const i = this.selectedInfo;
-            if (i && i.owner && !i.mine) this.adminRelease({ [i.code]: i.owner.id }, 'อ.' + i.name + ' ของ ' + i.owner.name);
+            if (i && i.owner && !i.mine) this.adminRelease({ [i.code]: i.owner.id }, i.title + ' ของ ' + i.owner.name);
         },
 
         adminReleaseProvince() {
@@ -972,10 +1249,14 @@ function zoneMap(cfg) {
             this.profileForm.preview = URL.createObjectURL(file);
         },
 
-        async saveProfile() {
-            if (this.busy) return;
+        // quiet = บันทึกเพื่อจองต่อทันที (ไม่ขึ้นข้อความซ้อนกับผลการจอง) · คืน true เมื่อบันทึกได้
+        async saveProfile(quiet = false) {
+            if (this.busy) return false;
             const name = this.profileForm.display_name.trim();
-            if (!name) return notify('กรุณากรอกชื่อที่จะแสดงบนแผนที่', 'error');
+            if (!name) {
+                notify('กรุณากรอกชื่อที่จะแสดงบนแผนที่', 'error');
+                return false;
+            }
             this.busy = true;
             try {
                 const fd = new FormData();
@@ -983,13 +1264,15 @@ function zoneMap(cfg) {
                 if (this.profileForm.color) fd.append('color', this.profileForm.color);
                 if (this.profileForm.photoFile) fd.append('photo', this.profileForm.photoFile);
                 const r = await api(this.cfg.urls.profile, { method: 'POST', form: fd });
-                notify(r.message, 'success');
+                if (!quiet) notify(r.message, 'success');
                 this.profileForm.photoFile = null;
                 await this.reload();
                 this.paint();
                 this.tab = 'area';
+                return true;
             } catch (e) {
                 notify(e.message, 'error');
+                return false;
             } finally {
                 this.busy = false;
             }
@@ -1163,7 +1446,7 @@ function zoneMap(cfg) {
                 this.chat.amp = amp;
                 this.chat.messages = [];
                 if (amp && M.ampByCode[amp] && !this.chat.draft) {
-                    const where = 'อ.' + M.ampByCode[amp].properties.amp_th + ' จ.' + M.ampByCode[amp].properties.pro_th;
+                    const where = ampTitle(M.ampByCode[amp].properties) + ' ' + proTitle(M.ampByCode[amp].properties);
                     this.chat.draft = this.me.keyman
                         ? 'สวัสดีครับ/ค่ะ สนใจขอดูแลพื้นที่ ' + where + ' ได้ไหมคะ/ครับ'
                         : 'สวัสดีครับ/ค่ะ ขอติดต่อสอบถามเรื่องพื้นที่ ' + where + ' ครับ/ค่ะ';

@@ -14,6 +14,7 @@ use App\Services\Pricing\PricingEngine;
 use App\Services\RiderAccountService;
 use App\Services\Seller\SellerApplicationService;
 use App\Services\Wallet\WithdrawalTaxService;
+use App\Services\ZoneMapService;
 use Throwable;
 
 /**
@@ -39,6 +40,8 @@ class EveKnowledge
 
     private const BOT_PATTERN = '/(แชทบอท|บอท ?แชท|แชตบอต|chat ?bot|ai ?bot|บอท ?ai|(ตลาด|เช่า|สร้าง|ตั้งค่า|ระบบ|ใช้)บอท|บอท(ตอบ|ของฉัน))/iu';
 
+    private const ZONE_PATTERN = '/((?:ผู้จัดการ|หัวหน้า|ผู้ดูแล)(?:ประจำ)?(?:เขต|อำเภอ|โซน)|แผนที่เขต|เขต(?:ดูแล|ว่าง|ที่ว่าง|ของฉัน)|(?:จอง|เลือก|ดูแล|สมัคร)(?:ทั้ง)?(?:เขต|อำเภอ|โซน))/u';
+
     public function __construct(
         private readonly ConsumerTreeReadService $consumerTree,
         private readonly GpSplitService $gpSplit,
@@ -63,6 +66,7 @@ class EveKnowledge
             'rider' => EveMemberBrain::RIDER_PATTERN,
             'shop' => EveMemberBrain::SHOP_PATTERN,
             'bot' => self::BOT_PATTERN,
+            'zone' => self::ZONE_PATTERN,
             'ticket' => self::SUPPORT_PATTERN,
         ];
 
@@ -92,6 +96,7 @@ class EveKnowledge
                     'rider' => $this->riderLines(),
                     'shop' => $this->shopLines(),
                     'bot' => $this->botLines(),
+                    'zone' => $this->zoneLines(),
                     'ticket' => $this->ticketLines(),
                     default => [],
                 });
@@ -241,6 +246,27 @@ class EveKnowledge
                 .($packages !== '' ? ' ได้แก่ '.$packages : '')
                 .' · คนที่ยังไม่มีแพ็กเกจจะไม่เห็นเมนูนี้ เจ้าของร้านดูและเปลี่ยนแพ็กเกจได้ที่หน้าแพ็กเกจร้านค้า',
         ];
+    }
+
+    /**
+     * ผู้จัดการเขต — เลือกเขตให้จริงทำใน EveZoneGuide ตรงนี้คือความรู้ไว้อธิบาย
+     *
+     * @return array<int,string>
+     */
+    private function zoneLines(): array
+    {
+        $gp = $this->gpSplit->config();
+        $lines = [
+            'ผู้จัดการเขต: หนึ่งอำเภอมีผู้ดูแลได้หนึ่งคน หนึ่งคนจองได้สูงสุด '.ZoneMapService::MAX_CLAIMS_PER_USER.' อำเภอ '
+                .(ZoneMapService::configuredOpenToAll() ? 'ตอนนี้เปิดให้สมาชิกทุกคนจองได้' : 'จองได้เฉพาะคนที่บริษัทกำหนดเป็นผู้จัดการเขต คนอื่นดูแผนที่และแชทหาผู้จัดการเขตได้'),
+            'วิธีจอง: เปิดหน้าแผนที่เขต เลือกจังหวัดและอำเภอในช่องเหนือแผนที่ แผนที่จะพาไปเอง แล้วกดจองพื้นที่นี้ · ไม่รู้จะเลือกเขตไหน กดให้น้อง Eve เลือกเขตให้ หรือพิมพ์ในแชทว่า "เลือกเขตว่างให้หน่อย" แล้วกดจองเอง (Eve จองแทนไม่ได้)',
+            'หน้าที่: ดูแลร้านและลูกค้าในอำเภอ ชวนร้านกับไรเดอร์ในพื้นที่ และตอบแชทคนที่ทักมาจากแผนที่',
+        ];
+        if ($gp['enabled'] && $gp['keymen_percent'] > 0) {
+            $lines[] = 'ส่วนแบ่งของผู้จัดการเขต: '.$this->num($gp['keymen_percent']).'% ของค่า GP จากออเดอร์ของร้านที่ตั้งอยู่ในอำเภอนั้น ดูจากที่อยู่ร้าน ไม่ใช่ที่อยู่ลูกค้า · นับตั้งแต่วันที่บริษัทอนุมัติเขตเท่านั้น จองไว้เฉยๆ ยังไม่ได้ส่วนแบ่ง และไม่ย้อนให้ออเดอร์ก่อนหน้า';
+        }
+
+        return $lines;
     }
 
     /**
