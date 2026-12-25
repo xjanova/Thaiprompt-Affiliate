@@ -28,6 +28,7 @@ class EveClassroomGuideTest extends TestCase
     {
         parent::setUp();
         Cache::flush();
+        $this->seedClassroomLessons();
     }
 
     public function test_finds_the_lesson_that_answers_the_question(): void
