@@ -1087,10 +1087,10 @@ class MobileApiController extends Controller
             $kycPath = $documents->directoryFor($user->id);
 
             // อัพโหลดรูปบัตรประชาชน
-            $idCardPath = $request->file('id_card_image')->store($kycPath, KycDocumentStorage::DISK);
+            $idCardPath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('id_card_image'), $kycPath, KycDocumentStorage::DISK, 2400);
 
             // อัพโหลดรูปถ่ายคู่บัตร
-            $selfiePath = $request->file('selfie_image')->store($kycPath, KycDocumentStorage::DISK);
+            $selfiePath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('selfie_image'), $kycPath, KycDocumentStorage::DISK, 2400);
 
             // สร้าง KYC verification record
             $kyc = \App\Models\KycVerification::create([

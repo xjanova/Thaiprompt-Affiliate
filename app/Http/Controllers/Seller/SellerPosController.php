@@ -371,7 +371,7 @@ class SellerPosController extends Controller
         $validated['store_id'] = $store->id;
 
         if ($request->hasFile('image')) {
-            $validated['image_url'] = $request->file('image')->store('pos/advertisements', 'public');
+            $validated['image_url'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('image'), 'pos/advertisements');
         }
 
         $advertisement = PosAdvertisement::create($validated);
@@ -399,7 +399,7 @@ class SellerPosController extends Controller
 
         if ($request->hasFile('image')) {
             $oldPath = $advertisement->image_url;
-            $validated['image_url'] = $request->file('image')->store('pos/advertisements', 'public');
+            $validated['image_url'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('image'), 'pos/advertisements');
 
             // ลบไฟล์รูปเดิม (เฉพาะไฟล์ในดิสก์ของเรา ไม่ใช่ URL ภายนอก)
             if ($oldPath && ! str_starts_with($oldPath, 'http')) {

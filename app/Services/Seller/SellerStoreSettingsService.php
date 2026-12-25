@@ -344,12 +344,20 @@ class SellerStoreSettingsService
             throw $e;
         }
 
+        $this->deleteReplacedImage($old, $directory);
+
+        return $store->fresh();
+    }
+
+    /**
+     * ลบโลโก้/แบนเนอร์เดิมหลังบันทึกรูปใหม่แล้ว (เว็บและแอปใช้ร่วมกัน)
+     */
+    public function deleteReplacedImage(?string $old, string $directory): void
+    {
         $this->deleteOldFile($old, $directory, fn (): bool => VendorStore::withTrashed()
             // ร้านอื่นใช้ไฟล์เดียวกันอยู่ (ข้อมูลที่คัดลอกมา) → ไม่ลบ
             ->where(fn ($q) => $q->where('store_logo', $old)->orWhere('store_banner', $old))
             ->exists());
-
-        return $store->fresh();
     }
 
     /**

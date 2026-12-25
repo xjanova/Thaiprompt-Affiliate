@@ -8,7 +8,6 @@ use App\Services\ImageUploadService;
 use App\Services\Seller\SellerStoreSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class StoreController extends Controller
 {
@@ -186,13 +185,11 @@ class StoreController extends Controller
             unset($validated['vat_registered']);
         }
 
+        $oldStoreImages = [];
+
         // Handle logo upload with WebP conversion
         if ($request->hasFile('store_logo')) {
-            // Delete old logo if exists
-            if ($store->store_logo && Storage::exists($store->store_logo)) {
-                Storage::delete($store->store_logo);
-            }
-
+            $oldStoreImages['stores/logos'] = $store->getRawOriginal('store_logo');
             $logoPath = $this->convertAndSaveAsWebP(
                 $request->file('store_logo'),
                 'stores/logos',
@@ -204,11 +201,7 @@ class StoreController extends Controller
 
         // Handle banner upload with WebP conversion
         if ($request->hasFile('store_banner')) {
-            // Delete old banner if exists
-            if ($store->store_banner && Storage::exists($store->store_banner)) {
-                Storage::delete($store->store_banner);
-            }
-
+            $oldStoreImages['stores/banners'] = $store->getRawOriginal('store_banner');
             $bannerPath = $this->convertAndSaveAsWebP(
                 $request->file('store_banner'),
                 'stores/banners',
@@ -230,6 +223,11 @@ class StoreController extends Controller
             $store->update($validated);
             $settings->update($user, $store, $shared, $request->ip());
         });
+
+        // 🐛 (2026-12-25) เดิมหาไฟล์เก่าผิดที่ (ค่าในฐานมี "storage/" นำหน้า) รูปเก่าจึงไม่เคยถูกลบ
+        foreach ($oldStoreImages as $directory => $old) {
+            $settings->deleteReplacedImage($old, $directory);
+        }
 
         // บันทึกประวัติการเปลี่ยนสถานะ VAT (กระทบเงินที่ร้านได้รับทุกออเดอร์หลังจากนี้)
         if ($vatChanged) {

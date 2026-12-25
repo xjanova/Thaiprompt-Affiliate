@@ -992,7 +992,7 @@ class FreshMarketApiController extends Controller
         $imageUrls = [];
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
-                $path = $image->store('fresh-market', 'public');
+                $path = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'fresh-market', format: 'jpg');
                 $imageUrls[] = '/storage/'.$path;
             }
         }

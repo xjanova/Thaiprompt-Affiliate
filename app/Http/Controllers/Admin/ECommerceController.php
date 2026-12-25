@@ -500,10 +500,7 @@ class ECommerceController extends Controller
                     1200,
                     90
                 );
-                // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น
-                if ($product->main_image_url) {
-                    $this->imageUploadService->deleteImage($product->main_image_url);
-                }
+                $oldMainImage = $product->getRawOriginal('main_image_url');
             }
 
             // Handle checkboxes
@@ -627,6 +624,9 @@ class ECommerceController extends Controller
             }
 
             DB::commit();
+
+            // 🐛 (2026-12-25) เดิมส่ง URL จาก accessor เข้า deleteImage() ไฟล์เก่าจึงไม่เคยถูกลบ · ออเดอร์เก่ายังใช้รูปอยู่ = ไม่ลบ
+            app(\App\Services\Seller\SellerProductService::class)->deleteFileIfUnused($oldMainImage ?? null);
 
             return redirect()->back()->with('success', 'อัพเดทสินค้าเรียบร้อยแล้ว');
 

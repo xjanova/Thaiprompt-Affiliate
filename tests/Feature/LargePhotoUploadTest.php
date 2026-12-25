@@ -5,9 +5,12 @@ namespace Tests\Feature;
 use App\Models\MlmMember;
 use App\Models\MlmPlan;
 use App\Models\PaymentMethod;
+use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
 use App\Services\ImageUploadService;
+use App\Services\Seller\SellerProductService;
 use App\Services\Seller\SellerStoreSettingsService;
 use App\Services\WalletService;
 use App\Services\WebPService;
@@ -228,6 +231,64 @@ class LargePhotoUploadTest extends TestCase
 
         $stored = app(WebPService::class)->convertAndStore(UploadedFile::fake()->image('logo.jpg', 1080, 2400), 'branding', 90);
         $this->assertSame([1080, 2400], $this->storedSize('public', $stored['path']));
+    }
+
+    // ── รูปแสดงผลที่เคยเก็บไฟล์ดิบ (รีวิว โรงแรม แบนเนอร์ ฯลฯ) ──
+
+    public function test_display_photo_is_compressed_and_format_follows_where_it_is_shown(): void
+    {
+        $images = app(ImageUploadService::class);
+
+        $webp = (string) $images->storeCompressed($this->photo(), 'reviews');
+        $this->assertStringEndsWith('.webp', $webp);
+        $this->assertSame([1201, 1600], $this->storedSize('public', $webp));
+
+        // รูปที่ส่งเข้า LINE ต้องเป็น JPG
+        $jpg = (string) $images->storeCompressed($this->photo(), 'fresh-market', format: 'jpg');
+        $this->assertStringEndsWith('.jpg', $jpg);
+        $this->assertSame(IMAGETYPE_JPEG, getimagesizefromstring((string) Storage::disk('public')->get($jpg))[2]);
+    }
+
+    public function test_files_that_must_not_be_converted_are_stored_as_they_are(): void
+    {
+        $images = app(ImageUploadService::class);
+
+        $gif = UploadedFile::fake()->image('move.gif', 300, 300);
+        $this->assertSame($gif->get(), Storage::disk('public')->get((string) $images->storeCompressed($gif, 'reviews')));
+
+        $pdf = UploadedFile::fake()->createWithContent('doc.pdf', "%PDF-1.4\nทดสอบ");
+        $this->assertSame($pdf->get(), Storage::disk('public')->get((string) $images->storeCompressed($pdf, 'order-messages/1')));
+    }
+
+    // ── ลบรูปเก่า ───────────────────────────────────────────────
+
+    public function test_replaced_product_photo_is_deleted_unless_it_is_still_used(): void
+    {
+        $service = app(SellerProductService::class);
+        Storage::disk('public')->put('products/unused.webp', 'x');
+        Storage::disk('public')->put('products/shared.webp', 'x');
+        // สินค้าอื่นยังใช้ไฟล์นี้อยู่ (ตัวเลือกสินค้าใช้รูปของสินค้าหลัก)
+        $seller = User::factory()->create(['role' => 'seller']);
+        $category = ProductCategory::create(['name' => 'หมวดทดสอบ', 'slug' => 'large-photo-test', 'is_active' => true]);
+        Product::create([
+            'seller_id' => $seller->id, 'category_id' => $category->id, 'name' => 'สินค้าทดสอบ', 'slug' => 'large-photo-product',
+            'price' => 100, 'stock_quantity' => 1, 'main_image_url' => 'products/shared.webp',
+        ]);
+
+        $service->deleteFileIfUnused('products/unused.webp');
+        $service->deleteFileIfUnused('products/shared.webp');
+
+        Storage::disk('public')->assertMissing('products/unused.webp');
+        Storage::disk('public')->assertExists('products/shared.webp');
+    }
+
+    public function test_replaced_store_logo_is_deleted(): void
+    {
+        Storage::disk('public')->put('stores/logos/old.webp', 'x');
+
+        app(SellerStoreSettingsService::class)->deleteReplacedImage('storage/stores/logos/old.webp', 'stores/logos');
+
+        Storage::disk('public')->assertMissing('stores/logos/old.webp');
     }
 
     // ── บัตรแนะนำตัว ────────────────────────────────────────────

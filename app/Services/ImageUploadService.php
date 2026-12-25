@@ -63,6 +63,41 @@ class ImageUploadService
     }
 
     /**
+     * เก็บรูปแบบย่อ — ใช้แทน $file->store() ทุกจุดที่เป็นรูปแสดงผล (รีวิว แบนเนอร์ โรงแรม โปรไฟล์ ฯลฯ)
+     *
+     * เก็บไฟล์เดิมเมื่อ: ไม่ใช่รูป · GIF (อาจเป็นภาพเคลื่อนไหว) · รูปแบบที่ GD เปิดไม่ได้
+     *
+     * @param  string  $format  'webp' หรือ 'jpg' (รูปที่ต้องส่งเข้า LINE — LINE ไม่รับ WebP)
+     * @return string|false path บน disk
+     *
+     * @throws \Illuminate\Validation\ValidationException รูปมีพิกเซลเกินที่เปิดได้ (ข้อความไทย)
+     */
+    public function storeCompressed(UploadedFile $file, string $directory, string $disk = 'public', int $maxEdge = 1600, string $format = 'webp'): string|false
+    {
+        $mime = (string) $file->getMimeType();
+        if (! str_starts_with($mime, 'image/') || $mime === 'image/gif' || str_starts_with($mime, 'image/svg')) {
+            return $file->store($directory, $disk);
+        }
+
+        try {
+            $bytes = (new SafeImage)->process(
+                (string) file_get_contents($file->getPathname()),
+                $maxEdge,
+                $maxEdge,
+                fn (ImageInterface $image): string => (string) ($format === 'jpg' ? $image->toJpeg(quality: 85) : $image->toWebp(quality: 85))
+            );
+        } catch (ImageTooLargeException $e) {
+            throw $e->toValidation();
+        } catch (Exception $e) {
+            return $file->store($directory, $disk);
+        }
+
+        $path = $directory.'/'.Str::random(40).'.'.$format;
+
+        return Storage::disk($disk)->put($path, $bytes) ? $path : false;
+    }
+
+    /**
      * Upload multiple images
      */
     public function uploadMultiple(

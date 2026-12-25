@@ -483,11 +483,7 @@ class OfficialShopAdminController extends Controller
                     1200,
                     90
                 );
-
-                // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น
-                if ($product->main_image_url) {
-                    Storage::disk('public')->delete(str_replace('/storage/', '', $product->main_image_url));
-                }
+                $oldMainImage = $product->getRawOriginal('main_image_url');
             }
 
             // อัพเดท slug ถ้าชื่อเปลี่ยน
@@ -552,6 +548,9 @@ class OfficialShopAdminController extends Controller
             }
 
             DB::commit();
+
+            // ลบรูปเดิมหลังบันทึกสำเร็จ (ออเดอร์เก่ายังใช้รูปอยู่ = ไม่ลบ)
+            app(\App\Services\Seller\SellerProductService::class)->deleteFileIfUnused($oldMainImage ?? null);
 
             return redirect()
                 ->route('admin.official-shop.products.index')
