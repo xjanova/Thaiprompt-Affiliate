@@ -16,7 +16,7 @@
         'rider-job' => \Illuminate\Support\Facades\Route::has('admin.rider-jobs.show') ? route('admin.rider-jobs.show', $report->source_id) : null,
         default => null,
     };
-    $modSourceLabel = ['shop' => 'ออเดอร์ร้านค้า', 'fresh-market' => 'ออเดอร์ตลาดสด', 'rider-job' => 'งานไรเดอร์'][$report->source_alias] ?? 'ธุรกรรม';
+    $modSourceLabel = ['shop' => 'ออเดอร์ร้านค้า', 'fresh-market' => 'ออเดอร์ตลาดไทยพร้อม', 'rider-job' => 'งานไรเดอร์'][$report->source_alias] ?? 'ธุรกรรม';
 @endphp
 <div class="">
     @include('admin.moderation.partials.nav', ['heading' => 'รายงาน #'.$report->id, 'icon' => 'fa-flag'])

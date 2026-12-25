@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketOrder - คำสั่งซื้อในตลาดสด
+ * FreshMarketOrder - คำสั่งซื้อในตลาดไทยพร้อม
  *
  * วงจรชีวิต (order_status):
  *   pending → accepted → preparing → ready → (ไรเดอร์: delivering) → delivered → completed
@@ -356,7 +356,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         return collect([new FreshMarketOrderItem([
             'order_id' => $this->id,
             'listing_id' => $this->listing_id,
-            'title' => $listing?->title ?? 'สินค้าตลาดสด',
+            'title' => $listing?->title ?? 'สินค้าตลาดไทยพร้อม',
             'unit' => $listing?->unit ?? 'ชิ้น',
             'image_url' => $listing?->primary_image,
             'quantity' => (int) $this->quantity,
@@ -1042,12 +1042,12 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         $lng = $point['longitude'] ?? ($seller?->longitude ?? $listing?->longitude);
 
         return [
-            'name' => $seller?->shop_name ?? 'ร้านค้าตลาดสด',
-            'address' => $point['address'] ?? ($seller?->address ?: ($seller?->shop_name ?? 'ร้านค้าตลาดสด')),
+            'name' => $seller?->shop_name ?? 'ร้านค้าตลาดไทยพร้อม',
+            'address' => $point['address'] ?? ($seller?->address ?: ($seller?->shop_name ?? 'ร้านค้าตลาดไทยพร้อม')),
             'latitude' => (float) ($lat ?? 0),
             'longitude' => (float) ($lng ?? 0),
             'phone' => $seller?->phone ?: ($seller?->user?->phone ?? null),
-            'notes' => 'รับสินค้าออเดอร์ตลาดสด #'.$this->order_number,
+            'notes' => 'รับสินค้าออเดอร์ตลาดไทยพร้อม #'.$this->order_number,
         ];
     }
 
@@ -1110,7 +1110,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             ->values();
 
         if ($lines->isEmpty()) {
-            return 'สินค้าตลาดสด';
+            return 'สินค้าตลาดไทยพร้อม';
         }
 
         $summary = $lines->implode(', ');

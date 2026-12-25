@@ -6,7 +6,7 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'สาขา '.$brand->name.' ใกล้คุณ · ตลาดสดไทยพร้อม')
+@section('title', 'สาขา '.$brand->name.' ใกล้คุณ · ตลาดไทยพร้อม')
 @section('meta_description', 'ดูตำแหน่งสาขา '.$brand->name.' ใกล้บ้านบนแผนที่ เรียงตามระยะทาง พร้อมปุ่มนำทาง')
 
 @php

@@ -863,6 +863,8 @@ class MobileApiController extends Controller
                     'thisMonthExpense' => $statistics['this_month_expense'],
                     // เงินคืนเดือนนี้ (ไม่ใช่รายรับ — ลดรายจ่ายไปแล้ว)
                     'thisMonthRefund' => $statistics['this_month_refund'],
+                    // 🏪 การ์ดกระเป๋าแยกใบ: ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce
+                    'wallets' => $walletService->ownWalletCards($user),
                     'currency' => $wallet->currency ?? 'THB',
                     'walletAddress' => $wallet->wallet_address ?? null,
                     // กติกาค่าธรรมเนียมโอน (ชุดเดียวกับหน้าเว็บ) — แอปห้ามคิดค่าธรรมเนียมเอง

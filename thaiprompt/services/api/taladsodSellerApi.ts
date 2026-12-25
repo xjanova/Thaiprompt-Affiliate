@@ -1,5 +1,5 @@
 /**
- * Taladsod Seller API — โหมดคนขายในตลาดสด (ร้านรถเข็น / ตลาดนัด / ร้านประจำ)
+ * Taladsod Seller API — โหมดคนขายในตลาดไทยพร้อม (ร้านรถเข็น / ตลาดนัด / ร้านประจำ)
  *
  * ทุก endpoint อยู่ใต้ /api/v1/fresh-market และต้องเป็นเจ้าของร้าน (ไม่ใช่ = 403 NOT_SELLER)
  *   - สถานะร้าน: GET /seller/presence · POST /seller/open · POST /seller/location · POST /seller/close
@@ -10,7 +10,7 @@
  *             PUT /listings/{id}/option-groups (ส่งทั้งชุด: มี id = แก้, ไม่มี id = สร้าง, ไม่ได้ส่ง = ลบ)
  *
  * แอปไม่ส่งราคาที่คำนวณเองขึ้นไป — server คำนวณยอดทั้งหมด
- * ร้านค้าออนไลน์ (e-commerce) เป็นอีกระบบ ดู merchantApi.ts
+ * ร้าน e-commerce (e-commerce) เป็นอีกระบบ ดู merchantApi.ts
  */
 
 import { APP_INFO } from '@/config/appConfig';
@@ -32,11 +32,11 @@ import {
 
 // =====================================================
 // ข้อความภาษาไทยของ code เฉพาะโหมดคนขาย
-// (server ตลาดสดส่งข้อความไทยมาเองเกือบทุกกรณี — ใช้ชุดนี้เมื่อข้อความที่ได้เป็นข้อความกลาง)
+// (server ตลาดไทยพร้อมส่งข้อความไทยมาเองเกือบทุกกรณี — ใช้ชุดนี้เมื่อข้อความที่ได้เป็นข้อความกลาง)
 // =====================================================
 
 export const FM_SELLER_MESSAGES: Record<string, string> = {
-  NOT_SELLER: 'บัญชีนี้ยังไม่ได้เปิดร้านในตลาดสด',
+  NOT_SELLER: 'บัญชีนี้ยังไม่ได้เปิดร้านในตลาดไทยพร้อม',
   SHOP_UNAVAILABLE: 'ร้านถูกระงับชั่วคราว ติดต่อทีมงานได้ที่หน้าช่วยเหลือ',
   SHOP_CLOSED: 'ร้านปิดอยู่ กดเปิดร้านก่อนนะ',
   NOT_MOBILE_SHOP: 'ร้านนี้เป็นร้านประจำที่ ไม่ต้องส่งตำแหน่งสด',
@@ -601,7 +601,7 @@ const withPagination = (meta: Record<string, unknown> | undefined): Pagination =
 // ร้าน / สถานะร้าน
 // =====================================================
 
-/** GET /fresh-market/seller/dashboard — 403 NOT_SELLER = ยังไม่มีร้านตลาดสด */
+/** GET /fresh-market/seller/dashboard — 403 NOT_SELLER = ยังไม่มีร้านตลาดไทยพร้อม */
 export const getFmSellerDashboard = async (): Promise<ApiResult<FmSellerDashboard>> => {
   const result = await withSellerMessage(apiGet<any>('/fresh-market/seller/dashboard'));
   return result.success ? { ...result, data: normalizeDashboard(result.data) } : result;
@@ -807,14 +807,14 @@ export const saveFmOptionGroups = async (
 };
 
 // =====================================================
-// เช็คว่าเป็นคนขายในตลาดสดหรือไม่ (cache ต่อ session)
+// เช็คว่าเป็นคนขายในตลาดไทยพร้อมหรือไม่ (cache ต่อ session)
 // =====================================================
 
 let fmSellerCache: { userId: number; isSeller: boolean; at: number } | null = null;
 const FM_SELLER_CACHE_MS = 5 * 60 * 1000;
 
 /**
- * ผู้ใช้คนนี้มีร้านในตลาดสดหรือไม่ (ใช้แสดงทางเข้า "ร้านของฉัน")
+ * ผู้ใช้คนนี้มีร้านในตลาดไทยพร้อมหรือไม่ (ใช้แสดงทางเข้า "ร้านของฉัน")
  * - 403 NOT_SELLER → false · เน็ตหลุด → false แต่ไม่ cache (เช็คใหม่รอบหน้า)
  */
 export const checkIsFreshMarketSeller = async (userId: number, force: boolean = false): Promise<boolean> => {

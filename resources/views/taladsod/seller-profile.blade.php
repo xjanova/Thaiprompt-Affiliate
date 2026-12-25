@@ -1,5 +1,5 @@
 {{--
- | ตั้งค่าร้านตลาดสด (taladsod.seller.profile) — ธีมโนวาเต็ม (layouts.user-nova)
+ | ตั้งค่าร้านตลาดไทยพร้อม (taladsod.seller.profile) — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@sellerProfile
  | ตัวแปร: $seller
  | ส่งฟอร์ม PUT taladsod.seller.profile.update: shop_name*, phone*, address*, latitude*, longitude*, shop_description, province, district, sub_district,

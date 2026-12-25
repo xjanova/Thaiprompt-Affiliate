@@ -1,5 +1,5 @@
 /**
- * ตั้งค่าร้านตลาดสด — แทนหน้าเว็บ /taladsod/seller/profile
+ * ตั้งค่าร้านตลาดไทยพร้อม — แทนหน้าเว็บ /taladsod/seller/profile
  *
  * - GET /seller/profile → เติมฟอร์ม (ชื่อร้าน แนะนำร้าน เบอร์ ที่อยู่ ตำบล/อำเภอ/จังหวัด หมุดร้าน)
  * - PUT /seller/profile ส่งทุกช่อง (ช่องไม่บังคับที่ลบออก = null) → เติมฟอร์มใหม่จากผลของ server
@@ -272,7 +272,7 @@ export default function TaladsodShopProfileScreen() {
         return (
           <EmptyState
             art="cart"
-            title="ยังไม่มีร้านในตลาดสด"
+            title="ยังไม่มีร้านในตลาดไทยพร้อม"
             message="สมัครเปิดร้านก่อน แล้วค่อยตั้งค่าร้านได้"
             actionLabel="สมัครเปิดร้าน"
             onAction={() => router.replace('/merchant/taladsod/register' as never)}
@@ -300,7 +300,7 @@ export default function TaladsodShopProfileScreen() {
                 <View style={styles.flex}>
                   <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>รูปร้าน</Text>
                   <Text style={[typography.caption, { color: colors.textMuted }]}>
-                    ลูกค้าเห็นรูปนี้ในหน้าตลาดสดและหน้าร้าน ไฟล์ไม่เกิน 5MB
+                    ลูกค้าเห็นรูปนี้ในหน้าตลาดไทยพร้อมและหน้าร้าน ไฟล์ไม่เกิน 5MB
                   </Text>
                   <Button3D
                     title={profile.shop_image ? 'เปลี่ยนรูป' : 'เพิ่มรูป'}
@@ -336,7 +336,7 @@ export default function TaladsodShopProfileScreen() {
                 {profile.is_verified ? (
                   <Pill label="ร้านยืนยันแล้ว" tone="success" icon="seal-check" />
                 ) : (
-                  // kyc_required = true เฉพาะ server รุ่นเก่า (ร้านตลาดสดไม่ต้องยืนยันตัวตนแล้ว)
+                  // kyc_required = true เฉพาะ server รุ่นเก่า (ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตนแล้ว)
                   <Pill label={profile.kyc_required ? 'รอยืนยันตัวตน' : 'รอทีมงานยืนยัน'} tone="warning" icon="hourglass" />
                 )}
                 {!!profile.status_label && <Pill label={profile.status_label} tone="neutral" />}

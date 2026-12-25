@@ -48,7 +48,7 @@
 
     @if($live->isScheduled())
         <div class="tp-card" role="status" data-tour="shop.live-show.howto" style="padding:14px 18px; border-left:4px solid var(--accent1); font-size:13px; line-height:1.7;">
-            <strong>พร้อมแล้วเริ่มไลฟ์จากแอป</strong> — เปิดแอป Thaiprompt › ร้านของฉัน › ไลฟ์สด แล้วเลือกไลฟ์นี้เพื่อเริ่มออกอากาศ
+            <strong>พร้อมแล้วเริ่มไลฟ์จากแอป</strong> — เปิดแอป Thaiprompt › ร้าน e-commerce ของฉัน › ไลฟ์สด แล้วเลือกไลฟ์นี้เพื่อเริ่มออกอากาศ
         </div>
     @endif
 

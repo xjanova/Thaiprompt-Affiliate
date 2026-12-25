@@ -14,7 +14,7 @@ const WEB = 'https://main.thaiprompt.online';
 const API_ROWS = {
   home: {
     id: 11,
-    title: 'เปิดตัวตลาดสดไทยพร้อม',
+    title: 'เปิดตัวตลาดไทยพร้อม',
     subtitle: 'ผัดกะเพราร้อนๆ ส่งถึงมือ สั่งเลย',
     image_url: `${WEB}/images/taladsod/banner-market.webp`,
     cta_label: 'สั่งเลย',

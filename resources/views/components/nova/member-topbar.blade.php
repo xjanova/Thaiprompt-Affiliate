@@ -15,7 +15,7 @@
     $nvmRoute = fn (string $name) => NvmRoute::has($name) ? route($name) : null;
 
     // ยอดกระเป๋าเงินจริงอยู่ที่ตาราง wallets (users ไม่มีคอลัมน์ wallet_balance)
-    // อยู่หน้าร้านค้า = ยอดกระเป๋าร้านค้า · หน้าสมาชิก = กระเป๋าส่วนตัว
+    // อยู่หน้าร้านค้า = ยอดกระเป๋าร้าน e-commerce · หน้าสมาชิก = กระเป๋าส่วนตัว
     $nvmWallet = (float) (($nvmIsSeller ? $nvmUser?->shopWallet : $nvmUser?->wallet)?->balance ?? 0);
 
     // จำนวนแจ้งเตือนที่ยังไม่อ่าน — ถ้านับไม่ได้ (ตาราง/scope มีปัญหา) ก็ไม่แสดงตัวเลข ดีกว่าทำหน้าพัง
@@ -52,7 +52,7 @@
     }
 
     // ฝั่งร้านค้าไม่แสดงตะกร้า (หน้าจัดการร้านไม่ได้ใช้ซื้อของ) และชี้กระเป๋า/แจ้งเตือน/โปรไฟล์ไปหน้าของร้าน
-    // ฝั่งร้านแสดงยอดกระเป๋าร้านค้า ฝั่งสมาชิกแสดงกระเป๋าส่วนตัว
+    // ฝั่งร้านแสดงยอดกระเป๋าร้าน e-commerce ฝั่งสมาชิกแสดงกระเป๋าส่วนตัว
     $nvmCartUrl = $nvmIsSeller ? null : $nvmRoute('cart.index');
     $nvmCartCountUrl = $nvmIsSeller ? null : $nvmRoute('cart.count');
     $nvmWalletUrl = $nvmRoute($nvmIsSeller ? 'seller.wallet.index' : 'user.wallet.index');

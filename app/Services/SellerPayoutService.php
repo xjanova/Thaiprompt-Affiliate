@@ -58,7 +58,7 @@ class SellerPayoutService
 
     /**
      * หนี้ที่ไม่ได้เกิดจากการคืนเงินลูกค้า → เงินที่หักได้ต้องเข้ากระเป๋าของมันเอง ไม่ใช่กองทุนคืนเงิน (2026-12-23)
-     * VAT ขายหน้าร้าน = เงินภาษีที่แพลตฟอร์มต้องนำส่ง · GP / ค่าไรเดอร์ตลาดสด = ค่าธรรมเนียมแพลตฟอร์ม
+     * VAT ขายหน้าร้าน = เงินภาษีที่แพลตฟอร์มต้องนำส่ง · GP / ค่าไรเดอร์ตลาดไทยพร้อม = ค่าธรรมเนียมแพลตฟอร์ม
      */
     public const DEBT_SOURCE_WALLETS = [
         PosPlatformVatService::DEBT_SOURCE => 'vat',
@@ -445,7 +445,7 @@ class SellerPayoutService
                     ]);
                 }
 
-                // เงินที่หักหนี้ → กระเป๋าตามที่มาของหนี้ (VAT หน้าร้าน / GP ตลาดสด / ที่เหลือเข้ากองทุนคืนเงิน)
+                // เงินที่หักหนี้ → กระเป๋าตามที่มาของหนี้ (VAT หน้าร้าน / GP ตลาดไทยพร้อม / ที่เหลือเข้ากองทุนคืนเงิน)
                 if ($debtCollected > 0) {
                     $this->creditCollectedDebt($debtCollected, $debtBySource, (int) $ledger->id, $order, (int) $seller->id);
                 }
@@ -621,7 +621,7 @@ class SellerPayoutService
         if ($split['fee'] > 0) {
             $entries[] = [
                 PlatformWallet::getFeeWallet()->addFunds($split['fee'], FreshMarketService::PLATFORM_GP_DEBT, self::WALLET_REFERENCE_TYPE, $ledgerId, $meta),
-                'ค่า GP / ค่าไรเดอร์ตลาดสดที่ร้านค้างอยู่ หักจากรายได้',
+                'ค่า GP / ค่าไรเดอร์ตลาดไทยพร้อมที่ร้านค้างอยู่ หักจากรายได้',
             ];
         }
         if ($split['refund_pool'] > 0) {

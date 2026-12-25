@@ -19,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // Provider routes (Service Booking)
             Route::middleware('web')->group(base_path('routes/provider.php'));
 
-            // Fresh Market routes (ตลาดสดไทยพร้อม)
+            // Fresh Market routes (ตลาดไทยพร้อม)
             Route::middleware('web')->group(base_path('routes/taladsod.php'));
 
             // Admin Mobile API (Flutter app - /api/admin/*)

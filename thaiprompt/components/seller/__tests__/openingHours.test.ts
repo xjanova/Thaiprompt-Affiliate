@@ -1,5 +1,5 @@
 /**
- * เวลาเปิด-ปิดร้านรายวัน (ใช้ร่วมกันของร้านออนไลน์และร้านอาหาร) + ป้ายวิธีส่งของออเดอร์
+ * เวลาเปิด-ปิดร้านรายวัน (ใช้ร่วมกันของร้าน e-commerce และร้านอาหาร) + ป้ายวิธีส่งของออเดอร์
  */
 import type { StoreWeekHours } from '@/services/api/sellerStoreApi';
 import { hoursForSave, serializeHours } from '../openingHours';

@@ -123,14 +123,14 @@ export const THAI_ERROR_MESSAGES: Record<string, string> = {
   OUTSTANDING_DEBT: 'ยังมียอดค้างชำระกับระบบ',
   ACTIVE_ORDERS: 'ยังมีคำสั่งซื้อที่ยังไม่จบ',
   ACTIVE_RIDER_JOBS: 'ยังมีงานไรเดอร์ที่ยังไม่จบ',
-  ACTIVE_FRESH_MARKET_ORDERS: 'ยังมีออเดอร์ตลาดสดที่ยังไม่จบ',
+  ACTIVE_FRESH_MARKET_ORDERS: 'ยังมีออเดอร์ตลาดไทยพร้อมที่ยังไม่จบ',
   UNSETTLED_COD: 'ยังมียอดเก็บเงินปลายทางที่ยังไม่นำส่ง',
   INVALID_REDIRECT_PATH: 'เปิดหน้านี้บนเว็บไซต์ไม่ได้',
   STORE_CLOSED: 'ร้านนี้ปิดรับออเดอร์อยู่ ลองใหม่ตอนร้านเปิดนะ',
   // 426 จาก middleware EnsureRiderAppBuild (ปกติใช้ข้อความไทยจาก server)
   APP_UPDATE_REQUIRED: 'กรุณาอัปเดตแอปเป็นรุ่นล่าสุดก่อนใช้งานส่วนนี้',
 
-  // กระเป๋าเงิน / ถอนเงิน / ยืนยันตัวตน (ด่าน eKYC ใช้ code เดียวกันตอนไรเดอร์ออนไลน์/เปิดร้านค้าออนไลน์)
+  // กระเป๋าเงิน / ถอนเงิน / ยืนยันตัวตน (ด่าน eKYC ใช้ code เดียวกันตอนไรเดอร์ออนไลน์/เปิดร้าน e-commerce)
   KYC_REQUIRED: 'กรุณายืนยันตัวตนก่อนใช้งานส่วนนี้ ใช้เวลาประมาณ 1 นาที',
   EMAIL_REQUIRED: 'กรุณาเพิ่มอีเมลจริงของคุณก่อนถอนเงิน ทำได้ที่หน้าโปรไฟล์บนเว็บไซต์',
   STOCK_CHANGED: 'สต็อกเปลี่ยนไประหว่างแก้ไข ตรวจจำนวนแล้วกดบันทึกอีกครั้งนะ',
@@ -183,7 +183,7 @@ export const THAI_ERROR_MESSAGES: Record<string, string> = {
   STORE_SUSPENDED: 'ร้านของคุณถูกระงับชั่วคราว',
   STORE_NOT_FOUND: 'ไม่พบร้านค้านี้',
 
-  // ตลาดสด
+  // ตลาดไทยพร้อม
   SELF_PURCHASE: 'ซื้อสินค้าจากร้านของตัวเองไม่ได้',
   LISTING_UNAVAILABLE: 'สินค้านี้ปิดการขายแล้ว',
   OUT_OF_DELIVERY_AREA: 'อยู่นอกระยะจัดส่งของร้านนี้',

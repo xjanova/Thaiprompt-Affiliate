@@ -312,7 +312,7 @@ export default function LoginScreen() {
         >
           <AuthHero
             title="ยินดีต้อนรับกลับมา"
-            subtitle={`เข้าสู่ระบบ ${APP_INFO.NAME} เพื่อช้อป สั่งตลาดสด และรับงานส่ง`}
+            subtitle={`เข้าสู่ระบบ ${APP_INFO.NAME} เพื่อช้อป สั่งตลาดไทยพร้อม และรับงานส่ง`}
             onBack={goBack}
           />
 

@@ -1,5 +1,5 @@
 {{--
- | ตั้งค่าระบบตลาดสด (admin.fresh-market.settings) — ธีม V4
+ | ตั้งค่าระบบตลาดไทยพร้อม (admin.fresh-market.settings) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@settings: $settings (FreshMarketSetting), $lineSecretMasked, $lineTokenMasked,
  |   $marketSettings [pending_expiry_minutes, auto_complete_hours, auto_approve_sellers, rider_dispatch_on_accept, referral_fee_amount,
  |                    line_basic_id, default_line_stock, max_seller_gp_debt, prep_buyer_cancel_minutes, prep_auto_cancel_minutes]
@@ -9,7 +9,7 @@
 --}}
 @extends('layouts.admin-royal')
 
-@section('title', 'ตั้งค่าตลาดสด')
+@section('title', 'ตั้งค่าตลาดไทยพร้อม')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
@@ -69,7 +69,7 @@
 >
 
     {{-- ===== หัวเรื่อง ===== --}}
-    <x-royal.page-header title="ตั้งค่าตลาดสด" icon="fa-gear" sub="ค่าธรรมเนียม ระบบออเดอร์ LINE OA และบอท AI — บันทึกครั้งเดียวทุกแท็บ" :back="route('admin.fresh-market.dashboard')">
+    <x-royal.page-header title="ตั้งค่าตลาดไทยพร้อม" icon="fa-gear" sub="ค่าธรรมเนียม ระบบออเดอร์ LINE OA และบอท AI — บันทึกครั้งเดียวทุกแท็บ" :back="route('admin.fresh-market.dashboard')">
         <a href="{{ route('admin.fresh-market.test-line') }}" class="tr-btn"><i class="fas fa-vial" aria-hidden="true"></i> ทดสอบ LINE</a>
     </x-royal.page-header>
 
@@ -93,7 +93,7 @@
         <section class="tr-card !p-[20px]" x-show="tab === 'fees'">
             {{-- 🔒 (2026-12-23) อัตราเดียวทุกร้าน ไม่ขายแพ็กเกจ — แสดงอย่างเดียว ไม่มีช่องให้แก้ --}}
             <div class="text-base font-semibold mb-[4px]"><i class="fas fa-percent"></i> ค่าธรรมเนียมร้านค้า</div>
-            <div class="tr-num text-xl font-bold">ตลาดสด {{ \App\Services\Pricing\NewShopGpFree::rateText($freshGpRate) }}% คงที่</div>
+            <div class="tr-num text-xl font-bold">ตลาดไทยพร้อม {{ \App\Services\Pricing\NewShopGpFree::rateText($freshGpRate) }}% คงที่</div>
             <div class="text-[12.5px] text-tr-muted mb-[14px]">
                 {{ \App\Services\Pricing\NewShopGpFree::freshRuleText() }} เท่ากันทุกร้าน ไม่มีค่าสมาชิก ลงขายได้ไม่จำกัด
                 · เปลี่ยนวันสิ้นสุดเดือนฟรีของแต่ละร้านได้ที่หน้ารายละเอียดผู้ขาย
@@ -256,7 +256,7 @@
             <div class="text-base font-semibold mb-[12px]"><i class="fas fa-shield-halved"></i> ขอบเขตการตอบ</div>
             <label class="block mb-[12px]">
                 <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ขอบเขตการตอบ</span>
-                <textarea name="ai_scope_description" rows="2" maxlength="2000" class="tr-textarea ![resize:vertical]" placeholder="เช่น ตอบเฉพาะเรื่องตลาดสด สินค้าเกษตร อาหาร และการส่งของ">{{ old('ai_scope_description', $settings->ai_scope_description ?? '') }}</textarea>
+                <textarea name="ai_scope_description" rows="2" maxlength="2000" class="tr-textarea ![resize:vertical]" placeholder="เช่น ตอบเฉพาะเรื่องตลาดไทยพร้อม สินค้าเกษตร อาหาร และการส่งของ">{{ old('ai_scope_description', $settings->ai_scope_description ?? '') }}</textarea>
             </label>
             <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-[14px]">
                 <div>
@@ -338,7 +338,7 @@
             <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-[14px]">
                 <label>
                     <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ชื่อแบรนด์</span>
-                    <input type="text" name="brand_name" maxlength="100" required class="tr-input" value="{{ old('brand_name', $settings->brand_name ?? 'ตลาดสดไทยพร้อม') }}">
+                    <input type="text" name="brand_name" maxlength="100" required class="tr-input" value="{{ old('brand_name', $settings->brand_name ?? 'ตลาดไทยพร้อม') }}">
                 </label>
                 <label>
                     <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">สีหลักของการ์ด LINE (Flex)</span>

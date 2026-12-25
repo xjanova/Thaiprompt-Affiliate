@@ -794,7 +794,7 @@ Schedule::command('gp:split-pending --limit=100')
     ->name('gp-split-pending')
     ->runInBackground();
 
-// 15b2) 🥬 (2026-12-19) GP ตลาดสด — ออเดอร์ที่ปิดแล้วแต่การแบ่ง GP ตอนปิดล้ม ทุก 30 นาที
+// 15b2) 🥬 (2026-12-19) GP ตลาดไทยพร้อม — ออเดอร์ที่ปิดแล้วแต่การแบ่ง GP ตอนปิดล้ม ทุก 30 นาที
 Schedule::command('gp:split-fresh-market --limit=100')
     ->everyThirtyMinutes()
     ->withoutOverlapping(30)
@@ -959,7 +959,7 @@ Schedule::command('fortune:backfill-fb-names --limit=30 --days=14 --paid-first -
     ->name('fortune-backfill-fb-names');
 
 // ════════════════════════════════════════════════════════════════
-// 🥬 (2026-09-25) ตลาดสด: SLA ออเดอร์
+// 🥬 (2026-09-25) ตลาดไทยพร้อม: SLA ออเดอร์
 // ════════════════════════════════════════════════════════════════
 // - pending ที่ร้านไม่รับเกิน fresh_market.pending_expiry_minutes (30) → ยกเลิก + คืนสต็อก + คืนเงิน
 // - delivered ที่ผู้ซื้อไม่ยืนยันเกิน fresh_market.auto_complete_hours (24) → ปิดออเดอร์ + ปล่อยเงินให้ร้าน

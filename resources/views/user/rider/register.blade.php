@@ -57,7 +57,7 @@
                 <ul class="nvm-rd-perks">
                     <li><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>รายได้ค่าส่งเข้ากระเป๋าเงินทันทีที่ส่งสำเร็จ</li>
                     <li><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>เลือกเวลาทำงานเอง เปิด-ปิดรับงานได้ตลอด</li>
-                    <li><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>งานใกล้บ้านจากร้านค้าและตลาดสดในชุมชน</li>
+                    <li><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>งานใกล้บ้านจากร้านค้าและตลาดไทยพร้อมในชุมชน</li>
                 </ul>
             </div>
             <img class="nvm-ph__art" src="{{ asset('images/nova/earn/rider.webp') }}" alt="" width="200" height="200">

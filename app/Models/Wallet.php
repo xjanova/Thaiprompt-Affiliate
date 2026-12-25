@@ -15,8 +15,18 @@ class Wallet extends Model
     /** กระเป๋าส่วนตัว: เติมเงิน ซื้อของ โอน ค่าแนะนำ รายได้ไรเดอร์ */
     public const TYPE_PERSONAL = 'personal';
 
-    /** กระเป๋าร้านค้า: ยอดขายร้านออนไลน์และตลาดสด ค่า GP และค่าใช้จ่ายของร้าน */
+    /** กระเป๋าร้าน e-commerce: ยอดขายร้านที่มี POS/ไลฟ์สด ค่า GP และค่าแพ็กเกจของร้าน */
     public const TYPE_SHOP = 'shop';
+
+    /** กระเป๋าร้านตลาดไทยพร้อม: ยอดขายและค่า GP ของร้านในตลาด (แยกจากร้าน e-commerce 2026-12-25) */
+    public const TYPE_MARKET = 'market';
+
+    /** ชื่อกระเป๋าที่ผู้ใช้เห็น (ลำดับนี้ = ลำดับการ์ด) */
+    public const TYPE_LABELS = [
+        self::TYPE_PERSONAL => 'กระเป๋าส่วนตัว',
+        self::TYPE_MARKET => 'กระเป๋าร้านตลาดไทยพร้อม',
+        self::TYPE_SHOP => 'กระเป๋าร้าน e-commerce',
+    ];
 
     protected $attributes = [
         'type' => self::TYPE_PERSONAL,
@@ -76,7 +86,7 @@ class Wallet extends Model
     }
 
     /**
-     * เฉพาะกระเป๋าส่วนตัว — ค้นกระเป๋าจาก user_id ต้องระบุชนิดเสมอ (สมาชิกหนึ่งคนมีได้ 2 ใบ)
+     * เฉพาะกระเป๋าส่วนตัว — ค้นกระเป๋าจาก user_id ต้องระบุชนิดเสมอ (สมาชิกหนึ่งคนมีได้ 3 ใบ)
      */
     public function scopePersonal($query)
     {
@@ -84,21 +94,36 @@ class Wallet extends Model
     }
 
     /**
-     * เฉพาะกระเป๋าร้านค้า
+     * เฉพาะกระเป๋าร้านตลาดไทยพร้อม
+     */
+    public function scopeMarket($query)
+    {
+        return $query->where($this->qualifyColumn('type'), self::TYPE_MARKET);
+    }
+
+    /**
+     * เฉพาะกระเป๋าร้าน e-commerce
      */
     public function scopeShop($query)
     {
         return $query->where($this->qualifyColumn('type'), self::TYPE_SHOP);
     }
 
-    public function isShop(): bool
+    /** เป็นกระเป๋าของร้าน (ร้านตลาดไทยพร้อมหรือร้าน e-commerce) ไม่ใช่กระเป๋าส่วนตัว */
+    public function isBusiness(): bool
     {
-        return $this->type === self::TYPE_SHOP;
+        return in_array($this->type, [self::TYPE_SHOP, self::TYPE_MARKET], true);
+    }
+
+    /** ชนิดกระเป๋าจากคำขอของผู้ใช้ (ค่าที่ไม่รู้จัก = กระเป๋าส่วนตัว) */
+    public static function normalizeType(mixed $type): string
+    {
+        return is_string($type) && isset(self::TYPE_LABELS[$type]) ? $type : self::TYPE_PERSONAL;
     }
 
     public function getTypeLabelAttribute(): string
     {
-        return $this->isShop() ? 'กระเป๋าร้านค้า' : 'กระเป๋าส่วนตัว';
+        return self::TYPE_LABELS[self::normalizeType($this->type)];
     }
 
     /**
@@ -107,7 +132,7 @@ class Wallet extends Model
      */
     public function pinWallet(): self
     {
-        if (! $this->isShop()) {
+        if (! $this->isBusiness()) {
             return $this;
         }
 

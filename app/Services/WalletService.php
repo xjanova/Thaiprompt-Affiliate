@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\WalletAdminException;
+use App\Models\FreshMarketSeller;
 use App\Models\RiderDepositRecord;
 use App\Models\User;
 use App\Models\Wallet;
@@ -62,31 +63,44 @@ class WalletService
     }
 
     /**
-     * กระเป๋าร้านค้าของสมาชิก (ยอดขาย ค่า GP ค่าแพ็กเกจร้าน) — แยกจากกระเป๋าส่วนตัว
+     * กระเป๋าร้าน e-commerce ของสมาชิก (ยอดขาย ค่า GP ค่าแพ็กเกจร้าน) — แยกจากกระเป๋าส่วนตัว
      */
     public function getOrCreateShopWallet(User $user): Wallet
     {
-        $existing = Wallet::shop()->where('user_id', $user->id)->first();
+        return $this->getOrCreateBusinessWallet($user, Wallet::TYPE_SHOP);
+    }
+
+    /**
+     * กระเป๋าร้านตลาดไทยพร้อมของสมาชิก — แยกจากทั้งกระเป๋าส่วนตัวและร้าน e-commerce
+     */
+    public function getOrCreateMarketWallet(User $user): Wallet
+    {
+        return $this->getOrCreateBusinessWallet($user, Wallet::TYPE_MARKET);
+    }
+
+    private function getOrCreateBusinessWallet(User $user, string $type): Wallet
+    {
+        $existing = Wallet::where('type', $type)->where('user_id', $user->id)->first();
         if ($existing) {
             return $existing;
         }
 
-        return DB::transaction(function () use ($user) {
+        return DB::transaction(function () use ($user, $type) {
             // ล็อกกระเป๋าส่วนตัวก่อน: เปิดกระเป๋าร้านพร้อมกันสองคำขอต้องได้ใบเดียว
             Wallet::whereKey($this->getOrCreateWallet($user)->id)->lockForUpdate()->first(['id']);
-            $wallet = Wallet::shop()->where('user_id', $user->id)->lockForUpdate()->first();
+            $wallet = Wallet::where('type', $type)->where('user_id', $user->id)->lockForUpdate()->first();
             if ($wallet) {
                 return $wallet;
             }
 
             $wallet = Wallet::create([
                 'user_id' => $user->id,
-                'type' => Wallet::TYPE_SHOP,
+                'type' => $type,
                 'currency' => 'THB',
                 'balance' => 0.00,
                 'status' => 'active',
             ]);
-            $this->logAction($wallet, 'settings_changed', 'Shop wallet created', 'info');
+            $this->logAction($wallet, 'settings_changed', ucfirst($type).' wallet created', 'info');
 
             return $wallet;
         });
@@ -97,11 +111,13 @@ class WalletService
      */
     public function walletOfType(User $user, ?string $type): Wallet
     {
-        return $type === Wallet::TYPE_SHOP ? $this->getOrCreateShopWallet($user) : $this->getOrCreateWallet($user);
+        $type = Wallet::normalizeType($type);
+
+        return $type === Wallet::TYPE_PERSONAL ? $this->getOrCreateWallet($user) : $this->getOrCreateBusinessWallet($user, $type);
     }
 
     /**
-     * ยอดในกระเป๋าร้าน (ยังไม่มีกระเป๋าร้าน = 0 · ไม่สร้างใหม่)
+     * ยอดในกระเป๋าร้าน e-commerce (ยังไม่มีกระเป๋า = 0 · ไม่สร้างใหม่)
      */
     public function shopBalance(int $userId): float
     {
@@ -109,32 +125,89 @@ class WalletService
     }
 
     /**
-     * ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านของตัวเอง — ไม่มีค่าธรรมเนียม ไม่นับเพดานโอนต่อวัน
+     * ยอดในกระเป๋าร้านตลาดไทยพร้อม (ยังไม่มีกระเป๋า = 0 · ไม่สร้างใหม่)
+     */
+    public function marketBalance(int $userId): float
+    {
+        return round((float) (Wallet::market()->where('user_id', $userId)->value('balance') ?? 0), 2);
+    }
+
+    /**
+     * การ์ดกระเป๋าของสมาชิก: ส่วนตัวเสมอ · กระเป๋าร้านขึ้นเมื่อมีร้านแบบนั้น หรือยังมีเงินค้างอยู่ในใบนั้น
+     *
+     * @return array<int, array{type: string, label: string, description: string, balance: float, pending: float}>
+     */
+    public function ownWalletCards(User $user): array
+    {
+        $wallets = Wallet::where('user_id', $user->id)->whereIn('type', array_keys(Wallet::TYPE_LABELS))
+            ->orderByDesc('id')->get()->keyBy('type'); // มีใบซ้ำ (ข้อมูลเก่า) → ใช้ใบแรกสุดเหมือน walletOfType
+        $has = [
+            Wallet::TYPE_PERSONAL => true,
+            Wallet::TYPE_MARKET => FreshMarketSeller::where('user_id', $user->id)->exists(),
+            Wallet::TYPE_SHOP => $user->hasRole(['seller']),
+        ];
+        $descriptions = [
+            Wallet::TYPE_PERSONAL => 'เติมเงิน ซื้อของ โอน ค่าแนะนำ และรายได้ไรเดอร์',
+            Wallet::TYPE_MARKET => 'ยอดขายจากร้านในตลาดไทยพร้อม',
+            Wallet::TYPE_SHOP => 'ยอดขายจากร้านที่มี POS และไลฟ์สด',
+        ];
+
+        $cards = [];
+        foreach (Wallet::TYPE_LABELS as $type => $label) {
+            $wallet = $wallets->get($type);
+            $balance = $wallet ? $wallet->availableAmount() : 0.0;
+            $pending = $wallet ? $wallet->pendingWithdrawalAmount() : 0.0;
+            if ($has[$type] || $balance > 0 || $pending > 0) {
+                $cards[] = ['type' => $type, 'label' => $label, 'description' => $descriptions[$type], 'balance' => $balance, 'pending' => $pending];
+            }
+        }
+
+        return $cards;
+    }
+
+    /**
+     * กระเป๋าต้นทางของการย้ายเงิน — ไม่ระบุมา (แอป/ฟอร์มรุ่นเดิม) = เข้าส่วนตัวมาจากร้าน e-commerce · เข้าร้านมาจากส่วนตัว
+     */
+    public static function moveSource(string $toType, mixed $fromType): string
+    {
+        if (is_string($fromType) && $fromType !== '') {
+            return Wallet::normalizeType($fromType);
+        }
+
+        return $toType === Wallet::TYPE_PERSONAL ? Wallet::TYPE_SHOP : Wallet::TYPE_PERSONAL;
+    }
+
+    /**
+     * ย้ายเงินระหว่างกระเป๋าของตัวเอง (ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce) — ไม่มีค่าธรรมเนียม ไม่นับเพดานโอนต่อวัน
      *
      * ⚠️ เรียกนอก DB transaction (ตัวนับ PIN ผิดต้องไม่ถูก rollback)
      *
-     * @param  string  $toType  Wallet::TYPE_SHOP = ส่วนตัว → ร้าน · Wallet::TYPE_PERSONAL = ร้าน → ส่วนตัว
+     * @param  string  $toType  กระเป๋าปลายทาง (Wallet::TYPE_*)
+     * @param  string|null  $fromType  กระเป๋าต้นทาง (null = ดู moveSource)
      *
      * @throws \DomainException ข้อความไทยที่แสดงผู้ใช้ได้
      */
-    public function moveBetweenOwnWallets(User $user, string $toType, float $amount, #[\SensitiveParameter] ?string $pin = null): WalletTransaction
+    public function moveBetweenOwnWallets(User $user, string $toType, float $amount, #[\SensitiveParameter] ?string $pin = null, ?string $fromType = null): WalletTransaction
     {
         $amount = round($amount, 2);
         if ($amount <= 0) {
             throw new \DomainException('จำนวนเงินต้องมากกว่า 0');
         }
 
-        $toShop = $toType === Wallet::TYPE_SHOP;
-        $personal = $this->getOrCreateWallet($user);
-        $shop = $this->getOrCreateShopWallet($user);
-        [$from, $to] = $toShop ? [$personal, $shop] : [$shop, $personal];
+        $toType = Wallet::normalizeType($toType);
+        $fromType = self::moveSource($toType, $fromType);
+        if ($fromType === $toType) {
+            throw new \DomainException('กระเป๋าต้นทางกับปลายทางต้องเป็นคนละใบ');
+        }
+        $from = $this->walletOfType($user, $fromType);
+        $to = $this->walletOfType($user, $toType);
 
         if ($message = $from->lockMessage() ?? $to->lockMessage()) {
             throw new \DomainException($message);
         }
 
-        // มีหนี้ค้าง → ห้ามย้ายเงินออกจากกระเป๋าร้าน (เงินเข้าร้านย้ายได้เสมอ)
-        if (! $toShop && ($blocked = DebtCollectionService::withdrawalBlockedMessage((int) $user->id))) {
+        // มีหนี้ค้าง → ห้ามย้ายเงินออกจากกระเป๋าร้าน (เติมจากส่วนตัวเข้าร้านได้เสมอ)
+        if ($from->isBusiness() && ($blocked = DebtCollectionService::withdrawalBlockedMessage((int) $user->id))) {
             throw new \DomainException($blocked);
         }
 
@@ -146,9 +219,38 @@ class WalletService
     }
 
     /**
+     * แยกยอดขายตลาดไทยพร้อมที่ปนอยู่ในกระเป๋าร้านใบเดิม ไปกระเป๋าร้านตลาดไทยพร้อม (ทำซ้ำได้ ไม่ย้ายซ้ำ — รอบสองไม่เหลือยอดของตลาดแล้ว)
+     *
+     * @return float ยอดที่ย้าย
+     */
+    public function splitMarketMoney(User $user): float
+    {
+        return DB::transaction(function () use ($user) {
+            $shop = Wallet::shop()->where('user_id', $user->id)->lockForUpdate()->first();
+            if (! $shop || (float) $shop->balance <= 0) {
+                return 0.0;
+            }
+
+            $amount = round(min(app(WithdrawalTaxService::class)->sourceBalances($shop)[WalletIncomeSource::FRESH], (float) $shop->balance), 2);
+            if ($amount <= 0) {
+                return 0.0;
+            }
+
+            $market = $this->getOrCreateMarketWallet($user);
+            // ใบเดิมถูกทีมงานระงับไว้ → ใบใหม่ต้องระงับด้วย ไม่งั้นเงินที่กันไว้จะถอนได้
+            if ($shop->status !== 'active') {
+                $market->update(['status' => $shop->status]);
+            }
+            $this->writeOwnMove($shop, $market, $amount, [WalletIncomeSource::FRESH => (int) round($amount * 100)], 'แยกยอดขายตลาดไทยพร้อมไปกระเป๋าร้านตลาดไทยพร้อม');
+
+            return $amount;
+        });
+    }
+
+    /**
      * แยกยอดขายร้านที่ค้างอยู่ในกระเป๋าส่วนตัวไปกระเป๋าร้าน — ใช้ครั้งเดียวตอนเริ่มแยกกระเป๋า (ทำซ้ำได้ ไม่ย้ายซ้ำ)
      *
-     * ย้ายเฉพาะส่วนที่ระบบพิสูจน์ได้ว่ามาจากยอดขายร้านออนไลน์/ตลาดสด และไม่แตะยอดที่กันไว้นำส่ง COD
+     * ย้ายเฉพาะส่วนที่ระบบพิสูจน์ได้ว่ามาจากยอดขายร้าน e-commerce/ตลาดไทยพร้อม และไม่แตะยอดที่กันไว้นำส่ง COD
      *
      * @return float ยอดที่ย้าย (หรือยอดที่จะย้ายเมื่อ $dryRun)
      */
@@ -180,7 +282,7 @@ class WalletService
             $this->writeOwnMove($personal, $this->getOrCreateShopWallet($user), $amount, array_filter([
                 WalletIncomeSource::SHOP => (int) round($fromSales * 100),
                 WalletIncomeSource::FRESH => (int) round(($amount - $fromSales) * 100),
-            ]), 'แยกยอดขายเดิมไปกระเป๋าร้านค้า');
+            ]), 'แยกยอดขายเดิมไปกระเป๋าร้าน');
 
             return $amount;
         });
@@ -798,7 +900,7 @@ class WalletService
     protected function assertCodReserveAllows(Wallet $wallet, float $amount): void
     {
         // เงิน COD ของไรเดอร์หักจากกระเป๋าส่วนตัวเท่านั้น
-        if ($wallet->isShop()) {
+        if ($wallet->isBusiness()) {
             return;
         }
 

@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Schema;
 class ClassroomCurriculumSeeder extends Seeder
 {
     /** ชุดเส้นทางเศรษฐี + เครื่องมือ เรียงตามลำดับที่อยากให้เรียน (ต่อท้ายชุดพื้นฐานเสมอ) */
-    public const PATH_COURSES = ['path-heart', 'business-pro', 'partner-tools', 'seller-growth', 'seller-tools', 'member-tools'];
+    public const PATH_COURSES = ['path-heart', 'business-pro', 'partner-tools', 'market-shop', 'seller-growth', 'seller-tools', 'member-tools'];
 
     /**
      * หลักสูตรตั้งต้นทั้งหมดตามลำดับ
@@ -131,30 +131,86 @@ class ClassroomCurriculumSeeder extends Seeder
             ]);
 
             foreach ($lessons as $lessonData) {
-                $type = $lessonData['type'] ?? ClassroomLesson::TYPE_ARTICLE;
-                $lesson = ClassroomLesson::create([
-                    'course_id' => $course->id,
-                    'module_id' => $module->id,
-                    'title' => mb_substr((string) $lessonData['title'], 0, 200),
-                    'type' => $type,
-                    'summary' => isset($lessonData['summary']) ? mb_substr((string) $lessonData['summary'], 0, 500) : null,
-                    'content' => $type === ClassroomLesson::TYPE_ARTICLE ? ($lessonData['content'] ?? '') : null,
-                    'youtube_id' => '',
-                    'duration_seconds' => 0,
-                    'min_read_seconds' => $type === ClassroomLesson::TYPE_ARTICLE ? (int) ($lessonData['min_read_seconds'] ?? 30) : 0,
-                    'pass_percent' => (int) ($lessonData['pass_percent'] ?? 60),
-                    'xp_reward' => $type === ClassroomLesson::TYPE_EXERCISE ? 15 : 10,
-                    'sort_order' => ++$lessonSort,
-                    'is_active' => true,
-                ]);
-
-                if ($type === ClassroomLesson::TYPE_EXERCISE) {
-                    foreach ($lessonData['questions'] ?? [] as $question) {
-                        self::addQuestion($course, $lesson, $question);
-                    }
-                }
+                self::createLesson($course, $module, $lessonData, ++$lessonSort);
             }
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $lessonData
+     */
+    private static function createLesson(ClassroomCourse $course, ClassroomModule $module, array $lessonData, int $sort): void
+    {
+        $type = $lessonData['type'] ?? ClassroomLesson::TYPE_ARTICLE;
+        $lesson = ClassroomLesson::create([
+            'course_id' => $course->id,
+            'module_id' => $module->id,
+            'title' => mb_substr((string) $lessonData['title'], 0, 200),
+            'type' => $type,
+            'summary' => isset($lessonData['summary']) ? mb_substr((string) $lessonData['summary'], 0, 500) : null,
+            'content' => $type === ClassroomLesson::TYPE_ARTICLE ? ($lessonData['content'] ?? '') : null,
+            'youtube_id' => '',
+            'duration_seconds' => 0,
+            'min_read_seconds' => $type === ClassroomLesson::TYPE_ARTICLE ? (int) ($lessonData['min_read_seconds'] ?? 30) : 0,
+            'pass_percent' => (int) ($lessonData['pass_percent'] ?? 60),
+            'xp_reward' => $type === ClassroomLesson::TYPE_EXERCISE ? 15 : 10,
+            'sort_order' => $sort,
+            'is_active' => true,
+        ]);
+
+        if ($type === ClassroomLesson::TYPE_EXERCISE) {
+            foreach ($lessonData['questions'] ?? [] as $question) {
+                self::addQuestion($course, $lesson, $question);
+            }
+        }
+    }
+
+    /**
+     * เพิ่มบทเรียนใหม่เข้าหลักสูตรที่ลงเว็บไปแล้ว โดยไม่แตะบทเดิม (id และความคืบหน้าของผู้เรียนอยู่ครบ)
+     *
+     * วางต่อจากบทที่อยู่ก่อนหน้าในไฟล์เนื้อหา · มีชื่อบทนั้นแล้ว = ข้าม จึงรันซ้ำได้
+     *
+     * @param  array<int, string>  $titles
+     */
+    public static function addMissingLessons(string $seedKey, array $titles): int
+    {
+        $course = ClassroomCourse::query()->where('seed_key', $seedKey)->first();
+        $data = collect(self::curricula())->firstWhere('seed_key', $seedKey);
+        if ($course === null || $data === null) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($course, $data, $titles): int {
+            $added = 0;
+            $lessonSort = 0;
+            $moduleSort = 0;
+
+            foreach ($data['modules'] as $moduleData) {
+                $module = $course->modules()->where('title', $moduleData['title'])->first();
+                foreach ($moduleData['lessons'] as $lessonData) {
+                    $existing = $course->lessons()->where('title', $lessonData['title'])->first();
+                    if ($existing !== null) {
+                        $lessonSort = (int) $existing->sort_order;
+
+                        continue;
+                    }
+                    if (! in_array($lessonData['title'], $titles, true)) {
+                        continue;
+                    }
+
+                    if ($module === null) {
+                        $course->modules()->where('sort_order', '>', $moduleSort)->increment('sort_order');
+                        $module = ClassroomModule::create(['course_id' => $course->id, 'title' => $moduleData['title'], 'sort_order' => $moduleSort + 1]);
+                    }
+                    $course->lessons()->where('sort_order', '>', $lessonSort)->increment('sort_order');
+                    self::createLesson($course, $module, $lessonData, ++$lessonSort);
+                    $added++;
+                }
+                $moduleSort = $module !== null ? (int) $module->sort_order : $moduleSort;
+            }
+
+            return $added;
+        });
     }
 
     /**

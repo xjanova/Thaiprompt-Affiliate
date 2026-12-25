@@ -20,7 +20,7 @@ final class WalletIncomeSource
     /** รายได้อื่นทั้งหมด (ค่าแนะนำ โบนัส ของขวัญ เงินรับโอน ปรับยอดโดยแอดมิน และรายการที่ไม่รู้จัก) */
     public const GENERAL = 'general';
 
-    /** ยอดขายตลาดสด — อัตราเท่า general แยกไว้เพื่อให้ป้ายบอกที่มาชัด */
+    /** ยอดขายตลาดไทยพร้อม — อัตราเท่า general แยกไว้เพื่อให้ป้ายบอกที่มาชัด */
     public const FRESH = 'fresh';
 
     /** เงินที่เติมเองหรือได้คืน */
@@ -29,11 +29,11 @@ final class WalletIncomeSource
     /** รายได้ไรเดอร์ */
     public const RIDER = 'rider';
 
-    /** ยอดขายร้านค้าออนไลน์ที่คิด VAT แล้ว (ร้านจด VAT · ออเดอร์ก่อน 2026-12-25 ที่ลูกค้าจ่าย VAT ทุกร้าน) */
+    /** ยอดขายร้าน e-commerce ที่คิด VAT แล้ว (ร้านจด VAT · ออเดอร์ก่อน 2026-12-25 ที่ลูกค้าจ่าย VAT ทุกร้าน) */
     public const SHOP = 'shop';
 
     /**
-     * ยอดขายร้านค้าออนไลน์ที่ไม่มี VAT (ร้านไม่จด VAT) — หัก ณ ที่จ่ายอัตราหลักตอนถอนแทน (เจ้าของสั่ง 2026-12-25)
+     * ยอดขายร้าน e-commerce ที่ไม่มี VAT (ร้านไม่จด VAT) — หัก ณ ที่จ่ายอัตราหลักตอนถอนแทน (เจ้าของสั่ง 2026-12-25)
      * รู้จาก metadata.income_source ของรายการเงินเข้า (SellerPayoutService คัดลอกจาก ledger ของออเดอร์)
      */
     public const SHOP_NO_VAT = 'shop_no_vat';
@@ -43,11 +43,11 @@ final class WalletIncomeSource
 
     private const LABELS = [
         self::GENERAL => 'รายได้อื่นและเงินรับโอน',
-        self::FRESH => 'ยอดขายตลาดสด',
+        self::FRESH => 'ยอดขายตลาดไทยพร้อม',
         self::OWN => 'เงินที่เติมเองหรือได้คืน',
         self::RIDER => 'รายได้ไรเดอร์',
-        self::SHOP => 'ยอดขายร้านค้าออนไลน์ (คิด VAT แล้ว)',
-        self::SHOP_NO_VAT => 'ยอดขายร้านค้าออนไลน์ (ร้านไม่จด VAT)',
+        self::SHOP => 'ยอดขายร้าน e-commerce (คิด VAT แล้ว)',
+        self::SHOP_NO_VAT => 'ยอดขายร้าน e-commerce (ร้านไม่จด VAT)',
     ];
 
     /** ประเภท deposit → ที่มา ตาม reference_type */
@@ -118,7 +118,7 @@ final class WalletIncomeSource
      */
     public static function forCredit(string $type, ?string $referenceType, ?array $metadata = null): string
     {
-        // เงินคืนที่หาคู่ไม่เจอ = เงินของสมาชิกเอง (ตลาดสดและฝากซื้อคืนเงินด้วยประเภท deposit จึงตรวจก่อน)
+        // เงินคืนที่หาคู่ไม่เจอ = เงินของสมาชิกเอง (ตลาดไทยพร้อมและฝากซื้อคืนเงินด้วยประเภท deposit จึงตรวจก่อน)
         if (WalletTransaction::isRefundEntry($type, $referenceType)) {
             return self::REFUND_SOURCES[$referenceType ?? ''] ?? self::OWN;
         }

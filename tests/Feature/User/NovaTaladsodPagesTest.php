@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * หน้าผู้ขายตลาดสด (taladsod) ธีมโนวาเต็ม (layouts.user-nova)
+ * หน้าผู้ขายตลาดไทยพร้อม (taladsod) ธีมโนวาเต็ม (layouts.user-nova)
  *
  * ครอบคลุม: สมัครเปิดร้าน / หน้าร้านวันนี้ / ออเดอร์ / รายละเอียดออเดอร์ / สินค้า / ลงขาย / แก้ไข / รายได้ / ตั้งค่าร้าน
  * - ทุกหน้าตอบ 200 ด้วยโครงโนวา ไม่มีโครง V4 หลงเหลือ
@@ -60,7 +60,7 @@ class NovaTaladsodPagesTest extends TestCase
         FreshMarketSetting::clearCache();
 
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 0,
@@ -131,7 +131,7 @@ class NovaTaladsodPagesTest extends TestCase
         $this->actingAs($newbie)->get(route('taladsod.seller.dashboard'))->assertRedirect(route('taladsod.register-seller'));
         $this->actingAs($newbie)->get(route('taladsod.seller.orders'))->assertRedirect(route('taladsod.register-seller'));
         $html = $this->assertNovaShell($this->actingAs($newbie)->get(route('taladsod.register-seller')), 'สมัครเปิดร้าน');
-        $this->assertStringContainsString('สมัครเปิดร้านตลาดสด', $html);
+        $this->assertStringContainsString('สมัครเปิดร้านตลาดไทยพร้อม', $html);
         $this->assertStringContainsString('name="agree_terms"', $html);
         $this->assertStringContainsString('name="shop_name"', $html);
     }
@@ -212,7 +212,7 @@ class NovaTaladsodPagesTest extends TestCase
         $profile = (string) $this->get(route('taladsod.seller.profile'))->getContent();
         $this->assertStringNotContainsString('text-amber-700', $profile, 'ยังมีคลาส Tailwind หลงในหน้าตั้งค่าร้าน');
         $this->assertStringNotContainsString('ts-scope', $profile);
-        // สคริปต์ชุดตลาดสด (window.ts / แผนที่ปักหมุด) ยังโหลด
+        // สคริปต์ชุดตลาดไทยพร้อม (window.ts / แผนที่ปักหมุด) ยังโหลด
         $this->assertStringContainsString('window.ts', $profile);
         $this->assertStringContainsString('tsPinMap', $profile);
 
@@ -320,7 +320,7 @@ class NovaTaladsodPagesTest extends TestCase
 
         $this->assertStringContainsString('nvm-body', $html, "หน้า {$name} ไม่ได้ใช้โครงโนวา");
         $this->assertStringContainsString('nova-member.css', $html, "หน้า {$name} ไม่ได้โหลด CSS โนวา");
-        $this->assertStringContainsString('theme-nova/member/taladsod.css', $html, "หน้า {$name} ไม่ได้โหลด CSS ตลาดสดโนวา");
+        $this->assertStringContainsString('theme-nova/member/taladsod.css', $html, "หน้า {$name} ไม่ได้โหลด CSS ตลาดไทยพร้อมโนวา");
         $this->assertStringNotContainsString('class="nvm-v4"', $html, "หน้า {$name} ยังห่อด้วย V4");
         $this->assertStringNotContainsString('tp-card', $html, "หน้า {$name} ยังมีคลาส V4");
 

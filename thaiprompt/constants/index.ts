@@ -252,7 +252,7 @@ export const HUB_ITEMS = [
   {
     id: 'taladsod',
     icon: '🥬',
-    title: 'ตลาดสด',
+    title: 'ตลาดไทยพร้อม',
     subtitle: 'ของสด อาหารร้อนๆ จากร้านใกล้บ้าน',
     route: '/taladsod',
     gradientStart: '#E6B347',

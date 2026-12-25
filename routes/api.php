@@ -365,7 +365,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         });
 
         // 🛵 (2026-09-26) ผู้ซื้อติดตามไรเดอร์ของออเดอร์ตัวเอง + แชร์ตำแหน่งตัวเองให้ไรเดอร์ (ยินยอมทั้งสองฝ่าย)
-        //    source = shop (ร้านค้า) | fresh-market (ตลาดสด) · ออเดอร์คนอื่น = 404 · งานจบแล้วไม่มีพิกัดไรเดอร์
+        //    source = shop (ร้านค้า) | fresh-market (ตลาดไทยพร้อม) · ออเดอร์คนอื่น = 404 · งานจบแล้วไม่มีพิกัดไรเดอร์
         Route::get('/orders/{source}/{id}/rider-location', [\App\Http\Controllers\Api\V1\DeliveryTrackingApiController::class, 'riderLocation'])
             ->where('source', 'shop|fresh-market')
             ->whereNumber('id')
@@ -514,7 +514,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 ->whereNumber('orderId')->middleware('throttle:60,1,api-seller-rider-candidates')->name('api.v1.seller.orders.rider-candidates');
         });
 
-        // ⚖️ (2026-12-23) ร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว: รายการเหตุผล + เรื่องที่ต้องชี้แจง (ร้านออนไลน์และตลาดสด)
+        // ⚖️ (2026-12-23) ร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว: รายการเหตุผล + เรื่องที่ต้องชี้แจง (ร้านออนไลน์และตลาดไทยพร้อม)
         Route::get('/seller/decline-reasons', [\App\Http\Controllers\Api\V1\SellerOrderCaseApiController::class, 'reasons'])->name('api.v1.seller.decline-reasons');
         Route::get('/seller/order-cases', [\App\Http\Controllers\Api\V1\SellerOrderCaseApiController::class, 'index'])
             ->middleware('throttle:60,1,api-shop-cases')->name('api.v1.seller.order-cases.index');
@@ -834,7 +834,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         });
     });
 
-    // ===== Fresh Market API (ตลาดสดไทยพร้อม) =====
+    // ===== Fresh Market API (ตลาดไทยพร้อม) =====
     Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
         // Public endpoints
         Route::get('/config', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'config'])->name('config');
@@ -844,7 +844,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::get('/nearby', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'nearby'])->name('nearby');
         Route::get('/sellers/{id}', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'showSeller'])->whereNumber('id')->name('sellers.show');
         // (2026-09-26) หน้าร้าน + สถานะเปิด/ปิด + ตำแหน่งร้านสด (รถเข็น/ตลาดนัด — ตำแหน่งเฉพาะตอนร้านเปิด)
-        // (2026-09-26) ร้านที่เปิดอยู่ใกล้คุณ (รถเข็น/ตลาดนัด = ตำแหน่งตอนนี้) — หน้าแรกตลาดสด
+        // (2026-09-26) ร้านที่เปิดอยู่ใกล้คุณ (รถเข็น/ตลาดนัด = ตำแหน่งตอนนี้) — หน้าแรกตลาดไทยพร้อม
         Route::get('/shops/nearby', [\App\Http\Controllers\Api\V1\FreshMarketShopApiController::class, 'nearby'])
             ->middleware('throttle:60,1,api-fm-shops-nearby')
             ->name('shops.nearby');
@@ -870,7 +870,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/orders/{id}/review', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'reviewOrder'])->whereNumber('id')->name('orders.review');
 
             // ผู้ขาย
-            // 🪪 (2026-12-23) ร้านตลาดสดไม่ต้องยืนยันตัวตนก่อนสมัครและก่อนขาย ยืนยันเฉพาะตอนถอนเงิน (เจ้าของสั่ง)
+            // 🪪 (2026-12-23) ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตนก่อนสมัครและก่อนขาย ยืนยันเฉพาะตอนถอนเงิน (เจ้าของสั่ง)
             Route::post('/seller/register', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'registerSeller'])->name('seller.register');
             Route::get('/seller/profile', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerProfile'])->name('seller.profile');
             Route::put('/seller/profile', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'updateSellerProfile'])->name('seller.profile.update');
@@ -882,7 +882,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::get('/seller/orders', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerOrders'])->name('seller.orders');
             Route::get('/seller/orders/{id}', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerOrderShow'])->whereNumber('id')->name('seller.orders.show');
             Route::post('/seller/orders/{id}/action', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerOrderAction'])->whereNumber('id')->name('seller.orders.action');
-            // 🛵 (2026-12-20) ร้านตลาดสดเลือกไรเดอร์ตอนเรียก (ว่างใกล้ร้าน + คนโปรด + ล็อกของลูกค้า)
+            // 🛵 (2026-12-20) ร้านตลาดไทยพร้อมเลือกไรเดอร์ตอนเรียก (ว่างใกล้ร้าน + คนโปรด + ล็อกของลูกค้า)
             Route::get('/seller/orders/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketCandidates'])
                 ->whereNumber('orderId')->middleware('throttle:60,1')->name('seller.orders.rider-candidates');
             Route::get('/seller/dashboard', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerDashboard'])->name('seller.dashboard');
@@ -941,7 +941,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         });
     });
 
-    // ===== ตลาดสด ผู้ขาย + ไรเดอร์ตั้งค่า (แอป) =====
+    // ===== ตลาดไทยพร้อม ผู้ขาย + ไรเดอร์ตั้งค่า (แอป) =====
     // (2026-09-26) รายได้ร้าน (ตัวเลขชุดเดียวกับหน้าเว็บ) + ค่าที่ฟอร์มลงขาย/แก้สินค้าในแอปต้องใช้ — อ่านอย่างเดียว
     // ไรเดอร์ตั้งค่าใช้ PUT /rider/profile เดิม (GET /rider/status ส่งค่าความชอบงานกลับมาแล้ว)
     Route::prefix('fresh-market')->name('fresh-market.')->middleware('auth:sanctum')->group(function () {

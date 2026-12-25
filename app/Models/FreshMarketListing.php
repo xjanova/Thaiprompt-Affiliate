@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * FreshMarketListing - รายการสินค้าในตลาดสด
+ * FreshMarketListing - รายการสินค้าในตลาดไทยพร้อม
  *
  * @property int $id
  * @property int $seller_id

@@ -42,7 +42,7 @@
 <div x-data="bannerIndex()">
 
     <x-royal.page-header title="แบนเนอร์แคมเปญแอป" icon="fa-bullhorn"
-        sub="แบนเนอร์บนหน้าแรก ตลาดสด ไรเดอร์ และร้านค้าในแอป — รูปไม่มีตัวหนังสือ แอปวางหัวข้อ ข้อความ และปุ่มทับให้เอง">
+        sub="แบนเนอร์บนหน้าแรก ตลาดไทยพร้อม ไรเดอร์ และร้านค้าในแอป — รูปไม่มีตัวหนังสือ แอปวางหัวข้อ ข้อความ และปุ่มทับให้เอง">
         <a href="{{ $createUrl }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้างแบนเนอร์</a>
     </x-royal.page-header>
 

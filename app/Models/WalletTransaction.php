@@ -23,7 +23,7 @@ class WalletTransaction extends Model
     public const OUTGOING_TYPES = ['withdrawal', 'transfer_out', 'fee', 'carbon_credit_purchase'];
 
     /**
-     * รายการ "คืนเงิน" ที่ถูกบันทึกเป็นประเภท deposit (ตลาดสด / ฝากซื้อ) — ไม่ใช่รายได้
+     * รายการ "คืนเงิน" ที่ถูกบันทึกเป็นประเภท deposit (ตลาดไทยพร้อม / ฝากซื้อ) — ไม่ใช่รายได้
      */
     public const REFUND_DEPOSIT_REFERENCES = ['fresh_market_refund', 'brand_errand_refund'];
 

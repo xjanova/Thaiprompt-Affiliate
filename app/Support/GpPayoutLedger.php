@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * ส่วนแบ่ง GP รวมสองแหล่ง — ออเดอร์ร้านค้า (gp_split_payouts) + ออเดอร์อาหาร/ตลาดสด (fresh_market_gp_split_payouts)
+ * ส่วนแบ่ง GP รวมสองแหล่ง — ออเดอร์ร้านค้า (gp_split_payouts) + ออเดอร์อาหาร/ตลาดไทยพร้อม (fresh_market_gp_split_payouts)
  *
  * (2026-12-23) เดิมหน้าสมาชิก แดชบอร์ดแอดมิน ประวัติ และ CSV อ่านแค่ gp_split_payouts → เงิน GP จากออเดอร์อาหาร
  * เข้ากระเป๋าแล้วแต่ไม่ขึ้นในรายงาน · หน้าอ่านยอดทุกหน้าต้องใช้คลาสนี้ ห้าม GpSplitPayout::query() ตรง ๆ

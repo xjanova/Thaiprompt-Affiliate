@@ -347,7 +347,7 @@ export default function CartScreen() {
             message="เลือกของถูกใจแล้วกดใส่ตะกร้าได้เลย"
             actionLabel="ไปช้อปเลย"
             onAction={() => router.replace('/(tabs)/shop' as never)}
-            secondaryActionLabel="ไปตลาดสด"
+            secondaryActionLabel="ไปตลาดไทยพร้อม"
             onSecondaryAction={() => router.push('/taladsod' as never)}
           />
         </TourTarget>
@@ -379,7 +379,7 @@ export default function CartScreen() {
         }
         contentStyle={{ paddingBottom: 130 + Math.max(insets.bottom, spacing.md) }}
       >
-        <NoticeBanner tone="info" text="สินค้าร้านค้า ตลาดสด และฝากหิ้ว สั่งรวมกันไม่ได้ ต้องทำแยกคนละออเดอร์" />
+        <NoticeBanner tone="info" text="สินค้าร้านค้า ตลาดไทยพร้อม และฝากหิ้ว สั่งรวมกันไม่ได้ ต้องทำแยกคนละออเดอร์" />
         <TourTarget id="order.cart.items">
         {groups.map((group, groupIndex) => (
           <Card3D key={group.key} padding={0} radius={22} style={styles.group}>

@@ -40,7 +40,7 @@ use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
 /**
- * กติกา VAT ของร้านออนไลน์ (เจ้าของสั่ง 2026-12-25) — ต้องใช้ MySQL (RefreshDatabase)
+ * กติกา VAT ของร้าน e-commerce (เจ้าของสั่ง 2026-12-25) — ต้องใช้ MySQL (RefreshDatabase)
  *
  * - ร้านจด VAT: ราคาและค่าส่งที่ลูกค้าเห็นรวม VAT แล้ว ไม่บวกเพิ่มตอนชำระ ร้านได้ราคาร้านเต็ม
  * - ร้านไม่จด VAT: ไม่มี VAT และไม่แสดง VAT · หัก ณ ที่จ่ายตอนร้านถอนเงิน · ขายหน้าร้านไม่หัก 7/107

@@ -8,7 +8,7 @@ use App\Models\Rider;
 use App\Models\User;
 
 /**
- * 🧭 แผนที่การเรียน — หลักสูตรไหนมาก่อนหลังสำหรับแต่ละเป้าหมาย (นักธุรกิจ / ร้านค้า / ไรเดอร์ / ผู้ซื้อ)
+ * 🧭 แผนที่การเรียน — หลักสูตรไหนมาก่อนหลังสำหรับแต่ละเป้าหมาย (นักธุรกิจ / ร้านตลาดไทยพร้อม / ร้าน e-commerce / ไรเดอร์ / ผู้ซื้อ)
  *
  * ทุกเส้นทางเริ่มจาก "หัวใจธุรกิจ" ให้เห็นทิศทางก่อน แล้วค่อยลงมือ และจบด้วยเครื่องมือ
  * หลักสูตรที่แอดมินปิดหรือลบจะหายจากเส้นทางเอง · หลักสูตรที่แอดมินสร้างเพิ่มให้กลุ่มนั้นต่อท้ายเส้นทาง
@@ -25,10 +25,16 @@ class ClassroomPaths
             'icon' => 'chart',
             'courses' => ['path-heart', 'partner-basics', 'partner-team', 'business-pro', 'partner-tools', 'member-tools'],
         ],
-        ClassroomCourse::ROLE_SELLER => [
-            'label' => 'ร้านค้า',
-            'goal' => 'เปิดร้านให้พร้อมขาย ตั้งราคาแล้วยังมีกำไร และใช้เครื่องมือเพิ่มยอด',
+        ClassroomCourse::AUDIENCE_MARKET => [
+            'label' => 'ร้านตลาดไทยพร้อม',
+            'goal' => 'ขายอาหารและของสดใกล้บ้าน สมัครแล้วขายได้เลย เปิดปิดร้านรายวัน และใช้ร้านเคลื่อนที่เป็น',
             'icon' => 'shop',
+            'courses' => ['market-shop', 'path-heart', 'member-tools'],
+        ],
+        ClassroomCourse::ROLE_SELLER => [
+            'label' => 'ร้าน e-commerce',
+            'goal' => 'เปิดร้านออนไลน์เต็มรูปแบบ ตั้งราคาแล้วยังมีกำไร ใช้ POS ไลฟ์สด และเครื่องมือเพิ่มยอด',
+            'icon' => 'phone',
             'courses' => ['path-heart', 'seller-start', 'seller-orders-money', 'seller-growth', 'seller-tools', 'member-tools'],
         ],
         ClassroomCourse::ROLE_RIDER => [
@@ -94,12 +100,15 @@ class ClassroomPaths
     }
 
     /**
-     * เส้นทางที่เปิดให้ก่อนตามสิ่งที่ผู้ใช้ทำอยู่ (เปลี่ยนเองได้) — มีร้าน → ร้านค้า, เป็นไรเดอร์ → ไรเดอร์, ที่เหลือ → นักธุรกิจ
+     * เส้นทางที่เปิดให้ก่อนตามสิ่งที่ผู้ใช้ทำอยู่ (เปลี่ยนเองได้) — ร้าน e-commerce → ร้าน e-commerce, ร้านตลาดไทยพร้อม → ร้านตลาดไทยพร้อม, เป็นไรเดอร์ → ไรเดอร์, ที่เหลือ → นักธุรกิจ
      */
     public function suggest(User $user): string
     {
-        if ($user->role === 'seller' || FreshMarketSeller::query()->where('user_id', $user->id)->exists()) {
+        if ($user->role === 'seller') {
             return ClassroomCourse::ROLE_SELLER;
+        }
+        if (FreshMarketSeller::query()->where('user_id', $user->id)->exists()) {
+            return ClassroomCourse::AUDIENCE_MARKET;
         }
         if ($user->role === 'rider' || Rider::query()->where('user_id', $user->id)->exists()) {
             return ClassroomCourse::ROLE_RIDER;

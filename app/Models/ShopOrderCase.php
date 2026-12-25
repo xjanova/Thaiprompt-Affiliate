@@ -194,7 +194,7 @@ class ShopOrderCase extends Model
 
     public function shopTypeLabel(): string
     {
-        return $this->isFreshMarket() ? 'ตลาดสด' : 'ร้านค้าออนไลน์';
+        return $this->isFreshMarket() ? 'ตลาดไทยพร้อม' : 'ร้าน e-commerce';
     }
 
     public function shopName(): string

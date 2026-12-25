@@ -3164,7 +3164,7 @@ Route::prefix('ai-api-keys')->name('ai-api-keys.')->group(function () {
 });
 
 // ============================================
-// ตลาดสดไทยพร้อม (Fresh Market) 🏪
+// ตลาดไทยพร้อม (Fresh Market) 🏪
 // ============================================
 Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
     // แดชบอร์ด

@@ -282,7 +282,7 @@ class PosSaleService
             'discount_percentage' => $line['discount_percentage'],
             'subtotal' => $line['subtotal'],
             'total' => $line['total'],
-            // VAT รวมในราคาแล้ว (แพลตฟอร์มถอด 7/107 นำส่งแทนร้าน · ตลาดสด 0)
+            // VAT รวมในราคาแล้ว (แพลตฟอร์มถอด 7/107 นำส่งแทนร้าน · ตลาดไทยพร้อม 0)
             'tax_amount' => $line['vat'],
             'tax_percentage' => $vatRate,
             'is_tax_inclusive' => true,

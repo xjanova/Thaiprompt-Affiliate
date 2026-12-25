@@ -1,5 +1,5 @@
 {{--
- | แดชบอร์ดตลาดสด (admin.fresh-market.dashboard) — ธีม V4
+ | แดชบอร์ดตลาดไทยพร้อม (admin.fresh-market.dashboard) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@dashboard:
  |   $stats{total_sellers,active_sellers,unverified_sellers,total_listings,active_listings,total_orders,pending_orders,active_orders,
  |          delivery_failed_orders,completed_orders,total_revenue,total_platform_fees,outstanding_gp_debt,total_categories},
@@ -7,11 +7,11 @@
 --}}
 @extends('layouts.admin-royal')
 
-@section('title', 'แดชบอร์ดตลาดสด')
+@section('title', 'แดชบอร์ดตลาดไทยพร้อม')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
-<x-royal.page-header title="ตลาดสดไทยพร้อม" icon="fa-carrot" sub="ภาพรวมร้าน สินค้า ออเดอร์ และค่าธรรมเนียมของตลาดสด">
+<x-royal.page-header title="ตลาดไทยพร้อม" icon="fa-carrot" sub="ภาพรวมร้าน สินค้า ออเดอร์ และค่าธรรมเนียมของตลาดไทยพร้อม">
         <a href="{{ route('admin.fresh-market.orders', ['status' => 'pending']) }}" class="tr-btn"><i class="fas fa-hourglass-half" aria-hidden="true"></i> รอร้านยืนยัน <span class="tr-pill is-warning">{{ number_format($stats['pending_orders'] ?? 0) }}</span></a>
                 <a href="{{ route('admin.fresh-market.sellers', ['status' => 'unverified']) }}" class="tr-btn"><i class="fas fa-user-clock" aria-hidden="true"></i> ร้านรอยืนยัน <span class="tr-pill is-warning">{{ number_format($stats['unverified_sellers'] ?? 0) }}</span></a>
                 <a href="{{ route('admin.fresh-market.settings') }}" class="tr-btn tr-btn-primary"><i class="fas fa-gear" aria-hidden="true"></i> ตั้งค่า</a>

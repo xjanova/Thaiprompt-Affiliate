@@ -18,7 +18,7 @@
     $settingsRoute = $isSeller ? 'seller.settings' : ($isUser ? 'user.settings' : 'admin.settings.index');
 
     // กระเป๋าเงิน THB / เหรียญ Video Coins / ตะกร้า (badge ใน topbar)
-    // หน้าร้านค้าโชว์กระเป๋าร้านค้า · หน้าอื่นโชว์กระเป๋าส่วนตัว
+    // หน้าร้านค้าโชว์กระเป๋าร้าน e-commerce · หน้าอื่นโชว์กระเป๋าส่วนตัว
     $tpWalletBalance = (float) (($type === 'seller' ? $user?->shopWallet : $user?->wallet)?->balance ?? 0);
     $tpCoinBalance   = $user && $user->videoCoin ? (float) $user->videoCoin->balance : 0;
     // ปลายทาง/ป้ายตามประเภทแดชบอร์ด

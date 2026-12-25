@@ -190,13 +190,13 @@ class EveProductHelper
 
             return $this->answer($first['message'].' ทำขั้นตอนนี้เสร็จแล้ว Eve ช่วยลงสินค้าให้ได้เลยค่ะ', array_filter([
                 $first['url'] ? ['label' => $first['label'], 'url' => $first['url']] : null,
-                isset($blocked[EveProductDraft::CHANNEL_FRESH]) ? null : $this->link('เปิดร้านตลาดสด', 'taladsod.register-seller'),
+                isset($blocked[EveProductDraft::CHANNEL_FRESH]) ? null : $this->link('เปิดร้านตลาดไทยพร้อม', 'taladsod.register-seller'),
             ]));
         }
 
         return $this->answer(
-            "ต้องมีร้านก่อนถึงจะลงสินค้าได้ค่ะ เลือกแบบที่ตรงกับของที่ขายได้เลย\n- ร้านตลาดสด: ขายอาหารหรือของสด ส่งใกล้บ้าน สมัครได้เลย\n- ร้านค้าออนไลน์: ขายของส่งพัสดุทั่วประเทศ ต้องยืนยันตัวตนก่อน\n\nเปิดร้านเสร็จแล้วกลับมาบอก Eve ว่า ".self::SAY,
-            [$this->link('เปิดร้านตลาดสด', 'taladsod.register-seller'), $this->link('เปิดร้านค้าออนไลน์', 'seller.onboarding.index')]
+            "ต้องมีร้านก่อนถึงจะลงสินค้าได้ค่ะ เลือกแบบที่ตรงกับของที่ขายได้เลย\n- ร้านตลาดไทยพร้อม: ขายอาหารหรือของสด ส่งใกล้บ้าน สมัครได้เลย\n- ร้าน e-commerce: ขายของส่งพัสดุทั่วประเทศ ต้องยืนยันตัวตนก่อน\n\nเปิดร้านเสร็จแล้วกลับมาบอก Eve ว่า ".self::SAY,
+            [$this->link('เปิดร้านตลาดไทยพร้อม', 'taladsod.register-seller'), $this->link('เปิดร้าน e-commerce', 'seller.onboarding.index')]
         );
     }
 

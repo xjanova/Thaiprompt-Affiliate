@@ -53,7 +53,7 @@ class ShopOrderCaseAdminTest extends TestCase
      */
     public static function shopKinds(): array
     {
-        return ['ร้านค้าออนไลน์' => ['shop'], 'ตลาดสด' => ['fresh']];
+        return ['ร้าน e-commerce' => ['shop'], 'ตลาดไทยพร้อม' => ['fresh']];
     }
 
     /**

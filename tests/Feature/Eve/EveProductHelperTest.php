@@ -114,7 +114,7 @@ class EveProductHelperTest extends TestCase
 
     private function onlineShop(float $balance = 100): User
     {
-        [$user, $store] = $this->makeSellerWithStore(['store_name' => 'ร้านออนไลน์ทดสอบ']);
+        [$user, $store] = $this->makeSellerWithStore(['store_name' => 'ร้าน e-commerce ทดสอบ']);
         $user->forceFill(['kyc_status' => 'approved'])->save();
         $this->endFreeGpMonth($store->fresh());
         ProductCategory::create(['name' => 'อาหารพร้อมทาน', 'slug' => 'ready-meal', 'is_active' => true, 'sort_order' => 0]);
@@ -238,7 +238,7 @@ class EveProductHelperTest extends TestCase
 
         $this->snap($user);
         $asked = $this->say($user, self::BRIEF)['product_draft'];
-        $this->assertSame('pv', $asked['question']['key'], 'ร้านออนไลน์ต้องถามว่าจะให้ PV เท่าไหร่');
+        $this->assertSame('pv', $asked['question']['key'], 'ร้าน e-commerce ต้องถามว่าจะให้ PV เท่าไหร่');
         $draft = $this->readyDraft($user, 'PV 2', 'อาหารพร้อมทาน');
         $this->assertSame('2 ต่อกล่อง', $this->recap($draft)['PV']);
 
@@ -315,7 +315,7 @@ class EveProductHelperTest extends TestCase
         $this->assertSame('ทำตามสั่ง ไม่นับสต็อก', $this->recap($draft)['จำนวน']);
     }
 
-    /** ร้านออนไลน์: ราคาที่ Eve ทวนต้องเท่ากับราคาที่ลงขายจริง และพูดถึง VAT เฉพาะร้านที่จด VAT */
+    /** ร้าน e-commerce: ราคาที่ Eve ทวนต้องเท่ากับราคาที่ลงขายจริง และพูดถึง VAT เฉพาะร้านที่จด VAT */
     public function test_online_price_in_the_recap_includes_vat_only_for_vat_shops(): void
     {
         $user = $this->onlineShop();

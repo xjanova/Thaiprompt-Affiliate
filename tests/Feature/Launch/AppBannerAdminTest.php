@@ -33,6 +33,8 @@ class AppBannerAdminTest extends TestCase
         Cache::flush();
         // แบนเนอร์เปิดตัวมาจาก data migration — CI โหลด schema dump ที่ข้ามมันไป ต้องใส่เอง
         $this->runDataMigration('2026_09_26_133100_seed_launch_app_campaign_banners.php');
+        // ชื่อตลาดเปลี่ยนทีหลัง (2026-12-25)
+        $this->runDataMigration('2026_12_25_220000_rename_fresh_market_and_split_shop_lessons.php');
         $this->admin = User::factory()->create(['role' => 'admin']);
     }
 
@@ -44,7 +46,7 @@ class AppBannerAdminTest extends TestCase
             ->assertOk()
             ->assertSee('tp-card', false)
             ->assertSee('แบนเนอร์แคมเปญแอป')
-            ->assertSee('เปิดตัวตลาดสดไทยพร้อม')
+            ->assertSee('เปิดตัวตลาดไทยพร้อม')
             ->assertSee('ตัวอย่างในแอป');
 
         $this->actingAs($this->admin)->get(route('admin.app-banners.index', ['placement' => 'rider']))
@@ -86,7 +88,7 @@ class AppBannerAdminTest extends TestCase
         $this->actingAs($this->admin)
             ->post(route('admin.app-banners.store'), [
                 'title' => 'ลดค่าส่งสุดสัปดาห์',
-                'subtitle' => 'สั่งตลาดสด ส่งฟรี 3 กม.แรก',
+                'subtitle' => 'สั่งตลาดไทยพร้อม ส่งฟรี 3 กม.แรก',
                 'image' => UploadedFile::fake()->image('promo.jpg', 1200, 600),
                 'placement' => 'taladsod',
                 'audience' => 'buyer',

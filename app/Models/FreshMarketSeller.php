@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * FreshMarketSeller - ผู้ขายในตลาดสดไทยพร้อม
+ * FreshMarketSeller - ผู้ขายในตลาดไทยพร้อม
  *
  * @property int $id
  * @property int $user_id
@@ -296,7 +296,7 @@ class FreshMarketSeller extends Model
     }
 
     /**
-     * ตรวจสอบว่าลงขายได้อีกหรือไม่ — ตลาดสดไม่ขายแพ็กเกจ (เจ้าของสั่ง 2026-12-23) จึงไม่จำกัดจำนวนลงขาย
+     * ตรวจสอบว่าลงขายได้อีกหรือไม่ — ตลาดไทยพร้อมไม่ขายแพ็กเกจ (เจ้าของสั่ง 2026-12-23) จึงไม่จำกัดจำนวนลงขาย
      */
     public function canCreateListing(): bool
     {
@@ -358,7 +358,7 @@ class FreshMarketSeller extends Model
      * ผู้ซื้อมองเห็นร้านนี้หรือไม่
      *
      * ต้อง is_verified เสมอ — ร้านได้ is_verified ทันทีที่สมัคร (เปิดอนุมัติอัตโนมัติ) หรือเมื่อแอดมินกดยืนยันร้าน
-     * 🪪 (2026-12-23 เจ้าของสั่ง) ร้านตลาดสดไม่ต้องยืนยันตัวตน (eKYC) ก่อนขาย — ยืนยันเฉพาะตอนถอนเงิน
+     * 🪪 (2026-12-23 เจ้าของสั่ง) ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตน (eKYC) ก่อนขาย — ยืนยันเฉพาะตอนถอนเงิน
      */
     public function isVisibleToBuyers(): bool
     {

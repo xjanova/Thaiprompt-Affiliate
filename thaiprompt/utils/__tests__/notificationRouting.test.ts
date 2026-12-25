@@ -1,5 +1,5 @@
 /**
- * ทดสอบการแปลง data ของ push → หน้าในแอป (เฉพาะ payload ของร้านตลาดสด / ไรเดอร์ที่เพิ่มใน wave 2)
+ * ทดสอบการแปลง data ของ push → หน้าในแอป (เฉพาะ payload ของร้านตลาดไทยพร้อม / ไรเดอร์ที่เพิ่มใน wave 2)
  *
  * รัน: npx jest utils/__tests__/notificationRouting.test.ts
  */
@@ -64,7 +64,7 @@ describe('ค่าหิ้วหลังหักส่วนของระ�
 });
 
 describe('routeForNotification — ใกล้หมดเดือนฟรีค่า GP', () => {
-  it('ร้านตลาดสด → หน้ารายได้ร้าน · ร้านออนไลน์ → หน้าสินค้าของร้าน (ไม่ตามลิงก์หน้าเว็บที่ server ส่ง)', () => {
+  it('ร้านตลาดไทยพร้อม → หน้ารายได้ร้าน · ร้าน e-commerce → หน้าสินค้าของร้าน (ไม่ตามลิงก์หน้าเว็บที่ server ส่ง)', () => {
     expect(
       routeForNotification({
         type: 'seller_gp_free_ending',
@@ -92,7 +92,7 @@ describe('routeForNotification — ใกล้หมดเดือนฟรี
 });
 
 describe('routeForNotification — เรื่องที่แอดมินตรวจ', () => {
-  it('ร้าน → เปิดตรงเรื่องของออเดอร์นั้น (ร้านออนไลน์และตลาดสด)', () => {
+  it('ร้าน → เปิดตรงเรื่องของออเดอร์นั้น (ร้าน e-commerce และตลาดไทยพร้อม)', () => {
     const base = { type: 'shop_order_case', role: 'seller', event: 'reason_needed', status: 'waiting_reason' };
     expect(routeForNotification({ ...base, case_id: 12, source: 'shop', order_id: 88 })).toBe(
       '/merchant/order-cases?source=shop&order_id=88&case=12'
@@ -118,7 +118,7 @@ describe('routeForNotification — เรื่องที่แอดมิน
   });
 });
 
-describe('routeForNotification — ร้านตลาดสด', () => {
+describe('routeForNotification — ร้านตลาดไทยพร้อม', () => {
   it('ออเดอร์ใหม่ของร้าน → หน้าออเดอร์ร้านพร้อมไฮไลต์', () => {
     expect(routeForNotification({ type: 'fresh_market_order', role: 'seller', order_id: 42, event: 'new_order' })).toBe(
       '/merchant/taladsod/orders?focus=42'
@@ -126,7 +126,7 @@ describe('routeForNotification — ร้านตลาดสด', () => {
     expect(routeForNotification({ type: 'fresh_market_order', role: 'seller' })).toBe('/merchant/taladsod/orders');
   });
 
-  it('แอดมินอนุมัติ/ระงับร้าน (seller_account ไม่มี role) → หน้าร้านตลาดสดของฉัน ไม่ใช่ออเดอร์ผู้ซื้อ', () => {
+  it('แอดมินอนุมัติ/ระงับร้าน (seller_account ไม่มี role) → หน้าจัดการร้านตลาดไทยพร้อม ไม่ใช่ออเดอร์ผู้ซื้อ', () => {
     expect(routeForNotification({ type: 'fresh_market_order', event: 'seller_account', seller_id: 3, channel: 'orders' })).toBe(
       '/merchant/taladsod'
     );
@@ -141,13 +141,13 @@ describe('routeForNotification — ร้านตลาดสด', () => {
     expect(routeForNotification({ type: 'fresh_market_order', role: 'buyer' })).toBe('/taladsod/orders');
   });
 
-  it('delivery_update ตลาดสด (ไม่มี role) → หน้าออเดอร์ ซึ่งพาร้านไปหน้าออเดอร์ร้านเองตาม viewer_role', () => {
+  it('delivery_update ตลาดไทยพร้อม (ไม่มี role) → หน้าออเดอร์ ซึ่งพาร้านไปหน้าออเดอร์ร้านเองตาม viewer_role', () => {
     expect(routeForNotification({ type: 'delivery_update', event: 'accepted', source_type: 'FreshMarketOrder', source_id: 9 })).toBe(
       '/taladsod/order/9'
     );
   });
 
-  it('ร้านถูกปิดอัตโนมัติ → หน้าร้านตลาดสดของฉัน', () => {
+  it('ร้านถูกปิดอัตโนมัติ → หน้าจัดการร้านตลาดไทยพร้อม', () => {
     expect(
       routeForNotification({ type: 'fresh_market_shop', event: 'auto_closed', reason: 'time_up', seller_id: 3, screen: 'merchant-taladsod' })
     ).toBe('/merchant/taladsod');

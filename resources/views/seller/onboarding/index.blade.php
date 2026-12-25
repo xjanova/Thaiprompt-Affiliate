@@ -1,6 +1,6 @@
 @extends('layouts.seller-v4')
 
-@section('title', 'เริ่มต้นเปิดร้านค้า')
+@section('title', 'เริ่มต้นเปิดร้าน e-commerce')
 
 @push('styles')
     @include('seller.partials.v4-styles')
@@ -32,7 +32,7 @@
 @section('content')
 <div class="sv4-page" style="max-width:1100px; margin-inline:auto; width:100%;">
 
-    <x-seller-v4.header title="เริ่มต้นเปิดร้านค้า" subtitle="3 ขั้นตอนง่ายๆ ก็เริ่มขายสินค้าได้" icon="🏪" crumb="แผงผู้ขาย" />
+    <x-seller-v4.header title="เริ่มต้นเปิดร้าน e-commerce" subtitle="3 ขั้นตอนง่ายๆ ก็เริ่มขายสินค้าได้" icon="🏪" crumb="แผงผู้ขาย" />
 
     <x-seller-v4.errors />
 

@@ -1,6 +1,6 @@
 @extends('layouts.seller-v4')
 
-@section('title', 'กระเป๋าร้านค้า')
+@section('title', 'กระเป๋าร้าน e-commerce')
 
 @push('styles')
     @include('seller.partials.v4-styles')
@@ -30,7 +30,7 @@
                 <span class="tp-tile" style="width:52px; height:52px; border-radius:16px; font-size:22px;"><i class="fas fa-wallet"></i></span>
                 <div>
                     <div style="font-size:11px; color:var(--ink2); font-weight:600;">ร้านค้าของฉัน</div>
-                    <h1 style="font-size:clamp(19px,3.5vw,24px); font-weight:800; margin:2px 0 0;">กระเป๋าร้านค้า</h1>
+                    <h1 style="font-size:clamp(19px,3.5vw,24px); font-weight:800; margin:2px 0 0;">กระเป๋าร้าน e-commerce</h1>
                 </div>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px;">
@@ -43,7 +43,7 @@
         </div>
     </div>
 
-    {{-- ── ย้ายเงินระหว่างกระเป๋าร้านค้ากับกระเป๋าส่วนตัว ─────────── --}}
+    {{-- ── ย้ายเงินระหว่างกระเป๋าร้าน e-commerce กับกระเป๋าส่วนตัว ─────────── --}}
     <div class="tp-card" style="padding:20px;" data-tour="shop.wallet.move">
         <div class="sv4-h2">🔁 ย้ายเงินระหว่างกระเป๋า</div>
         <div class="sv4-sub" style="margin-top:4px;">กระเป๋าส่วนตัวของคุณมี <b class="tp-num">฿{{ number_format((float) $personalWallet->balance, 2) }}</b> · เงินร้านกับเงินส่วนตัวแยกกัน ใช้ PIN เดียวกัน ไม่มีค่าธรรมเนียม ภาษีตอนถอนคิดตามที่มาเดิมของเงิน</div>
@@ -53,8 +53,8 @@
             <div>
                 <label for="mv-to" class="sv4-label">ย้ายจาก → ไป</label>
                 <select id="mv-to" name="to" class="tp-input" required>
-                    <option value="personal" @selected(old('to') !== 'shop')>ร้านค้า → ส่วนตัว</option>
-                    <option value="shop" @selected(old('to') === 'shop')>ส่วนตัว → ร้านค้า</option>
+                    <option value="personal" @selected(old('to') !== 'shop')>ร้าน e-commerce → ส่วนตัว</option>
+                    <option value="shop" @selected(old('to') === 'shop')>ส่วนตัว → ร้าน e-commerce</option>
                 </select>
             </div>
             <div>

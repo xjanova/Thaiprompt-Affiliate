@@ -105,12 +105,12 @@ class WalletController extends Controller
         // ดึงข้อมูลหนี้ค้างชำระ (ถ้ามี)
         $debtSummary = app(DebtCollectionService::class)->getUserDebtSummary($user->id);
 
-        // 🏪 กระเป๋าร้านค้า (null = ยังไม่เคยมีเงินของร้าน)
-        $shopWallet = $user->shopWallet()->first();
+        // 🏪 การ์ดกระเป๋าแยกตามที่มา: ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce
+        $ownWallets = $this->walletService->ownWalletCards($user);
 
         return view('user.wallet.index', compact(
             'wallet',
-            'shopWallet',
+            'ownWallets',
             'statistics',
             'recentTransactions',
             'paymentMethods',
@@ -126,19 +126,21 @@ class WalletController extends Controller
      */
     private function walletType(Request $request): string
     {
-        return $request->input('wallet') === Wallet::TYPE_SHOP ? Wallet::TYPE_SHOP : Wallet::TYPE_PERSONAL;
+        return Wallet::normalizeType($request->input('wallet'));
     }
 
     /**
-     * ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านค้าของตัวเอง — POST /user/wallet/move
+     * ย้ายเงินระหว่างกระเป๋าของตัวเอง (ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce) — POST /user/wallet/move
      */
     public function moveOwnMoney(Request $request)
     {
         $data = $request->validate([
-            'to' => 'required|in:personal,shop',
+            'from' => 'nullable|in:personal,market,shop',
+            'to' => 'required|in:personal,market,shop',
             'move_amount' => 'required|numeric|min:0.01|max:99999999|decimal:0,2',
             'move_pin' => 'nullable|string|max:20',
         ], [
+            'from.*' => 'กรุณาเลือกกระเป๋าต้นทาง',
             'to.*' => 'กรุณาเลือกกระเป๋าปลายทาง',
             'move_amount.required' => 'กรุณาระบุจำนวนเงินที่จะย้าย',
             'move_amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
@@ -152,13 +154,13 @@ class WalletController extends Controller
         }
 
         try {
-            $this->walletService->moveBetweenOwnWallets($user, $data['to'], (float) $data['move_amount'], $data['move_pin'] ?? null);
+            $this->walletService->moveBetweenOwnWallets($user, $data['to'], (float) $data['move_amount'], $data['move_pin'] ?? null, $data['from'] ?? null);
         } catch (\DomainException $e) {
-            return back()->withInput(['to' => $data['to'], 'move_amount' => $data['move_amount']])->with('error', $e->getMessage());
+            return back()->withInput(['from' => $data['from'] ?? null, 'to' => $data['to'], 'move_amount' => $data['move_amount']])->with('error', $e->getMessage());
         }
 
         return back()->with('success', 'ย้ายเงิน '.number_format((float) $data['move_amount'], 2).' บาท ไป'
-            .($data['to'] === Wallet::TYPE_SHOP ? 'กระเป๋าร้านค้า' : 'กระเป๋าส่วนตัว').'แล้ว');
+            .Wallet::TYPE_LABELS[$data['to']].'แล้ว');
     }
 
     /**
@@ -540,7 +542,7 @@ class WalletController extends Controller
                     .'อัพโหลดบัตรประชาชน + เซลฟี่เพื่อยืนยันตัวตนตามกฎการเงิน');
         }
 
-        // 🏪 ?wallet=shop = ถอนจากกระเป๋าร้านค้า (ร้านตลาดสดที่ไม่มีหลังร้านบนเว็บใช้หน้านี้)
+        // 🏪 ?wallet=market|shop = ถอนจากกระเป๋าร้านตลาดไทยพร้อม / ร้าน e-commerce
         $wallet = $this->walletService->walletOfType($user, $this->walletType($request));
         $paymentMethods = $user->paymentMethods()->active()->get();
         // 🏦 (2026-12-21) เปิดอยู่ = เลือกได้เฉพาะบัญชีที่แอดมินยืนยันแล้ว (หน้าเว็บปิดตัวเลือกอื่นพร้อมบอกสถานะ)

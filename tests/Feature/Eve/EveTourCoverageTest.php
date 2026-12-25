@@ -25,7 +25,7 @@ class EveTourCoverageTest extends TestCase
         'seller.analytics.export',            // โหลดไฟล์ CSV (สอนอยู่ในบทวิเคราะห์ร้าน)
         'chatbot.marketplace.my-rentals',     // พาไป my-rentals.index
         'chatbot.marketplace.my-earnings',    // พาไป owner-dashboard.earnings
-        'taladsod.followed-shops',            // ข้อมูลดิบ หน้าจริงอยู่ที่ตลาดสดหน้าแรก
+        'taladsod.followed-shops',            // ข้อมูลดิบ หน้าจริงอยู่ที่ตลาดไทยพร้อมหน้าแรก
     ];
 
     /** จอในแอปที่ไม่มีบทสอน พร้อมเหตุผล */

@@ -13,8 +13,8 @@
     $n = fn ($v) => rtrim(rtrim(number_format((float) $v, 2), '0'), '.');
     $depthMax = max(1, count($rates['gp']['levels']));
     $gpChoices = collect($rates['shop']['packages'])
-        ->map(fn ($p) => ['rate' => $p['rate'], 'name' => 'ร้านออนไลน์ '.$p['name']])
-        ->prepend(['rate' => $rates['shop']['fresh_rate'], 'name' => 'ตลาดสด']);
+        ->map(fn ($p) => ['rate' => $p['rate'], 'name' => 'ร้าน e-commerce '.$p['name']])
+        ->prepend(['rate' => $rates['shop']['fresh_rate'], 'name' => 'ตลาดไทยพร้อม']);
 @endphp
 
 @section('content')

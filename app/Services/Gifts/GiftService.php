@@ -70,7 +70,7 @@ class GiftService
 
     private const ORDER_FINISHED = ['delivered', 'completed'];
 
-    /** สถานะออเดอร์ตลาดสดที่ทิปได้ */
+    /** สถานะออเดอร์ตลาดไทยพร้อมที่ทิปได้ */
     private const FM_TIPPABLE = ['accepted', 'preparing', 'ready', 'delivering', 'delivered', 'completed'];
 
     private const FM_FINISHED = ['delivered', 'completed'];

@@ -1,5 +1,5 @@
 {{--
-    Layout หลักของตลาดสดไทยพร้อม (Thai Fresh Market)
+    Layout หลักของตลาดไทยพร้อม (Thai Fresh Market)
 
     ธีมสีหลัก:
     - เขียว (#22C55E) - ปุ่มหลักและสีเด่น
@@ -20,11 +20,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#22C55E">
 
-    <title>@yield('title', 'ตลาดสดไทยพร้อม') - {{ config('app.brand_name', 'Thai Prompt') }}</title>
+    <title>@yield('title', 'ตลาดไทยพร้อม') - {{ config('app.brand_name', 'Thai Prompt') }}</title>
 
     {{-- Meta Tags สำหรับ SEO --}}
-    <meta name="description" content="@yield('meta_description', 'ตลาดสดออนไลน์ ค้นหาอาหารสดจากผู้ขายใกล้บ้านคุณ ผักสด ผลไม้ เนื้อสัตว์ อาหารทะเล')">
-    <meta name="keywords" content="ตลาดสด, อาหารสด, ผักสด, ผลไม้, เนื้อสัตว์, อาหารทะเล, ออนไลน์, ใกล้บ้าน">
+    <meta name="description" content="@yield('meta_description', 'ตลาดไทยพร้อม ค้นหาอาหารสดจากผู้ขายใกล้บ้านคุณ ผักสด ผลไม้ เนื้อสัตว์ อาหารทะเล')">
+    <meta name="keywords" content="ตลาดไทยพร้อม, ตลาดสด, อาหารสด, ผักสด, ผลไม้, เนื้อสัตว์, อาหารทะเล, ออนไลน์, ใกล้บ้าน">
     @yield('meta')
 
     {{-- Favicon --}}
@@ -39,7 +39,7 @@
     {{-- Font Awesome --}}
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-    {{-- Vite Assets: ตลาดสดต้องมาก่อน app.js (ลงทะเบียน Alpine.data ก่อน Alpine.start()) --}}
+    {{-- Vite Assets: ตลาดไทยพร้อมต้องมาก่อน app.js (ลงทะเบียน Alpine.data ก่อน Alpine.start()) --}}
     @vite(['resources/css/app.css', 'resources/js/taladsod/app.js', 'resources/js/app.js'])
 
     {{-- Alpine.js x-cloak --}}
@@ -96,7 +96,7 @@
                     <a href="{{ route('taladsod.home') }}" class="flex items-center gap-2 group">
                         <span class="text-2xl group-hover:animate-swing transition-transform">🏪</span>
                         <span class="text-lg sm:text-xl font-bold bg-gradient-to-r from-green-600 to-green-500 bg-clip-text text-transparent">
-                            ตลาดสดไทยพร้อม
+                            ตลาดไทยพร้อม
                         </span>
                     </a>
                 </div>
@@ -344,10 +344,10 @@
                 <div class="lg:col-span-1">
                     <div class="flex items-center gap-2 mb-4">
                         <span class="text-2xl">🏪</span>
-                        <span class="text-lg font-bold text-white">ตลาดสดไทยพร้อม</span>
+                        <span class="text-lg font-bold text-white">ตลาดไทยพร้อม</span>
                     </div>
                     <p class="text-sm text-gray-400 leading-relaxed mb-4">
-                        แพลตฟอร์มตลาดสดออนไลน์ เชื่อมต่อผู้ซื้อกับผู้ขายในละแวกใกล้เคียง สินค้าสดใหม่ทุกวัน ส่งตรงจากชาวสวนและเกษตรกรไทย
+                        แพลตฟอร์มตลาดไทยพร้อม เชื่อมต่อผู้ซื้อกับผู้ขายในละแวกใกล้เคียง สินค้าสดใหม่ทุกวัน ส่งตรงจากชาวสวนและเกษตรกรไทย
                     </p>
                     <div class="flex items-center gap-3">
                         <a href="{{ config('services.social.facebook_url', 'https://facebook.com/thaiprompt') }}" target="_blank" rel="noopener" aria-label="Facebook" class="w-9 h-9 rounded-full bg-gray-800 hover:bg-green-500 flex items-center justify-center transition-colors">
@@ -457,7 +457,7 @@
             {{-- Copyright --}}
             <div class="border-t border-gray-800 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <p class="text-sm text-gray-500">
-                    &copy; {{ date('Y') }} ตลาดสดไทยพร้อม สงวนลิขสิทธิ์ทุกประการ
+                    &copy; {{ date('Y') }} ตลาดไทยพร้อม สงวนลิขสิทธิ์ทุกประการ
                 </p>
                 <div class="flex items-center gap-4 text-sm text-gray-500">
                     <a href="{{ url('/privacy-policy') }}" class="hover:text-green-400 transition-colors">นโยบายความเป็นส่วนตัว</a>

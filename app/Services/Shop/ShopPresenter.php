@@ -538,7 +538,7 @@ class ShopPresenter
             // 🏪 รับที่ร้าน: ที่อยู่ร้าน + รหัส/QR ที่ผู้ซื้อยื่นให้ร้าน (null = ไม่ได้เลือกรับที่ร้าน)
             'pickup' => self::buyerPickup($order),
             'can_cancel' => $canCancel,
-            // กติกาตัดเวลา (2026-10-13): ชื่อเดียวกับออเดอร์ตลาดสด — แอปแสดงปุ่ม + เหตุผล (หาไรเดอร์ไม่ได้เกินเวลา)
+            // กติกาตัดเวลา (2026-10-13): ชื่อเดียวกับออเดอร์ตลาดไทยพร้อม — แอปแสดงปุ่ม + เหตุผล (หาไรเดอร์ไม่ได้เกินเวลา)
             'buyer_can_cancel' => $canCancel,
             'buyer_cancel_note' => $order->buyerCancelNote($canCancel),
             'can_pay' => $order->canRetryPayment() && ! $order->isCod(),

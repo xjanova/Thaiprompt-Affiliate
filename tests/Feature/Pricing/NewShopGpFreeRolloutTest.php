@@ -69,7 +69,7 @@ class NewShopGpFreeRolloutTest extends TestCase
 
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'x', 'platform_fee_percentage' => 0, 'fee_mode' => 'both',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'x', 'platform_fee_percentage' => 0, 'fee_mode' => 'both',
             'escrow_enabled' => true, 'cod_enabled' => true, 'rider_enabled' => true, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);
         FreshMarketSetting::clearCache();
@@ -99,7 +99,7 @@ class NewShopGpFreeRolloutTest extends TestCase
 
     public function test_rollout_keeps_every_price_and_is_safe_to_run_twice(): void
     {
-        // สภาพ prod ก่อนอัปเดต: สวิตช์ฟรีทั้งระบบเปิด ตลาดสดตั้ง 0
+        // สภาพ prod ก่อนอัปเดต: สวิตช์ฟรีทั้งระบบเปิด ตลาดไทยพร้อมตั้ง 0
         Setting::set('pricing.gp_free', '1', 'boolean', 'pricing');
         Setting::set('pricing.gp_free_until', '2027-12-31', 'string', 'pricing');
         Setting::set('pricing.fresh_market_gp_rate', '0', 'float', 'pricing');
@@ -222,7 +222,7 @@ class NewShopGpFreeRolloutTest extends TestCase
         $this->assertSame(route('seller.packages'), $first->action_url);
         $fresh = $sent($shop->user)->sole();
         $this->assertStringContainsString('จากนั้น 10%', $fresh->message);
-        $this->assertStringNotContainsString('แพ็กเกจ', $fresh->message, 'ตลาดสดไม่มีแพ็กเกจ');
+        $this->assertStringNotContainsString('แพ็กเกจ', $fresh->message, 'ตลาดไทยพร้อมไม่มีแพ็กเกจ');
 
         foreach (['2027-01-23 10:20:00', '2027-01-24 10:20:00', '2027-01-25 10:20:00'] as $time) {
             $this->travelTo(Carbon::parse($time));
@@ -307,7 +307,7 @@ class NewShopGpFreeRolloutTest extends TestCase
         $done = app(FreshMarketService::class)->completeOrder($order->fresh(), 'buyer', $buyer);
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $done->order_status);
         $this->assertEquals(0, (float) $done->platform_fee);
-        $this->assertSame(100.0, $this->shopBalance($shop->user));
+        $this->assertSame(100.0, $this->marketBalance($shop->user));
 
         // ออเดอร์ใหม่หลังหมดเดือน = 10% บวกบนราคาร้าน
         $this->travelTo(Carbon::parse('2027-01-25 10:00:00'));

@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Validator;
  *
  * รวมค่าตั้งเรื่องเงินที่แบ่งกันระหว่าง แพลตฟอร์ม / ร้านค้า / ไรเดอร์ ไว้หน้าเดียว:
  *  - แคมเปญพิเศษฟรีค่า GP ทุกร้าน (ปกติปิด) + วันสิ้นสุด, อัตรา GP มาตรฐาน/ขั้นต่ำ (อีคอมเมิร์ซ)
- *    (ร้านใหม่ฟรีเดือนแรก = NewShopGpFree นับทีละร้าน · ตลาดสด 10% คงที่ — แสดงอย่างเดียว ตั้งที่นี่ไม่ได้)
+ *    (ร้านใหม่ฟรีเดือนแรก = NewShopGpFree นับทีละร้าน · ตลาดไทยพร้อม 10% คงที่ — แสดงอย่างเดียว ตั้งที่นี่ไม่ได้)
  *  - ค่าแนะนำ (เฉพาะเว็บ), อัตรา VAT, ร้านทางการจด VAT
  *  - ส่วนแบ่งไรเดอร์จากค่าส่ง (ค่าส่งอื่นๆ อยู่หน้า admin.riders.settings)
  *  - วันปล่อยเงินร้านอัตโนมัติหลังส่งพัสดุ
@@ -40,7 +40,7 @@ class PricingSettingsController extends Controller
         'gp_free' => [
             'key' => 'pricing.gp_free', 'type' => 'boolean', 'group' => 'pricing',
             'label' => 'แคมเปญพิเศษ: ฟรีค่า GP ทุกร้านทั้งระบบ',
-            'help' => 'ปกติปิดไว้ · เปิด = ทุกร้านทั้งร้านออนไลน์และตลาดสดไม่มีค่า GP (ยกเว้นสินค้าที่แอดมินตั้ง GP รายสินค้า) · ร้านเปิดใหม่ฟรีเดือนแรกอยู่แล้วโดยไม่ต้องเปิดสวิตช์นี้',
+            'help' => 'ปกติปิดไว้ · เปิด = ทุกร้านทั้งร้าน e-commerce และตลาดไทยพร้อมไม่มีค่า GP (ยกเว้นสินค้าที่แอดมินตั้ง GP รายสินค้า) · ร้านเปิดใหม่ฟรีเดือนแรกอยู่แล้วโดยไม่ต้องเปิดสวิตช์นี้',
         ],
         'gp_free_until' => [
             'key' => 'pricing.gp_free_until', 'type' => 'date', 'group' => 'pricing',
@@ -475,7 +475,7 @@ class PricingSettingsController extends Controller
     }
 
     /**
-     * ผลจำลอง 1 ชุด: อีคอมเมิร์ซ / ตลาดสด / ค่าส่งไรเดอร์ + คำแนะนำ
+     * ผลจำลอง 1 ชุด: อีคอมเมิร์ซ / ตลาดไทยพร้อม / ค่าส่งไรเดอร์ + คำแนะนำ
      *
      * @param  array<string, mixed>  $s  ค่าตั้ง (ปัจจุบันหรือร่าง)
      * @param  array{price: float, quantity: int, pv: float, cost: ?float, vat_registered: bool, mlm_enabled: bool, distance_km: float}  $in
@@ -492,7 +492,7 @@ class PricingSettingsController extends Controller
         $qty = max(1, (int) $in['quantity']);
 
         // 🧭 (2026-12-19) ราคาที่กรอก = ราคาร้าน → ตัวอย่างออเดอร์ส่งไรเดอร์ = ราคาร้าน + GP (ร้านได้ราคาร้านเต็ม)
-        //    ร้านจด VAT: ราคาที่ลูกค้าเห็นรวม VAT แล้ว ร้านได้ราคาร้านเต็ม · ร้านไม่จด VAT และตลาดสดไม่มี VAT
+        //    ร้านจด VAT: ราคาที่ลูกค้าเห็นรวม VAT แล้ว ร้านได้ราคาร้านเต็ม · ร้านไม่จด VAT และตลาดไทยพร้อมไม่มี VAT
         $vatInPrice = (bool) $in['vat_registered'] && (bool) $s['buyer_vat_enabled'];
         $shop = $engine->breakdown($engine->onlinePrice($price, $shopGp, $vatInPrice ? (float) $s['vat_rate'] : 0.0), $qty, [
             'gp_rate' => $shopGp,
@@ -579,7 +579,7 @@ class PricingSettingsController extends Controller
     private function labelsByKey(): array
     {
         // ค่าที่ยกเลิกแล้วแต่ยังมีประวัติการแก้เดิม → ประวัติยังอ่านรู้เรื่อง
-        $labels = [PricingEngine::KEY_FRESH_MARKET_GP_RATE => 'อัตรา GP ตลาดสด (เดิม — ตอนนี้ 10% คงที่)'];
+        $labels = [PricingEngine::KEY_FRESH_MARKET_GP_RATE => 'อัตรา GP ตลาดไทยพร้อม (เดิม — ตอนนี้ 10% คงที่)'];
         foreach (self::FIELDS as $spec) {
             $labels[$spec['key']] = $spec['label'];
         }

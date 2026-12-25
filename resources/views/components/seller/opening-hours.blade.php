@@ -1,5 +1,5 @@
 {{--
- | ฟอร์มเวลาเปิด-ปิดร้านรายวัน (ใช้ทั้งร้านช้อปปิ้งและร้านอาหาร/ตลาดสด — รูปแบบข้อมูลเดียวกัน App\Support\Shop\StoreHours)
+ | ฟอร์มเวลาเปิด-ปิดร้านรายวัน (ใช้ทั้งร้านช้อปปิ้งและร้านอาหาร/ตลาดไทยพร้อม — รูปแบบข้อมูลเดียวกัน App\Support\Shop\StoreHours)
  |
  | <x-seller.opening-hours :value="$store->opening_hours" />
  | ส่งไปกับฟอร์ม: opening_mode = always | custom · opening_hours[mon][open|from|to] ... (เฉพาะโหมด custom)

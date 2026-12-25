@@ -21,7 +21,7 @@
 @section('content')
 <div class="sv4-page" style="max-width:860px; margin-inline:auto; width:100%;">
 
-    <x-seller-v4.header title="ชำระค่าแพ็กเกจ" subtitle="ชำระด้วยยอดเงินในกระเป๋าร้านค้า แพ็กเกจเริ่มใช้งานทันทีหลังชำระสำเร็จ" icon="💳" :back="route('seller.packages')" />
+    <x-seller-v4.header title="ชำระค่าแพ็กเกจ" subtitle="ชำระด้วยยอดเงินในกระเป๋าร้าน e-commerce แพ็กเกจเริ่มใช้งานทันทีหลังชำระสำเร็จ" icon="💳" :back="route('seller.packages')" />
 
     <x-seller-v4.errors />
 
@@ -61,7 +61,7 @@
             <label class="sv4-choice on" data-tour="shop.package-pay.wallet">
                 <input type="radio" name="payment_method" value="wallet" checked style="margin-top:3px; accent-color:var(--accent1);">
                 <span style="flex:1; min-width:0;">
-                    <span style="display:block; font-weight:800;">👛 ยอดเงินในกระเป๋าร้านค้า</span>
+                    <span style="display:block; font-weight:800;">👛 ยอดเงินในกระเป๋าร้าน e-commerce</span>
                     <span style="display:block; font-size:12.5px; color:var(--ink2); margin-top:2px;">
                         คงเหลือ <b class="tp-num" style="color:{{ $enough ? SellerUi::OK : SellerUi::BAD }};">฿{{ number_format($balance, 2) }}</b>
                     </span>
@@ -70,10 +70,10 @@
 
             @unless($enough)
                 <div class="sv4-note" style="--c:{{ SellerUi::WARN }};" data-tour="shop.package-pay.topup">
-                    ยอดในกระเป๋าร้านค้ายังไม่พอ ขาดอีก <b class="tp-num">฿{{ number_format($shortfall, 2) }}</b> —
+                    ยอดในกระเป๋าร้าน e-commerce ยังไม่พอ ขาดอีก <b class="tp-num">฿{{ number_format($shortfall, 2) }}</b> —
                     เติมเงินด้วย PromptPay หรือโอนเงิน (ระบบตรวจสลิปอัตโนมัติ) แล้วกลับมาชำระที่หน้านี้
                     <div style="margin-top:8px;"><a href="{{ route('user.wallet.topup') }}" class="tp-btn tp-btn-sm tp-btn-primary">➕ เติมเงินเข้ากระเป๋าส่วนตัว</a>
-                        <a href="{{ route('seller.wallet.index') }}" class="tp-btn tp-btn-sm">🔁 ย้ายเงินเข้ากระเป๋าร้านค้า</a></div>
+                        <a href="{{ route('seller.wallet.index') }}" class="tp-btn tp-btn-sm">🔁 ย้ายเงินเข้ากระเป๋าร้าน e-commerce</a></div>
                 </div>
             @endunless
 
@@ -81,7 +81,7 @@
                 <span style="font-size:18px;">📱</span>
                 <span style="flex:1; min-width:0;">
                     <span style="display:block; font-weight:800;">PromptPay / โอนเงิน</span>
-                    <span style="display:block; font-size:12.5px; color:var(--ink2);">เติมเข้ากระเป๋าส่วนตัว แล้วย้ายเข้ากระเป๋าร้านค้าก่อนชำระ</span>
+                    <span style="display:block; font-size:12.5px; color:var(--ink2);">เติมเข้ากระเป๋าส่วนตัว แล้วย้ายเข้ากระเป๋าร้าน e-commerce ก่อนชำระ</span>
                 </span>
             </div>
             <div class="sv4-choice off" aria-disabled="true">
@@ -121,7 +121,7 @@
     @endif
 
     <div class="tp-card" style="padding:16px 20px; font-size:12.5px; color:var(--ink2); line-height:1.7;">
-        🔒 หักเงินจากกระเป๋าร้านค้าครั้งเดียวตามยอดด้านบน แพ็กเกจเริ่มใช้งานทันทีหลังชำระสำเร็จ
+        🔒 หักเงินจากกระเป๋าร้าน e-commerce ครั้งเดียวตามยอดด้านบน แพ็กเกจเริ่มใช้งานทันทีหลังชำระสำเร็จ
         · มีปัญหาติดต่อทีมงาน <a href="mailto:{{ $supportEmail }}" class="sv4-link">{{ $supportEmail }}</a>
     </div>
 </div>

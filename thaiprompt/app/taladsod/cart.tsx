@@ -1,5 +1,5 @@
 /**
- * ตะกร้าตลาดสด — แยกตามร้าน (1 ร้าน = 1 ออเดอร์)
+ * ตะกร้าตลาดไทยพร้อม — แยกตามร้าน (1 ร้าน = 1 ออเดอร์)
  *
  * - server เป็นข้อมูลหลัก: ทุกการแก้ไขแทนตะกร้าทั้งใบด้วยค่าที่ server ตอบ
  * - กด +/− รัวๆ → รวมเป็นคำสั่งเดียวหลังหยุดกด 450ms
@@ -399,7 +399,7 @@ export default function TaladsodCartScreen() {
   // ---------- render ----------
   if (!isAuthenticated) {
     return (
-      <Screen title="ตะกร้าตลาดสด" scroll={false}>
+      <Screen title="ตะกร้าตลาดไทยพร้อม" scroll={false}>
         <EmptyState icon="lock-key" title="เข้าสู่ระบบก่อนนะ" message="เข้าสู่ระบบเพื่อดูตะกร้าและสั่งอาหาร" actionLabel="เข้าสู่ระบบ" onAction={() => router.push('/login')} />
       </Screen>
     );
@@ -407,7 +407,7 @@ export default function TaladsodCartScreen() {
 
   if (!cart && loadingCart) {
     return (
-      <Screen title="ตะกร้าตลาดสด" scroll={false}>
+      <Screen title="ตะกร้าตลาดไทยพร้อม" scroll={false}>
         <ActivityIndicator size="large" color={colors.gold} style={styles.loader} />
       </Screen>
     );
@@ -415,7 +415,7 @@ export default function TaladsodCartScreen() {
 
   if (!cart && cartError) {
     return (
-      <Screen title="ตะกร้าตลาดสด" scroll={false}>
+      <Screen title="ตะกร้าตลาดไทยพร้อม" scroll={false}>
         <EmptyState variant="error" message={cartError} onAction={() => useTaladsodCartStore.getState().refresh()} />
       </Screen>
     );
@@ -447,7 +447,7 @@ export default function TaladsodCartScreen() {
 
   return (
     <Screen
-      title="ตะกร้าตลาดสด"
+      title="ตะกร้าตลาดไทยพร้อม"
       subtitle={cart && cart.items_count > 0 ? `${cart.items_count} ชิ้น จาก ${cart.shops_count} ร้าน` : undefined}
       scroll={false}
     >
@@ -478,7 +478,7 @@ export default function TaladsodCartScreen() {
           />
         ) : (
           <>
-            <NoticeBanner tone="info" text="สินค้าร้านค้า ตลาดสด และฝากหิ้ว สั่งรวมกันไม่ได้ ต้องทำแยกคนละออเดอร์" />
+            <NoticeBanner tone="info" text="สินค้าร้านค้า ตลาดไทยพร้อม และฝากหิ้ว สั่งรวมกันไม่ได้ ต้องทำแยกคนละออเดอร์" />
             {!coords && (
               <Pressable
                 onPress={askQuoteLocation}
@@ -503,7 +503,7 @@ export default function TaladsodCartScreen() {
             {shops.map((shop) => {
               const q = quotes[shop.seller_id];
               const feeView = q?.state === 'ready' && q.quote.available ? cartFeeView(q.quote) : null;
-              const name = shop.seller?.shop_name || 'ร้านตลาดสด';
+              const name = shop.seller?.shop_name || 'ร้านตลาดไทยพร้อม';
               const reason = !shop.seller?.is_available
                 ? 'ร้านนี้ปิดรับออเดอร์ชั่วคราว'
                 : !shop.is_open
@@ -654,7 +654,7 @@ export default function TaladsodCartScreen() {
             <ShopAvatar image={soloShop.seller?.shop_image || null} isMobile={!!soloShop.seller?.is_mobile} size={38} isOpen={soloShop.is_open} />
             <View style={styles.flex}>
               <Text numberOfLines={1} style={[typography.serifSm, { color: colors.textStrong }]}>
-                {soloShop.seller?.shop_name || 'ร้านตลาดสด'}
+                {soloShop.seller?.shop_name || 'ร้านตลาดไทยพร้อม'}
               </Text>
               <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
                 {soloShop.items_count} ชิ้น

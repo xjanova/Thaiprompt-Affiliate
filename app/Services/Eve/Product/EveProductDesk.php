@@ -174,7 +174,7 @@ class EveProductDesk
         }
         if ($asking === 'channel') {
             $facts['channel'] = match (true) {
-                preg_match('/ตลาดสด|ตลาด|อาหาร/u', $message) === 1 => EveProductDraft::CHANNEL_FRESH,
+                preg_match('/ตลาด|อาหาร|ของสด/u', $message) === 1 => EveProductDraft::CHANNEL_FRESH,
                 preg_match('/ออนไลน์|ร้านค้า|พัสดุ/u', $message) === 1 => EveProductDraft::CHANNEL_SHOP,
                 default => null,
             };
@@ -534,7 +534,7 @@ class EveProductDesk
             'status' => $draft->status,
             'attempt' => (int) $draft->attempt,
             'channel' => $draft->channel,
-            'shops' => array_values(array_map(fn ($s) => ['channel' => $s['channel'], 'name' => $s['name'], 'type' => $s['channel'] === EveProductDraft::CHANNEL_FRESH ? 'ตลาดสด' : 'ร้านค้าออนไลน์'], $access['shops'])),
+            'shops' => array_values(array_map(fn ($s) => ['channel' => $s['channel'], 'name' => $s['name'], 'type' => $s['channel'] === EveProductDraft::CHANNEL_FRESH ? 'ตลาดไทยพร้อม' : 'ร้าน e-commerce'], $access['shops'])),
             'photo' => $photo('original', $draft->photo_path),
             'studio_photo' => $photo('studio', $draft->studio_path),
             'fields' => array_merge(array_fill_keys(self::FIELDS, null), ['profit_unit' => 'baht', 'addons' => []], array_intersect_key($draft->data ?? [], array_flip(self::FIELDS))),
@@ -572,7 +572,7 @@ class EveProductDesk
         $baht = fn (float $v) => EveProductBilling::baht($v);
 
         $rows = [
-            $row('ร้าน', $shop['name'] ?? '-', $draft->isFresh() ? 'ตลาดสด' : 'ร้านค้าออนไลน์'),
+            $row('ร้าน', $shop['name'] ?? '-', $draft->isFresh() ? 'ตลาดไทยพร้อม' : 'ร้าน e-commerce'),
             $row('ชื่อสินค้า', (string) $draft->field('name')),
             $row('หมวด', $this->categories($draft->channel)[(int) $draft->field('category_id')] ?? '-'),
         ];
@@ -594,7 +594,7 @@ class EveProductDesk
         if ($this->pricing->usesPv($draft)) {
             $rows[] = $row('PV', (float) $draft->field('pv') > 0 ? $this->number((float) $draft->field('pv')).' ต่อ'.$unit : 'ไม่ให้');
         } elseif ($draft->isFresh()) {
-            $notes[] = 'ตลาดสดไม่ใช้ PV ค่ะ';
+            $notes[] = 'ตลาดไทยพร้อมไม่ใช้ PV ค่ะ';
         }
         $rows[] = $row('จำนวน', $draft->field('made_to_order') ? 'ทำตามสั่ง ไม่นับสต็อก' : number_format((int) $draft->field('quantity')).' '.$unit);
         $rows[] = $row('ตัวเลือกเสริม', $addons === [] ? 'ไม่มี' : implode(' · ', array_map(fn ($a) => $a['name'].' +'.$this->number((float) $a['price']), $addons)));
@@ -605,11 +605,11 @@ class EveProductDesk
         $variants = ! $draft->isFresh() && $addons !== [] && $quote !== null ? $this->publisher->shopVariants($draft, $quote['store_price']) : null;
         if ($variants !== null) {
             if (! $draft->field('made_to_order')) {
-                $notes[] = 'ร้านค้าออนไลน์นับสต็อกแยกตามตัวเลือก Eve จะแบ่ง '.number_format((int) $draft->field('quantity')).' '.$unit.'ให้ '.$variants['count'].' แบบเท่า ๆ กัน'
+                $notes[] = 'ร้าน e-commerce นับสต็อกแยกตามตัวเลือก Eve จะแบ่ง '.number_format((int) $draft->field('quantity')).' '.$unit.'ให้ '.$variants['count'].' แบบเท่า ๆ กัน'
                     .($variants['each'] < 1 ? ' บางแบบจะขึ้นว่าหมด' : '').' แก้จำนวนแต่ละแบบได้ในหน้าแก้ไขสินค้า';
             }
             if ($variants['partial']) {
-                $notes[] = 'ร้านค้าออนไลน์เลือกท็อปปิ้งได้ครั้งละ 1 อย่างค่ะ เพราะมีท็อปปิ้งหลายอย่าง';
+                $notes[] = 'ร้าน e-commerce เลือกท็อปปิ้งได้ครั้งละ 1 อย่างค่ะ เพราะมีท็อปปิ้งหลายอย่าง';
             }
         }
         $notes[] = 'Eve จะแต่งรูปจากภาพที่คุณถ่าย และเก็บรูปเดิมไว้ในสินค้าด้วย เลือกได้ว่าจะใช้รูปไหนเป็นรูปหลัก';

@@ -24,7 +24,7 @@
         'failed' => 'ส่งไม่สำเร็จ',
     ];
     $jobTypes = [
-        'fresh_market' => 'ส่งของตลาดสด',
+        'fresh_market' => 'ส่งของตลาดไทยพร้อม',
         'shop_delivery' => 'ส่งสินค้าร้านค้า',
         'delivery' => 'ส่งของ',
         'food' => 'ส่งอาหาร',

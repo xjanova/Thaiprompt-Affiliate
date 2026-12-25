@@ -1,5 +1,5 @@
 {{--
- | ผู้ขายตลาดสด (admin.fresh-market.sellers) — ธีม V4
+ | ผู้ขายตลาดไทยพร้อม (admin.fresh-market.sellers) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@sellers: $sellers (paginator, with user, withCount listings/orders)
  | ตัวกรอง GET: status (active|suspended|unverified|verified), search
  | สถานะร้านใช้ $seller->status_key (suspended|inactive|unverified|active) — ไม่มีคอลัมน์ status จริง
@@ -7,7 +7,7 @@
 --}}
 @extends('layouts.admin-royal')
 
-@section('title', 'ผู้ขายตลาดสด')
+@section('title', 'ผู้ขายตลาดไทยพร้อม')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
@@ -15,7 +15,7 @@
     $statusFilters = ['' => 'ทั้งหมด', 'active' => 'เปิดขาย', 'unverified' => 'รอยืนยัน', 'verified' => 'ยืนยันแล้ว', 'suspended' => 'ถูกระงับ'];
     $hasFilter = request()->hasAny(['status', 'search']);
 @endphp
-<x-royal.page-header title="ผู้ขายตลาดสด" icon="fa-store" sub="ยืนยันร้าน ระงับร้านที่ผิดกฎ และดูยอดขาย/ค่า GP ค้างของแต่ละร้าน" :back="route('admin.fresh-market.dashboard')" />
+<x-royal.page-header title="ผู้ขายตลาดไทยพร้อม" icon="fa-store" sub="ยืนยันร้าน ระงับร้านที่ผิดกฎ และดูยอดขาย/ค่า GP ค้างของแต่ละร้าน" :back="route('admin.fresh-market.dashboard')" />
 
 <div x-data="{}" class="space-y-4 md:space-y-5">
 

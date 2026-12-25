@@ -5,10 +5,10 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Fresh Market Routes (ตลาดสดไทยพร้อม)
+| Fresh Market Routes (ตลาดไทยพร้อม)
 |--------------------------------------------------------------------------
 |
-| เส้นทางทั้งหมดของระบบตลาดสดไทยพร้อม
+| เส้นทางทั้งหมดของระบบตลาดไทยพร้อม
 | URL Prefix: /taladsod
 |
 */
@@ -134,7 +134,7 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
         Route::get('/seller/earnings', [HomeController::class, 'sellerEarnings'])->name('seller.earnings');
         Route::get('/seller/orders/{order}', [HomeController::class, 'sellerOrderShow'])->name('seller.orders.show');
         Route::put('/seller/orders/{order}/status', [HomeController::class, 'sellerOrderAction'])->name('seller.orders.status');
-        // 🛵 (2026-12-20) ร้านตลาดสดเลือกไรเดอร์ตอนเรียก + ไรเดอร์คนโปรด/ที่แบนของร้าน (ใช้ StoreRiderController ร่วมกับร้านค้า)
+        // 🛵 (2026-12-20) ร้านตลาดไทยพร้อมเลือกไรเดอร์ตอนเรียก + ไรเดอร์คนโปรด/ที่แบนของร้าน (ใช้ StoreRiderController ร่วมกับร้านค้า)
         Route::get('/seller/orders/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketCandidates'])
             ->whereNumber('orderId')->middleware('throttle:60,1')->name('seller.orders.rider-candidates');
         Route::get('/seller/riders', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketIndex'])->name('seller.riders');

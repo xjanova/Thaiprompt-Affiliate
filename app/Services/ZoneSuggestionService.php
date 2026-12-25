@@ -148,7 +148,7 @@ class ZoneSuggestionService
     }
 
     /**
-     * จำนวนร้านที่เปิดขายอยู่ในแต่ละเขต (ร้านตลาดสด + ร้านออนไลน์)
+     * จำนวนร้านที่เปิดขายอยู่ในแต่ละเขต (ร้านตลาดไทยพร้อม + ร้าน e-commerce)
      *
      * @param  array<int, string>|null  $codes  null = ทุกเขต
      * @return array<string, int>

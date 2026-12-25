@@ -1,5 +1,5 @@
 {{--
- | การ์ดสินค้าตลาดสด (ใช้ในกริด .sf-grid)
+ | การ์ดสินค้าตลาดไทยพร้อม (ใช้ในกริด .sf-grid)
  | ใช้: @include('taladsod.partials.listing-card', ['listing' => $listing])
  |     หน้าร้าน: @include('taladsod.partials.listing-card', ['listing' => $listing, 'shop' => $seller, 'hideShop' => true])
  | ร้านเปิด/ปิด: ผลค้นหาใกล้ฉันมีคอลัมน์ shop_is_open / distance_km มาให้ ไม่งั้นอ่านจากร้านที่โหลดมา

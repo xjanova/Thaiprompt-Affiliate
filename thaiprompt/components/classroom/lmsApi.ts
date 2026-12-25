@@ -67,7 +67,7 @@ export interface LmsCertificate {
 }
 
 /** กลุ่มผู้เรียน (2026-12-20) — server รุ่นเก่าไม่ส่ง = 'all' */
-export type LmsAudienceKey = 'seller' | 'rider' | 'buyer' | 'partner' | 'all';
+export type LmsAudienceKey = 'market' | 'seller' | 'rider' | 'buyer' | 'partner' | 'all';
 
 export interface LmsAudience {
   key: LmsAudienceKey;
@@ -652,7 +652,7 @@ export const normalizeMy = (raw: any): LmsMy => ({
   courses: courseSummaryList(raw?.courses),
 });
 
-const AUDIENCE_KEYS: readonly LmsAudienceKey[] = ['seller', 'rider', 'buyer', 'partner', 'all'];
+const AUDIENCE_KEYS: readonly LmsAudienceKey[] = ['market', 'seller', 'rider', 'buyer', 'partner', 'all'];
 
 export const parseAudienceKey = (value: unknown): LmsAudienceKey =>
   typeof value === 'string' && (AUDIENCE_KEYS as readonly string[]).includes(value) ? (value as LmsAudienceKey) : 'all';

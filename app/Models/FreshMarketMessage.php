@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * FreshMarketMessage - ข้อความในการสนทนาตลาดสด
+ * FreshMarketMessage - ข้อความในการสนทนาตลาดไทยพร้อม
  *
  * @property int $id
  * @property int $conversation_id

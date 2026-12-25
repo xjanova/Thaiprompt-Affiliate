@@ -255,7 +255,7 @@ class EveAssistantController extends Controller
 
         $menus = $intent === null ? [] : $pages->match($actor, $intent->lookup, $intent->topics);
         if ($intent?->food && ($market = $pages->actionTo($actor, 'taladsod.home'))) {
-            array_unshift($menus, $market);   // ของกินไม่ได้อยู่ในคลังสินค้าออนไลน์ → ต้องมีปุ่มไปตลาดสดเสมอ
+            array_unshift($menus, $market);   // ของกินไม่ได้อยู่ในคลังสินค้าออนไลน์ → ต้องมีปุ่มไปตลาดไทยพร้อมเสมอ
         }
 
         // 🎓 ถามแบบอยากทำเป็นหรืออยากเข้าใจ → หาบทเรียนที่ตรงเรื่องมาช่วยตอบ และมีปุ่มพาไปเรียนต่อ
@@ -1402,8 +1402,8 @@ class EveAssistantController extends Controller
             ];
 
             if (empty($products) && $intent?->food) {
-                // 🍜 ของกินไม่ได้ขายในคลังสินค้าออนไลน์อยู่แล้ว → พาไปตลาดสด ไม่ใช่จดให้ทีมงานไปหามาขาย
-                $reply = trim($reply."\n\nของกินและของสดดูได้ที่ตลาดสดไทยพร้อมค่ะ กดปุ่มด้านล่างเพื่อเลือกร้านใกล้บ้านได้เลย");
+                // 🍜 ของกินไม่ได้ขายในคลังสินค้าออนไลน์อยู่แล้ว → พาไปตลาดไทยพร้อม ไม่ใช่จดให้ทีมงานไปหามาขาย
+                $reply = trim($reply."\n\nของกินและของสดดูได้ที่ตลาดไทยพร้อมค่ะ กดปุ่มด้านล่างเพื่อเลือกร้านใกล้บ้านได้เลย");
                 $search = null;
             } elseif (empty($products)) {
                 $this->recordWish($query, $budget, $userId);

@@ -730,7 +730,7 @@ class PosCashierController extends Controller
         }
 
         $settings = PosSetting::where('store_id', $device->store_id)->first();
-        // VAT ขายหน้าร้านมาจากกติกาแพลตฟอร์ม (รวมในราคา นำส่งแทนร้าน · ตลาดสดไม่มี) แม้ร้านยังไม่มีแถวตั้งค่า POS
+        // VAT ขายหน้าร้านมาจากกติกาแพลตฟอร์ม (รวมในราคา นำส่งแทนร้าน · ตลาดไทยพร้อมไม่มี) แม้ร้านยังไม่มีแถวตั้งค่า POS
         $vatConfig = app(PosPlatformVatService::class)->displayConfig($device->store_id);
 
         return response()->json([

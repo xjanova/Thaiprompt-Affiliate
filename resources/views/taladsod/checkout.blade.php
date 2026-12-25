@@ -1,5 +1,5 @@
 {{--
- | ยืนยันสั่งซื้อตลาดสด (taladsod.checkout) — ตะกร้าของร้านเดียว → 1 ออเดอร์ — ธีม V4 (frontend-v4)
+ | ยืนยันสั่งซื้อตลาดไทยพร้อม (taladsod.checkout) — ตะกร้าของร้านเดียว → 1 ออเดอร์ — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\CartController@checkout
  | ตัวแปร: $shopCart (ตะกร้าร้านเดียว), $shop (FreshMarketSeller|null), $settings, $paymentMethods [wallet], $riderEnabled, $pickupAvailable,
  |         $deliveryBaseRate, $deliveryPerKm, $walletBalance, $savedAddresses [{id, recipient_name, full_address, latitude, longitude, is_default}]
@@ -10,7 +10,7 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ยืนยันสั่งซื้อ · ตลาดสด')
+@section('title', 'ยืนยันสั่งซื้อ · ตลาดไทยพร้อม')
 
 @section('meta')
     <meta name="robots" content="noindex">
@@ -21,7 +21,7 @@
     $sellerId = (int) $shopCart['seller_id'];
     $sInfo = $shopCart['seller'] ?? [];
     $subtotal = (float) $shopCart['subtotal'];
-    // รับเองที่ร้าน = ราคาร้าน (ไม่มี GP) · ส่งไรเดอร์ = ราคาออนไลน์ · ตลาดสดไม่มี VAT
+    // รับเองที่ร้าน = ราคาร้าน (ไม่มี GP) · ส่งไรเดอร์ = ราคาออนไลน์ · ตลาดไทยพร้อมไม่มี VAT
     $pickupSubtotal = (float) ($shopCart['pickup_subtotal'] ?? $subtotal);
     $canCheckout = (bool) $shopCart['can_checkout'];
     $walletOn = in_array('wallet', $paymentMethods, true);
@@ -204,7 +204,7 @@
                     <section data-tour="market.checkout.payment" class="tp-card ts-stack" aria-labelledby="co-pay-h">
                         <h2 id="co-pay-h" class="ts-h2"><span class="tp-tile" style="width:32px; height:32px; border-radius:10px; font-size:14px;">2</span> วิธีชำระเงิน</h2>
                         @if(! $walletOn)
-                            <div class="sf-note sf-note-err">ขณะนี้ตลาดสดยังไม่เปิดรับชำระเงิน กรุณาลองใหม่ภายหลัง</div>
+                            <div class="sf-note sf-note-err">ขณะนี้ตลาดไทยพร้อมยังไม่เปิดรับชำระเงิน กรุณาลองใหม่ภายหลัง</div>
                         @endif
                         <div class="ts-grid" style="--ts-min:220px; gap:10px;">
                             @if($walletOn)
@@ -253,7 +253,7 @@
                             <span class="ts-avatar" style="width:42px; height:42px; border-radius:14px; font-size:16px;">
                                 @if(! empty($sInfo['shop_image']))<img src="{{ $sInfo['shop_image'] }}" alt="">@else{{ $ui::initial($sInfo['shop_name'] ?? '') }}@endif
                             </span>
-                            <b style="font-size:15px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $sInfo['shop_name'] ?? 'ร้านตลาดสด' }}</b>
+                            <b style="font-size:15px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $sInfo['shop_name'] ?? 'ร้านตลาดไทยพร้อม' }}</b>
                         </div>
                         <div>
                             @foreach($shopCart['items'] as $line)

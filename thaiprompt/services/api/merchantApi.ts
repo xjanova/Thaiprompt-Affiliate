@@ -218,7 +218,7 @@ export interface SellerOrderDetail {
 export type RiderPackageSize = 'small' | 'medium' | 'large';
 
 /**
- * ตัวเลือกขนาดของ + โบนัสไรเดอร์จาก server (ร้านค้า: rider_boost ในรายละเอียดออเดอร์ · ตลาดสด: rider_boost ในออเดอร์ฝั่งร้าน)
+ * ตัวเลือกขนาดของ + โบนัสไรเดอร์จาก server (ร้านค้า: rider_boost ในรายละเอียดออเดอร์ · ตลาดไทยพร้อม: rider_boost ในออเดอร์ฝั่งร้าน)
  * ตัวเลขเงินทั้งหมดมาจาก server — แอปไม่คำนวณเอง
  */
 export interface RiderBoostOptions {
@@ -399,7 +399,7 @@ export interface StoreBannedRider extends StoreRiderCandidate {
 export const getRiderCandidates = (orderId: number): Promise<ApiResult<StoreRiderCandidates>> =>
   apiGet<StoreRiderCandidates>(`/seller/orders/${orderId}/rider-candidates`);
 
-/** GET /fresh-market/seller/orders/{id}/rider-candidates — ร้านตลาดสดเลือกไรเดอร์ (2026-12-20 · รูปแบบเดียวกับร้านค้า) */
+/** GET /fresh-market/seller/orders/{id}/rider-candidates — ร้านตลาดไทยพร้อมเลือกไรเดอร์ (2026-12-20 · รูปแบบเดียวกับร้านค้า) */
 export const getFmRiderCandidates = (orderId: number): Promise<ApiResult<StoreRiderCandidates>> =>
   apiGet<StoreRiderCandidates>(`/fresh-market/seller/orders/${orderId}/rider-candidates`);
 
