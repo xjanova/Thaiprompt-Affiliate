@@ -5,17 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\AiBotProfile;
 use App\Models\BotRental;
 use App\Services\RentalService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class MarketplaceController extends Controller
 {
-    private RentalService $rentalService;
-
     public function __construct()
     {
         $this->middleware('auth')->except(['index', 'show']);
-        $this->rentalService = new RentalService;
     }
 
     /**
@@ -133,50 +131,11 @@ class MarketplaceController extends Controller
     }
 
     /**
-     * Process rental request
+     * ปิดการเช่าบอทไว้ก่อน (เจ้าของสั่ง 2026-12-25)
      */
-    public function rent(Request $request, $id)
+    public function rent(): RedirectResponse
     {
-        $bot = AiBotProfile::where('is_active', true)
-            ->where('is_rentable', true)
-            ->findOrFail($id);
-
-        // Check if user can rent
-        if (! $this->rentalService->canUserRentBot($bot, Auth::user())) {
-            return back()->with('error', 'คุณไม่สามารถเช่าบอทนี้ได้');
-        }
-
-        $validated = $request->validate([
-            'rental_type' => 'required|in:monthly,per_message',
-            'payment_method' => 'required|in:wallet,credit_card',
-            'accept_terms' => 'required|accepted',
-        ]);
-
-        $rentalType = $validated['rental_type'];
-        $paymentMethod = $validated['payment_method'];
-
-        // Process rental based on type
-        if ($rentalType === 'monthly') {
-            if (! $bot->rental_price_per_month) {
-                return back()->with('error', 'บอทนี้ไม่รองรับการเช่ารายเดือน');
-            }
-
-            $result = $this->rentalService->rentMonthly($bot, Auth::user(), $paymentMethod);
-        } else {
-            if (! $bot->rental_price_per_message) {
-                return back()->with('error', 'บอทนี้ไม่รองรับการเช่าแบบต่อข้อความ');
-            }
-
-            $result = $this->rentalService->rentPerMessage($bot, Auth::user());
-        }
-
-        if (! $result['success']) {
-            return back()->with('error', $result['error']);
-        }
-
-        return redirect()
-            ->route('marketplace.rent-success', $result['rental']->id)
-            ->with('success', 'เช่าบอทสำเร็จ!');
+        return back()->with('error', RentalService::CLOSED_MESSAGE);
     }
 
     /**
