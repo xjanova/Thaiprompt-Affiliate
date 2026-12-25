@@ -32,6 +32,8 @@ class AppBannerApiTest extends TestCase
         $this->runDataMigration(self::LAUNCH_BANNERS_MIGRATION);
         // ข้อความฟรี GP ทุกร้าน → ฟรีเดือนแรกของร้านใหม่
         $this->runDataMigration('2026_12_23_191200_start_new_shop_gp_free_rule.php');
+        // ชื่อตลาดเปลี่ยนทีหลัง (2026-12-25)
+        $this->runDataMigration('2026_12_25_220000_rename_fresh_market_and_split_shop_lessons.php');
     }
 
     public function test_launch_banners_are_seeded_once_with_absolute_images(): void

@@ -34,6 +34,7 @@ return new class extends Migration
         'เมนู **สมัครเปิดร้าน**' => 'เมนู **เปิดร้าน e-commerce**',
         '**ร้านของฉัน**' => '**ร้าน e-commerce ของฉัน**',
         'ในหน้าร้านของฉัน' => 'ในหน้าร้าน e-commerce ของฉัน',
+        'เปิดร้านค้าบนไทยพร้อม' => 'เปิดร้าน e-commerce บนไทยพร้อม',
     ];
 
     /** บทที่ตั้งใจเล่าว่าเดิมชื่ออะไร ต้องไม่ถูกแทนที่ */
@@ -67,10 +68,12 @@ return new class extends Migration
 
         // หมวดสินค้าของร้าน e-commerce: เป็นชนิดสินค้า ไม่ใช่ชื่อตลาด
         if (Schema::hasColumn('product_categories', 'slug')) {
-            DB::table('product_categories')->where('slug', 'fresh-market')->where('name', 'ตลาดสด ของสด')->update(['name' => 'ของสด ผัก ผลไม้']);
+            DB::table('product_categories')->where('slug', 'fresh-market')->where('name', 'ตลาดสด ของสด')->update(['name' => 'ผักและของสด']);
         }
 
-        if (Schema::hasColumn('fresh_market_settings', 'brand_name')) {
+        // แก้เฉพาะเมื่อค่าเริ่มต้นยังเป็นชื่อเดิม — ALTER ใน MySQL commit ทันที รันซ้ำแล้วต้องไม่มีผลอะไร
+        $brand = collect(Schema::hasTable('fresh_market_settings') ? Schema::getColumns('fresh_market_settings') : [])->firstWhere('name', 'brand_name');
+        if ($brand !== null && trim((string) $brand['default'], "'") !== 'ตลาดไทยพร้อม') {
             Schema::table('fresh_market_settings', function (Blueprint $table) {
                 $table->string('brand_name')->default('ตลาดไทยพร้อม')->change();
             });
