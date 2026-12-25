@@ -7,6 +7,7 @@ use App\Models\FortuneTellingSetting;
 use App\Models\PersonalPostDraft;
 use App\Models\Setting;
 use App\Services\FortuneAIService;
+use App\Support\OpenAiImageModels;
 use Exception;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -45,13 +46,8 @@ class PersonalPostPrepService
         'openai' => 'OpenAI (ChatGPT) 💰',
     ];
 
-    /** โมเดลภาพ OpenAI — ID เดียวกับ ContentCampaignAutoPostService::POOL_IMAGE_MODELS (ยืนยันกับ API แล้ว) */
-    public const OPENAI_IMAGE_MODELS = [
-        'gpt-image-2' => 'gpt-image-2 (ใหม่สุด แบบ ChatGPT) 💰',
-        'gpt-image-1.5' => 'gpt-image-1.5 💰',
-        'gpt-image-1' => 'gpt-image-1 💰',
-        'gpt-image-1-mini' => 'gpt-image-1-mini (ถูกสุด)',
-    ];
+    /** โมเดลภาพ OpenAI ที่เลือกได้ — ค่าที่บันทึกไว้อ่านผ่าน imageModel() เท่านั้น */
+    public const OPENAI_IMAGE_MODELS = OpenAiImageModels::MODELS;
 
     protected const GEMINI_IMAGE_FALLBACK = 'gemini-2.5-flash-image';
 
@@ -63,6 +59,12 @@ class PersonalPostPrepService
         .'\bdead\b|\bdeath\b|\bdies\b|\bkilled\b|murder|shooting|lottery|casino|betting|porn)/iu';
 
     public function __construct(protected TrendSourceService $sources) {}
+
+    /** โมเดลภาพที่ตั้งไว้ — รุ่นที่ OpenAI ปิดแล้วถูกแทนด้วยรุ่นที่ใช้ได้ */
+    public static function imageModel(): string
+    {
+        return OpenAiImageModels::resolve((string) Setting::get(self::SETTING_IMAGE_MODEL, ''));
+    }
 
     /**
      * เตรียมโพสต์ทั้งวัน — เลือกหัวข้อแล้วสร้างทุกช่องที่ยังไม่พร้อม
@@ -386,12 +388,8 @@ class PersonalPostPrepService
             now()->format('His')
         );
 
-        $chosen = (string) Setting::get(self::SETTING_IMAGE_MODEL, 'gpt-image-2');
-        if (! isset(self::OPENAI_IMAGE_MODELS[$chosen])) {
-            $chosen = 'gpt-image-2';
-        }
-        // ลองโมเดลที่เลือกก่อน แล้วไล่รุ่นอื่นของ OpenAI (บางคีย์ยังไม่มีสิทธิ์รุ่นใหม่)
-        $models = array_values(array_unique(array_merge([$chosen], array_keys(self::OPENAI_IMAGE_MODELS))));
+        // ลองโมเดลที่เลือกก่อน แล้วไล่รุ่นอื่นของ OpenAI (บางคีย์อาจไม่มีสิทธิ์ใช้บางรุ่น)
+        $models = array_values(array_unique(array_merge([self::imageModel()], array_keys(self::OPENAI_IMAGE_MODELS))));
 
         foreach (AiApiKey::forProvider('openai')->available()->orderByDesc('priority')->limit(2)->get() as $key) {
             foreach ($models as $model) {
@@ -471,7 +469,7 @@ class PersonalPostPrepService
     }
 
     /**
-     * OpenAI gpt-image → base64 PNG (ห้ามส่ง response_format — ตระกูล gpt-image ไม่รับ)
+     * OpenAI gpt-image → base64 PNG
      */
     protected function callOpenAiImage(AiApiKey $key, string $model, string $prompt): ?string
     {
@@ -479,12 +477,7 @@ class PersonalPostPrepService
             $baseUrl = rtrim($key->resolveBaseUrl() ?: 'https://api.openai.com/v1', '/');
             $response = Http::timeout(150)
                 ->withToken($key->api_key)
-                ->post("{$baseUrl}/images/generations", [
-                    'model' => $model,
-                    'prompt' => mb_substr($prompt, 0, 4000),
-                    'n' => 1,
-                    'size' => '1024x1024',
-                ]);
+                ->post("{$baseUrl}/images/generations", OpenAiImageModels::body($model, mb_substr($prompt, 0, 4000)));
 
             if (! $response->successful()) {
                 Log::info('PersonalPost: OpenAI image ไม่สำเร็จ', [
