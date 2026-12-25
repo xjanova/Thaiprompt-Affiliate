@@ -40,6 +40,8 @@ class GpRuleTextsMigrationTest extends TestCase
 
         $this->runDataMigration(self::FILE);
         $this->runDataMigration(self::FILE);
+        // ชื่อตลาดเปลี่ยนทีหลัง ข้อความสุดท้ายบนเว็บจึงผ่าน migration นี้ด้วย
+        $this->runDataMigration('2026_12_25_220000_rename_fresh_market_and_split_shop_lessons.php');
 
         $content = (string) $lesson->fresh()->content;
         $this->assertStringNotContainsString('ร้านค้าจ่าย', $content);

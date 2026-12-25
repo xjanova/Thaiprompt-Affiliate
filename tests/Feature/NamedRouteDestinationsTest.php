@@ -3,8 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\ChatbotPlatformIntegration;
-use App\Models\FoodCertification;
-use App\Models\FoodProduct;
 use App\Models\KycVerification;
 use App\Models\LineBroadcastMessage;
 use App\Models\LineRegistrationSession;
@@ -276,19 +274,6 @@ class NamedRouteDestinationsTest extends TestCase
             ->assertRedirect(route('admin.tpix.deployment.index'));
 
         $this->assertSame('listed', $config->fresh()->status);
-    }
-
-    /**
-     * ข้อมูล Food Passport ต้อง serialize ได้ (เดิม passport_url อยู่ใน $appends = พังทุกครั้ง)
-     */
-    public function test_food_passport_urls_point_at_the_public_api(): void
-    {
-        $product = (new FoodProduct)->forceFill(['id' => 7, 'food_passport_id' => 'FP-0001']);
-        $certification = (new FoodCertification)->forceFill(['certificate_number' => 'CERT-001']);
-
-        $this->assertSame(route('api.food-passport.products.show', 7), $product->toArray()['passport_url']);
-        $this->assertSame(route('api.food-passport.scan', 'FP-0001'), $product->toArray()['qr_scan_url']);
-        $this->assertSame(route('api.food-passport.certifications.verify', 'CERT-001'), $certification->verification_url);
     }
 
     /**

@@ -41,7 +41,7 @@ class AdminNotificationSettler
         'shop_order_case', 'party_report', 'handover_disputed', 'rider_admin', FreshMarketOrderNotifier::TYPE,
     ];
 
-    /** ออเดอร์ตลาดสดที่เดินต่อหรือจบแล้ว = ไม่ต้องหาไรเดอร์ให้แล้ว */
+    /** ออเดอร์ตลาดไทยพร้อมที่เดินต่อหรือจบแล้ว = ไม่ต้องหาไรเดอร์ให้แล้ว */
     private const FRESH_MOVED_ON = [
         FreshMarketOrder::STATUS_DELIVERING, FreshMarketOrder::STATUS_DELIVERED,
         FreshMarketOrder::STATUS_COMPLETED, FreshMarketOrder::STATUS_CANCELLED,
@@ -277,7 +277,7 @@ class AdminNotificationSettler
     }
 
     /**
-     * ออเดอร์ตลาดสดที่แก้ปัญหาแล้ว (เรียกไรเดอร์ใหม่ได้ / ยกเลิกคืนเงิน / ส่งสำเร็จ)
+     * ออเดอร์ตลาดไทยพร้อมที่แก้ปัญหาแล้ว (เรียกไรเดอร์ใหม่ได้ / ยกเลิกคืนเงิน / ส่งสำเร็จ)
      *
      * @param  Collection<int, Notification>  $items
      * @return array<int, int>

@@ -33,11 +33,11 @@
             @if($abSection)
             <p class="nv-kicker" style="color:var(--nv-gold-300);">THAI PROMPT APP</p>
             <h2 id="nv-app-title">ทุกบริการ <span class="nv-foil">ในแอปเดียว</span></h2>
-            <p>ช้อปของ ตลาดสด เรียกไรเดอร์ จัดการร้าน และกระเป๋าเงิน รวมไว้ในแอปที่ออกแบบชุดเดียวกับเว็บ · กดดูคลิปแนะนำจากน้องพร้อมได้เลย</p>
+            <p>ช้อปของ ตลาดไทยพร้อม เรียกไรเดอร์ จัดการร้าน และกระเป๋าเงิน รวมไว้ในแอปที่ออกแบบชุดเดียวกับเว็บ · กดดูคลิปแนะนำจากน้องพร้อมได้เลย</p>
             <ul>
                 <li><i class="fas fa-circle-check" aria-hidden="true"></i>แจ้งเตือนออเดอร์และข้อความทันที</li>
                 <li><i class="fas fa-circle-check" aria-hidden="true"></i>กระเป๋าเงินในตัว เติม โอน ถอน ได้ในแอป</li>
-                <li><i class="fas fa-circle-check" aria-hidden="true"></i>ผู้ขาย ไรเดอร์ และร้านตลาดสด จัดการงานได้จากมือถือ</li>
+                <li><i class="fas fa-circle-check" aria-hidden="true"></i>ผู้ขาย ไรเดอร์ และร้านตลาดไทยพร้อม จัดการงานได้จากมือถือ</li>
             </ul>
             <div data-tour="site.home.app" class="nv-appband__get">
                 <div>

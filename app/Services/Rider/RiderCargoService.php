@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
  *
  * - itemsFor()   รายการสินค้า (ชื่อ จำนวน รูป น้ำหนักต่อบรรทัด) + น้ำหนักรวมจากข้อมูลสินค้า
  *     ร้านค้า: Product.shipping_weight_kg → Product.weight (กรัม) ÷ 1000 · ไม่มีทั้งคู่ = ไม่ทราบ (ไม่เดา 0.5 กก. แบบค่าส่งพัสดุ)
- *     ตลาดสด: เดาจากหน่วยขาย (กก. / กรัม / ขีด / "500 กรัม") · หน่วยอื่น (ถุง/จาน/ชิ้น) = ไม่ทราบ → ให้ร้านกรอกเอง
+ *     ตลาดไทยพร้อม: เดาจากหน่วยขาย (กก. / กรัม / ขีด / "500 กรัม") · หน่วยอื่น (ถุง/จาน/ชิ้น) = ไม่ทราบ → ให้ร้านกรอกเอง
  * - resolveWeight() น้ำหนักที่ใช้คิดค่าของหนัก = max(น้ำหนักจากสินค้า, น้ำหนักที่ร้านกรอก)
  *     ร้านกรอกต่ำกว่าที่สินค้าบอกไม่ได้ (กันเลี่ยงค่าของหนัก — ข้อมูลสินค้าผิดให้แก้ที่สินค้า)
  * - snapshotFor()  คัดลอกลง rider_jobs.cargo ตอนสร้างงาน → รายการงาน/ข้อเสนองานไม่ต้อง query สินค้าซ้ำ
@@ -247,7 +247,7 @@ class RiderCargoService
     }
 
     /**
-     * รายการสินค้าของออเดอร์ตลาดสด
+     * รายการสินค้าของออเดอร์ตลาดไทยพร้อม
      *
      * @return array<int, array{name: string, quantity: int, unit: ?string, image_url: ?string, weight_kg: ?float}>
      */
@@ -259,7 +259,7 @@ class RiderCargoService
             $unitKg = self::unitToKg($item->unit);
 
             return [
-                'name' => mb_substr(trim((string) $item->title).($options !== '' ? " ({$options})" : ''), 0, 120) ?: 'สินค้าตลาดสด',
+                'name' => mb_substr(trim((string) $item->title).($options !== '' ? " ({$options})" : ''), 0, 120) ?: 'สินค้าตลาดไทยพร้อม',
                 'quantity' => $qty,
                 'unit' => $item->unit ? mb_substr((string) $item->unit, 0, 30) : null,
                 'image_url' => self::publicUrl($item->image_url),
@@ -284,7 +284,7 @@ class RiderCargoService
     }
 
     /**
-     * เดาน้ำหนักต่อหน่วยขายของตลาดสด (กก.) จากชื่อหน่วย — เดาไม่ได้ = null
+     * เดาน้ำหนักต่อหน่วยขายของตลาดไทยพร้อม (กก.) จากชื่อหน่วย — เดาไม่ได้ = null
      *
      * "กก." / "กิโล" / "kg" = 1 · "ขีด" = 0.1 · "กรัม" / "g" = ÷1000 · มีตัวเลขนำหน้า เช่น "500 กรัม" / "2 กก." / "ถุงละ 1 กิโล"
      */

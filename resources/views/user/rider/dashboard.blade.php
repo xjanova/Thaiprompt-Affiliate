@@ -117,6 +117,12 @@
                         </span>
                     @endif
                 </div>
+                @if($rider->status === 'approved')
+                    <div class="nvm-hero__actions">
+                        <a class="nvm-btn nvm-btn--gold" href="{{ route('user.rider.card') }}#ecard"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg>แสดงบัตรไรเดอร์</a>
+                        <a class="nvm-btn nvm-btn--ghost" href="{{ route('user.rider.card') }}#print"><svg class="nvm-ico"><use href="#nvm-i-load"/></svg>โหลดไปพิมพ์</a>
+                    </div>
+                @endif
             </div>
             <img class="nvm-ph__art" src="{{ asset('images/nova/earn/rider.webp') }}" alt="" width="200" height="200">
         </div>

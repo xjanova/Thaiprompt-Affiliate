@@ -252,7 +252,7 @@ export default function MerchantOrdersScreen() {
           art="store"
           title="บัญชีนี้ยังไม่ได้เปิดร้าน"
           message="สมัครเปิดร้านในแอปได้เลย เมื่อร้านผ่านแล้วออเดอร์จะแสดงที่นี่"
-          actionLabel="สมัครเปิดร้าน"
+          actionLabel="สมัครเปิดร้าน e-commerce"
           onAction={() => router.push('/merchant/apply' as never)}
         />
       );

@@ -41,6 +41,7 @@ class EveClassroomGuide
         'kyc' => 'member-tools',
         'rider' => 'rider-start',
         'shop' => 'seller-start',
+        'sales' => 'seller-growth',
         'store' => 'seller-tools',
         'order' => 'buyer-first-order',
     ];
@@ -342,7 +343,7 @@ class EveClassroomGuide
         $named = 0;
         foreach ($words as $word) {
             if (isset($lesson['words'][$word])) {
-                $score += log(1 + $total / $df['#'.$word]) * ($lesson['words'][$word] ? 9 : 4);
+                $score += log(1 + $total / $df['#'.$word]) * ($lesson['words'][$word] ? 10 : 4);
                 $named++;
             }
         }
@@ -361,7 +362,7 @@ class EveClassroomGuide
         $isSeller = $actor->tier === EveActor::TIER_SELLER;
 
         return match ($audience) {
-            ClassroomCourse::ROLE_SELLER => $isSeller || preg_match('/(ร้าน|ขาย|สินค้า|ออเดอร์|pos)/iu', $message) === 1 ? ($isSeller ? 6 : 2) : -12,
+            ClassroomCourse::ROLE_SELLER, ClassroomCourse::AUDIENCE_MARKET => $isSeller || preg_match('/(ร้าน|ขาย|สินค้า|ออเดอร์|pos)/iu', $message) === 1 ? ($isSeller ? 6 : 2) : -12,
             ClassroomCourse::ROLE_RIDER => preg_match('/(ไรเดอร์|วิ่งงาน|รับงาน|ส่งของ|rider)/iu', $message) === 1 ? 6 : -12,
             ClassroomCourse::AUDIENCE_ALL => 4,
             default => 0,

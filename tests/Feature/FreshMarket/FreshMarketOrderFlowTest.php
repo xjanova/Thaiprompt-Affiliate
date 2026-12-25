@@ -22,7 +22,7 @@ use Tests\Concerns\UsesShopWallet;
 use Tests\TestCase;
 
 /**
- * ทดสอบวงจรเงินของออเดอร์ตลาดสด (ต้องใช้ MySQL — รันบน CI)
+ * ทดสอบวงจรเงินของออเดอร์ตลาดไทยพร้อม (ต้องใช้ MySQL — รันบน CI)
  *
  * ครอบคลุม:
  * - จ่ายผ่าน wallet หักเงินผู้ซื้อจริง + ถือ escrow
@@ -57,7 +57,7 @@ class FreshMarketOrderFlowTest extends TestCase
 
         // ตั้งค่า: GP 10%, เปิด wallet + COD, ปิดไรเดอร์/แคชแบ็ค (ทดสอบเฉพาะเงินออเดอร์)
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -192,13 +192,13 @@ class FreshMarketOrderFlowTest extends TestCase
         $completed = $this->service->completeOrder($order->fresh(), 'buyer', $this->buyer);
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
         $this->assertSame('released', $completed->escrow_status);
-        $this->assertSame(90.0, $this->shopBalance($this->sellerUser));
+        $this->assertSame(90.0, $this->marketBalance($this->sellerUser));
 
         // ยืนยันซ้ำ / ระบบปิดซ้ำ → ไม่จ่ายซ้ำ
         $this->service->completeOrder($order->fresh(), 'buyer', $this->buyer);
         $this->service->completeOrder($order->fresh(), 'system');
 
-        $this->assertSame(90.0, $this->shopBalance($this->sellerUser));
+        $this->assertSame(90.0, $this->marketBalance($this->sellerUser));
         $this->assertSame(1, WalletTransaction::where('reference_type', FreshMarketService::REF_PAYOUT)
             ->where('reference_id', $order->id)->count());
 
@@ -227,7 +227,7 @@ class FreshMarketOrderFlowTest extends TestCase
 
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
         // รับเองที่ร้าน = ราคาร้าน ไม่มี GP → ร้านได้ 50 เต็ม
-        $this->assertSame(50.0, $this->shopBalance($this->sellerUser));
+        $this->assertSame(50.0, $this->marketBalance($this->sellerUser));
     }
 
     /**
@@ -353,7 +353,7 @@ class FreshMarketOrderFlowTest extends TestCase
         $this->service->applyAction($walletOrder, 'ready', 'seller', $this->sellerUser);
         $this->service->completeOrder($walletOrder->fresh(), 'buyer', $this->buyer);
 
-        $this->assertSame(40.0, $this->shopBalance($this->sellerUser));
+        $this->assertSame(40.0, $this->marketBalance($this->sellerUser));
         $this->assertSame(0.0, $this->seller->fresh()->outstandingGpDebt());
     }
 

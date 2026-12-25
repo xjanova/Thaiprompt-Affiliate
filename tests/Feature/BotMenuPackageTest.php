@@ -109,7 +109,7 @@ class BotMenuPackageTest extends TestCase
         $this->package(true);
         $block = app(EveKnowledge::class)->buildBlockFor('อยากสร้างบอทตอบแชท ต้องทำยังไง');
 
-        $this->assertStringContainsString('เฉพาะร้านค้าออนไลน์ที่ซื้อแพ็กเกจ', $block);
+        $this->assertStringContainsString('เฉพาะร้าน e-commerce ที่ซื้อแพ็กเกจ', $block);
         $this->assertStringContainsString('พรีเมียมมีบอท', $block);
     }
 }

@@ -260,12 +260,7 @@ class DashboardController extends Controller
         $sellerOrders = fn () => Order::whereHas('items', fn ($q) => $q->where('seller_id', $sellerId));
 
         return [
-            'ship' => $count('ship', fn () => $sellerOrders()
-                ->where(fn ($q) => $q->where('payment_status', 'paid')
-                    ->orWhere(fn ($cod) => $cod->where('payment_method', \App\Support\Shop\PaymentMethod::COD)->where('payment_status', 'pending')))
-                ->whereIn('status', ['pending', 'paid', 'processing'])
-                ->whereNull('tracking_number')
-                ->count()),
+            'ship' => $count('ship', fn () => SellerOrderService::waitingToShip($sellerId)->count()),
             'stock' => $stockAlerts,
             'reviews' => $count('reviews', fn () => \App\Models\StoreRating::where('store_id', $store->id)
                 ->approved()

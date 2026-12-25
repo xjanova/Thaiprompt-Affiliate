@@ -170,7 +170,7 @@ class WalletSettingSeeder extends Seeder
                 'group' => 'tax',
                 'value' => '0',
                 'type' => 'percentage',
-                'label' => 'ภาษียอดขายร้านค้าออนไลน์ (จด VAT)',
+                'label' => 'ภาษียอดขายร้าน e-commerce (จด VAT)',
                 'description' => 'หักจากยอดขายของร้านที่จด VAT ตอนถอน (%) — 0 = ไม่หัก เพราะ VAT รวมในราคาขายแล้ว · ร้านที่ไม่จด VAT หักตามอัตราหลักเสมอ · ตั้งได้ไม่เกินอัตราหลัก',
                 'is_active' => true,
                 'is_public' => true,

@@ -38,7 +38,7 @@ class EveTourCatalog
     public const GROUPS = [
         'signup' => 'การสมัคร',
         'order' => 'การสั่งซื้อสินค้า',
-        'market' => 'ตลาดสด',
+        'market' => 'ตลาดไทยพร้อม',
         'member' => 'บัญชีและความปลอดภัย',
         'wallet' => 'กระเป๋าเงิน',
         'service' => 'บริการและการจอง',
@@ -47,7 +47,7 @@ class EveTourCatalog
         'marketing' => 'เครื่องมือการตลาด',
         'crypto' => 'คริปโตและเหรียญ',
         'shop' => 'ร้านค้า',
-        'market-shop' => 'ร้านตลาดสด',
+        'market-shop' => 'ร้านตลาดไทยพร้อม',
         'rider' => 'ไรเดอร์',
         'site' => 'หน้าเว็บทั่วไป',
     ];

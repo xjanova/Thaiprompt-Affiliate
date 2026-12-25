@@ -291,7 +291,6 @@ if (!function_exists('google_maps_api_key')) {
 | **Delivery Module** | Geocoding, Directions, Distance Matrix | คำนวณค่าจัดส่ง, แสดงแผนที่ |
 | **Service Booking** | Geocoding, Directions | จองบริการตามตำแหน่ง |
 | **Store Locator** | Geocoding, Places | ค้นหาร้านค้าใกล้เคียง |
-| **Food Passport** | Geocoding | ตรวจสอบตำแหน่งต้นทางอาหาร |
 
 ### อนาคต (เตรียมไว้แล้ว)
 

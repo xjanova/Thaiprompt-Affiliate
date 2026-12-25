@@ -79,6 +79,7 @@ class EveMemberBrain
     public function __construct(
         private readonly EveNetworkBrain $network,
         private readonly EveRoleBrain $roles,
+        private readonly EveShopAdvisor $advisor,
     ) {}
 
     /**
@@ -219,6 +220,7 @@ class EveMemberBrain
                     'rank' => $this->rankLines($user),
                     'ticket' => $this->ticketLines($user->id),
                     'store' => $this->storeLines($user->id),
+                    'sales' => $this->advisor->lines($user),
                     'team' => $this->network->summaryLines($user),
                     'kyc' => $this->roles->kycLines($user),
                     'withdraw' => $this->roles->withdrawLines($user),

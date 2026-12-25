@@ -407,6 +407,9 @@
             <span class="nvm-sd-gift__amt nvm-num">{{ $baht($giftTotals['amount'] ?? 0, ((float) ($giftTotals['amount'] ?? 0)) == floor((float) ($giftTotals['amount'] ?? 0)) ? 0 : 2) }}</span>
         </section>
 
+        {{-- ── รายงานเช้า (เปิด/ปิด) ── --}}
+        <x-seller.morning-report class="nvm-sd-o8" data-tour="shop.dashboard.morning" />
+
         {{-- ── คำขวัญ (สลับอัตโนมัติ) ── --}}
         @php $sloganList = collect($slogans ?? [])->values(); @endphp
         <section class="nvm-card nvm-sd-quote nvm-sd-o9" aria-label="พันธสัญญาจากเรา"

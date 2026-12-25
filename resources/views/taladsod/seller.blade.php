@@ -1,5 +1,5 @@
 {{--
- | หน้าร้านตลาดสด (taladsod.seller) — ธีม V4 (frontend-v4)
+ | หน้าร้านตลาดไทยพร้อม (taladsod.seller) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@seller
  | ตัวแปร: $seller (user), $listings (paginator + category + option_groups_count), $isOwner,
  |         $presence (presencePayload), $isFollowing, $followersCount, $shopEndpoints{location, follow, unfollow}
@@ -9,8 +9,8 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', $seller->shop_name.' · ตลาดสดไทยพร้อม')
-@section('meta_description', \Illuminate\Support\Str::limit(strip_tags((string) ($seller->shop_description ?: 'ร้าน '.$seller->shop_name.' ในตลาดสดไทยพร้อม สั่งออนไลน์ รับเองหรือให้ไรเดอร์ส่ง')), 155))
+@section('title', $seller->shop_name.' · ตลาดไทยพร้อม')
+@section('meta_description', \Illuminate\Support\Str::limit(strip_tags((string) ($seller->shop_description ?: 'ร้าน '.$seller->shop_name.' ในตลาดไทยพร้อม สั่งออนไลน์ รับเองหรือให้ไรเดอร์ส่ง')), 155))
 
 @php
     $ui = \App\Support\TaladsodWebUi::class;

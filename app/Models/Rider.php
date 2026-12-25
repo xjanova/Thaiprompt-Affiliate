@@ -231,7 +231,7 @@ class Rider extends Model
     }
 
     /**
-     * งานตลาดสด (ผ่าน rider_id ใน fresh_market_orders)
+     * งานตลาดไทยพร้อม (ผ่าน rider_id ใน fresh_market_orders)
      */
     public function freshMarketOrders(): HasMany
     {
@@ -323,7 +323,7 @@ class Rider extends Model
     }
 
     /**
-     * Scope สำหรับไรเดอร์ที่เชื่อมกับตลาดสด
+     * Scope สำหรับไรเดอร์ที่เชื่อมกับตลาดไทยพร้อม
      */
     public function scopeFreshMarketLinked($query)
     {
@@ -904,7 +904,7 @@ class Rider extends Model
     }
 
     /**
-     * เชื่อมกับตลาดสด
+     * เชื่อมกับตลาดไทยพร้อม
      */
     public function linkToFreshMarket(string $lineUserId): void
     {

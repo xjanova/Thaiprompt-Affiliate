@@ -78,7 +78,6 @@
 
 5. **🏨 Industry-Specific Solutions**
    - Hotel Booking System
-   - Food Passport & Traceability
    - Accounting System
 
 ### 📊 Scale & Complexity
@@ -424,15 +423,6 @@
 - ✅ Guest Management
 - ✅ Housekeeping Module
 
-#### 🍽️ Food Passport & Traceability
-- ✅ Product Tracking
-- ✅ QR Code Traceability
-- ✅ Supply Chain Management
-- ✅ Certificate Management
-- ✅ Quality Control
-- ✅ Carbon Footprint Tracking
-- ✅ Blockchain Verification
-
 </td>
 <td width="50%">
 
@@ -723,7 +713,6 @@ Thaiprompt-Affiliate/
 │       ├── NotificationService.php      # (14,104 lines)
 │       ├── LicenseService.php
 │       ├── AICoreService.php
-│       ├── BlockchainRecordService.php
 │       ├── CacheManagementService.php
 │       └── ... (42+ more services)
 │
@@ -988,15 +977,6 @@ hotel_room_types               -- ประเภทห้อง
 hotel_amenities                -- สิ่งอำนวยความสะดวก
 ```
 
-#### Food Passport Tables (20+)
-```sql
-food_products                  -- สินค้าอาหาร
-food_certifications            -- ใบรับรอง
-food_traceability              -- การติดตาม
-carbon_footprint_records       -- บันทึก carbon footprint
-quality_controls               -- การควบคุมคุณภาพ
-```
-
 #### Accounting Tables (15+)
 ```sql
 accounting_chart_of_accounts   -- ผังบัญชี
@@ -1099,7 +1079,6 @@ app/Services/
 │
 ├── LicenseService.php             // 🔐 License validation
 ├── AICoreService.php              // 🤖 AI processing
-├── BlockchainRecordService.php    // ⛓️ Blockchain integration
 ├── CacheManagementService.php     // 🚀 Cache optimization
 └── ... (42+ more services)
 ```
@@ -1941,36 +1920,7 @@ class Product extends Model {
 
 ---
 
-### 6️⃣ Food Passport & Traceability
-
-**เอกสาร:** [API Documentation - Food Passport](API-DOCS.md#food-passport)
-
-#### Traceability Chain
-```
-Farm/Producer
-    ↓ (QR Code)
-Processing Plant
-    ↓ (QR Code)
-Quality Control
-    ↓ (QR Code)
-Distribution Center
-    ↓ (QR Code)
-Retail Store
-    ↓ (QR Code)
-Consumer
-```
-
-#### Features
-- ✅ QR Code Generation
-- ✅ Blockchain Verification
-- ✅ Certificate Upload
-- ✅ Carbon Footprint Calculation
-- ✅ Supply Chain Tracking
-- ✅ Quality Audit Logs
-
----
-
-### 7️⃣ Hotel Booking System
+### 6️⃣ Hotel Booking System
 
 #### Booking Flow
 ```
@@ -2679,7 +2629,6 @@ php artisan app:update
 
 #### 🏨 Industry Solutions
 - **[README-ACCOUNTING.md](README-ACCOUNTING.md)** - Accounting system
-- **API Documentation (Food Passport in API-DOCS.md)**
 
 #### 🔧 System & Utilities
 - **[API-DOCS.md](API-DOCS.md)** - Complete API reference

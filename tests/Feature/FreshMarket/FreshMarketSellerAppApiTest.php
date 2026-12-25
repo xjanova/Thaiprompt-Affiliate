@@ -27,7 +27,7 @@ use Tests\Concerns\UsesShopWallet;
 use Tests\TestCase;
 
 /**
- * ร้านตลาดสดในแอป (ของที่เดิมต้องเปิดเว็บ) — ต้องใช้ MySQL
+ * ร้านตลาดไทยพร้อมในแอป (ของที่เดิมต้องเปิดเว็บ) — ต้องใช้ MySQL
  *
  * - สมัครร้านผ่าน API: สำเร็จ / สมัครซ้ำ 409 / ข้อความ validation ภาษาไทย
  * - ลงขายสินค้า (รูป + กลุ่มตัวเลือก) · ครบโควต้า → 403 และไม่มีไฟล์รูปค้าง
@@ -49,7 +49,7 @@ class FreshMarketSellerAppApiTest extends TestCase
         Cache::flush();
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -341,7 +341,7 @@ class FreshMarketSellerAppApiTest extends TestCase
     }
 
     /**
-     * ตลาดสดไม่ขายแพ็กเกจแล้ว → ค่าตั้งโควต้า/โหมดสมาชิกเก่าจำกัดการลงขายไม่ได้ · ร้านที่ถูกระงับยังลงไม่ได้
+     * ตลาดไทยพร้อมไม่ขายแพ็กเกจแล้ว → ค่าตั้งโควต้า/โหมดสมาชิกเก่าจำกัดการลงขายไม่ได้ · ร้านที่ถูกระงับยังลงไม่ได้
      */
     public function test_old_subscription_quota_no_longer_limits_listings_but_suspension_does(): void
     {
@@ -429,7 +429,7 @@ class FreshMarketSellerAppApiTest extends TestCase
 
     public function test_quick_price_edit_cannot_reach_stored_compare_price(): void
     {
-        // GP ตลาดสด 10% — กติการาคาก่อนลดเทียบกับราคาร้านที่กรอก (ไม่ใช่ราคาออนไลน์ที่บวก GP แล้ว)
+        // GP ตลาดไทยพร้อม 10% — กติการาคาก่อนลดเทียบกับราคาร้านที่กรอก (ไม่ใช่ราคาออนไลน์ที่บวก GP แล้ว)
         Setting::set('pricing.gp_free', '0', 'boolean', 'pricing');
         Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         [$user, $shop] = $this->makeShop();
@@ -476,7 +476,7 @@ class FreshMarketSellerAppApiTest extends TestCase
             'job_type' => 'fresh_market',
             'source_type' => $order->getMorphClass(),
             'source_id' => $order->id,
-            'title' => 'ส่งออเดอร์ตลาดสด',
+            'title' => 'ส่งออเดอร์ตลาดไทยพร้อม',
             'pickup_address' => 'ตลาดทดสอบ',
             'pickup_latitude' => 13.75,
             'pickup_longitude' => 100.5,
@@ -665,10 +665,10 @@ class FreshMarketSellerAppApiTest extends TestCase
         // ร้านอื่น (ห้ามปน)
         $this->order($otherShop, $buyer, ['total_amount' => 500, 'platform_fee' => 50, 'seller_earning' => 450, 'completed_at' => '2026-09-15 11:00:00']);
 
-        $wallet = $this->setShopBalance($user, 321.5);
+        $wallet = $this->setMarketBalance($user, 321.5);
         WalletTransaction::create([
             'wallet_id' => $wallet->id, 'user_id' => $user->id, 'transaction_id' => 'TX-'.Str::random(10), 'type' => 'deposit',
-            'amount' => 90, 'balance_before' => 231.5, 'balance_after' => 321.5, 'description' => 'รายได้ออเดอร์ตลาดสด',
+            'amount' => 90, 'balance_before' => 231.5, 'balance_after' => 321.5, 'description' => 'รายได้ออเดอร์ตลาดไทยพร้อม',
             'reference_type' => FreshMarketService::REF_PAYOUT, 'reference_id' => 1, 'status' => 'completed',
         ]);
         $otherWallet = Wallet::where('user_id', $otherUser->id)->firstOrFail();

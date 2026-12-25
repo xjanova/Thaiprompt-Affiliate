@@ -359,7 +359,7 @@ export const STORE_IMAGE_MAX_BYTES = { logo: 2 * 1024 * 1024, banner: 4 * 1024 *
 
 // =====================================================
 // ค่าตอบแทนไรเดอร์ (ไรเดอร์รอบ 2) — GET|PUT /seller/rider-pay
-// ร้านตลาดสดใช้ชนิดข้อมูล/ตัวแปลงชุดเดียวกันที่ /fresh-market/seller/rider-pay (taladsodSellerManageApi)
+// ร้านตลาดไทยพร้อมใช้ชนิดข้อมูล/ตัวแปลงชุดเดียวกันที่ /fresh-market/seller/rider-pay (taladsodSellerManageApi)
 //
 // - ตัวเลขเงินทั้งหมดมาจากสูตรของ server (ตรวจย้อนได้) — "AI" เขียนแค่ข้อความแนะนำ ไม่เคยตั้งราคาเอง
 // - preview (bonus / bonus_peak / free_delivery) = คำนวณตารางใหม่โดยยังไม่บันทึก

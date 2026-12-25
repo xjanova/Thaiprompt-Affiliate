@@ -35,10 +35,10 @@ use Mockery;
  * B2  ร้องเรียนตอนไรเดอร์ยังรอผู้รับ (รูปรอบ 1) → ไรเดอร์ยังถือของ: บอกให้เก็บของไว้ · แอดมินคืนเงิน = คืนสต็อก + สั่งนำของคืนร้าน
  * B3  ทางตันหลังผู้ซื้อยืนยัน: ไรเดอร์แจ้งส่งไม่สำเร็จไม่ได้ · ผู้ซื้อสแกนระหว่างรอผู้รับ = ปิดทันที
  *     · งานใหม่ที่ยกเลิกก่อนรับของไม่ทำให้เรื่องเก่าตัดสินไม่ได้ · ผู้ซื้อยืนยันแล้วไรเดอร์เงียบ → ปลดอัตโนมัติ
- * B4  เงินพักรอตัดสิน → ยกเลิก/คืนเงินทางปกติถูกปฏิเสธ (ร้านค้า + ตลาดสด + แอดมิน) ต้องตัดสินที่แผงการส่งมอบ
+ * B4  เงินพักรอตัดสิน → ยกเลิก/คืนเงินทางปกติถูกปฏิเสธ (ร้านค้า + ตลาดไทยพร้อม + แอดมิน) ต้องตัดสินที่แผงการส่งมอบ
  * B5  ยกเลิกชนกับปลดเงิน/สแกน → ไรเดอร์ไม่ได้เงินหลังคืนเงินผู้ซื้อ · ผู้ซื้อได้เงินคืนครั้งเดียว
  * B7  ตัวนับ/ตัวกรองหน้าแอดมินนับเฉพาะเรื่องที่ตัดสินได้จริง
- * B10 ใบเสนอราคาตะกร้าตลาดสด (GP ต่อบรรทัด) = ค่าส่งที่เก็บจริงตอนสั่ง
+ * B10 ใบเสนอราคาตะกร้าตลาดไทยพร้อม (GP ต่อบรรทัด) = ค่าส่งที่เก็บจริงตอนสั่ง
  */
 class HandoverRound2FixesTest extends HandoverTestCase
 {
@@ -578,7 +578,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
     }
 
     // =====================================================
-    // B10 ใบเสนอราคาตะกร้าตลาดสด = ที่เก็บจริง
+    // B10 ใบเสนอราคาตะกร้าตลาดไทยพร้อม = ที่เก็บจริง
     // =====================================================
 
     public function test_fresh_market_cart_quote_fee_equals_charged_fee_with_per_line_gp(): void
@@ -591,7 +591,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
         ]);
 
         // GP บวกบนราคาร้าน (2026-12-19): สองบรรทัดราคาร้าน ฿10.05 → รายได้ร้าน = ราคาร้านรวม 20.10
-        // ผู้ซื้อจ่ายบรรทัดละ 10.05 + GP 10% (ตลาดสดไม่มี VAT)
+        // ผู้ซื้อจ่ายบรรทัดละ 10.05 + GP 10% (ตลาดไทยพร้อมไม่มี VAT)
         $listings = FreshMarketListing::with('seller')->whereIn('id', [$listing->id, $second->id])->get();
         $perLine = $service->expectedSellerNetForLines($listings->map(fn ($l) => ['listing' => $l, 'line_total' => 11.06, 'store_line_total' => 10.05])->all());
         $this->assertEqualsWithDelta(20.10, $perLine, 0.001);
@@ -669,7 +669,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
     }
 
     /**
-     * จำลองการยกเลิกที่ยังไม่ทันปิดงานไรเดอร์ (เช่น เดิมตลาดสดปิดงานหลัง commit)
+     * จำลองการยกเลิกที่ยังไม่ทันปิดงานไรเดอร์ (เช่น เดิมตลาดไทยพร้อมปิดงานหลัง commit)
      */
     private function deferJobCancellation(): void
     {
@@ -686,7 +686,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
     }
 
     /**
-     * ร้านตลาดสด (GP 10%) + สินค้า + ผู้ซื้อมีเงิน 1,000 · เปิดไรเดอร์
+     * ร้านตลาดไทยพร้อม (GP 10%) + สินค้า + ผู้ซื้อมีเงิน 1,000 · เปิดไรเดอร์
      *
      * @param  array<string, mixed>  $sellerOverrides
      * @return array{0: FreshMarketService, 1: FreshMarketListing, 2: User, 3: User, 4: FreshMarketSeller}
@@ -695,7 +695,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -710,7 +710,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
         Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         Setting::set('rider.max_distance_km', '15', 'float', 'rider');
 
-        $buyer = $this->makeUser('สมหญิง ตลาดสด', 1000);
+        $buyer = $this->makeUser('สมหญิง ตลาดไทยพร้อม', 1000);
         $sellerUser = $this->makeUser('ร้านผัก');
 
         $seller = FreshMarketSeller::create(array_merge([
@@ -755,7 +755,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
     }
 
     /**
-     * งานไรเดอร์ของออเดอร์ตลาดสด (ไรเดอร์ถือของ กำลังจัดส่ง)
+     * งานไรเดอร์ของออเดอร์ตลาดไทยพร้อม (ไรเดอร์ถือของ กำลังจัดส่ง)
      */
     private function makeFreshMarketJob(FreshMarketOrder $order, Rider $rider): RiderJob
     {
@@ -769,7 +769,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
             'source_type' => $order->getMorphClass(),
             'source_id' => $order->id,
             'customer_id' => $order->buyer_id,
-            'title' => 'ส่งของตลาดสด '.$order->order_number,
+            'title' => 'ส่งของตลาดไทยพร้อม '.$order->order_number,
             'pickup_address' => 'ร้านผักทดสอบ',
             'pickup_latitude' => 13.7291,
             'pickup_longitude' => 100.5210,

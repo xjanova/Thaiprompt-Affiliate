@@ -1,5 +1,5 @@
 /**
- * TaladsodCartButton — ปุ่มตะกร้าตลาดสดบนหัวหน้าจอ + จำนวนชิ้น (แยกจากตะกร้าร้านค้า)
+ * TaladsodCartButton — ปุ่มตะกร้าตลาดไทยพร้อมบนหัวหน้าจอ + จำนวนชิ้น (แยกจากตะกร้าร้านค้า)
  *
  * - โหลดตะกร้าเงียบๆ เมื่อข้อมูลเก่ากว่า 1 นาที · ยังไม่ล็อกอิน = พาไปหน้าเข้าสู่ระบบ
  * - จำนวนเปลี่ยน → ป้ายเด้งเบาๆ (รู้ว่าใส่ตะกร้าแล้ว)
@@ -35,7 +35,7 @@ export const TaladsodCartButton: React.FC = () => {
   return (
     <IconButton
       icon="shopping-bag-open"
-      label={count > 0 ? `ตะกร้าตลาดสด มี ${count} ชิ้น` : 'ตะกร้าตลาดสด'}
+      label={count > 0 ? `ตะกร้าตลาดไทยพร้อม มี ${count} ชิ้น` : 'ตะกร้าตลาดไทยพร้อม'}
       badge={isAuthenticated ? count : 0}
       badgeAnimatedStyle={badgeAnim}
       onPress={() => router.push((isAuthenticated ? '/taladsod/cart' : '/login') as never)}

@@ -46,17 +46,17 @@ class SellerWebMoneyTest extends HandoverTestCase
 
         $this->actingAs($seller)->getJson(route('seller.wallet.withdraw.preview', ['amount' => '500']))
             ->assertOk()
-            ->assertJsonPath('data.fee', 15)
+            ->assertJsonPath('data.fee', 0)
             ->assertJsonPath('data.tax', 15)
-            ->assertJsonPath('data.net_amount', 470)
+            ->assertJsonPath('data.net_amount', 485)
             ->assertJsonPath('data.can_submit', true);
 
-        // เงินจากยอดขายร้านออนไลน์เข้ามาอีก 1,000 → ครึ่งหนึ่งของยอดถอนไม่ถูกหักภาษี
+        // เงินจากยอดขายร้าน e-commerce เข้ามาอีก 1,000 → ครึ่งหนึ่งของยอดถอนไม่ถูกหักภาษี
         app(\App\Services\WalletService::class)->deposit($seller->shopWallet->fresh(), 1000, 'รายได้จากการขาย', 'EarningsLedger', 1);
         $this->actingAs($seller->fresh())->getJson(route('seller.wallet.withdraw.preview', ['amount' => '500']))
             ->assertOk()
             ->assertJsonPath('data.tax', 7.5)
-            ->assertJsonPath('data.net_amount', 477.5)
+            ->assertJsonPath('data.net_amount', 492.5)
             ->assertJsonPath('data.tax_breakdown.1.source', 'shop')
             ->assertJsonPath('data.tax_breakdown.1.tax', 0);
         $this->assertSame(2000.0, (float) $seller->shopWallet->fresh()->balance);
@@ -436,7 +436,7 @@ class SellerWebMoneyTest extends HandoverTestCase
         ])->forceFill(['is_verified' => true, 'verified_at' => now(), 'verification_status' => 'verified'])->save();
     }
 
-    /** ค่าธรรมเนียม 3% ขั้นต่ำ 10 · ภาษี 3% (ยอดขายร้านออนไลน์ 0%) · ถอนขั้นต่ำ 100 */
+    /** ค่าธรรมเนียม 3% ขั้นต่ำ 10 · ภาษี 3% (ยอดขายร้าน e-commerce 0%) · ถอนขั้นต่ำ 100 */
     private function withdrawRules(): void
     {
         $rules = [

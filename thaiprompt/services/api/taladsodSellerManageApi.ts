@@ -1,5 +1,5 @@
 /**
- * Taladsod Seller Manage API — ของร้านตลาดสดที่เดิมต้องเปิดเว็บ (สมัครร้าน / ตั้งค่าร้าน / ลงขาย / แก้-ลบสินค้า / รายได้)
+ * Taladsod Seller Manage API — ของร้านตลาดไทยพร้อมที่เดิมต้องเปิดเว็บ (สมัครร้าน / ตั้งค่าร้าน / ลงขาย / แก้-ลบสินค้า / รายได้)
  *
  * ทุก endpoint อยู่ใต้ /api/v1/fresh-market (ตรวจข้อมูลชุดเดียวกับฟอร์มเว็บ · ข้อความผิดพลาดเป็นภาษาไทยจาก server)
  *   - สมัครร้าน:   POST /seller/register (409 SELLER_EXISTS = สมัครไว้แล้ว)
@@ -88,7 +88,7 @@ export interface FmListingForm {
   max_cashback_percent: number;
   /** สถานะค่า GP ของร้าน (null = server ไม่ได้บอก) */
   gp: GpState | null;
-  /** false = ร้านถูกระงับหรือปิดใช้งาน (ตลาดสดไม่มีแพ็กเกจ ไม่จำกัดจำนวนสินค้า) */
+  /** false = ร้านถูกระงับหรือปิดใช้งาน (ตลาดไทยพร้อมไม่มีแพ็กเกจ ไม่จำกัดจำนวนสินค้า) */
   can_create_listing: boolean;
   limit_message: string | null;
 }
@@ -171,7 +171,7 @@ export interface FmEarnings {
 
 const MANAGE_MESSAGES: Record<string, string> = {
   ...FM_SELLER_MESSAGES,
-  SELLER_EXISTS: 'บัญชีนี้สมัครร้านตลาดสดไว้แล้ว',
+  SELLER_EXISTS: 'บัญชีนี้สมัครร้านตลาดไทยพร้อมไว้แล้ว',
   LISTING_LIMIT: 'ลงขายเพิ่มไม่ได้ในขณะนี้',
   SELLER_SUSPENDED: 'ร้านของคุณถูกระงับหรือปิดอยู่ ไม่สามารถลงขายได้',
 };

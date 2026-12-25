@@ -90,7 +90,7 @@ class ProductPricing
         return $price;
     }
 
-    /** ร้านนี้ให้ PV ได้ไหม (ตลาดสดไม่มีระบบแนะนำ · ไม่มีแผนให้เก็บ PV = ไม่ถาม ไม่ทวนของที่บันทึกไม่ได้) */
+    /** ร้านนี้ให้ PV ได้ไหม (ตลาดไทยพร้อมไม่มีระบบแนะนำ · ไม่มีแผนให้เก็บ PV = ไม่ถาม ไม่ทวนของที่บันทึกไม่ได้) */
     public function usesPv(EveProductDraft $draft): bool
     {
         return $draft->channel === EveProductDraft::CHANNEL_SHOP && $this->engine->mlmEnabled() && $this->pvPlanId() !== null;

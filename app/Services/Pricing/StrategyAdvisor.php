@@ -305,7 +305,7 @@ class StrategyAdvisor
     }
 
     /**
-     * สรุปราคาตลาดจากรายการราคา (ใช้ได้ทั้ง e-commerce และตลาดสด)
+     * สรุปราคาตลาดจากรายการราคา (ใช้ได้ทั้ง e-commerce และตลาดไทยพร้อม)
      *
      * @param  array<int, float|int|string>  $prices
      * @return array{count: int, min: ?float, p25: ?float, median: ?float, p75: ?float, max: ?float}

@@ -19,16 +19,16 @@ use Illuminate\Support\Str;
  */
 class QrSourceService
 {
-    /** สินค้าร้านออนไลน์ */
+    /** สินค้าร้าน e-commerce */
     public const PRODUCT = 'product';
 
-    /** สินค้าร้านตลาดสด */
+    /** สินค้าร้านตลาดไทยพร้อม */
     public const LISTING = 'listing';
 
-    /** หน้าร้านออนไลน์ */
+    /** หน้าร้าน e-commerce */
     public const STORE = 'store';
 
-    /** หน้าร้านตลาดสด */
+    /** หน้าร้านตลาดไทยพร้อม */
     public const MARKET = 'market';
 
     /** ลิงก์ชวนเพื่อนสมัคร */
@@ -154,7 +154,7 @@ class QrSourceService
         return $member && $member->member_code && $member->canSponsorNewMembers() ? (string) $member->member_code : null;
     }
 
-    /** สินค้าหลักของร้านออนไลน์ (แถวตัวเลือกสี/ขนาดไม่มีหน้าของตัวเอง) */
+    /** สินค้าหลักของร้าน e-commerce (แถวตัวเลือกสี/ขนาดไม่มีหน้าของตัวเอง) */
     private function onlineProducts(User $user)
     {
         return Product::query()->where('seller_id', $user->id)->whereNull('parent_product_id');
@@ -226,7 +226,7 @@ class QrSourceService
             'id' => (int) $store->id,
             'format' => 'shop',
             'label' => (string) $store->store_name,
-            'hint' => $live ? 'หน้าร้านออนไลน์' : 'ร้านออนไลน์ยังไม่เปิดให้ลูกค้าเข้า',
+            'hint' => $live ? 'หน้าร้าน e-commerce' : 'ร้าน e-commerce ยังไม่เปิดให้ลูกค้าเข้า',
             'image' => $store->logo_url,
             'url' => route('store.show', $store->store_slug),
             'live' => $live,
@@ -244,8 +244,8 @@ class QrSourceService
             'type' => self::MARKET,
             'id' => (int) $seller->id,
             'format' => 'shop',
-            'label' => (string) ($seller->shop_name ?: 'ร้านตลาดสด'),
-            'hint' => $live ? 'หน้าร้านตลาดสด' : 'ร้านตลาดสดยังไม่เปิดให้ลูกค้าเข้า',
+            'label' => (string) ($seller->shop_name ?: 'ร้านตลาดไทยพร้อม'),
+            'hint' => $live ? 'หน้าร้านตลาดไทยพร้อม' : 'ร้านตลาดไทยพร้อมยังไม่เปิดให้ลูกค้าเข้า',
             'image' => $seller->shop_image ?: null,
             'url' => route('taladsod.seller', $seller->id),
             'live' => $live,

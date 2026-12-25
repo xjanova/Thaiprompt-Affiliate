@@ -44,7 +44,7 @@ class AppBannerAdminTest extends TestCase
             ->assertOk()
             ->assertSee('tp-card', false)
             ->assertSee('แบนเนอร์แคมเปญแอป')
-            ->assertSee('เปิดตัวตลาดสดไทยพร้อม')
+            ->assertSee('เปิดตัวตลาดไทยพร้อม')
             ->assertSee('ตัวอย่างในแอป');
 
         $this->actingAs($this->admin)->get(route('admin.app-banners.index', ['placement' => 'rider']))
@@ -86,7 +86,7 @@ class AppBannerAdminTest extends TestCase
         $this->actingAs($this->admin)
             ->post(route('admin.app-banners.store'), [
                 'title' => 'ลดค่าส่งสุดสัปดาห์',
-                'subtitle' => 'สั่งตลาดสด ส่งฟรี 3 กม.แรก',
+                'subtitle' => 'สั่งตลาดไทยพร้อม ส่งฟรี 3 กม.แรก',
                 'image' => UploadedFile::fake()->image('promo.jpg', 1200, 600),
                 'placement' => 'taladsod',
                 'audience' => 'buyer',

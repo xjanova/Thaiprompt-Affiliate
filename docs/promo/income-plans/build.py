@@ -25,10 +25,10 @@ PLATFORM, KEYMEN, TREE = 30, 20, 50                    # GpSplitService (30 = �
 FORTUNE = (20, 2, 99)                                  # แผนอัตราเดียว (24 ธ.ค.): สายตรง, ชั้นที่ 2, ยอดบิลขั้นต่ำ
 WD_PCT, WD_MIN, WD_MAX = 2.5, 10, 500                  # wallet_settings: ค่าธรรมเนียมถอน
 TAX = {"general": 3, "fresh": 3, "rider": 1.5, "shop": 0}   # ภาษีตอนถอน ตามที่มาของเงิน: ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ
-GP_FRESH = 10                                          # ตลาดสด คงที่ ไม่มีแพ็กเกจให้ซื้อ
-PACKAGES = [("Free", "ฟรี", 15), ("Basic", "999 บาท/เดือน", 10), ("Premium", "2,999 บาท/เดือน", 7), ("Enterprise", "ตามตกลง", 5)]  # ร้านออนไลน์
+GP_FRESH = 10                                          # ตลาดไทยพร้อม คงที่ ไม่มีแพ็กเกจให้ซื้อ
+PACKAGES = [("Free", "ฟรี", 15), ("Basic", "999 บาท/เดือน", 10), ("Premium", "2,999 บาท/เดือน", 7), ("Enterprise", "ตามตกลง", 5)]  # ร้าน e-commerce
 GP_RANGE = f"{min(p[2] for p in PACKAGES)}–{max(p[2] for p in PACKAGES)}%"
-GP_RULE = f"ร้านเปิดใหม่ทุกร้าน เดือนแรก GP 0%<br>จากนั้นตลาดสด {GP_FRESH}% ร้านออนไลน์ {GP_RANGE} ตามแพ็กเกจ"
+GP_RULE = f"ร้านเปิดใหม่ทุกร้าน เดือนแรก GP 0%<br>จากนั้นตลาดไทยพร้อม {GP_FRESH}% ร้าน e-commerce {GP_RANGE} ตามแพ็กเกจ"
 assert sum(MGMT) == 100 and PLATFORM + KEYMEN + TREE == 100
 assert GP_RANGE == "5–15%"
 
@@ -146,21 +146,21 @@ vat = (goods + f4) * VAT / 100
 total = goods + f4 + vat
 assert abs(goods + r4 + (f4 - r4) + vat - total) < 0.001
 page("one-order", "เงิน 1 ออเดอร์ ไปถึงใครบ้าง", f"ตัวอย่างร้านเปิดใหม่ เดือนแรก: อาหาร {goods} บาท ส่งไกล {km} กม.",
-     f'<div class="card navy c"><div class="m">ลูกค้าจ่ายทั้งหมด</div><div class="big">{b(total)} บาท</div><div class="m">สินค้า {goods} + ค่าส่ง {f4} + VAT 7% {b(vat)}<br>ร้านตลาดสดไม่มี VAT ลูกค้าจ่าย {goods + f4} บาท</div></div>'
+     f'<div class="card navy c"><div class="m">ลูกค้าจ่ายทั้งหมด</div><div class="big">{b(total)} บาท</div><div class="m">สินค้า {goods} + ค่าส่ง {f4} + VAT 7% {b(vat)}<br>ร้านตลาดไทยพร้อมไม่มี VAT ลูกค้าจ่าย {goods + f4} บาท</div></div>'
      f'<div class="card"><h2>แบ่งไปที่</h2>{table(["ผู้รับ", "คิดจาก", "ได้รับ"], [("<strong>ร้านค้า</strong>", "ราคาร้านเต็ม ไม่หัก GP", f"<b>{b(goods)}</b>"), ("<strong>ไรเดอร์</strong>", f"80% ของค่าส่ง {f4}", f"<b>{b(r4)}</b>"), ("แพลตฟอร์ม", f"20% ของค่าส่ง {f4}", b(f4 - r4)), ("ภาษีมูลค่าเพิ่ม", "แพลตฟอร์มนำส่งสรรพากร", b(vat)), ("รวม", "", b(total) + " บาท")], True)}</div>'
      '<div class="card"><h2>GP คืออะไร</h2>ค่าใช้แพลตฟอร์มที่บวกบนราคาร้าน<br>ร้านเปิดใหม่ <strong>เดือนแรกเก็บ 0%</strong> ออเดอร์นี้จึงไม่มี GP ให้แบ่ง<br>'
-     f'พ้นเดือนแรก ตลาดสดเก็บ {GP_FRESH}% ร้านออนไลน์ {GP_RANGE} ตามแพ็กเกจ<br>อัตราดูหน้า 3 วิธีแบ่งดูหน้า 8–10</div>', OK)
+     f'พ้นเดือนแรก ตลาดไทยพร้อมเก็บ {GP_FRESH}% ร้าน e-commerce {GP_RANGE} ตามแพ็กเกจ<br>อัตราดูหน้า 3 วิธีแบ่งดูหน้า 8–10</div>', OK)
 
 # ---------- 3 ร้านค้า ----------
 gp = goods * GP_FRESH / 100
-shop_rows = [("<strong>เดือนแรก ทุกร้าน</strong>", "–", 0), ("<strong>ตลาดสด</strong>", "ไม่มีแพ็กเกจ", GP_FRESH)] + [(f"<strong>ร้านออนไลน์</strong> {n}", c, g) for n, c, g in PACKAGES]
+shop_rows = [("<strong>เดือนแรก ทุกร้าน</strong>", "–", 0), ("<strong>ตลาดไทยพร้อม</strong>", "ไม่มีแพ็กเกจ", GP_FRESH)] + [(f"<strong>ร้าน e-commerce</strong> {n}", c, g) for n, c, g in PACKAGES]
 page("shop", "ร้านค้า", "ตั้งราคาเท่าไร ได้เต็มเท่านั้น<br>GP บวกเพิ่มจากราคาร้าน ไม่หักจากร้าน",
      f'<div class="card"><h2>เดือนแรก GP 0% จากนั้นคิดตามตาราง (ราคาร้าน {goods} บาท)</h2>{table(["ร้านแบบไหน", "ค่าแพ็กเกจ", "GP", "ลูกค้าเห็น", "ร้านได้"], [(n, c, f"{g}%", b(goods * (100 + g) / 100), f"<b>{goods}</b>") for n, c, g in shop_rows])}'
      '<div class="m" style="margin-top:8px">GP คิดเฉพาะออเดอร์ที่ส่งถึงลูกค้า มารับเองหรือซื้อหน้าร้านไม่มี GP<br>ร้านที่เปิดอยู่ก่อนแล้ว ได้เดือนฟรีนับจากวันที่เริ่มใช้กติกานี้</div></div>'
-     f'<div class="row"><div class="card" style="flex:1.22"><h2>รายการที่ทำให้ร้านได้น้อยลง</h2>{table([f"ราคาร้าน {goods} บาท", "ร้านได้"], [("ให้โบนัสไรเดอร์ 20", f"<b>{goods - 20}</b>"), ("ตั้งค่าแนะนำ 10 PV", f"<b>{goods - 10}</b>"), ("ขาย POS (ตลาดสดไม่หัก VAT)", f"<b>{b(goods - goods * VAT / (100 + VAT))}</b>")])}</div>'
+     f'<div class="row"><div class="card" style="flex:1.22"><h2>รายการที่ทำให้ร้านได้น้อยลง</h2>{table([f"ราคาร้าน {goods} บาท", "ร้านได้"], [("ให้โบนัสไรเดอร์ 20", f"<b>{goods - 20}</b>"), ("ตั้งค่าแนะนำ 10 PV", f"<b>{goods - 10}</b>"), ("ขาย POS (ตลาดไทยพร้อมไม่หัก VAT)", f"<b>{b(goods - goods * VAT / (100 + VAT))}</b>")])}</div>'
      '<div class="card"><h2>เงินเข้าเมื่อไร</h2><ul><li>ไรเดอร์ส่ง หรือรับที่ร้าน:<br>เมื่อส่งมอบสำเร็จ</li><li>ส่งพัสดุ: หลังของถึง 7 วัน</li><li>ทิปจากลูกค้า ร้านได้เต็ม 100%</li></ul></div></div>'
-     f'<div class="card"><h2>ถอนเงิน หักภาษีตามประเภทร้าน</h2>{table(["ตัวอย่างถอน 1,000 บาท", "ค่าธรรมเนียม", "ภาษี", "เข้าบัญชี"], [(f"<strong>{n}</strong>", b(withdraw(1000, w)[0]), f"{TAX[w]}% = {b(withdraw(1000, w)[1])}", f"<b>{b(withdraw(1000, w)[2])}</b>") for n, w in (("ร้านออนไลน์", "shop"), ("ตลาดสด", "fresh"))])}'
-     '<div class="m" style="margin-top:8px">ร้านออนไลน์ไม่ถูกหักภาษีตอนถอน เพราะ GP และ VAT คิดเรียบร้อยตั้งแต่ตอนขาย<br>ร้านออนไลน์ยื่นภาษีเงินได้เอง</div></div>', OK, "role-shop", True)
+     f'<div class="card"><h2>ถอนเงิน หักภาษีตามประเภทร้าน</h2>{table(["ตัวอย่างถอน 1,000 บาท", "ค่าธรรมเนียม", "ภาษี", "เข้าบัญชี"], [(f"<strong>{n}</strong>", b(withdraw(1000, w)[0]), f"{TAX[w]}% = {b(withdraw(1000, w)[1])}", f"<b>{b(withdraw(1000, w)[2])}</b>") for n, w in (("ร้าน e-commerce", "shop"), ("ตลาดไทยพร้อม", "fresh"))])}'
+     '<div class="m" style="margin-top:8px">ร้าน e-commerce ไม่ถูกหักภาษีตอนถอน เพราะ GP และ VAT คิดเรียบร้อยตั้งแต่ตอนขาย<br>ร้าน e-commerce ยื่นภาษีเงินได้เอง</div></div>', OK, "role-shop", True)
 
 # ---------- 4 ไรเดอร์ ----------
 kms = [1, 2, 4, 6, 10, 15]
@@ -204,9 +204,9 @@ page("rank", "ยศสมาชิก คูณค่าแนะนำ", "ใ�
 page("gp-split", "GP 1 ก้อน แบ่งอย่างไร", "แพลตฟอร์มขอค่าบริหารระบบ 30% อีก 70% กลับสู่ชุมชน",
      f'<div class="card"><div class="bar"><div style="width:30%;background:#5b6b8c">30%</div><div style="width:20%;background:#b87d14">20%</div><div style="width:50%;background:#d95f0a">50%</div></div>'
      '<div class="row m c" style="margin-top:10px;gap:0"><div style="flex:3">ค่าบริหารระบบ</div><div style="flex:2">คีย์แมน</div><div style="flex:5">นักธุรกิจ 20 ชั้น</div></div></div>'
-     f'<div class="card"><h2>ตัวอย่าง: ร้านตลาดสด สินค้า {goods} บาท GP {GP_FRESH}%</h2>{table(["ส่วน", "คิดจาก GP " + b(gp) + " บาท", "ได้รับ"], [("ค่าบริหารระบบ", f"{PLATFORM}%", b(gp * .3) + " บาท"), ("<strong>คีย์แมนที่ดูแลเขตของร้าน</strong>", f"{KEYMEN}%", f"<b>{b(gp * .2)}</b> บาท"), ("<strong>นักธุรกิจ 20 ชั้น (รวม)</strong>", f"{TREE}%", f"<b>{b(gp * .5)}</b> บาท"), ("รวม", "100%", b(gp) + " บาท")], True)}<div class="m" style="margin-top:8px">ลูกค้าเห็นราคา {b(goods + gp)} บาท · ร้านยังได้ {goods} บาทเต็ม</div></div>'
+     f'<div class="card"><h2>ตัวอย่าง: ร้านตลาดไทยพร้อม สินค้า {goods} บาท GP {GP_FRESH}%</h2>{table(["ส่วน", "คิดจาก GP " + b(gp) + " บาท", "ได้รับ"], [("ค่าบริหารระบบ", f"{PLATFORM}%", b(gp * .3) + " บาท"), ("<strong>คีย์แมนที่ดูแลเขตของร้าน</strong>", f"{KEYMEN}%", f"<b>{b(gp * .2)}</b> บาท"), ("<strong>นักธุรกิจ 20 ชั้น (รวม)</strong>", f"{TREE}%", f"<b>{b(gp * .5)}</b> บาท"), ("รวม", "100%", b(gp) + " บาท")], True)}<div class="m" style="margin-top:8px">ลูกค้าเห็นราคา {b(goods + gp)} บาท · ร้านยังได้ {goods} บาทเต็ม</div></div>'
      f'<div class="card"><h2>ยอดซื้อมากขึ้น ก้อนก็ใหญ่ขึ้น</h2>{table(["ยอดขายราคาร้าน", f"GP {GP_FRESH}%", "คีย์แมน 20%", "นักธุรกิจ 50%"], [(b(s), b(s * .1), b(s * .02), b(s * .05)) for s in (1000, 10000, 100000)])}</div>'
-     f'<div class="card navy"><h2>เริ่มแบ่งเมื่อไร</h2><ul><li>เดือนแรกของร้านเปิดใหม่ GP 0% ร้านนั้น <strong>ยังไม่มีเงินให้แบ่ง</strong></li><li>พ้นเดือนแรก ตลาดสดเก็บ {GP_FRESH}% ร้านออนไลน์ {GP_RANGE} ตามแพ็กเกจ</li><li>ร้านที่เปิดอยู่ก่อนแล้ว ได้เดือนฟรีนับจากวันที่เริ่มใช้กติกานี้</li></ul></div>', WAIT, dense=True)
+     f'<div class="card navy"><h2>เริ่มแบ่งเมื่อไร</h2><ul><li>เดือนแรกของร้านเปิดใหม่ GP 0% ร้านนั้น <strong>ยังไม่มีเงินให้แบ่ง</strong></li><li>พ้นเดือนแรก ตลาดไทยพร้อมเก็บ {GP_FRESH}% ร้าน e-commerce {GP_RANGE} ตามแพ็กเกจ</li><li>ร้านที่เปิดอยู่ก่อนแล้ว ได้เดือนฟรีนับจากวันที่เริ่มใช้กติกานี้</li></ul></div>', WAIT, dense=True)
 
 # ---------- 9 20 ชั้น ----------
 pool = 1000 * TREE / 100
@@ -220,7 +220,7 @@ def half(a, z):
 
 page("business", "นักธุรกิจ: ส่วนแบ่ง 20 ชั้น", "ค่าบริหารสายงาน จาก 50% ของ GP ที่ทีมซื้อจริง",
      f'<div class="card" style="padding-top:18px"><h2>ตัวอย่าง: คนในทีมสร้าง GP รวม 1,000 บาท → แบ่ง {b(pool)} บาท</h2><div class="row" style="gap:44px"><div class="tight">{half(0, 10)}</div><div class="tight">{half(10, 20)}</div></div></div>'
-     f'<div class="row"><div class="card"><h2>บิลเดียว</h2>ร้านตลาดสดขายของ 200 บาท<br>GP {GP_FRESH}% = 20 บาท<br>คุณอยู่ชั้น 1 ได้ <strong>{b(10 * .16)} บาท</strong><br>คุณอยู่ชั้น 2 ได้ <strong>{b(10 * .11)} บาท</strong></div>'
+     f'<div class="row"><div class="card"><h2>บิลเดียว</h2>ร้านตลาดไทยพร้อมขายของ 200 บาท<br>GP {GP_FRESH}% = 20 บาท<br>คุณอยู่ชั้น 1 ได้ <strong>{b(10 * .16)} บาท</strong><br>คุณอยู่ชั้น 2 ได้ <strong>{b(10 * .11)} บาท</strong></div>'
      '<div class="card navy"><h2>เงื่อนไข</h2><ul><li>อัปเกรดเป็นนักธุรกิจ ฟรี</li><li>ชั้น 1 คือนักธุรกิจคนแรกเหนือผู้ซื้อ</li><li>ชั้นที่ไม่มีคน เงินเข้ากองกลาง</li><li>ค่าส่งไม่อยู่ในส่วนแบ่งนี้ (หน้า 5)</li></ul></div></div>', WAIT, "plan-business")
 
 # ---------- 10 คีย์แมน ----------
@@ -236,7 +236,7 @@ assert abs(pool_all - sum(keyman(n * goods) for _, _, n in POOL)) < .001
 page("keyman", "คีย์แมน / ผู้จัดการเขต", "ออเดอร์ในเขตมาก ส่วนแบ่งก็มาก ไม่หารจำนวนคีย์แมน",
      f'<div class="card navy"><div class="eq"><i>GP ของร้านในเขตคุณ</i> × <i>{KEYMEN}%</i> = <em>ของคุณทั้งก้อน</em></div></div>'
      f'<div class="card"><h2>ตัวอย่าง 1 เดือน: กองคีย์แมนแบ่งอย่างไร</h2>{table(["ร้านในอำเภอ", "คนที่ได้", "ออเดอร์", f"× {b(keyman(goods))} บาท"], [(d, "<strong>คุณ</strong>" if w == "คุณ" else w, b(n), f"<b>{b(keyman(n * goods))}</b>") for d, w, n in POOL] + [("รวมทั้งกอง", "", b(pool_od), b(pool_all) + " บาท")], True)}'
-     f'<div class="m" style="margin-top:8px">ร้านตลาดสด บิล {goods} บาท GP {GP_FRESH}% = {b(goods * GP_FRESH / 100)} บาท คีย์แมนได้ {KEYMEN}% = {b(keyman(goods))} บาทต่อออเดอร์<br>ตัวอย่างการคำนวณ ไม่ใช่การรับประกันรายได้</div></div>'
+     f'<div class="m" style="margin-top:8px">ร้านตลาดไทยพร้อม บิล {goods} บาท GP {GP_FRESH}% = {b(goods * GP_FRESH / 100)} บาท คีย์แมนได้ {KEYMEN}% = {b(keyman(goods))} บาทต่อออเดอร์<br>ตัวอย่างการคำนวณ ไม่ใช่การรับประกันรายได้</div></div>'
      '<div class="card" style="border:2.5px solid #d95f0a"><h2>มีคีย์แมนเพิ่ม คุณได้น้อยลงไหม</h2><strong>ไม่ลด</strong> ไม่ได้นำกองไปหารจำนวนคน คนใหม่ได้จากออเดอร์ในอำเภอของเขาเท่านั้น</div>'
      '<div class="card"><h2>เงื่อนไข</h2><ul><li>ดูเขตจากแผนที่ผู้จัดการเขต 1 อำเภอมีผู้ดูแล 1 คน</li><li>ทีมบริหารต้องอนุมัติก่อน จองเขตเองอย่างเดียวยังไม่ได้เงิน</li><li>นับจากที่ตั้งร้าน ไม่ใช่ที่อยู่ลูกค้า</li><li>นับคนที่ดูแลเขตอยู่ในวันที่ลูกค้าสั่งซื้อ</li><li>อำเภอที่ยังไม่มีผู้ดูแล ส่วนนี้เข้ากองกลาง</li><li>ร้านที่ยังอยู่ในเดือนแรก (GP 0%) ยังไม่มีส่วนแบ่ง</li></ul></div>', WAIT, dense=True)
 
@@ -257,8 +257,8 @@ page("creator", "ไลฟ์ ของขวัญ และงานบริ�
 xs = [100, 500, 1000, 5000, 10000]
 page("withdraw", "ถอนเงิน ได้เข้าบัญชีเท่าไร", "รายได้ทุกแบบเข้ากระเป๋าไทยพร้อมก่อน แล้วค่อยถอนเข้าธนาคาร",
      f'<div class="row c"><div class="card"><div>ค่าธรรมเนียมถอน <span class="mid">{WD_PCT}%</span></div><div class="m">ต่ำสุด {WD_MIN} · สูงสุด {WD_MAX} บาท</div></div><div class="card"><div>ภาษีตอนถอน <span class="mid">{TAX["general"]}%</span></div><div class="m">ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ</div></div></div>'
-     f'<div class="card why"><h2>ภาษีคิดตามที่มาของเงิน</h2>{table(["เงินมาจาก", "ภาษี", "เพราะอะไร"], [("<strong>รายได้ทั่วไป</strong>", f"<b>{TAX['general']}%</b>", "ค่าแนะนำ ปันผล ขายของตลาดสด และอื่น ๆ"), ("<strong>ไรเดอร์ส่งของ</strong>", f"<b>{TAX['rider']}%</b>", f"แพลตฟอร์มออกให้อีก {TAX['general'] - TAX['rider']}%<br>เพราะหักส่วนแบ่งค่าส่ง 20% ไปแล้ว"), ("<strong>ขายของร้านออนไลน์</strong>", f"<b>{TAX['shop']}%</b>", "GP และ VAT คิดเรียบร้อยตั้งแต่ตอนขาย<br>ร้านยื่นภาษีเงินได้เอง")])}</div>'
-     f'<div class="card"><h2>ถอน 1 ครั้ง เข้าบัญชีเท่าไร (บาท)</h2>{table(["ถอน", "ค่าธรรมเนียม", f"ทั่วไป / ตลาดสด {TAX['general']}%", f"ไรเดอร์ {TAX['rider']}%", f"ร้านออนไลน์ {TAX['shop']}%"], [(b(x), b(withdraw(x)[0])) + tuple(f"<b>{b(withdraw(x, w)[2])}</b>" for w in ("general", "rider", "shop")) for x in xs])}<div class="m" style="margin-top:6px">กระเป๋าที่มีเงินหลายแบบ ระบบแยกคิดภาษีของแต่ละส่วนให้</div></div>'
+     f'<div class="card why"><h2>ภาษีคิดตามที่มาของเงิน</h2>{table(["เงินมาจาก", "ภาษี", "เพราะอะไร"], [("<strong>รายได้ทั่วไป</strong>", f"<b>{TAX['general']}%</b>", "ค่าแนะนำ ปันผล ขายของตลาดไทยพร้อม และอื่น ๆ"), ("<strong>ไรเดอร์ส่งของ</strong>", f"<b>{TAX['rider']}%</b>", f"แพลตฟอร์มออกให้อีก {TAX['general'] - TAX['rider']}%<br>เพราะหักส่วนแบ่งค่าส่ง 20% ไปแล้ว"), ("<strong>ขายของร้าน e-commerce</strong>", f"<b>{TAX['shop']}%</b>", "GP และ VAT คิดเรียบร้อยตั้งแต่ตอนขาย<br>ร้านยื่นภาษีเงินได้เอง")])}</div>'
+     f'<div class="card"><h2>ถอน 1 ครั้ง เข้าบัญชีเท่าไร (บาท)</h2>{table(["ถอน", "ค่าธรรมเนียม", f"ทั่วไป / ตลาดไทยพร้อม {TAX['general']}%", f"ไรเดอร์ {TAX['rider']}%", f"ร้าน e-commerce {TAX['shop']}%"], [(b(x), b(withdraw(x)[0])) + tuple(f"<b>{b(withdraw(x, w)[2])}</b>" for w in ("general", "rider", "shop")) for x in xs])}<div class="m" style="margin-top:6px">กระเป๋าที่มีเงินหลายแบบ ระบบแยกคิดภาษีของแต่ละส่วนให้</div></div>'
      '<div class="card navy"><h2>ก่อนถอน</h2><ul><li>ขั้นต่ำ 100 บาท สูงสุด 100,000 บาทต่อครั้ง</li><li>ยืนยันตัวตนและบัญชีธนาคารของตัวเองก่อน ทีมงานตรวจทุกรายการ</li><li>ถ้ามียอดค้างชำระ ระบบหักจากรายได้ที่เข้ามาก่อน</li></ul></div>', OK, dense=True)
 
 # ---------- 14 สถานะ ----------

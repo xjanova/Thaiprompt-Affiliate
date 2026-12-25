@@ -88,7 +88,6 @@ Route::prefix('api/translate')->name('api.translate.')->middleware('throttle:60,
 });
 
 // 🗑️ (2026-10-13) ลบหน้า certificate.verify / certificate.share ของ Academy เดิมแล้ว
-//    (ใบรับรอง Food Passport ใช้ food-passport.certifications.verify แยกต่างหาก ไม่กระทบ)
 
 // Setup Routes
 // ⚠️ Setup: ระบบติดตั้งครั้งแรก - สร้าง Super Admin (Step-by-Step Wizard)
@@ -1131,7 +1130,7 @@ Route::prefix('webhook')->name('webhook.')->group(function () {
             \App\Http\Middleware\TrackPageView::class,
         ]);
 
-    // LINE Fresh Market Webhook (ตลาดสดไทยพร้อม - LINE OA แยกจากดูดวง)
+    // LINE Fresh Market Webhook (ตลาดไทยพร้อม - LINE OA แยกจากดูดวง)
     // ⚡ withoutMiddleware: ลบ middleware ที่ไม่จำเป็นสำหรับ webhook
     Route::post('/line/taladsod', [\App\Http\Controllers\FreshMarketWebhookController::class, 'handle'])
         ->name('line.taladsod')

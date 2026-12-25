@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Log;
 final class TopupWallet
 {
     /**
-     * กระเป๋าที่ผู้ใช้เติมได้: ส่วนตัวเสมอ · ร้านค้าเมื่อมีร้าน · ไรเดอร์เมื่อสมัครไรเดอร์แล้ว
+     * กระเป๋าที่ผู้ใช้เติมได้: ส่วนตัวเสมอ · ร้านตลาดไทยพร้อม/ร้าน e-commerce เมื่อมีร้านแบบนั้น · ไรเดอร์เมื่อสมัครไรเดอร์แล้ว
      *
      * @return array<string, string> ชนิด => ชื่อ
      */
@@ -26,9 +26,10 @@ final class TopupWallet
     {
         $types = [Wallet::TYPE_PERSONAL];
 
-        if ($user->shopWallet()->exists()
-            || VendorStore::where('user_id', $user->id)->exists()
-            || FreshMarketSeller::where('user_id', $user->id)->exists()) {
+        if ($user->marketWallet()->exists() || FreshMarketSeller::where('user_id', $user->id)->exists()) {
+            $types[] = Wallet::TYPE_MARKET;
+        }
+        if ($user->shopWallet()->exists() || VendorStore::where('user_id', $user->id)->exists()) {
             $types[] = Wallet::TYPE_SHOP;
         }
         if ($user->riderWallet()->exists() || Rider::where('user_id', $user->id)->exists()) {
@@ -43,7 +44,7 @@ final class TopupWallet
      */
     public static function resolve(User $user, mixed $wanted): string
     {
-        $type = Wallet::typeFrom($wanted);
+        $type = Wallet::normalizeType($wanted);
 
         return $type === Wallet::TYPE_PERSONAL || isset(self::options($user)[$type]) ? $type : Wallet::TYPE_PERSONAL;
     }
@@ -58,6 +59,6 @@ final class TopupWallet
             Log::warning('TopupWallet: unknown wallet type on bill', ['transaction_id' => $bill->id]);
         }
 
-        return Wallet::typeFrom($type);
+        return Wallet::normalizeType($type);
     }
 }

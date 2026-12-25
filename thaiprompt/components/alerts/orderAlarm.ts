@@ -86,7 +86,7 @@ export const openedOrderFrom = (pathname: string, focus?: unknown): OrderAlarmRe
     const orderId = positiveId(fresh[1]);
     return orderId ? { source: 'fresh-market', orderId } : null;
   }
-  // หน้ารายการออเดอร์ตลาดสดเปิดค้างไว้เฉยๆ ยังต้องดัง — นับว่าเปิดดูเฉพาะตอนพามาที่ออเดอร์นั้น (focus)
+  // หน้ารายการออเดอร์ตลาดไทยพร้อมเปิดค้างไว้เฉยๆ ยังต้องดัง — นับว่าเปิดดูเฉพาะตอนพามาที่ออเดอร์นั้น (focus)
   if (/^\/merchant\/taladsod\/orders\/?$/.test(pathname)) {
     const orderId = positiveId(Array.isArray(focus) ? focus[0] : focus);
     return orderId ? { source: 'fresh-market', orderId } : null;

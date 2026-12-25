@@ -58,8 +58,8 @@ class ClassroomController extends Controller
 
         $filters = [
             'category' => is_string($request->query('category')) ? mb_substr(trim($request->query('category')), 0, 120) : '',
-            // (2026-12-20) แยกหลักสูตรตามกลุ่ม: seller|rider|buyer|partner
-            'audience' => is_string($request->query('audience')) && in_array($request->query('audience'), ClassroomCourse::ROLES, true) ? $request->query('audience') : '',
+            // (2026-12-20) แยกหลักสูตรตามกลุ่ม: market|seller|rider|buyer|partner
+            'audience' => is_string($request->query('audience')) && isset(ClassroomPaths::PATHS[$request->query('audience')]) ? $request->query('audience') : '',
             'q' => is_string($request->query('q')) ? mb_substr(trim($request->query('q')), 0, 100) : '',
         ];
 

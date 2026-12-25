@@ -90,7 +90,7 @@ class WithdrawalRequest extends Model
     }
 
     /**
-     * ชื่อกระเป๋าที่ถอน (กระเป๋าส่วนตัว / กระเป๋าร้านค้า / กระเป๋าไรเดอร์)
+     * ชื่อกระเป๋าที่ถอน (ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce / ไรเดอร์)
      */
     public function getWalletLabelAttribute(): string
     {

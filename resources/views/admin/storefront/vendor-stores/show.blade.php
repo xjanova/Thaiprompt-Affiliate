@@ -177,7 +177,7 @@
                 @if($ownerDeleted)
                     <div class="text-[13px] mt-[6px] [line-height:1.6]">เจ้าของร้านลบบัญชีแล้ว (PDPA) — ร้านนี้เปิดขายหรือกลับมาแสดงต่อสาธารณะไม่ได้</div>
                 @else
-                    <div class="text-[13px] mt-[6px] [line-height:1.6]">ใบสมัครเปิดร้านถูกปฏิเสธ · เหตุผล: {{ $store->suspension_reason ?: '-' }}</div>
+                    <div class="text-[13px] mt-[6px] [line-height:1.6]">ใบสมัครเปิดร้าน e-commerce ถูกปฏิเสธ · เหตุผล: {{ $store->suspension_reason ?: '-' }}</div>
                     <div class="text-[12px] text-tr-muted mt-[6px] [line-height:1.6]">
                         ถ้าจะให้เปิดร้าน ผู้สมัครต้องแก้ไขและยื่นคำขอใหม่ แล้วอนุมัติผ่านหน้าคำขอเปิดร้าน (ได้บทบาทผู้ขายและแพ็กเกจครบ)
                     </div>

@@ -16,7 +16,7 @@
 
     // บทบาท: ชื่อ · คำอธิบายสั้น · ภาพ
     $roles = [
-        'shop' => ['เปิดร้านขายของ', 'ตลาดสดหรือร้านออนไลน์', 'images/nova/icons/store.webp'],
+        'shop' => ['เปิดร้านขายของ', 'ตลาดไทยพร้อมหรือร้าน e-commerce', 'images/nova/icons/store.webp'],
         'rider' => ['วิ่งงานไรเดอร์', 'ได้ '.$n($rates['rider']['share']).'% ของค่าส่ง', 'images/nova/icons/scooter.webp'],
         'friends' => ['ชวนเพื่อนซื้อของ', 'ค่าแนะนำ '.count($rates['pv']['levels']).' ชั้น', 'images/nova/icons/basket.webp'],
         'fortune' => ['แนะนำดูดวง', 'ได้ทุกบิลของเพื่อน', 'images/nova/icons/tarot.webp'],
@@ -26,7 +26,7 @@
     ];
     $preset = array_key_exists((string) request()->query('role'), $roles) ? (string) request()->query('role') : '';
 
-    $presets = ['market' => 'แม่ค้าตลาดสด', 'online' => 'ร้านออนไลน์', 'rider' => 'ไรเดอร์หลังเลิกงาน', 'friend' => 'ชวนเพื่อนและแนะนำดูดวง', 'builder' => 'สร้างทีม'];
+    $presets = ['market' => 'แม่ค้าตลาดไทยพร้อม', 'online' => 'ร้าน e-commerce', 'rider' => 'ไรเดอร์หลังเลิกงาน', 'friend' => 'ชวนเพื่อนและแนะนำดูดวง', 'builder' => 'สร้างทีม'];
     $wd = $rates['withdraw'];
 @endphp
 
@@ -86,8 +86,8 @@
         </div>
         <div class="nvm-pl-choice">
             <div class="nvm-seg" role="group" aria-label="ประเภทร้าน">
-                <button type="button" :class="{ 'is-on': shop.kind === 'fresh' }" :aria-pressed="shop.kind === 'fresh'" @click="shop.kind = 'fresh'">ตลาดสด</button>
-                <button type="button" :class="{ 'is-on': shop.kind === 'online' }" :aria-pressed="shop.kind === 'online'" @click="shop.kind = 'online'">ร้านออนไลน์</button>
+                <button type="button" :class="{ 'is-on': shop.kind === 'fresh' }" :aria-pressed="shop.kind === 'fresh'" @click="shop.kind = 'fresh'">ตลาดไทยพร้อม</button>
+                <button type="button" :class="{ 'is-on': shop.kind === 'online' }" :aria-pressed="shop.kind === 'online'" @click="shop.kind = 'online'">ร้าน e-commerce</button>
             </div>
             <label class="nvm-pl-check"><input type="checkbox" x-model="shop.firstMonth">ร้านเปิดใหม่ {{ $rates['shop']['free_months'] }} เดือนแรก GP 0%</label>
             <label class="nvm-pl-check" x-show="shop.kind === 'online'" x-cloak><input type="checkbox" x-model="shop.vat">ร้านจดทะเบียน VAT</label>
@@ -198,7 +198,7 @@
             <x-nova.plan-slider model="team.spread" label="แต่ละคนชวนต่อ" :max="10" :step="0.5" unit="คน"/>
             <x-nova.plan-slider model="team.depth" label="ทีมลึกกี่ชั้น" :min="1" :max="max(1, count($rates['gp']['levels']))" unit="ชั้น"/>
             <x-nova.plan-slider model="team.spend" label="แต่ละคนซื้อต่อเดือน" :max="10000" :step="100" unit="บาท"/>
-            <x-nova.plan-slider model="team.gpRate" label="GP เฉลี่ยของร้านที่ซื้อ" :max="20" :step="1" unit="%" :hint="'ตลาดสด '.$n($rates['shop']['fresh_rate']).'% ร้านออนไลน์ตามแพ็กเกจของร้าน'"/>
+            <x-nova.plan-slider model="team.gpRate" label="GP เฉลี่ยของร้านที่ซื้อ" :max="20" :step="1" unit="%" :hint="'ตลาดไทยพร้อม '.$n($rates['shop']['fresh_rate']).'% ร้าน e-commerce ตามแพ็กเกจของร้าน'"/>
         </div>
         <p class="nvm-pl-how">
             ทีม <b><span x-text="baht(bizTeam.total)"></span> คน</b> ซื้อรวมเดือนละ <span x-text="baht(bizTeam.total * team.spend)"></span> บาท
@@ -268,7 +268,7 @@
             </span>
         </div>
         <p class="nvm-pl-fine">
-            ภาษีคิดตามที่มาของเงิน: ร้านออนไลน์ที่จด VAT {{ $n($wd['tax']['shop']) }}% ร้านออนไลน์ที่ไม่ได้จด {{ $n($wd['tax']['shop_no_vat']) }}% ตลาดสดและค่าแนะนำ {{ $n($wd['tax']['general']) }}% ไรเดอร์ {{ $n($wd['tax']['rider']) }}%
+            ภาษีคิดตามที่มาของเงิน: ร้าน e-commerce ที่จด VAT {{ $n($wd['tax']['shop']) }}% ร้าน e-commerce ที่ไม่ได้จด {{ $n($wd['tax']['shop_no_vat']) }}% ตลาดไทยพร้อมและค่าแนะนำ {{ $n($wd['tax']['general']) }}% ไรเดอร์ {{ $n($wd['tax']['rider']) }}%
             ตัวเลขทั้งหมดเป็นตัวอย่างวิธีคิดจากค่าที่คุณกรอก ไม่ใช่การรับประกันรายได้
         </p>
     </div>

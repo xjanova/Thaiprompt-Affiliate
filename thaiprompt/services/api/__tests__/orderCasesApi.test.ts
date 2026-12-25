@@ -170,7 +170,7 @@ describe('ประกอบเหตุผลก่อนส่ง', () => {
 });
 
 describe('ยกเลิกออเดอร์ส่งทั้งรหัสและข้อความ', () => {
-  it('ร้านออนไลน์และตลาดสด', async () => {
+  it('ร้าน e-commerce และตลาดไทยพร้อม', async () => {
     request.mockImplementation(() => ok({ success: true, data: { id: 5 } }));
     await sellerOrderAction(5, { action: 'cancel', reason_code: 'too_busy', reason: 'ออเดอร์เยอะ ทำไม่ทัน' });
     await fmSellerOrderAction(6, 'cancel', 'สินค้าหมด', undefined, 'out_of_stock');

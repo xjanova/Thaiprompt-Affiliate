@@ -107,15 +107,12 @@ class WalletController extends Controller
         // ดึงข้อมูลหนี้ค้างชำระ (ถ้ามี)
         $debtSummary = app(DebtCollectionService::class)->getUserDebtSummary($user->id);
 
-        // 🏪 กระเป๋าร้านค้า (null = ยังไม่เคยมีเงินของร้าน)
-        $shopWallet = $user->shopWallet()->first();
-        // 🛵 กระเป๋าไรเดอร์ (null = ยังไม่เคยมีเงินไรเดอร์)
-        $riderWallet = $user->riderWallet()->first();
+        // 🏪 การ์ดกระเป๋าแยกตามที่มา: ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce / ไรเดอร์
+        $ownWallets = $this->walletService->ownWalletCards($user);
 
         return view('user.wallet.index', compact(
             'wallet',
-            'shopWallet',
-            'riderWallet',
+            'ownWallets',
             'statistics',
             'recentTransactions',
             'paymentMethods',
@@ -131,7 +128,7 @@ class WalletController extends Controller
      */
     private function walletType(Request $request): string
     {
-        return Wallet::typeFrom($request->input('wallet'));
+        return Wallet::normalizeType($request->input('wallet'));
     }
 
     /**
@@ -516,7 +513,7 @@ class WalletController extends Controller
                     .'อัพโหลดบัตรประชาชน + เซลฟี่เพื่อยืนยันตัวตนตามกฎการเงิน');
         }
 
-        // 🏪 ?wallet=shop = ถอนจากกระเป๋าร้านค้า (ร้านตลาดสดที่ไม่มีหลังร้านบนเว็บใช้หน้านี้)
+        // 🏪 ?wallet=market|shop = ถอนจากกระเป๋าร้านตลาดไทยพร้อม / ร้าน e-commerce
         $wallet = $this->walletService->walletOfType($user, $this->walletType($request));
         // บัญชีรับเงินแยกตามกระเป๋า — แสดงเฉพาะบัญชีที่ตั้งไว้ให้ใบนี้
         $allMethods = $user->paymentMethods()->active()->get();

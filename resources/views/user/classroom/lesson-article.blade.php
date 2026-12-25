@@ -35,7 +35,7 @@
                 <img src="{{ $lesson['course']['cover_url'] }}" alt="" width="800" height="450">
             @endif
             <a class="nvm-ph__back" href="{{ route('user.classroom.course', $lesson['course']['id']) }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>{{ \Illuminate\Support\Str::limit($lesson['course']['title'], 60) }}</a>
-            <h1 id="nvm-cv-ar-h" data-tour="learn.lesson.content">{{ $lesson['title'] }}</h1>
+            <h1 id="nvm-cv-ar-h" data-tour="learn.lesson.content">{!! str_replace('e-commerce', '<span class="whitespace-nowrap">e-commerce</span>', e($lesson['title'])) !!}</h1>
             @if($lesson['summary'])
                 <p>{{ $lesson['summary'] }}</p>
             @endif

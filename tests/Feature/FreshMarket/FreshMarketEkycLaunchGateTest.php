@@ -27,11 +27,11 @@ use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
 /**
- * 🪪 กติกายืนยันตัวตนของตลาดสด (เปิด ekyc.enforce ไว้ตลอด) — ต้องใช้ MySQL (RefreshDatabase)
+ * 🪪 กติกายืนยันตัวตนของตลาดไทยพร้อม (เปิด ekyc.enforce ไว้ตลอด) — ต้องใช้ MySQL (RefreshDatabase)
  *
- * เจ้าของสั่ง 2026-12-23: "ผู้ซื้อและตลาดสด ไม่ต้อง eKYC ยกเว้นการถอน" (เลิกด่านเดิมของ 2026-10-13)
- * 1. ผู้ซื้อที่ยังไม่ยืนยันตัวตนสั่งได้ทุกช่องทาง: เว็บ / ตะกร้าเว็บ / API / LINE / ร้านค้าออนไลน์
- * 2. ร้านตลาดสดสมัครแล้วขายได้เลย (เปิดอนุมัติอัตโนมัติ) · ปิดอนุมัติอัตโนมัติ = รอแอดมินเหมือนเดิม
+ * เจ้าของสั่ง 2026-12-23: "ผู้ซื้อและตลาดไทยพร้อม ไม่ต้อง eKYC ยกเว้นการถอน" (เลิกด่านเดิมของ 2026-10-13)
+ * 1. ผู้ซื้อที่ยังไม่ยืนยันตัวตนสั่งได้ทุกช่องทาง: เว็บ / ตะกร้าเว็บ / API / LINE / ร้าน e-commerce
+ * 2. ร้านตลาดไทยพร้อมสมัครแล้วขายได้เลย (เปิดอนุมัติอัตโนมัติ) · ปิดอนุมัติอัตโนมัติ = รอแอดมินเหมือนเดิม
  * 3. ร้านที่ถูกระงับ: รับ/จัดการออเดอร์ + แก้สินค้าไม่ได้ · ผู้ซื้อยืนยันรับของ/ระบบปิดเอง = ไม่โอนเงินให้ร้าน (รอแอดมิน)
  */
 class FreshMarketEkycLaunchGateTest extends TestCase
@@ -71,7 +71,7 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         ]);
 
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -177,7 +177,7 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         }
         $this->assertSame(3, FreshMarketOrder::where('buyer_id', $this->buyer->id)->count());
 
-        // ร้านค้าออนไลน์: ไม่ติดด่านยืนยันตัวตน (ตะกร้าว่างจึงไปเจอข้อความอื่น)
+        // ร้าน e-commerce: ไม่ติดด่านยืนยันตัวตน (ตะกร้าว่างจึงไปเจอข้อความอื่น)
         $this->assertNotSame('KYC_REQUIRED', $this->postJson('/api/v1/cart/checkout', ['payment_method' => 'wallet'])->json('code'));
     }
 
@@ -247,7 +247,7 @@ class FreshMarketEkycLaunchGateTest extends TestCase
     }
 
     // =====================================================
-    // 2. ร้านตลาดสด: สมัครแล้วขายได้เลย ไม่ต้องยืนยันตัวตน
+    // 2. ร้านตลาดไทยพร้อม: สมัครแล้วขายได้เลย ไม่ต้องยืนยันตัวตน
     // =====================================================
 
     public function test_seller_without_ekyc_sells_right_after_registering_on_web(): void
@@ -424,21 +424,21 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         $this->assertSame('held', $held->escrow_status);
         $this->assertNotNull($held->buyer_confirmed_at);
         $this->assertSame('settlement_held', collect($held->status_history)->last()['action'] ?? null);
-        $this->assertSame(0.0, $this->shopBalance($this->sellerUser));
+        $this->assertSame(0.0, $this->marketBalance($this->sellerUser));
         $this->assertSame(0, WalletTransaction::where('reference_type', FreshMarketService::REF_PAYOUT)->count());
 
         // ตัวกวาดปิดออเดอร์อัตโนมัติข้ามร้านที่ถูกระงับ (ไม่จ่าย และไม่ลองซ้ำทุกรอบ)
         FreshMarketOrder::whereKey($held->id)->update(['delivered_at' => now()->subDays(3)]);
         $this->assertSame(0, $this->service->autoCompleteDeliveredOrders());
         $this->assertSame(FreshMarketOrder::STATUS_DELIVERED, $held->fresh()->order_status);
-        $this->assertSame(0.0, $this->shopBalance($this->sellerUser));
+        $this->assertSame(0.0, $this->marketBalance($this->sellerUser));
 
         // แอดมินตัดสิน: ปิดออเดอร์ = จ่ายร้าน (ครั้งเดียว)
         $completed = $this->service->completeOrder($held->fresh(), 'admin', $admin);
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
         $this->assertSame('released', $completed->escrow_status);
         // รับเองที่ร้าน = ราคาร้าน ไม่มี GP (2026-12-19) → ร้านได้ 50 เต็ม
-        $this->assertSame(50.0, $this->shopBalance($this->sellerUser));
+        $this->assertSame(50.0, $this->marketBalance($this->sellerUser));
 
         // แอดมินตัดสินอีกออเดอร์: ยกเลิก = คืนเงินผู้ซื้อ
         $cancelled = $this->service->cancelOrder($pending->fresh(), 'ร้านถูกระงับ', 'admin', $admin);
@@ -457,7 +457,7 @@ class FreshMarketEkycLaunchGateTest extends TestCase
 
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
         // รับเองที่ร้าน = ราคาร้าน ไม่มี GP (2026-12-19) → ร้านได้ 50 เต็ม
-        $this->assertSame(50.0, $this->shopBalance($this->sellerUser));
+        $this->assertSame(50.0, $this->marketBalance($this->sellerUser));
     }
 
     // =====================================================

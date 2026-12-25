@@ -1,5 +1,5 @@
 /**
- * ร้านตลาดสดของฉัน (โหมดคนขาย) — รถเข็น / ตลาดนัด / ร้านอาหารในตลาดสด
+ * จัดการร้านตลาดไทยพร้อม (โหมดคนขาย) — รถเข็น / ตลาดนัด / ร้านอาหารในตลาดไทยพร้อม
  *
  * - การ์ดสถานะร้าน: "เปิดร้านที่นี่วันนี้" (ขอสิทธิ์ตำแหน่งแบบ prominent disclosure ก่อนกล่องของระบบ)
  *   → GPS → ชื่อจุดขาย → เวลาปิดอัตโนมัติ → แชร์ตำแหน่งสด (ส่งทุก 30 วิ เฉพาะตอนเปิดแอป)
@@ -14,7 +14,7 @@
  * - สถานะค่า GP ของร้าน (GpStateNote): ฟรีถึงเมื่อไร / เริ่มนับเมื่อไร / อัตราหลังจากนั้น ตามที่ server ส่ง
  * - กดเปิดร้านก่อนถึงเวลาเปิดที่ตั้งไว้ → ยังไม่ส่งตำแหน่ง พอถึงเวลาเปิดเริ่มส่งเอง (ไม่ถามสิทธิ์ซ้ำถ้าเคยยินยอมแล้ว)
  * - รีเฟรชเงียบๆ ทุก 30 วินาทีเฉพาะตอนเปิดหน้านี้ (รอเวลาเปิดเพื่อส่งตำแหน่งสด = ถามต่อแม้อยู่หน้าย่อย) + รีเฟรชทันทีเมื่อมีแจ้งเตือนออเดอร์/ร้านปิดอัตโนมัติ
- * - ยังไม่มีร้านตลาดสด (403 NOT_SELLER) → ชวนสมัครในแอป (หน้า register)
+ * - ยังไม่มีร้านตลาดไทยพร้อม (403 NOT_SELLER) → ชวนสมัครในแอป (หน้า register)
  *
  * หน้าตา: หัวร้าน (รูปร้าน + ชื่อตัวมีเชิง) → การ์ดสถานะร้านแบบการ์ด "ออนไลน์" (PresenceCard)
  *         → สรุปตัวเลข (StatTile) → ทางลัดออเดอร์/สินค้า (การ์ดช่องไอคอน) → งานบนเว็บ
@@ -465,11 +465,11 @@ export default function TaladsodSellerScreen() {
 
   if (!isAuthenticated) {
     return (
-      <Screen title="ร้านตลาดสดของฉัน" scroll={false}>
+      <Screen title="จัดการร้านตลาดไทยพร้อม" scroll={false}>
         <EmptyState
           art="cart"
           title="เข้าสู่ระบบก่อนนะ"
-          message="เข้าสู่ระบบเพื่อเปิดร้านและดูออเดอร์ตลาดสด"
+          message="เข้าสู่ระบบเพื่อเปิดร้านและดูออเดอร์ตลาดไทยพร้อม"
           actionLabel="เข้าสู่ระบบ"
           onAction={() => router.push('/login')}
         />
@@ -502,12 +502,12 @@ export default function TaladsodSellerScreen() {
         return (
           <Card3D gradientBorder padding={spacing.xl} contentStyle={styles.centerBox}>
             <BrandArt name="cart" size={128} />
-            <Text style={[typography.serif, styles.centerText, { color: colors.textStrong }]}>ยังไม่มีร้านในตลาดสด</Text>
+            <Text style={[typography.serif, styles.centerText, { color: colors.textStrong }]}>ยังไม่มีร้านในตลาดไทยพร้อม</Text>
             <Text style={[typography.body, styles.lead, styles.centerText, { color: colors.textMuted }]}>
               ขายของสด อาหารทำตามสั่ง รถเข็น หรือร้านตลาดนัดก็ได้ สมัครในแอปไม่กี่นาที แล้วลงเมนู เปิดร้าน และรับออเดอร์ได้เลย
             </Text>
             <Button3D
-              title="สมัครเปิดร้านในตลาดสด"
+              title="สมัครเปิดร้านในตลาดไทยพร้อม"
               icon="basket"
               variant="primary"
               size="lg"
@@ -745,7 +745,7 @@ export default function TaladsodSellerScreen() {
   };
 
   return (
-    <Screen title="ร้านตลาดสดของฉัน" subtitle="เปิดร้าน รับออเดอร์ จัดการสินค้า" refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen title="จัดการร้านตลาดไทยพร้อม" subtitle="เปิดร้าน รับออเดอร์ จัดการสินค้า" refreshing={refreshing} onRefresh={onRefresh}>
       <MerchantModeSwitch
         current="taladsod"
         taladsodBadge={state.kind === 'ready' ? state.dashboard.stats.pending_orders : undefined}

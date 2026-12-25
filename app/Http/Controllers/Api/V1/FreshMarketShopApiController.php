@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * API ร้านตลาดสด: หน้าร้าน + ตำแหน่งร้านสด + ติดตามร้าน + เจ้าของร้านเปิด/ปิด/ส่งตำแหน่ง (รถเข็น/ตลาดนัด)
+ * API ร้านตลาดไทยพร้อม: หน้าร้าน + ตำแหน่งร้านสด + ติดตามร้าน + เจ้าของร้านเปิด/ปิด/ส่งตำแหน่ง (รถเข็น/ตลาดนัด)
  *
  * ผู้ซื้อ (public):  GET /fresh-market/shops/{id} · GET /fresh-market/shops/{id}/location
  * ผู้ซื้อ (sanctum): POST|DELETE /fresh-market/shops/{id}/follow · GET /fresh-market/me/followed-shops

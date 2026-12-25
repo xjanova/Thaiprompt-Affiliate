@@ -33,7 +33,9 @@ class IdCardController extends Controller
             'user' => $user,
             'currentRank' => $user->currentRank,
             'hasPhoto' => $this->cards->photoSignature($user) !== null,
-        ] + $this->cardView(IdCardService::MEMBER, (int) $user->currentRank?->level, $this->idCards->memberData($user, route('user.ranks.id-card.photo'))));
+            'card' => $this->idCards->memberBundle($user),
+            'fontsUrl' => $this->idCards->fontsUrl(),
+        ]);
     }
 
     /**
@@ -46,8 +48,11 @@ class IdCardController extends Controller
             return redirect()->route('user.rider.dashboard')->with('error', 'บัตรไรเดอร์ใช้ได้เมื่อได้รับอนุมัติและบัญชีไรเดอร์ไม่ถูกระงับ');
         }
 
-        return view('user.rider.card', ['rider' => $rider]
-            + $this->cardView(IdCardService::RIDER, 0, $this->idCards->riderData($rider, route('user.rider.card.photo'))));
+        return view('user.rider.card', [
+            'rider' => $rider,
+            'card' => $this->idCards->riderBundle($rider),
+            'fontsUrl' => $this->idCards->fontsUrl(),
+        ]);
     }
 
     /** รูปบนบัตรสมาชิกของตัวเอง */
@@ -77,14 +82,5 @@ class IdCardController extends Controller
         $rider = $this->riders->findForUser(auth()->user());
 
         return $rider?->status === 'approved' ? $rider : null;
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{card: array<string, mixed>, fontsUrl: string}
-     */
-    private function cardView(string $type, int $level, array $data): array
-    {
-        return ['card' => $this->idCards->bundle($type, $level, $data), 'fontsUrl' => $this->idCards->fontsUrl()];
     }
 }

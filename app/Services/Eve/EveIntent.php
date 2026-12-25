@@ -42,7 +42,7 @@ final class EveIntent
      * @param  bool  $own  ถามถึงข้อมูลของตัวเอง
      * @param  bool  $teach  ถามวิธีหรือกติกา
      * @param  string|null  $carriedQuery  สินค้าที่คุยค้างไว้ (เช่นตอบแค่ "500 บาท")
-     * @param  bool  $food  ของกินหรือของสด → ควรพาไปตลาดสด
+     * @param  bool  $food  ของกินหรือของสด → ควรพาไปตลาดไทยพร้อม
      * @param  string|null  $reply  คำตอบสำเร็จรูป (มีค่า = ไม่ต้องเรียกโมเดล)
      * @param  array<int,array{label:string,text:string}>  $choices  ตัวเลือกให้กดแทนการพิมพ์
      */
@@ -82,8 +82,10 @@ final class EveIntent
     {
         $topics = $this->topics;
         if ($this->teach && ! $this->own && ! $this->is(self::SUPPORT)) {
-            $topics = array_intersect($topics, ['withdraw', 'kyc', 'rider', 'shop']);
+            $topics = array_intersect($topics, ['withdraw', 'kyc', 'rider', 'shop', 'sales']);
         }
+        // ถามแค่ว่าเมนูอยู่ไหน หรือแจ้งปัญหา ไม่ต้องคำนวณยอดขาย · วิเคราะห์ร้านแล้วไม่ต้องส่งสรุปร้านแบบย่อซ้ำ (นิยามยอดคนละแบบ)
+        $topics = array_diff($topics, $this->is(self::MENU, self::SUPPORT) ? ['sales'] : (in_array('sales', $topics, true) ? ['store'] : []));
 
         return array_values($topics);
     }

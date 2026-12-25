@@ -492,8 +492,14 @@ class User extends Authenticatable
     }
 
     /**
-     * กระเป๋าร้านค้า (มีเมื่อร้านเริ่มมีเงินเข้า/ออก — สร้างผ่าน WalletService::getOrCreateShopWallet)
+     * กระเป๋าร้านตลาดไทยพร้อม (มีเมื่อร้านเริ่มมีเงินเข้า/ออก — สร้างผ่าน WalletService::getOrCreateMarketWallet)
      */
+    public function marketWallet()
+    {
+        return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_MARKET);
+    }
+
+    /** กระเป๋าร้าน e-commerce */
     public function shopWallet()
     {
         return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_SHOP);
@@ -1403,8 +1409,8 @@ class User extends Authenticatable
             }
         });
 
-        // 🎁 (2026-12-23) เจ้าของร้านออนไลน์ยืนยันตัวตนผ่าน (kyc_status → approved ทุกทางที่อนุมัติ) → ร้านที่อนุมัติไว้ก่อนแล้ว
-        //    เริ่มนับเดือนฟรีค่า GP ตอนนี้ · ทำหลัง commit ไม่ล็อกแถวซ้อนกับการอนุมัติ (ร้านตลาดสดไม่ต้องยืนยันตัวตน เริ่มนับตอนร้านขายได้)
+        // 🎁 (2026-12-23) เจ้าของร้าน e-commerce ยืนยันตัวตนผ่าน (kyc_status → approved ทุกทางที่อนุมัติ) → ร้านที่อนุมัติไว้ก่อนแล้ว
+        //    เริ่มนับเดือนฟรีค่า GP ตอนนี้ · ทำหลัง commit ไม่ล็อกแถวซ้อนกับการอนุมัติ (ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตน เริ่มนับตอนร้านขายได้)
         static::updated(function ($user) {
             if ($user->wasChanged('kyc_status') && $user->kyc_status === 'approved') {
                 \Illuminate\Support\Facades\DB::afterCommit(

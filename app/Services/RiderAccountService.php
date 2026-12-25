@@ -70,7 +70,7 @@ class RiderAccountService
      */
     public const JOB_TYPE_OPTIONS = [
         'delivery' => 'ส่งของทุกประเภท',
-        'fresh_market' => 'ส่งของตลาดสด',
+        'fresh_market' => 'ส่งของตลาดไทยพร้อม',
         'shop_delivery' => 'ส่งสินค้าร้านค้า',
         'food' => 'ส่งอาหาร',
         'document' => 'ส่งเอกสาร',

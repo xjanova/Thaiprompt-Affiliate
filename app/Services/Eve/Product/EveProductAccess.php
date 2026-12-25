@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 /**
  * ใครให้น้อง Eve ลงสินค้าได้ และลงในร้านไหน — ดูจากบัญชีที่ล็อกอินเท่านั้น ไม่รับรหัสร้านจากหน้าเว็บ
  *
- * ใช้ด่านเดียวกับหน้าเพิ่มสินค้าจริง: ร้านออนไลน์ = SellerPanelGate + เพดานแพ็กเกจ · ตลาดสด = canCreateListing()
+ * ใช้ด่านเดียวกับหน้าเพิ่มสินค้าจริง: ร้าน e-commerce = SellerPanelGate + เพดานแพ็กเกจ · ตลาดไทยพร้อม = canCreateListing()
  */
 class EveProductAccess
 {

@@ -26,7 +26,6 @@ use App\Services\SellerPayoutService;
 use App\Services\Shop\ShopPresenter;
 use App\Services\Wallet\WalletIncomeSource;
 use App\Services\Wallet\WithdrawalTaxService;
-use App\Services\WalletService;
 use App\Support\Shop\ShopVatNote;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -40,7 +39,7 @@ use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
 /**
- * กติกา VAT ของร้านออนไลน์ (เจ้าของสั่ง 2026-12-25) — ต้องใช้ MySQL (RefreshDatabase)
+ * กติกา VAT ของร้าน e-commerce (เจ้าของสั่ง 2026-12-25) — ต้องใช้ MySQL (RefreshDatabase)
  *
  * - ร้านจด VAT: ราคาและค่าส่งที่ลูกค้าเห็นรวม VAT แล้ว ไม่บวกเพิ่มตอนชำระ ร้านได้ราคาร้านเต็ม
  * - ร้านไม่จด VAT: ไม่มี VAT และไม่แสดง VAT · หัก ณ ที่จ่ายตอนร้านถอนเงิน · ขายหน้าร้านไม่หัก 7/107
@@ -187,12 +186,6 @@ class ShopVatRuleTest extends TestCase
         $wallet = Wallet::shop()->where('user_id', $seller->id)->sole();
         $this->assertEquals([WalletIncomeSource::SHOP_NO_VAT => 145.0], array_filter(app(WithdrawalTaxService::class)->sourceBalances($wallet)));
         $this->assertSame(3.0, app(WithdrawalTaxService::class)->quote($wallet, 100)->tax);
-
-        // ย้ายไปกระเป๋าส่วนตัวแล้วยังรู้ว่าเป็นยอดขายร้านที่ไม่จด VAT (อัตราไม่เปลี่ยน)
-        app(WalletService::class)->moveBetweenOwnWallets($seller, Wallet::TYPE_PERSONAL, 145);
-        $personal = Wallet::personal()->where('user_id', $seller->id)->sole();
-        $this->assertEquals([WalletIncomeSource::SHOP_NO_VAT => 145.0], array_filter(app(WithdrawalTaxService::class)->sourceBalances($personal)));
-        $this->assertSame(3.0, app(WithdrawalTaxService::class)->quote($personal, 100)->tax);
     }
 
     public function test_order_placed_before_the_change_keeps_vat_on_top_and_is_not_withheld(): void

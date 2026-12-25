@@ -23,11 +23,13 @@
     $ringC = 351.9; // 2πr ของวงแหวน r=56 (ตรงกับ stroke-dasharray ใน nova-member.css)
     $ringOff = round($ringC * (1 - $rankPct / 100), 1);
 
-    // บัตร VIP เปิดตั้งแต่ระดับ 2 (เผื่อชื่อ route ต่างกันระหว่างเวอร์ชัน)
-    $idCardUrl = $nvR('user.id-card') ?? $nvR('user.ranks.id-card');
-    $hasVip = $idCardUrl && $rankLevel >= 2;
-    // เลขสมาชิกชุดเดียวกับบัตร ID เสมือน (users.member_number) — ไม่มีก็ไม่แสดง ห้ามแต่งเลขขึ้นเอง
-    $memberCode = $user->member_number ?: $mlmMember?->member_code;
+    // บัตรของสมาชิกคนนี้ — ทุกระดับมีบัตร · บัตรไรเดอร์มีเฉพาะไรเดอร์ที่อนุมัติแล้ว
+    $idCardUrl = route('user.ranks.id-card');
+    $myCards = [['type' => 'member', 'label' => 'บัตรสมาชิก', 'url' => $idCardUrl, 'card' => $memberCard,
+        'code' => $memberCard['data']['code'] ?? ($mlmMember?->member_code ?: $user->member_number)]];
+    if ($riderCard) {
+        $myCards[] = ['type' => 'rider', 'label' => 'บัตรไรเดอร์', 'url' => route('user.rider.card'), 'card' => $riderCard, 'code' => $riderCard['data']['code']];
+    }
 
     // ── KYC ────────────────────────────────────────────────
     $kyc = $kycStatus ?? 'not_submitted';
@@ -113,12 +115,12 @@
     $isSeller = $user->hasRole(['seller']);
     $services = array_filter([
         ['url' => $nvR('storefront.index') ?? url('/').'#products', 'img' => 'shop', 'icon' => 'bag', 'name' => 'ช้อปปิ้ง', 'en' => 'Shopping · Points', 'go' => 'เริ่มช้อป', 'tag' => 'ยอดนิยม'],
-        ['url' => $nvR('taladsod.home'), 'img' => 'market', 'icon' => 'basket', 'name' => 'ตลาดสด', 'en' => 'Fresh · Local', 'go' => 'เข้าตลาดสด'],
+        ['url' => $nvR('taladsod.home'), 'img' => 'market', 'icon' => 'basket', 'name' => 'ตลาดไทยพร้อม', 'en' => 'Fresh · Local', 'go' => 'เข้าตลาดไทยพร้อม'],
         ['url' => $nvR('user.rider.dashboard'), 'img' => 'rider', 'icon' => 'scooter', 'name' => 'ไรเดอร์', 'en' => 'Rider · Daily', 'go' => 'งานวันนี้'],
         ['url' => (string) config('services.juntra.url', 'https://xn--82c4af5bzdj.online'), 'img' => 'fortune', 'icon' => 'moonstar', 'name' => 'ดูดวง', 'en' => 'Tarot · Daily', 'go' => 'ดวงวันนี้', 'ext' => true],
         $isSeller && $nvR('seller.dashboard')
-            ? ['url' => $nvR('seller.dashboard'), 'img' => 'store', 'icon' => 'store', 'name' => 'ร้านของฉัน', 'en' => 'Seller · Online', 'go' => 'จัดการร้าน']
-            : ['url' => $nvR('user.seller-apply.index'), 'img' => 'store', 'icon' => 'store', 'name' => 'เปิดร้าน', 'en' => 'Seller · Online', 'go' => 'สมัครเปิดร้าน'],
+            ? ['url' => $nvR('seller.dashboard'), 'img' => 'store', 'icon' => 'store', 'name' => 'ร้าน e-commerce', 'en' => 'Seller · Online', 'go' => 'จัดการร้าน']
+            : ['url' => $nvR('user.seller-apply.index'), 'img' => 'store', 'icon' => 'store', 'name' => 'เปิดร้าน e-commerce', 'en' => 'POS · Live · Online', 'go' => 'สมัครเปิดร้าน'],
         ['url' => $referralUrl ? $nvR('user.mlm.referral') : $nvR('user.mlm.dashboard'), 'img' => 'earn', 'icon' => 'gift', 'name' => 'ชวนเพื่อน', 'en' => 'Referral · Earn', 'go' => 'รับค่าแนะนำ', 'tag' => 'ได้เงิน'],
     ], fn ($s) => ! empty($s['url']));
 
@@ -135,6 +137,11 @@
     ];
     $actWait = ['cls' => 'wait', 'icon' => 'clock', 'title' => 'คอมมิชชั่นรอดำเนินการ'];
 @endphp
+
+@push('styles')
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="{{ $cardFontsUrl }}">
+@endpush
 
 @section('content')
 
@@ -172,29 +179,29 @@
                 @if($nvR('user.wallet.index'))
                     <a class="nvm-btn nvm-btn--gold" href="{{ route('user.wallet.index') }}"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>กระเป๋าเงิน</a>
                 @endif
-                @if($hasVip)
-                    <a class="nvm-btn nvm-btn--ghost" href="{{ $idCardUrl }}"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>บัตรสมาชิก VIP</a>
-                @endif
             </div>
         </div>
 
-        <div class="nvm-vipwrap">
-            <{{ $hasVip ? 'a' : 'div' }} @if($hasVip) href="{{ $idCardUrl }}" @endif class="nvm-vip" x-data="nvmTilt" @pointermove="move($event)" @pointerleave="reset()" aria-label="บัตรสมาชิก {{ $user->name }}">
-                <div class="nvm-vip__top">
-                    <span class="nvm-vip__brand nvm-latin"><img src="{{ asset('images/brand/thaiprompt-mark.webp') }}" alt="" width="24" height="24">Thai Prompt</span>
-                    <span class="nvm-vip__type nvm-latin">{{ $rankLevel >= 2 ? 'VIP Member' : 'Member' }}</span>
+        {{-- บัตรจริงใบเดียวกับหน้าบัตร กดแล้วไปหน้า e-card / พิมพ์ --}}
+        <div class="nvm-mc">
+            <div class="nvm-mc__cards {{ $riderCard ? 'has-rider' : '' }}">
+                @foreach($myCards as $c)
+                    <a class="nvm-mc__card nvm-mc__card--{{ $c['type'] }}" href="{{ $c['url'] }}" aria-label="เปิด{{ $c['label'] }}ของ {{ $user->name }}"
+                       x-data="nvmTilt" @pointermove="move($event)" @pointerleave="reset()">
+                        @if($c['card'])
+                            <canvas x-data="nvmIdCard({{ \Illuminate\Support\Js::from($c['card']) }})" x-show="! failed" aria-hidden="true"></canvas>
+                        @endif
+                        <span class="nvm-mc__text"><b>{{ $user->name }}</b>@if($c['code'])<small class="nvm-num">{{ $c['code'] }}</small>@endif</span>
+                    </a>
+                @endforeach
+            </div>
+            @foreach($myCards as $c)
+                <div class="nvm-mc__row">
+                    <span>{{ $c['label'] }}</span>
+                    <a class="nvm-btn nvm-btn--sm nvm-btn--gold" href="{{ $c['url'] }}#ecard" aria-label="แสดง e-card {{ $c['label'] }}"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg>e-card</a>
+                    <a class="nvm-btn nvm-btn--sm nvm-btn--ghost" href="{{ $c['url'] }}#print" aria-label="โหลดไปพิมพ์ {{ $c['label'] }}"><svg class="nvm-ico"><use href="#nvm-i-load"/></svg>โหลดไปพิมพ์</a>
                 </div>
-                <div class="nvm-vip__chip"></div>
-                <div class="nvm-vip__name">{{ $user->name }}</div>
-                @if($memberCode)<div class="nvm-vip__id nvm-num">{{ $memberCode }}</div>@endif
-                <div class="nvm-vip__rank">
-                    <div class="nvm-vip__medal">
-                        <img src="{{ asset('images/nova/brand/tabbar-kanok-medallion.webp') }}" alt="">
-                        <span>{{ $rankLevel ?: '★' }}</span>
-                    </div>
-                    <b class="nvm-foil">{{ $rankEn }}</b>
-                </div>
-            </{{ $hasVip ? 'a' : 'div' }}>
+            @endforeach
         </div>
     </div>
 </section>
@@ -312,8 +319,8 @@
                     @endforeach
                 </div>
             @endif
-            @if($hasVip)
-                <a class="nvm-btn nvm-btn--line" href="{{ $idCardUrl }}"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>ดูบัตรสมาชิก VIP</a>
+            @if($rankLevel >= 2)
+                <a class="nvm-btn nvm-btn--line" href="{{ $idCardUrl }}"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>ดูบัตรสมาชิก</a>
             @elseif($nvR('user.ranks.progress'))
                 <a class="nvm-btn nvm-btn--line" href="{{ route('user.ranks.progress') }}"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>ดูวิธีเลื่อนระดับ</a>
             @endif
@@ -463,6 +470,9 @@
 @endsection
 
 @push('scripts')
+@foreach(['business-card.js', 'id-card.js'] as $f)
+    <script src="{{ asset('theme-nova/member/'.$f) }}?v={{ filemtime(public_path('theme-nova/member/'.$f)) }}"></script>
+@endforeach
 <script>
 document.addEventListener('alpine:init', () => {
     const baht = n => '฿' + Number(n).toLocaleString('en-US', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -496,7 +506,23 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    // บัตรสมาชิกเอียงตามเมาส์ — ปิดเองบนจอสัมผัส/ผู้ใช้ที่ลดการเคลื่อนไหว
+    // วาดบัตรจริงด้านหน้า — วาดไม่ได้ก็ซ่อน เหลือชื่อกับรหัสที่อยู่ใต้รูป
+    Alpine.data('nvmIdCard', (card) => ({
+        failed: false,
+        async init() {
+            const el = this.$el;
+            try {
+                const out = await window.TpIdCard.render(Object.assign({ side: 'front', dpi: 300 }, card));
+                el.width = out.width;
+                el.height = out.height;
+                el.getContext('2d').drawImage(out, 0, 0);
+            } catch (e) {
+                this.failed = true;
+            }
+        },
+    }));
+
+    // บัตรเอียงตามเมาส์ — ปิดเองบนจอสัมผัส/ผู้ใช้ที่ลดการเคลื่อนไหว
     const tiltOk = matchMedia('(hover: hover)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     Alpine.data('nvmTilt', () => ({
         move(e) {

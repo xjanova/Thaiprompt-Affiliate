@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
  *
  *  - ส่วนตัว: วันที่ 15 และ 30 (เดือนที่ไม่มีวันที่ 30 = วันสุดท้ายของเดือน)
  *  - ไรเดอร์: ทุกวันศุกร์
- *  - ร้านค้า: ทุกวันอาทิตย์ อังคาร พฤหัสบดี เสาร์
+ *  - ร้านค้าทั้งสองแบบ (ตลาดไทยพร้อม / e-commerce): ทุกวันอาทิตย์ อังคาร พฤหัสบดี เสาร์
  *
  * ปิดรับคำขอของแต่ละรอบเวลาเที่ยงคืนก่อนวันโอน: ขอในวันโอน = ได้รอบถัดไป
  */
@@ -19,15 +19,19 @@ final class PayoutRound
 {
     private const PERSONAL_DAYS = [15, 30];
 
+    private const SHOP_WEEKDAYS = [Carbon::SUNDAY, Carbon::TUESDAY, Carbon::THURSDAY, Carbon::SATURDAY];
+
     /** วันในสัปดาห์แบบ Carbon (0 = อาทิตย์) */
     private const WEEKDAYS = [
         Wallet::TYPE_RIDER => [Carbon::FRIDAY],
-        Wallet::TYPE_SHOP => [Carbon::SUNDAY, Carbon::TUESDAY, Carbon::THURSDAY, Carbon::SATURDAY],
+        Wallet::TYPE_MARKET => self::SHOP_WEEKDAYS,
+        Wallet::TYPE_SHOP => self::SHOP_WEEKDAYS,
     ];
 
     private const TEXTS = [
         Wallet::TYPE_PERSONAL => 'วันที่ 15 และ 30 ของทุกเดือน',
         Wallet::TYPE_RIDER => 'ทุกวันศุกร์',
+        Wallet::TYPE_MARKET => 'ทุกวันอาทิตย์ อังคาร พฤหัสบดี และเสาร์',
         Wallet::TYPE_SHOP => 'ทุกวันอาทิตย์ อังคาร พฤหัสบดี และเสาร์',
     ];
 

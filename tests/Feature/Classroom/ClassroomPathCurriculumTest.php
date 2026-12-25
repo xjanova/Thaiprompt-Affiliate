@@ -121,9 +121,9 @@ class ClassroomPathCurriculumTest extends TestCase
     public function test_live_text_uses_current_rates_and_leaves_plain_content_alone(): void
     {
         $rates = app(IncomePlanRates::class)->all();
-        $html = (new ClassroomLesson(['type' => 'article', 'content' => "ตลาดสด [[shop.fresh]]\n\n[[shop.packages]]\n\n[ลิงก์แนะนำ](page:user.mlm.referral) [จำลอง](page:user.mlm.income-simulator?role=shop)"]))->contentHtml();
+        $html = (new ClassroomLesson(['type' => 'article', 'content' => "ตลาดไทยพร้อม [[shop.fresh]]\n\n[[shop.packages]]\n\n[ลิงก์แนะนำ](page:user.mlm.referral) [จำลอง](page:user.mlm.income-simulator?role=shop)"]))->contentHtml();
 
-        $this->assertStringContainsString('ตลาดสด '.rtrim(rtrim(number_format($rates['shop']['fresh_rate'], 2), '0'), '.').'%', $html);
+        $this->assertStringContainsString('ตลาดไทยพร้อม '.rtrim(rtrim(number_format($rates['shop']['fresh_rate'], 2), '0'), '.').'%', $html);
         $this->assertStringContainsString('<table>', $html);
         $this->assertStringContainsString('href="'.route('user.mlm.referral').'"', $html);
         $this->assertStringContainsString('href="'.route('user.mlm.income-simulator').'?role=shop"', $html);
@@ -182,8 +182,10 @@ class ClassroomPathCurriculumTest extends TestCase
         $courses = fn () => app(ClassroomPresenter::class)->catalog($user)['courses'];
 
         $paths = $service->build($courses());
-        $this->assertSame(['partner', 'seller', 'rider', 'buyer'], array_keys($paths));
+        $this->assertSame(['partner', 'market', 'seller', 'rider', 'buyer'], array_keys($paths));
         $this->assertSame('เส้นทางเศรษฐี: หัวใจธุรกิจไทยพร้อม', $paths['seller']['steps'][0]['title']);
+        $this->assertSame('เปิดร้านตลาดไทยพร้อม ตั้งแต่สมัครถึงรับเงิน', $paths['market']['steps'][0]['title']);
+        $this->assertNotContains('เปิดร้านตลาดไทยพร้อม ตั้งแต่สมัครถึงรับเงิน', array_column($paths['seller']['steps'], 'title'), 'สองเส้นทางต้องไม่ปนกัน');
         $this->assertSame(0, $paths['seller']['progress_pct']);
         $this->assertSame($paths['seller']['steps'][0]['id'], $paths['seller']['next']['id']);
 
@@ -192,7 +194,7 @@ class ClassroomPathCurriculumTest extends TestCase
         $extra = $this->makeCourse('general', ['title' => 'หลักสูตรเสริมร้านค้า', 'audience' => 'seller']);
         $this->makeLesson($extra);
         $paths = $service->build($courses());
-        $this->assertSame('เริ่มต้นเปิดร้านบน Thai Prompt', $paths['seller']['steps'][0]['title']);
+        $this->assertSame('เริ่มต้นเปิดร้าน e-commerce', $paths['seller']['steps'][0]['title']);
         $this->assertSame('หลักสูตรเสริมร้านค้า', end($paths['seller']['steps'])['title']);
         $this->assertNotContains('หลักสูตรเสริมร้านค้า', array_column($paths['rider']['steps'], 'title'));
 

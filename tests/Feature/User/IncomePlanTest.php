@@ -141,7 +141,7 @@ class IncomePlanTest extends TestCase
         foreach (['general', 'fresh', 'rider', 'shop', 'shop_no_vat'] as $source) {
             foreach ([100, 399.5, 1000, 30000] as $amount) {
                 $out = $this->js("p.withdraw(r.withdraw, { {$source}: {$amount} }, 1)");
-                $this->assertEquals(WalletSetting::calculateWithdrawalFee($amount), $out['fee'], "ค่าธรรมเนียม {$source} {$amount}");
+                $this->assertEquals(WalletSetting::calculateWithdrawalFee($amount, \App\Services\Wallet\WalletIncomeSource::walletType($source)), $out['fee'], "ค่าธรรมเนียม {$source} {$amount}");
                 $this->assertEqualsWithDelta($tax->quoteForSource($source, $amount)->tax, $out['tax'], 0.001, "ภาษี {$source} {$amount}");
             }
         }
@@ -176,7 +176,7 @@ class IncomePlanTest extends TestCase
         // เพื่อน 3 คน คนละ 200 PV ยศสำริด = 600 × 5% = 30 บาท · ยศทองคูณ 1.5
         $this->assertEquals(30, $this->js('p.teamPv(r.pv, [3], 200, 1)')['total']);
         $this->assertEquals(45, $this->js('p.teamPv(r.pv, [3], 200, 1.5)')['total']);
-        // ร้านตลาดสด 200 บาท GP 10% → ลูกค้าเห็น 220 · ชั้น 1 ได้ 1.60 ชั้น 2 ได้ 1.10
+        // ร้านตลาดไทยพร้อม 200 บาท GP 10% → ลูกค้าเห็น 220 · ชั้น 1 ได้ 1.60 ชั้น 2 ได้ 1.10
         $this->assertEquals(220, $this->js('p.shopPrice(r.shop, 200, 10, false)')['online']);
         $this->assertEquals([1.6, 1.1], array_column(array_slice($this->js('p.splitGp(r.gp, 20)')['levels'], 0, 2), 'amount'));
         // ช่องว่าง ค่าติดลบ และตัวเลขมหาศาล ต้องไม่ทำให้หน้าพัง

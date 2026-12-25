@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * หน้าเว็บตลาดสดธีม V4 (ต้องใช้ MySQL)
+ * หน้าเว็บตลาดไทยพร้อมธีม V4 (ต้องใช้ MySQL)
  *
  * ครอบคลุม:
  * - หน้าสาธารณะ (ผู้ใช้ทั่วไป): หน้าแรก / ค้นหา / หมวด / สินค้า / หน้าร้าน (ร้านประจำ, รถเข็นเปิดอยู่, ร้านปิด) / landing / ติดตามไรเดอร์
@@ -89,7 +89,7 @@ class TaladsodWebV4PagesTest extends TestCase
         FreshMarketSetting::clearCache();
 
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 0,
@@ -181,7 +181,7 @@ class TaladsodWebV4PagesTest extends TestCase
     {
         $this->category->update(['image_url' => '/images/taladsod/categories/ready-meals.webp']);
 
-        // ช่างบริการในตารางตอนนี้เป็นข้อมูลตัวอย่าง (ยอดงานตั้งขึ้นเอง) — หน้าตลาดสดต้องไม่โชว์
+        // ช่างบริการในตารางตอนนี้เป็นข้อมูลตัวอย่าง (ยอดงานตั้งขึ้นเอง) — หน้าตลาดไทยพร้อมต้องไม่โชว์
         \Illuminate\Support\Facades\DB::table('service_providers')->insert([
             'user_id' => $this->buyer->id,
             'owner_id' => $this->buyer->id,
@@ -303,7 +303,7 @@ class TaladsodWebV4PagesTest extends TestCase
 
         $this->actingAs($this->buyer);
 
-        $this->assertV4Page($this->get(route('taladsod.cart')), ['ตะกร้าตลาดสด', 'ครัวป้าแดง', 'รถเข็นลุงหนวด', 'ผัดกะเพราราดข้าว', 'กุ้ง, ไข่ดาว', 'เผ็ดน้อย', 'สั่งซื้อจากร้านนี้']);
+        $this->assertV4Page($this->get(route('taladsod.cart')), ['ตะกร้าตลาดไทยพร้อม', 'ครัวป้าแดง', 'รถเข็นลุงหนวด', 'ผัดกะเพราราดข้าว', 'กุ้ง, ไข่ดาว', 'เผ็ดน้อย', 'สั่งซื้อจากร้านนี้']);
         $this->assertV4Page($this->get(route('taladsod.checkout', ['seller' => $this->shop->id])), ['ยืนยันสั่งซื้อ', 'รับเองที่ร้าน', 'ไรเดอร์ส่งถึงบ้าน', 'กระเป๋าเงิน', 'กุ้ง, ไข่ดาว']);
 
         // สั่งแบบรับเอง + จ่ายด้วยกระเป๋าเงิน (🚫 ไม่มีเก็บเงินปลายทางแล้ว 2026-12-17)
@@ -403,7 +403,7 @@ class TaladsodWebV4PagesTest extends TestCase
         // ยังไม่มีร้าน → หน้าสมัคร (แดชบอร์ดพาไปหน้าสมัคร)
         $newbie = User::factory()->create();
         $this->actingAs($newbie)->get(route('taladsod.seller.dashboard'))->assertRedirect(route('taladsod.register-seller'));
-        $this->assertNovaPage($this->actingAs($newbie)->get(route('taladsod.register-seller')), ['สมัครเปิดร้านตลาดสด', 'ปักหมุดร้าน', 'สมัครเปิดร้าน']);
+        $this->assertNovaPage($this->actingAs($newbie)->get(route('taladsod.register-seller')), ['สมัครเปิดร้านตลาดไทยพร้อม', 'ปักหมุดร้าน', 'สมัครเปิดร้าน']);
     }
 
     public function test_seller_action_from_list_returns_to_list_and_poll_reports_new_orders(): void
@@ -478,7 +478,7 @@ class TaladsodWebV4PagesTest extends TestCase
         $this->assertSame('/storage/fresh-market/old2.jpg', $fresh->images[0]);
         $this->assertStringStartsWith('/storage/fresh-market/', $fresh->images[1]);
         $this->assertSame('/storage/fresh-market/old2.jpg', $fresh->main_image_url);
-        // ร้านกรอกราคาร้าน 55 · ลูกค้าเห็นราคาบวก GP ตลาดสด 10%
+        // ร้านกรอกราคาร้าน 55 · ลูกค้าเห็นราคาบวก GP ตลาดไทยพร้อม 10%
         $this->assertEquals(55, (float) $fresh->store_price);
         $this->assertEquals(60.5, (float) $fresh->price);
         Storage::disk('public')->assertMissing('fresh-market/old1.jpg');
@@ -576,8 +576,8 @@ class TaladsodWebV4PagesTest extends TestCase
         $html = (string) $response->getContent();
 
         $this->assertStringContainsString('tp-card', $html, 'หน้าไม่ได้ใช้ธีม V4');
-        $this->assertStringContainsString('ts-scope', $html, 'หน้าไม่มีชุด UI ตลาดสด');
-        $this->assertStringNotContainsString('taladsod/app.js', $html, 'ยังใช้ layout ตลาดสดเก่า');
+        $this->assertStringContainsString('ts-scope', $html, 'หน้าไม่มีชุด UI ตลาดไทยพร้อม');
+        $this->assertStringNotContainsString('taladsod/app.js', $html, 'ยังใช้ layout ตลาดไทยพร้อมเก่า');
 
         foreach ($texts as $text) {
             $response->assertSee($text, false);
@@ -598,10 +598,10 @@ class TaladsodWebV4PagesTest extends TestCase
 
         $this->assertStringContainsString('nvm-body', $html, 'หน้าไม่ได้ใช้ธีมโนวา');
         $this->assertStringContainsString('nova-member.css', $html, 'หน้าไม่ได้โหลด CSS โนวา');
-        $this->assertStringContainsString('theme-nova/member/taladsod.css', $html, 'หน้าไม่ได้โหลด CSS ตลาดสดโนวา');
+        $this->assertStringContainsString('theme-nova/member/taladsod.css', $html, 'หน้าไม่ได้โหลด CSS ตลาดไทยพร้อมโนวา');
         $this->assertStringNotContainsString('class="nvm-v4"', $html, 'ยังห่อด้วย V4');
         $this->assertStringNotContainsString('tp-card', $html, 'ยังมีคลาส V4 หลงเหลือ');
-        $this->assertStringNotContainsString('taladsod/app.js', $html, 'ยังใช้ layout ตลาดสดเก่า');
+        $this->assertStringNotContainsString('taladsod/app.js', $html, 'ยังใช้ layout ตลาดไทยพร้อมเก่า');
 
         foreach ($texts as $text) {
             $response->assertSee($text, false);

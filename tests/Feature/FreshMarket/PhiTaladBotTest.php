@@ -30,7 +30,7 @@ use Tests\TestCase;
 /**
  * 🧔 พี่ตลาดใน LINE (เจ้าของสั่ง 2026-12-24)
  *
- * "ตอบเป็นผู้ชาย ตอบได้ทุกอย่างในธุรกิจ ส่งลิงก์ถูกหน้า ค้นหาสินค้าได้เหมือนน้องอีฟแต่เฉพาะตลาดสด
+ * "ตอบเป็นผู้ชาย ตอบได้ทุกอย่างในธุรกิจ ส่งลิงก์ถูกหน้า ค้นหาสินค้าได้เหมือนน้องอีฟแต่เฉพาะตลาดไทยพร้อม
  *  สินค้าในเว็บต้องมอบให้น้องอีฟ แนะนำไปหน้าเว็บหรือในแอป"
  */
 class PhiTaladBotTest extends TestCase
@@ -55,7 +55,7 @@ class PhiTaladBotTest extends TestCase
         FreshMarketSetting::query()->delete();
         FreshMarketSetting::clearCache();
         $settings = FreshMarketSetting::create(array_merge([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -139,7 +139,7 @@ class PhiTaladBotTest extends TestCase
             ],
             MarketIntent::ONLINE => [
                 'หาหูฟังบลูทูธ' => 'หูฟังบลูทูธ', 'มีเสื้อยืดไหม' => 'เสื้อยืด', 'ขายเคสไอโฟนไหม' => 'เคสไอโฟน', 'อาหารแมว' => 'อาหารแมว',
-                'เครื่องปั่นผลไม้' => 'เครื่องปั่นผลไม้', 'น้ำหอม' => 'น้ำหอม', 'หม้อทอดไร้น้ำมัน' => 'หม้อทอดไร้น้ำมัน', 'ขอน้องอีฟหาเสื้อให้หน่อย' => 'เสื้อ', 'ซื้อเสื้อในตลาดสดได้ไหม' => 'เสื้อ',
+                'เครื่องปั่นผลไม้' => 'เครื่องปั่นผลไม้', 'น้ำหอม' => 'น้ำหอม', 'หม้อทอดไร้น้ำมัน' => 'หม้อทอดไร้น้ำมัน', 'ขอน้องอีฟหาเสื้อให้หน่อย' => 'เสื้อ', 'ซื้อเสื้อในตลาดไทยพร้อมได้ไหม' => 'เสื้อ',
             ],
             MarketIntent::QUESTION => array_fill_keys([
                 'ส่งถึงบ้านไหมคะ', 'ถอนเงินยังไง', 'ค่า GP เท่าไหร่', 'อยากเปิดร้านขายผัก', 'ขายส้มตำอยู่ อยากลงขาย', 'วิธีทำส้มตำ', 'กระเป๋าเงินอยู่ตรงไหน',
@@ -160,7 +160,7 @@ class PhiTaladBotTest extends TestCase
         }
     }
 
-    // ── ค้นหาในตลาดสด ────────────────────────────────
+    // ── ค้นหาในตลาดไทยพร้อม ────────────────────────────────
 
     public function test_search_shows_real_open_market_items_with_price_shop_and_link(): void
     {
@@ -336,7 +336,7 @@ class PhiTaladBotTest extends TestCase
         Http::assertNothingSent();
     }
 
-    /** ของที่คลังคำนึกว่าเป็นสินค้าเว็บ แต่ร้านตลาดสดลงขายจริง → พี่ตลาดค้นให้ */
+    /** ของที่คลังคำนึกว่าเป็นสินค้าเว็บ แต่ร้านตลาดไทยพร้อมลงขายจริง → พี่ตลาดค้นให้ */
     public function test_word_from_the_web_list_that_a_market_shop_really_sells_is_searched(): void
     {
         Http::fake();
@@ -426,7 +426,7 @@ class PhiTaladBotTest extends TestCase
             $history = collect($messages)->where('role', 'assistant')->pluck('content')->implode('');
 
             return str_contains($system, 'ห้ามใช้คำพูดของผู้หญิง')
-                && str_contains($system, 'วันที่ 2 และ 17 ของทุกเดือน')
+                && str_contains($system, 'วันที่ 15 และ 30 ของทุกเดือน')
                 && str_contains($system, '- wallet_withdraw:')
                 && $history === 'สวัสดีครับ ผมช่วยได้ครับ';
         });
@@ -472,7 +472,7 @@ class PhiTaladBotTest extends TestCase
         $this->talk(User::factory()->create());
 
         foreach ([
-            'ถอนเงินยังไง' => ['ขั้นต่ำ' => 'วันที่ 2 และ 17', 'url' => route('user.wallet.withdraw')],
+            'ถอนเงินยังไง' => ['ขั้นต่ำ' => 'วันที่ 15 และ 30', 'url' => route('user.wallet.withdraw')],
             'สมัครไรเดอร์ยังไง' => ['x' => 'ของค่าส่ง', 'url' => route('user.rider.register')],
             'อยากเปิดร้านขายผัก' => ['x' => 'จากนั้น 10%', 'url' => route('taladsod.register-seller')],
             'ชวนเพื่อนได้เงินไหม' => ['x' => 'ไม่การันตี', 'url' => route('user.mlm.referral')],
@@ -495,7 +495,7 @@ class PhiTaladBotTest extends TestCase
         $this->assertNotSame('', $tax);
         $this->assertStringContainsString($tax, $this->say('ถอนเงินโดนหักภาษีไหม')['text']);
 
-        // ค่าชวนเพื่อนตลาดสดปิดอยู่ → ไม่พูดถึง · เปิดเมื่อไหร่ถึงบอกตามจริง
+        // ค่าชวนเพื่อนตลาดไทยพร้อมปิดอยู่ → ไม่พูดถึง · เปิดเมื่อไหร่ถึงบอกตามจริง
         $knowledge = app(MarketKnowledge::class);
         $this->assertStringNotContainsString('ค่าชวนเพื่อน', (string) $knowledge->answer('referral'));
         Setting::set('fresh_market.referral_fee_amount', '15', 'float', 'fresh_market');

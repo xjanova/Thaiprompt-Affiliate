@@ -404,7 +404,7 @@ class LineLoginController extends Controller
             'member_type' => $member->member_type ?? null,
         ]);
 
-        // ส่งไปเพิ่มเพื่อน LINE ตามที่มาของการสมัคร (เช่น ตลาดสด) — เหมือนฟอร์มสมัคร
+        // ส่งไปเพิ่มเพื่อน LINE ตามที่มาของการสมัคร (เช่น ตลาดไทยพร้อม) — เหมือนฟอร์มสมัคร
         $addFriendUrl = $registrar->getAddFriendRedirectUrl($request);
 
         return $this->finishLineSignIn($request, $user, 'สมัครสมาชิกสำเร็จ! ยินดีต้อนรับ', $addFriendUrl, true);
@@ -413,7 +413,7 @@ class LineLoginController extends Controller
     /**
      * เข้าระบบบัญชีที่เพิ่งสมัครด้วย LINE (เว็บ หรือส่งต่อเข้าแอปมือถือ)
      *
-     * @param  string|null  $addFriendUrl  มี = พาไปเพิ่มเพื่อน LINE OA ก่อน (ตลาดสด)
+     * @param  string|null  $addFriendUrl  มี = พาไปเพิ่มเพื่อน LINE OA ก่อน (ตลาดไทยพร้อม)
      * @param  bool  $isNewAccount  บัญชีใหม่ → แนบปุ่มเพิ่มเพื่อน LINE OA ให้หน้า home แสดง
      */
     protected function finishLineSignIn(Request $request, User $user, string $message, ?string $addFriendUrl = null, bool $isNewAccount = false): RedirectResponse|View

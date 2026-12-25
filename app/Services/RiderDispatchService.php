@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
 /**
  * Rider Dispatch Service — สร้างงานไรเดอร์จากออเดอร์ และกระจายงานให้ไรเดอร์
  *
- * จุดเข้าเดียวสำหรับทุกระบบ (ตลาดสด, ร้านค้า e-commerce ฯลฯ):
+ * จุดเข้าเดียวสำหรับทุกระบบ (ตลาดไทยพร้อม, ร้านค้า e-commerce ฯลฯ):
  *   createJobForSource($order, 'fresh_market' | 'shop_delivery')
  *   cancelJobsForSource($order, 'buyer' | 'seller' | 'admin' | 'system', $reason)
  *

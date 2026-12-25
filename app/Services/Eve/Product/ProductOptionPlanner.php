@@ -7,8 +7,8 @@ use App\Services\Seller\ProductVariantService;
 /**
  * แปลงตัวเลือกเสริมที่ร้านบอก (ใส่ไข่ +10 / พิเศษ +20) เป็นโครงสร้างจริงของแต่ละตลาด
  *
- * - ตลาดสด: กลุ่ม "ขนาด" เลือก 1 อย่าง + กลุ่ม "เพิ่มท็อปปิ้ง" เลือกได้หลายอย่าง
- * - ร้านค้าออนไลน์: เลือกได้กลุ่มละ 1 แบบเท่านั้น จึงทำท็อปปิ้งเป็นชุด (ไข่ / ชีส / ไข่ + ชีส)
+ * - ตลาดไทยพร้อม: กลุ่ม "ขนาด" เลือก 1 อย่าง + กลุ่ม "เพิ่มท็อปปิ้ง" เลือกได้หลายอย่าง
+ * - ร้าน e-commerce: เลือกได้กลุ่มละ 1 แบบเท่านั้น จึงทำท็อปปิ้งเป็นชุด (ไข่ / ชีส / ไข่ + ชีส)
  */
 final class ProductOptionPlanner
 {
@@ -24,7 +24,7 @@ final class ProductOptionPlanner
     private const FULL_COMBO_TOPPINGS = 3;
 
     /**
-     * กลุ่มตัวเลือกของตลาดสด (รูปแบบเดียวกับ option_groups ในหน้าลงขาย)
+     * กลุ่มตัวเลือกของตลาดไทยพร้อม (รูปแบบเดียวกับ option_groups ในหน้าลงขาย)
      *
      * @param  array<int, array{name: string, price: float|int, kind: string}>  $addons
      * @return array<int, array<string, mixed>>
@@ -58,7 +58,7 @@ final class ProductOptionPlanner
     }
 
     /**
-     * ตัวเลือกของร้านค้าออนไลน์ (รูปแบบเดียวกับ variants_json ในหน้าเพิ่มสินค้า) — null = ไม่มีตัวเลือก
+     * ตัวเลือกของร้าน e-commerce (รูปแบบเดียวกับ variants_json ในหน้าเพิ่มสินค้า) — null = ไม่มีตัวเลือก
      *
      * @return array{payload: array<string, mixed>, count: int, each: int, partial: bool}|null
      */

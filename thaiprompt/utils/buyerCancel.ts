@@ -1,5 +1,5 @@
 /**
- * ปุ่มยกเลิกฝั่งผู้ซื้อ (ออเดอร์ร้านค้า + ตลาดสด) — ตัวช่วยล้วน ทดสอบด้วย jest ได้
+ * ปุ่มยกเลิกฝั่งผู้ซื้อ (ออเดอร์ร้านค้า + ตลาดไทยพร้อม) — ตัวช่วยล้วน ทดสอบด้วย jest ได้
  *
  * สัญญากับ backend: payload ออเดอร์มี
  *   - buyer_can_cancel  (bool)        true = ผู้ซื้อยกเลิกเองได้ตอนนี้ (รวมกรณีปกติ เช่น ร้านยังไม่รับ)
@@ -27,7 +27,7 @@ export const LATE_CANCEL_REASON = 'รอนานเกินไป';
 const hasThai = (text: string): boolean => /[฀-๿]/.test(text);
 
 /**
- * @param normalCancel สิทธิ์ยกเลิกปกติของระบบนั้น (ร้านค้า: can_cancel · ตลาดสด: allowed_actions มี cancel)
+ * @param normalCancel สิทธิ์ยกเลิกปกติของระบบนั้น (ร้านค้า: can_cancel · ตลาดไทยพร้อม: allowed_actions มี cancel)
  * @param order        ออเดอร์ (อ่านเฉพาะ buyer_can_cancel / buyer_cancel_note)
  */
 export const buyerCancelView = (

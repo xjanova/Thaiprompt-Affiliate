@@ -98,7 +98,7 @@ const nullableNum = (value: unknown): number | null =>
   value === null || value === undefined || value === '' ? null : num(value);
 
 /**
- * ค่าส่งไรเดอร์ของร้าน — key ใหม่ (ไรเดอร์รอบ 2) ใช้ร่วมกับตลาดสดได้
+ * ค่าส่งไรเดอร์ของร้าน — key ใหม่ (ไรเดอร์รอบ 2) ใช้ร่วมกับตลาดไทยพร้อมได้
  * route_polyline รับเฉพาะ string ความยาวพอสมควร (กันข้อมูลแปลกปลอมใหญ่เกิน)
  */
 export const normalizeRiderQuote = (r: any): CartRiderQuote => ({

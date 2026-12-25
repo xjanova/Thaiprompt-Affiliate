@@ -24,7 +24,7 @@ final class TpixPaymentPresenter
     {
         $required = app(TpixPaySettings::class)->confirmations();
         $secondsLeft = $payment->expires_at ? max(0, now()->diffInSeconds($payment->expires_at, false)) : 0;
-        // ตลาดสด / จองบริการ: ผลการสั่งหลังได้เหรียญ (เลขออเดอร์/การจอง + ข้อความไทย) — คีย์เพิ่ม แอปรุ่นเก่าไม่อ่านก็ไม่พัง
+        // ตลาดไทยพร้อม / จองบริการ: ผลการสั่งหลังได้เหรียญ (เลขออเดอร์/การจอง + ข้อความไทย) — คีย์เพิ่ม แอปรุ่นเก่าไม่อ่านก็ไม่พัง
         $checkout = TpixCheckoutService::present($payment);
 
         return [

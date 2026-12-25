@@ -429,7 +429,7 @@ export default function BuyerHandoverScreen() {
     else goOrder();
   };
 
-  const subtitle = orderInfo.number ? `ออเดอร์ #${orderInfo.number}` : source === 'fresh-market' ? 'ออเดอร์ตลาดสด' : 'ออเดอร์ร้านค้า';
+  const subtitle = orderInfo.number ? `ออเดอร์ #${orderInfo.number}` : source === 'fresh-market' ? 'ออเดอร์ตลาดไทยพร้อม' : 'ออเดอร์ร้านค้า';
 
   // =====================================================
   // หัวหน้าจอ (น้ำเงินกรมท่า) ใช้ร่วมทุกสถานะ

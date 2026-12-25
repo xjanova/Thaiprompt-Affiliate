@@ -4,10 +4,10 @@
  * - หัวน้ำเงินลายกนก: ที่อยู่จัดส่ง · กระดิ่ง · รูปโปรไฟล์ · คำทักทาย (ชื่อฟอนต์มีเชิง)
  * - การ์ดกระเป๋าเงินกระจกขอบทอง: ยอดจริงจาก GET /wallet (โหลดไม่ได้ = บอกให้ลองใหม่ ไม่โชว์ ฿0 ปลอม — PLAY-19)
  *   แตะรูปตาเพื่อซ่อน/แสดงยอด (ไม่บันทึกข้ามการเปิดแอป)
- * - บริการ = ไอคอน 3D ประจำแบรนด์: ตลาดสด · ช้อป · ไลฟ์สด · ไรเดอร์ · ร้าน · รถเข็นใกล้ฉัน · กระเป๋าเงิน · ชวนเพื่อน · ดูดวง
+ * - บริการ = ไอคอน 3D ประจำแบรนด์: ตลาดไทยพร้อม · ช้อป · ไลฟ์สด · ไรเดอร์ · ร้าน · รถเข็นใกล้ฉัน · กระเป๋าเงิน · ชวนเพื่อน · ดูดวง
  *   (ไลฟ์สดยังไม่มีภาพ 3D → ไอคอนเส้นบนวงกลมแดง จนกว่าจะมีภาพชุดแบรนด์)
  * - แบนเนอร์แคมเปญ (placement home) · ร้านเปิดอยู่ใกล้คุณ (เฉพาะคนที่เคยอนุญาตตำแหน่ง/เลือกจังหวัดไว้ — หน้าแรกไม่ขอสิทธิ์เอง)
- * - ร้านที่ติดตาม · เมนูยอดนิยมในตลาดสด
+ * - ร้านที่ติดตาม · เมนูยอดนิยมในตลาดไทยพร้อม
  * - ไม่มีเมนู MLM / คริปโต / ดูคลิปได้เงิน (นโยบาย Google Play)
  */
 
@@ -74,7 +74,7 @@ import { useTheme, spacing, radii, typography, shadowStyle } from '@/theme';
 import { getAvatarUrl, getAvatarInitial } from '@/utils/user';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
 
-/** คีย์เดียวกับหน้าตลาดสด (พื้นที่ที่ผู้ใช้เลือกไว้) */
+/** คีย์เดียวกับหน้าตลาดไทยพร้อม (พื้นที่ที่ผู้ใช้เลือกไว้) */
 const TALADSOD_AREA_KEY = '@thaiprompt/taladsod_area_v1';
 const NEARBY_RADIUS_KM = 10;
 
@@ -221,7 +221,7 @@ export default function HomeScreen() {
   const [walletState, setWalletState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [balanceHidden, setBalanceHidden] = useState(false);
   const [isSeller, setIsSeller] = useState(false);
-  /** มีแค่ร้านตลาดสด → ทางเข้า "ร้านของฉัน" พาไปหน้าร้านตลาดสดเลย */
+  /** มีแค่ร้านตลาดไทยพร้อม → ทางเข้าร้านพาไปหน้าร้านตลาดไทยพร้อมเลย */
   const [merchantRoute, setMerchantRoute] = useState('/merchant');
   const [addressLabel, setAddressLabel] = useState<string | null>(null);
   const [nearby, setNearby] = useState<FmNearbyShop[]>([]);
@@ -232,6 +232,8 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [bannerKey, setBannerKey] = useState(0);
   const mountedRef = useRef(true);
+
+  const merchantTitle = merchantRoute === '/merchant' ? 'ร้าน e-commerce' : 'จัดการร้านตลาดไทยพร้อม';
 
   const taladsodOn = isFeatureEnabled('TALADSOD_ENABLED');
 
@@ -294,8 +296,8 @@ export default function HomeScreen() {
     }
   }, [isAuthenticated]);
 
-  // ---------- ตลาดสด ----------
-  /** พื้นที่ค้นหาร้านโดยไม่ถามสิทธิ์: จังหวัดที่เลือกไว้ในหน้าตลาดสด → GPS ถ้าเคยอนุญาตแล้ว */
+  // ---------- ตลาดไทยพร้อม ----------
+  /** พื้นที่ค้นหาร้านโดยไม่ถามสิทธิ์: จังหวัดที่เลือกไว้ในหน้าตลาดไทยพร้อม → GPS ถ้าเคยอนุญาตแล้ว */
   const resolveArea = useCallback(async (): Promise<{ lat: number; lng: number; radius: number } | null> => {
     try {
       const raw = await AsyncStorage.getItem(TALADSOD_AREA_KEY);
@@ -381,7 +383,7 @@ export default function HomeScreen() {
   const tiles = useMemo(
     () =>
       [
-        taladsodOn && { id: 'taladsod', title: 'ตลาดสด', art: 'basket', route: '/taladsod', requiresLogin: false },
+        taladsodOn && { id: 'taladsod', title: 'ตลาดไทยพร้อม', art: 'basket', route: '/taladsod', requiresLogin: false },
         isFeatureEnabled('SHOPPING_ENABLED') && { id: 'shop', title: 'ช้อปปิ้ง', art: 'bag', route: '/(tabs)/shop', requiresLogin: false },
         // ไลฟ์สดขายของ — API ต้องล็อกอิน (routes/api_v1/live.php อยู่ใต้ auth:sanctum) · เดิมเข้าได้แค่แถบบนแท็บช้อปตอนมีไลฟ์
         isFeatureEnabled('SHOPPING_ENABLED') && {
@@ -395,11 +397,11 @@ export default function HomeScreen() {
         },
         isFeatureEnabled('RIDER_ENABLED') && { id: 'rider', title: 'ไรเดอร์', art: 'scooter', route: '/rider', requiresLogin: true },
         isFeatureEnabled('MERCHANT_ENABLED') && isSeller
-          ? { id: 'merchant', title: 'ร้านของฉัน', art: 'store', route: merchantRoute, requiresLogin: true }
+          ? { id: 'merchant', title: merchantTitle, art: 'store', route: merchantRoute, requiresLogin: true }
           : { id: 'stores', title: 'ร้านค้า', art: 'store', route: '/stores', requiresLogin: false },
         // ยังไม่มีร้าน → ทางลัดเปิดร้าน (หน้า /merchant พาไปสมัครเอง)
         isFeatureEnabled('MERCHANT_ENABLED') &&
-          !isSeller && { id: 'open-shop', title: 'เปิดร้าน', art: 'store', image: HUB_ART.openShop, route: '/merchant', requiresLogin: true },
+          !isSeller && { id: 'open-shop', title: 'เปิดร้าน e-commerce', art: 'store', image: HUB_ART.openShop, route: '/merchant', requiresLogin: true },
         isFeatureEnabled('SERVICES_ENABLED') && {
           id: 'provider',
           title: 'รับงานช่าง',
@@ -408,16 +410,16 @@ export default function HomeScreen() {
           route: '/provider',
           requiresLogin: true,
         },
-        // ไทล์นี้หาตำแหน่งให้ทันทีแล้วโชว์ร้าน/รถเข็นที่เปิดอยู่ใกล้ๆ (ต่างจากไทล์ตลาดสดที่เปิดหน้ารวม)
+        // ไทล์นี้หาตำแหน่งให้ทันทีแล้วโชว์ร้าน/รถเข็นที่เปิดอยู่ใกล้ๆ (ต่างจากไทล์ตลาดไทยพร้อมที่เปิดหน้ารวม)
         taladsodOn && { id: 'carts', title: 'รถเข็นใกล้ฉัน', art: 'cart', route: '/taladsod?nearby=1', requiresLogin: false },
         isFeatureEnabled('WALLET_ENABLED') && { id: 'wallet', title: 'กระเป๋าเงิน', art: 'wallet', route: '/(tabs)/wallet', requiresLogin: true },
         isFeatureEnabled('REFERRAL_ENABLED') && { id: 'referral', title: 'ชวนเพื่อน', art: 'gift', route: '/referral', requiresLogin: true },
         isFeatureEnabled('TAROT_ENABLED') && { id: 'tarot', title: 'ดูดวงฟรี', art: 'tarot', route: '/tarot', requiresLogin: false },
       ].filter(Boolean) as ServiceTile[],
-    [isSeller, merchantRoute, taladsodOn]
+    [isSeller, merchantRoute, merchantTitle, taladsodOn]
   );
 
-  // ---------- วันนี้ต้องการอะไร? (อาหารอยู่ในตลาดสด) ----------
+  // ---------- วันนี้ต้องการอะไร? (อาหารอยู่ในตลาดไทยพร้อม) ----------
   const intents = useMemo(
     () =>
       [
@@ -430,7 +432,7 @@ export default function HomeScreen() {
           route: '/(tabs)/shop',
           requiresLogin: false,
         },
-        taladsodOn && { id: 'market', title: 'ตลาดสด', caption: 'ของสดจากตลาดใกล้คุณ', image: HUB_ART.market, route: '/taladsod', requiresLogin: false },
+        taladsodOn && { id: 'market', title: 'ตลาดไทยพร้อม', caption: 'ของสดจากตลาดใกล้คุณ', image: HUB_ART.market, route: '/taladsod', requiresLogin: false },
         isFeatureEnabled('SERVICES_ENABLED') && {
           id: 'services',
           title: 'เรียกช่าง/บริการ',
@@ -747,14 +749,14 @@ export default function HomeScreen() {
                 onPress={() => router.push('/taladsod' as never)}
                 padding={spacing.lg}
                 style={styles.section}
-                accessibilityLabel="ดูร้านที่เปิดอยู่ใกล้คุณในตลาดสด"
+                accessibilityLabel="ดูร้านที่เปิดอยู่ใกล้คุณในตลาดไทยพร้อม"
               >
                 <View style={styles.nearbyPrompt}>
                   <BrandArt name="cart" size={68} />
                   <View style={styles.flex}>
                     <Text style={[typography.h3, { color: colors.textStrong }]}>ร้านรถเข็นใกล้คุณเปิดอยู่ไหม?</Text>
                     <Text style={[typography.bodySm, { color: colors.textMuted }]}>
-                      เลือกพื้นที่ในตลาดสด แล้วเราจะแสดงร้านที่เปิดอยู่ตอนนี้บนหน้าแรก
+                      เลือกพื้นที่ในตลาดไทยพร้อม แล้วเราจะแสดงร้านที่เปิดอยู่ตอนนี้บนหน้าแรก
                     </Text>
                   </View>
                   <Icon name="caret-right" size={18} color={colors.goldDeep} weight="bold" />
@@ -778,7 +780,7 @@ export default function HomeScreen() {
             {popular.length > 0 && (
               <>
                 <SectionHeader
-                  title="เมนูยอดนิยมในตลาดสด"
+                  title="เมนูยอดนิยมในตลาดไทยพร้อม"
                   actionLabel="ดูทั้งหมด"
                   onAction={() => router.push('/taladsod' as never)}
                   style={styles.section}

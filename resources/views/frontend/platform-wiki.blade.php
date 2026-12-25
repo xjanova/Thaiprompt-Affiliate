@@ -854,16 +854,6 @@
                     <li><a href="#tpix-utility">TPIX Utility</a></li>
                     <li><a href="#tpix-dex">DEX & Liquidity</a></li>
                     <li><a href="#tpix-staking">Staking Pools</a></li>
-                    <li><a href="#tpix-carbon">Carbon Credit</a></li>
-                </ul>
-            </li>
-            <li><a href="#food-passport">🥬 Food Passport</a>
-                <ul class="sub-menu">
-                    <li><a href="#food-passport-why">ทำไมต้องมี</a></li>
-                    <li><a href="#food-passport-journey">Supply Chain Journey</a></li>
-                    <li><a href="#food-passport-data">ข้อมูลที่บันทึก</a></li>
-                    <li><a href="#food-passport-qr">QR Code</a></li>
-                    <li><a href="#food-passport-carbon">Carbon Calculator</a></li>
                 </ul>
             </li>
             <li><a href="#ai-integration">🤖 AI & LINE Bot</a>
@@ -2438,7 +2428,7 @@ class CommissionSimulator {
                     <tr>
                         <td><strong>Platform (Admin)</strong></td>
                         <td>ค่า GP ที่บวกบนราคาร้านตอนลูกค้าสั่งออนไลน์</td>
-                        <td>{{ \App\Services\Pricing\NewShopGpFree::storeRuleText() }} · ตลาดสด {{ \App\Services\Pricing\NewShopGpFree::rateText(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}%</td>
+                        <td>{{ \App\Services\Pricing\NewShopGpFree::storeRuleText() }} · ตลาดไทยพร้อม {{ \App\Services\Pricing\NewShopGpFree::rateText(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}%</td>
                     </tr>
                     <tr>
                         <td><strong>Affiliate (ผู้แนะนำ)</strong></td>
@@ -3624,11 +3614,6 @@ Step 9: Payment Settlement
                         <td class="text-green-600 font-bold">โบนัส +10%</td>
                     </tr>
                     <tr>
-                        <td><strong>🌱 Carbon Credit</strong></td>
-                        <td>ซื้อ Carbon Credit ด้วย TPIX</td>
-                        <td>Direct Purchase</td>
-                    </tr>
-                    <tr>
                         <td><strong>🗳️ Governance</strong></td>
                         <td>โหวตทิศทางแพลตฟอร์ม</td>
                         <td>1 TPIX = 1 Vote</td>
@@ -3708,31 +3693,12 @@ Step 9: Payment Settlement
                 </div>
             </div>
 
-            <h3 id="tpix-carbon">🌱 Carbon Credit Integration</h3>
-
-            <p>
-                TPIX เชื่อมโยงกับระบบ <strong>Carbon Credit</strong> ผ่าน Food Passport
-                ฟาร์มที่ลด Carbon Footprint สามารถสร้าง Carbon Credit และขายบน TPIX DEX
-            </p>
-
-            <div class="info-box success">
-                <h4>♻️ Carbon Credit Flow</h4>
-                <ol class="mt-2 space-y-2">
-                    <li><strong>1. ฟาร์มบันทึกข้อมูล:</strong> ใช้ Food Passport บันทึกกิจกรรมลด Carbon</li>
-                    <li><strong>2. ระบบคำนวณ:</strong> AI คำนวณ Carbon Footprint Reduction</li>
-                    <li><strong>3. Mint Credit:</strong> สร้าง Carbon Credit Token (1 Credit = 1 Ton CO2)</li>
-                    <li><strong>4. Trade on DEX:</strong> ขาย Carbon Credit แลก TPIX</li>
-                    <li><strong>5. Buyer Offset:</strong> องค์กรซื้อ Credit เพื่อ Offset</li>
-                </ol>
-            </div>
-
             <div class="info-box">
                 <h4>🔗 TPIX เชื่อมโยงกับระบบอื่น</h4>
                 <ul class="mt-2 space-y-1">
                     <li>• <strong>Wallet:</strong> Sync ยอด TPIX กับ THB Wallet อัตโนมัติ</li>
                     <li>• <strong>E-Commerce:</strong> ชำระค่าสินค้าด้วย TPIX ลด 5%</li>
                     <li>• <strong>คอมมิชชั่นสายงาน:</strong> รับค่าคอมเป็น TPIX โบนัส +10%</li>
-                    <li>• <strong>Food Passport:</strong> Carbon Credit Trading</li>
                     <li>• <strong>Games:</strong> รางวัลเกมจ่ายเป็น TPIX/NFT</li>
                 </ul>
             </div>
@@ -3778,287 +3744,8 @@ Step 9: Payment Settlement
                         <td>Pool DEX</td>
                         <td>token_a, token_b, reserve_a, reserve_b, fee_rate</td>
                     </tr>
-                    <tr>
-                        <td><code>CarbonCredit</code></td>
-                        <td>Carbon Credit Token</td>
-                        <td>farm_id, amount_tons, verification_status, tx_hash</td>
-                    </tr>
                 </tbody>
             </table>
-        </section>
-
-        <!-- Food Passport Section -->
-        <section id="food-passport" class="wiki-section">
-            <h2>🥬 Food Passport - ระบบตรวจสอบย้อนกลับอาหาร</h2>
-
-            <p>
-                <strong>Food Passport</strong> คือระบบ <strong>Farm-to-Fork Traceability</strong>
-                ที่ติดตามสินค้าเกษตรตั้งแต่ฟาร์มจนถึงผู้บริโภค พร้อมบันทึกลง Blockchain
-            </p>
-
-            <h3 id="food-passport-why">🎯 ทำไมต้องมี Food Passport?</h3>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 my-6">
-                <div class="info-box warning">
-                    <h4>⚠️ ปัญหาในปัจจุบัน</h4>
-                    <ul class="mt-2 space-y-1">
-                        <li>• ไม่รู้ที่มาของอาหาร</li>
-                        <li>• สารเคมีตกค้าง</li>
-                        <li>• การปลอมแปลงสินค้า Organic</li>
-                        <li>• ไม่มีความโปร่งใสใน Supply Chain</li>
-                    </ul>
-                </div>
-                <div class="info-box success">
-                    <h4>✅ Food Passport แก้ปัญหา</h4>
-                    <ul class="mt-2 space-y-1">
-                        <li>• Scan QR เห็นที่มาทันที</li>
-                        <li>• บันทึกการใช้ปุ๋ย/ยาทุกครั้ง</li>
-                        <li>• Blockchain ป้องกันการปลอมแปลง</li>
-                        <li>• Carbon Footprint โปร่งใส</li>
-                    </ul>
-                </div>
-            </div>
-
-            <h3 id="food-passport-journey">🚚 Supply Chain Journey</h3>
-
-            <div class="feature-card">
-                <div class="grid grid-cols-2 md:grid-cols-6 gap-2 text-center">
-                    <div class="p-3 bg-green-100 dark:bg-green-900/30 rounded-xl">
-                        <div class="text-2xl">🌾</div>
-                        <div class="text-xs font-bold mt-1">1. FARM</div>
-                        <div class="text-xs text-gray-600">ปลูก/เลี้ยง</div>
-                    </div>
-                    <div class="p-3 bg-yellow-100 dark:bg-yellow-900/30 rounded-xl">
-                        <div class="text-2xl">🧺</div>
-                        <div class="text-xs font-bold mt-1">2. HARVEST</div>
-                        <div class="text-xs text-gray-600">เก็บเกี่ยว</div>
-                    </div>
-                    <div class="p-3 bg-orange-100 dark:bg-orange-900/30 rounded-xl">
-                        <div class="text-2xl">🏭</div>
-                        <div class="text-xs font-bold mt-1">3. PROCESS</div>
-                        <div class="text-xs text-gray-600">แปรรูป</div>
-                    </div>
-                    <div class="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-xl">
-                        <div class="text-2xl">🚛</div>
-                        <div class="text-xs font-bold mt-1">4. DISTRIBUTE</div>
-                        <div class="text-xs text-gray-600">กระจายสินค้า</div>
-                    </div>
-                    <div class="p-3 bg-purple-100 dark:bg-purple-900/30 rounded-xl">
-                        <div class="text-2xl">🏪</div>
-                        <div class="text-xs font-bold mt-1">5. RETAIL</div>
-                        <div class="text-xs text-gray-600">ร้านค้า</div>
-                    </div>
-                    <div class="p-3 bg-pink-100 dark:bg-pink-900/30 rounded-xl">
-                        <div class="text-2xl">👨‍👩‍👧</div>
-                        <div class="text-xs font-bold mt-1">6. CONSUMER</div>
-                        <div class="text-xs text-gray-600">ผู้บริโภค</div>
-                    </div>
-                </div>
-            </div>
-
-            <h3 id="food-passport-data">📝 ข้อมูลที่บันทึกในแต่ละขั้นตอน</h3>
-
-            <table class="wiki-table">
-                <thead>
-                    <tr>
-                        <th>ขั้นตอน</th>
-                        <th>ข้อมูลที่บันทึก</th>
-                        <th>ผู้บันทึก</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>🌾 Farm</strong></td>
-                        <td>ที่ตั้งฟาร์ม, ใบรับรอง (GAP/Organic), วันปลูก, พันธุ์พืช</td>
-                        <td>เกษตรกร</td>
-                    </tr>
-                    <tr>
-                        <td><strong>🧪 การดูแล</strong></td>
-                        <td>ปุ๋ยที่ใช้, ยาฆ่าแมลง (ถ้ามี), การให้น้ำ, สภาพอากาศ</td>
-                        <td>เกษตรกร</td>
-                    </tr>
-                    <tr>
-                        <td><strong>🧺 Harvest</strong></td>
-                        <td>วันเก็บเกี่ยว, น้ำหนัก, รูปถ่าย, AI Quality Check</td>
-                        <td>เกษตรกร</td>
-                    </tr>
-                    <tr>
-                        <td><strong>🏭 Processing</strong></td>
-                        <td>กระบวนการแปรรูป, อุณหภูมิ, เวลา, Batch Number</td>
-                        <td>โรงงาน</td>
-                    </tr>
-                    <tr>
-                        <td><strong>🚛 Transport</strong></td>
-                        <td>อุณหภูมิ (IoT), เส้นทาง, เวลา, พนักงานขนส่ง</td>
-                        <td>Logistics</td>
-                    </tr>
-                    <tr>
-                        <td><strong>🏪 Retail</strong></td>
-                        <td>วันรับสินค้า, สถานที่จัดเก็บ, วันหมดอายุ</td>
-                        <td>ร้านค้า</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3 id="food-passport-qr">📱 QR Code - สิ่งที่ผู้บริโภคเห็น</h3>
-
-            <div class="feature-card">
-                <div class="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-md mx-auto border-2 border-gray-200">
-                    <div class="text-center mb-4">
-                        <div class="text-4xl">🥬</div>
-                        <h4 class="text-xl font-bold">ผักกาดหอม Organic</h4>
-                        <p class="text-sm text-gray-600">สวนผักลุงทอง, เชียงใหม่</p>
-                    </div>
-                    <div class="border-t pt-4 space-y-3">
-                        <div class="flex justify-between text-sm">
-                            <span>📍 Journey:</span>
-                            <span class="font-mono">ฟาร์ม → โรงคัด → ขนส่ง → ร้าน</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>📅 วันปลูก:</span>
-                            <span>1 ต.ค. 2567</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>📅 วันเก็บ:</span>
-                            <span>15 พ.ย. 2567</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>🧪 ยาฆ่าแมลง:</span>
-                            <span class="text-green-600 font-bold">ไม่ใช้ ✓</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>🌱 ปุ๋ย:</span>
-                            <span class="text-green-600 font-bold">อินทรีย์ 100% ✓</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>🌍 Carbon:</span>
-                            <span>0.12 kg CO2e / กก.</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>🏆 Eco Score:</span>
-                            <span class="text-green-600 font-bold text-xl">A</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>⭐ Rating:</span>
-                            <span>4.8/5 (234 reviews)</span>
-                        </div>
-                    </div>
-                    <div class="mt-4 grid grid-cols-2 gap-2">
-                        <button class="w-full py-2 bg-blue-500 text-white text-sm rounded-lg">ดูรายละเอียด</button>
-                        <button class="w-full py-2 bg-green-500 text-white text-sm rounded-lg">ซื้อเลย</button>
-                    </div>
-                </div>
-            </div>
-
-            <h3 id="food-passport-carbon">🌍 Carbon Footprint Calculator</h3>
-
-            <div class="info-box">
-                <h4>🧮 ปัจจัยที่ใช้คำนวณ Carbon Footprint</h4>
-                <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
-                    <div>
-                        <div class="font-bold">🌾 การเพาะปลูก</div>
-                        <ul class="text-sm">
-                            <li>• ประเภทฟาร์ม (Organic/ทั่วไป)</li>
-                            <li>• พื้นที่ปลูก</li>
-                        </ul>
-                    </div>
-                    <div>
-                        <div class="font-bold">🧪 ปัจจัยการผลิต</div>
-                        <ul class="text-sm">
-                            <li>• ปริมาณปุ๋ยเคมี</li>
-                            <li>• ปริมาณยาฆ่าแมลง</li>
-                        </ul>
-                    </div>
-                    <div>
-                        <div class="font-bold">⚡ พลังงาน</div>
-                        <ul class="text-sm">
-                            <li>• การใช้เครื่องจักร</li>
-                            <li>• ระบบให้น้ำ</li>
-                        </ul>
-                    </div>
-                    <div>
-                        <div class="font-bold">🚛 การขนส่ง</div>
-                        <ul class="text-sm">
-                            <li>• ระยะทาง</li>
-                            <li>• ประเภทพาหนะ</li>
-                        </ul>
-                    </div>
-                    <div>
-                        <div class="font-bold">❄️ การจัดเก็บ</div>
-                        <ul class="text-sm">
-                            <li>• ห้องเย็น</li>
-                            <li>• ระยะเวลา</li>
-                        </ul>
-                    </div>
-                    <div>
-                        <div class="font-bold">📦 บรรจุภัณฑ์</div>
-                        <ul class="text-sm">
-                            <li>• ประเภทวัสดุ</li>
-                            <li>• น้ำหนัก</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <h3 id="food-passport-models">🗄️ Database Models ที่เกี่ยวข้อง</h3>
-
-            <table class="wiki-table">
-                <thead>
-                    <tr>
-                        <th>Model</th>
-                        <th>หน้าที่</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><code>Farm</code></td>
-                        <td>ข้อมูลฟาร์ม (ที่ตั้ง, เจ้าของ, พื้นที่, ประเภท)</td>
-                    </tr>
-                    <tr>
-                        <td><code>FarmCertification</code></td>
-                        <td>ใบรับรอง (Organic, GAP, GMP)</td>
-                    </tr>
-                    <tr>
-                        <td><code>FoodProduct</code></td>
-                        <td>สินค้าเกษตร (พืช, ผัก, ผลไม้, เนื้อสัตว์)</td>
-                    </tr>
-                    <tr>
-                        <td><code>SupplyChainStep</code></td>
-                        <td>แต่ละขั้นตอนใน Supply Chain</td>
-                    </tr>
-                    <tr>
-                        <td><code>QrCode</code></td>
-                        <td>QR Code ของสินค้าแต่ละชิ้น</td>
-                    </tr>
-                    <tr>
-                        <td><code>CarbonFootprint</code></td>
-                        <td>ข้อมูล Carbon ของแต่ละสินค้า</td>
-                    </tr>
-                    <tr>
-                        <td><code>IoTReading</code></td>
-                        <td>ข้อมูลจาก Sensor (อุณหภูมิ, ความชื้น)</td>
-                    </tr>
-                    <tr>
-                        <td><code>ConsumerScan</code></td>
-                        <td>ประวัติการ Scan QR จากผู้บริโภค</td>
-                    </tr>
-                    <tr>
-                        <td><code>FoodReview</code></td>
-                        <td>รีวิวจากผู้บริโภค</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <div class="info-box success">
-                <h4>🔗 Food Passport เชื่อมโยงกับระบบอื่น</h4>
-                <ul class="mt-2 space-y-1">
-                    <li>• <strong>TPIX Blockchain:</strong> บันทึก Hash ทุก Transaction</li>
-                    <li>• <strong>Carbon Credit:</strong> ฟาร์ม Organic สร้าง Carbon Credit ขายได้</li>
-                    <li>• <strong>E-Commerce:</strong> ขายสินค้า Traceability ในตลาด</li>
-                    <li>• <strong>สายงาน:</strong> สินค้า Food Passport ได้ PV x2</li>
-                    <li>• <strong>AI Vision:</strong> ตรวจคุณภาพสินค้าอัตโนมัติ</li>
-                </ul>
-            </div>
         </section>
 
         <!-- AI & LINE Bot Section -->
@@ -5315,11 +5002,6 @@ class Affiliate extends Model {
                         <td>TpixTransaction, StakingPool, LiquidityPool</td>
                     </tr>
                     <tr>
-                        <td><strong>🥬 Food Passport</strong></td>
-                        <td>15+</td>
-                        <td>Farm, FoodProduct, SupplyChainStep, CarbonFootprint</td>
-                    </tr>
-                    <tr>
                         <td><strong>🤖 AI Bot</strong></td>
                         <td>20+</td>
                         <td>AiBotProfile, AiProvider, AiChat, AiPrompt</td>
@@ -5448,7 +5130,7 @@ class Affiliate extends Model {
                 </tbody>
             </table>
 
-            <h3 id="investor-revenue">💰 Revenue Model - 8 ช่องทางรายได้</h3>
+            <h3 id="investor-revenue">💰 Revenue Model - 7 ช่องทางรายได้</h3>
 
             <div class="feature-card">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -5488,21 +5170,12 @@ class Affiliate extends Model {
                         </ul>
                     </div>
                     <div class="p-4 border rounded-xl">
-                        <h5 class="font-bold text-lg mb-2">6. 🥬 Food Passport</h5>
-                        <p class="text-sm text-gray-600">บริการ Traceability</p>
-                        <ul class="text-xs mt-2 space-y-1">
-                            <li>• Farm Registration: 1,990฿/ปี</li>
-                            <li>• QR Code: 0.50฿/ชิ้น</li>
-                            <li>• Carbon Credit: 5% commission</li>
-                        </ul>
-                    </div>
-                    <div class="p-4 border rounded-xl">
-                        <h5 class="font-bold text-lg mb-2">7. 🏨 Booking Commission</h5>
+                        <h5 class="font-bold text-lg mb-2">6. 🏨 Booking Commission</h5>
                         <p class="text-sm text-gray-600">8-15% จาก Hotel/Service</p>
                         <p class="text-xs mt-2">Volume: 10M/เดือน → <strong class="text-green-600">800K-1.5M/เดือน</strong></p>
                     </div>
                     <div class="p-4 border rounded-xl">
-                        <h5 class="font-bold text-lg mb-2">8. 🎮 Games & Entertainment</h5>
+                        <h5 class="font-bold text-lg mb-2">7. 🎮 Games & Entertainment</h5>
                         <p class="text-sm text-gray-600">Tarot, Lottery, Mini Games</p>
                         <ul class="text-xs mt-2 space-y-1">
                             <li>• Tarot: 50K × 50฿ = <strong>2.5M/เดือน</strong></li>
@@ -5663,7 +5336,6 @@ class Affiliate extends Model {
                     <li><strong>4. Low Cost:</strong> ค่าใช้จ่ายต่ำกว่า เพราะใช้ AI Automation - ลดค่า Customer Service 70%</li>
                     <li><strong>5. Network Effect:</strong> ยิ่งมีคนใช้ ยิ่งมีค่า - สายงานสร้าง Viral Growth</li>
                     <li><strong>6. Thai-First:</strong> พัฒนาโดยคนไทย เข้าใจตลาดไทย - เงินหมุนเวียนในประเทศ</li>
-                    <li><strong>7. Carbon Credit:</strong> รายได้จาก ESG/Sustainability - ตลาด Carbon Credit โตปีละ 30%</li>
                 </ol>
             </div>
 
@@ -6112,7 +5784,6 @@ class Affiliate extends Model {
         <li><a href="#mlm-system">สายงาน</a></li>
         <li><a href="#ecommerce">E-Commerce</a></li>
         <li><a href="#tpix-blockchain">TPIX</a></li>
-        <li><a href="#food-passport">Food Passport</a></li>
         <li><a href="#for-investors">นักลงทุน</a></li>
     </ul>
 </div>

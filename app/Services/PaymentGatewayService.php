@@ -254,7 +254,7 @@ class PaymentGatewayService
                 'metadata' => [
                     'source' => 'deposit_bank_transfer',
                     'original_amount' => $amount,
-                    'wallet_type' => \App\Models\Wallet::typeFrom($metadata['wallet_type'] ?? null),
+                    'wallet_type' => \App\Models\Wallet::normalizeType($metadata['wallet_type'] ?? null),
                     'slip_path' => $slipPath,
                     'slip_disk' => 'local',
                     'slip_sha256' => $slipHash,

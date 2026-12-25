@@ -54,11 +54,12 @@ class WalletWithdrawalApiController extends Controller
         $wallet = $this->wallets->walletOfType($user, $this->walletType($request));
 
         return $this->ok('ดึงข้อมูลการถอนเงินสำเร็จ', [
-            // 🏪 (2026-12-25) ถอนจากกระเป๋าไหน (?wallet=personal|shop|rider) + ยอดของกระเป๋าร้าน (null = ยังไม่มีกระเป๋าร้าน)
+            // 🏪 (2026-12-25) ถอนจากกระเป๋าไหน (?wallet=personal|market|shop|rider) + ยอดของกระเป๋าร้าน (null = ยังไม่มีกระเป๋าร้าน)
             'wallet' => $wallet->type,
             'wallet_label' => $wallet->type_label,
             'shop_balance' => ($shop = $user->shopWallet()->first()) ? $shop->availableAmount() : null,
             'rider_balance' => ($rider = $user->riderWallet()->first()) ? $rider->availableAmount() : null,
+            'wallets' => $this->wallets->ownWalletCards($user),
             // 📅 (2026-12-25) รอบโอนของกระเป๋าใบนี้
             'payout_schedule' => PayoutRound::text($wallet->type),
             'payout_cutoff' => PayoutRound::CUTOFF_TEXT,
@@ -273,7 +274,7 @@ class WalletWithdrawalApiController extends Controller
     /** กระเป๋าที่คำขอนี้ใช้ (ไม่ส่งมา = กระเป๋าส่วนตัว ตามแอปรุ่นเดิม) */
     private function walletType(Request $request): string
     {
-        return Wallet::typeFrom($request->input('wallet'));
+        return Wallet::normalizeType($request->input('wallet'));
     }
 
     /**

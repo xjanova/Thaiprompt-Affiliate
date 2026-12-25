@@ -183,7 +183,7 @@ class AdminCounterAccuracyTest extends TestCase
                 ['type' => 'rider_admin', 'data' => ['job_id' => 'REF']]],
             'ค้างนำส่ง COD' => ['rider_jobs', $job + ['status' => 'completed', 'completed_at' => $later], ['cod_settled_at' => $later],
                 ['type' => 'rider_admin', 'data' => ['job_id' => 'REF', 'shortfall' => 20]]],
-            'ตลาดสดส่งไม่สำเร็จ' => ['fresh_market_orders', $order + ['order_status' => 'delivery_failed'], ['order_status' => 'ready'],
+            'ตลาดไทยพร้อมส่งไม่สำเร็จ' => ['fresh_market_orders', $order + ['order_status' => 'delivery_failed'], ['order_status' => 'ready'],
                 ['type' => FreshMarketOrderNotifier::TYPE, 'data' => ['order_id' => 'REF', 'role' => 'admin', 'status' => 'delivery_failed']]],
         ];
     }

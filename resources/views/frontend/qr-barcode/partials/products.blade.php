@@ -1,4 +1,4 @@
-{{-- ตัวเลือกสินค้าจากร้านของฉัน: ร้านออนไลน์ / ร้านตลาดสด · เลือกทีละชิ้น หรือหลายชิ้นเพื่อพิมพ์ป้ายทั้งร้าน --}}
+{{-- ตัวเลือกสินค้าจากร้านของฉัน: ร้าน e-commerce / ร้านตลาดไทยพร้อม · เลือกทีละชิ้น หรือหลายชิ้นเพื่อพิมพ์ป้ายทั้งร้าน --}}
 @if($studio['counts']['product'] + $studio['counts']['listing'] === 0)
     <div class="nvm-empty">
         <img src="{{ asset('images/qr/icons/shop.webp') }}" alt=""><b>ยังไม่มีสินค้าในร้าน</b>ลงสินค้าชิ้นแรกแล้วกลับมาทำ QR ได้เลยค่ะ
@@ -9,8 +9,8 @@
         <div class="qs-pick__bar">
             @if($studio['counts']['product'] > 0 && $studio['counts']['listing'] > 0)
                 <div class="nvm-seg" role="group" aria-label="เลือกร้าน">
-                    <button type="button" :class="pick.tab === 'product' && 'is-on'" @click="openPick('product')">ร้านออนไลน์ {{ number_format($studio['counts']['product']) }}</button>
-                    <button type="button" :class="pick.tab === 'listing' && 'is-on'" @click="openPick('listing')">ตลาดสด {{ number_format($studio['counts']['listing']) }}</button>
+                    <button type="button" :class="pick.tab === 'product' && 'is-on'" @click="openPick('product')">ร้าน e-commerce {{ number_format($studio['counts']['product']) }}</button>
+                    <button type="button" :class="pick.tab === 'listing' && 'is-on'" @click="openPick('listing')">ตลาดไทยพร้อม {{ number_format($studio['counts']['listing']) }}</button>
                 </div>
             @endif
             <label class="qs-find"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg><input type="search" placeholder="ค้นหาสินค้า" aria-label="ค้นหาสินค้า" maxlength="80" x-model="pick.q" @input="typed()"></label>

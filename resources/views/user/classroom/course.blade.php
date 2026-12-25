@@ -38,7 +38,7 @@
     }
     $lessonNo = 0;
     $courseFor = ($course['audience'] ?? 'all') !== 'all'
-        ? (\App\Services\Classroom\ClassroomPaths::label((string) $course['audience']) ?? ($course['audience_label'] ?? null))
+        ? (($course['kind'] ?? null) === 'role_training' && $course['audience'] === 'seller' ? $course['audience_label'] : (\App\Services\Classroom\ClassroomPaths::label((string) $course['audience']) ?? ($course['audience_label'] ?? null)))
         : null;
 @endphp
 
@@ -49,7 +49,7 @@
     <div class="nvm-cr-course__in">
         <div>
             <a class="nvm-ph__back" href="{{ route('user.classroom.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ห้องเรียน</a>
-            <h1 id="nvm-cv-h">{{ $course['title'] }}</h1>
+            <h1 id="nvm-cv-h">{!! str_replace('e-commerce', '<span class="whitespace-nowrap">e-commerce</span>', e($course['title'])) !!}</h1>
             @if($course['description'])
                 <p class="nvm-cr-course__lead">{{ $course['description'] }}</p>
             @endif

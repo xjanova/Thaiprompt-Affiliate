@@ -5,8 +5,8 @@
  *   - rider_job_offer {job_id}                → /rider-jobs
  *   - rider_job_update {job_id, event}        → /rider-job-detail?id= (event pickup_moved → &moved=1)
  *   - rider_account {event}                   → /rider
- *   - delivery_update {source_type, source_id} → ออเดอร์ร้านค้า / ตลาดสด
- *       (ตลาดสดส่งหาทั้งผู้ซื้อและร้านโดยไม่มี role → /taladsod/order/{id} ซึ่งพาร้านไปหน้าออเดอร์ร้านเองตาม viewer_role)
+ *   - delivery_update {source_type, source_id} → ออเดอร์ร้านค้า / ตลาดไทยพร้อม
+ *       (ตลาดไทยพร้อมส่งหาทั้งผู้ซื้อและร้านโดยไม่มี role → /taladsod/order/{id} ซึ่งพาร้านไปหน้าออเดอร์ร้านเองตาม viewer_role)
  *   - shop_order {role, order_id}             → ผู้ซื้อ /order/{id} · ร้าน /merchant/order/{id}
  *   - fresh_market_order {role, order_id}     → ผู้ขาย /merchant/taladsod/orders?focus= · ผู้ซื้อ /taladsod/order/{id}
  *       event seller_account (อนุมัติ/ระงับร้าน ไม่มี role) → /merchant/taladsod · role อื่น (admin) → ไม่พาไปหน้าผู้ซื้อ
@@ -23,7 +23,7 @@
  *   - service_booking_* {booking_id}          → ลูกค้า /services/bookings/{id}
  *   - service_provider_approved / _rejected {provider_id} → /provider
  *   - seller_application                      → /merchant
- *   - seller_gp_free_ending {shop_type}       → ตลาดสด (fresh) /merchant/taladsod/earnings · ร้านออนไลน์ (store) /merchant/products
+ *   - seller_gp_free_ending {shop_type}       → ตลาดไทยพร้อม (fresh) /merchant/taladsod/earnings · ร้าน e-commerce (store) /merchant/products
  *       (ใกล้หมดเดือนฟรีค่า GP — url จาก server เป็นหน้าเว็บ จึงเลือกหน้าในแอปเอง · แพ็กเกจแบบจ่ายเงินไม่มีขายในแอป)
  *   - shop_order_case {role, source, order_id, case_id} → เรื่องที่แอดมินตรวจของออเดอร์นั้น /merchant/order-cases (เฉพาะร้าน · role admin ไม่มีหน้าในแอปนี้)
  *   - 💬📞 order_chat_message / order_call_missed {order_type, order_id} → ห้องแชท /order-chat/{type}/{id}
@@ -36,9 +36,9 @@
  *     2) data.screen — rider-job-detail · merchant-order · order · order-handover
  *     3) เดาจากข้อมูลแบบเดิม (payload รุ่นเก่าไม่มี role / screen)
  *   - rider_job_offer {job_id, locked:true}   → /rider-job-detail?id= (ไรเดอร์ที่ผู้ซื้อล็อกเรียก ได้สิทธิ์รับก่อน)
- *   - delivery_update + role=seller           → หน้าออเดอร์ของร้าน (/merchant/order/{id} · ตลาดสด /merchant/taladsod/orders?focus=)
+ *   - delivery_update + role=seller           → หน้าออเดอร์ของร้าน (/merchant/order/{id} · ตลาดไทยพร้อม /merchant/taladsod/orders?focus=)
  *       แก้บั๊ก: เดิมพาร้านไปหน้าผู้ซื้อ → "ไม่พบคำสั่งซื้อนี้" · payload ไม่มี role → หน้าผู้ซื้อ ซึ่งพาร้านต่อไปหน้าร้านเอง
- *         (ร้านค้า: GET /orders/{id} 404 แล้วเปิดฝั่งร้านได้ · ตลาดสด: viewer_role = seller)
+ *         (ร้านค้า: GET /orders/{id} 404 แล้วเปิดฝั่งร้านได้ · ตลาดไทยพร้อม: viewer_role = seller)
  *   - handover_arrived / handover_auto_release_scheduled {source, order_id} → หน้ารับของ /handover/{source}/{id}
  *   - handover_completed / handover_resolved  → ผู้ซื้อ: หน้าออเดอร์ · ไรเดอร์: หน้างาน · ร้าน: หน้าออเดอร์ของร้าน
  *   - handover_disputed (แอดมิน)              → ไม่มีหน้าในแอป (ใช้ data.url ถ้าปลอดภัย)
@@ -334,10 +334,10 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       break;
     case 'fresh_market_order':
       if (data.event === 'seller_account') {
-        // แอดมินอนุมัติ/ระงับร้าน → หน้าร้านตลาดสดของฉัน
+        // แอดมินอนุมัติ/ระงับร้าน → หน้าจัดการร้านตลาดไทยพร้อม
         path = '/merchant/taladsod';
       } else if (role === 'seller') {
-        // ร้าน → หน้าออเดอร์ตลาดสดของร้าน (ไฮไลต์ออเดอร์นั้น)
+        // ร้าน → หน้าออเดอร์ตลาดไทยพร้อมของร้าน (ไฮไลต์ออเดอร์นั้น)
         path = orderId ? `/merchant/taladsod/orders?focus=${orderId}` : '/merchant/taladsod/orders';
       } else if (role === 'buyer') {
         path = orderId ? `/taladsod/order/${orderId}` : '/taladsod/orders';
@@ -356,7 +356,7 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       break;
     }
     case 'fresh_market_shop':
-      // แจ้งเจ้าของร้าน (เช่น ร้านปิดอัตโนมัติ) → หน้าร้านตลาดสดของฉัน
+      // แจ้งเจ้าของร้าน (เช่น ร้านปิดอัตโนมัติ) → หน้าจัดการร้านตลาดไทยพร้อม
       path = '/merchant/taladsod';
       break;
     case 'order_message':
@@ -457,7 +457,7 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       path = '/merchant';
       break;
     case 'seller_gp_free_ending':
-      // ใกล้หมดช่วงฟรีค่า GP (NotifyGpFreeEnding) — ไม่บอกชนิดร้าน: มีแต่ seller_id = ร้านตลาดสด
+      // ใกล้หมดช่วงฟรีค่า GP (NotifyGpFreeEnding) — ไม่บอกชนิดร้าน: มีแต่ seller_id = ร้านตลาดไทยพร้อม
       path =
         data.shop_type === 'fresh' || (data.shop_type !== 'store' && toId(data.seller_id) !== null && toId(data.store_id) === null)
           ? '/merchant/taladsod/earnings'

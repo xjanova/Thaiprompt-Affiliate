@@ -15,18 +15,23 @@ class Wallet extends Model
     /** กระเป๋าส่วนตัว: เติมเงิน ซื้อของ โอนให้สมาชิกอื่น ค่าแนะนำและโบนัส */
     public const TYPE_PERSONAL = 'personal';
 
-    /** กระเป๋าร้านค้า: ยอดขายร้านออนไลน์และตลาดสด ค่า GP และค่าใช้จ่ายของร้าน */
+    /** กระเป๋าร้าน e-commerce: ยอดขายร้านที่มี POS/ไลฟ์สด ค่า GP และค่าแพ็กเกจของร้าน */
     public const TYPE_SHOP = 'shop';
+
+    /** กระเป๋าร้านตลาดไทยพร้อม: ยอดขายและค่า GP ของร้านในตลาด (แยกจากร้าน e-commerce 2026-12-25) */
+    public const TYPE_MARKET = 'market';
 
     /** กระเป๋าไรเดอร์: ค่าส่ง ค่าหิ้ว เงินประกัน และเงินเก็บปลายทาง (COD) ที่ต้องนำส่ง */
     public const TYPE_RIDER = 'rider';
 
     /** ทุกชนิด — เงินของแต่ละใบย้ายหากันไม่ได้ (เจ้าของสั่ง 2026-12-25) */
-    public const TYPES = [self::TYPE_PERSONAL, self::TYPE_SHOP, self::TYPE_RIDER];
+    public const TYPES = [self::TYPE_PERSONAL, self::TYPE_MARKET, self::TYPE_SHOP, self::TYPE_RIDER];
 
-    private const TYPE_LABELS = [
+    /** ชื่อกระเป๋าที่ผู้ใช้เห็น (ลำดับนี้ = ลำดับการ์ด) */
+    public const TYPE_LABELS = [
         self::TYPE_PERSONAL => 'กระเป๋าส่วนตัว',
-        self::TYPE_SHOP => 'กระเป๋าร้านค้า',
+        self::TYPE_MARKET => 'กระเป๋าร้านตลาดไทยพร้อม',
+        self::TYPE_SHOP => 'กระเป๋าร้าน e-commerce',
         self::TYPE_RIDER => 'กระเป๋าไรเดอร์',
     ];
 
@@ -96,7 +101,15 @@ class Wallet extends Model
     }
 
     /**
-     * เฉพาะกระเป๋าร้านค้า
+     * เฉพาะกระเป๋าร้านตลาดไทยพร้อม
+     */
+    public function scopeMarket($query)
+    {
+        return $query->where($this->qualifyColumn('type'), self::TYPE_MARKET);
+    }
+
+    /**
+     * เฉพาะกระเป๋าร้าน e-commerce
      */
     public function scopeShop($query)
     {
@@ -111,9 +124,16 @@ class Wallet extends Model
         return $query->where($this->qualifyColumn('type'), self::TYPE_RIDER);
     }
 
-    public function isShop(): bool
+    /** เป็นกระเป๋าของร้าน (ร้านตลาดไทยพร้อมหรือร้าน e-commerce) */
+    public function isBusiness(): bool
     {
-        return $this->type === self::TYPE_SHOP;
+        return in_array($this->type, [self::TYPE_SHOP, self::TYPE_MARKET], true);
+    }
+
+    /** ชนิดกระเป๋าจากคำขอของผู้ใช้ (ค่าที่ไม่รู้จัก = กระเป๋าส่วนตัว) */
+    public static function normalizeType(mixed $type): string
+    {
+        return is_string($type) && isset(self::TYPE_LABELS[$type]) ? $type : self::TYPE_PERSONAL;
     }
 
     public function isRider(): bool
@@ -123,20 +143,12 @@ class Wallet extends Model
 
     public function isPersonal(): bool
     {
-        return ! $this->isShop() && ! $this->isRider();
+        return ! $this->isBusiness() && ! $this->isRider();
     }
 
     public static function typeLabel(?string $type): string
     {
         return self::TYPE_LABELS[$type] ?? self::TYPE_LABELS[self::TYPE_PERSONAL];
-    }
-
-    /**
-     * ชนิดกระเป๋าจากค่าที่ผู้ใช้ส่งมา (ค่าที่ไม่รู้จัก = กระเป๋าส่วนตัว)
-     */
-    public static function typeFrom(mixed $value): string
-    {
-        return is_string($value) && in_array($value, self::TYPES, true) ? $value : self::TYPE_PERSONAL;
     }
 
     public function getTypeLabelAttribute(): string

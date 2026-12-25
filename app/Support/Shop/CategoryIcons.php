@@ -53,7 +53,7 @@ class CategoryIcons
         'snack' => ['snack', 'dried', 'bakery', 'dessert', 'ขนม', 'อบแห้ง', 'เบเกอรี่', 'ของหวาน'],
         'drink' => ['drink', 'beverage', 'coffee', 'เครื่องดื่ม', 'กาแฟ', 'ชาไทย', 'ชาเขียว', 'น้ำผลไม้'],
         'fruit' => ['fruit', 'ผลไม้'],
-        'vegetable' => ['vegetable', 'veggie', 'organic', 'fresh-market', 'ผัก', 'ตลาดสด', 'ของสด'],
+        'vegetable' => ['vegetable', 'veggie', 'organic', 'fresh-market', 'ผัก', 'ตลาดไทยพร้อม', 'ของสด'],
         'food' => ['food', 'grocery', 'meat', 'seafood', 'rice', 'อาหาร', 'ของกิน', 'ข้าว', 'เนื้อ', 'อาหารทะเล', 'เครื่องปรุง'],
         'home' => ['home', 'garden', 'house', 'living', 'บ้าน', 'สวน', 'ของแต่งบ้าน'],
     ];

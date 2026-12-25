@@ -69,7 +69,7 @@ describe('ข้อความของด่าน', () => {
     expect(Object.values(KYC_GATE_COPY.checkout).join(' ')).not.toMatch(/สั่ง|ซื้อ/);
   });
 
-  it('ถอนเงิน / ไรเดอร์ / เปิดร้านค้าออนไลน์ ยังบอกเหตุผลตรงงาน', () => {
+  it('ถอนเงิน / ไรเดอร์ / เปิดร้าน e-commerce ยังบอกเหตุผลตรงงาน', () => {
     expect(KYC_GATE_COPY.withdraw.title).toContain('ถอนเงิน');
     expect(KYC_GATE_COPY.rider.title).toContain('รับงาน');
     expect(KYC_GATE_COPY.seller.title).toContain('เปิดร้าน');

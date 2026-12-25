@@ -1,7 +1,7 @@
 <?php
 
 /**
- * 🧔 สมองของ "พี่ตลาด" (บอต LINE ตลาดสด) — คลังคำแยกเจตนา + สมุดลิงก์
+ * 🧔 สมองของ "พี่ตลาด" (บอต LINE ตลาดไทยพร้อม) — คลังคำแยกเจตนา + สมุดลิงก์
  *
  * ใช้โดย App\Services\FreshMarketBot\*
  *
@@ -10,7 +10,7 @@
 return [
 
     // ─────────────────────────────────────────────
-    // 🥬 ของตลาดสด — พี่ตลาดค้นให้เอง
+    // 🥬 ของตลาดไทยพร้อม — พี่ตลาดค้นให้เอง
     //    จับแบบ "คำยาวชนะก่อน" ร่วมกับ online_words/neutral_words
     //    เช่น "ข้าวกล้อง" ไม่โดนคำว่า "กล้อง" · "มะพร้าวน้ำหอม" ไม่โดน "น้ำหอม"
     // ─────────────────────────────────────────────
@@ -84,7 +84,7 @@ return [
         'อาหาร' => ['อาหารแมว', 'อาหารสุนัข'],
     ],
 
-    // คำพ้องของตลาดสด (ค้นคำหนึ่ง ได้ของที่เขียนอีกแบบ)
+    // คำพ้องของตลาดไทยพร้อม (ค้นคำหนึ่ง ได้ของที่เขียนอีกแบบ)
     'fresh_synonyms' => [
         ['กะเพรา', 'กระเพรา'],
         ['ส้มตำ', 'ตำไทย', 'ตำปูปลาร้า', 'ตำมะม่วง', 'ตำเหลา', 'ตำลาว'],
@@ -106,31 +106,31 @@ return [
     //
     //   route  = ชื่อ route จริง (มีเทสต์ยืนยันว่าเปิดได้ทุกอัน) · ถูกลบ/สะกดผิด = ข้าม ไม่ส่งลิงก์ตาย
     //   login  = ต้องเข้าสู่ระบบก่อน
-    //   needs/else    = ใช้ได้เฉพาะสถานะนี้ ไม่ใช่ → ส่งอีกคีย์แทน   (shop = ร้านตลาดสด, store = ร้านออนไลน์, rider)
+    //   needs/else    = ใช้ได้เฉพาะสถานะนี้ ไม่ใช่ → ส่งอีกคีย์แทน   (shop = ร้านตลาดไทยพร้อม, store = ร้าน e-commerce, rider)
     //   unless/instead = มีสถานะนี้แล้ว → ส่งอีกคีย์แทน (เช่นมีร้านแล้วไม่ต้องสมัครซ้ำ)
     // ─────────────────────────────────────────────
     'links' => [
-        // ตลาดสด
-        'market_home' => ['route' => 'taladsod.home', 'label' => '🥬 หน้าตลาดสด', 'use' => 'ดูร้านและของสดทั้งหมด'],
-        'market_search' => ['route' => 'taladsod.search', 'label' => '🔎 ค้นหาในตลาดสด', 'use' => 'ค้นและกรองของในตลาดสดเอง'],
-        'market_cart' => ['route' => 'taladsod.cart', 'label' => '🛒 ตะกร้าตลาดสด', 'use' => 'ดูของในตะกร้าตลาดสดและสั่งซื้อ', 'login' => true],
-        'market_orders' => ['route' => 'taladsod.orders', 'label' => '📦 ออเดอร์ตลาดสดของฉัน', 'use' => 'ดูสถานะ ยกเลิก หรือแจ้งปัญหาออเดอร์ตลาดสด', 'login' => true],
-        'followed_shops' => ['route' => 'taladsod.followed-shops', 'label' => '❤️ ร้านที่ติดตาม', 'use' => 'ร้านตลาดสดที่กดติดตามไว้', 'login' => true],
+        // ตลาดไทยพร้อม
+        'market_home' => ['route' => 'taladsod.home', 'label' => '🥬 หน้าตลาดไทยพร้อม', 'use' => 'ดูร้านและของสดทั้งหมด'],
+        'market_search' => ['route' => 'taladsod.search', 'label' => '🔎 ค้นหาในตลาดไทยพร้อม', 'use' => 'ค้นและกรองของในตลาดไทยพร้อมเอง'],
+        'market_cart' => ['route' => 'taladsod.cart', 'label' => '🛒 ตะกร้าตลาดไทยพร้อม', 'use' => 'ดูของในตะกร้าตลาดไทยพร้อมและสั่งซื้อ', 'login' => true],
+        'market_orders' => ['route' => 'taladsod.orders', 'label' => '📦 ออเดอร์ตลาดไทยพร้อมของฉัน', 'use' => 'ดูสถานะ ยกเลิก หรือแจ้งปัญหาออเดอร์ตลาดไทยพร้อม', 'login' => true],
+        'followed_shops' => ['route' => 'taladsod.followed-shops', 'label' => '❤️ ร้านที่ติดตาม', 'use' => 'ร้านตลาดไทยพร้อมที่กดติดตามไว้', 'login' => true],
 
-        // ร้านตลาดสด
-        'shop_guide' => ['route' => 'taladsod.landing.seller', 'label' => '📖 แนะนำการขายในตลาดสด', 'use' => 'อ่านก่อนตัดสินใจเปิดร้านตลาดสด'],
-        'shop_register' => ['route' => 'taladsod.register-seller', 'label' => '🏪 เปิดร้านตลาดสด', 'use' => 'สมัครเปิดร้านตลาดสด', 'login' => true, 'unless' => 'shop', 'instead' => 'shop_dashboard'],
-        'shop_dashboard' => ['route' => 'taladsod.seller.dashboard', 'label' => '🏪 จัดการร้านตลาดสด', 'use' => 'หน้าหลักของเจ้าของร้านตลาดสด เปิด-ปิดร้าน', 'login' => true, 'needs' => 'shop', 'else' => 'shop_register'],
-        'shop_listings' => ['route' => 'taladsod.seller.listings', 'label' => '🏷️ สินค้าในร้านของฉัน', 'use' => 'แก้ราคา สต็อก รูปสินค้าของร้านตลาดสด', 'login' => true, 'needs' => 'shop', 'else' => 'shop_register'],
-        'shop_orders' => ['route' => 'taladsod.seller.orders', 'label' => '🧾 ออเดอร์เข้าร้าน', 'use' => 'รับหรือปฏิเสธออเดอร์ของร้านตลาดสด', 'login' => true, 'needs' => 'shop', 'else' => 'shop_register'],
-        'shop_earnings' => ['route' => 'taladsod.seller.earnings', 'label' => '💵 รายได้ร้านตลาดสด', 'use' => 'ดูยอดขายและค่า GP ของร้านตลาดสด', 'login' => true, 'needs' => 'shop', 'else' => 'shop_register'],
+        // ร้านตลาดไทยพร้อม
+        'shop_guide' => ['route' => 'taladsod.landing.seller', 'label' => '📖 แนะนำการขายในตลาดไทยพร้อม', 'use' => 'อ่านก่อนตัดสินใจเปิดร้านตลาดไทยพร้อม'],
+        'shop_register' => ['route' => 'taladsod.register-seller', 'label' => '🏪 เปิดร้านตลาดไทยพร้อม', 'use' => 'สมัครเปิดร้านตลาดไทยพร้อม', 'login' => true, 'unless' => 'shop', 'instead' => 'shop_dashboard'],
+        'shop_dashboard' => ['route' => 'taladsod.seller.dashboard', 'label' => '🏪 จัดการร้านตลาดไทยพร้อม', 'use' => 'หน้าหลักของเจ้าของร้านตลาดไทยพร้อม เปิด-ปิดร้าน', 'login' => true, 'needs' => 'shop', 'else' => 'shop_register'],
+        'shop_listings' => ['route' => 'taladsod.seller.listings', 'label' => '🏷️ สินค้าในร้านของฉัน', 'use' => 'แก้ราคา สต็อก รูปสินค้าของร้านตลาดไทยพร้อม', 'login' => true, 'needs' => 'shop', 'else' => 'shop_register'],
+        'shop_orders' => ['route' => 'taladsod.seller.orders', 'label' => '🧾 ออเดอร์เข้าร้าน', 'use' => 'รับหรือปฏิเสธออเดอร์ของร้านตลาดไทยพร้อม', 'login' => true, 'needs' => 'shop', 'else' => 'shop_register'],
+        'shop_earnings' => ['route' => 'taladsod.seller.earnings', 'label' => '💵 รายได้ร้านตลาดไทยพร้อม', 'use' => 'ดูยอดขายและค่า GP ของร้านตลาดไทยพร้อม', 'login' => true, 'needs' => 'shop', 'else' => 'shop_register'],
 
         // สินค้าและร้านในเว็บ (น้องอีฟ)
         'online_shop' => ['route' => 'storefront.index', 'label' => '🛍️ สินค้าในเว็บ (ถามน้องอีฟได้ในหน้านี้)', 'use' => 'สินค้าออนไลน์ที่ไม่ใช่ของสด'],
-        'online_stores' => ['route' => 'storefront.stores', 'label' => '🏬 รวมร้านค้าในเว็บ', 'use' => 'ดูร้านค้าออนไลน์ทั้งหมด'],
-        'online_orders' => ['route' => 'orders.index', 'label' => '📦 คำสั่งซื้อสินค้าในเว็บ', 'use' => 'ดูคำสั่งซื้อสินค้าออนไลน์ (ไม่ใช่ตลาดสด)', 'login' => true],
-        'store_register' => ['route' => 'user.seller-apply.index', 'label' => '🏬 สมัครร้านค้าออนไลน์', 'use' => 'สมัครขายสินค้าทั่วไปในเว็บ', 'login' => true, 'unless' => 'store', 'instead' => 'store_dashboard'],
-        'store_dashboard' => ['route' => 'seller.dashboard', 'label' => '🏬 แดชบอร์ดร้านออนไลน์', 'use' => 'หน้าหลักของเจ้าของร้านออนไลน์', 'login' => true, 'needs' => 'store', 'else' => 'store_register'],
+        'online_stores' => ['route' => 'storefront.stores', 'label' => '🏬 รวมร้านค้าในเว็บ', 'use' => 'ดูร้าน e-commerce ทั้งหมด'],
+        'online_orders' => ['route' => 'orders.index', 'label' => '📦 คำสั่งซื้อสินค้าในเว็บ', 'use' => 'ดูคำสั่งซื้อสินค้าออนไลน์ (ไม่ใช่ตลาดไทยพร้อม)', 'login' => true],
+        'store_register' => ['route' => 'user.seller-apply.index', 'label' => '🏬 สมัครร้าน e-commerce', 'use' => 'สมัครขายสินค้าทั่วไปในเว็บ', 'login' => true, 'unless' => 'store', 'instead' => 'store_dashboard'],
+        'store_dashboard' => ['route' => 'seller.dashboard', 'label' => '🏬 แดชบอร์ดร้าน e-commerce', 'use' => 'หน้าหลักของเจ้าของร้าน e-commerce', 'login' => true, 'needs' => 'store', 'else' => 'store_register'],
 
         // ไรเดอร์
         'rider_guide' => ['route' => 'taladsod.landing.rider', 'label' => '📖 แนะนำงานไรเดอร์', 'use' => 'อ่านก่อนสมัครไรเดอร์'],

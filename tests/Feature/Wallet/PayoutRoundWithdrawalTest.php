@@ -30,6 +30,7 @@ class PayoutRoundWithdrawalTest extends WithdrawalTaxTestCase
         $this->assertSame('2027-02-28', $next(Wallet::TYPE_PERSONAL, '2027-02-20'));
         // 2027-01-01 = วันศุกร์
         $this->assertSame('2027-01-08', $next(Wallet::TYPE_RIDER, '2027-01-01 09:00'));
+        $this->assertSame('2027-01-02', $next(Wallet::TYPE_MARKET, '2027-01-01 09:00'));
         $this->assertSame('2027-01-02', $next(Wallet::TYPE_SHOP, '2027-01-01 09:00'));
         $this->assertSame('2027-01-03', $next(Wallet::TYPE_SHOP, '2027-01-02'));
         $this->assertSame('2027-01-05', $next(Wallet::TYPE_SHOP, '2027-01-03'));
@@ -57,7 +58,7 @@ class PayoutRoundWithdrawalTest extends WithdrawalTaxTestCase
     {
         $user = $this->member();
         $wallets = app(WalletService::class);
-        $shop = $wallets->getOrCreateWallet($user, Wallet::TYPE_SHOP);
+        $shop = $wallets->getOrCreateShopWallet($user);
         $wallets->deposit($shop, 5000, 'เงินเข้า', null, null, [], 'deposit');
 
         $request = app(WithdrawalService::class)->createWithdrawalRequest($user, 2000, $this->method($user)->id, null, null, null, Wallet::TYPE_SHOP);
