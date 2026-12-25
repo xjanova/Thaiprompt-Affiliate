@@ -35,7 +35,7 @@
             <div class="nvm-eyebrow nvm-latin">Shop settings</div>
             <h1 id="nvm-td-sp-h">ตั้งค่าร้าน</h1>
             <p class="nvm-ph__lead">{{ $seller->shop_name }} · รหัสแนะนำร้าน <span class="nvm-num">{{ $seller->referral_code }}</span></p>
-            <div class="nvm-pills">
+            <div data-tour="market-shop.profile.status" class="nvm-pills">
                 <span class="nvm-pill {{ $seller->status_key === 'active' ? 'nvm-pill--ok' : ($seller->status_key === 'unverified' ? 'nvm-pill--warn' : 'nvm-pill--bad') }}">สถานะร้าน: {{ $seller->status_label }}</span>
                 <span class="nvm-pill {{ $shopOpen ? 'nvm-pill--ok' : 'nvm-pill--warn' }}">{{ $shopOpen ? 'เปิดรับออเดอร์อยู่' : 'ปิดอยู่ตอนนี้' }}</span>
             </div>
@@ -79,7 +79,7 @@
                 window.ts.notify(r.message, r.ok ? 'success' : 'error');
             } }">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Shop type</small><h2 id="sp-mode-h">ประเภทร้าน</h2></div></div>
-    <div class="nvm-opts nvm-opts--2" role="radiogroup" aria-labelledby="sp-mode-h">
+    <div data-tour="market-shop.profile.mode" class="nvm-opts nvm-opts--2" role="radiogroup" aria-labelledby="sp-mode-h">
         <label class="nvm-opt" :class="busy ? 'is-off' : ''">
             <input type="radio" name="sp_mode" value="fixed" :checked="!isMobile" x-on:change="save(false)" :disabled="busy" @checked(! $modeCfg['isMobile'])>
             <img src="{{ asset('images/nova/icons/store.webp') }}" alt="" width="44" height="44" loading="lazy">
@@ -108,7 +108,7 @@
     @endif
 
     {{-- รูปร้าน (ลูกค้าเห็นในหน้าร้านและรายการร้าน) --}}
-    <section class="nvm-card nvm-box" aria-labelledby="sp-image-h"
+    <section data-tour="market-shop.profile.image" class="nvm-card nvm-box" aria-labelledby="sp-image-h"
              x-data="{ preview: null, error: '', pick(e) {
                 const file = e.target.files[0] || null; this.error = '';
                 if (this.preview) { URL.revokeObjectURL(this.preview); this.preview = null; }
@@ -135,7 +135,7 @@
     </section>
 
     {{-- เวลาเปิด-ปิดรายวัน (ใช้ร่วมกับแอป) --}}
-    <section class="nvm-card nvm-box" aria-labelledby="sp-hours-h">
+    <section data-tour="market-shop.profile.hours" class="nvm-card nvm-box" aria-labelledby="sp-hours-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Opening hours</small><h2 id="sp-hours-h">เวลาเปิดร้าน</h2></div></div>
         <x-seller.opening-hours :value="$seller->opening_hours" />
         @if($seller->isMobileShop())
@@ -145,7 +145,7 @@
 
     @include('taladsod.partials.shop-form', ['shopData' => $seller])
 
-    <div class="nvm-card nvm-td-bar">
+    <div data-tour="market-shop.profile.save" class="nvm-card nvm-td-bar">
         <span>ข้อมูลร้านแสดงให้ลูกค้าเห็นทันทีหลังบันทึก</span>
         <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="sending">
             <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="sending ? 'กำลังบันทึก…' : 'บันทึกข้อมูลร้าน'">บันทึกข้อมูลร้าน</span>

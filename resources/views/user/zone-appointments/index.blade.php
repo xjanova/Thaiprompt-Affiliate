@@ -158,7 +158,7 @@
 
             <form method="POST" action="{{ route('user.zone-appointments.signer') }}" enctype="multipart/form-data" class="mt-4 space-y-4" @submit="submit">
                 @csrf
-                <div>
+                <div data-tour="network.zone-appointments.signer">
                     <label class="{{ $label }}" for="signer_name">ชื่อผู้ลงนาม</label>
                     <input id="signer_name" name="signer_name" class="{{ $input }}" required maxlength="150" value="{{ old('signer_name', $signer['name']) }}" placeholder="เช่น ดร.วิรุฬห์ ชลหาญ">
                 </div>
@@ -183,7 +183,7 @@
                         <span class="{{ $label }} !mb-0">เซ็นใหม่บนจอ</span>
                         <button type="button" class="text-xs font-semibold text-amber-600 hover:underline" @click="clear()">ล้าง</button>
                     </div>
-                    <canvas x-ref="pad" class="h-36 w-full touch-none rounded-xl bg-white border-2 border-dashed border-amber-300 dark:border-amber-600"
+                    <canvas x-ref="pad" data-tour="network.zone-appointments.signature" class="h-36 w-full touch-none rounded-xl bg-white border-2 border-dashed border-amber-300 dark:border-amber-600"
                             @pointerdown.prevent="start($event)" @pointermove.prevent="move($event)" @pointerup="end()" @pointerleave="end()"></canvas>
                     <input type="hidden" name="signature_data" x-ref="data">
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">ใช้เมาส์ นิ้ว หรือปากกาเซ็นในกรอบ</p>
@@ -214,7 +214,7 @@
                 เลือกได้เฉพาะผู้จัดการเขตที่ลงทะเบียนและจองอำเภอบนแผนที่แล้ว · เขตรับผิดชอบดึงจากอำเภอที่จองไว้ ณ วันออก
             </p>
 
-            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <div class="mt-4 grid gap-3 sm:grid-cols-2" data-tour="network.zone-appointments.candidates">
                 @forelse ($candidates as $c)
                     @php($ready = $c['registered'] && $c['amphoe_count'] > 0)
                     <button type="button" @if ($ready) @click="pick({{ $c['user_id'] }})" @else disabled @endif
@@ -245,7 +245,7 @@
                 @endforelse
             </div>
 
-            <form x-ref="form" method="POST" action="{{ route('user.zone-appointments.store') }}" class="mt-6 space-y-4 border-t border-gray-100 pt-5 dark:border-gray-700"
+            <form x-ref="form" data-tour="network.zone-appointments.form" method="POST" action="{{ route('user.zone-appointments.store') }}" class="mt-6 space-y-4 border-t border-gray-100 pt-5 dark:border-gray-700"
                   @submit="if (!confirm('ออกหนังสือแต่งตั้งให้ ' + name + ' ใช่ไหม? เลขที่หนังสือจะถูกใช้ทันทีและแก้ไขภายหลังไม่ได้ (เพิกถอนแล้วออกใหม่ได้)')) $event.preventDefault()">
                 @csrf
                 <input type="hidden" name="user_id" :value="userId">
@@ -298,7 +298,7 @@
 
     {{-- รายการที่ออกแล้ว --}}
     <section class="{{ $card }} overflow-hidden">
-        <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-gray-700">
+        <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-gray-700" data-tour="network.zone-appointments.issued">
             <h2 class="text-lg font-bold text-gray-900 dark:text-white">📚 หนังสือที่ออกแล้ว</h2>
             <span class="text-xs text-gray-500 dark:text-gray-400">ทั้งหมด {{ number_format($appointments->total()) }} ฉบับ</span>
         </div>
@@ -324,7 +324,7 @@
                             @if ($ds === 'revoked' && $ap->revoke_reason) · เหตุผล: {{ $ap->revoke_reason }} @endif
                         </div>
                     </div>
-                    <div class="flex flex-wrap gap-2">
+                    <div class="flex flex-wrap gap-2" data-tour="network.zone-appointments.actions">
                         <a href="{{ route('user.zone-appointments.letter', $ap) }}" target="_blank" class="{{ $ghostBtn }}">📄 หนังสือ</a>
                         <a href="{{ route('user.zone-appointments.certificate', $ap) }}" target="_blank" class="{{ $ghostBtn }}">🏅 ใบประกาศ</a>
                         <a href="{{ $ap->publicUrl() }}" target="_blank" class="{{ $ghostBtn }}">🌐 ออนไลน์</a>

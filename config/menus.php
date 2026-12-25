@@ -144,6 +144,18 @@ return [
             'counter' => 'shop_order_cases',
         ],
 
+        [
+            'id' => 'owner-payouts',
+            'section' => 'daily',
+            'label' => 'ถอนรายได้บอท',
+            'route' => 'admin.owner-payouts.index',
+            'icon' => 'fas fa-robot',
+            'description' => 'คำขอถอนรายได้ของเจ้าของบอทให้เช่า · บันทึกว่าโอนแล้ว หรือยกเลิกพร้อมเหตุผล',
+            'order' => 107,
+            'permissions' => ['approve_withdrawals'],
+            'counter' => 'owner_payouts',
+        ],
+
         // ───────────────────────────── การเงิน ─────────────────────────────
 
         [
@@ -336,6 +348,7 @@ return [
                 ['label' => 'คลังสื่อการตลาด', 'route' => 'admin.marketing-library.index', 'icon' => 'fas fa-folder-open', 'description' => 'เอกสารให้สมาชิกโหลดตามสิทธิ์ · คลิปช่องไทยพร้อม'],
                 ['label' => 'รับสมัครผ่าน LINE', 'route' => 'admin.line-recruitment.index', 'icon' => 'fab fa-line'],
                 ['label' => 'แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
+                ['label' => 'รายงานเขต', 'route' => 'user.zone-map.report.index', 'icon' => 'fas fa-table-list', 'description' => 'เขตที่จองแล้ว · เขตว่าง · พิมพ์รายจังหวัด', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
             ],
         ],
 
@@ -452,7 +465,7 @@ return [
         [
             'id' => 'fresh-market',
             'section' => 'shops',
-            'label' => 'ตลาดสดไทยพร๊อม',
+            'label' => 'ตลาดสดไทยพร้อม',
             'icon' => 'fas fa-carrot',
             'route' => null,
             'order' => 403,
@@ -922,6 +935,7 @@ return [
                 ['label' => 'ภาพรวมการตลาด', 'route' => 'seller.marketing.index'],
                 ['label' => 'คูปองร้าน', 'route' => 'seller.coupons.index'],
                 ['label' => 'โปรโมทสินค้าใหม่', 'route' => 'seller.marketing.select-product'],
+                ['label' => 'QR และป้ายสินค้า', 'route' => 'qr-barcode.index', 'description' => 'ทำ QR ป้ายราคา และป้ายตั้งโต๊ะจากสินค้าในร้าน'],
                 ['label' => 'คะแนนและรีวิวร้าน', 'route' => 'seller.store-rating.index'],
                 ['label' => 'รางวัลร้าน / Premium', 'route' => 'seller.achievements.index'],
             ],
@@ -1128,12 +1142,14 @@ return [
             'route' => null,
             'order' => 8.5,
             'permissions' => [],
+            // 🤖 (2026-12-25) เจ้าของสั่ง: เห็นเฉพาะร้านที่ซื้อแพ็กเกจที่มีแชทบอท AI (VendorStore::hasBotPackage)
+            'condition' => 'hasBotPackage',
             'submenu' => [
                 ['label' => 'บอทของฉัน', 'route' => 'chatbot.index'],
                 ['label' => 'สร้างบอทใหม่', 'route' => 'chatbot.create'],
                 ['label' => 'ตลาดบอท', 'route' => 'chatbot.marketplace.index'],
-                // 🚫 (2026-09-25 · SELLER-25) เอา "บอทที่เช่า" / "รายได้ของฉัน" ออก — path ชนกับ /{id} (404)
-                //    และ view chatbot.marketplace.my-rentals / my-earnings ยังไม่มี (ถึงแก้ลำดับ route ก็ 500)
+                // 🚫 (2026-09-25 · SELLER-25) ไม่มีเมนู "บอทที่เช่า" / "รายได้ของฉัน"
+                //    (2026-12-25) สอง route นี้เปิดได้แล้ว พาไปหน้า my-rentals และ owner-dashboard/earnings
             ],
         ],
 
@@ -1301,6 +1317,18 @@ return [
             'strict_condition' => true,
         ],
 
+        // 📋 รายงานเขต (2026-12-25) — ตารางการจองทุกอำเภอ พิมพ์ได้ เห็นเฉพาะไอดี CEO และซูเปอร์แอดมิน
+        [
+            'id' => 'zone-report',
+            'label' => 'รายงานเขต',
+            'icon' => '📋',
+            'route' => 'user.zone-map.report.index',
+            'order' => 12,
+            'permissions' => [],
+            'condition' => 'canIssueZoneAppointments',
+            'strict_condition' => true,
+        ],
+
         [
             'id' => 'marketing-tools',
             'label' => 'เครื่องมือการตลาด',
@@ -1311,9 +1339,10 @@ return [
             'submenu' => [
                 ['label' => '📊 แดชบอร์ดการตลาด', 'route' => 'user.marketing.recruit.index', 'description' => 'ภาพรวมการตลาด'],
                 ['label' => '📁 คลังเอกสารและคลิป', 'route' => 'user.marketing.library.index', 'description' => 'โหลดแผ่นพับ รูป สไลด์ และคลิปช่องไทยพร้อม'],
-                ['label' => 'สร้าง QR Code & Barcode', 'route' => 'qr-barcode.index'],
-                ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator'],
-                ['label' => 'จำลองเงินปันผล', 'route' => 'user.mlm.dividend-simulator'],
+                ['label' => 'สตูดิโอ QR และบาร์โค้ด', 'route' => 'qr-barcode.index', 'description' => 'QR จากสินค้าในร้าน ป้ายตั้งโต๊ะ และป้ายราคา'],
+                ['label' => 'คลัง QR ของฉัน', 'route' => 'qr-barcode.library', 'description' => 'ดูยอดสแกนและเปลี่ยนปลายทาง'],
+                ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator', 'description' => 'ลองทุกบทบาทด้วยอัตราจริงของระบบ'],
+                ['label' => 'จำลองปันผลสายงาน', 'route' => 'user.mlm.dividend-simulator', 'description' => 'ส่วนแบ่ง GP แต่ละชั้นของทีม'],
             ],
         ],
 
@@ -1443,21 +1472,6 @@ return [
             'route' => 'user.classroom.index',
             'order' => 7.65,
             'permissions' => [],
-        ],
-
-        [
-            'id' => 'wealth-guide',
-            'label' => 'หนังสือเส้นทางเศรษฐี',
-            'icon' => '📖',
-            'route' => null,
-            'order' => 15,
-            'permissions' => [],
-            'badge' => 'HOT',
-            'badge_color' => 'bg-gradient-to-r from-yellow-500 to-orange-500',
-            'submenu' => [
-                ['label' => '📚 เส้นทางเศรษฐี (คู่มือเริ่มต้น)', 'route' => 'user.wealth-guide', 'description' => 'เรียนรู้พื้นฐานสู่ความสำเร็จ'],
-                ['label' => '💎 เส้นทางเศรษฐี PRO', 'route' => 'user.wealth-guide-pro', 'description' => 'เทคนิคขั้นสูงสำหรับมืออาชีพ', 'badge' => 'PRO', 'badge_color' => 'bg-gradient-to-r from-purple-500 to-pink-500'],
-            ],
         ],
     ],
 

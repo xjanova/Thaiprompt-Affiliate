@@ -47,7 +47,7 @@
     @method('PUT')
     @include('taladsod.partials.listing-form', ['mode' => 'edit', 'listing' => $listing, 'optionGroups' => $optionGroups])
 
-    <div class="nvm-card nvm-td-bar">
+    <div data-tour="market-shop.listing.save" class="nvm-card nvm-td-bar">
         <button type="button" class="nvm-btn nvm-btn--line" x-on:click="confirmDelete = true"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ลบสินค้า</button>
         <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="sending">
             <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="sending ? 'กำลังบันทึก…' : 'บันทึกการแก้ไข'">บันทึกการแก้ไข</span>

@@ -68,7 +68,7 @@
                 <span class="ts-pill solid ts-tone-info" style="align-self:flex-start;"><i class="fas fa-motorcycle" aria-hidden="true"></i> รับสมัครไรเดอร์ทั่วประเทศ</span>
                 <h1 class="ts-hero-title">มาเป็นไรเดอร์<br>รับงานใกล้บ้าน รายได้เข้าทุกวัน</h1>
                 <p class="ts-hero-sub">ส่งของสดและอาหารจากร้านในชุมชน เลือกเวลาเอง ค่าส่งเข้ากระเป๋าทันทีที่ส่งสำเร็จ</p>
-                <div class="ts-row" style="margin-top:6px;">
+                <div data-tour="rider.landing.cta" class="ts-row" style="margin-top:6px;">
                     <a href="{{ $lrCtaUrl }}" class="ts-btn3d ts-tone-info lg"><i class="fas fa-id-card" aria-hidden="true"></i> {{ $lrCtaLabel }}</a>
                     <a href="#lr-earn" class="ts-btn3d soft lg"><i class="fas fa-calculator" aria-hidden="true"></i> ดูรายได้</a>
                 </div>
@@ -89,7 +89,7 @@
 
         <section id="lr-earn" class="sf-section" aria-labelledby="lr-earn-h" style="scroll-margin-top:90px;">
             <div class="ts-grid" style="--ts-min:300px; align-items:start;">
-                <div class="tp-card ts-stack">
+                <div data-tour="rider.landing.earn" class="tp-card ts-stack">
                     <h2 id="lr-earn-h" class="ts-h2"><i class="fas fa-sack-dollar" style="color:var(--accent2);" aria-hidden="true"></i> รายได้ต่องาน</h2>
                     <div class="ts-kv"><span>ค่าส่งเริ่มต้น</span><b>฿{{ $ui::money($lrBase) }}{{ $lrFreeKm > 0 ? ' (รวม '.rtrim(rtrim(number_format($lrFreeKm, 1), '0'), '.').' กม. แรก)' : '' }}</b></div>
                     <div class="ts-kv"><span>กิโลเมตรถัดไป</span><b>฿{{ $ui::money($lrPerKm) }} / กม.</b></div>
@@ -100,7 +100,7 @@
                     </div>
                     <p class="ts-help">งานเก็บเงินปลายทาง: ต้องมียอดในกระเป๋าพอสำหรับค่าสินค้าที่เก็บแทนร้าน ระบบหักคืนอัตโนมัติเมื่อส่งสำเร็จ</p>
                 </div>
-                <div class="tp-card ts-stack">
+                <div data-tour="rider.landing.needs" class="tp-card ts-stack">
                     <h2 class="ts-h2"><i class="fas fa-list-check" style="color:var(--accent2);" aria-hidden="true"></i> สิ่งที่ต้องมี</h2>
                     <ul style="list-style:none; margin:0; padding:0;" class="ts-stack">
                         @foreach($lrNeeds as $need)
@@ -121,7 +121,7 @@
         <section class="sf-section" aria-labelledby="lr-steps-h">
             <div class="sf-section-h"><h2 id="lr-steps-h" class="sf-title">เริ่มรับงานใน 4 ขั้นตอน</h2></div>
             <div class="tp-card">
-                <ol class="sf-tl">
+                <ol data-tour="rider.landing.steps" class="sf-tl">
                     @foreach($lrSteps as $i => $step)
                         <li class="sf-tl-item">
                             <span class="sf-tl-dot ts-num">{{ $i + 1 }}</span>

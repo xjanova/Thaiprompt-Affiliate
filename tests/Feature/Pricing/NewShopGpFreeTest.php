@@ -533,7 +533,7 @@ class NewShopGpFreeTest extends TestCase
         $this->useRealPackageNames();
         $store = $this->storeOpenedOnPremiumTrial();
         $product = $this->makeProduct($store->user, $store, ['price' => 100, 'store_price' => 100]);
-        app(\App\Services\WalletService::class)->getOrCreateWallet($store->user)->forceFill(['balance' => 1000, 'status' => 'active'])->save();
+        app(\App\Services\WalletService::class)->getOrCreateShopWallet($store->user)->forceFill(['balance' => 1000, 'status' => 'active'])->save();
         $subscriptions = app(VendorSubscriptionService::class);
         $pay = fn () => $subscriptions->payWithWallet(
             $subscriptions->createPendingSubscription($store->fresh(), $this->premium, 'monthly'), $store->user->fresh()

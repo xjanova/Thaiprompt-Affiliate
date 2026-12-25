@@ -315,7 +315,7 @@ class FreshMarketChannelManager
         // 5. ส่ง welcome message พร้อมปุ่มเมนู (replyMessage = ฟรี!)
         $greeting = $displayName !== 'ผู้ใช้ใหม่' ? " คุณ{$displayName}" : '';
         $template = $this->settings->greeting_message_template
-            ?? "สวัสดีครับ{name}! ยินดีต้อนรับสู่ตลาดสดไทยพร๊อม 🏪\n\n✅ สมัครสมาชิกอัตโนมัติเรียบร้อยแล้วครับ\n\nเลือกสิ่งที่ต้องการได้เลยนะครับ:";
+            ?? "สวัสดีครับ{name}! ยินดีต้อนรับสู่ตลาดสดไทยพร้อม 🏪\n\n✅ สมัครสมาชิกอัตโนมัติเรียบร้อยแล้วครับ\n\nเลือกสิ่งที่ต้องการได้เลยนะครับ:";
         // ข้อความที่แอดมินเก็บไว้อาจเป็นเสียงผู้หญิงของเดิม → พี่ตลาดพูดเป็นผู้ชายเสมอ (แปลงก่อนใส่ชื่อลูกค้า)
         $welcomeMessage = str_replace('{name}', $greeting, MaleVoice::guard($template));
 
@@ -3381,7 +3381,7 @@ class FreshMarketChannelManager
             return null;
         }
 
-        $balance = round((float) (Wallet::where('user_id', $buyer->id)->value('balance') ?? 0), 2);
+        $balance = round((float) (Wallet::personal()->where('user_id', $buyer->id)->value('balance') ?? 0), 2);
         if ($balance >= $grandTotal) {
             return null;
         }
@@ -4102,7 +4102,7 @@ class FreshMarketChannelManager
             if (! empty($result['flex'])) {
                 $messages[] = [
                     'type' => 'flex',
-                    'altText' => $result['flex_alt_text'] ?? 'ตลาดสดไทยพร๊อม',
+                    'altText' => $result['flex_alt_text'] ?? 'ตลาดสดไทยพร้อม',
                     'contents' => $result['flex'],
                 ];
                 $lastIndex = count($messages) - 1;

@@ -6823,7 +6823,7 @@ CREATE TABLE `fresh_market_settings` (
   `mlm_commission_enabled` tinyint(1) NOT NULL DEFAULT '1',
   `cashback_enabled` tinyint(1) NOT NULL DEFAULT '1',
   `line_flex_primary_color` varchar(7) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '#22C55E',
-  `brand_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ตลาดสดไทยพร๊อม',
+  `brand_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ตลาดสดไทยพร้อม',
   `welcome_message` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,

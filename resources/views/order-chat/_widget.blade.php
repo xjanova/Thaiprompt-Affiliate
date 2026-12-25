@@ -33,7 +33,7 @@
 @endphp
 <div x-data="orderChatWidget(@js($chatCfg))" @keydown.escape.window="if (open && !call) close()" class="order-chat-widget">
     {{-- ===== การ์ดปุ่มบนหน้าออเดอร์ ===== --}}
-    <div class="my-4 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/30 dark:to-teal-900/30 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+    <div data-tour="order-chat.widget.card" class="my-4 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/30 dark:to-teal-900/30 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
         <div class="flex-1 min-w-0">
             <div class="font-semibold text-gray-900 dark:text-gray-100">💬 แชท &amp; โทรในระบบ</div>
             <div class="text-sm text-gray-600 dark:text-gray-300">

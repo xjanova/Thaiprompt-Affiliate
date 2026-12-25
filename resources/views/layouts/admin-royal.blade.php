@@ -55,7 +55,7 @@
 
         {{-- เมนูซ้าย: จอใหญ่เต็มความสูง / มือถือเป็น drawer --}}
         <div class="tr-side" :class="{ 'is-hidden': sidebarHidden && !isMobile }">
-            <a href="{{ route('admin.dashboard') }}" class="tr-side-brand" title="ไทยพร๊อมท์">
+            <a href="{{ route('admin.dashboard') }}" class="tr-side-brand" title="ไทยพร้อม">
                 <x-theme-v4.brand-logo :height="38" variant="dark" />
             </a>
             <x-theme-v4.sidebar :menus="$trMenus" />

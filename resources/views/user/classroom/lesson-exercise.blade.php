@@ -32,14 +32,14 @@
     <div class="nvm-cv-row nvm-cv-row--between">
         <a href="{{ route('user.classroom.course', $lesson['course']['id']) }}" class="nvm-btn nvm-btn--line nvm-btn--sm nvm-cv-back"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>{{ \Illuminate\Support\Str::limit($lesson['course']['title'], 40) }}</a>
         <div class="nvm-cv-row">
-            <span class="nvm-chip nvm-chip--ok">✍️ แบบฝึกหัด</span>
+            <span class="nvm-chip nvm-chip--ok">แบบฝึกหัด</span>
             @if($lesson['lesson_number'])
                 <span class="nvm-chip nvm-chip--gold">บทที่ {{ $lesson['lesson_number'] }}/{{ $lesson['lesson_total'] }}</span>
             @endif
         </div>
     </div>
 
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-ex-h">
+    <section class="nvm-card nvm-box" data-tour="learn.lesson.content" aria-labelledby="nvm-cv-ex-h">
         <h1 id="nvm-cv-ex-h" class="nvm-cv-title">{{ $lesson['title'] }}</h1>
         @if($lesson['summary'])
             <p class="nvm-cv-lead nvm-gap-t">{{ $lesson['summary'] }}</p>
@@ -100,7 +100,7 @@
                 </fieldset>
             @endforeach
 
-            <section class="nvm-card nvm-box">
+            <section class="nvm-card nvm-box" data-tour="learn.lesson.answers">
                 <p x-show="answered < total" class="nvm-help">ยังไม่ได้ตอบอีก <b class="nvm-num" x-text="total - answered"></b> ข้อ — ข้อที่ไม่ตอบนับว่าผิด</p>
                 <p x-show="error" x-cloak class="nvm-err" role="alert" x-text="error"></p>
                 <div class="nvm-cv-row nvm-cv-row--between nvm-cv-nav nvm-gap-t">

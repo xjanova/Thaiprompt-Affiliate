@@ -29,12 +29,14 @@
 
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'listings'])
 
+<x-eve.product-entry channel="fresh" surface="user" />
+
 <form method="POST" action="{{ route('taladsod.listing.store') }}" enctype="multipart/form-data" class="nvm-stack"
       x-data="{ sending: false }" x-on:submit="sending = true" @pageshow.window="sending = false">
     @csrf
     @include('taladsod.partials.listing-form', ['mode' => 'create', 'listing' => null, 'optionGroups' => []])
 
-    <div class="nvm-card nvm-td-bar">
+    <div data-tour="market-shop.listing.save" class="nvm-card nvm-td-bar">
         <span>สินค้าขึ้นหน้าร้านทันทีหลังบันทึก{{ $seller->is_verified ? '' : ' (เมื่อร้านได้รับการยืนยัน)' }}</span>
         <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="sending">
             <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="sending ? 'กำลังบันทึก…' : 'ลงขายสินค้า'">ลงขายสินค้า</span>

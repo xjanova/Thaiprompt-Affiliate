@@ -59,7 +59,7 @@ class CollectedDebtWalletTest extends MoneyTestCase
         $this->assertEqualsWithDelta(7.13, $after['vat'] - $before['vat'], 0.001);
         $this->assertEqualsWithDelta(17.54, $after['fee'] - $before['fee'], 0.001);
         $this->assertEqualsWithDelta(20.33, $after['refund_pool'] - $before['refund_pool'], 0.001);
-        $this->assertEqualsWithDelta(855.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(855.00, $this->shopBalance($seller), 0.001);
         $this->assertEqualsWithDelta(45.00, (float) $ledger->fresh()->debt_deduction, 0.001);
     }
 
@@ -77,7 +77,7 @@ class CollectedDebtWalletTest extends MoneyTestCase
         $after = $this->balances();
         $this->assertEqualsWithDelta(900.00, array_sum($after) - array_sum($before), 0.001);
         $this->assertEqualsWithDelta(0.01, $after['vat'] - $before['vat'], 0.001);
-        $this->assertEqualsWithDelta(0.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(0.00, $this->shopBalance($seller), 0.001);
     }
 
     public function test_split_always_sums_to_the_total(): void
@@ -140,13 +140,13 @@ class CollectedDebtWalletTest extends MoneyTestCase
         [$seller] = $this->sellerReadyForPayout();
         $sale = $this->posSale($seller, 1070);
         app(SellerPayoutService::class)->releaseEligible();
-        $this->assertSame(830.0, $this->walletBalance($seller));
+        $this->assertSame(830.0, $this->shopBalance($seller));
         $this->assertEqualsWithDelta(70, $this->balances()['vat'], 0.001);
 
         app(PosRefundService::class)->refund($sale, 'ลูกค้าคืนของ', $seller);
 
         $debt = $this->vatDebt($sale);
-        $this->assertSame(900.0, $this->walletBalance($seller));
+        $this->assertSame(900.0, $this->shopBalance($seller));
         $this->assertEqualsWithDelta(0, $this->balances()['vat'], 0.001);
         $this->assertSame(WalletDebt::STATUS_CANCELLED, $debt->status);
         $this->assertArrayNotHasKey('refund_due_to_seller', $debt->metadata);
@@ -157,7 +157,7 @@ class CollectedDebtWalletTest extends MoneyTestCase
         $this->assertTrue($entry->isRefund());
         $this->assertStringContainsString($sale->receipt_number, $entry->description);
         $this->assertStringContainsString('VAT', $entry->description);
-        $wallet = $seller->wallet()->first();
+        $wallet = $seller->shopWallet()->first();
         $this->assertSame([830.0, 0.0], [(float) $wallet->total_income, (float) $wallet->total_expense]);
         $this->assertSame(['income' => 830.0, 'expense' => 0.0, 'skip' => null], app(WalletService::class)->lifetimeTotals($wallet));
 
@@ -165,7 +165,7 @@ class CollectedDebtWalletTest extends MoneyTestCase
         app(PosPlatformVatService::class)->reverse($sale->fresh());
         app(PosPlatformVatService::class)->payBackVoidedVat((int) $debt->id);
         Artisan::call('platform:refund-voided-pos-vat', ['--apply' => true]);
-        $this->assertSame(900.0, $this->walletBalance($seller));
+        $this->assertSame(900.0, $this->shopBalance($seller));
         $this->assertCount(1, $this->vatRefunds($debt));
     }
 
@@ -178,7 +178,7 @@ class CollectedDebtWalletTest extends MoneyTestCase
 
         $debt = $this->vatDebt($sale);
         $this->assertSame(WalletDebt::STATUS_CANCELLED, $debt->status);
-        $this->assertSame(0.0, $this->walletBalance($seller));
+        $this->assertSame(0.0, $this->shopBalance($seller));
         $this->assertCount(0, $this->vatRefunds($debt));
     }
 
@@ -191,7 +191,7 @@ class CollectedDebtWalletTest extends MoneyTestCase
 
         $sale->update(['status' => 'refunded']);
 
-        $this->assertSame(30.0, $this->walletBalance($seller));
+        $this->assertSame(30.0, $this->shopBalance($seller));
         $this->assertSame(WalletDebt::STATUS_WAIVED, $this->vatDebt($sale)->status);
     }
 
@@ -210,7 +210,7 @@ class CollectedDebtWalletTest extends MoneyTestCase
         $this->assertEquals(['vat' => 14.0, 'fee' => 0.0, 'refund_pool' => 0.0], $this->balances());
         $b->update(['status' => 'refunded']);
         $this->assertEquals(['vat' => 0.0, 'fee' => 0.0, 'refund_pool' => 0.0], $this->balances());
-        $this->assertSame(21.0, $this->walletBalance($seller));
+        $this->assertSame(21.0, $this->shopBalance($seller));
 
         // จ่ายคืนร้านแล้ว → คำสั่งย้ายต้องไม่ย้ายและไม่พูดถึงอีก
         $this->assertSame(0, Artisan::call('platform:move-collected-debt', ['--apply' => true]));
@@ -228,7 +228,7 @@ class CollectedDebtWalletTest extends MoneyTestCase
 
         app(PosRefundService::class)->refund($sale, 'ลูกค้าคืนของ', $seller);
         $this->assertSame('refunded', $sale->fresh()->status);
-        $this->assertSame(0.0, $this->walletBalance($seller));
+        $this->assertSame(0.0, $this->shopBalance($seller));
         $this->assertEquals(20.0, $this->balances()['refund_pool'], 'ต้องไม่ตัดเงินครึ่งเดียว');
         $this->assertEquals(70, $this->vatDebt($sale)->metadata['refund_due_to_seller']);
 
@@ -241,11 +241,11 @@ class CollectedDebtWalletTest extends MoneyTestCase
         $output = Artisan::output();
         $this->assertStringContainsString('จะคืน 1 ก้อน · 70.00 บาท', $output);
         $this->assertStringContainsString('ยังไม่ได้คืนเงิน', $output);
-        $this->assertSame(0.0, $this->walletBalance($seller), 'รอบแสดงผลต้องไม่แตะเงิน');
+        $this->assertSame(0.0, $this->shopBalance($seller), 'รอบแสดงผลต้องไม่แตะเงิน');
 
         $this->assertSame(0, Artisan::call('platform:refund-voided-pos-vat', ['--apply' => true]));
         $this->assertSame(0, Artisan::call('platform:refund-voided-pos-vat', ['--apply' => true]));
-        $this->assertSame(70.0, $this->walletBalance($seller));
+        $this->assertSame(70.0, $this->shopBalance($seller));
         $this->assertCount(1, $this->vatRefunds($this->vatDebt($sale)));
         $this->assertEquals(0.0, $this->balances()['refund_pool']);
     }
@@ -259,7 +259,7 @@ class CollectedDebtWalletTest extends MoneyTestCase
 
         $sale->update(['status' => 'refunded']);
 
-        $this->assertSame(0.0, $this->walletBalance($seller));
+        $this->assertSame(0.0, $this->shopBalance($seller));
         $this->assertEquals(500.0, $this->balances()['vat'], 'ห้ามเอาภาษีของรายการอื่นมาจ่าย');
         $this->assertSame(1, Artisan::call('platform:refund-voided-pos-vat', ['--apply' => true]));
         $this->assertStringContainsString('ไม่พบว่าเงินก้อนนี้อยู่กระเป๋าไหน', Artisan::output());
@@ -288,7 +288,7 @@ class CollectedDebtWalletTest extends MoneyTestCase
 
         // ก้อนที่เหลือในกองทุนคืนเงินเป็นของร้าน → จ่ายคืนได้ครบ
         $this->assertSame(0, Artisan::call('platform:refund-voided-pos-vat', ['--apply' => true]));
-        $this->assertSame(7.0, $this->walletBalance($seller));
+        $this->assertSame(7.0, $this->shopBalance($seller));
         $this->assertEquals(['vat' => 7.0, 'fee' => 0.0, 'refund_pool' => 0.0], $this->balances());
     }
 

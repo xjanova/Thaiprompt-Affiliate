@@ -44,12 +44,14 @@
                 <p class="ts-help" style="margin-top:6px;">ไรเดอร์ไปซื้อที่ร้านแทนคุณ แล้วนำมาส่ง</p>
             </div>
 
+            <x-theme-v4.separate-order-note current="errand" />
+
             <div class="sf-2col">
                 <div class="sf-stack">
                     <section class="tp-card ts-stack" aria-labelledby="er-items">
                         <h2 id="er-items" class="ts-h2">1. อยากได้อะไรบ้าง</h2>
                         @if($brand->menu_items)
-                            <div>
+                            <div data-tour="market.errand-new.menu">
                                 <p class="ts-label" id="er-menu">เมนูหลัก กดเพื่อเพิ่ม</p>
                                 <div class="ts-row" style="gap:8px;" role="group" aria-labelledby="er-menu">
                                     <template x-for="m in cfg.menu" :key="m.name">
@@ -70,7 +72,7 @@
                             </p>
                         @endif
                         <template x-for="(item, i) in items" :key="item.key">
-                            <div class="ts-stack" style="gap:8px;">
+                            <div data-tour="market.errand-new.item" class="ts-stack" style="gap:8px;">
                                 <div class="ts-row" style="flex-wrap:nowrap; gap:8px;">
                                     <input type="text" class="tp-input" style="flex:1; min-width:0;" maxlength="120" x-model="item.name" :aria-label="'ชื่อสินค้ารายการที่ ' + (i + 1)" placeholder="ชื่อสินค้า เช่น ไก่ทอด 1 ชิ้น">
                                     <input type="number" class="tp-input" style="width:72px;" min="1" max="50" x-model.number="item.qty" :aria-label="'จำนวนรายการที่ ' + (i + 1)">
@@ -83,7 +85,7 @@
                         <button type="button" class="tp-btn tp-btn-sm" style="align-self:flex-start;" x-show="items.length < 15" x-on:click="add()"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มรายการ</button>
 
                         <p class="ts-small" x-show="estimate() > 0" x-cloak>เมนูที่เลือกรวมประมาณ <b>฿<span x-text="money(estimate())"></span></b> ยังไม่รวมค่าหิ้วและรายการที่ไม่มีราคา</p>
-                        <div>
+                        <div data-tour="market.errand-new.budget">
                             <label class="ts-label" for="er-budget">งบสูงสุด (ค่าสินค้า + ค่าหิ้ว) <span class="req">*</span></label>
                             <div class="ts-input-group">
                                 <input id="er-budget" type="number" inputmode="decimal" class="tp-input" min="1" max="{{ (int) $maxBudget }}" step="1" x-model.number="budget" placeholder="เช่น 300">
@@ -95,7 +97,7 @@
 
                     <section class="tp-card ts-stack" aria-labelledby="er-drop">
                         <h2 id="er-drop" class="ts-h2">2. ส่งที่ไหน</h2>
-                        <div x-data="tsPinMap({ id: 'errand', kind: 'home', defaultZoom: 14, defaultLat: {{ \Illuminate\Support\Js::from($branch->latitude) }}, defaultLng: {{ \Illuminate\Support\Js::from($branch->longitude) }} })">
+                        <div data-tour="market.errand-new.pin" x-data="tsPinMap({ id: 'errand', kind: 'home', defaultZoom: 14, defaultLat: {{ \Illuminate\Support\Js::from($branch->latitude) }}, defaultLng: {{ \Illuminate\Support\Js::from($branch->longitude) }} })">
                             <div class="ts-row" style="justify-content:space-between; margin-bottom:8px;">
                                 <span class="ts-label" style="margin:0;">ปักหมุดจุดส่ง <span class="req">*</span></span>
                                 <button type="button" class="ts-btn3d sm ts-tone-info" x-on:click="locate()" :disabled="locating">
@@ -105,7 +107,7 @@
                             <div class="ts-map sm" x-ref="map" aria-label="แผนที่ปักหมุดจุดส่ง"></div>
                             <p class="ts-err" x-show="error" x-text="error" x-cloak></p>
                         </div>
-                        <div>
+                        <div data-tour="market.errand-new.address">
                             <label class="ts-label" for="er-address">ที่อยู่จัดส่ง <span class="req">*</span></label>
                             <textarea id="er-address" class="tp-input" rows="2" maxlength="500" x-model="address" placeholder="บ้านเลขที่ ซอย ถนน จุดสังเกต"></textarea>
                         </div>
@@ -116,9 +118,9 @@
                     </section>
                 </div>
 
-                <aside class="tp-card ts-stack" aria-labelledby="er-sum">
+                <aside data-tour="market.errand-new.summary" class="tp-card ts-stack" aria-labelledby="er-sum">
                     <h2 id="er-sum" class="ts-h2">3. สรุปยอด</h2>
-                    <button type="button" class="ts-btn3d soft" x-on:click="getQuote()" :disabled="quoting || lat === null">
+                    <button data-tour="market.errand-new.quote" type="button" class="ts-btn3d soft" x-on:click="getQuote()" :disabled="quoting || lat === null">
                         <i class="fas" :class="quoting ? 'fa-circle-notch ts-spin' : 'fa-calculator'" aria-hidden="true"></i> <span x-text="quote ? 'คิดค่าส่งใหม่' : 'คิดค่าส่ง'"></span>
                     </button>
                     <p class="ts-help" x-show="lat === null">ปักหมุดจุดส่งก่อน แล้วกดคิดค่าส่ง</p>
@@ -139,7 +141,7 @@
 
                     <p class="ts-err" role="alert" x-show="error" x-text="error" x-cloak></p>
                     @include('taladsod.partials.brand-notice', ['short' => true])
-                    <button type="submit" class="ts-btn3d ts-tone-gold" :disabled="!quote || sending">
+                    <button data-tour="market.errand-new.submit" type="submit" class="ts-btn3d ts-tone-gold" :disabled="!quote || sending">
                         <i class="fas" :class="sending ? 'fa-circle-notch ts-spin' : 'fa-check'" aria-hidden="true"></i> จ่ายและเรียกไรเดอร์
                     </button>
                     <ul class="ts-help" style="padding-left:18px; list-style:disc;">

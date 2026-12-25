@@ -6,7 +6,7 @@
     <x-royal.page-header :title="$bot->display_name ?: $bot->name" icon="fa-robot" :sub="$bot->name" :back="route('admin.ai-bots.index')">
         <x-royal.status :value="$bot->is_active ? 'active' : 'inactive'" :label="$bot->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'" />
         @if($bot->is_public)<x-royal.status tone="info" icon="fa-globe" label="Public" />@endif
-        @if($bot->line_oa_channel_id)<x-royal.status tone="success" icon="fa-comment-dots" label="LINE OA" />@endif
+        @if($bot->lineIntegration?->line_channel_id)<x-royal.status tone="success" icon="fa-comment-dots" label="LINE OA" />@endif
         @if($bot->owner_id === Auth::id())
             <a href="{{ route('admin.knowledge-bases.index', $bot->id) }}" class="tr-btn"><i class="fas fa-book" aria-hidden="true"></i> คลังความรู้</a>
             <a href="{{ route('admin.ai-bots.edit', $bot->id) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen" aria-hidden="true"></i> แก้ไข</a>
@@ -84,9 +84,9 @@
                 </x-royal.card>
             @endif
 
-            @if($bot->line_oa_channel_id)
+            @if($bot->lineIntegration?->line_channel_id)
                 <x-royal.card title="LINE OA" icon="fa-comment-dots">
-                    <dl class="tr-dl"><div><dt>Channel ID</dt><dd class="tr-code">{{ $bot->line_oa_channel_id }}</dd></div></dl>
+                    <dl class="tr-dl"><div><dt>Channel ID</dt><dd class="tr-code">{{ $bot->lineIntegration?->line_channel_id }}</dd></div></dl>
                 </x-royal.card>
             @endif
         </div>

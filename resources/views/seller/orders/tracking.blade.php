@@ -31,7 +31,7 @@
 
     <x-seller-v4.errors />
 
-    <nav class="sv4-tabs" role="tablist" aria-label="เมนูการจัดส่ง">
+    <nav data-tour="shop.tracking.tabs" class="sv4-tabs" role="tablist" aria-label="เมนูการจัดส่ง">
         <button type="button" class="sv4-tab" :class="tab === 'tracking' && 'on'" @click="go('tracking')" role="tab">🚚 ข้อมูลการจัดส่ง</button>
         <button type="button" class="sv4-tab" :class="tab === 'history' && 'on'" @click="go('history')" role="tab">🕑 ประวัติการจัดส่ง</button>
         <button type="button" class="sv4-tab" :class="tab === 'chat' && 'on'" @click="go('chat')" role="tab">
@@ -43,7 +43,7 @@
     {{-- ── แท็บข้อมูลการจัดส่ง ─────────────────────────────── --}}
     <div x-show="tab === 'tracking'" class="flex" style="flex-wrap:wrap; gap:18px; align-items:flex-start;">
 
-        <div class="tp-card" style="padding:20px; flex:1 1 360px; min-width:0;">
+        <div data-tour="shop.tracking.ship" class="tp-card" style="padding:20px; flex:1 1 360px; min-width:0;">
             @if($isRider)
                 <div class="sv4-h2">🛵 ส่งด้วยไรเดอร์</div>
                 <div class="sv4-sub">ออเดอร์นี้ลูกค้าเลือกส่งด้วยไรเดอร์ ไม่ต้องกรอกเลขพัสดุ</div>
@@ -119,7 +119,7 @@
         </div>
 
         <div style="display:flex; flex-direction:column; gap:18px; flex:1 1 300px; min-width:0;">
-            <div class="tp-card" style="padding:20px;">
+            <div data-tour="shop.tracking.status" class="tp-card" style="padding:20px;">
                 <div class="sv4-h2">📋 สถานะปัจจุบัน</div>
                 <div style="margin-top:10px;">
                     <div class="sv4-kv"><span>สถานะ</span><span><span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::orderStatusColor($order->status)) }}">{{ $order->status_label }}</span></span></div>
@@ -138,7 +138,7 @@
                 @endif
             </div>
 
-            <div class="tp-card" style="padding:20px;">
+            <div data-tour="shop.tracking.address" class="tp-card" style="padding:20px;">
                 <div class="sv4-h2">📍 ที่อยู่จัดส่ง</div>
                 @if($shipping)
                     <div style="margin-top:10px; font-size:13px; line-height:1.7;">

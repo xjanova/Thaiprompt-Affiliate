@@ -1,0 +1,71 @@
+{
+  "id": "service.category",
+  "group": "service",
+  "title": "บริการในหมวด",
+  "summary": "ค้นหา เรียงลำดับ และเลือกบริการในหมวดเดียว",
+  "pages": {
+    "web": [
+      "user.services.category"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "บริการในหมวดนี้",
+      "body": "หน้านี้แสดงเฉพาะบริการในหมวดที่คุณเลือก เลือกบริการแล้วแตะเพื่อดูรายละเอียดและจองค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ค้นหาในหมวดนี้",
+      "body": "พิมพ์ชื่อบริการ รายการจะกรองให้ทันที ไม่ต้องกดปุ่ม ช่องนี้ค้นเฉพาะบริการที่แสดงอยู่ในหน้านี้ ถ้ามีหลายหน้าให้เปิดหน้าถัดไปด้วย",
+      "target": {
+        "web": "service.category.search"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "sort",
+      "title": "เรียงตาม",
+      "body": "เลือกลำดับ เช่น ราคาต่ำไปสูง หรือคะแนนสูงสุด เลือกแล้วหน้าจะโหลดใหม่เอง",
+      "target": {
+        "web": "service.category.sort"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "การ์ดบริการ",
+      "body": "แตะการ์ดเพื่อเปิดหน้ารายละเอียด ในหน้านั้นมีฟอร์มจองวันเวลา",
+      "target": {
+        "web": "service.services.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "others",
+      "title": "หมวดหมู่อื่น",
+      "body": "ถ้าหมวดนี้ยังไม่มีบริการที่ต้องการ แตะหมวดอื่นตรงนี้ได้",
+      "target": {
+        "web": "service.category.others"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

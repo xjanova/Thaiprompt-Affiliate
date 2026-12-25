@@ -32,7 +32,7 @@
             <div class="nvm-eyebrow nvm-latin">My menu</div>
             <h1 id="nvm-td-sl-h">สินค้าและเมนูของร้าน</h1>
             <p class="nvm-ph__lead">{{ $gp['note'] }} บวกเพิ่มบนราคาร้านเฉพาะออเดอร์ส่งไรเดอร์ (ร้านได้ราคาร้านเต็ม) · ไม่มี VAT · ลูกค้าเห็นเฉพาะสินค้าที่ "เปิดขาย"</p>
-            <div class="nvm-hero__actions nvm-td-acts">
+            <div data-tour="market-shop.listings.add" class="nvm-hero__actions nvm-td-acts">
                 @if($canCreate)
                     <a class="nvm-btn nvm-btn--gold" href="{{ route('taladsod.listing.create') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>ลงขายสินค้าใหม่</a>
                 @else
@@ -46,7 +46,7 @@
 
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'listings'])
 
-<nav class="nvm-tabs" aria-label="กรองสินค้า">
+<nav data-tour="market-shop.listings.filters" class="nvm-tabs" aria-label="กรองสินค้า">
     @foreach($filters as $key => $label)
         <a href="{{ route('taladsod.seller.listings', $key === 'all' ? [] : ['status' => $key]) }}" class="{{ $statusFilter === $key ? 'is-on' : '' }}" @if($statusFilter === $key) aria-current="page" @endif>
             {{ $label }} <span class="nvm-chip nvm-num">{{ number_format((int) ($counts[$key] ?? 0)) }}</span>
@@ -59,7 +59,7 @@
         @foreach($listings as $listing)
             @php $st = $ui::listingStatus($listing); @endphp
             <article class="nvm-card nvm-td-item">
-                <div class="nvm-td-item__top">
+                <div data-tour="market-shop.listings.card" class="nvm-td-item__top">
                     <a href="{{ route('taladsod.listing.edit', $listing->id) }}" class="nvm-td-thumb nvm-td-thumb--lg" aria-label="แก้ไข {{ $listing->title }}">
                         @if($listing->primary_image)
                             <img src="{{ $listing->primary_image }}" alt="" loading="lazy">
@@ -92,9 +92,10 @@
                     <span>ดู {{ number_format((int) $listing->view_count) }} ครั้ง</span>
                     <span>สั่ง {{ number_format((int) $listing->order_count) }} ครั้ง</span>
                 </div>
-                <div class="nvm-td-acts">
+                <div data-tour="market-shop.listings.actions" class="nvm-td-acts">
                     <a href="{{ route('taladsod.listing.edit', $listing->id) }}" class="nvm-btn nvm-btn--gold nvm-btn--sm nvm-td-grow">แก้ไข</a>
                     <a href="{{ route('taladsod.listing', $listing->slug) }}" class="nvm-td-ib" target="_blank" rel="noopener" aria-label="ดูหน้าสินค้า {{ $listing->title }}"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg></a>
+                    <a href="{{ route('qr-barcode.index', ['source' => 'listing', 'id' => $listing->id]) }}" class="nvm-td-ib" aria-label="ทำ QR และป้ายขายของ {{ $listing->title }}" title="ทำ QR และป้ายขาย"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg></a>
                     <button type="button" class="nvm-td-ib is-bad" aria-label="ลบ {{ $listing->title }}"
                             x-on:click="del = @js($listing->title); delUrl = @js(route('taladsod.listing.destroy', $listing->id))">
                         <svg class="nvm-ico"><use href="#nvm-i-x"/></svg>

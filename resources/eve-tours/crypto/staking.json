@@ -1,0 +1,80 @@
+{
+  "id": "crypto.staking",
+  "group": "crypto",
+  "title": "TPIX Staking",
+  "summary": "รู้ว่าการ Stake คืออะไร อ่านเงื่อนไขพูล และความเสี่ยงก่อนล็อกเหรียญ",
+  "pages": {
+    "web": [
+      "user.staking.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "TPIX Staking",
+      "body": "การ Stake คือนำเหรียญไปล็อกไว้ในพูลตามจำนวนวันที่กำหนด แล้วระบบคิดรางวัลเป็นเหรียญ ระหว่างล็อกจะเอาเหรียญออกไม่ได้แม้ราคาตก และไม่มีการรับประกันมูลค่าค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "risk",
+      "title": "คำเตือนความเสี่ยง",
+      "body": "อ่านให้ครบทุกข้อก่อน ราคาเหรียญอาจลดลงมากกว่ารางวัลที่ได้ อย่าใช้เงินที่ต้องใช้ในชีวิตประจำวันหรือเงินกู้",
+      "target": {
+        "web": "crypto.staking.risk"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pool",
+      "title": "พูลที่เปิดอยู่",
+      "body": "APY คืออัตรารางวัลต่อปีเป็นจำนวนเหรียญ ไม่ใช่กำไรเป็นเงินบาท และเปลี่ยนได้\nล็อก กี่วัน คือเวลาที่ถอนไม่ได้\nขั้นต่ำ คือจำนวนเหรียญน้อยสุดที่ใส่ได้\nกด รายละเอียด เพื่ออ่านเงื่อนไขก่อน ปุ่ม Stake เปิดฟอร์ม ยังไม่ล็อกเหรียญ",
+      "target": {
+        "web": "crypto.staking.pool"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "summary",
+      "title": "สรุปของฉัน",
+      "body": "จำนวนรายการที่ยังล็อกหรือยังไม่ถอน และรางวัลสะสม ตัวเลขรางวัลจะอัปเดตเมื่อคุณกดรับรางวัลหรือ Stake เพิ่ม จึงอาจเห็นเป็น 0 ในช่วงแรก",
+      "target": {
+        "web": "crypto.staking.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "mine",
+      "title": "Stake ของฉัน",
+      "body": "แตะชื่อพูลเพื่อเปิดหน้ารับรางวัลหรือถอน\nปลดล็อก ตามด้วยวันที่ คือยังถอนไม่ได้ก่อนวันนั้น\nปลดล็อกแล้ว คือถอนได้",
+      "target": {
+        "web": "crypto.staking.mine"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "none",
+      "title": "ถ้ายังไม่มีพูล",
+      "body": "ถ้าขึ้นว่า ยังไม่มีพูล Stake ที่เปิดอยู่ แปลว่าตอนนี้ยังทำรายการไม่ได้ ไม่ใช่บัญชีของคุณมีปัญหา อย่าโอนเหรียญให้คนที่อ้างว่าฝาก Stake แทนได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -68,7 +68,7 @@ Route::prefix('auth')->name('api.admin.auth.')->group(function () {
 // ────────────────────────────────────────────────────────────
 // Authenticated endpoints (ต้อง admin token)
 // ────────────────────────────────────────────────────────────
-Route::middleware(['auth:sanctum', 'admin.api'])->group(function () {
+Route::middleware(['auth:sanctum', 'admin.api', 'admin.counts'])->group(function () {
 
     // ── Auth/Profile ──
     Route::prefix('auth')->name('api.admin.auth.')->group(function () {

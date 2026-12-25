@@ -1,0 +1,119 @@
+{
+  "id": "service.service-detail",
+  "group": "service",
+  "title": "รายละเอียดและจองบริการ",
+  "summary": "อ่านรายละเอียด กรอกวันเวลา ที่อยู่ วิธีจ่าย แล้วยืนยันการจอง",
+  "pages": {
+    "web": [
+      "user.services.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ดูรายละเอียดและจอง",
+      "body": "หน้านี้มีรายละเอียดบริการและฟอร์มจองอยู่ด้วยกัน การจองและการตัดเงินเกิดเมื่อคุณกด ยืนยันการจอง เองเท่านั้นค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "about",
+      "title": "ข้อมูลบริการ",
+      "body": "ดูเวลาที่ใช้ ราคาเริ่มต้น คะแนน และจำนวนรีวิว อ่านรายละเอียดใต้กรอบนี้ก่อนจอง",
+      "target": {
+        "web": "service.detail.about"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "time",
+      "title": "วันและเวลานัด",
+      "body": "เลือกวันและเวลาที่ให้ผู้ให้บริการมา ต้องเป็นเวลาหลังจากนี้อย่างน้อย 1 ชั่วโมง ช่องนี้บังคับ",
+      "target": {
+        "web": "service.detail.time"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "options",
+      "title": "ตัวเลือกเพิ่มเติม",
+      "body": "ติ๊กบริการเสริมที่ต้องการ แต่ละข้อบอกราคาที่เพิ่ม ยอดรวมด้านล่างจะเปลี่ยนตาม ไม่เลือกก็ได้",
+      "target": {
+        "web": "service.detail.options"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "location",
+      "title": "ที่อยู่รับบริการ",
+      "body": "ต้องทำ 2 อย่าง\nกด ใช้ตำแหน่งปัจจุบัน แล้วอนุญาตให้เข้าถึงตำแหน่ง จนขึ้นว่า ได้ตำแหน่ง GPS แล้ว\nพิมพ์ที่อยู่เต็ม บ้านเลขที่ ซอย ถนน ตำบล อำเภอ จังหวัด\nถ้าขาดอย่างใดอย่างหนึ่ง ปุ่มยืนยันจะกดไม่ได้ ให้กดปุ่มตำแหน่งตอนอยู่ที่บ้านหรือจุดที่ให้มาบริการ",
+      "target": {
+        "web": "service.detail.location"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "contact",
+      "title": "ผู้ติดต่อ",
+      "body": "ระบบใส่ชื่อและเบอร์จากบัญชีให้แล้ว แก้ได้ถ้าให้คนอื่นรับแทน เบอร์ต้องโทรติดในวันนัด",
+      "target": {
+        "web": "service.detail.contact"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "payment",
+      "title": "วิธีชำระเงิน",
+      "body": "เลือก กระเป๋าเงิน และดูยอดคงเหลือว่าพอกับยอดรวม ถ้าไม่พอให้เติมเงินก่อน\nตอนนี้ PromptPay และบัตรเครดิต/เดบิต ยังใช้จ่ายค่าบริการไม่ได้ ถ้าเลือกจะจองไม่สำเร็จและไม่ถูกตัดเงิน\nถ้ามีตัวเลือก เหรียญ TPIX ระบบจะพาไปหน้าโอนเหรียญหลังจอง",
+      "target": {
+        "web": "service.detail.payment"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "total",
+      "title": "ยอดที่ต้องจ่าย",
+      "body": "ตรวจค่าบริการ ตัวเลือกเสริม ภาษี และยอดรวม ยอด รวมทั้งหมด คือยอดที่จะตัดจากกระเป๋าเงิน",
+      "target": {
+        "web": "service.detail.total"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "ยืนยันการจอง",
+      "body": "กด ยืนยันการจอง ครั้งเดียวแล้วรอ ระบบตัดเงินและหาผู้ให้บริการให้ จากนั้นเปิดหน้ารายละเอียดการจอง\nถ้าไม่มีผู้รับงาน ระบบยกเลิกและคืนเงินเข้ากระเป๋าให้เอง",
+      "target": {
+        "web": "service.detail.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

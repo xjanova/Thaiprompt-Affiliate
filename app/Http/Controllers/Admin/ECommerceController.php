@@ -493,10 +493,6 @@ class ECommerceController extends Controller
 
             // Handle main image upload
             if ($request->hasFile('main_image')) {
-                // Delete old image if exists
-                if ($product->main_image_url) {
-                    $this->imageUploadService->deleteImage($product->main_image_url);
-                }
                 $validated['main_image_url'] = $this->imageUploadService->uploadImage(
                     $request->file('main_image'),
                     'products',
@@ -504,6 +500,7 @@ class ECommerceController extends Controller
                     1200,
                     90
                 );
+                $oldMainImage = $product->getRawOriginal('main_image_url');
             }
 
             // Handle checkboxes
@@ -628,6 +625,9 @@ class ECommerceController extends Controller
 
             DB::commit();
 
+            // 🐛 (2026-12-25) เดิมส่ง URL จาก accessor เข้า deleteImage() ไฟล์เก่าจึงไม่เคยถูกลบ · ออเดอร์เก่ายังใช้รูปอยู่ = ไม่ลบ
+            app(\App\Services\Seller\SellerProductService::class)->deleteFileIfUnused($oldMainImage ?? null);
+
             return redirect()->back()->with('success', 'อัพเดทสินค้าเรียบร้อยแล้ว');
 
         } catch (\Exception $e) {
@@ -714,6 +714,11 @@ class ECommerceController extends Controller
      */
     private function failMessage(\Throwable $e): string
     {
+        // ข้อความไทยที่ผู้ใช้แก้เองได้ (เช่น รูปใหญ่เกินที่เปิดได้)
+        if ($e instanceof \Illuminate\Validation\ValidationException) {
+            return $e->getMessage();
+        }
+
         \Illuminate\Support\Facades\Log::error('Admin e-commerce action failed', [
             'route' => request()->route()?->getName(),
             'error' => $e->getMessage(),
@@ -1190,10 +1195,6 @@ class ECommerceController extends Controller
         try {
             // Handle image upload
             if ($request->hasFile('category_image')) {
-                // Delete old image if exists
-                if ($category->image_url) {
-                    $this->imageUploadService->deleteImage($category->image_url);
-                }
                 $validated['image_url'] = $this->imageUploadService->uploadImage(
                     $request->file('category_image'),
                     'categories',
@@ -1201,6 +1202,10 @@ class ECommerceController extends Controller
                     800,
                     90
                 );
+                // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น
+                if ($category->image_url) {
+                    $this->imageUploadService->deleteImage($category->image_url);
+                }
             }
 
             // Handle checkbox properly
@@ -1750,7 +1755,9 @@ class ECommerceController extends Controller
     {
         $messages = $order->messages()
             ->with('sender')
-            ->orderBy('created_at', 'desc')
+            // messages() เรียงเก่า→ใหม่มาแล้ว ต้องใช้ reorder() ไม่งั้นหน้าแรกเป็น 50 ข้อความเก่าสุด
+            ->reorder('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->paginate(50);
 
         return response()->json([

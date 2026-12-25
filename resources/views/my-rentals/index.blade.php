@@ -73,6 +73,8 @@
             </div>
         </div>
 
+        <x-chatbot.flash />
+
         <!-- Filters -->
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6 mb-8 border border-gray-100 dark:border-slate-700">
             <form method="GET" class="flex flex-wrap gap-4 items-end">
@@ -116,19 +118,13 @@
                             <div class="flex flex-col lg:flex-row gap-6">
                                 <!-- Bot Info -->
                                 <div class="flex items-center gap-4 flex-1">
-                                    @if($rental->botProfile->avatar_url)
-                                        <img src="{{ $rental->botProfile->avatar_url }}"
-                                             class="w-20 h-20 rounded-2xl object-cover shadow-lg ring-4 ring-gray-100 dark:ring-slate-700 group-hover:ring-purple-200 dark:group-hover:ring-purple-900 transition-all"
-                                             alt="{{ $rental->botProfile->name }}">
-                                    @else
-                                        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-3xl shadow-lg ring-4 ring-gray-100 dark:ring-slate-700 group-hover:ring-purple-200 dark:group-hover:ring-purple-900 transition-all">
-                                            🤖
-                                        </div>
-                                    @endif
+                                    <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-3xl shadow-lg ring-4 ring-gray-100 dark:ring-slate-700 group-hover:ring-purple-200 dark:group-hover:ring-purple-900 transition-all">
+                                        🤖
+                                    </div>
 
                                     <div class="flex-1">
                                         <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                                            {{ $rental->botProfile->name }}
+                                            {{ $rental->botProfile->display_name }}
                                         </h3>
                                         <div class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-3">
                                             <span class="w-6 h-6 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">👤</span>
@@ -221,20 +217,17 @@
                                                 <span class="text-gray-600 dark:text-gray-400">{{ $rental->end_date->format('d/m/Y') }}</span>
                                             </div>
                                         </div>
-                                        <form method="POST"
-                                              action="{{ route('my-rentals.toggle-auto-renew', $rental->id) }}"
-                                              class="flex items-center">
-                                            @csrf
-                                            <button type="submit" class="flex items-center gap-2 px-4 py-2 bg-gray-50 hover:bg-gray-100 rounded-xl border-2 border-gray-200 hover:border-gray-300 transition-all">
-                                                @if($rental->auto_renew)
+                                        @if($rental->auto_renew)
+                                            <form method="POST"
+                                                  action="{{ route('my-rentals.toggle-auto-renew', $rental->id) }}"
+                                                  class="flex items-center">
+                                                @csrf
+                                                <button type="submit" class="flex items-center gap-2 px-4 py-2 bg-gray-50 hover:bg-gray-100 rounded-xl border-2 border-gray-200 hover:border-gray-300 transition-all">
                                                     <span class="text-2xl">🔄</span>
-                                                    <span class="text-sm font-semibold text-green-700">ต่ออายุอัตโนมัติ: เปิด</span>
-                                                @else
-                                                    <span class="text-2xl opacity-50">🔄</span>
-                                                    <span class="text-sm font-semibold text-gray-600">ต่ออายุอัตโนมัติ: ปิด</span>
-                                                @endif
-                                            </button>
-                                        </form>
+                                                    <span class="text-sm font-semibold text-green-700">ปิดต่ออายุอัตโนมัติ</span>
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </div>
                             @endif
@@ -249,7 +242,7 @@
                     <span class="text-5xl">💼</span>
                 </div>
                 <h3 class="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-2">คุณยังไม่มีการเช่าบอท</h3>
-                <p class="text-gray-600 dark:text-gray-400 mb-6">เริ่มต้นเช่าบอท AI คุณภาพสูงจากตลาดของเรา</p>
+                <p class="text-gray-600 dark:text-gray-400 mb-6">ตอนนี้ยังไม่เปิดให้เช่าบอท</p>
                 <a href="{{ route('storefront.index') }}" class="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-bold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200">
                     <span class="text-2xl">🛒</span>
                     <span>ไปตลาดบอท</span>

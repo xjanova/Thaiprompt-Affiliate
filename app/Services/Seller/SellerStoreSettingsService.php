@@ -7,6 +7,7 @@ use App\Models\FreshMarketSeller;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\ImageUploadService;
 use App\Services\ShippingService;
 use App\Services\Shop\ShopPresenter;
 use Illuminate\Http\UploadedFile;
@@ -14,8 +15,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
 
 /**
  * ตั้งค่าร้านจากแอป (/api/v1/seller/store) — กติกาเดียวกับหน้าเว็บ /seller/store/settings (Seller\StoreController)
@@ -345,12 +344,20 @@ class SellerStoreSettingsService
             throw $e;
         }
 
+        $this->deleteReplacedImage($old, $directory);
+
+        return $store->fresh();
+    }
+
+    /**
+     * ลบโลโก้/แบนเนอร์เดิมหลังบันทึกรูปใหม่แล้ว (เว็บและแอปใช้ร่วมกัน)
+     */
+    public function deleteReplacedImage(?string $old, string $directory): void
+    {
         $this->deleteOldFile($old, $directory, fn (): bool => VendorStore::withTrashed()
             // ร้านอื่นใช้ไฟล์เดียวกันอยู่ (ข้อมูลที่คัดลอกมา) → ไม่ลบ
             ->where(fn ($q) => $q->where('store_logo', $old)->orWhere('store_banner', $old))
             ->exists());
-
-        return $store->fresh();
     }
 
     /**
@@ -516,16 +523,10 @@ class SellerStoreSettingsService
     private function convertAndSaveAsWebP(UploadedFile $file, string $directory, int $maxWidth, int $maxHeight): string
     {
         try {
-            $fullPath = $directory.'/'.Str::random(40).'.webp';
-            $image = (new ImageManager(new Driver))->read($file->getPathname());
-
-            if ($image->width() > $maxWidth || $image->height() > $maxHeight) {
-                $image->scaleDown(width: $maxWidth, height: $maxHeight);
-            }
-
-            Storage::disk('public')->put($fullPath, (string) $image->toWebp(quality: 85));
-
-            return $fullPath;
+            return app(ImageUploadService::class)->uploadImage($file, $directory, $maxWidth, $maxHeight, 85);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // รูปใหญ่เกินที่เปิดได้ → แจ้งผู้ขาย ไม่เอาไฟล์ดิบขนาดใหญ่ขึ้นหน้าร้าน
+            throw $e;
         } catch (\Throwable $e) {
             Log::warning('Store image WebP conversion failed (app)', ['error' => $e->getMessage()]);
 

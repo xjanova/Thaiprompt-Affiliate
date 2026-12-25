@@ -42,7 +42,7 @@
     @include('seller.pos.partials.nav')
 
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px;">
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.label-show.info" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">รายละเอียดการพิมพ์</div>
             @foreach($rows as [$rLabel, $rValue])
                 <div style="display:flex; justify-content:space-between; gap:10px; font-size:13px;"><span style="color:var(--ink2);">{{ $rLabel }}</span><span style="text-align:right;">{{ $rValue }}</span></div>
@@ -57,7 +57,7 @@
             @endif
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px; justify-content:space-between;">
+        <div data-tour="shop.label-show.manage" class="tp-card" style="display:flex; flex-direction:column; gap:10px; justify-content:space-between;">
             <div>
                 <div class="tp-section-h">จัดการ</div>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:6px; line-height:1.6;">พิมพ์ซ้ำจะเปิดหน้าตัวอย่างฉลากชุดเดิม (ราคาอัปเดตตามสินค้าปัจจุบัน)</div>
@@ -70,7 +70,7 @@
         </div>
     </div>
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div data-tour="shop.label-show.items" class="tp-card" style="padding:0; overflow:hidden;">
         <div class="tp-section-h" style="padding:16px 18px;">📦 สินค้าในชุดนี้</div>
         @if($items->isNotEmpty())
             <div style="overflow-x:auto;">

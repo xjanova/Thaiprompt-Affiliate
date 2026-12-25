@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * HomeController - Frontend ตลาดสดไทยพร๊อม
+ * HomeController - Frontend ตลาดสดไทยพร้อม
  *
  * หน้าเว็บสาธารณะ: หน้าแรก, ค้นหา, สินค้า, ผู้ขาย
  * หน้าผู้ซื้อ: ออเดอร์ของฉัน, ยกเลิก, ยืนยันรับ, รีวิว
@@ -1278,7 +1278,7 @@ class HomeController extends Controller
         $imageUrls = [];
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
-                $path = $image->store('fresh-market', 'public');
+                $path = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'fresh-market', format: 'jpg');
                 $imageUrls[] = '/storage/'.$path;
             }
         }
@@ -1423,7 +1423,7 @@ class HomeController extends Controller
             $this->marketService->assertListingContent($seller, 'web', $validated, $newFiles, $syncGroups ? (array) $optionGroups : null, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')), $listing, $keptImages);
 
             foreach ($newFiles as $file) {
-                $uploaded[] = '/storage/'.$file->store('fresh-market', 'public');
+                $uploaded[] = '/storage/'.app(\App\Services\ImageUploadService::class)->storeCompressed($file, 'fresh-market', format: 'jpg');
             }
 
             $finalImages = array_values(array_merge($keptImages, $uploaded));

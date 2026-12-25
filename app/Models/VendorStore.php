@@ -823,6 +823,36 @@ class VendorStore extends Model
     }
 
     /**
+     * 🤖 ร้านนี้มีสิทธิ์ใช้ระบบบอทแชท/ตลาดบอทไหม (เจ้าของสั่ง 2026-12-25: เฉพาะคนที่ซื้อแพ็กเกจที่มีบอท)
+     *
+     * ได้สิทธิ์จาก 1) แพ็กเกจร้านที่มีแชทบอท AI และยังไม่หมดอายุ (นับช่วงทดลองใช้ของแพ็กเกจนั้นด้วย)
+     * หรือ 2) ซื้อฟีเจอร์เสริม AI ChatBot แยก และยังไม่หมดอายุ
+     */
+    public function hasBotPackage(): bool
+    {
+        $running = $this->isOnTrial()
+            || ($this->subscription_status === 'active'
+                && (! $this->subscription_expires_at || $this->subscription_expires_at->isFuture()));
+
+        if ($running && $this->package?->allow_ai_bot) {
+            return true;
+        }
+
+        return $this->activeFeatures()
+            ->notExpired()
+            ->whereHas('feature', fn ($q) => $q->where('feature_slug', 'ai-chatbot'))
+            ->exists();
+    }
+
+    /**
+     * ผู้ใช้คนนี้มีร้านที่ใช้ระบบบอทได้ไหม — จุดเดียวที่เมนู หน้าหลักสมาชิก และน้อง Eve ใช้ตัดสินร่วมกัน
+     */
+    public static function userHasBotPackage(User $user): bool
+    {
+        return (bool) static::currentFor($user)?->hasBotPackage();
+    }
+
+    /**
      * Calculate commission for an amount
      */
     public function calculateCommission(float $amount): float

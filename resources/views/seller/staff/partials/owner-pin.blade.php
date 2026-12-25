@@ -2,7 +2,7 @@
  | ช่อง PIN กระเป๋าเงินของเจ้าของร้าน — ยืนยันก่อนเปลี่ยนว่าใครใช้เครื่องขายได้
  | ตัวแปร: $ownerConfirm (จาก PosCurrentStaffService::staffEditConfirm), $id, $required
  --}}
-<div class="tp-card" style="display:flex; flex-direction:column; gap:8px;">
+<div class="tp-card" style="display:flex; flex-direction:column; gap:8px;" data-tour="shop.staff-form.owner-pin">
     <label for="{{ $id }}" style="font-size:12.5px; font-weight:700;">🔐 PIN กระเป๋าเงินของเจ้าของร้าน</label>
     @if($ownerConfirm['pin'])
         <input id="{{ $id }}" type="password" name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" @required($required)

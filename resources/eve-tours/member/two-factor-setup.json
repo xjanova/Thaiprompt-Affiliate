@@ -1,0 +1,68 @@
+{
+  "id": "member.two-factor-setup",
+  "group": "member",
+  "title": "เปิดใช้ 2FA",
+  "summary": "ติดตั้งแอป สแกน QR และใส่รหัส 6 หลักเพื่อเปิด 2FA",
+  "pages": {
+    "web": [
+      "user.two-factor.setup"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ความปลอดภัย 2 ชั้นคืออะไร",
+      "body": "2FA คือการถามรหัส 6 หลักจากแอปในมือถือเพิ่มจากรหัสผ่าน ก่อนทำรายการสำคัญ เช่น ถอนหรือโอนเงิน คนที่ได้รหัสผ่านไปจึงทำรายการแทนคุณไม่ได้ บทนี้สอนสำหรับบัญชีที่ยังไม่เปิดค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "app",
+      "title": "ขั้นที่ 1 ติดตั้งแอป",
+      "body": "ติดตั้ง Google Authenticator หรือ Microsoft Authenticator ในมือถือ กด Android หรือ iPhone ตามเครื่องของคุณ ถ้ามีแอปอยู่แล้วข้ามไปขั้นที่ 2 ได้",
+      "target": {
+        "web": "member.two-factor.app"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "qr",
+      "title": "ขั้นที่ 2 สแกน QR",
+      "body": "กด สร้าง QR Code แล้วเปิดแอปในมือถือ กดเครื่องหมายบวก เลือกสแกน QR และส่องที่ภาพนี้\nถ้าเปิดเว็บในมือถือเครื่องเดียวกัน สแกนไม่ได้ ให้กด คัดลอก ที่คีย์ แล้ววางในแอปแทน\nอย่ารีเฟรชหน้านี้จนกว่าจะเสร็จ และอย่าส่ง QR หรือคีย์ให้ใคร",
+      "target": {
+        "web": "member.two-factor.qr"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "code",
+      "title": "ขั้นที่ 3 ใส่รหัส 6 หลัก",
+      "body": "พิมพ์รหัสที่แอปแสดงอยู่ตอนนี้ รหัสเปลี่ยนทุก 30 วินาที แล้วกด เปิดใช้ 2FA\nช่องนี้พิมพ์ได้หลังสร้าง QR แล้วเท่านั้น\nถ้ารหัสผิด ให้รอรหัสใหม่ และตั้งเวลามือถือเป็นอัตโนมัติ",
+      "target": {
+        "web": "member.two-factor.code"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "after",
+      "title": "เก็บรหัสกู้คืนทันที",
+      "body": "เปิดเสร็จระบบจะพาไปหน้ารหัสกู้คืน 10 รหัส ซึ่งแสดงครั้งเดียว เตรียมกระดาษจดไว้ ใช้เข้าบัญชีเมื่อมือถือหายหรือแอปถูกลบ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

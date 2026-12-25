@@ -8,7 +8,7 @@
 @extends('layouts.frontend-v4')
 
 @section('title', 'ลบบัญชีผู้ใช้')
-@section('meta_description', 'วิธีลบบัญชีไทยพร๊อมท์ และข้อมูลที่จะถูกลบเมื่อลบบัญชี')
+@section('meta_description', 'วิธีลบบัญชีไทยพร้อม และข้อมูลที่จะถูกลบเมื่อลบบัญชี')
 
 @section('content')
 {{-- แถบหัว/ท้ายสาธารณะ — หน้านี้เดิมไม่มีเมนูให้กลับไปหน้าอื่น --}}
@@ -17,7 +17,7 @@
 
     <div style="text-align:center;">
         <div class="tp-tile" style="width:64px; height:64px; border-radius:20px; font-size:30px; margin:0 auto 14px;">🗑️</div>
-        <h1 style="font-size:clamp(24px,4vw,32px); font-weight:800; color:var(--ink); margin:0;">ลบบัญชีไทยพร๊อมท์</h1>
+        <h1 style="font-size:clamp(24px,4vw,32px); font-weight:800; color:var(--ink); margin:0;">ลบบัญชีไทยพร้อม</h1>
         <p class="tp-muted" style="margin:8px 0 0; font-size:14px;">คุณขอลบบัญชีและข้อมูลส่วนบุคคลได้ทุกเมื่อ ตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล (PDPA)</p>
     </div>
 
@@ -33,20 +33,20 @@
     @endif
 
     {{-- ── วิธีลบบัญชี ── --}}
-    <div class="tp-card" style="padding:22px 24px;">
+    <div data-tour="member.delete.ways" class="tp-card" style="padding:22px 24px;">
         <div class="tp-section-h" style="margin-bottom:12px;">วิธีลบบัญชี</div>
         <ol style="margin:0; padding-left:20px; color:var(--ink2); font-size:14px; line-height:1.9;">
-            <li><strong style="color:var(--ink);">ในแอปไทยพร๊อมท์</strong> — ไปที่ ตั้งค่า → ลบบัญชี แล้วยืนยัน</li>
+            <li><strong style="color:var(--ink);">ในแอปไทยพร้อม</strong> — ไปที่ ตั้งค่า → ลบบัญชี แล้วยืนยัน</li>
             <li><strong style="color:var(--ink);">บนเว็บไซต์</strong> — เข้าสู่ระบบ แล้วใช้แบบฟอร์มด้านล่างของหน้านี้</li>
             <li><strong style="color:var(--ink);">ทางอีเมล</strong> — กรณีเข้าสู่ระบบไม่ได้ ส่งอีเมลจากอีเมลที่ใช้สมัครไปที่
-                <a href="mailto:{{ $supportEmail }}?subject={{ rawurlencode('ขอลบบัญชีไทยพร๊อมท์') }}" style="color:var(--deep1); font-weight:600;">{{ $supportEmail }}</a>
+                <a href="mailto:{{ $supportEmail }}?subject={{ rawurlencode('ขอลบบัญชีไทยพร้อม') }}" style="color:var(--deep1); font-weight:600;">{{ $supportEmail }}</a>
                 หัวข้อ "ขอลบบัญชี" ทีมงานจะยืนยันตัวตนและดำเนินการภายใน 30 วัน</li>
         </ol>
     </div>
 
     {{-- ── ข้อมูลที่ลบ / ที่ต้องเก็บ ── --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px;">
-        <div class="tp-card" style="padding:20px 22px;">
+        <div data-tour="member.delete.data" class="tp-card" style="padding:20px 22px;">
             <div class="tp-section-h" style="margin-bottom:10px;">ข้อมูลที่จะถูกลบหรือปกปิดทันที</div>
             <ul style="margin:0; padding-left:18px; color:var(--ink2); font-size:13.5px; line-height:1.85;">
                 <li>ชื่อ อีเมล เบอร์โทร รูปโปรไฟล์ ที่อยู่จัดส่ง</li>
@@ -69,7 +69,7 @@
     </div>
 
     {{-- ── เงื่อนไขก่อนลบ ── --}}
-    <div class="tp-card" style="padding:20px 22px;">
+    <div data-tour="member.delete.before" class="tp-card" style="padding:20px 22px;">
         <div class="tp-section-h" style="margin-bottom:10px;">ก่อนลบบัญชี</div>
         <ul style="margin:0; padding-left:18px; color:var(--ink2); font-size:13.5px; line-height:1.85;">
             <li>ยอดเงินในกระเป๋าต้องเป็น 0 บาท (ถอนเงินออกก่อน) และไม่มีคำขอถอนเงินหรือรายได้ที่รอโอน</li>
@@ -93,7 +93,7 @@
             @endif
 
             @if(!empty($blockers))
-                <div style="padding:14px 16px; border-radius:12px; background:color-mix(in srgb, #e08a3c 14%, transparent); color:var(--ink); font-size:13.5px; line-height:1.7;">
+                <div data-tour="member.delete.blocked" style="padding:14px 16px; border-radius:12px; background:color-mix(in srgb, #e08a3c 14%, transparent); color:var(--ink); font-size:13.5px; line-height:1.7;">
                     <div style="font-weight:700; margin-bottom:6px;">ยังลบบัญชีไม่ได้ในตอนนี้ เพราะ:</div>
                     <ul style="margin:0; padding-left:18px;">
                         @foreach($blockers as $blocker)
@@ -103,7 +103,7 @@
                 </div>
             @elseif($confirmMethod === \App\Services\AccountDeletionService::METHOD_ADD_EMAIL)
                 {{-- ไม่มีอีเมลจริงและไม่ได้เปิด 2FA → ยังยืนยันตัวตนไม่ได้ ต้องเพิ่มอีเมลก่อน --}}
-                <div style="padding:14px 16px; border-radius:12px; background:color-mix(in srgb, #e08a3c 14%, transparent); color:var(--ink); font-size:13.5px; line-height:1.75;">
+                <div data-tour="member.delete.blocked" style="padding:14px 16px; border-radius:12px; background:color-mix(in srgb, #e08a3c 14%, transparent); color:var(--ink); font-size:13.5px; line-height:1.75;">
                     <div style="font-weight:700; margin-bottom:6px;">ต้องเพิ่มอีเมลจริงก่อนลบบัญชี</div>
                     บัญชีนี้สมัครผ่าน LINE/Facebook และยังไม่มีอีเมลจริงไว้ยืนยันตัวตน
                     เพื่อไม่ให้ผู้อื่นที่เข้าถึงเครื่องของคุณลบบัญชีได้ กรุณาเพิ่มอีเมลของคุณที่หน้าโปรไฟล์
@@ -124,7 +124,7 @@
                         default => $confirmMethod,
                     };
                 @endphp
-                <form method="POST" action="{{ route('account.delete.destroy') }}"
+                <form data-tour="member.delete.form" method="POST" action="{{ route('account.delete.destroy') }}"
                       style="display:flex; flex-direction:column; gap:14px;"
                       x-data="accountDeleteForm({
                           proof: @js($initialProof),
@@ -196,7 +196,7 @@
                     </div>
 
                     <div>
-                        <button type="submit" class="tp-btn" style="min-height:44px; background:#d9534f; border-color:#d9534f; color:#fff;"
+                        <button data-tour="member.delete.submit" type="submit" class="tp-btn" style="min-height:44px; background:#d9534f; border-color:#d9534f; color:#fff;"
                                 :disabled="busy || typed.trim() !== @js($confirmText)">
                             <i class="fas fa-trash"></i> <span x-text="busy ? 'กำลังลบ...' : 'ลบบัญชีถาวร'"></span>
                         </button>
@@ -205,7 +205,7 @@
             @endif
         </div>
     @elseif(! $deletedRef)
-        <div class="tp-card" style="padding:22px 24px; text-align:center;">
+        <div data-tour="member.delete.login" class="tp-card" style="padding:22px 24px; text-align:center;">
             <p style="margin:0 0 14px; color:var(--ink2); font-size:14px;">เข้าสู่ระบบเพื่อลบบัญชีของคุณ</p>
             <a href="{{ route('account.delete.login') }}" class="tp-btn tp-btn-primary" style="text-decoration:none; min-height:44px;">
                 <i class="fas fa-right-to-bracket"></i> <span>เข้าสู่ระบบ</span>

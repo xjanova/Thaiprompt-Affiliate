@@ -1,0 +1,47 @@
+{
+  "id": "wallet.video-coins-history",
+  "group": "wallet",
+  "title": "ประวัติธุรกรรม Coins",
+  "summary": "ค้นรายการได้และใช้เหรียญวิดีโอ",
+  "pages": {
+    "web": [
+      "user.video-coins.transactions"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติธุรกรรม Coins",
+      "body": "หน้านี้ใช้ดูว่าได้เหรียญจากอะไรและใช้ไปกับอะไรค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "ค้นหารายการ",
+      "body": "เลือกประเภทหรือช่วงวันที่ แล้วกด ค้นหา กด ล้าง เพื่อดูทั้งหมด",
+      "target": {
+        "web": "wallet.coins-history.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการธุรกรรม",
+      "body": "เครื่องหมายบวกคือได้เหรียญ ลบคือใช้เหรียญ รายการ ปรับยอด / คืนเหรียญ มาจากคำขอแลกที่ถูกปฏิเสธหรือแอดมินปรับให้",
+      "target": {
+        "web": "wallet.coins-history.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

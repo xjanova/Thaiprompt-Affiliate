@@ -52,7 +52,7 @@
 <div class="nvm-bc-work">
     {{-- ── ตัวอย่างบัตร ── --}}
     <section class="nvm-card nvm-box nvm-bc-left" aria-label="ตัวอย่างบัตร">
-        <div class="nvm-bc-bar">
+        <div class="nvm-bc-bar" data-tour="marketing.card.side">
             <div class="nvm-seg" role="group" aria-label="ด้านของบัตร">
                 <button type="button" :class="side === 'front' && 'is-on'" :aria-pressed="side === 'front'" @click="flip('front')">ด้านหน้า</button>
                 <button type="button" :class="side === 'back' && 'is-on'" :aria-pressed="side === 'back'" @click="flip('back')">ด้านหลัง</button>
@@ -65,7 +65,7 @@
             </span>
         </div>
 
-        <div class="nvm-bc-stage" x-ref="stage" @pointerdown.self="sel = null">
+        <div class="nvm-bc-stage" data-tour="marketing.card.stage" x-ref="stage" @pointerdown.self="sel = null">
             <canvas x-ref="canvas" role="img" :aria-label="'ตัวอย่างบัตร' + (side === 'front' ? 'ด้านหน้า' : 'ด้านหลัง')" @pointerdown="sel = null"></canvas>
             <div class="nvm-bc-hit" role="button" tabindex="0" aria-label="รูปบนบัตร ลากเพื่อย้าย หรือใช้ปุ่มลูกศร" data-hit="photo"
                  x-show="side === 'front' && boxes.photo" x-cloak :style="boxStyle(side === 'front' ? boxes.photo : null)"
@@ -87,7 +87,7 @@
         <p class="nvm-err" x-show="drawError" x-cloak x-text="drawError"></p>
         <p class="nvm-bc-tip">แตะรูปหรือข้อความที่เพิ่ม แล้วลากไปวาง · ดึงจุดสีน้ำเงินเพื่อย่อขยาย</p>
 
-        <div class="nvm-bc-acts">
+        <div class="nvm-bc-acts" data-tour="marketing.card.actions">
             <button type="button" class="nvm-btn nvm-btn--gold" @click="exportImage()" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg><span x-text="busy === 'image' ? 'กำลังสร้างรูป…' : (side === 'front' ? 'บันทึกรูปหน้าบัตร' : 'บันทึกรูปหลังบัตร')">บันทึกรูปหน้าบัตร</span></button>
             <button type="button" class="nvm-btn nvm-btn--line" @click="addText()" :disabled="layout.texts.length >= maxTexts"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เพิ่มข้อความ</button>
             <button type="button" class="nvm-btn nvm-btn--line" @click="$refs.file.click()" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-camera"/></svg><span x-text="busy === 'photo' ? 'กำลังอัปโหลด…' : 'เปลี่ยนรูป'">เปลี่ยนรูป</span></button>
@@ -99,7 +99,7 @@
         {{-- ── เลือกแบบ ── --}}
         <section class="nvm-card nvm-box" aria-labelledby="nvm-bc-d-h">
             <div class="nvm-sec-h"><div><h2 id="nvm-bc-d-h">เลือกแบบบัตร</h2></div></div>
-            <div class="nvm-bc-cats" x-ref="cats" role="group" aria-label="หมวดของแบบบัตร">
+            <div class="nvm-bc-cats" data-tour="marketing.card.design" x-ref="cats" role="group" aria-label="หมวดของแบบบัตร">
                 @foreach($categories as $cat => $label)
                     <button type="button" class="nvm-bc-cat" :class="category === @js($cat) && 'is-on'" :aria-pressed="category === @js($cat)" @click="openCategory(@js($cat))">{{ $label }} <small>{{ collect($designs)->where('category', $cat)->count() }}</small></button>
                 @endforeach
@@ -134,7 +134,7 @@
         </section>
 
         {{-- ── ข้อความเพิ่มเติม ── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-bc-x-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-bc-x-h" data-tour="marketing.card.text">
             <div class="nvm-sec-h">
                 <div><h2 id="nvm-bc-x-h">ข้อความเพิ่มเติม</h2></div>
                 <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="addText()" :disabled="layout.texts.length >= maxTexts"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เพิ่ม</button>
@@ -159,7 +159,7 @@
 
         {{-- ── เลือกเปิดเผย ── --}}
         <section class="nvm-card nvm-box" aria-labelledby="nvm-bc-v-h">
-            <div class="nvm-sec-h"><div><h2 id="nvm-bc-v-h">ข้อมูลที่แสดงบนบัตร</h2></div></div>
+            <div class="nvm-sec-h" data-tour="marketing.card.visible"><div><h2 id="nvm-bc-v-h">ข้อมูลที่แสดงบนบัตร</h2></div></div>
             <div class="nvm-prefs nvm-bc-prefs">
                 @foreach($bcFields as [$key, $icon, $label, $value])
                     @php $missing = in_array($key, ['phone', 'email', 'province'], true) && ! $value; @endphp
@@ -193,7 +193,7 @@
         </section>
 
         {{-- ── แชร์ ── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-bc-s-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-bc-s-h" data-tour="marketing.card.share">
             <div class="nvm-sec-h"><div><h2 id="nvm-bc-s-h">แชร์เป็นลิงก์</h2></div></div>
             <label class="nvm-pref">
                 <span class="nvm-pref__ic"><svg class="nvm-ico"><use href="#nvm-i-out"/></svg></span>
@@ -213,7 +213,7 @@
         {{-- ── พิมพ์ ── --}}
         <section class="nvm-card nvm-box" aria-labelledby="nvm-bc-f-h">
             <div class="nvm-sec-h"><div><h2 id="nvm-bc-f-h">พิมพ์เป็นนามบัตร</h2></div></div>
-            <div class="nvm-bc-files">
+            <div class="nvm-bc-files" data-tour="marketing.card.print">
                 <button type="button" class="nvm-btn nvm-btn--gold" @click="exportPdf('single')" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg><span x-text="busy === 'single' ? 'กำลังสร้างไฟล์…' : 'PDF ส่งโรงพิมพ์'">PDF ส่งโรงพิมพ์</span></button>
                 <p class="nvm-note">หน้าและหลัง ขนาด 90 × 54 มม. มีขอบเผื่อตัดด้านละ 3 มม. ไฟล์เป็นสี RGB ถ้าโรงพิมพ์ขอ CMYK ให้โรงพิมพ์แปลงได้</p>
                 <button type="button" class="nvm-btn nvm-btn--line" @click="exportPdf('sheet')" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg><span x-text="busy === 'sheet' ? 'กำลังสร้างไฟล์…' : 'PDF แผ่น A4 (8 ใบ)'">PDF แผ่น A4 (8 ใบ)</span></button>

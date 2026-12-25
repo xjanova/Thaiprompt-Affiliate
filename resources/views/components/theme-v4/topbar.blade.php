@@ -18,7 +18,8 @@
     $settingsRoute = $isSeller ? 'seller.settings' : ($isUser ? 'user.settings' : 'admin.settings.index');
 
     // กระเป๋าเงิน THB / เหรียญ Video Coins / ตะกร้า (badge ใน topbar)
-    $tpWalletBalance = $user && $user->wallet ? (float) $user->wallet->balance : 0;
+    // หน้าร้านค้าโชว์กระเป๋าร้านค้า · หน้าอื่นโชว์กระเป๋าส่วนตัว
+    $tpWalletBalance = (float) (($type === 'seller' ? $user?->shopWallet : $user?->wallet)?->balance ?? 0);
     $tpCoinBalance   = $user && $user->videoCoin ? (float) $user->videoCoin->balance : 0;
     // ปลายทาง/ป้ายตามประเภทแดชบอร์ด
     $tpDashRoute = $type === 'seller' ? 'seller.dashboard' : ($type === 'user' ? 'user.dashboard' : 'admin.dashboard');
@@ -28,7 +29,9 @@
     // กระเป๋าเงิน: แอดมินชี้ห้องแอดมินก่อน, ผู้ใช้/ร้านค้าชี้ห้องผู้ใช้ (กัน user เด้งไปห้องแอดมิน → 403)
     $tpWalletUrl = $type === 'admin'
         ? (\Illuminate\Support\Facades\Route::has('admin.wallet.index') ? route('admin.wallet.index') : (\Illuminate\Support\Facades\Route::has('user.wallet.index') ? route('user.wallet.index') : null))
-        : (\Illuminate\Support\Facades\Route::has('user.wallet.index') ? route('user.wallet.index') : null);
+        : ($type === 'seller' && \Illuminate\Support\Facades\Route::has('seller.wallet.index')
+            ? route('seller.wallet.index')
+            : (\Illuminate\Support\Facades\Route::has('user.wallet.index') ? route('user.wallet.index') : null));
     $tpCoinUrl      = \Illuminate\Support\Facades\Route::has('user.video-coins.index') ? route('user.video-coins.index') : null;
     $tpCartUrl      = \Illuminate\Support\Facades\Route::has('cart.index') ? route('cart.index') : null;
     $tpCartCountUrl = \Illuminate\Support\Facades\Route::has('cart.count') ? route('cart.count') : null;
@@ -41,8 +44,8 @@
         <i class="fas fa-bars"></i>
     </button>
 
-    {{-- โลโก้ (โลโก้แนวนอน "ไทยพร๊อมท์" แทนกล่อง TP + ตัวหนังสือ) --}}
-    <a href="{{ route($tpDashRoute) }}" style="display:flex; align-items:center; flex:none; text-decoration:none; color:inherit;" title="ไทยพร๊อมท์">
+    {{-- โลโก้ (โลโก้แนวนอน "ไทยพร้อม" แทนกล่อง TP + ตัวหนังสือ) --}}
+    <a href="{{ route($tpDashRoute) }}" style="display:flex; align-items:center; flex:none; text-decoration:none; color:inherit;" title="ไทยพร้อม">
         <x-theme-v4.brand-logo :height="40" />
     </a>
 

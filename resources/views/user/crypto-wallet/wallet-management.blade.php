@@ -33,7 +33,7 @@
             <h1 id="nvm-cwm-h">ภาพรวมกระเป๋าคริปโต</h1>
             <p class="nvm-ph__lead">ดูเหรียญในกระเป๋าทุกใบ ตั้งกระเป๋าหลัก หรือสร้างกระเป๋าใหม่</p>
             <div class="nvm-pills">
-                <button type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" @click="create = true"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>สร้างกระเป๋าใหม่</button>
+                <button data-tour="crypto.wallet-overview.create" type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" @click="create = true"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>สร้างกระเป๋าใหม่</button>
             </div>
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/cat/wallet.webp') }}" alt="" width="200" height="200">
@@ -42,7 +42,7 @@
 
 @include('user.crypto-wallet.partials.flash', ['errorTitle' => 'ทำรายการไม่สำเร็จ'])
 
-<section class="nvm-kpis" aria-label="สรุปกระเป๋าคริปโต">
+<section data-tour="crypto.wallet-overview.summary" class="nvm-kpis" aria-label="สรุปกระเป๋าคริปโต">
     @foreach($kpis as [$label, $en, $value, $img])
         <div class="nvm-card nvm-kpi">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
@@ -60,7 +60,7 @@
             $firstAddress = $wallet->cryptoAddresses->first()?->address;
         @endphp
         <section class="nvm-card nvm-cw-wallet {{ $wallet->is_default ? 'is-default' : '' }}" aria-labelledby="nvm-cwm-{{ $wallet->id }}">
-            <div class="nvm-cw-wallet__head">
+            <div data-tour="crypto.wallet-overview.card" class="nvm-cw-wallet__head">
                 <div class="nvm-cw-wallet__name">
                     <span class="nvm-cw-wallet__ic"><svg class="nvm-ico"><use href="#nvm-i-{{ $wallet->wallet_type === 'custodial' ? 'lock' : 'wallet' }}"/></svg></span>
                     <div>
@@ -84,7 +84,7 @@
                 </div>
             @endif
 
-            <div class="nvm-field">
+            <div data-tour="crypto.wallet-overview.assets" class="nvm-field">
                 <span class="nvm-label">เหรียญในกระเป๋า</span>
                 @if($walletBalances->isNotEmpty())
                     <div class="nvm-cw-assets">
@@ -103,7 +103,7 @@
                 <div><b class="nvm-num nvm-cw-up">฿{{ number_format((float) $walletBalances->sum('balance_thb'), 2) }}</b><small>มูลค่า</small></div>
             </div>
 
-            <div class="nvm-cw-wallet__acts">
+            <div data-tour="crypto.wallet-overview.actions" class="nvm-cw-wallet__acts">
                 @if(! $wallet->is_default && $wallet->status === 'active')
                     <form method="POST" action="{{ route('user.crypto-wallet.wallet.set-default', $wallet->id) }}">
                         @csrf

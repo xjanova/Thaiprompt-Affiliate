@@ -31,7 +31,7 @@
                     <span class="nvm-pill nvm-pill--bad"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ปิดใช้งานอยู่</span>
                 @endif
             </div>
-            <div class="nvm-hero__actions">
+            <div class="nvm-hero__actions" data-tour="marketing.recruit.actions">
                 <a class="nvm-btn nvm-btn--gold" href="{{ $recruitUrl }}" target="_blank" rel="noopener"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg>ดูหน้า Recruit</a>
                 <a class="nvm-btn nvm-btn--ghost" href="{{ route('user.marketing.recruit.leads') }}"><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>ผู้มุ่งหวัง</a>
                 <a class="nvm-btn nvm-btn--ghost" href="{{ route('user.marketing.recruit.analytics') }}"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>สถิติการตลาด</a>
@@ -48,7 +48,7 @@
     </section>
 @endif
 
-<section class="nvm-tr-stats" aria-label="สถิติหน้า Recruit">
+<section class="nvm-tr-stats" aria-label="สถิติหน้า Recruit" data-tour="marketing.recruit.stats">
     <div class="nvm-mini"><small>การเข้าชม</small><b class="nvm-num">{{ number_format($stats['total_views']) }}</b><small>+{{ number_format($stats['views_last_7_days']) }} ใน 7 วัน</small></div>
     <div class="nvm-mini"><small>ผู้มุ่งหวัง</small><b class="nvm-num is-gold">{{ number_format($stats['total_leads']) }}</b><small>+{{ number_format($stats['leads_last_7_days']) }} ใน 7 วัน</small></div>
     <div class="nvm-mini"><small>สมาชิกใหม่</small><b class="nvm-num is-in">{{ number_format($stats['total_conversions']) }}</b><small>คนสมัครสำเร็จ</small></div>
@@ -64,12 +64,12 @@
             @method('PUT')
 
             <div class="nvm-tr-grid">
-                <div class="nvm-field">
+                <div class="nvm-field" data-tour="marketing.recruit.name">
                     <label class="nvm-label" for="custom_name">ชื่อที่แสดง</label>
                     <input type="text" id="custom_name" name="custom_name" maxlength="255" value="{{ old('custom_name', $customization->custom_name) }}" class="nvm-input @error('custom_name') is-bad @enderror" placeholder="เว้นว่างไว้ = ใช้ชื่อจากโปรไฟล์">
                     @error('custom_name')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
-                <div class="nvm-field">
+                <div class="nvm-field" data-tour="marketing.recruit.phone">
                     <label class="nvm-label" for="custom_phone">เบอร์โทรติดต่อ</label>
                     <input type="tel" id="custom_phone" name="custom_phone" maxlength="20" value="{{ old('custom_phone', $customization->custom_phone) }}" class="nvm-input @error('custom_phone') is-bad @enderror" placeholder="เบอร์ให้ผู้สนใจโทรหา">
                     @error('custom_phone')<span class="nvm-err">{{ $message }}</span>@enderror
@@ -79,12 +79,12 @@
                     <textarea id="custom_address" name="custom_address" rows="3" class="nvm-input @error('custom_address') is-bad @enderror" placeholder="ที่อยู่ที่ต้องการแสดง (ไม่บังคับ)">{{ old('custom_address', $customization->custom_address) }}</textarea>
                     @error('custom_address')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
-                <div class="nvm-field is-wide">
+                <div class="nvm-field is-wide" data-tour="marketing.recruit.pitch">
                     <label class="nvm-label" for="custom_pitch">คำชักชวนส่วนตัว</label>
                     <textarea id="custom_pitch" name="custom_pitch" rows="5" maxlength="1000" class="nvm-input @error('custom_pitch') is-bad @enderror" placeholder="เขียนคำชวนของคุณเอง (เว้นว่างไว้ = ใช้ข้อความจากเทมเพลต)">{{ old('custom_pitch', $customization->custom_pitch) }}</textarea>
                     @error('custom_pitch')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
-                <div class="nvm-field is-wide">
+                <div class="nvm-field is-wide" data-tour="marketing.recruit.image">
                     <label class="nvm-label" for="custom_image">รูปภาพ</label>
                     @if($customization->custom_image)
                         <img class="nvm-tr-thumb" src="{{ $customization->getDisplayImage() }}" alt="รูปปัจจุบัน" width="112" height="112" loading="lazy">
@@ -95,14 +95,14 @@
                 </div>
                 <div class="nvm-field is-wide">
                     <input type="hidden" name="is_active" value="0">
-                    <label class="nvm-tr-switch">
+                    <label class="nvm-tr-switch" data-tour="marketing.recruit.active">
                         <span><b>เปิดใช้งานหน้า Recruit</b><small>ปิดไว้ = คนที่เปิดลิงก์จะไม่เห็นหน้าชวนสมัครของคุณ</small></span>
                         <span class="nvm-sw"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $customization->is_active))><i></i></span>
                     </label>
                 </div>
             </div>
 
-            <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="sending"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="sending ? 'กำลังบันทึก…' : 'บันทึกการเปลี่ยนแปลง'">บันทึกการเปลี่ยนแปลง</span></button>
+            <button type="submit" class="nvm-btn nvm-btn--gold" data-tour="marketing.recruit.save" :disabled="sending"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="sending ? 'กำลังบันทึก…' : 'บันทึกการเปลี่ยนแปลง'">บันทึกการเปลี่ยนแปลง</span></button>
         </form>
     </section>
 
@@ -126,7 +126,7 @@
 
             <div>
                 <span class="nvm-label">ลิงก์หน้า Recruit</span>
-                <div class="nvm-copy nvm-copy--box">
+                <div class="nvm-copy nvm-copy--box" data-tour="marketing.recruit.link">
                     <code>{{ $recruitUrl }}</code>
                     <button type="button" @click="nvmCopy(url, 'คัดลอกลิงก์แล้ว')"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอก</button>
                 </div>

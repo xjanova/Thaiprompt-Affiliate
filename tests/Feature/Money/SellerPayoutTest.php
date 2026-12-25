@@ -41,7 +41,7 @@ class SellerPayoutTest extends MoneyTestCase
         $result = app(SellerPayoutService::class)->releaseEligible();
 
         $this->assertSame(0, $result['credited']);
-        $this->assertEqualsWithDelta(0.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(0.00, $this->shopBalance($seller), 0.001);
         $this->assertSame(EarningsLedger::STATUS_PENDING, EarningsLedger::where('source_id', $order->id)->where('source_type', 'Order')->sole()->status);
     }
 
@@ -51,7 +51,7 @@ class SellerPayoutTest extends MoneyTestCase
         $order->forceFill(['status' => 'delivered', 'delivered_at' => now()->subDay()])->saveQuietly();
 
         $this->assertSame(0, app(SellerPayoutService::class)->releaseEligible()['credited']);
-        $this->assertEqualsWithDelta(0.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(0.00, $this->shopBalance($seller), 0.001);
     }
 
     public function test_delivered_order_is_paid_to_seller_wallet_once(): void
@@ -66,7 +66,7 @@ class SellerPayoutTest extends MoneyTestCase
 
         $this->assertSame(1, $first['credited']);
         $this->assertSame('skipped', $second['status']);
-        $this->assertEqualsWithDelta(900.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(900.00, $this->shopBalance($seller), 0.001);
         $this->assertSame(1, WalletTransaction::where('reference_type', SellerPayoutService::WALLET_REFERENCE_TYPE)
             ->where('reference_id', $ledger->id)
             ->count());
@@ -84,7 +84,7 @@ class SellerPayoutTest extends MoneyTestCase
 
         Artisan::call('earnings:release-pending', ['--limit' => 10]);
 
-        $this->assertEqualsWithDelta(450.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(450.00, $this->shopBalance($seller), 0.001);
     }
 
     public function test_outstanding_debt_is_collected_from_payout(): void
@@ -95,7 +95,7 @@ class SellerPayoutTest extends MoneyTestCase
 
         app(SellerPayoutService::class)->releaseEligible();
 
-        $this->assertEqualsWithDelta(800.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(800.00, $this->shopBalance($seller), 0.001);
         $this->assertEqualsWithDelta(100.00, $this->platformBalance('refund_pool'), 0.001);
         $this->assertSame(WalletDebt::STATUS_PAID, WalletDebt::where('user_id', $seller->id)->sole()->status);
 

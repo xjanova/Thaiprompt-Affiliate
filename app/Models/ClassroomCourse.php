@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * 🎓 คอร์สห้องเรียน
  *
  * - อบรมตามบทบาท (seller|rider|buyer): 1 คอร์สที่เปิดอยู่ต่อบทบาท · เรียนครบ → สอบผ่าน → ป้าย "ผ่านการอบรม"
- *   (ไม่บังคับ ไม่ใช่ด่านเปิดร้าน/รับงาน/สั่งของ)
+ *   ร้านใหม่/ไรเดอร์ใหม่ต้องสอบผ่านก่อนเปิดร้าน/รับงาน (TrainingGate, 2026-12-25) · ผู้ซื้อ/พาร์ทเนอร์ไม่บังคับ
  * - หลักสูตรทั่วไป (role = general, 2026-12-20): มีได้หลายคอร์ส แบ่งหมวด/โมดูล · เรียนครบ (+สอบท้ายคอร์สถ้ามีข้อสอบ)
  *   → ใบประกาศ (ClassroomCertificate) + XP + ตราสัญลักษณ์
  *
@@ -230,6 +230,23 @@ class ClassroomCourse extends Model
     public function audienceLabel(): string
     {
         return self::AUDIENCES[$this->audienceKey()];
+    }
+
+    /**
+     * รูปปกที่ใช้แสดง: รูปที่แอดมินใส่มาก่อน ไม่มีจึงใช้ภาพประจำหลักสูตรตั้งต้น (public/images/classroom/covers/{seed_key}.webp)
+     */
+    public function coverImageUrl(): ?string
+    {
+        if (filled($this->cover_url)) {
+            return (string) $this->cover_url;
+        }
+
+        $key = (string) $this->seed_key;
+        if ($key === '' || ! preg_match('/^[a-z0-9-]+$/', $key) || ! is_file(public_path("images/classroom/covers/{$key}.webp"))) {
+            return null;
+        }
+
+        return asset("images/classroom/covers/{$key}.webp");
     }
 
     public function levelLabel(): string

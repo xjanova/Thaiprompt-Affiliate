@@ -203,7 +203,7 @@ class OrderController extends Controller
         $imageUrls = [];
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
-                $path = $image->store('reviews', 'public');
+                $path = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'reviews');
                 $imageUrls[] = $path;
             }
         }

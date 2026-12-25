@@ -42,8 +42,10 @@
             <a href="{{ route('taladsod.home') }}" class="tp-btn"><i class="fas fa-plus" aria-hidden="true"></i> เลือกซื้อต่อ</a>
         </div>
 
+        <x-theme-v4.separate-order-note current="market" style="margin-bottom:16px;" />
+
         @if(count($shops) === 0)
-            <div class="tp-card ts-empty" style="padding:48px 18px;">
+            <div data-tour="market.cart.empty" class="tp-card ts-empty" style="padding:48px 18px;">
                 <span class="em tp-tile" aria-hidden="true"><i class="fas fa-basket-shopping"></i></span>
                 <b style="font-size:17px;">ตะกร้ายังว่างอยู่</b>
                 <span class="ts-muted">ไปดูร้านที่เปิดอยู่ใกล้คุณ แล้วหยิบเมนูโปรดใส่ตะกร้าได้เลย</span>
@@ -59,7 +61,7 @@
                         @endphp
                         <section class="tp-card" style="padding:16px;" x-show="shop({{ $sid }})" x-transition.opacity aria-label="ตะกร้าร้าน {{ $sInfo['shop_name'] ?? '' }}">
                             {{-- หัวร้าน --}}
-                            <div class="ts-row" style="justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid color-mix(in srgb, var(--ink2) 16%, transparent);">
+                            <div data-tour="market.cart.shop" class="ts-row" style="justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid color-mix(in srgb, var(--ink2) 16%, transparent);">
                                 <a href="{{ route('taladsod.seller', $sid) }}" class="ts-row" style="gap:10px; text-decoration:none; color:var(--ink); flex-wrap:nowrap; min-width:0;">
                                     <span class="ts-avatar" style="width:42px; height:42px; border-radius:14px; font-size:16px;">
                                         @if(! empty($sInfo['shop_image']))
@@ -88,7 +90,7 @@
                             {{-- รายการ --}}
                             @foreach($shop['items'] as $line)
                                 @php $lid = (int) $line['id']; @endphp
-                                <div class="ts-line" x-show="line({{ $lid }})">
+                                <div data-tour="market.cart.line" class="ts-line" x-show="line({{ $lid }})">
                                     <a href="{{ $line['slug'] ? route('taladsod.listing', $line['slug']) : '#' }}" class="sf-thumb" style="width:72px; height:72px;">
                                         @if($line['image_url'])
                                             <img src="{{ $line['image_url'] }}" alt="" loading="lazy">
@@ -128,7 +130,7 @@
                             @endforeach
 
                             {{-- สรุปร้าน --}}
-                            <div class="ts-stack" style="gap:10px; padding-top:12px;">
+                            <div data-tour="market.cart.checkout" class="ts-stack" style="gap:10px; padding-top:12px;">
                                 <div class="ts-kv"><span>ยอดสินค้า (<span x-text="shop({{ $sid }})?.items_count">{{ (int) $shop['items_count'] }}</span> ชิ้น)</span><b class="ts-money" style="font-size:18px;">฿<span x-text="money(shop({{ $sid }})?.subtotal)">{{ $ui::money($shop['subtotal']) }}</span></b></div>
                                 <p class="ts-help" style="margin:0;">ค่าส่ง (ถ้าให้ไรเดอร์ส่ง) คำนวณตามระยะทางในหน้าถัดไป</p>
                                 <template x-if="shop({{ $sid }}) && !shop({{ $sid }}).can_checkout">

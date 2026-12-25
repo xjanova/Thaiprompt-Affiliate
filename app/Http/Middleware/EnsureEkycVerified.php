@@ -78,6 +78,11 @@ class EnsureEkycVerified
      */
     public static function messageFor(Request $request): string
     {
+        // ปิด AI eKYC อยู่ = ส่งรูปให้ทีมงานตรวจ ซึ่งแอปทุกรุ่นมีหน้านี้ ไม่ต้องให้อัปเดตแอป
+        if (! EkycGate::aiEnabled()) {
+            return EkycGate::MANUAL_MESSAGE;
+        }
+
         $build = EnsureProfilePhoto::appBuild($request);
 
         if ($build > 0 && $build < (int) config('ekyc.min_build', 44)) {

@@ -15,7 +15,7 @@
     $maxNet = max(1, (float) collect($daily)->max('net'));
     $sum14 = round((float) collect($daily)->sum('net'), 2);
     $orders14 = (int) collect($daily)->sum('orders');
-    $walletUrl = \Illuminate\Support\Facades\Route::has('user.wallet.index') ? route('user.wallet.index') : null;
+    $walletUrl = \Illuminate\Support\Facades\Route::has('user.wallet.withdraw') ? route('user.wallet.withdraw', ['wallet' => 'shop']) : null;
     $periodArt = [
         'today' => 'images/nova/deco/coins.webp',
         'week' => 'images/nova/wallet/deposit.webp',
@@ -38,8 +38,8 @@
             <h1 id="nvm-td-se-h">รายได้ร้าน</h1>
             <p class="nvm-ph__lead">นับจากออเดอร์ที่ลูกค้ายืนยันรับของแล้ว (เสร็จสิ้น) · ยอดขาย = ที่ลูกค้าจ่าย รวม GP ที่บวกบนราคาร้าน · ยอดสุทธิ = เงินที่ร้านได้</p>
             @if($walletUrl)
-                <div class="nvm-hero__actions nvm-td-acts">
-                    <a class="nvm-btn nvm-btn--gold" href="{{ $walletUrl }}"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>กระเป๋าเงิน ฿{{ $ui::money($walletBalance) }}</a>
+                <div data-tour="market-shop.earnings.wallet" class="nvm-hero__actions nvm-td-acts">
+                    <a class="nvm-btn nvm-btn--gold" href="{{ $walletUrl }}"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>กระเป๋าร้านค้า ฿{{ $ui::money($walletBalance) }}</a>
                 </div>
             @endif
         </div>
@@ -50,14 +50,14 @@
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'earnings'])
 
 @if($gp['free'])
-    <section class="nvm-card nvm-alert nvm-alert--ok" role="status">
+    <section data-tour="market-shop.earnings.gp-free" class="nvm-card nvm-alert nvm-alert--ok" role="status">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg></span>
         <div class="nvm-alert__txt"><b>ฟรีค่า GP{{ $gp['free_until'] ? ' ถึง '.$ui::date($gp['free_until'], false) : '' }}</b><p>จากนั้น {{ \App\Services\Pricing\NewShopGpFree::rateText($gp['rate_after']) }}% บวกเพิ่มบนราคาร้านตอนลูกค้าสั่งส่งไรเดอร์ ร้านยังได้เต็มราคาที่ตั้งไว้</p></div>
     </section>
 @endif
 
 {{-- ════════ สรุปตามช่วงเวลา ════════ --}}
-<section class="nvm-kpis" aria-label="สรุปรายได้ตามช่วงเวลา">
+<section data-tour="market-shop.earnings.kpis" class="nvm-kpis" aria-label="สรุปรายได้ตามช่วงเวลา">
     @foreach($periods as $key => $period)
         <div class="nvm-card nvm-kpi">
             <img class="nvm-kpi__img" src="{{ asset($periodArt[$key] ?? 'images/nova/deco/coins.webp') }}" alt="" width="78" height="78" loading="lazy">
@@ -70,7 +70,7 @@
 
 <div class="nvm-split">
     {{-- ════════ กราฟ 14 วัน ════════ --}}
-    <section class="nvm-card nvm-chart" aria-labelledby="se-chart-h">
+    <section data-tour="market-shop.earnings.chart" class="nvm-card nvm-chart" aria-labelledby="se-chart-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Last 14 days</small><h2 id="se-chart-h">รายได้สุทธิ 14 วันล่าสุด</h2></div></div>
         <div class="nvm-chart__sum"><b class="nvm-num">฿{{ $ui::money($sum14) }}</b><span>รวม {{ number_format($orders14) }} ออเดอร์</span></div>
         <div class="nvm-bars nvm-td-bars" role="img" aria-label="กราฟรายได้สุทธิรายวัน 14 วันล่าสุด รวม {{ $ui::money($sum14) }} บาท">
@@ -84,7 +84,7 @@
     </section>
 
     {{-- ════════ เงินที่กำลังจะได้ ════════ --}}
-    <section class="nvm-card nvm-box" aria-labelledby="se-pending-h">
+    <section data-tour="market-shop.earnings.pending" class="nvm-card nvm-box" aria-labelledby="se-pending-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Coming in</small><h2 id="se-pending-h">เงินที่กำลังจะได้</h2></div></div>
         <dl class="nvm-kv">
             <dt>ออเดอร์ที่ยังไม่จบ</dt><dd class="nvm-num">{{ number_format($pending['orders']) }} รายการ</dd>
@@ -101,7 +101,7 @@
 
 <div class="nvm-split">
     {{-- ════════ ออเดอร์สำเร็จล่าสุด ════════ --}}
-    <section class="nvm-card nvm-box" aria-labelledby="se-orders-h">
+    <section data-tour="market-shop.earnings.orders" class="nvm-card nvm-box" aria-labelledby="se-orders-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Completed</small><h2 id="se-orders-h">ออเดอร์สำเร็จล่าสุด</h2></div></div>
         @if($recentCompleted->isNotEmpty())
             <div class="nvm-txs nvm-tks">
@@ -130,7 +130,7 @@
     </section>
 
     {{-- ════════ เงินเข้ากระเป๋า ════════ --}}
-    <section class="nvm-card nvm-box" aria-labelledby="se-payout-h">
+    <section data-tour="market-shop.earnings.payouts" class="nvm-card nvm-box" aria-labelledby="se-payout-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Payouts</small><h2 id="se-payout-h">เงินเข้ากระเป๋าจากตลาดสด</h2></div></div>
         @if($payouts->isNotEmpty())
             <ul class="nvm-txs">
@@ -150,7 +150,7 @@
             </div>
         @endif
         @if($walletUrl)
-            <a href="{{ $walletUrl }}" class="nvm-btn nvm-btn--line nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>ดูกระเป๋าเงิน / ถอนเงิน</a>
+            <a href="{{ $walletUrl }}" class="nvm-btn nvm-btn--line nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>ถอนเงินจากกระเป๋าร้านค้า</a>
         @endif
     </section>
 </div>

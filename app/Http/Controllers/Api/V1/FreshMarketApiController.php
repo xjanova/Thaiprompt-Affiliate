@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Fresh Market API Controller (ตลาดสดไทยพร๊อม)
+ * Fresh Market API Controller (ตลาดสดไทยพร้อม)
  *
  * รูปแบบตอบกลับ: {"success": bool, "message": "ข้อความไทย", "data": ...}
  * ผิดพลาด: {"success": false, "message": "...", "code": "UPPER_SNAKE"} + HTTP status ที่ถูกต้อง
@@ -992,7 +992,7 @@ class FreshMarketApiController extends Controller
         $imageUrls = [];
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
-                $path = $image->store('fresh-market', 'public');
+                $path = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'fresh-market', format: 'jpg');
                 $imageUrls[] = '/storage/'.$path;
             }
         }
@@ -1469,6 +1469,8 @@ class FreshMarketApiController extends Controller
             return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus(), $e->data());
         } catch (HttpResponseException $e) {
             throw $e;
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->error('VALIDATION_ERROR', $e->getMessage(), 422);
         } catch (\Throwable $e) {
             Log::error('FreshMarketAPI: ทำรายการล้มเหลว', [
                 'user_id' => auth()->id(),

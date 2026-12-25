@@ -268,6 +268,8 @@ Route::put('roles/{role}/permissions', [RoleController::class, 'updatePermission
 // KYC Verification Management
 Route::prefix('kyc')->name('kyc.')->group(function () {
     Route::get('/', [KycController::class, 'index'])->name('index');
+    // 🪪 (2026-12-25) สวิตช์เปิดปิดการยืนยันตัวตนด้วย AI ในแอป
+    Route::put('/ekyc-switch', [KycController::class, 'updateEkyc'])->middleware('throttle:20,1,admin-kyc-ekyc-switch')->name('ekyc-switch');
     Route::get('/{kycVerification}', [KycController::class, 'show'])->name('show');
     // 🪪 (2026-10-04) AI eKYC: รูปบัตร/ใบหน้า (ถอดรหัส · บันทึกการเปิดดู PDPA) + ขอให้ถ่ายใหม่
     // 🔒 (2026-10-29) + id_card/selfie = รูปของคำขอแบบเดิม (อัปโหลดเอง) ที่ย้ายออกจาก public disk แล้ว
@@ -404,6 +406,13 @@ Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
     Route::post('/{withdrawal}/bank-payout/{payout}/resolve', [WithdrawalController::class, 'bankPayoutResolve'])
         ->whereNumber(['withdrawal', 'payout'])
         ->name('bank-payout.resolve');
+});
+
+// 💸 (2026-12-25) คำขอถอนรายได้ของเจ้าของบอท — โอนแล้ว/ยกเลิก (สิทธิ์ approve_withdrawals ตรวจใน controller)
+Route::prefix('owner-payouts')->name('owner-payouts.')->controller(\App\Http\Controllers\Admin\OwnerPayoutController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/{payout}/paid', 'paid')->whereNumber('payout')->name('paid');
+    Route::post('/{payout}/cancel', 'cancel')->whereNumber('payout')->name('cancel');
 });
 
 // 🏦 (2026-12-21) ตั้งค่าโอนเงินถอนผ่าน SCB API (สิทธิ์ manage_payment_gateways)
@@ -3155,7 +3164,7 @@ Route::prefix('ai-api-keys')->name('ai-api-keys.')->group(function () {
 });
 
 // ============================================
-// ตลาดสดไทยพร๊อม (Fresh Market) 🏪
+// ตลาดสดไทยพร้อม (Fresh Market) 🏪
 // ============================================
 Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
     // แดชบอร์ด

@@ -1,0 +1,59 @@
+{
+  "id": "member.notifications-app",
+  "group": "member",
+  "title": "การแจ้งเตือน",
+  "summary": "อ่าน กรอง และลบการแจ้งเตือน",
+  "pages": {
+    "web": [],
+    "app": [
+      "notifications"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "การแจ้งเตือน",
+      "body": "หน้านี้รวมข่าวของออเดอร์ งานส่ง และกระเป๋าเงิน ใต้หัวข้อบอกจำนวนที่ยังไม่อ่านค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "เลือกดู",
+      "body": "แตะ ทั้งหมด หรือ ยังไม่อ่าน ด้านบน ดึงหน้าจอลงเพื่อโหลดรายการใหม่",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "open",
+      "title": "เปิดอ่าน",
+      "body": "รายการที่มีขอบทองและจุดทองคือยังไม่อ่าน แตะแล้วจะนับว่าอ่าน และเปิดหน้าที่เกี่ยวข้อง เช่น หน้าออเดอร์ บางรายการไม่มีหน้าให้เปิด จะแค่เปลี่ยนเป็นอ่านแล้ว",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "all",
+      "title": "อ่านทั้งหมด",
+      "body": "แตะ อ่านทั้งหมด มุมบน เพื่อล้างตัวเลข ปุ่มนี้มีเฉพาะตอนที่มีรายการยังไม่อ่าน รายการไม่ถูกลบ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "delete",
+      "title": "ลบ",
+      "body": "แตะค้างที่รายการ แล้วเลือก ลบ ลบแล้วกู้คืนไม่ได้\nการแจ้งเตือนบางเรื่องดูได้บนเว็บไซต์เท่านั้น",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -62,7 +62,7 @@
                     </div>
 
                     @if($device->canOperate())
-                        <a href="{{ route('pos.cashier', ['device_code' => $device->device_code]) }}" class="tp-btn tp-btn-primary tp-btn-sm" style="width:100%;">🛒 เปิดหน้าแคชเชียร์ (ลงเวลาพนักงาน)</a>
+                        <a href="{{ route('pos.cashier', ['device_code' => $device->device_code]) }}" class="tp-btn tp-btn-primary tp-btn-sm" style="width:100%;" @if($loop->first) data-tour="shop.pos-dev.cashier" @endif>🛒 เปิดหน้าแคชเชียร์ (ลงเวลาพนักงาน)</a>
                     @endif
                     <a href="{{ route('seller.pos.devices.show', $device) }}" class="tp-btn tp-btn-sm" style="width:100%;" @if($loop->first) data-tour="shop.pos-dev.detail" @endif>ดูรายละเอียด →</a>
                 </div>

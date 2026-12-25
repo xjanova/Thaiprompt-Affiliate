@@ -1,0 +1,107 @@
+{
+  "id": "crypto.stake",
+  "group": "crypto",
+  "title": "ใส่เหรียญเข้าพูล Stake",
+  "summary": "กรอกจำนวน ตรวจวันปลดล็อก และรู้ผลก่อนกดยืนยัน",
+  "pages": {
+    "web": [
+      "user.staking.stake-form"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ใส่เหรียญเข้าพูล",
+      "body": "หน้านี้ใช้นำเหรียญไปล็อกในพูล เมื่อกดยืนยันแล้ว ถ้าพูลมีระยะล็อก คุณจะเอาเหรียญออกก่อนกำหนดไม่ได้ แม้ราคาตกหรือต้องใช้เงินด่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "closed",
+      "title": "พูลนี้ยังไม่เปิดรับ",
+      "body": "พูลนี้ใส่เหรียญไม่ได้ในตอนนี้ กด ดูพูลทั้งหมด เพื่อกลับไปดูพูลอื่น",
+      "target": {
+        "web": "crypto.stake.closed"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "balance",
+      "title": "ยอดและระยะล็อก",
+      "body": "คงเหลือ คือเหรียญที่นำมาใส่ได้\nล็อก คือจำนวนวันที่ถอนไม่ได้\nถ้าคงเหลือเป็น 0 จะใส่ไม่ได้ ต้องมีเหรียญชนิดนี้ก่อน",
+      "target": {
+        "web": "crypto.stake.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "amount",
+      "title": "จำนวนที่จะล็อก",
+      "body": "ใส่จำนวนเหรียญ ไม่ใช่จำนวนบาท ใต้ช่องบอกขั้นต่ำ สูงสุด และยอดคงเหลือ ปุ่ม ใช้ทั้งหมด จะล็อกเหรียญทั้งหมดที่มี ควรเหลือไว้ใช้บ้าง",
+      "target": {
+        "web": "crypto.stake.amount"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "existing",
+      "title": "มี Stake อยู่แล้ว",
+      "body": "ยอดใหม่จะรวมกับของเดิม และถ้าพูลมีระยะล็อก ยอดทั้งหมดจะเริ่มนับวันใหม่ ของเดิมที่ใกล้ครบกำหนดก็ต้องรอใหม่ด้วย",
+      "target": {
+        "web": "crypto.stake.existing"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "summary",
+      "title": "ตรวจวันปลดล็อก",
+      "body": "วันปลดล็อก คือวันแรกที่ถอนได้ จดไว้\nรางวัลโดยประมาณ เป็นจำนวนเหรียญที่คำนวณจาก APY ตอนนี้ อาจได้จริงไม่เท่านี้ และราคาเหรียญอาจลดลง",
+      "target": {
+        "web": "crypto.stake.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "agree",
+      "title": "ช่องรับทราบ",
+      "body": "ติ๊กเมื่อเข้าใจแล้วว่าถอนก่อนครบกำหนดไม่ได้ ถ้ายังไม่แน่ใจ ไม่ต้องติ๊กและออกจากหน้านี้ได้เลย ยังไม่มีการหักเหรียญ",
+      "target": {
+        "web": "crypto.stake.agree"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "ยืนยัน Stake",
+      "body": "กดแล้วเหรียญถูกล็อกทันที ไม่มีหน้าต่างถามซ้ำและไม่ถาม PIN เมื่อสำเร็จระบบพาไปหน้ารายละเอียดพูล ซึ่งใช้รับรางวัลและถอนเมื่อครบกำหนด",
+      "target": {
+        "web": "crypto.stake.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

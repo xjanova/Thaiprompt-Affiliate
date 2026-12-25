@@ -424,7 +424,7 @@
                 </div>
             </div>
             <div class="mt-8 pt-6 border-t border-gray-200 dark:border-gray-800 text-center text-xs text-gray-400 leading-relaxed">
-                © {{ date('Y') + 543 }} ไทยพร๊อมท์ · ThaiPrompt — แพลตฟอร์มคนไทย เพื่อคนไทย เพื่อเอเชีย<br>
+                © {{ date('Y') + 543 }} ไทยพร้อม · ThaiPrompt — แพลตฟอร์มคนไทย เพื่อคนไทย เพื่อเอเชีย<br>
                 พัฒนาและรับประกันโดย <a href="https://xman4289.com" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline">บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด</a>
             </div>
         </div>

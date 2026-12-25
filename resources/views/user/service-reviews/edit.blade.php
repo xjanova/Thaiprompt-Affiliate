@@ -44,7 +44,7 @@
 
             <div class="nvm-field">
                 <span class="nvm-label" id="nvm-sne-r">ให้คะแนน <em>*</em></span>
-                <div class="nvm-sn-rate" role="radiogroup" aria-labelledby="nvm-sne-r">
+                <div class="nvm-sn-rate" data-tour="service.review-edit.stars" role="radiogroup" aria-labelledby="nvm-sne-r">
                     @for($i = 1; $i <= 5; $i++)
                         <button type="button" role="radio" :aria-checked="(rating === {{ $i }}).toString()" aria-label="{{ $i }} ดาว · {{ $labels[$i] }}"
                                 class="{{ $i <= $initial ? 'is-on' : '' }}" :class="{ 'is-on': rating >= {{ $i }} }" @click="rating = {{ $i }}">★</button>
@@ -55,20 +55,20 @@
                 @error('rating')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
 
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="service.review-edit.comment">
                 <label class="nvm-label" for="nvm-sne-t">ความคิดเห็น</label>
                 <textarea id="nvm-sne-t" class="nvm-input nvm-textarea @error('review') is-bad @enderror" name="review" rows="5" maxlength="1000" placeholder="เล่าประสบการณ์การใช้บริการของคุณ">{{ old('review', $booking->review) }}</textarea>
                 @error('review')<span class="nvm-err">{{ $message }}</span>@else<small class="nvm-note">ไม่เกิน 1,000 ตัวอักษร</small>@enderror
             </div>
 
-            <div class="nvm-filter__btns">
+            <div class="nvm-filter__btns" data-tour="service.review-edit.save">
                 <a class="nvm-btn nvm-btn--line" href="{{ route('user.service-reviews.index') }}">ยกเลิก</a>
                 <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="busy ? 'กำลังบันทึก…' : 'บันทึกการแก้ไข'">บันทึกการแก้ไข</span></button>
             </div>
         </form>
     </section>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-sne-b-h">
+    <aside class="nvm-card nvm-box" data-tour="service.review-edit.booking" aria-labelledby="nvm-sne-b-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Booking</small><h2 id="nvm-sne-b-h">ข้อมูลการจอง</h2></div></div>
         <dl class="nvm-kv">
             <dt>บริการ</dt><dd>{{ $booking->service->name ?? '-' }}</dd>

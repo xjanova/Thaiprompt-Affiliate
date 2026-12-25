@@ -48,14 +48,14 @@
 
     {{-- สารบัญ + ความคืบหน้า (นับบทที่กด "อ่านจบแล้ว") --}}
     <nav class="nvm-card nvm-box nvm-cg-toc" aria-label="สารบัญคู่มือ">
-        <div class="nvm-meter nvm-cv-bar" :class="{ 'is-ok': done.length === chapters.length }">
+        <div class="nvm-meter nvm-cv-bar" data-tour="learn.guide.progress" :class="{ 'is-ok': done.length === chapters.length }">
             <div class="nvm-meter__row">
                 <span>อ่านจบแล้ว <b class="nvm-num" x-text="done.length">0</b>/{{ count($guide['chapters']) }} บท</span>
                 <b class="nvm-num" x-text="pct() + '%'">0%</b>
             </div>
             <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="pct()" aria-label="ความคืบหน้าการอ่านคู่มือ"><i style="--w: 0%" :style="'--w: ' + pct() + '%'"></i></div>
         </div>
-        <ol class="nvm-cg-toc__list">
+        <ol class="nvm-cg-toc__list" data-tour="learn.guide.contents">
             @foreach($guide['chapters'] as $ci => $chapter)
                 <li>
                     <a href="#cg-{{ $chapter['slug'] }}" class="nvm-cg-toc__item" :class="{ 'is-done': isDone('{{ $chapter['slug'] }}') }">
@@ -102,7 +102,7 @@
                         </figure>
                     @endif
 
-                    <div class="nvm-cg-step__txt">
+                    <div class="nvm-cg-step__txt" data-tour="learn.guide.step">
                         <div class="nvm-cv-row">
                             <span class="nvm-chip nvm-chip--gold">ขั้นที่ {{ $step['number'] }}</span>
                         </div>
@@ -138,7 +138,7 @@
                 </article>
             @endforeach
 
-            <div class="nvm-cg-chapter__end">
+            <div class="nvm-cg-chapter__end" data-tour="learn.guide.done">
                 <button type="button" class="nvm-btn" :class="isDone('{{ $chapter['slug'] }}') ? 'nvm-btn--line' : 'nvm-btn--gold'" @click="toggle('{{ $chapter['slug'] }}')">
                     <svg class="nvm-ico"><use href="#nvm-i-check"/></svg>
                     <span x-text="isDone('{{ $chapter['slug'] }}') ? 'อ่านบทนี้จบแล้ว (แตะเพื่อยกเลิก)' : 'อ่านบทนี้จบแล้ว'">อ่านบทนี้จบแล้ว</span>

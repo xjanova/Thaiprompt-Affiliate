@@ -970,7 +970,7 @@ class RiderDispatchService
             $unsettled = array_flip(RiderJob::ridersWithUnsettledCod($riders->pluck('id')->all()));
 
             if ($job->codCreditRequired() > 0) {
-                $balances = Wallet::whereIn('user_id', $riders->pluck('user_id')->all())
+                $balances = Wallet::personal()->whereIn('user_id', $riders->pluck('user_id')->all())
                     ->pluck('balance', 'user_id')
                     ->map(fn ($b) => (float) $b)
                     ->all();

@@ -313,6 +313,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/withdraw', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'withdraw'])
                 ->middleware(['throttle:5,1,api-withdraw', 'idempotency'])
                 ->name('api.v1.wallet.withdraw');
+            // ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านของตัวเอง
+            Route::post('/move', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'move'])
+                ->middleware(['throttle:10,1,api-wallet-move', 'idempotency'])
+                ->name('api.v1.wallet.move');
             Route::get('/withdrawals', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'history'])
                 ->name('api.v1.wallet.withdrawals');
             Route::post('/withdrawals/{id}/cancel', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'cancel'])
@@ -835,7 +839,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         });
     });
 
-    // ===== Fresh Market API (ตลาดสดไทยพร๊อม) =====
+    // ===== Fresh Market API (ตลาดสดไทยพร้อม) =====
     Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
         // Public endpoints
         Route::get('/config', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'config'])->name('config');
@@ -994,7 +998,8 @@ Route::post('/crypto/generate-nonce', [CryptoWalletApiController::class, 'genera
 */
 
 // Chatbot Rental System (Protected Routes)
-Route::prefix('v1/chatbot')->middleware('auth:sanctum')->name('api.chatbot.')->group(function () {
+// 🤖 (2026-12-25) เจ้าของสั่ง: เฉพาะคนที่มีแพ็กเกจที่รวมบอท — กติกาเดียวกับหน้าเว็บ /chatbot
+Route::prefix('v1/chatbot')->middleware(['auth:sanctum', 'bot.package'])->name('api.chatbot.')->group(function () {
 
     // Bot Management
     Route::prefix('bots')->name('bots.')->group(function () {
@@ -1003,7 +1008,9 @@ Route::prefix('v1/chatbot')->middleware('auth:sanctum')->name('api.chatbot.')->g
         Route::get('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'show'])->name('show');
         Route::put('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'update'])->name('update');
         Route::delete('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'destroy'])->name('destroy');
-        Route::post('/{id}/test', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'test'])->name('test');
+        // ทุกครั้งที่ทดสอบอาจเสียค่า AI ของเว็บ จึงจำกัดต่อผู้ใช้ และรวมในโควต้ารายวัน (config/chatbot.php)
+        Route::post('/{id}/test', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'test'])
+            ->middleware('throttle:10,1,api-chatbot-test')->name('test');
         Route::post('/{id}/clone', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'clone'])->name('clone');
         Route::get('/{id}/stats', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'stats'])->name('stats');
 
@@ -1053,11 +1060,11 @@ Route::prefix('v1/chatbot')->middleware('auth:sanctum')->name('api.chatbot.')->g
 
 // Chatbot Webhooks (Public - No Auth)
 Route::prefix('webhook/chatbot')->name('api.webhook.chatbot.')->group(function () {
-    Route::post('{platform}/{integration_id}', function ($platform, $integrationId) {
-        // Handle webhook from different platforms
-        // This will be implemented based on each platform's webhook specification
-        return response()->json(['success' => true]);
-    })->name('handle');
+    // บอทของสมาชิก: ตรวจลายเซ็นด้วย Channel Secret ของการเชื่อมต่อนั้นเอง (ตอนนี้รองรับเฉพาะ line)
+    // ไม่ใส่ throttle ต่อ IP เพราะ LINE ยิงมาจาก IP ชุดเดียวกันทุกบอท เพดานอยู่ใน BotLineResponder
+    Route::post('{platform}/{integration_id}', [\App\Http\Controllers\Api\Chatbot\ChatbotWebhookController::class, 'handle'])
+        ->whereNumber('integration_id')
+        ->name('handle');
 });
 
 /*

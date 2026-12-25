@@ -81,7 +81,7 @@
 
         <div class="space-y-6">
             {{-- Email Input --}}
-            <div>
+            <div data-tour="member.reset.email">
                 <label for="email" class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">
                     <span class="flex items-center">
                         <svg class="w-4 h-4 mr-2 text-purple-500" fill="currentColor" viewBox="0 0 20 20">
@@ -114,7 +114,7 @@
             </div>
 
             {{-- Password Input --}}
-            <div>
+            <div data-tour="member.reset.password">
                 <label for="password" class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">
                     <span class="flex items-center">
                         <svg class="w-4 h-4 mr-2 text-purple-500" fill="currentColor" viewBox="0 0 20 20">
@@ -206,7 +206,7 @@
             </div>
 
             {{-- Password Confirmation Input --}}
-            <div>
+            <div data-tour="member.reset.confirm">
                 <label for="password_confirmation" class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">
                     <span class="flex items-center">
                         <svg class="w-4 h-4 mr-2 text-purple-500" fill="currentColor" viewBox="0 0 20 20">
@@ -253,7 +253,7 @@
             </div>
 
             {{-- Submit Button --}}
-            <button type="submit"
+            <button data-tour="member.reset.submit" type="submit"
                     :disabled="loading || password.length < 8 || password !== passwordConfirm"
                     class="btn-shimmer w-full py-4 px-6 bg-gradient-to-r from-green-600 via-teal-600 to-cyan-600
                            hover:from-green-700 hover:via-teal-700 hover:to-cyan-700

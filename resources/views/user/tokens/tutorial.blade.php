@@ -38,7 +38,7 @@
             <div class="nvm-eyebrow nvm-latin">Beginner guide</div>
             <h1 id="nvm-tkt-h">สร้างเหรียญของคุณเอง</h1>
             <p class="nvm-ph__lead">เรียนรู้ขั้นตอนการสร้างเหรียญบน TPIX Blockchain ตั้งแต่กรอกข้อมูลจนพร้อมใช้งาน ไม่ต้องเขียนโค้ด</p>
-            <div class="nvm-hero__actions">
+            <div data-tour="crypto.token-guide.start" class="nvm-hero__actions">
                 <a class="nvm-btn nvm-btn--gold" href="{{ route('user.tokens.create') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เริ่มสร้างเหรียญ</a>
                 <button type="button" class="nvm-btn nvm-btn--ghost" x-on:click="tab = 'steps'">อ่านขั้นตอนก่อน</button>
             </div>
@@ -47,14 +47,14 @@
     </div>
 </section>
 
-<section class="nvm-tx-facts" aria-label="สรุปการสร้างเหรียญ">
+<section data-tour="crypto.token-guide.facts" class="nvm-tx-facts" aria-label="สรุปการสร้างเหรียญ">
     <div><b>4 ขั้นตอน</b><small>กรอกฟอร์มสั้น ๆ</small></div>
     <div><b>ERC-20</b><small>สัญญามาตรฐาน</small></div>
     <div><b>0 โค้ด</b><small>ไม่ต้องเขียนเอง</small></div>
     <div><b>ตรวจก่อน</b><small>ทีมงานอนุมัติก่อนขึ้นเชน</small></div>
 </section>
 
-<div class="nvm-tabs" role="tablist" aria-label="หัวข้อคู่มือ">
+<div data-tour="crypto.token-guide.tabs" class="nvm-tabs" role="tablist" aria-label="หัวข้อคู่มือ">
     @foreach($tabs as $key => $label)
         <button type="button" role="tab" :class="tab === @js($key) && 'is-on'" :aria-selected="tab === @js($key)" x-on:click="tab = @js($key)">{{ $label }}</button>
     @endforeach

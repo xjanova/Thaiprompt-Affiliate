@@ -35,13 +35,13 @@ class ShopOrderMoneyFixesTest extends MoneyTestCase
 
         $release = app(SellerPayoutService::class)->releaseEligible();
         $this->assertSame(1, $release['credited']);
-        $this->assertEqualsWithDelta(800.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(800.00, $this->shopBalance($seller), 0.001);
 
         $report = app(RefundService::class)->processFullRefund($order->fresh(), null, 'ลูกค้าได้ของเสีย');
 
         // ผู้ขายได้ประโยชน์จากออเดอร์นี้ 900 (เข้า wallet 800 + ล้างหนี้เก่า 100) → ต้องหักคืน 900 ไม่ใช่ 800
         $this->assertEqualsWithDelta(900.00, $report['summary']['total_seller_clawback'], 0.001);
-        $this->assertEqualsWithDelta(0.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(0.00, $this->shopBalance($seller), 0.001);
 
         $debt = WalletDebt::where('user_id', $seller->id)
             ->where('source_type', 'SellerClawback')
@@ -75,8 +75,8 @@ class ShopOrderMoneyFixesTest extends MoneyTestCase
 
         $this->assertSame(1, $result['credited'], 'รายการที่จ่ายไม่ได้ 2 รายการแรกต้องไม่กันผู้ขายคนอื่น');
         $this->assertSame(0, $result['failed']);
-        $this->assertEqualsWithDelta(900.00, $this->walletBalance($good), 0.001);
-        $this->assertEqualsWithDelta(0.00, $this->walletBalance($suspended), 0.001);
+        $this->assertEqualsWithDelta(900.00, $this->shopBalance($good), 0.001);
+        $this->assertEqualsWithDelta(0.00, $this->shopBalance($suspended), 0.001);
         $this->assertSame(
             3,
             EarningsLedger::where('user_id', $suspended->id)->where('status', EarningsLedger::STATUS_PENDING)->count(),

@@ -1,5 +1,5 @@
 {{--
-    ยืนยันตัวเจ้าของบัญชี (ธีมโนวาเต็ม) — ก่อนใช้ PIN ที่เพิ่งตั้ง ให้แอปเข้าบัญชี จับคู่แอปแอดมิน เพิ่มอีเมลแรก เปิด 2FA หรือเชื่อมต่อ เปลี่ยน ยกเลิก LINE ที่ใช้เข้าสู่ระบบ
+    ยืนยันตัวเจ้าของบัญชี (ธีมโนวาเต็ม) — ก่อนใช้ PIN ที่เพิ่งตั้ง ให้แอปเข้าบัญชี จับคู่แอปแอดมิน เพิ่มอีเมลแรก ตั้งรหัสผ่านแรก เปิด 2FA หรือเชื่อมต่อ เปลี่ยน ยกเลิก LINE ที่ใช้เข้าสู่ระบบ
     แสดงเฉพาะวิธีที่บัญชีนี้ใช้ได้ แต่ละวิธีเป็นฟอร์มแยก ไม่ต้องพึ่ง fetch
 
     @see app/Services/Security/OwnerConfirmationService.php
@@ -41,6 +41,11 @@
             'ถ้าคุณไม่ได้ขอเพิ่มอีเมลเอง อย่ายืนยัน',
             'ยืนยัน',
         ],
+        'password-set' => [
+            'รหัสผ่านที่ตั้งใช้เข้าสู่ระบบบัญชีนี้ได้ ยืนยันแล้วกลับไปตั้งรหัสที่หน้าโปรไฟล์',
+            'ถ้าคุณไม่ได้ขอตั้งรหัสผ่านเอง อย่ายืนยัน',
+            'ยืนยัน',
+        ],
         'two-factor' => [
             'เปิดแล้ว ทุกครั้งที่ถอนหรือโอนเงินต้องใช้รหัสจากแอปในมือถือเครื่องที่สแกน QR ยืนยันแล้วกลับไปสร้าง QR ได้เลย',
             'ถ้าคุณไม่ได้กำลังเปิด 2FA เอง อย่ายืนยัน',
@@ -75,7 +80,7 @@
     </div>
 </section>
 
-<section class="nvm-card nvm-alert" role="status">
+<section data-tour="member.owner-confirm.read" class="nvm-card nvm-alert" role="status">
     <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
     <div class="nvm-alert__txt">
         <b>{{ $warning }}</b>
@@ -84,7 +89,7 @@
     </div>
 </section>
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-oc-how" x-data="{ method: @js($method), busy: false }" @pageshow.window="busy = false">
+<section data-tour="member.owner-confirm.method" class="nvm-card nvm-box" aria-labelledby="nvm-oc-how" x-data="{ method: @js($method), busy: false }" @pageshow.window="busy = false">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Verify</small><h2 id="nvm-oc-how">{{ count($methods) > 1 ? 'เลือกวิธียืนยัน' : 'วิธียืนยัน' }}</h2></div></div>
 
     @error('confirm')<p class="nvm-err" role="alert">{{ $message }}</p>@enderror

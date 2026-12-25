@@ -11,6 +11,7 @@ use App\Services\Kyc\KycDocumentStorage;
 use App\Services\Kyc\KycImageConverter;
 use App\Services\Kyc\KycImageTooLargeException;
 use App\Services\ReferralShareService;
+use App\Services\Security\AccountPassword;
 use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -300,12 +301,6 @@ class MobileApiController extends Controller
         }
 
         try {
-            // ลบรูปเดิมถ้ามี (ใช้ ImageUploadService)
-            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
-            if ($user->profile_picture) {
-                $imageUploadService->deleteAvatar($user->profile_picture);
-            }
-
             // อัพโหลดรูปใหม่ด้วย ImageUploadService
             // จะแปลงเป็น WebP และ resize อัตโนมัติ
             $path = $imageUploadService->uploadImage(
@@ -316,6 +311,12 @@ class MobileApiController extends Controller
                 90          // quality
             );
             // Return: 'avatars/xxx.webp' (RELATIVE PATH)
+
+            // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น (รูปใหม่ใช้ไม่ได้ รูปเดิมต้องยังอยู่)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
+            if ($user->profile_picture) {
+                $imageUploadService->deleteAvatar($user->profile_picture);
+            }
 
             // อัพเดทข้อมูลผู้ใช้ - บันทึก PATH (ไม่ใช่ URL!)
             $user->profile_picture = $path;
@@ -345,6 +346,13 @@ class MobileApiController extends Controller
                     ],
                 ],
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // พิกเซลเกินที่เปิดได้ = ผู้ใช้แก้เองได้ ไม่ใช่ระบบล้ม
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'errors' => ['avatar' => [$e->getMessage()]],
+            ], 422);
         } catch (\Exception $e) {
             \Log::error('Avatar Upload Error', [
                 'user_id' => $user->id,
@@ -398,6 +406,11 @@ class MobileApiController extends Controller
      */
     public function changePassword(Request $request): JsonResponse
     {
+        // 🔑 สมัครผ่าน LINE ไม่เคยรู้รหัสเดิม: ตั้งรหัสผ่านแรกที่เว็บ (มีขั้นยืนยันตัวเจ้าของ)
+        if (app(AccountPassword::class)->neverSet(Auth::user())) {
+            return response()->json(['success' => false, 'code' => 'PASSWORD_NOT_SET', 'message' => AccountPassword::APP_MESSAGE], 422);
+        }
+
         $validator = Validator::make($request->all(), [
             'current_password' => 'required|string',
             'password' => 'required|string|min:8|confirmed',
@@ -1080,10 +1093,10 @@ class MobileApiController extends Controller
             $kycPath = $documents->directoryFor($user->id);
 
             // อัพโหลดรูปบัตรประชาชน
-            $idCardPath = $request->file('id_card_image')->store($kycPath, KycDocumentStorage::DISK);
+            $idCardPath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('id_card_image'), $kycPath, KycDocumentStorage::DISK, 2400);
 
             // อัพโหลดรูปถ่ายคู่บัตร
-            $selfiePath = $request->file('selfie_image')->store($kycPath, KycDocumentStorage::DISK);
+            $selfiePath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('selfie_image'), $kycPath, KycDocumentStorage::DISK, 2400);
 
             // สร้าง KYC verification record
             $kyc = \App\Models\KycVerification::create([
@@ -1596,6 +1609,7 @@ class MobileApiController extends Controller
     public function getNotifications(Request $request): JsonResponse
     {
         $user = Auth::user();
+        app(\App\Services\AdminNotificationSettler::class)->settleAppInbox($user);
 
         $notifications = \App\Models\UserNotification::where('user_id', $user->id)
             ->orderBy('created_at', 'desc')
@@ -1788,6 +1802,7 @@ class MobileApiController extends Controller
     public function getUnreadNotificationCount(): JsonResponse
     {
         $user = Auth::user();
+        app(\App\Services\AdminNotificationSettler::class)->settleAppInbox($user);
 
         $count = \App\Models\UserNotification::where('user_id', $user->id)
             ->where('is_read', false)
@@ -3012,7 +3027,7 @@ class MobileApiController extends Controller
 
         try {
             // ค้นหา Wallet จาก address
-            $wallet = \App\Models\Wallet::where('wallet_address', $address)
+            $wallet = \App\Models\Wallet::personal()->where('wallet_address', $address)
                 ->where('status', 'active')
                 ->first();
 
@@ -3134,7 +3149,7 @@ class MobileApiController extends Controller
             $walletService->verifyPinOrCountFailure($senderWallet, (string) $request->pin, 'Invalid PIN attempt for transfer');
 
             // ค้นหา Wallet ผู้รับ
-            $recipientWallet = \App\Models\Wallet::where('wallet_address', $request->wallet_address)
+            $recipientWallet = \App\Models\Wallet::personal()->where('wallet_address', $request->wallet_address)
                 ->where('status', 'active')
                 ->first();
 

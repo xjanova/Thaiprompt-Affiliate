@@ -109,14 +109,14 @@ class RefundFlowTest extends MoneyTestCase
         $order->forceFill(['status' => 'delivered', 'delivered_at' => now()->subDays(5)])->saveQuietly();
         $release = app(SellerPayoutService::class)->releaseEligible();
         $this->assertSame(1, $release['credited']);
-        $this->assertEqualsWithDelta(900.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(900.00, $this->shopBalance($seller), 0.001);
 
         // ผู้ขายถอนไปแล้วบางส่วน เหลือ 600
-        Wallet::where('user_id', $seller->id)->update(['balance' => 600]);
+        $this->setShopBalance($seller, 600);
 
         $report = app(RefundService::class)->processFullRefund($order->fresh(), null, 'ลูกค้าได้ของเสีย');
 
-        $this->assertEqualsWithDelta(0.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(0.00, $this->shopBalance($seller), 0.001);
         $debt = WalletDebt::where('user_id', $seller->id)->where('source_type', 'SellerClawback')->sole();
         $this->assertEqualsWithDelta(300.00, (float) $debt->remaining_amount, 0.001);
         $this->assertEqualsWithDelta(1000.00, $this->walletBalance($buyer), 0.001);

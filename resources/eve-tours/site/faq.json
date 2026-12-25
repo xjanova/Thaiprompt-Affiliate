@@ -1,0 +1,47 @@
+{
+  "id": "site.faq",
+  "group": "site",
+  "title": "คำถามที่พบบ่อย",
+  "summary": "อ่านคำตอบเรื่องที่คนถามบ่อย และรู้ว่าจะถามต่อที่ไหน",
+  "pages": {
+    "web": [
+      "faq"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าคำถามที่พบบ่อย",
+      "body": "หน้านี้มีคำตอบสั้นๆ เรื่องการสมัครสมาชิก การแนะนำเพื่อน และการติดต่อทีมงานค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "อ่านคำตอบ",
+      "body": "แต่ละการ์ดคือ 1 คำถามพร้อมคำตอบ อ่านได้เลย ไม่ต้องกดเปิด การสมัครสมาชิกไม่มีค่าใช้จ่าย",
+      "target": {
+        "web": "site.faq.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "contact",
+      "title": "ยังไม่เจอคำตอบ",
+      "body": "กด ติดต่อเรา เพื่อดูช่องทางติดต่อทีมงานและคู่มือการใช้งาน เรื่องยอดเงินหรือสถานะคำสั่งซื้อ ให้เข้าสู่ระบบแล้วดูในหน้าสมาชิก จะได้ข้อมูลล่าสุด",
+      "target": {
+        "web": "site.faq.contact"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

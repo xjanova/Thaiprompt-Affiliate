@@ -44,7 +44,7 @@
 
 <section class="nvm-ph" aria-labelledby="nvm-ts-h">
     <div class="nvm-ph__in">
-        <div class="nvm-ph__txt">
+        <div data-tour="wallet.topup-status.state" class="nvm-ph__txt">
             @if($nvR('user.wallet.index'))
                 <a class="nvm-ph__back" href="{{ route('user.wallet.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>กระเป๋าเงิน</a>
             @endif
@@ -67,7 +67,7 @@
             <div><small class="nvm-latin">Details</small><h2 id="nvm-tsd-h">รายละเอียดรายการ</h2></div>
             <span class="nvm-chip nvm-chip--{{ $tone }}">{{ $label }}</span>
         </div>
-        <dl class="nvm-kv">
+        <dl data-tour="wallet.topup-status.detail" class="nvm-kv">
             <dt>รหัสรายการ</dt><dd class="nvm-num">{{ $transaction->transaction_id }}</dd>
             <dt>ยอดที่ชำระ</dt><dd class="nvm-num">฿{{ number_format($payAmount, 2) }}</dd>
             @if(abs($creditAmount - $payAmount) >= 0.005)
@@ -88,14 +88,14 @@
         </dl>
         @if(! empty($companyAccount))
             {{-- 🏦 บิลโอนธนาคาร (จับคู่ด้วย SMS) — บัญชีบริษัท + ยอดตรงทุกสตางค์ --}}
-            <div class="nvm-gap-t">
+            <div data-tour="wallet.topup-status.bank" class="nvm-gap-t">
                 @include('user.wallet.partials.company-account', ['account' => $companyAccount, 'amount' => $payAmount, 'qr' => $companyQr ?? null])
             </div>
         @endif
         @if($live)
             <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span x-text="left !== null ? 'เช็คสถานะอัตโนมัติ · เหลือเวลา ' + clock : 'เช็คสถานะอัตโนมัติทุก 5 วินาที'">เช็คสถานะอัตโนมัติทุก 5 วินาที</span></p>
         @endif
-        <div class="nvm-filter__btns nvm-gap-t">
+        <div data-tour="wallet.topup-status.actions" class="nvm-filter__btns nvm-gap-t">
             @if($st === 'pending' && ! $expired && ! $isSlip && $nvR('user.wallet.topup.payment'))
                 <a class="nvm-btn nvm-btn--gold" href="{{ route('user.wallet.topup.payment', $transaction->transaction_id) }}"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>ชำระเงินต่อ</a>
             @elseif(($expired || in_array($st, ['failed', 'cancelled'], true)) && $nvR('user.wallet.topup'))
@@ -107,7 +107,7 @@
         </div>
     </section>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-tsh-h">
+    <aside data-tour="wallet.topup-status.help" class="nvm-card nvm-box" aria-labelledby="nvm-tsh-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Need help?</small><h2 id="nvm-tsh-h">ยอดยังไม่เข้า?</h2></div></div>
         <ol class="nvm-steps">
             @if($isSlip)

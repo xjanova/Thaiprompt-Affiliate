@@ -173,7 +173,9 @@ class AiConversation extends Model
     public function getContext(int $limit = 10): array
     {
         return $this->messages()
-            ->orderBy('created_at', 'desc')
+            // messages() เรียงเก่า→ใหม่มาแล้ว ต้องใช้ reorder() ไม่งั้นได้ข้อความเก่าสุด
+            ->reorder('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->limit($limit)
             ->get()
             ->reverse()

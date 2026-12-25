@@ -44,7 +44,7 @@
                            },
                            clearNear() { this.lat = null; this.lng = null; this.$nextTick(() => this.$refs.form.submit()); } }">
             <form method="GET" action="{{ route('taladsod.search') }}" x-ref="form" role="search" class="ts-stack" style="gap:12px;">
-                <div class="ts-row" style="gap:10px; flex-wrap:nowrap;">
+                <div data-tour="market.search.query" class="ts-row" style="gap:10px; flex-wrap:nowrap;">
                     <div style="position:relative; flex:1; min-width:0;">
                         <i class="fas fa-magnifying-glass" aria-hidden="true" style="position:absolute; left:15px; top:50%; transform:translateY(-50%); color:var(--ink2);"></i>
                         <label for="ts-q" style="position:absolute; left:-9999px;">คำค้นหา</label>
@@ -59,7 +59,7 @@
                     <input type="hidden" name="category" value="{{ $catParam }}">
                 @endif
 
-                <div class="ts-grid" style="--ts-min:180px; gap:10px;" x-show="lat !== null" x-cloak>
+                <div data-tour="market.search.near-options" class="ts-grid" style="--ts-min:180px; gap:10px;" x-show="lat !== null" x-cloak>
                     <template x-if="lat !== null">
                         <div>
                             <label class="ts-label" for="ts-radius">รัศมีจากตำแหน่งฉัน</label>
@@ -87,7 +87,7 @@
                 <input type="hidden" name="lat" :value="lat" :disabled="lat === null">
                 <input type="hidden" name="lng" :value="lng" :disabled="lng === null">
 
-                <div class="ts-row" style="gap:8px;">
+                <div data-tour="market.search.near" class="ts-row" style="gap:8px;">
                     <button type="button" class="sf-chip" :class="lat !== null ? 'is-on' : ''" x-on:click="lat !== null ? clearNear() : nearMe()" :disabled="locating">
                         <i class="fas" :class="locating ? 'fa-circle-notch ts-spin' : 'fa-location-crosshairs'" aria-hidden="true"></i>
                         <span x-text="lat !== null ? 'ใกล้ฉัน (แตะเพื่อยกเลิก)' : 'ค้นหาใกล้ฉัน'">{{ $hasLocation ? 'ใกล้ฉัน (แตะเพื่อยกเลิก)' : 'ค้นหาใกล้ฉัน' }}</span>
@@ -103,7 +103,7 @@
 
         {{-- ════════ หมวดหมู่ ════════ --}}
         @if($categories->count() > 0)
-            <div class="sf-scroll" style="margin-top:16px;">
+            <div data-tour="market.search.categories" class="sf-scroll" style="margin-top:16px;">
                 <a href="{{ route('taladsod.search', array_filter(['q' => $q ?: null])) }}" class="ts-cat {{ ! $currentCategory ? 'is-on' : '' }}">
                     <span class="ts-cat-ic tp-tile"><i class="fas fa-basket-shopping" aria-hidden="true"></i></span><span>ทั้งหมด</span>
                 </a>
@@ -124,7 +124,7 @@
 
         {{-- ════════ ผลลัพธ์ ════════ --}}
         <section class="sf-section" aria-labelledby="ts-result-h">
-            <div class="sf-section-h">
+            <div data-tour="market.search.results" class="sf-section-h">
                 <div>
                     <div class="sf-kicker">{{ $hasLocation ? 'ใกล้ตำแหน่งของคุณ · รัศมี '.$radius.' กม.' : ($currentCategory ? 'หมวดหมู่' : 'ตลาดสดไทยพร้อม') }}</div>
                     <h1 id="ts-result-h" class="sf-title">{{ $pageTitle }}</h1>

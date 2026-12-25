@@ -1,0 +1,71 @@
+{
+  "id": "member.moderation",
+  "group": "member",
+  "title": "รายชื่อที่บล็อกและรายงาน",
+  "summary": "ปลดบล็อก ดูคะแนนความน่าไว้ใจ และดูผลรายงาน",
+  "pages": {
+    "web": [
+      "user.moderation.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "บล็อกและรายงาน",
+      "body": "หน้านี้ใช้ดูและปลดบล็อกคนที่คุณบล็อกไว้ และดูผลของรายงาน การบล็อกหรือรายงานใหม่ ทำที่หน้าออเดอร์ที่เกี่ยวกับคนนั้นค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "score",
+      "title": "คะแนนความน่าไว้ใจของฉัน",
+      "body": "คะแนนแยกตามบทบาท คือ ผู้ซื้อ ร้านค้า และไรเดอร์ ถ้าไม่ได้เป็นร้านหรือไรเดอร์จะเห็นแค่ผู้ซื้อ คะแนนลดเมื่อมีคนรายงานคุณ",
+      "target": {
+        "web": "member.moderation.score"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "blocks",
+      "title": "รายชื่อที่บล็อก",
+      "body": "คนในรายการนี้จะไม่ถูกจับคู่กับคุณอีก กด ปลดบล็อก แล้วกดยืนยัน ถ้าต้องการให้จับคู่กันได้เหมือนเดิม",
+      "target": {
+        "web": "member.moderation.blocks"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "sent",
+      "title": "รายงานที่ฉันส่ง",
+      "body": "ดูว่าเรื่องที่แจ้งไปถึงไหนแล้ว\nรอตรวจสอบ ทีมงานยังไม่ตัดสิน\nยืนยันแล้ว ทีมงานเห็นว่าผิดจริง\nไม่ผิด ไม่มีการหักคะแนน",
+      "target": {
+        "web": "member.moderation.sent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "received",
+      "title": "รายงานที่ฉันโดน",
+      "body": "บอกหัวข้อและคะแนนที่ถูกหัก แต่ไม่บอกชื่อผู้รายงาน ระหว่างรอตรวจจะนับครึ่งเดียว ถ้าคิดว่าไม่เป็นธรรม ให้แจ้งทีมงานผ่านตั๋วช่วยเหลือเพื่อขอปลดคะแนน",
+      "target": {
+        "web": "member.moderation.received"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

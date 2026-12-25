@@ -28,7 +28,7 @@
         <h1 class="nv-page-hero__title">ติดต่อ<span class="nv-foil">เรา</span></h1>
         <p class="nv-page-hero__sub">เราพร้อมช่วยเหลือ — เลือกช่องทางที่สะดวกสำหรับคุณ</p>
 
-        <div class="nv-contact__grid">
+        <div data-tour="site.contact.channels" class="nv-contact__grid">
             {{-- 📬 (2026-09-25) PLAY-25: อีเมลชุดเดียวกับแอป/นโยบายความเป็นส่วนตัว --}}
             <a class="nv-ccard" href="mailto:{{ $ctEmail }}">
                 <span class="nv-ccard__ic"><i class="fas fa-envelope" aria-hidden="true"></i></span>
@@ -57,17 +57,17 @@
         </div>
 
         {{-- ข้อมูลนิติบุคคล hardcode ที่นี่ (เดิมอยู่ในหน้า CMS "ติดต่อเรา") --}}
-        <div class="nv-ccard mt-6">
+        <div data-tour="site.contact.company" class="nv-ccard mt-6">
             <span class="nv-ccard__ic"><i class="fas fa-building" aria-hidden="true"></i></span>
             <span class="nv-ccard__en">COMPANY</span>
             <b class="nv-ccard__title">บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด (XMAN ENTERPRISE CO., LTD.)</b>
-            <span class="nv-ccard__text">ไทยพร๊อมท์ (Thaiprompt / TP-Affiliate) ดำเนินการและให้บริการโดยบริษัทนี้ · เลขทะเบียนนิติบุคคล 0675563000120</span>
+            <span class="nv-ccard__text">ไทยพร้อม (Thaiprompt / TP-Affiliate) ดำเนินการและให้บริการโดยบริษัทนี้ · เลขทะเบียนนิติบุคคล 0675563000120</span>
             <span class="nv-ccard__text">โทร <a href="tel:0885782958">088-5782958</a> · <a href="mailto:{{ $ctEmail }}">{{ $ctEmail }}</a></span>
             <span class="nv-ccard__text"><a href="https://main.thaiprompt.online">main.thaiprompt.online</a> · <a href="https://xman4289.com" target="_blank" rel="noopener noreferrer">xman4289.com</a></span>
         </div>
 
         {{-- เจ้าของแบรนด์ขอเอาชื่อออกจากระบบฝากซื้อ (ลิงก์มาจากหน้า taladsod.brands.show) · แอดมินเอาออกที่ /admin/brand-errands --}}
-        <div class="nv-ccard mt-6" id="brand-owner">
+        <div data-tour="site.contact.brand" class="nv-ccard mt-6" id="brand-owner">
             <span class="nv-ccard__ic"><i class="fas fa-store" aria-hidden="true"></i></span>
             <span class="nv-ccard__en">BRAND OWNERS</span>
             <b class="nv-ccard__title">เจ้าของแบรนด์ที่อยู่ในระบบฝากซื้อ</b>

@@ -22,6 +22,7 @@ jest.mock('expo-router', () => {
   return {
     router,
     useRouter: () => router,
+    useLocalSearchParams: () => ({}),
     useIsFocused: () => true,
     useSegments: () => [],
     usePathname: () => '/wallet',

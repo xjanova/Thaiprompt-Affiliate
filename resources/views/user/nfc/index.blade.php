@@ -41,7 +41,7 @@
     </div>
 </section>
 
-<section class="nvm-kpis nvm-kpis--3" aria-label="สรุปการ์ด NFC">
+<section data-tour="wallet.nfc.stats" class="nvm-kpis nvm-kpis--3" aria-label="สรุปการ์ด NFC">
     @foreach($kpis as [$label, $en, $value, $img, $foot])
         <div class="nvm-card nvm-kpi">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
@@ -75,13 +75,13 @@
             </div>
 
             <div>
-                <div class="nvm-sn-chips">
+                <div data-tour="wallet.nfc.status" class="nvm-sn-chips">
                     <span class="nvm-chip {{ $chip($card->status_badge_color) ? 'nvm-chip--'.$chip($card->status_badge_color) : '' }}">{{ $card->status_label }}</span>
                     <span class="nvm-chip {{ $enabled ? 'nvm-chip--ok' : 'nvm-chip--bad' }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $enabled ? 'check' : 'x' }}"/></svg>{{ $enabled ? 'เปิดใช้งาน' : 'ปิดใช้งานอยู่' }}</span>
                     <span class="nvm-chip {{ $card->hasLinkedWallet() ? 'nvm-chip--ok' : '' }}"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>{{ $card->hasLinkedWallet() ? 'ผูกกระเป๋าแล้ว' : 'ยังไม่ผูกกระเป๋า' }}</span>
                 </div>
 
-                <div class="nvm-meter">
+                <div data-tour="wallet.nfc.limit" class="nvm-meter">
                     <div class="nvm-meter__row"><span>ใช้ไปวันนี้</span><b class="nvm-num">{{ $baht($card->daily_spent) }} / {{ $baht($dailyLimit) }}</b></div>
                     <div class="nvm-meter__bar nvm-sn-w {{ $tone }}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ round($dailyPct) }}" aria-label="วงเงินรายวันที่ใช้ไป" style="--w: {{ round($dailyPct, 1) }}%"><i></i></div>
                     <small class="nvm-num">คงเหลือวันนี้ {{ $baht($card->daily_remaining) }}</small>
@@ -94,7 +94,7 @@
                     <div class="nvm-mini"><small>ใช้งานล่าสุด</small><b>{{ $card->last_used_at ? $card->last_used_at->locale('th')->diffForHumans() : 'ยังไม่เคยใช้' }}</b></div>
                 </div>
 
-                <div class="nvm-sn-acts">
+                <div data-tour="wallet.nfc.actions" class="nvm-sn-acts">
                     <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('user.nfc.show', $card) }}"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>จัดการการ์ด</a>
                     @if($card->hasLinkedWallet())
                         <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="openTopUp(@js(route('user.nfc.topup', $card)), @js($card->card_name ?? 'การ์ด NFC'))"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เติมเงิน</button>
@@ -134,7 +134,7 @@
     </section>
 @empty
     <section class="nvm-card nvm-box">
-        <div class="nvm-empty">
+        <div data-tour="wallet.nfc.empty" class="nvm-empty">
             <img src="{{ asset('images/nova/wallet/card.webp') }}" alt="" width="86" height="86" loading="lazy">
             <b>ยังไม่มีการ์ด NFC</b>
             คุณยังไม่มีการ์ด NFC ในระบบ ติดต่อทีมงานเพื่อขอรับการ์ดได้เลย

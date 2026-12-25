@@ -27,7 +27,7 @@
       x-data="crQuiz({{ \Illuminate\Support\Js::from($quizCfg) }})" x-init="boot()" x-on:submit="guard($event)">
     @csrf
 
-    <section class="nvm-card nvm-cv-quizbar nvm-cv-sticky" aria-label="สถานะการทำข้อสอบ">
+    <section class="nvm-card nvm-cv-quizbar nvm-cv-sticky" data-tour="learn.quiz.bar" aria-label="สถานะการทำข้อสอบ">
         <div>
             <div class="nvm-help">{{ $course?->isRoleTraining() ? 'แบบทดสอบคอร์ส'.$course->roleLabel() : 'แบบทดสอบท้ายหลักสูตร'.($course ? ' '.\Illuminate\Support\Str::limit($course->title, 40) : '') }}</div>
             <b>ตอบแล้ว <span class="nvm-num" x-text="answered">0</span>/{{ count($quiz['questions']) }} · ต้องถูก {{ $quiz['pass_score'] }} ข้อ</b>
@@ -39,7 +39,7 @@
 
     @foreach($quiz['questions'] as $n => $q)
         @php $multi = ($q['type'] ?? 'single') === 'multiple'; @endphp
-        <fieldset class="nvm-card nvm-box nvm-cv-q">
+        <fieldset class="nvm-card nvm-box nvm-cv-q" data-tour="learn.quiz.question">
             <legend class="nvm-cv-q__t"><span class="nvm-cv-q__n nvm-num">{{ $n + 1 }}.</span> {{ $q['question'] }}</legend>
             @if($multi)
                 <p class="nvm-help">เลือกได้มากกว่า 1 ข้อ (ต้องเลือกให้ครบทุกข้อที่ถูก)</p>
@@ -62,7 +62,7 @@
         </fieldset>
     @endforeach
 
-    <section class="nvm-card nvm-box">
+    <section class="nvm-card nvm-box" data-tour="learn.quiz.submit">
         <p x-show="answered < total" class="nvm-help">ยังไม่ได้ตอบอีก <b class="nvm-num" x-text="total - answered"></b> ข้อ — ข้อที่ไม่ตอบนับว่าผิด</p>
         <div class="nvm-cv-row nvm-cv-row--between nvm-cv-nav nvm-gap-t">
             <a href="{{ route('user.classroom.course', $quiz['course_id']) }}" class="nvm-btn nvm-btn--line nvm-cv-back"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>กลับหน้าคอร์ส</a>

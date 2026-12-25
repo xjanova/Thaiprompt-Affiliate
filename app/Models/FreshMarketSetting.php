@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * FreshMarketSetting - ตั้งค่าระบบตลาดสดไทยพร๊อม
+ * FreshMarketSetting - ตั้งค่าระบบตลาดสดไทยพร้อม
  *
  * @property int $id
  * @property string|null $line_channel_id
@@ -205,10 +205,10 @@ class FreshMarketSetting extends Model
                 'platform_fee_percentage' => \App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE,
                 'fee_mode' => 'percentage',
                 'monthly_subscription_fee' => 0,
-                'brand_name' => 'ตลาดสดไทยพร๊อม',
+                'brand_name' => 'ตลาดสดไทยพร้อม',
                 'ai_provider' => 'groq',
                 'ai_model' => 'llama-3.3-70b-versatile',
-                'welcome_message' => 'สวัสดีครับ! ยินดีต้อนรับสู่ ตลาดสดไทยพร๊อม 🌿 พี่ตลาดพร้อมช่วยคุณซื้อ-ขายสินค้าสดๆ ใกล้บ้านครับ',
+                'welcome_message' => 'สวัสดีครับ! ยินดีต้อนรับสู่ ตลาดสดไทยพร้อม 🌿 พี่ตลาดพร้อมช่วยคุณซื้อ-ขายสินค้าสดๆ ใกล้บ้านครับ',
                 // พี่ตลาดตอบข้อความที่ลูกค้าพิมพ์เองได้เลย ไม่ต้องกดปุ่ม "คุยกับ AI" ก่อน (แอดมินปิดได้)
                 'ai_enabled_in_idle' => true,
             ]);

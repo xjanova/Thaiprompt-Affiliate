@@ -68,24 +68,27 @@
                 <div class="grid md:grid-cols-2 gap-4">
                     <div>
                         <label class="tr-label" for="line-id">LINE Channel ID</label>
-                        <input id="line-id" type="text" name="line_oa_channel_id" class="tr-input" placeholder="1234567890" value="{{ old('line_oa_channel_id', $bot?->line_oa_channel_id) }}">
+                        <input id="line-id" type="text" name="line_oa_channel_id" class="tr-input" placeholder="1234567890" value="{{ old('line_oa_channel_id', $bot?->lineIntegration?->line_channel_id) }}">
+                        @error('line_oa_channel_id')<p class="tr-error">{{ $message }}</p>@enderror
                     </div>
                     <div>
                         <label class="tr-label" for="line-secret">LINE Channel Secret</label>
                         <input id="line-secret" type="password" name="line_oa_channel_secret" class="tr-input" autocomplete="new-password"
-                               placeholder="{{ $bot?->line_oa_channel_secret ? 'ตั้งไว้แล้ว — เว้นว่างเพื่อใช้ค่าเดิม' : '' }}">
+                               placeholder="{{ $bot?->lineIntegration?->line_channel_secret ? 'ตั้งไว้แล้ว — เว้นว่างเพื่อใช้ค่าเดิม' : '' }}">
+                        @error('line_oa_channel_secret')<p class="tr-error">{{ $message }}</p>@enderror
                     </div>
                 </div>
                 <div>
                     <label class="tr-label" for="line-token">LINE Channel Access Token</label>
                     <input id="line-token" type="password" name="line_oa_access_token" class="tr-input" autocomplete="new-password"
-                           placeholder="{{ $bot?->line_oa_access_token ? 'ตั้งไว้แล้ว — เว้นว่างเพื่อใช้ค่าเดิม' : 'Long-lived Channel Access Token' }}">
+                           placeholder="{{ $bot?->lineIntegration?->line_channel_access_token ? 'ตั้งไว้แล้ว — เว้นว่างเพื่อใช้ค่าเดิม' : 'Long-lived Channel Access Token' }}">
                     <p class="tr-help">ใช้สำหรับส่งข้อความตอบกลับผ่าน LINE OA</p>
+                    @error('line_oa_access_token')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
-                @if($bot?->line_oa_channel_secret || $bot?->line_oa_access_token)
+                @if($bot?->lineIntegration)
                     <label class="tr-option">
                         <input type="checkbox" class="tr-check" name="clear_line_credentials" value="1">
-                        <span>ลบ Channel Secret และ Access Token ที่บันทึกไว้</span>
+                        <span>ลบค่าเชื่อมต่อ LINE ที่บันทึกไว้ทั้งหมด</span>
                     </label>
                 @endif
             </div>

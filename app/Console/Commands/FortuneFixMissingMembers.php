@@ -275,7 +275,7 @@ class FortuneFixMissingMembers extends Command
             }
 
             // สร้าง Wallet ทันที
-            Wallet::firstOrCreate(
+            Wallet::personal()->firstOrCreate(
                 ['user_id' => $user->id],
                 ['balance' => 0, 'currency' => 'THB', 'status' => 'active']
             );

@@ -125,7 +125,7 @@ class RiderJobsApprovalsTest extends HandoverTestCase
 
         $this->assertSame(DeliveryHandover::STATUS_RELEASED, $this->handoverOf($job)->status);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001, 'ไรเดอร์ได้ค่าส่งครั้งเดียว');
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001, 'ร้านได้เงินครั้งเดียว');
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001, 'ร้านได้เงินครั้งเดียว');
 
         // ผลอื่นแพ้การแข่ง (คืนเงินหลังอีกคนปล่อยเงินไปแล้ว) → คง 409 HANDOVER_FINAL
         $this->app->offsetUnset(WebRiderJobController::class);
@@ -153,13 +153,13 @@ class RiderJobsApprovalsTest extends HandoverTestCase
         $this->assertSame('completed', $job->fresh()->status);
         $this->assertSame(DeliveryHandover::STATUS_RELEASED, $this->handoverOf($job)->status);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001);
 
         // กดซ้ำ → สำเร็จเฉย ๆ เงินไม่ขยับซ้ำ
         $this->postJson('/api/admin/approvals/rider-jobs/'.$job->id.'/release')
             ->assertOk()->assertJsonPath('data.already_decided', true);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001);
 
         // ปล่อยแล้วคืนเงินไม่ได้ (service ปฏิเสธ — การส่งมอบปิดไปแล้ว)
         $this->postJson('/api/admin/approvals/rider-jobs/'.$job->id.'/refund', ['reason' => 'เปลี่ยนใจ'])

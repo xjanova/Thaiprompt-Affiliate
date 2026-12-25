@@ -1,0 +1,95 @@
+{
+  "id": "order.review",
+  "group": "order",
+  "title": "เขียนรีวิวสินค้า",
+  "summary": "ให้ดาว เขียนความเห็น แนบรูป แล้วส่งรีวิวสินค้าที่ได้รับแล้ว",
+  "pages": {
+    "web": [
+      "orders.review.form"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าเขียนรีวิว",
+      "body": "รีวิวได้เมื่อได้รับสินค้าแล้ว สินค้าแต่ละรายการในคำสั่งซื้อรีวิวได้ 1 ครั้ง น้อง Eve จะพากรอกทีละช่องค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "product",
+      "title": "สินค้าที่กำลังรีวิว",
+      "body": "ตรวจชื่อสินค้าให้ถูกชิ้น ถ้าผิด กดหมายเลขคำสั่งซื้อด้านบนเพื่อกลับไปเลือกใหม่",
+      "target": {
+        "web": "order.review.product"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stars",
+      "title": "ให้คะแนนดาว",
+      "body": "แตะดาว 1 ถึง 5 ดวง ต้องเลือกก่อนจึงส่งได้ 1 ดาวคือแย่ 5 ดาวคือดีที่สุด แตะใหม่เพื่อเปลี่ยนคะแนนได้",
+      "target": {
+        "web": "order.review.stars"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "title",
+      "title": "หัวข้อ",
+      "body": "สรุปสั้นๆ เช่น ส่งไว ของตรงปก ช่องนี้ไม่บังคับ",
+      "target": {
+        "web": "order.review.title"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "comment",
+      "title": "เขียนรีวิว",
+      "body": "เล่าคุณภาพสินค้า การจัดส่ง หรือสิ่งที่ควรรู้ก่อนซื้อ ต้องกรอก ยาวได้ไม่เกิน 1,000 ตัวอักษร ไม่ควรใส่เบอร์โทรหรือที่อยู่ เพราะคนอื่นเห็นรีวิวนี้",
+      "target": {
+        "web": "order.review.comment"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "photos",
+      "title": "แนบรูป",
+      "body": "ไม่บังคับ แนบได้สูงสุด 5 รูป รูปละไม่เกิน 2 MB เป็นไฟล์ PNG หรือ JPG เลือกผิดกดกากบาทบนรูปเพื่อลบ",
+      "target": {
+        "web": "order.review.photos"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "ส่งรีวิว",
+      "body": "อ่านทวนก่อน แล้วกด ส่งรีวิว ด้วยตัวเองหลังจบการสอน รีวิวจะแสดงในหน้าสินค้าทันที และแก้จากหน้านี้ไม่ได้ ยังไม่พร้อม กด ยกเลิก",
+      "target": {
+        "web": "order.review.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

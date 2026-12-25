@@ -57,9 +57,10 @@ class GpRuleTextsMigrationTest extends TestCase
         $newGp = explode("\n\n", $content)[1];
         $this->assertStringContainsString($newGp, (string) ClassroomLesson::where('title', $title)->value('content'));
         $seeded = ClassroomQuestion::where('question', $question->question)->firstOrFail();
-        $this->assertSame($seeded->choices, $question->choices);
+        // ลำดับตัวเลือกต่างกันได้ (seeder กระจายตำแหน่งคำตอบ) แต่ตัวเลือกและคำตอบที่ถูกต้องเป็นชุดเดียวกัน
+        $this->assertEqualsCanonicalizing($seeded->choices, $question->choices);
         $this->assertSame($seeded->explanation, $question->explanation);
-        $this->assertSame((int) $seeded->correct_index, (int) $question->correct_index);
+        $this->assertSame($seeded->correctChoice(), $question->correctChoice());
 
         $all = ClassroomLesson::pluck('content')->implode("\n").ClassroomQuestion::pluck('explanation')->implode("\n");
         foreach (['แพลตฟอร์มหักจากยอดขาย', 'ขาย − GP = รับจริง', '**ร้านค้าจ่าย** ให้แพลตฟอร์ม'] as $old) {

@@ -1,0 +1,71 @@
+{
+  "id": "rider.landing",
+  "group": "rider",
+  "title": "ก่อนสมัครไรเดอร์",
+  "summary": "งานไรเดอร์คืออะไร ได้ค่าส่งอย่างไร และต้องเตรียมอะไร",
+  "pages": {
+    "web": [
+      "taladsod.landing.rider"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "งานไรเดอร์",
+      "body": "หน้านี้อธิบายงานรับส่งอาหารและของสดจากร้านใกล้บ้าน อ่านให้ครบก่อนตัดสินใจสมัครค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "cta",
+      "title": "ปุ่มสมัคร",
+      "body": "กด สมัครเป็นไรเดอร์ เพื่อไปหน้าใบสมัคร ถ้ายังไม่ได้เข้าสู่ระบบ ต้องเข้าสู่ระบบก่อน คนที่สมัครแล้วจะเห็นปุ่ม ไปหน้าไรเดอร์ของฉัน",
+      "target": {
+        "web": "rider.landing.cta"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "earn",
+      "title": "ค่าส่งต่องาน",
+      "body": "กรอบนี้บอกค่าส่งเริ่มต้น ค่าระยะทาง ส่วนที่ไรเดอร์ได้ และตัวอย่างการคิด ตัวเลขเปลี่ยนได้ ให้ดูที่หน้านี้\nงานเก็บเงินปลายทางต้องมียอดในกระเป๋าเงินพอกับค่าสินค้าที่เก็บแทนร้าน",
+      "target": {
+        "web": "rider.landing.earn"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "needs",
+      "title": "สิ่งที่ต้องมี",
+      "body": "อายุ 18 ปีขึ้นไป บัตรประชาชน โทรศัพท์ที่เปิด GPS ได้ และรูปหน้าตรง ถ้าใช้มอเตอร์ไซค์หรือรถยนต์ต้องมีใบขับขี่และทะเบียนรถ ด้านล่างของกรอบบอกว่ามีเงินประกันหรือไม่",
+      "target": {
+        "web": "rider.landing.needs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "steps",
+      "title": "ขั้นตอนเริ่มงาน",
+      "body": "สมัคร อัปโหลดเอกสาร รอทีมงานตรวจ แล้วเปิดรับงาน อนุมัติแล้วต้องรับงานผ่านแอปไทยพร้อม เพราะหน้าเว็บใช้ดูงานได้แต่กดรับไม่ได้",
+      "target": {
+        "web": "rider.landing.steps"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

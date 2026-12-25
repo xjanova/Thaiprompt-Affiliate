@@ -124,7 +124,7 @@
 
 {{-- ════════ ร้านหยุดรับออเดอร์อยู่ (พักร้านเอง / นอกเวลาเปิด) ════════ --}}
 @if($store->accepting_orders === false)
-    <section class="nvm-card nvm-alert" role="status">
+    <section class="nvm-card nvm-alert" role="status" data-tour="shop.dashboard.paused">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
         <div class="nvm-alert__txt"><b>หยุดรับออเดอร์ชั่วคราว</b><p>ลูกค้าสั่งซื้อไม่ได้จนกว่าคุณจะเปิดร้าน{{ $store->closed_message ? ' · ข้อความที่ลูกค้าเห็น: '.$store->closed_message : '' }}</p></div>
         <form method="POST" action="{{ route('seller.store.accepting-orders') }}" x-data="{ sending: false }" x-on:submit="sending = true" @pageshow.window="sending = false">
@@ -134,7 +134,7 @@
         </form>
     </section>
 @elseif($store->orderBlockReason() !== null)
-    <section class="nvm-card nvm-alert" role="status">
+    <section class="nvm-card nvm-alert" role="status" data-tour="shop.dashboard.paused">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
         <div class="nvm-alert__txt"><b>อยู่นอกเวลาเปิดร้าน</b><p>{{ $store->orderBlockReason() }} · ลูกค้าสั่งซื้อไม่ได้ตอนนี้</p></div>
         <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('seller.store.settings') }}#opening">แก้เวลาเปิดร้าน</a>
@@ -181,6 +181,9 @@
         <a href="{{ route('seller.products.create') }}" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เพิ่มสินค้า</a>
     </div>
 </section>
+
+{{-- ── ป้ายชวนเข้าห้องเรียน ── --}}
+<x-nova.learn-banner :user="auth()->user()" audience="seller" />
 
 <div class="nvm-sd-grid">
 
@@ -258,6 +261,9 @@
                 เมื่อมีออเดอร์ที่ชำระแล้ว กราฟจะเริ่มเติบโตที่นี่
             </div>
         </section>
+
+        {{-- ── ป้ายแนะนำเครื่องมือ ── --}}
+        <x-nova.tools-banner area="seller" class="nvm-sd-o5" />
 
         {{-- ── คำสั่งซื้อล่าสุด ── --}}
         <section class="nvm-card nvm-box nvm-sd-o5" aria-labelledby="sd-orders-h" data-tour="shop.dashboard.recent-orders">

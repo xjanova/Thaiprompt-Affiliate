@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\AiGenProvider;
-use App\Models\Setting;
 use Illuminate\Database\Seeder;
 
 class AiGenSeeder extends Seeder
@@ -76,13 +75,13 @@ class AiGenSeeder extends Seeder
         $this->setConfigIfMissing($grok, 'api_key', '', true);
         $this->setConfigIfMissing($grok, 'api_endpoint', 'https://api.x.ai/v1', false);
 
-        // 4. OpenAI (DALL-E 3 / gpt-image-1) ⭐ ยอดนิยม
+        // 4. OpenAI (gpt-image-2.6) ⭐ ยอดนิยม
         $openai = AiGenProvider::updateOrCreate(
             ['slug' => 'openai'],
             [
-                'name' => 'OpenAI (DALL-E 3)',
+                'name' => 'OpenAI (gpt-image-2.6)',
                 'type' => 'image',
-                'description' => 'เจนภาพด้วย DALL-E 3 และ gpt-image-1 จาก OpenAI - คุณภาพสูง เข้าใจ prompt ได้ดี',
+                'description' => 'เจนภาพด้วย gpt-image-2.6 จาก OpenAI - คุณภาพสูง เข้าใจ prompt ได้ดี',
                 'api_docs_url' => 'https://platform.openai.com/api-keys',
                 'supported_features' => ['text-to-image'],
                 'is_active' => false,
@@ -353,7 +352,6 @@ class AiGenSeeder extends Seeder
      * ตั้งค่า provider config เฉพาะเมื่อยังไม่มีค่า — กัน admin token ถูก wipe ทุกครั้งที่ deploy รัน seeder
      *
      * @param  \App\Models\AiGenProvider  $provider
-     * @param  string  $key
      * @param  string  $defaultValue  ค่าเริ่มต้น (มักเป็น '' ให้ admin กรอกเอง)
      * @param  bool  $isEncrypted  เข้ารหัสก่อนเก็บไหม (สำหรับ api_key)
      */

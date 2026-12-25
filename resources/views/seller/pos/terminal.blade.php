@@ -58,10 +58,10 @@
     <x-seller-kit.header title="ขายหน้าร้าน" icon="🛒" crumb="ร้านค้า · POS"
                          :subtitle="($store->store_name ?? 'ร้านของฉัน').' · '.$device->device_name">
         <span class="tp-pill tp-pill-soft" data-tour="shop.pos-term.session">🔐 กะเปิด {{ $session->opened_at?->format('d/m H:i') }} น.</span>
-        <a href="{{ route('pos.cashier', ['device_code' => $device->device_code]) }}" class="tp-btn tp-btn-sm">👤 {{ $currentStaff?->staff_name_th ?? 'ลงเวลาพนักงาน' }}</a>
-        <a href="{{ route('pos.session.report', $sellerShift) }}" class="tp-btn tp-btn-sm">🧾 บิลกะนี้ / คืนเงิน</a>
+        <a href="{{ route('pos.cashier', ['device_code' => $device->device_code]) }}" class="tp-btn tp-btn-sm" data-tour="shop.pos-term.staff">👤 {{ $currentStaff?->staff_name_th ?? 'ลงเวลาพนักงาน' }}</a>
+        <a href="{{ route('pos.session.report', $sellerShift) }}" class="tp-btn tp-btn-sm" data-tour="shop.pos-term.bills">🧾 บิลกะนี้ / คืนเงิน</a>
         <button type="button" class="tp-btn tp-btn-sm" @click="$dispatch('pos-cash-open')">💵 เงินเข้า-ออก</button>
-        <a href="{{ route('pos.session.close', $sellerShift) }}" class="tp-btn tp-btn-primary tp-btn-sm">🔒 ปิดกะ</a>
+        <a href="{{ route('pos.session.close', $sellerShift) }}" class="tp-btn tp-btn-primary tp-btn-sm" data-tour="shop.pos-term.close">🔒 ปิดกะ</a>
     </x-seller-kit.header>
 
     @if($session->opened_at && ! $session->opened_at->isToday())

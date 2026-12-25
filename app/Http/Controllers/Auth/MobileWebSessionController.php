@@ -195,7 +195,7 @@ class MobileWebSessionController extends Controller
             '/user/wallet' => 'กระเป๋าเงินของฉัน',
             '/user' => 'พื้นที่สมาชิก',
             '/seller' => 'หลังร้านค้า',
-            '/taladsod' => 'ตลาดสดไทยพร๊อมท์',
+            '/taladsod' => 'ตลาดสดไทยพร้อม',
             '/shop' => 'ร้านค้า',
             '/storefront' => 'หน้าร้าน',
             '/wallet' => 'กระเป๋าเงิน',
@@ -208,7 +208,7 @@ class MobileWebSessionController extends Controller
             }
         }
 
-        return 'เว็บไซต์ไทยพร๊อมท์';
+        return 'เว็บไซต์ไทยพร้อม';
     }
 
     private function failRedirect(string $message): Response

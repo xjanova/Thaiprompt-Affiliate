@@ -29,7 +29,7 @@
 
     @include('seller.pos.partials.nav')
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px;">
+    <div data-tour="shop.pos-device.stats" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px;">
         <x-seller-kit.stat label="รายการทั้งหมด" :value="number_format($stats['total_transactions'])" icon="🧾" tone="info" />
         <x-seller-kit.stat label="รายการวันนี้" :value="number_format($stats['today_transactions'])" icon="📅" tone="ok" />
         <x-seller-kit.stat label="ยอดขายทั้งหมด" :value="'฿'.number_format($stats['total_sales'], 2)" icon="💰" tone="gold" />
@@ -37,7 +37,7 @@
     </div>
 
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px;">
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.pos-device.info" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">ข้อมูลอุปกรณ์</div>
             <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--ink2);">ประเภท</span><span style="font-weight:700;">{{ $device->device_type === 'premium' ? '💎 Premium' : ($device->device_type === 'web' ? '🌐 หน้าขายบนเว็บ' : '📱 '.($device->device_type ?: 'Standard')) }}</span></div>
             <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--ink2);">สถานะ</span><x-seller-kit.pill :tone="$device->is_online ? 'ok' : 'muted'">{{ $device->is_online ? '● ออนไลน์' : '○ ออฟไลน์' }}</x-seller-kit.pill></div>
@@ -50,7 +50,7 @@
             @endif
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.pos-device.plan" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">แพ็กเกจอุปกรณ์</div>
             <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--ink2);">สถานะ</span><x-seller-kit.pill :tone="$subTone">{{ $subLabel }}</x-seller-kit.pill></div>
             @if($device->subscription_starts_at)
@@ -78,7 +78,7 @@
     </div>
 
     @if($activeSession)
-        <div class="tp-card" style="border-left:4px solid var(--accent1);">
+        <div data-tour="shop.pos-device.session" class="tp-card" style="border-left:4px solid var(--accent1);">
             <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
                 <span class="tp-tile" style="width:44px; height:44px; font-size:20px;" aria-hidden="true">🔐</span>
                 <div style="flex:1; min-width:200px;">
@@ -94,7 +94,7 @@
     @endif
 
     <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div class="tp-section-h" style="padding:16px 18px;">🧾 รายการขายล่าสุด (10 รายการ)</div>
+        <div data-tour="shop.pos-device.recent" class="tp-section-h" style="padding:16px 18px;">🧾 รายการขายล่าสุด (10 รายการ)</div>
         @if($recent->count() > 0)
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:640px;">
