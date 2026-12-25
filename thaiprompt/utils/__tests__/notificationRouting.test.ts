@@ -6,7 +6,12 @@
 
 import { describe, expect, it } from '@jest/globals';
 import { carryFeeNet } from '../../components/rider/riderHelpers';
-import { inboxNotificationData, riderFlowPath, routeForNotification } from '../notificationRouting';
+import {
+  inboxNotificationData,
+  riderFlowPath,
+  routeForNotification,
+  websitePathForNotification,
+} from '../notificationRouting';
 
 describe('routeForNotification — เรียกช่าง/บริการ + คำขอเปิดร้าน', () => {
   it('ช่าง (service_booking_provider_*) → หน้างานช่าง', () => {
@@ -399,6 +404,63 @@ describe('แจ้งเตือนเรื่องเงิน / ร้า�
 
   it('คืนเงินบิลที่ปิดแล้ว → ออเดอร์ใบนั้น', () => {
     expect(routeForNotification({ type: 'order_payment_refunded', order_id: 8 })).toBe('/order/8');
+  });
+});
+
+describe('ตั๋วช่วยเหลือ — ตั๋วบนเว็บ (Ticket) กับตั๋วของแอป (SupportTicket) คนละตาราง', () => {
+  const web = 'https://main.thaiprompt.online';
+  /** data ที่ NotificationService::notifyTicketReply แนบมาจริง — ไม่มีเลขตั๋ว มีแต่ในลิงก์ */
+  const reply = { ticket_number: 'TK-1', subject: 'ร้องเรียน', reply_preview: 'รับเรื่องแล้ว' };
+
+  it('push: ทีมงานตอบตั๋วบนเว็บ → เปิดตั๋วใบนั้นบนเว็บ ไม่ไป /support', () => {
+    const data = { ...reply, type: 'ticket', notification_id: 9, url: `${web}/user/tickets/42` };
+    expect(websitePathForNotification(data)).toBe('/user/tickets/42');
+    expect(routeForNotification(data)).toBe('/notifications');
+  });
+
+  it('กล่องแจ้งเตือน: ลิงก์อยู่ใน actionUrl ของแถว → ตั๋วใบเดียวกัน', () => {
+    const data = inboxNotificationData({
+      type: 'ticket',
+      data: { ...reply, source_notification_id: 9, source_type: 'ticket' },
+      actionUrl: `${web}/user/tickets/42`,
+    });
+    expect(websitePathForNotification(data)).toBe('/user/tickets/42');
+    expect(routeForNotification(data)).toBe('/notifications');
+  });
+
+  it.each([
+    ['/user/tickets/7', '/user/tickets/7'],
+    [`${web}/user/tickets/7/`, '/user/tickets/7'],
+    [`${web}/user/tickets/7?from=bell#reply`, '/user/tickets/7'],
+    [`${web}/user/tickets`, '/user/tickets'],
+    ['/user/tickets/0', '/user/tickets'],
+  ])('%s → %s', (url, expected) => {
+    expect(websitePathForNotification({ type: 'ticket', url })).toBe(expected);
+  });
+
+  it('หยิบแค่เลขตั๋วจากลิงก์ ไม่ส่งโดเมนหรือ path แปลกไปต่อ', () => {
+    expect(websitePathForNotification({ type: 'ticket', url: 'https://evil.example/user/tickets/7' })).toBe('/user/tickets/7');
+    expect(websitePathForNotification({ type: 'ticket', url: 'https://evil.example/x?u=/user/tickets/7' })).toBeNull();
+    expect(websitePathForNotification({ type: 'ticket', url: '/user/tickets/7/../../wallet' })).toBeNull();
+    expect(websitePathForNotification({ type: 'ticket', url: 'javascript:/user/tickets/7' })).toBeNull();
+  });
+
+  it('ตั๋วของแอป (ไม่มีลิงก์ตั๋วบนเว็บ) → /support ตามเดิม', () => {
+    for (const data of [{ type: 'ticket' }, { type: 'ticket', ticket_id: 5 }, { type: 'ticket', url: '/support' }]) {
+      expect(websitePathForNotification(data)).toBeNull();
+      expect(routeForNotification(data)).toBe('/support');
+    }
+  });
+
+  it('ตั๋วที่แจ้งทีมงาน (ลิงก์ /admin) → ไม่เปิดเว็บ ไม่ไป /support', () => {
+    const data = { type: 'ticket', url: `${web}/admin/tickets/42` };
+    expect(websitePathForNotification(data)).toBeNull();
+    expect(routeForNotification(data)).toBe('/notifications');
+  });
+
+  it('ชนิดอื่นไม่เปิดเว็บ', () => {
+    expect(websitePathForNotification({ type: 'deposit', url: `${web}/user/wallet` })).toBeNull();
+    expect(websitePathForNotification(null)).toBeNull();
   });
 });
 
