@@ -11,7 +11,6 @@ export default defineConfig({
                 'resources/css/admin-royal-skin.css', // หลังบ้านแนว C กรมท่า-ทอง (layouts/admin-royal)
                 'resources/css/storefront-aurora.css', // กระจก + 3D หนา + ลาวาแลมป์ (โหลดเฉพาะหน้าร้าน)
                 'resources/js/app.js',
-                'resources/js/wealth-guide-pro.js',
                 'resources/js/service-worker-register.js', // Service Worker
                 'resources/js/echo-setup.js', // Laravel Echo
                 'resources/js/echo.js', // Laravel Echo ของจอลูกค้า POS
@@ -23,16 +22,4 @@ export default defineConfig({
             refresh: true,
         }),
     ],
-    build: {
-        rollupOptions: {
-            output: {
-                manualChunks: {
-                    'threejs': ['three'],
-                }
-            }
-        }
-    },
-    optimizeDeps: {
-        include: ['three'],
-    },
 });

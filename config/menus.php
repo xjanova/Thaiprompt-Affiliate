@@ -1314,8 +1314,8 @@ return [
                 ['label' => '📊 แดชบอร์ดการตลาด', 'route' => 'user.marketing.recruit.index', 'description' => 'ภาพรวมการตลาด'],
                 ['label' => '📁 คลังเอกสารและคลิป', 'route' => 'user.marketing.library.index', 'description' => 'โหลดแผ่นพับ รูป สไลด์ และคลิปช่องไทยพร้อม'],
                 ['label' => 'สร้าง QR Code & Barcode', 'route' => 'qr-barcode.index'],
-                ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator'],
-                ['label' => 'จำลองเงินปันผล', 'route' => 'user.mlm.dividend-simulator'],
+                ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator', 'description' => 'ลองทุกบทบาทด้วยอัตราจริงของระบบ'],
+                ['label' => 'จำลองปันผลสายงาน', 'route' => 'user.mlm.dividend-simulator', 'description' => 'ส่วนแบ่ง GP แต่ละชั้นของทีม'],
             ],
         ],
 
@@ -1445,21 +1445,6 @@ return [
             'route' => 'user.classroom.index',
             'order' => 7.65,
             'permissions' => [],
-        ],
-
-        [
-            'id' => 'wealth-guide',
-            'label' => 'หนังสือเส้นทางเศรษฐี',
-            'icon' => '📖',
-            'route' => null,
-            'order' => 15,
-            'permissions' => [],
-            'badge' => 'HOT',
-            'badge_color' => 'bg-gradient-to-r from-yellow-500 to-orange-500',
-            'submenu' => [
-                ['label' => '📚 เส้นทางเศรษฐี (คู่มือเริ่มต้น)', 'route' => 'user.wealth-guide', 'description' => 'เรียนรู้พื้นฐานสู่ความสำเร็จ'],
-                ['label' => '💎 เส้นทางเศรษฐี PRO', 'route' => 'user.wealth-guide-pro', 'description' => 'เทคนิคขั้นสูงสำหรับมืออาชีพ', 'badge' => 'PRO', 'badge_color' => 'bg-gradient-to-r from-purple-500 to-pink-500'],
-            ],
         ],
     ],
 

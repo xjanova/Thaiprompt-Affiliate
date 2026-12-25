@@ -11,7 +11,6 @@ use App\Models\TwoFactorUserSetting;
 use App\Models\User;
 use App\Models\VendorStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -57,8 +56,6 @@ class NovaUserMiscPagesTest extends TestCase
     {
         return [
             'home' => ['user.home'],
-            'wealth-guide' => ['user.wealth-guide'],
-            'wealth-guide-pro' => ['user.wealth-guide-pro'],
             'virtual-id-card' => ['user.ranks.id-card'],
             'settings' => ['user.settings'],
             'line-required' => ['user.line-required'],
@@ -80,14 +77,17 @@ class NovaUserMiscPagesTest extends TestCase
         $this->assertNovaPage($this->actingAs($user)->get(route('user.seller-apply.index')));
     }
 
-    public function test_wealth_guide_keeps_all_ten_chapter_anchors(): void
+    /** หนังสือเส้นทางเศรษฐีเลิกใช้แล้ว ลิงก์เก่าต้องพาไปห้องเรียน และเมนูต้องไม่มีหนังสือ */
+    public function test_retired_wealth_book_links_go_to_the_classroom(): void
     {
-        $html = (string) $this->actingAs($this->member())->get(route('user.wealth-guide'))->getContent();
+        $this->actingAs($this->member());
 
-        for ($i = 1; $i <= 10; $i++) {
-            $this->assertStringContainsString('id="chapter-'.$i.'"', $html);
-            $this->assertStringContainsString('href="#chapter-'.$i.'"', $html);
+        foreach (['/user/wealth-guide', '/user/wealth-guide-pro'] as $old) {
+            $this->get($old)->assertRedirect('/user/classroom');
         }
+
+        $this->assertStringNotContainsString('เส้นทางเศรษฐี', json_encode(config('menus'), JSON_UNESCAPED_UNICODE));
+        $this->assertStringNotContainsString('wealth-guide', json_encode(config('eve_pages')));
     }
 
     // ── บั๊ก: ตัวเรียงสินค้า marketplace ──────────────────────
@@ -143,37 +143,6 @@ class NovaUserMiscPagesTest extends TestCase
         $this->actingAs($this->member())->get(route('user.settings'))
             ->assertOk()
             ->assertSee('ยังไม่ได้เปิดใช้งาน');
-    }
-
-    // ── บั๊ก: ลิงก์แนะนำในคู่มือ PRO ───────────────────────────
-
-    public function test_wealth_guide_pro_referral_link_uses_member_code(): void
-    {
-        $user = $this->member();
-        $planId = DB::table('mlm_plans')->insertGetId(['name' => 'แผนทดสอบ', 'slug' => 'test-plan', 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('mlm_members')->insert(['user_id' => $user->id, 'mlm_plan_id' => $planId, 'member_code' => 'TPM12345', 'created_at' => now(), 'updated_at' => now()]);
-
-        $html = (string) $this->actingAs($user)->get(route('user.wealth-guide-pro'))->assertOk()->getContent();
-
-        $this->assertStringNotContainsString('YOUR_CODE', $html);
-        $this->assertStringContainsString('ref=TPM12345', $html);
-    }
-
-    public function test_wealth_guide_pro_without_mlm_member_has_no_fake_link(): void
-    {
-        $this->actingAs($this->member())->get(route('user.wealth-guide-pro'))
-            ->assertOk()
-            ->assertDontSee('YOUR_CODE')
-            ->assertSee('ยังไม่มีรหัสสมาชิกสายงาน');
-    }
-
-    public function test_wealth_guide_pro_keeps_3d_mount_points_and_calculator_ids(): void
-    {
-        $html = (string) $this->actingAs($this->member())->get(route('user.wealth-guide-pro'))->getContent();
-
-        foreach (['wealth-3d-mindmap', 'wealth-3d-income-flow', 'toggle-rotate', 'reset-camera', 'calc-direct-sales', 'calc-binary-pairs', 'result-total', 'result-yearly'] as $id) {
-            $this->assertStringContainsString('id="'.$id.'"', $html);
-        }
     }
 
     // ── บั๊ก: บัตรสมาชิก QR ไม่เคยขึ้น / หน้าแรก "สแกน QR" หลอก ─────────
