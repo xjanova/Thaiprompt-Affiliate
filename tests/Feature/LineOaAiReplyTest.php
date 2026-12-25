@@ -181,8 +181,11 @@ class LineOaAiReplyTest extends TestCase
         $conversation = $manager->startConversation(null, 'U-line-long');
 
         $this->chat($manager, $conversation, 3, ['context_size' => 4]);
-        $sent = Http::recorded()->last()[0]['messages'];
 
+        $second = Http::recorded()[1][0]['messages'];
+        $this->assertSame(['คำถามที่ 1', 'คำตอบ', 'คำถามที่ 2'], array_column(array_slice($second, 1), 'content'), 'ต้องเรียงถูกตั้งแต่ข้อความที่ 2');
+
+        $sent = Http::recorded()->last()[0]['messages'];
         $this->assertSame(['คำถามที่ 2', 'คำตอบ', 'คำถามที่ 3'], array_column(array_slice($sent, 1), 'content'));
         $this->assertSame(['system', 'user', 'assistant', 'user'], array_column($sent, 'role'), 'ต้องเริ่มที่คำถาม ไม่ใช่คำตอบที่คำถามถูกตัดไปแล้ว');
     }
