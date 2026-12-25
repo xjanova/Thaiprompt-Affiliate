@@ -26,7 +26,7 @@ class ClaudeService extends BaseAiService
                 $payload['system'] = $system;
             }
 
-            $response = Http::timeout(120)
+            $response = Http::timeout($options['timeout'] ?? 120)
                 ->withHeaders([
                     'x-api-key' => $this->getApiKey(),
                     'anthropic-version' => '2023-06-01',

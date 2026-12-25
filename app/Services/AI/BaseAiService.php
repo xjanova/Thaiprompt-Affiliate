@@ -75,7 +75,8 @@ abstract class BaseAiService
         $cost = $this->calculateCost($promptTokens, $completionTokens);
 
         return AiUsageLog::create([
-            'user_id' => $conversation->user_id,
+            // ลูกค้า LINE ที่ไม่มีบัญชีในเว็บไม่มี user_id (คอลัมน์นี้ห้ามว่าง) → นับเป็นการใช้งานของเจ้าของบอท
+            'user_id' => $conversation->user_id ?? $conversation->botProfile?->owner_id,
             'bot_profile_id' => $conversation->bot_profile_id,
             'conversation_id' => $conversation->id,
             'rental_id' => $conversation->rental_id,
