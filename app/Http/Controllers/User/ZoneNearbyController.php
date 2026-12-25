@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\ZoneComplaintService;
 use App\Services\ZoneMapService;
 use App\Services\ZoneNearbyService;
+use App\Support\SafeLog;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -61,7 +62,7 @@ class ZoneNearbyController extends Controller
         } catch (LockTimeoutException) {
             return response()->json(['success' => false, 'message' => 'กำลังส่งเรื่องก่อนหน้าอยู่ กรุณารอสักครู่'], 409);
         } catch (\Throwable $e) {
-            Log::error('ZoneComplaint: submit failed', ['user_id' => $request->user()->id, 'error' => $e->getMessage()]);
+            Log::error('ZoneComplaint: submit failed', ['user_id' => $request->user()->id, 'error' => SafeLog::withoutUserData($e)]);
 
             return response()->json(['success' => false, 'message' => 'ส่งเรื่องไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'], 500);
         }

@@ -118,7 +118,7 @@ class ThaiAmphoeLocator
     /**
      * อำเภอที่พิกัดตกอยู่ (null = อยู่นอกประเทศไทย)
      */
-    public function fromPoint(float $lat, float $lng): ?string
+    public function fromPoint(#[\SensitiveParameter] float $lat, #[\SensitiveParameter] float $lng): ?string
     {
         return self::isPoint($lat, $lng) ? $this->nearest($lat, $lng)[0] : null;
     }
@@ -128,7 +128,7 @@ class ThaiAmphoeLocator
      *
      * @return array{0: ?string, 1: bool} [รหัสอำเภอ, จุดอยู่ข้างในเขตจริงหรือไม่]
      */
-    private function nearest(float $lat, float $lng, float $withinKm = self::OUTSIDE_KM): array
+    private function nearest(#[\SensitiveParameter] float $lat, #[\SensitiveParameter] float $lng, float $withinKm = self::OUTSIDE_KM): array
     {
         $pad = $withinKm / self::KM_PER_DEGREE * 1.1;
         $nearest = null;
@@ -357,7 +357,7 @@ class ThaiAmphoeLocator
     /**
      * ระยะจากจุดถึงอำเภอ (กม.) — อยู่ในอำเภอ = 0
      */
-    private function distanceKm(string $code, float $lat, float $lng): float
+    private function distanceKm(string $code, #[\SensitiveParameter] float $lat, #[\SensitiveParameter] float $lng): float
     {
         $shape = self::shapes()[$code] ?? null;
         if (! $shape) {
