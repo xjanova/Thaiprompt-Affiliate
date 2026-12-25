@@ -126,6 +126,18 @@
       "require": false,
       "navigates": false,
       "optional": false
+    },
+    {
+      "id": "morning",
+      "title": "รายงานเช้า",
+      "body": "ทุกเช้าเวลา 07:30 น. ระบบสรุปยอดเมื่อวาน ออเดอร์ที่รอจัดการ และของที่หมดหรือใกล้หมด ส่งเป็นแจ้งเตือน วันที่ไม่มีอะไรต้องบอกจะไม่ส่ง ไม่อยากรับให้กด ปิดรายงานเช้า",
+      "target": {
+        "web": "market-shop.dashboard.morning"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
     }
   ]
 }

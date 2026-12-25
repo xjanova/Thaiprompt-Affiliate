@@ -37,6 +37,11 @@ class EveShopAdvisor
     /** ของจะหมดภายในกี่วัน (ตามอัตราขายจริง) ถึงเตือนให้เติม */
     private const RESTOCK_DAYS = 7;
 
+    /** รายรับหลังหัก GP ของแต่ละช่องทาง (สูตรเดียวกับหน้าแดชบอร์ดของร้าน) */
+    private const ONLINE_NET = 'COALESCE(SUM(i.seller_earning), 0)';
+
+    private const FRESH_NET = 'COALESCE(SUM(o.seller_earning), 0)';
+
     private const MARKET_MIN_SHOPS = 3;
 
     private const MARKET_TTL = 3600;
@@ -77,12 +82,47 @@ class EveShopAdvisor
         return $lines;
     }
 
+    /**
+     * ตัวเลขของรายงานเช้า: เมื่อวานขายได้เท่าไร และสินค้าไหนต้องเติม (นิยามเดียวกับที่น้อง Eve ตอบในแชท)
+     *
+     * @return array{orders: int, net: float, average: float, out: array<int, string>, low: array<int, string>}
+     *
+     * average = รายรับเฉลี่ยต่อวันของ 7 วันก่อนเมื่อวาน
+     */
+    public function yesterday(User $user, VendorStore|FreshMarketSeller $shop): array
+    {
+        $online = $shop instanceof VendorStore;
+        [$sales, $sold, $products] = $online ? $this->onlineData($user) : $this->freshData($shop);
+        $at = $online ? 'o.created_at' : 'o.completed_at';
+        $sum = fn ($from, $to) => $sales()
+            ->where($at, '>=', $from)
+            ->where($at, '<', $to)
+            ->selectRaw('COUNT(DISTINCT o.id) as orders, '.($online ? self::ONLINE_NET : self::FRESH_NET).' as net')
+            ->first();
+
+        $day = $sum(today()->subDay(), today());
+        $week = $sum(today()->subDays(8), today()->subDay());
+        [$out, $low] = $this->stockIssues($sold->keyBy('id'), $products);
+
+        return [
+            'orders' => (int) $day->orders,
+            'net' => (float) $day->net,
+            'average' => round((float) $week->net / 7, 2),
+            'out' => $out->map(fn ($p) => $this->name($p))->values()->all(),
+            'low' => $low->map(fn ($p) => $this->name($p)." เหลือ {$p->stock}")->values()->all(),
+        ];
+    }
+
     // =====================================================================
     // ร้านแต่ละแบบ
     // =====================================================================
 
-    /** @return array<int, string> */
-    private function onlineShop(User $user, VendorStore $store): array
+    /**
+     * ยอดขายและสินค้าของร้าน e-commerce
+     *
+     * @return array{0: callable(): Builder, 1: Collection<int, object>, 2: Collection<int, object>} [รายการขาย, ยอดรายสินค้า, สินค้าที่เปิดขาย]
+     */
+    private function onlineData(User $user): array
     {
         // เงื่อนไขเดียวกับแดชบอร์ดผู้ขาย: ออเดอร์ชำระแล้ว นับตามวันที่สั่ง รายรับ = seller_earning
         $sales = fn (): Builder => DB::table('order_items as i')
@@ -120,23 +160,35 @@ class EveShopAdvisor
                 'created_at' => $p->created_at,
             ]);
 
+        return [$sales, $sold, $products];
+    }
+
+    /** @return array<int, string> */
+    private function onlineShop(User $user, VendorStore $store): array
+    {
+        [$sales, $sold, $products] = $this->onlineData($user);
+
         return [
             ...$this->report(
                 'ร้านค้าออนไลน์ "'.($this->safeText($store->store_name) ?: 'ยังไม่ตั้งชื่อ').'"',
-                $sales, 'o.created_at', 'COALESCE(SUM(i.seller_earning), 0)', 'o.user_id', $sold, $products
+                $sales, 'o.created_at', self::ONLINE_NET, 'o.user_id', $sold, $products
             ),
             ...$this->part(fn () => $this->posLines($store)),
         ];
     }
 
-    /** @return array<int, string> */
-    private function freshShop(FreshMarketSeller $shop): array
+    /**
+     * ยอดขายและสินค้าของร้านตลาดไทยพร้อม
+     *
+     * @return array{0: callable(): Builder, 1: Collection<int, object>, 2: Collection<int, object>} [รายการขาย, ยอดรายสินค้า, สินค้าที่เปิดขาย]
+     */
+    private function freshData(FreshMarketSeller $shop): array
     {
         // เงื่อนไขเดียวกับหน้ารายได้ร้านตลาดสด: ออเดอร์สำเร็จ นับตามวันที่สำเร็จ
-        $orders = fn (): Builder => DB::table('fresh_market_orders as o')
+        $sales = fn (): Builder => DB::table('fresh_market_orders as o')
             ->whereNull('o.deleted_at')
-            ->where('o.seller_id', $shop->id);
-        $sales = fn (): Builder => $orders()->where('o.order_status', FreshMarketOrder::STATUS_COMPLETED);
+            ->where('o.seller_id', $shop->id)
+            ->where('o.order_status', FreshMarketOrder::STATUS_COMPLETED);
 
         $sold = $sales()
             ->leftJoin('fresh_market_order_items as i', 'i.order_id', '=', 'o.id')   // ออเดอร์รุ่นเก่าไม่มีรายการย่อย ใช้ค่าบนออเดอร์
@@ -166,8 +218,19 @@ class EveShopAdvisor
                 'created_at' => $l->created_at,
             ]);
 
+        return [$sales, $sold, $products];
+    }
+
+    /** @return array<int, string> */
+    private function freshShop(FreshMarketSeller $shop): array
+    {
+        [$sales, $sold, $products] = $this->freshData($shop);
+
         $extra = [];
-        $recent = $orders()->where('o.created_at', '>=', $this->currentFrom())
+        $recent = DB::table('fresh_market_orders as o')
+            ->whereNull('o.deleted_at')
+            ->where('o.seller_id', $shop->id)
+            ->where('o.created_at', '>=', $this->currentFrom())
             ->selectRaw('COUNT(*) as total')
             ->selectRaw("SUM(CASE WHEN o.order_status = 'cancelled' AND o.cancelled_by = 'seller' THEN 1 ELSE 0 END) as by_shop")
             ->first();
@@ -177,7 +240,7 @@ class EveShopAdvisor
 
         return $this->report(
             'ร้านตลาดสด "'.($this->safeText($shop->shop_name) ?: 'ยังไม่ตั้งชื่อ').'"',
-            $sales, 'o.completed_at', 'COALESCE(SUM(o.seller_earning), 0)', 'o.buyer_id', $sold, $products, $extra
+            $sales, 'o.completed_at', self::FRESH_NET, 'o.buyer_id', $sold, $products, $extra
         );
     }
 
@@ -273,10 +336,7 @@ class EveShopAdvisor
         $names = fn (Collection $list): string => $list->take(3)->map(fn ($p) => $this->name($p))->implode(', ')
             .($list->count() > 3 ? ' และอีก '.($list->count() - 3).' รายการ' : '');
 
-        $out = $products->filter(fn ($p) => $p->stock !== null && $p->stock <= 0 && $soldNow($p) > 0)->sortByDesc($soldNow);
-        $low = $products
-            ->filter(fn ($p) => $p->stock !== null && $p->stock > 0 && $soldNow($p) > 0 && $p->stock / ($soldNow($p) / self::DAYS) <= self::RESTOCK_DAYS)
-            ->sortByDesc($soldNow);
+        [$out, $low] = $this->stockIssues($sold, $products);
         $falling = $sold
             ->filter(fn ($s) => (int) $s->old_qty >= 5 && (int) $s->now_qty <= $s->old_qty / 2 && $products->contains('id', (int) $s->id) && ! $out->contains('id', (int) $s->id))
             ->sortByDesc(fn ($s) => $s->old_qty - $s->now_qty);
@@ -299,6 +359,24 @@ class EveShopAdvisor
                 .$seen->take(3)->map(fn ($p) => $this->name($p)." (ดูสะสม {$p->views})")->implode(', ') : null,
             $unsold->count() > $seen->count() ? 'ไม่มียอดขายและคนยังเห็นน้อย '.($unsold->count() - $seen->count()).' รายการ: ปรับชื่อให้ตรงคำที่คนค้น แล้วแชร์หรือโปรโมตทีละตัว' : null,
         ])), 0, self::MAX_ADVICE);
+    }
+
+    /**
+     * สินค้าที่ขายได้จริงแต่ของหมดแล้ว และที่จะหมดในไม่กี่วันตามอัตราขาย (ขายดีสุดมาก่อน)
+     *
+     * @param  Collection<int, object>  $sold  ยอดรายสินค้า มีรหัสสินค้าเป็นกุญแจ
+     * @param  Collection<int, object>  $products
+     * @return array{0: Collection<int, object>, 1: Collection<int, object>} [หมดแล้ว, ใกล้หมด]
+     */
+    private function stockIssues(Collection $sold, Collection $products): array
+    {
+        $soldNow = fn (object $p): int => (int) ($sold->get($p->id)->now_qty ?? 0);
+        $tracked = $products->filter(fn ($p) => $p->stock !== null && $soldNow($p) > 0)->sortByDesc($soldNow);
+
+        return [
+            $tracked->filter(fn ($p) => $p->stock <= 0),
+            $tracked->filter(fn ($p) => $p->stock > 0 && $p->stock / ($soldNow($p) / self::DAYS) <= self::RESTOCK_DAYS),
+        ];
     }
 
     /**
