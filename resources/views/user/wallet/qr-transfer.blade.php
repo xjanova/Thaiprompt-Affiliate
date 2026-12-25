@@ -32,7 +32,7 @@
             <div class="nvm-eyebrow nvm-latin">Scan &amp; pay</div>
             <h1 id="nvm-qp-h">สแกนจ่าย</h1>
             <p class="nvm-ph__lead">สแกน QR รับเงินของสมาชิก แล้วโอนเข้ากระเป๋าเขาทันที</p>
-            <div class="nvm-bal">
+            <div data-tour="wallet.qr-pay.balance" class="nvm-bal">
                 <small>ยอดที่ใช้จ่ายได้</small>
                 <b class="nvm-foil nvm-num">฿<i x-text="balParts[0]">{{ $balInt }}</i><span x-text="'.' + balParts[1]">.{{ $balDec }}</span></b>
             </div>
@@ -49,9 +49,9 @@
             @include('user.wallet.partials.pin-wait')
         @else
         {{-- ── ขั้น 1: หาผู้รับ ── --}}
-        <section class="nvm-card nvm-box" x-show="! who" aria-labelledby="nvm-qps-h">
+        <section data-tour="wallet.qr-pay.find" class="nvm-card nvm-box" x-show="! who" aria-labelledby="nvm-qps-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Step 1</small><h2 id="nvm-qps-h">หาผู้รับเงิน</h2></div></div>
-            <div class="nvm-tabs" role="tablist">
+            <div data-tour="wallet.qr-pay.modes" class="nvm-tabs" role="tablist">
                 <button type="button" role="tab" :class="{ 'is-on': mode === 'scan' }" :aria-selected="mode === 'scan'" @click="setMode('scan')"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg>สแกนกล้อง</button>
                 <button type="button" role="tab" :class="{ 'is-on': mode === 'upload' }" :aria-selected="mode === 'upload'" @click="setMode('upload')"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>อัพโหลดรูป</button>
                 <button type="button" role="tab" :class="{ 'is-on': mode === 'manual' }" :aria-selected="mode === 'manual'" @click="setMode('manual')"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>กรอกเอง</button>
@@ -136,7 +136,7 @@
         @endif
     </div>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-qph-h">
+    <aside data-tour="wallet.qr-pay.howto" class="nvm-card nvm-box" aria-labelledby="nvm-qph-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-qph-h">วิธีสแกนจ่าย</h2></div></div>
         <ol class="nvm-steps">
             <li>ให้ผู้รับเปิดหน้า "QR รับเงิน" ในกระเป๋าเงินของเขา</li>

@@ -17,7 +17,7 @@
 
 <div class="nvm-stack" x-data="tpIdCard({{ \Illuminate\Support\Js::from(['card' => $card, 'file' => $file]) }})">
     <section class="nvm-card nvm-box" aria-label="{{ $idcLabel }}">
-        <div class="nvm-idc {{ $idcTall ? 'nvm-idc--tall' : '' }}" style="--idc-ratio: {{ $card['spec']['size']['w'] }} / {{ $card['spec']['size']['h'] }}">
+        <div data-tour="network.id-card.card" class="nvm-idc {{ $idcTall ? 'nvm-idc--tall' : '' }}" style="--idc-ratio: {{ $card['spec']['size']['w'] }} / {{ $card['spec']['size']['h'] }}">
             <figure><canvas x-ref="front" role="img" aria-label="{{ $idcLabel }}ของ {{ $card['data']['name'] }} ด้านหน้า"></canvas><figcaption>ด้านหน้า</figcaption></figure>
             <figure><canvas x-ref="back" role="img" aria-label="ด้านหลังบัตร"></canvas><figcaption>ด้านหลัง</figcaption></figure>
         </div>
@@ -25,7 +25,7 @@
         @if($photoHint)
             <p class="nvm-note nvm-idc-hint"><svg class="nvm-ico"><use href="#nvm-i-camera"/></svg><span>{{ $photoHint[0] }} <a href="{{ $photoHint[1] }}">{{ $photoHint[2] }}</a></span></p>
         @endif
-        <div class="nvm-idc-acts">
+        <div class="nvm-idc-acts" data-tour="network.id-card.buttons">
             <button type="button" class="nvm-btn nvm-btn--gold" @click="show = true"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg>แสดงบัตรเต็มจอ</button>
             <button type="button" class="nvm-btn nvm-btn--line" @click="exportImage('front')" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg><span x-text="busy === 'front' ? 'กำลังสร้างรูป…' : 'บันทึกรูปหน้าบัตร'">บันทึกรูปหน้าบัตร</span></button>
             <button type="button" class="nvm-btn nvm-btn--line" @click="exportImage('back')" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg><span x-text="busy === 'back' ? 'กำลังสร้างรูป…' : 'บันทึกรูปหลังบัตร'">บันทึกรูปหลังบัตร</span></button>
@@ -34,7 +34,7 @@
 
     <section class="nvm-card nvm-box" aria-labelledby="nvm-idc-print">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Print</small><h2 id="nvm-idc-print">พิมพ์เป็นบัตรจริง</h2></div></div>
-        <div class="nvm-idc-prints">
+        <div class="nvm-idc-prints" data-tour="network.id-card.print">
             <button type="button" class="nvm-idc-print" @click="exportPdf('fold')" :disabled="busy !== ''">
                 <b x-text="busy === 'fold' ? 'กำลังสร้างไฟล์…' : 'พิมพ์เองที่บ้าน (A4)'">พิมพ์เองที่บ้าน (A4)</b>
                 <small>บัตร 1 ใบ หน้ากับหลังติดกัน พิมพ์ขนาดจริง 100% ตัด พับครึ่ง แล้วเคลือบ</small>

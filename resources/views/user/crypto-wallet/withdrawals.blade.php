@@ -13,7 +13,7 @@
 
 <div class="nvm-stack" x-data="{ cancel: null }">
 
-<section class="nvm-ph" aria-labelledby="nvm-cwwl-h">
+<section data-tour="crypto.withdrawals.head" class="nvm-ph" aria-labelledby="nvm-cwwl-h">
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
             <a class="nvm-ph__back" href="{{ route('user.crypto-wallet.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>กระเป๋าคริปโต</a>
@@ -33,7 +33,7 @@
 @forelse($withdrawals as $withdrawal)
     @php $wCode = $withdrawal->currency?->code ?? ''; @endphp
     <section class="nvm-card nvm-cw-item" aria-labelledby="nvm-cwwl-{{ $withdrawal->id }}">
-        <div class="nvm-cw-item__head">
+        <div data-tour="crypto.withdrawals.item" class="nvm-cw-item__head">
             <div class="nvm-cw-cell">
                 @include('user.crypto-wallet.partials.coin', ['code' => $wCode])
                 <div>
@@ -44,7 +44,7 @@
             @include('user.crypto-wallet.partials.status', ['status' => $withdrawal->status])
         </div>
 
-        <dl class="nvm-kv">
+        <dl data-tour="crypto.withdrawals.detail" class="nvm-kv">
             <dt>ที่อยู่ปลายทาง</dt><dd class="nvm-cw-mono">{{ $withdrawal->to_address }}</dd>
             <dt>เครือข่าย</dt><dd>{{ strtoupper($withdrawal->network) }}</dd>
             <dt>จำนวนถอน</dt><dd class="nvm-num">{{ number_format((float) $withdrawal->amount, 8) }}</dd>
@@ -64,7 +64,7 @@
 
         @php $explorerUrl = $withdrawal->cryptoTransaction?->tx_hash ? $withdrawal->cryptoTransaction->getExplorerUrl() : ''; @endphp
         @if($withdrawal->isPending() || $explorerUrl)
-            <div class="nvm-cw-item__acts">
+            <div data-tour="crypto.withdrawals.actions" class="nvm-cw-item__acts">
                 @if($withdrawal->isPending())
                     <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="cancel = @js(route('user.crypto-wallet.withdrawal.cancel', $withdrawal->id))"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ยกเลิกคำขอ</button>
                 @endif

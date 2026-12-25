@@ -108,7 +108,7 @@
 
     <div class="nvm-split">
         <div class="nvm-stack">
-            <section class="nvm-card nvm-box" id="nvm-2fa-codes" aria-labelledby="nvm-2fa-codes-h">
+            <section data-tour="member.two-factor.codes" class="nvm-card nvm-box" id="nvm-2fa-codes" aria-labelledby="nvm-2fa-codes-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Recovery codes</small><h2 id="nvm-2fa-codes-h">รหัสกู้คืน</h2></div></div>
                 <p class="nvm-desc">ใช้เข้าบัญชีแทนรหัสจากแอป เมื่อมือถือหาย เปลี่ยนเครื่อง หรือลบแอปไป รหัสแต่ละตัวใช้ได้ครั้งเดียว และระบบเก็บแบบเข้ารหัส จึงดูซ้ำไม่ได้</p>
                 <div class="nvm-meter nvm-gap-t" role="img" aria-label="รหัสกู้คืนเหลือ {{ $codesLeft }} จาก 10 รหัส">
@@ -128,7 +128,7 @@
                 </div>
             </section>
 
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-2fa-dev-h">
+            <section data-tour="member.two-factor.devices" class="nvm-card nvm-box" aria-labelledby="nvm-2fa-dev-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Trusted devices</small><h2 id="nvm-2fa-dev-h">อุปกรณ์ที่เชื่อถือ</h2></div></div>
                 <p class="nvm-desc">อุปกรณ์ที่คุณติ๊ก "จำอุปกรณ์นี้" ตอนยืนยัน จะไม่ถูกขอรหัสซ้ำจนกว่าจะหมดอายุ ถ้าเห็นเครื่องที่ไม่รู้จัก ให้ลบทิ้งแล้วเปลี่ยนรหัสผ่าน</p>
                 <ul class="nvm-txs nvm-gap-t" x-show="devices.length" @if($devices->isEmpty()) x-cloak @endif>
@@ -168,7 +168,7 @@
         </div>
 
         <aside class="nvm-stack">
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-2fa-off-h">
+            <section data-tour="member.two-factor.off" class="nvm-card nvm-box" aria-labelledby="nvm-2fa-off-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Turn off</small><h2 id="nvm-2fa-off-h">ปิดการยืนยัน 2 ชั้น</h2></div></div>
                 <p class="nvm-desc">ปิดแล้ว ใครได้รหัสผ่านไปก็ถอนหรือโอนเงินได้ทันที ถ้าจะเปลี่ยนมือถือ ให้ปิดแล้วเปิดใหม่ด้วยเครื่องใหม่</p>
                 <div class="nvm-gap-t" x-data="{ ask: false, busy: false }" @pageshow.window="busy = false">
@@ -205,7 +205,7 @@
                 <div>
                     <b>ติดตั้งแอป Authenticator</b>
                     <p>มีแอปอยู่แล้วข้ามขั้นนี้ได้ — ใช้แอปไหนก็ได้ที่รองรับรหัส 6 หลัก (TOTP)</p>
-                    <div class="nvm-txs nvm-2fa-apps">
+                    <div data-tour="member.two-factor.app" class="nvm-txs nvm-2fa-apps">
                         @foreach($apps as [$icon, $name, $android, $ios])
                             <div class="nvm-tx">
                                 <span class="nvm-tx__ic" aria-hidden="true"><i class="{{ $icon }}"></i></span>
@@ -223,7 +223,7 @@
                 <div>
                     <b>สแกน QR ด้วยแอป</b>
                     <p>กด "+" ในแอป แล้วเลือกสแกน QR — สแกนไม่ได้ให้เลือก "ใส่คีย์" แล้วคัดลอกคีย์ด้านล่างไปวาง</p>
-                    <div class="nvm-2fa-qr">
+                    <div data-tour="member.two-factor.qr" class="nvm-2fa-qr">
                         <div class="nvm-2fa-qr__box" :class="qr ? 'is-on' : ''">
                             <img x-show="qr" x-cloak :src="qrSrc" alt="QR Code สำหรับเพิ่มบัญชีในแอป Authenticator" width="200" height="200">
                             <span x-show="! qr"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg></span>
@@ -251,7 +251,7 @@
                 <div>
                     <b>ใส่รหัส 6 หลักจากแอป</b>
                     <p>รหัสในแอปเปลี่ยนทุก 30 วินาที ใช้รหัสที่แสดงอยู่ตอนนี้</p>
-                    <form method="POST" action="{{ route('user.two-factor.enable') }}" class="nvm-form" @submit.prevent="submit($el)">
+                    <form data-tour="member.two-factor.code" method="POST" action="{{ route('user.two-factor.enable') }}" class="nvm-form" @submit.prevent="submit($el)">
                         @csrf
                         <input type="hidden" name="preferred_method" value="authenticator">
                         <div class="nvm-field">

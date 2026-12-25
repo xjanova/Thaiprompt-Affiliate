@@ -45,12 +45,12 @@
 </section>
 
 @if($isExample)
-    <div class="nvm-alert">
+    <div class="nvm-alert" data-tour="marketing.staking-calc.source">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
         <div class="nvm-alert__txt"><b>ตอนนี้ยังไม่มี pool staking ที่เปิดอยู่</b><small>APY ในหน้านี้เป็นตัวเลขตัวอย่างเพื่อดูวิธีคิดเท่านั้น ไม่ใช่อัตราจริงและไม่ใช่การรับประกันผลตอบแทน</small></div>
     </div>
 @else
-    <div class="nvm-alert nvm-alert--info">
+    <div class="nvm-alert nvm-alert--info" data-tour="marketing.staking-calc.source">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
         <div class="nvm-alert__txt"><b>ใช้ APY จาก pool ที่เปิดอยู่จริง</b><small>ผลลัพธ์เป็นการประมาณ APY อาจเปลี่ยนตามที่ระบบประกาศ และมูลค่าเหรียญขึ้นลงได้</small></div>
     </div>
@@ -60,12 +60,12 @@
     <div class="nvm-sec-h"><div><small class="nvm-latin">Inputs</small><h2 id="nvm-mld-in-h">ตั้งค่าการคำนวณ</h2></div></div>
     <div class="nvm-form">
         <div class="nvm-ml-inputs">
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="marketing.staking-calc.amount">
                 <label class="nvm-label" for="mld-amt">จำนวน TPIX ที่ Stake</label>
                 <input id="mld-amt" type="number" inputmode="decimal" min="0" step="100" class="nvm-input nvm-num" x-model.number="amount" @input.debounce.250ms="calc()">
                 <span class="nvm-help">ขั้นต่ำ <span class="nvm-num" x-text="fmt(pool?.min || 0)"></span> TPIX</span>
             </div>
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="marketing.staking-calc.pool">
                 <label class="nvm-label" for="mld-pool">{{ $isExample ? 'ระยะเวลาล็อก (ตัวอย่าง)' : 'Pool / ระยะเวลาล็อก' }}</label>
                 <select id="mld-pool" class="nvm-input" x-model="poolId" @change="calc()">
                     <template x-for="p in pools" :key="p.id">
@@ -79,7 +79,7 @@
             <div class="nvm-mini"><small>ระยะล็อก</small><b class="nvm-num"><span x-text="pool?.days || 0"></span> วัน</b></div>
             <div class="nvm-mini"><small>ผลตอบแทนต่อวัน</small><b class="nvm-num"><span x-text="(Number(pool?.apy || 0) / 365).toFixed(4)"></span>%</b></div>
         </div>
-        <label class="nvm-ml-swrow">
+        <label class="nvm-ml-swrow" data-tour="marketing.staking-calc.compound">
             <span><b>คิดแบบทบต้น (สมมติ)</b><small>ระบบจริงจ่ายผลตอบแทนแบบไม่ทบต้น เปิดเพื่อเปรียบเทียบเท่านั้น</small></span>
             <span class="nvm-sw"><input type="checkbox" x-model="compound" @change="calc()" aria-label="คิดแบบทบต้น"><i></i></span>
         </label>

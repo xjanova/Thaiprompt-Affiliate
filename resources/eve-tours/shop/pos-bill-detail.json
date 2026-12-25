@@ -1,0 +1,71 @@
+{
+  "id": "shop.pos-bill-detail",
+  "group": "shop",
+  "title": "รายละเอียดบิลขายหน้าร้าน",
+  "summary": "ดูรายการในบิล พิมพ์ใบเสร็จซ้ำ และคืนเงิน",
+  "pages": {
+    "web": [
+      "seller.pos.transactions.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "บิลขายหน้าร้าน",
+      "body": "หน้านี้แสดงบิล POS หนึ่งใบ ปุ่ม พิมพ์ใบเสร็จ อยู่ด้านบน ใช้พิมพ์ซ้ำให้ลูกค้าได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "payment",
+      "title": "การชำระเงิน",
+      "body": "ลูกค้าจ่ายด้วยวิธีไหน จ่ายแล้วหรือคืนเงินแล้ว บิลเงินสดบอกเงินที่รับและเงินทอนด้วย ข้างๆ มีชื่อเครื่อง พนักงานขาย และข้อมูลลูกค้า",
+      "target": {
+        "web": "shop.pos-bill.payment"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "items",
+      "title": "รายการสินค้า",
+      "body": "สินค้า ราคา จำนวน และส่วนลดของแต่ละแถว",
+      "target": {
+        "web": "shop.pos-bill.items"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "total",
+      "title": "ยอดเงิน",
+      "body": "ยอดชำระทั้งหมดคือที่ลูกค้าจ่าย ร้านได้รับจริงคือยอดหลังหัก VAT ที่แพลตฟอร์มนำส่งแทนร้าน ถ้าร้านมี VAT",
+      "target": {
+        "web": "shop.pos-bill.total"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "refund",
+      "title": "คืนเงินทั้งบิล",
+      "body": "คืนได้ทั้งบิลเท่านั้น และคืนแล้วยกเลิกไม่ได้ กด คืนเงิน ใส่เหตุผล แล้วยืนยันเอง บิลเงินสดต้องมีกะเปิดอยู่ บิลบัตรหรือโอนร้านต้องคืนเงินให้ลูกค้าเอง ระบบคืนสต็อกให้\nถ้าปุ่มไม่ขึ้น ข้อความในกรอบบอกว่าใครทำได้",
+      "target": {
+        "web": "shop.pos-bill.refund"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

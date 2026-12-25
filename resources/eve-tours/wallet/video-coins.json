@@ -1,0 +1,83 @@
+{
+  "id": "wallet.video-coins",
+  "group": "wallet",
+  "title": "Video Coins ของฉัน",
+  "summary": "ดูยอดเหรียญวิดีโอ รายการล่าสุด และอัตราแลกเป็นเงิน",
+  "pages": {
+    "web": [
+      "user.video-coins.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "Video Coins ของฉัน",
+      "body": "หน้านี้แสดงเหรียญที่ได้จากการดูวิดีโอและทำภารกิจ เหรียญนี้ไม่ใช่เงิน ต้องแลกก่อนจึงเข้ากระเป๋าเงินค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "balance",
+      "title": "ยอดคงเหลือ",
+      "body": "จำนวนเหรียญที่ใช้ได้ตอนนี้ หน่วยเป็น VC",
+      "target": {
+        "web": "wallet.coins.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "buttons",
+      "title": "ปุ่มด้านบน",
+      "body": "แลกเป็นเงิน: ไปหน้าส่งคำขอแลก\nประวัติธุรกรรม: ดูเหรียญเข้าออกทั้งหมด",
+      "target": {
+        "web": "wallet.coins.buttons"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "ตัวเลขสรุป",
+      "body": "เหรียญที่ได้วันนี้ ใช้ไปวันนี้ สะสมทั้งหมด และที่แลกไปแล้ว",
+      "target": {
+        "web": "wallet.coins.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "recent",
+      "title": "ธุรกรรมล่าสุด",
+      "body": "10 รายการล่าสุดของเหรียญที่ได้และใช้",
+      "target": {
+        "web": "wallet.coins.recent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rates",
+      "title": "อัตราแลกเปลี่ยน",
+      "body": "แต่ละแถวบอกว่าใช้กี่เหรียญแลกได้กี่บาท ถ้าขึ้นว่ายังไม่มีอัตราแลกเปลี่ยน แปลว่าตอนนี้ยังแลกไม่ได้",
+      "target": {
+        "web": "wallet.coins.rates"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

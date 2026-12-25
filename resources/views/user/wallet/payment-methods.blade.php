@@ -42,7 +42,7 @@
                 <small>บัญชีที่ใช้งานได้</small>
                 <b class="nvm-foil nvm-num">{{ $activeCount }}<span> บัญชี</span></b>
             </div>
-            <div class="nvm-gap-t">
+            <div data-tour="wallet.accounts.add" class="nvm-gap-t">
                 <button type="button" class="nvm-btn nvm-btn--gold" @click="open = true; $nextTick(() => $refs.form.scrollIntoView({ behavior: 'smooth', block: 'start' }))"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เพิ่มบัญชีรับเงิน</button>
             </div>
         </div>
@@ -68,7 +68,7 @@
             <div class="nvm-sec-h"><div><small class="nvm-latin">New account</small><h2 id="nvm-pmf-h">เพิ่มบัญชีรับเงิน</h2></div></div>
             <form method="POST" action="{{ route('user.wallet.payment-method.store') }}" enctype="multipart/form-data" class="nvm-form" @submit="busy = true">
                 @csrf
-                <div class="nvm-field">
+                <div data-tour="wallet.accounts.type" class="nvm-field">
                     <span class="nvm-label" id="nvm-pmt-lbl">ประเภทบัญชี <em>*</em></span>
                     <div class="nvm-opts" role="radiogroup" aria-labelledby="nvm-pmt-lbl">
                         @foreach($types as $key => [$img, $label, $hint])
@@ -81,7 +81,7 @@
                     </div>
                 </div>
 
-                <div class="nvm-field">
+                <div data-tour="wallet.accounts.name" class="nvm-field">
                     <label class="nvm-label" for="pm-name">ชื่อเรียกบัญชีนี้ <em>*</em></label>
                     <input id="pm-name" type="text" name="name" required maxlength="255" class="nvm-input @error('name') is-bad @enderror" value="{{ old('name') }}" placeholder="เช่น บัญชีหลัก, บัญชีเงินเดือน">
                 </div>
@@ -99,7 +99,7 @@
                 </template>
 
                 <template x-if="type === 'promptpay' || type === 'bank_transfer'">
-                    <div class="nvm-stack">
+                    <div data-tour="wallet.accounts.owner" class="nvm-stack">
                         <div class="nvm-field">
                             <label class="nvm-label" for="pm-acc-name">ชื่อเจ้าของบัญชี <em>*</em></label>
                             <input id="pm-acc-name" type="text" name="account_name" required maxlength="255" class="nvm-input @error('account_name') is-bad @enderror" value="{{ old('account_name', auth()->user()->name) }}">
@@ -120,7 +120,7 @@
                 </template>
 
                 {{-- 🏦 (2026-12-21) หลักฐานบัญชี — แอดมินเทียบชื่อ/เลขบัญชีกับชื่อที่ผ่าน KYC ก่อนให้ถอนเงิน --}}
-                <div class="nvm-field">
+                <div data-tour="wallet.accounts.proof" class="nvm-field">
                     <label class="nvm-label" for="pm-proof">รูปหน้าสมุดบัญชี หรือภาพหน้าจอแอปธนาคาร <em>*</em></label>
                     <input id="pm-proof" type="file" name="verification_proof" required accept="{{ $proofAccept }}" class="nvm-input @error('verification_proof') is-bad @enderror">
                     <span class="nvm-help">ต้องเห็นชื่อเจ้าของบัญชีและเลขบัญชีชัดเจน (JPG, PNG, WEBP ไม่เกิน 5MB) · แอดมินตรวจแล้วจึงใช้ถอนเงินได้</span>
@@ -131,7 +131,7 @@
                     <span>ตั้งเป็นบัญชีค่าเริ่มต้นตอนถอนเงิน</span>
                 </label>
 
-                <div class="nvm-filter__btns">
+                <div data-tour="wallet.accounts.save" class="nvm-filter__btns">
                     @if($paymentMethods->isNotEmpty())
                         <button type="button" class="nvm-btn nvm-btn--line" @click="open = false">ยกเลิก</button>
                     @endif
@@ -140,7 +140,7 @@
             </form>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-pml-h">
+        <section data-tour="wallet.accounts.list" class="nvm-card nvm-box" aria-labelledby="nvm-pml-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">My accounts</small><h2 id="nvm-pml-h">บัญชีของฉัน</h2></div></div>
             @if($paymentMethods->isEmpty())
                 <div class="nvm-empty">

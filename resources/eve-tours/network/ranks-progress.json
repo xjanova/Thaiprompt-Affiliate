@@ -1,0 +1,71 @@
+{
+  "id": "network.ranks-progress",
+  "group": "network",
+  "title": "เส้นทางทุกระดับ",
+  "summary": "เทียบเกณฑ์คะแนนและเงื่อนไขของทุกยศในหน้าเดียว",
+  "pages": {
+    "web": [
+      "user.ranks.progress"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เส้นทางทุกระดับ",
+      "body": "หน้านี้รวมทุกยศตั้งแต่ต้นจนสูงสุด ใช้ดูว่าแต่ละยศต้องทำอะไรบ้างค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "คุณอยู่ตรงไหน",
+      "body": "ป้ายแรกคือยศปัจจุบัน ป้ายถัดมาคือคะแนนของคุณ ข้อความด้านบนบอกคะแนนที่ยังขาด ถ้าตัวเลขดูเก่า ให้เปิดหน้า ระดับของฉัน 1 ครั้ง ระบบจะคำนวณคะแนนใหม่",
+      "target": {
+        "web": "network.ranks-progress.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "item",
+      "title": "อ่านแต่ละยศ",
+      "body": "แต่ละกรอบบอกชื่อยศ ลำดับ และเกณฑ์คะแนน ป้ายด้านขวาบอกว่าเป็น ยศปัจจุบัน ผ่านแล้ว หรือ เป้าหมายถัดไป",
+      "target": {
+        "web": "network.ranks-progress.item"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "conditions",
+      "title": "เงื่อนไขของยศ",
+      "body": "รายการนี้คือสิ่งที่ต้องทำให้ครบทุกข้อ เครื่องหมายถูกคือยศที่คุณผ่านแล้ว รูปนาฬิกาคือยังไม่ถึง",
+      "target": {
+        "web": "network.ranks-progress.conditions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "meter",
+      "title": "ความคืบหน้า",
+      "body": "แถบนี้แสดงเฉพาะยศที่ยังไม่ถึง บอกว่าคุณไปได้กี่เปอร์เซ็นต์แล้ว ตัวเลขทีละข้อดูได้ที่หน้า ระดับของฉัน",
+      "target": {
+        "web": "network.ranks-progress.meter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

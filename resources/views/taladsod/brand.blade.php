@@ -29,7 +29,7 @@
                 <h1 class="ts-h1">สาขา {{ $brand->name }} ใกล้คุณ</h1>
             </div>
 
-            <nav class="ts-row" aria-label="เลือกแบรนด์">
+            <nav data-tour="market.brand.brands" class="ts-row" aria-label="เลือกแบรนด์">
                 @foreach($brands as $b)
                     <a href="{{ route('taladsod.brands.show', $b->slug) }}" class="sf-chip {{ $b->is($brand) ? 'is-on' : '' }}" @if($b->is($brand)) aria-current="page" @endif>
                         <i class="fas {{ $b->icon }}" aria-hidden="true"></i> {{ $b->name }}
@@ -38,13 +38,13 @@
             </nav>
 
             @if($errandEnabled)
-            <div class="tp-card ts-row" style="padding:14px 16px;" role="note">
+            <div data-tour="market.brand.status" class="tp-card ts-row" style="padding:14px 16px;" role="note">
                 <span class="ts-pill ts-tone-ok"><i class="fas fa-motorcycle" aria-hidden="true"></i> ฝากซื้อได้</span>
                 <span class="ts-small" style="flex:1; min-width:220px;">ไรเดอร์ไปซื้อที่ร้านแทนคุณ แล้วนำมาส่ง เงินพักไว้กับระบบจนของถึงมือ</span>
                 <a href="{{ route('taladsod.errands.index') }}" class="ts-link ts-small">รายการฝากซื้อของฉัน <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
             </div>
             @else
-            <div class="tp-card ts-row" style="padding:14px 16px;" role="note">
+            <div data-tour="market.brand.status" class="tp-card ts-row" style="padding:14px 16px;" role="note">
                 <span class="ts-pill ts-tone-warn"><i class="fas fa-clock" aria-hidden="true"></i> เร็ว ๆ นี้</span>
                 <span class="ts-small" style="flex:1; min-width:220px;">บริการให้ไรเดอร์ซื้อจาก {{ $brand->name }} แล้วส่งถึงบ้านกำลังเตรียมเปิด ตอนนี้ดูตำแหน่งสาขาได้ แต่ยังสั่งผ่านเราไม่ได้</span>
                 <a href="{{ route('taladsod.search') }}" class="ts-link ts-small">ดูร้านที่สั่งได้ตอนนี้ <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
@@ -53,7 +53,7 @@
             @include('taladsod.partials.brand-notice')
 
             <div class="tp-card ts-stack" style="padding:14px;">
-                <div class="ts-row">
+                <div data-tour="market.brand.search" class="ts-row">
                     <button type="button" class="ts-btn3d ts-tone-gold" x-on:click="locate()" :disabled="busy">
                         <i class="fas" :class="busy ? 'fa-circle-notch ts-spin' : 'fa-location-crosshairs'" aria-hidden="true"></i> ใช้ตำแหน่งของฉัน
                     </button>
@@ -69,11 +69,11 @@
                 <p class="ts-err" role="alert" x-show="error" x-text="error" x-cloak></p>
 
                 <div class="ts-grid" style="--ts-min:320px; align-items:start;" x-show="loaded" x-cloak>
-                    <div class="ts-map lg" x-ref="map" aria-label="แผนที่สาขา {{ $brand->name }}"></div>
+                    <div data-tour="market.brand.map" class="ts-map lg" x-ref="map" aria-label="แผนที่สาขา {{ $brand->name }}"></div>
                     <div class="ts-stack" style="gap:10px; max-height:480px; overflow-y:auto; padding:2px;">
                         <b aria-live="polite" x-text="branches.length ? ('พบ ' + branches.length + ' สาขา') : 'ไม่พบสาขาในบริเวณนี้'"></b>
                         <template x-for="b in branches" :key="b.id">
-                            <div class="ts-shop">
+                            <div data-tour="market.brand.branch" class="ts-shop">
                                 <span class="ts-avatar" aria-hidden="true"><i class="fas {{ $brand->icon }}"></i></span>
                                 <div class="ts-stack" style="flex:1; gap:6px;">
                                     <b x-text="b.name"></b>

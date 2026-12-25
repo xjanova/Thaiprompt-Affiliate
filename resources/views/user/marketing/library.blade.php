@@ -18,7 +18,7 @@
             <div class="nvm-eyebrow nvm-latin">Marketing library</div>
             <h1 id="nvm-mk-h">คลังเอกสารและคลิป</h1>
             <p class="nvm-ph__lead">โหลดแผ่นพับ รูป สไลด์ และแชร์คลิปไปแนะนำไทยพร้อม</p>
-            <div class="nvm-mk-rights">
+            <div class="nvm-mk-rights" data-tour="marketing.library.rights">
                 <span>สิทธิ์ของคุณ</span>
                 @if($isAdmin)
                     <span class="nvm-chip nvm-chip--gold">ผู้ดูแลระบบ เห็นทุกรายการ</span>
@@ -31,7 +31,7 @@
     </div>
 </section>
 
-<div class="nvm-alert nvm-alert--info">
+<div class="nvm-alert nvm-alert--info" data-tour="marketing.library.rule">
     <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
     <div class="nvm-alert__txt">
         <b>ก่อนนำไปใช้</b>
@@ -52,7 +52,7 @@
         </div>
     @else
         @if(count($fileCategories) > 1)
-            <div class="nvm-tabs nvm-mk-tabs" role="group" aria-label="กรองเอกสารตามหมวด">
+            <div class="nvm-tabs nvm-mk-tabs" role="group" aria-label="กรองเอกสารตามหมวด" data-tour="marketing.library.category">
                 <button type="button" :class="cat === '' && 'is-on'" :aria-pressed="(cat === '').toString()" @click="cat = ''">ทั้งหมด</button>
                 @foreach($fileCategories as $key => $label)
                     <button type="button" :class="cat === '{{ $key }}' && 'is-on'" :aria-pressed="(cat === '{{ $key }}').toString()" @click="cat = '{{ $key }}'">{{ $label }}</button>
@@ -78,7 +78,7 @@
                         </div>
                         <h3>{{ $item->title }}</h3>
                         @if($item->description)<p>{{ $item->description }}</p>@endif
-                        <ul class="nvm-mk-files">
+                        <ul class="nvm-mk-files" data-tour="marketing.library.files">
                             @foreach($item->files ?? [] as $file)
                                 @php $ext = strtolower(pathinfo($file['path'], PATHINFO_EXTENSION)); @endphp
                                 <li>
@@ -106,7 +106,7 @@
         <a href="{{ $channel['url'] }}" target="_blank" rel="noopener">เปิดช่อง<svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg></a>
     </div>
 
-    <div class="nvm-card nvm-mk-channel">
+    <div class="nvm-card nvm-mk-channel" data-tour="marketing.library.channel">
         <span class="nvm-mk-play" aria-hidden="true"></span>
         <div><b>{{ $channel['title'] }}</b><small>youtube.com/{{ $channel['handle'] }}</small></div>
         <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ $channel['url'] }}?sub_confirmation=1" target="_blank" rel="noopener">ติดตามช่อง</a>
@@ -137,7 +137,7 @@
                     <div class="nvm-mk-clip__body">
                         <h3>{{ $clip->title }}</h3>
                         @if($isPublic)
-                            <div class="nvm-mk-clip__acts">
+                            <div class="nvm-mk-clip__acts" data-tour="marketing.library.clip">
                                 <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="nvmCopy(@js($clip->youtubeUrl()), 'คัดลอกลิงก์คลิปแล้ว')"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอกลิงก์</button>
                                 <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="https://line.me/R/msg/text/?{{ rawurlencode($clip->title."\n".$clip->youtubeUrl()) }}" target="_blank" rel="noopener"><svg class="nvm-ico"><use href="#nvm-i-line"/></svg>ส่ง LINE</a>
                             </div>

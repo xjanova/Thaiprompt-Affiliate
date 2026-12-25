@@ -1,0 +1,95 @@
+{
+  "id": "marketing.prospect-detail",
+  "group": "marketing",
+  "title": "รายละเอียดลิงก์เชิญ",
+  "summary": "แชร์ลิงก์หรือ QR ให้เพื่อน บันทึกการติดตาม ต่ออายุ และลบลิงก์",
+  "pages": {
+    "web": [
+      "user.prospects.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดลิงก์เชิญ",
+      "body": "หน้านี้ใช้ส่งลิงก์เชิญ 1 ลิงก์ให้เพื่อน 1 คน และดูสถานะของลิงก์นั้นค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะของลิงก์",
+      "body": "ป้ายนี้บอกว่าลิงก์อยู่ขั้นไหน ถ้าขึ้น หมดอายุ ให้กด ต่ออายุลิงก์ เพื่อตั้งสถานะกลับเป็น รอดำเนินการ",
+      "target": {
+        "web": "marketing.prospect-detail.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "qr",
+      "title": "QR Code",
+      "body": "ถ้าเพื่อนอยู่ตรงหน้า ให้เปิดกล้องมือถือสแกนรูปนี้ หรือกด ดาวน์โหลด QR Code เพื่อเก็บเป็นรูปไว้ส่ง",
+      "target": {
+        "web": "marketing.prospect-detail.qr"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "link",
+      "title": "ลิงก์เชิญ",
+      "body": "กด คัดลอก แล้ววางในแชทของเพื่อน หรือใช้ปุ่ม LINE, Facebook และ X ด้านล่างเพื่อเปิดหน้าส่งของแอปนั้น คุณเลือกคนรับและกดส่งเอง",
+      "target": {
+        "web": "marketing.prospect-detail.link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tools",
+      "title": "เครื่องมือติดตาม",
+      "body": "บันทึกการติดตาม จดเวลาว่าคุณติดต่อเพื่อนแล้ว ระบบไม่ได้ส่งข้อความให้\nคัดลอกข้อความเชิญ ได้ข้อความพร้อมลิงก์ อ่านและแก้ให้เป็นคำพูดของคุณก่อนส่ง",
+      "target": {
+        "web": "marketing.prospect-detail.tools"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "manage",
+      "title": "ต่ออายุหรือลบ",
+      "body": "ต่ออายุลิงก์ ตั้งสถานะกลับเป็น รอดำเนินการ\nลบลิงก์ มีกล่องถามยืนยันก่อน ลบแล้วรายการจะหายจากหน้าผู้มุ่งหวัง\nลิงก์ที่มีคนใช้สมัครแล้วจะลบไม่ได้",
+      "target": {
+        "web": "marketing.prospect-detail.manage"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "info",
+      "title": "ข้อมูลรายละเอียด",
+      "body": "วันที่สร้าง เวลาอัพเดทล่าสุด และจำนวนครั้งที่เปิดลิงก์ ตอนนี้ลิงก์ที่สร้างเองอาจยังไม่นับจำนวนครั้งให้ ถ้าเพื่อนบอกว่าสมัครแล้ว ให้เช็กชื่อที่หน้า ทีมของฉัน",
+      "target": {
+        "web": "marketing.prospect-detail.info"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

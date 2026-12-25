@@ -1,0 +1,71 @@
+{
+  "id": "shop.tax-invoice-detail",
+  "group": "shop",
+  "title": "รายละเอียดใบกำกับภาษี",
+  "summary": "ดูสถานะคำขอ ตรวจข้อมูล และพิมพ์เอกสารที่ออกแล้ว",
+  "pages": {
+    "web": [
+      "seller.tax-invoices.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คำขอใบกำกับภาษี",
+      "body": "หน้านี้แสดงคำขอที่ส่งไปแล้ว เมื่อแอดมินออกเลขที่เอกสาร หน้านี้จะเป็นเอกสารที่พิมพ์ใช้ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "head",
+      "title": "เลขที่และสถานะ",
+      "body": "ดูเลขที่คำขอและสถานะที่นี่ ออกเอกสารแล้วจะมีเลขที่เอกสารและวันที่ออก ถ้าไม่อนุมัติ จะมีเหตุผลในกรอบสีแดงด้านล่าง",
+      "target": {
+        "web": "shop.tax-invoice.head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "actions",
+      "title": "พิมพ์หรือยกเลิก",
+      "body": "ออกเอกสารแล้วกด พิมพ์ / บันทึก PDF\nยังรอตรวจอยู่ กด ยกเลิกคำขอ ได้ เดือนที่เลือกไว้จะกลับไปขอใหม่ได้\nกด กลับ เพื่อดูคำขอทั้งหมด",
+      "target": {
+        "web": "shop.tax-invoice.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "taxpayer",
+      "title": "ข้อมูลผู้เสียภาษี",
+      "body": "ตรวจชื่อ สาขา เลขประจำตัวผู้เสียภาษี และที่อยู่ ถ้าผิดและยังรอตรวจ ให้ยกเลิกคำขอแล้วส่งใหม่",
+      "target": {
+        "web": "shop.tax-invoice.taxpayer"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "table",
+      "title": "รายการ VAT",
+      "body": "แต่ละแถวคือยอดขาย มูลค่าก่อน VAT และ VAT ที่แพลตฟอร์มนำส่งแทนร้าน แถวล่างคือยอดรวม รายการเดียวกันขอซ้ำไม่ได้ ใช้เอกสารนี้ประกอบการยื่น ภ.พ.30",
+      "target": {
+        "web": "shop.tax-invoice.table"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

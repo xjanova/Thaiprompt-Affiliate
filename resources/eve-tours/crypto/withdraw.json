@@ -1,0 +1,119 @@
+{
+  "id": "crypto.withdraw",
+  "group": "crypto",
+  "title": "ถอนเหรียญคริปโต",
+  "summary": "กรอกคำขอถอนเหรียญไปกระเป๋าอื่น และตรวจที่อยู่กับเครือข่ายก่อนส่ง",
+  "pages": {
+    "web": [
+      "user.crypto-wallet.withdraw"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ถอนเหรียญ",
+      "body": "หน้านี้ใช้ส่งเหรียญออกไปกระเป๋าอื่น ไม่ใช่การถอนเป็นเงินบาท ถ้าต้องการเงินบาทต้องขายเหรียญที่หน้าแลกเปลี่ยนก่อน เหรียญที่ส่งออกไปแล้วเรียกคืนไม่ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "coin",
+      "title": "เลือกเหรียญ",
+      "body": "ในวงเล็บคือเครือข่ายที่จะใช้ส่ง ต้องตรงกับเครือข่ายที่กระเป๋าปลายทางรับ ด้านหลังคือยอดที่มี\nถ้าปลายทางใช้คนละเครือข่าย อย่าถอน เพราะเหรียญจะหาย",
+      "target": {
+        "web": "crypto.withdraw.coin"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "address",
+      "title": "ที่อยู่ปลายทาง",
+      "body": "คัดลอกที่อยู่จากกระเป๋าปลายทางแล้ววางที่นี่ อย่าพิมพ์เอง เทียบตัวอักษรต้นและท้ายให้ตรงกัน\nระบบตรวจให้ได้แค่ความยาว ไม่รู้ว่าที่อยู่เป็นของใคร ส่งผิดคือเหรียญหาย",
+      "target": {
+        "web": "crypto.withdraw.address"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "amount",
+      "title": "จำนวนที่ถอน",
+      "body": "ใส่จำนวนเหรียญ ไม่ใช่จำนวนเงินบาท เมื่อเลือกเหรียญแล้วใต้ช่องจะบอกขั้นต่ำและสูงสุด\nอย่าถอนจนหมด ให้เหลือไว้มากกว่าค่าธรรมเนียม เพราะตอนอนุมัติระบบต้องหักทั้งจำนวนที่ถอนและค่าธรรมเนียม ถ้ายอดไม่พอ คำขอจะล้มเหลว",
+      "target": {
+        "web": "crypto.withdraw.amount"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "ค่าธรรมเนียม",
+      "body": "กรอบนี้แสดงค่าธรรมเนียมเครือข่ายและจำนวนที่จะได้รับโดยประมาณ อ่านก่อนไปต่อทุกครั้ง",
+      "target": {
+        "web": "crypto.withdraw.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pin",
+      "title": "PIN กระเป๋าคริปโต",
+      "body": "ใช้ PIN 6 หลักของกระเป๋าคริปโต ไม่ใช่ PIN กระเป๋าเงินบาท กรอกผิดติดกัน 5 ครั้งกระเป๋าจะถูกล็อก และต้องติดต่อทีมงาน อย่าบอก PIN กับใคร แม้เขาอ้างว่าเป็นทีมงาน",
+      "target": {
+        "web": "crypto.withdraw.pin"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "terms",
+      "title": "ช่องยืนยันว่าตรวจแล้ว",
+      "body": "ติ๊กหลังจากตรวจที่อยู่และเครือข่ายจริงแล้วเท่านั้น การติ๊กคือการรับทราบว่าส่งผิดแล้วกู้คืนไม่ได้",
+      "target": {
+        "web": "crypto.withdraw.terms"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "ส่งคำขอถอน",
+      "body": "ถ้ามีช่องตรวจว่าเป็นคนจริง ให้ทำให้เสร็จก่อน แล้วกด ส่งคำขอถอน บัญชีที่เปิด 2FA อาจต้องยืนยันรหัสแล้วกลับมากรอกฟอร์มใหม่\nเหรียญยังไม่ออกทันที ต้องรอตรวจก่อน ถ้ายังไม่ผ่าน KYC ทีมงานจะตรวจเอง จึงใช้เวลานานกว่า",
+      "target": {
+        "web": "crypto.withdraw.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "requests",
+      "title": "ติดตามคำขอ",
+      "body": "หลังส่งแล้วระบบพาไปหน้าประวัติการถอนเหรียญ เปิดจากกรอบนี้ก็ได้ ถ้าพบว่ากรอกผิด ให้รีบยกเลิกขณะยังขึ้นว่า รอดำเนินการ เพราะหลังจากนั้นจะยกเลิกเองไม่ได้",
+      "target": {
+        "web": "crypto.withdraw.requests"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

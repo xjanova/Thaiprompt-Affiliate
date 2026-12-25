@@ -30,7 +30,7 @@
             <div class="nvm-eyebrow nvm-latin">Transfer</div>
             <h1 id="nvm-tf-h">โอนเงินให้สมาชิก</h1>
             <p class="nvm-ph__lead">โอนถึงกระเป๋าเงินสมาชิกคนอื่นทันที ด้วย Wallet Address · ค่าธรรมเนียม {{ $feeText }}</p>
-            <div class="nvm-bal">
+            <div data-tour="wallet.transfer.balance" class="nvm-bal">
                 <small>ยอดที่โอนได้</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b>
             </div>
@@ -64,7 +64,7 @@
             @csrf
             <input type="hidden" name="transfer_token" value="{{ $transferToken }}">
 
-            <div class="nvm-field">
+            <div data-tour="wallet.transfer.to" class="nvm-field">
                 <label class="nvm-label" for="tf-to">Wallet Address ผู้รับ <em>*</em></label>
                 <input id="tf-to" type="text" name="wallet_address" required maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"
                        class="nvm-input nvm-num @error('wallet_address') is-bad @enderror" placeholder="TPW…" x-model="to" @input.debounce.500ms="lookup()" @blur="lookup()">
@@ -78,7 +78,7 @@
                 <span class="nvm-help" x-show="! who && ! whoErr">ขึ้นต้นด้วย TPW ตามด้วยตัวอักษร 16 ตัว · ขอจากผู้รับ หรือสแกน QR แทนได้</span>
             </div>
 
-            <div class="nvm-field">
+            <div data-tour="wallet.transfer.amount" class="nvm-field">
                 <label class="nvm-label" for="tf-amount">จำนวนเงิน (บาท) <em>*</em></label>
                 <div class="nvm-amount"><span>฿</span><input id="tf-amount" type="number" name="amount" step="0.01" min="{{ $minAmount }}" inputmode="decimal" required class="nvm-input @error('amount') is-bad @enderror" placeholder="0.00" x-model="amount"></div>
                 <div class="nvm-picks">
@@ -111,7 +111,7 @@
                 <input id="tf-note" type="text" name="description" maxlength="255" class="nvm-input" value="{{ old('description') }}" placeholder="เช่น ค่าสินค้า, คืนเงิน">
             </div>
 
-            <div class="nvm-filter__btns">
+            <div data-tour="wallet.transfer.submit" class="nvm-filter__btns">
                 <a href="{{ route('user.wallet.index') }}" class="nvm-btn nvm-btn--line">ยกเลิก</a>
                 <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy || ! ok"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="busy ? 'กำลังโอน…' : 'ยืนยันการโอนเงิน'">ยืนยันการโอนเงิน</span></button>
             </div>
@@ -121,7 +121,7 @@
     @endif
 
     <div class="nvm-stack">
-        <aside class="nvm-card nvm-box" aria-labelledby="nvm-myaddr-h">
+        <aside data-tour="wallet.transfer.my-address" class="nvm-card nvm-box" aria-labelledby="nvm-myaddr-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">My address</small><h2 id="nvm-myaddr-h">Wallet Address ของฉัน</h2></div></div>
             <p class="nvm-help">ส่งให้คนที่จะโอนเงินมาหาคุณ</p>
             <div class="nvm-copy nvm-copy--box" x-data>
@@ -137,7 +137,7 @@
                 @endif
             </div>
         </aside>
-        <aside class="nvm-card nvm-box" aria-labelledby="nvm-tfr-h">
+        <aside data-tour="wallet.transfer.before" class="nvm-card nvm-box" aria-labelledby="nvm-tfr-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Before you send</small><h2 id="nvm-tfr-h">ก่อนกดโอน</h2></div></div>
             <ol class="nvm-steps">
                 <li>ขอ Wallet Address จากผู้รับ หรือให้ผู้รับเปิด QR รับเงิน</li>

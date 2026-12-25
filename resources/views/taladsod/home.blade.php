@@ -54,7 +54,7 @@
         {{-- ════════ แบนเนอร์แคมเปญ ════════ --}}
         {{-- ts-hero-stack: ทุกสไลด์ซ้อนอยู่ช่องเดียวกัน (grid) → ตอนเปลี่ยนสไลด์ ความสูงไม่กระโดด
              หยุดเลื่อนเฉพาะตอนเมาส์ชี้ (จอสัมผัสไม่หยุดค้าง) --}}
-        <section aria-label="แบนเนอร์แคมเปญ" class="ts-hero-stack" style="padding-top:6px; position:relative;"
+        <section data-tour="market.home.banner" aria-label="แบนเนอร์แคมเปญ" class="ts-hero-stack" style="padding-top:6px; position:relative;"
                  x-data="tsHeroSlider({{ count($slides) }})"
                  x-on:pointerenter="if ($event.pointerType === 'mouse') { hover = true; stop(); }"
                  x-on:pointerleave="if ($event.pointerType === 'mouse') { hover = false; start(); }"
@@ -93,7 +93,7 @@
                     <h2 id="ts-cats-h" class="ts-h2"><i class="fas fa-layer-group" style="color:var(--accent2);" aria-hidden="true"></i> เลือกตามหมวด</h2>
                     <a href="{{ route('taladsod.search') }}" class="ts-link ts-small">ค้นหาทั้งหมด <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
                 </div>
-                <div class="sf-scroll">
+                <div data-tour="market.home.categories" class="sf-scroll">
                     @foreach($categories as $category)
                         <a href="{{ route('taladsod.category', $category->slug) }}" class="ts-cat">
                             <span class="ts-cat-ic">
@@ -117,7 +117,7 @@
                     <div class="sf-kicker">ร้าน · รถเข็น · ตลาดนัด</div>
                     <h2 id="ts-near-h" class="sf-title">เปิดอยู่ใกล้คุณ</h2>
                 </div>
-                <div class="ts-row" style="gap:8px;">
+                <div data-tour="market.home.radius" class="ts-row" style="gap:8px;">
                     <template x-for="r in [2, 5, 10, 20]" :key="r">
                         <button type="button" class="sf-chip" :class="radius === r ? 'is-on' : ''" x-on:click="setRadius(r)" x-text="r + ' กม.'"></button>
                     </template>
@@ -127,7 +127,7 @@
             <div class="tp-card" style="padding:14px;">
                 <div class="ts-grid" style="--ts-min:320px; align-items:start;">
                     {{-- แผนที่ --}}
-                    <div>
+                    <div data-tour="market.home.map">
                         <div class="ts-map" x-ref="map" x-show="located" x-cloak aria-label="แผนที่ร้านที่เปิดอยู่ใกล้คุณ"></div>
                         <div class="ts-map ts-map-empty" x-show="!located" style="background:linear-gradient(160deg, var(--a1soft), var(--surf));">
                             <div class="ts-stack" style="align-items:center; max-width:320px;">
@@ -147,7 +147,7 @@
                     <div class="ts-stack" style="gap:10px;">
                         {{-- ก่อนแชร์ตำแหน่ง: ร้านที่เปิดอยู่ตอนนี้ --}}
                         <div class="ts-stack" style="gap:10px;" x-show="!located">
-                            <div class="ts-row" style="justify-content:space-between;">
+                            <div data-tour="market.home.shops" class="ts-row" style="justify-content:space-between;">
                                 <b style="font-size:14px;"><span class="ts-dot live ts-tone-ok" style="display:inline-block; margin-right:6px;"></span>เปิดอยู่ตอนนี้</b>
                                 <span class="ts-muted ts-small">{{ count($openShops) }} ร้าน</span>
                             </div>
@@ -165,7 +165,7 @@
 
                         {{-- หลังแชร์ตำแหน่ง: ร้านใกล้คุณเรียงตามระยะ --}}
                         <div class="ts-stack" style="gap:10px;" x-show="located" x-cloak>
-                            <div class="ts-row" style="justify-content:space-between;">
+                            <div data-tour="market.home.shops" class="ts-row" style="justify-content:space-between;">
                                 <b style="font-size:14px;" x-text="shops.length > 0 ? ('พบ ' + shops.length + ' ร้านในรัศมี ' + radius + ' กม.') : ('ยังไม่มีร้านเปิดในรัศมี ' + radius + ' กม.')"></b>
                                 <button type="button" class="tp-btn tp-btn-sm" x-on:click="locate()" :disabled="busy">
                                     <i class="fas fa-rotate" :class="busy ? 'ts-spin' : ''" aria-hidden="true"></i> อัปเดต
@@ -207,7 +207,7 @@
 
             {{-- ร้านที่ติดตาม (เฉพาะผู้ที่ login) --}}
             <div x-show="followed.length > 0" x-cloak style="margin-top:16px;">
-                <b style="display:block; font-size:14px; margin-bottom:8px;"><i class="fas fa-heart" style="color:var(--ts-bad);" aria-hidden="true"></i> ร้านที่คุณติดตาม</b>
+                <b data-tour="market.home.followed" style="display:block; font-size:14px; margin-bottom:8px;"><i class="fas fa-heart" style="color:var(--ts-bad);" aria-hidden="true"></i> ร้านที่คุณติดตาม</b>
                 <div class="sf-scroll">
                     <template x-for="shop in followed" :key="'f' + shop.id">
                         <a :href="shop.url" class="sf-chip" style="min-height:44px;">
@@ -263,7 +263,7 @@
 
         {{-- ════════ มาใหม่ ════════ --}}
         <section class="sf-section" aria-labelledby="ts-latest-h">
-            <div class="sf-section-h">
+            <div data-tour="market.home.latest" class="sf-section-h">
                 <div>
                     <div class="sf-kicker">สดใหม่ทุกวัน</div>
                     <h2 id="ts-latest-h" class="sf-title">เมนูและของสดมาใหม่</h2>

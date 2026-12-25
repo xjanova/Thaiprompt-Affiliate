@@ -36,9 +36,9 @@
             <div class="nvm-eyebrow nvm-latin">Prospect</div>
             <h1 id="nvm-pps-h">{{ $prospect->line_display_name ?? 'รอเริ่มสมัคร' }}</h1>
             <p class="nvm-ph__lead">สร้างลิงก์เมื่อ <span class="nvm-num">{{ $thDate($prospect->created_at) }}</span>@if($stDesc) · {{ $stDesc }}@endif</p>
-            <div class="nvm-pills"><span class="nvm-pill nvm-pill--{{ $stPill }}">{{ $stLabel }}</span></div>
+            <div class="nvm-pills" data-tour="marketing.prospect-detail.status"><span class="nvm-pill nvm-pill--{{ $stPill }}">{{ $stLabel }}</span></div>
             @if($canManage)
-                <div class="nvm-hero__actions">
+                <div class="nvm-hero__actions" data-tour="marketing.prospect-detail.manage">
                     <form method="POST" action="{{ route('user.prospects.renew', $prospect->id) }}">
                         @csrf
                         <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-history"/></svg>ต่ออายุลิงก์</button>
@@ -69,7 +69,7 @@
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Invitation</small><h2 id="nvm-pps-share-h">ลิงก์เชิญของคุณ</h2></div></div>
 
                 <div class="nvm-tr-share">
-                    <div class="nvm-qr">
+                    <div class="nvm-qr" data-tour="marketing.prospect-detail.qr">
                         <div class="nvm-qr__box">
                             <div x-ref="qr"></div>
                             <div class="nvm-qr__miss" x-show="qrFailed" x-cloak>
@@ -84,7 +84,7 @@
 
                     <div>
                         <span class="nvm-label">URL ลิงก์เชิญ</span>
-                        <div class="nvm-copy nvm-copy--box">
+                        <div class="nvm-copy nvm-copy--box" data-tour="marketing.prospect-detail.link">
                             <code>{{ $invitationUrl }}</code>
                             <button type="button" @click="nvmCopy(url, 'คัดลอกลิงก์แล้ว')"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอก</button>
                         </div>
@@ -106,7 +106,7 @@
 
             <section class="nvm-card nvm-box" aria-labelledby="nvm-pps-tool-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Follow up</small><h2 id="nvm-pps-tool-h">เครื่องมือติดตาม</h2></div></div>
-                <div class="nvm-tr-tools">
+                <div class="nvm-tr-tools" data-tour="marketing.prospect-detail.tools">
                     <form method="POST" action="{{ route('user.prospects.resend', $prospect->id) }}">
                         @csrf
                         <button type="submit" class="nvm-tr-tool">
@@ -148,7 +148,7 @@
                 <small>{{ $stLabel }}</small>
             </div>
         </div>
-        <dl class="nvm-kv nvm-gap-t">
+        <dl class="nvm-kv nvm-gap-t" data-tour="marketing.prospect-detail.info">
             <dt>สร้างเมื่อ</dt><dd class="nvm-num">{{ $thDate($prospect->created_at) }}</dd>
             <dt>อัพเดทล่าสุด</dt><dd class="nvm-num">{{ $thDate($prospect->updated_at) }}</dd>
             <dt>เปิดลิงก์</dt><dd class="nvm-num">{{ number_format((int) $prospect->visit_count) }} ครั้ง</dd>

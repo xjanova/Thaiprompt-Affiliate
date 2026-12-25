@@ -1,0 +1,71 @@
+{
+  "id": "wallet.debts",
+  "group": "wallet",
+  "title": "หนี้ค้างชำระ",
+  "summary": "ดูยอดที่ค้าง วิธีที่ระบบหักชำระ และประวัติการหัก",
+  "pages": {
+    "web": [
+      "user.wallet.debts"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หนี้ค้างชำระ",
+      "body": "หน้านี้แสดงยอดที่คุณค้างกับแพลตฟอร์ม เช่น รายได้ที่ถูกดึงคืนเพราะลูกค้าได้เงินคืนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "ตัวเลขสรุป",
+      "body": "ค้างชำระ: ยอดที่ยังเหลือ\nชำระแล้ว: ยอดที่ถูกหักไปแล้ว\nความคืบหน้า: หักไปแล้วกี่ส่วน\nวิธีหักชำระ: สัดส่วนที่หักจากรายได้ใหม่แต่ละครั้ง",
+      "target": {
+        "web": "wallet.debts.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "auto",
+      "title": "หักให้อัตโนมัติ",
+      "body": "ไม่มีปุ่มจ่ายหนี้ในหน้านี้ และไม่ต้องโอนเงินเอง เมื่อมีรายได้ใหม่เข้า ระบบหักให้ตามที่เขียนไว้ ระหว่างนี้อาจถอนหรือโอนเงินออกไม่ได้ หน้าถอนเงินจะบอกให้",
+      "target": {
+        "web": "wallet.debts.auto"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "filter",
+      "title": "เลือกสถานะ",
+      "body": "กดดูเฉพาะ ค้างชำระ ชำระครบ ได้รับยกเว้น หรือ ยกเลิก",
+      "target": {
+        "web": "wallet.debts.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการหนี้",
+      "body": "แต่ละแถวบอกสาเหตุ วันที่ และยอด กด ดูประวัติการหัก เพื่อดูว่าหักวันไหนเท่าไร ถ้าคิดว่าไม่ถูกต้องให้ติดต่อฝ่ายสนับสนุน",
+      "target": {
+        "web": "wallet.debts.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

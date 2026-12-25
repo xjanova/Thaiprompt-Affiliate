@@ -1,0 +1,83 @@
+{
+  "id": "market.track",
+  "group": "market",
+  "title": "หน้าติดตามไรเดอร์",
+  "summary": "เปิดจากลิงก์ติดตามเพื่อดูสถานะงานส่ง ตำแหน่งไรเดอร์ และโทรหาไรเดอร์",
+  "pages": {
+    "web": [
+      "taladsod.track.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ติดตามการจัดส่ง",
+      "body": "หน้านี้เปิดจากลิงก์ติดตาม ไม่ต้องเข้าสู่ระบบ ใช้ดูว่าไรเดอร์ถึงไหนแล้ว อย่าส่งลิงก์ให้คนที่ไม่เกี่ยวข้องค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะงานส่ง",
+      "body": "แถบขั้นตอนบอกตั้งแต่ไรเดอร์รับงาน ไปรับของ รับของแล้ว กำลังมาส่ง จนถึงส่งถึงแล้ว",
+      "target": {
+        "web": "market.track.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "map",
+      "title": "แผนที่ไรเดอร์",
+      "body": "แผนที่แสดงตำแหน่งไรเดอร์ ร้าน และจุดส่ง ด้านล่างบอกระยะและเวลาที่อัปเดตล่าสุด กด อัปเดต เพื่อดูตำแหน่งใหม่ ถ้าไม่เห็นแผนที่ จะมีข้อความบอกเหตุผล เช่น กำลังหาไรเดอร์ หรือรอสัญญาณ GPS",
+      "target": {
+        "web": "market.track.map"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rider",
+      "title": "ข้อมูลไรเดอร์",
+      "body": "ตรวจชื่อ รถ และป้ายทะเบียนให้ตรงกับคนที่มาส่ง กด โทรหาไรเดอร์ ได้ระหว่างที่งานยังไม่จบ",
+      "target": {
+        "web": "market.track.rider"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "share",
+      "title": "แชร์ตำแหน่งให้ไรเดอร์",
+      "body": "เปิดสวิตช์นี้เพื่อให้ไรเดอร์เห็นตำแหน่งของคุณเฉพาะงานนี้ ต้องเปิดหน้านี้ค้างไว้ ระบบหยุดแชร์เองเมื่อส่งเสร็จ และเปิดได้เมื่อไรเดอร์รับงานแล้ว",
+      "target": {
+        "web": "market.track.share"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "route",
+      "title": "เส้นทาง",
+      "body": "บอกร้านที่รับของและที่อยู่ที่จะส่ง ถ้ามีปุ่ม ดูรายละเอียดออเดอร์ ต้องเข้าสู่ระบบด้วยบัญชีที่สั่ง",
+      "target": {
+        "web": "market.track.route"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

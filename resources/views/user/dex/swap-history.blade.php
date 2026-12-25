@@ -46,7 +46,7 @@
     </div>
 </section>
 
-<section class="nvm-kpis nvm-kpis--3" aria-label="สรุปการแลกเปลี่ยน">
+<section data-tour="crypto.swap-history.summary" class="nvm-kpis nvm-kpis--3" aria-label="สรุปการแลกเปลี่ยน">
     <div class="nvm-card nvm-kpi">
         <div class="nvm-kpi__lbl">จำนวนรายการ</div>
         <div class="nvm-kpi__en nvm-latin">Total swaps</div>
@@ -68,11 +68,11 @@
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">History</small><h2 id="nvm-dx-shl-h">รายการทั้งหมด</h2></div>
         @if($swaps->isNotEmpty())
-            <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="download()"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg>ส่งออกหน้านี้ (CSV {{ number_format(count($csvRows)) }} แถว)</button>
+            <button data-tour="crypto.swap-history.export" type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="download()"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg>ส่งออกหน้านี้ (CSV {{ number_format(count($csvRows)) }} แถว)</button>
         @endif
     </div>
 
-    <form method="GET" action="{{ route('user.dex.swap-history') }}" class="nvm-filter">
+    <form data-tour="crypto.swap-history.filter" method="GET" action="{{ route('user.dex.swap-history') }}" class="nvm-filter">
         <div class="nvm-field">
             <label class="nvm-label" for="nvm-dx-sh-q">ค้นหาเหรียญ</label>
             <input id="nvm-dx-sh-q" type="search" name="q" maxlength="50" class="nvm-input" placeholder="เช่น TPIX" value="{{ $filters['q'] }}">
@@ -137,7 +137,7 @@
                 <tbody>
                     @foreach($swaps as $swap)
                         @php [$tone, $label] = $swapChip[$swap->status] ?? ['', $swap->status]; @endphp
-                        <tr>
+                        <tr data-tour="crypto.swap-history.row">
                             <td class="nvm-num">{{ $thDate($swap->created_at) }}</td>
                             <td class="nvm-num">{{ $num($swap->amount_in) }} {{ $swap->tokenIn->symbol ?? '?' }}</td>
                             <td class="nvm-num">{{ $num($swap->amount_out) }} {{ $swap->tokenOut->symbol ?? '?' }}</td>

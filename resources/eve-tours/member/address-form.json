@@ -1,0 +1,120 @@
+{
+  "id": "member.address-form",
+  "group": "member",
+  "title": "เพิ่มหรือแก้ไขที่อยู่จัดส่ง",
+  "summary": "กรอกผู้รับ เบอร์โทร ที่อยู่ และบันทึก",
+  "pages": {
+    "web": [
+      "shipping-addresses.create",
+      "shipping-addresses.edit"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "กรอกที่อยู่จัดส่ง",
+      "body": "หน้านี้ใช้เพิ่มหรือแก้ที่อยู่รับของ ช่องที่มีดอกจันต้องกรอกทุกช่อง กรอกให้ครบเพื่อให้คนส่งหาบ้านเจอค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อผู้รับ",
+      "body": "ชื่อและนามสกุลของคนที่จะรับของ ใส่ชื่อคนอื่นได้ถ้าส่งให้เขา",
+      "target": {
+        "web": "member.address-form.name"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "phone",
+      "title": "เบอร์โทรศัพท์",
+      "body": "เบอร์ของผู้รับที่ติดต่อได้จริง คนส่งของจะโทรเบอร์นี้ กรอกเป็นตัวเลขติดกัน",
+      "target": {
+        "web": "member.address-form.phone"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "line1",
+      "title": "บ้านเลขที่ ซอย ถนน",
+      "body": "กรอกบ้านเลขที่ หมู่ ซอย และถนน ไม่ต้องใส่ตำบล อำเภอ จังหวัด เพราะมีช่องให้เลือกด้านล่าง",
+      "target": {
+        "web": "member.address-form.line1"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "line2",
+      "title": "ที่อยู่เพิ่มเติม",
+      "body": "ไม่บังคับ ใส่ชื่อหมู่บ้าน คอนโด อาคาร หรือชั้น",
+      "target": {
+        "web": "member.address-form.line2"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "area",
+      "title": "จังหวัด อำเภอ ตำบล",
+      "body": "เลือกจังหวัดก่อน แล้วเลือกอำเภอ และตำบล ตามลำดับ รายการถัดไปจะขึ้นหลังเลือกช่องก่อนหน้า รหัสไปรษณีย์ขึ้นให้เอง ตรวจว่าตรงกับพื้นที่ของคุณ",
+      "target": {
+        "web": "member.address-form.area"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "notes",
+      "title": "หมายเหตุถึงผู้ส่ง",
+      "body": "ไม่บังคับ บอกจุดสังเกต เช่น บ้านรั้วสีเขียว หรือฝากไว้กับ รปภ. ไม่ควรใส่รหัสประตูหรือข้อมูลลับ",
+      "target": {
+        "web": "member.address-form.notes"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "default",
+      "title": "ตั้งเป็นที่อยู่เริ่มต้น",
+      "body": "ติ๊กถ้าอยากให้ระบบเลือกที่อยู่นี้ให้ทุกครั้งที่สั่งซื้อ ที่อยู่เริ่มต้นเดิมจะถูกเปลี่ยนให้เอง",
+      "target": {
+        "web": "member.address-form.default"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึก",
+      "body": "กด บันทึกที่อยู่ หรือ บันทึกการแก้ไข แล้วจะกลับไปหน้ารายการ ถ้าไม่ผ่าน ให้ดูข้อความสีแดงใต้ช่อง\nหน้านี้ไม่มีแผนที่ ถ้าจะส่งด้วยไรเดอร์ ให้ปักหมุดในหน้าชำระเงินหรือในแอป ถ้าแก้เป็นบ้านหลังอื่น ต้องปักหมุดใหม่ด้วย",
+      "target": {
+        "web": "member.address-form.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

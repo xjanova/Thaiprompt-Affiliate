@@ -68,13 +68,13 @@
         @method('PUT')
         <div class="nvm-sec-h"><div><small class="nvm-latin">Topics</small><h2 id="nvm-ep-list-h">เรื่องที่ส่งทางอีเมล</h2></div></div>
 
-        <label class="nvm-pref nvm-pref--master">
+        <label data-tour="member.email-prefs.master" class="nvm-pref nvm-pref--master">
             <span class="nvm-pref__ic" aria-hidden="true"><i class="fa-solid fa-envelope-open-text"></i></span>
             <span class="nvm-pref__t"><b>รับอีเมลจากเรา</b><small>ปิดสวิตช์นี้ = ไม่ส่งอีเมลเลยทุกหมวด (หมวดด้านล่างยังจำที่เลือกไว้)</small></span>
             <span class="nvm-sw"><input type="checkbox" name="all_emails" value="1" x-model="s.all_emails" @checked($state['all_emails'])><i aria-hidden="true"></i></span>
         </label>
 
-        <div class="nvm-prefs" :class="s.all_emails ? '' : 'is-muted'" :inert="! s.all_emails">
+        <div data-tour="member.email-prefs.topics" class="nvm-prefs" :class="s.all_emails ? '' : 'is-muted'" :inert="! s.all_emails">
             @foreach($cats as [$field, $icon, $color, $title, $desc])
                 <label class="nvm-pref" style="--pc: {{ $color }}">
                     <span class="nvm-pref__ic" aria-hidden="true"><i class="fa-solid {{ $icon }}"></i></span>
@@ -90,14 +90,14 @@
             @endforeach
         </div>
 
-        <div class="nvm-ep-save">
+        <div data-tour="member.email-prefs.save" class="nvm-ep-save">
             <span class="nvm-help" x-show="dirty" x-cloak><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>มีการเปลี่ยนแปลงที่ยังไม่บันทึก</span>
             <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="busy ? 'กำลังบันทึก…' : 'บันทึกการตั้งค่า'">บันทึกการตั้งค่า</span></button>
         </div>
     </form>
 
     <aside class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-ep-lang-h">
+        <section data-tour="member.email-prefs.language" class="nvm-card nvm-box" aria-labelledby="nvm-ep-lang-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Language</small><h2 id="nvm-ep-lang-h">ภาษาของอีเมล</h2></div></div>
             <div class="nvm-opts nvm-opts--2" role="radiogroup" aria-labelledby="nvm-ep-lang-h">
                 @foreach(['th' => ['🇹🇭', 'ภาษาไทย', 'Thai'], 'en' => ['🇬🇧', 'English', 'อังกฤษ']] as $code => [$flag, $name, $sub])
@@ -112,7 +112,7 @@
             <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>เปลี่ยนภาษาแล้วกด "บันทึกการตั้งค่า" ด้วย</p>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-ep-bulk-h">
+        <section data-tour="member.email-prefs.bulk" class="nvm-card nvm-box" aria-labelledby="nvm-ep-bulk-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Quick actions</small><h2 id="nvm-ep-bulk-h">ตั้งค่าแบบด่วน</h2></div></div>
             <div class="nvm-stack">
                 <form method="POST" action="{{ route('user.email.preferences.enable-all') }}" x-data="{ busy: false }" @submit="busy = true">

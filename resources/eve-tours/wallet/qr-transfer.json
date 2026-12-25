@@ -1,0 +1,83 @@
+{
+  "id": "wallet.qr-transfer",
+  "group": "wallet",
+  "title": "สแกนจ่าย",
+  "summary": "สแกน QR รับเงินของสมาชิก ตรวจชื่อ แล้วจ่ายจากกระเป๋า",
+  "pages": {
+    "web": [
+      "user.wallet.qr-transfer"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สแกนจ่าย",
+      "body": "หน้านี้ใช้จ่ายเงินให้สมาชิกคนอื่นด้วยการสแกน QR รับเงินของเขา เงินหักจากกระเป๋าของคุณค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "balance",
+      "title": "ยอดที่ใช้จ่ายได้",
+      "body": "เงินในกระเป๋าตอนนี้ ต้องพอทั้งยอดจ่ายและค่าธรรมเนียม",
+      "target": {
+        "web": "wallet.qr-pay.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pin-gate",
+      "title": "ตั้ง PIN หรือรอ PIN",
+      "body": "การจ่ายต้องใช้ PIN 6 หลัก ถ้ายังไม่มี ให้ใส่ PIN สองช่องให้ตรงกันแล้วกด ตั้ง PIN\nPIN ที่ตั้งบนเว็บต้องรอ 24 ชั่วโมง ถ้าต้องการใช้ทันทีกด ยืนยันตัว ช่องสแกนจะแสดงเมื่อ PIN พร้อมใช้",
+      "target": {
+        "web": "wallet.pin.gate"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "modes",
+      "title": "เลือกวิธีหาผู้รับ",
+      "body": "สแกนกล้อง: กด เปิดกล้อง แล้วอนุญาตให้ใช้กล้อง\nอัพโหลดรูป: เลือกรูป QR ที่ผู้รับส่งมา\nกรอกเอง: วาง Wallet Address แล้วกด ค้นหาผู้รับ\nใช้ได้เฉพาะ QR จากหน้า QR รับเงิน ไม่ใช่ QR พร้อมเพย์ของธนาคาร",
+      "target": {
+        "web": "wallet.qr-pay.modes"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pay",
+      "title": "ใส่ยอดและยืนยัน",
+      "body": "เจอผู้รับแล้ว แบบฟอร์มขั้นที่ 2 จะเปิดแทนส่วนนี้ ตรวจชื่อผู้รับ ใส่จำนวนเงินและ PIN ดูยอดที่หักจากกระเป๋า แล้วกด ยืนยันจ่ายเงิน ถ้าผิดคนกด เปลี่ยนผู้รับ",
+      "target": {
+        "web": "wallet.qr-pay.find"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "howto",
+      "title": "หลังจ่ายเงิน",
+      "body": "เงินเข้ากระเป๋าผู้รับทันทีและยกเลิกไม่ได้ จ่ายสำเร็จแล้วจะมีเลขอ้างอิงให้เก็บไว้",
+      "target": {
+        "web": "wallet.qr-pay.howto"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

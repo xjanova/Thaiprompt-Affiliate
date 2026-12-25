@@ -20,7 +20,7 @@
     </section>
 
     <section class="sf-wrap sf-stack" style="padding-top:20px; max-width:720px;">
-        <div class="tp-card sf-stack" style="gap:12px;">
+        <div data-tour="order.official-success.detail" class="tp-card sf-stack" style="gap:12px;">
             <div class="sf-row"><span>เลขที่คำสั่งซื้อ</span><strong class="tp-num">{{ $order->order_number }}</strong></div>
             <div class="sf-row"><span>วันที่</span><strong class="tp-num">{{ $order->created_at->timezone('Asia/Bangkok')->format('d/m/Y H:i') }}</strong></div>
 
@@ -44,7 +44,7 @@
             <div class="sf-note sf-note-ok"><i class="fas fa-circle-check"></i> คำสั่งซื้อสำเร็จเรียบร้อย</div>
         </div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
+        <div data-tour="order.official-success.next" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
             <a href="{{ route('official-shop.index') }}" class="sf-btn3d"><i class="fas fa-crown"></i> กลับร้านค้าทางการ</a>
             <a href="{{ route('orders.index') }}" class="sf-btn3d is-soft"><i class="fas fa-receipt"></i> ดูประวัติคำสั่งซื้อ</a>
         </div>

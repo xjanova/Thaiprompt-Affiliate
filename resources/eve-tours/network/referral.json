@@ -1,0 +1,92 @@
+{
+  "id": "network.referral",
+  "group": "network",
+  "title": "ลิงก์แนะนำเพื่อน",
+  "summary": "คัดลอกลิงก์หรือรหัส ให้เพื่อนสแกน QR และแชร์ผ่านช่องทางต่างๆ",
+  "pages": {
+    "web": [
+      "user.mlm.referral"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ลิงก์แนะนำของคุณ",
+      "body": "ใช้หน้านี้ชวนเพื่อนสมัครสมาชิก เพื่อนที่สมัครผ่านลิงก์หรือรหัสของคุณจะอยู่ในทีมของคุณโดยอัตโนมัติค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "qr",
+      "title": "ให้เพื่อนสแกน",
+      "body": "ถ้าเพื่อนอยู่ข้างๆ ให้เปิดกล้องมือถือส่อง QR นี้ จะไปหน้าสมัครสมาชิกพร้อมรหัสของคุณ ถ้า QR ไม่ขึ้น ให้โหลดหน้าใหม่ หรือใช้ลิงก์แทน",
+      "target": {
+        "web": "network.referral.qr"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "qr-buttons",
+      "title": "เก็บหรือแชร์ QR",
+      "body": "บันทึกรูป QR เก็บรูปลงเครื่อง ใช้พิมพ์หรือส่งในแชทได้\nแชร์ เปิดเมนูแชร์ของมือถือ ถ้าเครื่องไม่มีเมนูนี้ ระบบจะคัดลอกลิงก์ให้แทน",
+      "target": {
+        "web": "network.referral.qr-buttons"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "link",
+      "title": "ลิงก์สมัครสมาชิก",
+      "body": "กด คัดลอก แล้ววางในแชทที่คุยกับเพื่อน ให้เพื่อนเปิดลิงก์นี้แล้วสมัครจนเสร็จ ถ้าเพื่อนสมัครโดยไม่ผ่านลิงก์และไม่ใส่รหัส ระบบจะไม่รู้ว่าคุณเป็นผู้แนะนำ",
+      "target": {
+        "web": "network.referral.link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "code",
+      "title": "รหัสสมาชิก",
+      "body": "ใช้แทนลิงก์ได้ ให้เพื่อนกรอกรหัสนี้ในช่องรหัสผู้แนะนำตอนสมัคร กด คัดลอก เพื่อไม่ให้พิมพ์ผิด",
+      "target": {
+        "web": "network.referral.code"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "share",
+      "title": "แชร์ผ่านแอปอื่น",
+      "body": "กดช่องทางที่ต้องการ เช่น LINE หรือ Facebook ระบบจะเปิดแอปนั้นพร้อมข้อความและลิงก์ คุณเลือกคนรับและกดส่งเอง",
+      "target": {
+        "web": "network.referral.share"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "next",
+      "title": "หลังเพื่อนสมัคร",
+      "body": "ชื่อเพื่อนจะแสดงในหน้า ทีมของฉัน เวลาชวน ให้เล่าจากประสบการณ์จริง และไม่สัญญาว่าจะมีรายได้แน่นอน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

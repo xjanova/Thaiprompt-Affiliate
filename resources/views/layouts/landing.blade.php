@@ -301,5 +301,6 @@
     </script>
 
     @stack('scripts')
+    <x-eve.page-widget />
 </body>
 </html>

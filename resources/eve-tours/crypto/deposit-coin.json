@@ -1,0 +1,104 @@
+{
+  "id": "crypto.deposit-coin",
+  "group": "crypto",
+  "title": "ที่อยู่รับเหรียญ",
+  "summary": "คัดลอกที่อยู่รับเหรียญ ตรวจเครือข่าย และรู้ว่าเมื่อไรห้ามโอน",
+  "pages": {
+    "web": [
+      "user.crypto-wallet.deposit.currency"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ที่อยู่สำหรับฝากเหรียญ",
+      "body": "หน้านี้แสดงที่อยู่รับเหรียญของคุณ 1 เหรียญต่อ 1 หน้า ใช้คัดลอกไปวางในกระเป๋าหรือแอปที่จะโอนมา โอนแล้วย้อนกลับไม่ได้ ตรวจให้ครบก่อนทุกครั้งค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "not-ready",
+      "title": "ยังฝากไม่ได้ ห้ามโอน",
+      "body": "ข้อความนี้แปลว่าบัญชีของคุณยังไม่มีที่อยู่ที่รับเหรียญนี้ได้จริง อย่าโอนเข้ามาจนกว่าหน้านี้จะแสดงที่อยู่ให้ ถ้าต้องการฝากให้ติดต่อทีมงาน",
+      "target": {
+        "web": "crypto.deposit-coin.not-ready"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "qr",
+      "title": "QR Code",
+      "body": "ใช้กล้องในแอปกระเป๋าที่จะโอนสแกน แล้วตรวจว่าที่อยู่ที่ขึ้นตรงกับด้านล่าง ถ้าขึ้นว่า ยังไม่มี QR Code ให้ใช้วิธีคัดลอกที่อยู่แทน",
+      "target": {
+        "web": "crypto.deposit-coin.qr"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "address",
+      "title": "คัดลอกที่อยู่",
+      "body": "กด คัดลอก แล้วไปวางในแอปที่จะโอน อย่าพิมพ์เอง\nหลังวาง ให้เทียบตัวอักษร 6 ตัวแรกและ 6 ตัวท้ายว่าตรงกับหน้านี้ เพราะโปรแกรมไม่ดีบางตัวแอบเปลี่ยนที่อยู่ตอนวางได้",
+      "target": {
+        "web": "crypto.deposit-coin.address"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "network",
+      "title": "เครือข่ายต้องตรงกัน",
+      "body": "ดูชื่อหลังคำว่า เครือข่าย แล้วเลือกชื่อเดียวกันในแอปที่จะโอน ถ้าเลือกคนละเครือข่าย เหรียญจะหายแม้ที่อยู่ถูก",
+      "target": {
+        "web": "crypto.deposit-coin.network"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "info",
+      "title": "ขั้นต่ำและเวลาที่ต้องรอ",
+      "body": "โอนไม่น้อยกว่า ฝากขั้นต่ำ เวลาโดยประมาณ เป็นเพียงค่าคาดการณ์ ช่วงที่เครือข่ายแน่นอาจนานกว่านี้",
+      "target": {
+        "web": "crypto.deposit-coin.info"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "warning",
+      "title": "อ่านก่อนกดโอน",
+      "body": "กรอบแดงสรุปเหรียญ เครือข่าย และขั้นต่ำที่ถูกต้อง ถ้าไม่เคยโอนมาก่อน ให้ลองโอนจำนวนน้อยที่ไม่ต่ำกว่าขั้นต่ำก่อน เมื่อเข้าแล้วค่อยโอนส่วนที่เหลือ",
+      "target": {
+        "web": "crypto.deposit-coin.warning"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "after",
+      "title": "หลังโอนแล้ว",
+      "body": "ดูสถานะที่หน้าประวัติธุรกรรม ถ้านานเกินเวลาโดยประมาณมากแล้วยังไม่เข้า ให้เอาเลขธุรกรรม (Tx hash) จากแอปที่โอนส่งให้ทีมงานตรวจ อย่าโอนซ้ำเพื่อทดลอง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

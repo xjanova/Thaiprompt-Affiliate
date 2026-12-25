@@ -1,0 +1,71 @@
+{
+  "id": "wallet.topup",
+  "group": "wallet",
+  "title": "เติมเงิน: เลือกยอด",
+  "summary": "เลือกยอดที่จะเติม แล้วไปเลือกช่องทางชำระในหน้าถัดไป",
+  "pages": {
+    "web": [
+      "user.wallet.topup"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เติมเงินเข้ากระเป๋า",
+      "body": "หน้านี้เป็นขั้นที่ 1 จาก 2 เลือกยอดที่จะเติมก่อน แล้วเลือกช่องทางชำระในหน้าถัดไปค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "amount",
+      "title": "ยอดที่ต้องการเติม",
+      "body": "พิมพ์จำนวนเงินเป็นบาทเต็ม ไม่มีสตางค์ หรือกดปุ่มยอดด้านล่างช่อง ขั้นต่ำและสูงสุดต่อรายการเขียนไว้ใต้ปุ่ม",
+      "target": {
+        "web": "wallet.topup.amount"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "next",
+      "title": "ปุ่ม ต่อไป",
+      "body": "กดแล้วระบบสร้างรายการเติมเงินและพาไปเลือกช่องทางชำระ ยังไม่ตัดเงินในขั้นนี้ ถ้าปุ่มกดไม่ได้ แปลว่ายอดต่ำหรือสูงเกินกำหนด",
+      "target": {
+        "web": "wallet.topup.next"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "steps",
+      "title": "ขั้นตอนทั้งหมด",
+      "body": "รายการเติมเงินมีอายุ 30 นาที ต้องชำระให้ทันและโอนตามยอดที่แสดงทุกสตางค์ ถ้าหมดเวลาให้สร้างรายการใหม่",
+      "target": {
+        "web": "wallet.topup.steps"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "use",
+      "title": "มีสลิปโอนธนาคารแล้ว",
+      "body": "หน้านี้แนบสลิปไม่ได้ ถ้าโอนธนาคารไปแล้วและมีสลิป ให้กดลิงก์ หน้าฝากเงิน ในกล่องนี้",
+      "target": {
+        "web": "wallet.topup.use"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

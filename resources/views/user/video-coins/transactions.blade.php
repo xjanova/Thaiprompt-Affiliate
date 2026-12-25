@@ -44,7 +44,7 @@
     </div>
 </section>
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-cv-ft-h">
+<section data-tour="wallet.coins-history.filter" class="nvm-card nvm-box" aria-labelledby="nvm-cv-ft-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Filter</small><h2 id="nvm-cv-ft-h">ค้นหารายการ</h2></div></div>
     <form action="{{ route('user.video-coins.transactions') }}" method="GET" class="nvm-filter nvm-cv-filter">
         <div class="nvm-field">
@@ -73,7 +73,7 @@
     </form>
 </section>
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-cv-ls-h">
+<section data-tour="wallet.coins-history.list" class="nvm-card nvm-box" aria-labelledby="nvm-cv-ls-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Transactions</small><h2 id="nvm-cv-ls-h">รายการธุรกรรม</h2></div></div>
     @if($transactions->count() > 0)
         <ul class="nvm-txs">

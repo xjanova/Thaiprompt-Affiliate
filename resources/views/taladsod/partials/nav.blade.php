@@ -30,7 +30,7 @@
         ? ['key' => 'shop', 'label' => 'ร้านของฉัน', 'icon' => 'fa-store', 'href' => route('taladsod.seller.dashboard')]
         : ['key' => 'open-shop', 'label' => 'เปิดร้านฟรี', 'icon' => 'fa-store', 'href' => route('taladsod.landing.seller'), 'cta' => true];
 @endphp
-<nav class="ts-nav" aria-label="เมนูตลาดสด" x-data="{ cartCount: {{ $tnCart }} }" x-on:ts-cart-count.window="cartCount = Number($event.detail.count) || 0">
+<nav data-tour="market.nav.menu" class="ts-nav" aria-label="เมนูตลาดสด" x-data="{ cartCount: {{ $tnCart }} }" x-on:ts-cart-count.window="cartCount = Number($event.detail.count) || 0">
     @foreach($tnItems as $item)
         <a href="{{ $item['href'] }}"
            class="{{ $tnActive === $item['key'] ? 'is-on' : '' }} {{ ! empty($item['cta']) ? 'is-cta' : '' }}"

@@ -49,7 +49,7 @@
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">My wallet · Thai Prompt</div>
             <h1 id="nvm-wallet-h">กระเป๋าเงินของฉัน</h1>
-            <div class="nvm-bal">
+            <div data-tour="wallet.index.balance" class="nvm-bal">
                 <small>ยอดเงินคงเหลือ</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b><em>{{ $wallet->currency }}</em>
             </div>
@@ -77,7 +77,7 @@
 
 {{-- ── กระเป๋าถูกล็อก / หนี้ค้างชำระ (สำคัญสุด ขึ้นก่อน) ───── --}}
 @if($locked)
-    <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
+    <section data-tour="wallet.index.alert" class="nvm-card nvm-alert nvm-alert--bad" role="alert">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg></span>
         <div class="nvm-alert__txt">
             <b>กระเป๋าเงินของคุณถูกล็อก</b>
@@ -87,7 +87,7 @@
 @endif
 
 @if(($debtSummary['has_active_debt'] ?? false) && $nvR('user.wallet.debts'))
-    <a class="nvm-card nvm-alert nvm-alert--bad" href="{{ route('user.wallet.debts') }}">
+    <a data-tour="wallet.index.alert" class="nvm-card nvm-alert nvm-alert--bad" href="{{ route('user.wallet.debts') }}">
         <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/scale.webp') }}" alt="" width="58" height="58">
         <div class="nvm-alert__txt">
             <b>คุณมีหนี้ค้างชำระ</b>
@@ -102,7 +102,7 @@
 
 {{-- ── เมนูด่วน ─────────────────────────────────────────── --}}
 @if(count($tiles))
-    <nav class="nvm-tiles" aria-label="เมนูกระเป๋าเงิน">
+    <nav data-tour="wallet.index.menu" class="nvm-tiles" aria-label="เมนูกระเป๋าเงิน">
         @foreach($tiles as [$img, $label, $en, $route])
             <a class="nvm-card nvm-tile" href="{{ route($route) }}">
                 <img src="{{ asset($img) }}" alt="" width="76" height="76" loading="lazy">
@@ -114,7 +114,7 @@
 @endif
 
 {{-- ── การ์ดตัวเลข ──────────────────────────────────────── --}}
-<section class="nvm-kpis" aria-label="สรุปกระเป๋าเงิน">
+<section data-tour="wallet.index.stats" class="nvm-kpis" aria-label="สรุปกระเป๋าเงิน">
     @foreach($kpis as [$label, $en, $value, $img, $foot])
         <div class="nvm-card nvm-kpi nvm-rv">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
@@ -128,7 +128,7 @@
 
 <div class="nvm-split">
     {{-- ── รายการล่าสุด ─────────────────────────────────── --}}
-    <section class="nvm-card nvm-box nvm-rv" aria-labelledby="nvm-tx-h">
+    <section data-tour="wallet.index.recent" class="nvm-card nvm-box nvm-rv" aria-labelledby="nvm-tx-h">
         <div class="nvm-sec-h">
             <div><small class="nvm-latin">Recent activity</small><h2 id="nvm-tx-h">รายการธุรกรรมล่าสุด</h2></div>
             @if($nvR('user.wallet.transactions'))
@@ -220,7 +220,7 @@
 </div>
 
 {{-- ── บัญชีรับเงิน (สำหรับถอน) ──────────────────────────── --}}
-<section class="nvm-rv" aria-labelledby="nvm-pm-h">
+<section data-tour="wallet.index.accounts" class="nvm-rv" aria-labelledby="nvm-pm-h">
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">Payout accounts</small><h2 id="nvm-pm-h">ช่องทางรับเงิน</h2></div>
         @if($nvR('user.wallet.payment-methods'))

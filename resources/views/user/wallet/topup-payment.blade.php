@@ -48,7 +48,7 @@
             <div class="nvm-eyebrow nvm-latin">Step 2 of 2</div>
             <h1 id="nvm-tp-h">เลือกช่องทางชำระ</h1>
             <p class="nvm-ph__lead">รหัสรายการ <span class="nvm-num">{{ $transaction->transaction_id }}</span></p>
-            <div class="nvm-bal">
+            <div data-tour="wallet.topup-payment.amount" class="nvm-bal">
                 <small>ยอดเติมเงิน</small>
                 @php [$aInt, $aDec] = explode('.', number_format((float) $transaction->amount, 2)); @endphp
                 <b class="nvm-foil nvm-num">฿{{ $aInt }}<span>.{{ $aDec }}</span></b>
@@ -72,13 +72,13 @@
     <section class="nvm-card nvm-box" aria-labelledby="nvm-tpm-h">
         <div class="nvm-sec-h">
             <div><small class="nvm-latin">Payment method</small><h2 id="nvm-tpm-h">ช่องทางที่เปิดให้บริการ</h2></div>
-            <span class="nvm-chip" :class="left > 300 ? 'nvm-chip--warn' : 'nvm-chip--bad'" x-show="expires" x-cloak>
+            <span data-tour="wallet.topup-payment.timer" class="nvm-chip" :class="left > 300 ? 'nvm-chip--warn' : 'nvm-chip--bad'" x-show="expires" x-cloak>
                 <svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span x-text="left > 0 ? 'เหลือ ' + clock : 'หมดเวลาแล้ว'"></span>
             </span>
         </div>
         <form method="POST" action="{{ route('user.wallet.topup.payment.process', $transaction->transaction_id) }}" class="nvm-form" @submit="if (! method || left === 0) { $event.preventDefault(); return; } busy = true" @pageshow.window="busy = false">
             @csrf
-            <div class="nvm-opts" role="radiogroup" aria-labelledby="nvm-tpm-h">
+            <div data-tour="wallet.topup-payment.method" class="nvm-opts" role="radiogroup" aria-labelledby="nvm-tpm-h">
                 @foreach($options as $opt)
                     @php
                         $feeAmt = (float) ($opt['fees']['deposit_fee_amount'] ?? 0);
@@ -99,7 +99,7 @@
                     </label>
                 @endforeach
             </div>
-            <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="! method || busy || left === 0">
+            <button data-tour="wallet.topup-payment.submit" type="submit" class="nvm-btn nvm-btn--gold" :disabled="! method || busy || left === 0">
                 <svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>
                 <span x-text="busy ? 'กำลังดำเนินการ…' : (left === 0 ? 'รายการหมดอายุ' : (method ? 'ชำระเงิน ฿{{ number_format((float) $transaction->amount, 2) }}' : 'เลือกช่องทางก่อน'))">ชำระเงิน</span>
             </button>
