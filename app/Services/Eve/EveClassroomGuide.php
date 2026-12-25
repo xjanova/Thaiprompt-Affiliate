@@ -41,6 +41,7 @@ class EveClassroomGuide
         'kyc' => 'member-tools',
         'rider' => 'rider-start',
         'shop' => 'seller-start',
+        'sales' => 'seller-growth',
         'store' => 'seller-tools',
         'order' => 'buyer-first-order',
     ];
