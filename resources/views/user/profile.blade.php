@@ -3,6 +3,7 @@
     - ฟอร์มหลัก PUT user.profile.update (DashboardController::updateProfile) — ชื่อ/อีเมล/เบอร์/วันเกิด/เพศ/รูป/ที่อยู่ออกใบเสร็จ
     - เปลี่ยนอีเมลต้องยืนยันตัวตน (AccountEmailChangeService) — ช่องยืนยันโผล่เมื่ออีเมลที่พิมพ์ต่างจากเดิม
     - เปลี่ยนรหัสผ่านเป็นฟอร์มแยก POST user.profile.update-password (ผ่าน turnstile + 2FA ตาม route)
+      สมัครผ่าน LINE และยังไม่เคยตั้งรหัส = ช่องรหัสเดิมปิดไว้ ไม่ต้องกรอก (App\Services\Security\AccountPassword)
     - ข้อมูลบัตรประชาชนอ่านอย่างเดียว (แก้ได้เฉพาะแอดมิน) เลขบัตรปิดบางส่วน
 --}}
 @extends('layouts.user-nova')
@@ -36,6 +37,10 @@
     $hasPhoto = ! str_starts_with($avatarUrl, 'https://ui-avatars.com/');
     $usesLinePhoto = $hasPhoto && $user->line_picture_url && $avatarUrl === $user->line_picture_url;
     $pwErrorKeys = ['current_password', 'new_password', 'turnstile'];
+    $accountPassword = app(\App\Services\Security\AccountPassword::class);
+    $pwNeverSet = $accountPassword->neverSet($user);
+    $pwNeedsConfirm = $pwNeverSet && $accountPassword->needsOwnerConfirm($user);
+    $pwTitle = $pwNeverSet ? 'ตั้งรหัสผ่าน' : 'เปลี่ยนรหัสผ่าน';
     $trainingBadges = array_values(array_filter(\App\Services\Classroom\TrainingBadge::allFor($user)));
 
     // 🐛 (2026-10-29) date_of_birth cast เป็น date → ค่าเป็น "Y-m-d H:i:s" ซึ่ง input type=date ไม่รับ = ช่องว่าง
@@ -311,7 +316,11 @@
     {{-- เปลี่ยนรหัสผ่าน — 🔒 ฟอร์มแยกจากโปรไฟล์ ผ่าน turnstile + 2FA (password_change) ตาม route --}}
     @php $pwErrors = collect($pwErrorKeys)->flatMap(fn ($k) => $errors->get($k)); @endphp
     <section class="nvm-card nvm-box" id="nvm-pf-pw" aria-labelledby="nvm-pf-pw-h">
-        <div class="nvm-sec-h"><div><small class="nvm-latin">Password</small><h2 id="nvm-pf-pw-h">เปลี่ยนรหัสผ่าน</h2></div></div>
+        <div class="nvm-sec-h"><div><small class="nvm-latin">Password</small><h2 id="nvm-pf-pw-h">{{ $pwTitle }}</h2></div></div>
+        @if($pwNeverSet)
+            <p class="nvm-note nvm-pf-pwnote"><svg class="nvm-ico"><use href="#nvm-i-line"/></svg><span>คุณสมัครผ่าน LINE ตั้งรหัสผ่านใหม่ได้เลย ไม่ต้องใช้รหัสเดิม เข้าสู่ระบบด้วย LINE ได้เหมือนเดิม
+                @unless($emailIsReal)<br>รหัสผ่านใช้คู่กับอีเมลตอนเข้าสู่ระบบ <a class="nvm-link" href="#pf-email">เพิ่มอีเมลจริง</a>ในบัญชีด้วย@endunless</span></p>
+        @endif
         @if($pwErrors->isNotEmpty())
             {{-- กลับมาจากบันทึกจะอยู่บนสุดของหน้า เลื่อนมาให้เห็นข้อผิดพลาด --}}
             <div id="nvm-pw-errors" class="nvm-pf-errs" role="alert" x-init="$el.scrollIntoView({ block: 'center' })">
@@ -322,12 +331,24 @@
             @csrf
             <div class="nvm-field">
                 <label class="nvm-label" for="pw-current">รหัสผ่านปัจจุบัน</label>
-                <input id="pw-current" :type="show ? 'text' : 'password'" type="password" name="current_password" required autocomplete="current-password" class="nvm-input">
+                @if($pwNeverSet)
+                    <input id="pw-current" type="text" disabled aria-describedby="pw-current-off" placeholder="ไม่ต้องกรอก" class="nvm-input nvm-input--off">
+                    <span class="nvm-help" id="pw-current-off">ช่องนี้ปิดไว้ เพราะคุณสมัครผ่าน LINE และยังไม่เคยตั้งรหัสผ่าน</span>
+                @else
+                    <input id="pw-current" :type="show ? 'text' : 'password'" type="password" name="current_password" required autocomplete="current-password" class="nvm-input @error('current_password') is-bad @enderror">
+                @endif
             </div>
+            @if($pwNeedsConfirm)
+                {{-- 🔒 เครื่องที่ล็อกอินค้างไว้ต้องตั้งรหัสผ่านแทนเจ้าของไม่ได้ — ยืนยันก่อนแล้วค่อยเปิดช่องให้พิมพ์ --}}
+                <p class="nvm-help">เพื่อความปลอดภัย ยืนยันว่าคุณเป็นเจ้าของบัญชีก่อน 1 ครั้ง แล้วจะกลับมาตั้งรหัสผ่านที่หน้านี้</p>
+                <div class="nvm-filter__btns">
+                    <a class="nvm-btn nvm-btn--gold" href="{{ $accountPassword->confirmUrl() }}"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ยืนยันตัวเพื่อตั้งรหัสผ่าน</a>
+                </div>
+            @else
             <div class="nvm-pf-2">
                 <div class="nvm-field">
                     <label class="nvm-label" for="pw-new">รหัสผ่านใหม่</label>
-                    <input id="pw-new" :type="show ? 'text' : 'password'" type="password" name="new_password" required minlength="8" autocomplete="new-password" class="nvm-input">
+                    <input id="pw-new" :type="show ? 'text' : 'password'" type="password" name="new_password" required minlength="8" autocomplete="new-password" class="nvm-input @error('new_password') is-bad @enderror">
                     <span class="nvm-help">อย่างน้อย 8 ตัว มีตัวพิมพ์ใหญ่ ตัวพิมพ์เล็ก และตัวเลข</span>
                 </div>
                 <div class="nvm-field">
@@ -340,11 +361,12 @@
                 <div class="cf-turnstile nvm-turnstile" data-sitekey="{{ config('turnstile.site_key') }}" data-theme="{{ config('turnstile.theme') }}" data-size="{{ config('turnstile.size') }}"></div>
             @endif
             <div class="nvm-pf-pwfoot">
-                <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="sending"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg><span x-text="sending ? 'กำลังเปลี่ยน…' : 'เปลี่ยนรหัสผ่าน'">เปลี่ยนรหัสผ่าน</span></button>
-                @if(RouteFacade::has('password.request'))
-                    <p class="nvm-help">สมัครด้วย LINE/Google และไม่เคยตั้งรหัสผ่าน? ใช้<a class="nvm-link" href="{{ route('password.request') }}">ลืมรหัสผ่าน</a>เพื่อตั้งรหัสใหม่</p>
+                <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="sending"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg><span x-text="sending ? 'กำลังบันทึก…' : @js($pwTitle)">{{ $pwTitle }}</span></button>
+                @if(! $pwNeverSet && RouteFacade::has('password.request'))
+                    <p class="nvm-help">จำรหัสเดิมไม่ได้ หรือสมัครด้วย Google หรือ Facebook? ใช้<a class="nvm-link" href="{{ route('password.request') }}">ลืมรหัสผ่าน</a>เพื่อตั้งรหัสใหม่</p>
                 @endif
             </div>
+            @endif
         </form>
     </section>
     </div>

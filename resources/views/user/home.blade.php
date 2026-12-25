@@ -98,6 +98,9 @@
     </div>
 </section>
 
+{{-- ── ยืนยันตัวตน · เชื่อมต่อ LINE · อัปเกรดเป็นนักธุรกิจ (ทำเสร็จแล้วการ์ดหาย) ── --}}
+<x-nova.account-steps :user="$user" :member="$mlmMember" />
+
 {{-- ── บริการทั้งหมด ───────────────────────────────────────── --}}
 <section aria-labelledby="nvm-um-hub-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Services</small><h2 id="nvm-um-hub-h">บริการทั้งหมด</h2></div></div>

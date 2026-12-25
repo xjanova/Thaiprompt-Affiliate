@@ -7,6 +7,7 @@ use App\Models\EveProductWish;
 use App\Models\Product;
 use App\Services\Eve\EveActor;
 use App\Services\Eve\EveAdminBrain;
+use App\Services\Eve\EveBusinessUpgrade;
 use App\Services\Eve\EveConfig;
 use App\Services\Eve\EveKnowledge;
 use App\Services\Eve\EveMemberBrain;
@@ -110,7 +111,8 @@ class EveAssistantController extends Controller
         EveMemberBrain $members,
         EveTourCatalog $tourCatalog,
         EveKnowledge $knowledge,
-        EveTicketHandoff $handoff
+        EveTicketHandoff $handoff,
+        EveBusinessUpgrade $businessUpgrade
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -129,6 +131,17 @@ class EveAssistantController extends Controller
 
         // 📍 หน้าปัจจุบัน — ถ้าไม่รู้จักชื่อ route นี้ จะได้ null แล้วเงียบไป (ไม่พูดถึงหน้า)
         $routeName = is_string($data['page'] ?? null) && $pages->lookup($data['page']) ? $data['page'] : null;
+
+        // 👑 ขออัปเกรดเป็นนักธุรกิจ → เซิร์ฟเวอร์ทำให้เลย ไม่ผ่าน AI จึงไม่กินโควตาและไม่ตอบมั่ว
+        if ($upgrade = $businessUpgrade->handle($actor, $data['message'], fn () => $this->loadMemberMemory($this->memoryOwnerId($actor), [])[0])) {
+            $memoryOwnerId = $this->memoryOwnerId($actor);
+            $this->saveMemberMemory($memoryOwnerId, $this->loadMemberMemory($memoryOwnerId, [])[0], $data['message'], $upgrade['reply']);
+
+            return response()->json([
+                'success' => true,
+                'data' => $upgrade + ['products' => [], 'search' => null, 'tours' => [], 'tier' => $actor->tier],
+            ]);
+        }
 
         // 💸 เพดานการใช้งานต่อวัน (ซ้อนบน throttle รายนาทีของ route)
         //    endpoint นี้ใช้ AI key pool "ก้อนเดียวกับการดูดวงที่ลูกค้าจ่ายเงิน"
@@ -269,6 +282,12 @@ class EveAssistantController extends Controller
                 );
             }
 
+            // 👑 คุยเรื่องนักธุรกิจและยังเป็นผู้บริโภค → มีปุ่มให้ Eve อัปเกรดให้เลย
+            $actions = $pages->actionsFor($actor, $menus, $routeName, $offerTicket);
+            if ($offer = $businessUpgrade->offer($actor, $data['message'])) {
+                $actions = array_slice([$offer, ...$actions], 0, EvePageContext::MAX_ACTIONS);
+            }
+
             // 💾 บันทึกเทิร์นล่าสุดลงความจำของสมาชิก (เก็บเฉพาะข้อความที่ผ่านการล้างแล้ว)
             //    guest/แอดมิน = ไม่เขียนอะไรเลย (memoryOwnerId คืน null)
             $this->saveMemberMemory($memoryOwnerId, $history, $data['message'], $reply);
@@ -285,7 +304,7 @@ class EveAssistantController extends Controller
                     // 🧭 ปุ่มลัดพาไปหน้าที่ถูกต้อง — url ถูกสร้างจากชื่อ route ฝั่งเซิร์ฟเวอร์
                     //    ไม่เคย echo url ที่ไคลเอนต์ส่งมา และกรองตามสิทธิ์ของผู้ใช้แล้ว
                     //    เมนูที่ตรงคำถามมาก่อน ถ้าไม่มีจึงใช้ปุ่มลัดพื้นฐานของบทบาทนั้น
-                    'actions' => $pages->actionsFor($actor, $menus, $routeName, $offerTicket),
+                    'actions' => $actions,
                     'tours' => $tours,
                     'tier' => $actor->tier,
                 ],
@@ -393,7 +412,7 @@ class EveAssistantController extends Controller
         $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
 
         if ($text === '' || mb_strlen($text) > self::TTS_MAX_CHARS) {
-            // ตอบ 4xx เฉยๆ — widget จะถอยไปใช้เสียงในเครื่อง (Web Speech) เอง
+            // ตอบ 4xx เฉยๆ — widget จะเงียบ (ห้ามใช้เสียงอื่นแทนเสียงผู้หญิงของ Eve)
             return response()->json(['error' => 'bad_text'], 422);
         }
 

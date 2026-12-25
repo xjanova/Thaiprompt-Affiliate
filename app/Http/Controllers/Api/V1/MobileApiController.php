@@ -11,6 +11,7 @@ use App\Services\Kyc\KycDocumentStorage;
 use App\Services\Kyc\KycImageConverter;
 use App\Services\Kyc\KycImageTooLargeException;
 use App\Services\ReferralShareService;
+use App\Services\Security\AccountPassword;
 use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -398,6 +399,11 @@ class MobileApiController extends Controller
      */
     public function changePassword(Request $request): JsonResponse
     {
+        // 🔑 สมัครผ่าน LINE ไม่เคยรู้รหัสเดิม: ตั้งรหัสผ่านแรกที่เว็บ (มีขั้นยืนยันตัวเจ้าของ)
+        if (app(AccountPassword::class)->neverSet(Auth::user())) {
+            return response()->json(['success' => false, 'code' => 'PASSWORD_NOT_SET', 'message' => AccountPassword::APP_MESSAGE], 422);
+        }
+
         $validator = Validator::make($request->all(), [
             'current_password' => 'required|string',
             'password' => 'required|string|min:8|confirmed',

@@ -42,6 +42,9 @@ class LineLoginController extends Controller
      */
     private const LINK_CONFIRM_MINUTES = 15;
 
+    /** หน้าที่จะพากลับหลังเชื่อมต่อ LINE (จาก ?back= ของปุ่มที่กด) */
+    private const LINK_BACK_SESSION = 'line_link_back';
+
     protected LineService $lineService;
 
     protected LineTokenService $tokenService;
@@ -465,7 +468,14 @@ class LineLoginController extends Controller
     public function link(Request $request): RedirectResponse
     {
         if (! $this->lineService->isConfigured()) {
-            return back()->with('error', 'LINE Login is not configured.');
+            return back()->with('error', 'ตอนนี้ยังเชื่อมต่อ LINE ไม่ได้ กรุณาลองใหม่ภายหลัง');
+        }
+
+        // หน้าที่กดปุ่มมา (?back=/user/dashboard) — จำไว้พากลับหลังผูกเสร็จ ผ่านหน้ายืนยันตัวแล้วก็ยังกลับถูกหน้า
+        $back = LocalRedirect::sanitize($request->query('back'));
+        if ($back) {
+            Session::put(self::LINK_BACK_SESSION, $back);
+            Session::forget('line_redirect_after');
         }
 
         // 🔒 (2026-12-23) บัญชีที่มีเจ้าของใช้อยู่แล้ว ต้องยืนยันตัวก่อนผูกหรือเปลี่ยน LINE
@@ -474,7 +484,13 @@ class LineLoginController extends Controller
         $confirm = app(OwnerConfirmationService::class);
         $confirmed = $confirm->takeGrant($user, OwnerConfirmationService::LINE_LINK);
         if (! $confirmed && $confirm->needed($user, OwnerConfirmationService::LINE_LINK)) {
-            return redirect()->route('account.confirm', OwnerConfirmationService::LINE_LINK);
+            return redirect()->route('account.confirm', array_filter([
+                'purpose' => OwnerConfirmationService::LINE_LINK,
+                'back' => $back,
+            ]));
+        }
+        if (! $back && ! $confirmed) {
+            Session::forget(self::LINK_BACK_SESSION); // เริ่มรอบใหม่จากหน้าอื่น ไม่ใช้ของรอบก่อน
         }
 
         // Generate state
@@ -499,11 +515,13 @@ class LineLoginController extends Controller
                 ->with('error', 'กรุณาเข้าสู่ระบบก่อนเชื่อมต่อบัญชี LINE');
         }
 
+        $back = LocalRedirect::sanitize(Session::get(self::LINK_BACK_SESSION)) ?? route('user.profile');
+
         // Verify state
         $state = Session::get('line_link_state');
         if (! $state || $state !== $request->get('state')) {
-            return redirect()->route('user.profile')
-                ->with('error', 'Invalid state parameter.');
+            return redirect($back)
+                ->with('error', 'หมดเวลาเชื่อมต่อ LINE กรุณากดเชื่อมต่อใหม่อีกครั้ง');
         }
 
         Session::forget('line_link_state');
@@ -515,8 +533,8 @@ class LineLoginController extends Controller
 
         $code = $request->get('code');
         if (! $code) {
-            return redirect()->route('user.profile')
-                ->with('error', 'Authorization code not received.');
+            return redirect($back)
+                ->with('info', 'ยังไม่ได้เชื่อมต่อ LINE กดเชื่อมต่อใหม่ได้ทุกเมื่อ');
         }
 
         try {
@@ -550,7 +568,7 @@ class LineLoginController extends Controller
                 ->first();
 
             if ($existingUser) {
-                return redirect()->route('user.profile')
+                return redirect($back)
                     ->with('error', 'บัญชี LINE นี้ถูกเชื่อมต่อกับบัญชีอื่นอยู่แล้ว');
             }
 
@@ -596,11 +614,13 @@ class LineLoginController extends Controller
             // RequireLineUid middleware เก็บ URL ไว้ใน 'line_redirect_after'
             $redirectAfter = session()->pull('line_redirect_after');
 
-            Log::info('LINE linkCallback: เชื่อมต่อสำเร็จ! redirect ไป '.($redirectAfter ?? 'profile'), [
+            Session::forget(self::LINK_BACK_SESSION);
+
+            Log::info('LINE linkCallback: เชื่อมต่อสำเร็จ! redirect ไป '.($redirectAfter ?? $back), [
                 'user_id' => $user->id,
             ]);
 
-            return redirect($redirectAfter ?? route('user.profile'))
+            return redirect($redirectAfter ?? $back)
                 ->with('success', 'เชื่อมต่อบัญชี LINE สำเร็จ!');
 
         } catch (\Exception $e) {
@@ -613,7 +633,7 @@ class LineLoginController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            return redirect()->route('user.profile')
+            return redirect($back)
                 // 🔒 ห้ามต่อข้อความ exception ให้ผู้ใช้เห็น (QueryException มี SQL/อีเมลอยู่ข้างใน) — รายละเอียดอยู่ใน log แล้ว
                 ->with('error', 'เกิดข้อผิดพลาดในการเชื่อมต่อบัญชี LINE กรุณาลองใหม่อีกครั้ง');
         }

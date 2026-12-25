@@ -208,13 +208,27 @@ a.nvm-card:hover { transform: translateY(-3px); box-shadow: var(--nvm-shadow-lg)
 .nvm-wact:hover > span { transform: translateY(-3px); }
 .nvm-wact--navy > span { color: var(--nv-gold-200); background: linear-gradient(160deg, var(--nv-navy-700), var(--nv-navy-900)); box-shadow: inset 0 0 0 1px rgba(245, 210, 127, .35), 0 8px 18px -8px rgba(7, 13, 32, .7); }
 
-/* แจ้งเตือน KYC */
-.nvm-kyc { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; padding: 16px 20px; background: linear-gradient(100deg, var(--nvm-warn-bg), transparent 70%), var(--nvm-paper); }
-.nvm-kyc--bad { background: linear-gradient(100deg, var(--nvm-bad-bg), transparent 70%), var(--nvm-paper); }
-.nvm-kyc__ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; color: #1a1405; background: var(--nv-btn-gold); flex: none; }
-.nvm-kyc__txt { flex: 1; min-width: 200px; }
-.nvm-kyc b { display: block; font-size: 15px; }
-.nvm-kyc p { margin: 2px 0 0; font-size: 13px; color: var(--nvm-ink-3); }
+/* การ์ดทำบัญชีให้พร้อม (x-nova.account-steps): ยืนยันตัวตน · เชื่อมต่อ LINE · อัปเกรดนักธุรกิจ วางข้างกัน */
+.nvm-ready { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+.nvm-ready__card { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; align-content: space-between; gap: 12px 14px; padding: 16px 18px; background: linear-gradient(100deg, var(--nvm-warn-bg), transparent 70%), var(--nvm-paper); }
+.nvm-ready__card--bad { background: linear-gradient(100deg, var(--nvm-bad-bg), transparent 70%), var(--nvm-paper); }
+.nvm-ready__card--line { background: linear-gradient(100deg, rgba(6, 199, 85, .13), transparent 70%), var(--nvm-paper); }
+.nvm-ready__ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; color: #1a1405; background: var(--nv-btn-gold); }
+.nvm-ready__card--line .nvm-ready__ic { color: #fff; background: #047a37; }
+.nvm-ready__txt b { display: block; font-size: 15px; }
+.nvm-ready__txt p { margin: 2px 0 0; text-wrap: balance; font-size: 13px; line-height: 1.5; color: var(--nvm-ink-3); }
+.nvm-ready__card > .nvm-btn { grid-column: 1 / -1; justify-content: center; }
+.nvm-btn--line-app, a.nvm-btn--line-app { color: #fff; background: #047a37; box-shadow: 0 10px 20px -12px rgba(4, 122, 55, .8); }
+.nvm-btn--line-app:hover { filter: brightness(1.08); }
+.nvm-ready__crown { margin: 0 auto 10px; }
+.nvm-ready__list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; text-align: left; font-size: 14px; line-height: 1.5; color: var(--nvm-ink-2); }
+.nvm-ready__list li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; }
+.nvm-ready__list .nvm-ico { width: 18px; height: 18px; margin-top: 2px; color: var(--nvm-good); }
+.nvm-modal__box > .nvm-ready__note { margin: 12px 0 0; text-align: left; font-size: 13px; color: var(--nvm-ink-3); }
+.nvm-ready__acts > * { flex: 1; justify-content: center; }
+.nvm-modal__box .nvm-ready__code { display: inline-block; margin-top: 10px; padding: 8px 6px; font-size: 13px; }
+/* หน้าต่างยืนยันเปิดอยู่ → เก็บปุ่มลอยน้อง Eve ไม่ให้ทับปุ่ม */
+body:has(.nvm-modal.is-open) .eve-floating { display: none !important; }
 
 /* KPI */
 .nvm-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -620,6 +634,8 @@ select.nvm-input { appearance: none; -webkit-appearance: none; padding-right: 40
 .nvm-input:focus { outline: none; background-color: var(--nvm-paper); box-shadow: inset 0 0 0 1.5px var(--nv-gold-500), 0 0 0 4px rgba(240, 201, 106, .2); }
 .nvm-input.is-bad { box-shadow: inset 0 0 0 1.5px var(--nvm-bad); }
 .nvm-input[readonly], .nvm-input:disabled { opacity: .7; cursor: not-allowed; }
+/* ช่องที่ปิดไว้เพราะไม่ต้องกรอก (รหัสผ่านเดิมของคนที่สมัครผ่าน LINE) */
+.nvm-input.nvm-input--off:disabled { opacity: .55; background: var(--nvm-track); box-shadow: inset 0 0 0 1px var(--nvm-line); }
 .nvm-help { font-size: 12px; color: var(--nvm-ink-3); }
 .nvm-err { font-size: 12.5px; font-weight: 600; color: var(--nvm-bad); }
 .nvm-amount { position: relative; }
@@ -1019,7 +1035,7 @@ input[type="file"].nvm-input::file-selector-button { margin-right: 12px; height:
 }
 
 /* =====================================================================
-   ยืนยันตัวตน KYC (user/kyc/*) — คลาส nvm-ky-* (nvm-kyc-* เป็นแถบเตือนบนแดชบอร์ด อย่าใช้ซ้ำ)
+   ยืนยันตัวตน KYC (user/kyc/*) — คลาส nvm-ky-*
    ===================================================================== */
 .nvm-ky-perks { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .nvm-ky-perks li { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; border-radius: 16px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); font-size: 12.5px; font-weight: 600; text-align: center; color: var(--nvm-ink-2); }

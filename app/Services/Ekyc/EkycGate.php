@@ -2,6 +2,9 @@
 
 namespace App\Services\Ekyc;
 
+use App\Http\Middleware\EnsureEkycVerified;
+use App\Models\Setting;
+
 /**
  * 🪪 ตัวช่วยกลางของการยืนยันตัวตน (AI eKYC) — ตัดสินฝั่งเซิร์ฟเวอร์ ไม่ขึ้นกับช่องทาง (แอป / เว็บ / LINE)
  *
@@ -11,9 +14,44 @@ namespace App\Services\Ekyc;
  *   - ไรเดอร์ / สมัครร้านออนไลน์ / ผู้ให้บริการ: ต้องยืนยันตัวตนก่อนเหมือนเดิม (middleware `ekyc.verified`, Rider, SellerPanelGate)
  *
  * สวิตช์รวมของด่านไรเดอร์ / ร้านออนไลน์ / ผู้ให้บริการ: config('ekyc.enforce') (ปิดเป็นทางออกฉุกเฉินตอนบริการ AI ล่ม)
+ *
+ * สวิตช์ AI eKYC ในแอป (2026-12-25 เจ้าของสั่ง "ช่วงนี้ให้ skip ก่อน ให้ KYC ผ่านก็ทำทุกอย่างได้ แม้ถอนเงิน"):
+ *   aiEnabled() อ่านจากหน้าแอดมิน การยืนยันตัวตน (KYC) — ไม่เคยตั้ง = ปิด
+ *   ปิดอยู่ = ทุกคนส่งรูปบัตร + เซลฟี่ให้ทีมงานตรวจ ผ่านแล้วใช้ได้ทุกอย่าง (User::isKycVerified() ไม่สนว่าผ่านด้วยวิธีไหน)
+ *   แอปรุ่นที่ติดตั้งแล้วพาไปหน้าส่งรูปแบบเดิมเองเมื่อ GET /ekyc/status ตอบ 404
  */
 final class EkycGate
 {
+    /** คีย์ตั้งค่าในตาราง settings (กลุ่ม ekyc) */
+    public const AI_SETTING = 'ekyc.ai_enabled';
+
+    /** ข้อความตอนปิด AI eKYC (ชุดเดียวทั้งแอปและเว็บ) */
+    public const MANUAL_MESSAGE = 'กรุณายืนยันตัวตนก่อนใช้งานส่วนนี้ ส่งรูปบัตรประชาชนกับเซลฟี่ให้ทีมงานตรวจ';
+
+    /**
+     * เปิดให้ยืนยันตัวตนด้วย AI ในแอปอยู่ไหม (แอดมินเปิดปิดได้ที่หน้า KYC · ไม่เคยตั้ง = ปิด)
+     */
+    public static function aiEnabled(): bool
+    {
+        return (bool) Setting::get(self::AI_SETTING, false);
+    }
+
+    /**
+     * แอดมินเปิดหรือปิด AI eKYC
+     */
+    public static function setAiEnabled(bool $enabled): void
+    {
+        Setting::set(self::AI_SETTING, $enabled ? '1' : '0', 'boolean', 'ekyc');
+    }
+
+    /**
+     * ข้อความชวนยืนยันตัวตนให้ตรงกับวิธีที่ใช้ได้ตอนนี้
+     */
+    public static function requiredMessage(): string
+    {
+        return self::aiEnabled() ? EnsureEkycVerified::MESSAGE : self::MANUAL_MESSAGE;
+    }
+
     /**
      * เปิดบังคับยืนยันตัวตนอยู่ไหม (config/ekyc.php → enforce)
      */

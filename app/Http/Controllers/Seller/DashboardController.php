@@ -13,6 +13,7 @@ use App\Models\WalletSetting;
 use App\Models\WithdrawalRequest;
 use App\Services\AccountEmailChangeService;
 use App\Services\ImageUploadService;
+use App\Services\Security\AccountPassword;
 use App\Services\SellerPayoutService;
 use App\Services\Shop\SellerOrderService;
 use App\Services\Wallet\WithdrawalTaxService;
@@ -323,13 +324,19 @@ class DashboardController extends Controller
                 ->withErrors(['email' => 'เปลี่ยนอีเมลได้ที่หน้าโปรไฟล์สมาชิก (ต้องยืนยันตัวตนก่อน) ข้อมูลยังไม่ถูกบันทึก']);
         }
 
+        // 🔑 สมัครผ่าน LINE และยังไม่เคยตั้งรหัสผ่าน: ตั้งที่หน้าโปรไฟล์สมาชิกที่เดียว (มีขั้นยืนยันตัวเจ้าของ)
+        if ($request->filled('new_password') && app(AccountPassword::class)->neverSet($user)) {
+            return back()->withInput($request->except(['current_password', 'new_password', 'new_password_confirmation']))
+                ->withErrors(['new_password' => 'บัญชีนี้สมัครผ่าน LINE ตั้งรหัสผ่านได้ที่หน้าโปรไฟล์สมาชิก ข้อมูลยังไม่ถูกบันทึก']);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             // อีเมลเปลี่ยนที่นี่ไม่ได้แล้ว (ด้านบน) — ไม่ต้องตรวจโดเมนสงวนกับอีเมลเดิมที่ระบบตั้งให้
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'phone' => ['nullable', 'string', 'max:20'],
             'profile_picture' => ['nullable', 'image', 'mimes:jpeg,png,gif,webp', 'max:5120'], // 5MB max
-            'current_password' => ['nullable', 'string'],
+            'current_password' => ['nullable', 'required_with:new_password', 'string'],
             'new_password' => ['nullable', 'string', Password::min(8)->mixedCase()->numbers(), 'confirmed'],
         ]);
 

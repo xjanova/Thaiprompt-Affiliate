@@ -268,6 +268,8 @@ Route::put('roles/{role}/permissions', [RoleController::class, 'updatePermission
 // KYC Verification Management
 Route::prefix('kyc')->name('kyc.')->group(function () {
     Route::get('/', [KycController::class, 'index'])->name('index');
+    // 🪪 (2026-12-25) สวิตช์เปิดปิดการยืนยันตัวตนด้วย AI ในแอป
+    Route::put('/ekyc-switch', [KycController::class, 'updateEkyc'])->middleware('throttle:20,1,admin-kyc-ekyc-switch')->name('ekyc-switch');
     Route::get('/{kycVerification}', [KycController::class, 'show'])->name('show');
     // 🪪 (2026-10-04) AI eKYC: รูปบัตร/ใบหน้า (ถอดรหัส · บันทึกการเปิดดู PDPA) + ขอให้ถ่ายใหม่
     // 🔒 (2026-10-29) + id_card/selfie = รูปของคำขอแบบเดิม (อัปโหลดเอง) ที่ย้ายออกจาก public disk แล้ว

@@ -274,6 +274,15 @@ class EkycService
             throw EkycException::alreadyVerified();
         }
 
+        // แอดมินปิด AI eKYC → ไม่เริ่มรอบใหม่ (รอบที่ทำค้างอยู่ยังส่งต่อจนจบได้ · เคสที่รอตรวจยังได้ผลตามปกติ)
+        if (! EkycGate::aiEnabled()) {
+            throw match (true) {
+                $this->hasProcessingSession($user) => EkycException::processing(),
+                $this->hasPendingEkycReview($user) => EkycException::pendingReview(),
+                default => EkycException::disabled(),
+            };
+        }
+
         $version = is_string($consentVersion) ? trim($consentVersion) : '';
         if (! self::isAccepted($consent) || $version === '' || ! preg_match('/^[\w.\-]{1,20}$/', $version)) {
             throw EkycException::consentRequired();
