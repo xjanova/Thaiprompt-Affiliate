@@ -83,7 +83,6 @@
 - ✅ RecordProductOnBlockchainJob
 - ✅ SendFoodPassportNotificationJob
 - ✅ CalculateJourneyCarbonJob
-- ✅ UpdateProductLocationJob
 - ✅ ProcessCarbonCreditCommissionJob
 - ✅ SendQualityAlertJob (NEWLY CREATED)
 - ✅ IssueCertificationJob (NEWLY CREATED)

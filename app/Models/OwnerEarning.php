@@ -72,27 +72,11 @@ class OwnerEarning extends Model
     }
 
     /**
-     * Scope: Pending payouts
+     * รายได้ที่นับเป็นยอดถอนได้ (การถอนบันทึกที่ OwnerPayout ไม่เปลี่ยนสถานะตรงนี้)
      */
     public function scopePending($query)
     {
         return $query->where('payout_status', 'pending');
-    }
-
-    /**
-     * Scope: Processing payouts
-     */
-    public function scopeProcessing($query)
-    {
-        return $query->where('payout_status', 'processing');
-    }
-
-    /**
-     * Scope: Paid payouts
-     */
-    public function scopePaid($query)
-    {
-        return $query->where('payout_status', 'paid');
     }
 
     /**
@@ -109,34 +93,6 @@ class OwnerEarning extends Model
     public function scopeForMonth($query, string $month)
     {
         return $query->where('earning_month', $month);
-    }
-
-    /**
-     * Get payout status badge color
-     */
-    public function getPayoutStatusColorAttribute(): string
-    {
-        return match ($this->payout_status) {
-            'paid' => 'success',
-            'processing' => 'info',
-            'pending' => 'warning',
-            'cancelled' => 'danger',
-            default => 'secondary',
-        };
-    }
-
-    /**
-     * Get payout status label in Thai
-     */
-    public function getPayoutStatusLabelAttribute(): string
-    {
-        return match ($this->payout_status) {
-            'paid' => 'จ่ายแล้ว',
-            'processing' => 'กำลังดำเนินการ',
-            'pending' => 'รอจ่าย',
-            'cancelled' => 'ยกเลิก',
-            default => 'ไม่ทราบสถานะ',
-        };
     }
 
     /**

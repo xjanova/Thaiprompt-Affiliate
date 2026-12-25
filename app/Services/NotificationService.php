@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\SendNotificationPush;
 use App\Models\CryptoTransaction;
 use App\Models\Notification;
+use App\Models\OwnerPayout;
 use App\Models\User;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -266,6 +267,36 @@ class NotificationService
             true,
             '🎉',
             'green'
+        );
+    }
+
+    /**
+     * แจ้งเจ้าของบอทว่าคำขอถอนรายได้โอนแล้วหรือถูกยกเลิก (กล่องแจ้งเตือนและแอป ไม่ส่ง LINE)
+     */
+    public function notifyOwnerPayoutReviewed(OwnerPayout $payout): void
+    {
+        if (! $payout->owner) {
+            return;
+        }
+
+        $paid = $payout->status === 'paid';
+        $amount = number_format($payout->amount, 2).' บาท';
+
+        $this->create(
+            $payout->owner,
+            'withdrawal',
+            $paid ? 'โอนรายได้จากบอทแล้ว' : 'คำขอถอนรายได้จากบอทถูกยกเลิก',
+            $paid
+                ? 'โอน '.number_format($payout->net_amount, 2)." บาท เข้า {$payout->account_label} แล้ว (ขอถอน {$amount} หักภาษี ".number_format($payout->tax, 2).' บาท)'
+                : "คำขอถอน {$amount} ถูกยกเลิก ยอดนี้กลับไปถอนได้แล้ว เหตุผล: {$payout->cancel_reason}",
+            ['owner_payout_id' => $payout->id, 'status' => $payout->status],
+            route('owner-dashboard.payouts'),
+            'ดูคำขอถอนเงิน',
+            'high',
+            true,
+            false,
+            $paid ? '🎉' : '❌',
+            $paid ? 'green' : 'red'
         );
     }
 

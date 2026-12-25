@@ -5,7 +5,7 @@
  |     <x-slot:actions>ปุ่มเพิ่มเติมข้างปุ่มกลับ</x-slot:actions>
  | </x-chatbot.page>
  --}}
-@props(['title', 'back', 'subtitle' => null, 'icon' => null, 'actions' => null])
+@props(['title', 'back' => null, 'subtitle' => null, 'icon' => null, 'actions' => null])
 
 <div {{ $attributes->class('min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-purple-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-800') }}>
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-28">
@@ -18,9 +18,11 @@
             </div>
             <div class="flex flex-wrap gap-3">
                 {{ $actions }}
-                <a href="{{ $back }}" class="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 font-medium hover:shadow transition">
-                    <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>กลับ
-                </a>
+                @if($back)
+                    <a href="{{ $back }}" class="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 font-medium hover:shadow transition">
+                        <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>กลับ
+                    </a>
+                @endif
             </div>
         </div>
 

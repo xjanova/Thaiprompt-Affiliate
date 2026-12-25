@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\KycVerification;
+use App\Models\OwnerPayout;
 use App\Models\PaymentMethod;
 use App\Models\PaymentTransaction;
 use App\Models\ShopOrderCase;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * คิวงานที่รอแอดมิน (ถอนเงิน / สลิปเติมเงิน / บัญชีรับเงิน / KYC / Ticket / ร้านปฏิเสธออเดอร์)
+ * คิวงานที่รอแอดมิน (ถอนเงิน / สลิปเติมเงิน / บัญชีรับเงิน / KYC / Ticket / ร้านปฏิเสธออเดอร์ / ถอนรายได้บอท)
  *
  * แหล่งเดียวของเงื่อนไข "งานค้าง" — ใช้ทั้งหน้าแดชบอร์ดและตัวเลขใน sidebar
  * เงื่อนไขต้องตรงกับหน้าคิวจริงของแต่ละเรื่อง ไม่งั้นตัวเลขกับรายการจะไม่เท่ากัน
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Cache;
 class AdminWorkQueueService
 {
     /** คิวที่หน้าจริงบังคับสิทธิ์ approve_withdrawals — คนไม่มีสิทธิ์เห็นแค่จำนวน */
-    public const RESTRICTED = ['topup_slips', 'payout_accounts'];
+    public const RESTRICTED = ['topup_slips', 'payout_accounts', 'owner_payouts'];
 
     /**
      * query ของแต่ละคิว (ยังไม่ดึงข้อมูล)
@@ -39,6 +40,7 @@ class AdminWorkQueueService
             'kyc' => KycVerification::pending(),
             'tickets' => Ticket::open(),
             'shop_order_cases' => ShopOrderCase::query()->awaitingDecision(),
+            'owner_payouts' => OwnerPayout::where('status', 'processing'),
         ];
     }
 
@@ -87,6 +89,7 @@ class AdminWorkQueueService
             'kyc' => ['user:id,name,email'],
             'tickets' => ['user:id,name,email', 'category'],
             'shop_order_cases' => ['vendorStore:id,store_name', 'freshMarketSeller:id,shop_name'],
+            'owner_payouts' => ['owner:id,name'],
         ];
         $orderBy = ['payout_accounts' => 'verification_submitted_at', 'shop_order_cases' => 'opened_at'];
 

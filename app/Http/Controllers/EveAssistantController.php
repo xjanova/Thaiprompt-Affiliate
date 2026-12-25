@@ -52,6 +52,9 @@ class EveAssistantController extends Controller
     /** คำตอบเก่าของ Eve ยาว แต่ใช้แค่เตือนว่าเคยคุยอะไร → ตัดให้สั้น (คำตอบล่าสุดยังส่งเต็ม) */
     private const REPLAY_OLD_REPLY_CHARS = 160;
 
+    /** ผู้เยี่ยมชม: คำถามก่อนหน้าที่ส่งเป็นบริบทของคำถามต่อเนื่อง */
+    private const GUEST_CONTEXT_TURNS = 3;
+
     /** เนื้อหาบทสอนที่ส่งให้โมเดลต่อหนึ่งคำถาม (หน้าเดียว ตัดที่ท้ายขั้นเสมอ) */
     private const LESSON_MAX_CHARS = 700;
 
@@ -651,6 +654,22 @@ class EveAssistantController extends Controller
         // (เป็นข้อความที่ AI เขียนเอง ถ้าไม่ยุบบรรทัดจะกลายเป็นช่องปลอมบทสนทนาได้)
         $summary = $this->sanitizeTurnContent($summary);
 
+        // 👤 ผู้เยี่ยมชม: คำตอบเก่าของ Eve มาจากไคลเอนต์ จึงถูกตัดทิ้งกันการปลอม (seedFromClient) เหลือแต่คำถามเรียงกัน
+        //    ถ้าส่งเป็นบทสนทนา โมเดลจะเห็นว่ายังไม่มีใครตอบ แล้วไล่ตอบคำถามเก่าซ้ำทุกครั้ง (เจอจริงบนเว็บ 2026-12-25)
+        //    → เรื่องใหม่ไม่ต้องส่งคำถามเก่า · คุยต่อเนื่องส่งเป็นบริบทที่บอกชัดว่าตอบไปแล้ว
+        if ($intent !== null && $history !== [] && ! in_array('assistant', array_column($history, 'role'), true)) {
+            if (! $needsContext) {
+                return $latest;
+            }
+            $asked = array_map(fn (array $turn) => '"'.$this->sanitizeTurnContent((string) ($turn['content'] ?? '')).'"', array_slice($history, -self::GUEST_CONTEXT_TURNS));
+
+            // กำลังหาของอยู่ ("500 บาท" ต่อจาก "อยากได้หูฟัง") = คำขอเดิมยังไม่จบ ห้ามบอกว่าตอบแล้ว
+            $label = $intent->is(EveIntent::PRODUCT) ? '[ที่คุยก่อนหน้านี้]' : '[คำถามก่อนหน้านี้ ตอบครบแล้ว ใช้ดูบริบทเท่านั้น ห้ามตอบหรือทวนซ้ำ]';
+
+            return $label.' '.implode(' ', $asked)
+                ."\n\n[ข้อความล่าสุด ตอบเฉพาะข้อความนี้]\n".$latest;
+        }
+
         if (empty($history) && $summary === '') {
             return $latest;
         }
@@ -672,6 +691,9 @@ class EveAssistantController extends Controller
                 $content = mb_substr($content, 0, self::REPLAY_OLD_REPLY_CHARS).'...';
             }
             $lines[] = ($isEve ? 'Eve' : 'ลูกค้า').': '.$content;
+        }
+        if ($intent !== null) {
+            $lines[] = '[ตอบเฉพาะข้อความล่าสุด ไม่ทวนสิ่งที่ตอบไปแล้ว]';
         }
         $lines[] = 'ลูกค้า: '.$latest;
         $lines[] = 'Eve:';

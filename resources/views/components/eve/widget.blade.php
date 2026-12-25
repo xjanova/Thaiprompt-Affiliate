@@ -609,7 +609,9 @@ function eveWidget() {
         },
         stopSearchStatus() { clearInterval(this._searchTimer); this._searchTimer = null; this.searching = false; this.searchLabel = ''; },
 
-        scroll() { this.$nextTick(() => { const l = this.$refs.list; if (l) l.scrollTop = l.scrollHeight; }); },
+        // ⚠️ จำกล่องไว้ตั้งแต่ครั้งแรก: กดปุ่มตัวเลือกแล้วปุ่มนั้นหายจากหน้า $refs ที่ผูกกับปุ่มจะว่าง แล้วไม่เลื่อนไปที่คำตอบ
+        listEl: null,
+        scroll() { if (!this.listEl?.isConnected) this.listEl = this.$refs.list; this.$nextTick(() => { const l = this.listEl; if (l) l.scrollTop = l.scrollHeight; }); },
 
         // ── 🎓 โหมดสอนการใช้งาน (สปอตไลต์) — บทสอนเขียนไว้ล่วงหน้า ไม่เรียก AI ─────────
         //    ตัวขับอยู่ที่ public/eve/eve-tour.js (window.EveTour) ข้อมูลจาก x-eve.tour
