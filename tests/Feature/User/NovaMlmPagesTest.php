@@ -212,8 +212,9 @@ class NovaMlmPagesTest extends TestCase
             ->assertOk()
             ->assertSee('ทีมทั้งหมด 2 คน')
             ->assertSee('PV ทีม 250')
-            ->assertDontSee('987')
-            ->assertDontSee('654,321');
+            // เช็คเฉพาะข้อความที่คนเห็น เพราะลิงก์ไฟล์มี ?v=<เวลาของไฟล์> ซึ่งบางช่วงเวลามีเลข 987 อยู่ข้างใน
+            ->assertDontSeeText('987')
+            ->assertDontSeeText('654,321');
     }
 
     public function test_genealogy_json_strips_downline_private_data(): void
