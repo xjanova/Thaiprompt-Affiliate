@@ -1,7 +1,7 @@
 /**
- * ตลาดสดไทยพร้อม - Fresh Market JavaScript
+ * ตลาดไทยพร้อม - Fresh Market JavaScript
  *
- * Alpine.js components สำหรับหน้าเว็บตลาดสด
+ * Alpine.js components สำหรับหน้าเว็บตลาดไทยพร้อม
  * รวม: Geolocation, Search, Map, Gallery, Order
  */
 

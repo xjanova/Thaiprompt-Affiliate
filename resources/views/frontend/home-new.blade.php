@@ -23,7 +23,7 @@
 
 @section('title', 'ThaiPrompt — แพลตฟอร์มเดียว เพื่อคนไทยและเอเชีย')
 
-@section('meta_description', 'ThaiPrompt (ไทยพร้อม) แพลตฟอร์มคนไทย รวม Rider, ตลาดสด, AI Management, Wallet, ปันผลโปร่งใส ด้วย Blockchain ของเราเอง')
+@section('meta_description', 'ThaiPrompt (ไทยพร้อม) แพลตฟอร์มคนไทย รวม Rider, ตลาดไทยพร้อม, AI Management, Wallet, ปันผลโปร่งใส ด้วย Blockchain ของเราเอง')
 
 @php
     // ดึงข้อมูลจาก SiteSetting (ที่แอดมินตั้งค่าใน admin/site-settings)
@@ -974,7 +974,7 @@
                 </h1>
 
                 <p class="hero-sub">
-                    รวมทุกโซลูชันในที่เดียว — Rider &amp; E-commerce, ตลาดสด, AI Management,
+                    รวมทุกโซลูชันในที่เดียว — Rider &amp; E-commerce, ตลาดไทยพร้อม, AI Management,
                     กระเป๋าเงินดิจิทัล และระบบปันผลที่โปร่งใสด้วย Blockchain ของเราเอง
                 </p>
 
@@ -1164,7 +1164,7 @@
                         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-4h15L21 9M3 9v10h18V9M3 9h18M8 13v3M16 13v3M12 13v6"/></svg>
                     </div>
                     <span class="tag">Fresh Market</span>
-                    <h3>ตลาดสดออนไลน์</h3>
+                    <h3>ตลาดไทยพร้อม</h3>
                     <p>ของสดคุณภาพดี ราคายุติธรรม จากเกษตรกรและพ่อค้าแม่ค้าตัวจริง</p>
                     <ul class="feats">
                         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12l4 4 10-10"/></svg> ของสดวันต่อวัน</li>
@@ -1366,7 +1366,7 @@
                                 <div class="ic">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h2l2.4 11.4a2 2 0 0 0 2 1.6h7.6"/><circle cx="9" cy="20" r="1.5"/></svg>
                                 </div>
-                                <div class="meta"><b>ตลาดสด รังสิต</b><span>เมื่อวาน 16:24</span></div>
+                                <div class="meta"><b>ตลาดไทยพร้อม รังสิต</b><span>เมื่อวาน 16:24</span></div>
                                 <div class="amt dn">-฿ 285</div>
                             </div>
                             <div class="phone-tx-item">
@@ -1403,7 +1403,7 @@
                 <div class="how-step">
                     <div class="num">2</div>
                     <h4>เชื่อมต่อบริการ</h4>
-                    <p>เลือกใช้ Rider, ตลาดสด, Wallet หรือเป็นพาร์ทเนอร์ร้านค้า</p>
+                    <p>เลือกใช้ Rider, ตลาดไทยพร้อม, Wallet หรือเป็นพาร์ทเนอร์ร้านค้า</p>
                 </div>
                 <div class="how-step">
                     <div class="num">3</div>
@@ -1658,7 +1658,7 @@
                     <h5>บริการ</h5>
                     <ul>
                         <li><a href="#services">Rider &amp; Delivery</a></li>
-                        <li><a href="#services">ตลาดสด</a></li>
+                        <li><a href="#services">ตลาดไทยพร้อม</a></li>
                         <li><a href="#services">AI Management</a></li>
                         <li><a href="#wallet">ThaiPrompt Wallet</a></li>
                         <li><a href="#services">ระบบปันผล</a></li>

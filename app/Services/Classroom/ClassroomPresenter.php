@@ -414,12 +414,12 @@ class ClassroomPresenter
         $allCount = (int) ($audienceCounts[ClassroomCourse::AUDIENCE_ALL] ?? 0);
 
         return [
-            'audiences' => collect(ClassroomCourse::ROLES)
+            'audiences' => collect([ClassroomCourse::AUDIENCE_MARKET, ...ClassroomCourse::ROLES])
                 ->map(fn (string $key) => [
                     'key' => $key,
                     'label' => ClassroomCourse::AUDIENCES[$key],
                     'course_count' => (int) ($audienceCounts[$key] ?? 0) + $allCount,
-                    'role_course_id' => ClassroomCourse::activeForRole($key)?->id,
+                    'role_course_id' => ClassroomCourse::activeForRole($key === ClassroomCourse::AUDIENCE_MARKET ? ClassroomCourse::ROLE_SELLER : $key)?->id,
                 ])
                 ->values()
                 ->all(),

@@ -7,7 +7,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { gpBadgeText, gpDateText, gpDetailLines, gpEndingSoon, gpHeadline, gpRateText, normalizeGpState } from '../gpState';
 
-const AFTER = { gp_rate_after: 10, gp_rate_after_label: 'ตลาดสดอัตราเดียวทุกร้าน' };
+const AFTER = { gp_rate_after: 10, gp_rate_after_label: 'ตลาดไทยพร้อมอัตราเดียวทุกร้าน' };
 
 const allText = (raw: unknown): string => {
   const state = normalizeGpState(raw);
@@ -17,7 +17,7 @@ const allText = (raw: unknown): string => {
 
 describe('normalizeGpState', () => {
   it('เดือนฟรี: ใช้ gp_note ตามที่ส่งมา บอกวันที่เหลือ และไม่พูดวันที่/อัตราซ้ำ', () => {
-    const note = 'ฟรีค่า GP ถึงวันที่ 22/01/2027 จากนั้น 10% (ตลาดสดอัตราเดียวทุกร้าน)';
+    const note = 'ฟรีค่า GP ถึงวันที่ 22/01/2027 จากนั้น 10% (ตลาดไทยพร้อมอัตราเดียวทุกร้าน)';
     const state = normalizeGpState({
       gp_rate: 0,
       gp_free: true,
@@ -42,7 +42,7 @@ describe('normalizeGpState', () => {
 
   it('แคมเปญไม่กำหนดวันสิ้นสุด: เติมอัตราหลังจากนั้นที่ประโยคหลักยังไม่ได้บอก', () => {
     const state = normalizeGpState({ gp_rate: 0, gp_free: true, gp_free_until: null, gp_free_days_left: null, ...AFTER, gp_note: 'ตอนนี้ฟรีค่า GP ทุกร้าน' })!;
-    expect(gpDetailLines(state)).toEqual(['หลังจากนั้น 10% (ตลาดสดอัตราเดียวทุกร้าน)']);
+    expect(gpDetailLines(state)).toEqual(['หลังจากนั้น 10% (ตลาดไทยพร้อมอัตราเดียวทุกร้าน)']);
   });
 
   it('ยังไม่เริ่มเดือนฟรี: ประโยคจาก server บอกครบแล้ว ไม่ต้องเติม · ไม่มีประโยค = เติมให้ครบ', () => {
@@ -51,18 +51,18 @@ describe('normalizeGpState', () => {
       gp_free: false,
       gp_free_pending: true,
       ...AFTER,
-      gp_note: 'ฟรีค่า GP เดือนแรก เริ่มนับเมื่อร้านผ่านการตรวจและพร้อมขาย จากนั้น 10% (ตลาดสดอัตราเดียวทุกร้าน)',
+      gp_note: 'ฟรีค่า GP เดือนแรก เริ่มนับเมื่อร้านผ่านการตรวจและพร้อมขาย จากนั้น 10% (ตลาดไทยพร้อมอัตราเดียวทุกร้าน)',
     })!;
     expect(gpDetailLines(withNote)).toEqual([]);
     expect(gpBadgeText(withNote)).toBe('รอเริ่มเดือนฟรี');
 
     const noNote = normalizeGpState({ gp_free_pending: 1, ...AFTER })!;
     expect(gpHeadline(noNote)).toBe('ฟรีค่า GP เดือนแรก');
-    expect(gpDetailLines(noNote)).toEqual(['เริ่มนับเมื่อร้านพร้อมขาย', 'หลังจากนั้น 10% (ตลาดสดอัตราเดียวทุกร้าน)']);
+    expect(gpDetailLines(noNote)).toEqual(['เริ่มนับเมื่อร้านพร้อมขาย', 'หลังจากนั้น 10% (ตลาดไทยพร้อมอัตราเดียวทุกร้าน)']);
   });
 
   it('หมดช่วงฟรีแล้ว: ประโยคเดียว ไม่มีบรรทัดเสริม', () => {
-    const state = normalizeGpState({ gp_rate: '10.00', gp_free: false, gp_free_days_left: 3, ...AFTER, gp_note: 'ค่า GP 10% (ตลาดสดอัตราเดียวทุกร้าน)' })!;
+    const state = normalizeGpState({ gp_rate: '10.00', gp_free: false, gp_free_days_left: 3, ...AFTER, gp_note: 'ค่า GP 10% (ตลาดไทยพร้อมอัตราเดียวทุกร้าน)' })!;
     expect(state.daysLeft).toBeNull();
     expect(gpDetailLines(state)).toEqual([]);
     expect(gpBadgeText(state)).toBe('GP 10%');

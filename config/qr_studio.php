@@ -37,7 +37,7 @@ return [
     // พื้นหลังป้าย (ภาพวาดเก็บที่ public/images/qr/posters/{id}.webp)
     'posters' => [
         'royal' => ['name' => 'ทองไทย', 'ink' => '#fff4d6', 'accent' => '#f0c96a', 'qr' => '#0d1b3d', 'dark' => true],
-        'market' => ['name' => 'ตลาดสด', 'ink' => '#2c3a1c', 'accent' => '#3f7d2b', 'qr' => '#22401a', 'dark' => false],
+        'market' => ['name' => 'ตลาดไทยพร้อม', 'ink' => '#2c3a1c', 'accent' => '#3f7d2b', 'qr' => '#22401a', 'dark' => false],
         'food' => ['name' => 'ร้านอาหาร', 'ink' => '#fff3df', 'accent' => '#ffd27a', 'qr' => '#5a1408', 'dark' => true],
         'cafe' => ['name' => 'คาเฟ่', 'ink' => '#4a2f1d', 'accent' => '#9a6236', 'qr' => '#3d2415', 'dark' => false],
         'beauty' => ['name' => 'บิวตี้', 'ink' => '#6b2440', 'accent' => '#c04d78', 'qr' => '#6b2440', 'dark' => false],

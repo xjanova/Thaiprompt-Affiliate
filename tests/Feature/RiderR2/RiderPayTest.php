@@ -79,7 +79,7 @@ class RiderPayTest extends TestCase
         $user ??= User::factory()->create();
 
         return FreshMarketSeller::create(array_merge([
-            'user_id' => $user->id, 'shop_name' => 'ร้านตลาดสด '.$user->id, 'phone' => '0812345678', 'address' => 'ตลาดทดสอบ',
+            'user_id' => $user->id, 'shop_name' => 'ร้านตลาดไทยพร้อม '.$user->id, 'phone' => '0812345678', 'address' => 'ตลาดทดสอบ',
             'latitude' => 13.7563, 'longitude' => 100.5018, 'is_active' => true, 'is_suspended' => false, 'is_verified' => true,
             'subscription_type' => 'free',
         ], $overrides));
@@ -344,7 +344,7 @@ class RiderPayTest extends TestCase
     private function enableAi(): void
     {
         config(['services.rider_pay_ai.enabled' => true, 'services.rider_pay_ai.timeout' => 3]);
-        FreshMarketSetting::create(['brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile']);
+        FreshMarketSetting::create(['brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile']);
         FreshMarketSetting::clearCache();
         AiApiKey::create([
             'name' => 'groq-test',

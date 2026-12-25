@@ -3,9 +3,9 @@
 namespace App\Services\Seller;
 
 use App\Models\ClassroomCourse;
-use App\Services\Classroom\TrainingGate;
 use App\Models\User;
 use App\Models\VendorStore;
+use App\Services\Classroom\TrainingGate;
 use App\Services\VendorSubscriptionService;
 
 /**
@@ -51,7 +51,7 @@ class SellerPanelGate
                 return $this->deny(403, 'STORE_PENDING', $this->pendingMessage($latest, 'คำขอเปิดร้านของคุณกำลังรอทีมงานตรวจสอบ'), ['application_state' => $state]);
             }
 
-            return $this->deny(403, 'NOT_A_SELLER', 'บัญชีนี้ยังไม่ได้เปิดร้านค้า', ['application_state' => $state]);
+            return $this->deny(403, 'NOT_A_SELLER', 'บัญชีนี้ยังไม่ได้เปิดร้าน e-commerce', ['application_state' => $state]);
         }
 
         if ($isAdmin) {

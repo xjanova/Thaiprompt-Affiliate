@@ -32,7 +32,7 @@
     $posConfig = [
         'deviceId' => (int) $device->id,
         'sessionId' => (int) $session->id,
-        // VAT ขายหน้าร้าน: รวมในราคาแล้วเสมอ แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน (ร้านไม่จด VAT และตลาดสด = ไม่มี VAT)
+        // VAT ขายหน้าร้าน: รวมในราคาแล้วเสมอ แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน (ร้านไม่จด VAT และตลาดไทยพร้อม = ไม่มี VAT)
         'taxEnabled' => (bool) $vatConfig['tax_enabled'],
         'taxRate' => (float) $vatConfig['tax_percentage'],
         'taxInclusive' => true,

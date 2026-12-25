@@ -144,7 +144,7 @@
     </h2>
 
     @php
-        // อัตรา GP จริงของแต่ละแพ็กเกจร้าน (อ่านไม่ได้ = ไม่แสดงตัวเลข) · ร้านตลาดสดอัตราเดียวจากค่าคงที่
+        // อัตรา GP จริงของแต่ละแพ็กเกจร้าน (อ่านไม่ได้ = ไม่แสดงตัวเลข) · ร้านตลาดไทยพร้อมอัตราเดียวจากค่าคงที่
         try {
             $wikiGpPackages = app(\App\Services\Pricing\StrategyAdvisor::class)->packageGpOptions();
         } catch (\Throwable) {
@@ -170,13 +170,13 @@
             </tr>
             @foreach($wikiGpPackages as $wikiPackage)
                 <tr>
-                    <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>ร้านออนไลน์ {{ $wikiPackage['label'] }}</strong></td>
+                    <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>ร้าน e-commerce {{ $wikiPackage['label'] }}</strong></td>
                     <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-accent-600 dark:text-accent-400">{{ $wikiRate($wikiPackage['gp_rate']) }}</strong></td>
                     <td class="p-4 border border-gray-200 dark:border-gray-600">เต็มราคาร้าน</td>
                 </tr>
             @endforeach
             <tr>
-                <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>ร้านตลาดสด</strong></td>
+                <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>ร้านตลาดไทยพร้อม</strong></td>
                 <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-accent-600 dark:text-accent-400">{{ $wikiRate(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}</strong></td>
                 <td class="p-4 border border-gray-200 dark:border-gray-600">เต็มราคาร้าน</td>
             </tr>

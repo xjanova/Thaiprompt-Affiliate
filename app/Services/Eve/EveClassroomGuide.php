@@ -366,7 +366,7 @@ class EveClassroomGuide
         $isSeller = $actor->tier === EveActor::TIER_SELLER;
 
         return match ($audience) {
-            ClassroomCourse::ROLE_SELLER => $isSeller || preg_match('/(ร้าน|ขาย|สินค้า|ออเดอร์|pos)/iu', $message) === 1 ? ($isSeller ? 6 : 2) : -12,
+            ClassroomCourse::ROLE_SELLER, ClassroomCourse::AUDIENCE_MARKET => $isSeller || preg_match('/(ร้าน|ขาย|สินค้า|ออเดอร์|pos)/iu', $message) === 1 ? ($isSeller ? 6 : 2) : -12,
             ClassroomCourse::ROLE_RIDER => preg_match('/(ไรเดอร์|วิ่งงาน|รับงาน|ส่งของ|rider)/iu', $message) === 1 ? 6 : -12,
             ClassroomCourse::AUDIENCE_ALL => 4,
             default => 0,

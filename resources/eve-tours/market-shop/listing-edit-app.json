@@ -1,7 +1,7 @@
 {
   "id": "market-shop.listing-edit-app",
   "group": "market-shop",
-  "title": "แก้สินค้าตลาดสด",
+  "title": "แก้สินค้าตลาดไทยพร้อม",
   "summary": "แก้รูป ข้อมูล ตัวเลือก หรือลบสินค้าในแอป",
   "pages": {
     "web": [],

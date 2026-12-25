@@ -1,5 +1,5 @@
 /**
- * ออเดอร์ร้านตลาดสด — GET /fresh-market/seller/orders?status= + POST /seller/orders/{id}/action
+ * ออเดอร์ร้านตลาดไทยพร้อม — GET /fresh-market/seller/orders?status= + POST /seller/orders/{id}/action
  *
  * - รีเฟรชเงียบๆ ทุก 15 วินาทีเฉพาะตอนเปิดหน้านี้ (หยุดเมื่อออกจากหน้า) + รีเฟรชทันทีเมื่อมีแจ้งเตือนออเดอร์
  * - ปุ่มตาม allowed_actions: รับออเดอร์ → เริ่มเตรียม → พร้อมส่ง/พร้อมรับ → ส่งมอบ (มารับเอง) · ยกเลิกต้องเลือกเหตุผล (DeclineReasonSheet)
@@ -274,7 +274,7 @@ export default function TaladsodSellerOrdersScreen() {
       setBoostTarget({ order, action });
       return;
     }
-    // 🛵 เรียกไรเดอร์ใหม่ (2026-12-20): ให้ร้านเลือกวิธีเรียก (ร้านตลาดสดเลือกไรเดอร์ได้เหมือนร้านค้า)
+    // 🛵 เรียกไรเดอร์ใหม่ (2026-12-20): ให้ร้านเลือกวิธีเรียก (ร้านตลาดไทยพร้อมเลือกไรเดอร์ได้เหมือนร้านค้า)
     if (action === 'call_rider' && order.delivery_type === 'rider') {
       setBoostTarget({ order, action });
       return;
@@ -394,7 +394,7 @@ export default function TaladsodSellerOrdersScreen() {
 
   if (!isAuthenticated) {
     return (
-      <Screen title="ออเดอร์ตลาดสด" scroll={false}>
+      <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false}>
         <EmptyState art="cart" title="เข้าสู่ระบบก่อนนะ" actionLabel="เข้าสู่ระบบ" onAction={() => router.push('/login')} />
       </Screen>
     );
@@ -402,10 +402,10 @@ export default function TaladsodSellerOrdersScreen() {
 
   if (notSeller) {
     return (
-      <Screen title="ออเดอร์ตลาดสด" scroll={false} contentStyle={styles.pad}>
-        <EmptyState art="cart" title="ยังไม่มีร้านในตลาดสด" message="สมัครเปิดร้านในแอปไม่กี่นาที แล้วรับออเดอร์ได้เลย" />
+      <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false} contentStyle={styles.pad}>
+        <EmptyState art="cart" title="ยังไม่มีร้านในตลาดไทยพร้อม" message="สมัครเปิดร้านในแอปไม่กี่นาที แล้วรับออเดอร์ได้เลย" />
         <Button3D
-          title="สมัครเปิดร้านในตลาดสด"
+          title="สมัครเปิดร้านในตลาดไทยพร้อม"
           icon="basket"
           variant="primary"
           fullWidth
@@ -417,7 +417,7 @@ export default function TaladsodSellerOrdersScreen() {
   }
 
   return (
-    <Screen title="ออเดอร์ตลาดสด" subtitle="อัปเดตเองทุก 15 วินาที" scroll={false}>
+    <Screen title="ออเดอร์ตลาดไทยพร้อม" subtitle="อัปเดตเองทุก 15 วินาที" scroll={false}>
       <FlatList
         data={orders}
         keyExtractor={(item) => String(item.id)}

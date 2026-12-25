@@ -28,7 +28,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
 {
     use RunsDataMigrations;
 
-    /** ร้านออนไลน์ 600 + ไรเดอร์ 400 */
+    /** ร้าน e-commerce 600 + ไรเดอร์ 400 */
     private function fillMixed(User $user): User
     {
         $this->credit($user, 600, 'EarningsLedger');
@@ -259,16 +259,16 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         $request = $this->withdrawPin($seller, 500);
         $this->setShopBalance($seller, 500);
         $general = 'หักภาษี ณ ที่จ่าย 3% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ';
-        $shop = 'ยอดขายจากร้านค้าออนไลน์ไม่ถูกหักภาษีตอนถอน';
+        $shop = 'ยอดขายจากร้าน e-commerce ไม่ถูกหักภาษีตอนถอน';
 
         $this->withoutVite()->actingAs($seller);
         foreach (['user.wallet.withdraw', 'seller.wallet.withdraw'] as $page) {
             $this->get(route($page))->assertOk()->assertSee($general)->assertSee($shop)->assertSee('ไรเดอร์จ่ายภาษีเพียง 1.5%');
         }
         foreach (['user.wallet.withdrawals', 'seller.wallet.withdrawals'] as $page) {
-            $this->get(route($page))->assertOk()->assertSee('ยอดขายร้านค้าออนไลน์')->assertSee('รายได้ไรเดอร์');
+            $this->get(route($page))->assertOk()->assertSee('ยอดขายร้าน e-commerce')->assertSee('รายได้ไรเดอร์');
         }
-        $this->get(route('seller.user-guide.index'))->assertOk()->assertSee($shop)->assertSee('ยอดขายตลาดสดและรายได้อื่น '.$general);
+        $this->get(route('seller.user-guide.index'))->assertOk()->assertSee($shop)->assertSee('ยอดขายตลาดไทยพร้อมและรายได้อื่น '.$general);
 
         $this->actingAs($this->admin());
         $this->get(route('admin.withdrawals.show', $request))->assertOk()->assertSee('ภาษีที่แพลตฟอร์มออกให้')->assertSee('รายได้ไรเดอร์');
@@ -430,6 +430,14 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         }
     }
 
+    /** ชื่อร้านชุดใหม่ที่ migration 2026_12_25_220000 เปลี่ยนให้ในฐานข้อมูล */
+    private function newShopNames(string $text): string
+    {
+        $renamed = strtr($text, ['ตลาดสด' => 'ตลาดไทยพร้อม', 'ร้านค้าออนไลน์' => 'ร้าน e-commerce', 'ร้านออนไลน์' => 'ร้าน e-commerce']);
+
+        return preg_replace('/ร้าน e-commerce(?=\p{Thai})/u', 'ร้าน e-commerce ', $renamed);
+    }
+
     public function test_text_migration_updates_only_lessons_that_still_have_the_old_sentence(): void
     {
         $course = DB::table('classroom_courses')->insertGetId($this->courseRow());
@@ -465,7 +473,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         foreach ([$rider, $partner, $seller] as $id) {
             foreach (array_filter(explode("\n", $content[$id])) as $line) {
                 if (! in_array($line, ['ก่อนหน้า', 'ท้ายบท'], true) && ! str_starts_with($line, '3. ')) {
-                    $this->assertStringContainsString($line, $curriculum);
+                    $this->assertStringContainsString($this->newShopNames($line), $curriculum);
                 }
             }
         }
@@ -491,7 +499,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
             $this->assertSame([implode("\n", array_column(array_slice($pairs, 0, 3), 2)), $pairs[3][2]], [$lesson->content, $lesson->summary], "รอบที่ {$run}");
         }
         foreach ($pairs as [, $old, $new]) {
-            $this->assertStringContainsString($new, $seeders);
+            $this->assertStringContainsString($this->newShopNames($new), $seeders);
             $this->assertStringNotContainsString($old, $seeders);
         }
     }

@@ -113,12 +113,12 @@
     $isSeller = $user->hasRole(['seller']);
     $services = array_filter([
         ['url' => $nvR('storefront.index') ?? url('/').'#products', 'img' => 'shop', 'icon' => 'bag', 'name' => 'ช้อปปิ้ง', 'en' => 'Shopping · Points', 'go' => 'เริ่มช้อป', 'tag' => 'ยอดนิยม'],
-        ['url' => $nvR('taladsod.home'), 'img' => 'market', 'icon' => 'basket', 'name' => 'ตลาดสด', 'en' => 'Fresh · Local', 'go' => 'เข้าตลาดสด'],
+        ['url' => $nvR('taladsod.home'), 'img' => 'market', 'icon' => 'basket', 'name' => 'ตลาดไทยพร้อม', 'en' => 'Fresh · Local', 'go' => 'เข้าตลาดไทยพร้อม'],
         ['url' => $nvR('user.rider.dashboard'), 'img' => 'rider', 'icon' => 'scooter', 'name' => 'ไรเดอร์', 'en' => 'Rider · Daily', 'go' => 'งานวันนี้'],
         ['url' => (string) config('services.juntra.url', 'https://xn--82c4af5bzdj.online'), 'img' => 'fortune', 'icon' => 'moonstar', 'name' => 'ดูดวง', 'en' => 'Tarot · Daily', 'go' => 'ดวงวันนี้', 'ext' => true],
         $isSeller && $nvR('seller.dashboard')
-            ? ['url' => $nvR('seller.dashboard'), 'img' => 'store', 'icon' => 'store', 'name' => 'ร้านของฉัน', 'en' => 'Seller · Online', 'go' => 'จัดการร้าน']
-            : ['url' => $nvR('user.seller-apply.index'), 'img' => 'store', 'icon' => 'store', 'name' => 'เปิดร้าน', 'en' => 'Seller · Online', 'go' => 'สมัครเปิดร้าน'],
+            ? ['url' => $nvR('seller.dashboard'), 'img' => 'store', 'icon' => 'store', 'name' => 'ร้าน e-commerce', 'en' => 'Seller · Online', 'go' => 'จัดการร้าน']
+            : ['url' => $nvR('user.seller-apply.index'), 'img' => 'store', 'icon' => 'store', 'name' => 'เปิดร้าน e-commerce', 'en' => 'POS · Live · Online', 'go' => 'สมัครเปิดร้าน'],
         ['url' => $referralUrl ? $nvR('user.mlm.referral') : $nvR('user.mlm.dashboard'), 'img' => 'earn', 'icon' => 'gift', 'name' => 'ชวนเพื่อน', 'en' => 'Referral · Earn', 'go' => 'รับค่าแนะนำ', 'tag' => 'ได้เงิน'],
     ], fn ($s) => ! empty($s['url']));
 

@@ -1,12 +1,12 @@
 {{--
- | ออเดอร์ตลาดสด (admin.fresh-market.orders) — ธีม V4
+ | ออเดอร์ตลาดไทยพร้อม (admin.fresh-market.orders) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@orders: $orders (paginator, with buyer, seller, listing), $statuses [order_status => ชื่อไทย]
  | ตัวกรอง GET: status (รองรับชื่อเก่า confirmed/ready_for_pickup), payment_status (pending|paid|released|refunded), delivery_type (pickup|rider), search
  | ใช้คอลัมน์จริง order_status / seller_earning — กดแถวเพื่อจัดการ (ยกเลิก/คืนเงิน/ปิดออเดอร์/เรียกไรเดอร์ใหม่) ที่หน้ารายละเอียด
 --}}
 @extends('layouts.admin-royal')
 
-@section('title', 'ออเดอร์ตลาดสด')
+@section('title', 'ออเดอร์ตลาดไทยพร้อม')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
@@ -16,7 +16,7 @@
     $currentStatus = \App\Models\FreshMarketOrder::normalizeStatus(request('status'));
     $hasFilter = request()->hasAny(['status', 'payment_status', 'delivery_type', 'search']);
 @endphp
-<x-royal.page-header title="ออเดอร์ตลาดสด" icon="fa-receipt" sub="ติดตามทุกออเดอร์ และเข้าไปยกเลิก/คืนเงิน ปิดออเดอร์ หรือเรียกไรเดอร์ใหม่ได้ที่หน้ารายละเอียด" :back="route('admin.fresh-market.dashboard')" />
+<x-royal.page-header title="ออเดอร์ตลาดไทยพร้อม" icon="fa-receipt" sub="ติดตามทุกออเดอร์ และเข้าไปยกเลิก/คืนเงิน ปิดออเดอร์ หรือเรียกไรเดอร์ใหม่ได้ที่หน้ารายละเอียด" :back="route('admin.fresh-market.dashboard')" />
 
 <div x-data="{}" class="space-y-4 md:space-y-5">
 
@@ -101,7 +101,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="full"><x-royal.empty :title="($hasFilter ? 'ไม่พบออเดอร์ตามเงื่อนไขที่เลือก' : 'ยังไม่มีออเดอร์ตลาดสด')" icon="fa-receipt" /></td></tr>
+                        <tr><td colspan="7" class="full"><x-royal.empty :title="($hasFilter ? 'ไม่พบออเดอร์ตามเงื่อนไขที่เลือก' : 'ยังไม่มีออเดอร์ตลาดไทยพร้อม')" icon="fa-receipt" /></td></tr>
                     @endforelse
                 </tbody>
             </table>

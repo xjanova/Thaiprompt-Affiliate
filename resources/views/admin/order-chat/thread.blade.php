@@ -17,7 +17,7 @@
     $callStatus = \App\Services\OrderChat\OrderCallService::STATUS_TEXT;
 @endphp
 <x-royal.page-header :title="'แชทออเดอร์ '.$orderNumber" icon="fa-comments" :back="$orderUrl"
-    :sub="($type === 'shop' ? 'ออเดอร์ร้านค้า' : 'ออเดอร์ตลาดสด').' · '.($conversation ? number_format((int) $conversation->message_count).' ข้อความ' : 'ยังไม่มีใครเปิดแชท').($context ? ' · '.($context->writable() ? 'ห้องเปิดอยู่' : 'ห้องปิดแล้ว (อ่านอย่างเดียว)') : '')">
+    :sub="($type === 'shop' ? 'ออเดอร์ร้านค้า' : 'ออเดอร์ตลาดไทยพร้อม').' · '.($conversation ? number_format((int) $conversation->message_count).' ข้อความ' : 'ยังไม่มีใครเปิดแชท').($context ? ' · '.($context->writable() ? 'ห้องเปิดอยู่' : 'ห้องปิดแล้ว (อ่านอย่างเดียว)') : '')">
     <a href="{{ route('admin.order-chat.settings') }}" class="tr-btn"><i class="fas fa-gear" aria-hidden="true"></i> ตั้งค่า</a>
 </x-royal.page-header>
 

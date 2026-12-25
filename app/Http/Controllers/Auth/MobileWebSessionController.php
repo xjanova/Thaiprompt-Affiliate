@@ -195,7 +195,7 @@ class MobileWebSessionController extends Controller
             '/user/wallet' => 'กระเป๋าเงินของฉัน',
             '/user' => 'พื้นที่สมาชิก',
             '/seller' => 'หลังร้านค้า',
-            '/taladsod' => 'ตลาดสดไทยพร้อม',
+            '/taladsod' => 'ตลาดไทยพร้อม',
             '/shop' => 'ร้านค้า',
             '/storefront' => 'หน้าร้าน',
             '/wallet' => 'กระเป๋าเงิน',

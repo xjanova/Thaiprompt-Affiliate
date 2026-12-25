@@ -104,7 +104,7 @@ export const walletReferenceLabel = (referenceType: unknown, isIncome: boolean):
   if (type.includes('refund')) return 'คืนเงิน';
   if (type.includes('transfer')) return 'โอนเงิน';
   if (type.includes('rider') || type.includes('delivery')) return 'ค่าส่ง';
-  if (type.includes('fresh_market') || type.includes('freshmarket')) return 'ตลาดสด';
+  if (type.includes('fresh_market') || type.includes('freshmarket')) return 'ตลาดไทยพร้อม';
   if (type.includes('order') || type.includes('purchase') || type.includes('payment')) return 'คำสั่งซื้อ';
   if (type.includes('referral')) return NEUTRAL_REFERRAL_LABEL;
   return fallback;

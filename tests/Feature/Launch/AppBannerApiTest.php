@@ -44,7 +44,7 @@ class AppBannerApiTest extends TestCase
             ->assertJsonPath('meta.placement', 'home')
             ->json('data');
 
-        $launch = collect($home)->firstWhere('title', 'เปิดตัวตลาดสดไทยพร้อม');
+        $launch = collect($home)->firstWhere('title', 'เปิดตัวตลาดไทยพร้อม');
         $this->assertNotNull($launch);
         $this->assertSame('ผัดกะเพราร้อนๆ ส่งถึงมือ สั่งเลย', $launch['subtitle']);
         $this->assertSame('screen', $launch['cta_type']);
@@ -178,7 +178,7 @@ class AppBannerApiTest extends TestCase
 
         $data = $this->getJson('/api/v1/mobile/banners?position=home')->assertOk()->json('data');
 
-        $launch = collect($data)->firstWhere('title', 'เปิดตัวตลาดสดไทยพร้อม');
+        $launch = collect($data)->firstWhere('title', 'เปิดตัวตลาดไทยพร้อม');
         $this->assertNotNull($launch);
         $this->assertSame('/taladsod', $launch['link']);
         $this->assertSame('internal', $launch['linkType']);

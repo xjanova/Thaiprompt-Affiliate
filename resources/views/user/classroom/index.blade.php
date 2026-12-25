@@ -22,7 +22,7 @@
 
 @php
     // ไอคอนตามบทบาทของคอร์ส (ชุดไอคอน nvm-i-*)
-    $crIcons = ['seller' => 'store', 'rider' => 'scooter', 'buyer' => 'basket', 'partner' => 'users'];
+    $crIcons = ['market' => 'basket', 'seller' => 'store', 'rider' => 'scooter', 'buyer' => 'basket', 'partner' => 'users'];
     $crArt = fn (string $name) => asset('images/classroom/icons/'.$name.'.webp');
 
     // ปุ่มหลักของฉากเปิด: มีคอร์สค้าง = เรียนต่อ, ไม่มี = หลักสูตรแรกของเส้นทางที่แนะนำ

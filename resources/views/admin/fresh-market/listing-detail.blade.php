@@ -1,11 +1,11 @@
 {{--
- | รายละเอียดสินค้าตลาดสด (admin.fresh-market.listings.show) — ธีม V4
+ | รายละเอียดสินค้าตลาดไทยพร้อม (admin.fresh-market.listings.show) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@showListing: $listing (with seller.user, category, orders 20 ล่าสุด + buyer), $isVisibleToBuyers
  | การกระทำ: POST listings.approve / listings.suspend {reason?} ผ่านโมดัลยืนยัน
 --}}
 @extends('layouts.admin-royal')
 
-@section('title', $listing->title.' · สินค้าตลาดสด')
+@section('title', $listing->title.' · สินค้าตลาดไทยพร้อม')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
@@ -120,7 +120,7 @@
                 @if ($gpRate !== null)
                     <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:10px_12px] mt-[12px] grid [grid-template-columns:1fr_auto] [gap:5px_10px] text-[13px]">
                         <span class="text-tr-muted">ราคาร้าน (รับเองที่ร้าน)</span><b class="tr-num">฿{{ number_format($storePrice, 2) }}</b>
-                        <span class="text-tr-muted">ค่า GP ตลาดสดตอนนี้ (บวกเฉพาะส่งไรเดอร์)</span><b class="tr-num">{{ rtrim(rtrim(number_format($gpRate, 2), '0'), '.') }}%</b>
+                        <span class="text-tr-muted">ค่า GP ตลาดไทยพร้อมตอนนี้ (บวกเฉพาะส่งไรเดอร์)</span><b class="tr-num">{{ rtrim(rtrim(number_format($gpRate, 2), '0'), '.') }}%</b>
                         <span class="text-tr-muted">ร้านได้รับต่อ 1 {{ $listing->unit }} (ทุกช่องทาง · ไม่มี VAT)</span><b class="tr-num">฿{{ number_format($sellerGets, 2) }}</b>
                     </div>
                 @endif

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * FreshMarketShopFollower - ผู้ซื้อที่ติดตามร้านตลาดสด
+ * FreshMarketShopFollower - ผู้ซื้อที่ติดตามร้านตลาดไทยพร้อม
  *
  * ร้านกด "เปิดร้าน" → แจ้งผู้ติดตาม (ในแอป + Expo push) สูงสุด 1 ครั้งต่อร้านต่อคนทุก 3 ชั่วโมง
  * (last_notified_at ใช้กันแจ้งถี่ — ไม่มี LINE push)

@@ -8,7 +8,7 @@
     </select>
     <select name="shop_type" aria-label="ประเภทร้าน" class="tr-select">
         <option value="">ทุกประเภทร้าน</option>
-        <option value="{{ \App\Models\ShopOrderCase::SOURCE_ORDER }}" @selected($filters['shop_type'] === \App\Models\ShopOrderCase::SOURCE_ORDER)>ร้านค้าออนไลน์</option>
-        <option value="{{ \App\Models\ShopOrderCase::SOURCE_FRESH }}" @selected($filters['shop_type'] === \App\Models\ShopOrderCase::SOURCE_FRESH)>ตลาดสด</option>
+        <option value="{{ \App\Models\ShopOrderCase::SOURCE_ORDER }}" @selected($filters['shop_type'] === \App\Models\ShopOrderCase::SOURCE_ORDER)>ร้าน e-commerce</option>
+        <option value="{{ \App\Models\ShopOrderCase::SOURCE_FRESH }}" @selected($filters['shop_type'] === \App\Models\ShopOrderCase::SOURCE_FRESH)>ตลาดไทยพร้อม</option>
     </select>
 </x-royal.toolbar>

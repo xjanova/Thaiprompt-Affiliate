@@ -58,6 +58,7 @@ class ClassroomInvite
         }
 
         $seed = match ($audience) {
+            ClassroomCourse::AUDIENCE_MARKET => 'market-shop',
             ClassroomCourse::ROLE_SELLER => 'seller-tools',
             ClassroomCourse::ROLE_PARTNER => 'partner-tools',
             default => 'member-tools',

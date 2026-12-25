@@ -848,7 +848,7 @@ class SellerOrderApiController extends Controller
         return response()->json([
             'success' => false,
             'code' => ShopException::NOT_A_SELLER,
-            'message' => 'บัญชีนี้ยังไม่ได้เปิดร้านค้า',
+            'message' => 'บัญชีนี้ยังไม่ได้เปิดร้าน e-commerce',
         ], 403);
     }
 

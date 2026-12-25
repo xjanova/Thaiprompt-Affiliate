@@ -17,7 +17,7 @@ use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
 /**
- * ช่อง "ราคาขาย" ในหน้าแก้ไขสินค้าของร้านออนไลน์ = ราคาร้าน (store_price) — ต้องใช้ MySQL (RefreshDatabase)
+ * ช่อง "ราคาขาย" ในหน้าแก้ไขสินค้าของร้าน e-commerce = ราคาร้าน (store_price) — ต้องใช้ MySQL (RefreshDatabase)
  *
  * 🐛 เดิมช่องนี้เติมด้วย price (ราคาออนไลน์ที่บวก GP แล้ว) แต่ตอนบันทึก/พรีวิวถือเป็นราคาร้าน → GP บวกซ้อน
  *    ตัวอย่าง: ราคาร้าน 105 / ราคาออนไลน์ 115.50 → ช่องแสดง 115.50 และพรีวิวแสดง 127.05

@@ -7,7 +7,7 @@
  --}}
 @extends('layouts.user-nova')
 
-@section('title', 'สินค้าของร้าน · ตลาดสด')
+@section('title', 'สินค้าของร้าน · ตลาดไทยพร้อม')
 
 @php
     $ui = \App\Support\TaladsodWebUi::class;

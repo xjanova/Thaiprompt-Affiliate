@@ -79,7 +79,7 @@ describe('checkOrderWaiting', () => {
     expect(await checkOrderWaiting(shop)).toBe('done');
   });
 
-  it('ตลาดสด: pending + ร้านเปิด = รอ', async () => {
+  it('ตลาดไทยพร้อม: pending + ร้านเปิด = รอ', async () => {
     expect(await checkOrderWaiting(fresh)).toBe('waiting');
     mockApi.presence = { success: true, data: { is_open: false } };
     expect(await checkOrderWaiting(fresh)).toBe('closed');

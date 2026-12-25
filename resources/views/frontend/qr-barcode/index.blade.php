@@ -146,7 +146,7 @@
 
                     <div x-show="kind === 'map'" class="nvm-field">
                         <label class="nvm-label" for="qs-place">ชื่อสถานที่ หรือลิงก์จาก Google Maps</label>
-                        <input class="nvm-input" id="qs-place" autocomplete="off" placeholder="เช่น ตลาดสดบางใหญ่ นนทบุรี" x-model="f.place" :class="error() && 'is-bad'">
+                        <input class="nvm-input" id="qs-place" autocomplete="off" placeholder="เช่น ตลาดไทยพร้อมบางใหญ่ นนทบุรี" x-model="f.place" :class="error() && 'is-bad'">
                         <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm qs-self" @click="locate()"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>ใช้ตำแหน่งที่ฉันอยู่ตอนนี้</button>
                     </div>
 

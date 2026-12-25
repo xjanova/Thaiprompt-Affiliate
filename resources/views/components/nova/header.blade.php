@@ -11,7 +11,7 @@
  |   links/linksAfter  array        ลิงก์เสริมก่อน/หลังเมนูหลัก [['href' => '#x', 'label' => '...']]
  |   search            bool|null    แสดงปุ่มค้นหา (null = หน้าแรกแสดง / หน้าอื่นไม่แสดง เหมือน V4)
  |   searchAction/searchName/searchValue/searchPlaceholder  ปลายทางและช่องค้นหา
- |   suggest           bool         แนะนำสินค้าขณะพิมพ์ (เฉพาะค้นหาร้านค้าออนไลน์)
+ |   suggest           bool         แนะนำสินค้าขณะพิมพ์ (เฉพาะค้นหาร้าน e-commerce)
  |   sticky            bool         ติดขอบบนเมื่อเลื่อน (ใช้กับ solid)
  |   fixed             bool         แถบทึบแบบลอยทับ (เลย์เอาต์ที่เว้นที่ด้านบนให้แถบหัวแบบลอยไว้แล้ว เช่น layouts.landing)
  --}}
@@ -68,14 +68,14 @@
     $nvMain = [
         ['key' => 'home', 'label' => 'หน้าแรก', 'icon' => 'fa-house', 'href' => url('/')],
         ['key' => 'shop', 'label' => 'ร้านค้า', 'icon' => 'fa-bag-shopping', 'href' => url('/').'#products'],
-        ['key' => 'taladsod', 'label' => 'ตลาดสด', 'icon' => 'fa-carrot', 'href' => $nv('taladsod.home', [], url('/taladsod'))],
+        ['key' => 'taladsod', 'label' => 'ตลาดไทยพร้อม', 'icon' => 'fa-carrot', 'href' => $nv('taladsod.home', [], url('/taladsod'))],
         ['key' => 'rider', 'label' => 'เป็นไรเดอร์', 'icon' => 'fa-motorcycle', 'href' => $nvUser ? $nv('user.rider.dashboard') : $nv('taladsod.landing.rider')],
     ];
     // ดูดวง = เว็บแม่หมอจันทรา (จันทรา.online) — เจ้าของสั่งให้ไปที่นั่นตรงๆ
     $nvFortune = ['key' => 'fortune', 'label' => 'ดูดวง', 'icon' => 'fa-moon', 'href' => (string) config('services.juntra.url', 'https://xn--82c4af5bzdj.online')];
     $nvMerchant = [
-        ['label' => 'ร้านค้าออนไลน์ (ส่งทั่วไทย)', 'desc' => 'ขายสินค้า ส่งพัสดุหรือไรเดอร์', 'icon' => 'fa-store', 'href' => $nv('user.seller-apply.index', [], $nvLoginUrl)],
-        ['label' => 'ร้านตลาดสด / รถเข็น', 'desc' => 'ขายของสด อาหาร ใกล้บ้าน', 'icon' => 'fa-cart-flatbed', 'href' => $nv('taladsod.landing.seller')],
+        ['label' => 'ร้าน e-commerce', 'desc' => 'มี POS ไลฟ์สด ส่งทั่วไทย', 'icon' => 'fa-store', 'href' => $nv('user.seller-apply.index', [], $nvLoginUrl)],
+        ['label' => 'ร้านตลาดไทยพร้อม', 'desc' => 'อาหาร ของสด รถเข็น ใกล้บ้าน', 'icon' => 'fa-cart-flatbed', 'href' => $nv('taladsod.landing.seller')],
     ];
     $nvVer = static fn (string $p) => is_file(public_path($p)) ? filemtime(public_path($p)) : 1;
 @endphp

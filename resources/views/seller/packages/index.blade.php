@@ -167,7 +167,7 @@
     </div>
 
     <div class="tp-card" style="padding:16px 20px; text-align:center; font-size:12.5px; color:var(--ink2); line-height:1.7;" data-tour="shop.packages.payment-note">
-        ชำระค่าแพ็กเกจจากกระเป๋าร้านค้า (เงินไม่พอ <a href="{{ route('user.wallet.topup') }}" class="sv4-link">เติมเงินเข้ากระเป๋าส่วนตัว</a> แล้ว <a href="{{ route('seller.wallet.index') }}" class="sv4-link">ย้ายเข้ากระเป๋าร้านค้า</a>)
+        ชำระค่าแพ็กเกจจากกระเป๋าร้าน e-commerce (เงินไม่พอ <a href="{{ route('user.wallet.topup') }}" class="sv4-link">เติมเงินเข้ากระเป๋าส่วนตัว</a> แล้ว <a href="{{ route('seller.wallet.index') }}" class="sv4-link">ย้ายเข้ากระเป๋าร้าน e-commerce</a>)
         · มีคำถาม ติดต่อทีมงาน <a href="mailto:{{ $supportEmail }}" class="sv4-link">{{ $supportEmail }}</a>
     </div>
 </div>

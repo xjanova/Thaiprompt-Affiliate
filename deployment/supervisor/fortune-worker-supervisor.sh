@@ -76,7 +76,7 @@ desired_count() {
   llen=${llen:-0}
   llow=$(redis-cli LLEN "$QUEUE_KEY_LOW" 2>/dev/null) || llow=0
   llow=${llow:-0}
-  # 🔔 (2026-12-23) คิว default = push/อีเมลของออเดอร์ร้านค้า ตลาดสด ไรเดอร์ และงานหาไรเดอร์คนถัดไป
+  # 🔔 (2026-12-23) คิว default = push/อีเมลของออเดอร์ร้านค้า ตลาดไทยพร้อม ไรเดอร์ และงานหาไรเดอร์คนถัดไป
   #    เดิมไม่ถูกนับ → แจ้งเตือนค้างกี่หมื่นก็ยังมี worker ตัวเดียว (จะเพิ่มก็ต่อเมื่อคิวดูดวงค้างด้วย)
   ldef=$(redis-cli LLEN "$QUEUE_KEY_DEFAULT" 2>/dev/null) || ldef=0
   ldef=${ldef:-0}

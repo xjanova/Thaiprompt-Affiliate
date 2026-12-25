@@ -373,7 +373,7 @@ export default function KycScreen() {
         <EmptyState
           icon="seal-check"
           title="ยืนยันตัวตนแล้ว"
-          message="ถอนเงินเข้าบัญชีธนาคาร สมัครไรเดอร์ และเปิดร้านค้าออนไลน์ได้"
+          message="ถอนเงินเข้าบัญชีธนาคาร สมัครไรเดอร์ และเปิดร้าน e-commerce ได้"
           actionLabel="กลับ"
           onAction={() => router.back()}
         />

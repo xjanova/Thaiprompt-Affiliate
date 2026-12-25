@@ -196,8 +196,8 @@ class EveMemberBrainTest extends TestCase
         ]);
         Cache::flush();
         $block = $this->ask($user, 'ค่า gp ร้านฉันเท่าไหร่');
-        $this->assertStringContainsString('ร้านตลาดสด "ร้านผักสด": เปิดใช้งานได้ปกติ', $block);
-        $this->assertStringContainsString('ค่า GP ร้านตลาดสดตอนนี้:', $block);
+        $this->assertStringContainsString('ร้านตลาดไทยพร้อม "ร้านผักสด": เปิดใช้งานได้ปกติ', $block);
+        $this->assertStringContainsString('ค่า GP ร้านตลาดไทยพร้อมตอนนี้:', $block);
     }
 
     // ── สิทธิ์ ───────────────────────────────────────────────

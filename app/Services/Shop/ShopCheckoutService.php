@@ -269,7 +269,7 @@ class ShopCheckoutService
 
         foreach ($groups as $group) {
             $groupStore = $storesById->get($group['store_id'] ?? null);
-            // 🚫 (2026-12-23) ซื้อของร้านตัวเองไม่ได้ (กติกาเดียวกับตลาดสด) — ไม่งั้นย้ายเงินในกระเป๋าเป็น "ยอดขายร้าน"
+            // 🚫 (2026-12-23) ซื้อของร้านตัวเองไม่ได้ (กติกาเดียวกับตลาดไทยพร้อม) — ไม่งั้นย้ายเงินในกระเป๋าเป็น "ยอดขายร้าน"
             //    เพื่อเลี่ยงภาษีตอนถอน และปั้นยอดขายร้านได้
             if (in_array((int) $user->id, [(int) ($group['seller_id'] ?? 0), (int) ($groupStore?->user_id ?? 0)], true)) {
                 throw ShopException::make(ShopException::SELF_PURCHASE, "ร้าน {$group['store_name']} เป็นร้านของคุณเอง สั่งซื้อไม่ได้ กรุณานำสินค้าออกจากตะกร้า", 403, ['store_id' => $group['store_id']]);

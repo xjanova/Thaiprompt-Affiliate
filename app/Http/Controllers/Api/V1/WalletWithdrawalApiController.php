@@ -53,10 +53,11 @@ class WalletWithdrawalApiController extends Controller
         $wallet = $this->wallets->walletOfType($user, $this->walletType($request));
 
         return $this->ok('ดึงข้อมูลการถอนเงินสำเร็จ', [
-            // 🏪 (2026-12-25) ถอนจากกระเป๋าไหน (?wallet=personal|shop) + ยอดของกระเป๋าร้าน (null = ยังไม่มีกระเป๋าร้าน)
+            // 🏪 (2026-12-25) ถอนจากกระเป๋าไหน (?wallet=personal|market|shop) + ยอดของกระเป๋าร้าน e-commerce (null = ยังไม่มี) · wallets = การ์ดทุกใบที่มี
             'wallet' => $wallet->type,
             'wallet_label' => $wallet->type_label,
             'shop_balance' => ($shop = $user->shopWallet()->first()) ? $shop->availableAmount() : null,
+            'wallets' => $this->wallets->ownWalletCards($user),
             'balance' => round((float) $wallet->balance, 2),
             'currency' => $wallet->currency ?? 'THB',
             'has_pin' => $wallet->hasPIN(),
@@ -245,17 +246,19 @@ class WalletWithdrawalApiController extends Controller
     }
 
     /**
-     * POST /api/v1/wallet/move — ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านของตัวเอง
+     * POST /api/v1/wallet/move — ย้ายเงินระหว่างกระเป๋าของตัวเอง
      *
-     * body: to (personal|shop), amount, pin? (ต้องใส่เมื่อกระเป๋ามี PIN)
+     * body: from? · to (personal|market|shop), amount, pin? (ต้องใส่เมื่อกระเป๋ามี PIN)
      */
     public function move(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'to' => 'required|in:personal,shop',
+            'from' => 'nullable|in:personal,market,shop',
+            'to' => 'required|in:personal,market,shop',
             'amount' => 'required|numeric|min:0.01|max:99999999|decimal:0,2',
             'pin' => 'nullable|string|max:20',
         ], [
+            'from.*' => 'กรุณาเลือกกระเป๋าต้นทาง',
             'to.*' => 'กรุณาเลือกกระเป๋าปลายทาง',
             'amount.*' => 'จำนวนเงินไม่ถูกต้อง',
         ]);
@@ -265,7 +268,7 @@ class WalletWithdrawalApiController extends Controller
 
         $user = $request->user();
         try {
-            $this->wallets->moveBetweenOwnWallets($user, (string) $request->input('to'), (float) $request->input('amount'), (string) $request->input('pin'));
+            $this->wallets->moveBetweenOwnWallets($user, (string) $request->input('to'), (float) $request->input('amount'), (string) $request->input('pin'), $request->input('from'));
         } catch (\DomainException $e) {
             return $this->error($e->getMessage(), 'MOVE_FAILED', 422);
         }
@@ -273,13 +276,14 @@ class WalletWithdrawalApiController extends Controller
         return $this->ok('ย้ายเงินเรียบร้อย', [
             'balance' => $this->wallets->getOrCreateWallet($user)->fresh()->availableAmount(),
             'shop_balance' => $this->wallets->shopBalance((int) $user->id),
+            'wallets' => $this->wallets->ownWalletCards($user),
         ]);
     }
 
     /** กระเป๋าที่คำขอนี้ใช้ (ไม่ส่งมา = กระเป๋าส่วนตัว ตามแอปรุ่นเดิม) */
     private function walletType(Request $request): string
     {
-        return $request->input('wallet') === Wallet::TYPE_SHOP ? Wallet::TYPE_SHOP : Wallet::TYPE_PERSONAL;
+        return Wallet::normalizeType($request->input('wallet'));
     }
 
     /**

@@ -72,7 +72,7 @@ class IncomePlanRates
             ->values()
             ->all();
 
-        // ยังไม่มีแพ็กเกจในระบบ → ใช้อัตราเริ่มต้นของร้านออนไลน์
+        // ยังไม่มีแพ็กเกจในระบบ → ใช้อัตราเริ่มต้นของร้าน e-commerce
         if ($packages === []) {
             $packages[] = ['slug' => 'free', 'name' => 'Free', 'price' => 0.0, 'rate' => $this->pricing->defaultGpRate()];
         }

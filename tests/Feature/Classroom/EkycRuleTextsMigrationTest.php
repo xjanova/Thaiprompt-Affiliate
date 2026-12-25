@@ -36,10 +36,12 @@ class EkycRuleTextsMigrationTest extends TestCase
 
         $this->runDataMigration(self::FILE);
         $this->runDataMigration(self::FILE);
+        // ชื่อตลาดเปลี่ยนทีหลัง ข้อความสุดท้ายบนเว็บจึงผ่าน migration นี้ด้วย
+        $this->runDataMigration('2026_12_25_220000_rename_fresh_market_and_split_shop_lessons.php');
 
         $migrated = $lesson->fresh()->only(['summary', 'content']);
         $shopLesson->refresh();
-        $this->assertStringContainsString('- **ร้านตลาดสด** สมัครแล้วขายได้เลย', $shopLesson->content);
+        $this->assertStringContainsString('- **ร้านตลาดไทยพร้อม** สมัครแล้วขายได้เลย', $shopLesson->content);
         $this->assertStringContainsString('- ข้ออื่น', $shopLesson->content);
         $this->assertSame('แอดมินเขียนใหม่ทั้งบท', $rewritten->fresh()->content);
 

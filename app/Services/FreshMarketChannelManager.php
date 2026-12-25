@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * FreshMarketChannelManager - จัดการการสนทนาตลาดสด
+ * FreshMarketChannelManager - จัดการการสนทนาตลาดไทยพร้อม
  *
  * State Machine v2: Dispatcher Pattern
  * route ตาม {state}:{inputType} ไปหา handler เฉพาะ
@@ -315,7 +315,7 @@ class FreshMarketChannelManager
         // 5. ส่ง welcome message พร้อมปุ่มเมนู (replyMessage = ฟรี!)
         $greeting = $displayName !== 'ผู้ใช้ใหม่' ? " คุณ{$displayName}" : '';
         $template = $this->settings->greeting_message_template
-            ?? "สวัสดีครับ{name}! ยินดีต้อนรับสู่ตลาดสดไทยพร้อม 🏪\n\n✅ สมัครสมาชิกอัตโนมัติเรียบร้อยแล้วครับ\n\nเลือกสิ่งที่ต้องการได้เลยนะครับ:";
+            ?? "สวัสดีครับ{name}! ยินดีต้อนรับสู่ตลาดไทยพร้อม 🏪\n\n✅ สมัครสมาชิกอัตโนมัติเรียบร้อยแล้วครับ\n\nเลือกสิ่งที่ต้องการได้เลยนะครับ:";
         // ข้อความที่แอดมินเก็บไว้อาจเป็นเสียงผู้หญิงของเดิม → พี่ตลาดพูดเป็นผู้ชายเสมอ (แปลงก่อนใส่ชื่อลูกค้า)
         $welcomeMessage = str_replace('{name}', $greeting, MaleVoice::guard($template));
 
@@ -623,7 +623,7 @@ class FreshMarketChannelManager
      * สมองของพี่ตลาดกับข้อความที่ลูกค้าพิมพ์เอง (หน้าหลัก + ระหว่างค้นหา)
      *
      * 1. เลขออเดอร์ → สถานะออเดอร์
-     * 2. หาของในตลาดสด → ค้นเฉพาะตลาดสด (ไม่ใช้ AI)
+     * 2. หาของในตลาดไทยพร้อม → ค้นเฉพาะตลาดไทยพร้อม (ไม่ใช้ AI)
      * 3. หาสินค้าในเว็บ → ส่งต่อน้องอีฟ (ไม่ค้นเอง)
      * 4. คำถาม → AI ตอบจากข้อมูลจริงของหัวข้อนั้น · AI ปิด/ล่ม → คำตอบของระบบ
      *
@@ -639,7 +639,7 @@ class FreshMarketChannelManager
 
         $intent = app(MarketIntent::class)->classify($message, $searching);
 
-        // ข้อความสั้นที่ตรงกับชื่อสินค้า/ชื่อร้านจริงในตลาดสด = หาของนั้น (ชนะคลังคำทุกแบบ)
+        // ข้อความสั้นที่ตรงกับชื่อสินค้า/ชื่อร้านจริงในตลาดไทยพร้อม = หาของนั้น (ชนะคลังคำทุกแบบ)
         $finder = app(MarketProductFinder::class);
         $name = $intent['kind'] === MarketIntent::ONLINE && ! $this->mentionsOnlinePlace($message)
             ? $intent['query']
@@ -674,7 +674,7 @@ class FreshMarketChannelManager
     }
 
     /**
-     * ค้นของในตลาดสดแล้วตอบ — ใช้ตำแหน่งที่ลูกค้าเพิ่งส่งมา (ถ้ามี) ไม่มีก็ค้นได้เลย
+     * ค้นของในตลาดไทยพร้อมแล้วตอบ — ใช้ตำแหน่งที่ลูกค้าเพิ่งส่งมา (ถ้ามี) ไม่มีก็ค้นได้เลย
      *
      * @param  array{query: ?string, budget: ?float, tokens: array<int, string>}  $intent
      */
@@ -927,7 +927,7 @@ class FreshMarketChannelManager
     }
 
     /**
-     * AI ใส่แท็ก [FIND:ชื่อของ] (หาในตลาดสด) หรือ [EVE:ชื่อของ] (สินค้าในเว็บ) → ให้ระบบทำต่อ
+     * AI ใส่แท็ก [FIND:ชื่อของ] (หาในตลาดไทยพร้อม) หรือ [EVE:ชื่อของ] (สินค้าในเว็บ) → ให้ระบบทำต่อ
      */
     protected function replyForAiLookup(FreshMarketConversation $conversation, string $text): ?array
     {
@@ -940,7 +940,7 @@ class FreshMarketChannelManager
             return null;
         }
 
-        // เชื่อคลังคำก่อน AI: ของในเว็บไม่ค้นในตลาดสด และกลับกัน
+        // เชื่อคลังคำก่อน AI: ของในเว็บไม่ค้นในตลาดไทยพร้อม และกลับกัน
         $goods = app(GoodsLexicon::class)->scan($query);
         $online = $goods['online'] !== [] || ($goods['fresh'] === [] && strtoupper($m[1]) === 'EVE');
 
@@ -952,7 +952,7 @@ class FreshMarketChannelManager
     /** ถามเรื่องตัวเลขที่ระบบไม่มีข้อมูล → บอกตรง ๆ */
     protected function noNumberReply(string $links): array
     {
-        $text = 'เรื่องตัวเลขนี้ผมไม่มีข้อมูลที่ยืนยันได้ครับ ไม่อยากเดาให้เข้าใจผิด ดูราคาจริงบนหน้าตลาดสด หรือถามทีมงานได้เลยครับ';
+        $text = 'เรื่องตัวเลขนี้ผมไม่มีข้อมูลที่ยืนยันได้ครับ ไม่อยากเดาให้เข้าใจผิด ดูราคาจริงบนหน้าตลาดไทยพร้อม หรือถามทีมงานได้เลยครับ';
 
         return [
             'text' => $text.($links !== '' ? "\n\n".$links : ''),
@@ -2179,7 +2179,7 @@ class FreshMarketChannelManager
     }
 
     /**
-     * ออเดอร์ตลาดสดของผู้ซื้อที่ยังไม่จบ (ใหม่สุดก่อน)
+     * ออเดอร์ตลาดไทยพร้อมของผู้ซื้อที่ยังไม่จบ (ใหม่สุดก่อน)
      *
      * @return \Illuminate\Support\Collection<int, FreshMarketOrder>
      */
@@ -2624,7 +2624,7 @@ class FreshMarketChannelManager
 
         if (! $seller) {
             return [
-                'text' => "🏪 คุณยังไม่มีร้านในตลาดสดครับ\n\nพิมพ์ \"ลงขาย\" เพื่อเปิดร้านได้เลย",
+                'text' => "🏪 คุณยังไม่มีร้านในตลาดไทยพร้อมครับ\n\nพิมพ์ \"ลงขาย\" เพื่อเปิดร้านได้เลย",
                 'quick_replies' => [
                     ['label' => '🏷️ ลงขาย', 'postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
                     ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
@@ -3915,7 +3915,7 @@ class FreshMarketChannelManager
             'search_location' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้รอตำแหน่งครับ\n\n• กดปุ่ม \"+\" ด้านล่าง → \"ส่งตำแหน่ง\"\nเพื่อค้นหาสินค้าใกล้ตัวครับ",
             'search_browsing' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้กำลังดูรายการสินค้าครับ\n\nพิมพ์ชื่อสินค้าเพื่อค้นหา หรือส่งตำแหน่งมาใหม่ครับ",
             'rider_register' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้รอเลือกประเภทไรเดอร์ครับ\n\nพิมพ์ 1 (ส่งของ), 2 (บริการ) หรือ 3 (ทั้งสอง) ครับ",
-            'rider_category' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้รอเลือกหมวดหมู่งานครับ\n\nพิมพ์ 1 (ตลาดสด), 2 (อาหาร), 3 (เอกสาร) หรือ 4 (ทั่วไป) ครับ",
+            'rider_category' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้รอเลือกหมวดหมู่งานครับ\n\nพิมพ์ 1 (ตลาดไทยพร้อม), 2 (อาหาร), 3 (เอกสาร) หรือ 4 (ทั่วไป) ครับ",
             default => 'ขอโทษครับ พี่ตลาดไม่เข้าใจครับ 🤔',
         };
 
@@ -3951,7 +3951,7 @@ class FreshMarketChannelManager
                 ['label' => '❌ ยกเลิก', 'text' => 'ยกเลิก'],
             ],
             'rider_category' => [
-                ['label' => '🥬 ตลาดสด', 'postback' => 'action=menu&choice=rider_cat_fresh', 'display_text' => '1'],
+                ['label' => '🥬 ตลาดไทยพร้อม', 'postback' => 'action=menu&choice=rider_cat_fresh', 'display_text' => '1'],
                 ['label' => '🍜 อาหาร', 'postback' => 'action=menu&choice=rider_cat_food', 'display_text' => '2'],
                 ['label' => '📄 เอกสาร', 'postback' => 'action=menu&choice=rider_cat_doc', 'display_text' => '3'],
                 ['label' => '📦 ทั่วไป', 'postback' => 'action=menu&choice=rider_cat_all', 'display_text' => '4'],
@@ -4102,7 +4102,7 @@ class FreshMarketChannelManager
             if (! empty($result['flex'])) {
                 $messages[] = [
                     'type' => 'flex',
-                    'altText' => $result['flex_alt_text'] ?? 'ตลาดสดไทยพร้อม',
+                    'altText' => $result['flex_alt_text'] ?? 'ตลาดไทยพร้อม',
                     'contents' => $result['flex'],
                 ];
                 $lastIndex = count($messages) - 1;

@@ -10,9 +10,9 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketWebhookController - LINE Webhook สำหรับตลาดสดไทยพร้อม
+ * FreshMarketWebhookController - LINE Webhook สำหรับตลาดไทยพร้อม
  *
- * รับ Events จาก LINE OA ตลาดสด (แยก OA จากดูดวง)
+ * รับ Events จาก LINE OA ตลาดไทยพร้อม (แยก OA จากดูดวง)
  * ตาม pattern ของ LineFortuneWebhookController
  */
 class FreshMarketWebhookController extends Controller

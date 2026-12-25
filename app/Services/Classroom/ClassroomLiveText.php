@@ -120,7 +120,27 @@ class ClassroomLiveText
             'shop.online_max' => $this->pct($high),
             'shop.vat' => $this->pct($shop['buyer_vat']),
             'shop.packages' => "| แพ็กเกจ | ค่าแพ็กเกจต่อเดือน | ค่า GP หลังเดือนฟรี |\n| --- | --- | --- |\n".implode("\n", $rows),
+            'shop.compare' => $this->shopCompare($this->num($shop['free_months']), $this->pct($shop['fresh_rate']), $this->pct($low), $this->pct($high)),
         ];
+    }
+
+    /**
+     * ตารางเทียบร้านสองแบบ (เจ้าของสั่ง 2026-12-25) — ใช้ร่วมกันทุกบทเรียน แก้ที่นี่ที่เดียว
+     */
+    private function shopCompare(string $freeMonths, string $marketRate, string $low, string $high): string
+    {
+        $free = 'ฟรี '.$freeMonths.' เดือนแรก แล้ว ';
+
+        return implode("\n", [
+            '| เรื่อง | ตลาดไทยพร้อม (เดิม "ตลาดสด") | ร้าน e-commerce |',
+            '| --- | --- | --- |',
+            '| **เหมาะกับ** | อาหาร ของสด รถเข็น ตลาดนัด ร้านใกล้บ้าน | ร้านขายสินค้าออนไลน์เต็มรูปแบบ |',
+            '| **การเปิดร้าน** | สมัครแล้วขายได้เลย | ส่งคำขอให้ตรวจก่อน (บางช่วงระบบอนุมัติให้อัตโนมัติ) |',
+            '| **ยืนยันตัวตน** | เฉพาะตอนถอนเงิน | ก่อนลงสินค้า และตอนถอนเงิน |',
+            '| **จุดเด่น** | กดเปิดปิดร้านรายวัน ร้านเคลื่อนที่บนแผนที่ แจ้งคนที่ติดตามเมื่อเปิดร้าน | POS ไลฟ์สด แต่งหน้าร้าน คูปอง พนักงาน ฉลากบาร์โค้ด ใบกำกับภาษี รายงาน |',
+            '| **ค่า GP** | '.$free.$marketRate.' | '.$free.($low === $high ? $low : 'ตามแพ็กเกจ '.$low.' ถึง '.$high).' |',
+            '| **ไรเดอร์ส่งของ** | มี | มี |',
+        ]);
     }
 
     /**
@@ -246,10 +266,10 @@ class ClassroomLiveText
         };
         $sources = [
             'general' => 'ค่าแนะนำ ค่าบริหาร และรายได้ทั่วไป',
-            'fresh' => 'ร้านตลาดสด',
+            'fresh' => 'ร้านตลาดไทยพร้อม',
             'rider' => 'งานไรเดอร์',
-            'shop' => 'ร้านค้าออนไลน์ที่จด VAT',
-            'shop_no_vat' => 'ร้านค้าออนไลน์ที่ไม่ได้จด VAT',
+            'shop' => 'ร้าน e-commerce ที่จด VAT',
+            'shop_no_vat' => 'ร้าน e-commerce ที่ไม่ได้จด VAT',
         ];
         $rows = [];
         foreach ($sources as $key => $label) {

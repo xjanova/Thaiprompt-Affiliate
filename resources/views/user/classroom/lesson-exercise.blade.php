@@ -40,7 +40,7 @@
     </div>
 
     <section class="nvm-card nvm-box" data-tour="learn.lesson.content" aria-labelledby="nvm-cv-ex-h">
-        <h1 id="nvm-cv-ex-h" class="nvm-cv-title">{{ $lesson['title'] }}</h1>
+        <h1 id="nvm-cv-ex-h" class="nvm-cv-title">{!! str_replace('e-commerce', '<span class="whitespace-nowrap">e-commerce</span>', e($lesson['title'])) !!}</h1>
         @if($lesson['summary'])
             <p class="nvm-cv-lead nvm-gap-t">{{ $lesson['summary'] }}</p>
         @endif

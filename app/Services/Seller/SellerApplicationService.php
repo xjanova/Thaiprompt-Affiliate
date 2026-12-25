@@ -3,19 +3,19 @@
 namespace App\Services\Seller;
 
 use App\Models\ClassroomCourse;
-use App\Services\Classroom\TrainingGate;
 use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\VendorPackage;
 use App\Models\VendorStore;
+use App\Services\Classroom\TrainingGate;
 use App\Services\NotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * 🏪 คำขอเปิดร้านค้า (SELLER-07) — ตรรกะเดียวใช้ร่วมกันระหว่างเว็บ (/user/seller-apply) และแอป (/api/v1/seller/application)
+ * 🏪 คำขอเปิดร้าน e-commerce (SELLER-07) — ตรรกะเดียวใช้ร่วมกันระหว่างเว็บ (/user/seller-apply) และแอป (/api/v1/seller/application)
  *
  * ขั้นตอน:
  *   1. สมาชิกยื่นคำขอ → สร้าง VendorStore status=pending, is_active=false
@@ -157,7 +157,7 @@ class SellerApplicationService
             'company_name.required_if' => 'กรุณากรอกชื่อบริษัท',
             'tax_id.required_if' => 'กรุณากรอกเลขประจำตัวผู้เสียภาษี',
             'tax_id.digits' => 'เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก',
-            'accept_terms.accepted' => 'กรุณายอมรับเงื่อนไขการเปิดร้านค้า',
+            'accept_terms.accepted' => 'กรุณายอมรับเงื่อนไขการเปิดร้าน e-commerce',
         ];
     }
 
@@ -261,7 +261,7 @@ class SellerApplicationService
     }
 
     /**
-     * KYC เพิ่งผ่าน → ถ้ามีคำขอเปิดร้านค้างอยู่ให้อนุมัติทันที (เรียกจาก SellerStoreKycObserver หลัง commit)
+     * KYC เพิ่งผ่าน → ถ้ามีคำขอเปิดร้าน e-commerce งอยู่ให้อนุมัติทันที (เรียกจาก SellerStoreKycObserver หลัง commit)
      *
      * ไม่โยน exception — การอนุมัติร้านล้มต้องไม่กระทบผล KYC
      */
@@ -377,7 +377,7 @@ class SellerApplicationService
 
         $this->notifyOwner(
             $result['owner'],
-            'อนุมัติเปิดร้านค้าแล้ว 🎉',
+            'อนุมัติเปิดร้าน e-commerce แล้ว 🎉',
             'ร้าน "'.$result['store']->store_name.'" ได้รับการอนุมัติ '
                 .($kycApproved ? 'เข้าหลังร้านเพื่อเริ่มลงสินค้าได้เลย' : 'เข้าหลังร้านเพื่อยืนยันตัวตนและเริ่มลงสินค้าได้เลย')
                 .($freeUntil !== null ? ' ร้านนี้ฟรีค่า GP ถึงวันที่ '.$freeUntil->format('d/m/Y') : ''),

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * ส่วนแบ่ง GP ของออเดอร์ตลาดสด (เจ้าของตัดสิน 2026-12-19 ข้อ 3) — role/status ใช้ค่าเดียวกับ GpSplitPayout
+ * ส่วนแบ่ง GP ของออเดอร์ตลาดไทยพร้อม (เจ้าของตัดสิน 2026-12-19 ข้อ 3) — role/status ใช้ค่าเดียวกับ GpSplitPayout
  *
  * @property int $id
  * @property int $fresh_market_order_id

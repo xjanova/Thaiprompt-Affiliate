@@ -1,5 +1,5 @@
 /**
- * รายละเอียดออเดอร์ตลาดสด (ผู้ซื้อ) — GET /fresh-market/orders/{id}
+ * รายละเอียดออเดอร์ตลาดไทยพร้อม (ผู้ซื้อ) — GET /fresh-market/orders/{id}
  *
  * - ฉลองสั่งสำเร็จ (?placed=1) · ไทม์ไลน์สถานะ · รีเฟรชเงียบทุก 15 วินาทีระหว่างออเดอร์ยังไม่จบและเปิดหน้านี้อยู่
  * - ไรเดอร์ส่ง: การ์ดไรเดอร์ + แผนที่สด (GET /orders/fresh-market/{id}/rider-location ทุก 15 วินาที)
@@ -246,7 +246,7 @@ export default function TaladsodOrderScreen() {
   const renderBody = (): React.ReactElement => {
     if (!isAuthenticated) {
       return (
-        <Screen title="ออเดอร์ตลาดสด" scroll={false}>
+        <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false}>
           <EmptyState icon="lock-key" title="เข้าสู่ระบบก่อนนะ" actionLabel="เข้าสู่ระบบ" onAction={() => router.push('/login')} />
         </Screen>
       );
@@ -254,7 +254,7 @@ export default function TaladsodOrderScreen() {
 
     if ((loading && !order) || redirecting) {
       return (
-        <Screen title="ออเดอร์ตลาดสด" scroll={false}>
+        <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false}>
           <ActivityIndicator size="large" color={colors.gold} style={styles.loader} />
         </Screen>
       );
@@ -262,7 +262,7 @@ export default function TaladsodOrderScreen() {
 
     if (!order) {
       return (
-        <Screen title="ออเดอร์ตลาดสด" scroll={false}>
+        <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false}>
           <EmptyState
             variant={error?.notFound ? 'empty' : 'error'}
             icon={error?.notFound ? 'magnifying-glass' : undefined}
@@ -295,7 +295,7 @@ export default function TaladsodOrderScreen() {
 
     return (
       <Screen
-        title="ออเดอร์ตลาดสด"
+        title="ออเดอร์ตลาดไทยพร้อม"
         subtitle={order.order_number}
         refreshing={refreshing}
         onRefresh={() => load('refresh')}

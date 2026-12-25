@@ -1,12 +1,12 @@
 {{--
- | ทดสอบ LINE OA ของตลาดสด (admin.fresh-market.test-line) — ธีม V4
+ | ทดสอบ LINE OA ของตลาดไทยพร้อม (admin.fresh-market.test-line) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@testLine: $settings (FreshMarketSetting — ใช้ดูแค่ว่ามีค่าหรือไม่ ไม่แสดงค่าจริง)
  | ตรวจการเชื่อมต่อ: POST verify-line (AJAX JSON {success, data{displayName,basicId,userId,pictureUrl,chatMode}, error})
  | ส่งข้อความทดสอบ: POST test-line.send {user_id*, message*} — ใช้ push 1 ครั้ง (นับโควต้า LINE ต่อเดือน)
 --}}
 @extends('layouts.admin-royal')
 
-@section('title', 'ทดสอบ LINE ตลาดสด')
+@section('title', 'ทดสอบ LINE ตลาดไทยพร้อม')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
@@ -81,7 +81,7 @@
             </label>
             <label>
                 <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ข้อความ <span class="[color:var(--w-bad)]">*</span></span>
-                <textarea name="message" rows="4" required class="tr-textarea ![resize:vertical]">{{ old('message', 'ทดสอบการส่งข้อความจากระบบตลาดสดไทยพร้อม') }}</textarea>
+                <textarea name="message" rows="4" required class="tr-textarea ![resize:vertical]">{{ old('message', 'ทดสอบการส่งข้อความจากระบบตลาดไทยพร้อม') }}</textarea>
                 @error('message')<span class="block text-[12px] [color:var(--w-bad)] mt-[4px]">{{ $message }}</span>@enderror
             </label>
             <div>
@@ -97,7 +97,7 @@
 
 @push('scripts')
 <script>
-    /* ตรวจการเชื่อมต่อ LINE OA ของตลาดสด (ไม่ส่งข้อความ ไม่เสียโควต้า) */
+    /* ตรวจการเชื่อมต่อ LINE OA ของตลาดไทยพร้อม (ไม่ส่งข้อความ ไม่เสียโควต้า) */
     function w1LineTester() {
         return {
             verifyUrl: @js(route('admin.fresh-market.verify-line')),

@@ -494,13 +494,13 @@ class TpixPaymentService
                     return ['status' => TpixPayment::STATUS_PAID, 'message' => 'เติมเงินเข้ากระเป๋าเรียบร้อยแล้ว'];
                 }
 
-                // ตลาดสด / จองบริการ: เติมมูลค่าเข้ากระเป๋าก่อน (ธุรกรรมเดียวกับการผูกเลขธุรกรรม — เงินไม่หาย)
+                // ตลาดไทยพร้อม / จองบริการ: เติมมูลค่าเข้ากระเป๋าก่อน (ธุรกรรมเดียวกับการผูกเลขธุรกรรม — เงินไม่หาย)
                 // แล้วค่อยสั่ง/จ่ายด้วยเส้นกระเป๋าเงินของระบบนั้นหลัง commit (TpixCheckoutService::fulfil)
                 if ($locked->isCheckoutPurpose()) {
                     $this->creditWallet(
                         $locked,
                         (float) $locked->amount_thb,
-                        ($locked->purpose === TpixPayment::PURPOSE_FRESH_MARKET ? 'รับชำระตลาดสดด้วย TPIX (' : 'รับชำระการจองบริการด้วย TPIX (')
+                        ($locked->purpose === TpixPayment::PURPOSE_FRESH_MARKET ? 'รับชำระตลาดไทยพร้อมด้วย TPIX (' : 'รับชำระการจองบริการด้วย TPIX (')
                             .$locked->reference.') — เติมเข้ากระเป๋าก่อนตัดชำระ',
                         'deposit'
                     );
@@ -906,7 +906,7 @@ class TpixPaymentService
         //    (งานล้างบิลของ SMS Checker ดูแลเฉพาะพร้อมเพย์/โอน)
         $stats['cancelled_orders'] = $this->expireAbandonedOrders();
 
-        // 8) ใบตลาดสด/จองบริการที่ได้เงินแล้วแต่ยังไม่ได้สั่ง (รอบแรกล้มชั่วคราว) → ลองอีกครั้ง
+        // 8) ใบตลาดไทยพร้อม/จองบริการที่ได้เงินแล้วแต่ยังไม่ได้สั่ง (รอบแรกล้มชั่วคราว) → ลองอีกครั้ง
         try {
             $stats['fulfilled'] = app(TpixCheckoutService::class)->retryPending();
         } catch (\Throwable $e) {
@@ -1269,7 +1269,7 @@ class TpixPaymentService
     }
 
     /**
-     * ใบตลาดสด/จองบริการที่เงินมาหลังหมดเวลา → ไม่สั่งให้อัตโนมัติ (ราคา/ของ/นัดเวลาอาจเปลี่ยนไปแล้ว) บอกเหตุผลในใบ
+     * ใบตลาดไทยพร้อม/จองบริการที่เงินมาหลังหมดเวลา → ไม่สั่งให้อัตโนมัติ (ราคา/ของ/นัดเวลาอาจเปลี่ยนไปแล้ว) บอกเหตุผลในใบ
      *
      * @return array<string, mixed>
      */

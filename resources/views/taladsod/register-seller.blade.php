@@ -1,12 +1,12 @@
 {{--
- | สมัครเปิดร้านตลาดสด (taladsod.register-seller) — ธีมโนวาเต็ม (layouts.user-nova)
+ | สมัครเปิดร้านตลาดไทยพร้อม (taladsod.register-seller) — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@registerSeller (สมัครแล้ว → ไปหน้าร้านวันนี้)
  | ส่งฟอร์ม POST taladsod.register-seller.store: shop_name*, phone*, address*, latitude*, longitude*, agree_terms*(accepted),
  |   shop_description, province, district, sub_district
  --}}
 @extends('layouts.user-nova')
 
-@section('title', 'สมัครเปิดร้านตลาดสด')
+@section('title', 'สมัครเปิดร้านตลาดไทยพร้อม')
 
 @php
     $rsGpOffer = app(\App\Services\Pricing\PricingEngine::class)->newFreshShopOfferText();
@@ -24,9 +24,9 @@
 <section class="nvm-ph" aria-labelledby="nvm-td-rs-h">
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
-            <a class="nvm-ph__back" href="{{ route('taladsod.home') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ตลาดสด</a>
+            <a class="nvm-ph__back" href="{{ route('taladsod.home') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ตลาดไทยพร้อม</a>
             <div class="nvm-eyebrow nvm-latin">Open your stall</div>
-            <h1 id="nvm-td-rs-h">สมัครเปิดร้านตลาดสด</h1>
+            <h1 id="nvm-td-rs-h">สมัครเปิดร้านตลาดไทยพร้อม</h1>
             <p class="nvm-ph__lead">กรอกข้อมูล 2 นาที แล้วลงเมนูและกดเปิดร้านได้เลย — รถเข็น ตลาดนัด ร้านเล็ก ขายได้ทันที</p>
             <div data-tour="market-shop.register.offer" class="nvm-pills">
                 <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>{{ $rsGpOffer }}</span>
@@ -56,7 +56,7 @@
         <label data-tour="market-shop.register.agree" class="nvm-td-agree">
             <input type="checkbox" name="agree_terms" value="1" x-model="agree">
             <span>
-                ฉันยอมรับ<a href="{{ $rsTermsUrl }}" target="_blank" rel="noopener">เงื่อนไขการใช้งาน</a> และเงื่อนไขการขายในตลาดสด:
+                ฉันยอมรับ<a href="{{ $rsTermsUrl }}" target="_blank" rel="noopener">เงื่อนไขการใช้งาน</a> และเงื่อนไขการขายในตลาดไทยพร้อม:
                 ขายสินค้าที่ถูกกฎหมาย ปลอดภัย ราคาตรงกับหน้าร้าน รับ/ยกเลิกออเดอร์ตามจริง และยินยอมให้ระบบบวกค่าธรรมเนียมการขาย (GP) บนราคาร้านเมื่อลูกค้าสั่งออนไลน์ โดยร้านได้รับเต็มราคาที่ตั้งไว้ ({{ \App\Services\Pricing\NewShopGpFree::freshRuleText() }})
             </span>
         </label>

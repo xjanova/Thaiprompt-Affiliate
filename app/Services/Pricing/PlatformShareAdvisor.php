@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
  * คำแนะนำการตั้งส่วนแบ่งรายได้ของ "แพลตฟอร์ม" (หน้าแอดมิน ส่วนแบ่งรายได้ & GP)
  *
  * แนวคิดเดียวกับ StrategyAdvisor ของผู้ขาย แต่มองจากฝั่งแพลตฟอร์ม:
- *  - ร้านเปิดใหม่ฟรีค่า GP เดือนแรก → ร้านออนไลน์คิดตามแพ็กเกจ (5–15%) ร้านตลาดสด 10% คงที่ (เจ้าของสั่ง 2026-12-23)
+ *  - ร้านเปิดใหม่ฟรีค่า GP เดือนแรก → ร้าน e-commerce คิดตามแพ็กเกจ (5–15%) ร้านตลาดไทยพร้อม 10% คงที่ (เจ้าของสั่ง 2026-12-23)
  *  - ไรเดอร์ควรได้ ≥ 80% ของค่าส่งเพื่อดึงไรเดอร์เข้าระบบ
  *  - ค่าแนะนำ (เฉพาะเว็บ) ควรจ่ายจากส่วน GP ของแพลตฟอร์ม ไม่ใช่หักจากราคาผู้ขาย
  *
@@ -55,7 +55,7 @@ class PlatformShareAdvisor
             'fresh_orders' => $freshOrders,
             'shops' => $count(fn () => DB::table('vendor_stores')->whereNull('deleted_at')->where('status', 'active')->where('is_active', true)->count()),
             'fresh_sellers' => $count(fn () => DB::table('fresh_market_sellers')->whereNull('deleted_at')->where('is_active', true)->count()),
-            // ร้านที่ยังอยู่ในเดือนฟรีค่า GP (ร้านออนไลน์ + ตลาดสด)
+            // ร้านที่ยังอยู่ในเดือนฟรีค่า GP (ร้าน e-commerce + ตลาดไทยพร้อม)
             'gp_free_shops' => $count(fn () => DB::table('vendor_stores')->whereNull('deleted_at')->where('status', 'active')->where('gp_free_until', '>=', now())->count())
                 + $count(fn () => DB::table('fresh_market_sellers')->whereNull('deleted_at')->where('is_active', true)->where('gp_free_until', '>=', now())->count()),
             'riders' => $count(fn () => DB::table('riders')->whereNull('deleted_at')->where('status', 'approved')->count()),
@@ -88,9 +88,9 @@ class PlatformShareAdvisor
 
         // ----- กติกาค่า GP ที่ใช้อยู่ (เจ้าของสั่ง 2026-12-23) -----
         $items[] = $this->item('good', 'fa-store', 'ร้านเปิดใหม่ฟรีค่า GP เดือนแรก',
-            'จากนั้นร้านออนไลน์คิดตามแพ็กเกจที่ใช้ (ปกติ '.$this->fmt(self::PACKAGE_GP_MIN).'–'.$this->fmt(self::PACKAGE_GP_MAX).'%) ร้านตลาดสด '
-            .$this->fmt(PricingEngine::FRESH_MARKET_GP_RATE).'% เท่ากันทุกร้าน — ตอนนี้มีร้านออนไลน์ '.number_format((int) ($stats['shops'] ?? 0))
-            .' ร้าน ร้านตลาดสด '.number_format((int) ($stats['fresh_sellers'] ?? 0)).' ร้าน อยู่ในเดือนฟรี '.number_format((int) ($stats['gp_free_shops'] ?? 0)).' ร้าน');
+            'จากนั้นร้าน e-commerce คิดตามแพ็กเกจที่ใช้ (ปกติ '.$this->fmt(self::PACKAGE_GP_MIN).'–'.$this->fmt(self::PACKAGE_GP_MAX).'%) ร้านตลาดไทยพร้อม '
+            .$this->fmt(PricingEngine::FRESH_MARKET_GP_RATE).'% เท่ากันทุกร้าน — ตอนนี้มีร้าน e-commerce '.number_format((int) ($stats['shops'] ?? 0))
+            .' ร้าน ร้านตลาดไทยพร้อม '.number_format((int) ($stats['fresh_sellers'] ?? 0)).' ร้าน อยู่ในเดือนฟรี '.number_format((int) ($stats['gp_free_shops'] ?? 0)).' ร้าน');
 
         // ----- แคมเปญพิเศษทั้งระบบ -----
         if ($promoActive) {

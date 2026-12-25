@@ -28,7 +28,7 @@ use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
 /**
- * 🛵 ไรเดอร์รอบ 2 — ค่าส่งในตะกร้า (ร้านค้า + ตลาดสด) + คีย์ใหม่ตามสัญญากลาง
+ * 🛵 ไรเดอร์รอบ 2 — ค่าส่งในตะกร้า (ร้านค้า + ตลาดไทยพร้อม) + คีย์ใหม่ตามสัญญากลาง
  *
  * ตรวจ: ส่วนเพิ่มกลางคืน/เร่งด่วน (เวลาไทย), โบนัสร้านช่วงเร่งด่วน, ส่งฟรี (ผู้ซื้อ 0 ร้านออกเต็ม),
  *       COD ปิดพร้อมเหตุผลเมื่อ rider.allow_cod = false, ออเดอร์ล็อกโบนัส/ค่าส่งที่ร้านออก,
@@ -401,7 +401,7 @@ class CartRiderQuoteTest extends TestCase
     }
 
     // =====================================================
-    // ตลาดสด
+    // ตลาดไทยพร้อม
     // =====================================================
 
     public function test_fresh_market_quote_has_rider_keys_and_order_charges_buyer_fee(): void
@@ -409,7 +409,7 @@ class CartRiderQuoteTest extends TestCase
         Http::fake();
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -455,7 +455,7 @@ class CartRiderQuoteTest extends TestCase
         $this->assertEquals($data['fee_full'], $data['total_fee'], 'total_fee = ค่าส่งเต็ม');
         $this->assertEquals($data['fee_full'], $data['shop_subsidy']);
         $this->assertEquals(12, $data['shop_bonus']);
-        // ส่งไรเดอร์ = ราคาร้าน 100 + GP 10% (ตลาดสดไม่มี VAT) — ส่งฟรีจึงไม่มีค่าส่ง
+        // ส่งไรเดอร์ = ราคาร้าน 100 + GP 10% (ตลาดไทยพร้อมไม่มี VAT) — ส่งฟรีจึงไม่มีค่าส่ง
         $this->assertEquals(110, $data['grand_total'], 'ผู้ซื้อจ่ายแค่ค่าสินค้า (ราคาร้าน + GP)');
         $this->assertFalse($data['cod']['available']);
         $this->assertSame(PaymentMethod::COD_DISABLED_MESSAGE, $data['cod']['reason']);

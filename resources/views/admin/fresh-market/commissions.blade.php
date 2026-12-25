@@ -1,5 +1,5 @@
 {{--
- | รายงานค่าธรรมเนียมตลาดสด (admin.fresh-market.commissions) — ธีม V4
+ | รายงานค่าธรรมเนียมตลาดไทยพร้อม (admin.fresh-market.commissions) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@commissions:
  |   $stats{total_platform_fees,total_seller_earnings,total_cashback,total_referral_fees,outstanding_gp_debt,total_refunded,total_mlm_processed(จำนวนออเดอร์)},
  |   $recentOrders (ออเดอร์สำเร็จ 20 ล่าสุด with buyer, seller)
@@ -7,7 +7,7 @@
 --}}
 @extends('layouts.admin-royal')
 
-@section('title', 'ค่าธรรมเนียมตลาดสด')
+@section('title', 'ค่าธรรมเนียมตลาดไทยพร้อม')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
@@ -17,10 +17,10 @@
     $cashback = (float) ($stats['total_cashback'] ?? 0);
     $grossPie = max(0.01, $gp + $sellerNet);
     $gpShare = round($gp / $grossPie * 100, 1);
-    // ตลาดสด 10% คงที่ทุกร้าน (ร้านที่อยู่ในเดือนฟรี/ช่วงแคมเปญ = 0%)
+    // ตลาดไทยพร้อม 10% คงที่ทุกร้าน (ร้านที่อยู่ในเดือนฟรี/ช่วงแคมเปญ = 0%)
     $currentGpRate = \App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE;
 @endphp
-<x-royal.page-header title="ค่าธรรมเนียมและส่วนแบ่ง" icon="fa-coins" :sub="'ค่า GP ตลาดสด '.\App\Services\Pricing\NewShopGpFree::rateText($currentGpRate).'% คงที่ทุกร้าน ร้านเปิดใหม่ฟรีเดือนแรก'" :back="route('admin.fresh-market.dashboard')" />
+<x-royal.page-header title="ค่าธรรมเนียมและส่วนแบ่ง" icon="fa-coins" :sub="'ค่า GP ตลาดไทยพร้อม '.\App\Services\Pricing\NewShopGpFree::rateText($currentGpRate).'% คงที่ทุกร้าน ร้านเปิดใหม่ฟรีเดือนแรก'" :back="route('admin.fresh-market.dashboard')" />
 
 <div x-data="{}" class="space-y-4 md:space-y-5">
 
@@ -49,7 +49,7 @@
                 <div class="flex items-center gap-[10px]"><span class="w-[12px] h-[12px] rounded-[4px] [background:var(--w-ok)]"></span><span class="flex-1">ร้านได้รับ</span><b class="tr-num">฿{{ number_format($sellerNet, 2) }}</b></div>
                 <div class="h-px bg-tr-line"></div>
                 <div class="text-[12px] text-tr-muted [line-height:1.6]">
-                    ตลาดสด: ร้านตั้ง "ราคาร้าน" · ส่งไรเดอร์ = ราคาร้าน + GP (GP บวกบนราคาที่ลูกค้าเห็น ร้านได้ราคาร้านเต็ม) · รับเองที่ร้านไม่มี GP
+                    ตลาดไทยพร้อม: ร้านตั้ง "ราคาร้าน" · ส่งไรเดอร์ = ราคาร้าน + GP (GP บวกบนราคาที่ลูกค้าเห็น ร้านได้ราคาร้านเต็ม) · รับเองที่ร้านไม่มี GP
                     · ไม่มี VAT ทุกช่องทาง (ไม่บวกผู้ซื้อ ไม่หักร้าน) · ไม่มีค่าแนะนำหักจากร้าน · แคชแบ็คตามโปรแพลตฟอร์มออกจากกระเป๋าแพลตฟอร์ม
                     · ออเดอร์เก็บเงินปลายทางเดิม ร้านรับเงินสดเอง ค่า GP จึงตั้งเป็นยอดค้างแล้วหักจากวอลเลตร้านภายหลัง
                 </div>

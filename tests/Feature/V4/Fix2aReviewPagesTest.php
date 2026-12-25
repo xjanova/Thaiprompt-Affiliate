@@ -27,7 +27,7 @@ use Tests\TestCase;
  * - หน้าติดตามไรเดอร์: งานรอไรเดอร์ (pending) ยัง poll ต่อ (watch) + มีปุ่มตรวจสอบสถานะ
  * - หน้าส่งงานไรเดอร์: ซ่อนปุ่มลอย Theme Studio / Eve ไม่ให้ทับแถบปุ่มหลัก
  * - สวิตช์แชร์ตำแหน่ง/ส่งตำแหน่งสด: ส่ง element เข้าไปเพื่อตั้งสวิตช์กลับเมื่อทำไม่สำเร็จ
- * - แบนเนอร์หน้าแรกตลาดสด + กรอบมือถือในแอดมิน: สไลด์ซ้อนช่องเดียวกัน (ไม่กระตุก)
+ * - แบนเนอร์หน้าแรกตลาดไทยพร้อม + กรอบมือถือในแอดมิน: สไลด์ซ้อนช่องเดียวกัน (ไม่กระตุก)
  * ทุกหน้าต้องตอบ 200 และใช้ธีม V4 (tp-card)
  */
 class Fix2aReviewPagesTest extends TestCase
@@ -52,7 +52,7 @@ class Fix2aReviewPagesTest extends TestCase
         Cache::flush();
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 0,
@@ -266,7 +266,7 @@ class Fix2aReviewPagesTest extends TestCase
 
         $this->assertStringContainsString('tp-card', $html, 'หน้าไม่ได้ใช้ธีม V4');
         if ($taladsodScope) {
-            $this->assertStringContainsString('ts-scope', $html, 'หน้าไม่มีชุด UI ตลาดสด');
+            $this->assertStringContainsString('ts-scope', $html, 'หน้าไม่มีชุด UI ตลาดไทยพร้อม');
         }
 
         return $html;

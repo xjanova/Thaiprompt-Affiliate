@@ -14,7 +14,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>@yield('title', 'ไทยพร้อม · แพลตฟอร์มเพื่อชีวิตที่ดีกว่า') · {{ config('app.brand_name', 'Thai Prompt') }}</title>
-    <meta name="description" content="@yield('meta_description', 'ไทยพร้อม — แพลตฟอร์มคนไทย รวมอีคอมเมิร์ซ ไรเดอร์ ตลาดสด กระเป๋าเงินดิจิทัล และระบบปันผลโปร่งใสด้วย Blockchain')">
+    <meta name="description" content="@yield('meta_description', 'ไทยพร้อม — แพลตฟอร์มคนไทย รวมอีคอมเมิร์ซ ไรเดอร์ ตลาดไทยพร้อม กระเป๋าเงินดิจิทัล และระบบปันผลโปร่งใสด้วย Blockchain')">
     @yield('meta')
 
     <link rel="icon" type="image/x-icon" href="{{ asset('images/brand/favicon.ico') }}">

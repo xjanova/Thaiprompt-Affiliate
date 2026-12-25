@@ -148,7 +148,7 @@ class ProductContentGuard
     }
 
     /**
-     * เหมือน inspect() แต่โยน FreshMarketException (ตลาดสดมีตัวดักข้อความไทยอยู่แล้วทุกช่องทาง)
+     * เหมือน inspect() แต่โยน FreshMarketException (ตลาดไทยพร้อมมีตัวดักข้อความไทยอยู่แล้วทุกช่องทาง)
      *
      * @throws FreshMarketException
      */
@@ -160,7 +160,7 @@ class ProductContentGuard
     }
 
     /**
-     * ชื่อกลุ่ม/ตัวเลือกจาก option_groups (ตลาดสด) เป็นข้อความเดียว
+     * ชื่อกลุ่ม/ตัวเลือกจาก option_groups (ตลาดไทยพร้อม) เป็นข้อความเดียว
      */
     public static function optionText(mixed $groups): string
     {

@@ -96,12 +96,12 @@ class GpSplitService
     public const SUB_CLAWBACK = 'gp_split_clawback';
 
     /**
-     * 🥬 (เจ้าของตัดสิน 2026-12-19 ข้อ 3) แบ่ง GP ตลาดสดเฉพาะออเดอร์ที่ปิดตั้งแต่วันที่นี้ (migration ตั้งให้ตอนเปิดใช้)
-     *    ไม่ย้อนจ่ายออเดอร์เก่าก่อนเปิดใช้ · ไม่มีค่าตั้ง = ไม่แบ่ง GP ตลาดสด
+     * 🥬 (เจ้าของตัดสิน 2026-12-19 ข้อ 3) แบ่ง GP ตลาดไทยพร้อมเฉพาะออเดอร์ที่ปิดตั้งแต่วันที่นี้ (migration ตั้งให้ตอนเปิดใช้)
+     *    ไม่ย้อนจ่ายออเดอร์เก่าก่อนเปิดใช้ · ไม่มีค่าตั้ง = ไม่แบ่ง GP ตลาดไทยพร้อม
      */
     public const KEY_FRESH_MARKET_SINCE = 'gp_split.fresh_market_since';
 
-    /** sub_type GP ตลาดสด / แคชแบ็ค / ค่าแนะนำเพื่อน (ค่าเดียวกับ FreshMarketService::PLATFORM_*) */
+    /** sub_type GP ตลาดไทยพร้อม / แคชแบ็ค / ค่าแนะนำเพื่อน (ค่าเดียวกับ FreshMarketService::PLATFORM_*) */
     private const FRESH_GP = 'fresh_market_gp';
 
     private const FRESH_CASHBACK = 'fresh_market_cashback';
@@ -383,7 +383,7 @@ class GpSplitService
     }
 
     /**
-     * แผนการแบ่งตามผู้ซื้อ (สายงาน) และเขตของร้าน (กองคีย์แมน) — ใช้ร่วมกันระหว่างออเดอร์ร้านค้าและออเดอร์ตลาดสด
+     * แผนการแบ่งตามผู้ซื้อ (สายงาน) และเขตของร้าน (กองคีย์แมน) — ใช้ร่วมกันระหว่างออเดอร์ร้านค้าและออเดอร์ตลาดไทยพร้อม
      *
      * @param  array<string, mixed>  $config
      * @param  array{amp_code: ?string, label: ?string, user_id: ?int, problem: ?string}  $zone  จาก OrderZoneService
@@ -508,7 +508,7 @@ class GpSplitService
     }
 
     /**
-     * ย้ายเงินตามแผน + บันทึกแถวผ่าน $saveRow — ใช้ร่วมกันระหว่างออเดอร์ร้านค้าและตลาดสด
+     * ย้ายเงินตามแผน + บันทึกแถวผ่าน $saveRow — ใช้ร่วมกันระหว่างออเดอร์ร้านค้าและตลาดไทยพร้อม
      *
      * @param  string  $platformSource  source_type ของรายการกระเป๋าแพลตฟอร์ม
      * @param  string  $walletSource  reference_type ของรายการกระเป๋าผู้รับ
@@ -810,14 +810,14 @@ class GpSplitService
     }
 
     // =====================================================================
-    // ตลาดสด (เจ้าของตัดสิน 2026-12-19 ข้อ 3)
+    // ตลาดไทยพร้อม (เจ้าของตัดสิน 2026-12-19 ข้อ 3)
     // =====================================================================
 
     /**
-     * แบ่ง GP ของออเดอร์ตลาดสดที่ปิดแล้ว (idempotent) — สัดส่วน/ผู้รับเหมือนออเดอร์ร้านค้า
+     * แบ่ง GP ของออเดอร์ตลาดไทยพร้อมที่ปิดแล้ว (idempotent) — สัดส่วน/ผู้รับเหมือนออเดอร์ร้านค้า
      *
      * แบ่งเฉพาะ GP ที่เหลือหลังจ่ายแคชแบ็คผู้ซื้อและค่าแนะนำเพื่อน (เจ้าของเลือก 1ก)
-     * ออเดอร์ตลาดสดที่ปิดแล้วคืนเงินไม่ได้ (เงินออกจาก escrow แล้ว) จึงไม่ต้องดึงคืน
+     * ออเดอร์ตลาดไทยพร้อมที่ปิดแล้วคืนเงินไม่ได้ (เงินออกจาก escrow แล้ว) จึงไม่ต้องดึงคืน
      * GP 0% (เดือนฟรีของร้านใหม่/แคมเปญ) → ไม่มีอะไรแบ่ง
      *
      * @return array{order_id: int, status: string, gp?: float, shares?: array<int, array<string, mixed>>, reason?: string}
@@ -878,7 +878,7 @@ class GpSplitService
                 FreshMarketOrder::class,
                 (int) $locked->id,
                 (string) $locked->order_number,
-                'ออเดอร์ตลาดสด',
+                'ออเดอร์ตลาดไทยพร้อม',
                 $gp,
                 $plan,
                 fn (array $attrs) => FreshMarketGpSplitPayout::create(['fresh_market_order_id' => $locked->id] + $attrs)
@@ -891,7 +891,7 @@ class GpSplitService
     }
 
     /**
-     * GP ตลาดสดที่เหลือให้แบ่ง = GP ที่เข้ากระเป๋า fee − แคชแบ็คผู้ซื้อ − ค่าแนะนำเพื่อน (ของออเดอร์นี้)
+     * GP ตลาดไทยพร้อมที่เหลือให้แบ่ง = GP ที่เข้ากระเป๋า fee − แคชแบ็คผู้ซื้อ − ค่าแนะนำเพื่อน (ของออเดอร์นี้)
      */
     public function splittableFreshGp(int $orderId): float
     {
@@ -909,7 +909,7 @@ class GpSplitService
     }
 
     /**
-     * ออเดอร์ตลาดสดที่ปิดแล้วแต่ยังไม่ได้แบ่ง GP (ให้ cron ตามเก็บ ถ้าการแบ่งตอนปิดออเดอร์ล้ม)
+     * ออเดอร์ตลาดไทยพร้อมที่ปิดแล้วแต่ยังไม่ได้แบ่ง GP (ให้ cron ตามเก็บ ถ้าการแบ่งตอนปิดออเดอร์ล้ม)
      *
      * @return int จำนวนออเดอร์ที่แบ่งสำเร็จ
      */
@@ -957,7 +957,7 @@ class GpSplitService
     }
 
     /**
-     * วันเริ่มแบ่ง GP ตลาดสด (null = ยังไม่เปิดใช้)
+     * วันเริ่มแบ่ง GP ตลาดไทยพร้อม (null = ยังไม่เปิดใช้)
      */
     public static function freshMarketSince(): ?\Illuminate\Support\Carbon
     {

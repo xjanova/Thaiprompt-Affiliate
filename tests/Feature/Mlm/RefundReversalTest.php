@@ -591,14 +591,14 @@ class RefundReversalTest extends TestCase
     }
 
     /**
-     * หนี้ตลาดสด (ค่า GP/ต้นทุนไรเดอร์) ระบบต้นทางเก็บเอง → ไม่บล็อกการถอน และไม่ถูกหักจากคอม MLM เข้ากองทุนคืนเงิน
+     * หนี้ตลาดไทยพร้อม (ค่า GP/ต้นทุนไรเดอร์) ระบบต้นทางเก็บเอง → ไม่บล็อกการถอน และไม่ถูกหักจากคอม MLM เข้ากองทุนคืนเงิน
      */
     public function test_fresh_market_seller_debt_does_not_block_withdrawal_or_get_collected_from_mlm_income(): void
     {
         $user = User::find($this->s->user_id);
         $user->forceFill(['kyc_status' => 'approved'])->save();
         Wallet::where('user_id', $user->id)->update(['balance' => 500]);
-        $debt = WalletDebt::createDebt($user->id, 120, \App\Services\FreshMarketService::DEBT_SOURCE_GP, 1, 'ทดสอบค่า GP ตลาดสด');
+        $debt = WalletDebt::createDebt($user->id, 120, \App\Services\FreshMarketService::DEBT_SOURCE_GP, 1, 'ทดสอบค่า GP ตลาดไทยพร้อม');
 
         $this->payStandaloneCommission(100);
         $this->assertEqualsWithDelta(120.0, (float) $debt->fresh()->remaining_amount, 0.001);

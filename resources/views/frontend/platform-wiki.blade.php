@@ -2438,7 +2438,7 @@ class CommissionSimulator {
                     <tr>
                         <td><strong>Platform (Admin)</strong></td>
                         <td>ค่า GP ที่บวกบนราคาร้านตอนลูกค้าสั่งออนไลน์</td>
-                        <td>{{ \App\Services\Pricing\NewShopGpFree::storeRuleText() }} · ตลาดสด {{ \App\Services\Pricing\NewShopGpFree::rateText(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}%</td>
+                        <td>{{ \App\Services\Pricing\NewShopGpFree::storeRuleText() }} · ตลาดไทยพร้อม {{ \App\Services\Pricing\NewShopGpFree::rateText(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}%</td>
                     </tr>
                     <tr>
                         <td><strong>Affiliate (ผู้แนะนำ)</strong></td>

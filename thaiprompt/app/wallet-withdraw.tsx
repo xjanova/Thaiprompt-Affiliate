@@ -46,6 +46,8 @@ import {
   getWithdrawals,
   normalizeWithdrawPreview,
   previewWithdraw,
+  OWN_WALLET_LABELS,
+  toOwnWallet,
   type OwnWallet,
   setDefaultPayoutAccount,
   setWalletPin,
@@ -267,7 +269,7 @@ const accountVerifyState = (
 };
 
 /** ย้ายเงินออกจากกระเป๋าที่เปิดอยู่ ไปอีกกระเป๋าของตัวเอง */
-const MoveMoneyCard = ({ from, balance, onDone }: { from: OwnWallet; balance: number; onDone: () => void }) => {
+const MoveMoneyCard = ({ from, targets, balance, onDone }: { from: OwnWallet; targets: OwnWallet[]; balance: number; onDone: () => void }) => {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
@@ -275,9 +277,9 @@ const MoveMoneyCard = ({ from, balance, onDone }: { from: OwnWallet; balance: nu
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
   /** ยอดเดิมที่ยังไม่รู้ผล (เน็ตหลุด) ใช้คีย์เดิม = ไม่ย้ายซ้ำ */
-  const keyRef = useRef<{ amount: number; key: string } | null>(null);
-  const to: OwnWallet = from === 'shop' ? 'personal' : 'shop';
-  const toLabel = to === 'shop' ? 'กระเป๋าร้านค้า' : 'กระเป๋าส่วนตัว';
+  const keyRef = useRef<{ amount: number; to: OwnWallet; key: string } | null>(null);
+  const [to, setTo] = useState<OwnWallet>(targets[0]);
+  const toLabel = OWN_WALLET_LABELS[to];
 
   const submit = async () => {
     if (busyRef.current) return;
@@ -288,8 +290,8 @@ const MoveMoneyCard = ({ from, balance, onDone }: { from: OwnWallet; balance: nu
     busyRef.current = true;
     setError(null);
     try {
-      if (keyRef.current?.amount !== value) keyRef.current = { amount: value, key: newIdempotencyKey() };
-      const result = await moveOwnMoney({ to, amount: value, pin }, keyRef.current.key);
+      if (keyRef.current?.amount !== value || keyRef.current.to !== to) keyRef.current = { amount: value, to, key: newIdempotencyKey() };
+      const result = await moveOwnMoney({ from, to, amount: value, pin }, keyRef.current.key);
       setPin('');
       if (result.success) {
         keyRef.current = null;
@@ -310,12 +312,19 @@ const MoveMoneyCard = ({ from, balance, onDone }: { from: OwnWallet; balance: nu
   };
 
   if (!open) {
-    return <Button3D title={`ย้ายเงินไป${toLabel}`} icon="arrows-clockwise" size="sm" variant="secondary" onPress={() => setOpen(true)} style={styles.secondary} />;
+    return <Button3D title={targets.length > 1 ? 'ย้ายเงินไปกระเป๋าอื่น' : `ย้ายเงินไป${toLabel}`} icon="arrows-clockwise" size="sm" variant="secondary" onPress={() => setOpen(true)} style={styles.secondary} />;
   }
   return (
     <Card3D padding={spacing.lg} style={styles.secondary}>
       <Text style={[typography.h3, { color: colors.textStrong }]}>ย้ายเงินไป{toLabel}</Text>
       <Text style={[typography.bodySm, { color: colors.textMuted }]}>ไม่มีค่าธรรมเนียม ภาษีตอนถอนคิดตามที่มาเดิมของเงิน</Text>
+      {targets.length > 1 && (
+        <View style={styles.chipRow}>
+          {targets.map((t) => (
+            <Chip key={t} label={OWN_WALLET_LABELS[t]} selected={to === t} onPress={() => setTo(t)} />
+          ))}
+        </View>
+      )}
       <MoneyInput value={amount} onChangeText={(t) => setAmount(sanitizeAmount(t))} keyboardType="decimal-pad" placeholder="0" accessibilityLabel="จำนวนเงินที่จะย้าย" />
       <Field label="PIN 6 หลัก" value={pin} onChangeText={(t) => setPin(onlyDigits(t, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="••••••" style={styles.pinInput} />
       {!!error && <ErrorNote text={error} />}
@@ -499,9 +508,9 @@ export default function WalletWithdrawScreen() {
   const { colors } = useTheme();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
-  // กระเป๋าที่จะถอน — ร้านตลาดสดเปิดมาพร้อม ?wallet=shop
+  // กระเป๋าที่จะถอน — ร้านตลาดไทยพร้อมเปิดมาพร้อม ?wallet=market · ร้าน e-commerce = shop
   const params = useLocalSearchParams<{ wallet?: string }>();
-  const [wallet, setWallet] = useState<OwnWallet>(params.wallet === 'shop' ? 'shop' : 'personal');
+  const [wallet, setWallet] = useState<OwnWallet>(toOwnWallet(params.wallet));
   const walletRef = useRef(wallet);
 
   const [info, setInfo] = useState<WithdrawInfo | null>(null);
@@ -735,7 +744,7 @@ export default function WalletWithdrawScreen() {
 
     const result = await withdraw(
       {
-        ...(wallet === 'shop' ? { wallet } : {}),
+        ...(wallet !== 'personal' ? { wallet } : {}),
         amount: request.amount,
         pin: pinCode,
         payment_method_id: request.account.id,
@@ -1096,6 +1105,8 @@ export default function WalletWithdrawScreen() {
       );
     }
 
+    // กระเป๋าที่เปิดอยู่ต้องอยู่ในรายการเสมอ (เข้ามาจากหน้าร้านที่ยังไม่มียอด) · ส่วนตัวอยู่หน้าสุด
+    const ownWallets = Array.from(new Set<OwnWallet>(['personal', ...info.wallets.map((w) => w.type), wallet]));
     const quickAmounts = [info.limits.min_amount, 500, 1000, info.balance]
       .map((v) => Math.floor(Number(v) || 0))
       .filter((v, i, arr) => v > 0 && v <= info.balance && arr.indexOf(v) === i);
@@ -1103,17 +1114,18 @@ export default function WalletWithdrawScreen() {
     return (
       <>
         {debtNotice}
-        {info.shop_balance !== null && (info.shop_balance > 0 || wallet === 'shop') && (
+        {ownWallets.length > 1 && (
           <View style={styles.chipRow}>
-            <Chip label="กระเป๋าส่วนตัว" selected={wallet === 'personal'} onPress={() => switchWallet('personal')} />
-            <Chip label="กระเป๋าร้านค้า" selected={wallet === 'shop'} onPress={() => switchWallet('shop')} />
+            {ownWallets.map((t) => (
+              <Chip key={t} label={OWN_WALLET_LABELS[t]} selected={wallet === t} onPress={() => switchWallet(t)} />
+            ))}
           </View>
         )}
         {/* ยอดที่ถอนได้ — การ์ดน้ำเงินแบบบัตรโลหะ */}
         <NavyCard>
           <View style={styles.cardHeadRow}>
             <Icon name="wallet" size={18} color={colors.goldLight} weight="fill" />
-            <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>{info.shop_balance === null ? 'ยอดในกระเป๋าเงิน' : wallet === 'shop' ? 'ยอดในกระเป๋าร้านค้า' : 'ยอดในกระเป๋าส่วนตัว'}</Text>
+            <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>{ownWallets.length > 1 ? `ยอดใน${OWN_WALLET_LABELS[wallet]}` : 'ยอดในกระเป๋าเงิน'}</Text>
           </View>
           <MoneyText text={formatBaht(info.balance, { decimals: 2 })} color={colors.goldLight} size={36} style={styles.balance} />
           {info.pending_withdrawal_amount > 0 && (
@@ -1134,8 +1146,8 @@ export default function WalletWithdrawScreen() {
           )}
         </NavyCard>
 
-        {info.shop_balance !== null && (info.shop_balance > 0 || wallet === 'shop') && info.balance > 0 && (
-          <MoveMoneyCard key={wallet} from={wallet} balance={info.balance} onDone={() => loadInfo('refresh')} />
+        {ownWallets.length > 1 && info.balance > 0 && (
+          <MoveMoneyCard key={wallet} from={wallet} targets={ownWallets.filter((t) => t !== wallet)} balance={info.balance} onDone={() => loadInfo('refresh')} />
         )}
 
         {/* บัญชีรับเงิน */}

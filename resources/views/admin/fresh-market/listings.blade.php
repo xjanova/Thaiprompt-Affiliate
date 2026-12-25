@@ -1,5 +1,5 @@
 {{--
- | สินค้าตลาดสด (admin.fresh-market.listings) — ธีม V4
+ | สินค้าตลาดไทยพร้อม (admin.fresh-market.listings) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@listings: $listings (paginator, with seller, category), $categories (หมวดที่เปิดอยู่)
  | ตัวกรอง GET: status (draft|active|sold_out|expired|suspended), category_id, seller_id, search
  | การกระทำ: POST listings.approve (เปิดขาย/ของหมด→sold_out) / listings.suspend {reason?} ผ่านโมดัลยืนยัน
@@ -7,7 +7,7 @@
 --}}
 @extends('layouts.admin-royal')
 
-@section('title', 'สินค้าตลาดสด')
+@section('title', 'สินค้าตลาดไทยพร้อม')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
@@ -16,7 +16,7 @@
     $sellerFilter = request('seller_id') ? \App\Models\FreshMarketSeller::withTrashed()->find((int) request('seller_id'), ['id', 'shop_name']) : null;
     $hasFilter = request()->hasAny(['status', 'category_id', 'seller_id', 'search']);
 @endphp
-<x-royal.page-header title="สินค้าตลาดสด" icon="fa-basket-shopping" sub="ตรวจสินค้า อนุมัติเปิดขาย หรือระงับสินค้าที่ไม่เหมาะสม" :back="route('admin.fresh-market.dashboard')" />
+<x-royal.page-header title="สินค้าตลาดไทยพร้อม" icon="fa-basket-shopping" sub="ตรวจสินค้า อนุมัติเปิดขาย หรือระงับสินค้าที่ไม่เหมาะสม" :back="route('admin.fresh-market.dashboard')" />
 
 <div x-data="{}" class="space-y-4 md:space-y-5">
 
@@ -121,7 +121,7 @@
                                 </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="full"><x-royal.empty :title="($hasFilter ? 'ไม่พบสินค้าตามเงื่อนไขที่เลือก' : 'ยังไม่มีสินค้าในตลาดสด')" icon="fa-box-open" /></td></tr>
+                        <tr><td colspan="7" class="full"><x-royal.empty :title="($hasFilter ? 'ไม่พบสินค้าตามเงื่อนไขที่เลือก' : 'ยังไม่มีสินค้าในตลาดไทยพร้อม')" icon="fa-box-open" /></td></tr>
                     @endforelse
                 </tbody>
             </table>

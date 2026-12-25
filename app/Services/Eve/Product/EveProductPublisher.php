@@ -225,7 +225,7 @@ class EveProductPublisher
         return (float) ($this->pricing->quote($draft)['store_price'] ?? throw new EveProductException('PRICE_MISSING', 'ยังคิดราคาขายไม่ได้ค่ะ กรุณาใส่ราคาขายเอง'));
     }
 
-    /** ร้านออนไลน์ไม่มีช่องหน่วยขาย → บอกไว้ในรายละเอียด */
+    /** ร้าน e-commerce ไม่มีช่องหน่วยขาย → บอกไว้ในรายละเอียด */
     private function description(EveProductDraft $draft): ?string
     {
         $text = trim((string) $draft->field('description'));

@@ -1,5 +1,5 @@
 /**
- * FreshOrdersList — รายการออเดอร์ตลาดสดของฉัน (ใช้ในแท็บคำสั่งซื้อ + /taladsod/orders)
+ * FreshOrdersList — รายการออเดอร์ตลาดไทยพร้อมของฉัน (ใช้ในแท็บคำสั่งซื้อ + /taladsod/orders)
  *
  * - การ์ดขาวต่อออเดอร์: ร้าน + เลขออเดอร์ + ป้ายสถานะ · รูปอาหารมุมมน · วิธีรับของ + ยอดทอง
  * - เปลี่ยนตัวกรองระหว่างโหลด → ทิ้งผลเก่า (requestId)
@@ -45,7 +45,7 @@ export const FmOrderRow: React.FC<{ order: FmOrder }> = ({ order }) => {
   const { colors } = useTheme();
   const first = order.items[0];
   const image = fmImageUri(first?.image_url);
-  const title = order.items_summary || first?.title || 'ออเดอร์ตลาดสด';
+  const title = order.items_summary || first?.title || 'ออเดอร์ตลาดไทยพร้อม';
 
   return (
     <Card3D
@@ -54,11 +54,11 @@ export const FmOrderRow: React.FC<{ order: FmOrder }> = ({ order }) => {
       radius={20}
       shadow="sm"
       style={styles.card}
-      accessibilityLabel={`ออเดอร์ตลาดสด ${order.order_number} ${fmOrderLabel(order)}`}
+      accessibilityLabel={`ออเดอร์ตลาดไทยพร้อม ${order.order_number} ${fmOrderLabel(order)}`}
     >
       <View style={styles.rowTop}>
         <View style={styles.flex}>
-          <MetaItem icon="basket" text={`${order.seller?.shop_name || 'ตลาดสด'} · ${order.order_number}`} color={colors.text} />
+          <MetaItem icon="basket" text={`${order.seller?.shop_name || 'ตลาดไทยพร้อม'} · ${order.order_number}`} color={colors.text} />
           <Text style={[typography.micro, styles.date, { color: colors.textFaint }]}>{formatThaiDateTime(order.created_at)}</Text>
         </View>
         <Pill label={fmOrderLabel(order)} tone={FM_ORDER_TONE[order.order_status] || 'neutral'} />
@@ -96,7 +96,7 @@ export const FmOrderRow: React.FC<{ order: FmOrder }> = ({ order }) => {
 };
 
 export interface FreshOrdersListProps {
-  /** ส่วนหัวเพิ่มเติมด้านบนตัวกรอง (เช่น ปุ่มสลับร้านค้า/ตลาดสด) */
+  /** ส่วนหัวเพิ่มเติมด้านบนตัวกรอง (เช่น ปุ่มสลับร้านค้า/ตลาดไทยพร้อม) */
   header?: React.ReactNode;
 }
 
@@ -196,9 +196,9 @@ export const FreshOrdersList: React.FC<FreshOrdersListProps> = ({ header }) => {
         <EmptyState
           compact
           art="basket"
-          title={filter === 'all' ? 'ยังไม่มีออเดอร์ตลาดสด' : 'ไม่มีออเดอร์ในสถานะนี้'}
+          title={filter === 'all' ? 'ยังไม่มีออเดอร์ตลาดไทยพร้อม' : 'ไม่มีออเดอร์ในสถานะนี้'}
           message="ผัดกะเพราร้อนๆ จากร้านใกล้บ้านรออยู่นะ"
-          actionLabel="ไปตลาดสด"
+          actionLabel="ไปตลาดไทยพร้อม"
           onAction={() => router.push('/taladsod' as never)}
         />
       }

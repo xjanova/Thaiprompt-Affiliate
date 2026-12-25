@@ -1,5 +1,5 @@
 /**
- * TaladsodCartBar — แถบตะกร้าตลาดสดลอยท้ายจอ (น้ำเงินกรมท่า + ปุ่มทอง)
+ * TaladsodCartBar — แถบตะกร้าตลาดไทยพร้อมลอยท้ายจอ (น้ำเงินกรมท่า + ปุ่มทอง)
  *
  * แสดงเมื่อมีของในตะกร้าเท่านั้น: จำนวนชิ้น · ยอดรวม · ปุ่ม "ดูตะกร้า"
  * ข้อมูลจาก useTaladsodCartStore (โหลดเงียบๆ เมื่อข้อมูลเก่ากว่า 1 นาที)
@@ -51,7 +51,7 @@ export const TaladsodCartBar: React.FC<{ bottomOffset?: number }> = ({ bottomOff
       <Pressable
         onPress={openCart}
         accessibilityRole="button"
-        accessibilityLabel={`ดูตะกร้าตลาดสด ${count} ชิ้น ยอดรวม ${formatBaht(cart?.subtotal ?? 0)}`}
+        accessibilityLabel={`ดูตะกร้าตลาดไทยพร้อม ${count} ชิ้น ยอดรวม ${formatBaht(cart?.subtotal ?? 0)}`}
       >
         <LinearGradient colors={gradients.navy} style={[styles.bar, shadowStyle('lg', '#060D1B')]}>
           <View style={styles.iconBox}>
@@ -62,7 +62,7 @@ export const TaladsodCartBar: React.FC<{ bottomOffset?: number }> = ({ bottomOff
           </View>
           <View style={styles.flex}>
             <Text numberOfLines={1} style={[styles.title, { color: '#FFFFFF' }]}>
-              {shopName || 'ตะกร้าตลาดสด'}
+              {shopName || 'ตะกร้าตลาดไทยพร้อม'}
             </Text>
             <Text style={[styles.sub, { color: 'rgba(214,222,238,0.75)' }]}>
               {count.toLocaleString('th-TH')} ชิ้น · {formatBaht(cart?.subtotal ?? 0)}

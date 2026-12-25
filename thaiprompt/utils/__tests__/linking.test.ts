@@ -13,7 +13,7 @@ const APP_DIR = join(__dirname, '../../app');
 const hasScreen = (path: string): boolean =>
   [`${path}.tsx`, `(tabs)/${path}.tsx`, `${path}/index.tsx`, path].some((file) => existsSync(join(APP_DIR, file)));
 
-describe('isAllowedInternalRoute — ตลาดสด', () => {
+describe('isAllowedInternalRoute — ตลาดไทยพร้อม', () => {
   it.each(['/taladsod', '/taladsod?tab=near', '/taladsod/cart', '/taladsod/orders', '/taladsod/order/5', '/taladsod/shop/3', '/taladsod/listing/9', '/taladsod/errand/9'])(
     'หน้าในแอป %s → ไปได้',
     (path) => expect(isAllowedInternalRoute(path)).toBe(true)

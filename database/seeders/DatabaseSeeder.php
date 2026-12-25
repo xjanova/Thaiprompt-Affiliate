@@ -164,8 +164,8 @@ class DatabaseSeeder extends Seeder
             HoroscopeDreamDictionarySeeder::class,  // 💭 พจนานุกรมฝัน 100+ สัญลักษณ์ + เลขเด็ด
             HoroscopeSettingsSeeder::class,         // ⚙️ ค่าเริ่มต้นระบบดูดวงสาธารณะ
 
-            // 22. Fresh Market System (ตลาดสดไทยพร้อม)
-            FreshMarketSeeder::class,               // 🏪 ตลาดสดไทยพร้อม (Settings + 8 หมวดหมู่สินค้า)
+            // 22. Fresh Market System (ตลาดไทยพร้อม)
+            FreshMarketSeeder::class,               // 🏪 ตลาดไทยพร้อม (Settings + 8 หมวดหมู่สินค้า)
 
             // 23. Fortune Comment Reply
             FortuneCommentReplySeeder::class,       // 💬 คลังคำตอบคอมเมนต์ 100 ชุด (invite/blessing/thanks/emoji)

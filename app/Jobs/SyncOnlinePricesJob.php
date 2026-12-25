@@ -23,7 +23,7 @@ class SyncOnlinePricesJob
 
     /**
      * @param  array<int, int>|null  $sellerIds  user_id ของร้าน (null = ทั้งระบบ)
-     * @param  int|null  $freshSellerId  fresh_market_sellers.id (ร้านตลาดสดร้านเดียว)
+     * @param  int|null  $freshSellerId  fresh_market_sellers.id (ร้านตลาดไทยพร้อมร้านเดียว)
      */
     public function __construct(
         public readonly ?array $sellerIds = null,
@@ -96,7 +96,7 @@ class SyncOnlinePricesJob
     }
 
     /**
-     * ซิงก์สินค้าตลาดสดของร้านเดียวทันทีหลัง commit
+     * ซิงก์สินค้าตลาดไทยพร้อมของร้านเดียวทันทีหลัง commit
      *
      * @param  int  $freshSellerId  fresh_market_sellers.id
      */
