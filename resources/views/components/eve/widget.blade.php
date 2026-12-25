@@ -26,6 +26,8 @@
     $eveName = (string) \App\Services\Eve\EveConfig::get('assistant_name');
     $eveGreeting = trim((string) \App\Services\Eve\EveConfig::get('greeting'));
     $eveFloats = $surface !== 'admin';
+    // 📸 ลงสินค้าจากรูปถ่าย — ปุ่มกล้องและการ์ดมีเฉพาะคนที่มีร้าน (โค้ดอยู่ที่ x-eve.product-helper)
+    $eveProduct = $eveEnabled && \App\Services\Eve\Product\EveProductAccess::offersTo(auth()->user());
 @endphp
 
 @if ($eveEnabled)
@@ -175,7 +177,7 @@ html.eve-nobar .eve-edge{display:flex}
     @endif
 
     {{-- แผงแชท --}}
-    <div class="eve-panel" x-show="open" x-transition.scale.origin.bottom.right>
+    <div class="eve-panel" :class="productCard && 'eve-pm'" x-show="open" x-transition.scale.origin.bottom.right>
         <div class="eve-head">
             <div>
                 <div class="nm">{{ $eveName }}</div>
@@ -304,12 +306,21 @@ html.eve-nobar .eve-edge{display:flex}
                     <div class="eve-skel-c"></div><div class="eve-skel-c"></div><div class="eve-skel-c"></div>
                 </div>
             </div>
+            @if ($eveProduct)
+                <x-eve.product-helper />
+            @endif
             </div>
         </div>
 
         <div class="eve-foot">
+            @if ($eveProduct)
+                <button type="button" class="eve-cam" @click="$dispatch('eve-product:start')" title="ถ่ายรูปลงสินค้า" aria-label="ถ่ายรูปให้ {{ $eveName }} ลงสินค้า">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                </button>
+            @endif
             <input type="text" x-model="input" @keydown.enter="send()" :disabled="busy"
-                   placeholder="พิมพ์ว่าอยากได้อะไร เช่น หูฟังบลูทูธ งบ 500..." maxlength="500">
+                   placeholder="พิมพ์ว่าอยากได้อะไร เช่น หูฟังบลูทูธ งบ 500..." maxlength="500"
+                   :placeholder="productCard === 'open' ? 'บอกข้อมูลสินค้า เช่น ต้นทุน 35 กำไร 20' : 'พิมพ์ว่าอยากได้อะไร เช่น หูฟังบลูทูธ งบ 500...'">
             <button type="button" @click="send()" :disabled="busy || !input.trim()">➤</button>
         </div>
     </div>
@@ -395,6 +406,7 @@ function eveWidget() {
         open: false,
         input: '',
         messages: [],
+        productCard: '',        // การ์ดลงสินค้า (x-eve.product-helper): open = ข้อความที่พิมพ์คือข้อมูลสินค้า · done = ลงเสร็จแล้ว
         busy: false,
         searching: false,       // กำลังค้นหาสินค้าอยู่ (โชว์แผงค้นหาแทน "กำลังพิมพ์")
         searchLabel: '',        // ข้อความสถานะที่ไล่เปลี่ยนระหว่างค้น
@@ -582,7 +594,7 @@ function eveWidget() {
         // (ฝั่งเซิร์ฟเวอร์ตัดสินจริงอีกที — ถ้าเดาพลาดก็แค่เห็นแอนิเมชั่นค้นหา ไม่มีผลกับคำตอบ)
         looksLikeProductRequest(text) {
             const t = (text || '').trim();
-            if (!t) return false;
+            if (!t || this.productCard === 'open' || /(ลง|เพิ่ม|ขึ้น|กรอก)\s*(ขาย)?\s*(สินค้า|เมนู)|ลงขาย/.test(t)) return false;
             // ทักทาย/ขอบคุณ/ถามเรื่องระบบ = ไม่ใช่การหาของ (ตรงกับ blocklist ฝั่งเซิร์ฟเวอร์)
             if (/(สวัสดี|หวัดดี|ฮัลโหล|ขอบคุณ|ขอบใจ|บาย|เก่งมาก|น่ารัก|สมัคร|สมาชิก|เข้าสู่ระบบ|รหัสผ่าน|ค่าส่ง|กี่วัน|ติดตามพัสดุ|คือใคร|ชื่ออะไร)/.test(t)) return false;
             // ถามเรื่องบัญชี/สายงาน/เมนู/แจ้งทีมงาน — เซิร์ฟเวอร์ตอบจากข้อมูลจริง ไม่ได้ค้นสินค้า
@@ -760,7 +772,7 @@ function eveWidget() {
                         'X-Requested-With': 'XMLHttpRequest'
                     },
                     // page = ชื่อ route ปัจจุบัน → Eve รู้ว่าลูกค้ายืนอยู่หน้าไหน (เซิร์ฟเวอร์ตรวจ whitelist อีกชั้น)
-                    body: JSON.stringify({ message: text, history, page: this.pageRoute })
+                    body: JSON.stringify({ message: text, history, page: this.pageRoute, product_card: this.productCard === 'open' })
                 });
 
                 // ⚠️ ต้องเช็ค res.ok ก่อน — ไม่งั้น 429 จะเอาข้อความ "Too Many Attempts."
@@ -787,6 +799,7 @@ function eveWidget() {
                 const choices = data?.data?.choices || [];
                 this.messages.push({ role: 'assistant', content: reply, products: prods, actions: acts, search: srch, tours, choices });
                 this.emotion = this.moodToEmotion(data?.data?.mood);
+                if (data?.data?.product_draft) window.dispatchEvent(new CustomEvent('eve-product:draft', { detail: data.data.product_draft }));
                 // Eve อัปเกรดเป็นนักธุรกิจให้แล้ว → การ์ดอัปเกรดบนแดชบอร์ดหายทันที ไม่ต้องรีเฟรช
                 if (data?.data?.upgraded) {
                     window.dispatchEvent(new CustomEvent('member-upgraded'));
