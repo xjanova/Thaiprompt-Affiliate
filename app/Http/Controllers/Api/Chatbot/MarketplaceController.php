@@ -6,9 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\AiBotProfile;
 use App\Models\AiBotRental;
 use App\Models\OwnerEarning;
+use App\Services\RentalService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Validator;
 
 /**
  * Marketplace Controller
@@ -100,85 +101,9 @@ class MarketplaceController extends Controller
     /**
      * Rent a bot
      */
-    public function rent(Request $request, $id)
+    public function rent(): JsonResponse
     {
-        $user = Auth::user();
-
-        $bot = AiBotProfile::public()
-            ->rentable()
-            ->findOrFail($id);
-
-        // Check if user is the owner
-        if ($bot->owner_id === $user->id) {
-            return response()->json([
-                'success' => false,
-                'message' => 'คุณไม่สามารถเช่าบอทของตัวเองได้',
-            ], 422);
-        }
-
-        // Check if already rented
-        $existingRental = AiBotRental::where('bot_profile_id', $bot->id)
-            ->where('renter_id', $user->id)
-            ->active()
-            ->first();
-
-        if ($existingRental) {
-            return response()->json([
-                'success' => false,
-                'message' => 'คุณกำลังเช่าบอทนี้อยู่แล้ว',
-            ], 422);
-        }
-
-        // ตรวจสอบข้อมูลการเช่า (ใช้ rental_type แทน rental_plan)
-        $validator = Validator::make($request->all(), [
-            'rental_type' => 'required|in:monthly,per_message',
-            'months' => 'required_if:rental_type,monthly|integer|min:1|max:12',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        $rentalType = $request->rental_type;
-        $months = $request->months ?? 1;
-
-        // กำหนดราคาและวันที่ตาม rental type
-        if ($rentalType === 'monthly') {
-            $price = $bot->rental_price_per_month;
-            $totalAmount = $price * $months;
-            $startDate = now();
-            $endDate = now()->addMonths($months);
-        } else {
-            $price = $bot->rental_price_per_message;
-            $totalAmount = 0; // จะคำนวณตามการใช้งานจริง
-            $startDate = now();
-            $endDate = null; // ไม่มีวันหมดอายุสำหรับ per-message
-        }
-
-        // สร้างการเช่าใหม่ (ใช้ field names ที่ถูกต้องตาม schema)
-        $rental = AiBotRental::create([
-            'bot_profile_id' => $bot->id,
-            'renter_id' => $user->id,
-            'rental_type' => $rentalType,
-            'price' => $price,
-            'start_date' => $startDate,
-            'end_date' => $endDate,
-            'status' => 'active',
-            'total_amount' => $totalAmount,
-            'commission_rate' => $bot->commission_rate ?? 20,
-            'auto_renew' => $request->auto_renew ?? false,
-        ]);
-
-        // TODO: Process payment (implement payment logic here)
-
-        return response()->json([
-            'success' => true,
-            'message' => 'เช่าบอทสำเร็จ',
-            'data' => $rental->load(['botProfile.owner']),
-        ], 201);
+        return $this->rentalClosed();
     }
 
     /**
@@ -260,33 +185,22 @@ class MarketplaceController extends Controller
 
     /**
      * Renew rental
-     *
-     * ต่ออายุการเช่าบอท (เฉพาะแบบรายเดือนเท่านั้น)
      */
-    public function renewRental(Request $request, $rentalId)
+    public function renewRental(): JsonResponse
     {
-        $user = Auth::user();
+        return $this->rentalClosed();
+    }
 
-        $rental = AiBotRental::where('renter_id', $user->id)
-            ->findOrFail($rentalId);
-
-        // ตรวจสอบว่าเป็นแผนรายเดือนหรือไม่ (ใช้ rental_type แทน rental_plan)
-        if ($rental->rental_type !== 'monthly') {
-            return response()->json([
-                'success' => false,
-                'message' => 'สามารถต่ออายุได้เฉพาะแผนรายเดือนเท่านั้น',
-            ], 422);
-        }
-
-        $months = $request->months ?? 1;
-
-        $rental->renew($months);
-
+    /**
+     * ปิดการเช่าและต่ออายุบอทไว้ก่อน (เจ้าของสั่ง 2026-12-25)
+     */
+    private function rentalClosed(): JsonResponse
+    {
         return response()->json([
-            'success' => true,
-            'message' => 'ต่ออายุสำเร็จ',
-            'data' => $rental,
-        ]);
+            'success' => false,
+            'code' => 'BOT_RENTAL_CLOSED',
+            'message' => RentalService::CLOSED_MESSAGE,
+        ], 403);
     }
 
     /**

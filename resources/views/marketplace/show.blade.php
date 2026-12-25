@@ -12,6 +12,10 @@
         </ol>
     </nav>
 
+    @if(session('error'))
+        <p role="alert" class="mb-4 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300">{{ session('error') }}</p>
+    @endif
+
     <div class="row">
         <!-- Left Column: Bot Details -->
         <div class="col-lg-8">
@@ -171,102 +175,28 @@
                     </div>
                 </div>
             @else
-                <!-- Rental Options -->
-                @auth
+                {{-- 🔒 (2026-12-25) เจ้าของสั่งปิดการเช่าไว้ก่อน จึงแสดงราคาอย่างเดียว ไม่มีปุ่มเช่า --}}
+                <div class="mb-4 p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-100 dark:border-gray-700">
+                    <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">ค่าเช่าบอท</h2>
                     @if($bot->rental_price_per_month)
-                        <div class="card mb-3">
-                            <div class="card-header bg-primary text-white">
-                                <h5 class="mb-0">💳 เช่ารายเดือน</h5>
-                            </div>
-                            <div class="card-body">
-                                <div class="text-center mb-3">
-                                    <div class="display-6 fw-bold text-primary">
-                                        ฿{{ number_format($bot->rental_price_per_month, 2) }}
-                                    </div>
-                                    <div class="text-muted">ต่อเดือน</div>
-                                    <div class="mt-2"><x-tpix-price :thb="$bot->rental_price_per_month" size="lg" /></div>
-                                </div>
-
-                                <ul class="list-unstyled mb-3">
-                                    <li><i class="fas fa-check text-success"></i> ใช้ได้ไม่จำกัด</li>
-                                    <li><i class="fas fa-check text-success"></i> ต่ออายุอัตโนมัติ</li>
-                                    <li><i class="fas fa-check text-success"></i> ยกเลิกได้ทุกเวลา</li>
-                                </ul>
-
-                                <form method="POST" action="{{ route('marketplace.rent', $bot->id) }}">
-                                    @csrf
-                                    <input type="hidden" name="rental_type" value="monthly">
-
-                                    <div class="mb-3">
-                                        <label class="form-label">วิธีชำระเงิน</label>
-                                        <select name="payment_method" class="form-select" required>
-                                            <option value="wallet">Wallet</option>
-                                            <option value="credit_card">Credit Card</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="form-check mb-3">
-                                        <input type="checkbox" class="form-check-input" id="accept_terms_monthly" name="accept_terms" required>
-                                        <label class="form-check-label small" for="accept_terms_monthly">
-                                            ฉันยอมรับ <a href="#">เงื่อนไขการให้บริการ</a>
-                                        </label>
-                                    </div>
-
-                                    <button type="submit" class="btn btn-primary w-100">
-                                        เช่ารายเดือน
-                                    </button>
-                                </form>
-                            </div>
+                        <div class="mb-4">
+                            <span class="text-2xl font-bold text-purple-600 dark:text-purple-400">฿{{ number_format($bot->rental_price_per_month, 2) }}</span>
+                            <span class="text-gray-500 dark:text-gray-400">ต่อเดือน</span>
+                            <x-tpix-price :thb="$bot->rental_price_per_month" class="mt-1" />
                         </div>
                     @endif
-
                     @if($bot->rental_price_per_message)
-                        <div class="card mb-3">
-                            <div class="card-header bg-success text-white">
-                                <h5 class="mb-0">💬 เช่าต่อข้อความ</h5>
-                            </div>
-                            <div class="card-body">
-                                <div class="text-center mb-3">
-                                    <div class="display-6 fw-bold text-success">
-                                        ฿{{ number_format($bot->rental_price_per_message, 2) }}
-                                    </div>
-                                    <div class="text-muted">ต่อข้อความ</div>
-                                    <div class="mt-2"><x-tpix-price :thb="$bot->rental_price_per_message" size="lg" /></div>
-                                </div>
-
-                                <ul class="list-unstyled mb-3">
-                                    <li><i class="fas fa-check text-success"></i> จ่ายเมื่อใช้งาน</li>
-                                    <li><i class="fas fa-check text-success"></i> ไม่มีค่าเช่ารายเดือน</li>
-                                    <li><i class="fas fa-check text-success"></i> เหมาะสำหรับใช้เป็นครั้งคราว</li>
-                                </ul>
-
-                                <form method="POST" action="{{ route('marketplace.rent', $bot->id) }}">
-                                    @csrf
-                                    <input type="hidden" name="rental_type" value="per_message">
-                                    <input type="hidden" name="payment_method" value="wallet">
-
-                                    <div class="form-check mb-3">
-                                        <input type="checkbox" class="form-check-input" id="accept_terms_message" name="accept_terms" required>
-                                        <label class="form-check-label small" for="accept_terms_message">
-                                            ฉันยอมรับ <a href="#">เงื่อนไขการให้บริการ</a>
-                                        </label>
-                                    </div>
-
-                                    <button type="submit" class="btn btn-success w-100">
-                                        เช่าต่อข้อความ
-                                    </button>
-                                </form>
-                            </div>
+                        <div class="mb-4">
+                            <span class="text-lg font-bold text-gray-900 dark:text-white">฿{{ number_format($bot->rental_price_per_message, 2) }}</span>
+                            <span class="text-gray-500 dark:text-gray-400">ต่อข้อความ</span>
+                            <x-tpix-price :thb="$bot->rental_price_per_message" class="mt-1" />
                         </div>
                     @endif
-                @else
-                    <div class="card">
-                        <div class="card-body text-center">
-                            <p class="mb-3">กรุณาเข้าสู่ระบบเพื่อเช่าบอท</p>
-                            <a href="{{ route('login') }}" class="btn btn-primary">เข้าสู่ระบบ</a>
-                        </div>
-                    </div>
-                @endauth
+                    <button type="button" disabled
+                            class="w-full px-6 py-3 rounded-xl font-medium cursor-not-allowed bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
+                        ยังไม่เปิดให้เช่า
+                    </button>
+                </div>
             @endif
 
             <!-- Contact Owner -->
