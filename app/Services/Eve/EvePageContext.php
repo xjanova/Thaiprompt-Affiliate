@@ -53,6 +53,7 @@ class EvePageContext
         'rider' => ['user.rider.dashboard', 'user.rider.status', 'user.rider.register'],
         'shop' => ['seller.dashboard', 'taladsod.seller.dashboard', 'user.seller-apply.index', 'taladsod.register-seller'],
         'store' => ['seller.dashboard'],
+        'sales' => ['seller.analytics.index', 'seller.analytics.products', 'taladsod.seller.earnings'],
         'bot' => ['chatbot.index', 'seller.packages', 'user.seller-apply.index'],
         'zone' => ['user.zone-map.index'],
     ];
@@ -332,6 +333,12 @@ class EvePageContext
     public function isRider(EveActor $actor): bool
     {
         return ! $actor->isGuest() && $this->meets($actor, 'rider');
+    }
+
+    /** คนคนนี้มีร้านตลาดสดไหม — เจ้าของร้านตลาดสดยังเป็นสมาชิกทั่วไป (role ไม่ใช่ seller) */
+    public function hasFreshShop(EveActor $actor): bool
+    {
+        return ! $actor->isGuest() && $this->meets($actor, 'fresh_seller');
     }
 
     /** ข้อความพูดถึงหน้าใดหน้าหนึ่งที่รู้จักไหม (ไม่ดูสิทธิ์ ไม่แตะ DB) — ใช้แยกคำถามเรื่องระบบออกจากคุยทั่วไป */
