@@ -118,7 +118,7 @@ class BrandErrandFlowTest extends TestCase
         $summary = app(RiderEarningService::class)->summary($this->rider->fresh(), 'today');
         $this->assertSame([$income, 40.0], [$summary['gross_earnings'], $summary['carry_fee_earnings']]);
         $this->assertEqualsWithDelta($income, (float) $this->rider->fresh()->total_earnings, 0.001);
-        $this->assertEqualsWithDelta($income + 189, (float) app(WalletService::class)->getOrCreateWallet($this->rider->user)->fresh()->balance, 0.001);
+        $this->assertEqualsWithDelta($income + 189, (float) app(WalletService::class)->getOrCreateRiderWallet($this->rider->user)->fresh()->balance, 0.001);
         $this->withHeader('X-App-Build', (string) config('rider.min_app_build'))->actingAs($this->rider->user, 'sanctum')
             ->getJson('/api/v1/rider/earnings?period=today')->assertOk()
             ->assertJsonPath('data.recent_jobs.0.carry_fee', 40)->assertJsonPath('data.recent_jobs.0.rider_total', fn ($v) => abs($v - $income) < 0.001);

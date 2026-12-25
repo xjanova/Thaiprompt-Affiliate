@@ -412,8 +412,8 @@ class GiftService
             ]);
         }
 
-        // ไรเดอร์ที่ถือเงิน COD อยู่ ใช้ได้เฉพาะยอดที่ไม่ติดภาระนำส่ง (กติกาเดียวกับถอน/โอน)
-        $reserve = RiderJob::codReserveForUser((int) $sender->id);
+        // ภาระนำส่งเงิน COD ค้ำด้วยกระเป๋าไรเดอร์เท่านั้น — ของขวัญจ่ายจากกระเป๋าส่วนตัวจึงไม่ติด (กติกาเดียวกับถอน/โอน)
+        $reserve = $senderWallet->isRider() ? RiderJob::codReserveForUser((int) $sender->id) : 0.0;
         if ($reserve > 0 && self::cents($senderWallet->balance) - self::cents($reserve) < $amountCents) {
             throw GiftException::make(GiftException::INSUFFICIENT_BALANCE, 'ยอด ฿'.number_format($reserve, 2).' ถูกกันไว้สำหรับนำส่งเงินเก็บปลายทาง จึงใช้ส่งของขวัญไม่ได้', 422);
         }

@@ -159,7 +159,7 @@ class RiderScheduledCommandsTest extends TestCase
         $service->markPickedUp($job->fresh(), $rider, null);
 
         // ไรเดอร์ถอนเงินออกระหว่างวิ่ง → ตอนส่งยอดไม่พอเคลียร์ COD
-        Wallet::where('user_id', $rider->user_id)->update(['balance' => 5]);
+        Wallet::where('user_id', $rider->user_id)->rider()->update(['balance' => 5]);
         $service->deliver($job->fresh(), $rider, UploadedFile::fake()->create('p.jpg', 50, 'image/jpeg'), null, null, true);
 
         $job->refresh();
@@ -170,7 +170,7 @@ class RiderScheduledCommandsTest extends TestCase
         $this->assertSame(0, (int) $rider->fresh()->completed_jobs);
 
         // เติมเงินแล้ว sweep → เคลียร์ได้ครั้งเดียว
-        Wallet::where('user_id', $rider->user_id)->update(['balance' => 1000]);
+        Wallet::where('user_id', $rider->user_id)->rider()->update(['balance' => 1000]);
         $this->artisan('rider:sweep-pending')->assertSuccessful();
         $this->artisan('rider:sweep-pending')->assertSuccessful();
 
@@ -178,7 +178,7 @@ class RiderScheduledCommandsTest extends TestCase
         $this->assertNotNull($job->cod_settled_at);
         $this->assertNotNull($job->earnings_settled_at);
         $net = round(300 - (float) $job->rider_earnings, 2);
-        $this->assertEqualsWithDelta(1000 - $net, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta(1000 - $net, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
         $this->assertSame(1, (int) $rider->fresh()->completed_jobs);
     }
 
@@ -280,7 +280,8 @@ class RiderScheduledCommandsTest extends TestCase
             'approved_at' => now(),
         ], $overrides));
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateRiderWallet($user);
         $wallet->forceFill(['balance' => $walletBalance])->save();
 
         return $rider->fresh();

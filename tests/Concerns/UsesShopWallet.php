@@ -38,4 +38,18 @@ trait UsesShopWallet
 
         return $wallet;
     }
+
+    protected function riderBalance(User $user): float
+    {
+        return round((float) Wallet::where('user_id', $user->id)->where('type', Wallet::TYPE_RIDER)->value('balance'), 2);
+    }
+
+    /** ตั้งยอดในกระเป๋าไรเดอร์ */
+    protected function setRiderBalance(User $user, float $balance): Wallet
+    {
+        $wallet = app(WalletService::class)->getOrCreateRiderWallet($user);
+        $wallet->forceFill(['balance' => $balance])->save();
+
+        return $wallet;
+    }
 }

@@ -79,7 +79,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         $response = $this->withHeader('Idempotency-Key', 'tax-parity-1')->postJson('/api/v1/wallet/withdraw', [
             'amount' => 500, 'pin' => self::PIN, 'payment_method_id' => $this->method($seller)->id, 'expected_net_amount' => $app['net_amount'],
         ])->assertCreated();
-        $this->assertSame('ส่งคำขอถอนเงินสำเร็จ '.app(WithdrawalService::class)->policyTexts()['schedule'], $response->json('message'));
+        $this->assertSame('ส่งคำขอถอนเงินสำเร็จ รอบโอน'.\App\Support\Wallet\PayoutRound::dateText(\App\Support\Wallet\PayoutRound::next(\App\Models\Wallet::TYPE_PERSONAL)), $response->json('message'));
         $this->assertEquals(3, $response->json('data.tax'));
         $this->assertEquals(3, $response->json('data.tax_platform_share'));
         // คอลัมน์ JSON ของ MySQL เรียงชื่อช่องใหม่ จึงเทียบค่า ไม่เทียบลำดับช่อง
@@ -378,7 +378,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         $this->actingAs($this->admin())->post(route('admin.wallet-settings.reset-defaults'))->assertSessionHas('success');
         Cache::flush();
 
-        $this->assertEquals(['general' => 3.0, 'fresh' => 3.0, 'own' => 3.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0], app(\App\Services\Wallet\WithdrawalTaxService::class)->rates());
+        $this->assertEquals(['general' => 3.0, 'fresh' => 3.0, 'own' => 0.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0], app(\App\Services\Wallet\WithdrawalTaxService::class)->rates());
         $floor = WalletSetting::where('key', 'tax_threshold')->first();
         $this->assertSame(['0', false], [$floor->value, $floor->is_active]);
     }
