@@ -116,19 +116,13 @@
                             <div class="flex flex-col lg:flex-row gap-6">
                                 <!-- Bot Info -->
                                 <div class="flex items-center gap-4 flex-1">
-                                    @if($rental->botProfile->avatar_url)
-                                        <img src="{{ $rental->botProfile->avatar_url }}"
-                                             class="w-20 h-20 rounded-2xl object-cover shadow-lg ring-4 ring-gray-100 dark:ring-slate-700 group-hover:ring-purple-200 dark:group-hover:ring-purple-900 transition-all"
-                                             alt="{{ $rental->botProfile->name }}">
-                                    @else
-                                        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-3xl shadow-lg ring-4 ring-gray-100 dark:ring-slate-700 group-hover:ring-purple-200 dark:group-hover:ring-purple-900 transition-all">
-                                            🤖
-                                        </div>
-                                    @endif
+                                    <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-3xl shadow-lg ring-4 ring-gray-100 dark:ring-slate-700 group-hover:ring-purple-200 dark:group-hover:ring-purple-900 transition-all">
+                                        🤖
+                                    </div>
 
                                     <div class="flex-1">
                                         <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                                            {{ $rental->botProfile->name }}
+                                            {{ $rental->botProfile->display_name }}
                                         </h3>
                                         <div class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-3">
                                             <span class="w-6 h-6 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">👤</span>

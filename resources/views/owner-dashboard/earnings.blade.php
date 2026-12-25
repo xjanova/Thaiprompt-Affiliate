@@ -73,7 +73,7 @@
                         <option value="">ทุกบอท</option>
                         @foreach($bots as $bot)
                             <option value="{{ $bot->id }}" {{ request('bot_id') == $bot->id ? 'selected' : '' }}>
-                                {{ $bot->name }}
+                                {{ $bot->display_name }}
                             </option>
                         @endforeach
                     </select>
@@ -138,7 +138,7 @@
                                 <div>{{ \Carbon\Carbon::parse($earning->earning_date)->format('d/m/Y') }}</div>
                             </td>
                             <td>
-                                <div class="fw-bold">{{ $earning->botProfile->name }}</div>
+                                <div class="fw-bold">{{ $earning->botProfile->display_name }}</div>
                                 <div class="small text-muted">
                                     @if($earning->rental)
                                         {{ $earning->rental->rental_type === 'monthly' ? 'รายเดือน' : 'ต่อข้อความ' }}
