@@ -6,16 +6,16 @@
 <x-chatbot.page title="💸 ประวัติการจ่ายเงิน" :back="route('owner-dashboard.index')">
     <div class="space-y-6">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-            <x-chatbot.stat label="จ่ายแล้ว" :value="'฿'.number_format($summary['total_paid'], 2)" icon="fas fa-check" tone="from-green-500 to-emerald-500" />
-            <x-chatbot.stat label="กำลังดำเนินการ" :value="'฿'.number_format($summary['processing'], 2)" icon="fas fa-hourglass-half" tone="from-blue-500 to-purple-600" />
-            <x-chatbot.stat label="รอจ่าย" :value="'฿'.number_format($summary['pending'], 2)" icon="fas fa-pause" tone="from-amber-500 to-orange-500" />
+            <x-chatbot.stat label="จ่ายแล้ว" :value="'฿'.number_format($balance['paid'], 2)" icon="fas fa-check" tone="from-green-500 to-emerald-500" />
+            <x-chatbot.stat label="กำลังดำเนินการ" :value="'฿'.number_format($balance['processing'], 2)" icon="fas fa-hourglass-half" tone="from-blue-500 to-purple-600" />
+            <x-chatbot.stat label="ถอนได้" :value="'฿'.number_format($balance['available'], 2)" icon="fas fa-pause" tone="from-amber-500 to-orange-500" />
         </div>
 
-        @if($summary['pending'] >= 100)
+        @if($balance['available'] >= \App\Services\RentalService::MIN_PAYOUT)
             <section class="flex flex-wrap items-center justify-between gap-4 p-6 rounded-2xl border bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-800 dark:text-green-200">
                 <div>
                     <p class="font-bold">🎉 คุณสามารถขอถอนเงินได้!</p>
-                    <p class="text-sm">ยอดรอจ่ายปัจจุบัน: ฿{{ number_format($summary['pending'], 2) }}</p>
+                    <p class="text-sm">ยอดที่ถอนได้: ฿{{ number_format($balance['available'], 2) }}</p>
                 </div>
                 <x-chatbot.button :href="route('owner-dashboard.earnings')" tone="success" icon="fas fa-money-bill-wave">ขอถอนเงิน</x-chatbot.button>
             </section>
@@ -23,48 +23,31 @@
 
         <x-chatbot.card>
             <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-                <x-chatbot.field label="สถานะ" name="status" hide-label :value="request('status')" :options="['' => 'ทุกสถานะ', 'processing' => 'กำลังดำเนินการ', 'paid' => 'จ่ายแล้ว']" />
+                <x-chatbot.field label="สถานะ" name="status" hide-label :value="request('status')" :options="['' => 'ทุกสถานะ'] + \App\Models\OwnerPayout::STATUSES" />
                 <x-chatbot.button type="submit" icon="fas fa-filter">กรอง</x-chatbot.button>
             </form>
         </x-chatbot.card>
 
         <x-chatbot.card title="รายการจ่ายเงิน">
             <x-slot:actions><x-chatbot.badge>{{ $payouts->total() }} รายการ</x-chatbot.badge></x-slot:actions>
-            <x-chatbot.table :rows="$payouts" empty="ยังไม่มีประวัติการจ่ายเงิน" :columns="['วันที่' => false, 'บอท' => false, 'รายละเอียด' => false, 'วิธีการจ่าย' => false, 'Reference' => false, 'จำนวน' => true, 'สถานะ' => false]">
+            <x-chatbot.table :rows="$payouts" empty="ยังไม่มีคำขอถอนเงิน" :columns="['เลขที่คำขอ' => false, 'วันที่ขอ' => false, 'วิธีการจ่าย' => false, 'บัญชีปลายทาง' => false, 'จำนวน' => true, 'สถานะ' => false]">
                 @foreach($payouts as $payout)
                     <tr>
-                        <td>
-                            {{ ($payout->payout_date ?? $payout->created_at)->format('d/m/Y') }}
-                            <div class="text-gray-600 dark:text-gray-400">{{ ($payout->payout_date ?? $payout->created_at)->format('H:i') }}</div>
-                        </td>
-                        <td class="font-bold">{{ $payout->botProfile->display_name }}</td>
-                        <td>
-                            {{ $payout->description }}
-                            <div class="whitespace-nowrap text-gray-600 dark:text-gray-400">Earning Date: {{ \Carbon\Carbon::parse($payout->earning_date)->format('d/m/Y') }}</div>
-                        </td>
+                        <td>#{{ $payout->id }}</td>
+                        <td class="whitespace-nowrap">{{ $payout->created_at->format('d/m/Y H:i') }}</td>
                         <td>
                             @if($payout->payout_method === 'bank_transfer')
-                                <x-chatbot.badge tone="primary"><i class="fas fa-university mr-1" aria-hidden="true"></i>Bank Transfer</x-chatbot.badge>
-                            @elseif($payout->payout_method === 'promptpay')
-                                <x-chatbot.badge tone="info"><i class="fas fa-mobile-alt mr-1" aria-hidden="true"></i>PromptPay</x-chatbot.badge>
-                            @elseif($payout->payout_method)
-                                <x-chatbot.badge>{{ $payout->payout_method }}</x-chatbot.badge>
+                                <x-chatbot.badge tone="primary"><i class="fas fa-university mr-1" aria-hidden="true"></i>โอนเข้าบัญชีธนาคาร</x-chatbot.badge>
                             @else
-                                -
+                                <x-chatbot.badge tone="info"><i class="fas fa-mobile-alt mr-1" aria-hidden="true"></i>พร้อมเพย์</x-chatbot.badge>
                             @endif
                         </td>
                         <td>
-                            @if($payout->payout_reference)
-                                <code class="text-xs whitespace-nowrap">{{ $payout->payout_reference }}</code>
-                            @else
-                                -
-                            @endif
+                            {{ $payout->account_label }}
+                            <div class="text-gray-600 dark:text-gray-400">{{ $payout->account_name }}</div>
                         </td>
-                        <td class="text-right whitespace-nowrap">
-                            <strong class="text-green-700 dark:text-green-400">฿{{ number_format($payout->net_amount, 2) }}</strong>
-                            <div class="text-gray-600 dark:text-gray-400">จาก ฿{{ number_format($payout->gross_amount, 2) }}</div>
-                        </td>
-                        <td><x-chatbot.badge :tone="$payout->payout_status_color">{{ $payout->payout_status_label }}</x-chatbot.badge></td>
+                        <td class="text-right whitespace-nowrap font-bold text-green-700 dark:text-green-400">฿{{ number_format($payout->amount, 2) }}</td>
+                        <td><x-chatbot.badge :tone="$payout->status_color">{{ \App\Models\OwnerPayout::STATUSES[$payout->status] ?? $payout->status }}</x-chatbot.badge></td>
                     </tr>
                 @endforeach
             </x-chatbot.table>
