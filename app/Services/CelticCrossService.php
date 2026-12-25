@@ -618,7 +618,10 @@ class CelticCrossService
                     'success' => true,
                     'response' => $response,
                     'question_record' => null,           // ไม่มี record
-                    'sequence' => $reading->celtic_questions_used, // counter เดิม ไม่ increment
+                    // คุยเล่นไม่ใช่คำตอบของข้อไหน → ห้ามส่งเลขข้อ
+                    //   เดิมส่งเลขข้อล่าสุด: คำตอบข้อนั้นถูกหมายว่า "ส่งแล้ว" ทั้งที่อาจยังไม่ถึงลูกค้า
+                    //   (fortune:celtic-redeliver เลิกตามส่ง) และกล่องคำถามแนะนำของข้อนั้นถูกเขียนทับ
+                    'sequence' => null,
                     'is_prediction' => false,             // 🆕 flag ให้ caller รู้
                     'response_type' => $responseType,
                     'wants_end' => false,
