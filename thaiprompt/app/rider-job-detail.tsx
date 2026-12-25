@@ -70,6 +70,7 @@ import {
 } from '@/services/location';
 import { showPreciseLocationHelp, useRiderPermissionFlow } from '@/components/rider/useRiderPermissionFlow';
 import { useAcceptJob } from '@/components/rider/useAcceptJob';
+import { takeNotificationAccept } from '@/components/alerts/notificationActions';
 import { RiderSheet } from '@/components/rider/RiderSheet';
 import { JobCompleteCelebration } from '@/components/rider/JobCompleteCelebration';
 import { RiderHandoverPanel, type HandoverBusyKind } from '@/components/rider/RiderHandoverPanel';
@@ -116,6 +117,12 @@ import {
   TextAction,
 } from '@/components/rider/RiderVisuals';
 import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
+import { QuickMessages, type QuickMessage } from '@/components/order-chat/QuickMessages';
+import { applyQueuedStatus, isQueuedStatusStale, type QueueableRiderStatus } from '@/components/rider/queuedStatus';
+import { shopPrepText } from '@/components/rider/shopPrepText';
+import { dropQueued, enqueueAction, getQueuedActions, useActionQueue } from '@/services/actionQueue';
+import { useAuthStore } from '@/stores/authStore';
+import { lastClockOffset } from '@/utils/serverClock';
 
 const POLL_MS = 20_000;
 
@@ -134,6 +141,16 @@ type Leg = 'picking_up' | 'delivering';
  * รอสั้นๆ เพื่อไม่พาไปงานที่เพิ่งถูกยกเลิก · เน็ตช้ากว่านี้ = เปิดแผนที่ก่อน ไม่ให้ไรเดอร์ยืนรอ
  */
 const LEG_STATUS_WAIT_MS = 2500;
+
+/** ข้อความสำเร็จรูปตามช่วงของงาน (ทุกคนในออเดอร์เห็น จึงต้องบอกให้ชัดว่าถึงไหน) */
+const QUICK_TO_SHOP: readonly QuickMessage[] = [
+  { label: 'ถึงร้านแล้ว', body: 'ถึงร้านแล้วนะครับ/ค่ะ รอรับของอยู่' },
+  { label: 'อีก 5 นาทีถึงร้าน', body: 'อีก 5 นาทีถึงร้านนะครับ/ค่ะ' },
+];
+const QUICK_TO_CUSTOMER: readonly QuickMessage[] = [
+  { label: 'ถึงแล้ว', body: 'ถึงแล้วนะครับ/ค่ะ' },
+  { label: 'อีก 5 นาทีถึง', body: 'อีก 5 นาทีถึงนะครับ/ค่ะ' },
+];
 
 /** งานไม่ใช่ของเรา/เปลี่ยนสถานะไปแล้ว → ห้ามพาไปต่อ */
 const JOB_CHANGED_CODES = ['INVALID_TRANSITION', 'JOB_NOT_FOUND', 'NOT_YOUR_JOB', 'HANDOVER_REQUIRED', 'PICKUP_SCAN_REQUIRED'];
@@ -442,7 +459,16 @@ export default function RiderJobDetailScreen() {
   }, [params.id]);
 
   const [jobId, setJobId] = useState<number | null>(paramId);
-  const [job, setJob] = useState<RiderJobDetail | null>(null);
+  /** งานล่าสุดจาก server */
+  const [serverJob, setJob] = useState<RiderJobDetail | null>(null);
+  /** ปุ่มสถานะที่กดตอนเน็ตหลุด รอส่ง */
+  const actionQueue = useActionQueue();
+  const queuedSteps = useMemo(
+    () => (serverJob ? actionQueue.filter((i) => i.kind === 'rider_status' && i.targetId === serverJob.id) : []),
+    [actionQueue, serverJob]
+  );
+  /** งานตามที่ไรเดอร์เห็น — กดไปแล้วถึงไหน หน้านี้ไปถึงนั่น แม้ server ยังไม่รู้ */
+  const job = useMemo(() => (serverJob ? applyQueuedStatus(serverJob, queuedSteps) : null), [serverJob, queuedSteps]);
   const [noJob, setNoJob] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -592,6 +618,12 @@ export default function RiderJobDetailScreen() {
     },
   });
 
+  // ปุ่ม "รับงาน" บนแจ้งเตือน → รับให้ทันทีที่งานโหลดเสร็จ (มีคนรับไปก่อน = หน้านี้บอกเองอยู่แล้ว)
+  useEffect(() => {
+    if (!serverJob || !takeNotificationAccept('rider_job', serverJob.id)) return;
+    if (serverJob.allowed_actions?.includes('accept')) accept(serverJob.id).catch(() => {});
+  }, [serverJob, accept]);
+
   // เปิดหน้านี้: โหลด + poll + ฟังแจ้งเตือนของงานนี้
   useFocusEffect(
     useCallback(() => {
@@ -640,6 +672,18 @@ export default function RiderJobDetailScreen() {
   useEffect(() => {
     if (sheet === 'fail' && !failAllowed && !sheetBusy) setSheet(null);
   }, [sheet, failAllowed, sheetBusy]);
+
+  // ปุ่มที่ค้างส่งไปแล้ว → โหลดสถานะจริง · server ไปไกลกว่าปุ่มที่ค้าง (สแกนรับของไปแล้ว/งานจบ) → ไม่ต้องส่งแล้ว
+  const queuedCount = queuedSteps.length;
+  const lastQueued = queuedSteps[queuedCount - 1]?.action;
+  const prevQueuedRef = useRef(0);
+  useEffect(() => {
+    if (queuedCount < prevQueuedRef.current) load('poll');
+    prevQueuedRef.current = queuedCount;
+  }, [queuedCount, load]);
+  useEffect(() => {
+    if (serverJob && lastQueued && isQueuedStatusStale(serverJob, lastQueued)) dropQueued('rider_status', serverJob.id).catch(() => {});
+  }, [serverJob, lastQueued]);
 
   // เพิ่งรับงานแต่ติดตามได้แค่ตอนเปิดแอป → เสนอ "ติดตามต่อแม้ปิดหน้าจอ" (ครั้งเดียว ข้ามได้)
   const offerBackground = flow.offerBackground;
@@ -719,9 +763,27 @@ export default function RiderJobDetailScreen() {
    * ออกเดินทาง: บันทึกสถานะ + เปิดแผนที่ในการกดครั้งเดียว (ไปร้าน / ไปหาลูกค้า)
    *
    * - งานถูกยกเลิก/ย้ายไรเดอร์ไปแล้ว → ไม่เปิดแผนที่ แจ้งแล้วโหลดงานใหม่
-   * - เน็ตช้า/หลุด → เปิดแผนที่ก่อน ไม่ให้งานค้างเพราะบันทึกไม่ได้ แล้วบอกให้กดซ้ำเมื่อมีสัญญาณ
+   * - เน็ตช้า/หลุด → เปิดแผนที่ก่อน แล้วจำปุ่มไว้ ส่งให้เองเมื่อมีสัญญาณ (ไม่ต้องกดซ้ำ)
    * - รับ target มาตรงๆ เพราะเรียกได้ก่อน state `job` จะอัปเดต (เพิ่งรับงาน / เพิ่งสแกนรับของ)
    */
+  /** เน็ตหลุดตอนกด → จำไว้ส่งทีหลัง · false = จำไม่ได้ (ไม่รู้ว่าใครล็อกอินอยู่) */
+  const queueStatus = async (target: RiderJobDetail, status: QueueableRiderStatus): Promise<boolean> => {
+    const userId = Number(useAuthStore.getState().user?.id);
+    if (!userId) return false;
+    await enqueueAction({
+      userId,
+      kind: 'rider_status',
+      targetId: target.id,
+      action: status,
+      label: `งาน ${target.job_number} · ${JOB_STATUS_LABEL[status]}`,
+    });
+    resultHaptic('warning');
+    return true;
+  };
+
+  /** ขั้นก่อนหน้าของงานนี้ยังรอส่งอยู่ → ขั้นใหม่ต้องต่อคิว (ส่งแซงกัน server จะบอกว่าสถานะไม่ถูกต้อง) */
+  const hasQueuedStep = (id: number): boolean => getQueuedActions().some((i) => i.kind === 'rider_status' && i.targetId === id);
+
   const startLeg = async (target: RiderJobDetail, leg: Leg, tracking: TrackingMode | 'none' | null = trackingMode) => {
     if (actionBusyRef.current) return;
     actionBusyRef.current = true;
@@ -737,6 +799,13 @@ export default function RiderJobDetailScreen() {
         }
         await wait(SHEET_SETTLE_MS);
         if (!mountedRef.current) return;
+      }
+
+      if (hasQueuedStep(target.id) && (await queueStatus(target, leg))) {
+        if (mountedRef.current) {
+          navigateTo(leg === 'picking_up' ? target.pickup : target.dropoff, { vehicleType: target.rider?.vehicle_type, tracking: mode });
+        }
+        return;
       }
 
       const request = updateRiderJobStatus(target.id, leg);
@@ -756,6 +825,8 @@ export default function RiderJobDetailScreen() {
       }
 
       const result = early ?? (await request);
+      // จำก่อนเช็คว่าหน้ายังเปิดอยู่: ไรเดอร์สลับไปแผนที่/ออกจากหน้านี้แล้ว ปุ่มที่กดก็ต้องไม่หาย
+      if (!result.success && result.status === 0 && (await queueStatus(target, leg))) return;
       if (!mountedRef.current) return;
       if (result.success) {
         resultHaptic('success');
@@ -788,8 +859,31 @@ export default function RiderJobDetailScreen() {
     if (!job || actionBusyRef.current) return;
     actionBusyRef.current = true;
     try {
+      if (!photo && hasQueuedStep(job.id) && (await queueStatus(job, status))) {
+        if (mountedRef.current) setSheet(null);
+        return;
+      }
       const result = await updateRiderJobStatus(job.id, status, photo);
+      if (!result.success && result.status === 0 && !photo && (await queueStatus(job, status))) {
+        if (mountedRef.current) setSheet(null);
+        return;
+      }
       if (!mountedRef.current) return;
+      if (!result.success && result.status === 0 && photo && !job.errand) {
+        // รูปต้องรอเน็ต แต่งานไม่ต้องรอ — ให้ไรเดอร์เลือกเอง ไม่ทิ้งรูปเงียบๆ
+        const target = job;
+        resultHaptic('warning');
+        Alert.alert('เน็ตหลุด ยังส่งรูปไม่ได้', 'บันทึกว่ารับของแล้วโดยไม่มีรูปได้เลย หรือรอเน็ตแล้วส่งพร้อมรูปอีกครั้ง', [
+          { text: 'รอส่งพร้อมรูป', style: 'cancel' },
+          {
+            text: 'บันทึกไม่มีรูป',
+            onPress: async () => {
+              if ((await queueStatus(target, status)) && mountedRef.current) setSheet(null);
+            },
+          },
+        ]);
+        return;
+      }
       if (result.success) {
         resultHaptic('success');
         setSheet(null);
@@ -1179,6 +1273,8 @@ export default function RiderJobDetailScreen() {
   // ---------- หน้าตาเท่านั้น (ไม่กระทบขั้นตอนงาน) ----------
   /** จุดหมายตอนนี้: ยังไม่ได้ของ = จุดรับ · ได้ของแล้ว = จุดส่ง */
   const destination = jobDestination(job);
+  /** ของที่ร้านเสร็จหรือยัง — ถึงก่อนของเสร็จจะได้ไม่ต้องรีบ (โหลดใหม่ทุก 20 วินาทีพร้อมงาน) */
+  const prep = isMine && destination === 'pickup' ? shopPrepText(job.shop_prep, Date.now(), lastClockOffset()) : null;
   /** ตัวเลขใต้ค่าส่งบนการ์ดฮีโร่ */
   const heroStats = [
     tripKm ? { key: 'trip', value: tripKm, label: 'ระยะส่ง' } : null,
@@ -1217,7 +1313,24 @@ export default function RiderJobDetailScreen() {
         {isMine && !!job.order_chat && (
           <TourTarget id="rider.app.job.chat">
             <OrderChatButton type={job.order_chat.type} orderId={job.order_chat.order_id} />
+            {active && (
+              <QuickMessages
+                key={destination ?? 'none'}
+                type={job.order_chat.type}
+                orderId={job.order_chat.order_id}
+                messages={destination === 'pickup' ? QUICK_TO_SHOP : QUICK_TO_CUSTOMER}
+              />
+            )}
           </TourTarget>
+        )}
+        {queuedCount > 0 && !finished && (
+          <NoticeCard
+            icon="wifi-slash"
+            tone="warning"
+            title="ไม่มีเน็ต แต่จำไว้ให้แล้ว"
+            message={`"${job.status_text || JOB_STATUS_LABEL[job.status]}" จะแจ้งร้านและลูกค้าให้เองเมื่อเน็ตกลับมา ทำงานต่อได้เลย`}
+            style={styles.block}
+          />
         )}
 
         {/* ---------- ป้ายสถานะพิเศษ ---------- */}
@@ -1443,6 +1556,15 @@ export default function RiderJobDetailScreen() {
             message="ร้านรถเข็นขยับไปจุดใหม่ ตำแหน่งจุดรับด้านล่างอัปเดตแล้ว กดนำทางอีกครั้งได้เลย (ค่าส่งเท่าเดิม)"
             onClose={() => setPickupMoved(false)}
             closeLabel="ปิดข้อความร้านย้ายจุดรับของ"
+            style={styles.block}
+          />
+        )}
+        {!!prep && (
+          <NoticeCard
+            icon={prep.ready ? 'check-circle' : 'cooking-pot'}
+            tone={prep.ready ? 'success' : 'gold'}
+            title={prep.title}
+            message={prep.message}
             style={styles.block}
           />
         )}

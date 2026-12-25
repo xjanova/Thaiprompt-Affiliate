@@ -62,6 +62,7 @@ import { PartyModerationPanel } from '@/components/moderation/PartyModerationPan
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { LATE_CANCEL_REASON, buyerCancelView } from '@/utils/buyerCancel';
 import { freshShopCancelReason } from '@/utils/shopCancelReason';
+import { prepExpectText } from '@/components/taladsod/prepExpect';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
@@ -292,6 +293,7 @@ export default function TaladsodOrderScreen() {
     const ratedStars = order.buyer_rating !== null ? Math.max(1, Math.min(5, order.buyer_rating)) : 0;
 
     const ratingSheet = sheet === 'confirm' || sheet === 'review';
+    const prepText = prepExpectText(order);
 
     return (
       <Screen
@@ -306,6 +308,12 @@ export default function TaladsodOrderScreen() {
             <View style={styles.heroNote}>
               <Icon name="hourglass" size={15} color={colors.goldLight} />
               <Text style={[typography.bodySm, styles.flex, { color: colors.onHeader }]}>รอร้านกดรับออเดอร์ ปกติไม่เกินไม่กี่นาที</Text>
+            </View>
+          )}
+          {!!prepText && (
+            <View style={styles.heroNote}>
+              <Icon name="clock" size={15} color={colors.goldLight} />
+              <Text style={[typography.bodySm, styles.flex, { color: colors.onHeader }]}>{prepText}</Text>
             </View>
           )}
           {!!seller?.phone && !terminal && (

@@ -135,6 +135,8 @@ class SellerOrderApiController extends Controller
             'data' => [
                 'online' => $denied ? null : $this->onlineBoard((int) $user->id),
                 'fresh_market' => $freshSeller ? $this->freshMarketBoard($freshSeller) : null,
+                // ร้านตลาดสดปิดอยู่ = ลูกค้าสั่งไม่ได้ (เปิดกระดานค้างไว้ต้องรู้)
+                'fresh_market_open' => $freshSeller?->isOpenNow(),
                 'blocked' => [
                     'online' => $denied ? ($denied->getData(true)['code'] ?? null) : null,
                     'fresh_market' => $freshSeller ? null : 'NOT_SELLER',

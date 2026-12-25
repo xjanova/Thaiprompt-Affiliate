@@ -854,6 +854,8 @@ export interface FmOrder {
   buyer_longitude: number | null;
   created_at: string | null;
   accepted_at: string | null;
+  /** ⏱️ ร้านบอกว่าของเสร็จกี่โมง (ไม่ได้บอก / server เก่า = null) */
+  prep_due_at: string | null;
   ready_at: string | null;
   delivered_at: string | null;
   completed_at: string | null;
@@ -963,6 +965,7 @@ export const normalizeFmOrder = (raw: any): FmOrder => {
     buyer_longitude: nullableNum(raw?.buyer_longitude),
     created_at: str(raw?.created_at),
     accepted_at: str(raw?.accepted_at),
+    prep_due_at: str(raw?.prep_due_at),
     ready_at: str(raw?.ready_at),
     delivered_at: str(raw?.delivered_at),
     completed_at: str(raw?.completed_at),

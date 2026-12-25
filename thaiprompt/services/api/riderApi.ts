@@ -482,6 +482,8 @@ export interface RiderJobDetail extends RiderJobSummary {
   tracking_url?: string | null;
   /** 💬📞 ห้องแชท/โทรของออเดอร์ต้นทาง (เฉพาะงานของฉัน · server รุ่นเก่า = ไม่มี) */
   order_chat?: { type: 'shop' | 'fresh-market'; order_id: number } | null;
+  /** ⏱️ ของที่ร้านเสร็จหรือยัง (เฉพาะตลาดสดก่อนรับของ · ร้านไม่บอกเวลา/server รุ่นเก่า = ไม่มี) */
+  shop_prep?: { ready: boolean; ready_at: string | null; due_at: string | null } | null;
 }
 
 export interface AvailableJobsResponse {

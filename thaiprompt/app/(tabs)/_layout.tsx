@@ -9,8 +9,8 @@
  * การแจ้งเตือนอยู่ที่กระดิ่งบนหัวหน้าแรก
  */
 
-import React, { useEffect } from 'react';
-import { Tabs, router } from 'expo-router';
+import React, { useCallback, useEffect } from 'react';
+import { Tabs, router, useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/Text';
@@ -22,6 +22,7 @@ import { ErrorBoundary } from '@/components';
 import { isFeatureEnabled } from '@/config/appConfig';
 import { getAvatarUrl } from '@/utils/user';
 import { introVideoToShow } from '@/services/introVideo';
+import { startScreenSettled, takeStartRoutes } from '@/services/startScreen';
 import { useTheme, radii, spacing } from '@/theme';
 
 /** ป้ายออฟไลน์ (แสดงเฉพาะตอนไม่มีเน็ต) */
@@ -55,11 +56,29 @@ export default function TabLayout() {
     return () => unsubscribe();
   }, []);
 
+  // โหมดทำงาน: เปิดแอป/ล็อกอินเสร็จ → ไรเดอร์กับร้านไปหน้างานของตัวเองเลย (ครั้งเดียว กดย้อนกลับ = หน้าลูกค้า)
+  //   ผูกกับ "แท็บหลักอยู่หน้าสุด" เพราะหน้าล็อกอินที่ทับอยู่จะแทนที่ตัวเองด้วยแท็บหลักอีกที
+  const userId = user?.id;
+  useFocusEffect(
+    useCallback(() => {
+      if (!isAuthenticated || !userId) return;
+      let cancelled = false;
+      takeStartRoutes(userId).then((routes) => {
+        if (!cancelled) routes.forEach((route) => router.push(route as never));
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [isAuthenticated, userId])
+  );
+
   // คลิปแนะนำแอป: ล็อกอินแล้วและยังไม่เคยดูเวอร์ชันนี้ → เปิดให้ครั้งเดียว (ถามเซิร์ฟเวอร์ไม่ได้ = ข้ามเงียบๆ)
   useEffect(() => {
     if (!isAuthenticated) return;
     let cancelled = false;
     introVideoToShow()
+      // หน้างานขึ้นก่อน คลิปจะได้อยู่บนสุด
+      .then((config) => startScreenSettled().then(() => config))
       .then((config) => {
         if (cancelled || !config) return;
         router.push({ pathname: '/intro-video', params: { url: config.pageUrl, version: config.version } } as never);

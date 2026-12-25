@@ -19,6 +19,8 @@ import {
   registerForPushNotifications,
   addNotificationReceivedListener,
   addNotificationResponseListener,
+  dismissAlerts,
+  ensureNotificationCategories,
   ensureNotificationChannels,
   getNotificationData,
   hasPendingNotificationTap,
@@ -27,6 +29,9 @@ import {
 import { OrderAlarmHost } from '@/components/alerts/OrderAlarmHost';
 import { handleIncomingNotification, stopOrderAlarmForData } from '@/components/alerts/orderAlarmService';
 import { stopJobTracking, stopLegacyGpsSharing, syncJobTrackingWithServer } from '@/services/location';
+import { clearNotificationAction, rememberNotificationAction } from '@/components/alerts/notificationActions';
+import { ActionQueueHost } from '@/components/queue/ActionQueueHost';
+import { resetStartScreen, skipStartScreen } from '@/services/startScreen';
 import { openNotificationTarget } from '@/utils/openNotification';
 import { isRestrictedNotification } from '@/utils/storePolicy';
 import { router } from 'expo-router';
@@ -315,6 +320,8 @@ export default function RootLayout() {
       setupNotificationHandler();
       // ช่องแจ้งเตือน Android ต้องมีตั้งแต่เปิดแอป (ทั้งล็อกอินและยังไม่ล็อกอิน) — ไม่มีช่อง = แจ้งเตือนไม่ขึ้นเลย
       ensureNotificationChannels().catch(() => {});
+      // ปุ่ม "รับงาน" / "รับ 15 นาที" บนแจ้งเตือน (จำไว้ในเครื่อง ใช้ได้แม้แอปปิดอยู่)
+      ensureNotificationCategories().catch(() => {});
 
       // Listener สำหรับเมื่อได้รับ notification (แอพเปิดอยู่)
       receivedSubscription = addNotificationReceivedListener((notification) => {
@@ -386,6 +393,14 @@ export default function RootLayout() {
             return;
           }
 
+          // เปิดแอปเพราะแจ้งเตือน → ไปหน้าของแจ้งเตือน ไม่ใช่หน้าแรกตามโหมดทำงาน
+          skipStartScreen();
+          // กดปุ่ม "รับงาน" / "รับ 15 นาที" → จำไว้ให้หน้างานกดรับต่อทันทีที่โหลดเสร็จ
+          rememberNotificationAction(response?.actionIdentifier, data);
+          // กดปุ่มแล้ว Android ไม่เก็บแจ้งเตือนออกจากถาดให้ (ต่างจากแตะตัวแจ้งเตือน)
+          const trayId = response?.notification?.request?.identifier;
+          if (trayId) dismissAlerts([trayId]).catch(() => {});
+
           // รอ 100ms ให้ router พร้อมก่อน navigate
           setTimeout(() => {
             try {
@@ -435,6 +450,8 @@ export default function RootLayout() {
 
     if (!isAuthenticated && wasAuthenticated === true) {
       stopJobTracking().catch(() => {});
+      resetStartScreen();
+      clearNotificationAction();
       // ข้อมูลยืนยันตัวตน (รูปบัตร/ใบหน้าชั่วคราว + สถานะ) ห้ามค้างข้ามบัญชี
       useEkycStore.getState().resetAll();
       // 📱 วิดเจ็ตหน้าจอหลักห้ามค้างยอด/ชื่อร้านของบัญชีเดิม — ล้างแคช + วาดเป็น "เข้าสู่ระบบ" (รอให้ token ถูกลบก่อนเล็กน้อย)
@@ -529,6 +546,8 @@ export default function RootLayout() {
       </Stack>
       {/* 🚨 เสียงเตือนวนเมื่อออเดอร์ยังรอร้านกดรับ (ไม่มีหน้าตา) */}
       <OrderAlarmHost />
+      {/* 📶 ปุ่มสถานะที่กดไว้ตอนเน็ตหลุด → ส่งให้เองเมื่อเน็ตกลับมา (ไม่มีหน้าตา การ์ดของงานนั้นบอกเองว่ารอส่ง) */}
+      <ActionQueueHost />
       {/* API ตอบ KYC_REQUIRED (ถอนเงิน/ไรเดอร์ออนไลน์/เปิดร้านค้าออนไลน์) → bottom sheet "ยืนยันตัวตนก่อน…" */}
       <KycGateHost />
       {/* ไรเดอร์ที่เปิดรับงานอยู่: ส่งตำแหน่งจากทุกหน้าตอนเปิดแอป (คนที่ไม่ใช่ไรเดอร์ไม่ทำอะไรเลย) */}

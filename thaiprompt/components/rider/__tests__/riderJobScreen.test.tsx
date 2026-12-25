@@ -115,6 +115,8 @@ jest.mock('@/services/api/riderApi', () => ({
 }));
 
 import RiderJobDetailScreen from '@/app/rider-job-detail';
+import { clearNotificationAction, rememberNotificationAction } from '@/components/alerts/notificationActions';
+import { getQueuedActions, resetActionQueueForTest } from '@/services/actionQueue';
 
 const ALLOWED: Record<string, string[]> = {
   pending: ['accept'],
@@ -373,5 +375,59 @@ describe('หน้างานไรเดอร์', () => {
     await flush(3000);
     expect(mockOfferBackground).toHaveBeenCalledTimes(1);
     expect(mockApi.updateRiderJobStatus).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('เน็ตหลุดกับปุ่มบนแจ้งเตือน', () => {
+  const offline = { success: false, status: 0, code: 'NETWORK_ERROR', message: 'ไม่มีเน็ต' };
+  const plain = { handover: { required: false } };
+  const steps = () => getQueuedActions().map((i) => `${i.targetId}:${i.action}`);
+  beforeEach(() => {
+    resetActionQueueForTest();
+    clearNotificationAction();
+  });
+
+  it('ไม่มีเน็ต: ปุ่มถูกจำไว้ แผนที่เปิดเลย และกดขั้นต่อไปได้โดยไม่ส่งแซง', async () => {
+    mockApi.getRiderJob.mockResolvedValue(ok({ job: job('picked_up', plain) }));
+    mockApi.updateRiderJobStatus.mockResolvedValue(offline);
+    await open();
+    await press('นำทางไปหาลูกค้า');
+    expect(steps()).toEqual(['7:delivering']);
+    expect(maps()[0]).toContain(DROPOFF_MAP);
+    expect(alertTitles()).toEqual([]);
+    expect(screenText()).toContain('ไม่มีเน็ต แต่จำไว้ให้แล้ว');
+    // server ยังตอบสถานะเดิม จอต้องไม่ถอยกลับ
+    await flush(45_000);
+    expect(screenText()).toContain('ไม่มีเน็ต แต่จำไว้ให้แล้ว');
+  });
+
+  it('server ถึงขั้นนั้นแล้ว = เลิกรอส่ง', async () => {
+    mockApi.getRiderJob.mockResolvedValue(ok({ job: job('accepted') }));
+    mockApi.updateRiderJobStatus.mockResolvedValue(offline);
+    await open();
+    await press('นำทางไปร้าน');
+    expect(steps()).toEqual(['7:picking_up']);
+    mockApi.getRiderJob.mockResolvedValue(ok({ job: job('picked_up') }));
+    await flush(30_000);
+    expect(steps()).toEqual([]);
+    expect(screenText()).not.toContain('จำไว้ให้แล้ว');
+  });
+
+  it('กด "รับงาน" บนแจ้งเตือน → รับให้ทันทีครั้งเดียว แล้วพาไปร้าน', async () => {
+    mockApi.getRiderJob.mockResolvedValue(ok({ job: job('pending') }));
+    mockApi.acceptRiderJob.mockResolvedValue(ok({ job: job('accepted') }));
+    mockApi.updateRiderJobStatus.mockResolvedValue(ok({ job: job('picking_up') }));
+    rememberNotificationAction('accept', { type: 'rider_job_offer', job_id: 7 });
+    await open();
+    expect(mockApi.acceptRiderJob.mock.calls).toEqual([[7]]);
+    expect(maps()[0]).toContain(PICKUP_MAP);
+  });
+
+  it('แตะแจ้งเตือนเฉยๆ หรือกดรับของงานอื่น = ไม่รับให้', async () => {
+    mockApi.getRiderJob.mockResolvedValue(ok({ job: job('pending') }));
+    rememberNotificationAction('accept', { type: 'rider_job_offer', job_id: 99 });
+    await open();
+    expect(mockApi.acceptRiderJob).not.toHaveBeenCalled();
+    expect(button('รับงานนี้')).toBeTruthy();
   });
 });

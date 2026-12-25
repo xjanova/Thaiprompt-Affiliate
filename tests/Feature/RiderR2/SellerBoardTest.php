@@ -107,9 +107,11 @@ class SellerBoardTest extends HandoverTestCase
         $this->assertNull($fresh['online']);
         $this->assertSame('NOT_A_SELLER', $fresh['blocked']['online']);
         $this->assertCount(1, $fresh['fresh_market']);
+        $this->assertTrue($fresh['fresh_market_open']);
 
         $online = $this->board($onlineUser);
         $this->assertNull($online['fresh_market']);
+        $this->assertNull($online['fresh_market_open']);
         $this->assertSame('NOT_SELLER', $online['blocked']['fresh_market']);
         $this->assertCount(1, $online['online'], 'ไม่เห็นออเดอร์ของร้านอื่น');
     }

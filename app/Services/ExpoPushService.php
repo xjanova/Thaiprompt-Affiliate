@@ -66,6 +66,7 @@ class ExpoPushService
         $channelId = $voiceClip['channel'] ?? self::androidChannelFor($data);
         $sound = $voiceClip['sound'] ?? 'default';
         $ttl = isset($delivery['ttl']) ? max(10, (int) $delivery['ttl']) : null;
+        $category = self::actionCategoryFor($data);
 
         // สร้าง messages สำหรับแต่ละ token
         $messages = [];
@@ -94,12 +95,13 @@ class ExpoPushService
                 'channelId' => $channelId,
             ]
                 + ($ttl !== null ? ['ttl' => $ttl] : [])
+                + ($category !== null ? ['categoryId' => $category] : [])
                 // iOS: เรื่องของร้าน/ไรเดอร์ที่รอไม่ได้ ทะลุโหมดโฟกัส (ไม่ทะลุสวิตช์ปิดเสียงข้างเครื่อง)
                 + (! empty($delivery['time_sensitive']) ? ['interruptionLevel' => 'time-sensitive'] : []);
         }
 
         if ($fcmTokens !== []) {
-            $this->sendViaFcm($fcmTokens, $title, $body, $data, $channelId, $results, $sound, $ttl, $delivery['tag'] ?? null);
+            $this->sendViaFcm($fcmTokens, $title, $body, $data, $channelId, $results, $sound, $ttl, $delivery['tag'] ?? null, $category);
         }
 
         if (empty($messages)) {
@@ -465,6 +467,31 @@ class ExpoPushService
     }
 
     /**
+     * 🔘 (2026-12-25) ชุดปุ่มบนแจ้งเตือน: ไรเดอร์ "รับงาน" / ร้าน "รับ 15 นาที"
+     *
+     * ปุ่มถูกลงทะเบียนไว้ในแอป (thaiprompt/components/alerts/notificationActions.ts — รหัสต้องตรงกัน)
+     * แอปรุ่นเก่าไม่รู้จักรหัส = แจ้งเตือนไม่มีปุ่ม แตะเปิดได้เหมือนเดิม
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function actionCategoryFor(array $data): ?string
+    {
+        $type = $data['type'] ?? null;
+        if ($type === 'rider_job_offer' && (int) ($data['job_id'] ?? 0) > 0) {
+            return 'rider_job_offer';
+        }
+
+        // ออเดอร์ที่ยังรอร้านกดรับเท่านั้น (ใหม่ / เตือนซ้ำ / ใกล้หมดเวลา)
+        $waiting = ['seller_new_order', 'seller_order_reminder', 'seller_order_urgent'];
+        if (($data['role'] ?? null) !== 'seller' || (int) ($data['order_id'] ?? 0) <= 0
+            || ! in_array($data['voice'] ?? null, $waiting, true)) {
+            return null;
+        }
+
+        return ['fresh_market_order' => 'fm_new_order', 'shop_order' => 'shop_new_order'][$type] ?? null;
+    }
+
+    /**
      * 🔔 (2026-10-13) เป็น FCM device token (Android) ไหม — ยาว ไม่มีวงเล็บแบบ Expo มีแค่ตัวอักษร/ตัวเลข/:-_
      */
     public static function isFcmDeviceToken(string $token): bool
@@ -485,8 +512,9 @@ class ExpoPushService
      * @param  array{success: int, failed: int, errors: array<int, string>}  $results
      * @param  int|null  $ttl  อายุข้อความ (วินาที) null = 24 ชม.
      * @param  string|null  $tag  ป้าย: expo-notifications ใช้ data.tag เป็นเลขแจ้งเตือน → อันใหม่แทนที่อันเก่าที่ป้ายเดียวกัน
+     * @param  string|null  $category  ชุดปุ่มบนแจ้งเตือน (actionCategoryFor)
      */
-    private function sendViaFcm(array $tokens, string $title, string $body, array $data, string $channelId, array &$results, string $sound = 'default', ?int $ttl = null, ?string $tag = null): void
+    private function sendViaFcm(array $tokens, string $title, string $body, array $data, string $channelId, array &$results, string $sound = 'default', ?int $ttl = null, ?string $tag = null, ?string $category = null): void
     {
         $client = app(FcmHttpV1Client::class);
 
@@ -506,7 +534,8 @@ class ExpoPushService
             'body' => json_encode($data === [] ? new \stdClass : $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'channelId' => $channelId,
             'sound' => $sound,
-        ] + ($tag !== null && $tag !== '' ? ['tag' => $tag] : []);
+        ] + ($tag !== null && $tag !== '' ? ['tag' => $tag] : [])
+            + ($category !== null ? ['categoryId' => $category] : []);
 
         $extra = $ttl !== null ? ['android' => ['ttl' => $ttl.'s']] : [];
 
