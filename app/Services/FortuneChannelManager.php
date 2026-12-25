@@ -1679,12 +1679,13 @@ class FortuneChannelManager
                             //   เคสจริง reading 4211 (บิล H8518): race admin ask + ลูกค้าพิมพ์พร้อมกัน
                             //   + orphan record (AI fail) → orderByDesc mark ผิด row → row ที่ push จริง
                             //   ไม่ถูก mark → cron redeliver ส่งซ้ำ → ลูกค้าเห็นคำตอบ 2 ครั้ง
-                            //   ใหม่: mark ตาม sequence ที่ push จริง (ส่งจาก trait/admin) — fallback orderByDesc
+                            //   ใหม่: mark ตาม sequence ที่ push จริง (ส่งจาก trait/admin)
+                            // ไม่มี sequence = ไม่ใช่คำตอบรายข้อ (ชวนถามต่อ / ดีบัก) → ไม่หมายข้อไหนเลย
+                            //   เดาเมื่อไหร่ คำตอบที่ยังไม่ถึงลูกค้าจะกลายเป็น "ส่งแล้ว" และไม่มีใครตามส่งให้
                             $seq = $result['sequence'] ?? null;
-                            $q = $seq !== null
-                                ? $reading->celticQuestions()->where('sequence', (int) $seq)->whereNotNull('answered_at')->first()
-                                : $reading->celticQuestions()->whereNotNull('answered_at')->orderByDesc('sequence')->first();
-                            $q?->markDelivered();
+                            if ($seq !== null) {
+                                $reading->celticQuestions()->where('sequence', (int) $seq)->whereNotNull('answered_at')->first()?->markDelivered();
+                            }
                         } catch (\Throwable $e) {
                             \Log::debug('FB Celtic: markDelivered fail (non-blocking)', ['error' => $e->getMessage()]);
                         }
@@ -4190,11 +4191,12 @@ class FortuneChannelManager
                     // 🐛 (2026-05-29) mark ตรง row by sequence — เลิกเดา orderByDesc (กัน race/orphan → mark ผิด row → ซ้ำ)
                     if ($textOk && $reading) {
                         try {
+                            // ไม่มี sequence = ไม่ใช่คำตอบรายข้อ (ชวนถามต่อ / ดีบัก) → ไม่หมายข้อไหนเลย
+                            //   เดาเมื่อไหร่ คำตอบที่ยังไม่ถึงลูกค้าจะกลายเป็น "ส่งแล้ว" และไม่มีใครตามส่งให้
                             $seq = $result['sequence'] ?? null;
-                            $q = $seq !== null
-                                ? $reading->celticQuestions()->where('sequence', (int) $seq)->whereNotNull('answered_at')->first()
-                                : $reading->celticQuestions()->whereNotNull('answered_at')->orderByDesc('sequence')->first();
-                            $q?->markDelivered();
+                            if ($seq !== null) {
+                                $reading->celticQuestions()->where('sequence', (int) $seq)->whereNotNull('answered_at')->first()?->markDelivered();
+                            }
                         } catch (\Throwable $e) {
                             \Log::debug('LINE Celtic: markDelivered fail (non-blocking)', ['error' => $e->getMessage()]);
                         }
