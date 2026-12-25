@@ -15,6 +15,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } fr
 import { router, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { Text } from '@/components/ui/Text';
+import { TrainingInviteCard } from '@/components/classroom/ClassroomKit';
 import { useAuthStore } from '@/stores/authStore';
 import { resetSellerCache } from '@/services/api/merchantApi';
 import {
@@ -330,6 +331,8 @@ export default function SellerApplyScreen() {
               <Text style={[typography.body, styles.gapSm, { color: colors.text }]}>ทีมงานจะแจ้งผลผ่านการแจ้งเตือนในแอปและบนเว็บ</Text>
               {!status.kyc_approved && kycHint(true)}
             </Card3D>
+            {/* ร้านใหม่ต้องสอบผ่านก่อนอนุมัติ (ผ่านแล้วการ์ดซ่อนเอง) */}
+            <TrainingInviteCard role="seller" style={styles.block} />
           </>
         );
       case 'role_not_eligible':

@@ -7,6 +7,7 @@ use App\Models\ClassroomAttempt;
 use App\Models\ClassroomCertification;
 use App\Models\ClassroomCourse;
 use App\Models\User;
+use App\Services\Seller\SellerApplicationService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -87,6 +88,11 @@ class ClassroomCertifier
             // ล้างอีกรอบหลัง commit — กันคำขออื่นในโปรเซสเดียวกันอ่านค่าก่อน commit ไปจำไว้
             TrainingBadge::forget($userId);
             TrainingCertified::dispatch($userId, $role, $courseId, $points);
+
+            // 🎓 คำขอเปิดร้านที่ค้างเพราะยังไม่สอบ → เข้ากติกาอนุมัติอัตโนมัติเดิมทันที (ไม่โยน exception)
+            if ($role === ClassroomCourse::ROLE_SELLER) {
+                app(SellerApplicationService::class)->approvePendingStoreAfterKyc($userId);
+            }
         });
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Services\Seller;
 
+use App\Models\ClassroomCourse;
+use App\Services\Classroom\TrainingGate;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\VendorSubscriptionService;
@@ -46,7 +48,7 @@ class SellerPanelGate
             $state = $this->applications->stateFor($user, $latest);
 
             if ($state === 'pending') {
-                return $this->deny(403, 'STORE_PENDING', 'คำขอเปิดร้านของคุณกำลังรอทีมงานตรวจสอบ', ['application_state' => $state]);
+                return $this->deny(403, 'STORE_PENDING', $this->pendingMessage($latest, 'คำขอเปิดร้านของคุณกำลังรอทีมงานตรวจสอบ'), ['application_state' => $state]);
             }
 
             return $this->deny(403, 'NOT_A_SELLER', 'บัญชีนี้ยังไม่ได้เปิดร้านค้า', ['application_state' => $state]);
@@ -72,7 +74,7 @@ class SellerPanelGate
 
         // 4a) ร้านใหม่รอทีมงานอนุมัติ (เว็บ: EnsureHasVendorStore → หน้ารออนุมัติ)
         if ($store->isPendingApproval()) {
-            return $this->deny(403, 'STORE_PENDING', 'ร้านค้าของคุณกำลังรอทีมงานอนุมัติ', ['application_state' => 'pending']);
+            return $this->deny(403, 'STORE_PENDING', $this->pendingMessage($store, 'ร้านค้าของคุณกำลังรอทีมงานอนุมัติ'), ['application_state' => 'pending']);
         }
 
         // 4) ร้านถูกระงับ/ปิด (SELLER-20)
@@ -88,6 +90,18 @@ class SellerPanelGate
         }
 
         return ['ok' => true, 'store' => $store];
+    }
+
+    /**
+     * ร้านรออนุมัติเพราะยังสอบไม่ผ่าน = บอกให้ไปสอบ (ไม่ใช่ให้รอเฉย ๆ)
+     */
+    private function pendingMessage(?VendorStore $store, string $default): string
+    {
+        $training = app(TrainingGate::class);
+
+        return $store && $training->blocks($store, ClassroomCourse::ROLE_SELLER)
+            ? $training->message(ClassroomCourse::ROLE_SELLER)
+            : $default;
     }
 
     /**
