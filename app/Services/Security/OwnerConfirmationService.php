@@ -24,6 +24,7 @@ use Illuminate\Support\Str;
  *   - ใช้ PIN แรกที่เพิ่งตั้งโอนเงินทันที (WALLET_PIN — ไม่ยืนยันก็รอครบเวลาได้)
  *   - ผูก เปลี่ยน หรือยกเลิกบัญชี LINE ที่ใช้เข้าสู่ระบบ (LINE_LINK, LINE_UNLINK)
  *   - ให้แอปเข้าบัญชีจากเบราว์เซอร์ที่ล็อกอินอยู่แล้ว (APP_LOGIN)
+ *   - ออก QR จับคู่แอปแอดมิน (ADMIN_PAIR — แอดมินที่ใช้ 2FA อยู่ ยืนยันด้วยรหัส 2FA ในแอปแทน)
  *   - เพิ่มอีเมลแรกให้บัญชีที่ระบบตั้งอีเมลให้ (EMAIL_ADD)
  *
  * หลักฐานที่ใช้ได้ (แสดงเฉพาะที่บัญชีนั้นมี):
@@ -46,7 +47,9 @@ class OwnerConfirmationService
 
     public const EMAIL_ADD = 'email-add';
 
-    public const PURPOSES = [self::LINE_LINK, self::LINE_UNLINK, self::WALLET_PIN, self::APP_LOGIN, self::EMAIL_ADD];
+    public const ADMIN_PAIR = 'admin-pair';
+
+    public const PURPOSES = [self::LINE_LINK, self::LINE_UNLINK, self::WALLET_PIN, self::APP_LOGIN, self::EMAIL_ADD, self::ADMIN_PAIR];
 
     public const PIN = 'pin';
 
@@ -111,6 +114,7 @@ class OwnerConfirmationService
             self::LINE_LINK => $this->lineLinkNeedsConfirm($user),
             self::APP_LOGIN => ! $this->isRecent($user->created_at),
             self::EMAIL_ADD => $this->emailAddNeedsConfirm($user),
+            self::ADMIN_PAIR => ! $this->twoFactorInUse($user),
         };
     }
 
@@ -190,6 +194,17 @@ class OwnerConfirmationService
         return ! AccountEmail::isDeliverable($user->email)
             && ! $this->isRecent($user->created_at)
             && $this->methods($user, self::EMAIL_ADD) !== [];
+    }
+
+    /**
+     * ใช้ 2FA อยู่ก่อนแล้ว (ที่เพิ่งเปิดยังไม่นับ เหมือนอีเมลและ LINE ที่เพิ่งเพิ่ม)
+     * รหัสกู้คืนถูกสร้างทุกครั้งที่เปิด 2FA จึงใช้เป็นเวลาที่เปิด
+     */
+    private function twoFactorInUse(User $user): bool
+    {
+        $twoFactor = $user->twoFactorSettings;
+
+        return (bool) $twoFactor?->enabled && ! $this->isRecent($twoFactor->recovery_codes_generated_at);
     }
 
     /**
@@ -295,6 +310,7 @@ class OwnerConfirmationService
         return match ($purpose) {
             self::WALLET_PIN => 'ใช้ PIN ที่เพิ่งตั้งทันที',
             self::APP_LOGIN => 'ให้แอปเข้าสู่ระบบบัญชีนี้',
+            self::ADMIN_PAIR => 'จับคู่แอปแอดมินกับบัญชีนี้',
             self::EMAIL_ADD => 'เพิ่มอีเมลของบัญชี',
             self::LINE_UNLINK => 'ยกเลิกการเชื่อมต่อ LINE',
             self::LINE_LINK => 'เชื่อมต่อหรือเปลี่ยนบัญชี LINE',

@@ -124,6 +124,17 @@ export const INTERNAL_ROUTE_PREFIXES = [
 ] as const;
 
 /**
+ * หน้าใต้ /taladsod ที่แอปมีจริง — ส่วนอื่น (brands · errands มี s · seller ฯลฯ) มีเฉพาะบนเว็บ
+ * พาไปในแอปจะเจอหน้าว่าง จึงไม่นับเป็นหน้าในแอป (ตัวเรียกจะเปิดเว็บแทนเอง)
+ */
+const TALADSOD_APP_SECTIONS = ['cart', 'checkout', 'orders', 'order', 'shop', 'listing', 'errand'];
+
+const isWebOnlyTaladsodPath = (path: string): boolean => {
+  const section = /^\/taladsod\/([^/?#]+)/.exec(path)?.[1];
+  return section !== undefined && !TALADSOD_APP_SECTIONS.includes(section);
+};
+
+/**
  * path นี้พาไปได้หรือไม่
  *
  * @example isAllowedInternalRoute('/order/15') // true
@@ -135,6 +146,7 @@ export const isAllowedInternalRoute = (path: unknown): path is string => {
     return false;
   }
   if (path === '/') return true;
+  if (isWebOnlyTaladsodPath(path)) return false;
   return INTERNAL_ROUTE_PREFIXES.some(
     (prefix) =>
       path === prefix ||

@@ -44,6 +44,7 @@ import {
   tapHaptic,
   type IconName,
 } from '@/components/ui';
+import { EveDockButton } from '@/components/eve/tour/EveTour';
 import { useTheme, spacing, typography, shadowStyle, type Tone } from '@/theme';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -379,6 +380,7 @@ export default function WalletScreen() {
             <Text accessibilityRole="header" style={[typography.serifLg, styles.flex, { color: colors.onHeader }]}>
               กระเป๋าเงิน
             </Text>
+            <EveDockButton />
             {p2pEnabled && (
               <Pressable
                 onPress={handleShowQr}
@@ -603,6 +605,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.sm,
+    gap: spacing.sm,
   },
   headBtn: {
     width: 40,

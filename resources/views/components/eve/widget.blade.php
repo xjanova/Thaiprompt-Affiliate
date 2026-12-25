@@ -9,6 +9,12 @@
     หน้าที่มีแถบเมนูล่างแบบ fixed (user-arrow-x / seller) ต้องส่ง 88 ขึ้นไป
     ไม่งั้นปุ่ม Eve (z-index สูงกว่า) จะไปทับแถบเมนูจนกดเมนูไม่ได้
 
+  ปิดปุ่มลอยได้ (เจ้าของสั่ง 2026-12-24: ตัวลอยบังเนื้อหา)
+    กด ✕ บนปุ่มลอย = ปุ่มหายไป แล้วน้อง Eve ไปอยู่เป็นไอคอนบนแถบเมนูด้านบน (x-eve.dock) กดเปิดแชทได้ทันที
+    หน้าที่ไม่มีแถบบน = เหลือแท็บเล็กชิดขอบจอขวาแทน ผู้ใช้จะหาน้อง Eve เจอเสมอ
+    กลับไปลอยเหมือนเดิม = ปุ่ม "ให้ ... ลอยที่มุมจอ" ในแผงแชท
+    หลังบ้าน (admin) ไม่มีปุ่มลอย มีไอคอนบนแถบบนถาวรอยู่แล้ว
+
   surface = พื้นที่ที่วิดเจ็ตถูกฝัง (storefront|user|seller|admin)
     แอดมินเปิด/ปิด Eve รายพื้นที่ได้ที่หน้า "ตั้งค่าน้อง Eve" — ปิด = ไม่ render เลย
 --}}
@@ -19,14 +25,38 @@
     $eveEnabled = \App\Services\Eve\EveConfig::enabledFor($surface);
     $eveName = (string) \App\Services\Eve\EveConfig::get('assistant_name');
     $eveGreeting = trim((string) \App\Services\Eve\EveConfig::get('greeting'));
+    $eveFloats = $surface !== 'admin';
 @endphp
 
 @if ($eveEnabled)
 @once
 <style>
 .eve-w{position:fixed;right:18px;bottom:18px;z-index:99990;font-family:inherit}
-.eve-fab{display:flex;align-items:center;gap:8px;cursor:pointer;background:linear-gradient(135deg,#7a5cff,#9b7bff);color:#fff;border:none;border-radius:999px;padding:6px 16px 6px 6px;box-shadow:0 10px 28px rgba(90,60,180,.4);transition:transform .15s}
-.eve-fab:hover{transform:translateY(-2px) scale(1.03)}
+.eve-pill{display:flex;align-items:center;background:linear-gradient(135deg,#7a5cff,#9b7bff);border-radius:999px;box-shadow:0 10px 28px rgba(90,60,180,.4);transition:transform .15s}
+.eve-pill:hover{transform:translateY(-2px)}
+.eve-fab{display:flex;align-items:center;gap:8px;cursor:pointer;background:none;color:#fff;border:none;border-radius:999px;padding:6px 6px 6px 6px;font-family:inherit}
+/* ปุ่มปิดตัวลอย: อยู่ข้างปุ่มเปิดแชท ไม่ซ้อนกัน พื้นที่กด 44px เต็ม */
+.eve-fab-x{flex:0 0 44px;width:44px;height:44px;margin-right:5px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer}
+.eve-fab-x span{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.24)}
+.eve-fab-x:hover span{background:rgba(255,255,255,.42)}
+.eve-fab-x svg{width:14px;height:14px}
+:is(.eve-fab,.eve-fab-x,.eve-edge,.eve-dock):focus-visible{outline:3px solid #ffce4d;outline-offset:2px}
+@media (max-width:639px){.eve-fab .eve-fab-sub,.eve-fab br{display:none}}
+/* ปิดตัวลอยแล้ว (คลาสบน <html> ถูกใส่ก่อน Alpine แสดงวิดเจ็ต จึงไม่กะพริบ) */
+html.eve-docked .eve-floating{display:none!important}
+html.eve-docked .eve-dock{display:grid!important;place-items:center;padding:0;overflow:hidden}
+.eve-refloat{display:none!important}
+html.eve-docked .eve-refloat{display:flex!important}
+/* แถบหน้าร้านบนมือถือมีปุ่มเพิ่มอีก 1 ปุ่ม: บีบช่องไฟแทนการหดโลโก้ */
+@media (max-width:639px){html.eve-docked .nv-nav__right{gap:4px}html.eve-docked .nv-nav__right .nv-btn{padding:0 10px;font-size:13px}html.eve-docked .nv-nav__in{gap:6px}}
+/* หน้าที่ไม่มีแถบบน: แท็บเล็กชิดขอบขวา */
+.eve-edge{display:none;position:fixed;right:0;top:38%;width:46px;height:52px;padding:0;align-items:center;justify-content:center;border:0;border-radius:26px 0 0 26px;background:linear-gradient(135deg,#7a5cff,#9b7bff);box-shadow:0 6px 18px rgba(90,60,180,.4);cursor:pointer}
+html.eve-nobar .eve-edge{display:flex}
+.eve-dock-tip{position:fixed;z-index:99991;max-width:min(270px,calc(100vw - 16px));padding:9px 13px;border-radius:12px;background:#2f2450;color:#fff;font-size:13px;line-height:1.5;box-shadow:0 10px 28px rgba(20,10,60,.4);pointer-events:none}
+.eve-dock-hi{animation:eve-dock-hi .8s ease-in-out 4}
+@keyframes eve-dock-hi{50%{box-shadow:0 0 0 5px rgba(155,123,255,.75)}}
+@media (prefers-reduced-motion:reduce){.eve-dock-hi{animation:none}}
+@media print{.eve-w,.eve-dock-tip{display:none!important}}
 .eve-fab .eve-fab-txt{font-weight:700;font-size:13.5px;white-space:nowrap}
 .eve-fab .eve-fab-sub{font-size:10px;opacity:.85;font-weight:400}
 .eve-panel{position:absolute;right:0;bottom:0;width:min(392px,calc(100vw - 24px));height:min(560px,calc(100vh - 90px));background:#fffdf9;border-radius:20px;box-shadow:0 24px 60px rgba(40,30,90,.34);display:flex;flex-direction:column;overflow:hidden;border:1px solid #efe6d6}
@@ -99,8 +129,8 @@
 @media (prefers-reduced-motion:reduce){.eve-float{animation-duration:.01ms;opacity:0}}
 
 /* ── ปุ่ม "สอนการใช้งานหน้านี้" + เมนูเลือกเรื่องที่จะสอน ── */
-.eve-teachbar{display:flex;gap:8px;padding:8px 10px;background:#f6f1ff;border-bottom:1px solid #ece2fb}
-.eve-teachbar button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(122,92,255,.35);background:#fff;color:#5b3fe0;font-weight:700;font-size:12.5px;border-radius:10px;padding:7px 10px;cursor:pointer;font-family:inherit}
+.eve-teachbar{display:flex;flex-wrap:wrap;gap:8px;padding:8px 10px;background:#f6f1ff;border-bottom:1px solid #ece2fb}
+.eve-teachbar button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(122,92,255,.35);background:#fff;color:#5b3fe0;font-weight:700;font-size:12.5px;border-radius:10px;padding:7px 10px;cursor:pointer;font-family:inherit}
 .eve-teachbar button:hover{background:#7a5cff;color:#fff}
 .eve-teachbar svg{width:15px;height:15px;flex:0 0 15px}
 .eve-tours{display:flex;flex-direction:column;gap:6px;align-self:stretch}
@@ -120,16 +150,29 @@
 
 {{-- eve-open: เปิดจากปุ่มภายนอก (แถบบนหลังบ้าน ซึ่งซ่อนปุ่มลอยเพราะทับข้อมูล) --}}
 <div class="eve-w" x-data="eveWidget()" @eve-open.window="open || toggle()" x-cloak style="--eve-b-mobile:{{ (int) $mobileOffset }}px">
-    {{-- ปุ่มลอย --}}
-    {{-- ทางลัด: กดสอนการใช้งานหน้านี้ได้เลยโดยไม่ต้องเปิดแชทก่อน --}}
-    <button class="eve-tour-fab" x-show="!open && pageTourCount() > 0" @click="openTourMenu(true)" type="button">สอนการใช้งานหน้านี้</button>
-    <button class="eve-fab" x-show="!open" @click="toggle()" type="button">
-        <x-eve.avatar :size="46" crop />
-        <span style="text-align:left">
-            <span class="eve-fab-txt">{{ $eveName }}</span><br>
-            <span class="eve-fab-sub">หาของ ตอบคำถาม สอนการใช้งาน</span>
-        </span>
-    </button>
+    @if ($eveFloats)
+        {{-- ปุ่มลอย + ปุ่มปิดตัวลอย --}}
+        <div class="eve-floating" x-show="!open">
+            {{-- ทางลัด: กดสอนการใช้งานหน้านี้ได้เลยโดยไม่ต้องเปิดแชทก่อน --}}
+            <button class="eve-tour-fab" x-show="pageTourCount() > 0" @click="openTourMenu(true)" type="button">สอนการใช้งานหน้านี้</button>
+            <div class="eve-pill">
+                <button class="eve-fab" @click="toggle()" type="button">
+                    <x-eve.avatar :size="46" crop />
+                    <span style="text-align:left">
+                        <span class="eve-fab-txt">{{ $eveName }}</span><br>
+                        <span class="eve-fab-sub">หาของ ตอบคำถาม สอนการใช้งาน</span>
+                    </span>
+                </button>
+                <button class="eve-fab-x" onclick="EveDock.set(true)" type="button" title="ปิดปุ่มลอย" aria-label="ปิดปุ่มลอยของ {{ $eveName }}">
+                    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></span>
+                </button>
+            </div>
+        </div>
+        {{-- ปิดตัวลอยไว้ และหน้านี้ไม่มีแถบบน --}}
+        <button class="eve-edge" x-show="!open" @click="toggle()" type="button" title="{{ $eveName }} ถามวิธีใช้งาน" aria-label="เปิดแชต {{ $eveName }}">
+            <x-eve.avatar :size="36" crop />
+        </button>
+    @endif
 
     {{-- แผงแชท --}}
     <div class="eve-panel" x-show="open" x-transition.scale.origin.bottom.right>
@@ -151,6 +194,9 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
                 สอนการใช้งานหน้านี้
             </button>
+            @if ($eveFloats)
+                <button type="button" class="eve-refloat" onclick="EveDock.set(false)">ให้ {{ $eveName }} ลอยที่มุมจอ</button>
+            @endif
         </div>
 
         <div class="eve-body">
@@ -253,6 +299,65 @@
         </div>
     </div>
 </div>
+
+@if ($eveFloats)
+{{-- จำว่าปิดตัวลอยไว้ไหม แล้วสลับปุ่มลอย / ไอคอนบนแถบบน / แท็บชิดขอบ
+     ต้องเป็นสคริปต์ในหน้าตรงนี้ (ไม่ใช่ @push) เพื่อให้รู้ผลก่อนวิดเจ็ตถูกแสดง และหลังแถบบนถูกวาดแล้ว --}}
+<template id="eve-dock-ava"><x-eve.avatar :size="32" crop /></template>
+<script>
+window.EveDock = (function () {
+    var KEY = 'eve-float-closed', root = document.documentElement, tip = null, tipTimer = null;
+    var docked = read();
+
+    // คุกกี้ใช้เฉพาะตอน localStorage เขียนไม่ได้ · ใช้ไม่ได้ทั้งคู่ = จำแค่ในหน้านี้
+    function read() {
+        try { var c = document.cookie.match(new RegExp('(?:^|; )' + KEY + '=([01])')); if (c) return c[1] === '1'; } catch (e) {}
+        try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; }
+    }
+    function save(on) {
+        var value = on ? '1' : '0', stored = false;
+        try { localStorage.setItem(KEY, value); stored = true; } catch (e) {}
+        try { document.cookie = KEY + '=' + value + ';path=/;SameSite=Lax;max-age=' + (stored ? 0 : 31536000); } catch (e) {}
+    }
+    function visible(el) { return el.getClientRects().length > 0; }
+    function bar() { return Array.prototype.filter.call(document.querySelectorAll('[data-eve-dock]'), visible)[0] || null; }
+    function apply() {
+        root.classList.toggle('eve-docked', docked);
+        if (docked) {
+            var ava = document.getElementById('eve-dock-ava');
+            document.querySelectorAll('[data-eve-dock]').forEach(function (b) { if (ava && !b.firstElementChild) b.appendChild(ava.content.cloneNode(true)); });
+        }
+        root.classList.toggle('eve-nobar', docked && !bar());
+    }
+    function hideTip() { clearTimeout(tipTimer); if (tip) tip.remove(); tip = null; }
+    // บอกให้รู้ว่าน้อง Eve ย้ายไปอยู่ตรงไหน
+    function point() {
+        var el = bar() || document.querySelector('.eve-edge');
+        if (!el || !visible(el)) return;
+        el.classList.add('eve-dock-hi');
+        el.focus({ preventScroll: true });
+        tip = document.createElement('div');
+        tip.className = 'eve-dock-tip';
+        tip.setAttribute('role', 'status');
+        document.body.appendChild(tip);
+        tip.textContent = {{ Js::from($eveName.' ย้ายมาอยู่ตรงนี้แล้วค่ะ อยากคุยเมื่อไหร่กดได้เลย') }};
+        var r = el.getBoundingClientRect(), w = tip.offsetWidth;
+        tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, root.clientWidth - w - 8)) + 'px';
+        tip.style.top = (r.bottom + 10) + 'px';
+        tipTimer = setTimeout(function () { hideTip(); el.classList.remove('eve-dock-hi'); }, 4500);
+    }
+    function sync() { docked = read(); hideTip(); apply(); }
+
+    apply();
+    window.addEventListener('eve-open', hideTip);
+    // ปิดจากแท็บอื่น / กดย้อนกลับมาหน้าที่เปิดค้างไว้ก่อนปิด
+    window.addEventListener('storage', function (e) { if (e.key === KEY) sync(); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) sync(); });
+
+    return { set: function (on) { docked = !!on; save(docked); hideTip(); apply(); if (docked) point(); } };
+})();
+</script>
+@endif
 
 {{-- 🎓 โหมดสอนการใช้งานแบบสปอตไลต์ (บทสอนชุดเดียวกับแอป)
      ⚠️ ต้องอยู่ "หลัง" อวาตาร์ตัวแรกของวิดเจ็ตเสมอ: x-eve.avatar ใส่ <style> แบบ @once ไว้ที่ตัวแรกที่ถูก render

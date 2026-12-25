@@ -1095,7 +1095,7 @@ class LineFortuneWebhookController extends Controller
         }
 
         return "🎬 อยากมีรายได้เสริมจากการชวนเพื่อนดูดวงไหมคะ\n"
-            ."ดูคลิปนี้ 5 นาที เข้าใจครบ เริ่มได้เลย\n\n"
+            ."ดูคลิปนี้จบ เข้าใจครบ เริ่มได้เลย\n\n"
             .$url."\n\n"
             .'(พิมพ์ "บรรยายแผน" เมื่อไหร่ก็ได้ เพื่อดูอีกครั้งค่ะ)';
     }
@@ -2789,13 +2789,19 @@ class LineFortuneWebhookController extends Controller
                         if (! empty($b64)) {
                             $stored = $this->conversationService->storeIncomingSlipFromBase64($activeReading, $b64);
                             if ($stored === \App\Services\FortuneConversationService::SLIP_STORE_OK) {
-                                $this->lineService->sendMessageWithReplyFallback(
-                                    $userId,
-                                    "🌙 ได้รับรูปแล้วค่ะ ขอบคุณนะคะ\n\n"
+                                $slipText = "🌙 ได้รับรูปแล้วค่ะ ขอบคุณนะคะ\n\n"
                                     ."⏳ ถ้าเป็น*สลิปการโอน* ระบบกำลังตรวจสอบให้ — ถ้าโอนเข้าจริง จะตัดบิลและเริ่มดูดวงให้ภายใน 1 นาที ✨\n\n"
-                                    .'💡 อยากให้เช็คทันที พิมพ์ "เช็คสถานะ" ได้เลยค่ะ',
-                                    $replyToken
-                                );
+                                    .'💡 อยากให้เช็คทันที กดปุ่ม "เช็คสถานะ" ด้านล่าง หรือพิมพ์ "เช็ค" ได้เลยค่ะ';
+
+                                // 🔘 (2026-12-24) แนบปุ่มให้แตะ — reply ก่อน (ฟรี) ส่งไม่ได้ค่อยใช้เส้นเดิม
+                                $slipReplied = $replyToken && $this->lineService->replyMessage($replyToken, [
+                                    $this->lineService->buildTextObject($slipText, [
+                                        ['label' => '🔄 เช็คสถานะ', 'text' => 'เช็คสถานะ'],
+                                    ]),
+                                ]);
+                                if (! $slipReplied) {
+                                    $this->lineService->sendMessage($userId, str_replace('กดปุ่ม "เช็คสถานะ" ด้านล่าง หรือพิมพ์', 'พิมพ์', $slipText));
+                                }
 
                                 Log::info('LINE: เก็บสลิป → รอ SlipOK fallback', [
                                     'user_id' => $userId,

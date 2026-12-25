@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Rules\NotReservedEmailDomain;
 use App\Services\ImageUploadService;
 use App\Services\Kyc\KycDocumentStorage;
+use App\Services\Kyc\KycImageConverter;
+use App\Services\Kyc\KycImageTooLargeException;
 use App\Services\ReferralShareService;
 use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
@@ -1161,7 +1163,7 @@ class MobileApiController extends Controller
     /**
      * อัพโหลดรูปภาพ KYC แบบแยกทีละรูป (สำหรับ mobile app)
      */
-    public function uploadKycImage(Request $request, ImageUploadService $imageUploadService): JsonResponse
+    public function uploadKycImage(Request $request, KycImageConverter $images): JsonResponse
     {
         $user = Auth::user();
 
@@ -1196,15 +1198,13 @@ class MobileApiController extends Controller
 
             $documents = app(KycDocumentStorage::class);
 
-            // อัพโหลดรูปด้วย ImageUploadService (แปลง WebP + resize)
+            // ย่อ + แปลง WebP แบบคุมหน่วยความจำ (ชุดเดียวกับหน้าเว็บ)
             // 🔒 (2026-10-29) private disk — เดิม public disk เปิดจาก /storage/… ได้ทุกคน
-            $imagePath = $imageUploadService->uploadImage(
+            $imagePath = $images->store(
                 $request->file('image'),
                 $documents->directoryFor($user->id),  // directory
-                1600,                 // max width (KYC ต้องการความละเอียดสูง)
-                1600,                 // max height
-                95,                   // quality (สูงเพื่อให้อ่าน ID card ชัดเจน)
-                KycDocumentStorage::DISK
+                1600,                 // ด้านยาวสุด (KYC ต้องการความละเอียดสูง)
+                95                    // quality (สูงเพื่อให้อ่าน ID card ชัดเจน)
             );
 
             // หา or สร้าง KYC draft
@@ -1257,6 +1257,13 @@ class MobileApiController extends Controller
                 ],
             ]);
 
+        } catch (KycImageTooLargeException $e) {
+            // พิกเซลเกินที่เปิดได้ = ผู้ใช้แก้เองได้ ตอบ 422 พร้อมวิธีแก้ (ไม่ใช่ 500)
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'errors' => ['image' => [$e->getMessage()]],
+            ], 422);
         } catch (\Exception $e) {
             \Log::error('KYC Image Upload Error', [
                 'user_id' => $user->id,

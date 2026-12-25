@@ -24,6 +24,10 @@
  *   - ตัวน้อง Eve เป็นตัวเดียวกับบนเว็บ (components/eve/EveAvatar) — แสดงหรือซ่อนได้ในตั้งค่า
  *   - มีเสียงเหมือนเว็บ: อ่านชื่อขั้น + คำอธิบายด้วยเสียงเดียวกับเว็บ (services/eveVoice → /eve/tts) · ปุ่ม เสียง เปิด/ปิด บนการ์ด
  *
+ * เจ้าของสั่ง 2026-12-24 (ปุ่มลอยบังเนื้อหา)
+ *   - ปุ่มลอยมีปุ่มปิด (กากบาท) · ปิดแล้วน้อง Eve ไปอยู่เป็นไอคอนบนหัวหน้าจอ (<EveDockButton /> ใน ScreenHeader และหัวของหน้าหลัก)
+ *   - จอที่ไม่มีหัว = เหลือแท็บเล็กชิดขอบจอ · กลับไปลอยได้จากแผ่นเลือกบทสอน หรือ ตั้งค่า > ระบบสอนน้อง Eve
+ *
  * ⚠️ ห้ามมีอีโมจิในข้อความใดๆ ของโหมดนี้ (เจ้าของสั่ง)
  */
 
@@ -37,6 +41,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   AppState,
   BackHandler,
@@ -45,13 +50,17 @@ import {
   type GestureResponderEvent,
   Keyboard,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   type ScrollViewProps,
+  type StyleProp,
   StyleSheet,
   Text,
+  ToastAndroid,
   View,
   type ViewProps,
+  type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, usePathname, useSegments } from 'expo-router';
@@ -124,6 +133,12 @@ interface Ctx {
   /** เหตุผลที่น้อง Eve หยุดสอนเองล่าสุด (null = ไม่มีอะไรต้องบอก) */
   notice: Notice | null;
   clearNotice: () => void;
+  /** แผ่นเลือกบทสอนเปิดอยู่ไหม (เปิดได้จากปุ่มลอยและไอคอนบนหัวหน้าจอ) */
+  sheetOpen: boolean;
+  setSheetOpen: (open: boolean) => void;
+  /** จำนวนไอคอนน้อง Eve บนหัวของจอที่อยู่หน้าสุด (0 = จอนี้ไม่มีหัว) */
+  docks: number;
+  registerDock: () => () => void;
   /** แตะตามที่สอนแล้วแต่จอยังไม่ไปต่อ (นับครั้ง) */
   blockedTaps: number;
   start: (tourId: string) => boolean;
@@ -161,6 +176,8 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [blockedTaps, setBlockedTaps] = useState(0);
   const [version, setVersion] = useState(0);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [docks, setDocks] = useState(0);
   const targets = useRef(new Map<string, TargetEntry>());
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -227,6 +244,7 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
     if (index >= tour.steps.length) return false;
     endTap();
     setNotice(null);
+    setSheetOpen(false);
     setBlockedTaps(0);
     setActive({ tour, index, path: pathRef.current, afterClick: false });
     return true;
@@ -242,6 +260,11 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
     } catch { /* อ่านไม่ได้ = ถือว่ายังไม่เคย */ }
     if (!activeRef.current) start(tourId);
   }, [start]);
+
+  const registerDock = useCallback(() => {
+    setDocks((n) => n + 1);
+    return () => setDocks((n) => n - 1);
+  }, []);
 
   const register = useCallback((id: string, entry: TargetEntry) => {
     targets.current.set(id, entry);
@@ -320,7 +343,8 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<Ctx>(() => ({
     tours, screen, active, notice, clearNotice, blockedTaps, start, autoStart, stop, autoStop, move, has, register, update, pressed, version, targets,
-  }), [tours, screen, active, notice, clearNotice, blockedTaps, start, autoStart, stop, autoStop, move, has, register, update, pressed, version]);
+    sheetOpen, setSheetOpen, docks, registerDock,
+  }), [tours, screen, active, notice, clearNotice, blockedTaps, start, autoStart, stop, autoStop, move, has, register, update, pressed, version, sheetOpen, docks, registerDock]);
 
   return <TourCtx.Provider value={value}>{children}</TourCtx.Provider>;
 }
@@ -436,35 +460,98 @@ export function EveTourHost() {
   );
 }
 
+const isLauncherHidden = (screen: string) => HIDE_LAUNCHER_ON.some((x) => screen === x || screen.startsWith(x + '/'));
+
+/**
+ * ไอคอนน้อง Eve บนหัวหน้าจอ — โผล่เฉพาะตอนผู้ใช้ปิดปุ่มลอยไว้ กดแล้วเปิดแผ่นเลือกบทสอนทันที
+ * วางในหัวของจอไหนก็ได้ (ScreenHeader มีให้แล้ว) · นอก EveTourProvider ไม่แสดงอะไร
+ */
+export function EveDockButton(props: { size?: number; style?: StyleProp<ViewStyle> }) {
+  const ctx = useContext(TourCtx);
+  return ctx ? <DockButton ctx={ctx} {...props} /> : null;
+}
+
+function DockButton({ ctx, size = 40, style }: { ctx: Ctx; size?: number; style?: StyleProp<ViewStyle> }) {
+  const shown = useEveTourPrefs((p) => p.loaded && p.enabled && p.docked);
+  const avatar = useEveTourPrefs((p) => p.avatar);
+  const { registerDock } = ctx;
+  // นับเฉพาะหัวของจอที่อยู่หน้าสุด — จอที่ค้างอยู่ข้างหลังไม่นับ
+  useFocusEffect(useCallback(() => registerDock(), [registerDock]));
+  if (!shown || ctx.active || !ctx.tours.length || isLauncherHidden(ctx.screen)) return null;
+  return (
+    <Pressable
+      onPress={() => ctx.setSheetOpen(true)}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel="ให้น้อง Eve สอนการใช้งานหน้านี้"
+      style={({ pressed }) => [s.dock, { width: size, height: size, borderRadius: size * 0.36, opacity: pressed ? 0.7 : 1 }, style]}
+    >
+      {avatar ? <EveAvatar size={size - 8} crop /> : <Text style={s.dockTxt}>สอน</Text>}
+    </Pressable>
+  );
+}
+
 function EveTourLauncher() {
   const ctx = useContext(TourCtx)!;
   const insets = useSafeAreaInsets();
-  const [open, setOpen] = useState(false);
+  const { sheetOpen: open, setSheetOpen: setOpen } = ctx;
+  const loaded = useEveTourPrefs((p) => p.loaded);
+  const docked = useEveTourPrefs((p) => p.docked);
+  const setDocked = useEveTourPrefs((p) => p.setDocked);
   const enabled = useEveTourPrefs((p) => p.enabled);
   const setEnabled = useEveTourPrefs((p) => p.setEnabled);
   const avatar = useEveTourPrefs((p) => p.avatar);
   const setAvatar = useEveTourPrefs((p) => p.setAvatar);
   // ผู้ใช้ปิดระบบสอนไว้ (ตั้งค่า > ระบบสอนน้อง Eve) = ไม่มีปุ่มข้างจอ
-  if (!enabled) return null;
-  if (HIDE_LAUNCHER_ON.some((s) => ctx.screen === s || ctx.screen.startsWith(s + '/'))) return null;
+  // ยังอ่านค่าไม่เสร็จ = ยังไม่แสดง (กันปุ่มลอยที่ปิดไว้โผล่แวบตอนเปิดแอป)
+  if (!enabled || !loaded) return null;
+  if (isLauncherHidden(ctx.screen)) return null;
   if (!ctx.tours.length) return null;
 
   // เฉพาะบทที่จุดชี้อยู่บนจอจริง (เช่นไรเดอร์ที่สมัครแล้วไม่เห็นบทสมัคร)
   const here = teachableTours(ctx.tours, ctx.screen, (id) => ctx.targets.current.has(id));
   const notReady = !here.length && toursForScreen(ctx.tours, ctx.screen).length > 0;
   const top = Dimensions.get('window').height * 0.58;
+  const right = Math.max(0, insets.right);
+
+  const dock = () => {
+    setDocked(true);
+    const msg = ctx.docks > 0
+      ? 'น้อง Eve ย้ายไปอยู่บนหัวหน้าจอแล้วค่ะ กดเรียกได้ทุกเมื่อ'
+      : 'น้อง Eve หลบไปอยู่ริมขอบจอแล้วค่ะ กดเรียกได้ทุกเมื่อ';
+    if (Platform.OS === 'android') ToastAndroid.show(msg, ToastAndroid.LONG);
+    else AccessibilityInfo.announceForAccessibility(msg);
+  };
 
   return (
     <>
-      <Pressable
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel="ให้น้อง Eve สอนการใช้งานหน้านี้"
-        style={[s.launcher, avatar && s.launcherAva, { top, right: Math.max(0, insets.right) }]}
-      >
-        {avatar && <EveAvatar size={42} crop />}
-        <Text style={[s.launcherTxt, avatar && s.launcherTxtAva]}>สอน</Text>
-      </Pressable>
+      {!docked && (
+        <View style={[s.float, { top: top - 44, right }]} pointerEvents="box-none">
+          <Pressable onPress={dock} accessibilityRole="button" accessibilityLabel="ปิดปุ่มลอยของน้อง Eve" style={s.floatX}>
+            <View style={s.floatXDot}><Text style={s.floatXTxt}>×</Text></View>
+          </Pressable>
+          <Pressable
+            onPress={() => setOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="ให้น้อง Eve สอนการใช้งานหน้านี้"
+            style={[s.launcher, avatar && s.launcherAva]}
+          >
+            {avatar && <EveAvatar size={42} crop />}
+            <Text style={[s.launcherTxt, avatar && s.launcherTxtAva]}>สอน</Text>
+          </Pressable>
+        </View>
+      )}
+      {/* ปิดปุ่มลอยไว้ และจอนี้ไม่มีหัวให้วางไอคอน → แท็บเล็กชิดขอบ (พื้นที่กด 44) */}
+      {docked && ctx.docks === 0 && (
+        <Pressable
+          onPress={() => setOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="ให้น้อง Eve สอนการใช้งานหน้านี้"
+          style={[s.edge, { top, right }]}
+        >
+          <View style={s.edgeTab}>{avatar ? <EveAvatar size={24} crop /> : <Text style={s.dockTxt}>สอน</Text>}</View>
+        </Pressable>
+      )}
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={s.sheetBackdrop} onPress={() => setOpen(false)}>
           <Pressable style={[s.sheet, { paddingBottom: 16 + insets.bottom }]} onPress={() => undefined}>
@@ -498,6 +585,11 @@ function EveTourLauncher() {
             <Pressable style={s.sheetOff} onPress={() => setAvatar(!avatar)} accessibilityRole="switch" accessibilityState={{ checked: avatar }}>
               <Text style={s.sheetOffTxt}>{avatar ? 'ซ่อนตัวน้อง Eve' : 'แสดงตัวน้อง Eve'}</Text>
             </Pressable>
+            {docked && (
+              <Pressable style={s.sheetOff} onPress={() => { setOpen(false); setDocked(false); }} accessibilityRole="button">
+                <Text style={s.sheetOffTxt}>ให้น้อง Eve ลอยข้างจอเหมือนเดิม</Text>
+              </Pressable>
+            )}
             <Pressable
               style={s.sheetOff}
               onPress={() => { setOpen(false); setEnabled(false); }}
@@ -935,8 +1027,25 @@ const s = StyleSheet.create({
   btnMainTxt: { color: '#fff', fontWeight: '700', fontSize: 13 },
   btnSoft: { backgroundColor: C.purpleSoft },
   btnSoftTxt: { color: '#5b4a8c', fontWeight: '700', fontSize: 13 },
+  float: { position: 'absolute', alignItems: 'flex-end' },
+  floatX: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  floatXDot: {
+    width: 26, height: 26, borderRadius: 13, backgroundColor: C.ink, borderWidth: 1.5, borderColor: '#fff',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  floatXTxt: { color: '#fff', fontSize: 17, lineHeight: 20, fontWeight: '700', includeFontPadding: false },
+  edge: { position: 'absolute', width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
+  edgeTab: {
+    width: 30, height: 40, borderTopLeftRadius: 20, borderBottomLeftRadius: 20, backgroundColor: C.purple,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  dock: {
+    alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1,
+    backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(246,227,166,0.45)',
+  },
+  dockTxt: { color: '#fff', fontWeight: '800', fontSize: 11 },
   launcher: {
-    position: 'absolute', width: 46, height: 46, borderTopLeftRadius: 23, borderBottomLeftRadius: 23,
+    width: 46, height: 46, borderTopLeftRadius: 23, borderBottomLeftRadius: 23,
     backgroundColor: C.purple, alignItems: 'center', justifyContent: 'center', opacity: 0.92,
     shadowColor: '#140a3c', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 8,
   },

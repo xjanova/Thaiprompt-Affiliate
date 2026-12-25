@@ -7,7 +7,7 @@ use App\Models\SmsPaymentNotification;
 use App\Models\UniquePaymentAmount;
 use App\Services\SmsPaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 /**
@@ -226,9 +226,35 @@ class SmsPaymentTest extends TestCase
         $response = $this->postJson('/api/v1/sms-payment/notify', ['data' => 'test3'], $headers);
 
         $response->assertStatus(429);
+        $this->assertGreaterThan(0, (int) $response->headers->get('Retry-After'));
 
-        // ล้าง cache
-        Cache::forget('smschecker:rate:SMSCHK-TEST0001');
+        RateLimiter::clear('smschecker:rate:SMSCHK-TEST0001');
+    }
+
+    /**
+     * ทดสอบ: SMS ที่ทยอยเข้ามาเรื่อย ๆ (ไม่เกินเพดานต่อนาที) ต้องไม่สะสมจนถูกบล็อก
+     *
+     * เดิมตัวนับถูกต่ออายุทุก SMS → เข้ามาทุก 40 วินาที (1.5 ข้อความ/นาที) ก็ชนเพดาน 2 ในข้อความที่ 3
+     */
+    public function test_steady_sms_below_the_limit_is_never_blocked(): void
+    {
+        config(['smschecker.rate_limit_per_minute' => 2]);
+        RateLimiter::clear('smschecker:rate:SMSCHK-TEST0001');
+
+        for ($i = 1; $i <= 6; $i++) {
+            $response = $this->postJson('/api/v1/sms-payment/notify', ['data' => 'steady'.$i], [
+                'X-Api-Key' => $this->apiKey,
+                'X-Signature' => 'fake-sig',
+                'X-Nonce' => base64_encode(random_bytes(16)),
+                'X-Timestamp' => (string) (int) round(microtime(true) * 1000),
+            ]);
+
+            $this->assertNotSame(429, $response->getStatusCode(), "SMS ลำดับที่ {$i} ถูกบล็อกทั้งที่ไม่เกินเพดานต่อนาที");
+
+            $this->travel(40)->seconds();
+        }
+
+        RateLimiter::clear('smschecker:rate:SMSCHK-TEST0001');
     }
 
     // =============================================

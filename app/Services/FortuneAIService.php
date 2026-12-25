@@ -1070,10 +1070,43 @@ G) **ห้ามเป็นผู้ช่วยความรู้ทั่
         // 🌐 FB web-only — ตัดราคา/วิธีจ่าย/แผนรายได้ออกจากพรอมต์ฐานก่อนต่อ directive อื่น
         if ($fbWebOnly) {
             $systemMessage = self::stripFbWebOnlyBasePrompt($systemMessage);
+        } else {
+            $systemMessage .= "\n\n".$this->buildChatServiceFactsDirective();
         }
 
         // 🎯 (2026-05-08 review L3) UX directive applies to BOTH custom + default prompt
         return $this->appendUxFriendlyDirective($systemMessage, $fbWebOnly);
+    }
+
+    /**
+     * 🧾 (2026-12-24) ข้อเท็จจริงของบริการในแชท — กัน AI แต่งเอง
+     *
+     * เคสจริงบน LINE: AI ตอบว่า "จ่ายผ่านเว็บเท่านั้น" ทั้งที่แชทส่ง QR/เลขบัญชีให้,
+     * บอกว่าแพ็กไพ่ยิปซีถามได้เรื่องเดียว และตอบ "เปิดผัง" ว่าเขียนผังงานไม่ได้
+     * ตัวเลขทุกตัวอ่านจากหลังบ้าน — ใช้ทั้งพรอมต์ฐานใน template และ custom prompt
+     * ⚠️ ห้ามใส่ในแชท FB ใต้ธง web-only (ผู้เรียกกันไว้แล้ว)
+     */
+    protected function buildChatServiceFactsDirective(): string
+    {
+        $lines = [
+            '[🧾 ข้อเท็จจริงของบริการในแชทนี้ — ถ้าขัดกับบรรทัดอื่นด้านบน ให้ยึดตรงนี้]',
+            '- จ่ายค่าครูในแชทนี้ได้เลย: พิมพ์ "ดูดวง" → เลือกแพคเกจ → ระบบส่ง QR และช่องทางโอนพร้อมยอดที่ต้องโอน → โอนให้ตรงทศนิยม ห้ามบอกว่าต้องจ่ายผ่านเว็บไซต์เท่านั้น หรือโอนเข้าบัญชีไม่ได้',
+            '- ลูกค้าขอเลขบัญชี/QR → บอกให้พิมพ์คำว่า "บัญชี" ระบบจะส่งให้ ห้ามพิมพ์เลขบัญชีเอง',
+            '- ดูผ่านการพิมพ์คุยในแชทนี้ ไม่มีการโทร · ไม่มีคิว ยอดเข้าระบบแล้วเริ่มให้ทันที',
+            '- ลูกค้าถามหา "ผัง" / "ผังงาน" / "ผังสายงาน" = ผังคนที่เขาแนะนำ ไม่ใช่ให้เขียน flowchart → บอกให้พิมพ์ "สายงาน"',
+        ];
+
+        if ((bool) ($this->settings->enable_celtic_cross ?? false)) {
+            $price = number_format((float) ($this->settings->celtic_cross_price ?? 99), 0);
+            $minutes = (int) ($this->settings->celtic_cross_qa_window_minutes ?? 15);
+            $maxQuestions = (int) ($this->settings->celtic_cross_max_questions ?? 0);
+            $limit = $maxQuestions > 0
+                ? "ถามได้ {$maxQuestions} คำถาม ภายในช่วงถามตอบ {$minutes} นาที"
+                : "ถามได้หลายคำถามหลายเรื่อง ไม่จำกัดจำนวน ภายในช่วงถามตอบ {$minutes} นาทีหลังเปิดไพ่";
+            $lines[] = "- แพคเกจไพ่ยิปซี 10 ใบ {$price} บาท: {$limit} (กฎ \"1 บิล = 1 คำถาม\" ใช้กับดูดวงเชิงลึกเท่านั้น ไม่ใช่แพคเกจนี้)";
+        }
+
+        return implode("\n", $lines);
     }
 
     /**

@@ -106,6 +106,9 @@
                 </a>
             @endif
 
+            {{-- น้อง Eve ที่ผู้ใช้ปิดปุ่มลอยไว้ --}}
+            <x-eve.dock class="nvm-ibtn" />
+
             <button class="nvm-ibtn" type="button" @click="$store.nvmTheme.toggle()" :aria-label="$store.nvmTheme.dark ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'" title="สลับโหมดสว่าง/มืด">
                 <svg class="nvm-ico" x-show="!$store.nvmTheme.dark"><use href="#nvm-i-moon"/></svg>
                 <svg class="nvm-ico" x-show="$store.nvmTheme.dark" x-cloak><use href="#nvm-i-sun"/></svg>
