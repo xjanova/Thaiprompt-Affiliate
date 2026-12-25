@@ -203,19 +203,20 @@
         </section>
 
         {{-- ── ภาษี (VAT) ────────────────────────────────────── --}}
-        {{-- เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น เจ้าของสั่ง 2026-12-16) = ลูกค้าจ่าย VAT เพิ่มตอนชำระ ไม่หักจากเงินร้าน → สวิตช์นี้ไม่กระทบเงินร้าน --}}
-        @php($buyerVatRate = app(\App\Services\Pricing\PricingEngine::class)->buyerVatRate())
-        @php($buyerVatPct = rtrim(rtrim(number_format((float) $buyerVatRate, 2), '0'), '.'))
+        {{-- เจ้าของสั่ง 2026-12-25: จด VAT = VAT รวมในราคาที่ลูกค้าเห็น · ไม่จด = ไม่คิด VAT แต่หัก ณ ที่จ่ายตอนถอน --}}
+        @php($vatOnNote = \App\Support\Shop\ShopVatNote::for(true))
+        @php($vatOffNote = \App\Support\Shop\ShopVatNote::for(false))
         <section id="tax" class="tp-card ss-anchor" style="padding:20px;" data-tour="shop.store.tax" x-data="{ vat: {{ $vatRegistered ? 'true' : 'false' }} }">
             <div class="sv4-h2">🧾 ภาษีมูลค่าเพิ่ม (VAT)</div>
-            <div class="sv4-sub">{{ $buyerVatRate > 0 ? 'ลูกค้าจ่าย VAT '.$buyerVatPct.'% เพิ่มตอนชำระ และแพลตฟอร์มนำส่ง — ไม่หักจากเงินที่ร้านได้รับ' : 'มีผลกับเงินที่ร้านได้รับทุกออเดอร์หลังบันทึก' }}</div>
+            <div class="sv4-sub">เปลี่ยนแล้วระบบคิดราคาที่ลูกค้าเห็นของสินค้าทุกชิ้นให้ใหม่ มีผลกับออเดอร์หลังบันทึก</div>
 
             <label class="sv4-well" style="display:flex; align-items:center; gap:12px; margin-top:14px; cursor:pointer;">
                 <input type="hidden" name="vat_registered" value="0">
                 <span class="sv4-switch"><input type="checkbox" name="vat_registered" value="1" x-model="vat" @checked($vatRegistered)><span></span></span>
                 <span style="min-width:0;">
                     <span style="font-weight:800; font-size:13px;">ร้านจดทะเบียนภาษีมูลค่าเพิ่ม (VAT)</span>
-                    <span class="sv4-hint" style="display:block; margin-top:2px;">{{ $buyerVatRate > 0 ? 'บันทึกสถานะภาษีของร้าน — VAT เก็บจากลูกค้าบนยอดชำระ ไม่ถอดจากยอดขายของร้าน ไม่ว่าจะเปิดหรือปิด' : 'เปิด = ระบบถอด VAT 7/107 ออกจากยอดขาย (ราคาสินค้ารวม VAT แล้ว) ก่อนโอนเงินให้ร้าน · ปิด = ไม่หัก VAT' }}</span>
+                    <span class="sv4-hint" style="display:block; margin-top:2px;" x-show="vat" @unless($vatRegistered) x-cloak @endunless>{{ $vatOnNote['title'] }} — {{ $vatOnNote['note'] }}</span>
+                    <span class="sv4-hint" style="display:block; margin-top:2px;" x-show="!vat" @if($vatRegistered) x-cloak @endif>{{ $vatOffNote['note'] }}</span>
                 </span>
             </label>
 
@@ -230,8 +231,8 @@
             <div class="sv4-note" style="margin-top:14px; --c:{{ SellerUi::INFO }};" x-show="!vat">
                 💡 ร้านที่รายได้ทั้งปีเกิน 1,800,000 บาท ต้องจดทะเบียน VAT ตามกฎหมาย — เมื่อจดแล้วกลับมาเปิดสวิตช์นี้
             </div>
-            <div class="sv4-note" style="margin-top:14px; --c:{{ SellerUi::WARN }};" x-show="vat" x-cloak>
-                ⚠️ เปิดแล้วรายได้สุทธิต่อออเดอร์จะลดลงราว 6.54% ของยอดขาย (ส่วน VAT) — ดูตัวอย่างตัวเลขได้ที่ <a href="{{ route('seller.pricing.planner') }}" class="sv4-link">วางแผนราคา</a>
+            <div class="sv4-note" style="margin-top:14px; --c:{{ SellerUi::INFO }};" x-show="vat" x-cloak>
+                💡 ดูราคาที่ลูกค้าเห็นและเงินที่ร้านได้ได้ที่ <a href="{{ route('seller.pricing.planner') }}" class="sv4-link">วางแผนราคา</a>
             </div>
         </section>
 

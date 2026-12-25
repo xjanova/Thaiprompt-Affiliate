@@ -57,8 +57,10 @@
     {{-- 🧾 VAT ที่แพลตฟอร์มหัก (รวมในราคาแล้ว นำส่งแทนร้าน) และเงินที่ร้านได้จริง — เฉพาะบิลที่สำเร็จ --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;" data-tour="shop.pos-tx.vat">
         <x-seller-kit.stat label="คืนเงินแล้ว" :value="'฿'.number_format($sum['refunded_total'] ?? 0, 2)" icon="↩️" tone="bad" :hint="number_format($sum['refunded_count'] ?? 0).' บิล ไม่นับในยอดขาย'" />
+        @if(($sum['vat_withheld'] ?? 0) > 0)
         <x-seller-kit.stat label="VAT ที่แพลตฟอร์มหัก" :value="'฿'.number_format($sum['vat_withheld'] ?? 0, 2)" icon="🏛️" tone="info" hint="นำส่งแทนร้าน หักจากรายได้รอบถัดไป" />
-        <x-seller-kit.stat label="ร้านได้จริง" :value="'฿'.number_format($sum['shop_net'] ?? 0, 2)" icon="💵" tone="ok" hint="ยอดขาย − VAT ที่แพลตฟอร์มหัก" />
+        @endif
+        <x-seller-kit.stat label="ร้านได้จริง" :value="'฿'.number_format($sum['shop_net'] ?? 0, 2)" icon="💵" tone="ok" :hint="($sum['vat_withheld'] ?? 0) > 0 ? 'ยอดขาย − VAT ที่แพลตฟอร์มหัก' : 'ยอดขายของบิลที่สำเร็จ'" />
     </div>
 
     <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.pos-tx.table">

@@ -69,8 +69,9 @@ class MobileCheckoutTest extends TestCase
             ->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.summary.subtotal', 200)
-            ->assertJsonPath('data.summary.vat', 14)
-            ->assertJsonPath('data.summary.grand_total', 214);
+            ->assertJsonPath('data.summary.vat', 0)
+            ->assertJsonPath('data.summary.vat_included', 0)
+            ->assertJsonPath('data.summary.grand_total', 200);
 
         $response = $this->postJson('/api/v1/cart/checkout', [
             'address_id' => $address->id,
@@ -91,9 +92,9 @@ class MobileCheckoutTest extends TestCase
         $this->assertNotNull($order->stock_deducted_at);
         $this->assertEquals(200.0, (float) $order->subtotal);
         $this->assertEquals(0.0, (float) $order->shipping_fee);
-        // VAT 7% บวกบนยอดผู้ซื้อ (เจ้าของสั่ง 2026-12-16): 200 + 14 = 214
-        $this->assertEquals(14.0, (float) $order->tax_amount);
-        $this->assertEquals(214.0, (float) $order->total_amount);
+        // ร้านไม่จด VAT → ไม่คิด VAT กับลูกค้า (เจ้าของสั่ง 2026-12-25 · ร้านจด VAT ดู ShopVatRuleTest)
+        $this->assertEquals(0.0, (float) $order->tax_amount);
+        $this->assertEquals(200.0, (float) $order->total_amount);
         $this->assertSame('ผู้รับ ทดสอบ', $order->shipping_address_snapshot['recipient_name']);
 
         $item = OrderItem::where('order_id', $order->id)->firstOrFail();
@@ -109,8 +110,8 @@ class MobileCheckoutTest extends TestCase
         $this->assertEquals(18.18, (float) $item->commission_amount);
         $this->assertEquals(181.82, (float) $item->seller_earning);
 
-        // หักเงินครั้งเดียวตามยอดจริง (รวม VAT)
-        $this->assertEquals(786.0, $this->walletBalance($buyer));
+        // หักเงินครั้งเดียวตามยอดจริง
+        $this->assertEquals(800.0, $this->walletBalance($buyer));
         $this->assertSame(1, WalletTransaction::where('reference_type', 'order')->where('reference_id', $order->id)->count());
 
         // ตัดสต็อก + ล้างตะกร้า
@@ -139,9 +140,9 @@ class MobileCheckoutTest extends TestCase
             ->assertJsonPath('success', false)
             ->assertJsonPath('code', 'INSUFFICIENT_BALANCE')
             ->assertJsonPath('message', 'ยอดเงินในกระเป๋าไม่เพียงพอ')
-            ->assertJsonPath('data.required', 214) // 200 + VAT 7%
+            ->assertJsonPath('data.required', 200)
             ->assertJsonPath('data.available', 50)
-            ->assertJsonPath('data.shortfall', 164);
+            ->assertJsonPath('data.shortfall', 150);
 
         $this->assertSame(0, Order::where('user_id', $buyer->id)->count());
         $this->assertEquals(50.0, $this->walletBalance($buyer));
@@ -187,7 +188,7 @@ class MobileCheckoutTest extends TestCase
         $this->assertSame((int) $address->id, (int) $order->shipping_address_id);
         $this->assertSame((int) $order->id, $response->json('data.orderId'));
         $this->assertSame($order->order_number, $response->json('data.orderNumber'));
-        $this->assertEqualsWithDelta(107.0, $response->json('data.total'), 0.001); // 100 + VAT 7%
+        $this->assertEqualsWithDelta(100.0, $response->json('data.total'), 0.001);
     }
 
     public function test_old_app_checkout_builds_address_from_profile_when_user_has_none(): void
@@ -314,7 +315,7 @@ class MobileCheckoutTest extends TestCase
         $this->postJson('/api/v1/cart/checkout', ['address_id' => $address->id, 'payment_method' => 'wallet'])->assertCreated();
 
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
-        $this->assertEquals(786.0, $this->walletBalance($buyer)); // 200 + VAT 14
+        $this->assertEquals(800.0, $this->walletBalance($buyer));
         $this->assertSame(8, (int) $product->fresh()->stock_quantity);
 
         $this->postJson("/api/v1/orders/{$order->id}/cancel", ['reason' => 'สั่งผิด'])
@@ -372,8 +373,8 @@ class MobileCheckoutTest extends TestCase
         $this->postJson('/api/v1/cart/promo', ['code' => 'shop10'])
             ->assertOk()
             ->assertJsonPath('data.coupon.discount', 20)
-            ->assertJsonPath('data.summary.vat', 12.6) // VAT คิดจากยอดหลังส่วนลด (180 × 7%)
-            ->assertJsonPath('data.summary.grand_total', 192.6);
+            ->assertJsonPath('data.summary.vat', 0)
+            ->assertJsonPath('data.summary.grand_total', 180);
 
         $this->postJson('/api/v1/cart/checkout', [
             'address_id' => $address->id,
@@ -386,9 +387,9 @@ class MobileCheckoutTest extends TestCase
         $this->assertEquals(20.0, (float) $order->product_discount);
         $this->assertEquals(0.0, (float) $order->shipping_discount);
         $this->assertSame('store', $order->discount_funded_by, 'คูปองของร้าน = ร้านออกเงินส่วนลด');
-        $this->assertEquals(12.6, (float) $order->tax_amount);
-        $this->assertEquals(192.6, (float) $order->total_amount);
-        $this->assertEquals(807.4, $this->walletBalance($buyer));
+        $this->assertEquals(0.0, (float) $order->tax_amount);
+        $this->assertEquals(180.0, (float) $order->total_amount);
+        $this->assertEquals(820.0, $this->walletBalance($buyer));
 
         // คูปองร้านไม่ใช่รายจ่ายของแพลตฟอร์ม (ร้านรับภาระใน order_items.total แล้ว — ห้ามนับซ้ำ)
         $this->assertSame(0, \App\Models\PlatformTransaction::where('source_type', 'Order')

@@ -209,11 +209,14 @@
                     <div class="flex justify-between gap-[12px] text-[13px] [padding:6px_0]"><span class="text-tr-muted">ส่วนลด</span><span class="tr-num [color:var(--tr-danger)]">-{{ $money($order->discount_amount) }}</span></div>
                 @endif
                 <div class="flex justify-between gap-[12px] text-[13px] [padding:6px_0]"><span class="text-tr-muted">ค่าจัดส่ง</span><span class="tr-num">{{ $money($order->shipping_fee) }}</span></div>
-                @if((float) $order->tax_amount > 0)
+                @if($order->addedVatAmount() > 0)
                     <div class="flex justify-between gap-[12px] text-[13px] [padding:6px_0]"><span class="text-tr-muted">ภาษี</span><span class="tr-num">{{ $money($order->tax_amount) }}</span></div>
                 @endif
                 <div class="h-px bg-tr-line [margin:6px_0]"></div>
                 <div class="flex justify-between gap-[12px] text-[13px] [padding:6px_0] text-[16px]"><span class="font-bold">ยอดรวมทั้งสิ้น</span><span class="tr-num font-extrabold [color:var(--deep1)]">{{ $money($order->total_amount) }}</span></div>
+                @if($order->includedVatAmount() > 0)
+                    <div class="flex justify-between gap-[12px] text-[12px] [padding:2px_0] text-tr-muted"><span>รวม VAT {{ rtrim(rtrim(number_format((float) $order->vat_percentage, 2), '0'), '.') }}% แล้ว</span><span class="tr-num">{{ $money($order->includedVatAmount()) }}</span></div>
+                @endif
             </div>
         </div>
     </div>

@@ -15,6 +15,7 @@ use App\Services\Pricing\OnlinePriceSync;
 use App\Services\Pricing\PricingEngine;
 use App\Services\ProductSafety\ProductContentGuard;
 use App\Services\Shop\ShopPresenter;
+use App\Support\Shop\ShopVatNote;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -370,8 +371,10 @@ class SellerProductService
                 'promo_active' => PricingEngine::isFreeGpSource($gpInfo['source'] ?? null),
             ] + $this->storeGpPayload($store),
             'vat_registered' => $this->safe(fn () => $this->pricing->storeVatRegistered($store), false),
-            // VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ร้านไม่ถูกถอด 7/107 (แอปใช้เลือกข้อความอธิบาย)
-            'buyer_vat_enabled' => $this->safe(fn () => $this->pricing->buyerVatEnabled(), false),
+            // true = ราคาที่ลูกค้าเห็นของร้านนี้รวม VAT แล้ว ไม่หักจากเงินร้าน (ร้านไม่จด VAT = false → แอปรุ่นเก่าขึ้น "ร้านไม่ได้จด VAT")
+            'buyer_vat_enabled' => $this->safe(fn () => $this->pricing->shopVatRate($store) > 0, false),
+            // ข้อความอธิบายผลของ VAT / หัก ณ ที่จ่าย กับร้านนี้ (แอปแสดงตามนี้)
+            'vat_note' => $this->safe(fn () => implode(' — ', ShopVatNote::for($this->pricing->shopVatRegistered($store))), ''),
             'shipping_methods' => collect(self::SHIPPING_METHODS)
                 ->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])
                 ->values(),
@@ -475,9 +478,9 @@ class SellerProductService
     {
         $opts = $this->pricing->optionsForProduct($subject, $overrides);
         $gpRate = (float) ($opts['gp_rate'] ?? 0);
-        // ปัดสตางค์แบบเดียวกับ engine (onlinePrice() ปัดราคาออนไลน์ให้เอง)
+        // ปัดสตางค์แบบเดียวกับ engine (onlinePrice() ปัดราคาออนไลน์ให้เอง) · ร้านจด VAT ราคาออนไลน์รวม VAT แล้ว
         $store = round(max(0.0, $storePrice), 2);
-        $online = $this->pricing->onlinePrice($store, $gpRate);
+        $online = $this->pricing->onlinePrice($store, $gpRate, $this->pricing->productVatRate($subject));
 
         $breakdown = $this->pricing->breakdown(
             $online,

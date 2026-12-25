@@ -27,7 +27,7 @@
 
     if ($pcModel) {
         $pcPrice = (float) $product->price;
-        $pcCompare = $product->compare_at_price !== null ? (float) $product->compare_at_price : null;
+        $pcCompare = $product->shown_compare_at_price;
         $pcImage = \App\Services\Shop\ShopPresenter::productImages($product)[0] ?? null;
     } else {
         // object จำลอง (หน้า preview ของผู้ขาย)

@@ -884,7 +884,9 @@
                             <span x-text="'฿' + tax.toFixed(2)"></span>
                         </div>
                         @endif
+                        @if($posVatCfg['vat_note_th'] !== '')
                         <div class="text-xs text-gray-500">{{ $posVatCfg['vat_note_th'] }}</div>
+                        @endif
                         <div class="flex justify-between text-gray-400" x-show="serviceChargeEnabled && serviceChargePercentage > 0">
                             <span x-text="'ค่าบริการ (' + Number(serviceChargePercentage) + '%)'"></span>
                             <span x-text="'฿' + serviceCharge.toFixed(2)"></span>

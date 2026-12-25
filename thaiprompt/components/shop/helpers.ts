@@ -119,7 +119,7 @@ export const toNumber = (value: unknown, fallback: number = 0): number => {
 };
 
 /**
- * ป้ายแถว VAT ของผู้ซื้อ (VAT บวกเพิ่มจากราคาสินค้า) — "VAT 7%" · ไม่รู้อัตรา = "VAT"
+ * ป้าย VAT ของผู้ซื้อ — "VAT 7%" · ไม่รู้อัตรา = "VAT"
  */
 export const vatLabel = (rate: unknown): string => {
   const r = toNumber(rate);

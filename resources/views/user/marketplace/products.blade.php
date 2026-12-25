@@ -107,8 +107,8 @@
                     @if($product->short_description)<p>{{ $product->short_description }}</p>@endif
                     <div class="nvm-um-mp__price" data-tour="marketing.affiliate.price">
                         <b class="nvm-num">{{ $baht($product->price) }}</b>
-                        @if($product->compare_at_price && $product->compare_at_price > $product->price)
-                            <s class="nvm-num">{{ $baht($product->compare_at_price) }}</s>
+                        @if($product->discount_percentage)
+                            <s class="nvm-num">{{ $baht($product->shown_compare_at_price) }}</s>
                             <span class="nvm-chip nvm-chip--bad">-{{ $product->discount_percentage }}%</span>
                         @endif
                     </div>

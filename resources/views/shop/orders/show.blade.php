@@ -354,10 +354,13 @@
                     <dt>ส่วนลด</dt><dd class="nvm-num">-฿{{ number_format((float) $order->discount_amount, 2) }}</dd>
                 @endif
                 <dt>ค่าจัดส่ง</dt><dd class="nvm-num">{{ (float) $order->shipping_fee > 0 ? '฿'.number_format((float) $order->shipping_fee, 2) : 'ฟรี' }}</dd>
-                @if((float) ($order->tax_amount ?? 0) > 0)
+                @if($order->addedVatAmount() > 0)
                     <dt>ภาษี</dt><dd class="nvm-num">฿{{ number_format((float) $order->tax_amount, 2) }}</dd>
                 @endif
                 <dt class="nvm-kv__total">รวมทั้งหมด</dt><dd class="nvm-kv__total nvm-num">฿{{ number_format((float) $order->total_amount, 2) }}</dd>
+                @if($order->includedVatAmount() > 0)
+                    <dt>รวม VAT {{ rtrim(rtrim(number_format((float) $order->vat_percentage, 2), '0'), '.') }}% แล้ว</dt><dd class="nvm-num">฿{{ number_format($order->includedVatAmount(), 2) }}</dd>
+                @endif
                 <dt>ชำระด้วย</dt><dd>{{ \App\Support\Shop\PaymentMethod::labelTh($order->payment_method) }}</dd>
                 <dt>สถานะการชำระ</dt><dd>{{ $odPaidLabel }}</dd>
             </dl>

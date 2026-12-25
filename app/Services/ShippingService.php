@@ -460,7 +460,17 @@ class ShippingService
     }
 
     /**
-     * ดึงข้อมูลค่าจัดส่งสำหรับแสดงผลในหน้าสินค้า
+     * ค่าส่งที่ลูกค้าจ่ายจริงของสินค้านี้ (ร้านจด VAT = ค่าส่งที่ร้านตั้ง + VAT · ร้านไม่จด VAT = เท่าเดิม)
+     */
+    public function buyerFee(Product $product, float $fee): float
+    {
+        $engine = app(\App\Services\Pricing\PricingEngine::class);
+
+        return $fee > 0 ? $engine->priceWithVat($fee, $engine->productVatRate($product)) : 0.0;
+    }
+
+    /**
+     * ดึงข้อมูลค่าจัดส่งสำหรับแสดงผลในหน้าสินค้า — ร้านจด VAT แสดงค่าส่งรวม VAT แล้ว (= ยอดที่ลูกค้าจ่ายตอนชำระ)
      *
      * @param  Product  $product  สินค้า
      * @return array ['is_free' => bool, 'label' => string, 'fee' => float|null, 'method' => string, 'badge_class' => string, 'details' => string]
@@ -480,6 +490,8 @@ class ShippingService
         }
 
         $method = $product->shipping_method ?? 'store_default';
+        $withVat = fn (float $fee): float => $this->buyerFee($product, $fee);
+        $baht = fn (float $amount): string => '฿'.number_format($amount, abs($amount - round($amount)) < 0.005 ? 0 : 2);
         $freeBadge = 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700';
         $paidBadge = 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-300 dark:border-sky-700';
         $freeMinText = (float) ($product->free_shipping_min_amount ?? 0) > 0
@@ -498,15 +510,15 @@ class ShippingService
         }
 
         if ($method === 'flat_rate') {
-            $fee = (float) ($product->shipping_fee ?? 0);
-            $additional = (float) ($product->shipping_fee_additional ?? 0);
+            $fee = $withVat((float) ($product->shipping_fee ?? 0));
+            $additional = $withVat((float) ($product->shipping_fee_additional ?? 0));
             $details = $additional > 0
-                ? 'ชิ้นแรก ฿'.number_format($fee, 0).' ชิ้นถัดไปชิ้นละ ฿'.number_format($additional, 0)
-                : 'ค่าจัดส่งคงที่ ฿'.number_format($fee, 0).' ไม่ว่าซื้อกี่ชิ้น';
+                ? 'ชิ้นแรก '.$baht($fee).' ชิ้นถัดไปชิ้นละ '.$baht($additional)
+                : 'ค่าจัดส่งคงที่ '.$baht($fee).' ไม่ว่าซื้อกี่ชิ้น';
 
             return [
                 'is_free' => $fee <= 0,
-                'label' => $fee > 0 ? 'ค่าจัดส่ง ฿'.number_format($fee, 0) : 'จัดส่งฟรี',
+                'label' => $fee > 0 ? 'ค่าจัดส่ง '.$baht($fee) : 'จัดส่งฟรี',
                 'fee' => $fee,
                 'method' => 'flat_rate',
                 'badge_class' => $fee > 0 ? $paidBadge : $freeBadge,
@@ -515,7 +527,7 @@ class ShippingService
         }
 
         if ($method === 'weight_based') {
-            $fee = $this->calculateForProduct($product, 1);
+            $fee = $withVat($this->calculateForProduct($product, 1));
 
             return [
                 'is_free' => $fee <= 0,
@@ -523,7 +535,7 @@ class ShippingService
                 'fee' => $fee,
                 'method' => 'weight_based',
                 'badge_class' => 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-300 dark:border-violet-700',
-                'details' => 'น้ำหนัก '.number_format(self::productWeightKg($product), 1).' กก. - ค่าส่งประมาณ ฿'.number_format($fee, 0)
+                'details' => 'น้ำหนัก '.number_format(self::productWeightKg($product), 1).' กก. - ค่าส่งประมาณ '.$baht($fee)
                     .($freeMinText !== '' ? ' | '.$freeMinText : ''),
             ];
         }
@@ -531,7 +543,7 @@ class ShippingService
         // store_default — ใช้ค่าที่ร้านตั้ง (ไม่ได้ตั้ง = ค่ามาตรฐานระบบ)
         $store = $this->storeFor($product);
         $threshold = self::storeFreeThreshold($store);
-        $fee = self::storeFlatFee($store);
+        $fee = $withVat(self::storeFlatFee($store));
 
         return (float) $product->price >= $threshold
             ? [
@@ -544,7 +556,7 @@ class ShippingService
             ]
             : [
                 'is_free' => false,
-                'label' => 'ค่าจัดส่ง ฿'.number_format($fee, 0),
+                'label' => 'ค่าจัดส่ง '.$baht($fee),
                 'fee' => $fee,
                 'method' => 'store_default',
                 'badge_class' => $paidBadge,

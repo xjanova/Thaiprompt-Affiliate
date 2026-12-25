@@ -733,9 +733,7 @@ export default function StoreSettingsScreen() {
             icon="receipt"
             title="ร้านจดทะเบียน VAT"
             description={
-              store?.buyer_vat_enabled
-                ? 'ตอนนี้ลูกค้าจ่าย VAT บวกเพิ่มตอนชำระ ระบบไม่หัก VAT จากเงินร้าน (ใช้ข้อมูลนี้ออกใบกำกับภาษี)'
-                : 'ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอนเงินให้ร้าน'
+              (form.vat_registered ? store?.vat_on_note : store?.vat_off_note) || 'เปิดเมื่อร้านจดทะเบียน VAT แล้ว (ใช้ข้อมูลนี้ออกใบกำกับภาษี)'
             }
             value={form.vat_registered}
             onValueChange={(v) => setFlag('vat_registered', v)}

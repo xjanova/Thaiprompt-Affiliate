@@ -91,7 +91,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         Sanctum::actingAs($user);
 
         $data = $this->getJson('/api/v1/wallet/withdraw/info')->assertOk()->json('data');
-        $this->assertCount(5, $data['tax_policy']);
+        $this->assertCount(6, $data['tax_policy']);
         $this->assertSame(['source', 'label', 'rate', 'platform_rate', 'reason', 'is_yours'], array_keys($data['tax_policy'][0]));
         $this->assertSame(['shop', true], [$data['tax_policy'][0]['source'], $data['tax_policy'][0]['is_yours']]);
         $this->assertNotSame('', $data['tax_mixed_note']);
@@ -368,7 +368,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         $this->actingAs($this->admin())->post(route('admin.wallet-settings.reset-defaults'))->assertSessionHas('success');
         Cache::flush();
 
-        $this->assertEquals(['general' => 3.0, 'fresh' => 3.0, 'own' => 3.0, 'rider' => 1.5, 'shop' => 0.0], app(\App\Services\Wallet\WithdrawalTaxService::class)->rates());
+        $this->assertEquals(['general' => 3.0, 'fresh' => 3.0, 'own' => 3.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0], app(\App\Services\Wallet\WithdrawalTaxService::class)->rates());
         $floor = WalletSetting::where('key', 'tax_threshold')->first();
         $this->assertSame(['0', false], [$floor->value, $floor->is_active]);
     }
@@ -442,6 +442,8 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
 
         foreach (range(1, 2) as $run) {
             $this->runDataMigration('2026_12_23_190200_update_withdrawal_tax_texts.php');
+            // 2026-12-25 แยกข้อความร้านจด VAT / ไม่จด VAT ต่อจากข้อความชุดแรก
+            $this->runDataMigration('2026_12_25_170200_update_shop_withdraw_tax_texts.php');
             $this->assertSame(0.0, (float) $rank->fresh()->withdrawal_fee_discount);
             $content = DB::table('classroom_lessons')->pluck('content', 'id');
             $this->assertSame(1, substr_count($content[$rider], 'คุณจ่ายเพียงส่วนหนึ่ง'), "รอบที่ {$run}");

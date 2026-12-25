@@ -99,8 +99,8 @@
                             <td class="text-tr-muted" data-label="หมวดหมู่">{{ $product->category?->name ?? 'ไม่ระบุ' }}</td>
                             <td data-label="ราคา" class="num whitespace-nowrap">
                                 <div class="tr-num font-bold">฿{{ number_format((float) $product->price, 2) }}</div>
-                                @if((float) $product->compare_at_price > (float) $product->price)
-                                    <div class="tr-num text-xs text-tr-muted [text-decoration:line-through]">฿{{ number_format((float) $product->compare_at_price, 2) }}</div>
+                                @if($product->shown_compare_at_price)
+                                    <div class="tr-num text-xs text-tr-muted [text-decoration:line-through]">฿{{ number_format((float) $product->shown_compare_at_price, 2) }}</div>
                                 @endif
                             </td>
                             <td data-label="สต็อก" class="num whitespace-nowrap">

@@ -64,8 +64,8 @@
     @forelse($products as $product)
     @php
         $discount = 0;
-        if ($product->compare_at_price && $product->compare_at_price > $product->price) {
-            $discount = round((($product->compare_at_price - $product->price) / $product->compare_at_price) * 100);
+        if ($product->discount_percentage) {
+            $discount = $product->discount_percentage;
         }
 
         // คำนวณ PV — ใช้ mlm_product_pv ถ้ามี ไม่งั้น fallback ไป pv_value บนสินค้า (สินค้า affiliate)
@@ -237,9 +237,9 @@
                     <span class="text-sm md:text-lg font-bold text-red-600 dark:text-red-500">
                         ฿{{ number_format($product->price, 0) }}
                     </span>
-                    @if($product->compare_at_price && $product->compare_at_price > $product->price)
+                    @if($product->discount_percentage)
                     <span class="text-xs text-gray-400 line-through">
-                        ฿{{ number_format($product->compare_at_price, 0) }}
+                        ฿{{ number_format($product->shown_compare_at_price, 0) }}
                     </span>
                     @endif
                 </div>

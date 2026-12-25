@@ -161,14 +161,14 @@ class RiderCostCapTest extends TestCase
         $this->assertFalse($rider['free_delivery']);
         $this->assertEquals(127.2, $rider['rider_total'], 'ไรเดอร์ยังได้ส่วนแบ่งจากค่าส่งเต็ม');
         $this->assertEquals(158.09, $data['stores'][0]['shipping_fee']);
-        $this->assertEquals(170.23, $data['summary']['grand_total'], '(1 + 158.09) + VAT 7% 11.14');
+        $this->assertEquals(159.09, $data['summary']['grand_total'], '1 + 158.09 (ร้านไม่จด VAT)');
 
         $this->postJson('/api/v1/cart/checkout', ['address_id' => $address->id, 'payment_method' => 'wallet', 'delivery_method' => 'rider'])
             ->assertCreated();
 
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
         $this->assertEquals(158.09, (float) $order->shipping_fee);
-        $this->assertEquals(170.23, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดที่แสดงในตะกร้า');
+        $this->assertEquals(159.09, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดที่แสดงในตะกร้า');
         $this->assertEquals(0.91, (float) $order->delivery_subsidy_amount, 'ล็อกค่าที่จำกัดแล้ว');
         $this->assertEquals(0, (float) $order->rider_bonus_amount);
 
@@ -286,14 +286,14 @@ class RiderCostCapTest extends TestCase
         $this->assertTrue($group['rider']['subsidy_capped']);
         $this->assertTrue($group['rider']['bonus_capped']);
         $this->assertEquals(3.73, $group['shipping_fee']);
-        $this->assertEquals(36.09, $group['total'], '(100 − 70 + ค่าส่ง 3.73) + VAT 7% 2.36');
+        $this->assertEquals(33.73, $group['total'], '100 − 70 + ค่าส่ง 3.73 (ร้านไม่จด VAT)');
 
         $this->postJson('/api/v1/cart/checkout', [
             'address_id' => $address->id, 'payment_method' => 'wallet', 'delivery_method' => 'rider', 'coupon_code' => 'RIDERCAP70',
         ])->assertCreated();
 
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
-        $this->assertEquals(36.09, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดในตะกร้า');
+        $this->assertEquals(33.73, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดในตะกร้า');
         $this->assertEquals(3.73, (float) $order->shipping_fee);
         $this->assertEquals(27.27, (float) $order->delivery_subsidy_amount);
         $this->assertEquals(0, (float) $order->rider_bonus_amount);
@@ -435,7 +435,7 @@ class RiderCostCapTest extends TestCase
         $this->assertEqualsWithDelta(round((float) $job->rider_earnings + (float) $job->shop_bonus, 2), $riderGot, 0.001);
 
         $platformKeeps = round($buyerPaid - $sellerGets - $riderGot, 2);
-        // VAT ที่ผู้ซื้อจ่ายเพิ่ม (orders.tax_amount) แพลตฟอร์มเก็บไว้นำส่ง → ลงกระเป๋า vat
+        // VAT ที่ผู้ซื้อจ่าย (orders.tax_amount) แพลตฟอร์มเก็บไว้นำส่ง → ลงกระเป๋า vat
         $platformBooked = round((float) $ledger->platform_fee + (float) $order->tax_amount + (float) PlatformTransaction::where('source_type', 'rider_job')
             ->where('source_id', $job->id)->where('sub_type', 'rider_delivery_fee')->sum('amount'), 2);
 

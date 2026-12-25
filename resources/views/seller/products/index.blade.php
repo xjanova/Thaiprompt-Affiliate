@@ -102,8 +102,8 @@
                                 <td class="sv4-hide-sm">{{ $product->category->name ?? '-' }}</td>
                                 <td class="tp-num" style="text-align:right; white-space:nowrap;">
                                     <div style="font-weight:800;">฿{{ number_format((float) $product->price, 2) }}</div>
-                                    @if($product->compare_at_price && $product->compare_at_price > $product->price)
-                                        <div style="font-size:11px; color:var(--ink2); text-decoration:line-through;">฿{{ number_format((float) $product->compare_at_price, 2) }}</div>
+                                    @if($product->shown_compare_at_price)
+                                        <div style="font-size:11px; color:var(--ink2); text-decoration:line-through;">฿{{ number_format((float) $product->shown_compare_at_price, 2) }}</div>
                                     @endif
                                 </td>
                                 <td class="tp-num" style="text-align:right; white-space:nowrap;" @if($loop->first) data-tour="shop.products.stock" @endif>

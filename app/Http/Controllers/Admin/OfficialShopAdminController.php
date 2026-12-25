@@ -355,6 +355,8 @@ class OfficialShopAdminController extends Controller
             }
 
             $validated['published_at'] = now();
+            // ราคาที่แอดมินกรอก = ราคาที่ลูกค้าจ่าย (รวม VAT แล้ว ไม่มี GP) → ไม่มีราคาร้านแยก
+            $validated['store_price'] = null;
 
             // สร้างสินค้า
             $product = Product::create($validated);
@@ -512,6 +514,10 @@ class OfficialShopAdminController extends Controller
                 $validated['stock_status'] = $stockQty <= 0 ? 'out_of_stock' : 'in_stock';
             }
 
+            // 🐛 (2026-12-25) ราคาที่แอดมินกรอก = ราคาที่ลูกค้าจ่าย (รวม VAT แล้ว ไม่มี GP) → ล้างราคาร้านที่ค้างจากการย้ายข้อมูล
+            //    เดิมแก้แต่ price ส่วน store_price ค้างค่าเก่า → ตะกร้าคิดราคาเก่า และการซิงก์รายวันดึงราคากลับ
+            $validated['store_price'] = null;
+
             // อัพเดทสินค้า
             $product->update($validated);
 
@@ -664,7 +670,12 @@ class OfficialShopAdminController extends Controller
 
             // นำเข้าเฉพาะสินค้าที่ไม่ใช่ของ Official Shop
             if ($product && $product->seller_id !== $officialSellerId) {
-                $product->update(['seller_id' => $officialSellerId]);
+                // ร้านทางการไม่มีราคาร้านแยก: คงราคาขายและราคาก่อนลดที่ลูกค้าเห็นอยู่ตอนนี้
+                $product->update([
+                    'compare_at_price' => $product->shown_compare_at_price,
+                    'store_price' => null,
+                    'seller_id' => $officialSellerId,
+                ]);
                 $count++;
             }
         }

@@ -91,8 +91,8 @@
             <div class="tr-card p-5">
                 <div class="text-base font-semibold mb-[6px]"><i class="fas fa-tag [color:var(--accent1)]"></i> ราคาและสต็อก</div>
                 <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ราคาขาย</span><span class="tr-num font-extrabold text-[16px] [color:var(--deep1)]">฿{{ number_format((float) $product->price, 2) }}</span></div>
-                @if((float) $product->compare_at_price > 0)
-                    <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ราคาก่อนลด</span><span class="tr-num [text-decoration:line-through] text-tr-muted">฿{{ number_format((float) $product->compare_at_price, 2) }}</span></div>
+                @if($product->shown_compare_at_price)
+                    <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ราคาก่อนลด</span><span class="tr-num [text-decoration:line-through] text-tr-muted">฿{{ number_format((float) $product->shown_compare_at_price, 2) }}</span></div>
                 @endif
                 @if((float) $product->cost_price > 0)
                     <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ต้นทุน</span><span class="tr-num">฿{{ number_format((float) $product->cost_price, 2) }}</span></div>

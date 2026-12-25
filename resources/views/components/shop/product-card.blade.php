@@ -35,9 +35,9 @@
                     </span>
                 @endif
 
-                @if($product->compare_at_price && $product->compare_at_price > $product->price)
+                @if($product->discount_percentage)
                     @php
-                        $discount = round((($product->compare_at_price - $product->price) / $product->compare_at_price) * 100);
+                        $discount = $product->discount_percentage;
                     @endphp
                     <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-gradient-to-r from-red-500 via-rose-500 to-pink-500 text-white text-xs font-bold rounded-lg shadow-lg backdrop-blur-sm">
                         <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
@@ -145,13 +145,13 @@
 
             <!-- Price -->
             <div class="mb-3">
-                @if($product->compare_at_price && $product->compare_at_price > $product->price)
+                @if($product->discount_percentage)
                     <div class="flex items-baseline gap-2 flex-wrap">
                         <span class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">
                             ฿{{ number_format($product->price, 2) }}
                         </span>
                         <span class="text-sm text-gray-400 line-through">
-                            ฿{{ number_format($product->compare_at_price, 2) }}
+                            ฿{{ number_format($product->shown_compare_at_price, 2) }}
                         </span>
                     </div>
                 @else

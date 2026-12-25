@@ -484,11 +484,27 @@ class ECommerceController extends Controller
             }
 
             // 🏪 (2026-12-19) price = ราคาออนไลน์ (ราคาร้าน + GP) — แอดมินแก้ราคาในฟอร์มนี้ = ราคาที่ลูกค้าเห็นออนไลน์
-            //    → เก็บราคาร้านที่ถอด GP ออกแล้ว (ตามอัตรา GP หลังแก้) แล้วซิงก์ด้านล่างได้ราคาเดิมที่แอดมินกรอก
+            //    → เก็บราคาร้านที่ถอด GP และ VAT ออกแล้ว (ตามอัตรา GP หลังแก้) แล้วซิงก์ด้านล่างได้ราคาเดิมที่แอดมินกรอก
+            //    สินค้าร้านทางการไม่มีราคาร้านแยก: ราคาที่กรอก = ราคาที่ลูกค้าจ่าย (รวม VAT แล้ว)
             //    ไม่แก้ราคา = ไม่แตะราคาร้าน (ราคาออนไลน์คิดใหม่ตาม GP ใหม่)
             if (! $product->is_affiliate && abs((float) $validated['price'] - (float) $product->price) >= 0.005) {
                 $engine = app(\App\Services\Pricing\PricingEngine::class);
-                $product->store_price = $engine->storePriceFromOnline((float) $validated['price'], $engine->gpRateForProduct($product));
+                $product->store_price = $engine->isOfficialProduct($product)
+                    ? null
+                    : $engine->storePriceFromOnline((float) $validated['price'], $engine->gpRateForProduct($product), $engine->productVatRate($product));
+            }
+
+            // ราคาก่อนลดในฟอร์มแอดมินเป็นราคาที่ลูกค้าเห็นเหมือนช่องราคาขาย → เก็บบนฐานราคาร้านเหมือนที่ร้านกรอก
+            //    ไม่ได้แก้ = คงค่าที่ร้านกรอกไว้ (กันเศษสตางค์เพี้ยนทุกครั้งที่กดบันทึก)
+            if (array_key_exists('compare_at_price', $validated) && is_numeric($validated['compare_at_price'])) {
+                $typed = (float) $validated['compare_at_price'];
+                $shown = $product->shown_compare_at_price ?? (float) $product->compare_at_price;
+                if (abs($typed - $shown) < 0.005) {
+                    unset($validated['compare_at_price']);
+                } elseif (is_numeric($product->store_price) && ! $product->is_affiliate) {
+                    $engine = app(\App\Services\Pricing\PricingEngine::class);
+                    $validated['compare_at_price'] = $engine->storePriceFromOnline($typed, $engine->gpRateForProduct($product), $engine->productVatRate($product));
+                }
             }
 
             // Handle main image upload

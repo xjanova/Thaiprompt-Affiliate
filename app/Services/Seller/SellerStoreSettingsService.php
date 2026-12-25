@@ -10,6 +10,7 @@ use App\Services\DeliveryFeeCalculator;
 use App\Services\ImageUploadService;
 use App\Services\ShippingService;
 use App\Services\Shop\ShopPresenter;
+use App\Support\Shop\ShopVatNote;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -502,8 +503,11 @@ class SellerStoreSettingsService
             'pickup_longitude' => $store->pickup_longitude !== null ? (float) $store->pickup_longitude : null,
             'has_pickup_location' => $store->hasPickupLocation(),
             'vat_registered' => (bool) $store->vat_registered,
-            // VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ไม่ถอดจากเงินร้าน (แอปใช้เลือกข้อความอธิบายสวิตช์ VAT)
+            // true = VAT ของร้านที่จดรวมอยู่ในราคาที่ลูกค้าจ่าย ไม่ถอดจากเงินร้าน (แอปรุ่นเก่าใช้เลือกข้อความอธิบายสวิตช์ VAT)
             'buyer_vat_enabled' => $this->buyerVatEnabled(),
+            // ข้อความใต้สวิตช์ VAT เมื่อเปิด/ปิด
+            'vat_on_note' => implode(' — ', ShopVatNote::for(true)),
+            'vat_off_note' => ShopVatNote::for(false)['note'],
             'accepting_orders' => $store->accepting_orders !== false,
             'opening_hours' => \App\Support\Shop\StoreHours::normalize($store->opening_hours),
             'closed_message' => $store->closed_message,

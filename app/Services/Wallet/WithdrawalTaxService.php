@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
  *  - หักทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ (ซอยถอนทีละน้อยก็เสียเท่าถอนก้อนเดียว)
  *  - อัตราตามที่มาของเงิน: อัตราหลัก (tax_percentage) · ไรเดอร์ (tax_rate_rider) ส่วนต่างแพลตฟอร์มออกให้
  *    · ยอดขายร้านค้าออนไลน์ (tax_rate_shop) · เงินที่เติมเอง/ได้คืน (tax_rate_own)
+ *  - ยอดขายของร้านที่ไม่จด VAT = อัตราหลัก (เจ้าของสั่ง 2026-12-25: ไม่คิด VAT กับลูกค้า แต่หัก ณ ที่จ่าย 3% ของร้าน)
  *
  * วิธีหาที่มา: ไล่รายการในกระเป๋าตั้งแต่แรกจนถึงปัจจุบัน เงินเข้าเติมถังของที่มานั้น
  * เงินออกหักทุกถังตามสัดส่วน (ยกเว้นรายการที่ผูกกับรายได้แบบใดแบบหนึ่ง) เงินคืนกลับเข้าถังเดิมที่จ่ายออกไป
@@ -82,7 +83,7 @@ class WithdrawalTaxService
         $balances = $wallet && (float) $wallet->balance > 0 ? $this->balancesInSatang($wallet) : [];
 
         $yours = $others = [];
-        foreach ([WalletIncomeSource::GENERAL, WalletIncomeSource::FRESH, WalletIncomeSource::RIDER, WalletIncomeSource::SHOP, WalletIncomeSource::OWN] as $source) {
+        foreach ([WalletIncomeSource::GENERAL, WalletIncomeSource::FRESH, WalletIncomeSource::RIDER, WalletIncomeSource::SHOP, WalletIncomeSource::SHOP_NO_VAT, WalletIncomeSource::OWN] as $source) {
             $mine = ($balances[$source] ?? 0) > 0;
             $entry = [
                 'source' => $source,
@@ -130,7 +131,8 @@ class WithdrawalTaxService
 
         return 'หักภาษี ณ ที่จ่ายทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ: รายได้ทั่วไป '.$text(WalletIncomeSource::GENERAL)
             .' · รายได้ไรเดอร์ '.$text(WalletIncomeSource::RIDER)
-            .' · ยอดขายร้านค้าออนไลน์ '.$text(WalletIncomeSource::SHOP);
+            .' · ยอดขายร้านค้าออนไลน์ที่คิด VAT แล้ว '.$text(WalletIncomeSource::SHOP)
+            .' · ยอดขายร้านค้าออนไลน์ที่ไม่จด VAT '.$text(WalletIncomeSource::SHOP_NO_VAT);
     }
 
     /**
@@ -157,6 +159,7 @@ class WithdrawalTaxService
             WalletIncomeSource::OWN => $this->clamp((float) WalletSetting::get('tax_rate_own', $base), $base),
             WalletIncomeSource::RIDER => $this->clamp((float) WalletSetting::get('tax_rate_rider', $base / 2), $base),
             WalletIncomeSource::SHOP => $this->clamp((float) WalletSetting::get('tax_rate_shop', 0), $base),
+            WalletIncomeSource::SHOP_NO_VAT => $base,
         ];
     }
 
@@ -250,6 +253,10 @@ class WithdrawalTaxService
                 : 'ไม่หักภาษีตอนถอน';
         }
 
+        if ($source === WalletIncomeSource::SHOP_NO_VAT) {
+            return 'ร้านไม่ได้จด VAT ระบบจึงไม่คิด VAT กับลูกค้า แต่หักภาษี ณ ที่จ่าย '.$this->pct($rate).'% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ';
+        }
+
         return 'หักภาษี ณ ที่จ่าย '.$this->pct($rate).'% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ';
     }
 
@@ -294,9 +301,11 @@ class WithdrawalTaxService
             ->select(['id', 'type', 'amount', 'reference_type', 'reference_id'])
             ->selectRaw('CASE WHEN balance_after > balance_before THEN 1 ELSE 0 END as went_up')
             // metadata ก้อนใหญ่ — ดึงเฉพาะแถวที่ต้องใช้ตัดสินจริง
-            ->selectRaw('CASE WHEN reference_type IS NULL OR reference_type IN (?, ?) THEN metadata END as metadata', [
-                WalletIncomeSource::DEBT_COLLECTION, WalletIncomeSource::RIDER_DEPOSIT_REFUND,
-            ])
+            ->selectRaw(
+                'CASE WHEN reference_type IS NULL OR reference_type IN ('
+                    .implode(',', array_fill(0, count(WalletIncomeSource::METADATA_REFERENCES), '?')).') THEN metadata END as metadata',
+                WalletIncomeSource::METADATA_REFERENCES
+            )
             ->lazyById(self::CHUNK);
 
         foreach ($rows as $row) {

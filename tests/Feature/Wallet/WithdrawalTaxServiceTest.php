@@ -397,7 +397,7 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
         $share = rtrim(rtrim(number_format(100 - app(DeliveryFeeCalculator::class)->floatSetting('rider.rider_share_percent'), 2), '0'), '.');
 
         $policy = app(WithdrawalTaxService::class)->policy($user);
-        $this->assertCount(5, $policy);
+        $this->assertCount(6, $policy);
         $this->assertSame(['rider', true], [$policy[0]['source'], $policy[0]['is_yours']]);
         $this->assertFalse($policy[1]['is_yours']);
         $this->assertSame("ไรเดอร์จ่ายภาษีเพียง 1.5% อีก 1.5% แพลตฟอร์มออกให้ เพราะแพลตฟอร์มหักส่วนแบ่งค่าส่ง {$share}% ไปแล้ว", $policy[0]['reason']);
@@ -405,6 +405,7 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
         $bySource = array_column($policy, 'reason', 'source');
         $this->assertSame('หักภาษี ณ ที่จ่าย 3% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ', $bySource['general']);
         $this->assertStringContainsString('ไม่ถูกหักภาษีตอนถอน', $bySource['shop']);
+        $this->assertStringContainsString('หักภาษี ณ ที่จ่าย 3%', $bySource['shop_no_vat']);
 
         // แก้ค่าตั้งแล้วข้อความเปลี่ยนตาม
         $this->settings(['tax_percentage' => '5', 'tax_rate_rider' => '2', 'tax_rate_shop' => '1']);
@@ -422,7 +423,7 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
         Cache::flush();
 
         $this->assertSame(
-            ['general' => 3.0, 'fresh' => 3.0, 'own' => 3.0, 'rider' => 1.5, 'shop' => 0.0],
+            ['general' => 3.0, 'fresh' => 3.0, 'own' => 3.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0],
             app(WithdrawalTaxService::class)->rates()
         );
         $this->assertFalse(WalletSetting::where('key', 'tax_threshold')->exists());
