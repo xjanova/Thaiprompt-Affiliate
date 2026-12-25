@@ -48,6 +48,8 @@ class FreshMarketController extends Controller
         // ⏱️ ร้านรับออเดอร์แล้วไม่กด "พร้อม": ผู้ซื้อยกเลิก+คืนเงินเต็มได้หลังกี่นาที · ระบบยกเลิก+คืนเงิน+แจ้งแอดมินหลังกี่นาที (2026-10-13)
         'prep_buyer_cancel_minutes' => ['integer', MarketTimeouts::PREP_BUYER_CANCEL_DEFAULT, 'integer|min:5|max:720'],
         'prep_auto_cancel_minutes' => ['integer', MarketTimeouts::PREP_AUTO_CANCEL_DEFAULT, 'integer|min:10|max:1440'],
+        // 🛵 ร้านบอกเวลาทำไว้ → เรียกไรเดอร์ก่อนของเสร็จกี่นาที (0 = รอร้านกด "พร้อม") (2026-12-25)
+        'rider_call_lead_minutes' => ['integer', MarketTimeouts::RIDER_CALL_LEAD_DEFAULT, 'integer|min:0|max:60'],
     ];
 
     // ===== Dashboard =====

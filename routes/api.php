@@ -503,6 +503,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         // Seller Order Management (Mobile App) - จัดการ Orders สำหรับผู้ขาย
         // 🛒 (2026-09-25) SHOP-13 / SELLER-14: ร้านเห็น/แก้ได้เฉพาะออเดอร์ที่มีสินค้าของตัวเอง
         Route::get('/seller/summary', [\App\Http\Controllers\Api\V1\SellerOrderApiController::class, 'summary'])->name('api.v1.seller.summary');
+        // 📋 (2026-12-25) กระดานออเดอร์รวมร้านค้า + ตลาดสด — แอปร้านดึงซ้ำทุก 15 วินาทีระหว่างเปิดหน้า
+        Route::get('/seller/board', [\App\Http\Controllers\Api\V1\SellerOrderApiController::class, 'board'])
+            ->middleware('throttle:60,1,api-seller-board')->name('api.v1.seller.board');
         Route::prefix('seller/orders')->group(function () {
             Route::get('/', [\App\Http\Controllers\Api\V1\SellerOrderApiController::class, 'index'])->name('api.v1.seller.orders.index');
             Route::get('/{orderId}', [\App\Http\Controllers\Api\V1\SellerOrderApiController::class, 'show'])->whereNumber('orderId')->name('api.v1.seller.orders.show');

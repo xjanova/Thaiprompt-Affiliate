@@ -1416,6 +1416,8 @@ class RiderJob extends Model
                     ? max(10, (int) app(DeliveryFeeCalculator::class)->intSetting('rider.handover_geofence_m'))
                     : null,
             ],
+            // ⏱️ (2026-12-25) ร้านทำเสร็จหรือยัง / น่าจะเสร็จกี่โมง — ไรเดอร์กะเวลาไปถึงได้ (งานที่ไม่มีข้อมูล = null)
+            'shop_prep' => $this->shopPrepPayload(),
             // งานฝากซื้อจากสาขาแบรนด์: งบ/ราคา/ปุ่มที่ไรเดอร์กดได้ (งานอื่น = null)
             'errand' => ($errand = $this->deliverableSource()) instanceof BrandErrand ? $errand->riderPayload($isMine) : null,
             'customer_live_location' => ($viewer === null || $isMine) ? $this->customerLiveLocation() : null,
@@ -1469,6 +1471,34 @@ class RiderJob extends Model
             // 💬📞 (2026-12-20) ห้องแชท/โทรของออเดอร์ต้นทาง — เฉพาะงานของไรเดอร์คนนี้ (สิทธิ์จริงตรวจซ้ำที่ /order-chat)
             'order_chat' => ($viewer !== null && $isMine) ? $this->orderChatRef() : null,
         ]);
+    }
+
+    /**
+     * ความพร้อมของของที่ร้านตลาดสด (เฉพาะช่วงที่ยังไม่รับของ)
+     *
+     * @return array{ready: bool, ready_at: ?string, due_at: ?string}|null
+     */
+    private function shopPrepPayload(): ?array
+    {
+        if (! in_array($this->status, ['pending', 'accepted', 'picking_up'], true)) {
+            return null;
+        }
+
+        $order = $this->deliverableSource();
+        if (! $order instanceof FreshMarketOrder) {
+            return null;
+        }
+
+        $ready = $order->order_status === FreshMarketOrder::STATUS_READY;
+        if (! $ready && $order->prep_due_at === null) {
+            return null;
+        }
+
+        return [
+            'ready' => $ready,
+            'ready_at' => $ready ? $order->ready_at?->toIso8601String() : null,
+            'due_at' => $order->prep_due_at?->toIso8601String(),
+        ];
     }
 
     /**

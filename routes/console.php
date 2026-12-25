@@ -970,6 +970,15 @@ Schedule::command('fresh-market:sweep-orders --limit=100')
     ->onOneServer()
     ->name('fresh-market-sweep-orders');
 
+// ⏱️ (2026-12-25) ร้านบอกเวลาทำไว้ → เรียกไรเดอร์ก่อนของเสร็จ fresh_market.rider_call_lead_minutes (10) นาที ให้มาถึงพอดี
+//    ต้องทุกนาที (รอบ 5 นาทีด้านบนช้าไป) · จองแถวก่อนเรียก รันซ้ำไม่เรียกสองครั้ง
+Schedule::command('fresh-market:sweep-orders --only=riders --limit=100')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('fresh-market-call-riders-ahead')
+    ->runInBackground();
+
 // 🛒 (2026-09-26) ร้านรถเข็น/ตลาดนัด: ปิดร้านที่เลยเวลาปิด หรือตำแหน่งสดเงียบเกิน 30 นาที
 //    แจ้งเจ้าของร้านในแอป + Expo push (ไม่ใช่ LINE push) · อัปเดตแบบมีเงื่อนไข รันซ้ำได้
 Schedule::command('fresh-market:close-stale-shops --limit=200')
