@@ -13,6 +13,7 @@ use App\Services\KeymanZoneReport;
 use App\Services\ZoneComplaintService;
 use App\Services\ZoneMapService;
 use App\Services\ZoneNearbyService;
+use App\Support\SafeLog;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -130,8 +131,7 @@ class ZoneMapApiController extends Controller
         } catch (LockTimeoutException) {
             return $this->fail('COMPLAINT_IN_PROGRESS', 'กำลังส่งเรื่องก่อนหน้าอยู่ กรุณารอสักครู่', 409);
         } catch (\Throwable $e) {
-            // ข้อความ exception ของฐานข้อมูลมีเนื้อหาคำร้องเรียนติดมาได้ จึงบันทึกแค่ชนิดกับจุดที่ล้ม
-            Log::error('ZoneComplaint: submit failed', ['user_id' => $request->user()->id, 'exception' => $e::class, 'at' => basename($e->getFile()).':'.$e->getLine()]);
+            Log::error('ZoneComplaint: submit failed', ['user_id' => $request->user()->id, 'error' => SafeLog::withoutUserData($e)]);
 
             return $this->fail('COMPLAINT_FAILED', 'ส่งเรื่องไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 500);
         }

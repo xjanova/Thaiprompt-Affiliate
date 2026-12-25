@@ -113,6 +113,8 @@ describe('ตัวแปลงข้อมูล', () => {
 
   it('ผู้จัดการ: สี/รูปผิดรูป → ค่าเริ่มต้น · id ผิด → null', () => {
     expect(normalizeManager({ id: 0 })).toBeNull();
+    expect(normalizeManager({ id: 2147483647, name: 'มีผู้ดูแลแล้ว', hidden: true })?.hidden).toBe(true);
+    expect(normalizeManager({ id: 3 })?.hidden).toBe(false);
     const m = normalizeManager({ id: 3, color: 'javascript:1', photo: 'http://x/a.jpg', provinces: ['ก', 'ข', 'ค', 'ง'], office: { lat: 'x' } });
     expect(m).toMatchObject({ id: 3, name: 'ผู้จัดการเขต', color: '#94a3b8', photo: '', office: null });
     expect(m?.provinces).toEqual(['ก', 'ข', 'ค']);

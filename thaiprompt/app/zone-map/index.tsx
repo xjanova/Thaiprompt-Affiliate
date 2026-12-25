@@ -363,9 +363,9 @@ export default function ZoneMapScreen() {
     [model]
   );
 
-  // ผู้จัดการที่มีเขตในพื้นที่ที่ดูอยู่ขึ้นก่อน
+  // ผู้จัดการที่มีเขตในพื้นที่ที่ดูอยู่ขึ้นก่อน · แถวที่ server ปิดชื่อไว้ไม่ใช่คนจริง ไม่ขึ้นรายชื่อ
   const managerList = useMemo(() => {
-    const list = data?.managers || [];
+    const list = (data?.managers || []).filter((m) => !m.hidden);
     if (!model || level === 'country') return list;
     const ids = new Set<number>();
     for (const a of model.amphoes) {
@@ -577,7 +577,9 @@ export default function ZoneMapScreen() {
             </Pressable>
           </View>
 
-          {selManager ? (
+          {selManager?.hidden ? (
+            <Text style={[typography.body, styles.freeText, { color: colors.textMuted }]}>อำเภอนี้มีผู้ดูแลแล้ว</Text>
+          ) : selManager ? (
             <View style={[styles.owner, { borderColor: selManager.color }]}>
               <PersonAvatar uri={selManager.photo || null} name={selManager.name} size={40} ring="none" />
               <View style={{ flex: 1 }}>
@@ -611,11 +613,15 @@ export default function ZoneMapScreen() {
       {/* รายชื่อผู้จัดการเขต */}
       <TourTarget id="network.zone-map.managers">
         <Text style={[typography.h3, styles.sectionTitle, { color: colors.textStrong }]}>
-          ผู้จัดการเขต ({data?.managers.length ?? 0})
+          ผู้จัดการเขต ({managerList.length})
         </Text>
       </TourTarget>
-      {data && !data.managers.length ? (
-        <EmptyState compact icon="users-three" title="ยังไม่มีผู้จัดการเขต" message="เมื่อผู้จัดการเขตจองพื้นที่ จะแสดงที่นี่" />
+      {data && !managerList.length ? (
+        data.managers.length ? (
+          <EmptyState compact icon="users-three" title="ยังไม่มีผู้จัดการเขตใกล้ที่อยู่ของคุณ" message="แตะอำเภอบนแผนที่เพื่อดูว่ามีคนดูแลหรือยัง" />
+        ) : (
+          <EmptyState compact icon="users-three" title="ยังไม่มีผู้จัดการเขต" message="เมื่อผู้จัดการเขตจองพื้นที่ จะแสดงที่นี่" />
+        )
       ) : null}
       {managerList.map((m) => {
         const focused = focusManager === m.id;

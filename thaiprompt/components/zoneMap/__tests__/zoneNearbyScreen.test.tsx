@@ -61,7 +61,13 @@ jest.mock('@/services/api/client', () => ({
 }));
 const mockLoadModel = jest.fn<() => Promise<unknown>>();
 jest.mock('@/components/zoneMap/loadZoneModel', () => ({ cachedZoneModel: () => null, loadZoneModel: () => mockLoadModel() }));
-jest.mock('@/components/zoneMap/ZoneMapCanvas', () => ({ ZoneMapCanvas: () => null }));
+const mockCanvas: { onTapAmphoe?: (a: unknown) => void } = {};
+jest.mock('@/components/zoneMap/ZoneMapCanvas', () => ({
+  ZoneMapCanvas: (props: { onTapAmphoe: (a: unknown) => void }) => {
+    mockCanvas.onTapAmphoe = props.onTapAmphoe;
+    return null;
+  },
+}));
 
 import ZoneMapScreen from '@/app/zone-map/index';
 import { buildZoneMapModel } from '@/utils/zoneMapGeo';
@@ -96,7 +102,7 @@ const nearby = (from: string, here = '5007') => {
     managers: [{ id: 4, name: 'ผจก.แม่ริม', photo: '', color: '#A855F7', office: null }],
   });
 };
-const zoneMap = (me: object) =>
+const zoneMap = (me: object, over: object = {}) =>
   ok({
     me: { id: 1, keyman: false, nearby_only: true, unread: 0, ...me },
     complaint_topics: [
@@ -105,6 +111,7 @@ const zoneMap = (me: object) =>
     ],
     managers: [],
     claims: {},
+    ...over,
   });
 
 let tree: TestRenderer.ReactTestRenderer | null = null;
@@ -166,6 +173,40 @@ describe('ใครเห็นหน้าไหน', () => {
     expect(texts(r)).toContain('คุณเป็นผู้จัดการเขตได้');
     expect(mockPost).not.toHaveBeenCalled();
     expect(mockLocation.peek).not.toHaveBeenCalled();
+  });
+
+  // ช่วงเปิดให้ทุกคนจองเขต: server รวมเขตไกลเป็นแถวเดียว "มีผู้ดูแลแล้ว" (ไม่ใช่คนจริง แชทไม่ได้)
+  const HIDDEN = { id: 2147483647, name: 'มีผู้ดูแลแล้ว', photo: '', color: '#64748B', count: 1, provinces: [], office: null, hidden: true };
+  const openMap = async (managers: object[]) => {
+    mockGet.mockResolvedValue(zoneMap({ keyman: true, nearby_only: false }, { managers, claims: { '5007': 4, '5001': HIDDEN.id } }));
+    const r = await render();
+    // ภาค → จังหวัด → อำเภอ
+    const tap = async (code: string, times: number) => {
+      for (let i = 0; i < times; i++) await act(async () => mockCanvas.onTapAmphoe?.(model.ampByCode[code]));
+    };
+    return { r, tap };
+  };
+
+  it('แถวที่ปิดชื่อไว้ไม่ขึ้นรายชื่อและไม่มีปุ่มแชท · ผู้จัดการเขตจริงยังแชทได้', async () => {
+    const { r, tap } = await openMap([{ id: 4, name: 'ผจก.แม่ริม', color: '#A855F7', count: 1 }, HIDDEN]);
+    expect(texts(r)).not.toContain('มีผู้ดูแลแล้ว');
+    expect(find(r, 'แชทกับ มีผู้ดูแลแล้ว')).toBeUndefined();
+    expect(find(r, 'แชทกับ ผจก.แม่ริม')).toBeDefined();
+
+    await tap('5001', 3);
+    expect(texts(r)).toContain('อ.เมืองเชียงใหม่');
+    expect(texts(r)).toContain('อำเภอนี้มีผู้ดูแลแล้ว');
+    expect(find(r, 'แชท')).toBeUndefined();
+    expect(find(r, 'จองอำเภอนี้')).toBeUndefined();
+
+    await tap('5007', 1);
+    await press(r, 'แชท');
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/zone-map/chat/[id]', params: { id: '4', amp: '5007' } });
+  });
+
+  it('มีแต่แถวที่ปิดชื่อไว้ = ไม่บอกว่ายังไม่มีผู้จัดการเขตเลย', async () => {
+    const { r } = await openMap([HIDDEN]);
+    expect(texts(r)).toContain('ยังไม่มีผู้จัดการเขตใกล้ที่อยู่ของคุณ');
   });
 });
 

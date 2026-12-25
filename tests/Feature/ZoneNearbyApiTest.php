@@ -13,6 +13,7 @@ use App\Services\ThaiAmphoeLocator;
 use App\Services\ZoneComplaintService;
 use App\Services\ZoneMapService;
 use App\Services\ZoneNearbyService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -179,6 +180,23 @@ class ZoneNearbyApiTest extends TestCase
         // ผู้จัดการเขตเปิดแอปดูแชท ก็ไม่เห็นร่องรอยของเรื่องนี้
         Sanctum::actingAs($this->near);
         $this->getJson('/api/v1/zone-map/chat')->assertOk()->assertJsonPath('data.threads', [])->assertJsonPath('data.unread', 0);
+    }
+
+    public function test_a_failed_complaint_answers_in_thai_and_never_logs_the_text(): void
+    {
+        $this->mock(ZoneComplaintService::class)->shouldReceive('submit')->andThrow(
+            new QueryException('mysql', 'insert into tickets (description) values (?)', ['ร้านปิด เบอร์ผม 0891234567'], new \PDOException('gone away'))
+        );
+        Log::spy();
+
+        $this->complain(['details' => 'ร้านปิด เบอร์ผม 0891234567'])->assertStatus(500)
+            ->assertJsonPath('code', 'COMPLAINT_FAILED')->assertJsonPath('message', 'ส่งเรื่องไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+
+        Log::shouldHaveReceived('error')->once()->withArgs(function (string $message, array $context) {
+            $line = $message.json_encode($context, JSON_UNESCAPED_UNICODE);
+
+            return str_contains($line, 'insert into tickets') && ! str_contains($line, '0891234567') && ! str_contains($line, 'ร้านปิด');
+        });
     }
 
     public function test_sending_twice_keeps_one_ticket(): void

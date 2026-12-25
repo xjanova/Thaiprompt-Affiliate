@@ -27,6 +27,8 @@ export interface ZoneManager {
   count: number;
   provinces: string[];
   office: ZoneOffice | null;
+  /** แถวรวมของเขตไกลที่ server ปิดชื่อไว้ (ช่วงเปิดจองทุกคน) ไม่ใช่คนจริง แชทไม่ได้ */
+  hidden: boolean;
 }
 
 /** ส่วนแบ่งจากออเดอร์ในเขตของฉันเดือนนี้ (กองคีย์แมน ได้ตามออเดอร์ในเขต ไม่หารจำนวนคน) */
@@ -180,6 +182,7 @@ export const normalizeManager = (raw: any): ZoneManager | null => {
     count: Math.max(0, int(raw.count)),
     provinces: Array.isArray(raw.provinces) ? raw.provinces.map(str).filter(Boolean).slice(0, 3) : [],
     office: normalizeOffice(raw.office),
+    hidden: raw.hidden === true,
   };
 };
 
