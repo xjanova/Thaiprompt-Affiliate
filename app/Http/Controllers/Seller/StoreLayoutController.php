@@ -5,14 +5,13 @@ namespace App\Http\Controllers\Seller;
 use App\Http\Controllers\Controller;
 use App\Models\StoreLayoutSetting;
 use App\Models\VendorStore;
+use App\Services\ImageUploadService;
 use App\Services\Shop\StorefrontService;
 use App\Support\Shop\StorefrontTemplates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
 
 /**
  * Store Layout Controller
@@ -227,6 +226,8 @@ class StoreLayoutController extends Controller
                 'path' => $imagePath,
                 'url' => Storage::url($imagePath),
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             // 🐛 แก้ 2026-12-18: ไม่ส่งข้อความ exception ดิบให้ผู้ใช้ (หลุด path/รายละเอียดระบบ) — เก็บลง log แทน
             \Log::error('Store layout image upload failed: '.$e->getMessage(), ['user_id' => $user->id]);
@@ -286,19 +287,19 @@ class StoreLayoutController extends Controller
         $user = auth()->user();
 
         try {
-            // ลบรูปเก่า (ถ้ามี)
-            $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
-            if ($this->isOwnLayoutUpload($layoutSettings->header_image, (int) $user->id, 'headers')
-                && Storage::disk('public')->exists($layoutSettings->header_image)) {
-                Storage::disk('public')->delete($layoutSettings->header_image);
-            }
-
             $imagePath = $this->convertAndSaveAsWebP(
                 $request->file('image'),
                 'stores/headers/'.$user->id,
                 1920,
                 600
             );
+
+            // ลบรูปเก่าหลังรูปใหม่ผ่านแล้วเท่านั้น
+            $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
+            if ($this->isOwnLayoutUpload($layoutSettings->header_image, (int) $user->id, 'headers')
+                && Storage::disk('public')->exists($layoutSettings->header_image)) {
+                Storage::disk('public')->delete($layoutSettings->header_image);
+            }
 
             // อัพเดท layout settings
             $layoutSettings->update(['header_image' => $imagePath]);
@@ -309,6 +310,8 @@ class StoreLayoutController extends Controller
                 'path' => $imagePath,
                 'url' => Storage::url($imagePath),
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             // 🐛 แก้ 2026-12-18: ไม่ส่งข้อความ exception ดิบให้ผู้ใช้ (หลุด path/รายละเอียดระบบ) — เก็บลง log แทน
             \Log::error('Store layout image upload failed: '.$e->getMessage(), ['user_id' => $user->id]);
@@ -429,19 +432,19 @@ class StoreLayoutController extends Controller
         $user = auth()->user();
 
         try {
-            // ลบรูปเก่า (ถ้ามี)
-            $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
-            if ($this->isOwnLayoutUpload($layoutSettings->promotion_image, (int) $user->id, 'promotions')
-                && Storage::disk('public')->exists($layoutSettings->promotion_image)) {
-                Storage::disk('public')->delete($layoutSettings->promotion_image);
-            }
-
             $imagePath = $this->convertAndSaveAsWebP(
                 $request->file('image'),
                 'stores/promotions/'.$user->id,
                 1920,
                 400
             );
+
+            // ลบรูปเก่าหลังรูปใหม่ผ่านแล้วเท่านั้น
+            $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
+            if ($this->isOwnLayoutUpload($layoutSettings->promotion_image, (int) $user->id, 'promotions')
+                && Storage::disk('public')->exists($layoutSettings->promotion_image)) {
+                Storage::disk('public')->delete($layoutSettings->promotion_image);
+            }
 
             // อัพเดท layout settings
             $layoutSettings->update(['promotion_image' => $imagePath]);
@@ -452,6 +455,8 @@ class StoreLayoutController extends Controller
                 'path' => $imagePath,
                 'url' => Storage::url($imagePath),
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             // 🐛 แก้ 2026-12-18: ไม่ส่งข้อความ exception ดิบให้ผู้ใช้ (หลุด path/รายละเอียดระบบ) — เก็บลง log แทน
             \Log::error('Store layout image upload failed: '.$e->getMessage(), ['user_id' => $user->id]);
@@ -778,28 +783,10 @@ class StoreLayoutController extends Controller
     private function convertAndSaveAsWebP($file, $directory, $maxWidth = 1920, $maxHeight = 1080)
     {
         try {
-            // สร้างชื่อไฟล์ unique
-            $filename = Str::random(40).'.webp';
-            $fullPath = $directory.'/'.$filename;
-
-            // สร้าง ImageManager ด้วย GD driver (Intervention Image v3)
-            $manager = new ImageManager(new Driver);
-
-            // โหลดรูปภาพโดยใช้ Intervention Image v3 API
-            $image = $manager->read($file->getPathname());
-
-            // ปรับขนาดรูปภาพโดยรักษาสัดส่วน (ไม่ขยายถ้าเล็กกว่า)
-            if ($image->width() > $maxWidth || $image->height() > $maxHeight) {
-                $image->scaleDown(width: $maxWidth, height: $maxHeight);
-            }
-
-            // เข้ารหัสเป็น WebP ที่คุณภาพ 85
-            $encodedImage = $image->toWebp(quality: 85);
-
-            // บันทึกลง storage
-            Storage::disk('public')->put($fullPath, (string) $encodedImage);
-
-            return $fullPath;
+            return app(ImageUploadService::class)->uploadImage($file, $directory, $maxWidth, $maxHeight, 85);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // รูปใหญ่เกินที่เปิดได้ → แจ้งผู้ขาย ไม่เอาไฟล์ดิบขนาดใหญ่ขึ้นหน้าร้าน
+            throw $e;
         } catch (\Exception $e) {
             // Fallback: ถ้าแปลง WebP ไม่สำเร็จ ให้บันทึกไฟล์ต้นฉบับ
             \Log::error('WebP conversion failed: '.$e->getMessage());

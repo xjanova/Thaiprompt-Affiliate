@@ -43,11 +43,11 @@
 
 <section class="nvm-card nvm-box" aria-label="ค้นหาและเรียงลำดับ">
     <form class="nvm-filter" action="{{ route('user.services.category', $category) }}" method="GET" @submit.prevent>
-        <div class="nvm-field">
+        <div class="nvm-field" data-tour="service.category.search">
             <label class="nvm-label" for="nvm-snc-q">ค้นหาในหมวดนี้</label>
             <input id="nvm-snc-q" class="nvm-input" type="search" x-model="q" placeholder="พิมพ์ชื่อบริการ" autocomplete="off">
         </div>
-        <div class="nvm-field">
+        <div class="nvm-field" data-tour="service.category.sort">
             <label class="nvm-label" for="nvm-snc-s">เรียงตาม</label>
             <select id="nvm-snc-s" class="nvm-input" name="sort" @change="$el.form.submit()">
                 @foreach($sorts as $value => $label)
@@ -83,7 +83,7 @@
 @if(isset($relatedCategories) && $relatedCategories->isNotEmpty())
     <section aria-labelledby="nvm-snc-rel-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">More categories</small><h2 id="nvm-snc-rel-h">หมวดหมู่อื่น</h2></div></div>
-        <nav class="nvm-sn-cats" aria-label="หมวดหมู่อื่น">
+        <nav class="nvm-sn-cats" data-tour="service.category.others" aria-label="หมวดหมู่อื่น">
             @foreach($relatedCategories as $related)
                 <a class="nvm-sn-cat" href="{{ route('user.services.category', $related) }}" @if($hex($related->color)) style="--c: {{ $hex($related->color) }}" @endif>
                     <span class="nvm-sn-cat__ic">

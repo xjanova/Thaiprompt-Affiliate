@@ -35,7 +35,7 @@
     @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'cases'])
 @endif
 
-<section class="nvm-card nvm-alert {{ $needsReason > 0 ? '' : 'nvm-alert--info' }}">
+<section data-tour="shop.cases.summary" class="nvm-card nvm-alert {{ $needsReason > 0 ? '' : 'nvm-alert--info' }}">
     <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
     <div class="nvm-alert__txt">
         <b>{{ $needsReason > 0 ? 'มี '.number_format($needsReason).' ออเดอร์ที่ร้านยังไม่เขียนเหตุผล' : 'ร้านเขียนเหตุผลครบแล้ว' }}</b>
@@ -50,7 +50,7 @@
     </section>
 @endif
 
-<nav class="nvm-tabs" aria-label="กรองรายการ">
+<nav data-tour="shop.cases.filters" class="nvm-tabs" aria-label="กรองรายการ">
     @foreach($filters as $ocKey => $ocLabel)
         <a href="{{ route($listRoute, $ocKey === 'all' ? [] : ['filter' => $ocKey]) }}" class="{{ $filter === $ocKey ? 'is-on' : '' }}" @if($filter === $ocKey) aria-current="page" @endif>
             {{ $ocLabel }}@if($ocKey === 'needs_reason' && $needsReason > 0) <span class="nvm-chip nvm-chip--warn nvm-num">{{ $needsReason }}</span>@endif
@@ -68,7 +68,7 @@
             <span class="nvm-chip {{ ($ocTones[$case->status] ?? '') !== '' ? 'nvm-chip--'.$ocTones[$case->status] : '' }}">{{ $case->statusLabel() }}</span>
         </div>
 
-        <dl class="nvm-kv">
+        <dl data-tour="shop.cases.detail" class="nvm-kv">
             <dt>เรื่อง</dt><dd>{{ $case->kindLabel() }}</dd>
             <dt>ลูกค้าจ่าย</dt><dd class="nvm-num">฿{{ number_format((float) $case->amount, 2) }}</dd>
             <dt>ลูกค้ารอ</dt><dd>{{ $case->waitedLabel() }} <span class="nvm-td-muted">นับตั้งแต่ลูกค้าจ่ายเงิน รวมช่วงที่ร้านปิด</span></dd>
@@ -84,7 +84,7 @@
         @endif
 
         @if($case->canGiveReason())
-            <form method="POST" action="{{ route($reasonRoute, $case->id) }}" class="nvm-form" x-data="{ busy: false }" x-on:submit="busy = true" x-on:pageshow.window="busy = false">
+            <form data-tour="shop.cases.form" method="POST" action="{{ route($reasonRoute, $case->id) }}" class="nvm-form" x-data="{ busy: false }" x-on:submit="busy = true" x-on:pageshow.window="busy = false">
                 @csrf
                 <input type="hidden" name="case_id" value="{{ $case->id }}">
                 @include('seller.orders.partials.decline-reason-fields', ['fieldId' => 'oc-reason-'.$case->id, 'keepOld' => $ocOldCase === (int) $case->id, 'inputClass' => 'nvm-input', 'labelClass' => 'nvm-label', 'errorClass' => 'nvm-err'])

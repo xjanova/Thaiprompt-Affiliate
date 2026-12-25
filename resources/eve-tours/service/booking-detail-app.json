@@ -1,0 +1,86 @@
+{
+  "id": "service.booking-detail-app",
+  "group": "service",
+  "title": "รายละเอียดการจอง",
+  "summary": "ติดตามช่าง โทร ยกเลิก และให้คะแนน",
+  "pages": {
+    "web": [],
+    "app": [
+      "services/bookings/[id]"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดการจอง",
+      "body": "หน้านี้บอกว่างานถึงขั้นไหน ใครเป็นช่าง และใช้ยกเลิกหรือให้คะแนนได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะงาน",
+      "body": "การ์ดบนสุดบอกสถานะและลำดับขั้น ถ้าเป็น กำลังหาผู้ให้บริการ ให้รอ ระบบหาช่างให้เอง ถ้าหาไม่ได้จะคืนเงินให้ หน้านี้อัปเดตเองเป็นระยะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "map",
+      "title": "ติดตามช่าง",
+      "body": "เมื่อช่างรับงานและส่งตำแหน่งแล้ว จะเห็นแผนที่ อัปเดตทุก 20 วินาที ถ้าเขียนว่า รอตำแหน่งจากช่าง แปลว่าช่างยังไม่ส่งตำแหน่ง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "provider",
+      "title": "ติดต่อช่าง",
+      "body": "ส่วน ผู้ให้บริการ บอกชื่อและคะแนนช่าง ปุ่ม โทร จะมีเมื่องานยังไม่จบและช่างมีเบอร์ให้ติดต่อ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "detail",
+      "title": "นัดหมายและเงิน",
+      "body": "ถัดลงมาคือวันเวลา สถานที่ วิธีจ่าย และยอดรวม ตรวจที่อยู่ให้ถูกต้องก่อนถึงวันนัด",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "review",
+      "title": "ให้คะแนน",
+      "body": "งานเสร็จแล้ว แตะดาว 1 ถึง 5 ดวง เขียนเพิ่มได้ แล้วแตะ ส่งรีวิว ให้คะแนนได้ครั้งเดียวต่อการจอง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "cancel",
+      "title": "ยกเลิกการจอง",
+      "body": "แตะ ยกเลิกการจอง ท้ายหน้า ระบบบอกก่อนว่ามีค่ายกเลิกหรือไม่ เลือกเหตุผลแล้วแตะ ยืนยันยกเลิก เงินที่จ่ายแล้วจะคืนเข้ากระเป๋า\nเมื่อช่างออกเดินทางแล้วจะยกเลิกเองไม่ได้\nเลื่อนวันนัดไม่ได้ ต้องยกเลิกแล้วจองใหม่",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "help",
+      "title": "ต้องการความช่วยเหลือ",
+      "body": "แตะ ติดต่อทีมงาน ล่างสุด แล้วแจ้งเลขที่จองที่อยู่ใต้ชื่อหน้า",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "site.terms",
+  "group": "site",
+  "title": "ข้อกำหนดการใช้งาน",
+  "summary": "หาหัวข้อที่อยากอ่านในข้อกำหนดการใช้งาน และดูช่องทางสอบถาม",
+  "pages": {
+    "web": [
+      "terms-of-service",
+      "terms-of-service.html"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าข้อกำหนดการใช้งาน",
+      "body": "หน้านี้คือข้อตกลงระหว่างคุณกับไทยพร้อมเมื่อใช้เว็บและบริการ ควรอ่านก่อนสมัครสมาชิก น้อง Eve พาหาหัวข้อได้ แต่ไม่ตีความแทนทีมงานค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "toc",
+      "title": "สารบัญ",
+      "body": "แตะหัวข้อที่อยากอ่าน เช่น บัญชีผู้ใช้ หรือการชำระเงินและการคืนเงิน หน้าจะเลื่อนไปให้",
+      "target": {
+        "web": "site.terms.toc"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "contact",
+      "title": "สอบถามเพิ่มเติม",
+      "body": "อ่านแล้วไม่แน่ใจข้อไหน ถามทีมงานได้จากช่องทางในหัวข้อสุดท้ายนี้",
+      "target": {
+        "web": "site.terms.contact"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

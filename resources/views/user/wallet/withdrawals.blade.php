@@ -45,14 +45,14 @@
                 <b class="nvm-foil nvm-num">฿{{ $doneInt }}<span>.{{ $doneDec }}</span></b>
             </div>
             @if($nvR('user.wallet.withdraw'))
-                <div class="nvm-gap-t"><a class="nvm-btn nvm-btn--gold" href="{{ route('user.wallet.withdraw') }}"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>ถอนเงิน</a></div>
+                <div data-tour="wallet.withdrawals.new" class="nvm-gap-t"><a class="nvm-btn nvm-btn--gold" href="{{ route('user.wallet.withdraw') }}"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>ถอนเงิน</a></div>
             @endif
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="200" height="200">
     </div>
 </section>
 
-<section class="nvm-kpis" aria-label="สรุปคำขอถอนเงิน">
+<section data-tour="wallet.withdrawals.stats" class="nvm-kpis" aria-label="สรุปคำขอถอนเงิน">
     @foreach($kpis as [$img, $label, $en, $value, $foot])
         <div class="nvm-card nvm-kpi">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
@@ -65,7 +65,7 @@
 </section>
 
 <div class="nvm-split">
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-wdl-h">
+    <section data-tour="wallet.withdrawals.list" class="nvm-card nvm-box" aria-labelledby="nvm-wdl-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Requests</small><h2 id="nvm-wdl-h">รายการคำขอถอนเงิน</h2></div></div>
 
         @if($withdrawals->isEmpty())
@@ -140,7 +140,7 @@
     </section>
 
     <div class="nvm-stack">
-        <aside class="nvm-card nvm-box" aria-labelledby="nvm-wst-h">
+        <aside data-tour="wallet.withdrawals.status" class="nvm-card nvm-box" aria-labelledby="nvm-wst-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Status</small><h2 id="nvm-wst-h">สถานะคำขอ</h2></div></div>
             <dl class="nvm-kv nvm-kv--legend">
                 <dt><span class="nvm-chip nvm-chip--info">รอดำเนินการ</span></dt><dd>ยังไม่ได้ตรวจ · ยกเลิกเองได้</dd>
@@ -150,7 +150,7 @@
                 <dt><span class="nvm-chip nvm-chip--bad">ถูกปฏิเสธ</span></dt><dd>เงินคืนเข้ากระเป๋า</dd>
             </dl>
         </aside>
-        <aside class="nvm-card nvm-box" aria-labelledby="nvm-wtm-h">
+        <aside data-tour="wallet.withdrawals.timeline" class="nvm-card nvm-box" aria-labelledby="nvm-wtm-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Timeline</small><h2 id="nvm-wtm-h">ระยะเวลาดำเนินการ</h2></div></div>
             <ol class="nvm-steps">
                 <li>ยื่นคำขอ — ระบบกันยอดออกจากกระเป๋าทันที</li>

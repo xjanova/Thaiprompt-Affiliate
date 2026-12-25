@@ -1,0 +1,71 @@
+{
+  "id": "network.id-card",
+  "group": "network",
+  "title": "บัตรสมาชิก",
+  "summary": "เปิดบัตรให้คนอื่นสแกน บันทึกเป็นรูป หรือพิมพ์เป็นบัตรจริง",
+  "pages": {
+    "web": [
+      "user.ranks.id-card"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "บัตรสมาชิก",
+      "body": "นี่คือบัตรประจำตัวสมาชิกของคุณ ใช้แสดงตัว เก็บเป็นรูป หรือพิมพ์เป็นบัตรจริงได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "ตรวจข้อมูลบนบัตร",
+      "body": "ดูชื่อ รูป และระดับว่าถูกต้อง ถ้าบัตรยังไม่มีรูป จะมีลิงก์ ไปที่โปรไฟล์ ให้ใส่รูปก่อน แบบบัตรเปลี่ยนเองไม่ได้ ลายบัตรเปลี่ยนตามระดับ",
+      "target": {
+        "web": "network.id-card.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "buttons",
+      "title": "แสดงและบันทึก",
+      "body": "แสดงบัตรเต็มจอ เปิดบัตรพร้อม QR ให้คนอื่นสแกนตรวจว่าบัตรใช้ได้\nบันทึกรูปหน้าบัตร และ บันทึกรูปหลังบัตร เก็บเป็นรูปทีละด้าน",
+      "target": {
+        "web": "network.id-card.buttons"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "print",
+      "title": "พิมพ์เป็นบัตรจริง",
+      "body": "พิมพ์เองที่บ้าน (A4) ได้ไฟล์หน้าและหลังติดกัน พิมพ์ขนาดจริง 100% แล้วตัดและพับครึ่ง\nส่งร้านพิมพ์บัตร PVC ได้ไฟล์ขนาดมาตรฐานเท่าบัตรเครดิต ส่งให้ร้านได้เลย",
+      "target": {
+        "web": "network.id-card.print"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "ข้อมูลสมาชิก",
+      "body": "บอกระดับปัจจุบัน คะแนนสะสม และจำนวนวันที่เป็นสมาชิก",
+      "target": {
+        "web": "network.id-card.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

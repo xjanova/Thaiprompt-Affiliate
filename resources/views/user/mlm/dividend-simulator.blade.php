@@ -33,7 +33,7 @@
 </section>
 
 {{-- ═══ บิลเดียว ═══ --}}
-<section class="nvm-card nvm-box" aria-labelledby="nvm-pld-one-h">
+<section class="nvm-card nvm-box" data-tour="marketing.dividend-sim.order" aria-labelledby="nvm-pld-one-h">
     <div class="nvm-sec-h"><div><h2 id="nvm-pld-one-h">หนึ่งออเดอร์ แบ่งเงินอย่างไร</h2></div></div>
     <div class="nvm-pl-choice">
         <span>ซื้อจาก</span>
@@ -70,7 +70,7 @@
             @endif
         </div>
         <p class="nvm-pl-note" role="status" x-show="message" x-text="message" x-cloak></p>
-        <div class="nvm-pl-fields">
+        <div class="nvm-pl-fields" data-tour="marketing.dividend-sim.team">
             <x-nova.plan-slider model="direct" label="คนที่คุณชวนตรง" :max="100" unit="คน"/>
             <x-nova.plan-slider model="spread" label="แต่ละคนชวนต่อ" :max="10" :step="0.5" unit="คน"/>
             <x-nova.plan-slider model="depth" label="ทีมลึกกี่ชั้น" :min="1" :max="$depthMax" unit="ชั้น"/>
@@ -78,7 +78,7 @@
         </div>
         <p class="nvm-pl-note" x-show="capped" x-cloak>แบบจำลองจำกัดทั้งทีมไว้ที่ <span x-text="baht(people)"></span> คน เพื่อให้ตัวเลขอยู่ในขอบเขตที่เป็นไปได้</p>
 
-        <div class="nvm-pl-chart" @mouseleave="hover = null">
+        <div class="nvm-pl-chart" data-tour="marketing.dividend-sim.chart" @mouseleave="hover = null">
             <div class="nvm-pl-axis" aria-hidden="true"><span x-text="short(axisMax)"></span><span x-text="short(axisMax / 2)"></span><span>0</span></div>
             <div class="nvm-pl-cols" :class="{ 'has-hover': hover !== null }">
                 <template x-for="(row, i) in dividend.rows" :key="row.level">
@@ -120,7 +120,7 @@
     </section>
 
     {{-- ═══ ค่าแนะนำ 5 ชั้น ═══ --}}
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-pld-pv-h">
+    <section class="nvm-card nvm-box" data-tour="marketing.dividend-sim.referral" aria-labelledby="nvm-pld-pv-h">
         <div class="nvm-sec-h"><div><h2 id="nvm-pld-pv-h">ทีมเดียวกันให้ค่าแนะนำอีกก้อน</h2></div></div>
         <p class="nvm-pl-note">สินค้าที่ร้านตั้ง PV ไว้ จ่ายค่าแนะนำ {{ count($rates['pv']['levels']) }} ชั้นแรก แยกจากส่วนแบ่ง GP ด้านบน</p>
         <div class="nvm-pl-fields nvm-pl-gap">
@@ -163,7 +163,7 @@
 </div>
 
 {{-- ═══ สรุป ═══ --}}
-<aside class="nvm-pl-side" id="nvm-pl-sum" aria-labelledby="nvm-pld-sum-h">
+<aside class="nvm-pl-side" data-tour="marketing.dividend-sim.result" id="nvm-pl-sum" aria-labelledby="nvm-pld-sum-h">
     <div class="nvm-pl-sum">
         <h2 class="nvm-pl-sum__k" id="nvm-pld-sum-h">ปันผลและค่าแนะนำต่อเดือน</h2>
         <p class="nvm-pl-big" aria-live="polite"><span x-text="baht(total)">0</span><small>บาท</small></p>

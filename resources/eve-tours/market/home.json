@@ -1,0 +1,119 @@
+{
+  "id": "market.home",
+  "group": "market",
+  "title": "หน้าแรกตลาดสด",
+  "summary": "หาร้านและรถเข็นที่เปิดอยู่ใกล้บ้าน เลือกหมวด และเปิดดูเมนู",
+  "pages": {
+    "web": [
+      "taladsod.home"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตลาดสดไทยพร้อม",
+      "body": "หน้านี้รวมของสดและอาหารจากร้าน รถเข็น และตลาดนัดใกล้บ้าน ดูได้โดยไม่ต้องเข้าสู่ระบบ แต่ต้องเข้าสู่ระบบก่อนใส่ตะกร้าและสั่งซื้อค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "nav",
+      "title": "เมนูของตลาดสด",
+      "body": "แถบนี้อยู่ทุกหน้าของตลาดสด\nค้นหา หาเมนูและของสด\nร้านใกล้คุณ ดูสาขาร้านแบรนด์และฝากซื้อ\nตะกร้า ของที่เลือกไว้ แยกจากตะกร้าร้านค้าออนไลน์\nออเดอร์ของฉัน ติดตามของที่สั่ง\nบนมือถือปัดแถบไปทางซ้ายเพื่อดูเมนูที่เหลือ",
+      "target": {
+        "web": "market.nav.menu"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "categories",
+      "title": "เลือกตามหมวด",
+      "body": "กดรูปหมวดเพื่อดูเฉพาะของในหมวดนั้น ปัดไปทางซ้ายเพื่อดูหมวดอื่น",
+      "target": {
+        "web": "market.home.categories"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "map",
+      "title": "แผนที่ร้านที่เปิดอยู่",
+      "body": "กด แชร์ตำแหน่งเพื่อค้นหา แล้วกดอนุญาตเมื่อเบราว์เซอร์ถาม แผนที่จะแสดงร้านที่เปิดอยู่รอบตัวคุณ ตำแหน่งนี้ใช้ค้นหาเท่านั้น ถ้าเคยอนุญาตไว้แล้ว แผนที่จะขึ้นเอง",
+      "target": {
+        "web": "market.home.map"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "radius",
+      "title": "เลือกระยะทาง",
+      "body": "เลือกว่าจะหาร้านในรัศมีกี่กิโลเมตร ถ้าไม่พบร้าน ให้กดตัวเลขที่มากขึ้น",
+      "target": {
+        "web": "market.home.radius"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "shops",
+      "title": "รายชื่อร้าน",
+      "body": "ร้านที่เปิดอยู่จะเรียงต่อจากแถวนี้ กดที่ร้านเพื่อดูเมนูทั้งหมดของร้าน ป้าย รถเข็น/ตลาดนัด คือร้านที่ย้ายที่ขายได้ ให้ดูตำแหน่งวันนั้นก่อนไป",
+      "target": {
+        "web": "market.home.shops"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "followed",
+      "title": "ร้านที่คุณติดตาม",
+      "body": "ร้านที่กดติดตามไว้จะอยู่ตรงนี้ พร้อมบอกว่าเปิดหรือปิดอยู่ กดชื่อร้านเพื่อเข้าร้าน",
+      "target": {
+        "web": "market.home.followed"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "latest",
+      "title": "เมนูและของสดมาใหม่",
+      "body": "ของที่ร้านเพิ่งลงขายจะเรียงต่อจากหัวข้อนี้ กด ดูทั้งหมด เพื่อไปหน้าค้นหา",
+      "target": {
+        "web": "market.home.latest"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "การ์ดสินค้า",
+      "body": "การ์ดบอกราคา หน่วยขาย และชื่อร้าน ป้าย เลือกได้ คือมีตัวเลือกให้เลือกก่อนสั่ง ป้าย ร้านปิดอยู่ คือยังสั่งไม่ได้ตอนนี้ กดการ์ดเพื่อดูรายละเอียดและสั่งซื้อ",
+      "target": {
+        "web": "market.listing.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

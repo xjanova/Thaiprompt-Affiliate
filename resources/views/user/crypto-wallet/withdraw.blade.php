@@ -60,7 +60,7 @@
                 @csrf
                 <input type="hidden" name="network" :value="coin ? coin.network : ''">
 
-                <div class="nvm-field">
+                <div data-tour="crypto.withdraw.coin" class="nvm-field">
                     <label class="nvm-label" for="cw-wd-coin">สกุลเงิน <em>*</em></label>
                     <select id="cw-wd-coin" name="currency_code" required class="nvm-input @error('currency_code') is-bad @enderror" x-model="code">
                         <option value="">เลือกสกุลเงิน</option>
@@ -72,14 +72,14 @@
                     @error('network')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
-                <div class="nvm-field">
+                <div data-tour="crypto.withdraw.address" class="nvm-field">
                     <label class="nvm-label" for="cw-wd-to">ที่อยู่ปลายทาง <em>*</em></label>
                     <input id="cw-wd-to" type="text" name="to_address" required maxlength="255" autocomplete="off" spellcheck="false" class="nvm-input nvm-cw-mono @error('to_address') is-bad @enderror" value="{{ old('to_address') }}" placeholder="0x...">
                     <span class="nvm-help">ตรวจที่อยู่ให้ถูกต้อง ถอนไปที่อยู่ผิดกู้คืนไม่ได้</span>
                     @error('to_address')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
-                <div class="nvm-field">
+                <div data-tour="crypto.withdraw.amount" class="nvm-field">
                     <label class="nvm-label" for="cw-wd-amt">จำนวนที่ถอน <em>*</em></label>
                     <input id="cw-wd-amt" type="number" name="amount" step="0.00000001" min="0" inputmode="decimal" required class="nvm-input nvm-num @error('amount') is-bad @enderror" placeholder="0.00000000" x-model="amount">
                     <div class="nvm-picks" x-show="coin && coin.balance > 0" x-cloak>
@@ -90,7 +90,7 @@
                     @error('amount')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
-                <div class="nvm-mini" x-show="coin && amt > 0" x-cloak>
+                <div data-tour="crypto.withdraw.summary" class="nvm-mini" x-show="coin && amt > 0" x-cloak>
                     <dl class="nvm-kv">
                         <dt>จำนวนถอน</dt><dd class="nvm-num" x-text="coin ? fmt(amt) + ' ' + coin.code : ''"></dd>
                         <dt>ค่าธรรมเนียมเครือข่าย</dt><dd class="nvm-num" x-text="coin ? '-' + fmt(coin.fee) + ' ' + coin.code : ''"></dd>
@@ -98,7 +98,7 @@
                     </dl>
                 </div>
 
-                <div class="nvm-field">
+                <div data-tour="crypto.withdraw.pin" class="nvm-field">
                     <label class="nvm-label" for="cw-wd-pin">PIN กระเป๋าคริปโต (6 หลัก) <em>*</em></label>
                     <input id="cw-wd-pin" type="password" name="pin" required minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="off" class="nvm-input nvm-pin @error('pin') is-bad @enderror" placeholder="••••••">
                     @error('pin')<span class="nvm-err">{{ $message }}</span>@enderror
@@ -109,7 +109,7 @@
                     <textarea id="cw-wd-note" name="note" rows="2" maxlength="500" class="nvm-input" placeholder="หมายเหตุส่วนตัว">{{ old('note') }}</textarea>
                 </div>
 
-                <label class="nvm-check">
+                <label data-tour="crypto.withdraw.terms" class="nvm-check">
                     <input type="checkbox" name="accept_terms" value="1" required @checked(old('accept_terms'))>
                     <span>ฉันตรวจที่อยู่ปลายทางและเครือข่ายแล้ว และเข้าใจว่าส่งไปที่อยู่ผิดจะกู้คืนไม่ได้</span>
                 </label>
@@ -117,7 +117,7 @@
 
                 <div class="nvm-turnstile"><x-turnstile point="crypto_withdrawal" /></div>
 
-                <div class="nvm-filter__btns">
+                <div data-tour="crypto.withdraw.submit" class="nvm-filter__btns">
                     <a class="nvm-btn nvm-btn--line" href="{{ route('user.crypto-wallet.index') }}">ยกเลิก</a>
                     <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy || (coin && amt > coin.balance)"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="busy ? 'กำลังส่งคำขอ…' : 'ส่งคำขอถอน'">ส่งคำขอถอน</span></button>
                 </div>
@@ -168,7 +168,7 @@
             </a>
         @endif
         @if(\Illuminate\Support\Facades\Route::has('user.crypto-wallet.withdrawals'))
-            <a class="nvm-card nvm-alert nvm-alert--info" href="{{ route('user.crypto-wallet.withdrawals') }}">
+            <a data-tour="crypto.withdraw.requests" class="nvm-card nvm-alert nvm-alert--info" href="{{ route('user.crypto-wallet.withdrawals') }}">
                 <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="58" height="58" loading="lazy">
                 <div class="nvm-alert__txt"><b>คำขอถอนของฉัน</b><p>ดูสถานะ หรือยกเลิกคำขอที่ยังรอตรวจ</p></div>
                 <div class="nvm-alert__side"><small>ดูทั้งหมด →</small></div>

@@ -12,6 +12,7 @@ use App\Models\TicketRating;
 use App\Models\TicketRelationship;
 use App\Models\TicketReply;
 use App\Models\User;
+use App\Support\SafeLog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -62,7 +63,7 @@ class TicketService
             return $ticket->fresh();
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Failed to create ticket: '.$e->getMessage());
+            Log::error('Failed to create ticket: '.SafeLog::withoutUserData($e));
             throw $e;
         }
     }
@@ -111,7 +112,7 @@ class TicketService
             return $reply->fresh();
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Failed to add reply: '.$e->getMessage());
+            Log::error('Failed to add reply: '.SafeLog::withoutUserData($e));
             throw $e;
         }
     }
@@ -200,6 +201,7 @@ class TicketService
     {
         return [
             'total' => Ticket::count(),
+            'awaiting_staff' => Ticket::awaitingStaff()->count(),
             'open' => Ticket::status('open')->count(),
             'in_progress' => Ticket::status('in_progress')->count(),
             'waiting_customer' => Ticket::status('waiting_customer')->count(),
@@ -261,7 +263,9 @@ class TicketService
     {
         $query = Ticket::with(['user', 'assignedTo', 'category', 'rating']);
 
-        if (! empty($filters['status'])) {
+        if (($filters['status'] ?? null) === 'awaiting_staff') {
+            $query->awaitingStaff();
+        } elseif (! empty($filters['status'])) {
             $query->status($filters['status']);
         }
 

@@ -7,7 +7,7 @@
     $stLevel = $summary['level'] ?? ['level' => 1, 'progress_pct' => 0, 'next_level_xp' => 100];
     $stArt = fn (string $name) => asset('images/classroom/icons/'.$name.'.webp');
 @endphp
-<section class="nvm-card nvm-cr-stats" aria-label="สรุปการเรียนของฉัน">
+<section class="nvm-card nvm-cr-stats" data-tour="learn.classroom.stats" aria-label="สรุปการเรียนของฉัน">
     <a href="{{ route('user.classroom.achievements') }}" class="nvm-cr-stat nvm-cr-stat--level">
         <img src="{{ $stArt('medal') }}" alt="" width="56" height="56">
         <span>

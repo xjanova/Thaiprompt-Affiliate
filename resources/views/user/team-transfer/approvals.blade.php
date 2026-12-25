@@ -56,7 +56,7 @@
 @enderror
 
 <section class="nvm-card nvm-box" aria-label="คำขอย้ายทีม">
-    <div class="nvm-tabs nvm-tr-tabs" role="tablist">
+    <div class="nvm-tabs nvm-tr-tabs" role="tablist" data-tour="network.transfer-approvals.tabs">
         <button type="button" role="tab" :class="{ 'is-on': tab === 'pending' }" :aria-selected="tab === 'pending'" @click="tab = 'pending'">รอดำเนินการ ({{ number_format($pendingApprovals->total()) }})</button>
         <button type="button" role="tab" :class="{ 'is-on': tab === 'processed' }" :aria-selected="tab === 'processed'" @click="tab = 'processed'">ดำเนินการแล้ว ({{ number_format($processedApprovals->total()) }})</button>
     </div>
@@ -68,7 +68,7 @@
                 @foreach($pendingApprovals as $request)
                     @php $who = $request->member?->user?->name ?? 'สมาชิก'; @endphp
                     <article class="nvm-card nvm-box nvm-tr-req is-pending">
-                        <div class="nvm-tr-req__head">
+                        <div class="nvm-tr-req__head" data-tour="network.transfer-approvals.card">
                             <div class="nvm-tr-who">
                                 <span class="nvm-avatar">{{ $initial($request->member?->user?->name) }}</span>
                                 <div>
@@ -92,7 +92,7 @@
                             <div class="nvm-tr-quote"><small>เหตุผลในการย้าย</small><p>{{ $request->reason }}</p></div>
                         @endif
 
-                        <div class="nvm-tr-acts">
+                        <div class="nvm-tr-acts" data-tour="network.transfer-approvals.acts">
                             <form method="POST" action="{{ route('user.team-transfer.approve', $request) }}" x-data @submit="if (! confirm(@js('อนุมัติให้ '.$who.' ย้ายทีมใช่หรือไม่?'))) $event.preventDefault()">
                                 @csrf
                                 <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>อนุมัติ</button>

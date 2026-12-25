@@ -47,7 +47,7 @@
             <div class="nvm-eyebrow nvm-latin">Withdraw</div>
             <h1 id="nvm-wd-h">ถอนเงินเข้าบัญชี</h1>
             <p class="nvm-ph__lead">ระบบตรวจและโอนเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน · ชื่อบัญชีต้องตรงกับชื่อที่ยืนยันตัวตน</p>
-            <div class="nvm-bal">
+            <div data-tour="wallet.withdraw.balance" class="nvm-bal">
                 <small>ยอดที่ถอนได้</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b>
             </div>
@@ -57,7 +57,7 @@
 </section>
 
 @if($debtMessage)
-    <section class="nvm-card nvm-alert" role="status">
+    <section data-tour="wallet.withdraw.blocked" class="nvm-card nvm-alert" role="status">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
         <div class="nvm-alert__txt">
             <b>มียอดค้างชำระ ยังถอนเงินไม่ได้</b>
@@ -70,7 +70,7 @@
 @endif
 
 @if(! $canWithdraw && $paymentMethods->isNotEmpty())
-    <section class="nvm-card nvm-alert" role="status">
+    <section data-tour="wallet.withdraw.blocked" class="nvm-card nvm-alert" role="status">
         <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/scale.webp') }}" alt="" width="58" height="58" loading="lazy">
         <div class="nvm-alert__txt">
             <b>ยอดคงเหลือยังไม่ถึงขั้นต่ำ</b>
@@ -81,7 +81,7 @@
 
 @if($paymentMethods->isNotEmpty() && ! $hasUsable)
     {{-- มีบัญชีแต่ยังไม่มีบัญชีไหนผ่านการยืนยัน → บอกตรง ๆ ว่าทำไมยังถอนไม่ได้ + ทางไปส่งรูป --}}
-    <section class="nvm-card nvm-alert" role="status">
+    <section data-tour="wallet.withdraw.blocked" class="nvm-card nvm-alert" role="status">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
         <div class="nvm-alert__txt">
             <b>บัญชีรับเงินยังไม่ผ่านการยืนยัน</b>
@@ -109,7 +109,7 @@
         <div class="nvm-sec-h"><div><small class="nvm-latin">Request</small><h2 id="nvm-wdf-h">แบบฟอร์มถอนเงิน</h2></div></div>
 
         @if($paymentMethods->isEmpty())
-            <div class="nvm-empty">
+            <div data-tour="wallet.withdraw.blocked" class="nvm-empty">
                 <img src="{{ asset('images/nova/wallet/bank.webp') }}" alt="" width="86" height="86" loading="lazy">
                 <b>ยังไม่มีบัญชีรับเงิน</b>
                 เพิ่มบัญชีธนาคารหรือพร้อมเพย์ก่อน แล้วกลับมาถอนได้ทันที
@@ -125,7 +125,7 @@
                 {{-- ยอดที่ลูกค้าเห็นตอนกดยืนยัน — ถ้าเงินในกระเป๋าหรืออัตราเปลี่ยนไปแล้ว ระบบจะให้ดูยอดใหม่ก่อน --}}
                 <input type="hidden" name="expected_net_amount" :value="result ? result.net_amount : ''">
 
-                <div class="nvm-field">
+                <div data-tour="wallet.withdraw.method" class="nvm-field">
                     <span class="nvm-label" id="nvm-pm-lbl">บัญชีรับเงิน <em>*</em></span>
                     <div class="nvm-opts" role="radiogroup" aria-labelledby="nvm-pm-lbl">
                         @foreach($paymentMethods as $method)
@@ -171,7 +171,7 @@
                     @endif
                 </div>
 
-                <div class="nvm-field">
+                <div data-tour="wallet.withdraw.amount" class="nvm-field">
                     <label class="nvm-label" for="wd-amount">จำนวนเงินที่ถอน (บาท) <em>*</em></label>
                     <div class="nvm-amount"><span>฿</span><input id="wd-amount" type="number" name="amount" step="0.01" min="{{ $minAmount }}" max="{{ $maxAmount }}" inputmode="decimal" required class="nvm-input @error('amount') is-bad @enderror" placeholder="0.00" x-model="amount" @input="queue()"></div>
                     <div class="nvm-picks">
@@ -182,7 +182,7 @@
                 </div>
 
                 {{-- สรุปยอดสุทธิ — ตัวเลขจากเซิร์ฟเวอร์ (สูตรเดียวกับตอนสร้างคำขอ) --}}
-                <div class="nvm-mini" x-show="amt > 0" x-cloak aria-live="polite">
+                <div data-tour="wallet.withdraw.summary" class="nvm-mini" x-show="amt > 0" x-cloak aria-live="polite">
                     <dl class="nvm-kv" :class="loading ? 'opacity-50' : ''" x-show="result">
                         <dt>ยอดถอน</dt><dd class="nvm-num" x-text="'฿' + fmt(result?.amount)"></dd>
                         <dt>ค่าธรรมเนียม</dt><dd class="nvm-num" x-text="'-฿' + fmt(result?.fee)"></dd>
@@ -219,7 +219,7 @@
                     </div>
                 @endif
 
-                <div class="nvm-filter__btns">
+                <div data-tour="wallet.withdraw.submit" class="nvm-filter__btns">
                     <a href="{{ route('user.wallet.index') }}" class="nvm-btn nvm-btn--line">ยกเลิก</a>
                     <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="! can || busy || loading || amt > max"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg><span x-text="busy ? 'กำลังส่งคำขอ…' : 'ยืนยันการถอนเงิน'">ยืนยันการถอนเงิน</span></button>
                 </div>
@@ -228,7 +228,7 @@
     </section>
 
     <div class="nvm-stack">
-        <aside class="nvm-card nvm-box" aria-labelledby="nvm-rule-h">
+        <aside data-tour="wallet.withdraw.rules" class="nvm-card nvm-box" aria-labelledby="nvm-rule-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Conditions</small><h2 id="nvm-rule-h">เงื่อนไขการถอนเงิน</h2></div></div>
             <ol class="nvm-steps">
                 <li>ถอนขั้นต่ำ ฿{{ number_format($minAmount) }}</li>
@@ -262,7 +262,7 @@
             </ol>
         </aside>
         @if($nvR('user.wallet.withdrawals'))
-            <a class="nvm-card nvm-alert nvm-alert--info" href="{{ route('user.wallet.withdrawals') }}">
+            <a data-tour="wallet.withdraw.requests" class="nvm-card nvm-alert nvm-alert--info" href="{{ route('user.wallet.withdrawals') }}">
                 <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="58" height="58" loading="lazy">
                 <div class="nvm-alert__txt">
                     <b>คำขอถอนเงินของฉัน</b>

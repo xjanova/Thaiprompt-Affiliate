@@ -1,0 +1,71 @@
+{
+  "id": "member.recovery-codes",
+  "group": "member",
+  "title": "รหัสกู้คืน 2FA",
+  "summary": "เก็บรหัสสำรอง และสร้างชุดใหม่เมื่อหาไม่เจอ",
+  "pages": {
+    "web": [
+      "user.two-factor.recovery-codes"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รหัสกู้คืนคืออะไร",
+      "body": "รหัสกู้คืนใช้แทนรหัสจากแอป เมื่อมือถือหาย เปลี่ยนเครื่อง หรือลบแอป ใช้ได้รหัสละครั้ง หน้านี้แสดงรหัสครั้งเดียวหลังสร้าง ออกแล้วดูซ้ำไม่ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "codes",
+      "title": "รหัสของคุณ",
+      "body": "จดรหัสทั้งหมดนี้ตอนนี้ ระวังตัวเลขกับตัวอักษรที่คล้ายกัน อย่าถ่ายรูปส่งให้ใคร ทีมงานดูรหัสนี้ให้ไม่ได้และไม่เคยขอ",
+      "target": {
+        "web": "member.recovery.codes"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "keep",
+      "title": "วิธีเก็บ",
+      "body": "ดาวน์โหลด .txt ได้ไฟล์เก็บในเครื่อง\nคัดลอกทั้งหมด ไปวางในที่เก็บรหัสผ่าน\nพิมพ์ ลงกระดาษ\nอย่าเก็บไว้ในมือถือเครื่องเดียวกับแอป เพราะถ้าเครื่องหายจะหายไปด้วยกัน",
+      "target": {
+        "web": "member.recovery.keep"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "done",
+      "title": "เสร็จสิ้น",
+      "body": "เก็บครบแล้วติ๊กช่องยืนยันว่าเก็บรหัสไว้แล้ว จากนั้นกด เสร็จสิ้น ถ้ายังไม่ติ๊ก ปุ่มจะยังไม่พาไปต่อ",
+      "target": {
+        "web": "member.recovery.done"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "regen",
+      "title": "หารหัสไม่เจอ",
+      "body": "ถ้าหน้านี้ขึ้นว่า ไม่มีรหัสให้แสดง และหาที่จดไว้ไม่เจอ กด สร้างรหัสชุดใหม่ แล้วกด ยืนยัน สร้างชุดใหม่ ชุดเดิมจะใช้ไม่ได้ทันที ต้องเปิด 2FA อยู่จึงสร้างได้",
+      "target": {
+        "web": "member.recovery.regen"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

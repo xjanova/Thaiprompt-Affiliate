@@ -301,12 +301,6 @@ class MobileApiController extends Controller
         }
 
         try {
-            // ลบรูปเดิมถ้ามี (ใช้ ImageUploadService)
-            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
-            if ($user->profile_picture) {
-                $imageUploadService->deleteAvatar($user->profile_picture);
-            }
-
             // อัพโหลดรูปใหม่ด้วย ImageUploadService
             // จะแปลงเป็น WebP และ resize อัตโนมัติ
             $path = $imageUploadService->uploadImage(
@@ -317,6 +311,12 @@ class MobileApiController extends Controller
                 90          // quality
             );
             // Return: 'avatars/xxx.webp' (RELATIVE PATH)
+
+            // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น (รูปใหม่ใช้ไม่ได้ รูปเดิมต้องยังอยู่)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
+            if ($user->profile_picture) {
+                $imageUploadService->deleteAvatar($user->profile_picture);
+            }
 
             // อัพเดทข้อมูลผู้ใช้ - บันทึก PATH (ไม่ใช่ URL!)
             $user->profile_picture = $path;
@@ -346,6 +346,13 @@ class MobileApiController extends Controller
                     ],
                 ],
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // พิกเซลเกินที่เปิดได้ = ผู้ใช้แก้เองได้ ไม่ใช่ระบบล้ม
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'errors' => ['avatar' => [$e->getMessage()]],
+            ], 422);
         } catch (\Exception $e) {
             \Log::error('Avatar Upload Error', [
                 'user_id' => $user->id,
@@ -1086,10 +1093,10 @@ class MobileApiController extends Controller
             $kycPath = $documents->directoryFor($user->id);
 
             // อัพโหลดรูปบัตรประชาชน
-            $idCardPath = $request->file('id_card_image')->store($kycPath, KycDocumentStorage::DISK);
+            $idCardPath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('id_card_image'), $kycPath, KycDocumentStorage::DISK, 2400);
 
             // อัพโหลดรูปถ่ายคู่บัตร
-            $selfiePath = $request->file('selfie_image')->store($kycPath, KycDocumentStorage::DISK);
+            $selfiePath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('selfie_image'), $kycPath, KycDocumentStorage::DISK, 2400);
 
             // สร้าง KYC verification record
             $kyc = \App\Models\KycVerification::create([
@@ -1602,6 +1609,7 @@ class MobileApiController extends Controller
     public function getNotifications(Request $request): JsonResponse
     {
         $user = Auth::user();
+        app(\App\Services\AdminNotificationSettler::class)->settleAppInbox($user);
 
         $notifications = \App\Models\UserNotification::where('user_id', $user->id)
             ->orderBy('created_at', 'desc')
@@ -1794,6 +1802,7 @@ class MobileApiController extends Controller
     public function getUnreadNotificationCount(): JsonResponse
     {
         $user = Auth::user();
+        app(\App\Services\AdminNotificationSettler::class)->settleAppInbox($user);
 
         $count = \App\Models\UserNotification::where('user_id', $user->id)
             ->where('is_read', false)

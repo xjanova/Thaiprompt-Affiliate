@@ -114,11 +114,6 @@ class SiteSettingsController extends Controller
 
         // Handle Logo Upload
         if ($request->hasFile('logo')) {
-            // ลบโลโก้เก่า (ถ้ามี)
-            if ($settings->logo) {
-                $imageUploadService->deleteImage($settings->logo);
-            }
-
             // อัพโหลดโลโก้ใหม่ (แปลงเป็น WebP, max 800x800, quality 90)
             $validated['logo'] = $imageUploadService->uploadImage(
                 $request->file('logo'),
@@ -127,15 +122,15 @@ class SiteSettingsController extends Controller
                 800,
                 90
             );
+
+            // ลบโลโก้เก่า หลังไฟล์ใหม่ผ่านแล้วเท่านั้น
+            if ($settings->logo) {
+                $imageUploadService->deleteImage($settings->logo);
+            }
         }
 
         // Handle Logo Dark Upload
         if ($request->hasFile('logo_dark')) {
-            // ลบโลโก้ dark เก่า (ถ้ามี)
-            if ($settings->logo_dark) {
-                $imageUploadService->deleteImage($settings->logo_dark);
-            }
-
             // อัพโหลดโลโก้ dark ใหม่
             $validated['logo_dark'] = $imageUploadService->uploadImage(
                 $request->file('logo_dark'),
@@ -144,15 +139,15 @@ class SiteSettingsController extends Controller
                 800,
                 90
             );
+
+            // ลบโลโก้ dark เก่า หลังไฟล์ใหม่ผ่านแล้วเท่านั้น
+            if ($settings->logo_dark) {
+                $imageUploadService->deleteImage($settings->logo_dark);
+            }
         }
 
         // Handle Favicon Upload
         if ($request->hasFile('favicon')) {
-            // ลบ favicon เก่า (ถ้ามี)
-            if ($settings->favicon) {
-                $imageUploadService->deleteImage($settings->favicon);
-            }
-
             // อัพโหลด favicon ใหม่ (max 256x256, quality 90)
             $validated['favicon'] = $imageUploadService->uploadImage(
                 $request->file('favicon'),
@@ -161,15 +156,15 @@ class SiteSettingsController extends Controller
                 256,
                 90
             );
+
+            // ลบ favicon เก่า หลังไฟล์ใหม่ผ่านแล้วเท่านั้น
+            if ($settings->favicon) {
+                $imageUploadService->deleteImage($settings->favicon);
+            }
         }
 
         // Handle App Icon Upload
         if ($request->hasFile('app_icon')) {
-            // ลบไอคอนแอปเก่า (ถ้ามี)
-            if ($settings->app_icon) {
-                $imageUploadService->deleteImage($settings->app_icon);
-            }
-
             // อัพโหลดไอคอนแอปใหม่ (max 512x512, quality 90)
             $validated['app_icon'] = $imageUploadService->uploadImage(
                 $request->file('app_icon'),
@@ -178,6 +173,11 @@ class SiteSettingsController extends Controller
                 512,
                 90
             );
+
+            // ลบไอคอนแอปเก่า หลังไฟล์ใหม่ผ่านแล้วเท่านั้น
+            if ($settings->app_icon) {
+                $imageUploadService->deleteImage($settings->app_icon);
+            }
         }
 
         // อัปเดตการตั้งค่า

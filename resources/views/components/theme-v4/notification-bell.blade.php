@@ -2,7 +2,8 @@
  | กระดิ่งแจ้งเตือน (Topbar V4) — ใช้ได้ทั้งแอดมิน / ร้านค้า / ผู้ใช้
  | ดึงจาก {prefix}.notifications.unread (ยังไม่อ่านล่าสุด 10 รายการ + จำนวนทั้งหมด)
  | กดรายการ = ทำเครื่องหมายอ่านแล้วไปที่ลิงก์ของรายการนั้น · "อ่านทั้งหมด" = {prefix}.notifications.read-all
- | อัปเดตอัตโนมัติทุก 30 วินาที (หยุดเมื่อแท็บถูกซ่อน) และเมื่อเปิดรายการ
+ | อัปเดตอัตโนมัติทุก 30 วินาที (หยุดเมื่อแท็บถูกซ่อน) เมื่อเปิดรายการ และเมื่อกดย้อนกลับมาหน้าเดิม
+ | หลังบ้าน: คำตอบมี work_counts → อัปเดตทุกที่ที่มี data-work-count (เมนู/แดชบอร์ด) + ส่ง event tp-work-counts
  |
  | @props prefix: admin | seller | user (ไม่ส่ง = ดูจาก route ปัจจุบัน)
  --}}
@@ -97,6 +98,8 @@
                     // โพลทุก 30 วินาที เฉพาะตอนแท็บมองเห็นอยู่ (ไม่ยิงเปล่าตอนแท็บพื้นหลัง)
                     this.timer = setInterval(() => { if (!document.hidden) this.load(true); }, 30000);
                     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.load(true); });
+                    // กดย้อนกลับ = เบราว์เซอร์คืนหน้าเดิมจากหน่วยความจำ ตัวเลขเป็นของก่อนเคลียร์งาน
+                    window.addEventListener('pageshow', (e) => { if (e.persisted) this.load(true); });
                 },
 
                 csrf() {
@@ -117,11 +120,26 @@
                     });
                         this.count = Number(d.unread_count) || 0;
                         this.failed = false;
+                        this.showWork(d.work_counts);
                     } catch (e) {
                         // โพลเงียบๆ ล้มก็ไม่รบกวนผู้ใช้ — แสดงข้อความผิดพลาดเฉพาะตอนผู้ใช้เปิดรายการเอง
                         if (!silent) this.failed = true;
                     }
                     this.loading = false;
+                },
+
+                // จำนวนงานค้างของหลังบ้าน: data-work-count="kyc" = คิวเดียว · "*" = รวมทุกคิว
+                showWork(counts) {
+                    if (!counts || !Object.keys(counts).length) return;
+                    var total = Object.values(counts).reduce(function (a, b) { return a + Number(b || 0); }, 0);
+                    document.querySelectorAll('[data-work-count]').forEach(function (el) {
+                        var key = el.dataset.workCount;
+                        var n = key === '*' ? total : counts[key];
+                        if (n === undefined) return;
+                        el.textContent = Number(n).toLocaleString('en-US');
+                        if (el.classList.contains('tp-count')) el.hidden = !(n > 0);
+                    });
+                    window.dispatchEvent(new CustomEvent('tp-work-counts', { detail: counts }));
                 },
 
                 toggle() {

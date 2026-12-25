@@ -12,7 +12,7 @@
 <section class="nvm-card nvt-box" aria-labelledby="nvt-acc-h" x-ref="list">
     <h2 class="nvt-h" id="nvt-acc-h"><span><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>รายชื่อนักธุรกิจในสายงาน ({{ $maxLevels }} ชั้น)</span></h2>
 
-    <div class="nvt-tools">
+    <div class="nvt-tools" data-tour="network.management.search">
         <label class="nvt-search">
             <svg class="nvm-ico"><use href="#nvm-i-search"/></svg>
             <span class="nvm-sr">ค้นหาชื่อหรือรหัสสมาชิกในผังผู้บริหาร</span>

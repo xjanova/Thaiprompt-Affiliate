@@ -1,0 +1,113 @@
+{
+  "id": "site.home",
+  "group": "site",
+  "title": "รู้จักหน้าแรก",
+  "summary": "ดูว่าหน้าแรกมีบริการอะไร โหลดแอปตรงไหน และจะเริ่มซื้อหรือเปิดร้านจากปุ่มไหน",
+  "pages": {
+    "web": [
+      "home"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าแรกของไทยพร้อม",
+      "body": "หน้านี้รวมทางเข้าทุกบริการไว้ที่เดียว ทั้งซื้อของ สั่งของสด เรียกไรเดอร์ และเปิดร้าน น้อง Eve จะพาดูว่าแต่ละส่วนใช้ทำอะไรค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "menu",
+      "title": "เมนูด้านบน",
+      "body": "แถบบนสุดใช้ได้จากทุกหน้า\nร้านค้า ตลาดสด เป็นไรเดอร์ เปิดร้าน และดูดวง คือทางไปแต่ละบริการ\nไอคอนตะกร้า คือของที่เลือกไว้\nยังไม่มีบัญชี กด สมัครสมาชิก หรือ เข้าสู่ระบบ\nบนมือถือ กดปุ่มสามขีดเพื่อเปิดเมนู",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "start",
+      "title": "ดูคลิปหรือโหลดแอป",
+      "body": "ดูคลิปแนะนำ 2 นาที พาเลื่อนไปที่คลิปอธิบายภาพรวม ปุ่มข้างกันพาไปส่วนโหลดแอป",
+      "target": {
+        "web": "site.home.start"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "services",
+      "title": "เลือกบริการ",
+      "body": "แต่ละการ์ดคือ 1 บริการ เช่น ช้อปปิ้ง ตลาดสด รถเข็นใกล้ฉัน ไรเดอร์ และเปิดร้าน แตะการ์ดที่ต้องการเพื่อไปหน้านั้นได้หลังจบการสอน",
+      "target": {
+        "web": "order.browse.services"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "app",
+      "title": "โหลดแอปลงมือถือ",
+      "body": "แอปใช้ได้กับ Android 7 ขึ้นไป ถ้ามีปุ่ม ดาวน์โหลดแอป Android กดแล้วไฟล์จะโหลดทันที หรือสแกน QR ด้วยมือถือ\nตอนติดตั้ง ถ้ามือถือถาม ให้กด อนุญาตจากแหล่งที่มานี้\niPhone ยังไม่มีแอป ใช้งานผ่านเว็บได้ตามปกติ",
+      "target": {
+        "web": "site.home.app"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "deals",
+      "title": "ดีลเด็ด",
+      "body": "สินค้าที่กำลังลดราคา แตะการ์ดเพื่อดูรายละเอียด หรือกด ดูดีลทั้งหมด",
+      "target": {
+        "web": "order.browse.deals"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "categories",
+      "title": "หมวดหมู่สินค้า",
+      "body": "แตะหมวดเพื่อดูเฉพาะสินค้าในหมวดนั้น",
+      "target": {
+        "web": "order.browse.categories"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "earn",
+      "title": "อยากขายหรือส่งของ",
+      "body": "สมัครไรเดอร์ สำหรับคนที่อยากรับงานส่งของ\nเปิดร้านเลย สำหรับคนที่อยากขายของ\nเริ่มชวนเพื่อน สำหรับชวนคนอื่นมาใช้งาน\nกดปุ่มใต้หัวข้อเพื่ออ่านรายละเอียดและสมัคร",
+      "target": {
+        "web": "site.home.earn"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "next",
+      "title": "เริ่มใช้งาน",
+      "body": "อยากซื้อของ เรียกน้อง Eve แล้วเลือกเรื่อง เลือกซื้อและค้นหาสินค้า จะสอนวิธีหาสินค้า กรอง และเรียงลำดับในหน้านี้ต่อ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

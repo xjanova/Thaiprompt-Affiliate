@@ -63,15 +63,15 @@
     </section>
 @endif
 
-<nav class="nvm-tabs" aria-label="หมวดการตั้งค่า">
+<nav data-tour="member.settings.tabs" class="nvm-tabs" aria-label="หมวดการตั้งค่า">
     <button type="button" :class="{ 'is-on': tab === 'general' }" @click="tab = 'general'"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>ทั่วไป</button>
-    <button type="button" :class="{ 'is-on': tab === 'security' }" @click="tab = 'security'"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>ความปลอดภัย</button>
-    <button type="button" :class="{ 'is-on': tab === 'more' }" @click="tab = 'more'"><svg class="nvm-ico"><use href="#nvm-i-menu"/></svg>ตั้งค่าอื่นๆ</button>
+    <button data-tour="member.settings.tab-security" type="button" :class="{ 'is-on': tab === 'security' }" @click="tab = 'security'"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>ความปลอดภัย</button>
+    <button data-tour="member.settings.tab-more" type="button" :class="{ 'is-on': tab === 'more' }" @click="tab = 'more'"><svg class="nvm-ico"><use href="#nvm-i-menu"/></svg>ตั้งค่าอื่นๆ</button>
 </nav>
 
 {{-- ════ ทั่วไป: ภาษา + โหมดมืด ════ --}}
 <div class="nvm-split" x-show="tab === 'general'">
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-um-set-lang">
+    <section data-tour="member.settings.language" class="nvm-card nvm-box" aria-labelledby="nvm-um-set-lang">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Language</small><h2 id="nvm-um-set-lang">ภาษาที่ใช้แสดงผล</h2></div></div>
         <form method="POST" action="{{ route('user.settings.update') }}" class="nvm-form" x-data="{ busy: false }" @submit="busy = true" @pageshow.window="busy = false">
             @csrf
@@ -95,7 +95,7 @@
         </form>
     </section>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-um-set-look">
+    <aside data-tour="member.settings.dark" class="nvm-card nvm-box" aria-labelledby="nvm-um-set-look">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Appearance</small><h2 id="nvm-um-set-look">รูปแบบการแสดงผล</h2></div></div>
         <label class="nvm-pref nvm-pref--master">
             <span class="nvm-pref__ic"><svg class="nvm-ico"><use :href="$store.nvmTheme && $store.nvmTheme.dark ? '#nvm-i-moon' : '#nvm-i-sun'" href="#nvm-i-sun"/></svg></span>
@@ -111,7 +111,7 @@
 
 {{-- ════ ความปลอดภัย: 2FA + อุปกรณ์ ════ --}}
 <div class="nvm-split" x-show="tab === 'security'" x-cloak>
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-um-set-sec">
+    <section data-tour="member.settings.security" class="nvm-card nvm-box" aria-labelledby="nvm-um-set-sec">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Security</small><h2 id="nvm-um-set-sec">ความปลอดภัยของบัญชี</h2></div></div>
 
         <div class="nvm-status {{ $twoFa ? '' : 'is-warn' }}">
@@ -125,7 +125,7 @@
             <a class="nvm-btn {{ $twoFa ? 'nvm-btn--line' : 'nvm-btn--gold' }} nvm-gap-t" href="{{ route('user.two-factor.setup') }}"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>{{ $twoFa ? 'จัดการ 2FA' : 'เปิดใช้ 2FA' }}</a>
         @endif
 
-        <div class="nvm-um-row nvm-gap-t">
+        <div data-tour="member.settings.devices" class="nvm-um-row nvm-gap-t">
             <span class="nvm-um-ic"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg></span>
             <span class="nvm-um-row__t"><b>อุปกรณ์ที่เข้าสู่ระบบ</b><small>มีอุปกรณ์ที่ใช้งานอยู่ <span class="nvm-num">{{ number_format($sessCount) }}</span> เครื่อง</small></span>
             @if($nvR('user.settings.sessions.delete-others'))
@@ -152,7 +152,7 @@
 
 {{-- ════ ตั้งค่าอื่นๆ: ลิงก์ไปหน้าที่ทำงานจริง ════ --}}
 <section x-show="tab === 'more'" x-cloak aria-label="ตั้งค่าอื่นๆ">
-    <div class="nvm-um-grid">
+    <div data-tour="member.settings.links" class="nvm-um-grid">
         @foreach($links as [$route, $art, $title, $desc])
             <a class="nvm-card nvm-um-hub" href="{{ route($route) }}">
                 <img src="{{ asset('images/nova/account/'.$art.'.webp') }}" alt="" width="64" height="64" loading="lazy">

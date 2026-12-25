@@ -21,7 +21,7 @@ class EvePageMapTest extends TestCase
     private const NOT_PAGES = [
         'user.', 'seller.', 'user.line-required', 'user.user-guide.index',
         'gifts.catalog', 'gifts.targets', 'gifts.received', 'gifts.sent', 'gifts.cosmetics',
-        'user.zone-map.chat.threads', 'user.zone-map.admin.members',
+        'user.zone-map.chat.threads', 'user.zone-map.admin.members', 'user.zone-map.suggest', 'user.zone-map.report.print', 'user.zone-map.report.csv',
         'user.mlm.settings', 'user.mlm.plan-team', 'user.mlm.management.level', 'user.mlm.management.search', 'user.mlm.consumer.children', 'user.mlm.consumer.search',
         'user.moderation.reports.index', 'user.moderation.blocks.index', 'user.favorite-riders.lock-options',
         'user.wallet.deposit.bank-qr', 'user.two-factor.generate-authenticator',
@@ -38,8 +38,6 @@ class EvePageMapTest extends TestCase
         // หน้าย่อยของฟีเจอร์ที่ยังไม่เปิด — บอกไว้ที่หน้าหลักของฟีเจอร์แล้ว
         'user.tpix.deposit', 'user.tpix.withdrawal', 'user.tpix.transactions', 'user.tpix.send',
         'seller.ai-assistant.settings', 'seller.ai-assistant.conversations', 'seller.ai-assistant.analytics', 'seller.pos.labels.templates.create',
-        // route ถูก chatbot/{id} บังอยู่ เปิดแล้วไม่พบหน้า
-        'chatbot.marketplace.index', 'chatbot.marketplace.my-rentals', 'chatbot.marketplace.my-earnings',
     ];
 
     public function test_eve_knows_every_page_people_can_open(): void

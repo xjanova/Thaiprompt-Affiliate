@@ -994,7 +994,8 @@ Route::post('/crypto/generate-nonce', [CryptoWalletApiController::class, 'genera
 */
 
 // Chatbot Rental System (Protected Routes)
-Route::prefix('v1/chatbot')->middleware('auth:sanctum')->name('api.chatbot.')->group(function () {
+// 🤖 (2026-12-25) เจ้าของสั่ง: เฉพาะคนที่มีแพ็กเกจที่รวมบอท — กติกาเดียวกับหน้าเว็บ /chatbot
+Route::prefix('v1/chatbot')->middleware(['auth:sanctum', 'bot.package'])->name('api.chatbot.')->group(function () {
 
     // Bot Management
     Route::prefix('bots')->name('bots.')->group(function () {
@@ -1053,11 +1054,11 @@ Route::prefix('v1/chatbot')->middleware('auth:sanctum')->name('api.chatbot.')->g
 
 // Chatbot Webhooks (Public - No Auth)
 Route::prefix('webhook/chatbot')->name('api.webhook.chatbot.')->group(function () {
-    Route::post('{platform}/{integration_id}', function ($platform, $integrationId) {
-        // Handle webhook from different platforms
-        // This will be implemented based on each platform's webhook specification
-        return response()->json(['success' => true]);
-    })->name('handle');
+    // บอทของสมาชิก: ตรวจลายเซ็นด้วย Channel Secret ของการเชื่อมต่อนั้นเอง (ตอนนี้รองรับเฉพาะ line)
+    // ไม่ใส่ throttle ต่อ IP เพราะ LINE ยิงมาจาก IP ชุดเดียวกันทุกบอท เพดานอยู่ใน BotLineResponder
+    Route::post('{platform}/{integration_id}', [\App\Http\Controllers\Api\Chatbot\ChatbotWebhookController::class, 'handle'])
+        ->whereNumber('integration_id')
+        ->name('handle');
 });
 
 /*

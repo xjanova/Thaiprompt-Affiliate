@@ -61,7 +61,7 @@
             <div class="nvm-eyebrow nvm-latin">{{ $token->symbol }}</div>
             <h1 id="nvm-tks-h">{{ $token->name }}</h1>
             <p class="nvm-ph__lead">ผู้สร้าง: {{ $isCreator ? 'คุณ' : ($token->creator->name ?? 'ไม่ทราบ') }} · <span class="nvm-num">{{ $token->created_at?->format('d/m/Y') }}</span></p>
-            <div class="nvm-pills">
+            <div data-tour="crypto.token.status" class="nvm-pills">
                 <span class="nvm-pill nvm-pill--{{ $statusTone === 'ok' ? 'ok' : ($statusTone === 'bad' ? 'bad' : 'warn') }}">{{ $statusLabel }}</span>
                 @if($token->is_verified)<span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ตรวจสอบแล้ว</span>@endif
                 @if($token->is_featured)<span class="nvm-pill nvm-pill--gold">แนะนำ</span>@endif
@@ -71,7 +71,7 @@
     </div>
 </section>
 
-<section class="nvm-kpis" aria-label="ข้อมูลตลาด">
+<section data-tour="crypto.token.market" class="nvm-kpis" aria-label="ข้อมูลตลาด">
     @foreach([
         ['ราคาปัจจุบัน', 'Price', $num($token->current_price_tpix).' TPIX'],
         ['มูลค่าตลาด', 'Market cap', $num($token->market_cap_tpix, 0).' TPIX'],
@@ -97,7 +97,7 @@
 
         <section class="nvm-card nvm-box" aria-labelledby="nvm-tks-d-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Details</small><h2 id="nvm-tks-d-h">รายละเอียดเหรียญ</h2></div></div>
-            <dl class="nvm-kv">
+            <dl data-tour="crypto.token.contract" class="nvm-kv">
                 <dt>ที่อยู่สัญญา</dt>
                 <dd class="nvm-tx-mono">{{ $token->contract_address ?: 'ยังไม่ขึ้นเครือข่าย' }}</dd>
                 <dt>จำนวนทั้งหมด</dt><dd class="nvm-num">{{ $num($token->total_supply, 0) }} {{ $token->symbol }}</dd>
@@ -105,7 +105,7 @@
                 <dt>ทศนิยม</dt><dd class="nvm-num">{{ (int) $token->decimals }}</dd>
             </dl>
             <h3 class="nvm-label nvm-gap-t">คุณสมบัติ</h3>
-            <ul class="nvm-tx-feats nvm-gap-t">
+            <ul data-tour="crypto.token.features" class="nvm-tx-feats nvm-gap-t">
                 @foreach($features as [$name, $hint, $on])
                     <li class="{{ $on ? 'is-on' : '' }}" title="{{ $hint }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $on ? 'check' : 'x' }}"/></svg>{{ $name }}<span class="nvm-sr">{{ $on ? 'เปิด' : 'ปิด' }}</span></li>
                 @endforeach
@@ -113,7 +113,7 @@
         </section>
 
         <section class="nvm-card nvm-box" id="transfers" aria-labelledby="nvm-tks-tx-h">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Transfers</small><h2 id="nvm-tks-tx-h">ธุรกรรมล่าสุด</h2></div></div>
+            <div data-tour="crypto.token.transfers" class="nvm-sec-h"><div><small class="nvm-latin">Transfers</small><h2 id="nvm-tks-tx-h">ธุรกรรมล่าสุด</h2></div></div>
             @if($recentTransfers->isNotEmpty())
                 <div class="nvm-table-wrap">
                     <table class="nvm-table">
@@ -140,7 +140,7 @@
     </div>
 
     <div class="nvm-stack">
-        <aside class="nvm-card nvm-box" aria-labelledby="nvm-tks-b-h">
+        <aside data-tour="crypto.token.balance" class="nvm-card nvm-box" aria-labelledby="nvm-tks-b-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Your balance</small><h2 id="nvm-tks-b-h">ยอดของคุณ</h2></div></div>
             <div class="nvm-tx-big nvm-num">{{ $num($myBalance?->balance) }}<span>{{ $token->symbol }}</span></div>
             @if($myBalance && (float) $myBalance->locked_balance > 0)
@@ -152,7 +152,7 @@
         </aside>
 
         @if($isCreator && $token->status === 'draft')
-            <aside class="nvm-card nvm-box" aria-labelledby="nvm-tks-dr-h">
+            <aside data-tour="crypto.token.draft" class="nvm-card nvm-box" aria-labelledby="nvm-tks-dr-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Draft</small><h2 id="nvm-tks-dr-h">เหรียญของคุณอยู่ในสถานะร่าง</h2></div></div>
                 <p class="nvm-desc">ทีมงานจะตรวจสอบข้อมูลก่อนนำเหรียญขึ้นเครือข่าย ระบบจะแจ้งเตือนเมื่ออนุมัติหรือมีข้อแก้ไข เหรียญที่ยังเป็นร่างจะไม่แสดงในตลาด</p>
             </aside>
@@ -175,7 +175,7 @@
         </aside>
 
         @if(count($links))
-            <aside class="nvm-card nvm-box" aria-labelledby="nvm-tks-l-h">
+            <aside data-tour="crypto.token.links" class="nvm-card nvm-box" aria-labelledby="nvm-tks-l-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Links</small><h2 id="nvm-tks-l-h">ลิงก์</h2></div></div>
                 <div class="nvm-acts">
                     @foreach($links as [$label, $url])

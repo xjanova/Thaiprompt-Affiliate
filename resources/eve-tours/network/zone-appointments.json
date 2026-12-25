@@ -1,0 +1,95 @@
+{
+  "id": "network.zone-appointments",
+  "group": "network",
+  "title": "แต่งตั้งผู้จัดการเขต",
+  "summary": "ตั้งผู้ลงนาม เลือกผู้จัดการเขต ออกหนังสือแต่งตั้ง พิมพ์ และเพิกถอน",
+  "pages": {
+    "web": [
+      "user.zone-appointments.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แต่งตั้งผู้จัดการเขต",
+      "body": "หน้านี้ใช้ออกหนังสือแต่งตั้งและใบประกาศ เปิดได้เฉพาะ CEO และผู้ดูแลระบบสูงสุดค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "signer",
+      "title": "ผู้ลงนาม",
+      "body": "กรอกชื่อและตำแหน่งที่จะพิมพ์บนเอกสาร แล้วเลื่อนลงไปกด บันทึกผู้ลงนาม มีผลกับหนังสือที่ออกหลังจากนี้ ฉบับเก่าไม่เปลี่ยน",
+      "target": {
+        "web": "network.zone-appointments.signer"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "signature",
+      "title": "ลายเซ็น",
+      "body": "เซ็นในกรอบด้วยเมาส์ นิ้ว หรือปากกา กด ล้าง ถ้าต้องการเซ็นใหม่ หรืออัปโหลดรูปลายเซ็นด้านล่างแทนก็ได้ ถ้าไม่มีลายเซ็น เอกสารจะเว้นช่องไว้ให้เซ็นด้วยปากกา",
+      "target": {
+        "web": "network.zone-appointments.signature"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "candidates",
+      "title": "เลือกผู้จัดการเขต",
+      "body": "กดชื่อคนที่จะแต่งตั้ง ชื่อที่กดไม่ได้คือคนที่ยังไม่ลงทะเบียนบนแผนที่หรือยังไม่ได้จองอำเภอ ให้เจ้าตัวไปทำที่หน้า ผู้จัดการเขต ก่อน",
+      "target": {
+        "web": "network.zone-appointments.candidates"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "form",
+      "title": "กรอกหนังสือแต่งตั้ง",
+      "body": "เลือกคนแล้วแบบฟอร์มจะเปิด ตรวจเขตรับผิดชอบ ชื่อตามบัตรประชาชน ตำแหน่ง วันที่มีผล และขอบเขตงานบรรทัดละ 1 ข้อ วันสิ้นสุดเว้นว่างได้\nกด ออกหนังสือแต่งตั้ง แล้วยืนยัน เลขที่หนังสือถูกใช้ทันทีและแก้ภายหลังไม่ได้",
+      "target": {
+        "web": "network.zone-appointments.form"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "issued",
+      "title": "หนังสือที่ออกแล้ว",
+      "body": "รายการหนังสือทั้งหมดอยู่ด้านล่าง ป้ายบอกว่า มีผล หมดอายุ หรือ เพิกถอนแล้ว",
+      "target": {
+        "web": "network.zone-appointments.issued"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "actions",
+      "title": "พิมพ์ ส่งลิงก์ และเพิกถอน",
+      "body": "หนังสือ และ ใบประกาศ เปิดหน้าสำหรับพิมพ์\nออนไลน์ และ คัดลอกลิงก์ ใช้ส่งใบประกาศให้ผู้อื่นตรวจสอบ\nเพิกถอน ต้องกรอกเหตุผลและยืนยัน ย้อนกลับไม่ได้ ถ้าต้องแก้ข้อมูลให้เพิกถอนแล้วออกใหม่",
+      "target": {
+        "web": "network.zone-appointments.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

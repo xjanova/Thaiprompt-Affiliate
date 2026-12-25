@@ -1,0 +1,119 @@
+{
+  "id": "market-shop.profile",
+  "group": "market-shop",
+  "title": "ตั้งค่าร้านตลาดสด",
+  "summary": "แก้ชื่อ รูป เวลาเปิด ที่อยู่ และหมุดร้าน",
+  "pages": {
+    "web": [
+      "taladsod.seller.profile"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตั้งค่าร้าน",
+      "body": "หน้านี้ใช้แก้ข้อมูลร้านที่ลูกค้าเห็น ตั้งเวลาเปิดปิด และย้ายหมุดร้าน แก้แล้วต้องกดบันทึกด้านล่างค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะร้าน",
+      "body": "ป้ายแรกบอกว่าร้านได้รับการยืนยันหรือยัง ป้ายที่สองบอกว่าตอนนี้เปิดรับออเดอร์อยู่ไหม การกดเปิดหรือปิดร้านทำที่หน้า หน้าร้านวันนี้",
+      "target": {
+        "web": "market-shop.profile.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "mode",
+      "title": "ประเภทร้าน",
+      "body": "ร้านประจำที่ ลูกค้าเห็นตามที่อยู่ที่บันทึก\nร้านเคลื่อนที่ ใช้กับรถเข็นและตลาดนัด ต้องกด เปิดร้านที่นี่วันนี้ ทุกครั้งที่ไปขาย\nแตะแล้วบันทึกทันที เปลี่ยนเป็นร้านเคลื่อนที่แล้วร้านจะปิดไว้ก่อน",
+      "target": {
+        "web": "market-shop.profile.mode"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "image",
+      "title": "รูปร้าน",
+      "body": "เลือกไฟล์ JPG PNG หรือ WebP ไม่เกิน 5MB ใช้รูปหน้าร้านหรือเมนูเด่น รูปจะเปลี่ยนเมื่อกดบันทึก",
+      "target": {
+        "web": "market-shop.profile.image"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "hours",
+      "title": "เวลาเปิดร้าน",
+      "body": "เปิดตลอด คือรับออเดอร์ทุกเวลาที่ร้านเปิดอยู่\nตั้งเวลาเปิด-ปิดเอง ติ๊กวันที่ขายแล้วใส่เวลา นอกเวลาลูกค้าสั่งไม่ได้ กด ใช้เวลาวันจันทร์กับทุกวัน ถ้าเวลาเท่ากันทุกวัน เปิดข้ามคืนได้",
+      "target": {
+        "web": "market-shop.profile.hours"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อและคำแนะนำร้าน",
+      "body": "แก้ชื่อร้าน คำแนะนำร้าน และเบอร์โทรได้ในกรอบนี้ ชื่อและเบอร์โทรห้ามเว้นว่าง",
+      "target": {
+        "web": "market-shop.shopform.name"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "address",
+      "title": "ที่อยู่ร้าน",
+      "body": "ย้ายร้านแล้วแก้ที่อยู่ให้ตรง และเลื่อนหมุดด้านล่างด้วยทุกครั้ง",
+      "target": {
+        "web": "market-shop.shopform.address"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pin",
+      "title": "หมุดร้าน",
+      "body": "ลากหมุดหรือแตะแผนที่ให้ตรงจุดที่ไรเดอร์มารับของ หรือกด ใช้ตำแหน่งปัจจุบัน ตอนอยู่ที่ร้าน หมุดผิดทำให้ค่าส่งและเวลาส่งผิดไปด้วย",
+      "target": {
+        "web": "market-shop.shopform.pin"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึก",
+      "body": "กด บันทึกข้อมูลร้าน ลูกค้าเห็นข้อมูลใหม่ทันที ถ้ามีช่องไหนไม่ถูกต้อง กรอบแดงด้านบนจะบอก",
+      "target": {
+        "web": "market-shop.profile.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "site.privacy",
+  "group": "site",
+  "title": "นโยบายความเป็นส่วนตัว",
+  "summary": "หาหัวข้อที่อยากอ่าน และดูวิธีติดต่อเรื่องข้อมูลส่วนบุคคล",
+  "pages": {
+    "web": [
+      "privacy-policy",
+      "privacy-policy.html"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้านโยบายความเป็นส่วนตัว",
+      "body": "หน้านี้อธิบายว่าไทยพร้อมเก็บข้อมูลอะไร ใช้ทำอะไร และคุณมีสิทธิ์อะไรกับข้อมูลของตัวเอง น้อง Eve พาหาหัวข้อได้ แต่ไม่ตีความแทนทีมงานค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "toc",
+      "title": "สารบัญ",
+      "body": "แตะหัวข้อที่อยากอ่าน หน้าจะเลื่อนไปให้ ถ้าอยากลบบัญชีหรือข้อมูล ดูหัวข้อ การลบบัญชีและข้อมูล",
+      "target": {
+        "web": "site.privacy.toc"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "contact",
+      "title": "สอบถามเรื่องข้อมูล",
+      "body": "มีคำถามเรื่องข้อมูลส่วนบุคคล ใช้ช่องทางติดต่อในหัวข้อสุดท้ายนี้",
+      "target": {
+        "web": "site.privacy.contact"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "id": "service.booking-track",
+  "group": "service",
+  "title": "ติดตามผู้ให้บริการ",
+  "summary": "ดูตำแหน่งบนแผนที่ เวลาถึง และแชร์ตำแหน่งของคุณ",
+  "pages": {
+    "web": [
+      "user.bookings.track"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ติดตามแบบสด",
+      "body": "หน้านี้ใช้ดูว่าผู้ให้บริการอยู่ตรงไหนและอีกนานไหมจะถึง ข้อมูลอัปเดตเองทุก 15 วินาที ไม่ต้องรีเฟรชค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "waiting",
+      "title": "ยังติดตามไม่ได้",
+      "body": "ถ้าเห็นแถบนี้ แปลว่ายังไม่มีผู้รับงาน หรืองานจบแล้ว จะดูตำแหน่งได้ตั้งแต่ผู้ให้บริการรับงานจนถึงระหว่างให้บริการ",
+      "target": {
+        "web": "service.track.waiting"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "map",
+      "title": "แผนที่",
+      "body": "หมุดบ้านคือสถานที่ของคุณ อีกหมุดคือผู้ให้บริการ ถ้าเขียนว่า ยังไม่มีพิกัดให้แสดงบนแผนที่ แปลว่าผู้ให้บริการยังไม่ส่งตำแหน่งมา",
+      "target": {
+        "web": "service.track.map"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "eta",
+      "title": "ระยะทางและเวลา",
+      "body": "ดูระยะทาง เวลาที่น่าจะถึง และเวลาที่อัปเดตล่าสุด ถ้าเป็นขีด แปลว่ายังไม่มีข้อมูล",
+      "target": {
+        "web": "service.track.eta"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "provider",
+      "title": "ผู้ให้บริการ",
+      "body": "เมื่อมีผู้รับงานและมีเบอร์ จะเห็นปุ่ม โทรติดต่อ ใช้โทรบอกทางหรือสอบถามได้",
+      "target": {
+        "web": "service.track.provider"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "share",
+      "title": "แชร์ตำแหน่งของฉัน",
+      "body": "ติ๊กช่องนี้เมื่ออยากให้ผู้ให้บริการหาคุณเจอง่ายขึ้น แล้วกดอนุญาตตำแหน่ง ระบบส่งเฉพาะตอนที่เปิดหน้านี้อยู่ เอาติ๊กออกเพื่อหยุด ไม่แชร์ก็ใช้บริการได้",
+      "target": {
+        "web": "service.track.share"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

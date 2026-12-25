@@ -8,7 +8,7 @@
 </x-royal.page-header>
 
 {{-- เดิมแสดง Webhook URL /webhook/line/{id} ซึ่งไม่มี route นี้จริง จึงไม่แสดงแล้ว --}}
-@if($bot->line_oa_channel_id)
+@if($bot->lineIntegration?->line_channel_id)
     <x-royal.alert tone="success" class="mb-4">บันทึก Channel ID ของ LINE OA ไว้แล้ว</x-royal.alert>
 @endif
 

@@ -1,0 +1,95 @@
+{
+  "id": "marketing.library",
+  "group": "marketing",
+  "title": "คลังเอกสารและคลิป",
+  "summary": "โหลดแผ่นพับ รูป และสไลด์ คัดลอกลิงก์คลิป และใช้สื่ออย่างถูกต้อง",
+  "pages": {
+    "web": [
+      "user.marketing.library.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คลังเอกสารและคลิป",
+      "body": "หน้านี้รวมแผ่นพับ รูป สไลด์ และคลิปที่ทีมงานไทยพร้อมทำไว้ ให้นำไปแนะนำคนอื่นได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rights",
+      "title": "สิทธิ์ของคุณ",
+      "body": "ป้ายนี้บอกว่าบัญชีคุณเห็นเอกสารกลุ่มไหน เช่น สมาชิกทุกคน ร้านค้า ไรเดอร์ เอกสารนอกสิทธิ์จะไม่แสดง",
+      "target": {
+        "web": "marketing.library.rights"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rule",
+      "title": "ก่อนนำไปใช้",
+      "body": "ใช้ข้อความตามเอกสาร อย่ารับปากเรื่องจำนวนเงิน รายได้ขึ้นกับยอดขายจริงของแต่ละคน",
+      "target": {
+        "web": "marketing.library.rule"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "category",
+      "title": "เลือกหมวด",
+      "body": "แตะชื่อหมวดเพื่อดูเฉพาะเอกสารประเภทนั้น แตะ ทั้งหมด เพื่อกลับมาดูครบ",
+      "target": {
+        "web": "marketing.library.category"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "files",
+      "title": "โหลดหรือเปิดดู",
+      "body": "แตะชื่อไฟล์เพื่อโหลดลงเครื่อง ใต้ชื่อบอกชนิดและขนาดไฟล์ ปุ่ม เปิดดู ใช้ดูก่อนโหลด ไฟล์สไลด์ PPTX ไม่มีปุ่มเปิดดู ต้องโหลดอย่างเดียว",
+      "target": {
+        "web": "marketing.library.files"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "channel",
+      "title": "ช่อง YouTube ไทยพร้อม",
+      "body": "กด ติดตามช่อง เพื่อเปิด YouTube หรือ คัดลอกลิงก์ช่อง เพื่อส่งให้เพื่อน",
+      "target": {
+        "web": "marketing.library.channel"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "clip",
+      "title": "แชร์คลิป",
+      "body": "กด คัดลอกลิงก์ แล้ววางในแชท หรือกด ส่ง LINE เพื่อเลือกคนรับ แตะรูปคลิปเพื่อดูบน YouTube คลิปที่มีป้าย ดูภายในทีมเท่านั้น ห้ามส่งต่อ",
+      "target": {
+        "web": "marketing.library.clip"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

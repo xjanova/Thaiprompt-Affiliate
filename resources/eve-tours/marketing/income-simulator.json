@@ -1,0 +1,104 @@
+{
+  "id": "marketing.income-simulator",
+  "group": "marketing",
+  "title": "จำลองรายได้",
+  "summary": "เลือกบทบาท เลื่อนตัวเลข แล้วดูเงินเข้ากระเป๋า ค่าธรรมเนียม ภาษี และยอดโอนเข้าบัญชี",
+  "pages": {
+    "web": [
+      "user.mlm.income-simulator"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "จำลองรายได้",
+      "body": "หน้านี้เป็นเครื่องคิดเลข ใช้อัตราเดียวกับที่ระบบจ่ายจริงวันนี้ ลองใส่ตัวเลขเพื่อดูวิธีคิด ไม่มีผลกับเงินจริง และไม่ใช่การรับประกันรายได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "roles",
+      "title": "เลือกบทบาท",
+      "body": "กดบทบาทที่อยากลอง เช่น ร้านค้า ไรเดอร์ หรือสายงาน เลือกหลายอย่างพร้อมกันได้ กดซ้ำเพื่อเอาออก",
+      "target": {
+        "web": "marketing.income-sim.roles"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "presets",
+      "title": "เริ่มจากตัวอย่าง",
+      "body": "ถ้าไม่รู้จะใส่เลขอะไร กดตัวอย่างหนึ่งแบบ แล้วค่อยปรับให้ตรงกับของคุณ",
+      "target": {
+        "web": "marketing.income-sim.presets"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "inputs",
+      "title": "เลื่อนตัวเลข",
+      "body": "แต่ละบทบาทมีการ์ดของตัวเอง เลื่อนแถบหรือพิมพ์ตัวเลข ยอดมุมขวาของการ์ดเปลี่ยนทันที ใส่ตัวเลขที่ทำได้จริงตอนนี้ ผลจะใกล้ความจริงกว่า",
+      "target": {
+        "web": "marketing.income-sim.inputs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "result",
+      "title": "อ่านผล",
+      "body": "กรอบนี้รวมเงินเข้ากระเป๋าต่อเดือน แล้วหักค่าธรรมเนียมถอนกับภาษี จนเหลือยอดโอนเข้าบัญชี ลองปรับจำนวนครั้งที่ถอน เพื่อดูว่าค่าธรรมเนียมเปลี่ยนอย่างไร",
+      "target": {
+        "web": "marketing.income-sim.result"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "goal",
+      "title": "ตั้งเป้า",
+      "body": "เลื่อนเป้าหมายต่อเดือน ระบบบอกว่าถ้าทำบทบาทเดียว ต้องทำประมาณเท่าไร",
+      "target": {
+        "web": "marketing.income-sim.goal"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "status",
+      "title": "อะไรจ่ายแล้วบ้าง",
+      "body": "ตารางนี้บอกว่ารายได้แบบไหนระบบจ่ายจริงแล้ว แบบไหนยังไม่จ่าย อ่านก่อนนำตัวเลขไปวางแผน",
+      "target": {
+        "web": "marketing.plan.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "caution",
+      "title": "ใช้อย่างระวัง",
+      "body": "อย่านำผลนี้ไปบอกคนอื่นว่าเป็นรายได้ที่จะได้ ยอดจริงขึ้นกับยอดขายและเงื่อนไขของแต่ละเดือน ดูยอดจริงที่หน้า คอมมิชชั่นสายงาน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

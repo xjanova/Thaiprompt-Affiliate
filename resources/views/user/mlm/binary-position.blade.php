@@ -42,7 +42,7 @@
             <div class="nvm-eyebrow nvm-latin">Binary position</div>
             <h1 id="nvm-mlb-h">ตำแหน่งในระบบ Binary</h1>
             <p class="nvm-ph__lead">ยอดสมาชิก PV และรายได้ของขาซ้ายและขาขวา</p>
-            <div class="nvm-pills">
+            <div class="nvm-pills" data-tour="network.binary.position">
                 @if($member->binary_position)
                     <span class="nvm-pill nvm-pill--gold"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>คุณอยู่{{ $sideLabel[$member->binary_position] ?? '' }}ของผู้วาง</span>
                 @else
@@ -58,7 +58,7 @@
     </div>
 </section>
 
-<section class="nvm-ml-legs" aria-label="ยอดแต่ละขา">
+<section class="nvm-ml-legs" aria-label="ยอดแต่ละขา" data-tour="network.binary.legs">
     @foreach(['left', 'right'] as $side)
         @php $leg = $legs[$side]; @endphp
         <div class="nvm-card nvm-box nvm-ml-leg nvm-ml-leg--{{ $side }}">
@@ -79,7 +79,7 @@
 </section>
 
 <div class="nvm-split">
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-mlb-bal-h">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-mlb-bal-h" data-tour="network.binary.balance">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Balance</small><h2 id="nvm-mlb-bal-h">ความสมดุลของทีม</h2></div></div>
         <div class="nvm-meter__row"><span>ซ้าย <b class="nvm-num">{{ number_format($leftPct, 1) }}%</b></span><span>ขวา <b class="nvm-num">{{ number_format($rightPct, 1) }}%</b></span></div>
         <div class="nvm-ml-balance" role="img" aria-label="สัดส่วน PV ขาซ้าย {{ $leftPct }}% ขาขวา {{ $rightPct }}%" style="--l: {{ $leftPct }}%">
@@ -105,7 +105,7 @@
     </section>
 
     <div class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-mlb-link-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-mlb-link-h" data-tour="network.binary.link">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Invite</small><h2 id="nvm-mlb-link-h">ชวนสมาชิกเข้าทีม</h2></div></div>
             <p class="nvm-desc">ระบบเลือกขาและตำแหน่งว่างให้สมาชิกใหม่อัตโนมัติ ใช้ลิงก์แนะนำนี้ได้ทั้งสองขา</p>
             <div class="nvm-copy nvm-copy--box">

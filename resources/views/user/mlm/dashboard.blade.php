@@ -68,7 +68,7 @@
             <div class="nvm-eyebrow nvm-latin">Network dashboard</div>
             <h1 id="nvm-ml-h">สวัสดี {{ auth()->user()->name }}</h1>
             <p class="nvm-ph__lead">ภาพรวมทีม คะแนน PV และรายได้จากแผน {{ $member->plan?->display_name ?? 'สายงาน' }}</p>
-            <div class="nvm-pills">
+            <div class="nvm-pills" data-tour="network.dashboard.status">
                 <span class="nvm-pill nvm-pill--gold"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg><span class="nvm-num">{{ $member->member_code }}</span></span>
                 @if($member->status === 'active')
                     <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>สมาชิกใช้งานอยู่</span>
@@ -79,7 +79,7 @@
                     <span class="nvm-pill nvm-pill--{{ $rtTone }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $rtIcon }}"/></svg>{{ $rtText }}</span>
                 @endif
             </div>
-            <div class="nvm-copy">
+            <div class="nvm-copy" data-tour="network.dashboard.link">
                 <small>ลิงก์แนะนำ</small>
                 <code>{{ $referralUrl }}</code>
                 <button type="button" x-data @click="nvmCopy(@js($referralUrl), 'คัดลอกลิงก์แนะนำแล้ว')" aria-label="คัดลอกลิงก์แนะนำ"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg></button>
@@ -96,7 +96,7 @@
 </section>
 
 @if(count($tiles))
-    <nav class="nvm-tiles" aria-label="เมนูสายงาน">
+    <nav class="nvm-tiles" aria-label="เมนูสายงาน" data-tour="network.dashboard.tiles">
         @foreach($tiles as [$img, $label, $en, $route])
             <a class="nvm-card nvm-tile" href="{{ route($route) }}">
                 <img src="{{ asset($img) }}" alt="" width="76" height="76" loading="lazy">
@@ -107,7 +107,7 @@
     </nav>
 @endif
 
-<section class="nvm-kpis" aria-label="สรุปสายงาน">
+<section class="nvm-kpis" aria-label="สรุปสายงาน" data-tour="network.dashboard.kpis">
     @foreach($kpis as [$label, $en, $value, $img, $foot])
         <div class="nvm-card nvm-kpi nvm-rv">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
@@ -129,7 +129,7 @@
                         <a href="{{ route('user.mlm.binary-position') }}">ดูรายละเอียด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
                     @endif
                 </div>
-                <div class="nvm-ml-legs">
+                <div class="nvm-ml-legs" data-tour="network.dashboard.binary">
                     @foreach(['left' => 'ขาซ้าย', 'right' => 'ขาขวา'] as $side => $label)
                         <div class="nvm-ml-leg nvm-ml-leg--{{ $side }}">
                             <b class="nvm-ml-leg__t">{{ $label }}</b>
@@ -151,7 +151,7 @@
         @endif
 
         <section class="nvm-card nvm-box nvm-rv" aria-labelledby="nvm-ml-com-h">
-            <div class="nvm-sec-h">
+            <div class="nvm-sec-h" data-tour="network.dashboard.recent">
                 <div><small class="nvm-latin">Recent commissions</small><h2 id="nvm-ml-com-h">คอมมิชชั่นล่าสุด</h2></div>
                 @if($nvR('user.mlm.commissions'))
                     <a href="{{ route('user.mlm.commissions') }}">ดูทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -186,7 +186,7 @@
 
     <div class="nvm-stack">
         <section class="nvm-card nvm-box nvm-rv" aria-labelledby="nvm-ml-rt-h">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Volume retention</small><h2 id="nvm-ml-rt-h">สถานะรักษายอด</h2></div></div>
+            <div class="nvm-sec-h" data-tour="network.dashboard.retention"><div><small class="nvm-latin">Volume retention</small><h2 id="nvm-ml-rt-h">สถานะรักษายอด</h2></div></div>
             @if(! $rtEnabled)
                 <div class="nvm-status">
                     <svg class="nvm-ico"><use href="#nvm-i-check"/></svg>
@@ -221,7 +221,7 @@
         </section>
 
         <section class="nvm-card nvm-box nvm-rv" aria-labelledby="nvm-ml-rk-h">
-            <div class="nvm-sec-h">
+            <div class="nvm-sec-h" data-tour="network.dashboard.rank">
                 <div><small class="nvm-latin">Rank progress</small><h2 id="nvm-ml-rk-h">ความคืบหน้ายศ</h2></div>
                 @if($nvR('user.ranks.dashboard'))
                     <a href="{{ route('user.ranks.dashboard') }}">ดูยศ<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>

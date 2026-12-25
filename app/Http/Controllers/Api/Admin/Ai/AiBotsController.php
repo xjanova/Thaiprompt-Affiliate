@@ -24,7 +24,7 @@ class AiBotsController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = AiBotProfile::query()->with(['provider', 'model']);
+        $query = AiBotProfile::query()->with(['provider', 'model', 'lineIntegration']);
 
         if ($request->filled('search')) {
             $search = $request->input('search');

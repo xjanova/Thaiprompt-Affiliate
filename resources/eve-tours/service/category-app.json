@@ -1,0 +1,41 @@
+{
+  "id": "service.category-app",
+  "group": "service",
+  "title": "บริการในหมวด",
+  "summary": "เลือกบริการจากหมวดที่เปิดอยู่",
+  "pages": {
+    "web": [],
+    "app": [
+      "services/category/[id]"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "บริการในหมวดนี้",
+      "body": "หน้านี้แสดงบริการทั้งหมดในหมวดที่คุณเลือกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "เลือกบริการ",
+      "body": "แต่ละการ์ดบอกชื่อ ราคาเริ่มต้น และเวลาที่ใช้ แตะการ์ดเพื่ออ่านรายละเอียดก่อนจอง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "empty",
+      "title": "ถ้าไม่มีรายการ",
+      "body": "แปลว่าหมวดนี้ยังไม่มีบริการเปิดให้จอง แตะ กลับ แล้วเลือกหมวดอื่น หรือดึงหน้าจอลงเพื่อโหลดใหม่",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

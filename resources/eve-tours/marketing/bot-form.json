@@ -1,0 +1,78 @@
+{
+  "id": "marketing.bot-form",
+  "group": "marketing",
+  "title": "สร้างและแก้ไขบอท",
+  "summary": "กรอกชื่อ เลือกโมเดล AI เขียนคำสั่งประจำตัวบอท และใส่ค่าเชื่อม LINE",
+  "pages": {
+    "web": [
+      "chatbot.create",
+      "chatbot.edit"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สร้างและแก้ไขบอท",
+      "body": "ฟอร์มนี้ใช้สร้างบอทใหม่หรือแก้บอทเดิม ช่องที่มีเครื่องหมาย * ต้องกรอก ช่องอื่นเว้นไว้ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อบอท",
+      "body": "ชื่อแสดง คือชื่อที่ลูกค้าเห็น ใช้ภาษาไทยได้\nชื่อภายใน ใช้ภาษาอังกฤษ ตัวเลข ขีดกลาง และขีดล่างเท่านั้น ห้ามเว้นวรรค เช่น my-shop-bot",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "model",
+      "title": "ผู้ให้บริการและโมเดล AI",
+      "body": "เลือก ผู้ให้บริการ AI ก่อน แล้วช่อง โมเดล AI จึงเลือกได้ ถ้ามีข้อความว่ายังไม่มีผู้ให้บริการ ให้แจ้งทีมงาน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "prompt",
+      "title": "คำสั่งประจำตัวบอท",
+      "body": "ช่องนี้สำคัญที่สุด เขียนว่าบอทเป็นใคร ขายอะไร เวลาเปิดปิด ตอบแบบไหน และอะไรที่ห้ามตอบ เช่น คุณคือผู้ช่วยร้านกาแฟ ตอบสั้นและสุภาพ ถ้าไม่รู้ให้บอกให้ลูกค้ารอเจ้าของร้าน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "line",
+      "title": "เชื่อม LINE Official Account",
+      "body": "ไม่บังคับ ถ้าจะเชื่อมต้องกรอกครบ 3 ช่อง คือ Channel ID, Channel Secret และ Channel Access Token ดูค่าได้ในเว็บ LINE Developers ค่าลับจะไม่แสดงกลับมา และห้ามส่งให้คนอื่น",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "switches",
+      "title": "การใช้งานและการตอบ",
+      "body": "แสดงให้คนอื่นเห็น ไม่จำเป็นต้องเปิด\nความสร้างสรรค์ ค่าน้อยตอบตรงและคงที่\nถ้าไม่แน่ใจให้ใช้ค่าเดิม\nตอนแก้ไขจะมีสวิตช์ เปิดใช้งานบอท ใช้ปิดบอทชั่วคราว",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึก",
+      "body": "กดปุ่มบันทึกท้ายฟอร์ม ถ้าขึ้น ยังบันทึกไม่ได้ ให้แก้ตามรายการด้านบน และกรอกค่าลับของ LINE ใหม่ บันทึกแล้วระบบพาไปหน้ารายละเอียดบอท",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

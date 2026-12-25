@@ -40,8 +40,34 @@
         var r = el.getBoundingClientRect();
         if (r.width < 1 || r.height < 1) return false;
         var cs = window.getComputedStyle(el);
-        return cs.visibility !== 'hidden' && cs.display !== 'none' && parseFloat(cs.opacity || '1') > 0.02;
+        // .nvm-rv = ส่วนที่ค่อยๆ โผล่ตอนเลื่อนถึง (ยังจางอยู่ก่อนเลื่อน) → นับว่ามีบนหน้า ตัวขับจะเลื่อนไปหาเอง
+        var reveals = el.classList && el.classList.contains('nvm-rv');
+        return cs.visibility !== 'hidden' && cs.display !== 'none' && (reveals || parseFloat(cs.opacity || '1') > 0.02);
     }
+    /** ชื่อเป้าทั้งหมดที่หน้านี้มี รวมของใน <template x-if> ที่ยังไม่ถูกวาด */
+    function anchorsOf(root, into) {
+        var i, list = root.querySelectorAll('[data-tour]'), inner = root.querySelectorAll('template');
+        for (i = 0; i < list.length; i++) into[list[i].getAttribute('data-tour')] = true;
+        for (i = 0; i < inner.length; i++) if (inner[i].content) anchorsOf(inner[i].content, into);
+        return into;
+    }
+
+    /**
+     * ตัดขั้นไม่บังคับที่หน้านี้ไม่มีทางแสดงออกก่อนเริ่ม (เช่นปุ่มของคนละสิทธิ์)
+     * ไม่งั้นผู้เรียนต้องรอขั้นละ 2.5 วิ และเลข "ขั้นที่ x จาก y" ไม่ตรงกับที่เห็น
+     * บทที่พาข้ามหน้า (navigates) ไม่ตัด เพราะเลขขั้นต้องตรงกันทุกหน้า
+     */
+    function fitToPage(tour) {
+        if (tour.steps.some(function (s) { return s.navigates; })) return tour;
+        var have = anchorsOf(document, {});
+        var steps = tour.steps.filter(function (s) { return !s.optional || !s.target || have[s.target]; });
+        if (!steps.length || steps.length === tour.steps.length) return tour;
+        var copy = {};
+        for (var k in tour) copy[k] = tour[k];
+        copy.steps = steps;
+        return copy;
+    }
+
     function findTarget(key) {
         if (!key) return null;
         var list = document.querySelectorAll('[data-tour="' + String(key).replace(/"/g, '') + '"]');
@@ -105,6 +131,7 @@
         start: function (id, at) {
             var tour = typeof id === 'string' ? this.find(id) : id;
             if (!tour || !tour.steps || !tour.steps.length) return false;
+            tour = fitToPage(tour);
             this.stop(true);
             this.tour = tour;
             this.i = Math.max(0, Math.min(at || 0, tour.steps.length - 1));
@@ -317,7 +344,7 @@
         },
 
         // ── แสดงขั้นปัจจุบัน ─────────────────────────────────────────
-        show: function () {
+        show: function (skipping) {
             var s = this.step(), self = this;
             if (!s) return;
             clearTimeout(this.waitTimer);
@@ -329,7 +356,8 @@
             if (!s.target) { this.place(); this.emit('step', this.payload()); this.armIdle(); return; }
 
             // รอเป้าโผล่สูงสุด ~2.5 วิ (หน้าที่ใช้ Alpine x-show / โหลดช้า)
-            var tries = 0;
+            // ถ้าเพิ่งข้ามขั้นก่อนหน้ามา แปลว่าหน้าโหลดเสร็จแล้ว รอแค่ 0.3 วิ
+            var tries = 0, most = skipping ? 3 : 25;
             (function look() {
                 if (!self.tour || self.step() !== s) return;
                 var el = findTarget(s.target);
@@ -343,7 +371,7 @@
                     self.loop();
                     return;
                 }
-                if (++tries < 25) { self.waitTimer = setTimeout(look, 100); return; }
+                if (++tries < most) { self.waitTimer = setTimeout(look, 100); return; }
                 // ไม่เจอเป้าบนหน้านี้
                 if (s.optional) { self.go(self.i + (self._dir < 0 ? -1 : 1), true); return; }
                 self.place();
@@ -412,7 +440,7 @@
             }
             if (!skipping) this._dir = to < this.i ? -1 : 1;
             this.i = to;
-            this.show();
+            this.show(skipping);
         },
 
         // ── เตือนเมื่อไม่ทำตาม ───────────────────────────────────────

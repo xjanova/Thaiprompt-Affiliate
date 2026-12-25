@@ -32,9 +32,7 @@ class UpdateProductLocationJob implements ShouldQueue
     {
         try {
             // Get the most recent journey stage
-            $currentStage = $this->product->journeyStages()
-                ->orderBy('sequence_order', 'desc')
-                ->first();
+            $currentStage = $this->product->currentStage();
 
             if (! $currentStage) {
                 return;

@@ -1,0 +1,83 @@
+{
+  "id": "service.bookings",
+  "group": "service",
+  "title": "การจองของฉัน",
+  "summary": "ดูรายการจอง กรองสถานะ ติดตาม ให้คะแนน และยกเลิก",
+  "pages": {
+    "web": [
+      "user.bookings.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "การจองของฉัน",
+      "body": "หน้านี้รวมการจองบริการทั้งหมดของคุณ ใช้ดูสถานะ ติดตามผู้ให้บริการ ให้คะแนน หรือยกเลิกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "new",
+      "title": "จองเพิ่ม",
+      "body": "กด จองบริการใหม่ เพื่อไปหน้าค้นหาบริการ",
+      "target": {
+        "web": "service.bookings.new"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "กรองสถานะ",
+      "body": "รอดำเนินการ รอชำระหรือกำลังหาผู้ให้บริการ\nกำลังทำ ผู้ให้บริการรับงานแล้วจนถึงกำลังให้บริการ\nเสร็จสิ้น งานจบแล้ว\nยกเลิก รวมงานที่ถูกปฏิเสธ",
+      "target": {
+        "web": "service.bookings.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "การจอง 1 รายการ",
+      "body": "บอกชื่อบริการ สถานะ เลขที่จอง และราคารวม ใต้กรอบนี้มีวันเวลานัดและชื่อผู้ให้บริการ แตะชื่อบริการเพื่อเปิดรายละเอียด",
+      "target": {
+        "web": "service.bookings.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "ปุ่มของการจอง",
+      "body": "ปุ่มที่เห็นขึ้นกับสถานะ\nติดตาม เปิดแผนที่ดูผู้ให้บริการ\nให้คะแนน เมื่องานเสร็จแล้ว\nยกเลิก ต้องใส่เหตุผล กดได้ก่อนผู้ให้บริการออกเดินทาง ถ้าจ่ายแล้วเงินคืนเข้ากระเป๋า\nเลื่อนวันนัดไม่ได้ ถ้าต้องการวันอื่น ให้ยกเลิกแล้วจองใหม่",
+      "target": {
+        "web": "service.bookings.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีรายการ",
+      "body": "ถ้าเลือกแท็บสถานะอยู่ ให้แตะ ทั้งหมด ถ้ายังไม่เคยจอง กด ค้นหาบริการ",
+      "target": {
+        "web": "service.bookings.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

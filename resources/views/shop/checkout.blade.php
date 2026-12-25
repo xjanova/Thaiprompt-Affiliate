@@ -193,7 +193,7 @@
                             </template>
 
                             {{-- 💛 (2026-12-20) ล็อกไรเดอร์คนโปรด — สั่งจากร้านเดียวเท่านั้น · เฉพาะคนที่ว่างตอนนี้ --}}
-                            <x-rider.lock-picker source="shop"
+                            <x-rider.lock-picker data-tour="order.checkout.favorite-rider" source="shop"
                                                  store-expr="physicalStores().length === 1 ? physicalStores()[0].store_id : null"
                                                  active-expr="delivery === 'rider' && riderAvailable()" />
                             <p class="tp-muted" style="font-size:12px;" x-show="delivery === 'rider' && physicalStores().length > 1" x-cloak>💛 ล็อกไรเดอร์คนโปรดได้เมื่อสั่งจากร้านเดียวต่อครั้ง</p>

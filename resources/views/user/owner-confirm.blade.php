@@ -75,7 +75,7 @@
     </div>
 </section>
 
-<section class="nvm-card nvm-alert" role="status">
+<section data-tour="member.owner-confirm.read" class="nvm-card nvm-alert" role="status">
     <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
     <div class="nvm-alert__txt">
         <b>{{ $warning }}</b>
@@ -84,7 +84,7 @@
     </div>
 </section>
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-oc-how" x-data="{ method: @js($method), busy: false }" @pageshow.window="busy = false">
+<section data-tour="member.owner-confirm.method" class="nvm-card nvm-box" aria-labelledby="nvm-oc-how" x-data="{ method: @js($method), busy: false }" @pageshow.window="busy = false">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Verify</small><h2 id="nvm-oc-how">{{ count($methods) > 1 ? 'เลือกวิธียืนยัน' : 'วิธียืนยัน' }}</h2></div></div>
 
     @error('confirm')<p class="nvm-err" role="alert">{{ $message }}</p>@enderror

@@ -37,7 +37,7 @@
                     เงื่อนไขและสิทธิ์ของแต่ละยศ
                 @endif
             </p>
-            <div class="nvm-pills">
+            <div class="nvm-pills" data-tour="network.ranks-progress.status">
                 <span class="nvm-pill nvm-pill--gold"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>{{ $rankName($currentRank) ?? 'ยังไม่มียศ' }}</span>
                 <span class="nvm-pill nvm-pill--glass"><span class="nvm-num">{{ number_format($points) }}</span> คะแนน</span>
             </div>
@@ -61,7 +61,7 @@
                     // ยศถัดไปใช้หลอดคะแนนชุดเดียวกับหน้า "ระดับของฉัน" · ยศที่ไกลกว่านั้นใช้ผลคำนวณเงื่อนไขล่าสุด (ถ้ามี)
                     $barPct = $isNext ? $pointsPercent : ($row ? min(100, max(0, (float) $row->progress_percentage)) : null);
                 @endphp
-                <li class="{{ $isNow ? 'is-now' : ($isDone ? 'is-done' : '') }}" @if($isNow) aria-current="step" @endif>
+                <li data-tour="network.ranks-progress.item" class="{{ $isNow ? 'is-now' : ($isDone ? 'is-done' : '') }}" @if($isNow) aria-current="step" @endif>
                     <x-nova.rank-badge :rank="$rank" size="lg" />
                     <div>
                         <b>{{ $rankName($rank) }}</b>
@@ -69,7 +69,7 @@
                         @if($desc)<p class="nvm-desc">{{ $desc }}</p>@endif
 
                         @if($rank->activeRequirements->count())
-                            <ul class="nvm-rk-conds" aria-label="เงื่อนไขของระดับ{{ $rankName($rank) }}">
+                            <ul class="nvm-rk-conds" data-tour="network.ranks-progress.conditions" aria-label="เงื่อนไขของระดับ{{ $rankName($rank) }}">
                                 @foreach($rank->activeRequirements as $req)
                                     @php
                                         $reqName = $req->thai_label;
@@ -86,7 +86,7 @@
                         @endif
 
                         @if(! $isNow && ! $isDone && $barPct !== null)
-                            <div class="nvm-meter">
+                            <div class="nvm-meter" data-tour="network.ranks-progress.meter">
                                 <div class="nvm-meter__row"><span>{{ $isNext ? 'คะแนนสู่ระดับนี้' : 'ความคืบหน้าล่าสุด' }}</span><b class="nvm-num">{{ number_format($barPct, 1) }}%</b></div>
                                 <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ round($barPct) }}" aria-label="ความคืบหน้าสู่ระดับ{{ $rankName($rank) }}"><i style="width: {{ $barPct }}%"></i></div>
                             </div>

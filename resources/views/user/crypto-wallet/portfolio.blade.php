@@ -38,7 +38,7 @@
             <a class="nvm-ph__back" href="{{ route('user.crypto-wallet.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>กระเป๋าคริปโต</a>
             <div class="nvm-eyebrow nvm-latin">Portfolio</div>
             <h1 id="nvm-cwp-h">พอร์ตของฉัน</h1>
-            <div class="nvm-bal">
+            <div data-tour="crypto.portfolio.total" class="nvm-bal">
                 <small>มูลค่ารวมทั้งหมด (ประมาณ)</small>
                 <b class="nvm-foil nvm-num">฿{{ number_format($total, 2) }}</b>
             </div>
@@ -50,7 +50,7 @@
 
 @include('user.crypto-wallet.partials.flash')
 
-<section class="nvm-kpis" aria-label="สรุปพอร์ต">
+<section data-tour="crypto.portfolio.summary" class="nvm-kpis" aria-label="สรุปพอร์ต">
     @foreach($kpis as [$label, $en, $value, $img])
         <div class="nvm-card nvm-kpi">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
@@ -63,7 +63,7 @@
 
 <div class="nvm-split">
     <section class="nvm-card nvm-box" aria-labelledby="nvm-cwp-al-h">
-        <div class="nvm-sec-h"><div><small class="nvm-latin">Allocation</small><h2 id="nvm-cwp-al-h">สัดส่วนสินทรัพย์</h2></div></div>
+        <div data-tour="crypto.portfolio.share" class="nvm-sec-h"><div><small class="nvm-latin">Allocation</small><h2 id="nvm-cwp-al-h">สัดส่วนสินทรัพย์</h2></div></div>
         @if($holdings->isNotEmpty())
             <div class="nvm-cw-alloc">
                 @foreach($holdings as $code => $b)
@@ -107,12 +107,12 @@
                 ฝากหรือซื้อเหรียญเพื่อเริ่มสร้างพอร์ต
             </div>
         @endif
-        <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ระบบยังไม่บันทึกต้นทุนการซื้อ จึงยังไม่แสดงกำไร/ขาดทุน</p>
+        <p data-tour="crypto.portfolio.note" class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ระบบยังไม่บันทึกต้นทุนการซื้อ จึงยังไม่แสดงกำไร/ขาดทุน</p>
     </section>
 
     <aside class="nvm-stack">
         @if(count($tiles))
-            <nav class="nvm-tiles" aria-label="ทางลัดพอร์ต">
+            <nav data-tour="crypto.portfolio.menu" class="nvm-tiles" aria-label="ทางลัดพอร์ต">
                 @foreach($tiles as [$img, $label, $en, $route])
                     <a class="nvm-card nvm-tile" href="{{ route($route) }}">
                         <img src="{{ asset($img) }}" alt="" width="76" height="76" loading="lazy">
@@ -124,7 +124,7 @@
         @endif
 
         <section class="nvm-card nvm-box" aria-labelledby="nvm-cwp-tx-h">
-            <div class="nvm-sec-h">
+            <div data-tour="crypto.portfolio.recent" class="nvm-sec-h">
                 <div><small class="nvm-latin">Activity</small><h2 id="nvm-cwp-tx-h">ธุรกรรมล่าสุด</h2></div>
                 <a href="{{ route('user.crypto-wallet.transactions') }}">ทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
             </div>

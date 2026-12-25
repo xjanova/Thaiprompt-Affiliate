@@ -108,7 +108,7 @@ class HybridChatbotEngine
     /**
      * Check keyword-based responses
      */
-    protected function checkKeywordResponses(AiBotProfile $botProfile, string $message): ?array
+    public function checkKeywordResponses(AiBotProfile $botProfile, string $message): ?array
     {
         $keywordResponses = ChatbotKeywordResponse::where('bot_profile_id', $botProfile->id)
             ->active()

@@ -1,0 +1,84 @@
+{
+  "id": "market.brands",
+  "group": "market",
+  "title": "ร้านใกล้คุณและฝากซื้อ",
+  "summary": "หาสาขาร้านแบรนด์ใกล้บ้าน ดูทาง และเริ่มฝากไรเดอร์ซื้อ",
+  "pages": {
+    "web": [
+      "taladsod.brands.show",
+      "taladsod.brands.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สาขาร้านแบรนด์ใกล้คุณ",
+      "body": "หน้านี้ใช้หาสาขาร้านแบรนด์บนแผนที่ และฝากไรเดอร์ไปซื้อของจากสาขานั้นเมื่อบริการเปิดอยู่ ไทยพร้อมเป็นระบบกลาง ไม่ใช่ตัวแทนของแบรนด์ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "brands",
+      "title": "เลือกแบรนด์",
+      "body": "กดชื่อแบรนด์ที่ต้องการ หน้าจะเปลี่ยนไปแสดงสาขาของแบรนด์นั้น",
+      "target": {
+        "web": "market.brand.brands"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "ฝากซื้อได้หรือยัง",
+      "body": "ถ้าขึ้นว่า ฝากซื้อได้ คือสั่งให้ไรเดอร์ไปซื้อแทนได้ กด รายการฝากซื้อของฉัน เพื่อดูงานที่สั่งไว้\nถ้าขึ้นว่า เร็ว ๆ นี้ คือตอนนี้ดูตำแหน่งสาขาได้อย่างเดียว",
+      "target": {
+        "web": "market.brand.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "หาสาขา",
+      "body": "กด ใช้ตำแหน่งของฉัน แล้วกดอนุญาต ระบบจะเรียงสาขาจากใกล้ไปไกล หรือเลือกจังหวัดจากช่องด้านขวาแทนก็ได้ ตำแหน่งของคุณใช้ค้นหาเท่านั้น",
+      "target": {
+        "web": "market.brand.search"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "map",
+      "title": "แผนที่สาขา",
+      "body": "หมุดแต่ละอันคือ 1 สาขา ข้อมูลสาขาอาจไม่ครบหรือไม่เป็นปัจจุบัน ควรตรวจกับสาขาก่อนเดินทาง",
+      "target": {
+        "web": "market.brand.map"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "branch",
+      "title": "เลือกสาขา",
+      "body": "แต่ละสาขาบอกพื้นที่ ระยะทางเป็นเส้นตรง และเวลาเปิดถ้ามีข้อมูล\nฝากไรเดอร์ซื้อ ไปกรอกของที่ต้องการ ต้องเข้าสู่ระบบก่อน\nดูบนแผนที่ เลื่อนแผนที่ไปที่สาขา\nนำทาง เปิดแผนที่บอกทางถ้าจะไปเอง\nถ้าไม่เห็นปุ่มฝากซื้อ คือบริการยังไม่เปิด",
+      "target": {
+        "web": "market.brand.branch"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

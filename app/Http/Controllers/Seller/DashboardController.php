@@ -342,12 +342,6 @@ class DashboardController extends Controller
 
         // Handle profile picture upload
         if ($request->hasFile('profile_picture')) {
-            // ลบรูปเดิมถ้ามี
-            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
-            if ($user->profile_picture) {
-                $imageUploadService->deleteAvatar($user->profile_picture);
-            }
-
             // อัพโหลดรูปใหม่ (แปลงเป็น WebP อัตโนมัติ)
             $validated['profile_picture'] = $imageUploadService->uploadImage(
                 $request->file('profile_picture'),
@@ -356,6 +350,12 @@ class DashboardController extends Controller
                 800,
                 90
             );
+
+            // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น (รูปใหม่ใช้ไม่ได้ รูปเดิมต้องยังอยู่)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
+            if ($user->profile_picture) {
+                $imageUploadService->deleteAvatar($user->profile_picture);
+            }
         }
 
         // Handle password change

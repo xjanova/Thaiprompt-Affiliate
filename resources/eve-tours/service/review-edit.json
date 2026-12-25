@@ -1,0 +1,71 @@
+{
+  "id": "service.review-edit",
+  "group": "service",
+  "title": "แก้ไขรีวิวบริการ",
+  "summary": "เปลี่ยนจำนวนดาวและความคิดเห็น แล้วบันทึก",
+  "pages": {
+    "web": [
+      "user.service-reviews.edit"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แก้ไขรีวิว",
+      "body": "หน้านี้ใช้เปลี่ยนคะแนนและความคิดเห็นที่เคยให้ไว้ รีวิวเดิมจะเปลี่ยนเมื่อคุณกดบันทึกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "booking",
+      "title": "รีวิวของการจองไหน",
+      "body": "ตรวจชื่อบริการ ผู้ให้บริการ และเลขที่จอง ให้แน่ใจว่ากำลังแก้รีวิวที่ต้องการ",
+      "target": {
+        "web": "service.review-edit.booking"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stars",
+      "title": "จำนวนดาว",
+      "body": "แตะดาวที่ต้องการ ดาวที่ 1 คือน้อยสุด ดาวที่ 5 คือมากสุด ข้อความด้านข้างบอกความหมาย",
+      "target": {
+        "web": "service.review-edit.stars"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "comment",
+      "title": "ความคิดเห็น",
+      "body": "แก้ข้อความได้ไม่เกิน 1,000 ตัวอักษร เว้นว่างก็ได้ เล่าสิ่งที่เกิดขึ้นจริง ไม่ใส่เบอร์โทรหรือข้อมูลส่วนตัว",
+      "target": {
+        "web": "service.review-edit.comment"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึก",
+      "body": "กด บันทึกการแก้ไข คะแนนเฉลี่ยของผู้ให้บริการจะเปลี่ยนตามทันที ปุ่ม ยกเลิก กลับไปโดยไม่แก้",
+      "target": {
+        "web": "service.review-edit.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

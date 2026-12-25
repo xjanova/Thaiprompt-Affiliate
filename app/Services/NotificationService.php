@@ -6,6 +6,7 @@ use App\Jobs\SendNotificationPush;
 use App\Models\CryptoTransaction;
 use App\Models\Notification;
 use App\Models\User;
+use App\Support\SafeLog;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -115,7 +116,7 @@ class NotificationService
                 'color' => $color ?? $this->getDefaultColor($type),
             ]);
         } catch (Exception $e) {
-            Log::error('Failed to create notification: '.$e->getMessage());
+            Log::error('Failed to create notification: '.SafeLog::withoutUserData($e));
             throw $e;
         }
 
@@ -596,7 +597,20 @@ class NotificationService
         $isEkyc = ($kycVerification->method ?? null) === 'ekyc';
         $name = $kycVerification->user->name ?? 'ผู้ใช้';
 
+        // คนที่ยังมีแจ้งเตือนของคำขอนี้ค้างอยู่ → ไม่ส่งซ้ำ (KYC ทาง LINE ส่งรูปสองรอบต่อหนึ่งคำขอ เลขกระดิ่งจะเกินงานจริง)
+        $alreadyTold = Notification::query()
+            ->where('notifiable_type', get_class($kycVerification))
+            ->where('notifiable_id', $kycVerification->id)
+            ->where('type', 'kyc')
+            ->unread()
+            ->pluck('user_id')
+            ->flip();
+
         foreach ($admins as $admin) {
+            if ($alreadyTold->has($admin->id)) {
+                continue;
+            }
+
             $this->createForModel(
                 $admin,
                 $kycVerification,

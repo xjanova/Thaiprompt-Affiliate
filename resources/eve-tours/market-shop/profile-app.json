@@ -1,0 +1,68 @@
+{
+  "id": "market-shop.profile-app",
+  "group": "market-shop",
+  "title": "ตั้งค่าร้านตลาดสด",
+  "summary": "แก้รูป เวลาเปิดปิด เบอร์โทร ที่อยู่ และหมุดร้านในแอป",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/taladsod/profile"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตั้งค่าร้าน",
+      "body": "หน้านี้ใช้แก้ข้อมูลร้านตลาดสดที่ลูกค้าเห็น แก้แล้วต้องแตะบันทึกที่ปุ่มล่างสุดค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "image",
+      "title": "รูปร้าน",
+      "body": "แตะ เปลี่ยนรูป หรือ เพิ่มรูป ไฟล์ไม่เกิน 5MB รูปเปลี่ยนทันทีหลังอัปโหลด",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "type",
+      "title": "ประเภทร้าน",
+      "body": "การ์ดนี้บอกว่าเป็นร้านประจำที่หรือร้านเคลื่อนที่ และร้านยืนยันแล้วหรือยัง การสลับประเภททำที่การ์ดเปิดร้านในหน้าร้านของฉัน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "hours",
+      "title": "เวลาเปิด-ปิดร้าน",
+      "body": "ตั้งวันและเวลาที่ขาย นอกเวลานี้ลูกค้าสั่งไม่ได้แม้เปิดร้านไว้ ถ้าไม่จำกัดเวลา ร้านรับออเดอร์ทุกเวลาที่เปิดอยู่ ตั้งเวลาแล้วยังต้องกดเปิดร้านด้วย",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "info",
+      "title": "ข้อมูลและหมุดร้าน",
+      "body": "แก้ชื่อ เบอร์โทร และที่อยู่ ย้ายร้านแล้วต้องย้ายหมุดด้วย หมุดผิดทำให้ค่าส่งผิดและไรเดอร์หาร้านไม่เจอ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึก",
+      "body": "แตะ บันทึกข้อมูลร้าน ล่างสุด ถ้าปุ่มขึ้นว่า ข้อมูลร้านบันทึกแล้ว แปลว่าไม่มีอะไรค้าง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

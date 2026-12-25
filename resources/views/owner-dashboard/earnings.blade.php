@@ -3,260 +3,86 @@
 @section('title', 'รายงานรายได้')
 
 @section('content')
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>📊 รายงานรายได้</h2>
-        <a href="{{ route('owner-dashboard.index') }}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left"></i> กลับ
-        </a>
-    </div>
+<x-chatbot.page title="📊 รายงานรายได้" :back="route('owner-dashboard.index')" x-data="{ method: {{ Js::from(old('payout_method', '')) }} }">
+    <x-chatbot.flash />
 
-    <!-- Summary Cards -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="text-primary mb-2" style="font-size: 2rem;">💵</div>
-                    <h4 class="mb-1">฿{{ number_format($summary['total_gross'], 2) }}</h4>
-                    <p class="text-muted small mb-0">รายได้รวม (Gross)</p>
-                </div>
-            </div>
+    <div class="space-y-6">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            <x-chatbot.stat label="รายได้รวม (Gross)" :value="'฿'.number_format($summary['total_gross'], 2)" icon="fas fa-money-bill" tone="from-blue-500 to-purple-600" />
+            <x-chatbot.stat label="ค่าคอมมิชชั่น" :value="'฿'.number_format($summary['total_commission'], 2)" icon="fas fa-percent" tone="from-red-500 to-orange-500" />
+            <x-chatbot.stat label="รายได้สุทธิ (Net)" :value="'฿'.number_format($summary['total_net'], 2)" icon="fas fa-coins" tone="from-green-500 to-emerald-500" />
+            <x-chatbot.stat label="ถอนได้" :value="'฿'.number_format($balance['available'], 2)" icon="fas fa-hourglass-half" tone="from-amber-500 to-orange-500" />
         </div>
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="text-danger mb-2" style="font-size: 2rem;">💸</div>
-                    <h4 class="mb-1">฿{{ number_format($summary['total_commission'], 2) }}</h4>
-                    <p class="text-muted small mb-0">ค่าคอมมิชชั่น</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="text-success mb-2" style="font-size: 2rem;">💰</div>
-                    <h4 class="mb-1">฿{{ number_format($summary['total_net'], 2) }}</h4>
-                    <p class="text-muted small mb-0">รายได้สุทธิ (Net)</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="text-warning mb-2" style="font-size: 2rem;">⏳</div>
-                    <h4 class="mb-1">฿{{ number_format($summary['pending_payout'], 2) }}</h4>
-                    <p class="text-muted small mb-0">รอจ่าย</p>
-                </div>
-            </div>
-        </div>
-    </div>
 
-    <!-- Filters -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <form method="GET" class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label small">เดือน</label>
-                    <select name="month" class="form-select">
-                        <option value="">เดือนปัจจุบัน</option>
-                        @foreach($availableMonths as $month)
-                            <option value="{{ $month }}" {{ request('month') == $month ? 'selected' : '' }}>
-                                {{ \Carbon\Carbon::parse($month . '-01')->format('F Y') }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label small">บอท</label>
-                    <select name="bot_id" class="form-select">
-                        <option value="">ทุกบอท</option>
-                        @foreach($bots as $bot)
-                            <option value="{{ $bot->id }}" {{ request('bot_id') == $bot->id ? 'selected' : '' }}>
-                                {{ $bot->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label small">สถานะ</label>
-                    <select name="payout_status" class="form-select">
-                        <option value="">ทุกสถานะ</option>
-                        <option value="pending" {{ request('payout_status') == 'pending' ? 'selected' : '' }}>รอจ่าย</option>
-                        <option value="processing" {{ request('payout_status') == 'processing' ? 'selected' : '' }}>กำลังดำเนินการ</option>
-                        <option value="paid" {{ request('payout_status') == 'paid' ? 'selected' : '' }}>จ่ายแล้ว</option>
-                    </select>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label small">&nbsp;</label>
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-filter"></i> กรอง
-                    </button>
-                </div>
+        <x-chatbot.card>
+            <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                <x-chatbot.field label="เดือน" name="month" :value="request('month')" :options="['' => 'เดือนปัจจุบัน'] + $availableMonths->mapWithKeys(fn ($month) => [$month => \Carbon\Carbon::parse($month.'-01')->format('F Y')])->all()" />
+                <x-chatbot.field label="บอท" name="bot_id" :value="request('bot_id')" :options="['' => 'ทุกบอท'] + $bots->pluck('display_name', 'id')->all()" />
+                <x-chatbot.button type="submit" icon="fas fa-filter">กรอง</x-chatbot.button>
             </form>
-        </div>
-    </div>
+        </x-chatbot.card>
 
-    <!-- Request Payout Button -->
-    @if($summary['pending_payout'] >= 100)
-        <div class="alert alert-info d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <strong>คุณมีรายได้รอจ่าย ฿{{ number_format($summary['pending_payout'], 2) }}</strong>
-                <p class="mb-0 small">ยอดขั้นต่ำสำหรับขอถอน: ฿100</p>
-            </div>
-            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#payoutModal">
-                <i class="fas fa-money-bill-wave"></i> ขอถอนเงิน
-            </button>
-        </div>
-    @endif
-
-    <!-- Earnings Table -->
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">รายการรายได้</h5>
-            <span class="badge bg-secondary">{{ $earnings->total() }} รายการ</span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>วันที่</th>
-                        <th>บอท</th>
-                        <th>รายละเอียด</th>
-                        <th class="text-end">Gross</th>
-                        <th class="text-end">Commission</th>
-                        <th class="text-end">Net</th>
-                        <th>สถานะ</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($earnings as $earning)
-                        <tr>
-                            <td>
-                                <div>{{ \Carbon\Carbon::parse($earning->earning_date)->format('d/m/Y') }}</div>
-                            </td>
-                            <td>
-                                <div class="fw-bold">{{ $earning->botProfile->name }}</div>
-                                <div class="small text-muted">
-                                    @if($earning->rental)
-                                        {{ $earning->rental->rental_type === 'monthly' ? 'รายเดือน' : 'ต่อข้อความ' }}
-                                    @endif
-                                </div>
-                            </td>
-                            <td>
-                                <div>{{ $earning->description }}</div>
-                                @if($earning->transaction)
-                                    <div class="small text-muted">
-                                        Ref: #{{ $earning->transaction->id }}
-                                    </div>
-                                @endif
-                            </td>
-                            <td class="text-end">฿{{ number_format($earning->gross_amount, 2) }}</td>
-                            <td class="text-end text-danger">
-                                -฿{{ number_format($earning->commission, 2) }}
-                                <div class="small text-muted">
-                                    ({{ number_format($earning->commission_rate, 2) }}%)
-                                </div>
-                            </td>
-                            <td class="text-end">
-                                <strong class="text-success">฿{{ number_format($earning->net_amount, 2) }}</strong>
-                            </td>
-                            <td>
-                                <span class="badge bg-{{ $earning->payout_status_color }}">
-                                    {{ $earning->payout_status_label }}
-                                </span>
-                                @if($earning->payout_date)
-                                    <div class="small text-muted">
-                                        {{ $earning->payout_date->format('d/m/Y') }}
-                                    </div>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="text-center py-4">
-                                <i class="fas fa-inbox fa-2x text-muted mb-2"></i>
-                                <p class="text-muted mb-0">ไม่มีรายการรายได้</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-                @if($earnings->isNotEmpty())
-                    <tfoot class="table-light">
-                        <tr>
-                            <th colspan="3" class="text-end">รวม:</th>
-                            <th class="text-end">฿{{ number_format($earnings->sum('gross_amount'), 2) }}</th>
-                            <th class="text-end text-danger">-฿{{ number_format($earnings->sum('commission'), 2) }}</th>
-                            <th class="text-end text-success">฿{{ number_format($earnings->sum('net_amount'), 2) }}</th>
-                            <th></th>
-                        </tr>
-                    </tfoot>
-                @endif
-            </table>
-        </div>
-
-        @if($earnings->hasPages())
-            <div class="card-footer">
-                {{ $earnings->links() }}
-            </div>
+        @if($balance['available'] >= \App\Services\RentalService::MIN_PAYOUT)
+            <section class="flex flex-wrap items-center justify-between gap-4 p-6 rounded-2xl border bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200">
+                <div>
+                    <p class="font-bold">คุณมีรายได้ที่ถอนได้ ฿{{ number_format($balance['available'], 2) }}</p>
+                    <p class="text-sm">ยอดขั้นต่ำสำหรับขอถอน: ฿100</p>
+                </div>
+                <x-chatbot.button tone="success" icon="fas fa-money-bill-wave" @click="$refs.payout.showModal()">ขอถอนเงิน</x-chatbot.button>
+            </section>
         @endif
+
+        <x-chatbot.card title="รายการรายได้">
+            <x-slot:actions><x-chatbot.badge>{{ $earnings->total() }} รายการ</x-chatbot.badge></x-slot:actions>
+            <x-chatbot.table :rows="$earnings" empty="ไม่มีรายการรายได้" :columns="['วันที่' => false, 'บอท' => false, 'รายละเอียด' => false, 'Gross' => true, 'Commission' => true, 'Net' => true]">
+                @foreach($earnings as $earning)
+                    <tr>
+                        <td>{{ \Carbon\Carbon::parse($earning->earning_date)->format('d/m/Y') }}</td>
+                        <td>
+                            <strong>{{ $earning->botProfile->display_name }}</strong>
+                            @if($earning->rental)
+                                <div class="text-gray-600 dark:text-gray-400">{{ $earning->rental->rental_type === 'monthly' ? 'รายเดือน' : 'ต่อข้อความ' }}</div>
+                            @endif
+                        </td>
+                        <td>
+                            {{ $earning->description }}
+                            @if($earning->transaction)
+                                <div class="text-gray-600 dark:text-gray-400">Ref: #{{ $earning->transaction->id }}</div>
+                            @endif
+                        </td>
+                        <td class="text-right whitespace-nowrap">฿{{ number_format($earning->gross_amount, 2) }}</td>
+                        <td class="text-right whitespace-nowrap text-red-600 dark:text-red-400">
+                            -฿{{ number_format($earning->commission, 2) }}
+                            <div class="text-gray-600 dark:text-gray-400">({{ number_format($earning->commission_rate, 2) }}%)</div>
+                        </td>
+                        <td class="text-right whitespace-nowrap font-bold text-green-700 dark:text-green-400">฿{{ number_format($earning->net_amount, 2) }}</td>
+                    </tr>
+                @endforeach
+
+                <x-slot:foot>
+                    <tr>
+                        <th scope="row" colspan="3" class="text-right">รวม:</th>
+                        <td class="text-right whitespace-nowrap">฿{{ number_format($earnings->sum('gross_amount'), 2) }}</td>
+                        <td class="text-right whitespace-nowrap text-red-600 dark:text-red-400">-฿{{ number_format($earnings->sum('commission'), 2) }}</td>
+                        <td class="text-right whitespace-nowrap text-green-700 dark:text-green-400">฿{{ number_format($earnings->sum('net_amount'), 2) }}</td>
+                    </tr>
+                </x-slot:foot>
+            </x-chatbot.table>
+        </x-chatbot.card>
     </div>
-</div>
 
-<!-- Payout Request Modal -->
-<div class="modal fade" id="payoutModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form method="POST" action="{{ route('owner-dashboard.request-payout') }}">
-                @csrf
-                <div class="modal-header">
-                    <h5 class="modal-title">ขอถอนเงิน</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="alert alert-info">
-                        <strong>ยอดรอจ่ายปัจจุบัน:</strong> ฿{{ number_format($summary['pending_payout'], 2) }}
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">จำนวนเงินที่ต้องการถอน <span class="text-danger">*</span></label>
-                        <input type="number"
-                               name="amount"
-                               class="form-control"
-                               min="100"
-                               max="{{ $summary['pending_payout'] }}"
-                               step="0.01"
-                               required>
-                        <div class="form-text">ยอดขั้นต่ำ: ฿100</div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">วิธีการจ่าย <span class="text-danger">*</span></label>
-                        <select name="payout_method" class="form-select" required>
-                            <option value="">เลือกวิธีการ</option>
-                            <option value="bank_transfer">โอนเข้าบัญชีธนาคาร</option>
-                            <option value="promptpay">พร้อมเพย์</option>
-                        </select>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">เลขที่บัญชี/พร้อมเพย์ <span class="text-danger">*</span></label>
-                        <input type="text" name="account_number" class="form-control" required>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">ชื่อบัญชี <span class="text-danger">*</span></label>
-                        <input type="text" name="account_name" class="form-control" required>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ปิด</button>
-                    <button type="submit" class="btn btn-success">ส่งคำขอ</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+    @if($balance['available'] >= \App\Services\RentalService::MIN_PAYOUT)
+        <x-chatbot.dialog x-ref="payout" title="ขอถอนเงิน" :action="route('owner-dashboard.request-payout')" submit="ส่งคำขอ" tone="success">
+            <input type="hidden" name="request_key" value="{{ Str::uuid() }}">
+            <x-chatbot.notice><strong>ยอดที่ถอนได้:</strong> ฿{{ number_format($balance['available'], 2) }}</x-chatbot.notice>
+            <x-chatbot.field label="จำนวนเงินที่ต้องการถอน" name="amount" type="number" :min="\App\Services\RentalService::MIN_PAYOUT" :max="$balance['available']" step="0.01" required :value="old('amount')" help="ยอดขั้นต่ำ: ฿100" />
+            <x-chatbot.field label="วิธีการจ่าย" name="payout_method" required x-model="method" :value="old('payout_method')" :options="['' => 'เลือกวิธีการ', 'bank_transfer' => 'โอนเข้าบัญชีธนาคาร', 'promptpay' => 'พร้อมเพย์']" />
+            <div x-show="method === 'bank_transfer'">
+                <x-chatbot.field label="ธนาคาร" name="bank_name" required ::required="method === 'bank_transfer'" :value="old('bank_name')" :options="['' => 'เลือกธนาคาร'] + array_combine(\App\Support\ThaiBankCodes::PAYOUT_BANKS, \App\Support\ThaiBankCodes::PAYOUT_BANKS)" />
+            </div>
+            <x-chatbot.field label="เลขที่บัญชี/พร้อมเพย์" name="account_number" required inputmode="numeric" maxlength="50" :value="old('account_number')" />
+            <x-chatbot.field label="ชื่อบัญชี" name="account_name" required maxlength="255" :value="old('account_name')" />
+        </x-chatbot.dialog>
+    @endif
+</x-chatbot.page>
 @endsection

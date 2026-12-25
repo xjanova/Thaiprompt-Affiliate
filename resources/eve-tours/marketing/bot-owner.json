@@ -1,0 +1,59 @@
+{
+  "id": "marketing.bot-owner",
+  "group": "marketing",
+  "title": "แดชบอร์ดเจ้าของบอท",
+  "summary": "ดูภาพรวมรายได้และผู้เช่าของบอทที่คุณเป็นเจ้าของ",
+  "pages": {
+    "web": [
+      "owner-dashboard.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แดชบอร์ดเจ้าของบอท",
+      "body": "หน้านี้สำหรับเจ้าของบอทที่มีคนเช่า ตอนนี้ยังไม่เปิดให้เช่าใหม่ ตัวเลขจึงเป็น 0 หรือเป็นของเดิมค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "month",
+      "title": "ตัวเลขของเดือนนี้",
+      "body": "แถวบนบอกรายได้เดือนนี้ จำนวนผู้เช่า ยอดรอจ่าย และยอดที่จ่ายแล้ว",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "all-time",
+      "title": "สรุปรวมทั้งหมด",
+      "body": "รายได้รวม (Gross) คือยอดที่ผู้เช่าจ่าย หัก ค่าคอมมิชชั่น ของระบบแล้วเหลือ รายได้สุทธิ (Net) คือส่วนของคุณ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "shortcuts",
+      "title": "เมนูด่วน",
+      "body": "รายงานรายได้ ดูทีละรายการและขอถอน\nจัดการผู้เช่า ดูว่าใครเช่าอยู่\nประวัติการจ่ายเงิน ดูคำขอถอนที่ส่งไป",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "bots",
+      "title": "จัดการบอท",
+      "body": "จะสร้างหรือแก้บอท ให้ใช้เมนู ระบบบอทแชท แล้วเลือก บอทของฉัน ปุ่มจัดการและสร้างบอทในหน้านี้เป็นทางเข้าของผู้ดูแลระบบ สมาชิกทั่วไปอาจเปิดไม่ได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

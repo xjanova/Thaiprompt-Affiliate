@@ -10,7 +10,11 @@ use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
 use App\Services\GpSplitService;
 use App\Services\KeymanZoneReport;
+use App\Services\ZoneAppointmentService;
+use App\Services\ZoneComplaintService;
 use App\Services\ZoneMapService;
+use App\Services\ZoneNearbyService;
+use App\Services\ZoneSuggestionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -23,7 +27,7 @@ use Illuminate\Validation\Rule;
  *
  * สิทธิ์ (เจ้าของสั่ง 2026-12-18, ปรับ 2026-12-23):
  * - คนที่แอดมินอนุมัติ (คีย์แมน GP หรือผู้จัดการเขต — ZoneMapService::isApproved) ใช้ได้ครบทุกอย่าง
- * - คนอื่นดูรายละเอียดเขต/ผู้จัดการเขต และแชทหาผู้จัดการเขตได้เท่านั้น
+ * - ผู้ใช้ทั่วไป (2026-12-25) เห็นเฉพาะเขตใกล้ตัวตอนนั้น: แชท ติดต่อ และร้องเรียนได้ — หน้า nearby + ZoneNearbyController
  *   ลงทะเบียน/จอง/ยกเลิก/ปักหมุดออฟฟิศ → 403 ที่ server (ไม่ใช่แค่ซ่อนปุ่ม)
  */
 class ZoneMapController extends Controller
@@ -31,13 +35,28 @@ class ZoneMapController extends Controller
     public function __construct(private readonly ZoneMapService $zones) {}
 
     /**
-     * หน้าแผนที่
+     * หน้าแผนที่ทั้งประเทศ (ผู้จัดการเขต) หรือหน้า "ผู้จัดการเขตใกล้คุณ" (ผู้ใช้ทั่วไป)
+     *
+     * ช่วงที่เปิดให้ทุกคนจองได้: ผู้ใช้ทั่วไปไปหน้าจองจากปุ่มในหน้า (?view=book) หรือลิงก์เขตจากน้อง Eve (?zone= / ?province=)
      */
-    public function index(Request $request, KeymanZoneReport $report, GpSplitService $gpSplit)
+    public function index(Request $request, KeymanZoneReport $report, GpSplitService $gpSplit, ZoneNearbyService $nearby)
     {
+        $topoUrl = asset('data/thailand-zones.topo.json').'?v='.(@filemtime(public_path('data/thailand-zones.topo.json')) ?: 1);
+        $canBook = $this->zones->canManage($request->user());
+        $wantsBooking = $canBook && ($request->query('view') === 'book' || $request->query('zone') || $request->query('province'));
+
+        if (! $wantsBooking && $nearby->isVisitor($request->user())) {
+            return view('user.zone-map.nearby', [
+                'topoUrl' => $topoUrl,
+                'canBook' => $canBook,
+                'topics' => ZoneComplaintService::TOPICS,
+                'chatPeer' => $this->chatPeer($request),
+            ]);
+        }
+
         $mapsKey = (string) (Setting::get('google_maps_api_key') ?: config('services.google_maps.api_key') ?: '');
 
-        $isKeyman = $this->zones->canManage($request->user());
+        $isKeyman = $canBook;
         $month = KeymanZoneReport::month($request->query('month'));
 
         return view('user.zone-map.index', ($isKeyman ? [
@@ -48,12 +67,33 @@ class ZoneMapController extends Controller
             'incomeApproved' => $this->zones->isApproved($request->user()),
         ] : []) + [
             'isKeyman' => $isKeyman,
+            // ผู้ใช้ทั่วไปที่เข้ามาจอง (ช่วงเปิดให้ทุกคน): เห็นชื่อเฉพาะผู้จัดการเขตใกล้ตัว
+            'isVisitor' => $nearby->isVisitor($request->user()),
             // ซูเปอร์แอดมินเห็นปุ่มจอง/ยกเลิกแทนสมาชิก (server ตรวจซ้ำใน ZoneMapAdminController)
             'isSuperAdmin' => $request->user()->isSuperAdmin(),
             // คนทั่วไปไม่มีแท็บออฟฟิศ → ไม่ต้องส่งคีย์ Google Maps ลงหน้า
             'mapsKey' => $isKeyman ? $mapsKey : '',
-            'topoUrl' => asset('data/thailand-zones.topo.json').'?v='.(@filemtime(public_path('data/thailand-zones.topo.json')) ?: 1),
+            'topoUrl' => $topoUrl,
+            // CEO และซูเปอร์แอดมิน: ปุ่มไปรายงานเขต
+            'canReport' => app(ZoneAppointmentService::class)->canManage($request->user()),
         ]);
+    }
+
+    /**
+     * คู่สนทนาจากลิงก์ ?chat=<user_id> (แจ้งเตือนข้อความใหม่ / น้อง Eve) — เฉพาะคนที่คุยกันได้จริง
+     *
+     * @return array{id: int, name: string, photo: string, color: string}|null
+     */
+    private function chatPeer(Request $request): ?array
+    {
+        $id = (int) $request->query('chat');
+        if ($id <= 0 || $this->zones->chatDeniedReason($request->user(), $id) !== null) {
+            return null;
+        }
+
+        $profile = ZoneManagerProfile::query()->with('user')->where('user_id', $id)->first();
+
+        return $profile ? array_intersect_key($this->zones->managerRow($profile, 0), ['id' => 1, 'name' => 1, 'photo' => 1, 'color' => 1]) : null;
     }
 
     /**
@@ -73,11 +113,16 @@ class ZoneMapController extends Controller
     }
 
     /**
-     * ข้อมูลทั้งหมดของแผนที่ (ผู้จัดการ + การจอง)
+     * ข้อมูลทั้งหมดของแผนที่ (ผู้จัดการ + การจอง) — เฉพาะคนที่เปิดแผนที่ทั้งประเทศได้
+     * ผู้ใช้ทั่วไปที่มาจอง (ช่วงเปิดให้ทุกคน) เห็นว่าเขตไหนว่าง แต่ไม่เห็นว่าใครดูแลเขตไกล ๆ
      */
-    public function data(Request $request): JsonResponse
+    public function data(Request $request, ZoneAppointmentService $appointments, ZoneNearbyService $nearby): JsonResponse
     {
-        return response()->json(['success' => true, 'data' => $this->zones->mapPayload($request->user())]);
+        if (! $this->zones->canManage($request->user()) && ! $appointments->canManage($request->user())) {
+            return $this->denyNonKeyman($request);
+        }
+
+        return response()->json(['success' => true, 'data' => $nearby->maskPayload($request->user(), $this->zones->mapPayload($request->user()))]);
     }
 
     /**
@@ -113,7 +158,7 @@ class ZoneMapController extends Controller
 
         if ($request->hasFile('photo')) {
             $old = $profile->photo_path;
-            $profile->photo_path = $request->file('photo')->store('zone-managers', 'public');
+            $profile->photo_path = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('photo'), 'zone-managers');
             if ($old && $old !== $profile->photo_path) {
                 Storage::disk('public')->delete($old);
             }
@@ -125,6 +170,20 @@ class ZoneMapController extends Controller
             'message' => 'บันทึกข้อมูลผู้จัดการเขตแล้ว',
             'manager' => $this->zones->managerRow($profile->load('user'), ZoneClaim::where('user_id', $user->id)->count()),
         ]);
+    }
+
+    /**
+     * น้อง Eve เลือกเขตว่างให้ (ยังไม่จอง — ผู้ใช้กดจองเอง)
+     */
+    public function suggest(Request $request, ZoneSuggestionService $suggestions): JsonResponse
+    {
+        if ($denied = $this->denyNonKeyman($request)) {
+            return $denied;
+        }
+
+        $data = $request->validate(['province' => ['nullable', 'digits:2']], ['province.digits' => 'รหัสจังหวัดไม่ถูกต้อง']);
+
+        return response()->json(['success' => true, 'data' => $suggestions->suggest($request->user(), $data['province'] ?? null)]);
     }
 
     /**

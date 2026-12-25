@@ -27,7 +27,7 @@
      @keydown.escape.window="if (! busy) open = false">
     <section class="nvm-ready" aria-label="ทำบัญชีให้พร้อมใช้งาน">
         @if($showKyc)
-            <div class="nvm-card nvm-ready__card {{ $kyc === 'rejected' ? 'nvm-ready__card--bad' : '' }}">
+            <div data-tour="member.dashboard.kyc" class="nvm-card nvm-ready__card {{ $kyc === 'rejected' ? 'nvm-ready__card--bad' : '' }}">
                 <span class="nvm-ready__ic"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg></span>
                 <div class="nvm-ready__txt">
                     @if($kyc === 'rejected')
@@ -43,7 +43,7 @@
         @endif
 
         @if($showLine)
-            <div class="nvm-card nvm-ready__card nvm-ready__card--line">
+            <div data-tour="member.dashboard.line" class="nvm-card nvm-ready__card nvm-ready__card--line">
                 <span class="nvm-ready__ic"><svg class="nvm-ico"><use href="#nvm-i-line"/></svg></span>
                 <div class="nvm-ready__txt">
                     <b>เชื่อมต่อ LINE</b>
@@ -54,7 +54,7 @@
         @endif
 
         @if($showUpgrade)
-            <div class="nvm-card nvm-ready__card" x-show="upgrade" x-transition.opacity data-upgrade-card>
+            <div data-tour="member.dashboard.upgrade" class="nvm-card nvm-ready__card" x-show="upgrade" x-transition.opacity data-upgrade-card>
                 <span class="nvm-ready__ic"><svg class="nvm-ico"><use href="#nvm-i-crown"/></svg></span>
                 <div class="nvm-ready__txt">
                     <b>อัปเกรดเป็นนักธุรกิจ</b>

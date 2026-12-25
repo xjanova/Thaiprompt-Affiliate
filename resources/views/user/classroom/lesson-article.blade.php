@@ -35,7 +35,7 @@
                 <img src="{{ $lesson['course']['cover_url'] }}" alt="" width="800" height="450">
             @endif
             <a class="nvm-ph__back" href="{{ route('user.classroom.course', $lesson['course']['id']) }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>{{ \Illuminate\Support\Str::limit($lesson['course']['title'], 60) }}</a>
-            <h1 id="nvm-cv-ar-h">{{ $lesson['title'] }}</h1>
+            <h1 id="nvm-cv-ar-h" data-tour="learn.lesson.content">{{ $lesson['title'] }}</h1>
             @if($lesson['summary'])
                 <p>{{ $lesson['summary'] }}</p>
             @endif
@@ -66,7 +66,7 @@
         </div>
     </article>
 
-    <section class="nvm-card nvm-box nvm-cr-finish" :class="{ 'is-won': won }" aria-label="สถานะการอ่าน">
+    <section class="nvm-card nvm-box nvm-cr-finish" data-tour="learn.lesson.read" :class="{ 'is-won': won }" aria-label="สถานะการอ่าน">
         <div class="nvm-stack">
             <div x-show="completed" x-cloak class="nvm-status">
                 <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span>อ่านบทนี้จบแล้ว</span>

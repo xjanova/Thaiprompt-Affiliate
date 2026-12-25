@@ -1,0 +1,83 @@
+{
+  "id": "crypto.transaction",
+  "group": "crypto",
+  "title": "รายละเอียดธุรกรรมคริปโต",
+  "summary": "อ่านสถานะและข้อมูลของธุรกรรมเหรียญ 1 รายการ",
+  "pages": {
+    "web": [
+      "user.crypto-wallet.transaction.detail"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดธุรกรรม",
+      "body": "หน้านี้แสดงข้อมูลของรายการเดียว ใช้ตรวจว่าเหรียญไปถึงไหนแล้ว และใช้เป็นหลักฐานเมื่อต้องแจ้งทีมงานค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "amount",
+      "title": "จำนวนเหรียญ",
+      "body": "เครื่องหมาย + คือเข้ากระเป๋า เครื่องหมาย - คือออกจากกระเป๋า",
+      "target": {
+        "web": "crypto.transaction.amount"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะ",
+      "body": "กำลังดำเนินการ ให้รอ ยังไม่ต้องทำอะไร\nธุรกรรมสำเร็จ เสร็จแล้ว\nธุรกรรมล้มเหลว หรือ ธุรกรรมถูกยกเลิก รายการไม่เกิดผล ให้ตรวจยอดในกระเป๋า",
+      "target": {
+        "web": "crypto.transaction.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "detail",
+      "title": "ข้อมูลที่ควรดู",
+      "body": "รหัสธุรกรรม ใช้แจ้งทีมงาน\nจาก และ ถึง คือที่อยู่ต้นทางและปลายทาง\nการยืนยัน เช่น 3 / 12 คือได้แล้ว 3 จาก 12\nTx hash คือเลขอ้างอิงบนบล็อกเชน\nบางรายการไม่มีบางบรรทัด เช่น ซื้อขายด้วยเงินบาทไม่ได้ส่งผ่านบล็อกเชน",
+      "target": {
+        "web": "crypto.transaction.detail"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "explorer",
+      "title": "ตรวจบนบล็อกเชน",
+      "body": "ปุ่มนี้เปิดเว็บภายนอกเพื่อดูรายการเดียวกันบนบล็อกเชน ดูได้อย่างเดียว เว็บดูธุรกรรมที่แท้จริงไม่ขอ PIN หรือรหัสใดๆ",
+      "target": {
+        "web": "crypto.transaction.explorer"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "กลับหรือดูสถานะล่าสุด",
+      "body": "กลับไปรายการ พาไปหน้าประวัติธุรกรรม\nรีเฟรชสถานะ มีเฉพาะรายการที่ยังไม่เสร็จ กดเพื่อโหลดข้อมูลล่าสุด",
+      "target": {
+        "web": "crypto.transaction.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

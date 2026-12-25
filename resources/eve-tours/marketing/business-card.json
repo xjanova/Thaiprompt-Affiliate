@@ -1,0 +1,119 @@
+{
+  "id": "marketing.business-card",
+  "group": "marketing",
+  "title": "บัตรแนะนำตัว",
+  "summary": "เลือกแบบบัตร ใส่รูปและข้อความ เลือกข้อมูลที่จะแสดง แชร์ลิงก์ และโหลดไฟล์ไปพิมพ์",
+  "pages": {
+    "web": [
+      "user.business-card.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "บัตรแนะนำตัว",
+      "body": "หน้านี้ทำนามบัตรที่มี QR ชวนเข้าสายงานของคุณ ส่งเป็นลิงก์หรือพิมพ์เป็นบัตรจริงได้ ใช้ได้เฉพาะสมาชิกสายงานที่ไม่ถูกระงับค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "design",
+      "title": "เลือกแบบบัตร",
+      "body": "แตะหมวด แล้วแตะแบบที่ชอบ ตัวอย่างบัตรจะเปลี่ยนทันที ระบบบันทึกให้เองทุกครั้งที่แก้",
+      "target": {
+        "web": "marketing.card.design"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "side",
+      "title": "ดูหน้าและหลัง",
+      "body": "กด ด้านหน้า หรือ ด้านหลัง เพื่อสลับดูบัตร ข้อความทางขวาบอกว่า บันทึกแล้ว หรือมีช่องที่ต้องแก้",
+      "target": {
+        "web": "marketing.card.side"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "edit",
+      "title": "จัดวางบนบัตร",
+      "body": "แตะรูปหรือข้อความที่เพิ่ม แล้วลากไปวาง ดึงจุดสีน้ำเงินเพื่อย่อขยาย ชื่อและข้อมูลหลักของแบบบัตรลากไม่ได้",
+      "target": {
+        "web": "marketing.card.stage"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "actions",
+      "title": "ปุ่มใต้บัตร",
+      "body": "บันทึกรูปหน้าบัตร เก็บด้านที่กำลังดูเป็นรูป\nเพิ่มข้อความ ใส่ได้ไม่เกิน 5 ชิ้น\nเปลี่ยนรูป ใช้รูป JPG, PNG หรือ WEBP รูปโปรไฟล์ในบัญชีไม่เปลี่ยนตาม",
+      "target": {
+        "web": "marketing.card.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "text",
+      "title": "ข้อความเพิ่มเติม",
+      "body": "เช่น ชื่อร้านหรือบริการ ชิ้นละไม่เกิน 80 ตัวอักษร ห้ามพูดถึงรายได้ กำไร หรือจำนวนเงิน ถ้ามี ระบบจะไม่บันทึก",
+      "target": {
+        "web": "marketing.card.text"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "visible",
+      "title": "เลือกข้อมูลที่แสดง",
+      "body": "เปิดสวิตช์เฉพาะข้อมูลที่ยอมให้คนอื่นเห็น เบอร์โทร อีเมล และจังหวัดปิดไว้ตั้งแต่แรก ถ้าขึ้นว่า ยังไม่มีข้อมูล ให้กด เพิ่มในโปรไฟล์ ช่อง LINE ID ใช้ตัวอักษรอังกฤษและตัวเลข",
+      "target": {
+        "web": "marketing.card.visible"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "share",
+      "title": "แชร์เป็นลิงก์",
+      "body": "เปิดสวิตช์ เปิดลิงก์บัตร แล้วจะมีลิงก์ให้คัดลอกและปุ่ม ส่งทาง LINE คนที่มีลิงก์ดูได้โดยไม่ต้องเข้าสู่ระบบ กด เปลี่ยนลิงก์ เมื่อไม่อยากให้ลิงก์เก่าใช้ได้อีก",
+      "target": {
+        "web": "marketing.card.share"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "print",
+      "title": "พิมพ์เป็นบัตรจริง",
+      "body": "PDF ส่งโรงพิมพ์ ส่งไฟล์นี้ให้ร้านพิมพ์\nPDF แผ่น A4 (8 ใบ) พิมพ์เองที่บ้าน ตั้งขนาด 100% พิมพ์สองหน้าแบบพลิกด้านยาว แล้วตัดตามเส้น\nลองสแกน QR ก่อนพิมพ์จำนวนมาก",
+      "target": {
+        "web": "marketing.card.print"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

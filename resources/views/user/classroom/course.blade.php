@@ -71,7 +71,7 @@
                     @endif
                 @endif
             </div>
-            <ul class="nvm-cr-course__facts" aria-label="สรุปคอร์ส">
+            <ul class="nvm-cr-course__facts" data-tour="learn.course.summary" aria-label="สรุปคอร์ส">
                 <li><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>{{ $lessonCount }} บท</li>
                 @if($courseSeconds > 0)
                     <li><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>อย่างน้อย {{ \App\Models\ClassroomLesson::minutesText($courseSeconds) }}</li>
@@ -96,7 +96,7 @@
                     <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $course['progress_pct'] }}" aria-label="ความคืบหน้าคอร์ส"><i style="--w: {{ (int) $course['progress_pct'] }}%"></i></div>
                 </div>
             @endif
-            <div class="nvm-cr-course__go">
+            <div class="nvm-cr-course__go" data-tour="learn.course.start">
                 @if($isGeneral && empty($course['enrolled']))
                     @if($lessonCount > 0)
                         <form method="POST" action="{{ route('user.classroom.enroll', $course['id']) }}" x-data="{ busy: false }" x-on:submit="busy = true" x-on:pageshow.window="busy = false">
@@ -139,7 +139,7 @@
     {{-- บทเรียน --}}
     <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-ls-h">
         <div class="nvm-sec-h">
-            <div><h2 id="nvm-cv-ls-h">บทเรียน</h2></div>
+            <div data-tour="learn.course.lessons"><h2 id="nvm-cv-ls-h">บทเรียน</h2></div>
         </div>
         @if($hasVideo)
             <p class="nvm-help">ต้องดูแต่ละบทอย่างน้อย 90% ของความยาว (กดข้ามไปข้างหน้าระบบไม่นับเวลาให้)</p>
@@ -173,7 +173,7 @@
 
     @if($showQuiz)
     {{-- แบบทดสอบ --}}
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-qz-h"
+    <section class="nvm-card nvm-box" data-tour="learn.course.quiz" aria-labelledby="nvm-cv-qz-h"
              x-data="{ left: {{ $retryLeft }}, tick() { if (this.left > 0) { this.left--; if (this.left === 0) window.location.reload(); } } }"
              x-init="setInterval(() => tick(), 1000)">
         <div class="nvm-sec-h"><div><h2 id="nvm-cv-qz-h">แบบทดสอบท้ายคอร์ส</h2></div></div>

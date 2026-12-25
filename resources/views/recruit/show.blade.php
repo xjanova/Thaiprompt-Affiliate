@@ -143,7 +143,7 @@
         <!-- Lead Lock Banner (ถ้ามี) -->
         @if($leadLock && $leadLock->isActive())
         <div class="max-w-4xl mx-auto mb-6">
-            <div class="glass rounded-2xl shadow-2xl p-4 border-l-4 border-green-500">
+            <div data-tour="site.recruit.lock" class="glass rounded-2xl shadow-2xl p-4 border-l-4 border-green-500">
                 <div class="flex items-center gap-3">
                     <div class="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center text-white text-xl">
                         <i class="fas fa-lock"></i>
@@ -165,7 +165,7 @@
 
             <!-- Header Section: Team Leader Info -->
             <div class="glass rounded-3xl shadow-2xl p-8 mb-8 card-3d">
-                <div class="flex flex-col md:flex-row items-center gap-6">
+                <div data-tour="site.recruit.inviter" class="flex flex-col md:flex-row items-center gap-6">
 
                     <!-- Team Leader Avatar -->
                     <div class="relative">
@@ -342,7 +342,7 @@
                         พร้อมเริ่มต้นแล้วใช่ไหม?
                     </h2>
 
-                    <div class="flex flex-col md:flex-row gap-4 justify-center max-w-2xl mx-auto">
+                    <div data-tour="site.recruit.signup" class="flex flex-col md:flex-row gap-4 justify-center max-w-2xl mx-auto">
                         <!-- LINE Register (Recommended) -->
                         <a href="{{ route('line.login') }}?ref={{ $memberCode }}"
                            @click="trackClick('register_line')"
@@ -741,5 +741,8 @@
         }
     </script>
 
+    {{-- น้อง Eve: ต้องอยู่ก่อนสแตก scripts เสมอ ไม่งั้นสคริปต์ของเธอไม่ถูกพิมพ์ กล่องแชทจะค้างเปิด --}}
+    <x-eve.page-widget />
+    @stack('scripts')
 </body>
 </html>

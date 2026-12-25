@@ -28,7 +28,7 @@
             <div class="nvm-eyebrow nvm-latin">Open your stall</div>
             <h1 id="nvm-td-rs-h">สมัครเปิดร้านตลาดสด</h1>
             <p class="nvm-ph__lead">กรอกข้อมูล 2 นาที แล้วลงเมนูและกดเปิดร้านได้เลย — รถเข็น ตลาดนัด ร้านเล็ก ขายได้ทันที</p>
-            <div class="nvm-pills">
+            <div data-tour="market-shop.register.offer" class="nvm-pills">
                 <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>{{ $rsGpOffer }}</span>
             </div>
         </div>
@@ -53,7 +53,7 @@
     @include('taladsod.partials.shop-form', ['shopData' => null])
 
     <section class="nvm-card nvm-box nvm-form" aria-label="ยอมรับเงื่อนไขและสมัคร">
-        <label class="nvm-td-agree">
+        <label data-tour="market-shop.register.agree" class="nvm-td-agree">
             <input type="checkbox" name="agree_terms" value="1" x-model="agree">
             <span>
                 ฉันยอมรับ<a href="{{ $rsTermsUrl }}" target="_blank" rel="noopener">เงื่อนไขการใช้งาน</a> และเงื่อนไขการขายในตลาดสด:
@@ -61,7 +61,7 @@
             </span>
         </label>
         @error('agree_terms')<span class="nvm-err">{{ $message }}</span>@enderror
-        <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block nvm-w-full" :disabled="!agree || sending">
+        <button data-tour="market-shop.register.submit" type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block nvm-w-full" :disabled="!agree || sending">
             <svg class="nvm-ico"><use href="#nvm-i-store"/></svg><span x-text="sending ? 'กำลังสมัคร…' : 'สมัครเปิดร้าน'">สมัครเปิดร้าน</span>
         </button>
         <span class="nvm-help">สมัครแล้วตั้งเป็น "ร้านเคลื่อนที่" ได้ที่หน้าร้านวันนี้ (สำหรับรถเข็น/ตลาดนัด)</span>

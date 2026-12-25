@@ -1,0 +1,50 @@
+{
+  "id": "marketing.bot-transactions",
+  "group": "marketing",
+  "title": "ประวัติค่าเช่าบอท",
+  "summary": "ดูและกรองเงินที่จ่ายหรือได้คืนจากการเช่าบอท",
+  "pages": {
+    "web": [
+      "my-rentals.transactions"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติค่าเช่าบอท",
+      "body": "หน้านี้รวมเงินที่จ่ายและได้คืนจากการเช่าบอททุกตัว ไม่รวมเงินอื่นในกระเป๋าค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "month",
+      "title": "สรุปเดือนนี้",
+      "body": "กรอบด้านบนคือยอดรายการที่สำเร็จในเดือนนี้ ไม่เปลี่ยนตามตัวกรอง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "กรองรายการ",
+      "body": "เลือกประเภทและช่วงวันที่ แล้วกด กรอง\nSubscription ค่าเช่ารายเดือน\nUsage ค่าใช้ต่อข้อความ\nRefund เงินคืน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "table",
+      "title": "อ่านตาราง",
+      "body": "แต่ละแถวบอกวันที่ บอท จำนวนเงิน และสถานะ สำเร็จ รอดำเนินการ หรือ ล้มเหลว บนมือถือให้เลื่อนตารางไปทางขวา",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

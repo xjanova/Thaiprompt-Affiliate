@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Exceptions\RiderJobException;
+use App\Services\Classroom\TrainingGate;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\Ekyc\EkycGate;
 use App\Services\RiderNotificationService;
@@ -538,6 +539,12 @@ class Rider extends Model
         // middleware ekyc.verified บังคับเฉพาะแอป build ≥ 44 → แอปเก่า/ไม่ส่ง header เคยเปิดรับงานได้โดยไม่ยืนยันตัวตน
         if ($this->kycRequiredToWork()) {
             return ['code' => RiderJobException::KYC_REQUIRED, 'message' => EkycGate::requiredMessage()];
+        }
+
+        // 🎓 (2026-12-25) ไรเดอร์ใหม่ต้องสอบผ่านคอร์สไรเดอร์ในห้องเรียนก่อน
+        $training = app(TrainingGate::class);
+        if ($training->blocks($this, ClassroomCourse::ROLE_RIDER)) {
+            return ['code' => TrainingGate::CODE, 'message' => $training->message(ClassroomCourse::ROLE_RIDER)];
         }
 
         $config = app(DeliveryFeeCalculator::class);

@@ -264,6 +264,18 @@ html.eve-nobar .eve-edge{display:flex}
                         </div>
                     </template>
 
+                    {{-- 💬 Eve ถามกลับ → กดเลือกแทนการพิมพ์ (กดแล้วส่งเป็นข้อความเต็มที่อ่านเจตนาออกแน่นอน)
+                         แสดงเฉพาะข้อความล่าสุด ตัวเลือกของคำถามเก่ากดแล้วจะสับสน --}}
+                    <template x-if="m.choices && m.choices.length && i === messages.length - 1">
+                        <div class="flex flex-wrap gap-1.5 mt-0.5" role="group" aria-label="ตัวเลือกคำตอบ">
+                            <template x-for="(c,ci) in m.choices" :key="ci">
+                                <button type="button" @click="choose(c.text)" :disabled="busy"
+                                        class="min-h-[36px] px-3 py-1.5 text-xs rounded-full border whitespace-nowrap border-violet-300 bg-violet-50 text-violet-800 hover:bg-purple-100 disabled:opacity-50"
+                                        x-text="c.label"></button>
+                            </template>
+                        </div>
+                    </template>
+
                     {{-- 🧭 ปุ่มลัดพาไปหน้าที่ถูกต้อง — url มาจากเซิร์ฟเวอร์ (resolve จากชื่อ route)
                          ไม่ใช่ลิงก์ที่ AI แต่งเอง จึงไม่มีทางพาไปหน้าที่ไม่มีอยู่จริง --}}
                     <template x-if="m.actions && m.actions.length">
@@ -271,7 +283,7 @@ html.eve-nobar .eve-edge{display:flex}
                             <template x-for="(a,ai) in m.actions" :key="ai">
                                 {{-- a.say = ปุ่มที่พิมพ์แทนผู้ใช้ (เช่น ให้ Eve อัปเกรดเป็นนักธุรกิจ) ไม่ได้พาออกจากหน้า --}}
                                 <a :href="a.say ? '#' : a.url" :role="a.say ? 'button' : null" :aria-disabled="a.say && busy"
-                                   @click="if (a.say) { $event.preventDefault(); if (!busy) { input = a.say; send(); } }"
+                                   @click="if (a.say) { $event.preventDefault(); if (!busy) { input = a.say; send(); } } else if (goZone(a, true)) { $event.preventDefault(); }"
                                    :style="a.say ? { background: '#6d4dff', color: '#fff', fontWeight: 600, opacity: busy ? .55 : 1 } : {}"
                                    style="font-size:12px;padding:5px 10px;border-radius:999px;text-decoration:none;
                                           border:1px solid rgba(122,92,255,.35);color:#6d4dff;background:rgba(122,92,255,.08);
@@ -587,9 +599,12 @@ function eveWidget() {
             if (/(สวัสดี|หวัดดี|ฮัลโหล|ขอบคุณ|ขอบใจ|บาย|เก่งมาก|น่ารัก|สมัคร|สมาชิก|เข้าสู่ระบบ|รหัสผ่าน|ค่าส่ง|กี่วัน|ติดตามพัสดุ|คือใคร|ชื่ออะไร)/.test(t)) return false;
             // ถามเรื่องบัญชี/สายงาน/เมนู/แจ้งทีมงาน — เซิร์ฟเวอร์ตอบจากข้อมูลจริง ไม่ได้ค้นสินค้า
             if (/(สายงาน|ผัง|ลูกทีม|แม่ทีม|ทีมของ|ทีมงาน|ดาวน์ไลน์|อัปไลน์|รักษายอด|นักธุ|อั[ปพ]เกรด|upgrade|mlm|คอมมิ|ค่าคอม|ค่าแนะนำ|รายได้|kyc|ยืนยันตัว|ถอน|กระเป๋าเงิน|ยอดเงิน|โอนเงิน|เติมเงิน|ไรเดอร์|วิ่งงาน|เปิดร้าน|ออเดอร์|คำสั่งซื้อ|เมนู(?!อาหาร|ข้าว|เด็ด|ร้าน)|หน้าไหน|แชทบอท|บอทแชท|ตลาดบอท|สร้างบอท|ตั้งค่าบอท|ตั๋ว|ทิกเก็ต|ticket|แจ้งปัญหา|แอดมิน|เจ้าหน้าที่|ใช้ไม่ได้|เข้าไม่ได้)/i.test(t)) return false;
+            // เรื่องเขตผู้จัดการ — ดูจากแผนที่เขต ไม่ใช่คลังสินค้า
+            if (/((จอง|เลือก|ดูแล|แผนที่|ผู้จัดการ|หัวหน้า|หา|ขอ)(เขต|อำเภอ|โซน)|เขต(ที่)?(ว่าง|ของ|อื่น|ไหน|ใกล้)|(ดูแล|จอง).{0,12}เขต|เขต.{0,20}(ว่าง|ดูแล))/.test(t)) return false;
             if (/(หา|อยากได้|อยากซื้อ|อยากดู|ซื้อ|ขาย|สนใจ|ต้องการ|มองหา|ตามหา|แนะนำ|ขอดู|เอา|สั่ง|ยี่ห้อ|รุ่น|ราคา|งบ|บาท)/.test(t)) return true;
             // พิมพ์ชื่อของเปล่าๆ สั้นๆ ("หูฟัง") — ไม่ใช่คำถามเชิงวิธีใช้ = ถือว่ากำลังหาของ
-            return t.length <= 28 && !/[?？]/.test(t) && !/(ยังไง|อย่างไร|ทำไม|เมื่อไหร่|ที่ไหน)/.test(t);
+            // (หน้าแผนที่เขตพิมพ์สั้น ๆ มักเป็นชื่ออำเภอ)
+            return this.pageRoute !== 'user.zone-map.index' && t.length <= 28 && !/[?？]/.test(t) && !/(ยังไง|อย่างไร|ทำไม|เมื่อไหร่|ที่ไหน)/.test(t);
         },
 
         startSearchStatus() {
@@ -689,11 +704,32 @@ function eveWidget() {
             }
         },
 
-        // พิมพ์ขอให้สอน ("สอนหน่อย" "หน้านี้ใช้ยังไง") → เปิดเมนูสอนเลย ไม่ต้องยิง AI
+        // ขอให้สอน "หน้านี้" ("สอนหน่อย" "หน้านี้ใช้ยังไง" "กดตรงไหน") → เปิดเมนูสอนเลย ไม่ต้องยิง AI
+        // ⚠️ ต้องเป็นคำขอลอยๆ เท่านั้น: "สอนถอนเงินหน่อย" บอกเรื่องมาแล้ว ให้เซิร์ฟเวอร์ตอบเรื่องถอนเงิน
+        //    ไม่งั้นจะได้เมนูสอนของหน้าที่บังเอิญยืนอยู่ ซึ่งเป็นคนละเรื่องกับที่ถาม
         looksLikeTourRequest(text) {
-            const t = (text || '').trim();
-            if (!t) return false;
-            return /(สอน|วิธีใช้|ใช้งานยังไง|ใช้งานอย่างไร|ใช้ยังไง|ใช้อย่างไร|ใช้ไม่เป็น|แนะนำการใช้งาน|หน้านี้ทำอะไร|หน้านี้คืออะไร|ต้องกดตรงไหน|กดตรงไหน)/.test(t);
+            const t = (text || '').toLowerCase()
+                .replace(/(ค่ะ|คะ|ครับ|คับ|จ้า|จ้ะ|นะ|หน่อย|ที|ด้วย|น้องอีฟ|น้อง ?eve|อีฟ|eve|ช่วย|รบกวน|ขอ|อยากให้|[\s!?.,~])/g, '');
+            return /^(หน้านี้|ตรงนี้|อันนี้|เว็บ(นี้)?|ระบบ(นี้)?|ต้อง)*(สอน|สอนใช้|สอนใช้งาน|สอนการใช้งาน|สอนวิธีใช้|วิธีใช้|วิธีใช้งาน|ใช้งานยังไง|ใช้งานอย่างไร|ใช้ยังไง|ใช้อย่างไร|ใช้ไม่เป็น|แนะนำการใช้งาน|ทำอะไร|ทำอะไรได้|ทำอะไรได้บ้าง|คืออะไร|กดตรงไหน)(หน้านี้|ตรงนี้|เว็บนี้|ระบบนี้)*$/.test(t);
+        },
+
+        // กดตัวเลือกที่ Eve ถามกลับ = พิมพ์ข้อความนั้นส่งเอง
+        choose(text) {
+            if (this.busy || !text) return;
+            this.input = text;
+            this.send();
+        },
+
+        /**
+         * พาแผนที่เขตที่เปิดอยู่บินไปที่เขต/จังหวัด · คืน false = ไม่ได้อยู่หน้าแผนที่ ให้เปิดลิงก์ตามปกติ
+         * จอเล็กแชทบังแผนที่ทั้งจอ → กดปุ่มแล้วพับแชทให้เห็นปุ่มจอง
+         */
+        goZone(a, pressed = false) {
+            if (!a.zone && !a.province) return false;
+            const detail = { zone: a.zone || '', province: a.province || '', eve: true, handled: false };
+            window.dispatchEvent(new CustomEvent('zone-map:go', { detail }));
+            if (detail.handled && pressed && window.innerWidth < 1024) this.open = false;
+            return detail.handled;
         },
 
         async send() {
@@ -757,7 +793,9 @@ function eveWidget() {
                 const srch  = data?.data?.search || null;
                 // tours = บทสอนของหน้านี้ที่เซิร์ฟเวอร์แนบมาเมื่อถามวิธีใช้ (กดแล้วเริ่มสปอตไลต์)
                 const tours = data?.data?.tours || [];
-                this.messages.push({ role: 'assistant', content: reply, products: prods, actions: acts, search: srch, tours });
+                // choices = ตัวเลือกให้กดเมื่อ Eve ต้องถามกลับก่อนว่าหมายถึงเรื่องไหน
+                const choices = data?.data?.choices || [];
+                this.messages.push({ role: 'assistant', content: reply, products: prods, actions: acts, search: srch, tours, choices });
                 this.emotion = this.moodToEmotion(data?.data?.mood);
                 if (data?.data?.product_draft) window.dispatchEvent(new CustomEvent('eve-product:draft', { detail: data.data.product_draft }));
                 // Eve อัปเกรดเป็นนักธุรกิจให้แล้ว → การ์ดอัปเกรดบนแดชบอร์ดหายทันที ไม่ต้องรีเฟรช
@@ -765,6 +803,8 @@ function eveWidget() {
                     window.dispatchEvent(new CustomEvent('member-upgraded'));
                     this.messages.forEach(m => { if (m.actions) m.actions = m.actions.filter(a => !a.say); });
                 }
+                // Eve เลือกเขตให้แล้ว และหน้าแผนที่เปิดอยู่ → แผนที่บินไปรอเลย
+                if (data?.data?.zone) this.goZone({ zone: data.data.zone });
                 this.scroll();
                 this.speak(reply);
                 // เจอสินค้า → ปิ๊งไอเดีย 💡 + ดีใจ / ไม่งั้นเด้งอีโมจิตามอารมณ์ที่ตอบ

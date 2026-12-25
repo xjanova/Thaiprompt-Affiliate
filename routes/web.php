@@ -329,20 +329,16 @@ Route::permanentRedirect('/page/faq', '/faq');
 Route::permanentRedirect('/page/privacy-policy', '/privacy-policy');
 Route::permanentRedirect('/page/terms-of-service', '/terms-of-service');
 
-// Marketplace Routes (Public browsing, Auth for renting)
-// ⚠️ E-commerce Critical: Marketplace pages ต้องถูก index โดย search engines
+// รายละเอียดบอทในตลาด และการเช่า
 Route::prefix('marketplace')->name('marketplace.')->group(function () {
+    // ⚠️ GET /marketplace ถูกแทนด้วย redirect ไป storefront (กลุ่ม marketplace.v3 ด้านล่าง)
     Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\MarketplaceController::class, 'index'])->name('index');
-    Route::match(['GET', 'HEAD'], '/{id}', [\App\Http\Controllers\MarketplaceController::class, 'show'])->name('show');
 
-    // Bot marketplace routes (alias to chatbot.marketplace)
-    Route::prefix('bots')->name('bots.')->group(function () {
-        Route::match(['GET', 'HEAD'], '/{id}', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'show'])->name('show');
-    });
-
-    // Authenticated routes
-    Route::middleware('auth')->group(function () {
-        Route::post('/{id}/rent', [\App\Http\Controllers\MarketplaceController::class, 'rent'])->name('rent');
+    // 🤖 (2026-12-25) เจ้าของสั่ง: ตลาดบอทเห็นและเช่าได้เฉพาะคนที่มีแพ็กเกจที่รวมบอท
+    Route::middleware(['auth', 'bot.package'])->group(function () {
+        Route::match(['GET', 'HEAD'], '/{id}', [\App\Http\Controllers\MarketplaceController::class, 'show'])->whereNumber('id')->name('show');
+        Route::match(['GET', 'HEAD'], '/bots/{id}', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'show'])->whereNumber('id')->name('bots.show');
+        Route::post('/{id}/rent', [\App\Http\Controllers\MarketplaceController::class, 'rent'])->whereNumber('id')->name('rent');
         Route::get('/rent-success/{rentalId}', [\App\Http\Controllers\MarketplaceController::class, 'rentSuccess'])->name('rent-success');
     });
 });
@@ -641,7 +637,7 @@ Route::middleware(['auth', 'role:'.implode(',', CheckRole::MEMBER_ROLES)])->pref
 });
 
 // Admin Routes (Protected by auth middleware and role check)
-Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:admin,super_admin', 'admin.counts'])->prefix('admin')->name('admin.')->group(function () {
     require __DIR__.'/admin.php';
 });
 
@@ -873,7 +869,9 @@ Route::match(['GET', 'HEAD'], '/facebook-app-review-demo', function () {
 // ========================================
 // CHATBOT RENTAL SYSTEM ROUTES
 // ========================================
-Route::prefix('chatbot')->name('chatbot.')->middleware('auth')->group(function () {
+// 🤖 (2026-12-25) เจ้าของสั่ง: เฉพาะคนที่มีแพ็กเกจที่รวมบอท (bot.package) — คนอื่นถูกพาไปหน้าแพ็กเกจ/สมัครร้าน
+// {id} ต้องเป็นตัวเลข ไม่อย่างนั้น /chatbot/{id} จะบัง /chatbot/marketplace จนเปิดไม่ได้ (404)
+Route::prefix('chatbot')->name('chatbot.')->middleware(['auth', 'bot.package'])->where(['id' => '[0-9]+'])->group(function () {
     // Bot Management
     Route::get('/', [\App\Http\Controllers\Chatbot\ChatbotController::class, 'index'])->name('index');
     Route::get('/create', [\App\Http\Controllers\Chatbot\ChatbotController::class, 'create'])->name('create');
@@ -889,16 +887,12 @@ Route::prefix('chatbot')->name('chatbot.')->middleware('auth')->group(function (
     Route::get('/{id}/playground', [\App\Http\Controllers\Chatbot\ChatbotController::class, 'playground'])->name('playground');
 });
 
-// Chatbot Marketplace
-// ⚠️ Marketplace: Chatbot marketplace ต้องถูก index โดย search engines
-Route::prefix('chatbot/marketplace')->name('chatbot.marketplace.')->group(function () {
+// Chatbot Marketplace — ใช้กติกาแพ็กเกจเดียวกับกลุ่มบน (ไม่ใช่หน้าสาธารณะแล้ว)
+Route::prefix('chatbot/marketplace')->name('chatbot.marketplace.')->middleware(['auth', 'bot.package'])->where(['id' => '[0-9]+'])->group(function () {
     Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'index'])->name('index');
     Route::match(['GET', 'HEAD'], '/{id}', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'show'])->name('show');
-
-    Route::middleware('auth')->group(function () {
-        Route::get('/my-rentals', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'myRentals'])->name('my-rentals');
-        Route::get('/my-earnings', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'myEarnings'])->name('my-earnings');
-    });
+    Route::get('/my-rentals', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'myRentals'])->name('my-rentals');
+    Route::get('/my-earnings', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'myEarnings'])->name('my-earnings');
 });
 
 /*

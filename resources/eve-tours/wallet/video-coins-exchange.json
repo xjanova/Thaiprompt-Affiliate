@@ -1,0 +1,59 @@
+{
+  "id": "wallet.video-coins-exchange",
+  "group": "wallet",
+  "title": "แลก Coins เป็นเงิน",
+  "summary": "เลือกแพ็กเกจแลกเหรียญ และติดตามผลการอนุมัติ",
+  "pages": {
+    "web": [
+      "user.video-coins.exchange"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แลก Coins เป็นเงิน",
+      "body": "หน้านี้ใช้ส่งคำขอแลกเหรียญวิดีโอเป็นเงินบาท เงินเข้ากระเป๋าหลังแอดมินอนุมัติค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "balance",
+      "title": "เหรียญที่มี",
+      "body": "ต้องมีเหรียญไม่น้อยกว่าที่แพ็กเกจกำหนด",
+      "target": {
+        "web": "wallet.coins-exchange.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "packages",
+      "title": "เลือกแพ็กเกจ",
+      "body": "ดูจำนวนเหรียญ เงินที่ได้ Level ที่ต้องมี และจำนวนที่แลกได้ต่อวันหรือต่อเดือน\nกด แลกเลย แล้วมีข้อความให้ยืนยัน ยืนยันแล้วเหรียญถูกหักทันที ยกเลิกเองไม่ได้ ถ้าขึ้นว่า Coins ไม่พอ ต้องสะสมเพิ่มก่อน",
+      "target": {
+        "web": "wallet.coins-exchange.packages"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "history",
+      "title": "ประวัติการแลก",
+      "body": "รอดำเนินการ: รอแอดมิน\nสำเร็จ: เงินเข้ากระเป๋าแล้ว\nปฏิเสธ: เหรียญคืนให้แล้ว\nแสดง 10 รายการล่าสุด",
+      "target": {
+        "web": "wallet.coins-exchange.history"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

@@ -336,6 +336,7 @@ return [
                 ['label' => 'คลังสื่อการตลาด', 'route' => 'admin.marketing-library.index', 'icon' => 'fas fa-folder-open', 'description' => 'เอกสารให้สมาชิกโหลดตามสิทธิ์ · คลิปช่องไทยพร้อม'],
                 ['label' => 'รับสมัครผ่าน LINE', 'route' => 'admin.line-recruitment.index', 'icon' => 'fab fa-line'],
                 ['label' => 'แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
+                ['label' => 'รายงานเขต', 'route' => 'user.zone-map.report.index', 'icon' => 'fas fa-table-list', 'description' => 'เขตที่จองแล้ว · เขตว่าง · พิมพ์รายจังหวัด', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
             ],
         ],
 
@@ -1135,8 +1136,8 @@ return [
                 ['label' => 'บอทของฉัน', 'route' => 'chatbot.index'],
                 ['label' => 'สร้างบอทใหม่', 'route' => 'chatbot.create'],
                 ['label' => 'ตลาดบอท', 'route' => 'chatbot.marketplace.index'],
-                // 🚫 (2026-09-25 · SELLER-25) เอา "บอทที่เช่า" / "รายได้ของฉัน" ออก — path ชนกับ /{id} (404)
-                //    และ view chatbot.marketplace.my-rentals / my-earnings ยังไม่มี (ถึงแก้ลำดับ route ก็ 500)
+                // 🚫 (2026-09-25 · SELLER-25) ไม่มีเมนู "บอทที่เช่า" / "รายได้ของฉัน"
+                //    (2026-12-25) สอง route นี้เปิดได้แล้ว พาไปหน้า my-rentals และ owner-dashboard/earnings
             ],
         ],
 
@@ -1298,6 +1299,18 @@ return [
             'label' => 'แต่งตั้งผู้จัดการเขต',
             'icon' => '📜',
             'route' => 'user.zone-appointments.index',
+            'order' => 12,
+            'permissions' => [],
+            'condition' => 'canIssueZoneAppointments',
+            'strict_condition' => true,
+        ],
+
+        // 📋 รายงานเขต (2026-12-25) — ตารางการจองทุกอำเภอ พิมพ์ได้ เห็นเฉพาะไอดี CEO และซูเปอร์แอดมิน
+        [
+            'id' => 'zone-report',
+            'label' => 'รายงานเขต',
+            'icon' => '📋',
+            'route' => 'user.zone-map.report.index',
             'order' => 12,
             'permissions' => [],
             'condition' => 'canIssueZoneAppointments',
