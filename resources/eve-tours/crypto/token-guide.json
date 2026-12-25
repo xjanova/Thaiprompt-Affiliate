@@ -1,0 +1,68 @@
+{
+  "id": "crypto.token-guide",
+  "group": "crypto",
+  "title": "คู่มือสร้างเหรียญ",
+  "summary": "รู้ว่าคู่มือสร้างเหรียญมีหัวข้ออะไรและควรอ่านส่วนไหนก่อน",
+  "pages": {
+    "web": [
+      "user.tokens.tutorial"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คู่มือสร้างเหรียญ",
+      "body": "หน้านี้เป็นคู่มือสำหรับคนที่อยากสร้างเหรียญของตัวเอง อ่านอย่างเดียว ยังไม่มีการสร้างหรือเสียเงินค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "facts",
+      "title": "สรุปสั้นๆ",
+      "body": "กรอกฟอร์ม 4 ขั้นตอน ไม่ต้องเขียนโปรแกรม เมื่อส่งแล้วทีมงานต้องตรวจก่อน เหรียญจึงไม่ขึ้นตลาดทันที",
+      "target": {
+        "web": "crypto.token-guide.facts"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "หัวข้อในคู่มือ",
+      "body": "แตะเพื่อเปลี่ยนหัวข้อ\nภาพรวม เหรียญคืออะไร\nขั้นตอนการสร้าง ต้องกรอกอะไรบ้าง\nคุณสมบัติเหรียญ ความหมายของแต่ละตัวเลือก\nคำถามที่พบบ่อย ค่าใช้จ่ายและการแก้ไข\nควรอ่าน คุณสมบัติเหรียญ ก่อนสร้าง",
+      "target": {
+        "web": "crypto.token-guide.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "duty",
+      "title": "ความรับผิดชอบของผู้สร้าง",
+      "body": "การสร้างเหรียญไม่ได้ทำให้เหรียญมีมูลค่า ห้ามชวนคนซื้อด้วยการรับประกันกำไร และการขายเหรียญให้ประชาชนอาจต้องขออนุญาตตามกฎหมาย ควรปรึกษาผู้รู้กฎหมายก่อน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "start",
+      "title": "ไปหน้าสร้างเหรียญ",
+      "body": "เมื่อเตรียมชื่อ สัญลักษณ์ และจำนวนเหรียญแล้ว กด เริ่มสร้างเหรียญ เพื่อเปิดฟอร์ม หรือกด อ่านขั้นตอนก่อน",
+      "target": {
+        "web": "crypto.token-guide.start"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -29,7 +29,7 @@
         </div>
 
         <div class="qs-tools">
-            <nav class="qs-tabs" aria-label="กรองคลัง">
+            <nav class="qs-tabs" data-tour="marketing.qr-library.filter" aria-label="กรองคลัง">
                 @foreach($qsTabs as $id => $name)
                     <a href="{{ route('qr-barcode.library', array_filter(['show' => $id === 'all' ? null : $id, 'q' => $keyword])) }}" @class(['is-on' => $filter === $id]) @if($filter === $id) aria-current="page" @endif>{{ $name }}</a>
                 @endforeach
@@ -56,7 +56,7 @@
     @else
         <div class="qs-cards">
             <template x-for="r in rows" :key="r.id">
-                <article class="nvm-card qs-code" :class="r.is_dynamic && ! r.is_active && 'is-closed'">
+                <article class="nvm-card qs-code" data-tour="marketing.qr-library.card" :class="r.is_dynamic && ! r.is_active && 'is-closed'">
                     <div class="qs-code__pic">
                         <canvas :data-id="r.id" width="240" height="240" role="img" :aria-label="'ภาพ ' + r.title"></canvas>
                         <span class="qs-code__off" x-show="r.is_dynamic && ! r.is_active">ปิดลิงก์อยู่</span>

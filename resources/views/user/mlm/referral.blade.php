@@ -49,13 +49,13 @@
             <small class="nvm-num">รหัสแนะนำ {{ $member->member_code }}</small>
         </div>
 
-        <div class="nvm-qr__box">
+        <div class="nvm-qr__box" data-tour="network.referral.qr">
             <div x-ref="qr" role="img" aria-label="QR Code สำหรับสมัครสมาชิกผ่านลิงก์แนะนำ"></div>
             <span class="nvm-qr__tag">สแกนเพื่อสมัคร</span>
         </div>
         <p class="nvm-err nvm-gap-t" x-show="qrError" x-cloak x-text="qrError"></p>
 
-        <div class="nvm-filter__btns">
+        <div class="nvm-filter__btns" data-tour="network.referral.qr-buttons">
             <button type="button" class="nvm-btn nvm-btn--gold" @click="download()" :disabled="! ready"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg>บันทึกรูป QR</button>
             <button type="button" class="nvm-btn nvm-btn--line" @click="share()"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>แชร์</button>
         </div>
@@ -64,14 +64,14 @@
     <div class="nvm-stack">
         <section class="nvm-card nvm-box" aria-labelledby="nvm-mlr-l-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Your link</small><h2 id="nvm-mlr-l-h">ลิงก์และรหัสแนะนำ</h2></div></div>
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="network.referral.link">
                 <span class="nvm-label">ลิงก์สมัครสมาชิก</span>
                 <div class="nvm-copy nvm-copy--box">
                     <code>{{ $referralUrl }}</code>
                     <button type="button" @click="nvmCopy(url, 'คัดลอกลิงก์แนะนำแล้ว')"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอก</button>
                 </div>
             </div>
-            <div class="nvm-field nvm-gap-t">
+            <div class="nvm-field nvm-gap-t" data-tour="network.referral.code">
                 <span class="nvm-label">รหัสสมาชิก (กรอกตอนสมัครแทนลิงก์ได้)</span>
                 <div class="nvm-copy nvm-copy--box">
                     <code class="nvm-num">{{ $member->member_code }}</code>
@@ -80,7 +80,7 @@
             </div>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-mlr-s-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-mlr-s-h" data-tour="network.referral.share">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Share</small><h2 id="nvm-mlr-s-h">แชร์ผ่าน</h2></div></div>
             <div class="nvm-ml-shares">
                 @foreach($shares as [$icon, $label, $href])

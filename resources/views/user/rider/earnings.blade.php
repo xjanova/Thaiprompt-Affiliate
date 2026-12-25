@@ -58,7 +58,7 @@
     </section>
 
     {{-- 🎁 (2026-12-19) ทิปและสติ๊กเกอร์ที่ลูกค้าส่งให้ (เข้ากระเป๋าทันที แยกจากค่าส่ง) --}}
-    <x-gifts.received-card role="rider" title="ทิปจากลูกค้า" />
+    <x-gifts.received-card data-tour="rider.earnings.tips" role="rider" title="ทิปจากลูกค้า" />
 
     <nav class="nvm-tabs" aria-label="เลือกช่วงเวลา" data-tour="rider.earnings.period">
         @foreach($periodOptions as $key => $label)
@@ -107,7 +107,7 @@
 
     {{-- 🛵 ค่าวิ่งครึ่งหนึ่งของงานที่ส่งไม่สำเร็จ — เข้ากระเป๋าแล้ว แยกจากรายได้ด้านบน (ห้ามบวกรวม) --}}
     @if((float) ($summary['failed_half_total'] ?? 0) > 0)
-        <section class="nvm-card nvm-alert nvm-alert--ok" aria-label="ค่าวิ่งงานที่ส่งไม่สำเร็จ">
+        <section class="nvm-card nvm-alert nvm-alert--ok" aria-label="ค่าวิ่งงานที่ส่งไม่สำเร็จ" data-tour="rider.earnings.failed-half">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg></span>
             <div class="nvm-alert__txt">
                 <b>ค่าวิ่งงานที่ส่งไม่สำเร็จ ({{ $periodLabel }})</b>

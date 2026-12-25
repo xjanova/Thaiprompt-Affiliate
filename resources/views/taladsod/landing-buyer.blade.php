@@ -44,7 +44,7 @@
                 @endif
                 <h1 class="ts-hero-title">ของสด อาหารร้อนๆ<br>จากร้านใกล้บ้าน ส่งถึงมือ</h1>
                 <p class="ts-hero-sub">ร้านในชุมชน รถเข็น ตลาดนัด รวมไว้ในที่เดียว เลือกได้ สั่งง่าย ติดตามได้ทุกขั้นตอน</p>
-                <div class="ts-row" style="margin-top:6px;">
+                <div data-tour="market.start.buttons" class="ts-row" style="margin-top:6px;">
                     <a href="{{ route('taladsod.home') }}" class="ts-btn3d ts-tone-gold lg"><i class="fas fa-basket-shopping" aria-hidden="true"></i> เริ่มช้อปเลย</a>
                     @guest
                         <a href="{{ $lbRegister }}" class="ts-btn3d soft lg"><i class="fas fa-user-plus" aria-hidden="true"></i> สมัครฟรี</a>
@@ -54,7 +54,7 @@
         </section>
 
         <section class="sf-section" aria-labelledby="lb-steps-h">
-            <div class="sf-section-h"><h2 id="lb-steps-h" class="sf-title">สั่งง่าย 4 ขั้นตอน</h2></div>
+            <div data-tour="market.start.steps" class="sf-section-h"><h2 id="lb-steps-h" class="sf-title">สั่งง่าย 4 ขั้นตอน</h2></div>
             <div class="ts-grid" style="--ts-min:200px;">
                 @foreach($lbSteps as $i => $step)
                     <div class="tp-card ts-stack" style="gap:10px;">
@@ -100,7 +100,7 @@
         </section>
 
         <section class="sf-section">
-            <div class="tp-card ts-stack" style="align-items:center; text-align:center; padding:clamp(22px,5vw,40px); background:linear-gradient(135deg, var(--a1soft), var(--a2soft));">
+            <div data-tour="market.start.near" class="tp-card ts-stack" style="align-items:center; text-align:center; padding:clamp(22px,5vw,40px); background:linear-gradient(135deg, var(--a1soft), var(--a2soft));">
                 <h2 class="ts-h1" style="font-size:clamp(22px,4vw,30px);">หิวแล้วใช่ไหม? ร้านใกล้บ้านรออยู่</h2>
                 <p class="ts-muted" style="margin:0;">เปิดดูร้านที่เปิดอยู่ตอนนี้ แล้วสั่งได้ในไม่กี่แตะ</p>
                 <div class="ts-row" style="justify-content:center;">
@@ -113,7 +113,7 @@
         </section>
 
         <section class="sf-section" aria-label="บทบาทอื่น">
-            <div class="ts-row" style="justify-content:center; gap:10px;">
+            <div data-tour="market.start.roles" class="ts-row" style="justify-content:center; gap:10px;">
                 <span class="ts-muted">สนใจบทบาทอื่น?</span>
                 <a href="{{ route('taladsod.landing.seller') }}" class="sf-chip"><i class="fas fa-store" aria-hidden="true"></i> เปิดร้านฟรี</a>
                 <a href="{{ route('taladsod.landing.rider') }}" class="sf-chip"><i class="fas fa-motorcycle" aria-hidden="true"></i> สมัครไรเดอร์</a>

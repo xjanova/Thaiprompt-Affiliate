@@ -111,7 +111,7 @@
                                 @endif
                             </td>
                             <td>
-                                <div class="fw-bold">{{ $payout->botProfile->name }}</div>
+                                <div class="fw-bold">{{ $payout->botProfile->display_name }}</div>
                             </td>
                             <td>
                                 <div>{{ $payout->description }}</div>

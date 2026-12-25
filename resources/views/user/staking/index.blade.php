@@ -41,7 +41,7 @@
     </div>
 </section>
 
-<section class="nvm-card nvm-alert nvm-dx-risk" role="note">
+<section data-tour="crypto.staking.risk" class="nvm-card nvm-alert nvm-dx-risk" role="note">
     <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
     <div class="nvm-alert__txt">
         <b>คำเตือนความเสี่ยง</b>
@@ -70,7 +70,7 @@
                         $cap = (float) ($pool->pool_cap ?? 0);
                         $fill = $cap > 0 ? min(100, (float) $pool->total_staked / $cap * 100) : null;
                     @endphp
-                    <article class="nvm-card nvm-dx-pool">
+                    <article data-tour="crypto.staking.pool" class="nvm-card nvm-dx-pool">
                         <div class="nvm-dx-pool__head">
                             <span class="nvm-dx-coin" aria-hidden="true">{{ $abbr($pool->token->symbol) }}</span>
                             <div>
@@ -103,7 +103,7 @@
     </section>
 
     <aside class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-dx-sum-h">
+        <section data-tour="crypto.staking.summary" class="nvm-card nvm-box" aria-labelledby="nvm-dx-sum-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Summary</small><h2 id="nvm-dx-sum-h">สรุปของฉัน</h2></div></div>
             <div class="nvm-minis">
                 <div class="nvm-mini"><small>Stake ที่เปิดอยู่</small><b class="nvm-num">{{ number_format($myStakes->count()) }}</b></div>
@@ -113,7 +113,7 @@
         </section>
 
         <section class="nvm-card nvm-box" aria-labelledby="nvm-dx-my-h">
-            <div class="nvm-sec-h">
+            <div data-tour="crypto.staking.mine" class="nvm-sec-h">
                 <div><small class="nvm-latin">My stakes</small><h2 id="nvm-dx-my-h">Stake ของฉัน</h2></div>
                 <a href="{{ route('user.staking.history') }}">ประวัติ<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
             </div>

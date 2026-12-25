@@ -47,7 +47,7 @@
         <div class="nvm-sec-h"><div><small class="nvm-latin">Deposit address</small><h2 id="nvm-cwdc-addr-h">ที่อยู่สำหรับฝาก</h2></div></div>
 
         @if($canReceive && $address !== '')
-            <div class="nvm-qr">
+            <div data-tour="crypto.deposit-coin.qr" class="nvm-qr">
                 <div class="nvm-qr__box">
                     @if($qrSrc)
                         <img src="{{ $qrSrc }}" alt="QR Code ที่อยู่ฝาก {{ $currency->code }}" width="232" height="232">
@@ -61,7 +61,7 @@
                     <span class="nvm-qr__tag">{{ $currency->code }} · {{ strtoupper($currency->network) }}</span>
                 </div>
             </div>
-            <div class="nvm-field nvm-gap-t">
+            <div data-tour="crypto.deposit-coin.address" class="nvm-field nvm-gap-t">
                 <span class="nvm-label">ที่อยู่กระเป๋า (Wallet address)</span>
                 <div class="nvm-copy nvm-copy--box">
                     <code>{{ $address }}</code>
@@ -69,13 +69,13 @@
                 </div>
             </div>
         @else
-            <div class="nvm-status is-warn">
+            <div data-tour="crypto.deposit-coin.not-ready" class="nvm-status is-warn">
                 <svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>
                 <span>ยังเปิดรับฝาก {{ $currency->code }} ผ่านที่อยู่ส่วนตัวไม่ได้<small>ระบบยังไม่ได้สร้างที่อยู่บนบล็อกเชนที่รับเหรียญได้จริงให้บัญชีของคุณ — อย่าโอนเหรียญเข้ามาจนกว่าที่อยู่จะแสดงในหน้านี้ หากต้องการฝากด่วนติดต่อฝ่ายสนับสนุน</small></span>
             </div>
         @endif
 
-        <dl class="nvm-kv nvm-gap-t">
+        <dl data-tour="crypto.deposit-coin.network" class="nvm-kv nvm-gap-t">
             <dt>เครือข่าย</dt><dd>{{ strtoupper($currency->network) }}</dd>
             <dt>มาตรฐานโทเคน</dt><dd>{{ $currency->token_standard }}</dd>
             @if($currency->contract_address)
@@ -85,7 +85,7 @@
     </section>
 
     <div class="nvm-stack">
-        <aside class="nvm-card nvm-box" aria-labelledby="nvm-cwdc-info-h">
+        <aside data-tour="crypto.deposit-coin.info" class="nvm-card nvm-box" aria-labelledby="nvm-cwdc-info-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Details</small><h2 id="nvm-cwdc-info-h">ข้อมูลการฝาก</h2></div></div>
             <dl class="nvm-kv">
                 <dt>ฝากขั้นต่ำ</dt><dd class="nvm-num">{{ number_format((float) $currency->min_deposit, 8) }} {{ $currency->code }}</dd>
@@ -97,7 +97,7 @@
                 @endif
             </dl>
         </aside>
-        <aside class="nvm-card nvm-alert nvm-alert--bad" aria-labelledby="nvm-cwdc-warn-h">
+        <aside data-tour="crypto.deposit-coin.warning" class="nvm-card nvm-alert nvm-alert--bad" aria-labelledby="nvm-cwdc-warn-h">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
             <div class="nvm-alert__txt">
                 <b id="nvm-cwdc-warn-h">คำเตือนสำคัญ</b>

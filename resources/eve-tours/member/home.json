@@ -1,0 +1,95 @@
+{
+  "id": "member.home",
+  "group": "member",
+  "title": "หน้าหลักสมาชิก",
+  "summary": "ดูยอดเงินและเปิดบริการต่างๆ จากหน้าเดียว",
+  "pages": {
+    "web": [
+      "user.home"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าหลักสมาชิก",
+      "body": "หน้านี้รวมทางลัดไปทุกบริการของคุณ และสรุปยอดเงินกับคอมมิชชั่นสั้นๆ เปิดหน้านี้ก่อนเมื่อไม่รู้ว่าเมนูอยู่ตรงไหนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "balance",
+      "title": "ยอดเงินคงเหลือ",
+      "body": "เงินในกระเป๋าของคุณตอนนี้ ใช้ซื้อสินค้า โอน หรือถอนได้ ถ้ายังไม่เคยเติมเงินหรือมีรายได้จะเป็น 0",
+      "target": {
+        "web": "member.home.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "actions",
+      "title": "เติมเงินและกระเป๋าเงิน",
+      "body": "กด เติมเงิน เพื่อเพิ่มเงินเข้ากระเป๋า\nกด กระเป๋าเงิน เพื่อดูรายการเข้าออกทั้งหมด",
+      "target": {
+        "web": "member.home.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "services",
+      "title": "บริการทั้งหมด",
+      "body": "แตะการ์ดเพื่อเปิดบริการนั้น เช่น ช้อปปิ้ง และ กระเป๋าเงิน\nการ์ดที่ติดป้าย เร็วๆ นี้ กดแล้วจะขึ้นข้อความว่ากำลังพัฒนา ยังไม่เปิดหน้าใหม่\nงานไรเดอร์เข้าได้จากการ์ด ไรเดอร์ ในหน้าแดชบอร์ด",
+      "target": {
+        "web": "member.home.services"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "quick",
+      "title": "เมนูด่วน",
+      "body": "ปุ่มลัดของงานที่ทำบ่อย เช่น แดชบอร์ด โอนเงิน เติมเงิน ประวัติ สแกนจ่าย ถอนเงิน เชิญเพื่อน และโปรไฟล์ การโอนและถอนยังต้องกรอกและยืนยันในหน้าถัดไปอีกครั้ง",
+      "target": {
+        "web": "member.home.quick"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "คอมมิชชั่นและผู้ที่แนะนำ",
+      "body": "คอมมิชชั่นรอดำเนินการ คือยอดที่ยังไม่อนุมัติ ยังถอนไม่ได้\nผู้ใช้ที่แนะนำ คือจำนวนคนที่สมัครผ่านคุณโดยตรง\nแชร์ลิงก์แนะนำ ใช้เปิดหน้าลิงก์และ QR ของคุณ",
+      "target": {
+        "web": "member.home.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "latest",
+      "title": "คอมมิชชั่นล่าสุด",
+      "body": "แสดง 5 รายการล่าสุดพร้อมสถานะ\nรอดำเนินการ รอระบบตรวจ\nอนุมัติแล้ว ผ่านการตรวจ\nจ่ายแล้ว เงินเข้ากระเป๋าแล้ว\nกด ดูทั้งหมด เพื่อดูรายการเก่า",
+      "target": {
+        "web": "member.home.latest"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

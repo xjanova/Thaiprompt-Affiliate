@@ -1,0 +1,50 @@
+{
+  "id": "learn.wiki-app",
+  "group": "learn",
+  "title": "คู่มือการใช้งานแอป",
+  "summary": "เปิดอ่านหัวข้อ คำถามที่พบบ่อย และช่องทางติดต่อ",
+  "pages": {
+    "web": [],
+    "app": [
+      "wiki"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คู่มือการใช้งาน",
+      "body": "หน้านี้มีคำอธิบายสั้นๆ เรื่องการใช้แอป และคำถามที่พบบ่อยค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "categories",
+      "title": "หมวดหมู่",
+      "body": "แตะชื่อหมวด เช่น การช้อปปิ้ง หรือ กระเป๋าเงิน เพื่อเปิดอ่าน แตะซ้ำเพื่อปิด",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "faq",
+      "title": "คำถามที่พบบ่อย",
+      "body": "เลื่อนลงแล้วแตะคำถามเพื่อดูคำตอบ เช่น ลืมรหัสผ่าน หรือยกเลิกคำสั่งซื้อ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "contact",
+      "title": "ติดต่อเรา",
+      "body": "ล่างสุดมีปุ่ม อีเมล และ เว็บไซต์ ถ้าต้องการแจ้งปัญหาและติดตามคำตอบในแอป ให้ใช้เมนู ช่วยเหลือ ในหน้าแรก",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

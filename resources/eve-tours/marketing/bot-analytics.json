@@ -1,0 +1,50 @@
+{
+  "id": "marketing.bot-analytics",
+  "group": "marketing",
+  "title": "สถิติของบอท",
+  "summary": "อ่านจำนวนบทสนทนา ข้อความ และผลการตอบของบอท",
+  "pages": {
+    "web": [
+      "chatbot.analytics"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สถิติของบอท",
+      "body": "หน้านี้บอกว่าบอทคุยไปกี่ครั้งและตอบสำเร็จแค่ไหน ถ้าบอทยังไม่เคยตอบใคร ตัวเลขจะเป็น 0 ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "totals",
+      "title": "ยอดรวม",
+      "body": "บทสนทนาทั้งหมด จำนวนการคุย\nข้อความทั้งหมด จำนวนข้อความ\nTokens ปริมาณข้อความที่ AI อ่านและเขียน\nค่าใช้จ่าย ค่า AI เป็นดอลลาร์สหรัฐ ใช้ดูปริมาณการใช้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "quality",
+      "title": "ประสิทธิภาพ",
+      "body": "เวลาตอบกลับเฉลี่ย หน่วย ms คือ 1 ใน 1,000 วินาที\nอัตราความสำเร็จ ยิ่งใกล้ 100% ยิ่งดี ถ้าต่ำลงมากให้แจ้งทีมงาน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pending",
+      "title": "ส่วนที่ยังไม่มีข้อมูล",
+      "body": "ตัวเลขทั้งหน้าเป็นยอดรวมตั้งแต่สร้างบอท ตัวเลือกช่วงเวลาด้านบน กราฟ และ Keywords ยอดนิยม ยังไม่ทำงาน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

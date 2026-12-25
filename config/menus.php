@@ -1136,8 +1136,8 @@ return [
                 ['label' => 'บอทของฉัน', 'route' => 'chatbot.index'],
                 ['label' => 'สร้างบอทใหม่', 'route' => 'chatbot.create'],
                 ['label' => 'ตลาดบอท', 'route' => 'chatbot.marketplace.index'],
-                // 🚫 (2026-09-25 · SELLER-25) เอา "บอทที่เช่า" / "รายได้ของฉัน" ออก — path ชนกับ /{id} (404)
-                //    และ view chatbot.marketplace.my-rentals / my-earnings ยังไม่มี (ถึงแก้ลำดับ route ก็ 500)
+                // 🚫 (2026-09-25 · SELLER-25) ไม่มีเมนู "บอทที่เช่า" / "รายได้ของฉัน"
+                //    (2026-12-25) สอง route นี้เปิดได้แล้ว พาไปหน้า my-rentals และ owner-dashboard/earnings
             ],
         ],
 

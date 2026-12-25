@@ -32,11 +32,11 @@
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">Video Coins</div>
             <h1 id="nvm-cv-h">Video Coins ของฉัน</h1>
-            <div class="nvm-bal">
+            <div data-tour="wallet.coins.balance" class="nvm-bal">
                 <small>ยอด Video Coins คงเหลือ</small>
                 <b class="nvm-foil nvm-num">{{ $balInt }}<span>.{{ $balDec }}</span></b><em>VC</em>
             </div>
-            <div class="nvm-pills">
+            <div data-tour="wallet.coins.buttons" class="nvm-pills">
                 <a class="nvm-pill nvm-pill--gold" href="{{ route('user.video-coins.exchange') }}"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>แลกเป็นเงิน</a>
                 <a class="nvm-pill nvm-pill--glass" href="{{ route('user.video-coins.transactions') }}"><svg class="nvm-ico"><use href="#nvm-i-history"/></svg>ประวัติธุรกรรม</a>
             </div>
@@ -45,7 +45,7 @@
     </div>
 </section>
 
-<section class="nvm-kpis" aria-label="สรุป Video Coins">
+<section data-tour="wallet.coins.stats" class="nvm-kpis" aria-label="สรุป Video Coins">
     @foreach($kpis as [$label, $en, $value, $img, $foot])
         <div class="nvm-card nvm-kpi">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
@@ -58,7 +58,7 @@
 </section>
 
 <div class="nvm-split">
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-tx-h">
+    <section data-tour="wallet.coins.recent" class="nvm-card nvm-box" aria-labelledby="nvm-cv-tx-h">
         <div class="nvm-sec-h">
             <div><small class="nvm-latin">Recent activity</small><h2 id="nvm-cv-tx-h">ธุรกรรมล่าสุด</h2></div>
             <a href="{{ route('user.video-coins.transactions') }}">ดูทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -78,7 +78,7 @@
         @endif
     </section>
 
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-rt-h">
+    <section data-tour="wallet.coins.rates" class="nvm-card nvm-box" aria-labelledby="nvm-cv-rt-h">
         <div class="nvm-sec-h">
             <div><small class="nvm-latin">Exchange rates</small><h2 id="nvm-cv-rt-h">อัตราแลกเปลี่ยน</h2></div>
             @if($exchangeRates->isNotEmpty())

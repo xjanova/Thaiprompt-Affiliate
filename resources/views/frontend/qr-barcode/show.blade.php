@@ -21,7 +21,7 @@
 
     <div class="qs-show">
         <div class="qs-show__col">
-            <section class="nvm-card qs-code" :class="row.is_dynamic && ! row.is_active && 'is-closed'">
+            <section class="nvm-card qs-code" data-tour="marketing.qr-detail.file" :class="row.is_dynamic && ! row.is_active && 'is-closed'">
                 <div class="qs-code__pic"><canvas x-ref="pic" width="400" height="400" role="img" aria-label="ภาพ {{ $row['title'] }}"></canvas><span class="qs-code__off" x-show="row.is_dynamic && ! row.is_active" x-cloak>ปิดลิงก์อยู่</span></div>
                 <div class="qs-acts">
                     <button type="button" class="nvm-btn nvm-btn--gold qs-main" :disabled="!! busy" @click="download()"><svg class="nvm-ico"><use href="#nvm-i-load"/></svg><span x-text="busy === 'download' ? 'กำลังทำไฟล์' : 'ดาวน์โหลดรูป PNG'">ดาวน์โหลดรูป PNG</span></button>
@@ -33,7 +33,7 @@
 
         <div class="qs-show__col">
             @if($stats)
-                <section class="nvm-card qs-box">
+                <section class="nvm-card qs-box" data-tour="marketing.qr-detail.scans">
                     <h2>ยอดสแกน</h2>
                     <div class="qs-nums">
                         <div><b class="nvm-num">{{ number_format($stats['total']) }}</b><span>ทั้งหมด</span></div>
@@ -68,7 +68,7 @@
                     </section>
                 @endif
 
-                <section class="nvm-card qs-box">
+                <section class="nvm-card qs-box" data-tour="marketing.qr-detail.target">
                     <h2>ลิงก์และปลายทาง</h2>
                     <p>เปลี่ยนปลายทางได้ทุกเมื่อ ป้ายที่พิมพ์ไปแล้วใช้ต่อได้</p>
                     <p class="qs-short"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg><span>{{ preg_replace('#^https?://#', '', $row['encoded']) }}</span><button type="button" class="nvm-link" @click="copy(row.encoded)">คัดลอก</button></p>

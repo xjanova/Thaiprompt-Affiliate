@@ -2,7 +2,7 @@
 @php
     $planHas = fn ($name) => \Illuminate\Support\Facades\Route::has($name);
 @endphp
-<section class="nvm-card nvm-box" aria-labelledby="nvm-pl-st-h">
+<section class="nvm-card nvm-box" data-tour="marketing.plan.status" aria-labelledby="nvm-pl-st-h">
     <div class="nvm-sec-h"><div><h2 id="nvm-pl-st-h">อะไรจ่ายแล้ว อะไรยังไม่จ่าย</h2></div></div>
     <ul class="nvm-pl-status">
         <li><span>เงินขายของร้านค้า ค่าวิ่งไรเดอร์ ทิป ของขวัญในไลฟ์ งานบริการ และค่าแนะนำดูดวง</span><span class="nvm-chip nvm-chip--ok">ใช้งานแล้ว</span></li>

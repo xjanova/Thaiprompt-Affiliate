@@ -52,13 +52,13 @@
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-2 sm:flex lg:shrink-0">
-                <button type="button" @click="useMyLocation()" :disabled="locating" class="{{ $gold }} col-span-2">
+                <button type="button" data-tour="network.zone-near.locate" @click="useMyLocation()" :disabled="locating" class="{{ $gold }} col-span-2">
                     <i class="fa-solid" :class="locating ? 'fa-spinner fa-spin' : 'fa-location-crosshairs'"></i> ใช้ตำแหน่งตอนนี้
                 </button>
-                <button type="button" @click="picker.open = !picker.open" :aria-expanded="picker.open" aria-controls="zn-picker" class="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-5 font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/10">
+                <button type="button" data-tour="network.zone-near.pick" @click="picker.open = !picker.open" :aria-expanded="picker.open" aria-controls="zn-picker" class="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-5 font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/10">
                     <i class="fa-solid fa-map-pin"></i> เลือกอำเภอเอง
                 </button>
-                <button type="button" @click="openThreads()" class="relative inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-5 font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/10">
+                <button type="button" data-tour="network.zone-near.messages" @click="openThreads()" class="relative inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-5 font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/10">
                     <i class="fa-solid fa-comments"></i> ข้อความ
                     <span x-show="me.unread > 0" x-cloak x-text="me.unread" class="min-w-[1.4rem] rounded-full bg-rose-500 px-1.5 text-center text-xs font-bold leading-6"></span>
                 </button>
@@ -99,7 +99,7 @@
     <div x-show="zones.length" x-cloak class="grid items-start gap-5 transition-opacity lg:grid-cols-[minmax(0,1fr)_24rem]" :class="loading ? 'opacity-60' : ''" :aria-busy="loading">
 
         {{-- รายละเอียดเขตที่เลือก (มือถืออยู่บนสุด) --}}
-        <section x-ref="detail" class="{{ $card }} scroll-mt-24 overflow-hidden lg:order-2 lg:sticky lg:top-24" aria-label="ผู้จัดการของเขตที่เลือก">
+        <section x-ref="detail" data-tour="network.zone-near.detail" class="{{ $card }} scroll-mt-24 overflow-hidden lg:order-2 lg:sticky lg:top-24" aria-label="ผู้จัดการของเขตที่เลือก">
             <template x-if="zone">
                 <div>
                     <div class="border-b border-slate-100 p-5 dark:border-white/10">
@@ -132,7 +132,7 @@
                                 <a href="{{ route('user.tickets.create') }}" class="{{ $navy }} w-full"><i class="fa-solid fa-headset"></i> ติดต่อทีมงาน</a>
                             </div>
                         </template>
-                        <button type="button" @click="openComplaint(zone.code)" class="{{ $soft }} w-full"><i class="fa-solid fa-bullhorn text-rose-500"></i> ร้องเรียนเรื่องในเขตนี้</button>
+                        <button type="button" data-tour="network.zone-near.complain" @click="openComplaint(zone.code)" class="{{ $soft }} w-full"><i class="fa-solid fa-bullhorn text-rose-500"></i> ร้องเรียนเรื่องในเขตนี้</button>
                     </div>
                 </div>
             </template>
@@ -149,7 +149,7 @@
                 </div>
             </section>
 
-            <section class="{{ $card }} p-2 sm:p-3" aria-labelledby="zn-list-h">
+            <section data-tour="network.zone-near.list" class="{{ $card }} p-2 sm:p-3" aria-labelledby="zn-list-h">
                 <h2 id="zn-list-h" class="px-3 pb-2 pt-3 text-lg font-bold text-slate-900 dark:text-white" x-text="hereWord + 'และเขตรอบ ๆ'"></h2>
                 <ul>
                     <template x-for="(z, i) in zones" :key="z.code">

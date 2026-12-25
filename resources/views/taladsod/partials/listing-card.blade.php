@@ -20,7 +20,7 @@
     $lcHasOptions = (int) ($listing->option_groups_count ?? 0) > 0;
     $lcCashback = $listing->cashback_percent;
 @endphp
-<article class="sf-card">
+<article data-tour="market.listing.card" class="sf-card">
     <a href="{{ route('taladsod.listing', $listing->slug) }}" aria-label="{{ $listing->title }}">
         <div class="sf-media">
             @if($lcImage)

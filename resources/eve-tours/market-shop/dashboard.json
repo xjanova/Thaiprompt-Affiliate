@@ -1,0 +1,131 @@
+{
+  "id": "market-shop.dashboard",
+  "group": "market-shop",
+  "title": "หน้าร้านวันนี้",
+  "summary": "เปิดปิดร้าน รับออเดอร์ และดูยอดขายของร้านตลาดสด",
+  "pages": {
+    "web": [
+      "taladsod.seller.dashboard"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าร้านวันนี้",
+      "body": "หน้านี้คือหน้าหลักของร้านตลาดสด ใช้เปิดปิดร้าน ดูออเดอร์ที่รอรับ และดูยอดขาย เปิดหน้านี้ค้างไว้ตอนขาย ระบบจะแจ้งเมื่อมีออเดอร์ใหม่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "nav",
+      "title": "เมนูของร้าน",
+      "body": "แถบนี้พาไปหน้าออเดอร์ ออเดอร์ที่ต้องชี้แจง สินค้า รายได้ ไรเดอร์ของร้าน และตั้งค่าร้าน บนมือถือเลื่อนแถบไปทางซ้ายเพื่อดูเมนูที่เหลือ ตัวเลขข้าง ออเดอร์ คือจำนวนที่รอรับ",
+      "target": {
+        "web": "market-shop.nav"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "not-visible",
+      "title": "ลูกค้ายังไม่เห็นร้าน",
+      "body": "ข้อความในกรอบนี้บอกสาเหตุ ถ้ารอแอดมินยืนยัน ให้ลงเมนูเตรียมไว้ก่อน ถ้าร้านถูกระงับหรือปิดใช้งาน ให้ติดต่อทีมงาน",
+      "target": {
+        "web": "market-shop.dashboard.not-visible"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "presence",
+      "title": "สถานะร้าน",
+      "body": "บอกว่าร้านเปิดอยู่ ปิดอยู่ หรือยังไม่ถึงเวลาเปิดที่ตั้งไว้\nสวิตช์ ร้านเคลื่อนที่ ใช้กับรถเข็นและตลาดนัดที่ย้ายจุดขาย เมื่อสลับ ระบบถามยืนยันและปิดร้านไว้ก่อน",
+      "target": {
+        "web": "market-shop.dashboard.presence"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "closed",
+      "title": "เปิดร้าน",
+      "body": "ใส่เวลาปิดร้านได้ถ้าต้องการให้ปิดเอง แล้วกด เปิดร้าน ร้านเคลื่อนที่จะเห็นช่องบอกจุดขายและปุ่ม เปิดร้านที่นี่วันนี้ ต้องอนุญาตให้ใช้ตำแหน่ง ลูกค้าที่ติดตามร้านจะได้รับแจ้งเตือน",
+      "target": {
+        "web": "market-shop.dashboard.closed"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "open",
+      "title": "ร้านเปิดอยู่",
+      "body": "ดูตำแหน่งร้านที่ลูกค้าเห็นและตั้งเวลาปิดได้ ร้านเคลื่อนที่กด ย้ายร้านมาที่นี่ เมื่อเปลี่ยนจุดขาย ถ้าเปิดส่งตำแหน่งสด ให้เปิดหน้านี้ค้างไว้ ตำแหน่งเงียบเกิน 30 นาทีระบบปิดร้านให้\nเลิกขายแล้วกด ปิดร้าน ออเดอร์ที่รับไว้ยังทำต่อได้",
+      "target": {
+        "web": "market-shop.dashboard.open"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "kpis",
+      "title": "ตัวเลขของร้าน",
+      "body": "จำนวนออเดอร์ที่รอรับ ออเดอร์ที่กำลังทำ ยอดขายรวม และจำนวนเมนู แตะการ์ดเพื่อไปหน้านั้น มีออเดอร์รอรับให้รีบกดเข้าไปรับ ถ้าไม่รับในเวลาที่กำหนด ระบบจะยกเลิกให้เอง",
+      "target": {
+        "web": "market-shop.dashboard.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "orders",
+      "title": "ออเดอร์ล่าสุด",
+      "body": "แตะแถวเพื่อเปิดรายละเอียดออเดอร์ กด ดูทั้งหมด เพื่อไปหน้าออเดอร์ของร้าน",
+      "target": {
+        "web": "market-shop.dashboard.orders"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "gp",
+      "title": "ค่าธรรมเนียม GP",
+      "body": "บอกว่าร้านยังอยู่ในช่วงฟรีถึงวันไหน หรือตอนนี้คิดอัตราเท่าไร ค่า GP บวกบนราคาที่ลูกค้าเห็นเฉพาะออเดอร์ส่งไรเดอร์ ร้านได้ราคาที่ตั้งไว้เต็ม",
+      "target": {
+        "web": "market-shop.dashboard.gp"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "menu",
+      "title": "เมนูของร้าน",
+      "body": "แตะเมนูเพื่อแก้ไข ร้านที่ยังไม่มีเมนูให้กด ลงเมนูแรก ก่อน แล้วค่อยกลับมาเปิดร้าน",
+      "target": {
+        "web": "market-shop.dashboard.menu"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

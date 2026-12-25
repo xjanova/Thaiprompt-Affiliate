@@ -59,25 +59,25 @@
             <input type="hidden" name="position_id" value="{{ $position->id }}">
             <div class="nvm-dx-pct nvm-num" aria-live="polite"><span x-text="pct">50</span>%</div>
             <input type="range" class="nvm-dx-range" min="1" max="100" step="1" x-model.number="pct" aria-label="เปอร์เซ็นต์ที่ถอน">
-            <div class="nvm-dx-quick" role="group" aria-label="เลือกเปอร์เซ็นต์ด่วน">
+            <div data-tour="crypto.remove-liquidity.percent" class="nvm-dx-quick" role="group" aria-label="เลือกเปอร์เซ็นต์ด่วน">
                 <template x-for="v in [25, 50, 75, 100]" :key="v">
                     <button type="button" :class="{ 'is-on': pct === v }" @click="pct = v" x-text="v === 100 ? 'ทั้งหมด' : v + '%'"></button>
                 </template>
             </div>
 
-            <dl class="nvm-kv">
+            <dl data-tour="crypto.remove-liquidity.result" class="nvm-kv">
                 <dt>LP Token ที่ถอน</dt><dd class="nvm-num" x-text="fmt(lpOut())"></dd>
                 <dt>ได้รับ {{ $symA }} (ประมาณ)</dt><dd class="nvm-num" x-text="fmt(preview.a * pct / 100)"></dd>
                 <dt>ได้รับ {{ $symB }} (ประมาณ)</dt><dd class="nvm-num" x-text="fmt(preview.b * pct / 100)"></dd>
             </dl>
 
-            <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="busy">
+            <button data-tour="crypto.remove-liquidity.submit" type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="busy">
                 <svg class="nvm-ico"><use href="#nvm-i-down"/></svg>ถอนสภาพคล่อง
             </button>
         </form>
     </section>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-dx-pos-h">
+    <aside data-tour="crypto.remove-liquidity.position" class="nvm-card nvm-box" aria-labelledby="nvm-dx-pos-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Position</small><h2 id="nvm-dx-pos-h">ตำแหน่งปัจจุบัน</h2></div></div>
         <div class="nvm-dx-pool__head">
             <span class="nvm-dx-pair" aria-hidden="true"><span class="nvm-dx-coin">{{ $abbr($symA) }}</span><span class="nvm-dx-coin nvm-dx-coin--b">{{ $abbr($symB) }}</span></span>

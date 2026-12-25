@@ -33,7 +33,7 @@
             <div class="nvm-eyebrow nvm-latin">Services</div>
             <h1 id="nvm-sn-h">บริการถึงที่ ง่าย ครบ จบในแอปเดียว</h1>
             <p class="nvm-ph__lead">นวด ตัดผม ซ่อมแอร์ ทำความสะอาด สอนพิเศษ และอีกมากมาย จากผู้ให้บริการมืออาชีพ</p>
-            <form class="nvm-sn-search" action="{{ route('user.services.index') }}" method="GET" role="search">
+            <form class="nvm-sn-search" data-tour="service.services.search" action="{{ route('user.services.index') }}" method="GET" role="search">
                 @foreach(['category', 'min_price', 'max_price', 'min_rating', 'sort'] as $keep)
                     @if(($f[$keep] ?? '') !== '' && ($f[$keep] ?? null) !== null)
                         <input type="hidden" name="{{ $keep }}" value="{{ $f[$keep] }}">
@@ -58,7 +58,7 @@
         <div class="nvm-sec-h">
             <div><small class="nvm-latin">Categories</small><h2 id="nvm-sn-cat-h">หมวดหมู่บริการ</h2></div>
         </div>
-        <nav class="nvm-sn-cats" aria-label="หมวดหมู่บริการ">
+        <nav class="nvm-sn-cats" data-tour="service.services.categories" aria-label="หมวดหมู่บริการ">
             <a class="nvm-sn-cat {{ empty($f['category']) ? 'is-on' : '' }}" href="{{ route('user.services.index', array_filter(['q' => $f['q'] ?? null])) }}">
                 <span class="nvm-sn-cat__ic"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg></span>
                 <b>ทั้งหมด</b>
@@ -116,7 +116,7 @@
             <a href="{{ route('user.services.index') }}"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ล้างตัวกรอง</a>
         @endif
     </div>
-    <form class="nvm-filter" action="{{ route('user.services.index') }}" method="GET">
+    <form class="nvm-filter" data-tour="service.services.filter" action="{{ route('user.services.index') }}" method="GET">
         @if(($f['q'] ?? '') !== '')<input type="hidden" name="q" value="{{ $f['q'] }}">@endif
         <div class="nvm-field">
             <label class="nvm-label" for="nvm-sn-fc">หมวดหมู่</label>
@@ -171,7 +171,7 @@
             </h2>
         </div>
         @if($services->count() > 0)
-            <div class="nvm-seg" role="group" aria-label="รูปแบบการแสดงผล">
+            <div class="nvm-seg" data-tour="service.services.view" role="group" aria-label="รูปแบบการแสดงผล">
                 <button type="button" :class="{ 'is-on': view === 'grid' }" :aria-pressed="(view === 'grid').toString()" @click="view = 'grid'">ตาราง</button>
                 <button type="button" :class="{ 'is-on': view === 'list' }" :aria-pressed="(view === 'list').toString()" @click="view = 'list'">รายการ</button>
             </div>

@@ -43,7 +43,7 @@
 {{-- ── ตัวกรอง ───────────────────────────────────────────── --}}
 <section class="nvm-card nvm-box" aria-labelledby="nvm-um-mp-f">
     <h2 class="nvm-sr" id="nvm-um-mp-f">ค้นหาและกรองสินค้า</h2>
-    <form method="GET" action="{{ route('user.marketplace.products') }}" class="nvm-filter">
+    <form method="GET" action="{{ route('user.marketplace.products') }}" class="nvm-filter" data-tour="marketing.affiliate.filter">
         <div class="nvm-field">
             <label class="nvm-label" for="mp-search">ค้นหา</label>
             <input type="search" id="mp-search" name="search" class="nvm-input" value="{{ is_string(request('search')) ? request('search') : '' }}" placeholder="ชื่อสินค้า…">
@@ -103,7 +103,7 @@
                     @if($product->category)<small class="nvm-um-mp__cat">{{ $product->category->name }}</small>@endif
                     <h3>{{ $product->name }}</h3>
                     @if($product->short_description)<p>{{ $product->short_description }}</p>@endif
-                    <div class="nvm-um-mp__price">
+                    <div class="nvm-um-mp__price" data-tour="marketing.affiliate.price">
                         <b class="nvm-num">{{ $baht($product->price) }}</b>
                         @if($product->compare_at_price && $product->compare_at_price > $product->price)
                             <s class="nvm-num">{{ $baht($product->compare_at_price) }}</s>
@@ -120,7 +120,7 @@
                             <span><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>{{ number_format((float) $product->rating_average, 1) }}</span>
                         @endif
                     </div>
-                    <a class="nvm-btn nvm-btn--gold nvm-btn--sm nvm-btn--block" href="{{ route('shop.show', $product->slug ?: $product->id) }}" target="_blank" rel="noopener"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>ดูสินค้าและแชร์</a>
+                    <a class="nvm-btn nvm-btn--gold nvm-btn--sm nvm-btn--block" data-tour="marketing.affiliate.open" href="{{ route('shop.show', $product->slug ?: $product->id) }}" target="_blank" rel="noopener"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>ดูสินค้าและแชร์</a>
                 </div>
             </article>
         @endforeach
@@ -145,7 +145,7 @@
 <div class="nvm-split">
     <section class="nvm-card nvm-box" aria-labelledby="nvm-um-mp-how">
         <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-um-mp-how">แนะนำสินค้าแล้วได้รายได้อย่างไร</h2></div></div>
-        <ol class="nvm-steps">
+        <ol class="nvm-steps" data-tour="marketing.affiliate.howto">
             <li><span><b>ชวนเข้าสายก่อน</b> — ให้เพื่อนสมัครผ่านลิงก์แนะนำของคุณ เขาจะอยู่ในสายงานของคุณ</span></li>
             <li><span><b>ส่งสินค้าที่เหมาะกับเขา</b> — เลือกจากรายการด้านบน ดูป้ายคะแนน PV ของแต่ละชิ้น</span></li>
             <li><span><b>เขาสั่งซื้อและได้รับของ</b> — คะแนน PV ของออเดอร์นับเข้าผังผู้บริโภค</span></li>

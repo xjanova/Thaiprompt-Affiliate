@@ -2,7 +2,7 @@
     🔐 (2026-12-22) ตั้ง PIN กระเป๋าเงินครั้งแรก — แสดงแทนฟอร์มโอนเมื่อยังไม่มี PIN (โอนเงินต้องมี PIN ทุกกระเป๋า)
     ใช้ endpoint เดียวกับหน้าส่งของขวัญ (gifts.pin) · ตั้งสำเร็จแล้วโหลดหน้าเดิมใหม่
 --}}
-<section class="nvm-card nvm-box" aria-labelledby="nvm-pin-h" x-data="nvmPinSetup(@js(route('gifts.pin')))">
+<section data-tour="wallet.pin.gate" class="nvm-card nvm-box" aria-labelledby="nvm-pin-h" x-data="nvmPinSetup(@js(route('gifts.pin')))">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Security</small><h2 id="nvm-pin-h">ตั้ง PIN ก่อนโอนเงิน</h2></div></div>
     <p class="nvm-help">PIN 6 หลักใช้ยืนยันทุกครั้งที่โอนเงินออก กันคนอื่นโอนเงินคุณตอนลืมออกจากระบบ</p>
     <form class="nvm-form nvm-gap-t" @submit.prevent="save()">

@@ -5,7 +5,8 @@
   "summary": "ค้นหาสินค้า เลือกหมวด กรองและเรียงสินค้า แล้วเปิดดูสินค้าที่สนใจ",
   "pages": {
     "web": [
-      "storefront.index"
+      "storefront.index",
+      "home"
     ],
     "app": []
   },

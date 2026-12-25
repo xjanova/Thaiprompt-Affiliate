@@ -18,7 +18,7 @@
         ? (\App\Services\Classroom\ClassroomPaths::label((string) $c['audience']) ?? ($c['audience_label'] ?? null))
         : null;
 @endphp
-<a href="{{ $ccHref }}" class="nvm-card nvm-cr-card {{ $ccDone ? 'is-done' : '' }}">
+<a href="{{ $ccHref }}" data-tour="learn.classroom.card" class="nvm-card nvm-cr-card {{ $ccDone ? 'is-done' : '' }}">
     <span class="nvm-cr-card__img">
         @if(! empty($c['cover_url']))
             <img src="{{ $c['cover_url'] }}" alt="" width="800" height="450" loading="lazy">

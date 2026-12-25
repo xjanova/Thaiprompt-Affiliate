@@ -1,0 +1,83 @@
+{
+  "id": "shop.pos-device-detail",
+  "group": "shop",
+  "title": "รายละเอียดอุปกรณ์ POS",
+  "summary": "ดูยอดขายและสถานะของเครื่องขายหนึ่งเครื่อง",
+  "pages": {
+    "web": [
+      "seller.pos.devices.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "อุปกรณ์ POS",
+      "body": "หน้านี้แสดงข้อมูลของเครื่องขายหน้าร้านหนึ่งเครื่อง ปุ่ม เปิดหน้าแคชเชียร์ ด้านบนใช้เริ่มขายด้วยเครื่องนี้ ถ้าไม่เห็นปุ่ม แปลว่าเครื่องถูกปิดหรือหมดอายุค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "ยอดของเครื่องนี้",
+      "body": "จำนวนบิลและยอดขาย ทั้งวันนี้และทั้งหมด นับเฉพาะที่ขายผ่านเครื่องนี้",
+      "target": {
+        "web": "shop.pos-device.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "info",
+      "title": "สถานะเครื่อง",
+      "body": "ออนไลน์คือเครื่องกำลังเชื่อมต่ออยู่ เปิดใช้งานเป็นปิด แปลว่าใช้ขายไม่ได้",
+      "target": {
+        "web": "shop.pos-device.info"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "plan",
+      "title": "แพ็กเกจอุปกรณ์",
+      "body": "ดูสถานะ วันหมดอายุ และค่าบริการของเครื่องนี้ที่นี่",
+      "target": {
+        "web": "shop.pos-device.plan"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "session",
+      "title": "กะที่เปิดอยู่",
+      "body": "เครื่องนี้มีกะที่ยังไม่ปิด กด ปิดกะ เพื่อนับเงินสด หรือ ดูเซสชัน เพื่อดูยอดก่อน",
+      "target": {
+        "web": "shop.pos-device.session"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "recent",
+      "title": "รายการขายล่าสุด",
+      "body": "10 บิลล่าสุดของเครื่อง กดเลขรายการเพื่อเปิดบิล",
+      "target": {
+        "web": "shop.pos-device.recent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

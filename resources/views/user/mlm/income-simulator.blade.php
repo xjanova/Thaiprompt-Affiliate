@@ -50,7 +50,7 @@
         <div><h2 id="nvm-pl-role-h">คุณอยากทำอะไรบ้าง</h2></div>
         <a href="#" @click.prevent="reset()">เริ่มใหม่</a>
     </div>
-    <div class="nvm-pl-roles">
+    <div class="nvm-pl-roles" data-tour="marketing.income-sim.roles">
         @foreach($roles as $key => [$name, $note, $img])
             <button type="button" class="nvm-pl-role" :class="{ 'is-on': on.{{ $key }} }" :aria-pressed="on.{{ $key }} ? 'true' : 'false'" @click="on.{{ $key }} = ! on.{{ $key }}">
                 <span class="nvm-pl-role__tick" aria-hidden="true"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg></span>
@@ -60,7 +60,7 @@
             </button>
         @endforeach
     </div>
-    <div class="nvm-pl-presets">
+    <div class="nvm-pl-presets" data-tour="marketing.income-sim.presets">
         <span>เริ่มจากตัวอย่าง</span>
         @foreach($presets as $key => $name)
             <button type="button" class="nvm-pl-pill" @click="usePreset('{{ $key }}')">{{ $name }}</button>
@@ -69,7 +69,7 @@
 </section>
 
 <div class="nvm-pl-main">
-<div class="nvm-pl-cards">
+<div class="nvm-pl-cards" data-tour="marketing.income-sim.inputs">
 
     <div class="nvm-card nvm-box nvm-empty" x-show="activeKeys.length === 0" x-cloak>
         <img src="{{ asset('images/nova/mascot/welcome.webp') }}" alt="" width="130" height="130" loading="lazy">
@@ -240,7 +240,7 @@
 </div>
 
 {{-- ═══ สรุป ═══ --}}
-<aside class="nvm-pl-side" id="nvm-pl-sum" aria-labelledby="nvm-pl-sum-h">
+<aside class="nvm-pl-side" data-tour="marketing.income-sim.result" id="nvm-pl-sum" aria-labelledby="nvm-pl-sum-h">
     <div class="nvm-pl-sum">
         <h2 class="nvm-pl-sum__k" id="nvm-pl-sum-h">เงินเข้ากระเป๋าต่อเดือน</h2>
         <p class="nvm-pl-big" aria-live="polite"><span x-text="baht(total, 0)">0</span><small>บาท</small></p>
@@ -274,7 +274,7 @@
 </aside>
 </div>
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-pl-goal-h" x-show="activeKeys.length > 0" x-cloak>
+<section class="nvm-card nvm-box" data-tour="marketing.income-sim.goal" aria-labelledby="nvm-pl-goal-h" x-show="activeKeys.length > 0" x-cloak>
     <div class="nvm-sec-h"><div><h2 id="nvm-pl-goal-h">อยากได้เดือนละเท่าไร</h2></div></div>
     <x-nova.plan-slider model="goal" label="เป้าหมายต่อเดือน (ก่อนค่าธรรมเนียมและภาษี)" :min="500" :max="100000" :step="500" unit="บาท"/>
     <div class="nvm-pl-goals">

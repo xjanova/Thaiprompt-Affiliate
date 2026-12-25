@@ -84,7 +84,7 @@
             <h2 id="nvm-cr-path-h">คุณอยากไปทางไหน</h2>
             <p>เลือกเป้าหมาย แล้วเรียนตามลำดับที่จัดไว้ให้ ข้ามไปหลักสูตรไหนก่อนก็ได้</p>
         </div>
-        <div class="nvm-cr-goals" role="tablist" aria-label="เป้าหมายการเรียน">
+        <div class="nvm-cr-goals" data-tour="learn.classroom.goals" role="tablist" aria-label="เป้าหมายการเรียน">
             @foreach($paths as $key => $path)
                 <button type="button" role="tab" id="cr-tab-{{ $key }}" aria-controls="cr-panel-{{ $key }}" class="nvm-cr-goal {{ $key === $activePath ? 'is-on' : '' }}"
                         :class="{ 'is-on': path === '{{ $key }}' }" :aria-selected="path === '{{ $key }}' ? 'true' : 'false'" aria-selected="{{ $key === $activePath ? 'true' : 'false' }}"
@@ -139,7 +139,7 @@
 @if(! empty($myCourses))
     <section aria-labelledby="nvm-cv-my-h" class="nvm-stack nvm-rv">
         <div class="nvm-cr-head nvm-cr-head--row">
-            <h2 id="nvm-cv-my-h">เรียนต่อจากที่ค้างไว้</h2>
+            <h2 id="nvm-cv-my-h" data-tour="learn.classroom.mine">เรียนต่อจากที่ค้างไว้</h2>
             @if($myCourseTotal > count($myCourses))
                 <a href="{{ route('user.classroom.my') }}" class="nvm-cv-go">ดูทั้งหมด {{ $myCourseTotal }} คอร์ส<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
             @endif
@@ -164,7 +164,7 @@
             <p>เรียนฟรี เรียนจบรับ XP และใบประกาศ</p>
         </div>
         <div class="nvm-cr-filters">
-            <form method="GET" action="{{ route('user.classroom.index') }}#catalog" class="nvm-cv-search" role="search">
+            <form method="GET" action="{{ route('user.classroom.index') }}#catalog" class="nvm-cv-search" data-tour="learn.classroom.search" role="search">
                 @if($audFilter !== '')
                     <input type="hidden" name="audience" value="{{ $audFilter }}">
                 @endif
@@ -234,7 +234,7 @@
 @elseif(! empty($courses))
     <section aria-labelledby="nvm-cr-badge-h" class="nvm-stack nvm-rv">
         <div class="nvm-cr-head">
-            <h2 id="nvm-cr-badge-h">อบรมรับป้าย "ผ่านการอบรม"</h2>
+            <h2 id="nvm-cr-badge-h" data-tour="learn.classroom.role">อบรมรับป้าย "ผ่านการอบรม"</h2>
             <p>ดูครบแล้วสอบผ่าน ป้ายจะขึ้นข้างป้ายยืนยันตัวตนของคุณ ไม่บังคับ เปิดร้าน รับงาน หรือสั่งของได้เหมือนเดิม</p>
         </div>
         <div class="nvm-cr-badges">
@@ -276,7 +276,7 @@
 @if(! empty($guides))
     <section aria-labelledby="nvm-cg-list-h" class="nvm-stack nvm-rv">
         <div class="nvm-cr-head">
-            <h2 id="nvm-cg-list-h">คู่มือใช้งานจากหน้าจอจริง</h2>
+            <h2 id="nvm-cg-list-h" data-tour="learn.classroom.guides">คู่มือใช้งานจากหน้าจอจริง</h2>
             <p>ไม่ต้องสอบ เปิดทำตามทีละขั้นได้ทุกเมื่อ</p>
         </div>
         <div class="nvm-cv-grid">

@@ -13,7 +13,7 @@
     };
 @endphp
 @if(empty($certificates))
-    <div class="nvm-empty">
+    <div class="nvm-empty" data-tour="learn.certificates.empty">
         <img src="{{ asset('images/nova/deco/scroll.webp') }}" alt="" width="86" height="86" loading="lazy">
         <b>ยังไม่มีใบประกาศ</b>
         เรียนหลักสูตรให้จบ (และสอบผ่านถ้ามีสอบท้ายคอร์ส) แล้วรับใบประกาศพร้อมรหัสตรวจสอบ
@@ -21,7 +21,7 @@
 @else
     <ul class="nvm-cv-lessons">
         @foreach($certificates as $cert)
-            <li class="nvm-cv-lesson">
+            <li class="nvm-cv-lesson" data-tour="learn.certificates.item">
                 <span class="nvm-cv-ltype" aria-hidden="true">📜</span>
                 <div class="nvm-cv-lesson__t">
                     <small>ออกเมื่อ {{ $clDate($cert['issued_at']) }} · รหัส <span class="nvm-num">{{ $cert['code'] }}</span></small>

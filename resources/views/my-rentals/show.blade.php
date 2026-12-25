@@ -23,20 +23,13 @@
                 <div class="card-body">
                     <div class="row">
                         <div class="col-md-3 text-center">
-                            @if($rental->botProfile->avatar_url)
-                                <img src="{{ $rental->botProfile->avatar_url }}"
-                                     class="rounded-circle img-fluid mb-2"
-                                     style="max-width: 100px;"
-                                     alt="{{ $rental->botProfile->name }}">
-                            @else
-                                <div class="rounded-circle bg-primary text-white mx-auto mb-2 d-flex align-items-center justify-content-center"
-                                     style="width: 100px; height: 100px; font-size: 2.5rem;">
-                                    🤖
-                                </div>
-                            @endif
+                            <div class="rounded-circle bg-primary text-white mx-auto mb-2 d-flex align-items-center justify-content-center"
+                                 style="width: 100px; height: 100px; font-size: 2.5rem;">
+                                🤖
+                            </div>
                         </div>
                         <div class="col-md-9">
-                            <h4 class="mb-2">{{ $rental->botProfile->name }}</h4>
+                            <h4 class="mb-2">{{ $rental->botProfile->display_name }}</h4>
                             <p class="text-muted">{{ $rental->botProfile->description }}</p>
                             <p class="mb-1">
                                 <strong>เจ้าของ:</strong> {{ $rental->botProfile->owner->name }}
@@ -115,11 +108,11 @@
                                 @else
                                     <span class="badge bg-secondary">ปิด</span>
                                 @endif
-                                @if($rental->isActive())
+                                @if($rental->isActive() && $rental->auto_renew)
                                     <form method="POST" action="{{ route('my-rentals.toggle-auto-renew', $rental->id) }}" class="d-inline">
                                         @csrf
                                         <button type="submit" class="btn btn-sm btn-outline-secondary ms-2">
-                                            เปลี่ยน
+                                            ปิด
                                         </button>
                                     </form>
                                 @endif
@@ -232,7 +225,7 @@
                         </button>
                     @else
                         <a href="{{ route('marketplace.show', $rental->bot_profile_id) }}" class="btn btn-primary w-100 mb-2">
-                            <i class="fas fa-redo"></i> เช่าอีกครั้ง
+                            <i class="fas fa-robot"></i> ดูหน้าบอท
                         </a>
                     @endif
 

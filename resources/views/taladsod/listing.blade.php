@@ -94,7 +94,7 @@
         <div class="ts-pdp">
             {{-- ════════ รูปสินค้า ════════ --}}
             <div class="a-gallery">
-                <div class="tp-card" style="padding:12px;">
+                <div data-tour="market.product.gallery" class="tp-card" style="padding:12px;">
                     <div style="position:relative; aspect-ratio:1/1; max-height:560px; width:100%; border-radius:18px; overflow:hidden; background:var(--surf); box-shadow:var(--inset-sm); display:grid; place-items:center;"
                          x-on:touchstart.passive="sx = $event.touches[0].clientX" x-on:touchend="swipe($event.changedTouches[0].clientX)">
                         @if(count($images) > 0)
@@ -136,7 +136,7 @@
             <div class="a-info sf-stack">
                 {{-- ร้าน --}}
                 @if($seller)
-                    <div class="tp-card" style="padding:16px;">
+                    <div data-tour="market.product.shop" class="tp-card" style="padding:16px;">
                         <div style="display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap;">
                             <a href="{{ route('taladsod.seller', $seller->id) }}" class="ts-avatar" style="text-decoration:none;" aria-label="ไปหน้าร้าน {{ $seller->shop_name }}">
                                 @if($seller->shop_image)
@@ -198,7 +198,7 @@
                 @endif
 
                 {{-- รีวิว --}}
-                <div class="tp-card">
+                <div data-tour="market.product.reviews" class="tp-card">
                     <div class="ts-row" style="justify-content:space-between; margin-bottom:10px;">
                         <h2 class="ts-h2"><i class="fas fa-star" style="color:var(--sf-star, #e6b347);" aria-hidden="true"></i> รีวิวจากผู้ซื้อ</h2>
                         @if($reviewTotal > 0)
@@ -231,7 +231,7 @@
             {{-- ════════ ขวา: ราคา + ตัวเลือก + สั่งซื้อ ════════ --}}
             <aside class="a-buy" aria-label="สั่งซื้อสินค้า">
                 <div class="tp-card ts-stack" style="padding:20px; gap:16px;">
-                    <div>
+                    <div data-tour="market.product.price">
                         <h1 class="sf-h1" style="font-size:clamp(22px,3.6vw,28px);">{{ $listing->title }}</h1>
                         <div class="ts-row" style="gap:8px; margin-top:10px; align-items:baseline;">
                             <span class="ts-money" style="font-size:30px;">฿<span x-text="money(unitPrice)">{{ $ui::money($listing->price) }}</span></span>
@@ -259,7 +259,7 @@
 
                     {{-- ตัวเลือกสินค้า --}}
                     <template x-for="group in groups" :key="group.id">
-                        <fieldset style="border:0; margin:0; padding:0; min-width:0;" :id="'grp-' + group.id">
+                        <fieldset data-tour="market.product.options" style="border:0; margin:0; padding:0; min-width:0;" :id="'grp-' + group.id">
                             <legend style="padding:0; width:100%;">
                                 <span class="ts-row" style="justify-content:space-between; gap:6px;">
                                     <b style="font-size:14.5px;" x-text="group.name"></b>
@@ -287,7 +287,7 @@
                     </template>
 
                     {{-- จำนวน + โน้ต --}}
-                    <div class="ts-row" style="justify-content:space-between;">
+                    <div data-tour="market.product.quantity" class="ts-row" style="justify-content:space-between;">
                         <span class="ts-label" style="margin:0;">จำนวน</span>
                         <div class="sf-qty" role="group" aria-label="จำนวน">
                             <button type="button" x-on:click="qty = Math.max(1, qty - 1)" aria-label="ลดจำนวน">−</button>
@@ -295,7 +295,7 @@
                             <button type="button" x-on:click="qty = Math.min(maxQty, qty + 1)" aria-label="เพิ่มจำนวน">+</button>
                         </div>
                     </div>
-                    <div>
+                    <div data-tour="market.product.note">
                         <label class="ts-label" for="ts-note">โน้ตถึงร้าน <span class="ts-muted" style="font-weight:600;">(ไม่บังคับ)</span></label>
                         <input id="ts-note" type="text" class="tp-input" maxlength="255" x-model="note" placeholder="เช่น ไม่ใส่ผัก เผ็ดน้อย แยกน้ำ">
                     </div>
@@ -314,7 +314,7 @@
                         @if(! $shopOpen)
                             <div class="sf-note sf-note-warn"><i class="fas fa-moon" aria-hidden="true"></i> ร้านปิดอยู่ — ใส่ตะกร้าเก็บไว้ได้ แล้วสั่งเมื่อร้านเปิด</div>
                         @endif
-                        <div class="ts-grid" style="--ts-min:150px; gap:10px;">
+                        <div data-tour="market.product.buy" class="ts-grid" style="--ts-min:150px; gap:10px;">
                             <button type="button" class="ts-btn3d soft block" x-on:click="add(false)" :disabled="adding">
                                 <i class="fas" :class="adding === 'cart' ? 'fa-circle-notch ts-spin' : 'fa-basket-shopping'" aria-hidden="true"></i> ใส่ตะกร้า
                             </button>
@@ -338,7 +338,7 @@
                             <span class="ts-pill ts-tone-muted"><i class="fas fa-person-walking" aria-hidden="true"></i> รับเองที่ร้าน</span>
                         </div>
                         @if($riderEnabled)
-                            <div class="tp-inset" style="border-radius:16px; padding:12px 14px;">
+                            <div data-tour="market.product.delivery" class="tp-inset" style="border-radius:16px; padding:12px 14px;">
                                 <div class="ts-row" style="justify-content:space-between;">
                                     <span style="font-size:13px; font-weight:700;"><i class="fas fa-motorcycle" style="color:var(--accent2);" aria-hidden="true"></i> ไรเดอร์ส่งถึงบ้าน</span>
                                     <span class="ts-muted ts-small">เริ่ม ฿{{ $ui::money($deliveryBaseRate) }} + ฿{{ $ui::money($deliveryPerKm) }}/กม.</span>

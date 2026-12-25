@@ -41,7 +41,7 @@
 
 @include('user.classroom.partials.stats', ['summary' => $summary])
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-cv-lv-h">
+<section class="nvm-card nvm-box" data-tour="learn.achievements.level" aria-labelledby="nvm-cv-lv-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Level</small><h2 id="nvm-cv-lv-h">เลเวล {{ (int) $level['level'] }}</h2></div></div>
     <div class="nvm-meter nvm-cv-bar">
         <div class="nvm-meter__row">
@@ -53,7 +53,7 @@
 </section>
 
 <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-bd-h">
-    <div class="nvm-sec-h">
+    <div class="nvm-sec-h" data-tour="learn.achievements.badges">
         <div><small class="nvm-latin">Badges</small><h2 id="nvm-cv-bd-h">ตราสัญลักษณ์</h2></div>
         <span class="nvm-chip nvm-chip--gold nvm-num">ได้แล้ว {{ count($earned) }}/{{ count($badges) }}</span>
     </div>
@@ -70,7 +70,7 @@
                     $bTarget = max(1, (int) $b['progress_target']);
                     $bPct = (int) min(100, floor(((int) $b['progress_current']) * 100 / $bTarget));
                 @endphp
-                <div class="nvm-cv-badge {{ $b['earned'] ? 'is-earned' : 'is-locked' }}" data-color="{{ $b['color'] }}">
+                <div class="nvm-cv-badge {{ $b['earned'] ? 'is-earned' : 'is-locked' }}" data-tour="learn.achievements.badge" data-color="{{ $b['color'] }}">
                     <span class="nvm-cv-badge__ic" aria-hidden="true">{{ $b['icon'] }}</span>
                     <div class="nvm-cv-badge__t">
                         <b>{{ $b['name'] }}</b>
@@ -95,7 +95,7 @@
 </section>
 
 <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-lb-h">
-    <div class="nvm-sec-h">
+    <div class="nvm-sec-h" data-tour="learn.achievements.board">
         <div><small class="nvm-latin">Leaderboard</small><h2 id="nvm-cv-lb-h">อันดับ XP 30 วันล่าสุด</h2></div>
     </div>
     @if(empty($leaderboard))

@@ -1,0 +1,83 @@
+{
+  "id": "crypto.wallet-overview",
+  "group": "crypto",
+  "title": "ภาพรวมกระเป๋าคริปโต",
+  "summary": "ดูสรุปเหรียญของทุกกระเป๋าในหน้าเดียว",
+  "pages": {
+    "web": [
+      "user.crypto-wallet.wallet-management"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ภาพรวมกระเป๋าคริปโต",
+      "body": "หน้านี้สรุปเหรียญในกระเป๋าทุกใบของคุณไว้ที่เดียว ใช้ดูว่ามีอะไรอยู่ใบไหน และเปลี่ยนกระเป๋าหลักได้จากที่นี่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "create",
+      "title": "สร้างกระเป๋าใหม่",
+      "body": "ใช้เมื่อยังไม่มีกระเป๋าหรืออยากแยกใบเพิ่ม กดแล้วตั้งชื่อและ PIN 6 หลัก รวมทุกใบมีได้ไม่เกิน 5 ใบ",
+      "target": {
+        "web": "crypto.wallet-overview.create"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "ตัวเลขสรุป",
+      "body": "กระเป๋าทั้งหมด จำนวนใบที่มี\nใช้งานได้ จำนวนใบที่ไม่ถูกล็อก\nรายการเหรียญ จำนวนชนิดเหรียญนับแยกตามกระเป๋า\nมูลค่ารวม คิดเป็นบาทโดยประมาณ เปลี่ยนตามราคาเหรียญ",
+      "target": {
+        "web": "crypto.wallet-overview.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "กระเป๋าแต่ละใบ",
+      "body": "แต่ละกรอบคือ 1 กระเป๋า ป้าย กระเป๋าหลัก คือใบที่ใช้ฝาก ถอน และแลกเหรียญ",
+      "target": {
+        "web": "crypto.wallet-overview.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "assets",
+      "title": "เหรียญในกระเป๋า",
+      "body": "จำนวนเหรียญแต่ละชนิดในใบนี้ แสดงทศนิยม 4 ตำแหน่ง ถ้ามีจำนวนน้อยมากอาจเห็นเป็น 0 ให้ดูยอดเต็มที่หน้ากระเป๋าคริปโต",
+      "target": {
+        "web": "crypto.wallet-overview.assets"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "ตั้งหลักหรือลบ",
+      "body": "ตั้งเป็นกระเป๋าหลัก เปลี่ยนใบที่ใช้ทำรายการ ถ้าเปลี่ยนแล้วระบบไม่รับ PIN ให้ตั้ง Master Wallet กลับเป็นหลัก\nลบกระเป๋า ทำได้เมื่อไม่มียอดเหลือ มีหน้าต่างถามยืนยัน ลบแล้วกู้คืนเองไม่ได้",
+      "target": {
+        "web": "crypto.wallet-overview.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

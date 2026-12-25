@@ -48,18 +48,18 @@
             <small class="nvm-num">{{ $wallet->wallet_address }}</small>
         </div>
 
-        <div class="nvm-qr__box">
+        <div data-tour="wallet.qr-code.qr" class="nvm-qr__box">
             <div x-ref="qr" role="img" aria-label="QR Code รับเงิน"></div>
             <span class="nvm-qr__tag" x-show="amt > 0" x-cloak x-text="'รับ ฿' + fmt(amt)"></span>
         </div>
 
-        <div class="nvm-field nvm-qr__amt">
+        <div data-tour="wallet.qr-code.amount" class="nvm-field nvm-qr__amt">
             <label class="nvm-label" for="qr-amount">ตั้งยอดที่ต้องการรับ (ไม่บังคับ)</label>
             <div class="nvm-amount"><span>฿</span><input id="qr-amount" type="number" min="0" step="0.01" inputmode="decimal" class="nvm-input" placeholder="0.00" x-model="amount" @input.debounce.300ms="draw()"></div>
             <span class="nvm-help">เว้นว่างไว้ ผู้โอนจะกรอกยอดเอง</span>
         </div>
 
-        <div class="nvm-filter__btns">
+        <div data-tour="wallet.qr-code.share" class="nvm-filter__btns">
             <button type="button" class="nvm-btn nvm-btn--gold" @click="download()"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg>บันทึกรูป QR</button>
             <button type="button" class="nvm-btn nvm-btn--line" @click="share()"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>แชร์</button>
             <button type="button" class="nvm-btn nvm-btn--line" @click="nvmCopy(address, 'คัดลอก Wallet Address แล้ว')"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอก Address</button>
@@ -67,7 +67,7 @@
     </section>
 
     <aside class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-qrf-h">
+        <section data-tour="wallet.qr-code.fees" class="nvm-card nvm-box" aria-labelledby="nvm-qrf-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Fees</small><h2 id="nvm-qrf-h">ค่าธรรมเนียม</h2></div></div>
             <dl class="nvm-kv">
                 <dt>ผู้รับ (คุณ)</dt><dd>ได้เต็มจำนวน</dd>
@@ -81,7 +81,7 @@
             </dl>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-qrs-h">
+        <section data-tour="wallet.qr-code.howto" class="nvm-card nvm-box" aria-labelledby="nvm-qrs-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-qrs-h">วิธีรับเงิน</h2></div></div>
             <ol class="nvm-steps">
                 <li>เปิดหน้านี้ (ตั้งยอดไว้ด้วยก็ได้) แล้วยื่นให้ผู้โอนสแกน หรือส่งรูป QR ให้</li>

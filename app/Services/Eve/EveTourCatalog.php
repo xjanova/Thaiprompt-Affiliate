@@ -14,7 +14,7 @@ use Throwable;
  *   - แอป: ดึงผ่าน GET /api/v1/eve/tours?platform=app แล้วชี้เป้าด้วย target.app
  *
  * โครงไฟล์ 1 บทสอน:
- *   id, group (signup|order|shop|rider), title, summary,
+ *   id, group (คีย์ใน GROUPS = ชื่อโฟลเดอร์), title, summary,
  *   pages: { web: [ชื่อ route], app: [ชื่อจอในแอป] },
  *   steps: [{ id, title, body, target: {web: "<data-tour>", app: "<tourTarget>"},
  *             action: info|input|select|click, require, navigates, optional, platforms, override: {app: {title, body}} }]
@@ -38,8 +38,18 @@ class EveTourCatalog
     public const GROUPS = [
         'signup' => 'การสมัคร',
         'order' => 'การสั่งซื้อสินค้า',
+        'market' => 'ตลาดสด',
+        'member' => 'บัญชีและความปลอดภัย',
+        'wallet' => 'กระเป๋าเงิน',
+        'service' => 'บริการและการจอง',
+        'learn' => 'ช่วยเหลือและเรียนรู้',
+        'network' => 'สายงานและคอมมิชชั่น',
+        'marketing' => 'เครื่องมือการตลาด',
+        'crypto' => 'คริปโตและเหรียญ',
         'shop' => 'ร้านค้า',
+        'market-shop' => 'ร้านตลาดสด',
         'rider' => 'ไรเดอร์',
+        'site' => 'หน้าเว็บทั่วไป',
     ];
 
     private ?array $memo = null;
@@ -145,6 +155,32 @@ class EveTourCatalog
             $this->forPlatform($platform),
             fn ($t) => in_array($routeName, $t['pages'], true)
         ));
+    }
+
+    /**
+     * 📖 บทสอนของหน้าเดียวเป็นข้อความล้วน — ความรู้ให้แชทของน้อง Eve ตอบวิธีใช้หน้านั้นได้ตรงกับของจริง
+     *
+     * ส่งเฉพาะหน้าที่เกี่ยวกับคำถามเข้าโมเดล (ไม่ใช่ทั้งคลัง) และตัดที่ท้ายขั้นเสมอ ไม่ขาดกลางประโยค
+     * ไม่มีบทสอนของหน้านี้ = คืนข้อความว่าง
+     */
+    public function lessonText(?string $routeName, int $maxChars = 1200, string $platform = 'web'): string
+    {
+        $out = '';
+        foreach ($this->forRoute($routeName, $platform) as $tour) {
+            $lines = ['บทสอน: '.$tour['title']];
+            foreach ($tour['steps'] as $i => $step) {
+                $lines[] = ($i + 1).'. '.$step['title'].': '.preg_replace('/\s*\n\s*/u', ' / ', trim($step['body']));
+            }
+            foreach ($lines as $line) {
+                $next = $out === '' ? $line : $out."\n".$line;
+                if (mb_strlen($next) > $maxChars) {
+                    return $out;
+                }
+                $out = $next;
+            }
+        }
+
+        return $out;
     }
 
     /**

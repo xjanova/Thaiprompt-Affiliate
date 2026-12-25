@@ -23,7 +23,7 @@
             <div class="nvm-pills">
                 <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg><span class="nvm-num">{{ number_format($addresses->count()) }}</span> ที่อยู่</span>
             </div>
-            <div class="nvm-os-acts nvm-os-acts--ph">
+            <div data-tour="member.addresses.add" class="nvm-os-acts nvm-os-acts--ph">
                 <a class="nvm-btn nvm-btn--gold" href="{{ route('shipping-addresses.create') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เพิ่มที่อยู่ใหม่</a>
             </div>
         </div>
@@ -33,7 +33,7 @@
 
 @if($addresses->isEmpty())
     <section class="nvm-card nvm-box">
-        <div class="nvm-empty">
+        <div data-tour="member.addresses.empty" class="nvm-empty">
             <img src="{{ asset('images/nova/wallet/empty.webp') }}" alt="" width="86" height="86" loading="lazy">
             <b>ยังไม่มีที่อยู่จัดส่ง</b>
             เพิ่มที่อยู่ไว้ก่อน สั่งซื้อครั้งถัดไปจะได้ไม่ต้องกรอกใหม่
@@ -43,7 +43,7 @@
 @else
     <div class="nvm-os-addrs">
         @foreach($addresses as $address)
-            <article class="nvm-card nvm-os-addr {{ $address->is_default ? 'is-default' : '' }}" aria-label="ที่อยู่ของ {{ $address->recipient_name }}">
+            <article data-tour="member.addresses.card" class="nvm-card nvm-os-addr {{ $address->is_default ? 'is-default' : '' }}" aria-label="ที่อยู่ของ {{ $address->recipient_name }}">
                 <div class="nvm-os-addr__head">
                     <b>{{ $address->recipient_name }}</b>
                     @if($address->is_default)
@@ -57,7 +57,7 @@
                         <li class="is-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>{{ $address->notes }}</span></li>
                     @endif
                 </ul>
-                <div class="nvm-os-acts">
+                <div data-tour="member.addresses.buttons" class="nvm-os-acts">
                     @unless($address->is_default)
                         <form method="POST" action="{{ route('shipping-addresses.set-default', $address->id) }}">
                             @csrf

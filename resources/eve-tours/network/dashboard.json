@@ -1,0 +1,119 @@
+{
+  "id": "network.dashboard",
+  "group": "network",
+  "title": "แดชบอร์ดสายงาน",
+  "summary": "อ่านสรุปทีม คะแนน PV สถานะรักษายอด ยศ และไปหน้าอื่นของสายงาน",
+  "pages": {
+    "web": [
+      "user.mlm.dashboard"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แดชบอร์ดสายงาน",
+      "body": "หน้านี้สรุปเรื่องสายงานของคุณไว้ที่เดียว ทั้งทีม คะแนน PV คอมมิชชั่น และยศ น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "รหัสและสถานะ",
+      "body": "ป้ายแรกคือรหัสสมาชิกของคุณ ป้ายถัดมาบอกว่าบัญชีใช้งานอยู่หรือไม่ ป้ายสุดท้ายบอกสถานะรักษายอด ถ้าขึ้นว่า บัญชีไม่ได้ใช้งาน ให้ติดต่อทีมงาน",
+      "target": {
+        "web": "network.dashboard.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "link",
+      "title": "ลิงก์แนะนำ",
+      "body": "กดไอคอนคัดลอกท้ายกรอบ แล้วส่งลิงก์ให้เพื่อน ด้านล่างมีปุ่ม แชร์ลิงก์ และปุ่ม QR Code ที่พาไปหน้าลิงก์แนะนำ",
+      "target": {
+        "web": "network.dashboard.link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tiles",
+      "title": "เมนูสายงาน",
+      "body": "กดภาพเพื่อเปิดหน้านั้น เช่น ผังสายงาน ทีมของฉัน คอมมิชชั่น และลิงก์แนะนำ ส่วน จำลองรายได้ เป็นเครื่องคำนวณตัวอย่าง ไม่ใช่การรับประกันรายได้",
+      "target": {
+        "web": "network.dashboard.tiles"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kpis",
+      "title": "ตัวเลขสรุป",
+      "body": "PV สะสม คือคะแนนทั้งหมดของคุณ บรรทัดเล็กคือ PV ของทีม\nแนะนำตรง คือคนที่คุณแนะนำเอง บรรทัดเล็กคือทีมทั้งหมด 5 ชั้น\nรายได้สะสม คือรายได้จากสายงาน\nยศปัจจุบัน และคะแนนยศ",
+      "target": {
+        "web": "network.dashboard.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "binary",
+      "title": "ขาซ้ายและขาขวา",
+      "body": "แสดงเฉพาะสมาชิกที่แผนมีแบบ Binary บอก PV คงเหลือ ยอดขาย และจำนวนคนของแต่ละขา ตัวเลขใต้กรอบเป็นการประมาณ ยอดจริงคำนวณตอนระบบจับคู่",
+      "target": {
+        "web": "network.dashboard.binary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "recent",
+      "title": "คอมมิชชั่นล่าสุด",
+      "body": "แสดง 5 รายการล่าสุดพร้อมสถานะ รายการที่ขึ้นว่า จ่ายแล้ว เท่านั้นที่เข้ากระเป๋าเงินแล้ว กด ดูทั้งหมด เพื่อเปิดประวัติเต็ม",
+      "target": {
+        "web": "network.dashboard.recent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "retention",
+      "title": "สถานะรักษายอด",
+      "body": "วงกลมบอกว่า PV เดือนนี้ได้กี่เปอร์เซ็นต์ของเกณฑ์ ด้านล่างบอกจำนวนที่ต้องการเพิ่ม ถ้าไม่ถึงเกณฑ์และพ้นช่วงผ่อนผัน คุณจะไม่ได้คอมมิชชั่น PV ของช่วงนั้น และไม่ได้ย้อนหลัง",
+      "target": {
+        "web": "network.dashboard.retention"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rank",
+      "title": "ความคืบหน้ายศ",
+      "body": "บอกยศปัจจุบันและคะแนนที่ยังขาดก่อนถึงยศถัดไป คะแนนครบอย่างเดียวอาจยังไม่พอ กด ดูยศ เพื่อดูเงื่อนไขทุกข้อ",
+      "target": {
+        "web": "network.dashboard.rank"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

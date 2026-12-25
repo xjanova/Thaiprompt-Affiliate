@@ -6,6 +6,7 @@
   ใส่ไว้ในวิดเจ็ต Eve แล้ว ไม่ต้องใส่ซ้ำที่หน้าไหนอีก
 --}}
 @php
+    request()->attributes->set('eve.on', true);   // บอก x-eve.page-widget ว่าหน้านี้มีน้อง Eve แล้ว ไม่ต้องใส่ซ้ำ
     $eveTourData = ['page' => null, 'topics' => [], 'index' => []];
     try {
         $eveTourCatalog = app(\App\Services\Eve\EveTourCatalog::class);
@@ -23,18 +24,19 @@
             }
         }
         // สารบัญเรื่องที่สอนได้ในหน้าอื่น — เฉพาะเรื่องที่คนนี้เกี่ยวข้อง (ลูกค้าไม่ต้องเห็นเมนูหลังร้าน)
-        //   shop = ผู้ขาย/แอดมินเท่านั้น · rider = สมาชิกที่ล็อกอิน · signup/order = ทุกคน
+        //   shop = ผู้ขาย/แอดมินเท่านั้น · กลุ่มของสมาชิก/ไรเดอร์ = คนที่ล็อกอิน · signup/order/market/site = ทุกคน
         $eveTourTier = \App\Services\Eve\EveActor::fromRequest(request())->tier;
-        $eveTourGroups = ['signup', 'order'];
+        $eveTourGroups = ['signup', 'order', 'market', 'site'];
         if ($eveTourTier !== \App\Services\Eve\EveActor::TIER_GUEST) {
-            $eveTourGroups[] = 'rider';
+            array_push($eveTourGroups, 'member', 'wallet', 'service', 'learn', 'network', 'marketing', 'crypto', 'market-shop', 'rider');
         }
         if (in_array($eveTourTier, [\App\Services\Eve\EveActor::TIER_SELLER, \App\Services\Eve\EveActor::TIER_ADMIN], true)) {
             $eveTourGroups[] = 'shop';
         }
         foreach ($eveTourCatalog->forPlatform('web') as $eveTourItem) {
             $eveTourHere = in_array($eveTourRoute, $eveTourItem['pages'], true);
-            if (! $eveTourHere && ! in_array($eveTourItem['group'], $eveTourGroups, true)) {
+            // วิดเจ็ตโชว์เรื่องของหน้าอื่นเฉพาะตอนที่หน้านี้ไม่มีบทสอนเอง → หน้าที่มีบทสอนไม่ต้องแบกสารบัญทั้งระบบ
+            if (! $eveTourHere && ($eveTourData['topics'] !== [] || ! in_array($eveTourItem['group'], $eveTourGroups, true))) {
                 continue;
             }
             // ลิงก์ไปเริ่มสอนที่หน้าแรกของเรื่องนั้น (เฉพาะหน้าที่ไม่ต้องใส่พารามิเตอร์ เช่น /cart)
@@ -57,7 +59,6 @@
                 'group' => $eveTourItem['group'],
                 'group_label' => $eveTourItem['group_label'],
                 'title' => $eveTourItem['title'],
-                'summary' => $eveTourItem['summary'],
                 'url' => $eveTourUrl,
                 'here' => $eveTourHere,
             ];

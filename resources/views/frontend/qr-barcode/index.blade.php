@@ -57,7 +57,7 @@
         </div>
     </header>
 
-    <div class="qs-modes" role="tablist" aria-label="ชนิดของโค้ด">
+    <div class="qs-modes" data-tour="marketing.qr.type" role="tablist" aria-label="ชนิดของโค้ด">
         <button type="button" role="tab" :aria-selected="mode === 'qrcode'" :class="mode === 'qrcode' && 'is-on'" @click="mode = 'qrcode'"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg>QR Code</button>
         <button type="button" role="tab" :aria-selected="mode === 'barcode'" :class="mode === 'barcode' && 'is-on'" @click="mode = 'barcode'; step = 1"><span class="qs-barico" aria-hidden="true"></span>บาร์โค้ด</button>
     </div>
@@ -65,7 +65,7 @@
     <div class="qs-grid">
         <div class="qs-work">
             {{-- ── แถบขั้นตอน (QR เท่านั้น) ── --}}
-            <nav class="qs-steps" x-show="mode === 'qrcode'" aria-label="ขั้นตอน">
+            <nav class="qs-steps" data-tour="marketing.qr.steps" x-show="mode === 'qrcode'" aria-label="ขั้นตอน">
                 @foreach([1 => 'เนื้อหา', 2 => 'แต่งสวย', 3 => 'ทำป้าย'] as $n => $name)
                     <button type="button" :class="{ 'is-on': step === {{ $n }}, 'is-done': {{ $n }} < step }" :aria-current="step === {{ $n }} ? 'step' : null" @click="step = {{ $n }}"><i>{{ $n }}</i><span>{{ $name }}</span></button>
                 @endforeach
@@ -74,7 +74,7 @@
             {{-- ══ ขั้น 1: เนื้อหา ══ --}}
             <section class="nvm-card qs-panel" data-step="1" x-show="mode === 'qrcode' && step === 1">
                 <h2>อยากให้สแกนแล้วได้อะไร</h2>
-                <div class="qs-kinds" role="radiogroup" aria-label="ชนิดเนื้อหา">
+                <div class="qs-kinds" data-tour="marketing.qr.kinds" role="radiogroup" aria-label="ชนิดเนื้อหา">
                     @foreach($qsKinds as $id => [$icon, $name, $hint])
                         <button type="button" role="radio" :aria-checked="kind === '{{ $id }}'" :class="kind === '{{ $id }}' && 'is-on'" @click="setKind('{{ $id }}')">
                             <img src="{{ $qsImg }}/icons/{{ $icon }}.webp" alt="" width="52" height="52" loading="lazy"><b>{{ $name }}</b><small>{{ $hint }}</small>
@@ -312,7 +312,7 @@
             </section>
 
             {{-- ══ บาร์โค้ด ══ --}}
-            <section class="nvm-card qs-panel" x-show="mode === 'barcode'" x-cloak>
+            <section class="nvm-card qs-panel" data-tour="marketing.qr.barcode" x-show="mode === 'barcode'" x-cloak>
                 <h2>บาร์โค้ดสินค้า</h2>
                 <div class="qs-bars" role="radiogroup" aria-label="รูปแบบบาร์โค้ด">
                     <template x-for="(b, id) in bars" :key="id"><button type="button" role="radio" :aria-checked="barFormat === id" :class="barFormat === id && 'is-on'" @click="barFormat = id"><b x-text="b.name"></b><small x-text="b.use"></small></button></template>
@@ -340,7 +340,7 @@
         {{-- ══ ตัวอย่างสด ══ --}}
         <aside class="qs-side" x-ref="side">
             <div class="nvm-card qs-view">
-                <div class="qs-stage" :class="mode === 'barcode' ? 'is-bar' : 'is-' + card.layout">
+                <div class="qs-stage" data-tour="marketing.qr.preview" :class="mode === 'barcode' ? 'is-bar' : 'is-' + card.layout">
                     <div class="qs-frame" x-show="mode === 'qrcode'">
                         <canvas x-ref="big" width="900" height="900" role="img" :aria-label="'ตัวอย่าง QR ' + titleText()"></canvas>
                         <img class="qs-frame__img" src="{{ $qsImg }}/frame.webp" alt="" x-show="card.layout === 'qr'">
@@ -361,7 +361,7 @@
                 <p class="nvm-note" x-show="pending()" x-cloak><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ลิงก์ติดตามจะสร้างให้ตอนกดดาวน์โหลดหรือเก็บเข้าคลัง</p>
                 <p class="qs-short" x-show="isTracked() && saved && saved.is_dynamic && text() === saved.encoded" x-cloak><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg><span x-text="saved ? saved.encoded.replace(/^https?:\/\//, '') : ''"></span><button type="button" class="nvm-link" @click="window.nvmCopy ? window.nvmCopy(saved.encoded) : navigator.clipboard.writeText(saved.encoded)">คัดลอก</button></p>
 
-                <div class="qs-acts">
+                <div class="qs-acts" data-tour="marketing.qr.download">
                     <button type="button" class="nvm-btn nvm-btn--gold qs-main" :disabled="!! busy || (mode === 'barcode' && barBad)" @click="png()"><svg class="nvm-ico"><use href="#nvm-i-load"/></svg><span x-text="busy === 'png' ? 'กำลังทำไฟล์' : 'ดาวน์โหลดรูป PNG'"></span></button>
                     <button type="button" class="nvm-btn nvm-btn--line" :disabled="!! busy" x-show="mode === 'barcode' || card.layout === 'qr'" @click="svg()">SVG</button>
                     <button type="button" class="nvm-btn nvm-btn--line" :disabled="!! busy" x-show="canCopy" @click="copyImage()"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอกรูป</button>
@@ -370,7 +370,7 @@
                 <label class="qs-px"><span>ความละเอียด</span><select class="nvm-input" x-model.number="px"><option value="1024">1024 px สำหรับโพสต์</option><option value="2048">2048 px คมชัด</option><option value="4096">4096 px งานพิมพ์ใหญ่</option></select></label>
 
                 @auth
-                    <div class="qs-save">
+                    <div class="qs-save" data-tour="marketing.qr.save">
                         <label class="nvm-label" for="qs-title">ชื่อในคลัง</label>
                         <div><input class="nvm-input" id="qs-title" maxlength="100" :value="titleTouched ? title : (sample() ? '' : titleText())" @input="title = $event.target.value; titleTouched = title.trim() !== ''" placeholder="ตั้งชื่อให้จำง่าย"><button type="button" class="nvm-btn nvm-btn--line" :disabled="saving || (mode === 'barcode' && barBad)" @click="save()"><span x-text="saving ? 'กำลังเก็บ' : (saved ? 'บันทึก' : 'เก็บเข้าคลัง')"></span></button></div>
                     </div>

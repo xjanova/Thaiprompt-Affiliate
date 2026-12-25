@@ -45,7 +45,7 @@
                 <small>ตั๋วที่ยังเปิดอยู่</small>
                 <b class="nvm-foil nvm-num">{{ number_format($stats['open']) }}<span> ใบ</span></b>
             </div>
-            <div class="nvm-gap-t">
+            <div class="nvm-gap-t" data-tour="learn.tickets.new">
                 <a class="nvm-btn nvm-btn--gold" href="{{ route('user.tickets.create') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>สร้างตั๋วใหม่</a>
             </div>
         </div>
@@ -53,7 +53,7 @@
     </div>
 </section>
 
-<div class="nvm-kpis">
+<div class="nvm-kpis" data-tour="learn.tickets.stats">
     <div class="nvm-card nvm-kpi">
         <img class="nvm-kpi__img" src="{{ $nvArt('ticket', 'deco/scroll') }}" alt="" width="48" height="48" loading="lazy">
         <div class="nvm-kpi__lbl">ทั้งหมด <span class="nvm-kpi__en nvm-latin">All</span></div>
@@ -81,7 +81,7 @@
 </div>
 
 @if(($stats['waiting'] ?? 0) > 0 && $filter !== 'waiting_customer')
-    <a class="nvm-card nvm-alert" href="{{ route('user.tickets.index', ['status' => 'waiting_customer']) }}">
+    <a class="nvm-card nvm-alert" data-tour="learn.tickets.waiting" href="{{ route('user.tickets.index', ['status' => 'waiting_customer']) }}">
         <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="56" height="56" loading="lazy">
         <div class="nvm-alert__txt">
             <b>ทีมงานรอข้อมูลจากคุณ {{ number_format($stats['waiting']) }} ตั๋ว</b>
@@ -94,7 +94,7 @@
 <section class="nvm-card nvm-box" aria-labelledby="nvm-tkl-h">
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">My tickets</small><h2 id="nvm-tkl-h">ตั๋วของฉัน</h2></div>
-        <nav class="nvm-tabs" aria-label="กรองสถานะ">
+        <nav class="nvm-tabs" data-tour="learn.tickets.tabs" aria-label="กรองสถานะ">
             @foreach($tabs as $key => $label)
                 <a href="{{ route('user.tickets.index', $key ? ['status' => $key] : []) }}" class="{{ (string) $filter === (string) $key ? 'is-on' : '' }}" @if((string) $filter === (string) $key) aria-current="page" @endif>
                     {{ $label }}@if($key === 'waiting_customer' && ($stats['waiting'] ?? 0) > 0)<span class="nvm-chip nvm-chip--bad nvm-num">{{ $stats['waiting'] }}</span>@endif
@@ -106,7 +106,7 @@
     @if($tickets->count())
         <div class="nvm-txs nvm-tks">
             @foreach($tickets as $ticket)
-                <a class="nvm-tx nvm-tk" href="{{ route('user.tickets.show', $ticket->id) }}">
+                <a class="nvm-tx nvm-tk" data-tour="learn.tickets.row" href="{{ route('user.tickets.show', $ticket->id) }}">
                     <span class="nvm-tx__ic {{ $ticket->status === 'waiting_customer' ? 'is-due' : ($ticket->isClosed() ? 'is-in' : '') }}" @if($ticket->category?->color) style="--tk-c: {{ $ticket->category->color }}" @endif>
                         <i class="{{ $ticket->category?->icon ?: 'fa-solid fa-life-ring' }}" aria-hidden="true"></i>
                     </span>
@@ -129,7 +129,7 @@
             <div class="nvm-pager nvm-gap-t">{{ $tickets->withQueryString()->links() }}</div>
         @endif
     @else
-        <div class="nvm-empty">
+        <div class="nvm-empty" data-tour="learn.tickets.empty">
             <img src="{{ $nvArt('support', 'wallet/empty') }}" alt="" width="86" height="86" loading="lazy">
             <b>{{ $filter ? 'ไม่มีตั๋วในสถานะนี้' : 'ยังไม่มีตั๋วช่วยเหลือ' }}</b>
             {{ $filter ? 'ลองเลือกสถานะอื่น' : 'มีปัญหาหรือข้อสงสัย สร้างตั๋วเพื่อคุยกับทีมงานได้เลย' }}

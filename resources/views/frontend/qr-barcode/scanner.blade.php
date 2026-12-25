@@ -13,7 +13,7 @@
 
     <div class="qs-scan">
         <section class="nvm-card qs-box">
-            <div class="qs-cam">
+            <div class="qs-cam" data-tour="marketing.qr-scan.camera">
                 <video x-ref="video" autoplay playsinline muted x-show="state === 'on'" x-cloak aria-label="ภาพจากกล้อง"></video>
                 <span class="qs-cam__aim" x-show="state === 'on'" x-cloak aria-hidden="true"></span>
                 <div class="qs-cam__msg" x-show="state !== 'on'">
@@ -35,7 +35,7 @@
         </section>
 
         <div class="qs-show__col">
-            <section class="nvm-card qs-box" x-show="result" x-cloak x-ref="result" aria-live="polite">
+            <section class="nvm-card qs-box" x-show="result" x-cloak x-ref="result" data-tour="marketing.qr-scan.result" aria-live="polite">
                 <h2>อ่านได้แล้ว</h2>
                 <span class="nvm-pill nvm-pill--gold" x-text="kind()[2]"></span>
                 <pre class="qs-result" x-text="result"></pre>
@@ -50,7 +50,7 @@
 
             <section class="nvm-card qs-box">
                 <h2>อ่านจากรูปภาพ</h2>
-                <label class="qs-drop" :class="over && 'is-over'" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="file($event.dataTransfer.files)">
+                <label class="qs-drop" data-tour="marketing.qr-scan.image" :class="over && 'is-over'" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="file($event.dataTransfer.files)">
                     <svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>
                     <b x-text="reading ? 'กำลังอ่าน' : 'เลือกรูป หรือลากมาวางตรงนี้'">เลือกรูป หรือลากมาวางตรงนี้</b>
                     <small>ใช้ภาพหน้าจอหรือรูปถ่ายป้ายก็ได้</small>

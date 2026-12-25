@@ -1,0 +1,59 @@
+{
+  "id": "marketing.qr-detail",
+  "group": "marketing",
+  "title": "ยอดสแกนของ QR",
+  "summary": "ดูยอดสแกน เปลี่ยนปลายทาง และเปิดปิดลิงก์",
+  "pages": {
+    "web": [
+      "qr-barcode.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ยอดสแกนของ QR",
+      "body": "หน้านี้เป็นข้อมูลของ QR หนึ่งอัน ยอดสแกนมีเฉพาะ QR ที่เลือกลิงก์ติดตามไว้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "file",
+      "title": "โหลดหรือแก้แบบ",
+      "body": "กดปุ่มสีทองเพื่อโหลดรูปอีกครั้ง หรือกด แก้แบบหรือพิมพ์ เพื่อเปลี่ยนสีและทำป้าย",
+      "target": {
+        "web": "marketing.qr-detail.file"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "scans",
+      "title": "ยอดสแกน",
+      "body": "ดูจำนวนครั้งและกราฟรายวัน คนเดียวสแกนหลายครั้งนับหลายครั้ง",
+      "target": {
+        "web": "marketing.qr-detail.scans"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "target",
+      "title": "เปลี่ยนปลายทาง",
+      "body": "กด เปลี่ยนปลายทาง แล้วใส่ลิงก์ใหม่ ป้ายที่พิมพ์ไปแล้วใช้ต่อได้ ไม่ต้องพิมพ์ใหม่ สวิตช์ด้านล่างใช้ปิดลิงก์ชั่วคราว",
+      "target": {
+        "web": "marketing.qr-detail.target"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

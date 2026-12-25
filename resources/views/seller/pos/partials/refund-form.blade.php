@@ -8,7 +8,7 @@
         $refundCash = $transaction->payment_method === 'cash';
         $needsShift = $refundCash && $refundSessions->isEmpty();
     @endphp
-    <div class="tp-card" style="display:flex; flex-direction:column; gap:12px;" x-data="{ open: {{ $errors->has('reason') ? 'true' : 'false' }}, busy: false }" data-testid="pos-refund">
+    <div data-tour="shop.pos-bill.refund" class="tp-card" style="display:flex; flex-direction:column; gap:12px;" x-data="{ open: {{ $errors->has('reason') ? 'true' : 'false' }}, busy: false }" data-testid="pos-refund">
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
             <div style="min-width:0;">
                 <div class="tp-section-h">↩️ คืนเงินทั้งบิล</div>

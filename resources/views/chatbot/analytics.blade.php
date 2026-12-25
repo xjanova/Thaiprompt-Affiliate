@@ -141,34 +141,14 @@
                     </h5>
                 </div>
                 <div class="card-body">
-                    <div class="mb-4">
-                        <div class="d-flex justify-content-between mb-2">
-                            <span class="text-muted">เวลาตอบกลับเฉลี่ย</span>
-                            <span class="fw-semibold">{{ number_format($stats['avg_response_time'] ?? 0) }} ms</span>
-                        </div>
-                        <div class="progress" style="height: 8px;">
-                            <div class="progress-bar bg-success" style="width: 85%;"></div>
-                        </div>
+                    {{-- แสดงเฉพาะค่าที่วัดได้จริงจาก ai_usage_logs --}}
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">เวลาตอบกลับเฉลี่ย</span>
+                        <span class="fw-semibold">{{ $stats['avg_response_time'] === null ? 'ยังไม่มีข้อมูล' : number_format($stats['avg_response_time']).' ms' }}</span>
                     </div>
-
-                    <div class="mb-4">
-                        <div class="d-flex justify-content-between mb-2">
-                            <span class="text-muted">อัตราความสำเร็จ</span>
-                            <span class="fw-semibold">98.5%</span>
-                        </div>
-                        <div class="progress" style="height: 8px;">
-                            <div class="progress-bar bg-info" style="width: 98.5%;"></div>
-                        </div>
-                    </div>
-
-                    <div>
-                        <div class="d-flex justify-content-between mb-2">
-                            <span class="text-muted">ความพึงพอใจ</span>
-                            <span class="fw-semibold">4.5/5</span>
-                        </div>
-                        <div class="progress" style="height: 8px;">
-                            <div class="progress-bar bg-warning" style="width: 90%;"></div>
-                        </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">อัตราความสำเร็จ</span>
+                        <span class="fw-semibold">{{ $stats['success_rate'] === null ? 'ยังไม่มีข้อมูล' : number_format($stats['success_rate'], 1).'%' }}</span>
                     </div>
                 </div>
             </div>

@@ -83,7 +83,7 @@
 
 @if(! $visible)
     {{-- สถานะร้าน: ถูกระงับ / ปิดใช้งาน / รอแอดมินยืนยัน — ข้อความเดียวกับแอปและ LINE --}}
-    <section class="nvm-card nvm-alert" role="status">
+    <section data-tour="market-shop.dashboard.not-visible" class="nvm-card nvm-alert" role="status">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
         <div class="nvm-alert__txt"><b>ลูกค้ายังไม่เห็นร้านของคุณ</b><p>{{ $seller->sellingStatusMessage() }}</p></div>
     </section>
@@ -98,7 +98,7 @@
 
 {{-- ════════ การ์ดเปิด/ปิดร้าน ════════ --}}
 <section class="nvm-card nvm-box nvm-td-presence {{ $isOpen ? 'is-open' : '' }}" :class="p.is_open ? 'is-open' : ''" aria-labelledby="sd-presence-h">
-    <div class="nvm-td-presence__head">
+    <div data-tour="market-shop.dashboard.presence" class="nvm-td-presence__head">
         <div>
             <h2 id="sd-presence-h">
                 <span class="nvm-td-dot {{ $isOpen ? 'is-ok is-live' : '' }}" :class="p.is_open ? 'is-ok is-live' : ''"></span>
@@ -126,7 +126,7 @@
     </div>
 
     {{-- ปิดอยู่: ตั้งค่าแล้วกดเปิด --}}
-    <div data-presence="closed" x-show="!p.is_open && !waiting" @if($isOpen || $isWaiting) x-cloak @endif class="nvm-form nvm-gap-t">
+    <div data-tour="market-shop.dashboard.closed" data-presence="closed" x-show="!p.is_open && !waiting" @if($isOpen || $isWaiting) x-cloak @endif class="nvm-form nvm-gap-t">
         <div class="nvm-td-cols">
             <div class="nvm-field" x-show="p.is_mobile" @if(! $isMobile) x-cloak @endif>
                 <label class="nvm-label" for="sd-label">วันนี้ขายที่ไหน</label>
@@ -149,7 +149,7 @@
     </div>
 
     {{-- เปิดอยู่ --}}
-    <div data-presence="open" x-show="p.is_open" @if(! $isOpen) x-cloak @endif class="nvm-td-2col nvm-gap-t">
+    <div data-tour="market-shop.dashboard.open" data-presence="open" x-show="p.is_open" @if(! $isOpen) x-cloak @endif class="nvm-td-2col nvm-gap-t">
         <div class="nvm-form">
             <div class="nvm-td-map" x-ref="map" x-show="p.location" aria-label="แผนที่ตำแหน่งร้านตอนนี้"></div>
             <p class="nvm-note is-bad" x-show="!p.location"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ร้านยังไม่มีตำแหน่ง — ลูกค้าจะหาร้านบนแผนที่ไม่เจอ</p>
@@ -191,7 +191,7 @@
 </section>
 
 {{-- ════════ ตัวเลข ════════ --}}
-<section class="nvm-kpis" aria-label="สรุปร้านวันนี้">
+<section data-tour="market-shop.dashboard.kpis" class="nvm-kpis" aria-label="สรุปร้านวันนี้">
     @foreach($kpis as [$href, $label, $img, $value, $foot, $live])
         <a class="nvm-card nvm-kpi" href="{{ $href }}">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
@@ -207,7 +207,7 @@
 
 <div class="nvm-split">
     {{-- ════════ ออเดอร์ล่าสุด ════════ --}}
-    <section class="nvm-card nvm-box" aria-labelledby="sd-orders-h">
+    <section data-tour="market-shop.dashboard.orders" class="nvm-card nvm-box" aria-labelledby="sd-orders-h">
         <div class="nvm-sec-h">
             <div><small class="nvm-latin">Recent orders</small><h2 id="sd-orders-h">ออเดอร์ล่าสุด</h2></div>
             <a href="{{ route('taladsod.seller.orders') }}">ดูทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -243,7 +243,7 @@
 
     <div class="nvm-stack">
         {{-- ════════ ค่าธรรมเนียม GP ════════ --}}
-        <section class="nvm-card nvm-box" aria-labelledby="sd-gp-h">
+        <section data-tour="market-shop.dashboard.gp" class="nvm-card nvm-box" aria-labelledby="sd-gp-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Selling fee</small><h2 id="sd-gp-h">ค่าธรรมเนียมการขาย (GP)</h2></div></div>
             @if($gp['free'])
                 <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>ฟรีค่า GP{{ $gp['free_until'] ? ' ถึง '.$ui::date($gp['free_until'], false) : '' }}<small>จากนั้น {{ \App\Services\Pricing\NewShopGpFree::rateText($gp['rate_after']) }}% เท่ากันทุกร้าน ราคาร้านของคุณไม่เปลี่ยน</small></span></div>
@@ -261,7 +261,7 @@
 
         {{-- ════════ ลิงก์ชวนลูกค้า ════════ --}}
         @if($referralLinks)
-            <section class="nvm-card nvm-box" aria-labelledby="sd-ref-h">
+            <section data-tour="market-shop.dashboard.invite" class="nvm-card nvm-box" aria-labelledby="sd-ref-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Invite customers</small><h2 id="sd-ref-h">ชวนลูกค้ามาที่ร้าน</h2></div></div>
                 <p class="nvm-desc">ส่งลิงก์นี้ให้ลูกค้าประจำ สมัครแล้วสั่งจากร้านคุณได้ทันที</p>
                 <div class="nvm-copy nvm-copy--box">
@@ -281,7 +281,7 @@
 
 {{-- ════════ เมนูของร้าน ════════ --}}
 <section class="nvm-card nvm-box" aria-labelledby="sd-list-h">
-    <div class="nvm-sec-h">
+    <div data-tour="market-shop.dashboard.menu" class="nvm-sec-h">
         <div><small class="nvm-latin">My menu</small><h2 id="sd-list-h">เมนูของร้าน</h2></div>
         <a href="{{ route('taladsod.seller.listings') }}">ทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
     </div>

@@ -64,7 +64,7 @@
                         <option value="">ทุกบอท</option>
                         @foreach($bots as $bot)
                             <option value="{{ $bot->id }}" {{ request('bot_id') == $bot->id ? 'selected' : '' }}>
-                                {{ $bot->name }}
+                                {{ $bot->display_name }}
                             </option>
                         @endforeach
                     </select>
@@ -112,7 +112,7 @@
                                 <div class="small text-muted">{{ $rental->renter->email }}</div>
                             </td>
                             <td>
-                                <div class="fw-bold">{{ $rental->botProfile->name }}</div>
+                                <div class="fw-bold">{{ $rental->botProfile->display_name }}</div>
                             </td>
                             <td>
                                 @if($rental->rental_type === 'monthly')

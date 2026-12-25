@@ -1,0 +1,71 @@
+{
+  "id": "learn.guide",
+  "group": "learn",
+  "title": "อ่านคู่มือทีละขั้น",
+  "summary": "ใช้สารบัญ ดูภาพหน้าจอ และทำเครื่องหมายว่าอ่านจบแล้ว",
+  "pages": {
+    "web": [
+      "user.classroom.guide"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คู่มือจากหน้าจอจริง",
+      "body": "คู่มือนี้มีภาพหน้าจอจริงพร้อมหมายเลขชี้ปุ่ม อ่านแล้วทำตามได้ทีละขั้น ไม่มีสอบค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "progress",
+      "title": "อ่านไปแล้วกี่บท",
+      "body": "แถบนี้นับบทที่คุณกดว่าอ่านจบแล้ว ระบบจำไว้ในเครื่องนี้เท่านั้น ถ้าเปิดจากเครื่องอื่นจะเริ่มนับใหม่",
+      "target": {
+        "web": "learn.guide.progress"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "contents",
+      "title": "สารบัญ",
+      "body": "แตะชื่อบทเพื่อข้ามไปบทที่ต้องการทันที",
+      "target": {
+        "web": "learn.guide.contents"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "step",
+      "title": "ขั้นตอน",
+      "body": "แต่ละขั้นบอกว่าต้องทำอะไร หมายเลขในรายการตรงกับหมายเลขบนภาพ แตะรายการแล้วกรอบบนภาพจะเด่นขึ้น แตะภาพเพื่อดูขนาดเต็ม\nปุ่ม เปิดหน้านี้จริง จะเปิดหน้าของระบบในแท็บใหม่ ให้ทำตามไปพร้อมกันได้",
+      "target": {
+        "web": "learn.guide.step"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "done",
+      "title": "จบบท",
+      "body": "อ่านจบแล้วกด อ่านบทนี้จบแล้ว เพื่อทำเครื่องหมาย กดซ้ำเพื่อยกเลิก แล้วกด บทถัดไป เพื่ออ่านต่อ",
+      "target": {
+        "web": "learn.guide.done"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

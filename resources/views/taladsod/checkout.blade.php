@@ -107,7 +107,7 @@
                     {{-- ════════ วิธีรับสินค้า ════════ --}}
                     <section class="tp-card ts-stack" aria-labelledby="co-del-h">
                         <h2 id="co-del-h" class="ts-h2"><span class="tp-tile" style="width:32px; height:32px; border-radius:10px; font-size:14px;">1</span> วิธีรับสินค้า</h2>
-                        <div class="ts-grid" style="--ts-min:220px; gap:10px;">
+                        <div data-tour="market.checkout.method" class="ts-grid" style="--ts-min:220px; gap:10px;">
                             <button type="button" class="ts-choice" :class="delivery === 'pickup' ? 'is-on' : ''" x-on:click="setDelivery('pickup')" :aria-pressed="delivery === 'pickup' ? 'true' : 'false'">
                                 <span class="ind"><i class="fas fa-check" aria-hidden="true"></i></span>
                                 <span class="name">
@@ -125,7 +125,7 @@
                         </div>
 
                         {{-- รับเอง: จุดรับของ --}}
-                        <div x-show="delivery === 'pickup'" class="tp-inset" style="border-radius:16px; padding:14px;">
+                        <div data-tour="market.checkout.pickup" x-show="delivery === 'pickup'" class="tp-inset" style="border-radius:16px; padding:14px;">
                             <b style="font-size:13.5px;"><i class="fas fa-store" style="color:var(--ts-ok);" aria-hidden="true"></i> รับที่ร้าน {{ $sInfo['shop_name'] ?? '' }}</b>
                             @if($shop && $shop->isMobileShop())
                                 <p class="ts-muted" style="margin:6px 0 0; font-size:13px;">
@@ -162,7 +162,7 @@
                                 </div>
                             </template>
 
-                            <div x-data="tsPinMap({ id: 'dropoff', lat: {{ \Illuminate\Support\Js::from($coCfg['lat']) }}, lng: {{ \Illuminate\Support\Js::from($coCfg['lng']) }}, kind: 'home', defaultLat: {{ \Illuminate\Support\Js::from($shopPublic['latitude'] ?? ($pickupPoint['latitude'] ?? null)) }}, defaultLng: {{ \Illuminate\Support\Js::from($shopPublic['longitude'] ?? ($pickupPoint['longitude'] ?? null)) }} })">
+                            <div data-tour="market.checkout.pin" x-data="tsPinMap({ id: 'dropoff', lat: {{ \Illuminate\Support\Js::from($coCfg['lat']) }}, lng: {{ \Illuminate\Support\Js::from($coCfg['lng']) }}, kind: 'home', defaultLat: {{ \Illuminate\Support\Js::from($shopPublic['latitude'] ?? ($pickupPoint['latitude'] ?? null)) }}, defaultLng: {{ \Illuminate\Support\Js::from($shopPublic['longitude'] ?? ($pickupPoint['longitude'] ?? null)) }} })">
                                 <div class="ts-row" style="justify-content:space-between; margin-bottom:8px;">
                                     <span class="ts-label" style="margin:0;">ปักหมุดจุดส่ง <span class="req">*</span></span>
                                     <button type="button" class="ts-btn3d sm ts-tone-info" x-on:click="locate()" :disabled="locating">
@@ -176,7 +176,7 @@
                             <input type="hidden" name="buyer_latitude" :value="lat ?? ''" :disabled="delivery !== 'rider'">
                             <input type="hidden" name="buyer_longitude" :value="lng ?? ''" :disabled="delivery !== 'rider'">
 
-                            <div>
+                            <div data-tour="market.checkout.address">
                                 <label class="ts-label" for="co-address">ที่อยู่จัดส่ง <span class="req">*</span></label>
                                 <textarea id="co-address" name="delivery_address" class="tp-input" rows="2" maxlength="500" x-model="address" :disabled="delivery !== 'rider'"
                                           placeholder="บ้านเลขที่ ซอย ถนน จุดสังเกต เช่น ตึกสีเหลืองข้างร้านยา"></textarea>
@@ -184,7 +184,7 @@
                                 @error('buyer_latitude')<p class="ts-err">{{ $message }}</p>@enderror
                             </div>
 
-                            <div class="sf-note" :class="quote && quote.available ? 'sf-note-ok' : (quoteError ? 'sf-note-err' : 'sf-note-info')">
+                            <div data-tour="market.checkout.quote" class="sf-note" :class="quote && quote.available ? 'sf-note-ok' : (quoteError ? 'sf-note-err' : 'sf-note-info')">
                                 <template x-if="quoting"><span><i class="fas fa-circle-notch ts-spin" aria-hidden="true"></i> กำลังคำนวณค่าส่ง...</span></template>
                                 <template x-if="!quoting && quote && quote.available">
                                     <span>ค่าส่ง <b>฿<span x-text="money(quote.fee ?? quote.total_fee)"></span></b> · ระยะ <span x-text="window.ts.distance(quote.distance_km)"></span> · <span x-text="quote.eta_max_minutes ? 'ได้ของประมาณ ' + quote.eta_min_minutes + '–' + quote.eta_max_minutes + ' นาที' : 'ช่วงส่งประมาณ ' + quote.estimated_duration_minutes + ' นาที'"></span></span>
@@ -194,14 +194,14 @@
                             </div>
                         </div>
 
-                        <div>
+                        <div data-tour="market.checkout.note">
                             <label class="ts-label" for="co-notes">โน้ตถึงร้าน/ไรเดอร์ <span class="ts-muted" style="font-weight:600;">(ไม่บังคับ)</span></label>
                             <input id="co-notes" type="text" name="delivery_notes" class="tp-input" maxlength="500" value="{{ old('delivery_notes') }}" placeholder="เช่น โทรก่อนถึง ฝากไว้ที่ป้อมยาม">
                         </div>
                     </section>
 
                     {{-- ════════ วิธีชำระเงิน ════════ --}}
-                    <section class="tp-card ts-stack" aria-labelledby="co-pay-h">
+                    <section data-tour="market.checkout.payment" class="tp-card ts-stack" aria-labelledby="co-pay-h">
                         <h2 id="co-pay-h" class="ts-h2"><span class="tp-tile" style="width:32px; height:32px; border-radius:10px; font-size:14px;">2</span> วิธีชำระเงิน</h2>
                         @if(! $walletOn)
                             <div class="sf-note sf-note-err">ขณะนี้ตลาดสดยังไม่เปิดรับชำระเงิน กรุณาลองใหม่ภายหลัง</div>
@@ -280,8 +280,8 @@
                             <p class="ts-help" style="margin:0;" x-show="delivery === 'pickup' && itemsTotal < cfgSubtotal" x-cloak>รับเองที่ร้านจ่ายราคาหน้าร้าน ถูกกว่าสั่งส่ง</p>
                             <div class="ts-kv"><span>ค่าส่ง</span><b x-text="delivery === 'pickup' ? 'ฟรี (รับเอง)' : (quote && quote.available ? '฿' + money(quote.fee ?? quote.total_fee) : 'รอปักหมุด')">ฟรี (รับเอง)</b></div>
                         </div>
-                        <div class="sf-total"><span class="ts-muted">ยอดที่ต้องจ่าย</span><span class="tp-num">฿<span x-text="money(grandTotal)">{{ $ui::money($subtotal) }}</span></span></div>
-                        <button type="submit" class="ts-btn3d ts-tone-gold lg block" :disabled="!canSubmit || submitting">
+                        <div data-tour="market.checkout.total" class="sf-total"><span class="ts-muted">ยอดที่ต้องจ่าย</span><span class="tp-num">฿<span x-text="money(grandTotal)">{{ $ui::money($subtotal) }}</span></span></div>
+                        <button data-tour="market.checkout.submit" type="submit" class="ts-btn3d ts-tone-gold lg block" :disabled="!canSubmit || submitting">
                             <i class="fas" :class="submitting ? 'fa-circle-notch ts-spin' : 'fa-circle-check'" aria-hidden="true"></i>
                             <span x-text="submitting ? 'กำลังสั่งซื้อ...' : (payment === 'tpix' ? 'ไปโอนเหรียญ TPIX' : 'ยืนยันสั่งซื้อ')">ยืนยันสั่งซื้อ</span>
                         </button>

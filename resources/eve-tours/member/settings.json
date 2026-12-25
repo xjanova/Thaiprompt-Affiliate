@@ -1,0 +1,119 @@
+{
+  "id": "member.settings",
+  "group": "member",
+  "title": "การตั้งค่าบัญชี",
+  "summary": "เปลี่ยนภาษา โหมดมืด ดู 2FA และออกจากระบบเครื่องอื่น",
+  "pages": {
+    "web": [
+      "user.settings"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "การตั้งค่า",
+      "body": "หน้านี้ใช้เปลี่ยนภาษา เปิดโหมดมืด และดูแลความปลอดภัยของบัญชี ส่วนชื่อ รูป อีเมล และรหัสผ่าน แก้ที่หน้าโปรไฟล์ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "หมวดการตั้งค่า",
+      "body": "กดเพื่อเปลี่ยนหมวด\nทั่วไป คือภาษาและโหมดมืด\nความปลอดภัย คือ 2FA และเครื่องที่เข้าสู่ระบบ\nตั้งค่าอื่นๆ คือทางลัดไปหน้าอื่น",
+      "target": {
+        "web": "member.settings.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "language",
+      "title": "ภาษาที่ใช้แสดงผล",
+      "body": "เลือก ภาษาไทย หรือ English แล้วกด บันทึกการตั้งค่า ถ้าไม่กดบันทึก ภาษาจะไม่เปลี่ยน บางหน้าอาจยังเป็นภาษาไทย",
+      "target": {
+        "web": "member.settings.language"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "dark",
+      "title": "โหมดมืด",
+      "body": "เลื่อนสวิตช์แล้วสีจอเปลี่ยนทันที ไม่ต้องกดบันทึก ค่านี้จำเฉพาะเครื่องและเบราว์เซอร์ที่ใช้อยู่",
+      "target": {
+        "web": "member.settings.dark"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tab-security",
+      "title": "เปิดหมวดความปลอดภัย",
+      "body": "กด ความปลอดภัย เพื่อดูขั้นต่อไป",
+      "target": {
+        "web": "member.settings.tab-security"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "security",
+      "title": "การยืนยันตัวตน 2 ชั้น",
+      "body": "บอกว่าเปิด 2FA แล้วหรือยัง เปิดไว้แล้วคนที่รู้รหัสผ่านอย่างเดียวจะทำรายการสำคัญไม่ได้ กด เปิดใช้ 2FA หรือ จัดการ 2FA เพื่อไปหน้าตั้งค่า",
+      "target": {
+        "web": "member.settings.security"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "devices",
+      "title": "อุปกรณ์ที่เข้าสู่ระบบ",
+      "body": "ถ้าจำนวนเครื่องมากกว่าที่คุณใช้ ให้กด ออกจากระบบอุปกรณ์อื่น แล้วกดซ้ำอีกครั้งเพื่อยืนยัน เครื่องนี้ยังใช้ต่อได้\nจากนั้นไปเปลี่ยนรหัสผ่านที่หน้าโปรไฟล์ทันที",
+      "target": {
+        "web": "member.settings.devices"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tab-more",
+      "title": "เปิดหมวดตั้งค่าอื่นๆ",
+      "body": "กด ตั้งค่าอื่นๆ เพื่อดูทางลัดไปหน้าอื่น",
+      "target": {
+        "web": "member.settings.tab-more"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "links",
+      "title": "ทางลัด",
+      "body": "แตะการ์ดเพื่อไปหน้า โปรไฟล์และรหัสผ่าน การแจ้งเตือนทางอีเมล การแจ้งเตือน หรือ ยืนยันตัวตน (KYC)",
+      "target": {
+        "web": "member.settings.links"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

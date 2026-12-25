@@ -44,7 +44,7 @@
 <div class="container">
 
     <!-- สารบัญ -->
-    <div class="toc">
+    <div data-tour="site.terms.toc" class="toc">
         <h2>📋 สารบัญ</h2>
         <div class="toc-grid">
             <a href="#accept"><span class="num">01</span> การยอมรับข้อกำหนด</a>
@@ -249,7 +249,7 @@
         @endverbatim
     {{-- หัวข้อ 14 อยู่นอกบล็อก verbatim เพื่อใช้อีเมลติดต่อชุดเดียวกับแอป/นโยบายความเป็นส่วนตัว (PLAY-25) --}}
     <!-- 14 -->
-    <div class="section" id="contact">
+    <div data-tour="site.terms.contact" class="section" id="contact">
         <h2><span class="icon">📬</span> 14. ติดต่อเรา</h2>
         <p>หากมีคำถามเกี่ยวกับข้อกำหนดการใช้งาน:</p>
         <ul>

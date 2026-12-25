@@ -60,7 +60,7 @@
     </header>
 
     {{-- คะแนนของฉันในแต่ละบทบาท --}}
-    <section class="rounded-2xl bg-white/80 p-5 shadow-lg ring-1 ring-black/5 backdrop-blur dark:bg-gray-800/80 dark:ring-white/10">
+    <section data-tour="member.moderation.score" class="rounded-2xl bg-white/80 p-5 shadow-lg ring-1 ring-black/5 backdrop-blur dark:bg-gray-800/80 dark:ring-white/10">
         <h2 class="mb-3 text-lg font-bold text-gray-900 dark:text-white">คะแนนความน่าไว้ใจของฉัน</h2>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             @foreach($modMyRoles as $modRole)
@@ -74,7 +74,7 @@
 
     {{-- รายชื่อที่บล็อก --}}
     <section class="rounded-2xl bg-white/80 p-5 shadow-lg ring-1 ring-black/5 backdrop-blur dark:bg-gray-800/80 dark:ring-white/10">
-        <h2 class="mb-3 text-lg font-bold text-gray-900 dark:text-white">รายชื่อที่บล็อก</h2>
+        <h2 data-tour="member.moderation.blocks" class="mb-3 text-lg font-bold text-gray-900 dark:text-white">รายชื่อที่บล็อก</h2>
         <p x-show="error" x-text="error" class="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-900/30 dark:text-rose-200"></p>
 
         <template x-if="blocks.length === 0">
@@ -103,7 +103,7 @@
 
     {{-- รายงานที่ฉันส่ง --}}
     <section class="rounded-2xl bg-white/80 p-5 shadow-lg ring-1 ring-black/5 backdrop-blur dark:bg-gray-800/80 dark:ring-white/10">
-        <h2 class="mb-3 text-lg font-bold text-gray-900 dark:text-white">รายงานที่ฉันส่ง</h2>
+        <h2 data-tour="member.moderation.sent" class="mb-3 text-lg font-bold text-gray-900 dark:text-white">รายงานที่ฉันส่ง</h2>
         @forelse($myReports as $modReport)
             <div class="flex flex-col gap-1 border-b border-gray-100 py-3 last:border-0 dark:border-gray-700 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -122,7 +122,7 @@
 
     {{-- รายงานที่ฉันโดน --}}
     <section class="rounded-2xl bg-white/80 p-5 shadow-lg ring-1 ring-black/5 backdrop-blur dark:bg-gray-800/80 dark:ring-white/10">
-        <h2 class="mb-1 text-lg font-bold text-gray-900 dark:text-white">รายงานที่ฉันโดน</h2>
+        <h2 data-tour="member.moderation.received" class="mb-1 text-lg font-bold text-gray-900 dark:text-white">รายงานที่ฉันโดน</h2>
         <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">ไม่แสดงชื่อผู้รายงาน · ถ้าคิดว่าไม่เป็นธรรม ติดต่อทีมงานเพื่อขอปลดคะแนน</p>
         @forelse($againstMe as $modReport)
             <div class="flex flex-col gap-1 border-b border-gray-100 py-3 last:border-0 dark:border-gray-700 sm:flex-row sm:items-center sm:justify-between">

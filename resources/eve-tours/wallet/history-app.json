@@ -1,0 +1,50 @@
+{
+  "id": "wallet.history-app",
+  "group": "wallet",
+  "title": "ประวัติธุรกรรมในแอป",
+  "summary": "ดูรายการเงินเข้าออก กรองรายรับรายจ่าย และดูเลขอ้างอิง",
+  "pages": {
+    "web": [],
+    "app": [
+      "wallet-history"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติธุรกรรม",
+      "body": "หน้านี้แสดงเงินเข้าและเงินออกของกระเป๋า เรียงตามวันค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "ปุ่มกรองด้านบน",
+      "body": "กด ทั้งหมด รายรับ หรือ รายจ่าย เพื่อเลือกดู หน้านี้เลือกช่วงวันที่ไม่ได้ ถ้าต้องการให้ใช้หน้าเว็บ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการ",
+      "body": "เงินเข้าเป็นสีเขียวมีเครื่องหมายบวก เงินออกมีเครื่องหมายลบ รายการที่ยังไม่สำเร็จมีป้ายสถานะ เลื่อนลงเพื่อโหลดรายการเก่า",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "detail",
+      "title": "ดูรายละเอียด",
+      "body": "แตะที่รายการเพื่อดูประเภท วันที่ และเลขอ้างอิง ถ้ารายการไม่ถูกต้อง แจ้งทีมงานที่หน้าช่วยเหลือพร้อมเลขอ้างอิง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

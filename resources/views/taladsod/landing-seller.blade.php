@@ -54,7 +54,7 @@
                 <span class="ts-pill solid ts-tone-ok" style="align-self:flex-start; font-size:13px; padding:8px 14px;"><i class="fas fa-gift" aria-hidden="true"></i> {{ $lsGpOffer }}</span>
                 <h1 class="ts-hero-title">รถเข็น ตลาดนัด ร้านเล็ก<br>ก็ขายออนไลน์ได้วันนี้</h1>
                 <p class="ts-hero-sub">บอกลูกค้าว่าวันนี้ขายที่ไหนด้วยปุ่มเดียว รับออเดอร์ มีไรเดอร์ไปส่ง เงินเข้ากระเป๋าอัตโนมัติ</p>
-                <div class="ts-row" style="margin-top:6px;">
+                <div data-tour="market-shop.landing.cta" class="ts-row" style="margin-top:6px;">
                     <a href="{{ $lsCtaUrl }}" class="ts-btn3d ts-tone-gold lg"><i class="fas fa-store" aria-hidden="true"></i> {{ $lsCtaLabel }}</a>
                     <a href="#ls-how" class="ts-btn3d soft lg"><i class="fas fa-circle-play" aria-hidden="true"></i> ดูวิธีเริ่มขาย</a>
                 </div>
@@ -72,7 +72,7 @@
 
         <section class="sf-section" aria-labelledby="ls-feat-h">
             <div class="sf-section-h"><h2 id="ls-feat-h" class="sf-title">ขายง่าย ได้เงินไว</h2></div>
-            <div class="ts-grid" style="--ts-min:260px;">
+            <div data-tour="market-shop.landing.features" class="ts-grid" style="--ts-min:260px;">
                 @foreach($lsFeatures as $feature)
                     <div class="tp-card ts-stat ts-tone-{{ $feature['tone'] }}" style="gap:8px;">
                         <span class="ic"><i class="fas {{ $feature['icon'] }}" aria-hidden="true"></i></span>
@@ -86,7 +86,7 @@
         <section id="ls-how" class="sf-section" aria-labelledby="ls-how-h" style="scroll-margin-top:90px;">
             <div class="sf-section-h"><h2 id="ls-how-h" class="sf-title">เริ่มขายใน 4 ขั้นตอน</h2></div>
             <div class="tp-card">
-                <ol class="sf-tl">
+                <ol data-tour="market-shop.landing.steps" class="sf-tl">
                     @foreach($lsSteps as $i => $step)
                         <li class="sf-tl-item">
                             <span class="sf-tl-dot ts-num">{{ $i + 1 }}</span>
@@ -102,7 +102,7 @@
 
         <section class="sf-section" aria-labelledby="ls-fee-h">
             <div class="ts-grid" style="--ts-min:280px;">
-                <div class="tp-card ts-stack">
+                <div data-tour="market-shop.landing.fee" class="tp-card ts-stack">
                     <h2 id="ls-fee-h" class="ts-h2"><i class="fas fa-receipt" style="color:var(--accent2);" aria-hidden="true"></i> ค่าธรรมเนียมชัดเจน</h2>
                     <div class="ts-kv"><span>ค่าสมัคร / ค่าเปิดร้าน</span><b style="color:var(--ts-ok);">ฟรี</b></div>
                     <div class="ts-kv">

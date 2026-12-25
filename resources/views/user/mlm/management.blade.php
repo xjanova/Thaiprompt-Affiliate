@@ -63,7 +63,7 @@
 <div class="nvt-grid">
     {{-- ซ้าย: ตัวเลข · อัตราต่อชั้น --}}
     <div class="nvt-col nvt-col--left">
-        <section class="nvm-card nvt-box" aria-labelledby="nvt-mgs-h">
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-mgs-h" data-tour="network.management.overview">
             <h2 class="nvt-h" id="nvt-mgs-h"><span><svg class="nvm-ico"><use href="#nvm-i-crown"/></svg>ภาพรวมผังผู้บริหาร</span></h2>
             <ul class="nvt-list">
                 <li><span>นักธุรกิจในผังของคุณ</span><span class="amt">{{ number_format($summary['total_downline']) }} คน</span></li>
@@ -75,7 +75,7 @@
         </section>
 
         <section class="nvm-card nvt-box" aria-labelledby="nvt-mgr-h">
-            <h2 class="nvt-h" id="nvt-mgr-h"><span><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>อัตราค่าบริหาร</span><small>% ของก้อนค่าบริหารสายงาน</small></h2>
+            <h2 class="nvt-h" id="nvt-mgr-h" data-tour="network.management.rates"><span><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>อัตราค่าบริหาร</span><small>% ของก้อนค่าบริหารสายงาน</small></h2>
             @if($weights->isEmpty())
                 <p class="nvt-muted">ยังไม่ได้ตั้งอัตรารายชั้น</p>
             @else
@@ -91,7 +91,7 @@
 
     {{-- กลาง: พีระมิด 20 ชั้น --}}
     <section class="nvm-card nvt-stage" aria-labelledby="nvt-pyr-h">
-        <h2 class="nvt-h" id="nvt-pyr-h"><span><svg class="nvm-ico"><use href="#nvm-i-crown"/></svg>พีระมิดผู้บริหาร {{ $maxLevels }} ชั้น</span><small>แตะชั้นเพื่อดูรายชื่อ</small></h2>
+        <h2 class="nvt-h" id="nvt-pyr-h" data-tour="network.management.pyramid"><span><svg class="nvm-ico"><use href="#nvm-i-crown"/></svg>พีระมิดผู้บริหาร {{ $maxLevels }} ชั้น</span><small>แตะชั้นเพื่อดูรายชื่อ</small></h2>
 
         @unless($isBiz)
             <p class="nvt-empty">คุณยังเป็น <b>ผู้บริโภค</b> จึงยังไม่มีผังผู้บริหาร — อัปเกรดเป็นนักธุรกิจด้านขวาเพื่อเริ่มรับค่าบริหารสายงาน</p>
@@ -107,7 +107,7 @@
     {{-- ขวา: ผู้แนะนำ / อัปเกรด · รายการล่าสุด · ที่มาเงิน --}}
     <div class="nvt-col">
         @if($isBiz)
-            <section class="nvm-card nvt-box" aria-labelledby="nvt-up-h">
+            <section class="nvm-card nvt-box" aria-labelledby="nvt-up-h" data-tour="network.management.parent">
                 <h2 class="nvt-h" id="nvt-up-h"><span><svg class="nvm-ico"><use href="#nvm-i-up"/></svg>ผู้แนะนำในผังผู้บริหาร</span></h2>
                 @if($summary['management_parent'])
                     <div class="nvt-person">
@@ -119,7 +119,7 @@
                 @endif
             </section>
         @else
-            <section class="nvm-card nvt-cta" aria-labelledby="nvt-upg-h" x-data="{ busy: false }">
+            <section class="nvm-card nvt-cta" aria-labelledby="nvt-upg-h" data-tour="network.management.upgrade" x-data="{ busy: false }">
                 <svg class="nvm-ico nvt-cta__crown"><use href="#nvm-i-crown"/></svg>
                 <h3 id="nvt-upg-h">อัปเกรดเป็นนักธุรกิจ</h3>
                 <p>เข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP ลึก {{ $maxLevels }} ชั้น ไม่ต้องรักษายอด PV — ผังผู้บริโภคของคุณยังอยู่เหมือนเดิม</p>
@@ -143,7 +143,7 @@
 
         @if($isBiz)
             <section class="nvm-card nvt-box" aria-labelledby="nvt-pay-h">
-                <h2 class="nvt-h" id="nvt-pay-h"><span><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>รายการค่าบริหารล่าสุด</span></h2>
+                <h2 class="nvt-h" id="nvt-pay-h" data-tour="network.management.latest"><span><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>รายการค่าบริหารล่าสุด</span></h2>
                 @if(count($summary['payouts']['latest']))
                     <ul class="nvt-list">
                         @foreach(array_slice($summary['payouts']['latest'], 0, 8) as $row)
@@ -159,7 +159,7 @@
             </section>
         @endif
 
-        <section class="nvm-card nvt-box" aria-labelledby="nvt-gp-h">
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-gp-h" data-tour="network.management.source">
             <h2 class="nvt-h" id="nvt-gp-h"><span><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ค่าบริหารมาจากไหน</span></h2>
             <p class="nvt-muted">ค่า GP 100% ของออเดอร์ที่ส่งสำเร็จ แบ่งเป็น</p>
             <div class="nvt-split" role="img" aria-label="สัดส่วนแบ่งค่า GP">

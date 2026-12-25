@@ -48,7 +48,7 @@
     </header>
 
     {{-- ===== ยอดรวม: กดเพื่อกรองสถานะ ===== --}}
-    <nav class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="กรองตามสถานะ">
+    <nav data-tour="network.zone-report.status" class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="กรองตามสถานะ">
         @foreach ($tiles as [$key, $name, $count, $tone])
             <a href="{{ $to(['status' => $key]) }}" @if ($filters['status'] === $key) aria-current="true" @endif
                class="{{ $card }} block p-4 transition hover:-translate-y-0.5 hover:shadow-md {{ $filters['status'] === $key ? '!ring-2 !ring-amber-500' : '' }}">
@@ -59,7 +59,7 @@
     </nav>
 
     {{-- ===== ตัวกรอง ===== --}}
-    <form method="GET" action="{{ route('user.zone-map.report.index') }}" x-data class="{{ $card }} grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
+    <form method="GET" action="{{ route('user.zone-map.report.index') }}" x-data data-tour="network.zone-report.filter" class="{{ $card }} grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
         @if ($view !== 'zones')<input type="hidden" name="view" value="{{ $view }}">@endif
         <label class="text-sm font-semibold text-slate-700 dark:text-slate-200 sm:col-span-2">ค้นหา
             <span class="mt-1 flex gap-2">
@@ -125,7 +125,7 @@
 
     {{-- ===== พิมพ์ / ดาวน์โหลด: ใช้ตัวกรองที่เลือกอยู่ ===== --}}
     @if ($totals['total'])
-        <section class="{{ $card }} p-4" aria-labelledby="zr-print-h">
+        <section data-tour="network.zone-report.print" class="{{ $card }} p-4" aria-labelledby="zr-print-h">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 id="zr-print-h" class="font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-print mr-1.5 text-amber-600 dark:text-amber-300"></i>พิมพ์ {{ $num($totals['total']) }} เขตที่เลือกอยู่</h2>
                 <a href="{{ $to([], 'csv') }}" class="{{ $soft }}"><i class="fa-solid fa-file-csv text-emerald-600 dark:text-emerald-300"></i> ดาวน์โหลดไฟล์ Excel (CSV)</a>
@@ -143,7 +143,7 @@
     @endif
 
     {{-- ===== มุมมอง ===== --}}
-    <nav class="flex gap-1 rounded-2xl bg-slate-200/60 p-1 dark:bg-white/5 sm:inline-flex" aria-label="มุมมองรายงาน">
+    <nav data-tour="network.zone-report.view" class="flex gap-1 rounded-2xl bg-slate-200/60 p-1 dark:bg-white/5 sm:inline-flex" aria-label="มุมมองรายงาน">
         @foreach ($views as $key => $name)
             <a href="{{ $to(['view' => $key === 'zones' ? null : $key]) }}" @if ($view === $key) aria-current="page" @endif
                class="flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition sm:flex-none {{ $view === $key ? 'bg-white text-slate-900 shadow-sm dark:bg-indigo-500 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white' }}">{{ $name }}</a>

@@ -47,7 +47,7 @@
     @push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/promo-banners.css') }}?v={{ filemtime(public_path('theme-nova/member/promo-banners.css')) }}">@endpush
 @endonce
 <div {{ $attributes->merge(['class' => 'nvm-pb']) }}>
-    <section class="nvm-pb-tools" aria-label="เครื่องมือที่ระบบมีให้" data-tools-banner="{{ $area }}">
+    <section data-tour="member.dashboard.tools" class="nvm-pb-tools" aria-label="เครื่องมือที่ระบบมีให้" data-tools-banner="{{ $area }}">
         <span class="nvm-pb__bg" aria-hidden="true"><i class="nvm-pb__rays"></i><i class="nvm-pb__shine"></i></span>
         <span class="nvm-pb__art" aria-hidden="true"><img class="nvm-pb__eve" src="{{ asset('images/classroom/eve-marketer.webp') }}" alt="" width="451" height="680" loading="lazy"></span>
         <div class="nvm-pb__txt">
