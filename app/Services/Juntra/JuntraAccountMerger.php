@@ -201,7 +201,7 @@ class JuntraAccountMerger
      */
     private function moveWallet(int $shadowId, int $realId): bool
     {
-        $wallets = Wallet::whereIn('user_id', [$shadowId, $realId])->orderBy('id')->lockForUpdate()->get()->keyBy('user_id');
+        $wallets = Wallet::personal()->whereIn('user_id', [$shadowId, $realId])->orderBy('id')->lockForUpdate()->get()->keyBy('user_id');
         $from = $wallets->get($shadowId);
         $amount = $from ? round((float) $from->balance, 2) : 0.0;
         $income = $from ? (float) ($from->total_income ?? 0) : 0.0;

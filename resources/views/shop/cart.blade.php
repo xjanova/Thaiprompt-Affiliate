@@ -47,6 +47,7 @@
         @if($cartItems->count() > 0)
             <p class="tp-muted" style="margin:6px 0 0;">{{ number_format($cartItems->sum('quantity')) }} ชิ้น จาก {{ $cartItems->count() }} รายการ</p>
         @endif
+        <x-theme-v4.separate-order-note current="shop" style="margin-top:12px;" />
     </section>
 
     <section class="sf-wrap" style="padding-top:16px;">

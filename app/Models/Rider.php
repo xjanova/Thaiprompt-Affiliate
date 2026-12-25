@@ -488,7 +488,7 @@ class Rider extends Model
      */
     public function walletBalance(): float
     {
-        $balance = Wallet::where('user_id', $this->user_id)->value('balance');
+        $balance = Wallet::personal()->where('user_id', $this->user_id)->value('balance');
 
         return round((float) ($balance ?? 0), 2);
     }

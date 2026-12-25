@@ -470,7 +470,7 @@ class OwnerConfirmationService
 
     private function wallet(User $user): ?Wallet
     {
-        return Wallet::where('user_id', $user->id)->first();
+        return Wallet::personal()->where('user_id', $user->id)->first();
     }
 
     private function isRecent(?\DateTimeInterface $at): bool

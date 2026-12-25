@@ -168,7 +168,7 @@ class VendorSubscriptionService
      */
     public function payWithWallet(VendorSubscription $subscription, User $user, ?string $pin = null): VendorSubscription
     {
-        $wallet = $this->wallets->getOrCreateWallet($user);
+        $wallet = $this->wallets->getOrCreateShopWallet($user);
 
         // 🔒 กระเป๋าถูกล็อก (กรอก PIN ผิดครบ 5 ครั้ง / ถูกระงับ) → ปฏิเสธก่อนตรวจ PIN
         //    เดิมตรวจ PIN ก่อน: ตอนล็อกอยู่ PIN ผิดตอบ "PIN ไม่ถูกต้อง" แต่ PIN ถูกตอบ "กระเป๋าถูกระงับ"

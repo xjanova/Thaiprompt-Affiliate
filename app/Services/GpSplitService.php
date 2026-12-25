@@ -491,7 +491,7 @@ class GpSplitService
             return false;
         }
 
-        $walletStatus = Wallet::where('user_id', $userId)->value('status');
+        $walletStatus = Wallet::personal()->where('user_id', $userId)->value('status');
 
         return $walletStatus === null || $walletStatus === 'active';
     }

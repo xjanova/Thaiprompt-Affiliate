@@ -15,6 +15,8 @@ class WalletResource extends JsonResource
         return [
             'id' => $this->id,
             'wallet_address' => $this->wallet_address,
+            'type' => $this->type,
+            'type_label' => $this->type_label,
             'currency' => $this->currency,
 
             // Balance

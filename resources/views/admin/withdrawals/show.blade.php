@@ -3,7 +3,7 @@
 @section('title', 'รายละเอียดคำขอถอนเงิน')
 
 @section('content')
-<x-royal.page-header title="รายละเอียดคำขอถอนเงิน" icon="fa-building-columns" sub="รหัสคำขอ: {{ $withdrawal->request_id }}"
+<x-royal.page-header title="รายละเอียดคำขอถอนเงิน" icon="fa-building-columns" sub="รหัสคำขอ: {{ $withdrawal->request_id }} · ถอนจาก{{ $withdrawal->wallet_label }}"
                      :back="route('admin.withdrawals.index')">
     <x-royal.status :value="$withdrawal->status" :label="$withdrawal->status_label" />
 </x-royal.page-header>

@@ -67,7 +67,7 @@
                             @php $pm = $withdrawal->paymentMethod; @endphp
                             <tr data-row="{{ $withdrawal->id }}">
                                 <td><input type="checkbox" class="tr-check" value="{{ $withdrawal->id }}" x-model="selectedIds" aria-label="เลือกคำขอ {{ $withdrawal->request_id }}" @if(isset($blocked[$withdrawal->id])) disabled title="{{ $blocked[$withdrawal->id] }}" @endif></td>
-                                <td data-label="คำขอ"><button type="button" class="tr-rowlink" data-open="{{ $withdrawal->id }}" title="{{ $withdrawal->request_id }}">{{ Str::limit($withdrawal->request_id, 14) }}</button></td>
+                                <td data-label="คำขอ"><button type="button" class="tr-rowlink" data-open="{{ $withdrawal->id }}" title="{{ $withdrawal->request_id }}">{{ Str::limit($withdrawal->request_id, 14) }}</button><span class="sub">{{ $withdrawal->wallet_label }}</span></td>
                                 <td data-label="ผู้ขอ"><span>{{ $withdrawal->user->name ?? '—' }}@if($withdrawal->user_note) <i class="fas fa-comment text-tr-gold-ink" title="มีหมายเหตุจากผู้ขอ" aria-label="มีหมายเหตุจากผู้ขอ"></i>@endif</span></td>
                                 <td data-label="บัญชีรับเงิน">
                                     @if($pm)

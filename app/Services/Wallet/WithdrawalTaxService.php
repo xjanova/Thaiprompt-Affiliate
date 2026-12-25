@@ -39,6 +39,16 @@ class WithdrawalTaxService
     }
 
     /**
+     * เงินก้อนนี้ถ้าหยิบออกจากกระเป๋าตอนนี้ มาจากที่ไหนเท่าไร (สตางค์) — จดติดไปกับการย้ายข้ามกระเป๋า
+     *
+     * @return array<string, int>
+     */
+    public function sourcesFor(Wallet $wallet, float $amount): array
+    {
+        return $this->split($this->satang($amount), $this->balancesInSatang($wallet));
+    }
+
+    /**
      * คิดภาษีของยอดถอนนี้จากที่มาของเงินในกระเป๋าตอนนี้
      */
     public function quote(Wallet $wallet, float $amount): WithdrawalTaxQuote
@@ -71,14 +81,14 @@ class WithdrawalTaxService
      *
      * @return array<int, array{source: string, label: string, rate: float, platform_rate: float, reason: string, is_yours: bool}>
      */
-    public function policy(?User $user = null): array
+    public function policy(?User $user = null, ?Wallet $wallet = null): array
     {
         $rates = $this->rates();
         if ($rates === null) {
             return [];
         }
 
-        $wallet = $user ? Wallet::where('user_id', $user->id)->first() : null;
+        $wallet ??= $user ? Wallet::personal()->where('user_id', $user->id)->first() : null;
         $balances = $wallet && (float) $wallet->balance > 0 ? $this->balancesInSatang($wallet) : [];
 
         $yours = $others = [];
@@ -294,8 +304,8 @@ class WithdrawalTaxService
             ->select(['id', 'type', 'amount', 'reference_type', 'reference_id'])
             ->selectRaw('CASE WHEN balance_after > balance_before THEN 1 ELSE 0 END as went_up')
             // metadata ก้อนใหญ่ — ดึงเฉพาะแถวที่ต้องใช้ตัดสินจริง
-            ->selectRaw('CASE WHEN reference_type IS NULL OR reference_type IN (?, ?) THEN metadata END as metadata', [
-                WalletIncomeSource::DEBT_COLLECTION, WalletIncomeSource::RIDER_DEPOSIT_REFUND,
+            ->selectRaw('CASE WHEN reference_type IS NULL OR reference_type IN (?, ?, ?) THEN metadata END as metadata', [
+                WalletIncomeSource::DEBT_COLLECTION, WalletIncomeSource::RIDER_DEPOSIT_REFUND, WalletIncomeSource::OWN_TRANSFER,
             ])
             ->lazyById(self::CHUNK);
 
@@ -325,7 +335,7 @@ class WithdrawalTaxService
             }
 
             // ย้อนรายการเงินเข้าของแอดมิน → หักจากที่มาที่เคยเติมไว้ก่อน
-            $first = $byOriginal ? ($byId[$refId] ?? null) : null;
+            $first = $byOriginal ? ($byId[$refId] ?? null) : WalletIncomeSource::transferSources($ref, $meta);
             if ($first === null && ($linked = WalletIncomeSource::forDebit($ref, $meta)) !== null) {
                 $first = [$linked => $amount];
             }
@@ -359,6 +369,11 @@ class WithdrawalTaxService
             $deposits = [];
 
             return $restored;
+        }
+
+        // ย้ายจากกระเป๋าอีกใบของตัวเอง → ที่มาเดิมตามมาด้วย (ย้ายไปมาแล้วอัตราภาษีต้องไม่เปลี่ยน)
+        if (($moved = WalletIncomeSource::transferSources($ref, $meta)) !== null) {
+            return $this->split($amount, $moved);
         }
 
         if ($byOriginal && isset($byId[$refId])) {

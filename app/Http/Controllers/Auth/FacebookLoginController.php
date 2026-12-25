@@ -706,7 +706,7 @@ class FacebookLoginController extends Controller
             $user = User::create($userData);
 
             // สร้าง wallet ทันที (รองรับการรับคอมมิชชั่น)
-            Wallet::firstOrCreate(
+            Wallet::personal()->firstOrCreate(
                 ['user_id' => $user->id],
                 ['balance' => 0, 'currency' => 'THB', 'status' => 'active']
             );

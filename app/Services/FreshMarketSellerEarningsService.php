@@ -141,7 +141,7 @@ class FreshMarketSellerEarningsService
             'gp_free' => $gp['free'],
             'gp_free_until' => $gp['free_until'],
             'gp' => $gp,
-            'wallet_balance' => round((float) (Wallet::where('user_id', $ownerId)->value('balance') ?? 0), 2),
+            'wallet_balance' => round((float) (Wallet::shop()->where('user_id', $ownerId)->value('balance') ?? 0), 2),
             'payouts' => WalletTransaction::where('user_id', $ownerId)
                 ->where('reference_type', FreshMarketService::REF_PAYOUT)
                 ->latest('id')

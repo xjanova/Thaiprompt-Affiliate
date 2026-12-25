@@ -3019,7 +3019,7 @@ class MobileApiController extends Controller
 
         try {
             // ค้นหา Wallet จาก address
-            $wallet = \App\Models\Wallet::where('wallet_address', $address)
+            $wallet = \App\Models\Wallet::personal()->where('wallet_address', $address)
                 ->where('status', 'active')
                 ->first();
 
@@ -3141,7 +3141,7 @@ class MobileApiController extends Controller
             $walletService->verifyPinOrCountFailure($senderWallet, (string) $request->pin, 'Invalid PIN attempt for transfer');
 
             // ค้นหา Wallet ผู้รับ
-            $recipientWallet = \App\Models\Wallet::where('wallet_address', $request->wallet_address)
+            $recipientWallet = \App\Models\Wallet::personal()->where('wallet_address', $request->wallet_address)
                 ->where('status', 'active')
                 ->first();
 
