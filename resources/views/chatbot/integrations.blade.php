@@ -3,111 +3,59 @@
 @section('title', 'Platform Integrations - ' . $bot->display_name)
 
 @section('content')
-<div class="container-fluid px-4 py-4">
-    <!-- Header -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h2 class="mb-1">
-                        <i class="fas fa-plug text-primary me-2"></i>
-                        Platform Integrations
-                    </h2>
-                    <p class="text-muted mb-0">{{ $bot->display_name }}</p>
-                </div>
-                <div>
-                    <a href="{{ route('chatbot.show', $bot->id) }}" class="btn btn-outline-secondary">
-                        <i class="fas fa-arrow-left me-2"></i>กลับ
-                    </a>
-                </div>
-            </div>
-        </div>
+<x-chatbot.page title="Platform Integrations" icon="fas fa-plug" :subtitle="$bot->display_name" :back="route('chatbot.show', $bot->id)">
+    <div class="space-y-4 mb-6">
+        <x-chatbot.notice>
+            <strong>Platform Integrations</strong> - เชื่อมต่อ Bot ของคุณกับแพลตฟอร์มต่างๆ เพื่อให้ลูกค้าสามารถสนทนากับ Bot ได้จากทุกช่องทาง
+        </x-chatbot.notice>
+        <x-chatbot.notice tone="soon">ฟีเจอร์นี้กำลังพัฒนา</x-chatbot.notice>
     </div>
 
-    <!-- คำอธิบาย -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="alert alert-info mb-0">
-                <i class="fas fa-info-circle me-2"></i>
-                <strong>Platform Integrations</strong> - เชื่อมต่อ Bot ของคุณกับแพลตฟอร์มต่างๆ เพื่อให้ลูกค้าสามารถสนทนากับ Bot ได้จากทุกช่องทาง
-            </div>
-        </div>
-    </div>
-
-    <!-- รายการ Platforms -->
-    <div class="row">
+    {{-- รายการแพลตฟอร์ม --}}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-6">
         @foreach($platforms as $key => $platform)
-        <div class="col-md-4 mb-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="me-3">
-                            <i class="{{ $platform['icon'] }} fa-2x text-primary"></i>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">{{ $platform['name'] }}</h5>
-                        </div>
-                    </div>
-
-                    @php
-                        $integration = $bot->platformIntegrations->where('platform_type', $key)->first();
-                    @endphp
-
-                    @if($integration && $integration->is_active)
-                        <div class="alert alert-success py-2 mb-3">
-                            <i class="fas fa-check-circle me-2"></i>
-                            เชื่อมต่อแล้ว
-                        </div>
-                        <button class="btn btn-outline-primary w-100" onclick="alert('ฟีเจอร์นี้กำลังพัฒนา')">
-                            <i class="fas fa-cog me-2"></i>จัดการ
-                        </button>
-                    @else
-                        <div class="alert alert-secondary py-2 mb-3">
-                            <i class="fas fa-times-circle me-2"></i>
-                            ยังไม่ได้เชื่อมต่อ
-                        </div>
-                        <button class="btn btn-primary w-100" onclick="alert('ฟีเจอร์นี้กำลังพัฒนา')">
-                            <i class="fas fa-link me-2"></i>เชื่อมต่อ
-                        </button>
-                    @endif
+            @php($connected = (bool) $bot->platformIntegrations->where('platform_type', $key)->first()?->is_active)
+            <x-chatbot.card class="flex flex-col">
+                <div class="flex items-center gap-3 mb-4">
+                    <i class="{{ $platform['icon'] }} text-3xl w-9 text-center flex-shrink-0 text-purple-600 dark:text-purple-400" aria-hidden="true"></i>
+                    <h2 class="min-w-0 text-lg font-bold text-gray-900 dark:text-white">{{ $platform['name'] }}</h2>
                 </div>
-            </div>
-        </div>
+                @if($connected)
+                    <p class="mb-4 text-sm font-medium text-green-700 dark:text-green-400"><i class="fas fa-check-circle mr-2" aria-hidden="true"></i>เชื่อมต่อแล้ว</p>
+                    <x-chatbot.soon-button class="w-full mt-auto"><i class="fas fa-cog mr-2" aria-hidden="true"></i>จัดการ</x-chatbot.soon-button>
+                @else
+                    <p class="mb-4 text-sm text-gray-600 dark:text-gray-400"><i class="fas fa-times-circle mr-2" aria-hidden="true"></i>ยังไม่ได้เชื่อมต่อ</p>
+                    <x-chatbot.soon-button class="w-full mt-auto"><i class="fas fa-link mr-2" aria-hidden="true"></i>เชื่อมต่อ</x-chatbot.soon-button>
+                @endif
+            </x-chatbot.card>
         @endforeach
     </div>
 
-    <!-- Webhook URL -->
-    <div class="row mt-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-bottom">
-                    <h5 class="mb-0">
-                        <i class="fas fa-link text-primary me-2"></i>
-                        Webhook URL
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted mb-3">ใช้ URL นี้สำหรับตั้งค่า Webhook ในแต่ละแพลตฟอร์ม:</p>
-                    <div class="input-group">
-                        <input type="text" class="form-control" value="{{ url('/webhook/chatbot/' . $bot->id) }}" readonly id="webhookUrl">
-                        <button class="btn btn-outline-primary" onclick="copyWebhookUrl()">
-                            <i class="fas fa-copy"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
+    {{-- Webhook URL --}}
+    <x-chatbot.card title="Webhook URL" icon="fas fa-link" x-data="webhookUrl()">
+        <label for="webhook-url" class="block text-sm text-gray-600 dark:text-gray-400 mb-3">ใช้ URL นี้สำหรับตั้งค่า Webhook ในแต่ละแพลตฟอร์ม:</label>
+        <div class="flex gap-3">
+            <input id="webhook-url" x-ref="url" type="text" readonly value="{{ url('/webhook/chatbot/' . $bot->id) }}"
+                   class="flex-1 min-w-0 px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+            <button type="button" @click="copy()" aria-label="คัดลอก URL" class="inline-flex items-center justify-center w-12 flex-shrink-0 rounded-xl bg-gradient-to-r from-blue-500 to-purple-600 text-white hover:shadow-lg transition">
+                <i class="fas fa-copy" aria-hidden="true"></i>
+            </button>
         </div>
-    </div>
-</div>
+    </x-chatbot.card>
+</x-chatbot.page>
 @endsection
 
 @push('scripts')
 <script>
-function copyWebhookUrl() {
-    const input = document.getElementById('webhookUrl');
-    input.select();
-    document.execCommand('copy');
-    alert('คัดลอก URL แล้ว');
+function webhookUrl() {
+    return {
+        // เลือกข้อความแล้วสั่งคัดลอก ใช้ได้ทั้งหน้า http และ https
+        copy() {
+            this.$refs.url.select();
+            document.execCommand('copy');
+            alert('คัดลอก URL แล้ว');
+        }
+    };
 }
 </script>
 @endpush
