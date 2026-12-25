@@ -75,7 +75,13 @@ class ChatbotKeywordResponse extends Model
 
         $searchMessage = $this->case_sensitive ? $message : mb_strtolower($message);
 
-        foreach ($this->keywords as $keyword) {
+        // คอลัมน์ JSON เก็บ null หรือข้อความเดี่ยวได้ ถ้าวนตรงๆ จะ error แล้วบอทเงียบทั้งตัว
+        foreach ((array) $this->keywords as $keyword) {
+            // คำว่างต้องไม่ตรงกับอะไรเลย เพราะ str_contains($text, '') เป็นจริงเสมอ
+            if (blank($keyword)) {
+                continue;
+            }
+
             $searchKeyword = $this->case_sensitive ? $keyword : mb_strtolower($keyword);
 
             $isMatch = match ($this->match_type) {

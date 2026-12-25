@@ -524,6 +524,24 @@ class ChatbotManageBotTest extends TestCase
         $this->postJson("/api/v1/chatbot/bots/$id/clone")->assertOk()->assertJsonPath('data.display_name', 'ชื่อใหม่ (Copy)');
     }
 
+    public function test_a_copied_bot_keeps_its_keywords_but_starts_counting_from_zero(): void
+    {
+        Sanctum::actingAs($this->seller);
+        $bot = $this->oldBot();
+        $original = $bot->keywordResponses()->create([
+            'keywords' => ['เมนู', 'ราคา'], 'match_type' => 'exact', 'response_text' => 'ลาเต้ 60 บาท', 'priority' => 3,
+            'usage_count' => 1200, 'last_used_at' => now()->subHour(),
+        ]);
+
+        $copy = AiBotProfile::findOrFail($this->postJson("/api/v1/chatbot/bots/{$bot->id}/clone")->assertOk()->json('data.id'));
+
+        $keyword = $copy->keywordResponses()->sole();
+        $this->assertSame([['เมนู', 'ราคา'], 'exact', 'ลาเต้ 60 บาท', 3], [$keyword->keywords, $keyword->match_type, $keyword->response_text, $keyword->priority]);
+        $this->assertSame([0, null], [$keyword->usage_count, $keyword->last_used_at]);
+        $this->assertSame(1200, $original->fresh()->usage_count, 'ยอดของบอทต้นฉบับต้องไม่ถูกล้าง');
+        $this->actingAs($this->seller)->get(route('chatbot.analytics', $copy))->assertOk()->assertSee('ยังไม่มีข้อมูล Keywords');
+    }
+
     public function test_admin_form_saves_through_the_same_line_storage(): void
     {
         $admin = User::factory()->create();
