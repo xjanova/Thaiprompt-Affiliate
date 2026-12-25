@@ -228,13 +228,16 @@ class ConversationManager
         $contextSize = max(1, min((int) $contextSize, self::MAX_CONTEXT_MESSAGES));
 
         $recentMessages = $conversation->messages()
-            ->orderBy('created_at', 'desc')
+            // messages() เรียงเก่า→ใหม่มาแล้ว ต้องใช้ reorder() ไม่งั้นได้ข้อความเก่าสุดแทนข้อความล่าสุด
+            ->reorder('created_at', 'desc')
             // คำถามกับคำตอบมักถูกบันทึกในวินาทีเดียวกัน — เรียงด้วย created_at อย่างเดียวลำดับจะสลับได้
             // (AI เห็นคำตอบมาก่อนคำถาม หรือข้อความล่าสุดไม่ใช่ของลูกค้า) จึงต้องเรียง id กำกับ
             ->orderBy('id', 'desc')
             ->limit($contextSize)
             ->get()
             ->reverse()
+            // ตัดหัวตรงคำตอบพอดี = AI เห็นคำตอบที่ไม่มีคำถาม → เริ่มที่ข้อความของลูกค้าเสมอ
+            ->skipUntil(fn (AiMessage $message) => $message->role === 'user')
             ->values();
 
         foreach ($recentMessages as $message) {
@@ -310,7 +313,7 @@ class ConversationManager
      */
     public function pruneOldMessages(AiConversation $conversation, int $keepLast = 50): int
     {
-        $allMessages = $conversation->messages()->orderBy('created_at', 'desc')->get();
+        $allMessages = $conversation->messages()->reorder('created_at', 'desc')->orderBy('id', 'desc')->get();
 
         if ($allMessages->count() <= $keepLast) {
             return 0;

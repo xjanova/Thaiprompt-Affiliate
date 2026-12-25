@@ -3,196 +3,75 @@
 @section('title', 'ประวัติการจ่ายเงิน')
 
 @section('content')
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>💸 ประวัติการจ่ายเงิน</h2>
-        <a href="{{ route('owner-dashboard.index') }}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left"></i> กลับ
-        </a>
-    </div>
-
-    <!-- Summary Cards -->
-    <div class="row mb-4">
-        <div class="col-md-4">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="text-success mb-2" style="font-size: 2rem;">✓</div>
-                    <h4 class="mb-1">฿{{ number_format($summary['total_paid'], 2) }}</h4>
-                    <p class="text-muted small mb-0">จ่ายแล้ว</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="text-info mb-2" style="font-size: 2rem;">⏳</div>
-                    <h4 class="mb-1">฿{{ number_format($summary['processing'], 2) }}</h4>
-                    <p class="text-muted small mb-0">กำลังดำเนินการ</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="text-warning mb-2" style="font-size: 2rem;">⏸️</div>
-                    <h4 class="mb-1">฿{{ number_format($summary['pending'], 2) }}</h4>
-                    <p class="text-muted small mb-0">รอจ่าย</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Request Payout Button -->
-    @if($summary['pending'] >= 100)
-        <div class="alert alert-success d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <strong>🎉 คุณสามารถขอถอนเงินได้!</strong>
-                <p class="mb-0 small">ยอดรอจ่ายปัจจุบัน: ฿{{ number_format($summary['pending'], 2) }}</p>
-            </div>
-            <a href="{{ route('owner-dashboard.earnings') }}" class="btn btn-success">
-                <i class="fas fa-money-bill-wave"></i> ขอถอนเงิน
-            </a>
-        </div>
-    @endif
-
-    <!-- Filters -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <form method="GET" class="row g-3">
-                <div class="col-md-4">
-                    <select name="status" class="form-select">
-                        <option value="">ทุกสถานะ</option>
-                        <option value="processing" {{ request('status') == 'processing' ? 'selected' : '' }}>
-                            กำลังดำเนินการ
-                        </option>
-                        <option value="paid" {{ request('status') == 'paid' ? 'selected' : '' }}>
-                            จ่ายแล้ว
-                        </option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-filter"></i> กรอง
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Payouts Table -->
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">รายการจ่ายเงิน</h5>
-            <span class="badge bg-secondary">{{ $payouts->total() }} รายการ</span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>วันที่</th>
-                        <th>บอท</th>
-                        <th>รายละเอียด</th>
-                        <th>วิธีการจ่าย</th>
-                        <th>Reference</th>
-                        <th class="text-end">จำนวน</th>
-                        <th>สถานะ</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($payouts as $payout)
-                        <tr>
-                            <td>
-                                @if($payout->payout_date)
-                                    <div>{{ $payout->payout_date->format('d/m/Y') }}</div>
-                                    <div class="small text-muted">{{ $payout->payout_date->format('H:i') }}</div>
-                                @else
-                                    <div>{{ $payout->created_at->format('d/m/Y') }}</div>
-                                    <div class="small text-muted">{{ $payout->created_at->format('H:i') }}</div>
-                                @endif
-                            </td>
-                            <td>
-                                <div class="fw-bold">{{ $payout->botProfile->display_name }}</div>
-                            </td>
-                            <td>
-                                <div>{{ $payout->description }}</div>
-                                <div class="small text-muted">
-                                    Earning Date: {{ \Carbon\Carbon::parse($payout->earning_date)->format('d/m/Y') }}
-                                </div>
-                            </td>
-                            <td>
-                                @if($payout->payout_method)
-                                    @if($payout->payout_method === 'bank_transfer')
-                                        <span class="badge bg-primary">
-                                            <i class="fas fa-university"></i> Bank Transfer
-                                        </span>
-                                    @elseif($payout->payout_method === 'promptpay')
-                                        <span class="badge bg-info">
-                                            <i class="fas fa-mobile-alt"></i> PromptPay
-                                        </span>
-                                    @else
-                                        <span class="badge bg-secondary">{{ $payout->payout_method }}</span>
-                                    @endif
-                                @else
-                                    <span class="text-muted">-</span>
-                                @endif
-                            </td>
-                            <td>
-                                @if($payout->payout_reference)
-                                    <code class="small">{{ $payout->payout_reference }}</code>
-                                @else
-                                    <span class="text-muted">-</span>
-                                @endif
-                            </td>
-                            <td class="text-end">
-                                <div class="fw-bold text-success">฿{{ number_format($payout->net_amount, 2) }}</div>
-                                <div class="small text-muted">
-                                    จาก ฿{{ number_format($payout->gross_amount, 2) }}
-                                </div>
-                            </td>
-                            <td>
-                                <span class="badge bg-{{ $payout->payout_status_color }}">
-                                    {{ $payout->payout_status_label }}
-                                </span>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="text-center py-4">
-                                <i class="fas fa-inbox fa-2x text-muted mb-2"></i>
-                                <p class="text-muted mb-0">ยังไม่มีประวัติการจ่ายเงิน</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+<x-chatbot.page title="💸 ประวัติการจ่ายเงิน" :back="route('owner-dashboard.index')">
+    <div class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+            <x-chatbot.stat label="จ่ายแล้ว" :value="'฿'.number_format($balance['paid'], 2)" icon="fas fa-check" tone="from-green-500 to-emerald-500" />
+            <x-chatbot.stat label="กำลังดำเนินการ" :value="'฿'.number_format($balance['processing'], 2)" icon="fas fa-hourglass-half" tone="from-blue-500 to-purple-600" />
+            <x-chatbot.stat label="ถอนได้" :value="'฿'.number_format($balance['available'], 2)" icon="fas fa-pause" tone="from-amber-500 to-orange-500" />
         </div>
 
-        @if($payouts->hasPages())
-            <div class="card-footer">
-                {{ $payouts->links() }}
-            </div>
+        @if($balance['available'] >= \App\Services\RentalService::MIN_PAYOUT)
+            <section class="flex flex-wrap items-center justify-between gap-4 p-6 rounded-2xl border bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-800 dark:text-green-200">
+                <div>
+                    <p class="font-bold">🎉 คุณสามารถขอถอนเงินได้!</p>
+                    <p class="text-sm">ยอดที่ถอนได้: ฿{{ number_format($balance['available'], 2) }}</p>
+                </div>
+                <x-chatbot.button :href="route('owner-dashboard.earnings')" tone="success" icon="fas fa-money-bill-wave">ขอถอนเงิน</x-chatbot.button>
+            </section>
         @endif
-    </div>
 
-    <!-- Help Section -->
-    <div class="card mt-4 border-info">
-        <div class="card-header bg-info text-white">
-            <h6 class="mb-0"><i class="fas fa-info-circle"></i> ข้อมูลเกี่ยวกับการจ่ายเงิน</h6>
-        </div>
-        <div class="card-body">
-            <h6>เงื่อนไขการถอนเงิน:</h6>
-            <ul class="mb-3">
-                <li>ยอดขั้นต่ำสำหรับการถอนเงิน: <strong>฿100</strong></li>
-                <li>ระยะเวลาดำเนินการ: <strong>3-5 วันทำการ</strong></li>
-                <li>สามารถขอถอนเงินได้ทุกวัน</li>
-            </ul>
+        <x-chatbot.card>
+            <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                <x-chatbot.field label="สถานะ" name="status" hide-label :value="request('status')" :options="['' => 'ทุกสถานะ'] + \App\Models\OwnerPayout::STATUSES" />
+                <x-chatbot.button type="submit" icon="fas fa-filter">กรอง</x-chatbot.button>
+            </form>
+        </x-chatbot.card>
 
-            <h6>วิธีการจ่ายเงิน:</h6>
-            <ul class="mb-0">
-                <li><strong>Bank Transfer:</strong> โอนเข้าบัญชีธนาคารโดยตรง</li>
-                <li><strong>PromptPay:</strong> โอนผ่านระบบพร้อมเพย์</li>
-            </ul>
-        </div>
+        <x-chatbot.card title="รายการจ่ายเงิน">
+            <x-slot:actions><x-chatbot.badge>{{ $payouts->total() }} รายการ</x-chatbot.badge></x-slot:actions>
+            <x-chatbot.table :rows="$payouts" empty="ยังไม่มีคำขอถอนเงิน" :columns="['เลขที่คำขอ' => false, 'วันที่ขอ' => false, 'วิธีการจ่าย' => false, 'บัญชีปลายทาง' => false, 'จำนวน' => true, 'สถานะ' => false]">
+                @foreach($payouts as $payout)
+                    <tr>
+                        <td>#{{ $payout->id }}</td>
+                        <td class="whitespace-nowrap">{{ $payout->created_at->format('d/m/Y H:i') }}</td>
+                        <td>
+                            @if($payout->payout_method === 'bank_transfer')
+                                <x-chatbot.badge tone="primary"><i class="fas fa-university mr-1" aria-hidden="true"></i>โอนเข้าบัญชีธนาคาร</x-chatbot.badge>
+                            @else
+                                <x-chatbot.badge tone="info"><i class="fas fa-mobile-alt mr-1" aria-hidden="true"></i>พร้อมเพย์</x-chatbot.badge>
+                            @endif
+                        </td>
+                        <td>
+                            {{ $payout->account_label }}
+                            <div class="text-gray-600 dark:text-gray-400">{{ $payout->account_name }}</div>
+                        </td>
+                        <td class="text-right whitespace-nowrap font-bold text-green-700 dark:text-green-400">฿{{ number_format($payout->amount, 2) }}</td>
+                        <td><x-chatbot.badge :tone="$payout->status_color">{{ \App\Models\OwnerPayout::STATUSES[$payout->status] ?? $payout->status }}</x-chatbot.badge></td>
+                    </tr>
+                @endforeach
+            </x-chatbot.table>
+        </x-chatbot.card>
+
+        <x-chatbot.card title="ข้อมูลเกี่ยวกับการจ่ายเงิน" icon="fas fa-info-circle">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-gray-700 dark:text-gray-300">
+                <div>
+                    <h3 class="mb-2 font-bold text-gray-900 dark:text-white">เงื่อนไขการถอนเงิน:</h3>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>ยอดขั้นต่ำสำหรับการถอนเงิน: <strong>฿100</strong></li>
+                        <li>ระยะเวลาดำเนินการ: <strong>3-5 วันทำการ</strong></li>
+                        <li>สามารถขอถอนเงินได้ทุกวัน</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="mb-2 font-bold text-gray-900 dark:text-white">วิธีการจ่ายเงิน:</h3>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li><strong>Bank Transfer:</strong> โอนเข้าบัญชีธนาคารโดยตรง</li>
+                        <li><strong>PromptPay:</strong> โอนผ่านระบบพร้อมเพย์</li>
+                    </ul>
+                </div>
+            </div>
+        </x-chatbot.card>
     </div>
-</div>
+</x-chatbot.page>
 @endsection

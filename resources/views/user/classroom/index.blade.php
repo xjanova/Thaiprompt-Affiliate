@@ -235,7 +235,7 @@
     <section aria-labelledby="nvm-cr-badge-h" class="nvm-stack nvm-rv">
         <div class="nvm-cr-head">
             <h2 id="nvm-cr-badge-h" data-tour="learn.classroom.role">อบรมรับป้าย "ผ่านการอบรม"</h2>
-            <p>ดูครบแล้วสอบผ่าน ป้ายจะขึ้นข้างป้ายยืนยันตัวตนของคุณ ไม่บังคับ เปิดร้าน รับงาน หรือสั่งของได้เหมือนเดิม</p>
+            <p>ดูครบแล้วสอบผ่าน ป้ายจะขึ้นข้างป้ายยืนยันตัวตนของคุณ ร้านใหม่และไรเดอร์ใหม่ต้องสอบผ่านก่อนเริ่มขายหรือรับงาน</p>
         </div>
         <div class="nvm-cr-badges">
             @foreach($courses as $course)
