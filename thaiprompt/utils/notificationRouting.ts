@@ -16,7 +16,8 @@
  *   - seller_order_message {order_id}         → แชทฝั่งร้าน /merchant/order/{id}?tab=chat (OrderChatNotifier)
  *       type แยกจาก order_message เพราะแอปรุ่นเก่าพา order_message ไปหน้าผู้ซื้อเสมอ (ร้านเปิดแล้ว 404)
  *       — แอปรุ่นเก่าไม่รู้จัก type นี้ จึงตกไปหน้าแจ้งเตือนแทน
- *   - ticket                                  → /support
+ *   - ticket {url: /user/tickets/{id}}         → ตั๋วบนเว็บ (App\Models\Ticket) ไม่มีหน้าในแอป → เปิดเว็บ (websitePathForNotification)
+ *   - ticket (ไม่มีลิงก์ตั๋วบนเว็บ)            → /support (App\Models\SupportTicket ของแอป คนละตารางกัน)
  *   - kyc_result {decision?}                  → /ekyc/result (ผลยืนยันตัวตนด้วย AI / เจ้าหน้าที่ตรวจเสร็จ — หน้าผลโหลดสถานะล่าสุดเอง)
  *   - service_booking_provider_* {booking_id} → ช่าง /provider/job/{id} (ยกเว้น provider_on_way = ถึงลูกค้า)
  *   - service_booking_* {booking_id}          → ลูกค้า /services/bookings/{id}
@@ -240,6 +241,28 @@ export const inboxNotificationData = (item: {
   return data;
 };
 
+/** ลิงก์ตั๋วฝั่งสมาชิก: /user/tickets หรือ /user/tickets/{id} (มีโดเมนนำหน้าก็ได้) */
+const WEB_TICKET_URL = /^(?:https?:\/\/[^/?#]+)?\/user\/tickets(?:\/(\d+))?\/?(?:[?#]|$)/i;
+
+/**
+ * แจ้งเตือนที่ปลายทางมีเฉพาะบนเว็บ → path สำหรับ openWebsite()
+ *
+ * ตั๋วช่วยเหลือ/เรื่องร้องเรียนเป็น App\Models\Ticket แต่หน้า /support ของแอปอ่าน App\Models\SupportTicket
+ * พาไป /support แล้วสมาชิกจะไม่เจอเรื่องของตัวเอง · server แนบเลขตั๋วมาในลิงก์เท่านั้น (NotificationService::notifyTicketReply)
+ * หยิบแค่เลขตั๋วมาประกอบ path ใหม่ ไม่เปิด URL จาก payload ตรงๆ (PLAY-23)
+ *
+ * @returns path บนเว็บ · null = ไม่ใช่เรื่องที่ต้องเปิดเว็บ (ใช้ routeForNotification ตามปกติ)
+ *
+ * @example websitePathForNotification({ type: 'ticket', url: 'https://main.thaiprompt.online/user/tickets/42' }) // '/user/tickets/42'
+ */
+export const websitePathForNotification = (data: PushData | null | undefined): string | null => {
+  if (!data || typeof data !== 'object' || data.type !== 'ticket' || typeof data.url !== 'string') return null;
+  const match = WEB_TICKET_URL.exec(data.url.trim());
+  if (!match) return null;
+  const ticketId = toId(match[1]);
+  return ticketId ? `/user/tickets/${ticketId}` : '/user/tickets';
+};
+
 /**
  * @returns path ภายในแอป (ผ่าน allowlist แล้ว)
  */
@@ -354,7 +377,8 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       path = orderId ? `/order/${orderId}` : '/orders';
       break;
     case 'ticket':
-      path = '/support';
+      // ตั๋วบนเว็บไม่มีหน้าในแอป (openNotificationTarget เปิดเว็บให้) · ที่เหลือ = ตั๋วของแอป (SupportTicket)
+      path = websitePathForNotification(data) ? '/notifications' : '/support';
       break;
     case 'service_provider_approved':
     case 'service_provider_rejected':

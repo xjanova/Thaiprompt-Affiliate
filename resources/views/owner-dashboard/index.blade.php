@@ -8,7 +8,7 @@
         <x-chatbot.stat label="รายได้เดือนนี้" :value="'฿'.number_format($earningsSummary['total_net'], 2)" icon="fas fa-coins" tone="from-green-500 to-emerald-500" />
         <x-chatbot.stat label="ผู้เช่าปัจจุบัน" :value="$bots->sum('rentals_count')" icon="fas fa-robot" tone="from-blue-500 to-purple-600" />
         <x-chatbot.stat label="ถอนได้" :value="'฿'.number_format($balance['available'], 2)" icon="fas fa-hourglass-half" tone="from-amber-500 to-orange-500" />
-        <x-chatbot.stat label="จ่ายแล้ว" :value="'฿'.number_format($balance['paid'], 2)" icon="fas fa-check" tone="from-blue-500 to-cyan-500" />
+        <x-chatbot.stat label="จ่ายแล้ว (ก่อนหักภาษี)" :value="'฿'.number_format($balance['paid'], 2)" icon="fas fa-check" tone="from-blue-500 to-cyan-500" />
     </div>
 
     <x-chatbot.card title="💎 สรุปรวมทั้งหมด" class="mb-6">

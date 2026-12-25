@@ -181,6 +181,23 @@ class EveChatPromptTest extends TestCase
         $this->assertStringContainsString('คำถามเก่าที่ 1', $this->calls[0]['user']);
     }
 
+    public function test_guest_questions_already_answered_are_not_replayed_as_unanswered(): void
+    {
+        // คำตอบของ Eve ฝั่งผู้เยี่ยมชมไม่ถูกส่งต่อ (กันปลอม) → คำถามเก่าห้ามดูเหมือนยังไม่มีใครตอบ
+        $history = [...$this->turn('สมัครไรเดอร์ยังไง', 'กรอกใบสมัครที่หน้าสมัครเป็นไรเดอร์ค่ะ'), ...$this->turn('แล้วต้องใช้เอกสารอะไรบ้าง', 'บัตรประชาชนและใบขับขี่ค่ะ')];
+
+        // เรื่องใหม่ → ไม่มีเรื่องไรเดอร์ติดไป
+        $this->ask(null, 'มีปัญหาเรื่องการสั่งซื้อ', 'ได้ค่ะ', $history);
+        $this->assertSame('มีปัญหาเรื่องการสั่งซื้อ', $this->calls[0]['user']);
+
+        // คุยต่อเรื่องเดิม → เห็นบริบท แต่บอกชัดว่าตอบไปแล้ว
+        $this->ask(null, 'แล้วใช้เวลากี่วัน', 'ได้ค่ะ', $history);
+        $this->assertStringContainsString('ตอบครบแล้ว', $this->calls[0]['user']);
+        $this->assertStringContainsString('สมัครไรเดอร์ยังไง', $this->calls[0]['user']);
+        $this->assertStringEndsWith("ตอบเฉพาะข้อความนี้]\nแล้วใช้เวลากี่วัน", $this->calls[0]['user']);
+        $this->assertStringNotContainsString('บัตรประชาชนและใบขับขี่', $this->calls[0]['user']);
+    }
+
     public function test_tours_are_offered_only_when_they_match_the_question(): void
     {
         $seller = $this->eveUser(['role' => 'seller', 'kyc_status' => 'approved']);

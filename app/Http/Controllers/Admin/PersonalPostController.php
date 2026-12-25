@@ -7,6 +7,7 @@ use App\Jobs\PreparePersonalPostsJob;
 use App\Models\PersonalPostDraft;
 use App\Models\Setting;
 use App\Services\PersonalPost\PersonalPostPrepService;
+use App\Support\OpenAiImageModels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -64,7 +65,7 @@ class PersonalPostController extends Controller
                 'enabled' => (bool) Setting::get(PersonalPostPrepService::SETTING_ENABLED, true),
                 'profile_url' => (string) Setting::get(PersonalPostPrepService::SETTING_PROFILE_URL, PersonalPostPrepService::DEFAULT_PROFILE_URL),
                 'text_provider' => (string) Setting::get(PersonalPostPrepService::SETTING_TEXT_PROVIDER, 'gemini'),
-                'image_model' => (string) Setting::get(PersonalPostPrepService::SETTING_IMAGE_MODEL, 'gpt-image-2'),
+                'image_model' => PersonalPostPrepService::imageModel(),
             ],
             'textProviders' => PersonalPostPrepService::TEXT_PROVIDERS,
             'imageModels' => PersonalPostPrepService::OPENAI_IMAGE_MODELS,
@@ -95,6 +96,11 @@ class PersonalPostController extends Controller
      */
     public function saveSettings(Request $request): RedirectResponse
     {
+        // หน้าที่เปิดค้างไว้ก่อนอัปเดตยังส่งชื่อรุ่นเก่ามาได้
+        if (is_string($request->input('image_model'))) {
+            $request->merge(['image_model' => OpenAiImageModels::replacementFor($request->input('image_model'))]);
+        }
+
         $validated = $request->validate([
             'enabled' => 'nullable|boolean',
             'profile_url' => ['required', 'url', 'max:500', function ($attr, $value, $fail) {
