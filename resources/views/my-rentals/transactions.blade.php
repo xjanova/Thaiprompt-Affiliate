@@ -3,196 +3,83 @@
 @section('title', 'ประวัติธุรกรรม')
 
 @section('content')
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>💳 ประวัติธุรกรรม</h2>
-        <a href="{{ route('my-rentals.index') }}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left"></i> กลับ
-        </a>
-    </div>
-
-    <!-- Monthly Summary -->
-    <div class="card mb-4 bg-primary text-white">
-        <div class="card-body">
-            <div class="row align-items-center">
-                <div class="col-md-8">
-                    <h5 class="mb-2">💰 สรุปค่าใช้จ่ายเดือนนี้</h5>
-                    <p class="mb-0 opacity-90">{{ now()->format('F Y') }}</p>
-                </div>
-                <div class="col-md-4 text-end">
-                    <div class="display-6 fw-bold">฿{{ number_format($monthlySummary, 2) }}</div>
-                </div>
+<x-chatbot.page title="💳 ประวัติธุรกรรม" :back="route('my-rentals.index')">
+    <div class="space-y-6">
+        <section class="flex flex-wrap items-center justify-between gap-4 p-6 rounded-2xl shadow-lg bg-gradient-to-r from-blue-500 to-purple-600 text-white">
+            <div>
+                <h2 class="text-lg font-bold mb-1">💰 สรุปค่าใช้จ่ายเดือนนี้</h2>
+                <p>{{ now()->format('F Y') }}</p>
             </div>
-        </div>
-    </div>
+            <p class="text-3xl md:text-4xl font-bold">฿{{ number_format($monthlySummary, 2) }}</p>
+        </section>
 
-    <!-- Filters -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <form method="GET" class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label small">ประเภท</label>
-                    <select name="type" class="form-select">
-                        <option value="">ทุกประเภท</option>
-                        <option value="subscription" {{ request('type') == 'subscription' ? 'selected' : '' }}>
-                            Subscription
-                        </option>
-                        <option value="usage" {{ request('type') == 'usage' ? 'selected' : '' }}>
-                            Usage
-                        </option>
-                        <option value="refund" {{ request('type') == 'refund' ? 'selected' : '' }}>
-                            Refund
-                        </option>
-                    </select>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label small">วันที่เริ่มต้น</label>
-                    <input type="date" name="date_from" class="form-control" value="{{ request('date_from') }}">
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label small">วันที่สิ้นสุด</label>
-                    <input type="date" name="date_to" class="form-control" value="{{ request('date_to') }}">
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label small">&nbsp;</label>
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-filter"></i> กรอง
-                    </button>
-                </div>
+        <x-chatbot.card>
+            <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                <x-chatbot.field label="ประเภท" name="type" :value="request('type')" :options="['' => 'ทุกประเภท', 'subscription' => 'Subscription', 'usage' => 'Usage', 'refund' => 'Refund']" />
+                <x-chatbot.field label="วันที่เริ่มต้น" name="date_from" type="date" :value="request('date_from')" />
+                <x-chatbot.field label="วันที่สิ้นสุด" name="date_to" type="date" :value="request('date_to')" />
+                <x-chatbot.button type="submit" icon="fas fa-filter">กรอง</x-chatbot.button>
             </form>
-        </div>
-    </div>
+        </x-chatbot.card>
 
-    <!-- Transactions Table -->
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">รายการธุรกรรม</h5>
-            <span class="badge bg-secondary">{{ $transactions->total() }} รายการ</span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover mb-0">
-                <thead class="table-light">
+        <x-chatbot.card title="รายการธุรกรรม">
+            <x-slot:actions><x-chatbot.badge>{{ $transactions->total() }} รายการ</x-chatbot.badge></x-slot:actions>
+            <x-chatbot.table :rows="$transactions" empty="ไม่มีรายการธุรกรรม" :columns="['วันที่' => false, 'บอท' => false, 'ประเภท' => false, 'รายละเอียด' => false, 'จำนวนเงิน' => true, 'สถานะ' => false]">
+                @foreach($transactions as $transaction)
                     <tr>
-                        <th>วันที่</th>
-                        <th>บอท</th>
-                        <th>ประเภท</th>
-                        <th>รายละเอียด</th>
-                        <th class="text-end">จำนวนเงิน</th>
-                        <th>สถานะ</th>
+                        <td>
+                            {{ $transaction->created_at->format('d/m/Y') }}
+                            <div class="text-gray-600 dark:text-gray-400">{{ $transaction->created_at->format('H:i') }}</div>
+                        </td>
+                        <td>
+                            <strong>{{ $transaction->rental->botProfile->display_name }}</strong>
+                            <div class="text-gray-600 dark:text-gray-400">{{ $transaction->rental->rental_type === 'monthly' ? 'รายเดือน' : 'ต่อข้อความ' }}</div>
+                        </td>
+                        <td>
+                            @if($transaction->type === 'subscription')
+                                <x-chatbot.badge tone="primary">📅 Subscription</x-chatbot.badge>
+                            @elseif($transaction->type === 'usage')
+                                <x-chatbot.badge tone="success">💬 Usage</x-chatbot.badge>
+                            @elseif($transaction->type === 'refund')
+                                <x-chatbot.badge tone="info">🔄 Refund</x-chatbot.badge>
+                            @endif
+                        </td>
+                        <td>
+                            {{ $transaction->description }}
+                            @if($transaction->message_count)
+                                <div class="text-gray-600 dark:text-gray-400">{{ $transaction->message_count }} ข้อความ @ ฿{{ number_format($transaction->rate_per_message, 2) }}</div>
+                            @endif
+                            @if($transaction->period_start && $transaction->period_end)
+                                <div class="text-gray-600 dark:text-gray-400">{{ $transaction->period_start->format('d/m/Y') }} - {{ $transaction->period_end->format('d/m/Y') }}</div>
+                            @endif
+                        </td>
+                        <td class="text-right whitespace-nowrap">
+                            <strong class="text-purple-600 dark:text-purple-400">฿{{ number_format($transaction->amount, 2) }}</strong>
+                            @if($transaction->platform_commission > 0)
+                                <div class="text-gray-600 dark:text-gray-400">ค่าคอมฯ: ฿{{ number_format($transaction->platform_commission, 2) }}</div>
+                            @endif
+                        </td>
+                        <td>
+                            @if($transaction->status === 'completed')
+                                <x-chatbot.badge tone="success">สำเร็จ</x-chatbot.badge>
+                            @elseif($transaction->status === 'pending')
+                                <x-chatbot.badge tone="warning">รอดำเนินการ</x-chatbot.badge>
+                            @elseif($transaction->status === 'failed')
+                                <x-chatbot.badge tone="danger">ล้มเหลว</x-chatbot.badge>
+                            @endif
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    @forelse($transactions as $transaction)
-                        <tr>
-                            <td>
-                                <div>{{ $transaction->created_at->format('d/m/Y') }}</div>
-                                <div class="small text-muted">{{ $transaction->created_at->format('H:i') }}</div>
-                            </td>
-                            <td>
-                                <div class="fw-bold">{{ $transaction->rental->botProfile->display_name }}</div>
-                                <div class="small text-muted">
-                                    @if($transaction->rental->rental_type === 'monthly')
-                                        รายเดือน
-                                    @else
-                                        ต่อข้อความ
-                                    @endif
-                                </div>
-                            </td>
-                            <td>
-                                @if($transaction->type === 'subscription')
-                                    <span class="badge bg-primary">📅 Subscription</span>
-                                @elseif($transaction->type === 'usage')
-                                    <span class="badge bg-success">💬 Usage</span>
-                                @elseif($transaction->type === 'refund')
-                                    <span class="badge bg-info">🔄 Refund</span>
-                                @endif
-                            </td>
-                            <td>
-                                <div>{{ $transaction->description }}</div>
-                                @if($transaction->message_count)
-                                    <div class="small text-muted">
-                                        {{ $transaction->message_count }} ข้อความ
-                                        @ ฿{{ number_format($transaction->rate_per_message, 2) }}
-                                    </div>
-                                @endif
-                                @if($transaction->period_start && $transaction->period_end)
-                                    <div class="small text-muted">
-                                        {{ $transaction->period_start->format('d/m/Y') }} -
-                                        {{ $transaction->period_end->format('d/m/Y') }}
-                                    </div>
-                                @endif
-                            </td>
-                            <td class="text-end">
-                                <div class="fw-bold text-primary">฿{{ number_format($transaction->amount, 2) }}</div>
-                                @if($transaction->platform_commission > 0)
-                                    <div class="small text-muted">
-                                        ค่าคอมฯ: ฿{{ number_format($transaction->platform_commission, 2) }}
-                                    </div>
-                                @endif
-                            </td>
-                            <td>
-                                @if($transaction->status === 'completed')
-                                    <span class="badge bg-success">สำเร็จ</span>
-                                @elseif($transaction->status === 'pending')
-                                    <span class="badge bg-warning">รอดำเนินการ</span>
-                                @elseif($transaction->status === 'failed')
-                                    <span class="badge bg-danger">ล้มเหลว</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="text-center py-4">
-                                <i class="fas fa-inbox fa-2x text-muted mb-2"></i>
-                                <p class="text-muted mb-0">ไม่มีรายการธุรกรรม</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                @endforeach
+            </x-chatbot.table>
+        </x-chatbot.card>
 
-        @if($transactions->hasPages())
-            <div class="card-footer">
-                {{ $transactions->links() }}
+        @if($transactions->isNotEmpty())
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+                <x-chatbot.stat label="Subscription" :value="'฿'.number_format($transactions->where('type', 'subscription')->sum('amount'), 2)" icon="fas fa-calendar-alt" tone="from-blue-500 to-purple-600" />
+                <x-chatbot.stat label="Usage" :value="'฿'.number_format($transactions->where('type', 'usage')->sum('amount'), 2)" icon="fas fa-comment-dots" tone="from-green-500 to-emerald-500" />
+                <x-chatbot.stat label="Refund" :value="'฿'.number_format($transactions->where('type', 'refund')->sum('amount'), 2)" icon="fas fa-undo" tone="from-amber-500 to-orange-500" />
             </div>
         @endif
     </div>
-
-    <!-- Summary Stats -->
-    @if($transactions->isNotEmpty())
-        <div class="row mt-4">
-            <div class="col-md-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <div class="text-primary mb-2" style="font-size: 2rem;">💰</div>
-                        <h5 class="mb-0">฿{{ number_format($transactions->where('type', 'subscription')->sum('amount'), 2) }}</h5>
-                        <p class="text-muted small mb-0">Subscription</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <div class="text-success mb-2" style="font-size: 2rem;">💬</div>
-                        <h5 class="mb-0">฿{{ number_format($transactions->where('type', 'usage')->sum('amount'), 2) }}</h5>
-                        <p class="text-muted small mb-0">Usage</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <div class="text-info mb-2" style="font-size: 2rem;">🔄</div>
-                        <h5 class="mb-0">฿{{ number_format($transactions->where('type', 'refund')->sum('amount'), 2) }}</h5>
-                        <p class="text-muted small mb-0">Refund</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    @endif
-</div>
+</x-chatbot.page>
 @endsection
