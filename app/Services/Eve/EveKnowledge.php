@@ -78,11 +78,13 @@ class EveKnowledge
 
     /**
      * บล็อกความรู้ใส่ prompt (ว่าง = ข้อความไม่ได้ถามเรื่องพวกนี้)
+     *
+     * @param  array<int,string>|null  $topics  หัวข้อที่ EveIntentResolver อ่านไว้แล้ว (null = จับจากข้อความเอง)
      */
-    public function buildBlockFor(string $message): string
+    public function buildBlockFor(string $message, ?array $topics = null): string
     {
         $lines = [];
-        foreach ($this->detectTopics($message) as $topic) {
+        foreach ($topics ?? $this->detectTopics($message) as $topic) {
             try {
                 $lines = array_merge($lines, match ($topic) {
                     'tree' => $this->treeLines(),
