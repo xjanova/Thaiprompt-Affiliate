@@ -154,7 +154,7 @@
 @elseif(! empty($courses))
     <div class="nvm-cv-row nvm-cv-row--between" data-tour="learn.classroom.role">
         <h2 class="nvm-cv-title">🎓 อบรมตามบทบาท</h2>
-        <span class="nvm-help">สอบผ่านรับป้าย "ผ่านการอบรม" (ไม่บังคับ)</span>
+        <span class="nvm-help">สอบผ่านรับป้าย "ผ่านการอบรม" · ร้านใหม่และไรเดอร์ใหม่ต้องสอบผ่านก่อนเริ่ม</span>
     </div>
     <div class="nvm-cv-grid">
         @foreach($courses as $course)
