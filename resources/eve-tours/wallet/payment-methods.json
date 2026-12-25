@@ -1,0 +1,119 @@
+{
+  "id": "wallet.payment-methods",
+  "group": "wallet",
+  "title": "บัญชีรับเงิน",
+  "summary": "เพิ่มบัญชีธนาคารหรือพร้อมเพย์ ส่งรูปหน้าสมุดบัญชี และดูผลการยืนยัน",
+  "pages": {
+    "web": [
+      "user.wallet.payment-methods"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "บัญชีรับเงิน",
+      "body": "หน้านี้เก็บบัญชีที่ใช้รับเงินตอนถอน เพิ่มบัญชีแล้วต้องรอแอดมินตรวจรูปหน้าสมุดบัญชีก่อน จึงใช้ถอนเงินได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "add",
+      "title": "เพิ่มบัญชีรับเงิน",
+      "body": "กดปุ่มนี้เพื่อเปิดแบบฟอร์มด้านล่าง ถ้าแบบฟอร์มเปิดอยู่แล้ว กด ข้ามขั้นนี้",
+      "target": {
+        "web": "wallet.accounts.add"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "type",
+      "title": "ประเภทบัญชี",
+      "body": "เลือก พร้อมเพย์ บัญชีธนาคาร หรือ PayPal ช่องที่ต้องกรอกจะเปลี่ยนตามที่เลือก ถ้าเลือกบัญชีธนาคาร จะมีช่องให้เลือกชื่อธนาคาร",
+      "target": {
+        "web": "wallet.accounts.type"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "name",
+      "title": "ชื่อเรียกบัญชีนี้",
+      "body": "ตั้งชื่อให้จำง่าย เช่น บัญชีหลัก ชื่อนี้ไม่ใช่ชื่อเจ้าของบัญชี",
+      "target": {
+        "web": "wallet.accounts.name"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "owner",
+      "title": "ชื่อเจ้าของและเลขบัญชี",
+      "body": "ชื่อเจ้าของบัญชีต้องตรงกับชื่อที่ยืนยันตัวตน (KYC) ใช้บัญชีคนอื่นไม่ได้\nเลขบัญชีหรือเบอร์พร้อมเพย์ใส่ขีดได้ ตรวจทีละตัวให้ถูกต้อง",
+      "target": {
+        "web": "wallet.accounts.owner"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "proof",
+      "title": "รูปหน้าสมุดบัญชี",
+      "body": "ถ่ายหน้าสมุดบัญชี หรือแคปหน้าจอแอปธนาคาร ให้เห็นชื่อและเลขบัญชีชัดเจน ใช้ไฟล์ JPG PNG หรือ WEBP ไม่เกิน 5MB ต้องแนบทุกครั้งที่เพิ่มบัญชี",
+      "target": {
+        "web": "wallet.accounts.proof"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "save",
+      "title": "บันทึกบัญชี",
+      "body": "กด บันทึกบัญชี แล้วบัญชีจะขึ้นว่า รอตรวจสอบ ผลตรวจจะแจ้งในกล่องแจ้งเตือนของเว็บ",
+      "target": {
+        "web": "wallet.accounts.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "list",
+      "title": "บัญชีของฉัน",
+      "body": "ยืนยันแล้ว: ใช้ถอนได้\nรอตรวจสอบ: รอแอดมิน\nไม่ผ่าน หรือ ยังไม่ได้ส่งรูป: เลือกรูปใหม่แล้วกด ส่งรูปให้แอดมินตรวจ\nตั้งเป็นค่าเริ่มต้น: ให้เลือกบัญชีนี้ไว้ก่อนตอนถอน",
+      "target": {
+        "web": "wallet.accounts.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "delete",
+      "title": "แก้หรือลบบัญชี",
+      "body": "หน้านี้แก้เลขบัญชีเดิมไม่ได้ ถ้าใส่ผิดให้เพิ่มบัญชีใหม่ แล้วกด ลบ และ ยืนยันลบ ที่บัญชีเก่า บัญชีที่มีคำขอถอนเงินค้างอยู่ ลบได้หลังโอนเงินเสร็จ",
+      "target": {
+        "web": "wallet.accounts.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "id": "member.email-preferences",
+  "group": "member",
+  "title": "การแจ้งเตือนทางอีเมล",
+  "summary": "เลือกเรื่องที่อยากรับทางอีเมลและภาษาของอีเมล",
+  "pages": {
+    "web": [
+      "user.email.preferences"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เลือกอีเมลที่อยากรับ",
+      "body": "หน้านี้ใช้เปิดหรือปิดอีเมลแต่ละเรื่อง ด้านบนบอกว่าส่งไปที่อีเมลไหน ถ้าอีเมลไม่ถูกต้อง ให้แก้ที่หน้าโปรไฟล์ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "master",
+      "title": "รับอีเมลจากเรา",
+      "body": "สวิตช์ใหญ่ ปิดแล้วจะไม่มีอีเมลส่งเลยทุกหมวด รวมถึงเตือนความปลอดภัย หมวดที่เลือกไว้ด้านล่างยังถูกจำไว้",
+      "target": {
+        "web": "member.email-prefs.master"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "topics",
+      "title": "เลือกทีละเรื่อง",
+      "body": "เลื่อนสวิตช์ของแต่ละเรื่อง เช่น การถอนเงิน ประกาศจากระบบ โปรโมชั่น\nแนะนำให้เปิด ความปลอดภัยบัญชี ไว้เสมอ จะได้รู้เมื่อมีคนพยายามเข้าบัญชี",
+      "target": {
+        "web": "member.email-prefs.topics"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึก",
+      "body": "เลื่อนสวิตช์แล้วต้องกด บันทึกการตั้งค่า ถ้าไม่กด ค่าจะกลับเป็นแบบเดิม",
+      "target": {
+        "web": "member.email-prefs.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "language",
+      "title": "ภาษาของอีเมล",
+      "body": "เลือกภาษาไทยหรืออังกฤษ แล้วกด บันทึกการตั้งค่า ปุ่มเดียวกัน",
+      "target": {
+        "web": "member.email-prefs.language"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "bulk",
+      "title": "ตั้งค่าแบบด่วน",
+      "body": "เปิดรับทุกหมวด เปิดทุกเรื่องในครั้งเดียว มีผลทันที\nหยุดรับอีเมลทั้งหมด ต้องกดยืนยันอีกครั้ง เปิดกลับได้ภายหลัง\nปิดอีเมลแล้ว ยังดูแจ้งเตือนได้ที่หน้าแจ้งเตือน",
+      "target": {
+        "web": "member.email-prefs.bulk"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

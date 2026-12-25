@@ -485,12 +485,13 @@ class BusinessCardService
             return null;
         }
 
-        // รูปถ่ายจากมือถือเก็บทิศทางไว้ใน EXIF — หมุนให้ตรงก่อน เพราะการเข้ารหัสใหม่จะทิ้งค่านี้
+        // รูปถ่ายจากมือถือเก็บทิศทางไว้ใน EXIF — ต้องหมุนให้ตรง เพราะการเข้ารหัสใหม่จะทิ้งค่านี้
+        $angle = 0;
         if ($exifFile && $size[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
             $angle = [3 => 180, 6 => -90, 8 => 90][(int) ((@exif_read_data($exifFile) ?: [])['Orientation'] ?? 1)] ?? 0;
-            if ($angle && ($rotated = imagerotate($im, $angle, 0))) {
-                $im = $rotated;
-            }
+        }
+        if (abs($angle) === 90) {
+            [$maxW, $maxH] = [$maxH, $maxW]; // กรอบเป็นของรูปหลังหมุน
         }
 
         $w = imagesx($im);
@@ -501,6 +502,12 @@ class BusinessCardService
         $out = imagecreatetruecolor($nw, $nh);
         imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
         imagecopyresampled($out, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        unset($im);
+
+        // 🐛 (2026-12-25) หมุนหลังย่อ — เดิมหมุนรูปเต็ม รูป 40 ล้านพิกเซลใช้แรมสองเท่า (320 MB) แล้วล่ม
+        if ($angle && ($rotated = imagerotate($out, $angle, 0))) {
+            $out = $rotated;
+        }
 
         ob_start();
         imagejpeg($out, null, 90);

@@ -1,0 +1,131 @@
+{
+  "id": "market.checkout",
+  "group": "market",
+  "title": "ยืนยันสั่งซื้อในตลาดสด",
+  "summary": "เลือกรับเองหรือให้ไรเดอร์ส่ง ปักหมุด เลือกวิธีจ่าย แล้วยืนยันสั่งซื้อ",
+  "pages": {
+    "web": [
+      "taladsod.checkout"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ยืนยันสั่งซื้อ",
+      "body": "หน้านี้ใช้เลือกวิธีรับของและจ่ายเงินให้ร้านเดียวต่อ 1 ออเดอร์ เงินจะถูกตัดเมื่อคุณกดยืนยันเองเท่านั้นค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "method",
+      "title": "วิธีรับสินค้า",
+      "body": "รับเองที่ร้าน ไม่มีค่าส่ง และจ่ายราคาหน้าร้าน\nไรเดอร์ส่งถึงบ้าน มีค่าส่งตามระยะทาง อัตราเขียนอยู่ในปุ่ม\nถ้าเลือกไรเดอร์ จะมีแผนที่และช่องที่อยู่ให้กรอกด้านล่าง",
+      "target": {
+        "web": "market.checkout.method"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pickup",
+      "title": "จุดรับของ",
+      "body": "ตรวจชื่อร้านและที่อยู่ก่อนไปรับ กด เปิดแผนที่ร้าน เพื่อดูทาง ถ้าเป็นรถเข็นหรือตลาดนัด ร้านอาจย้ายที่ ให้ดูตำแหน่งล่าสุดที่หน้าออเดอร์อีกครั้งก่อนออกจากบ้าน",
+      "target": {
+        "web": "market.checkout.pickup"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pin",
+      "title": "ปักหมุดจุดส่ง",
+      "body": "กด ใช้ตำแหน่งปัจจุบัน หรือแตะแผนที่แล้วลากหมุดให้ตรงหน้าบ้าน ถ้ามีที่อยู่ที่บันทึกไว้ กดเลือกด้านบนได้ หมุดนี้ใช้คิดค่าส่งและให้ไรเดอร์นำทาง ถ้าหมุดผิด ไรเดอร์จะไปผิดที่",
+      "target": {
+        "web": "market.checkout.pin"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "address",
+      "title": "ที่อยู่จัดส่ง",
+      "body": "กรอกบ้านเลขที่ ซอย ถนน และจุดสังเกต ต้องกรอกเมื่อให้ไรเดอร์ส่ง แม้จะปักหมุดแล้ว",
+      "target": {
+        "web": "market.checkout.address"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "quote",
+      "title": "ค่าส่งและเวลา",
+      "body": "ปักหมุดแล้วกรอบนี้จะบอกค่าส่ง ระยะทาง และเวลาโดยประมาณ ถ้าขึ้นว่าส่งไม่ได้ ให้ตรวจหมุดอีกครั้ง หรือเลือก รับเองที่ร้าน",
+      "target": {
+        "web": "market.checkout.quote"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "note",
+      "title": "โน้ตถึงร้านหรือไรเดอร์",
+      "body": "เขียนสิ่งที่อยากบอก เช่น โทรก่อนถึง หรือฝากไว้ที่ป้อมยาม ช่องนี้ไม่บังคับ",
+      "target": {
+        "web": "market.checkout.note"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "payment",
+      "title": "วิธีชำระเงิน",
+      "body": "ใช้เงินในกระเป๋าเงินของคุณ ระบบถือเงินไว้จนได้รับของ ตลาดสดไม่มีเก็บเงินปลายทาง ถ้าเปิดรับเหรียญ TPIX จะมีให้เลือกเพิ่ม\nถ้ายอดไม่พอ จะมีข้อความบอกยอดที่ขาด กด เติมเงิน แล้วกลับมาสั่งใหม่ ของในตะกร้ายังอยู่",
+      "target": {
+        "web": "market.checkout.payment"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "total",
+      "title": "ยอดที่ต้องจ่าย",
+      "body": "ยอดนี้รวมค่าสินค้าและค่าส่งแล้ว ตรวจรายการ ตัวเลือก และจำนวนด้านบนให้ถูกก่อนยืนยัน",
+      "target": {
+        "web": "market.checkout.total"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "ยืนยันสั่งซื้อ",
+      "body": "ถ้าปุ่มกดไม่ได้ ข้อความใต้ปุ่มนี้จะบอกว่ายังขาดอะไร เมื่อกดแล้วระบบตัดเงินและพาไปหน้าออเดอร์ จากนั้นรอร้านกดรับ ถ้าร้านไม่รับภายในเวลาที่กำหนด ระบบยกเลิกและคืนเงินให้เอง",
+      "target": {
+        "web": "market.checkout.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

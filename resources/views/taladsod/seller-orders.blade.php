@@ -61,7 +61,7 @@
     </section>
 @endif
 
-<nav class="nvm-tabs" aria-label="กรองตามสถานะ">
+<nav data-tour="market-shop.orders.filters" class="nvm-tabs" aria-label="กรองตามสถานะ">
     <a href="{{ route('taladsod.seller.orders') }}" class="{{ ! $statusFilter ? 'is-on' : '' }}" @if(! $statusFilter) aria-current="page" @endif>ทั้งหมด <span class="nvm-chip nvm-num">{{ $allCount }}</span></a>
     @foreach($filterOrder as $key)
         @if(isset($statuses[$key]) && (($statusCounts[$key] ?? 0) > 0 || $statusFilter === $key || in_array($key, ['pending', 'accepted', 'preparing', 'ready'], true)))
@@ -80,7 +80,7 @@
         $job = $order->riderJob;
     @endphp
     <article class="nvm-card nvm-td-order {{ $isNew ? 'is-new' : '' }}">
-        <div class="nvm-td-order__head">
+        <div data-tour="market-shop.orders.card" class="nvm-td-order__head">
             <div>
                 <a href="{{ route('taladsod.seller.orders.show', $order) }}">#{{ $order->order_number }}</a>
                 <small>{{ $ui::shortDate($order->created_at) }} · {{ $order->created_at?->diffForHumans() }} · ลูกค้า {{ $order->buyer?->name ?? 'ลูกค้า' }}</small>
@@ -96,7 +96,7 @@
             @endif
         </div>
 
-        <div class="nvm-td-lines">
+        <div data-tour="market-shop.orders.items" class="nvm-td-lines">
             @foreach($lines as $item)
                 <div class="nvm-td-line">
                     <b class="nvm-num">{{ (int) $item->quantity }}×</b>
@@ -112,7 +112,7 @@
             @endif
         </div>
 
-        <div class="nvm-td-order__foot">
+        <div data-tour="market-shop.orders.actions" class="nvm-td-order__foot">
             <div>
                 <span class="nvm-td-price nvm-num">฿{{ $ui::money($order->total_amount) }}</span>
                 <small> · ร้านได้ ฿{{ $ui::money($order->seller_earning) }}</small>

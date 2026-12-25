@@ -424,7 +424,7 @@ class MobileAppController extends Controller
             // แปลง base64 เป็นไฟล์และบันทึก
             $validated['image'] = $this->saveCroppedImage($request->cropped_image, 'banners');
         } elseif ($request->hasFile('image')) {
-            $path = $request->file('image')->store('banners', 'public');
+            $path = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('image'), 'banners');
             $validated['image'] = '/storage/'.$path;
         }
 
@@ -474,7 +474,7 @@ class MobileAppController extends Controller
             // แปลง base64 เป็นไฟล์และบันทึก
             $validated['image'] = $this->saveCroppedImage($request->cropped_image, 'banners');
         } elseif ($request->hasFile('image')) {
-            $path = $request->file('image')->store('banners', 'public');
+            $path = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('image'), 'banners');
             $validated['image'] = '/storage/'.$path;
         }
 
@@ -490,7 +490,9 @@ class MobileAppController extends Controller
 
         $validated['is_active'] = $validated['is_active'] ?? false;
 
+        $oldImage = $banner->getRawOriginal('image');
         $banner->update($validated);
+        $this->deleteBannerFile($oldImage);
 
         return redirect()
             ->route('admin.mobile-app.banners.index')
@@ -504,7 +506,9 @@ class MobileAppController extends Controller
      */
     public function bannersDestroy(MobileBanner $banner)
     {
+        $oldImage = $banner->getRawOriginal('image');
         $banner->delete();
+        $this->deleteBannerFile($oldImage);
 
         return redirect()
             ->route('admin.mobile-app.banners.index')
@@ -548,6 +552,20 @@ class MobileAppController extends Controller
             'success' => true,
             'message' => 'อัปเดทลำดับสำเร็จ',
         ]);
+    }
+
+    /**
+     * ลบไฟล์รูป Banner ที่ไม่มี Banner ไหนใช้แล้ว (เฉพาะไฟล์ที่อัปโหลดเข้า banners/)
+     */
+    private function deleteBannerFile(?string $image): void
+    {
+        $image = (string) $image;
+        if (! str_starts_with($image, '/storage/banners/') || str_contains($image, '..')
+            || MobileBanner::where('image', $image)->exists()) {
+            return;
+        }
+
+        \Illuminate\Support\Facades\Storage::disk('public')->delete(substr($image, strlen('/storage/')));
     }
 
     /**

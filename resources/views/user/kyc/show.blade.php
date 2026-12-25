@@ -50,7 +50,7 @@
 </section>
 
 <div class="nvm-split">
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-kys-doc-h">
+    <section data-tour="member.kyc-detail.docs" class="nvm-card nvm-box" aria-labelledby="nvm-kys-doc-h">
         <div class="nvm-sec-h">
             <div><small class="nvm-latin">Documents</small><h2 id="nvm-kys-doc-h">เอกสารที่ส่ง</h2></div>
             @if(! empty($kycVerification->extracted_data['document_type']))
@@ -89,7 +89,7 @@
     </section>
 
     <aside class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-kys-st-h">
+        <section data-tour="member.kyc-detail.status" class="nvm-card nvm-box" aria-labelledby="nvm-kys-st-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Status</small><h2 id="nvm-kys-st-h">สถานะคำขอ</h2></div></div>
             <dl class="nvm-kv">
                 <dt>สถานะ</dt><dd><span class="nvm-chip nvm-chip--{{ $chip[0] }}">{{ $chip[2] }}</span></dd>
@@ -107,7 +107,7 @@
             @endif
 
             @if($status === 'rejected' && $kycVerification->rejection_reason)
-                <div class="nvm-ky-reason">
+                <div data-tour="member.kyc-detail.reason" class="nvm-ky-reason">
                     <b>เหตุผลจากทีมงาน</b>
                     <p>{{ $kycVerification->rejection_reason }}</p>
                 </div>
@@ -115,7 +115,7 @@
         </section>
 
         @if($status === 'rejected')
-            <section class="nvm-card nvm-box nvm-ky-retry" aria-labelledby="nvm-kys-re-h">
+            <section data-tour="member.kyc-detail.retry" class="nvm-card nvm-box nvm-ky-retry" aria-labelledby="nvm-kys-re-h">
                 <h2 id="nvm-kys-re-h">ส่งเอกสารใหม่</h2>
                 <p class="nvm-desc">แก้ตามเหตุผลด้านบน แล้วถ่ายรูปใหม่ให้ชัดเจน</p>
                 <a class="nvm-btn nvm-btn--gold nvm-btn--block nvm-gap-t" href="{{ route('user.kyc.create') }}"><svg class="nvm-ico"><use href="#nvm-i-up"/></svg>ส่งเอกสารใหม่</a>

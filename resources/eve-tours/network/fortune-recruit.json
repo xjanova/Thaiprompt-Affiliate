@@ -1,0 +1,92 @@
+{
+  "id": "network.fortune-recruit",
+  "group": "network",
+  "title": "ชวนเพื่อนดูดวง",
+  "summary": "คัดลอกลิงก์เชิญดูดวง แชร์ให้เพื่อน และรู้เงื่อนไขที่จะได้ค่าแนะนำ",
+  "pages": {
+    "web": [
+      "user.fortune-referral.recruit"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ชวนเพื่อนมาดูดวง",
+      "body": "หน้านี้มีลิงก์เชิญดูดวงของคุณ ส่งให้เพื่อน เมื่อเพื่อนชำระค่าดูดวง คุณมีสิทธิ์ได้ค่าแนะนำตามเงื่อนไขค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "link",
+      "title": "ลิงก์เชิญของคุณ",
+      "body": "กด คัดลอก แล้ววางในแชท ลิงก์ไม่หมดอายุและใช้ได้หลายคน ให้เพื่อนเปิดลิงก์แล้วกดส่งข้อความใน LINE ระบบจึงรู้ว่าคุณเป็นคนชวน",
+      "target": {
+        "web": "network.fortune-recruit.link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "share",
+      "title": "ปุ่มแชร์",
+      "body": "แชร์ LINE เปิด LINE ให้เลือกคนรับ\nคัดลอกข้อความ คัดลอกคำชวนพร้อมลิงก์ไปวางที่แอปอื่น",
+      "target": {
+        "web": "network.fortune-recruit.share"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rule",
+      "title": "เงื่อนไขของคนชวน",
+      "body": "ตัวคุณเองต้องเคยมีบิลดูดวงที่ชำระแล้วอย่างน้อย 1 บิลก่อน จึงจะได้รับค่าแนะนำ และสถานะสมาชิกต้องใช้งานอยู่ ถ้ายังไม่เคย ค่าแนะนำของบิลนั้นจะไม่เข้าคุณ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rates",
+      "title": "อัตราค่าแนะนำ",
+      "body": "ส่วนนี้บอกค่าแนะนำต่อการดูดวง 1 ครั้ง สายตรงคือเพื่อนที่คุณชวนเอง ชั้นหลานคือคนที่เพื่อนชวนต่อ มี 2 ชั้นเท่านั้น บริษัทปรับอัตราได้ ให้ยึดตัวเลขที่แสดง",
+      "target": {
+        "web": "network.fortune-recruit.rates"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "example",
+      "title": "ตัวอย่างการคำนวณ",
+      "body": "กรอบนี้เป็นการคูณเลขให้ดูเท่านั้น ไม่ใช่รายได้ที่จะได้แน่นอน ยอดจริงขึ้นกับจำนวนเพื่อนที่ใช้บริการจริง",
+      "target": {
+        "web": "network.fortune-recruit.example"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "how",
+      "title": "ลำดับการทำงาน",
+      "body": "อ่านขั้นตอนตั้งแต่ส่งลิงก์จนถึงได้ค่าแนะนำ ถ้าเพื่อนยังไม่ชำระเงิน จะยังไม่มีค่าแนะนำ เมื่อได้แล้วดูรายการที่ปุ่ม ดูคอมมิชชั่นของฉัน ท้ายหน้า",
+      "target": {
+        "web": "network.fortune-recruit.how"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "crypto.remove-liquidity",
+  "group": "crypto",
+  "title": "ถอนสภาพคล่อง",
+  "summary": "ถอนเหรียญที่ใส่ไว้ในพูลกลับมา",
+  "pages": {
+    "web": [
+      "user.dex.remove-liquidity"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ถอนสภาพคล่อง",
+      "body": "หน้านี้ใช้เอาเหรียญออกจากพูลกลับเข้ายอดของคุณ จะได้คืนเป็นเหรียญ 2 ชนิดตามสัดส่วนในขณะนั้น ซึ่งอาจไม่เท่ากับตอนที่ใส่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "position",
+      "title": "ตำแหน่งปัจจุบัน",
+      "body": "ดูว่าใช่คู่เหรียญที่จะถอนหรือไม่ และเทียบจำนวนที่ฝากไว้กับจำนวนที่จะได้คืน",
+      "target": {
+        "web": "crypto.remove-liquidity.position"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "percent",
+      "title": "ถอนกี่เปอร์เซ็นต์",
+      "body": "แตะ 25% 50% 75% หรือ ทั้งหมด หรือเลื่อนแถบด้านบนเพื่อเลือกเอง ถ้าถอนไม่หมด ส่วนที่เหลือยังอยู่ในพูล",
+      "target": {
+        "web": "crypto.remove-liquidity.percent"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "result",
+      "title": "จำนวนที่จะได้คืน",
+      "body": "ตัวเลขเป็นค่าประมาณ จำนวนจริงคิดจากพูลตอนที่ทำรายการ ถ้ามีคนแลกระหว่างนั้นจะต่างไปเล็กน้อย",
+      "target": {
+        "web": "crypto.remove-liquidity.result"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "ถอนแล้วยืนยัน",
+      "body": "กด ถอนสภาพคล่อง จะมีหน้าต่างให้ตรวจอีกครั้ง กด ยืนยัน จึงถอนจริง หรือกด ยกเลิก เพื่อกลับ ถอนแล้วย้อนกลับไม่ได้ ถ้าจะใส่คืนต้องเพิ่มสภาพคล่องใหม่",
+      "target": {
+        "web": "crypto.remove-liquidity.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

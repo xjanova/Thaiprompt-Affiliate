@@ -56,7 +56,7 @@
             @endif
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.pos-bill.payment" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">การชำระเงิน</div>
             <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--ink2);">วิธีชำระ</span><span style="font-weight:700;">{{ $payLabels[$transaction->payment_method] ?? $transaction->payment_method }}</span></div>
             <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--ink2);">สถานะ</span><x-seller-kit.pill :tone="$psTone">{{ $psLabel }}</x-seller-kit.pill></div>
@@ -68,7 +68,7 @@
     </div>
 
     <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div class="tp-section-h" style="padding:16px 18px;">📦 รายการสินค้า</div>
+        <div data-tour="shop.pos-bill.items" class="tp-section-h" style="padding:16px 18px;">📦 รายการสินค้า</div>
         @if($items->count() > 0)
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:620px;">
@@ -108,7 +108,7 @@
 
         {{-- สรุปยอด --}}
         <div style="padding:16px 18px; border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent); display:flex; justify-content:flex-end;">
-            <div style="width:100%; max-width:340px; display:flex; flex-direction:column; gap:6px; font-size:13px;">
+            <div data-tour="shop.pos-bill.total" style="width:100%; max-width:340px; display:flex; flex-direction:column; gap:6px; font-size:13px;">
                 <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink2);">ยอดรวมสินค้า</span><span class="tp-num">฿{{ number_format((float) $transaction->subtotal, 2) }}</span></div>
                 @if($transaction->discount_amount > 0)
                     <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink2);">ส่วนลด</span><span class="tp-num" style="color:var(--tp-bad, #d9534f);">−฿{{ number_format((float) $transaction->discount_amount, 2) }}</span></div>

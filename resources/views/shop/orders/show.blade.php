@@ -223,7 +223,7 @@
         @endif
 
         {{-- ── 🎁 ทิปไรเดอร์ / ร้าน (2026-12-19) — แสดงเฉพาะเมื่อผู้ซื้อทิปได้จริง ── --}}
-        <x-gifts.tip-panel context-type="order" :context-id="$order->id" />
+        <x-gifts.tip-panel data-tour="order.order-detail.tip" context-type="order" :context-id="$order->id" />
 
         {{-- ── ไทม์ไลน์ ── --}}
         <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-tl-h" data-tour="order.order-detail.timeline">
@@ -423,9 +423,9 @@
 
         {{-- 🚩 คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ --}}
         {{-- 💛 (2026-12-20) ไรเดอร์ที่ลูกค้าล็อกไว้ + ปุ่มไรเดอร์คนโปรดหลังส่งถึง --}}
-        <x-rider.buyer-order-card :order="$order" />
+        <x-rider.buyer-order-card data-tour="order.order-detail.favorite-rider" :order="$order" />
 
-        <x-moderation.source-parties source-type="shop" :source-id="$order->id" />
+        <x-moderation.source-parties data-tour="order.order-detail.trust" source-type="shop" :source-id="$order->id" />
     </aside>
 </div>
 @endsection

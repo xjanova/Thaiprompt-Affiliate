@@ -94,6 +94,11 @@ class OfficialShopAdminController extends Controller
      */
     private function failMessage(\Throwable $e): string
     {
+        // ข้อความไทยที่ผู้ใช้แก้เองได้ (เช่น รูปใหญ่เกินที่เปิดได้)
+        if ($e instanceof \Illuminate\Validation\ValidationException) {
+            return $e->getMessage();
+        }
+
         \Illuminate\Support\Facades\Log::error('Official shop admin action failed', [
             'route' => request()->route()?->getName(),
             'error' => $e->getMessage(),
@@ -471,11 +476,6 @@ class OfficialShopAdminController extends Controller
         try {
             // อัพโหลดรูปหลักใหม่
             if ($request->hasFile('main_image')) {
-                // ลบรูปเก่า
-                if ($product->main_image_url) {
-                    Storage::disk('public')->delete(str_replace('/storage/', '', $product->main_image_url));
-                }
-
                 $validated['main_image_url'] = $this->imageUploadService->uploadImage(
                     $request->file('main_image'),
                     'products/official',
@@ -483,6 +483,7 @@ class OfficialShopAdminController extends Controller
                     1200,
                     90
                 );
+                $oldMainImage = $product->getRawOriginal('main_image_url');
             }
 
             // อัพเดท slug ถ้าชื่อเปลี่ยน
@@ -547,6 +548,9 @@ class OfficialShopAdminController extends Controller
             }
 
             DB::commit();
+
+            // ลบรูปเดิมหลังบันทึกสำเร็จ (ออเดอร์เก่ายังใช้รูปอยู่ = ไม่ลบ)
+            app(\App\Services\Seller\SellerProductService::class)->deleteFileIfUnused($oldMainImage ?? null);
 
             return redirect()
                 ->route('admin.official-shop.products.index')

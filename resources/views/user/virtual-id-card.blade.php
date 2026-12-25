@@ -38,7 +38,7 @@
 @include('user.partials.id-card-panel', ['file' => 'thaiprompt-member-card', 'photoHint' => $hasPhoto ? null : ['บัตรยังไม่มีรูปของคุณ ใส่รูปในโปรไฟล์แล้วรูปจะขึ้นบนบัตรเอง', route('user.profile'), 'ไปที่โปรไฟล์']])
 
 {{-- ── ข้อมูลระดับ ─────────────────────────────────────────── --}}
-<section class="nvm-kpis nvm-kpis--3" aria-label="ข้อมูลสมาชิก">
+<section class="nvm-kpis nvm-kpis--3" data-tour="network.id-card.stats" aria-label="ข้อมูลสมาชิก">
     <div class="nvm-card nvm-kpi">
         <img class="nvm-kpi__img" src="{{ asset('images/nova/brand/tabbar-kanok-medallion.webp') }}" alt="" width="78" height="78" loading="lazy">
         <div class="nvm-kpi__lbl">ระดับปัจจุบัน</div>

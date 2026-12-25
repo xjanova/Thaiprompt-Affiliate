@@ -388,5 +388,6 @@
         }));
     };
     </script>
+    <x-eve.page-widget />
 </body>
 </html>

@@ -28,11 +28,11 @@
 
 <div class="nvm-split">
     <section class="nvm-card nvm-box" aria-labelledby="nvm-cwd-pick-h">
-        <div class="nvm-sec-h"><div><small class="nvm-latin">Choose a coin</small><h2 id="nvm-cwd-pick-h">เลือกสกุลเงิน</h2></div></div>
+        <div data-tour="crypto.deposit.pick" class="nvm-sec-h"><div><small class="nvm-latin">Choose a coin</small><h2 id="nvm-cwd-pick-h">เลือกสกุลเงิน</h2></div></div>
         @if($currencies->isNotEmpty())
             <div class="nvm-cw-grid">
                 @foreach($currencies as $currency)
-                    <a class="nvm-card nvm-cw-cur {{ $currency->deposit_enabled ? '' : 'is-off' }}" href="{{ route('user.crypto-wallet.deposit.currency', $currency->code) }}">
+                    <a data-tour="crypto.deposit.coin" class="nvm-card nvm-cw-cur {{ $currency->deposit_enabled ? '' : 'is-off' }}" href="{{ route('user.crypto-wallet.deposit.currency', $currency->code) }}">
                         <span class="nvm-cw-cur__head">
                             @include('user.crypto-wallet.partials.coin', ['code' => $currency->code])
                             <span><b>{{ $currency->code }}</b><small>{{ $currency->name }}</small></span>
@@ -63,7 +63,7 @@
     </section>
 
     <div class="nvm-stack">
-        <aside class="nvm-card nvm-box" aria-labelledby="nvm-cwd-how-h">
+        <aside data-tour="crypto.deposit.how" class="nvm-card nvm-box" aria-labelledby="nvm-cwd-how-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-cwd-how-h">วิธีการฝากเหรียญ</h2></div></div>
             <ol class="nvm-steps">
                 <li>เลือกสกุลเงินที่ต้องการฝาก</li>
@@ -73,7 +73,7 @@
                 <li>เหรียญเข้ากระเป๋าอัตโนมัติเมื่อยืนยันครบ</li>
             </ol>
         </aside>
-        <aside class="nvm-card nvm-alert nvm-alert--bad" aria-labelledby="nvm-cwd-warn-h">
+        <aside data-tour="crypto.deposit.warning" class="nvm-card nvm-alert nvm-alert--bad" aria-labelledby="nvm-cwd-warn-h">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
             <div class="nvm-alert__txt">
                 <b id="nvm-cwd-warn-h">ข้อควรระวัง</b>

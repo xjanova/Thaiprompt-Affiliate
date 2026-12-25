@@ -1,0 +1,50 @@
+{
+  "id": "marketing.bot-market",
+  "group": "marketing",
+  "title": "ตลาดบอทแชท",
+  "summary": "ค้นหาและดูบอทของร้านอื่น ตอนนี้ยังไม่เปิดให้เช่า",
+  "pages": {
+    "web": [
+      "chatbot.marketplace.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตลาดบอทแชท",
+      "body": "หน้านี้ดูบอทของร้านอื่นและราคาเช่าได้ ตอนนี้ยังไม่เปิดให้เช่า ใช้ดูเป็นตัวอย่างไปก่อนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ค้นหา",
+      "body": "พิมพ์ชื่อหรือคำอธิบายบอท เลือกการเรียงลำดับ แล้วกด ค้นหา ถ้าขึ้นว่ายังไม่มีบอทเปิดให้เช่า แปลว่าตอนนี้ไม่มีรายการ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "การ์ดบอท",
+      "body": "บอกชื่อบอท เจ้าของ จำนวนคนที่เช่าอยู่ และราคาต่อเดือนหรือต่อข้อความ กด ดูรายละเอียด เพื่ออ่านเพิ่ม",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "own",
+      "title": "ใช้บอทของตัวเอง",
+      "body": "ถ้าต้องการบอทตอบลูกค้าตอนนี้ ให้สร้างของร้านเอง กด บอทของฉัน ด้านบน แล้วกด สร้างบอทใหม่",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

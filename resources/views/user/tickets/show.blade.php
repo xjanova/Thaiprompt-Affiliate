@@ -35,7 +35,7 @@
             <a class="nvm-ph__back" href="{{ route('user.tickets.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ตั๋วของฉัน</a>
             <div class="nvm-eyebrow nvm-latin">Ticket #{{ $ticket->ticket_number }}</div>
             <h1 id="nvm-tks-h">{{ $ticket->subject }}</h1>
-            <div class="nvm-pills">
+            <div class="nvm-pills" data-tour="learn.ticket.status">
                 <span class="nvm-pill nvm-pill--{{ $stTone }}">{{ $ticket->status_label }}</span>
                 @if($ticket->category)
                     <span class="nvm-pill nvm-pill--glass"><i class="{{ $ticket->category->icon ?: 'fa-solid fa-folder' }}" aria-hidden="true"></i>{{ $ticket->category->name }}</span>
@@ -48,7 +48,7 @@
 </section>
 
 @if($statusNote)
-    <section class="nvm-card nvm-alert {{ $statusNote[0] }}">
+    <section class="nvm-card nvm-alert {{ $statusNote[0] }}" data-tour="learn.ticket.note">
         <img class="nvm-alert__img" src="{{ asset('images/nova/'.$statusNote[3].'.webp') }}" alt="" width="56" height="56" loading="lazy">
         <div class="nvm-alert__txt"><b>{{ $statusNote[1] }}</b><p>{{ $statusNote[2] }}</p></div>
         @if($isClosed)
@@ -60,7 +60,7 @@
 <div class="nvm-split">
     <div class="nvm-stack">
         <section class="nvm-card nvm-box" aria-labelledby="nvm-tkth-h">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Conversation</small><h2 id="nvm-tkth-h">บทสนทนา</h2></div></div>
+            <div class="nvm-sec-h" data-tour="learn.ticket.thread"><div><small class="nvm-latin">Conversation</small><h2 id="nvm-tkth-h">บทสนทนา</h2></div></div>
             <ol class="nvm-thread">
                 <li class="nvm-msg is-me">
                     <span class="nvm-msg__av" aria-hidden="true">{{ $initial($ticket->user?->name) }}</span>
@@ -88,7 +88,7 @@
         </section>
 
         @unless($isClosed)
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-tkr-h" x-data="{ len: @js(mb_strlen((string) old('message', ''))), busy: false }" @pageshow.window="busy = false">
+            <section class="nvm-card nvm-box" data-tour="learn.ticket.reply" aria-labelledby="nvm-tkr-h" x-data="{ len: @js(mb_strlen((string) old('message', ''))), busy: false }" @pageshow.window="busy = false">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Reply</small><h2 id="nvm-tkr-h">{{ $ticket->status === 'resolved' ? 'ยังมีปัญหาอยู่? ตอบกลับ' : 'ตอบกลับทีมงาน' }}</h2></div></div>
                 <form method="POST" action="{{ route('user.tickets.reply', $ticket->id) }}" class="nvm-form" @submit="busy = true">
                     @csrf
@@ -108,7 +108,7 @@
 
     <aside class="nvm-card nvm-box" aria-labelledby="nvm-tki-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Ticket info</small><h2 id="nvm-tki-h">ข้อมูลตั๋ว</h2></div></div>
-        <dl class="nvm-kv">
+        <dl class="nvm-kv" data-tour="learn.ticket.info">
             <dt>เลขที่ตั๋ว</dt><dd class="nvm-num">#{{ $ticket->ticket_number }}</dd>
             <dt>สถานะ</dt><dd>{{ $ticket->status_label }}</dd>
             @if($ticket->category)<dt>เรื่อง</dt><dd>{{ $ticket->category->name }}</dd>@endif
@@ -120,7 +120,7 @@
 
         @unless($isClosed)
             {{-- ปิดตั๋วต้องกดยืนยันอีกครั้ง --}}
-            <div class="nvm-gap-t" x-data="{ ask: false, busy: false }" @pageshow.window="busy = false">
+            <div class="nvm-gap-t" data-tour="learn.ticket.close" x-data="{ ask: false, busy: false }" @pageshow.window="busy = false">
                 <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" x-show="! ask" @click="ask = true"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ปัญหาหมดแล้ว ปิดตั๋ว</button>
                 <form method="POST" action="{{ route('user.tickets.close', $ticket->id) }}" class="nvm-confirm" x-show="ask" x-cloak @submit="busy = true">
                     @csrf

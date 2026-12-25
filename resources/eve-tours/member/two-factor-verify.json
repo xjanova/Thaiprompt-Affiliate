@@ -1,0 +1,83 @@
+{
+  "id": "member.two-factor-verify",
+  "group": "member",
+  "title": "ใส่รหัส 2FA",
+  "summary": "ยืนยันด้วยรหัสจากแอป หรือรหัสกู้คืน",
+  "pages": {
+    "web": [
+      "user.two-factor.verify"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ยืนยันว่าเป็นคุณ",
+      "body": "หน้านี้ขึ้นเมื่อเข้าสู่ระบบ หรือก่อนทำรายการสำคัญ เช่น ถอนเงิน โอนเงิน เปลี่ยนรหัสผ่าน ป้ายด้านบนบอกว่ากำลังจะทำรายการอะไร ถ้าคุณไม่ได้ทำเอง อย่าใส่รหัสค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "code",
+      "title": "รหัส 6 หลักจากแอป",
+      "body": "เปิดแอป Authenticator ในมือถือ หาชื่อเว็บไทยพร้อม แล้วพิมพ์รหัสที่เห็น พิมพ์ครบ 6 ตัวระบบตรวจให้ทันที\nรหัสเปลี่ยนทุก 30 วินาที ถ้าใกล้หมดเวลาให้รอรหัสใหม่",
+      "target": {
+        "web": "member.two-factor-verify.code"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "remember",
+      "title": "จำอุปกรณ์นี้",
+      "body": "ติ๊กก่อนใส่รหัส ถ้าไม่อยากถูกถามซ้ำบนเครื่องนี้ จำนวนวันเขียนอยู่ข้างช่อง ใช้กับเครื่องส่วนตัวเท่านั้น",
+      "target": {
+        "web": "member.two-factor-verify.remember"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "submit",
+      "title": "ยืนยัน",
+      "body": "ถ้าหน้าไม่ไปต่อเอง ให้กด ยืนยัน รหัสถูกแล้วระบบพากลับไปหน้าที่ทำค้างไว้ ซึ่งอาจต้องกรอกและกดส่งอีกครั้ง\nถ้าผิดหลายครั้งเกินไป ต้องรอสักครู่ก่อนลองใหม่",
+      "target": {
+        "web": "member.two-factor-verify.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "recovery",
+      "title": "ใช้มือถือไม่ได้",
+      "body": "กด ใช้มือถือไม่ได้? ใช้รหัสกู้คืนแทน แล้วพิมพ์รหัสกู้คืน 1 รหัสที่จดไว้ แต่ละรหัสใช้ได้ครั้งเดียว ใช้แล้วขีดทิ้งในกระดาษที่จด",
+      "target": {
+        "web": "member.two-factor-verify.recovery"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "help",
+      "title": "หารหัสไม่เจอ",
+      "body": "ถ้ารหัสผิดทั้งที่พิมพ์ถูก ให้ตั้งเวลามือถือเป็นอัตโนมัติ\nถ้าไม่มีทั้งแอปและรหัสกู้คืน กด ติดต่อทีมงาน\nทีมงานไม่เคยขอรหัสเหล่านี้",
+      "target": {
+        "web": "member.two-factor-verify.help"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

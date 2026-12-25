@@ -68,7 +68,7 @@
         <section class="nvm-card nvm-box" aria-labelledby="nvm-gw-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Step 1</small><h2 id="nvm-gw-h">เลือกช่องทางการชำระเงิน</h2></div></div>
             @if(count($gateways))
-                <div class="nvm-opts" role="radiogroup" aria-labelledby="nvm-gw-h">
+                <div data-tour="wallet.deposit.method" class="nvm-opts" role="radiogroup" aria-labelledby="nvm-gw-h">
                     @foreach($gateways as $key => $gateway)
                         <label class="nvm-opt" @if($key === 'bank_transfer') :class="{ 'is-off': low }" :title="low ? 'ยอดต่ำกว่า ฿{{ $bankMin }} กรุณาใช้พร้อมเพย์' : ''" @endif>
                             <input type="radio" name="nvm_method" value="{{ $key }}" x-model="method" @change="reveal()" @if($key === 'bank_transfer') :disabled="low" @endif>
@@ -100,7 +100,7 @@
 
         {{-- ── 2) พร้อมเพย์ ───────────────────────────────── --}}
         @isset($gateways['promptpay'])
-            <section class="nvm-card nvm-box" x-show="method === 'promptpay'" x-cloak x-ref="f_promptpay" aria-labelledby="nvm-pp-h">
+            <section data-tour="wallet.deposit.promptpay" class="nvm-card nvm-box" x-show="method === 'promptpay'" x-cloak x-ref="f_promptpay" aria-labelledby="nvm-pp-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Step 2 · PromptPay</small><h2 id="nvm-pp-h">ชำระผ่านพร้อมเพย์</h2></div></div>
                 <form method="POST" action="{{ route('user.wallet.deposit.promptpay') }}" class="nvm-form" @submit="busy = true">
                     @csrf
@@ -128,7 +128,7 @@
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Step 2 · Bank transfer</small><h2 id="nvm-bt-h">โอนผ่านธนาคาร + แนบสลิป</h2></div></div>
                 <form method="POST" action="{{ route('user.wallet.deposit.bank-transfer') }}" enctype="multipart/form-data" class="nvm-form" @submit="submitBank($event)">
                     @csrf
-                    <div class="nvm-field">
+                    <div data-tour="wallet.deposit.bank-amount" class="nvm-field">
                         <label class="nvm-label" for="bt-amount">จำนวนเงิน (บาท) <em>*</em></label>
                         <div class="nvm-amount"><span>฿</span><input id="bt-amount" type="number" name="amount" step="0.01" min="{{ $bankMin }}" inputmode="decimal" required class="nvm-input @error('amount') is-bad @enderror" placeholder="ขั้นต่ำ {{ $bankMin }}" x-model="amount"></div>
                         <span class="nvm-help">ขั้นต่ำ ฿{{ $bankMin }}@isset($gateways['promptpay']) — ยอดน้อยกว่านี้ใช้<button type="button" class="nvm-link" @click="method = 'promptpay'; reveal()">พร้อมเพย์</button>แทน@endisset</span>
@@ -136,7 +136,7 @@
                     @if(! empty($companyAccount))
                         @include('user.wallet.partials.company-account', ['account' => $companyAccount, 'amount' => null, 'qr' => null])
                     @endif
-                    <div class="nvm-field">
+                    <div data-tour="wallet.deposit.bank-slip" class="nvm-field">
                         <label class="nvm-label" for="bt-slip">สลิปการโอนเงิน <em>*</em></label>
                         <input id="bt-slip" type="file" name="slip" accept="image/*" required class="nvm-input nvm-file @error('slip') is-bad @enderror">
                         <span class="nvm-help">ถ่ายหรือแคปให้เห็นยอดเงิน วันเวลา และเลขอ้างอิงชัดเจน</span>
@@ -146,7 +146,7 @@
                         <textarea id="bt-note" name="note" rows="3" class="nvm-input" placeholder="เช่น โอนจากบัญชีชื่ออะไร">{{ old('note') }}</textarea>
                     </div>
                     <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span>ระบบตรวจสลิปอัตโนมัติ ส่วนใหญ่เงินเข้าภายในไม่กี่นาที · ถ้าตรวจอัตโนมัติไม่ได้ แอดมินตรวจและอนุมัติภายใน 24 ชั่วโมง</span></p>
-                    <div class="nvm-filter__btns">
+                    <div data-tour="wallet.deposit.bank-submit" class="nvm-filter__btns">
                         <button type="button" class="nvm-btn nvm-btn--line" @click="method = null">ยกเลิก</button>
                         <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="busy ? 'กำลังส่ง…' : 'ส่งคำขอฝากเงิน'">ส่งคำขอฝากเงิน</span></button>
                     </div>
@@ -170,7 +170,7 @@
     </div>
 
     {{-- ── คำแนะนำ ─────────────────────────────────────────── --}}
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-tip-h">
+    <aside data-tour="wallet.deposit.tips" class="nvm-card nvm-box" aria-labelledby="nvm-tip-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Tips</small><h2 id="nvm-tip-h">ก่อนฝากเงิน</h2></div></div>
         <ol class="nvm-steps">
             <li>ตรวจจำนวนเงินให้ถูกต้องก่อนกดยืนยัน</li>

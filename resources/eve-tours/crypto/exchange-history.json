@@ -1,0 +1,80 @@
+{
+  "id": "crypto.exchange-history",
+  "group": "crypto",
+  "title": "ประวัติการแลกเปลี่ยนเหรียญ",
+  "summary": "ตรวจรายการแลกเงินบาทกับเหรียญ ราคา และค่าธรรมเนียม",
+  "pages": {
+    "web": [
+      "user.crypto-wallet.exchange.history"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติการแลกเปลี่ยน",
+      "body": "หน้านี้แสดงทุกครั้งที่คุณแลกเงินบาทกับเหรียญ ใช้ตรวจว่ารายการสำเร็จไหม และได้รับเท่าไรค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "ค้นหารายการ",
+      "body": "เลือกประเภท สกุลเงิน หรือสถานะ แล้วกด กรอง กด ล้าง เพื่อดูทั้งหมดอีกครั้ง",
+      "target": {
+        "web": "crypto.exchange-history.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "item",
+      "title": "ชื่อรายการและสถานะ",
+      "body": "บอกว่าซื้อหรือขายเหรียญอะไร เมื่อไร\nสำเร็จ แลกเสร็จแล้ว\nรอดำเนินการ ยังไม่เสร็จ\nล้มเหลว แลกไม่สำเร็จ จะมีเหตุผลแสดงถ้าระบบบันทึกไว้",
+      "target": {
+        "web": "crypto.exchange-history.item"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "flow",
+      "title": "จ่ายและได้",
+      "body": "ด้านซ้ายคือสิ่งที่จ่าย ด้านขวาคือสิ่งที่ได้ ถ้าเป็นการขาย ตัวเลขด้านขวายังไม่หักค่าธรรมเนียม",
+      "target": {
+        "web": "crypto.exchange-history.flow"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "detail",
+      "title": "ยอดที่ได้รับจริง",
+      "body": "อัตราแลกเปลี่ยน คือราคาตอนทำรายการ\nค่าธรรมเนียม คือจำนวนที่ระบบคิด\nบรรทัดล่างสุดคือยอดที่ได้รับจริง\nเลขที่รายการ ใช้แจ้งทีมงานเมื่อมีปัญหา",
+      "target": {
+        "web": "crypto.exchange-history.detail"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "check",
+      "title": "ถ้ายอดไม่ตรง",
+      "body": "เทียบบรรทัดล่างสุดกับยอดในกระเป๋า ถ้าไม่ตรงหรือไม่พบรายการที่เพิ่งทำ ให้แจ้งทีมงานพร้อมวันเวลาและจำนวน อย่าทำรายการซ้ำก่อนตรวจ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

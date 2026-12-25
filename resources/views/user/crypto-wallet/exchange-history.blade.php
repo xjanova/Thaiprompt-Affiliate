@@ -36,7 +36,7 @@
 @include('user.crypto-wallet.partials.flash')
 
 <section class="nvm-card nvm-box" aria-label="ตัวกรองการแลกเปลี่ยน">
-    <form method="GET" action="{{ route('user.crypto-wallet.exchange.history') }}" class="nvm-filter">
+    <form data-tour="crypto.exchange-history.filter" method="GET" action="{{ route('user.crypto-wallet.exchange.history') }}" class="nvm-filter">
         <div class="nvm-field">
             <label class="nvm-label" for="cw-xf-type">ประเภท</label>
             <select id="cw-xf-type" name="type" class="nvm-input">
@@ -78,7 +78,7 @@
         $coin = $isBuy ? $exchange->to_currency_code : $exchange->from_currency_code;
     @endphp
     <section class="nvm-card nvm-cw-item" aria-labelledby="nvm-cwxh-{{ $exchange->id }}">
-        <div class="nvm-cw-item__head">
+        <div data-tour="crypto.exchange-history.item" class="nvm-cw-item__head">
             <div class="nvm-cw-cell">
                 @include('user.crypto-wallet.partials.coin', ['code' => $coin])
                 <div>
@@ -89,13 +89,13 @@
             @include('user.crypto-wallet.partials.status', ['status' => $exchange->status])
         </div>
 
-        <div class="nvm-cw-flow">
+        <div data-tour="crypto.exchange-history.flow" class="nvm-cw-flow">
             <div><small>จาก</small><b class="nvm-num">{{ number_format((float) $exchange->from_amount, $dp($exchange->from_currency_type)) }}</b><small>{{ $exchange->from_currency_code }}</small></div>
             <svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>
             <div><small>ไปยัง</small><b class="nvm-num is-in">{{ number_format((float) $exchange->to_amount, $dp($exchange->to_currency_type)) }}</b><small>{{ $exchange->to_currency_code }}</small></div>
         </div>
 
-        <dl class="nvm-kv">
+        <dl data-tour="crypto.exchange-history.detail" class="nvm-kv">
             <dt>อัตราแลกเปลี่ยน</dt><dd class="nvm-num">1 {{ $coin }} = ฿{{ number_format((float) $exchange->exchange_rate, 2) }}</dd>
             <dt>ค่าธรรมเนียม</dt><dd class="nvm-num nvm-cw-down">{{ number_format((float) $exchange->fee_amount, 2) }} {{ $exchange->fee_currency }} ({{ number_format((float) $exchange->fee_percentage, 2) }}%)</dd>
             <dt>เลขที่รายการ</dt><dd class="nvm-cw-mono">{{ $exchange->exchange_id }}</dd>

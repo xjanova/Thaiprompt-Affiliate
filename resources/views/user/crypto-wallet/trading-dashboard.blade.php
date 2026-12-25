@@ -36,11 +36,11 @@
 @include('user.crypto-wallet.partials.flash')
 
 <section class="nvm-card nvm-box" aria-labelledby="nvm-cwmk-p-h">
-    <div class="nvm-sec-h"><div><small class="nvm-latin">Prices</small><h2 id="nvm-cwmk-p-h">ราคาเหรียญ</h2></div></div>
+    <div data-tour="crypto.prices.head" class="nvm-sec-h"><div><small class="nvm-latin">Prices</small><h2 id="nvm-cwmk-p-h">ราคาเหรียญ</h2></div></div>
     @if($priced->isNotEmpty())
         <div class="nvm-table-wrap">
             <table class="nvm-table nvm-cw-table">
-                <thead>
+                <thead data-tour="crypto.prices.columns">
                     <tr>
                         <th scope="col">เหรียญ</th>
                         <th scope="col" class="r">ราคากลาง</th>
@@ -85,7 +85,7 @@
                 </tbody>
             </table>
         </div>
-        <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ราคาอ้างอิงตลาดโลก อัปเดตทุก 5 นาที ราคาจริงตอนทำรายการยืนยันที่หน้าแลกเปลี่ยน</p>
+        <p data-tour="crypto.prices.note" class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ราคาอ้างอิงตลาดโลก อัปเดตทุก 5 นาที ราคาจริงตอนทำรายการยืนยันที่หน้าแลกเปลี่ยน</p>
     @else
         <div class="nvm-empty">
             <img src="{{ asset('images/nova/deco/crystal.webp') }}" alt="" width="86" height="86" loading="lazy">
@@ -95,7 +95,7 @@
     @endif
 </section>
 
-<div class="nvm-filter__btns">
+<div data-tour="crypto.prices.go" class="nvm-filter__btns">
     <a class="nvm-btn nvm-btn--line" href="{{ route('user.crypto-wallet.portfolio') }}"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>พอร์ตของฉัน</a>
     <a class="nvm-btn nvm-btn--gold" href="{{ route('user.crypto-wallet.exchange') }}"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>ไปหน้าแลกเปลี่ยน</a>
 </div>

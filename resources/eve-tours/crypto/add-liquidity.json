@@ -1,0 +1,95 @@
+{
+  "id": "crypto.add-liquidity",
+  "group": "crypto",
+  "title": "เพิ่มสภาพคล่อง",
+  "summary": "ใส่เหรียญ 2 ชนิดเข้าพูล และตรวจสิ่งที่ต้องรู้ก่อนกด",
+  "pages": {
+    "web": [
+      "user.dex.add-liquidity"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เพิ่มสภาพคล่อง",
+      "body": "หน้านี้ใช้ใส่เหรียญ 2 ชนิดเข้าพูลเพื่อให้คนอื่นมาแลก เหรียญจะถูกหักจากยอดของคุณทันทีเมื่อกดปุ่ม และตอนถอนอาจได้มูลค่าน้อยกว่าที่ใส่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "know",
+      "title": "อ่านก่อนใส่เหรียญ",
+      "body": "LP Token คือหลักฐานว่าคุณมีส่วนในพูลเท่าไร ตอนถอนจะได้เหรียญ 2 ชนิดตามสัดส่วนในขณะนั้น ไม่ใช่จำนวนเดิมที่ใส่เสมอไป",
+      "target": {
+        "web": "crypto.add-liquidity.know"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pools",
+      "title": "เลือกจากพูลที่มีอยู่",
+      "body": "กด เลือก หลังชื่อคู่ ระบบจะใส่เหรียญทั้งสองฝั่งในฟอร์มให้ ช่วยลดการเลือกผิด",
+      "target": {
+        "web": "crypto.add-liquidity.pools"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "a",
+      "title": "เหรียญ A",
+      "body": "เลือกเหรียญและใส่จำนวน ถ้าคู่นี้มีพูลอยู่แล้ว ระบบจะคำนวณเหรียญ B ให้ตามสัดส่วนของพูล",
+      "target": {
+        "web": "crypto.add-liquidity.a"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "b",
+      "title": "เหรียญ B",
+      "body": "ต้องเป็นคนละเหรียญกับ A และต้องมียอดพอทั้งสองฝั่ง ถ้าแก้จำนวนฝั่งนี้ อีกฝั่งจะเปลี่ยนตาม",
+      "target": {
+        "web": "crypto.add-liquidity.b"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "ตรวจสถานะพูล",
+      "body": "มีพูลอยู่แล้ว ใช้ราคาปัจจุบันของพูล\nคู่ใหม่ หรือ มีพูลแต่ยังว่าง จำนวนที่คุณใส่จะเป็นตัวกำหนดราคาแรก ถ้าใส่สัดส่วนผิด คนอื่นอาจแลกเอาเหรียญราคาดีออกไปจนคุณขาดทุน มือใหม่ควรเลี่ยงการเปิดคู่ใหม่",
+      "target": {
+        "web": "crypto.add-liquidity.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "submit",
+      "title": "ปุ่มเพิ่มสภาพคล่อง",
+      "body": "กดแล้วระบบหักเหรียญทั้งสองฝั่งทันที ไม่มีหน้าถามยืนยันและไม่ถาม PIN ตรวจชื่อเหรียญและจำนวนให้ถูกก่อนกด\nเมื่อสำเร็จจะพาไปหน้าตำแหน่งของฉัน",
+      "target": {
+        "web": "crypto.add-liquidity.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

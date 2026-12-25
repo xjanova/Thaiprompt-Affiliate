@@ -1,0 +1,59 @@
+{
+  "id": "marketing.bot-list",
+  "group": "marketing",
+  "title": "บอทแชทของฉัน",
+  "summary": "ดูบอทที่สร้างไว้ เปิดหน้าจัดการ และสร้างบอทใหม่",
+  "pages": {
+    "web": [
+      "chatbot.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "บอทแชทของฉัน",
+      "body": "หน้านี้รวมบอทตอบแชทที่คุณสร้างไว้ ใช้ได้เฉพาะร้านที่มีแพ็กเกจแชทบอท AI และยังไม่หมดอายุค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "create",
+      "title": "สร้างบอทใหม่",
+      "body": "ปุ่ม สร้างบอทใหม่ อยู่ด้านบนของหน้า ถ้ายังไม่มีบอทเลยจะมีปุ่ม สร้างบอทแรกของคุณ อยู่กลางหน้า",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "การ์ดบอท",
+      "body": "แต่ละใบคือบอท 1 ตัว มีชื่อ ป้าย ใช้งาน หรือ ปิดใช้งาน โมเดล AI ที่ใช้ และจำนวนบทสนทนา",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "manage",
+      "title": "จัดการบอท",
+      "body": "กด จัดการ บนการ์ดเพื่อดูรายละเอียด แก้ไข และเชื่อม LINE ช่อง การเช่า กับ รายได้ จะเป็น 0 เพราะตอนนี้ยังไม่เปิดให้เช่าบอท",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "expire",
+      "title": "ถ้าแพ็กเกจหมดอายุ",
+      "body": "จะเข้าหน้านี้ไม่ได้ แต่บอทไม่ถูกลบ ต่อแพ็กเกจที่หน้าแพ็กเกจของร้านแล้วกลับมาใช้บอทเดิมได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

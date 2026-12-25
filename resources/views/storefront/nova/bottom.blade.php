@@ -26,7 +26,7 @@
         <div class="nv-sec__head nv-rv">
             <div><p class="nv-kicker">GROW WITH US</p><h2 class="nv-sec__title" id="nv-earn-title">สร้างรายได้ไปกับ <em>Thai Prompt</em></h2></div>
         </div>
-        <div class="nv-earn">
+        <div data-tour="site.home.earn" class="nv-earn">
             @foreach($rbEarn as $i => $e)
                 <a href="{{ $e['href'] }}" class="nv-ecard nv-rv" style="--d:{{ $i }}">
                     <img src="{{ $rbImg($e['img']) }}" alt="" width="640" height="960" loading="lazy" decoding="async">

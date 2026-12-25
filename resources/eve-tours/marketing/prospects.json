@@ -1,0 +1,104 @@
+{
+  "id": "marketing.prospects",
+  "group": "marketing",
+  "title": "ผู้มุ่งหวังของฉัน",
+  "summary": "ดูลิงก์เชิญที่สร้างไว้ กรองรายการ อ่านสถานะ และเปิดรายละเอียดหรือลบลิงก์",
+  "pages": {
+    "web": [
+      "user.prospects.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ผู้มุ่งหวังของฉัน",
+      "body": "หน้านี้เก็บลิงก์เชิญที่คุณสร้างไว้สำหรับชวนเพื่อนสมัครผ่าน LINE ลิงก์ 1 รายการใช้กับเพื่อน 1 คน น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "not-member",
+      "title": "ยังไม่ได้เป็นสมาชิกสายงาน",
+      "body": "บัญชีนี้ยังสร้างลิงก์เชิญไม่ได้ กด ไปหน้าสายงาน เพื่อดูวิธีเข้าร่วมก่อน แล้วกลับมาที่หน้านี้",
+      "target": {
+        "web": "marketing.prospects.not-member"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "create",
+      "title": "สร้างลิงก์เชิญใหม่",
+      "body": "กดปุ่มนี้เพื่อไปหน้าสร้างลิงก์ สร้างได้ไม่จำกัดจำนวน",
+      "target": {
+        "web": "marketing.prospects.create"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "stats",
+      "title": "จำนวนตามสถานะ",
+      "body": "รอดำเนินการ ยังไม่มีความคืบหน้า\nกำลังดำเนินการ อยู่ระหว่างสมัคร\nสำเร็จ สมัครแล้ว\nหมดอายุ ลิงก์หมดเวลา ต่ออายุได้ในหน้ารายละเอียด",
+      "target": {
+        "web": "marketing.prospects.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "กรองรายการ",
+      "body": "ค้นด้วยชื่อ LINE หรือเลือกประเภท สถานะ และช่วงวันที่สร้างลิงก์ แล้วกด กรอง ปุ่ม ล้าง กลับไปดูทั้งหมด",
+      "target": {
+        "web": "marketing.prospects.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "รายการลิงก์",
+      "body": "แต่ละแถวคือ 1 ลิงก์ ถ้ายังไม่มีชื่อจะขึ้นว่า รอการคลิกลิงก์ ด้านขวาของแถวมีปุ่ม ดู เพื่อเปิดลิงก์และ QR และปุ่ม ลบ สำหรับลิงก์ที่รอดำเนินการหรือหมดอายุ บนมือถือให้เลื่อนตารางไปทางขวา",
+      "target": {
+        "web": "marketing.prospects.row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีรายการ",
+      "body": "ยังไม่มีลิงก์เชิญ หรือไม่มีรายการที่ตรงกับตัวกรอง ถ้าเพิ่งกรองไว้ให้กด ล้าง ก่อน",
+      "target": {
+        "web": "marketing.prospects.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "check-team",
+      "title": "เช็กคนที่สมัครแล้ว",
+      "body": "ตอนนี้ลิงก์ที่คุณสร้างเองอาจขึ้น รอดำเนินการ ต่อไป แม้เพื่อนสมัครเสร็จแล้ว ให้เปิดเมนู ทีมงาน แล้วเลือก ทีมของฉัน เพื่อดูชื่อสมาชิกใหม่ให้แน่ใจ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

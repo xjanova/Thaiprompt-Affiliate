@@ -79,13 +79,11 @@ class HotelManagementController extends Controller
 
         // Handle main image upload
         if ($request->hasFile('main_image')) {
+            $validated['main_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('main_image'), 'hotels/images');
             // Delete old image
             if ($hotel->main_image) {
                 Storage::disk('public')->delete($hotel->main_image);
             }
-
-            $validated['main_image'] = $request->file('main_image')
-                ->store('hotels/images', 'public');
         }
 
         // Handle gallery images upload
@@ -93,7 +91,7 @@ class HotelManagementController extends Controller
             $galleryImages = [];
 
             foreach ($request->file('gallery_images') as $image) {
-                $galleryImages[] = $image->store('hotels/gallery', 'public');
+                $galleryImages[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'hotels/gallery');
             }
 
             // Merge with existing gallery images

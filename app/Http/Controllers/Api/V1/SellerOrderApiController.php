@@ -575,7 +575,7 @@ class SellerOrderApiController extends Controller
         try {
             $attachmentPath = null;
             if ($request->hasFile('attachment')) {
-                $attachmentPath = $request->file('attachment')->store('order-messages/'.$order->id, 'public');
+                $attachmentPath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('attachment'), 'order-messages/'.$order->id);
             }
 
             $message = OrderMessage::send(

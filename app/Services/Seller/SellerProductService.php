@@ -1168,7 +1168,7 @@ class SellerProductService
     /**
      * ลบไฟล์รูปเมื่อไม่มีสินค้า/รูปสินค้า/ออเดอร์ไหนอ้างอิงแล้ว (order_items.product_image เก็บ path รูปหลัก ณ ตอนซื้อ)
      */
-    private function deleteFileIfUnused(?string $path): void
+    public function deleteFileIfUnused(?string $path): void
     {
         if ($path === null || $path === '' || filter_var($path, FILTER_VALIDATE_URL)) {
             return;

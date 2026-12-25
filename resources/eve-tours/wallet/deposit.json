@@ -1,0 +1,95 @@
+{
+  "id": "wallet.deposit",
+  "group": "wallet",
+  "title": "ฝากเงินเข้ากระเป๋า",
+  "summary": "เลือกพร้อมเพย์หรือโอนธนาคารแล้วแนบสลิป เพื่อเติมเงินเข้ากระเป๋า",
+  "pages": {
+    "web": [
+      "user.wallet.deposit"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ฝากเงินเข้ากระเป๋า",
+      "body": "หน้านี้ใช้เติมเงินเข้ากระเป๋า เลือกช่องทาง กรอกยอด แล้วจ่ายเงินตามขั้นตอนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "method",
+      "title": "เลือกช่องทาง",
+      "body": "กดเลือก 1 ช่องทาง แบบฟอร์มของช่องทางนั้นจะเปิดด้านล่าง\nพร้อมเพย์: ได้ QR สำหรับสแกนจ่าย\nโอนผ่านธนาคาร: โอนเข้าบัญชีบริษัทก่อน แล้วแนบสลิป\nหน้านี้แสดงเฉพาะช่องทางที่เปิดอยู่ ช่องทางที่เขียนว่าอยู่ระหว่างพัฒนายังใช้ไม่ได้",
+      "target": {
+        "web": "wallet.deposit.method"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "promptpay",
+      "title": "จ่ายด้วยพร้อมเพย์",
+      "body": "กรอกจำนวนเงิน แล้วกด สร้าง QR Code\nหน้าถัดไปแสดง QR และยอดที่ต้องโอน ยอดอาจมีเศษสตางค์ ให้โอนตรงทุกสตางค์ภายในเวลาที่นับถอยหลัง เศษสตางค์ใช้จับคู่ยอดโอน ไม่เข้ากระเป๋า\nโอนแล้วรอที่หน้านั้น เงินเข้าแล้วระบบพาไปหน้ากระเป๋าเงินเอง",
+      "target": {
+        "web": "wallet.deposit.promptpay"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "bank-amount",
+      "title": "ยอดที่โอนผ่านธนาคาร",
+      "body": "กรอกยอดที่จะโอน ขั้นต่ำเขียนไว้ใต้ช่อง ถ้ายอดน้อยกว่านั้นให้ใช้พร้อมเพย์\nถัดลงไปคือเลขบัญชีของบริษัท โอนจากแอปธนาคารเข้าบัญชีนั้นเท่านั้น และโอนให้เท่ากับยอดที่กรอก",
+      "target": {
+        "web": "wallet.deposit.bank-amount"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "bank-slip",
+      "title": "แนบสลิป",
+      "body": "โอนเงินเสร็จแล้ว เลือกรูปสลิปที่เห็น QR ยอดเงิน วันเวลา และเลขอ้างอิงชัดเจน ใช้ไฟล์ JPG หรือ PNG ไม่เกิน 5MB สลิป 1 ใบใช้ได้ครั้งเดียว",
+      "target": {
+        "web": "wallet.deposit.bank-slip"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "bank-submit",
+      "title": "ส่งคำขอฝากเงิน",
+      "body": "กด ส่งคำขอฝากเงิน แล้วระบบพาไปหน้าสถานะ ระบบตรวจสลิปให้อัตโนมัติ ผ่านแล้วเงินเข้ากระเป๋าทันที\nถ้ายอดในสลิปน้อยกว่าที่แจ้ง โอนผิดบัญชี สลิปเก่า หรืออ่านไม่ได้ เงินยังไม่เข้า ต้องรอแอดมินตรวจ อย่าโอนซ้ำ",
+      "target": {
+        "web": "wallet.deposit.bank-submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tips",
+      "title": "ก่อนฝากเงิน",
+      "body": "ข้อควรตรวจก่อนกดยืนยัน กด ดูประวัติธุรกรรม เพื่อเช็คว่าเงินเข้าแล้ว",
+      "target": {
+        "web": "wallet.deposit.tips"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

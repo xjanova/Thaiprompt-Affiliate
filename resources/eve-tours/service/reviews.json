@@ -1,0 +1,59 @@
+{
+  "id": "service.reviews",
+  "group": "service",
+  "title": "รีวิวบริการของฉัน",
+  "summary": "ดู แก้ไข และลบรีวิวที่เคยเขียน",
+  "pages": {
+    "web": [
+      "user.service-reviews.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รีวิวบริการของฉัน",
+      "body": "หน้านี้รวมคะแนนและความคิดเห็นที่คุณให้ไว้กับบริการที่ใช้แล้ว แก้หรือลบได้จากที่นี่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "item",
+      "title": "รีวิว 1 รายการ",
+      "body": "บอกชื่อบริการ ผู้ให้บริการ เลขที่จอง จำนวนดาว และวันที่รีวิว",
+      "target": {
+        "web": "service.reviews.item"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "แก้ไขหรือลบ",
+      "body": "แก้ไขรีวิว เปิดหน้าแก้คะแนนและข้อความ\nลบ แล้วกด ยืนยันลบ รีวิวจะหายและคะแนนจะถูกนำออกจากคะแนนเฉลี่ยของผู้ให้บริการ",
+      "target": {
+        "web": "service.reviews.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีรีวิว",
+      "body": "เขียนรีวิวได้หลังงานเสร็จ ไปที่ การจองของฉัน เลือกการจองที่เสร็จสิ้น แล้วกด ให้คะแนน",
+      "target": {
+        "web": "service.reviews.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

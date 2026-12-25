@@ -1,0 +1,51 @@
+{
+  "id": "network.zone-chats-app",
+  "group": "network",
+  "title": "รายการแชทผู้จัดการเขต",
+  "summary": "ดูห้องแชทกับผู้จัดการเขตและเปิดอ่านข้อความใหม่",
+  "pages": {
+    "web": [],
+    "app": [
+      "zone-map/chat",
+      "zone-map/chat/index"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แชทผู้จัดการเขต",
+      "body": "หน้านี้รวมห้องแชทที่คุณคุยกับผู้จัดการเขตไว้ทั้งหมดค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "เปิดอ่านแชท",
+      "body": "แต่ละแถวคือ 1 คน บอกชื่อ เวลา และข้อความล่าสุด วงกลมสีแดงคือจำนวนข้อความที่ยังไม่ได้อ่าน แตะแถวเพื่อเปิดห้องแชท",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีแชท",
+      "body": "แตะ ไปที่แผนที่ เลือกอำเภอหรือผู้จัดการเขต แล้วแตะแชทเพื่อเริ่มคุย",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "refresh",
+      "title": "ข้อความไม่ขึ้น",
+      "body": "หน้านี้โหลดข้อความใหม่ให้เองเป็นระยะ ถ้าไม่ขึ้น ให้ดึงหน้าจอลงเพื่อโหลดใหม่ และตรวจอินเทอร์เน็ต",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

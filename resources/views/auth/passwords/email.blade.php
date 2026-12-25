@@ -69,7 +69,7 @@
 
         <div class="space-y-6">
             {{-- Email Input --}}
-            <div>
+            <div data-tour="member.forgot.email">
                 <label for="email" class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">
                     <span class="flex items-center">
                         <svg class="w-4 h-4 mr-2 text-purple-500" fill="currentColor" viewBox="0 0 20 20">
@@ -102,7 +102,7 @@
             </div>
 
             {{-- Submit Button --}}
-            <button type="submit"
+            <button data-tour="member.forgot.submit" type="submit"
                     :disabled="loading"
                     class="btn-shimmer w-full py-4 px-6 bg-gradient-to-r from-purple-600 via-pink-600 to-orange-600
                            hover:from-purple-700 hover:via-pink-700 hover:to-orange-700
@@ -132,7 +132,7 @@
     </form>
 
     {{-- Info Box --}}
-    <div class="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+    <div data-tour="member.forgot.tip" class="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
         <div class="flex items-start">
             <svg class="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5 mr-3" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>

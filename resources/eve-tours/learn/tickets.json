@@ -1,0 +1,95 @@
+{
+  "id": "learn.tickets",
+  "group": "learn",
+  "title": "ตั๋วช่วยเหลือของฉัน",
+  "summary": "ดูเรื่องที่แจ้งทีมงานไว้ อ่านสถานะ และเปิดตั๋วใหม่",
+  "pages": {
+    "web": [
+      "user.tickets.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตั๋วช่วยเหลือ",
+      "body": "หน้านี้รวมเรื่องที่คุณแจ้งทีมงานไว้ทั้งหมด 1 เรื่องเรียกว่า 1 ตั๋ว ใช้ดูว่าทีมงานตอบแล้วหรือยัง และเปิดเรื่องใหม่ได้ที่นี่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "new",
+      "title": "เปิดเรื่องใหม่",
+      "body": "มีปัญหาหรือข้อสงสัย กด สร้างตั๋วใหม่ จะไปหน้ากรอกรายละเอียด\nถ้าเป็นเรื่องเดิมที่แจ้งไว้แล้ว ให้เปิดตั๋วเดิมแล้วตอบต่อ ไม่ต้องสร้างใหม่",
+      "target": {
+        "web": "learn.tickets.new"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "จำนวนตั๋ว",
+      "body": "ทั้งหมด คือตั๋วทุกใบที่เคยแจ้ง\nเปิดอยู่ คือตั๋วที่ยังไม่จบ\nรอข้อมูลจากคุณ คือทีมงานถามกลับและรอคุณตอบ\nปิดแล้ว รวมตั๋วที่แก้ไขแล้วและตั๋วที่ปิดแล้ว",
+      "target": {
+        "web": "learn.tickets.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "waiting",
+      "title": "ทีมงานรอคำตอบ",
+      "body": "แถบนี้ขึ้นเมื่อมีตั๋วที่ทีมงานรอข้อมูลจากคุณ แตะแถบเพื่อดูตั๋วเหล่านั้น แล้วเข้าไปตอบ ทีมงานจะได้ทำงานต่อ",
+      "target": {
+        "web": "learn.tickets.waiting"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tabs",
+      "title": "กรองตามสถานะ",
+      "body": "แตะแท็บเพื่อดูเฉพาะตั๋วในสถานะนั้น เช่น รอข้อมูลจากคุณ หรือ กำลังดำเนินการ ถ้าหาตั๋วไม่เจอให้แตะ ทั้งหมด",
+      "target": {
+        "web": "learn.tickets.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "ตั๋ว 1 ใบ",
+      "body": "แต่ละแถวบอกหัวข้อ เลขที่ตั๋ว หมวด วันที่แจ้ง และเวลาที่มีการตอบล่าสุด ป้ายด้านขวาคือสถานะและความเร่งด่วน แตะแถวเพื่อเปิดอ่านคำตอบและตอบกลับ",
+      "target": {
+        "web": "learn.tickets.row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ไม่มีตั๋วในรายการ",
+      "body": "ถ้าเลือกแท็บสถานะอยู่ ให้แตะ ทั้งหมด ก่อน ถ้ายังไม่เคยแจ้งเรื่อง กด สร้างตั๋วใหม่ เมื่อต้องการให้ทีมงานช่วย",
+      "target": {
+        "web": "learn.tickets.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

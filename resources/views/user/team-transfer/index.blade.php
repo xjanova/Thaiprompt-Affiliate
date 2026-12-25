@@ -30,7 +30,7 @@
             <div class="nvm-eyebrow nvm-latin">Team transfer</div>
             <h1 id="nvm-tr-h">คำขอย้ายทีมของฉัน</h1>
             <p class="nvm-ph__lead">ติดตามสถานะคำขอย้ายไปอยู่กับแม่ทีมใหม่ ตั้งแต่รออนุมัติจนย้ายเสร็จ</p>
-            <div class="nvm-hero__actions">
+            <div class="nvm-hero__actions" data-tour="network.transfer.actions">
                 <a class="nvm-btn nvm-btn--gold" href="{{ route('user.team-transfer.create') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>สร้างคำขอใหม่</a>
                 <a class="nvm-btn nvm-btn--ghost" href="{{ route('user.team-transfer.approvals') }}"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>คำขอที่ต้องอนุมัติ</a>
             </div>
@@ -50,7 +50,7 @@
     <div class="nvm-tr-list">
         @foreach($requests as $request)
             <article class="nvm-card nvm-box nvm-tr-req {{ $request->status === 'pending' ? 'is-pending' : '' }}">
-                <div class="nvm-tr-req__head">
+                <div class="nvm-tr-req__head" data-tour="network.transfer.card">
                     <div>
                         <h3>คำขอ #{{ $request->id }}</h3>
                         <small>{{ $request->created_at->locale('th')->diffForHumans() }}</small>
@@ -86,7 +86,7 @@
                     <div class="nvm-tr-quote is-bad"><small>เหตุผลที่ปฏิเสธ</small><p>{{ $request->rejection_reason }}</p></div>
                 @endif
 
-                <div class="nvm-tr-acts">
+                <div class="nvm-tr-acts" data-tour="network.transfer.acts">
                     <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.team-transfer.show', $request) }}"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg>ดูรายละเอียด</a>
                     @if($request->canBePaid())
                         <form method="POST" action="{{ route('user.team-transfer.pay', $request) }}" x-data @submit="if (! confirm(@js('ยืนยันชำระค่าธรรมเนียม '.$baht($request->transfer_fee).' จาก Wallet?'))) $event.preventDefault()">
@@ -110,7 +110,7 @@
     @endif
 @else
     <section class="nvm-card nvm-box">
-        <div class="nvm-empty">
+        <div class="nvm-empty" data-tour="network.transfer.empty">
             <img src="{{ asset('images/nova/wallet/empty.webp') }}" alt="" width="86" height="86" loading="lazy">
             <b>ยังไม่มีคำขอย้ายทีม</b>
             ต้องการย้ายไปอยู่กับแม่ทีมคนใหม่? เริ่มสร้างคำขอแรกได้เลย

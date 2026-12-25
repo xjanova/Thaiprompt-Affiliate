@@ -10,7 +10,7 @@
 
     @include('seller.pos.partials.nav')
 
-    <div class="tp-card">
+    <div data-tour="shop.label-shipping.how" class="tp-card">
         <x-seller-kit.empty icon="📦" title="พิมพ์ใบปะหน้าได้จากหน้าออเดอร์"
                             text="เปิดออเดอร์ที่รอจัดส่ง แล้วกดปุ่มพิมพ์ใบปะหน้า ระบบจะดึงชื่อ ที่อยู่ และเบอร์โทรผู้รับให้อัตโนมัติ">
             <a href="{{ route('seller.orders.pending-shipping') }}" class="tp-btn tp-btn-primary tp-btn-sm">📋 ออเดอร์รอจัดส่ง</a>

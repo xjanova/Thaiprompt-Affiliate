@@ -1,0 +1,59 @@
+{
+  "id": "learn.wiki",
+  "group": "learn",
+  "title": "คู่มือและความช่วยเหลือ",
+  "summary": "เลือกหมวดเพื่ออ่านข้อมูลแพลตฟอร์ม และติดต่อทีมงาน",
+  "pages": {
+    "web": [
+      "wiki.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "วิกิแพลตฟอร์ม",
+      "body": "หน้านี้รวมข้อมูลของแพลตฟอร์มไทยพร้อมแยกเป็นหมวด อ่านได้โดยไม่ต้องเข้าสู่ระบบค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "menu",
+      "title": "เลือกหมวด",
+      "body": "บนคอมพิวเตอร์ รายชื่อหมวดอยู่ใต้กรอบนี้ บนมือถือ แตะปุ่มกลมมุมขวาล่างเพื่อเปิดรายชื่อ แล้วแตะหมวดที่ต้องการ เนื้อหาจะเปลี่ยนทันที\nมือใหม่แนะนำหมวด FAQ & Troubleshooting และ Support Center",
+      "target": {
+        "web": "learn.wiki.menu"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ช่องค้นหา",
+      "body": "ตอนนี้ช่องนี้ยังค้นหาไม่ได้ พิมพ์แล้วจะไม่มีผลลัพธ์ ให้เลือกจากรายชื่อหมวดแทน หรือถามน้อง Eve",
+      "target": {
+        "web": "learn.wiki.search"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "help",
+      "title": "ต้องการให้ทีมงานช่วย",
+      "body": "ถ้าอ่านแล้วยังไม่ได้คำตอบ กด สร้าง Support Ticket เพื่อแจ้งเรื่อง ต้องเข้าสู่ระบบก่อน ปุ่ม กลับสู่แดชบอร์ด พากลับหน้าหลักของสมาชิก",
+      "target": {
+        "web": "learn.wiki.help"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

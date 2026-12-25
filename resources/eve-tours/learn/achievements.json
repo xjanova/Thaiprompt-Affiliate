@@ -1,0 +1,83 @@
+{
+  "id": "learn.achievements",
+  "group": "learn",
+  "title": "ตราสัญลักษณ์และอันดับ",
+  "summary": "ดูเลเวล ตราที่ได้ เงื่อนไขของตราที่ยังไม่ได้ และอันดับ XP",
+  "pages": {
+    "web": [
+      "user.classroom.achievements"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตราและอันดับ",
+      "body": "หน้านี้แสดงเลเวล ตราสัญลักษณ์ และอันดับจากการเรียน XP ใช้จัดอันดับและเลเวลเท่านั้น ไม่ใช่เงินค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "สรุปการเรียน",
+      "body": "ตัวเลขรวมของคุณ แตะช่อง ใบประกาศ เพื่อไปหน้าใบประกาศของฉัน",
+      "target": {
+        "web": "learn.classroom.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "level",
+      "title": "เลเวล",
+      "body": "บอกว่ามี XP เท่าไร และต้องมีเท่าไรจึงขึ้นเลเวลถัดไป ได้ XP จากการเรียนจบบท ผ่านแบบฝึกหัด เรียนจบหลักสูตร และได้ตราบางอัน",
+      "target": {
+        "web": "learn.achievements.level"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "badges",
+      "title": "ตราสัญลักษณ์",
+      "body": "ป้ายด้านขวาบอกว่าได้แล้วกี่ตรา ตราที่ได้แล้วอยู่ด้านบน ตราที่ยังไม่ได้อยู่ถัดลงมา",
+      "target": {
+        "web": "learn.achievements.badges"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "badge",
+      "title": "เงื่อนไขของตรา",
+      "body": "ใต้ชื่อตราบอกว่าต้องทำอะไร แถบและตัวเลขบอกว่าทำไปแล้วเท่าไร ทำครบเมื่อไรระบบให้ตราเอง ไม่ต้องกดรับ",
+      "target": {
+        "web": "learn.achievements.badge"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "board",
+      "title": "อันดับ XP",
+      "body": "ตารางนับ XP ที่ได้ใน 30 วันล่าสุด แถวที่มีป้าย คุณ คืออันดับของคุณ ถ้าไม่เห็นชื่อตัวเอง ให้เรียนเพิ่มเพื่อสะสม XP ชื่อสมาชิกแสดงแบบย่อ",
+      "target": {
+        "web": "learn.achievements.board"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

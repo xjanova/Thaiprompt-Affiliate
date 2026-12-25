@@ -43,7 +43,7 @@
     ])
 
     <section class="sf-wrap sf-section" id="products">
-        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px;">
+        <div data-tour="order.official.back" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px;">
             <a href="{{ route('official-shop.index') }}" class="tp-btn" style="text-decoration:none; height:44px;"><i class="fas fa-arrow-left"></i> ร้านค้าทางการทั้งหมด</a>
             <form method="GET" action="{{ route('official-shop.category', $category->slug) }}" style="display:flex; align-items:center; gap:6px;">
                 @if($ocSearch !== '')
@@ -59,7 +59,7 @@
         </div>
 
         @if($products->count() > 0)
-            <div class="sf-grid">
+            <div data-tour="order.official.grid" class="sf-grid">
                 @foreach($products as $product)
                     <x-theme-v4.product-card :product="$product" :href="route('official-shop.show', $product->slug ?: $product->id)" :favorited="in_array((int) $product->id, $ocFav, true)" />
                 @endforeach
@@ -68,7 +68,7 @@
                 <div style="margin-top:20px;">{{ $products->links(view()->exists('vendor.pagination.tp-v4') ? 'vendor.pagination.tp-v4' : null) }}</div>
             @endif
         @else
-            <div class="tp-card" style="text-align:center; padding:40px 16px;">
+            <div data-tour="order.official.empty" class="tp-card" style="text-align:center; padding:40px 16px;">
                 <div style="font-size:44px;" aria-hidden="true">📦</div>
                 <h2 style="margin:10px 0 6px; font-size:18px; font-weight:800; color:var(--ink);">ยังไม่มีสินค้าในหมวดนี้</h2>
                 <a href="{{ route('official-shop.index') }}" class="sf-btn3d" style="margin-top:8px;">ดูสินค้าทั้งหมด</a>

@@ -1,0 +1,107 @@
+{
+  "id": "network.team-transfer-create",
+  "group": "network",
+  "title": "สร้างคำขอย้ายทีม",
+  "summary": "กรอกรหัสแม่ทีมใหม่ เหตุผล ดูค่าธรรมเนียม แล้วส่งคำขอ",
+  "pages": {
+    "web": [
+      "user.team-transfer.create"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สร้างคำขอย้ายทีม",
+      "body": "ใช้หน้านี้ขอย้ายไปอยู่ใต้แม่ทีมคนใหม่ บัญชีสมาชิกของคุณต้องใช้งานอยู่ และมีคำขอที่ยังไม่จบได้ครั้งละ 1 คำขอค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "code",
+      "title": "รหัสแม่ทีมใหม่",
+      "body": "กรอกรหัสสมาชิกของแม่ทีมคนใหม่ ขอจากเจ้าตัวแล้วคัดลอกมาวาง ใช้รหัสของตัวเอง หรือรหัสของคนในทีมใต้คุณไม่ได้ และเจ้าของรหัสต้องยังใช้งานอยู่",
+      "target": {
+        "web": "network.transfer-create.code"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "reason",
+      "title": "เหตุผลในการย้าย",
+      "body": "ไม่บังคับ แต่ควรเขียนสั้นๆ แม่ทีมเดิมจะเห็นข้อความนี้ตอนพิจารณา ยาวได้ไม่เกิน 500 ตัวอักษร",
+      "target": {
+        "web": "network.transfer-create.reason"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "notes",
+      "title": "หมายเหตุเพิ่มเติม",
+      "body": "ใส่ข้อมูลอื่นถ้ามี ไม่ใส่ก็ได้",
+      "target": {
+        "web": "network.transfer-create.notes"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "current",
+      "title": "แม่ทีมปัจจุบัน",
+      "body": "ตรวจว่าเป็นคนที่คุณอยู่ด้วยตอนนี้ คนนี้คือผู้ที่จะอนุมัติหรือปฏิเสธคำขอ ถ้าขึ้นว่า ยังไม่มีแม่ทีม จะไม่มีคนกดอนุมัติ ให้ติดต่อทีมงานแทน",
+      "target": {
+        "web": "network.transfer-create.current"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "fee",
+      "title": "ค่าธรรมเนียม",
+      "body": "ยอดที่ต้องจ่ายแสดงในกรอบนี้ ยังไม่หักตอนส่งคำขอ จ่ายหลังแม่ทีมเดิมอนุมัติแล้ว โดยหักจากกระเป๋าเงินของคุณ คิดให้แน่ใจก่อนจ่าย เพราะหลังชำระแล้วปุ่มยกเลิกจะไม่แสดง",
+      "target": {
+        "web": "network.transfer-create.fee"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "ส่งคำขอ",
+      "body": "ตรวจรหัสอีกครั้งแล้วกด ส่งคำขอย้ายทีม ปุ่มจะกดได้เมื่อกรอกรหัสแล้ว ระบบแจ้งแม่ทีมเดิมและพาไปหน้ารายละเอียดคำขอ ถ้ามีข้อความสีแดงด้านบน ให้แก้ตามนั้นแล้วส่งใหม่",
+      "target": {
+        "web": "network.transfer-create.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "steps",
+      "title": "หลังส่งคำขอ",
+      "body": "รอแม่ทีมเดิมอนุมัติ แล้วกลับมาชำระค่าธรรมเนียมที่หน้า คำขอย้ายทีมของฉัน จากนั้นทีมงานจะย้ายให้ ผังผู้บริหารไม่เปลี่ยนตามการย้ายนี้",
+      "target": {
+        "web": "network.transfer-create.steps"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

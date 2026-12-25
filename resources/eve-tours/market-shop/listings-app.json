@@ -1,0 +1,68 @@
+{
+  "id": "market-shop.listings-app",
+  "group": "market-shop",
+  "title": "สินค้าของร้านตลาดสด",
+  "summary": "ดูเมนู แก้ราคาเร็ว และเปิดปิดขาย",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/taladsod/listings"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สินค้าของร้าน",
+      "body": "หน้านี้รวมเมนูทั้งหมดของร้านตลาดสด แก้ราคาและปิดขายได้จากหน้านี้โดยไม่ต้องเปิดฟอร์มค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "add",
+      "title": "เพิ่มเมนู",
+      "body": "แตะ ลงขายสินค้าใหม่ ด้านบน เพื่อใส่รูป ราคา และตัวเลือก",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "แถบตัวกรอง",
+      "body": "แตะ ขายอยู่ หรือ ของหมด เพื่อดูเฉพาะกลุ่ม ของหมดคือสต็อกเหลือ 0 เติมจำนวนแล้วกลับมาขายเอง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "toggle",
+      "title": "เปิดหรือปิดขาย",
+      "body": "แตะสวิตช์บนการ์ดเมื่อวันนี้ไม่ขายเมนูนั้น มีผลทันที ปิดแล้วลูกค้าสั่งไม่ได้ เปิดกลับได้ทุกเมื่อ สินค้าที่ทีมงานระงับเปิดเองไม่ได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "price",
+      "title": "แก้ราคา",
+      "body": "แตะ แก้ราคา ใส่ราคาร้านใหม่ แล้วแตะ บันทึกราคา ระบบบวกค่า GP บนราคาที่ลูกค้าสั่งส่งไรเดอร์ให้เอง ถ้ามีราคาก่อนลด ราคาร้านต้องต่ำกว่านั้น",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "edit",
+      "title": "แก้รายละเอียด",
+      "body": "แตะที่ตัวการ์ดเพื่อเปิดหน้าแก้สินค้า ใช้เปลี่ยนรูป ชื่อ จำนวน และตัวเลือก หรือลบสินค้า",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

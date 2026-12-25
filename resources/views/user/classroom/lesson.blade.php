@@ -41,14 +41,14 @@
         @endif
     </div>
 
-    <div class="nvm-cv-player">
+    <div class="nvm-cv-player" data-tour="learn.lesson.content">
         <div id="cr-yt-player"></div>
     </div>
 
     <section class="nvm-card nvm-box nvm-cv-sticky" aria-labelledby="nvm-cv-ls-h">
         <h1 id="nvm-cv-ls-h" class="nvm-cv-title">{{ $lesson['title'] }}</h1>
 
-        <div class="nvm-meter nvm-cv-bar" :class="{ 'is-ok': completed }">
+        <div class="nvm-meter nvm-cv-bar" data-tour="learn.lesson.watched" :class="{ 'is-ok': completed }">
             <div class="nvm-meter__row">
                 <span>
                     ดูแล้ว <b class="nvm-num" x-text="fmt(watched)">{{ \App\Models\ClassroomLesson::formatDuration($lesson['watched_seconds']) }}</b>
@@ -66,7 +66,7 @@
             <p x-show="!completed" class="nvm-help">ระบบนับเวลาตามที่ดูจริง กดข้ามไปข้างหน้าจะไม่ได้เวลาเพิ่ม · ต้องเปิดหน้านี้ไว้ระหว่างดู</p>
             <p x-show="error" x-cloak class="nvm-err" role="alert" x-text="error"></p>
 
-            <div class="nvm-cv-row nvm-cv-row--between nvm-cv-nav">
+            <div class="nvm-cv-row nvm-cv-row--between nvm-cv-nav" data-tour="learn.lesson.nav">
                 @if($previousLesson)
                     <a href="{{ route('user.classroom.lesson', $previousLesson->id) }}" class="nvm-btn nvm-btn--line nvm-cv-back"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>บทก่อนหน้า</a>
                 @else

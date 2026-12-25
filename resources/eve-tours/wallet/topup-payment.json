@@ -1,0 +1,71 @@
+{
+  "id": "wallet.topup-payment",
+  "group": "wallet",
+  "title": "เติมเงิน: เลือกช่องทางชำระ",
+  "summary": "เลือกช่องทางชำระของรายการเติมเงิน และจ่ายให้ทันเวลา",
+  "pages": {
+    "web": [
+      "user.wallet.topup.payment"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เลือกช่องทางชำระ",
+      "body": "หน้านี้เป็นขั้นที่ 2 จาก 2 เลือกว่าจะจ่ายเงินเติมทางไหนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "amount",
+      "title": "ยอดเติมเงิน",
+      "body": "ตรวจว่ายอดถูกต้อง ถ้าผิดกด เปลี่ยนยอด ด้านบนเพื่อกลับไปเลือกใหม่",
+      "target": {
+        "web": "wallet.topup-payment.amount"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "timer",
+      "title": "เวลาที่เหลือ",
+      "body": "รายการนี้ต้องชำระก่อนเวลาหมด ถ้าขึ้นว่าหมดเวลาแล้ว อย่าโอนเงิน ให้กด สร้างรายการใหม่",
+      "target": {
+        "web": "wallet.topup-payment.timer"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "method",
+      "title": "เลือกช่องทาง",
+      "body": "กดเลือก 1 ช่องทาง ป้ายใต้ชื่อบอกค่าธรรมเนียมของช่องทางนั้น",
+      "target": {
+        "web": "wallet.topup-payment.method"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "ปุ่ม ชำระเงิน",
+      "body": "พร้อมเพย์: หน้าถัดไปแสดง QR ให้สแกนจากแอปธนาคาร\nโอนผ่านธนาคาร: หน้าถัดไปแสดงเลขบัญชีบริษัทและยอดที่ต้องโอน\nโอนให้ตรงทุกสตางค์ เศษสตางค์ใช้จับคู่ยอดโอนและไม่เข้ากระเป๋า เงินเข้าเองเมื่อระบบพบยอดโอน",
+      "target": {
+        "web": "wallet.topup-payment.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}
