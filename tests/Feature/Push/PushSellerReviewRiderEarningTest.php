@@ -162,8 +162,8 @@ class PushSellerReviewRiderEarningTest extends MoneyTestCase
         $this->assertFalse($earnings->settle($job->fresh()), 'เคลียร์ซ้ำต้องไม่เครดิต/แจ้งซ้ำ');
 
         // ค่าส่ง 32 + โบนัสจากร้าน 15 = 47
-        $this->assertEqualsWithDelta(47.0, $this->walletBalance($rider->user), 0.001);
-        $this->assertPushedTo($riderToken, 'ค่าส่ง ฿47.00 เข้ากระเป๋าแล้ว');
+        $this->assertEqualsWithDelta(47.0, $this->riderBalance($rider->user), 0.001);
+        $this->assertPushedTo($riderToken, 'ค่าส่ง ฿47.00 เข้ากระเป๋าไรเดอร์แล้ว');
 
         $n = Notification::where('user_id', $rider->user_id)->where('type', 'rider_earning')->sole();
         $this->assertStringContainsString('โบนัสจากร้าน ฿15.00', $n->message);
@@ -178,7 +178,7 @@ class PushSellerReviewRiderEarningTest extends MoneyTestCase
         $this->assertFalse(app(RiderEarningService::class)->settle($job));
 
         $this->assertNotNull($job->fresh()->cod_settled_at);
-        $this->assertSame(0, $this->pushCount($riderToken, 'เข้ากระเป๋าแล้ว'));
+        $this->assertSame(0, $this->pushCount($riderToken, 'เข้ากระเป๋าไรเดอร์แล้ว'));
         $this->assertSame(0, Notification::where('user_id', $rider->user_id)->where('type', 'rider_earning')->count());
     }
 
@@ -189,8 +189,8 @@ class PushSellerReviewRiderEarningTest extends MoneyTestCase
         $riderToken = $this->device($rider->user);
 
         $this->assertTrue(app(RiderEarningService::class)->settle($job, false));
-        $this->assertEqualsWithDelta(32.0, $this->walletBalance($rider->user), 0.001);
-        $this->assertSame(0, $this->pushCount($riderToken, 'เข้ากระเป๋าแล้ว'));
+        $this->assertEqualsWithDelta(32.0, $this->riderBalance($rider->user), 0.001);
+        $this->assertSame(0, $this->pushCount($riderToken, 'เข้ากระเป๋าไรเดอร์แล้ว'));
     }
 
     // ───────────────────────── 4. จองบริการ: LINE push ─────────────────────────
@@ -230,7 +230,8 @@ class PushSellerReviewRiderEarningTest extends MoneyTestCase
             'delivery_method' => 'rider',
         ]);
 
-        $user = $this->makeUser('ไรเดอร์', $walletBalance);
+        $user = $this->makeUser('ไรเดอร์');
+        $this->setRiderBalance($user, $walletBalance);
         $rider = new Rider;
         $rider->forceFill([
             'user_id' => $user->id,

@@ -28,7 +28,7 @@
                 <a class="nvm-ph__back" href="{{ route('user.wallet.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>กระเป๋าเงิน</a>
             @endif
             <div class="nvm-eyebrow nvm-latin">Statement</div>
-            <h1 id="nvm-txp-h">ประวัติธุรกรรม</h1>
+            <h1 id="nvm-txp-h">ประวัติธุรกรรม{{ $wallet->isPersonal() ? '' : $wallet->type_label }}</h1>
             <p class="nvm-ph__lead">รายการเงินเข้า-ออกทั้งหมดของกระเป๋าเงิน กรองตามประเภทหรือช่วงวันที่ได้</p>
             <div class="nvm-bal">
                 <small>ยอดเงินคงเหลือปัจจุบัน</small>
@@ -75,6 +75,7 @@
 <section data-tour="wallet.transactions.filter" class="nvm-card nvm-box no-print" aria-labelledby="nvm-flt-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Filter</small><h2 id="nvm-flt-h">ตัวกรอง</h2></div></div>
     <form method="GET" action="{{ route('user.wallet.transactions') }}" class="nvm-filter">
+        @unless($wallet->isPersonal())<input type="hidden" name="wallet" value="{{ $wallet->type }}">@endunless
         <label class="nvm-field">
             <span class="nvm-label">ประเภทธุรกรรม</span>
             <select name="type" class="nvm-input">
@@ -95,7 +96,7 @@
         <div class="nvm-filter__btns">
             <button type="submit" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg>กรอง</button>
             @if($filtered)
-                <a href="{{ route('user.wallet.transactions') }}" class="nvm-btn nvm-btn--line">ล้าง</a>
+                <a href="{{ route('user.wallet.transactions', $wallet->isPersonal() ? [] : ['wallet' => $wallet->type]) }}" class="nvm-btn nvm-btn--line">ล้าง</a>
             @endif
         </div>
     </form>
@@ -125,7 +126,7 @@
             <b>{{ $filtered ? 'ไม่พบรายการที่ตรงกับตัวกรอง' : 'ยังไม่มีรายการธุรกรรม' }}</b>
             {{ $filtered ? 'ลองเปลี่ยนประเภทหรือช่วงวันที่ใหม่' : 'เมื่อมีเงินเข้า-ออก รายการจะแสดงที่นี่' }}
             @if($filtered)
-                <div><a href="{{ route('user.wallet.transactions') }}" class="nvm-btn nvm-btn--line nvm-btn--sm">ล้างตัวกรอง</a></div>
+                <div><a href="{{ route('user.wallet.transactions', $wallet->isPersonal() ? [] : ['wallet' => $wallet->type]) }}" class="nvm-btn nvm-btn--line nvm-btn--sm">ล้างตัวกรอง</a></div>
             @endif
         </div>
     @endif

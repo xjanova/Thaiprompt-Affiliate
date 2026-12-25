@@ -426,7 +426,7 @@ class PhiTaladBotTest extends TestCase
             $history = collect($messages)->where('role', 'assistant')->pluck('content')->implode('');
 
             return str_contains($system, 'ห้ามใช้คำพูดของผู้หญิง')
-                && str_contains($system, 'วันที่ 2 และ 17 ของทุกเดือน')
+                && str_contains($system, 'วันที่ 15 และ 30 ของทุกเดือน')
                 && str_contains($system, '- wallet_withdraw:')
                 && $history === 'สวัสดีครับ ผมช่วยได้ครับ';
         });
@@ -472,7 +472,7 @@ class PhiTaladBotTest extends TestCase
         $this->talk(User::factory()->create());
 
         foreach ([
-            'ถอนเงินยังไง' => ['ขั้นต่ำ' => 'วันที่ 2 และ 17', 'url' => route('user.wallet.withdraw')],
+            'ถอนเงินยังไง' => ['ขั้นต่ำ' => 'วันที่ 15 และ 30', 'url' => route('user.wallet.withdraw')],
             'สมัครไรเดอร์ยังไง' => ['x' => 'ของค่าส่ง', 'url' => route('user.rider.register')],
             'อยากเปิดร้านขายผัก' => ['x' => 'จากนั้น 10%', 'url' => route('taladsod.register-seller')],
             'ชวนเพื่อนได้เงินไหม' => ['x' => 'ไม่การันตี', 'url' => route('user.mlm.referral')],

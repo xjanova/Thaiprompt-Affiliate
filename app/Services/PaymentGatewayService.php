@@ -197,7 +197,7 @@ class PaymentGatewayService
      * @param  User  $user  ผู้ฝากเงิน
      * @param  float  $amount  ยอดที่ลูกค้าแจ้งว่าโอน (บาท)
      * @param  \Illuminate\Http\UploadedFile  $slipFile  รูปสลิป
-     * @param  array  $metadata  note / ip_address
+     * @param  array  $metadata  note / ip_address / wallet_type
      * @return array{status:string,payment_method:string,amount:float,reference:string,transaction:PaymentTransaction}
      *
      * @throws Exception ข้อความภาษาไทยที่แสดงให้ลูกค้าได้
@@ -254,6 +254,7 @@ class PaymentGatewayService
                 'metadata' => [
                     'source' => 'deposit_bank_transfer',
                     'original_amount' => $amount,
+                    'wallet_type' => \App\Models\Wallet::normalizeType($metadata['wallet_type'] ?? null),
                     'slip_path' => $slipPath,
                     'slip_disk' => 'local',
                     'slip_sha256' => $slipHash,

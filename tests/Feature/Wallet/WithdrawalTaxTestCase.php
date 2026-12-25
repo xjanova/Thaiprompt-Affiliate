@@ -23,6 +23,9 @@ abstract class WithdrawalTaxTestCase extends MoneyTestCase
 {
     protected const PIN = '482913';
 
+    /** กระเป๋าที่ตัวช่วยด้านล่างใช้ (null = ใบแรกของสมาชิก = ส่วนตัว) */
+    protected ?string $walletType = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -88,7 +91,9 @@ abstract class WithdrawalTaxTestCase extends MoneyTestCase
 
     protected function wallet(User $user): Wallet
     {
-        return Wallet::where('user_id', $user->id)->firstOrFail();
+        return Wallet::where('user_id', $user->id)
+            ->when($this->walletType, fn ($q, $type) => $q->where('type', $type))
+            ->orderBy('id')->firstOrFail();
     }
 
     protected function method(User $user): PaymentMethod
@@ -115,7 +120,7 @@ abstract class WithdrawalTaxTestCase extends MoneyTestCase
     protected function mix(User $user): array
     {
         $balances = app(WithdrawalTaxService::class)->sourceBalances($this->wallet($user));
-        $this->assertEqualsWithDelta($this->walletBalance($user), array_sum($balances), 0.001, 'ผลรวมทุกที่มาต้องเท่ายอดคงเหลือ');
+        $this->assertEqualsWithDelta((float) $this->wallet($user)->balance, array_sum($balances), 0.001, 'ผลรวมทุกที่มาต้องเท่ายอดคงเหลือ');
 
         return array_filter($balances);
     }

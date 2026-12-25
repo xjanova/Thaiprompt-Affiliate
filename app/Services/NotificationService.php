@@ -183,7 +183,7 @@ class NotificationService
             $withdrawalRequest,
             'withdrawal',
             'คำขอถอนเงินถูกส่งแล้ว',
-            "คำขอถอนเงินจำนวน {$withdrawalRequest->formatted_amount} ของคุณกำลังรอการอนุมัติจากแอดมิน",
+            "คำขอถอนเงินจำนวน {$withdrawalRequest->formatted_amount} ของคุณกำลังรอการอนุมัติจากแอดมิน".($withdrawalRequest->payout_date_text ? ' รอบโอน'.$withdrawalRequest->payout_date_text : ''),
             [
                 'request_id' => $withdrawalRequest->request_id,
                 'amount' => $withdrawalRequest->amount,
@@ -208,7 +208,7 @@ class NotificationService
             $withdrawalRequest,
             'withdrawal',
             'คำขอถอนเงินได้รับการอนุมัติ',
-            "คำขอถอนเงินจำนวน {$withdrawalRequest->formatted_net_amount} ของคุณได้รับการอนุมัติแล้ว กรุณารอการโอนเงิน",
+            "คำขอถอนเงินจำนวน {$withdrawalRequest->formatted_net_amount} ของคุณได้รับการอนุมัติแล้ว ".($withdrawalRequest->payout_date_text ? 'รอบโอน'.$withdrawalRequest->payout_date_text : 'กรุณารอการโอนเงิน'),
             [
                 'request_id' => $withdrawalRequest->request_id,
                 'amount' => $withdrawalRequest->net_amount,

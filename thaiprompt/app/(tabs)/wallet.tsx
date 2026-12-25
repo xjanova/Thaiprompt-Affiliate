@@ -60,6 +60,7 @@ const WALLET_LOOK: Record<OwnWallet, { icon: IconName; color: string }> = {
   personal: { icon: 'wallet', color: '#A87A24' },
   market: { icon: 'basket', color: '#2E8B4A' },
   shop: { icon: 'storefront', color: '#3468C4' },
+  rider: { icon: 'motorcycle', color: '#B4532A' },
 };
 
 // Wallet data type
@@ -494,7 +495,7 @@ export default function WalletScreen() {
                   onPress={() => handleWithdraw(w.type)}
                   accessibilityRole="button"
                   accessibilityLabel={balanceHidden ? `${w.label} ยอดเงินถูกซ่อนอยู่` : `${w.label} ${money(w.balance)}`}
-                  accessibilityHint="เปิดหน้าถอนเงินและย้ายเงินของกระเป๋านี้"
+                  accessibilityHint="เปิดหน้าถอนเงินของกระเป๋านี้"
                   style={({ pressed }) => [
                     styles.walletCard,
                     { backgroundColor: colors.card, borderColor: colors.border, borderLeftColor: WALLET_LOOK[w.type].color, opacity: pressed ? 0.8 : 1 },

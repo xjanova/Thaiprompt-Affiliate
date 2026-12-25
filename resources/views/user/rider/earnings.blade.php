@@ -67,22 +67,22 @@
     </nav>
 
     {{-- ── กระเป๋าเงิน + ถอนเงิน ──────────────────────────────── --}}
-    <section class="nvm-card nvm-alert nvm-alert--ok" aria-label="ยอดในกระเป๋าเงิน" data-tour="rider.earnings.wallet">
+    <section class="nvm-card nvm-alert nvm-alert--ok" aria-label="ยอดในกระเป๋าไรเดอร์" data-tour="rider.earnings.wallet">
         <img class="nvm-alert__img" src="{{ asset('images/nova/icons/wallet.webp') }}" alt="" width="58" height="58" loading="lazy">
         <div class="nvm-alert__txt">
-            <b>ยอดในกระเป๋าเงิน</b>
-            <p>รายได้ค่าส่งเข้ากระเป๋าเงินของคุณหลังส่งสำเร็จ</p>
+            <b>ยอดในกระเป๋าไรเดอร์</b>
+            <p>รายได้ค่าส่งเข้ากระเป๋าไรเดอร์หลังส่งสำเร็จ · โอนเข้าบัญชี{{ \App\Support\Wallet\PayoutRound::text('rider') }} ไม่มีค่าธรรมเนียมการถอน</p>
             {{-- ภาษีตอนถอน (ตัวเลขจากค่าตั้งจริง · ปิดการหักภาษี = ไม่แสดง) --}}
             @if($withdrawTaxText)<p>ตอนถอนเงิน: {{ $withdrawTaxText }}</p>@endif
         </div>
         <div class="nvm-alert__side"><b class="nvm-num">฿{{ $ui::money($walletBalance) }}</b></div>
         <div class="nvm-rd-acts" data-tour="rider.earnings.wallet-actions">
             @if($kycVerified)
-                <a href="{{ route('user.wallet.withdraw') }}" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>ถอนเงิน</a>
+                <a href="{{ route('user.wallet.withdraw', ['wallet' => 'rider']) }}" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>ถอนเงิน</a>
             @else
                 <a href="{{ route('user.kyc.index') }}" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ยืนยันตัวตนก่อนถอน</a>
             @endif
-            <a href="{{ route('user.wallet.transactions') }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-history"/></svg>ประวัติกระเป๋า</a>
+            <a href="{{ route('user.wallet.transactions', ['wallet' => 'rider']) }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-history"/></svg>ประวัติกระเป๋า</a>
         </div>
     </section>
 

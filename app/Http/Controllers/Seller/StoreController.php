@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\VendorStore;
 use App\Services\ImageUploadService;
 use App\Services\Seller\SellerStoreSettingsService;
+use App\Services\Shop\StoreVatRequestService;
+use App\Support\Tax\ThaiTaxId;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -17,7 +19,7 @@ class StoreController extends Controller
      * หมายเหตุ: Route นี้ถูกป้องกันด้วย middleware kyc.verified และ has.vendor.store
      * ดังนั้น user จะมี store ที่ active แน่นอนเมื่อเข้ามาถึงตรงนี้
      */
-    public function settings()
+    public function settings(StoreVatRequestService $vatRequests)
     {
         $user = auth()->user();
         // 🐛 แก้ 2026-12-18: ใช้ "ร้านปัจจุบัน" (แถวล่าสุด) ตัวเดียวกับด่าน has.vendor.store
@@ -29,7 +31,7 @@ class StoreController extends Controller
                 ->with('info', 'กรุณาตั้งค่าร้านค้าของคุณก่อน');
         }
 
-        return view('seller.store.settings', compact('store'));
+        return view('seller.store.settings', ['store' => $store, 'vatState' => $vatRequests->stateFor($store)]);
     }
 
     /**
@@ -99,8 +101,6 @@ class StoreController extends Controller
             'pickup_longitude' => 'nullable|numeric|between:-180,180|required_with:pickup_latitude|required_if:rider_delivery_enabled,1',
             // 🏪 รับที่ร้าน: ใช้หมุดจุดรับของเดียวกับไรเดอร์ (ตรวจหมุดด้านล่าง)
             'store_pickup_enabled' => 'nullable|boolean',
-            // 🧾 (2026-09-25) ร้านแจ้งเองว่าจดทะเบียน VAT (ราคาที่ลูกค้าเห็นจะรวม VAT) — ต้องมีเลขผู้เสียภาษี
-            'vat_registered' => 'nullable|boolean',
         ], [
             'business_type.required' => 'กรุณาเลือกประเภทธุรกิจ',
             'business_type.in' => 'ประเภทธุรกิจไม่ถูกต้อง',
@@ -167,22 +167,13 @@ class StoreController extends Controller
             unset($validated['store_pickup_enabled']);
         }
 
-        // VAT: เปลี่ยนเฉพาะเมื่อฟอร์มส่งช่องนี้มา (ฟอร์มเว็บส่ง hidden 0 + checkbox 1) — ไคลเอนต์อื่นที่ไม่ส่งจะไม่ถูกรีเซ็ต
-        $vatChanged = false;
-        if ($request->has('vat_registered')) {
-            $vatRegistered = $request->boolean('vat_registered');
-            if ($vatRegistered) {
-                $taxDigits = preg_replace('/\D/', '', (string) $request->input('tax_id'));
-                if (strlen($taxDigits) !== 13) {
-                    return back()->withInput()->withErrors([
-                        'tax_id' => 'ร้านที่จดทะเบียน VAT ต้องกรอกเลขประจำตัวผู้เสียภาษี 13 หลัก',
-                    ]);
-                }
-            }
-            $vatChanged = (bool) $store->vat_registered !== $vatRegistered;
-            $validated['vat_registered'] = $vatRegistered;
-        } else {
-            unset($validated['vat_registered']);
+        // 🧾 (2026-12-25) สถานะ VAT เปลี่ยนได้ทางคำขอที่แอดมินอนุมัติเท่านั้น และเลขผู้เสียภาษีของร้านที่ยืนยันแล้วถูกล็อก
+        $vatErrors = StoreVatRequestService::sellerEditErrors($store, $request->only(['vat_registered', 'tax_id']));
+        if ($vatErrors !== []) {
+            return back()->withInput()->withErrors($vatErrors);
+        }
+        if ($store->vat_registered) {
+            unset($validated['tax_id']);
         }
 
         $oldStoreImages = [];
@@ -217,8 +208,6 @@ class StoreController extends Controller
             $validated['store_slug'] = VendorStore::generateUniqueSlug($validated['store_name'], $store->id);
         }
 
-        $oldVat = (bool) $store->vat_registered;
-
         DB::transaction(function () use ($store, $validated, $settings, $user, $shared, $request) {
             $store->update($validated);
             $settings->update($user, $store, $shared, $request->ip());
@@ -227,24 +216,6 @@ class StoreController extends Controller
         // 🐛 (2026-12-25) เดิมหาไฟล์เก่าผิดที่ (ค่าในฐานมี "storage/" นำหน้า) รูปเก่าจึงไม่เคยถูกลบ
         foreach ($oldStoreImages as $directory => $old) {
             $settings->deleteReplacedImage($old, $directory);
-        }
-
-        // บันทึกประวัติการเปลี่ยนสถานะ VAT (กระทบเงินที่ร้านได้รับทุกออเดอร์หลังจากนี้)
-        if ($vatChanged) {
-            try {
-                \App\Models\AccountingActivityLog::create([
-                    'user_id' => $user->id,
-                    'loggable_type' => VendorStore::class,
-                    'loggable_id' => $store->id,
-                    'action' => 'store.vat_registered_changed',
-                    'description' => 'ร้านเปลี่ยนสถานะจดทะเบียน VAT: '.($oldVat ? 'จด' : 'ไม่จด').' → '.($validated['vat_registered'] ? 'จด' : 'ไม่จด'),
-                    'old_values' => ['vat_registered' => $oldVat],
-                    'new_values' => ['vat_registered' => (bool) $validated['vat_registered'], 'tax_id' => $store->tax_id],
-                    'ip_address' => $request->ip(),
-                ]);
-            } catch (\Throwable $e) {
-                \Log::warning('Store VAT change audit log failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
-            }
         }
 
         // ซิงค์สีกับ StoreLayoutSetting (สร้างอัตโนมัติถ้ายังไม่มี)
@@ -289,5 +260,44 @@ class StoreController extends Controller
 
             return $originalPath;
         }
+    }
+
+    /**
+     * 🧾 ส่งคำขอยืนยันว่าร้านจดทะเบียน VAT (แอดมินเทียบทะเบียนกรมสรรพากรก่อนมีผล)
+     */
+    public function requestVat(Request $request, StoreVatRequestService $vatRequests)
+    {
+        $store = VendorStore::currentFor($request->user());
+        abort_unless($store !== null, 404);
+
+        $target = redirect()->to(route('seller.store.settings').'#tax');
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'vat_tax_id' => ['required', 'string', 'max:30', fn ($attribute, $value, $fail) => ThaiTaxId::isValid((string) $value) ?: $fail(ThaiTaxId::INVALID_MESSAGE)],
+            'vat_registered_name' => 'required|string|max:255',
+            'vat_document' => array_merge(['required'], StoreVatRequestService::DOCUMENT_RULES),
+        ], [
+            'vat_tax_id.required' => 'กรุณากรอกเลขประจำตัวผู้เสียภาษี 13 หลัก',
+            'vat_registered_name.required' => 'กรุณากรอกชื่อผู้ประกอบการตามใบ ภ.พ.20',
+            'vat_document.required' => 'กรุณาแนบรูปใบ ภ.พ.20',
+            'vat_document.uploaded' => 'อัปโหลดรูปไม่สำเร็จ รูปต้องไม่เกิน 5MB',
+            'vat_document.image' => 'ใบ ภ.พ.20 ต้องเป็นไฟล์รูปภาพ',
+            'vat_document.mimes' => 'รูปใบ ภ.พ.20 ต้องเป็น JPG, PNG หรือ WebP',
+            'vat_document.max' => 'รูปใบ ภ.พ.20 ต้องไม่เกิน 5MB',
+        ]);
+        if ($validator->fails()) {
+            return $target->withErrors($validator)->withInput($request->only(['vat_tax_id', 'vat_registered_name']));
+        }
+
+        try {
+            $vatRequests->submit($store, $request->user(), (string) $request->input('vat_tax_id'), (string) $request->input('vat_registered_name'), $request->file('vat_document'));
+        } catch (\Illuminate\Database\QueryException $e) {
+            report($e);
+
+            return $target->withErrors(['vat_tax_id' => 'ส่งคำขอไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'])->withInput($request->only(['vat_tax_id', 'vat_registered_name']));
+        } catch (\Exception $e) {
+            return $target->withErrors(['vat_tax_id' => $e->getMessage()])->withInput($request->only(['vat_tax_id', 'vat_registered_name']));
+        }
+
+        return $target->with('success', 'ส่งคำขอ VAT แล้ว แอดมินจะตรวจกับทะเบียนกรมสรรพากรและแจ้งผลให้ทราบ');
     }
 }

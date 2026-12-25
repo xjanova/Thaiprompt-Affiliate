@@ -21,6 +21,11 @@ class ReconcileWithdrawalPayouts extends Command
 
     public function handle(WithdrawalPayoutService $service): int
     {
+        // คำขอที่อนุมัติไว้แล้วและถึงวันโอนของรอบ → สั่งโอน (เปิดโอนอัตโนมัติไว้เท่านั้น)
+        if ($queued = $service->queueDue(max(1, (int) $this->option('limit')))) {
+            $this->info("สั่งโอนคำขอที่ถึงรอบ {$queued} รายการ");
+        }
+
         $open = WithdrawalPayout::query()
             ->whereIn('status', WithdrawalPayout::OPEN_STATUSES)
             // เว้นรายการที่เพิ่งเริ่ม — job ที่สั่งโอนอาจยังคุยกับธนาคารอยู่

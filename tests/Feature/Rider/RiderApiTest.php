@@ -537,12 +537,12 @@ class RiderApiTest extends TestCase
         $this->assertNotNull($fresh->delivery_proof_image);
         $this->assertSame('ฝากไว้กับ รปภ.', $fresh->delivery_note);
 
-        $balance = (float) Wallet::where('user_id', $rider->user_id)->value('balance');
+        $balance = (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance');
         $this->assertEqualsWithDelta((float) $fresh->rider_earnings, $balance, 0.001);
 
         // กดซ้ำ → ไม่จ่ายซ้ำ
         $this->post("/api/v1/rider/jobs/{$job->id}/deliver", ['photo' => $this->photo()], ['Accept' => 'application/json'])->assertOk();
-        $this->assertEqualsWithDelta($balance, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta($balance, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
 
         // งานเสร็จแล้ว → ไม่ใช่งานปัจจุบัน แต่อยู่ในประวัติ + รายได้
         $this->getJson('/api/v1/rider/jobs/current')->assertOk()->assertJsonPath('data.has_job', false);
@@ -706,7 +706,8 @@ class RiderApiTest extends TestCase
             'approved_at' => now(),
         ], $overrides))->save();
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateRiderWallet($user);
         $wallet->forceFill(['balance' => $walletBalance])->save();
 
         return $rider->fresh();

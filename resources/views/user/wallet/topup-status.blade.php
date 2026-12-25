@@ -91,7 +91,7 @@
             @if($isSlip && ! empty($slipMessage))
                 <dt>ผลตรวจสลิป</dt><dd>{{ $slipMessage }}</dd>
             @endif
-            <dt class="nvm-kv__total">เข้ากระเป๋า</dt><dd class="nvm-num nvm-kv__total">฿{{ number_format($creditAmount, 2) }}</dd>
+            <dt class="nvm-kv__total">เข้า{{ \App\Models\Wallet::typeLabel(\App\Support\Wallet\TopupWallet::of($transaction)) }}</dt><dd class="nvm-num nvm-kv__total">฿{{ number_format($creditAmount, 2) }}</dd>
         </dl>
         @if(! empty($companyAccount))
             {{-- 🏦 บิลโอนธนาคาร (จับคู่ด้วย SMS) — บัญชีบริษัท + ยอดตรงทุกสตางค์ --}}

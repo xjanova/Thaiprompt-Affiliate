@@ -662,11 +662,9 @@ class PaymentService
         // 🐛 (2026-11-09) เดิมอ่าน balance จาก object ที่ไม่ได้ lock แล้วเขียนทับ balance+ยอด
         //    ถ้ามีการตัดเงิน/โอนเงินของกระเป๋าเดียวกันพร้อมกัน ยอดของอีกฝั่งจะหายหรือถูกเขียนทับ
         //    (completePayment ครอบ DB::transaction อยู่แล้ว → lock อยู่จนจบ transaction)
-        Wallet::personal()->firstOrCreate(
-            ['user_id' => $user->id],
-            ['balance' => 0]
-        );
-        $wallet = Wallet::personal()->where('user_id', $user->id)->lockForUpdate()->firstOrFail();
+        //    เข้ากระเป๋าใบที่ลูกค้าเลือกตอนเติม (ส่วนตัว/ร้านค้า/ไรเดอร์)
+        $target = app(\App\Services\WalletService::class)->walletOfType($user, \App\Support\Wallet\TopupWallet::of($transaction));
+        $wallet = Wallet::whereKey($target->id)->lockForUpdate()->firstOrFail();
 
         // Create wallet transaction
         // ⚠️ ต้องใส่ user_id, balance_before, status='completed' ให้ถูกต้องตาม schema

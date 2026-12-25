@@ -189,7 +189,9 @@ class EveKnowledge
         if ($summary = $this->tax->summary()) {
             $lines[] = 'ภาษีตอนถอน: '.$this->safeText($summary, 300);
         }
-        $lines[] = 'รอบโอน: ทีมงานตรวจคำขอแล้วโอนเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน ดูสถานะได้ที่หน้าคำขอถอนเงินของฉัน';
+        $lines[] = 'ค่าธรรมเนียมถอน: '.app(\App\Services\WithdrawalService::class)->feeText();
+        $lines[] = 'รอบโอน: '.\App\Support\Wallet\PayoutRound::summary().' ('.\App\Support\Wallet\PayoutRound::CUTOFF_TEXT.') ดูสถานะได้ที่หน้าคำขอถอนเงินของฉัน';
+        $lines[] = 'กระเป๋าแยกเป็นใบ: ส่วนตัว ร้านตลาดไทยพร้อม ร้าน e-commerce ไรเดอร์ (เห็นเฉพาะใบที่ใช้) ย้ายเงินข้ามใบของตัวเองไม่ได้ · กระเป๋าส่วนตัวโอนให้กระเป๋าส่วนตัวของสมาชิกอื่นได้ · ตั้งบัญชีรับเงินแยกแต่ละใบได้ที่หน้าบัญชีรับเงิน หรือใช้บัญชีเดียวกันทั้งหมด';
 
         return $lines;
     }

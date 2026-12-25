@@ -20,6 +20,7 @@ use App\Services\Shop\SellerOrderService;
 use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
+use App\Support\Wallet\PayoutRound;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -494,7 +495,6 @@ class DashboardController extends Controller
 
         // ดึงคำขอถอนเงินที่ยังไม่จบ (รวม "อนุมัติแล้วรอโอน" — เงินออกจากกระเป๋าไปแล้ว ชุดสถานะเดียวกับ API แอป)
         $pendingWithdrawals = $wallet->pendingWithdrawalAmount();
-        $personalWallet = $walletService->getOrCreateWallet($user);
 
         // รายได้จากการขาย (รอโอน / โอนแล้ว)
         $earningsSummary = app(SellerPayoutService::class)->summaryForSeller((int) $user->id);
@@ -507,7 +507,6 @@ class DashboardController extends Controller
         return view('seller.wallet.index', compact(
             'user',
             'wallet',
-            'personalWallet',
             'balance',
             'transactions',
             'pendingWithdrawals',
@@ -529,7 +528,9 @@ class DashboardController extends Controller
         $balance = $wallet->balance;
 
         // ดึงช่องทางรับเงินของผู้ใช้
-        $paymentMethods = $user->paymentMethods()->active()->get();
+        $allMethods = $user->paymentMethods()->active()->get();
+        $paymentMethods = $allMethods->filter(fn ($method) => $method->allowsWallet(Wallet::TYPE_SHOP))->values();
+        $hasOtherAccounts = $paymentMethods->isEmpty() && $allMethods->isNotEmpty();
 
         // ดึงคำขอถอนเงินล่าสุด
         $recentWithdrawals = WithdrawalRequest::with('wallet')->where('user_id', $user->id)
@@ -542,10 +543,12 @@ class DashboardController extends Controller
         $withdrawalSettings = [
             'min_amount' => (float) WalletSetting::get('withdrawal_min_amount', 0),
             'max_amount' => (float) WalletSetting::get('withdrawal_max_amount', 999999999),
-            'fee_type' => (string) WalletSetting::get('withdrawal_fee_type', 'percentage'),
-            'fee_amount' => (float) WalletSetting::get('withdrawal_fee_amount', 0),
             // ข้อความกติกาค่าธรรมเนียม/ภาษี (ตัวเลขจริงต่อยอดถอนมาจาก withdrawPreview ที่เดียว)
-            'fee_text' => app(WithdrawalService::class)->feeText(),
+            'fee_text' => app(WithdrawalService::class)->feeText(Wallet::TYPE_SHOP),
+            // 📅 รอบโอนของกระเป๋าร้านค้า
+            'payout_text' => PayoutRound::text(Wallet::TYPE_SHOP),
+            'payout_next' => PayoutRound::dateText(PayoutRound::next(Wallet::TYPE_SHOP)),
+            'payout_cutoff' => PayoutRound::CUTOFF_TEXT,
             // กติกาภาษีตามที่มาของเงิน (ที่มาที่ร้านมีเงินอยู่จริงขึ้นก่อน · ว่าง = ปิดการหักภาษี)
             'tax_policy' => $taxes->policy($user, $wallet),
             'tax_mixed_note' => $taxes->mixedNote(),
@@ -563,6 +566,7 @@ class DashboardController extends Controller
             'wallet',
             'balance',
             'paymentMethods',
+            'hasOtherAccounts',
             'recentWithdrawals',
             'withdrawalSettings',
             'debtMessage'
@@ -663,7 +667,7 @@ class DashboardController extends Controller
 
             return redirect()
                 ->route('seller.wallet.withdrawals')
-                ->with('success', 'ส่งคำขอถอนเงินสำเร็จ รหัสคำขอ '.$withdrawal->request_id.' กรุณารอการอนุมัติ');
+                ->with('success', 'ส่งคำขอถอนเงินสำเร็จ รหัสคำขอ '.$withdrawal->request_id.' รอบโอน'.$withdrawal->payout_date_text);
         } catch (\Throwable $e) {
             return back()->withErrors(['amount' => $this->withdrawErrorMessage($e)])->withInput($keepInput);
         } finally {

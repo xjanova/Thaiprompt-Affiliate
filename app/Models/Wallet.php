@@ -12,7 +12,7 @@ class Wallet extends Model
 {
     use HasFactory, SoftDeletes;
 
-    /** กระเป๋าส่วนตัว: เติมเงิน ซื้อของ โอน ค่าแนะนำ รายได้ไรเดอร์ */
+    /** กระเป๋าส่วนตัว: เติมเงิน ซื้อของ โอนให้สมาชิกอื่น ค่าแนะนำและโบนัส */
     public const TYPE_PERSONAL = 'personal';
 
     /** กระเป๋าร้าน e-commerce: ยอดขายร้านที่มี POS/ไลฟ์สด ค่า GP และค่าแพ็กเกจของร้าน */
@@ -21,11 +21,18 @@ class Wallet extends Model
     /** กระเป๋าร้านตลาดไทยพร้อม: ยอดขายและค่า GP ของร้านในตลาด (แยกจากร้าน e-commerce 2026-12-25) */
     public const TYPE_MARKET = 'market';
 
+    /** กระเป๋าไรเดอร์: ค่าส่ง ค่าหิ้ว เงินประกัน และเงินเก็บปลายทาง (COD) ที่ต้องนำส่ง */
+    public const TYPE_RIDER = 'rider';
+
+    /** ทุกชนิด — เงินของแต่ละใบย้ายหากันไม่ได้ (เจ้าของสั่ง 2026-12-25) */
+    public const TYPES = [self::TYPE_PERSONAL, self::TYPE_MARKET, self::TYPE_SHOP, self::TYPE_RIDER];
+
     /** ชื่อกระเป๋าที่ผู้ใช้เห็น (ลำดับนี้ = ลำดับการ์ด) */
     public const TYPE_LABELS = [
         self::TYPE_PERSONAL => 'กระเป๋าส่วนตัว',
         self::TYPE_MARKET => 'กระเป๋าร้านตลาดไทยพร้อม',
         self::TYPE_SHOP => 'กระเป๋าร้าน e-commerce',
+        self::TYPE_RIDER => 'กระเป๋าไรเดอร์',
     ];
 
     protected $attributes = [
@@ -109,7 +116,15 @@ class Wallet extends Model
         return $query->where($this->qualifyColumn('type'), self::TYPE_SHOP);
     }
 
-    /** เป็นกระเป๋าของร้าน (ร้านตลาดไทยพร้อมหรือร้าน e-commerce) ไม่ใช่กระเป๋าส่วนตัว */
+    /**
+     * เฉพาะกระเป๋าไรเดอร์
+     */
+    public function scopeRider($query)
+    {
+        return $query->where($this->qualifyColumn('type'), self::TYPE_RIDER);
+    }
+
+    /** เป็นกระเป๋าของร้าน (ร้านตลาดไทยพร้อมหรือร้าน e-commerce) */
     public function isBusiness(): bool
     {
         return in_array($this->type, [self::TYPE_SHOP, self::TYPE_MARKET], true);
@@ -121,18 +136,33 @@ class Wallet extends Model
         return is_string($type) && isset(self::TYPE_LABELS[$type]) ? $type : self::TYPE_PERSONAL;
     }
 
+    public function isRider(): bool
+    {
+        return $this->type === self::TYPE_RIDER;
+    }
+
+    public function isPersonal(): bool
+    {
+        return ! $this->isBusiness() && ! $this->isRider();
+    }
+
+    public static function typeLabel(?string $type): string
+    {
+        return self::TYPE_LABELS[$type] ?? self::TYPE_LABELS[self::TYPE_PERSONAL];
+    }
+
     public function getTypeLabelAttribute(): string
     {
-        return self::TYPE_LABELS[self::normalizeType($this->type)];
+        return self::typeLabel($this->type);
     }
 
     /**
-     * กระเป๋าที่เก็บ PIN และตัวนับใส่ผิด — กระเป๋าร้านใช้ PIN ชุดเดียวกับกระเป๋าส่วนตัว
-     * (อ่านใหม่ทุกครั้ง: เดา PIN สลับสองใบต้องนับรวมกัน)
+     * กระเป๋าที่เก็บ PIN และตัวนับใส่ผิด — กระเป๋าร้านและไรเดอร์ใช้ PIN ชุดเดียวกับกระเป๋าส่วนตัว
+     * (อ่านใหม่ทุกครั้ง: เดา PIN สลับหลายใบต้องนับรวมกัน)
      */
     public function pinWallet(): self
     {
-        if (! $this->isBusiness()) {
+        if ($this->isPersonal()) {
             return $this;
         }
 
@@ -184,7 +214,7 @@ class Wallet extends Model
      */
     public function lockReason(): ?string
     {
-        // กระเป๋าส่วนตัวถูกระงับหรือล็อก PIN → กระเป๋าร้านใช้ไม่ได้ด้วย (ไม่งั้นย้ายไปถอนอีกใบแทนได้)
+        // กระเป๋าส่วนตัวถูกระงับหรือล็อก PIN → กระเป๋าร้านและไรเดอร์ใช้ไม่ได้ด้วย
         $owner = $this->pinWallet();
         if ($this->status !== 'active' || $owner->status !== 'active') {
             return 'suspended';

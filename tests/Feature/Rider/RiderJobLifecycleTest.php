@@ -242,7 +242,7 @@ class RiderJobLifecycleTest extends TestCase
         app(RiderEarningService::class)->settle($job->fresh());
 
         $this->assertSame(1, WalletTransaction::where('reference_type', 'rider_job')->where('reference_id', $job->id)->count());
-        $this->assertEqualsWithDelta(100 + $earnings, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta(100 + $earnings, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
         $this->assertSame(1, (int) $rider->fresh()->completed_jobs);
         $this->assertEqualsWithDelta($earnings, (float) $rider->fresh()->total_earnings, 0.001);
         $this->assertSame('online', $rider->fresh()->availability);
@@ -285,7 +285,7 @@ class RiderJobLifecycleTest extends TestCase
         $this->assertNotNull($done->fresh()->cod_settled_at);
 
         $expected = round(1000 - (200 - $earnings), 2);
-        $this->assertEqualsWithDelta($expected, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta($expected, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
 
         $this->assertSame(1, WalletTransaction::where('reference_type', 'rider_job_cod')->where('reference_id', $job->id)->count());
         $this->assertEqualsWithDelta(
@@ -475,7 +475,7 @@ class RiderJobLifecycleTest extends TestCase
         $this->assertNull($fresh->completed_at);
         $this->assertNull($fresh->delivery_proof_image);
         $this->assertSame(0, WalletTransaction::where('reference_type', 'rider_job')->where('reference_id', $job->id)->count(), 'ไรเดอร์ต้องไม่ได้ค่าวิ่งของออเดอร์ที่คืนเงินแล้ว');
-        $this->assertEqualsWithDelta(100, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta(100, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
         $this->assertSame([], FakeDeliverableSource::$hookCalls, 'ออเดอร์ที่ปิดแล้วต้องไม่ถูกเปลี่ยนสถานะตามงาน');
         $this->assertSame('online', $rider->fresh()->availability);
     }
@@ -585,7 +585,8 @@ class RiderJobLifecycleTest extends TestCase
             'approved_at' => now(),
         ], $overrides));
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateRiderWallet($user);
         $wallet->forceFill(['balance' => $walletBalance])->save();
 
         return $rider->fresh();

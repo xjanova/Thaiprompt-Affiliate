@@ -563,7 +563,7 @@ export default function RiderEarningsScreen() {
           icon="bank"
           variant="navy"
           fullWidth
-          onPress={() => router.push('/(tabs)/wallet' as never)}
+          onPress={() => router.push('/wallet-withdraw?wallet=rider' as never)}
         />
         <WebsiteButton path="/user/rider/earnings" label="ดูรายงานรายได้แบบละเอียดบนเว็บไซต์" variant="ghost" fullWidth />
       </View>

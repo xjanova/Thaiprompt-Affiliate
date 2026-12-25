@@ -74,7 +74,7 @@
     <div class="nvm-card nvm-box nvm-empty" x-show="activeKeys.length === 0" x-cloak>
         <img src="{{ asset('images/nova/mascot/welcome.webp') }}" alt="" width="130" height="130" loading="lazy">
         <b>เลือกอย่างน้อยหนึ่งบทบาทด้านบน</b>
-        <p>บัญชีเดียวทำได้หลายบทบาท เงินเข้ากระเป๋าใบเดียวกัน</p>
+        <p>บัญชีเดียวทำได้หลายบทบาท เงินแยกเป็นกระเป๋าส่วนตัว ร้านค้า และไรเดอร์</p>
     </div>
 
     {{-- ═══ ร้านค้า ═══ --}}

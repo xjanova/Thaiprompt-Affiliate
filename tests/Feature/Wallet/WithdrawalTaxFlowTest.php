@@ -66,16 +66,20 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
 
         foreach ($keys as $key) {
             $this->assertArrayHasKey($key, $app);
-            $this->assertSame($member[$key], $shop[$key], $key);
             $this->assertSame($member[$key], $app[$key], $key);
+            // กระเป๋าร้านไม่มีค่าธรรมเนียม ภาษีต้องเท่ากัน
+            if (! in_array($key, ['fee', 'net_amount'], true)) {
+                $this->assertSame($member[$key], $shop[$key], $key);
+            }
         }
+        $this->assertEquals([0, 497], [$shop['fee'], $shop['net_amount']]);
         $this->assertEquals([500, 10, 3, 3, 487], [$app['amount'], $app['fee'], $app['tax'], $app['tax_platform_share'], $app['net_amount']]);
         $this->assertSame([], $app['errors']);
 
         $response = $this->withHeader('Idempotency-Key', 'tax-parity-1')->postJson('/api/v1/wallet/withdraw', [
             'amount' => 500, 'pin' => self::PIN, 'payment_method_id' => $this->method($seller)->id, 'expected_net_amount' => $app['net_amount'],
         ])->assertCreated();
-        $this->assertSame('ส่งคำขอถอนเงินสำเร็จ '.app(WithdrawalService::class)->policyTexts()['schedule'], $response->json('message'));
+        $this->assertSame('ส่งคำขอถอนเงินสำเร็จ รอบโอน'.\App\Support\Wallet\PayoutRound::dateText(\App\Support\Wallet\PayoutRound::next(\App\Models\Wallet::TYPE_PERSONAL)), $response->json('message'));
         $this->assertEquals(3, $response->json('data.tax'));
         $this->assertEquals(3, $response->json('data.tax_platform_share'));
         // คอลัมน์ JSON ของ MySQL เรียงชื่อช่องใหม่ จึงเทียบค่า ไม่เทียบลำดับช่อง
@@ -286,7 +290,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
 
         $wiki = $this->getJson(route('wiki.content', ['category' => 'crypto']))->assertOk()->json('content');
         $wallet = $this->withoutVite()->get(route('documents.multi-currency-wallet'))->assertOk()->getContent();
-        foreach (['150 บาท', '40,000 บาท', '2.5% ของยอดถอน ขั้นต่ำ 10 บาท สูงสุด 500 บาท', $rules['tax'], $rules['schedule']] as $text) {
+        foreach (['150 บาท', '40,000 บาท', '2.5% ขั้นต่ำ 10 บาท สูงสุด 500 บาท', $rules['tax'], $rules['schedule']] as $text) {
             $this->assertStringContainsString($text, $wiki);
             $this->assertStringContainsString($text, $wallet);
         }
@@ -374,7 +378,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         $this->actingAs($this->admin())->post(route('admin.wallet-settings.reset-defaults'))->assertSessionHas('success');
         Cache::flush();
 
-        $this->assertEquals(['general' => 3.0, 'fresh' => 3.0, 'own' => 3.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0], app(\App\Services\Wallet\WithdrawalTaxService::class)->rates());
+        $this->assertEquals(['general' => 3.0, 'fresh' => 3.0, 'own' => 0.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0], app(\App\Services\Wallet\WithdrawalTaxService::class)->rates());
         $floor = WalletSetting::where('key', 'tax_threshold')->first();
         $this->assertSame(['0', false], [$floor->value, $floor->is_active]);
     }

@@ -46,9 +46,9 @@ class SellerWebMoneyTest extends HandoverTestCase
 
         $this->actingAs($seller)->getJson(route('seller.wallet.withdraw.preview', ['amount' => '500']))
             ->assertOk()
-            ->assertJsonPath('data.fee', 15)
+            ->assertJsonPath('data.fee', 0)
             ->assertJsonPath('data.tax', 15)
-            ->assertJsonPath('data.net_amount', 470)
+            ->assertJsonPath('data.net_amount', 485)
             ->assertJsonPath('data.can_submit', true);
 
         // เงินจากยอดขายร้าน e-commerce เข้ามาอีก 1,000 → ครึ่งหนึ่งของยอดถอนไม่ถูกหักภาษี
@@ -56,7 +56,7 @@ class SellerWebMoneyTest extends HandoverTestCase
         $this->actingAs($seller->fresh())->getJson(route('seller.wallet.withdraw.preview', ['amount' => '500']))
             ->assertOk()
             ->assertJsonPath('data.tax', 7.5)
-            ->assertJsonPath('data.net_amount', 477.5)
+            ->assertJsonPath('data.net_amount', 492.5)
             ->assertJsonPath('data.tax_breakdown.1.source', 'shop')
             ->assertJsonPath('data.tax_breakdown.1.tax', 0);
         $this->assertSame(2000.0, (float) $seller->shopWallet->fresh()->balance);

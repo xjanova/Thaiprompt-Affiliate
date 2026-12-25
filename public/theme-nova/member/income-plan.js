@@ -89,7 +89,11 @@
         return { rows: rows, total: round2(rows.reduce(function (a, r) { return a + r.total; }, 0)) };
     }
 
-    /** ถอนเงินทั้งก้อน แบ่งเป็น n ครั้งเท่ากัน — ภาษีคิดตามที่มาของเงิน */
+    var PERSONAL_ROUNDS = 2;
+    /**
+     * ถอนเงินทั้งก้อน แบ่งเป็น n ครั้งเท่ากัน — ภาษีคิดตามที่มาของเงิน
+     * ค่าธรรมเนียมคิดเฉพาะกระเป๋าส่วนตัว (ที่มา general) จากยอดรวมของแต่ละรอบ · กระเป๋าส่วนตัวมีเดือนละ 2 รอบ
+     */
     function withdraw(rates, bySource, times) {
         var total = 0, tax = 0;
         Object.keys(bySource).forEach(function (source) {
@@ -100,13 +104,15 @@
         var n = Math.max(1, Math.round(num(times)));
         var each = total / n;
         var fee = 0;
-        if (total > 0) {
-            fee = rates.fee_type === 'percentage' ? each * rates.fee / 100 : rates.fee;
-            fee = round2(Math.max(rates.fee_min, Math.min(rates.fee_max, fee))) * n;
+        var rounds = Math.min(n, PERSONAL_ROUNDS);
+        var perRound = round2((bySource.general || 0) / rounds);
+        if (perRound > 0 && perRound >= (rates.fee_free_below || 0)) {
+            fee = rates.fee_type === 'percentage' ? perRound * rates.fee / 100 : rates.fee;
+            fee = round2(Math.max(rates.fee_min, Math.min(rates.fee_max, fee))) * rounds;
         }
         tax = round2(tax);
         return {
-            total: total, times: n, each: round2(each), fee: round2(fee), tax: tax,
+            total: total, general: round2(bySource.general || 0), times: n, each: round2(each), fee: round2(fee), tax: tax,
             net: Math.max(0, round2(total - fee - tax)),
             belowMin: total > 0 && round2(each) < rates.min,
             aboveMax: round2(each) > rates.max
@@ -328,13 +334,12 @@
                     }
                     if (this.on.friends && rates.pv.own_pv > 0) tips.push({ tone: 'warn', text: 'ค่าแนะนำซื้อของจะจ่ายเมื่อเดือนนั้นคุณมียอดของตัวเอง ' + baht(rates.pv.own_pv) + ' PV หรือมีบิลดูดวงที่จ่ายแล้ว 1 บิล' });
                     if (this.on.team && !this.on.friends) tips.push({ tone: 'info', text: 'คนกลุ่มเดียวกันที่ซื้อสินค้ามี PV ให้ค่าแนะนำ 5 ชั้นอีกก้อน ลองเปิดบทบาท ' + this.roles.friends });
-                    if (w.total > 0 && !w.belowMin && wr.fee_type === 'percentage' && wr.fee > 0 && w.times > 1 && w.each * wr.fee / 100 < wr.fee_min) {
-                        var once = withdraw(wr, { general: w.total }, 1);
-                        tips.push({ tone: 'warn', text: 'ถอนบ่อยเกินไป ยอดต่ำกว่า ' + baht(wr.fee_min / wr.fee * 100) + ' บาทเสียค่าธรรมเนียมขั้นต่ำครั้งละ ' + baht(wr.fee_min) + ' บาท รวมถอนครั้งเดียวประหยัดได้ ' + baht(w.fee - once.fee) + ' บาท' });
+                    if (wr.fee_free_below > 0 && w.fee > 0 && w.times === 1 && num(this.out.general) / 2 < wr.fee_free_below) {
+                        tips.push({ tone: 'info', text: 'แบ่งถอนเดือนละ 2 รอบให้แต่ละรอบไม่ถึง ' + baht(wr.fee_free_below) + ' บาท จะไม่เสียค่าธรรมเนียม' });
                     }
                     if (w.belowMin) tips.push({ tone: 'warn', text: 'ถอนได้ขั้นต่ำครั้งละ ' + baht(wr.min) + ' บาท เก็บยอดให้ถึงก่อนแล้วค่อยถอน' });
                     if (w.aboveMax) tips.push({ tone: 'warn', text: 'ถอนได้ไม่เกินครั้งละ ' + baht(wr.max) + ' บาท เพิ่มจำนวนครั้งที่ถอนในเดือนนั้น' });
-                    if (this.activeKeys.length === 1) tips.push({ tone: 'info', text: 'หนึ่งบัญชีทำได้หลายบทบาทและเงินเข้ากระเป๋าใบเดียว ลองเปิดบทบาทที่สองดูว่าช่วยได้แค่ไหน' });
+                    if (this.activeKeys.length === 1) tips.push({ tone: 'info', text: 'หนึ่งบัญชีทำได้หลายบทบาท ลองเปิดบทบาทที่สองดูว่าช่วยได้แค่ไหน' });
                     return tips;
                 }
             }, merge(clone(DEFAULTS), load(INCOME_KEY)));

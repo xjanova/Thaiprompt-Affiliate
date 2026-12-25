@@ -20,7 +20,7 @@
     $primaryColor = SellerUi::colorOr(old('primary_color', $store->primary_color), SellerUi::STORE_PRIMARY_DEFAULT);
     $secondaryColor = SellerUi::colorOr(old('secondary_color', $store->secondary_color), SellerUi::STORE_SECONDARY_DEFAULT);
     $riderEnabled = (bool) old('rider_delivery_enabled', $store->rider_delivery_enabled);
-    $vatRegistered = (bool) old('vat_registered', $store->vat_registered);
+    $vatRegistered = (bool) $store->vat_registered;
     $mapConfig = [
         'lat' => is_numeric(old('pickup_latitude', $store->pickup_latitude)) ? (float) old('pickup_latitude', $store->pickup_latitude) : null,
         'lng' => is_numeric(old('pickup_longitude', $store->pickup_longitude)) ? (float) old('pickup_longitude', $store->pickup_longitude) : null,
@@ -206,34 +206,73 @@
         {{-- เจ้าของสั่ง 2026-12-25: จด VAT = VAT รวมในราคาที่ลูกค้าเห็น · ไม่จด = ไม่คิด VAT แต่หัก ณ ที่จ่ายตอนถอน --}}
         @php($vatOnNote = \App\Support\Shop\ShopVatNote::for(true))
         @php($vatOffNote = \App\Support\Shop\ShopVatNote::for(false))
-        <section id="tax" class="tp-card ss-anchor" style="padding:20px;" data-tour="shop.store.tax" x-data="{ vat: {{ $vatRegistered ? 'true' : 'false' }} }">
+        {{-- ร้านเปิด VAT เองไม่ได้: ส่งคำขอ → แอดมินเทียบทะเบียนกรมสรรพากร → ล็อก (StoreVatRequestService) --}}
+        <section id="tax" class="tp-card ss-anchor" style="padding:20px;" data-tour="shop.store.tax">
             <div class="sv4-h2">🧾 ภาษีมูลค่าเพิ่ม (VAT)</div>
-            <div class="sv4-sub">เปลี่ยนแล้วระบบคิดราคาที่ลูกค้าเห็นของสินค้าทุกชิ้นให้ใหม่ มีผลกับออเดอร์หลังบันทึก</div>
 
-            <label class="sv4-well" style="display:flex; align-items:center; gap:12px; margin-top:14px; cursor:pointer;">
-                <input type="hidden" name="vat_registered" value="0">
-                <span class="sv4-switch"><input type="checkbox" name="vat_registered" value="1" x-model="vat" @checked($vatRegistered)><span></span></span>
-                <span style="min-width:0;">
-                    <span style="font-weight:800; font-size:13px;">ร้านจดทะเบียนภาษีมูลค่าเพิ่ม (VAT)</span>
-                    <span class="sv4-hint" style="display:block; margin-top:2px;" x-show="vat" @unless($vatRegistered) x-cloak @endunless>{{ $vatOnNote['title'] }} — {{ $vatOnNote['note'] }}</span>
-                    <span class="sv4-hint" style="display:block; margin-top:2px;" x-show="!vat" @if($vatRegistered) x-cloak @endif>{{ $vatOffNote['note'] }}</span>
-                </span>
-            </label>
-
-            <div class="sv4-grid" style="margin-top:14px;">
-                <div>
-                    <label for="tax_id" class="sv4-label">เลขประจำตัวผู้เสียภาษี <span class="req" x-show="vat">*</span></label>
-                    <input type="text" name="tax_id" id="tax_id" maxlength="50" inputmode="numeric" class="tp-input tp-num"
-                           :required="vat" value="{{ old('tax_id', $store->tax_id) }}" placeholder="13 หลัก">
-                    @error('tax_id')<div class="sv4-err">{{ $message }}</div>@enderror
+            @if($vatRegistered)
+                <div class="sv4-note" style="margin-top:14px; --c:{{ SellerUi::INFO }};">
+                    ✅ <b>ยืนยันแล้ว: ร้านจดทะเบียน VAT</b><br>{{ $vatOnNote['title'] }} — {{ $vatOnNote['note'] }}
                 </div>
-            </div>
-            <div class="sv4-note" style="margin-top:14px; --c:{{ SellerUi::INFO }};" x-show="!vat">
-                💡 ร้านที่รายได้ทั้งปีเกิน 1,800,000 บาท ต้องจดทะเบียน VAT ตามกฎหมาย — เมื่อจดแล้วกลับมาเปิดสวิตช์นี้
-            </div>
-            <div class="sv4-note" style="margin-top:14px; --c:{{ SellerUi::INFO }};" x-show="vat" x-cloak>
-                💡 ดูราคาที่ลูกค้าเห็นและเงินที่ร้านได้ได้ที่ <a href="{{ route('seller.pricing.planner') }}" class="sv4-link">วางแผนราคา</a>
-            </div>
+                <div class="sv4-grid" style="margin-top:14px;">
+                    <div>
+                        <span class="sv4-label">เลขประจำตัวผู้เสียภาษี</span>
+                        <div class="tp-num" style="font-weight:800;">🔒 {{ $store->tax_id }}</div>
+                        <div class="sv4-hint">สถานะ VAT และเลขนี้แก้ได้เฉพาะแอดมิน ถ้าข้อมูลเปลี่ยนให้ติดต่อทีมงาน</div>
+                    </div>
+                </div>
+                <div class="sv4-hint" style="margin-top:10px;">
+                    ดูราคาที่ลูกค้าเห็นและเงินที่ร้านได้ได้ที่ <a href="{{ route('seller.pricing.planner') }}" class="sv4-link">วางแผนราคา</a>
+                </div>
+            @else
+                <div class="sv4-sub">สถานะตอนนี้: ร้านไม่ได้จด VAT — {{ $vatOffNote['note'] }}</div>
+                <div class="sv4-grid" style="margin-top:14px;">
+                    <div>
+                        <label for="tax_id" class="sv4-label">เลขประจำตัวผู้เสียภาษี (ถ้ามี)</label>
+                        <input type="text" name="tax_id" id="tax_id" maxlength="50" inputmode="numeric" class="tp-input tp-num"
+                               value="{{ old('tax_id', $store->tax_id) }}" placeholder="13 หลัก">
+                        @error('tax_id')<div class="sv4-err">{{ $message }}</div>@enderror
+                    </div>
+                </div>
+
+                @if($vatState['status'] === 'pending')
+                    <div class="sv4-note" style="margin-top:14px; --c:{{ SellerUi::INFO }};">
+                        ⏳ <b>คำขอ VAT รอแอดมินตรวจ</b> (เลข {{ $vatState['request']->tax_id }}) — ระหว่างรอ ยอดขายยังคิดแบบร้านไม่จด VAT
+                    </div>
+                @else
+                    {{-- ช่องด้านล่างเป็นของฟอร์ม vat-request-form (อยู่ท้ายหน้า) ไม่ปนกับฟอร์มตั้งค่าร้าน --}}
+                    <details class="sv4-well" style="margin-top:14px;" @if($vatState['status'] === 'rejected' || $errors->hasAny(['vat_tax_id', 'vat_registered_name', 'vat_document'])) open @endif>
+                        <summary style="cursor:pointer; font-weight:800; font-size:13px;">ร้านจดทะเบียน VAT แล้ว? ส่งคำขอยืนยัน</summary>
+                        @if($vatState['status'] === 'rejected')
+                            <div class="sv4-err" style="margin-top:10px;">คำขอก่อนหน้าไม่ผ่าน: {{ $vatState['request']->reject_reason }}</div>
+                        @endif
+                        <div class="sv4-hint" style="margin-top:10px;">แอดมินเทียบข้อมูลกับทะเบียนกรมสรรพากรก่อนอนุมัติ มีผลกับออเดอร์หลังอนุมัติ และแก้เองไม่ได้หลังจากนั้น</div>
+                        <div class="sv4-grid" style="margin-top:12px;">
+                            <div>
+                                <label for="vat_tax_id" class="sv4-label">เลขผู้เสียภาษีตาม ภ.พ.20 <span class="req">*</span></label>
+                                <input type="text" form="vat-request-form" name="vat_tax_id" id="vat_tax_id" required maxlength="30" inputmode="numeric" class="tp-input tp-num"
+                                       value="{{ old('vat_tax_id', $vatState['request']?->tax_id ?? $store->tax_id) }}" placeholder="13 หลัก">
+                                @error('vat_tax_id')<div class="sv4-err">{{ $message }}</div>@enderror
+                            </div>
+                            <div>
+                                <label for="vat_registered_name" class="sv4-label">ชื่อผู้ประกอบการตาม ภ.พ.20 <span class="req">*</span></label>
+                                <input type="text" form="vat-request-form" name="vat_registered_name" id="vat_registered_name" required maxlength="255" class="tp-input"
+                                       value="{{ old('vat_registered_name', $vatState['request']?->registered_name ?? $store->company_name) }}">
+                                @error('vat_registered_name')<div class="sv4-err">{{ $message }}</div>@enderror
+                            </div>
+                            <div>
+                                <label for="vat_document" class="sv4-label">รูปใบ ภ.พ.20 <span class="req">*</span></label>
+                                <input type="file" form="vat-request-form" name="vat_document" id="vat_document" required accept="image/jpeg,image/png,image/webp" class="tp-input">
+                                <div class="sv4-hint">JPG, PNG หรือ WebP ไม่เกิน 5MB เห็นเฉพาะทีมงานที่ตรวจ</div>
+                                @error('vat_document')<div class="sv4-err">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+                        <button type="submit" form="vat-request-form" class="tp-btn" style="margin-top:14px;">ส่งคำขอ VAT</button>
+                        <div class="sv4-hint" style="margin-top:6px;">ถ้าแก้ช่องอื่นในหน้านี้ไว้ ให้กดบันทึกการตั้งค่าก่อนส่งคำขอ</div>
+                    </details>
+                @endif
+                <div class="sv4-hint" style="margin-top:10px;">ร้านที่รายได้ทั้งปีเกิน 1,800,000 บาท ต้องจดทะเบียน VAT ตามกฎหมาย</div>
+            @endif
         </section>
 
         {{-- ── การขาย ─────────────────────────────────────────── --}}
@@ -471,6 +510,12 @@
             </div>
         </div>
     </form>
+
+    @if(! $vatRegistered && $vatState['status'] !== 'pending')
+        <form id="vat-request-form" method="POST" action="{{ route('seller.store.vat-request') }}" enctype="multipart/form-data">
+            @csrf
+        </form>
+    @endif
 </div>
 @endsection
 
