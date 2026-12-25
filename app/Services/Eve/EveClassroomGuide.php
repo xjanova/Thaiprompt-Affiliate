@@ -342,7 +342,7 @@ class EveClassroomGuide
         $named = 0;
         foreach ($words as $word) {
             if (isset($lesson['words'][$word])) {
-                $score += log(1 + $total / $df['#'.$word]) * ($lesson['words'][$word] ? 9 : 4);
+                $score += log(1 + $total / $df['#'.$word]) * ($lesson['words'][$word] ? 10 : 4);
                 $named++;
             }
         }
