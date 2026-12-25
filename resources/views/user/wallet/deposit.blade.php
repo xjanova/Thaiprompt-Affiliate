@@ -104,6 +104,7 @@
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Step 2 · PromptPay</small><h2 id="nvm-pp-h">ชำระผ่านพร้อมเพย์</h2></div></div>
                 <form method="POST" action="{{ route('user.wallet.deposit.promptpay') }}" class="nvm-form" @submit="busy = true">
                     @csrf
+                    @include('user.wallet.partials.topup-wallet', ['fieldId' => 'pp-wallet'])
                     <div class="nvm-field">
                         <label class="nvm-label" for="pp-amount">จำนวนเงิน (บาท) <em>*</em></label>
                         <div class="nvm-amount"><span>฿</span><input id="pp-amount" type="number" name="amount" step="0.01" min="1" inputmode="decimal" required class="nvm-input @error('amount') is-bad @enderror" placeholder="0.00" x-model="amount"></div>
@@ -128,6 +129,7 @@
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Step 2 · Bank transfer</small><h2 id="nvm-bt-h">โอนผ่านธนาคาร</h2></div></div>
                 <form method="POST" action="{{ route('user.wallet.deposit.bank-bill') }}" class="nvm-form" @submit="submitBank($event)">
                     @csrf
+                    @include('user.wallet.partials.topup-wallet', ['fieldId' => 'bt-wallet'])
                     <div data-tour="wallet.deposit.bank-amount" class="nvm-field">
                         <label class="nvm-label" for="bt-amount">จำนวนเงิน (บาท) <em>*</em></label>
                         <div class="nvm-amount"><span>฿</span><input id="bt-amount" type="number" name="amount" step="0.01" min="{{ $bankMin }}" inputmode="decimal" required class="nvm-input @error('amount') is-bad @enderror" placeholder="ขั้นต่ำ {{ $bankMin }}" x-model="amount"></div>

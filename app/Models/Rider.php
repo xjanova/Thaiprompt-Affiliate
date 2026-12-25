@@ -484,11 +484,11 @@ class Rider extends Model
     }
 
     /**
-     * ยอดเงินในวอลเลตของไรเดอร์ (ใช้เป็นวงเงิน COD)
+     * ยอดเงินในกระเป๋าไรเดอร์ (ใช้เป็นวงเงิน COD)
      */
     public function walletBalance(): float
     {
-        $balance = Wallet::personal()->where('user_id', $this->user_id)->value('balance');
+        $balance = Wallet::rider()->where('user_id', $this->user_id)->value('balance');
 
         return round((float) ($balance ?? 0), 2);
     }

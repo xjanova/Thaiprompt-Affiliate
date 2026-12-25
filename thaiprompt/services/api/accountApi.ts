@@ -170,12 +170,17 @@ export interface PayoutAccount {
   has_proof?: boolean;
 }
 
-/** กระเป๋าของตัวเอง: personal = ส่วนตัว · shop = ร้านค้า (เงินจากการขาย) */
-export type OwnWallet = 'personal' | 'shop';
+/** กระเป๋าของตัวเอง: personal = ส่วนตัว · shop = ร้านค้า (เงินจากการขาย) · rider = รายได้ไรเดอร์ — ย้ายเงินข้ามใบไม่ได้ */
+export type OwnWallet = 'personal' | 'shop' | 'rider';
 
 export interface WithdrawInfo {
   /** ยอดในกระเป๋าร้านค้า · null = server รุ่นเก่าที่ยังไม่แยกกระเป๋า */
   shop_balance: number | null;
+  /** (2026-12-25) ยอดในกระเป๋าไรเดอร์ · null = ไม่มีกระเป๋าไรเดอร์ หรือ server รุ่นเก่า */
+  rider_balance: number | null;
+  /** (2026-12-25) รอบโอนของกระเป๋าที่เปิดอยู่ ('' = server รุ่นเก่า) */
+  payout_schedule: string;
+  next_payout_date_text: string;
   balance: number;
   currency: string;
   has_pin: boolean;
@@ -340,6 +345,9 @@ export const normalizeWithdrawInfo = (raw: any): WithdrawInfo => ({
   ...(raw && typeof raw === 'object' ? raw : {}),
   balance: toMoney(raw?.balance),
   shop_balance: raw?.shop_balance == null ? null : toMoney(raw.shop_balance),
+  rider_balance: raw?.rider_balance == null ? null : toMoney(raw.rider_balance),
+  payout_schedule: cleanText(raw?.payout_schedule),
+  next_payout_date_text: cleanText(raw?.next_payout_date_text),
   pending_withdrawal_amount: toMoney(raw?.pending_withdrawal_amount),
   blocking_debt_amount: toMoney(raw?.blocking_debt_amount),
   limits: {
@@ -405,11 +413,11 @@ const mapData = <A, B>(result: ApiResult<A>, map: (data: A) => B): ApiResult<B> 
 
 /** GET /wallet/withdraw/info */
 export const getWithdrawInfo = async (wallet: OwnWallet = 'personal'): Promise<ApiResult<WithdrawInfo>> =>
-  mapData(await apiGet<unknown>('/wallet/withdraw/info', wallet === 'shop' ? { wallet } : undefined), normalizeWithdrawInfo);
+  mapData(await apiGet<unknown>('/wallet/withdraw/info', wallet !== 'personal' ? { wallet } : undefined), normalizeWithdrawInfo);
 
 /** GET /wallet/withdraw/preview?amount= (throttle 30/นาที — debounce ตอนพิมพ์) */
 export const previewWithdraw = async (amount: number, wallet: OwnWallet = 'personal'): Promise<ApiResult<WithdrawPreview>> => {
-  const result = await apiGet<unknown>('/wallet/withdraw/preview', wallet === 'shop' ? { amount, wallet } : { amount });
+  const result = await apiGet<unknown>('/wallet/withdraw/preview', wallet !== 'personal' ? { amount, wallet } : { amount });
   if (!result.success) return result;
   const data = normalizeWithdrawPreview(result.data, amount);
   // ไม่มียอดสุทธิ = ยังไม่รู้ว่าจะได้รับเท่าไร → ให้ลองใหม่ ไม่เดาตัวเลขเอง
@@ -429,16 +437,6 @@ export const previewWithdraw = async (amount: number, wallet: OwnWallet = 'perso
  */
 export const withdraw = async (body: WithdrawBody, idempotencyKey: string = newIdempotencyKey()): Promise<ApiResult<Withdrawal>> =>
   mapData(await apiPost<unknown>('/wallet/withdraw', body, { headers: { 'Idempotency-Key': idempotencyKey } }), normalizeWithdrawal);
-
-/** POST /wallet/move — ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านค้าของตัวเอง (ไม่มีค่าธรรมเนียม) */
-export const moveOwnMoney = async (
-  body: { to: OwnWallet; amount: number; pin: string },
-  idempotencyKey: string
-): Promise<ApiResult<{ balance: number; shop_balance: number }>> =>
-  mapData(await apiPost<any>('/wallet/move', body, { headers: { 'Idempotency-Key': idempotencyKey } }), (raw) => ({
-    balance: toMoney(raw?.balance),
-    shop_balance: toMoney(raw?.shop_balance),
-  }));
 
 /** GET /wallet/withdrawals?page= */
 export const getWithdrawals = async (page: number = 1): Promise<ApiResult<{ items: Withdrawal[]; pagination: Pagination }>> =>

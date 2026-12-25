@@ -100,6 +100,18 @@ return [
         ],
 
         [
+            'id' => 'store-vat-requests',
+            'section' => 'daily',
+            'label' => 'ตรวจคำขอ VAT ร้าน',
+            'route' => 'admin.store-vat-requests.index',
+            'icon' => 'fas fa-file-invoice',
+            'description' => 'เทียบเลขผู้เสียภาษีและ ภ.พ.20 กับทะเบียนกรมสรรพากร ก่อนเปิด VAT ให้ร้าน',
+            'order' => 102,
+            'permissions' => [],
+            'counter' => 'store_vat_requests',
+        ],
+
+        [
             'id' => 'kyc',
             'section' => 'daily',
             'label' => 'ตรวจ KYC',

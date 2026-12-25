@@ -4685,7 +4685,7 @@ class FortuneConversationService
      * เรียกก่อนสร้าง conversation ใหม่เสมอ
      *
      * @param  string|null  $cancelReasonText  ไม่ null = ลูกค้าขอยกเลิกเอง และ caller ตอบ "ยกเลิกให้แล้ว" ในเทิร์นนี้เอง
-     *                                           → ไม่ส่งข้อความแจ้งยกเลิกบิลแยกอีก (กันข้อความซ้ำ) · null = แจ้งบรรทัดเดียว
+     *                                         → ไม่ส่งข้อความแจ้งยกเลิกบิลแยกอีก (กันข้อความซ้ำ) · null = แจ้งบรรทัดเดียว
      * @param  int|null  $exceptReadingId  แถวที่ห้ามปิด — แถวเมนูที่กำลังจะใช้ต่อเป็นบิล (ดู findTierMenuReadingToReuse)
      */
     protected function closeAllActiveConversations(string $facebookUserId, ?string $cancelReasonText = null, ?int $exceptReadingId = null): int
@@ -27719,9 +27719,9 @@ PROMPT;
      * @param  string  $platform  ช่องทางของลูกค้า (facebook/line/telegram/juntra) ใช้กับงบ Pro + log
      * @param  string  $userId  id ลูกค้าในช่องทางนั้น
      * @param  float|null  $budgetSec  เพดานเวลารวมของข้อนี้ (วิ) — null = งบเดิมของบอท (DEEP_TOTAL_BUDGET_SEC)
-     *                                  เว็บส่งมาเพราะคำขอ HTTP หนึ่งรอได้ไม่ถึงนาที
+     *                                 เว็บส่งมาเพราะคำขอ HTTP หนึ่งรอได้ไม่ถึงนาที
      * @return array{ai: array, text: string, complete: bool, tokens: int, purpose: string}
-     *                                                                                     (text = คำทำนายที่ล้างแล้ว · complete = ผ่านด่านความครบ)
+     *                                                                                      (text = คำทำนายที่ล้างแล้ว · complete = ผ่านด่านความครบ)
      */
     public function generateDeepAnswer(
         string $question,
@@ -28984,7 +28984,7 @@ PROMPT;
                 ."📢 แชร์ลิงก์นี้ให้เพื่อน:\n"
                 ."{$referralLink}\n\n"
                 ."💰 ทุกครั้งที่เพื่อนดูดวง เธอจะได้รับค่าแนะนำ {$commissionText} เข้า Wallet อัตโนมัติค่ะ ✨\n\n"
-                ."📲 ถอนเงินได้ที่เว็บไซต์ — โอนเข้าบัญชีเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน\n"
+                ."📲 ถอนเงินได้ที่เว็บไซต์ — โอนเข้าบัญชีเป็นรอบ วันที่ 15 และ 30 ของทุกเดือน\n"
                 ."🧾 มีค่าธรรมเนียมและภาษีตอนถอน — หน้าถอนเงินบอกยอดสุทธิก่อนกดยืนยัน\n"
                 ."🪪 ถอนครั้งแรกต้องยืนยันตัวตน (บัตรประชาชน + บัญชีธนาคารชื่อเดียวกัน)\n\n"
                 // 📌 (2026-12-24) กติกาเดียวกับ FortuneCommissionService::ineligibleReason — แก้กติกาต้องแก้คู่
@@ -29587,7 +29587,7 @@ PROMPT;
 
             $message .= "✅ ค่าแนะนำเข้า Wallet อัตโนมัติทันทีที่เพื่อนจ่าย\n"
                 ."✅ ชวนได้ไม่จำกัดจำนวนคน ไม่มีเพดานรายได้\n"
-                ."🗓️ โอนเข้าบัญชีธนาคารเป็นรอบ — วันที่ 2 และ 17 ของทุกเดือน\n"
+                ."🗓️ โอนเข้าบัญชีธนาคารเป็นรอบ — วันที่ 15 และ 30 ของทุกเดือน\n"
                 ."🪪 ถอนเงินต้องกดถอนเองที่เว็บ + ยืนยันตัวตน (KYC)\n"
                 ."   ใช้บัตรประชาชน และบัญชีธนาคารชื่อเดียวกับเธอ\n"
                 ."🧾 มีค่าธรรมเนียมและภาษีตอนถอน — หน้าถอนเงินบอกยอดสุทธิก่อนกดยืนยัน\n\n";

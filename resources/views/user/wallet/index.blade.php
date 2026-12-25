@@ -50,7 +50,7 @@
             <div class="nvm-eyebrow nvm-latin">My wallet · Thai Prompt</div>
             <h1 id="nvm-wallet-h">กระเป๋าเงินของฉัน</h1>
             <div data-tour="wallet.index.balance" class="nvm-bal">
-                <small>{{ $shopWallet ? 'ยอดในกระเป๋าส่วนตัว' : 'ยอดเงินคงเหลือ' }}</small>
+                <small>{{ $shopWallet || $riderWallet ? 'ยอดในกระเป๋าส่วนตัว' : 'ยอดเงินคงเหลือ' }}</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b><em>{{ $wallet->currency }}</em>
             </div>
             <div class="nvm-pills">
@@ -113,10 +113,10 @@
     </nav>
 @endif
 
-{{-- ── กระเป๋าร้านค้า (เฉพาะคนที่มีเงินจากการขาย) ─────────── --}}
-@if($shopWallet)
-    @include('user.wallet.partials.shop-wallet')
-@endif
+{{-- ── กระเป๋าร้านค้า / ไรเดอร์ (เฉพาะคนที่มีใบนั้น) ─────────── --}}
+@foreach(array_filter([$shopWallet, $riderWallet]) as $own)
+    @include('user.wallet.partials.own-wallet')
+@endforeach
 
 {{-- ── การ์ดตัวเลข ──────────────────────────────────────── --}}
 <section data-tour="wallet.index.stats" class="nvm-kpis" aria-label="สรุปกระเป๋าเงิน">

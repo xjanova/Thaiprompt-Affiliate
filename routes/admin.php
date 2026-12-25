@@ -447,6 +447,14 @@ Route::prefix('payout-accounts')->name('payout-accounts.')->group(function () {
         ->name('reject');
 });
 
+// 🧾 (2026-12-25) คำขอจดทะเบียน VAT ของร้าน — เทียบทะเบียนกรมสรรพากรก่อนอนุมัติ (สิทธิ์ approve_withdrawals)
+Route::prefix('store-vat-requests')->name('store-vat-requests.')->controller(\App\Http\Controllers\Admin\StoreVatRequestController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{vatRequest}/document', 'document')->whereNumber('vatRequest')->middleware('throttle:120,1,admin-vat-document')->name('document');
+    Route::post('/{vatRequest}/approve', 'approve')->whereNumber('vatRequest')->name('approve');
+    Route::post('/{vatRequest}/reject', 'reject')->whereNumber('vatRequest')->name('reject');
+});
+
 // Wallet Settings Management
 Route::prefix('wallet-settings')->name('wallet-settings.')->group(function () {
     Route::get('/', [WalletSettingsController::class, 'index'])->name('index');

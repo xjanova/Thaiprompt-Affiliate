@@ -500,6 +500,14 @@ class User extends Authenticatable
     }
 
     /**
+     * กระเป๋าไรเดอร์ (มีเมื่อเริ่มมีเงินเข้า/ออก — สร้างผ่าน WalletService::getOrCreateRiderWallet)
+     */
+    public function riderWallet()
+    {
+        return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_RIDER);
+    }
+
+    /**
      * คอมมิชชั่นดูดวงที่ได้รับ (แยกจาก MLM commissions)
      */
     public function fortuneCommissions()

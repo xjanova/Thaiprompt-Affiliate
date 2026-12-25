@@ -17,6 +17,8 @@ use App\Services\PaymentGatewayService;
 use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
+use App\Support\Wallet\PayoutRound;
+use App\Support\Wallet\TopupWallet;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -107,10 +109,13 @@ class WalletController extends Controller
 
         // 🏪 กระเป๋าร้านค้า (null = ยังไม่เคยมีเงินของร้าน)
         $shopWallet = $user->shopWallet()->first();
+        // 🛵 กระเป๋าไรเดอร์ (null = ยังไม่เคยมีเงินไรเดอร์)
+        $riderWallet = $user->riderWallet()->first();
 
         return view('user.wallet.index', compact(
             'wallet',
             'shopWallet',
+            'riderWallet',
             'statistics',
             'recentTransactions',
             'paymentMethods',
@@ -122,43 +127,11 @@ class WalletController extends Controller
     }
 
     /**
-     * กระเป๋าที่เลือกในหน้าถอนเงิน (ค่าอื่นหรือไม่ส่งมา = กระเป๋าส่วนตัว)
+     * กระเป๋าที่เลือก (ค่าอื่นหรือไม่ส่งมา = กระเป๋าส่วนตัว)
      */
     private function walletType(Request $request): string
     {
-        return $request->input('wallet') === Wallet::TYPE_SHOP ? Wallet::TYPE_SHOP : Wallet::TYPE_PERSONAL;
-    }
-
-    /**
-     * ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านค้าของตัวเอง — POST /user/wallet/move
-     */
-    public function moveOwnMoney(Request $request)
-    {
-        $data = $request->validate([
-            'to' => 'required|in:personal,shop',
-            'move_amount' => 'required|numeric|min:0.01|max:99999999|decimal:0,2',
-            'move_pin' => 'nullable|string|max:20',
-        ], [
-            'to.*' => 'กรุณาเลือกกระเป๋าปลายทาง',
-            'move_amount.required' => 'กรุณาระบุจำนวนเงินที่จะย้าย',
-            'move_amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
-            'move_amount.*' => 'จำนวนเงินไม่ถูกต้อง',
-        ]);
-        $user = $request->user();
-
-        // กดย้ำเร็ว ๆ = ย้ายครั้งเดียว (ปล่อยให้หมดอายุเอง)
-        if (! \Illuminate\Support\Facades\Cache::lock('own-wallet-move:'.$user->id, 5)->get()) {
-            return back()->with('error', 'เพิ่งกดย้ายเงินไป กรุณาดูยอดก่อน แล้วรอ 5 วินาทีค่อยทำรายการใหม่');
-        }
-
-        try {
-            $this->walletService->moveBetweenOwnWallets($user, $data['to'], (float) $data['move_amount'], $data['move_pin'] ?? null);
-        } catch (\DomainException $e) {
-            return back()->withInput(['to' => $data['to'], 'move_amount' => $data['move_amount']])->with('error', $e->getMessage());
-        }
-
-        return back()->with('success', 'ย้ายเงิน '.number_format((float) $data['move_amount'], 2).' บาท ไป'
-            .($data['to'] === Wallet::TYPE_SHOP ? 'กระเป๋าร้านค้า' : 'กระเป๋าส่วนตัว').'แล้ว');
+        return Wallet::typeFrom($request->input('wallet'));
     }
 
     /**
@@ -202,12 +175,13 @@ class WalletController extends Controller
      *
      * @return \Illuminate\View\View
      */
-    public function topup()
+    public function topup(Request $request)
     {
         $user = auth()->user();
-        $wallet = $this->walletService->getOrCreateWallet($user);
+        $wallet = $this->walletService->walletOfType($user, TopupWallet::resolve($user, old('wallet', $request->query('wallet'))));
+        $walletOptions = TopupWallet::options($user);
 
-        return view('user.wallet.topup', compact('wallet'));
+        return view('user.wallet.topup', compact('wallet', 'walletOptions'));
     }
 
     /**
@@ -246,6 +220,7 @@ class WalletController extends Controller
                 'metadata' => [
                     'source' => 'web',
                     'original_amount' => $amount,
+                    'wallet_type' => TopupWallet::resolve($user, $request->input('wallet')),
                     'ip_address' => $request->ip(),
                     'user_agent' => $request->userAgent(),
                 ],
@@ -473,10 +448,11 @@ class WalletController extends Controller
     /**
      * Display deposit page
      */
-    public function deposit()
+    public function deposit(Request $request)
     {
         $user = auth()->user();
-        $wallet = $this->walletService->getOrCreateWallet($user);
+        $wallet = $this->walletService->walletOfType($user, TopupWallet::resolve($user, old('wallet', $request->query('wallet'))));
+        $walletOptions = TopupWallet::options($user);
         $availableGateways = $this->paymentGatewayService->getAvailablePaymentMethods();
 
         // 🏦 (2026-12-21) บัญชีรับโอนของบริษัท — โชว์เฉพาะตอนเปิดช่องทางโอนธนาคารได้จริง (ไม่มีบัญชี = ไม่มีฟอร์ม)
@@ -488,7 +464,7 @@ class WalletController extends Controller
             && ! $company->isConfigured()
             && $user->hasRole(['admin', 'super_admin']);
 
-        return view('user.wallet.deposit', compact('wallet', 'availableGateways', 'companyAccount', 'bankAccountMissing'));
+        return view('user.wallet.deposit', compact('wallet', 'walletOptions', 'availableGateways', 'companyAccount', 'bankAccountMissing'));
     }
 
     /**
@@ -542,7 +518,10 @@ class WalletController extends Controller
 
         // 🏪 ?wallet=shop = ถอนจากกระเป๋าร้านค้า (ร้านตลาดสดที่ไม่มีหลังร้านบนเว็บใช้หน้านี้)
         $wallet = $this->walletService->walletOfType($user, $this->walletType($request));
-        $paymentMethods = $user->paymentMethods()->active()->get();
+        // บัญชีรับเงินแยกตามกระเป๋า — แสดงเฉพาะบัญชีที่ตั้งไว้ให้ใบนี้
+        $allMethods = $user->paymentMethods()->active()->get();
+        $paymentMethods = $allMethods->filter(fn ($method) => $method->allowsWallet($wallet->type))->values();
+        $hasOtherAccounts = $paymentMethods->isEmpty() && $allMethods->isNotEmpty();
         // 🏦 (2026-12-21) เปิดอยู่ = เลือกได้เฉพาะบัญชีที่แอดมินยืนยันแล้ว (หน้าเว็บปิดตัวเลือกอื่นพร้อมบอกสถานะ)
         $requireVerifiedBank = \App\Services\PayoutAccountVerificationService::requiredForWithdrawal();
 
@@ -551,10 +530,13 @@ class WalletController extends Controller
         $feePolicy = [
             'min_amount' => (float) \App\Models\WalletSetting::get('withdrawal_min_amount', 0),
             'max_amount' => (float) \App\Models\WalletSetting::get('withdrawal_max_amount', 999999999),
-            'fee_type' => \App\Models\WalletSetting::get('withdrawal_fee_type', 'percentage'),
-            'fee_amount' => (float) \App\Models\WalletSetting::get('withdrawal_fee_amount', 0),
-            'fee_min' => (float) \App\Models\WalletSetting::get('withdrawal_fee_min', 0),
-            'fee_max' => (float) \App\Models\WalletSetting::get('withdrawal_fee_max', 999999),
+            'fee_text' => $this->withdrawalService->feeText($wallet->type),
+        ];
+        // 📅 รอบโอนของกระเป๋าใบนี้
+        $payout = [
+            'text' => PayoutRound::text($wallet->type),
+            'next' => PayoutRound::dateText(PayoutRound::next($wallet->type)),
+            'cutoff' => PayoutRound::CUTOFF_TEXT,
         ];
 
         // 🧾 กติกาภาษีตามที่มาของเงิน (ที่มาที่ผู้ใช้มีเงินอยู่จริงขึ้นก่อน · ว่าง = ปิดการหักภาษี)
@@ -565,7 +547,7 @@ class WalletController extends Controller
         // 🧾 (2026-12-23) มียอดค้างชำระ → บอกก่อนกรอกฟอร์ม (null = ไม่มี)
         $debtMessage = \App\Services\DebtCollectionService::withdrawalBlockedMessage((int) $user->id);
 
-        return view('user.wallet.withdraw', compact('wallet', 'paymentMethods', 'feePolicy', 'taxPolicy', 'taxMixedNote', 'requireVerifiedBank', 'debtMessage'));
+        return view('user.wallet.withdraw', compact('wallet', 'paymentMethods', 'hasOtherAccounts', 'payout', 'feePolicy', 'taxPolicy', 'taxMixedNote', 'requireVerifiedBank', 'debtMessage'));
     }
 
     /**
@@ -632,7 +614,7 @@ class WalletController extends Controller
             );
 
             return redirect()->route('user.wallet.withdrawals')
-                ->with('success', 'ส่งคำขอถอนเงินเรียบร้อยแล้ว รหัสคำขอ: '.$withdrawal->request_id);
+                ->with('success', 'ส่งคำขอถอนเงินเรียบร้อยแล้ว รหัสคำขอ: '.$withdrawal->request_id.' · รอบโอน'.$withdrawal->payout_date_text);
         } catch (Exception $e) {
             // คืนยอด/บัญชี/หมายเหตุที่กรอกไว้ (ไม่คืน PIN) — ลูกค้าไม่ต้องพิมพ์ใหม่ทั้งฟอร์ม
             return redirect()->back()->withInput($request->except(['pin', 'expected_net_amount']))->with('error', $this->userErrorText($e));
@@ -787,6 +769,9 @@ class WalletController extends Controller
             'bank_name' => 'nullable|required_if:type,bank_transfer|string|max:255',
             'paypal_email' => 'nullable|required_if:type,paypal|email|max:255',
             'is_default' => 'boolean',
+            'wallet_all' => 'nullable|boolean',
+            'wallet_types' => 'nullable|array',
+            'wallet_types.*' => 'in:'.implode(',', Wallet::TYPES),
             // 🏦 (2026-12-21) รูปหน้าสมุดบัญชี/ภาพหน้าจอแอปธนาคาร — แอดมินใช้ยืนยันบัญชีก่อนให้ถอนเงิน
             'verification_proof' => array_merge(['required'], \App\Services\PayoutAccountVerificationService::PROOF_RULES),
         ], array_merge(\App\Services\PayoutAccountVerificationService::proofMessages(), [
@@ -800,7 +785,8 @@ class WalletController extends Controller
             'paypal_email.email' => 'อีเมล PayPal ไม่ถูกต้อง',
         ]));
         // ไฟล์ไม่ใช่ข้อมูลบัญชี — เอาออกก่อน create (เก็บผ่าน PayoutAccountVerificationService)
-        unset($validated['verification_proof']);
+        unset($validated['verification_proof'], $validated['wallet_all']);
+        $validated['wallet_types'] = $this->pickedWalletTypes($request);
 
         // เก็บเฉพาะช่องของประเภทที่เลือก — ไม่ให้ค่าค้างข้ามประเภท
         $keep = match ($validated['type']) {
@@ -833,6 +819,42 @@ class WalletController extends Controller
         } catch (Exception $e) {
             return redirect()->back()->withInput($request->except('verification_proof'))->with('error', $this->userErrorText($e));
         }
+    }
+
+    /**
+     * กระเป๋าที่ติ๊กให้บัญชีรับเงิน (null = ใช้บัญชีเดียวกันทั้งหมด)
+     *
+     * เอาติ๊ก "ใช้บัญชีเดียวกันทั้งหมด" ออกแล้วไม่เลือกสักใบ = ให้เลือกก่อน (ไม่เดาว่าเป็นทุกใบ)
+     *
+     * @return array<int, string>|null
+     */
+    private function pickedWalletTypes(Request $request): ?array
+    {
+        $all = $request->boolean('wallet_all', true);
+        if (! $all && empty($request->input('wallet_types'))) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['wallet_types' => 'กรุณาเลือกอย่างน้อย 1 กระเป๋า หรือติ๊ก "ใช้บัญชีเดียวกันทั้งหมด"']);
+        }
+
+        return \App\Models\PaymentMethod::walletTypesFrom($all, $request->input('wallet_types'));
+    }
+
+    /**
+     * เปลี่ยนกระเป๋าที่ใช้บัญชีรับเงินนี้ — POST /user/wallet/payment-method/{id}/wallets
+     *
+     * คำขอถอนที่ส่งไปแล้วไม่เปลี่ยน (เก็บข้อมูลบัญชีไว้กับคำขอ)
+     */
+    public function updatePaymentMethodWallets(Request $request, $id)
+    {
+        $request->validate([
+            'wallet_all' => 'required|boolean',
+            'wallet_types' => 'nullable|array',
+            'wallet_types.*' => 'in:'.implode(',', Wallet::TYPES),
+        ]);
+
+        $paymentMethod = auth()->user()->paymentMethods()->active()->findOrFail($id);
+        $paymentMethod->update(['wallet_types' => $this->pickedWalletTypes($request)]);
+
+        return redirect()->back()->with('success', 'บันทึกแล้ว บัญชีนี้รับเงินจาก: '.$paymentMethod->wallet_types_label);
     }
 
     /**
@@ -891,7 +913,7 @@ class WalletController extends Controller
      */
     public function transactions(Request $request)
     {
-        $wallet = $this->walletService->getOrCreateWallet(auth()->user());
+        $wallet = $this->walletService->walletOfType(auth()->user(), $this->walletType($request));
 
         $query = $wallet->transactions()->with('relatedWallet.user');
 
@@ -959,6 +981,7 @@ class WalletController extends Controller
                 'metadata' => [
                     'source' => 'deposit_promptpay',
                     'original_amount' => $amount,
+                    'wallet_type' => TopupWallet::resolve($user, $request->input('wallet')),
                     'ip_address' => $request->ip(),
                     'user_agent' => $request->userAgent(),
                 ],
@@ -1050,6 +1073,7 @@ class WalletController extends Controller
 
         try {
             // กดซ้ำ/ย้อนกลับมากดใหม่ด้วยยอดเดิม → ใช้บิลเดิม (ยอดต้องไม่เปลี่ยนระหว่างที่ลูกค้ากำลังโอน)
+            $walletType = TopupWallet::resolve($user, $request->input('wallet'));
             $existing = PaymentTransaction::where('user_id', $user->id)
                 ->where('type', 'wallet_topup')
                 ->where('payment_method', 'bank_transfer')
@@ -1058,7 +1082,7 @@ class WalletController extends Controller
                 ->latest('id')
                 ->limit(10)
                 ->get()
-                ->first(fn ($bill) => abs((float) data_get($bill->metadata, 'original_amount', $bill->amount) - $amount) < 0.005);
+                ->first(fn ($bill) => TopupWallet::of($bill) === $walletType && abs((float) data_get($bill->metadata, 'original_amount', $bill->amount) - $amount) < 0.005);
             if ($existing) {
                 return redirect()->route('user.wallet.topup.status', $existing->transaction_id);
             }
@@ -1077,6 +1101,7 @@ class WalletController extends Controller
                 'metadata' => [
                     'source' => 'deposit_bank_bill',
                     'original_amount' => $amount,
+                    'wallet_type' => TopupWallet::resolve($user, $request->input('wallet')),
                     'ip_address' => $request->ip(),
                     'user_agent' => $request->userAgent(),
                 ],
@@ -1157,6 +1182,7 @@ class WalletController extends Controller
                 $request->file('slip'),
                 [
                     'note' => $request->note,
+                    'wallet_type' => TopupWallet::resolve($user, $request->input('wallet')),
                     'ip_address' => $request->ip(),
                 ]
             );

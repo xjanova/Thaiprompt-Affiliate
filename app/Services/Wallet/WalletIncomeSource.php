@@ -3,6 +3,7 @@
 namespace App\Services\Wallet;
 
 use App\Models\EarningsLedger;
+use App\Models\Wallet;
 use App\Models\WalletTransaction;
 
 /**
@@ -105,7 +106,7 @@ final class WalletIncomeSource
     /** แอดมินคืนเงิน/ย้อนรายการ — reference_id = id ของรายการเดิมในกระเป๋าใบเดียวกัน */
     public const BY_TRANSACTION_ID = ['admin_refund', 'rollback'];
 
-    /** ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านของคนเดียวกัน — ที่มาเดิมอยู่ใน metadata.sources (สตางค์) */
+    /** แยกเงินเดิมไปกระเป๋าร้าน/ไรเดอร์ (ทำโดย migration ครั้งเดียว สมาชิกย้ายเองไม่ได้) — ที่มาเดิมอยู่ใน metadata.sources (สตางค์) */
     public const OWN_TRANSFER = 'own_wallet_transfer';
 
     /** เงินประกันไรเดอร์: คืนรวมทุกงวด ไม่มี id คู่กันเป็นรายงวด */
@@ -248,6 +249,18 @@ final class WalletIncomeSource
         $sources = array_filter(array_map('intval', array_intersect_key($metadata['sources'], array_flip(self::ALL))), fn (int $s) => $s > 0);
 
         return $sources ?: null;
+    }
+
+    /**
+     * กระเป๋าที่เงินจากที่มานี้เข้า
+     */
+    public static function walletType(string $source): string
+    {
+        return match ($source) {
+            self::RIDER => Wallet::TYPE_RIDER,
+            self::SHOP, self::SHOP_NO_VAT, self::FRESH => Wallet::TYPE_SHOP,
+            default => Wallet::TYPE_PERSONAL,
+        };
     }
 
     /**

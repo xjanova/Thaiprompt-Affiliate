@@ -313,7 +313,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/withdraw', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'withdraw'])
                 ->middleware(['throttle:5,1,api-withdraw', 'idempotency'])
                 ->name('api.v1.wallet.withdraw');
-            // ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านของตัวเอง
+            // ย้ายเงินระหว่างกระเป๋าของตัวเอง — ปิดแล้ว ตอบ MOVE_CLOSED ให้แอปรุ่นเก่า
             Route::post('/move', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'move'])
                 ->middleware(['throttle:10,1,api-wallet-move', 'idempotency'])
                 ->name('api.v1.wallet.move');
@@ -340,6 +340,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 ->whereNumber('id')
                 ->middleware('throttle:20,1,api-bank-account-default')
                 ->name('api.v1.wallet.bank-accounts.default');
+            Route::post('/bank-accounts/{id}/wallets', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'updateBankAccountWallets'])
+                ->whereNumber('id')
+                ->middleware('throttle:10,1,api-bank-account-wallets')
+                ->name('api.v1.wallet.bank-accounts.wallets');
             // 🏦 (2026-12-21) ส่งรูปหน้าสมุดบัญชีให้แอดมินยืนยัน — ถอนได้เฉพาะบัญชีที่ยืนยันแล้ว
             Route::post('/bank-accounts/{id}/proof', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'uploadBankAccountProof'])
                 ->whereNumber('id')

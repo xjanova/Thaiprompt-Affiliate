@@ -66,27 +66,40 @@ class WalletService
      */
     public function getOrCreateShopWallet(User $user): Wallet
     {
-        $existing = Wallet::shop()->where('user_id', $user->id)->first();
+        return $this->getOrCreateTypedWallet($user, Wallet::TYPE_SHOP);
+    }
+
+    /**
+     * กระเป๋าไรเดอร์ของสมาชิก (ค่าส่ง ค่าหิ้ว เงินประกัน นำส่ง COD) — แยกจากกระเป๋าส่วนตัว
+     */
+    public function getOrCreateRiderWallet(User $user): Wallet
+    {
+        return $this->getOrCreateTypedWallet($user, Wallet::TYPE_RIDER);
+    }
+
+    private function getOrCreateTypedWallet(User $user, string $type): Wallet
+    {
+        $existing = Wallet::where('user_id', $user->id)->where('type', $type)->first();
         if ($existing) {
             return $existing;
         }
 
-        return DB::transaction(function () use ($user) {
-            // ล็อกกระเป๋าส่วนตัวก่อน: เปิดกระเป๋าร้านพร้อมกันสองคำขอต้องได้ใบเดียว
+        return DB::transaction(function () use ($user, $type) {
+            // ล็อกกระเป๋าส่วนตัวก่อน: เปิดกระเป๋าพร้อมกันสองคำขอต้องได้ใบเดียว
             Wallet::whereKey($this->getOrCreateWallet($user)->id)->lockForUpdate()->first(['id']);
-            $wallet = Wallet::shop()->where('user_id', $user->id)->lockForUpdate()->first();
+            $wallet = Wallet::where('user_id', $user->id)->where('type', $type)->lockForUpdate()->first();
             if ($wallet) {
                 return $wallet;
             }
 
             $wallet = Wallet::create([
                 'user_id' => $user->id,
-                'type' => Wallet::TYPE_SHOP,
+                'type' => $type,
                 'currency' => 'THB',
                 'balance' => 0.00,
                 'status' => 'active',
             ]);
-            $this->logAction($wallet, 'settings_changed', 'Shop wallet created', 'info');
+            $this->logAction($wallet, 'settings_changed', ucfirst($type).' wallet created', 'info');
 
             return $wallet;
         });
@@ -97,7 +110,11 @@ class WalletService
      */
     public function walletOfType(User $user, ?string $type): Wallet
     {
-        return $type === Wallet::TYPE_SHOP ? $this->getOrCreateShopWallet($user) : $this->getOrCreateWallet($user);
+        return match ($type) {
+            Wallet::TYPE_SHOP => $this->getOrCreateShopWallet($user),
+            Wallet::TYPE_RIDER => $this->getOrCreateRiderWallet($user),
+            default => $this->getOrCreateWallet($user),
+        };
     }
 
     /**
@@ -106,43 +123,6 @@ class WalletService
     public function shopBalance(int $userId): float
     {
         return round((float) (Wallet::shop()->where('user_id', $userId)->value('balance') ?? 0), 2);
-    }
-
-    /**
-     * ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านของตัวเอง — ไม่มีค่าธรรมเนียม ไม่นับเพดานโอนต่อวัน
-     *
-     * ⚠️ เรียกนอก DB transaction (ตัวนับ PIN ผิดต้องไม่ถูก rollback)
-     *
-     * @param  string  $toType  Wallet::TYPE_SHOP = ส่วนตัว → ร้าน · Wallet::TYPE_PERSONAL = ร้าน → ส่วนตัว
-     *
-     * @throws \DomainException ข้อความไทยที่แสดงผู้ใช้ได้
-     */
-    public function moveBetweenOwnWallets(User $user, string $toType, float $amount, #[\SensitiveParameter] ?string $pin = null): WalletTransaction
-    {
-        $amount = round($amount, 2);
-        if ($amount <= 0) {
-            throw new \DomainException('จำนวนเงินต้องมากกว่า 0');
-        }
-
-        $toShop = $toType === Wallet::TYPE_SHOP;
-        $personal = $this->getOrCreateWallet($user);
-        $shop = $this->getOrCreateShopWallet($user);
-        [$from, $to] = $toShop ? [$personal, $shop] : [$shop, $personal];
-
-        if ($message = $from->lockMessage() ?? $to->lockMessage()) {
-            throw new \DomainException($message);
-        }
-
-        // มีหนี้ค้าง → ห้ามย้ายเงินออกจากกระเป๋าร้าน (เงินเข้าร้านย้ายได้เสมอ)
-        if (! $toShop && ($blocked = DebtCollectionService::withdrawalBlockedMessage((int) $user->id))) {
-            throw new \DomainException($blocked);
-        }
-
-        if ($from->hasPIN() && ($error = $this->pinError($from, (string) $pin, 'Invalid PIN attempt (own wallet move)'))) {
-            throw new \DomainException($error);
-        }
-
-        return $this->writeOwnMove($from, $to, $amount);
     }
 
     /**
@@ -187,11 +167,57 @@ class WalletService
     }
 
     /**
+     * แยกรายได้ไรเดอร์ที่ค้างอยู่ในกระเป๋าส่วนตัวไปกระเป๋าไรเดอร์ — ใช้ครั้งเดียวตอนเริ่มแยกกระเป๋า (ทำซ้ำได้ ไม่ย้ายซ้ำ)
+     *
+     * ย้ายรายได้ไรเดอร์ที่พิสูจน์ได้ และอย่างน้อยเท่ายอดที่ต้องกันไว้นำส่ง COD (ไม่งั้นงานที่วิ่งอยู่จะหักเงินไม่ได้)
+     *
+     * @return float ยอดที่ย้าย
+     */
+    public function splitRiderMoney(User $user): float
+    {
+        return DB::transaction(function () use ($user) {
+            $personal = Wallet::personal()->where('user_id', $user->id)->lockForUpdate()->first();
+            if (! $personal || (float) $personal->balance <= 0) {
+                return 0.0;
+            }
+
+            $rider = $this->getOrCreateRiderWallet($user);
+            if (WalletTransaction::where('wallet_id', $rider->id)->where('reference_type', WalletIncomeSource::OWN_TRANSFER)->exists()) {
+                return 0.0;
+            }
+
+            $balances = app(WithdrawalTaxService::class)->sourceBalances($personal);
+            $amount = round(min(
+                (float) $personal->balance,
+                max($balances[WalletIncomeSource::RIDER], \App\Models\RiderJob::codReserveForUser((int) $user->id))
+            ), 2);
+            if ($amount <= 0) {
+                return 0.0;
+            }
+
+            // ที่มาเดิมของเงินต้องตามไปด้วย: รายได้ไรเดอร์ก่อน แล้วเงินที่เติมเอง แล้วที่เหลือ
+            $left = (int) round($amount * 100);
+            $sources = [];
+            foreach (array_unique([WalletIncomeSource::RIDER, WalletIncomeSource::OWN, ...WalletIncomeSource::ALL]) as $source) {
+                $take = min($left, (int) round(($balances[$source] ?? 0) * 100));
+                if ($take > 0) {
+                    $sources[$source] = $take;
+                    $left -= $take;
+                }
+            }
+
+            $this->writeOwnMove($personal, $rider, $amount, $sources, 'แยกรายได้ไรเดอร์เดิมไปกระเป๋าไรเดอร์');
+
+            return $amount;
+        });
+    }
+
+    /**
      * เขียนรายการย้ายเงินคู่เข้า-ออก พร้อมที่มาของเงิน (ล็อกทั้งสองใบเรียงตาม id)
      *
-     * @param  array<string, int>|null  $sources  ที่มา → สตางค์ (null = ตามสัดส่วนเงินในกระเป๋าต้นทาง)
+     * @param  array<string, int>  $sources  ที่มา → สตางค์
      */
-    private function writeOwnMove(Wallet $from, Wallet $to, float $amount, ?array $sources = null, ?string $description = null): WalletTransaction
+    private function writeOwnMove(Wallet $from, Wallet $to, float $amount, array $sources, string $description): WalletTransaction
     {
         return DB::transaction(function () use ($from, $to, $amount, $sources, $description) {
             $locked = Wallet::whereIn('id', [$from->id, $to->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -201,15 +227,6 @@ class WalletService
             if (round((float) $from->balance, 2) < $amount) {
                 throw new \DomainException('ยอดใน'.$from->type_label.'ไม่พอ มีอยู่ '.number_format((float) $from->balance, 2).' บาท');
             }
-
-            try {
-                $this->assertCodReserveAllows($from, $amount);
-            } catch (Exception $e) {
-                throw new \DomainException($e->getMessage(), 0, $e);
-            }
-
-            $sources ??= app(WithdrawalTaxService::class)->sourcesFor($from, $amount);
-            $description ??= 'ย้ายเงินจาก'.$from->type_label.'ไป'.$to->type_label;
 
             $write = function (Wallet $wallet, Wallet $other, string $type, float $signed) use ($amount, $sources, $description) {
                 $before = round((float) $wallet->balance, 2);
@@ -604,6 +621,18 @@ class WalletService
     }
 
     /**
+     * สมาชิกโอนได้เฉพาะกระเป๋าส่วนตัว → กระเป๋าส่วนตัวของสมาชิกอื่น (เจ้าของสั่ง 2026-12-25)
+     *
+     * @throws Exception
+     */
+    private function assertPersonalTransfer(Wallet $from, Wallet $to): void
+    {
+        if (! $from->isPersonal() || ! $to->isPersonal()) {
+            throw new Exception('โอนได้เฉพาะระหว่างกระเป๋าส่วนตัวเท่านั้น กระเป๋าร้านค้าและกระเป๋าไรเดอร์ใช้การถอนเข้าบัญชี');
+        }
+    }
+
+    /**
      * Transfer money between wallets
      *
      * @param  bool  $pinVerified  true = ผู้เรียกตรวจ PIN ไปแล้วด้วย verifyPinOrCountFailure() (นอก DB transaction)
@@ -632,6 +661,8 @@ class WalletService
         if ($fromWallet->id === $toWallet->id) {
             throw new Exception('Cannot transfer to the same wallet');
         }
+
+        $this->assertPersonalTransfer($fromWallet, $toWallet);
 
         // 🧾 F14/M7: ผู้โอนมีหนี้ค้าง (ดึงคืนคอม/คืนเงิน) → ห้ามโอนออก (กันเลี่ยงด่านห้ามถอนด้วยการโอนให้บัญชีอื่นไปถอนแทน)
         if ($fromWallet->user_id && ($blocked = DebtCollectionService::withdrawalBlockedMessage((int) $fromWallet->user_id))) {
@@ -797,8 +828,8 @@ class WalletService
      */
     protected function assertCodReserveAllows(Wallet $wallet, float $amount): void
     {
-        // เงิน COD ของไรเดอร์หักจากกระเป๋าส่วนตัวเท่านั้น
-        if ($wallet->isShop()) {
+        // เงิน COD ของไรเดอร์หักจากกระเป๋าไรเดอร์เท่านั้น
+        if (! $wallet->isRider()) {
             return;
         }
 
@@ -1149,6 +1180,8 @@ class WalletService
     ): array {
         // 🐛 แก้ 2026-12-18: ปัดยอดเป็น 2 ตำแหน่ง (ค่าธรรมเนียม/ยอดรวมคิดจากยอดที่ปัดแล้วตัวเดียวกับที่โอนจริง)
         $amount = round($amount, 2);
+
+        $this->assertPersonalTransfer($fromWallet, $toWallet);
 
         // 🧾 F14/M7: ผู้โอนมีหนี้ค้าง → ห้ามโอนออก (ตรวจก่อนคิดค่าธรรมเนียม)
         if ($fromWallet->user_id && ($blocked = DebtCollectionService::withdrawalBlockedMessage((int) $fromWallet->user_id))) {
@@ -2037,7 +2070,7 @@ class WalletService
     {
         $query = Wallet::with('user:id,name,email')
             ->where('status', 'active')
-            ->select(['id', 'user_id', 'wallet_address', 'balance', 'currency']);
+            ->select(['id', 'user_id', 'type', 'wallet_address', 'balance', 'currency']);
 
         if ($excludeId) {
             $query->where('id', '!=', $excludeId);

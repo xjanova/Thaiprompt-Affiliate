@@ -193,7 +193,7 @@ class AdminShopPagesTest extends TestCase
                 'is_featured_home' => '0',
                 'vat_registered' => '1',
                 // จด VAT ต้องมีเลขผู้เสียภาษี 13 หลัก (ตรวจแบบเดียวกับฝั่งผู้ขาย)
-                'tax_id' => '0105561234567',
+                'tax_id' => '0105561234560',
                 'rider_delivery_enabled' => '0',
                 'primary_color' => '#f97316',
                 'secondary_color' => '#ec4899',

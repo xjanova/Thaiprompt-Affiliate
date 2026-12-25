@@ -12,11 +12,23 @@ class Wallet extends Model
 {
     use HasFactory, SoftDeletes;
 
-    /** กระเป๋าส่วนตัว: เติมเงิน ซื้อของ โอน ค่าแนะนำ รายได้ไรเดอร์ */
+    /** กระเป๋าส่วนตัว: เติมเงิน ซื้อของ โอนให้สมาชิกอื่น ค่าแนะนำและโบนัส */
     public const TYPE_PERSONAL = 'personal';
 
     /** กระเป๋าร้านค้า: ยอดขายร้านออนไลน์และตลาดสด ค่า GP และค่าใช้จ่ายของร้าน */
     public const TYPE_SHOP = 'shop';
+
+    /** กระเป๋าไรเดอร์: ค่าส่ง ค่าหิ้ว เงินประกัน และเงินเก็บปลายทาง (COD) ที่ต้องนำส่ง */
+    public const TYPE_RIDER = 'rider';
+
+    /** ทุกชนิด — เงินของแต่ละใบย้ายหากันไม่ได้ (เจ้าของสั่ง 2026-12-25) */
+    public const TYPES = [self::TYPE_PERSONAL, self::TYPE_SHOP, self::TYPE_RIDER];
+
+    private const TYPE_LABELS = [
+        self::TYPE_PERSONAL => 'กระเป๋าส่วนตัว',
+        self::TYPE_SHOP => 'กระเป๋าร้านค้า',
+        self::TYPE_RIDER => 'กระเป๋าไรเดอร์',
+    ];
 
     protected $attributes = [
         'type' => self::TYPE_PERSONAL,
@@ -76,7 +88,7 @@ class Wallet extends Model
     }
 
     /**
-     * เฉพาะกระเป๋าส่วนตัว — ค้นกระเป๋าจาก user_id ต้องระบุชนิดเสมอ (สมาชิกหนึ่งคนมีได้ 2 ใบ)
+     * เฉพาะกระเป๋าส่วนตัว — ค้นกระเป๋าจาก user_id ต้องระบุชนิดเสมอ (สมาชิกหนึ่งคนมีได้ 3 ใบ)
      */
     public function scopePersonal($query)
     {
@@ -91,23 +103,54 @@ class Wallet extends Model
         return $query->where($this->qualifyColumn('type'), self::TYPE_SHOP);
     }
 
+    /**
+     * เฉพาะกระเป๋าไรเดอร์
+     */
+    public function scopeRider($query)
+    {
+        return $query->where($this->qualifyColumn('type'), self::TYPE_RIDER);
+    }
+
     public function isShop(): bool
     {
         return $this->type === self::TYPE_SHOP;
     }
 
-    public function getTypeLabelAttribute(): string
+    public function isRider(): bool
     {
-        return $this->isShop() ? 'กระเป๋าร้านค้า' : 'กระเป๋าส่วนตัว';
+        return $this->type === self::TYPE_RIDER;
+    }
+
+    public function isPersonal(): bool
+    {
+        return ! $this->isShop() && ! $this->isRider();
+    }
+
+    public static function typeLabel(?string $type): string
+    {
+        return self::TYPE_LABELS[$type] ?? self::TYPE_LABELS[self::TYPE_PERSONAL];
     }
 
     /**
-     * กระเป๋าที่เก็บ PIN และตัวนับใส่ผิด — กระเป๋าร้านใช้ PIN ชุดเดียวกับกระเป๋าส่วนตัว
-     * (อ่านใหม่ทุกครั้ง: เดา PIN สลับสองใบต้องนับรวมกัน)
+     * ชนิดกระเป๋าจากค่าที่ผู้ใช้ส่งมา (ค่าที่ไม่รู้จัก = กระเป๋าส่วนตัว)
+     */
+    public static function typeFrom(mixed $value): string
+    {
+        return is_string($value) && in_array($value, self::TYPES, true) ? $value : self::TYPE_PERSONAL;
+    }
+
+    public function getTypeLabelAttribute(): string
+    {
+        return self::typeLabel($this->type);
+    }
+
+    /**
+     * กระเป๋าที่เก็บ PIN และตัวนับใส่ผิด — กระเป๋าร้านและไรเดอร์ใช้ PIN ชุดเดียวกับกระเป๋าส่วนตัว
+     * (อ่านใหม่ทุกครั้ง: เดา PIN สลับหลายใบต้องนับรวมกัน)
      */
     public function pinWallet(): self
     {
-        if (! $this->isShop()) {
+        if ($this->isPersonal()) {
             return $this;
         }
 
@@ -159,7 +202,7 @@ class Wallet extends Model
      */
     public function lockReason(): ?string
     {
-        // กระเป๋าส่วนตัวถูกระงับหรือล็อก PIN → กระเป๋าร้านใช้ไม่ได้ด้วย (ไม่งั้นย้ายไปถอนอีกใบแทนได้)
+        // กระเป๋าส่วนตัวถูกระงับหรือล็อก PIN → กระเป๋าร้านและไรเดอร์ใช้ไม่ได้ด้วย
         $owner = $this->pinWallet();
         if ($this->status !== 'active' || $owner->status !== 'active') {
             return 'suspended';

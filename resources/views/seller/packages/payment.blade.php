@@ -72,8 +72,7 @@
                 <div class="sv4-note" style="--c:{{ SellerUi::WARN }};" data-tour="shop.package-pay.topup">
                     ยอดในกระเป๋าร้านค้ายังไม่พอ ขาดอีก <b class="tp-num">฿{{ number_format($shortfall, 2) }}</b> —
                     เติมเงินด้วย PromptPay หรือโอนเงิน (ระบบตรวจสลิปอัตโนมัติ) แล้วกลับมาชำระที่หน้านี้
-                    <div style="margin-top:8px;"><a href="{{ route('user.wallet.topup') }}" class="tp-btn tp-btn-sm tp-btn-primary">➕ เติมเงินเข้ากระเป๋าส่วนตัว</a>
-                        <a href="{{ route('seller.wallet.index') }}" class="tp-btn tp-btn-sm">🔁 ย้ายเงินเข้ากระเป๋าร้านค้า</a></div>
+                    <div style="margin-top:8px;"><a href="{{ route('user.wallet.topup', ['wallet' => 'shop']) }}" class="tp-btn tp-btn-sm tp-btn-primary">➕ เติมเงินเข้ากระเป๋าร้านค้า</a></div>
                 </div>
             @endunless
 
@@ -81,7 +80,7 @@
                 <span style="font-size:18px;">📱</span>
                 <span style="flex:1; min-width:0;">
                     <span style="display:block; font-weight:800;">PromptPay / โอนเงิน</span>
-                    <span style="display:block; font-size:12.5px; color:var(--ink2);">เติมเข้ากระเป๋าส่วนตัว แล้วย้ายเข้ากระเป๋าร้านค้าก่อนชำระ</span>
+                    <span style="display:block; font-size:12.5px; color:var(--ink2);">เติมเข้ากระเป๋าร้านค้าก่อน แล้วกลับมาชำระ</span>
                 </span>
             </div>
             <div class="sv4-choice off" aria-disabled="true">

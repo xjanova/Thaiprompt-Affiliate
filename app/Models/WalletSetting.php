@@ -136,12 +136,19 @@ class WalletSetting extends Model
     }
 
     /**
-     * Calculate withdrawal fee
+     * ค่าธรรมเนียมถอนเงิน (เจ้าของสั่ง 2026-12-25)
+     *
+     * คิดเฉพาะกระเป๋าส่วนตัว · ยอดต่ำกว่า withdrawal_fee_free_below = ฟรี · กระเป๋าร้านค้า/ไรเดอร์ไม่มีค่าธรรมเนียม
+     * ถอนหลายครั้งในรอบเดียวกันนับยอดรวม — ใช้ App\Services\WithdrawalService::roundFee ตอนคิดจริง
      *
      * ภาษีตอนถอนไม่ได้คิดที่นี่ — ขึ้นกับที่มาของเงินในกระเป๋า ใช้ App\Services\Wallet\WithdrawalTaxService
      */
-    public static function calculateWithdrawalFee(float $amount): float
+    public static function calculateWithdrawalFee(float $amount, string $walletType = Wallet::TYPE_PERSONAL): float
     {
+        if ($walletType !== Wallet::TYPE_PERSONAL || $amount < (float) static::get('withdrawal_fee_free_below', 0)) {
+            return 0.0;
+        }
+
         $feeType = static::get('withdrawal_fee_type', 'percentage');
         $feeAmount = static::get('withdrawal_fee_amount', 0);
         $feeMin = static::get('withdrawal_fee_min', 0);
