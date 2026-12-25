@@ -202,6 +202,9 @@
     @endforeach
 </section>
 
+{{-- ── ป้ายชวนเข้าห้องเรียน ── --}}
+<x-nova.learn-banner :user="auth()->user()" audience="seller" />
+
 <div class="nvm-split">
     {{-- ════════ ออเดอร์ล่าสุด ════════ --}}
     <section data-tour="market-shop.dashboard.orders" class="nvm-card nvm-box" aria-labelledby="sd-orders-h">
@@ -272,6 +275,9 @@
         @endif
     </div>
 </div>
+
+{{-- ── ป้ายแนะนำเครื่องมือ ── --}}
+<x-nova.tools-banner area="market" />
 
 {{-- ════════ เมนูของร้าน ════════ --}}
 <section class="nvm-card nvm-box" aria-labelledby="sd-list-h">

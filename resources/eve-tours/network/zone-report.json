@@ -1,0 +1,71 @@
+{
+  "id": "network.zone-report",
+  "group": "network",
+  "title": "รายงานเขต",
+  "summary": "ดูตารางเขตทั้งประเทศ กรองเขตว่าง และพิมพ์แบบประหยัดกระดาษ",
+  "pages": {
+    "web": [
+      "user.zone-map.report.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายงานเขต",
+      "body": "หน้านี้มีตารางของทุกอำเภอ บอกว่าเขตไหนว่าง เขตไหนมีใครดูแล เปิดได้เฉพาะผู้บริหารและผู้ดูแลระบบสูงสุดค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "กดการ์ดเพื่อกรอง",
+      "body": "การ์ดบอกจำนวนเขตแต่ละสถานะ กดการ์ด ว่าง เพื่อดูเฉพาะเขตที่ยังไม่มีคนจอง กดการ์ดทุกเขตเพื่อกลับมาดูครบ",
+      "target": {
+        "web": "network.zone-report.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "filter",
+      "title": "ค้นหาและกรอง",
+      "body": "พิมพ์ชื่ออำเภอ จังหวัด ชื่อคน เบอร์ หรือรหัสสมาชิก แล้วกด ค้นหา ช่องอื่นเลือกแล้วตารางเปลี่ยนทันที ใช้หลายช่องพร้อมกันได้",
+      "target": {
+        "web": "network.zone-report.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "print",
+      "title": "พิมพ์และดาวน์โหลด",
+      "body": "พิมพ์เฉพาะเขตที่กรองไว้ เลือกได้ว่าจะประหยัดกระดาษ แยกจังหวัดละแผ่น หรือสรุปหน้าเดียว หน้าพิมพ์เปิดในแท็บใหม่ ปุ่ม CSV ใช้เปิดใน Excel\nในไฟล์มีเบอร์โทรของผู้จัดการเขต อย่าส่งต่อให้คนนอก",
+      "target": {
+        "web": "network.zone-report.print"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "view",
+      "title": "เปลี่ยนมุมมอง",
+      "body": "ดูเป็นรายเขต รายจังหวัด หรือรายผู้จัดการเขต ตัวกรองที่เลือกไว้ยังใช้อยู่",
+      "target": {
+        "web": "network.zone-report.view"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

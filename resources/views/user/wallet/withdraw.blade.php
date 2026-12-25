@@ -45,10 +45,10 @@
                 <a class="nvm-ph__back" href="{{ route('user.wallet.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>กระเป๋าเงิน</a>
             @endif
             <div class="nvm-eyebrow nvm-latin">Withdraw</div>
-            <h1 id="nvm-wd-h">ถอนเงินเข้าบัญชี</h1>
+            <h1 id="nvm-wd-h">ถอนเงินจาก{{ $wallet->type_label }}</h1>
             <p class="nvm-ph__lead">ระบบตรวจและโอนเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน · ชื่อบัญชีต้องตรงกับชื่อที่ยืนยันตัวตน</p>
             <div data-tour="wallet.withdraw.balance" class="nvm-bal">
-                <small>ยอดที่ถอนได้</small>
+                <small>ยอดที่ถอนได้ใน{{ $wallet->type_label }}</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b>
             </div>
         </div>
@@ -119,9 +119,10 @@
             </div>
         @else
             <form method="POST" action="{{ route('user.wallet.withdraw.submit') }}" class="nvm-form" x-ref="form"
-                  x-data="nvmWithdraw({ url: @js(route('user.wallet.withdraw.preview')), amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canWithdraw && $hasUsable && ! $debtMessage) })"
+                  x-data="nvmWithdraw({ url: @js(route('user.wallet.withdraw.preview')), wallet: @js($wallet->type), amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canWithdraw && $hasUsable && ! $debtMessage) })"
                   @submit.prevent="send()" @pageshow.window="busy = false">
                 @csrf
+                <input type="hidden" name="wallet" value="{{ $wallet->type }}">
                 {{-- ยอดที่ลูกค้าเห็นตอนกดยืนยัน — ถ้าเงินในกระเป๋าหรืออัตราเปลี่ยนไปแล้ว ระบบจะให้ดูยอดใหม่ก่อน --}}
                 <input type="hidden" name="expected_net_amount" :value="result ? result.net_amount : ''">
 
@@ -310,7 +311,7 @@
                     if (this.amt <= 0) { this.result = null; this.loading = false; return; }
                     this.loading = true;
                     try {
-                        const res = await fetch(o.url + '?amount=' + encodeURIComponent(this.amount), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                        const res = await fetch(o.url + '?wallet=' + encodeURIComponent(o.wallet) + '&amount=' + encodeURIComponent(this.amount), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
                         const json = await res.json().catch(() => ({}));
                         if (seq !== this.seq) return; // พิมพ์ยอดใหม่ไปแล้ว → ทิ้งคำตอบเก่า
                         if (! res.ok || ! json.success) {

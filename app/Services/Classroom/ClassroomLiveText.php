@@ -1,0 +1,286 @@
+<?php
+
+namespace App\Services\Classroom;
+
+use App\Services\IncomePlanRates;
+use Illuminate\Support\Facades\Route;
+use Throwable;
+
+/**
+ * 🔄 เติม "ค่าจริงของระบบ" ลงในบทความห้องเรียนก่อนแปลงเป็น HTML
+ *
+ * บทเรียนเก็บไว้ในฐานข้อมูลเป็นข้อความ ถ้าพิมพ์อัตราลงไปตรง ๆ วันที่แอดมินแก้อัตรา บทเรียนจะสอนผิดทันที
+ * จึงเขียนเป็นเครื่องหมายแทน แล้วเติมค่าตอนเปิดอ่าน:
+ *
+ * - `[[shop.fresh]]`                     → "10%" (อ่านจาก IncomePlanRates ชุดเดียวกับหน้าจำลองรายได้)
+ * - `[ข้อความ](page:user.mlm.referral)`   → ลิงก์จริงของหน้านั้น (ต่อท้าย ?role=shop ได้)
+ *
+ * ⚠️ ลิงก์รับเฉพาะชื่อ route ที่ไม่ต้องใส่พารามิเตอร์ — ไม่มี route นั้นแล้ว = เหลือแค่ข้อความ ไม่มีลิงก์เสีย
+ * ⚠️ ค่าทุกตัวผ่าน clean() ก่อนใส่ใน Markdown (ชื่อแพ็กเกจ/ชื่อยศมาจากแอดมิน)
+ */
+class ClassroomLiveText
+{
+    /** ข้อความเมื่ออ่านค่าตั้งไม่ได้ — บทเรียนต้องเปิดได้เสมอ */
+    private const FALLBACK = 'ตามอัตราล่าสุดในหน้าจำลองรายได้';
+
+    /** @var array<string, string>|null */
+    private ?array $values = null;
+
+    public function __construct(private readonly IncomePlanRates $rates) {}
+
+    public function fill(string $markdown): string
+    {
+        if (str_contains($markdown, '](page:')) {
+            $markdown = (string) preg_replace_callback(
+                '/\[([^\]\n]+)\]\(page:([a-z0-9._-]+)(\?[a-z0-9=&_-]*)?\)/i',
+                fn (array $m): string => ($url = $this->pageUrl($m[2])) !== null
+                    ? '['.$m[1].']('.$url.($m[3] ?? '').')'
+                    : $m[1],
+                $markdown
+            );
+        }
+
+        if (str_contains($markdown, '[[')) {
+            $markdown = (string) preg_replace_callback(
+                '/\[\[([a-z0-9_.]+)\]\]/',
+                fn (array $m): string => $this->values()[$m[1]] ?? self::FALLBACK,
+                $markdown
+            );
+        }
+
+        return $markdown;
+    }
+
+    /**
+     * เครื่องหมายทั้งหมดที่ใช้ได้ (ให้เทสต์ตรวจว่าหลักสูตรไม่เรียกค่าที่ไม่มี)
+     *
+     * @return array<string, string>
+     */
+    public function values(): array
+    {
+        if ($this->values !== null) {
+            return $this->values;
+        }
+
+        try {
+            $all = $this->rates->all();
+
+            return $this->values = array_merge(
+                $this->shop($all['shop']),
+                $this->rider($all['rider']),
+                $this->pv($all['pv']),
+                $this->gp($all['gp']),
+                $this->fortune($all['fortune']),
+                [
+                    'gift.share' => $this->pct($all['gifts']['gift']),
+                    'tip.share' => $this->pct($all['gifts']['tip']),
+                    'service.share' => $this->pct($all['service']['percent']),
+                ],
+                $this->withdraw($all['withdraw']),
+            );
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->values = [];
+        }
+    }
+
+    private function pageUrl(string $route): ?string
+    {
+        if (! Route::has($route)) {
+            return null;
+        }
+
+        try {
+            return route($route);
+        } catch (Throwable) {
+            return null;   // route ที่ต้องมีพารามิเตอร์ ใช้ในบทเรียนไม่ได้
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $shop
+     * @return array<string, string>
+     */
+    private function shop(array $shop): array
+    {
+        $rates = array_column($shop['packages'], 'rate');
+        [$low, $high] = [min($rates), max($rates)];
+        $rows = array_map(fn (array $p): string => sprintf(
+            '| %s | %s | %s |',
+            $this->clean($p['name']),
+            $p['price'] > 0 ? $this->num($p['price']).' บาท' : ($p['slug'] === 'enterprise' ? 'ตามข้อตกลง' : 'ฟรี'),
+            $this->pct($p['rate'])
+        ), $shop['packages']);
+
+        return [
+            'shop.free_months' => $this->num($shop['free_months']),
+            'shop.fresh' => $this->pct($shop['fresh_rate']),
+            'shop.online' => $low === $high ? $this->pct($low) : $this->num($low).'–'.$this->pct($high),
+            'shop.online_max' => $this->pct($high),
+            'shop.vat' => $this->pct($shop['buyer_vat']),
+            'shop.packages' => "| แพ็กเกจ | ค่าแพ็กเกจต่อเดือน | ค่า GP หลังเดือนฟรี |\n| --- | --- | --- |\n".implode("\n", $rows),
+        ];
+    }
+
+    /**
+     * @param  array<string, float>  $rider
+     * @return array<string, string>
+     */
+    private function rider(array $rider): array
+    {
+        return [
+            'rider.base' => $this->num($rider['base']).' บาท',
+            'rider.free_km' => $this->num($rider['free_km']).' กม.',
+            'rider.per_km' => $this->num($rider['per_km']).' บาท',
+            'rider.share' => $this->pct($rider['share']),
+            'rider.max_km' => $this->num($rider['max_km']).' กม.',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $pv
+     * @return array<string, string>
+     */
+    private function pv(array $pv): array
+    {
+        $levels = array_values(array_filter($pv['levels'], fn (array $l): bool => $l['percentage'] > 0));
+        $own = $pv['own_pv'] > 0;
+        $ranks = array_map(fn (array $r): string => sprintf(
+            '| %s | %s | %s |',
+            $this->clean($r['name']),
+            $r['referrals'] > 0 || $r['sales'] > 0
+                ? $this->num($r['referrals']).' คน และยอด '.$this->num($r['sales']).' บาท'
+                : 'เริ่มต้น',
+            '×'.$this->num($r['multiplier'])
+        ), $pv['ranks']);
+
+        return [
+            'pv.depth' => $this->num(count($levels)).' ชั้น',
+            'pv.levels' => "| ชั้นในทีม | ค่าแนะนำจาก PV |\n| --- | --- |\n".implode("\n", array_map(
+                fn (array $l): string => '| ชั้น '.$l['level'].' | '.$this->pct($l['percentage']).' |',
+                $levels
+            )),
+            'pv.own' => $own ? $this->num($pv['own_pv']).' PV' : 'ไม่กำหนด',
+            'pv.own_rule' => $own
+                ? 'มี PV ของตัวเองอย่างน้อย '.$this->num($pv['own_pv']).' PV ในเดือนนั้น (มีช่วงผ่อนผัน '.$this->num($pv['grace_days']).' วันหลังซื้อครั้งล่าสุด)'
+                : 'ตอนนี้ระบบไม่ได้กำหนดยอดรักษาสิทธิ์',
+            'pv.cap' => $this->pct($pv['cap_percent']),
+            'pv.ranks' => $ranks === []
+                ? '*ระบบยศยังไม่เปิดใช้*'
+                : "| ยศ | เงื่อนไข | ตัวคูณค่าแนะนำ |\n| --- | --- | --- |\n".implode("\n", $ranks),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $gp
+     * @return array<string, string>
+     */
+    private function gp(array $gp): array
+    {
+        $share = [];
+        foreach ($gp['levels'] as $row) {
+            $share[(int) $row['level']] = (float) $row['share'];
+        }
+        $rows = [];
+        foreach ($this->groupLevels($share) as [$from, $to, $value]) {
+            $rows[] = '| '.($from === $to ? 'ชั้น '.$from : 'ชั้น '.$from.'–'.$to.' ชั้นละ').' | '.$this->pct($value).' |';
+        }
+
+        return [
+            'gp.system' => $this->pct($gp['system']),
+            'gp.zone' => $this->pct($gp['zone']),
+            'gp.team' => $this->pct($gp['team']),
+            'gp.depth' => $this->num(count($share) ?: 20).' ชั้น',
+            'gp.levels' => $rows === []
+                ? '*ยังไม่ได้ตั้งสัดส่วนรายชั้น*'
+                : "| ชั้นนักธุรกิจ | สัดส่วนของก้อนสายงาน |\n| --- | --- |\n".implode("\n", $rows),
+        ];
+    }
+
+    /**
+     * รวมชั้นที่ติดกันและได้เท่ากันเป็นแถวเดียว (20 ชั้นเรียงหมดอ่านยาก)
+     *
+     * @param  array<int, float>  $share
+     * @return array<int, array{0: int, 1: int, 2: float}>
+     */
+    private function groupLevels(array $share): array
+    {
+        $groups = [];
+        foreach ($share as $level => $value) {
+            $last = array_key_last($groups);
+            if ($last !== null && $groups[$last][1] === $level - 1 && abs($groups[$last][2] - $value) < 0.0001) {
+                $groups[$last][1] = $level;
+
+                continue;
+            }
+            $groups[] = [$level, $level, $value];
+        }
+
+        return $groups;
+    }
+
+    /**
+     * @param  array<string, mixed>  $fortune
+     * @return array<string, string>
+     */
+    private function fortune(array $fortune): array
+    {
+        return [
+            'fortune.level1' => $this->num($fortune['level1']).' บาท',
+            'fortune.level2' => $this->num($fortune['level2']).' บาท',
+            'fortune.condition' => $this->clean($fortune['condition']) ?: 'ตามเงื่อนไขในหน้าแดชบอร์ดดูดวง',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $w
+     * @return array<string, string>
+     */
+    private function withdraw(array $w): array
+    {
+        $fee = function (float $amount) use ($w): float {
+            $raw = $w['fee_type'] === 'percentage' ? $amount * $w['fee'] / 100 : $w['fee'];
+
+            return min($w['fee_max'], max($w['fee_min'], $raw));
+        };
+        $sources = [
+            'general' => 'ค่าแนะนำ ค่าบริหาร และรายได้ทั่วไป',
+            'fresh' => 'ร้านตลาดสด',
+            'rider' => 'งานไรเดอร์',
+            'shop' => 'ร้านค้าออนไลน์',
+        ];
+        $rows = [];
+        foreach ($sources as $key => $label) {
+            $net = 1000 - $fee(1000.0) - 1000 * $w['tax'][$key] / 100;
+            $rows[] = '| '.$label.' | '.$this->pct($w['tax'][$key]).' | '.$this->num($net).' บาท |';
+        }
+
+        return [
+            'withdraw.min' => $this->num($w['min']).' บาท',
+            'withdraw.max' => $this->num($w['max']).' บาท',
+            'withdraw.fee' => $w['fee_type'] === 'percentage'
+                ? $this->pct($w['fee']).' (ขั้นต่ำ '.$this->num($w['fee_min']).' บาท สูงสุด '.$this->num($w['fee_max']).' บาท)'
+                : $this->num($w['fee']).' บาทต่อครั้ง',
+            'withdraw.table' => "| เงินมาจาก | ภาษีหัก ณ ที่จ่าย | ถอน 1,000 บาท เข้าบัญชี |\n| --- | --- | --- |\n".implode("\n", $rows),
+        ];
+    }
+
+    private function pct(float|int $value): string
+    {
+        return $this->num($value).'%';
+    }
+
+    private function num(float|int $value): string
+    {
+        $value = round((float) $value, 2);
+
+        return $value === floor($value) ? number_format($value) : rtrim(number_format($value, 2), '0');
+    }
+
+    /** ตัดอักขระที่มีความหมายใน Markdown ออกจากข้อความที่แอดมินพิมพ์ */
+    private function clean(string $text): string
+    {
+        return trim((string) preg_replace('/[\[\]()<>|*_`#\r\n]+/u', ' ', $text));
+    }
+}

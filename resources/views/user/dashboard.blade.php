@@ -217,22 +217,11 @@
     @endif
 </section>
 
-{{-- ── แจ้งเตือน KYC (ยังไม่ส่ง / ถูกปฏิเสธ) ─────────────── --}}
-@if($showKycAlert && $nvR('user.kyc.index'))
-    <section class="nvm-card nvm-kyc {{ $kyc === 'rejected' ? 'nvm-kyc--bad' : '' }} nvm-rv">
-        <span class="nvm-kyc__ic"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg></span>
-        <div data-tour="member.dashboard.kyc" class="nvm-kyc__txt">
-            @if($kyc === 'rejected')
-                <b>เอกสารยืนยันตัวตนไม่ผ่าน กรุณาส่งใหม่</b>
-                <p>ดูเหตุผลและส่งเอกสารใหม่ได้ที่หน้ายืนยันตัวตน เพื่อปลดล็อกการถอนเงิน</p>
-            @else
-                <b>ยืนยันตัวตนเพื่อปลดล็อกการถอนเงิน</b>
-                <p>ถ่ายบัตรประชาชน + เซลฟี่ ใช้เวลาไม่กี่นาที แล้วใช้งานได้เต็มรูปแบบ</p>
-            @endif
-        </div>
-        <a class="nvm-btn nvm-btn--gold" href="{{ route('user.kyc.index') }}">{{ $kyc === 'rejected' ? 'ส่งเอกสารใหม่' : 'ยืนยันตัวตนตอนนี้' }}</a>
-    </section>
-@endif
+{{-- ── ยืนยันตัวตน · เชื่อมต่อ LINE · อัปเกรดเป็นนักธุรกิจ (ทำเสร็จแล้วการ์ดหาย) ── --}}
+<x-nova.account-steps :user="$user" :member="$mlmMember" :kyc="$kyc" />
+
+{{-- ── ป้ายชวนเข้าห้องเรียน ── --}}
+<x-nova.learn-banner :user="$user" />
 
 {{-- ── การ์ดตัวเลข 4 ใบ ─────────────────────────────────── --}}
 <section data-tour="member.dashboard.kpis" class="nvm-kpis" aria-label="สรุปตัวเลข">
@@ -364,6 +353,9 @@
     </div>
 </section>
 @endif
+
+{{-- ── ป้ายแนะนำเครื่องมือ ── --}}
+<x-nova.tools-banner />
 
 {{-- ── รักษายอด / กิจกรรม / ชวนเพื่อน ───────────────────── --}}
 <div class="nvm-row3">

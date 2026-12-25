@@ -38,7 +38,7 @@
                             <td data-label="ผู้ใช้">
                                 <span class="flex items-center gap-3">
                                     <span class="hidden md:grid flex-none w-9 h-9 rounded-full place-items-center font-bold bg-tr-sunken text-tr-gold-ink" aria-hidden="true">{{ mb_substr($wallet->user->name, 0, 1) }}</span>
-                                    <span>{{ $wallet->user->name }}<span class="sub">{{ $wallet->user->email }}</span></span>
+                                    <span>{{ $wallet->user->name }}<span class="sub">{{ $wallet->type_label }} · {{ $wallet->user->email }}</span></span>
                                 </span>
                             </td>
                             <td data-label="Wallet Address"><span class="tr-code">{{ $wallet->wallet_address }}</span></td>

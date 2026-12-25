@@ -42,7 +42,7 @@ import {
   formatBaht,
   resultHaptic,
 } from '@/components/ui';
-import { Field, FormSheet, QuantityStepper } from '@/components/shop';
+import { Field, FormSheet, NoticeBanner, QuantityStepper } from '@/components/shop';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
 import {
   OptionPicker,
@@ -478,6 +478,7 @@ export default function TaladsodCartScreen() {
           />
         ) : (
           <>
+            <NoticeBanner tone="info" text="สินค้าร้านค้า ตลาดสด และฝากหิ้ว สั่งรวมกันไม่ได้ ต้องทำแยกคนละออเดอร์" />
             {!coords && (
               <Pressable
                 onPress={askQuoteLocation}

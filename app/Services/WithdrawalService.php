@@ -110,11 +110,11 @@ class WithdrawalService
      *
      * @return array{amount: float, fee: float, tax: float, tax_platform_share: float, tax_breakdown: array, tax_effective_rate: float, tax_note: string, net_amount: float}
      */
-    public function amounts(User $user, float $amount): array
+    public function amounts(User $user, float $amount, string $walletType = Wallet::TYPE_PERSONAL): array
     {
         $amount = round($amount, 2);
         $fee = WalletSetting::calculateWithdrawalFee($amount);
-        $quote = $this->taxService->quote($this->walletService->getOrCreateWallet($user), $amount);
+        $quote = $this->taxService->quote($this->walletService->walletOfType($user, $walletType), $amount);
 
         return ['amount' => $amount, 'fee' => $fee] + $quote->toArray() + ['net_amount' => round($amount - $fee - $quote->tax, 2)];
     }
@@ -165,15 +165,15 @@ class WithdrawalService
      *
      * @return array{amount: float, fee: float, tax: float, net_amount: float, can_submit: bool, errors: array<int, string>}
      */
-    public function preview(User $user, float $amount): array
+    public function preview(User $user, float $amount, string $walletType = Wallet::TYPE_PERSONAL): array
     {
-        $data = $this->amounts($user, $amount);
+        $data = $this->amounts($user, $amount, $walletType);
 
         $errors = WalletSetting::validateWithdrawalAmount($data['amount']);
         if ($data['net_amount'] <= 0) {
             $errors[] = self::AMOUNT_TOO_SMALL_MESSAGE;
         }
-        if ($data['amount'] > $this->walletService->getOrCreateWallet($user)->availableAmount()) {
+        if ($data['amount'] > $this->walletService->walletOfType($user, $walletType)->availableAmount()) {
             $errors[] = 'ยอดเงินในกระเป๋าไม่เพียงพอ';
         }
         // มียอดค้างชำระ = ถอนไม่ได้ทุกยอด → ขึ้นเป็นเหตุผลแรก
@@ -203,6 +203,7 @@ class WithdrawalService
      * Create withdrawal request
      *
      * @param  float|null  $expectedNetAmount  ยอดสุทธิที่หน้าจอแสดงให้ลูกค้า (null = ไม่ตรวจ)
+     * @param  string  $walletType  ถอนจากกระเป๋าไหน (Wallet::TYPE_PERSONAL | TYPE_SHOP)
      */
     public function createWithdrawalRequest(
         User $user,
@@ -210,7 +211,8 @@ class WithdrawalService
         ?int $paymentMethodId = null,
         ?string $userNote = null,
         ?string $pin = null,
-        ?float $expectedNetAmount = null
+        ?float $expectedNetAmount = null,
+        string $walletType = Wallet::TYPE_PERSONAL
     ): WithdrawalRequest {
         // 🐛 แก้ 2026-12-18: ปัดยอดเป็น 2 ตำแหน่งก่อนทำรายการ — เดิมถอน 100.005 กันเงินจากกระเป๋า 100.00
         //    แต่บันทึก/จ่ายคำขอ 100.01 (API ของแอปปัดอยู่แล้ว เส้นทางอื่นไม่ได้ปัด)
@@ -237,7 +239,7 @@ class WithdrawalService
             throw new Exception($blocked);
         }
 
-        $wallet = $this->walletService->getOrCreateWallet($user);
+        $wallet = $this->walletService->walletOfType($user, $walletType);
 
         // Validate wallet
         if (! $wallet->isActive()) {
@@ -668,7 +670,7 @@ class WithdrawalService
     public function getUserWithdrawals(User $user, int $perPage = 20)
     {
         return WithdrawalRequest::where('user_id', $user->id)
-            ->with(['paymentMethod', 'approvedBy', 'rejectedBy'])
+            ->with(['wallet', 'paymentMethod', 'approvedBy', 'rejectedBy'])
             ->orderBy('created_at', 'desc')
             ->paginate($perPage)->withQueryString();
     }

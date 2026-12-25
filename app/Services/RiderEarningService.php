@@ -256,7 +256,7 @@ class RiderEarningService
         $codRemitted = 0.0;
         $user = User::find($rider->user_id);
         if ($user) {
-            $walletId = Wallet::where('user_id', $user->id)->value('id');
+            $walletId = Wallet::personal()->where('user_id', $user->id)->value('id');
             if ($walletId) {
                 $codRemitted = round((float) WalletTransaction::where('wallet_id', $walletId)
                     ->where('reference_type', self::REF_COD)
@@ -319,7 +319,7 @@ class RiderEarningService
      */
     private function failedHalfSummary(Rider $rider, ?\Illuminate\Support\Carbon $from): array
     {
-        $walletId = Wallet::where('user_id', $rider->user_id)->value('id');
+        $walletId = Wallet::personal()->where('user_id', $rider->user_id)->value('id');
         if (! $walletId) {
             return [0.0, 0];
         }

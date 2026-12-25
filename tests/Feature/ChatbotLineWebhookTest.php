@@ -16,6 +16,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\MakesBotPackageSellers;
 use Tests\TestCase;
 
@@ -412,6 +413,23 @@ class ChatbotLineWebhookTest extends TestCase
         $this->travelTo(now()->addDay());
         $this->webhook([$this->message()]);
         $this->assertCount(3, $this->sentTo(self::AI));
+    }
+
+    public function test_testing_the_bot_uses_the_same_daily_limit_as_line(): void
+    {
+        $this->fakeHttp();
+        config(['chatbot.line.per_owner_per_day' => 2]);
+        Sanctum::actingAs($this->seller);
+        $test = "/api/v1/chatbot/bots/{$this->bot->id}/test";
+
+        $this->postJson($test, ['message' => 'ร้านเปิดกี่โมง'])->assertOk();
+        $this->webhook([$this->message()])->assertOk();
+        $this->assertCount(2, $this->sentTo(self::AI));
+
+        $this->postJson($test, ['message' => 'ร้านเปิดกี่โมง'])->assertStatus(429)->assertJsonPath('code', 'BOT_DAILY_LIMIT');
+        $this->webhook([$this->message()])->assertOk();
+        $this->assertStringContainsString('พรุ่งนี้', $this->replies()[1]);
+        $this->assertCount(2, $this->sentTo(self::AI));
     }
 
     public function test_webhook_address_is_shown_only_when_line_is_connected(): void

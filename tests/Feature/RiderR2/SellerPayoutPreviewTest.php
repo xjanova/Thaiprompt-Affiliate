@@ -50,7 +50,7 @@ class SellerPayoutPreviewTest extends HandoverTestCase
 
         $this->assertTrue($actual['final']);
         $this->assertEqualsWithDelta((float) $ledger->net_amount, $actual['net_payout'], 0.001);
-        $this->assertEqualsWithDelta($this->walletOf($seller), $actual['net_payout'], 0.001);
+        $this->assertEqualsWithDelta($this->shopBalance($seller), $actual['net_payout'], 0.001);
         // ยอดประมาณการ = ยอดจริง ทุกบรรทัด
         foreach (['items_gross', 'platform_fee', 'vat_amount', 'referral_amount', 'shipping_income', 'store_discount_deduction', 'rider_bonus', 'delivery_subsidy', 'store_shipping_discount', 'rider_cost_deduction', 'net_payout'] as $key) {
             $this->assertEqualsWithDelta($preview[$key], $actual[$key], 0.001, "บรรทัด {$key} ของยอดประมาณการต้องเท่ายอดจริง");

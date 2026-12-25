@@ -252,6 +252,7 @@ class EveMemberBrain
         //    two_factor_secret / wallet_address ปนอยู่ ซึ่งห้ามเข้าใกล้ prompt เด็ดขาด
         $w = DB::table('wallets')
             ->where('user_id', $userId)
+            ->where('type', \App\Models\Wallet::TYPE_PERSONAL)
             ->when(Schema::hasColumn('wallets', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
             ->first(['balance', 'currency', 'status', 'total_income', 'total_expense', 'last_transaction_at']);
 

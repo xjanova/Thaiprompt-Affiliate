@@ -202,7 +202,7 @@ class FortuneCommissionAdminService
                         throw new \RuntimeException("บิล {$reading->bill_reference} คืนเงินลูกค้าแล้ว — จ่ายค่าแนะนำไม่ได้");
                     }
 
-                    $wallet = Wallet::where('user_id', $commission->user_id)->lockForUpdate()->first();
+                    $wallet = Wallet::personal()->where('user_id', $commission->user_id)->lockForUpdate()->first();
                     if (! $wallet) {
                         $wallet = Wallet::create([
                             'user_id' => $commission->user_id,

@@ -176,7 +176,7 @@
     <div class="nvm-side__app">
         <b>แอป Thai Prompt</b>
         <p>ครบทุกบริการในมือ แจ้งเตือนรายได้ทันที</p>
-        <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ \App\Services\Ekyc\EkycGate::downloadUrl() }}"><svg class="nvm-ico"><use href="#nvm-i-out" transform="rotate(180 12 12)"/></svg>โหลดแอป Android</a>
+        <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ \App\Services\Ekyc\EkycGate::downloadUrl() }}"><svg class="nvm-ico"><use href="#nvm-i-load"/></svg>โหลดแอป Android</a>
         <img src="{{ asset('images/nova/mascot/welcome.webp') }}" alt="" width="92" height="92">
     </div>
 </nav>

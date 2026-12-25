@@ -100,7 +100,7 @@ class DebtCollectionService
             $debts = self::blockingDebtQuery($userId)->byPriority()->lockForUpdate()->get();
             $totalDebt = round((float) $debts->sum('remaining_amount'), 2);
 
-            $wallet = \App\Models\Wallet::where('user_id', $userId)->lockForUpdate()->first();
+            $wallet = \App\Models\Wallet::personal()->where('user_id', $userId)->lockForUpdate()->first();
             if (! $wallet || $totalDebt <= 0 || ! $wallet->isActive()) {
                 return 0.0;
             }
@@ -238,7 +238,8 @@ class DebtCollectionService
     protected function getAvailableBalance(int $userId): float
     {
         // อ่านภายใต้ล็อก (เรียกใน transaction ของ createDebtFromRefund) — ยอดต้องไม่ขยับก่อนถึงตอนหัก
-        $wallet = \App\Models\Wallet::where('user_id', $userId)->lockForUpdate()->first();
+        // หนี้จากการคืนเงินออเดอร์เป็นของร้าน → หักจากกระเป๋าร้าน
+        $wallet = \App\Models\Wallet::shop()->where('user_id', $userId)->lockForUpdate()->first();
         // กระเป๋าถูกระงับ/ล็อกหักเงินไม่ได้ → ถือว่าไม่มีเงินให้หัก ทั้งยอดกลายเป็นหนี้
         if (! $wallet || ! $wallet->isActive()) {
             return 0;
@@ -253,13 +254,14 @@ class DebtCollectionService
     protected function deductFromWallet(User $user, float $amount, string $sourceType, int $sourceId, string $reason): void
     {
         $amount = round($amount, 2);
-        if (! $user->wallet || $amount <= 0) {
+        $wallet = $user->shopWallet()->first();
+        if (! $wallet || $amount <= 0) {
             return;
         }
 
         // 🐛 แก้ 2026-12-22: เดิมใช้ประเภท 'refund_deduction' (ไม่มีใน enum) ยอดติดลบ และไม่ใส่ balance_before
         //    → ล้มทุกครั้ง · ตอนนี้หักภายใต้ล็อกแถวผ่าน WalletService (ยอดไม่พอ = โยน error ให้ย้อนทั้งรายการ)
-        app(WalletService::class)->deductForService($user->wallet, $amount, $reason, $sourceType, $sourceId, ['purpose' => 'refund_deduction']);
+        app(WalletService::class)->deductForService($wallet, $amount, $reason, $sourceType, $sourceId, ['purpose' => 'refund_deduction']);
     }
 
     /**

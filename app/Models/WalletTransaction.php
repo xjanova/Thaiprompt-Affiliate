@@ -43,6 +43,7 @@ class WalletTransaction extends Model
         'fresh_market_refund' => 'fresh_market_payment',
         'brand_errand_refund' => 'brand_errand_payment',
         'service_booking_refund' => 'service_booking',
+        'eve_product_refund' => 'eve_product_fee',
     ];
 
     protected $fillable = [

@@ -822,7 +822,7 @@ class ShopCheckoutService
         ];
 
         if ($paymentMethod === PaymentMethod::WALLET) {
-            $result['wallet_balance'] = round((float) (Wallet::where('user_id', $user->id)->value('balance') ?? 0), 2);
+            $result['wallet_balance'] = round((float) (Wallet::personal()->where('user_id', $user->id)->value('balance') ?? 0), 2);
         }
 
         return $result;

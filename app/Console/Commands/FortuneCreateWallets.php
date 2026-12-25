@@ -21,7 +21,7 @@ class FortuneCreateWallets extends Command
         $created = 0;
 
         foreach ($members as $member) {
-            $wallet = Wallet::where('user_id', $member->user_id)->first();
+            $wallet = Wallet::personal()->where('user_id', $member->user_id)->first();
             if (! $wallet) {
                 Wallet::create([
                     'user_id' => $member->user_id,

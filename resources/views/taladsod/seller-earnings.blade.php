@@ -15,7 +15,7 @@
     $maxNet = max(1, (float) collect($daily)->max('net'));
     $sum14 = round((float) collect($daily)->sum('net'), 2);
     $orders14 = (int) collect($daily)->sum('orders');
-    $walletUrl = \Illuminate\Support\Facades\Route::has('user.wallet.index') ? route('user.wallet.index') : null;
+    $walletUrl = \Illuminate\Support\Facades\Route::has('user.wallet.withdraw') ? route('user.wallet.withdraw', ['wallet' => 'shop']) : null;
     $periodArt = [
         'today' => 'images/nova/deco/coins.webp',
         'week' => 'images/nova/wallet/deposit.webp',
@@ -39,7 +39,7 @@
             <p class="nvm-ph__lead">นับจากออเดอร์ที่ลูกค้ายืนยันรับของแล้ว (เสร็จสิ้น) · ยอดขาย = ที่ลูกค้าจ่าย รวม GP ที่บวกบนราคาร้าน · ยอดสุทธิ = เงินที่ร้านได้</p>
             @if($walletUrl)
                 <div data-tour="market-shop.earnings.wallet" class="nvm-hero__actions nvm-td-acts">
-                    <a class="nvm-btn nvm-btn--gold" href="{{ $walletUrl }}"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>กระเป๋าเงิน ฿{{ $ui::money($walletBalance) }}</a>
+                    <a class="nvm-btn nvm-btn--gold" href="{{ $walletUrl }}"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>กระเป๋าร้านค้า ฿{{ $ui::money($walletBalance) }}</a>
                 </div>
             @endif
         </div>
@@ -150,7 +150,7 @@
             </div>
         @endif
         @if($walletUrl)
-            <a href="{{ $walletUrl }}" class="nvm-btn nvm-btn--line nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>ดูกระเป๋าเงิน / ถอนเงิน</a>
+            <a href="{{ $walletUrl }}" class="nvm-btn nvm-btn--line nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>ถอนเงินจากกระเป๋าร้านค้า</a>
         @endif
     </section>
 </div>

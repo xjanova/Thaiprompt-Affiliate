@@ -77,7 +77,7 @@ class DeferredSettlementTest extends HandoverTestCase
         $this->assertSame(EarningsLedger::STATUS_PAID, $ledger->status);
         $this->assertEqualsWithDelta(55.0, (float) data_get($ledger->breakdown, 'calculations.rider_cost_deduction'), 0.001);
         $this->assertEqualsWithDelta(0.0, (float) data_get($ledger->breakdown, 'calculations.shipping_share'), 0.001);
-        $this->assertEqualsWithDelta(35.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(35.0, $this->shopBalance($seller), 0.001);
 
         // ไรเดอร์: ค่าส่ง 32 + โบนัส 15 = 47
         $this->assertEqualsWithDelta(47.0, $this->riderEarningCredits($job), 0.001);
@@ -104,7 +104,7 @@ class DeferredSettlementTest extends HandoverTestCase
         $this->completeByScans($buyer, $order, $rider, $job);
 
         // ร้านได้เฉพาะค่าสินค้าหลังหัก GP (90) — ค่าส่ง 40 เป็นของไรเดอร์ 32 + แพลตฟอร์ม 8
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
         $this->assertEqualsWithDelta(8.0, (float) PlatformTransaction::where('source_type', 'rider_job')
             ->where('source_id', $job->id)
@@ -135,7 +135,7 @@ class DeferredSettlementTest extends HandoverTestCase
         $this->assertSame('failed', $job->fresh()->status);
         $this->assertEqualsWithDelta(140.0, $this->walletOf($buyer), 0.001, 'คืนเต็มจำนวนรวมค่าส่ง');
         $this->assertSame(0.0, $this->riderEarningCredits($job));
-        $this->assertEqualsWithDelta(0.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(0.0, $this->shopBalance($seller), 0.001);
         $this->assertSame(0, EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)->count());
 
         // เงินในระบบเพิ่มเท่ายอดที่ผู้ซื้อเคยจ่ายเท่านั้น (ไม่มีเงินงอก)
@@ -243,7 +243,7 @@ class DeferredSettlementTest extends HandoverTestCase
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $fresh->order_status);
         $this->assertSame('released', $fresh->escrow_status);
         // ร้าน: ราคาร้าน 100 − โบนัส 5 = 95 และ seller_earning ถูกเขียนเป็นยอดที่ได้จริง
-        $this->assertEqualsWithDelta(95.0, $this->walletOf($sellerUser), 0.001);
+        $this->assertEqualsWithDelta(95.0, $this->shopBalance($sellerUser), 0.001);
         $this->assertEqualsWithDelta(95.0, (float) $fresh->seller_earning, 0.001);
         $this->assertEqualsWithDelta(round((float) $job->rider_earnings + 5, 2), $this->riderEarningCredits($job), 0.001);
         $this->assertNotNull($data['settlement']);
@@ -279,7 +279,7 @@ class DeferredSettlementTest extends HandoverTestCase
         $this->assertEqualsWithDelta($balanceAfterPay + $paid, $this->walletOf($buyer), 0.001, 'คืนเต็มจำนวนรวมค่าส่ง');
         $this->assertSame('failed', $job->fresh()->status);
         $this->assertSame(0.0, $this->riderEarningCredits($job));
-        $this->assertEqualsWithDelta(0.0, $this->walletOf($sellerUser), 0.001);
+        $this->assertEqualsWithDelta(0.0, $this->shopBalance($sellerUser), 0.001);
         $this->assertSame(DeliveryHandover::STATUS_REFUNDED, $this->handoverOf($job)->status);
     }
 

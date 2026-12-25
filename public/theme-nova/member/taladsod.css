@@ -25,6 +25,7 @@
 .nvm-td-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .nvm-td-grow { flex: 1 1 200px; }
 .nvm-td-grow .nvm-btn { width: 100%; }
+.nvm-td-item .nvm-td-grow { flex-basis: 90px; }
 
 /* ── จุดสถานะ (กระพริบเมื่อสด) ─────────────────────────── */
 .nvm-td-dot { display: inline-block; width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--nvm-ink-3); box-shadow: 0 0 0 4px var(--nvm-track); vertical-align: middle; }

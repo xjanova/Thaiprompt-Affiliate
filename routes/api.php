@@ -313,6 +313,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/withdraw', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'withdraw'])
                 ->middleware(['throttle:5,1,api-withdraw', 'idempotency'])
                 ->name('api.v1.wallet.withdraw');
+            // ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านของตัวเอง
+            Route::post('/move', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'move'])
+                ->middleware(['throttle:10,1,api-wallet-move', 'idempotency'])
+                ->name('api.v1.wallet.move');
             Route::get('/withdrawals', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'history'])
                 ->name('api.v1.wallet.withdrawals');
             Route::post('/withdrawals/{id}/cancel', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'cancel'])
@@ -1004,7 +1008,9 @@ Route::prefix('v1/chatbot')->middleware(['auth:sanctum', 'bot.package'])->name('
         Route::get('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'show'])->name('show');
         Route::put('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'update'])->name('update');
         Route::delete('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'destroy'])->name('destroy');
-        Route::post('/{id}/test', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'test'])->name('test');
+        // ทุกครั้งที่ทดสอบอาจเสียค่า AI ของเว็บ จึงจำกัดต่อผู้ใช้ และรวมในโควต้ารายวัน (config/chatbot.php)
+        Route::post('/{id}/test', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'test'])
+            ->middleware('throttle:10,1,api-chatbot-test')->name('test');
         Route::post('/{id}/clone', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'clone'])->name('clone');
         Route::get('/{id}/stats', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'stats'])->name('stats');
 

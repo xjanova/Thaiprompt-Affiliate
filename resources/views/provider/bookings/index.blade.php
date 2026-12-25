@@ -37,6 +37,9 @@
         </div>
     </div>
 
+    {{-- ป้ายชวนเข้าห้องเรียน --}}
+    <x-nova.learn-banner :user="auth()->user()" class="mb-6" />
+
     {{-- Stats Cards --}}
     <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
         <div class="p-4 rounded-xl backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/50 shadow-lg hover:shadow-xl transition-all duration-300">
@@ -283,6 +286,9 @@
             {{ $bookings->links() }}
         </div>
     @endif
+
+    {{-- ป้ายแนะนำเครื่องมือ --}}
+    <x-nova.tools-banner area="provider" class="mt-8 mb-16" />
 
     {{-- Reject Modal --}}
     <div x-show="showRejectModal"

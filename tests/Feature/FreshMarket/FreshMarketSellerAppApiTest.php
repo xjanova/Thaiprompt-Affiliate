@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\UsesShopWallet;
 use Tests\TestCase;
 
 /**
@@ -37,6 +38,7 @@ use Tests\TestCase;
 class FreshMarketSellerAppApiTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesShopWallet;
 
     protected function setUp(): void
     {
@@ -663,8 +665,7 @@ class FreshMarketSellerAppApiTest extends TestCase
         // ร้านอื่น (ห้ามปน)
         $this->order($otherShop, $buyer, ['total_amount' => 500, 'platform_fee' => 50, 'seller_earning' => 450, 'completed_at' => '2026-09-15 11:00:00']);
 
-        Wallet::where('user_id', $user->id)->update(['balance' => 321.5]);
-        $wallet = Wallet::where('user_id', $user->id)->firstOrFail();
+        $wallet = $this->setShopBalance($user, 321.5);
         WalletTransaction::create([
             'wallet_id' => $wallet->id, 'user_id' => $user->id, 'transaction_id' => 'TX-'.Str::random(10), 'type' => 'deposit',
             'amount' => 90, 'balance_before' => 231.5, 'balance_after' => 321.5, 'description' => 'รายได้ออเดอร์ตลาดสด',

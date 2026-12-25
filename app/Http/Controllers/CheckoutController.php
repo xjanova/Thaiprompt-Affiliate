@@ -104,7 +104,7 @@ class CheckoutController extends Controller
         $paymentMethods = $this->paymentService->getAvailablePaymentMethods();
 
         // Get user wallet balance for wallet payment
-        $wallet = Wallet::where('user_id', auth()->id())->first();
+        $wallet = Wallet::personal()->where('user_id', auth()->id())->first();
         $walletBalance = $wallet ? $wallet->balance : 0;
 
         // 🛵 (2026-09-26) ส่งด้วยไรเดอร์ / เก็บเงินปลายทาง / คูปอง — คิดด้วยกฎชุดเดียวกับแอป (ShopCartService)
@@ -539,7 +539,7 @@ class CheckoutController extends Controller
         // Get wallet balance if payment method is wallet
         $walletBalance = 0;
         if ($order->payment_method === 'wallet') {
-            $wallet = Wallet::where('user_id', auth()->id())->first();
+            $wallet = Wallet::personal()->where('user_id', auth()->id())->first();
             $walletBalance = $wallet ? $wallet->balance : 0;
         }
 

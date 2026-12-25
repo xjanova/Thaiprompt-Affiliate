@@ -288,7 +288,12 @@ class LineKycService
         $this->sendLineMessage($lineUserId, $successMessage);
 
         // 5. ส่ง notification ไปยัง Admin
-        $this->notificationService->notifyAdminsNewKycSubmission($kyc);
+        // 🐛 (2026-12-25) เดิมเรียก method ที่ไม่มีอยู่จริง → แอดมินไม่ได้แจ้งเตือน และขั้นตอนนี้ล้มทั้งที่รูปบันทึกแล้ว
+        try {
+            $this->notificationService->notifyAdminNewKyc($kyc->loadMissing('user'));
+        } catch (\Throwable $e) {
+            Log::warning('LINE KYC: notify admins failed', ['kyc_id' => $kyc->id, 'error' => class_basename($e)]);
+        }
 
         // 6. บันทึก log
         Log::info('LINE KYC: Selfie processed', [

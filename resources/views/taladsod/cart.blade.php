@@ -42,6 +42,8 @@
             <a href="{{ route('taladsod.home') }}" class="tp-btn"><i class="fas fa-plus" aria-hidden="true"></i> เลือกซื้อต่อ</a>
         </div>
 
+        <x-theme-v4.separate-order-note current="market" style="margin-bottom:16px;" />
+
         @if(count($shops) === 0)
             <div data-tour="market.cart.empty" class="tp-card ts-empty" style="padding:48px 18px;">
                 <span class="em tp-tile" aria-hidden="true"><i class="fas fa-basket-shopping"></i></span>

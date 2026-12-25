@@ -353,10 +353,10 @@ export default function TaladsodSellerEarningsScreen() {
           )}
           <View style={[styles.walletRow, { borderTopColor: colors.divider }]}>
             <View style={styles.flex}>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>ยอดในกระเป๋าเงินตอนนี้</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>ยอดในกระเป๋าร้านค้าตอนนี้</Text>
               <PriceText amount={data.wallet_balance} size="lg" tone="gold" decimals={2} />
             </View>
-            <Button3D title="ถอนเงิน" icon="bank" size="sm" variant="navy" onPress={() => router.push('/wallet-withdraw' as never)} />
+            <Button3D title="ถอนเงิน" icon="bank" size="sm" variant="navy" onPress={() => router.push('/wallet-withdraw?wallet=shop' as never)} />
           </View>
         </Card3D>
       </>

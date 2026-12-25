@@ -7,6 +7,8 @@ use App\Models\EveProductWish;
 use App\Models\Product;
 use App\Services\Eve\EveActor;
 use App\Services\Eve\EveAdminBrain;
+use App\Services\Eve\EveBusinessUpgrade;
+use App\Services\Eve\EveClassroomGuide;
 use App\Services\Eve\EveConfig;
 use App\Services\Eve\EveCustomerPrompt;
 use App\Services\Eve\EveIntent;
@@ -14,9 +16,14 @@ use App\Services\Eve\EveIntentResolver;
 use App\Services\Eve\EveKnowledge;
 use App\Services\Eve\EveMemberBrain;
 use App\Services\Eve\EvePageContext;
+use App\Services\Eve\EvePhotoReader;
+use App\Services\Eve\EveProductHelper;
+use App\Services\Eve\EveSlipCheck;
 use App\Services\Eve\EveTicketHandoff;
 use App\Services\Eve\EveTourCatalog;
+use App\Services\Eve\EveZoneGuide;
 use App\Services\Eve\PersonaIdentityResolver;
+use App\Services\Fortune\FortuneVoiceTranscribeService;
 use App\Services\FortuneAIService;
 use App\Services\Tts\GttsProvider;
 use Illuminate\Http\JsonResponse;
@@ -96,6 +103,26 @@ class EveAssistantController extends Controller
     /** เพดานจำนวนไฟล์เสียงในแคช — เกินแล้วตัดตัวที่ไม่ได้ใช้นานสุดทิ้ง */
     private const TTS_CACHE_MAX_FILES = 4000;
 
+    /** ส่งรูป: ขนาดไฟล์ (หน้าเว็บย่อเหลือไม่กี่ร้อย KB) และจำนวนรูปต่อวัน */
+    private const PHOTO_MAX_KB = 5120;
+
+    private const PHOTO_DAILY_GUEST = 10;
+
+    private const PHOTO_DAILY_MEMBER = 40;
+
+    private const PHOTO_NOTE_KEY = 'eve_photo_note';
+
+    private const PHOTO_NOTE_SECONDS = 900;
+
+    /** ไมค์ (เฉพาะที่เซิร์ฟเวอร์ถอดให้ซึ่งมีค่าใช้จ่าย): ขนาดคลิป คลิปต่อคนต่อวัน และวินาทีรวมทั้งเว็บต่อวัน */
+    private const VOICE_MAX_KB = 768;
+
+    private const VOICE_DAILY_GUEST = 20;
+
+    private const VOICE_DAILY_MEMBER = 80;
+
+    private const VOICE_DAILY_SECONDS = 3600;
+
     /**
      * 🚫 บัญชีดำ "ป้ายความเสี่ยงภายใน" ที่ห้ามหลุดถึงลูกค้าเด็ดขาด
      *
@@ -127,7 +154,11 @@ class EveAssistantController extends Controller
         EveKnowledge $knowledge,
         EveTicketHandoff $handoff,
         EveIntentResolver $resolver,
-        EveCustomerPrompt $customerPrompt
+        EveCustomerPrompt $customerPrompt,
+        EveBusinessUpgrade $businessUpgrade,
+        EveClassroomGuide $classroom,
+        EveZoneGuide $zoneGuide,
+        EveProductHelper $productHelper
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -136,6 +167,8 @@ class EveAssistantController extends Controller
             'history.*.content' => 'required_with:history|string|max:1000',
             // ชื่อ route ของหน้าที่ลูกค้ายืนอยู่ (widget ส่งมา) — ผ่าน whitelist อีกชั้นเสมอ
             'page' => 'nullable|string|max:80',
+            // การ์ดลงสินค้าเปิดอยู่ในแชท → ข้อความนี้อาจเป็นข้อมูลสินค้า (เจ้าของร่างดูจาก Auth เท่านั้น)
+            'product_card' => 'nullable|boolean',
         ]);
 
         $user = $request->user();
@@ -146,6 +179,29 @@ class EveAssistantController extends Controller
 
         // 📍 หน้าปัจจุบัน — ถ้าไม่รู้จักชื่อ route นี้ จะได้ null แล้วเงียบไป (ไม่พูดถึงหน้า)
         $routeName = is_string($data['page'] ?? null) && $pages->lookup($data['page']) ? $data['page'] : null;
+
+        // 👑 ขออัปเกรดเป็นนักธุรกิจ → เซิร์ฟเวอร์ทำให้เลย · 🗺️ ให้เลือกเขตผู้จัดการ → เซิร์ฟเวอร์เลือกเขตว่างจริงให้
+        //    ทั้งสองเรื่องไม่ผ่าน AI จึงไม่กินโควตาและไม่ตอบมั่ว
+        $recent = fn () => $this->loadMemberMemory($this->memoryOwnerId($actor), [])[0];
+        $done = $businessUpgrade->handle($actor, $data['message'], $recent)
+            ?? $zoneGuide->handle($actor, $data['message'], $routeName, $recent);
+        if ($done) {
+            $memoryOwnerId = $this->memoryOwnerId($actor);
+            $this->saveMemberMemory($memoryOwnerId, $this->loadMemberMemory($memoryOwnerId, [])[0], $data['message'], $done['reply']);
+
+            return response()->json([
+                'success' => true,
+                'data' => $done + ['products' => [], 'search' => null, 'choices' => [], 'tours' => [], 'intent' => null, 'tier' => $actor->tier],
+            ]);
+        }
+
+        // 📸 ลงสินค้าจากรูปถ่าย → เซิร์ฟเวอร์จดและทวนให้ (พิมพ์ในแชทไม่ทำให้หักเงิน ต้องกดปุ่ม OK ในการ์ด)
+        if ($listing = $productHelper->handle($actor, $data['message'], (bool) ($data['product_card'] ?? false))) {
+            return response()->json([
+                'success' => true,
+                'data' => $listing + ['products' => [], 'search' => null, 'tours' => [], 'tier' => $actor->tier],
+            ]);
+        }
 
         // 💸 เพดานการใช้งานต่อวัน (ซ้อนบน throttle รายนาทีของ route)
         //    endpoint นี้ใช้ AI key pool "ก้อนเดียวกับการดูดวงที่ลูกค้าจ่ายเงิน"
@@ -197,6 +253,19 @@ class EveAssistantController extends Controller
             array_unshift($menus, $market);   // ของกินไม่ได้อยู่ในคลังสินค้าออนไลน์ → ต้องมีปุ่มไปตลาดสดเสมอ
         }
 
+        // 🎓 ถามแบบอยากทำเป็นหรืออยากเข้าใจ → หาบทเรียนที่ตรงเรื่องมาช่วยตอบ และมีปุ่มพาไปเรียนต่อ
+        //    ข้อความที่ต่อจากเรื่องเดิม ("แล้วขั้นต่ำเท่าไหร่") ใช้ข้อความที่มีเรื่องเดิมนำหน้า ไม่งั้นจับบทไม่ได้
+        $findLesson = fn () => $classroom->find(
+            $actor,
+            $intent->followUp ? $intent->lookup : $data['message'],
+            $intent->teach ? $intent->knowledgeTopics() : $intent->topics,
+            array_column($menus, 'route')
+        );
+        $lesson = $intent !== null && ! $intent->is(EveIntent::PRODUCT)
+            && ($classroom->wantsToLearn($data['message']) || $intent->is(EveIntent::MENU))
+                ? $findLesson()
+                : null;
+
         // 🧠 ประกอบสมองตามระดับผู้ใช้:
         //    ลูกค้า → กฎหลัก + เฉพาะความรู้/ข้อมูลบัญชี/เครื่องมือที่เจตนานี้ต้องใช้
         //    แอดมิน → บุคลิกผู้ช่วยหลังบ้าน + ตัวเลขจริงจากระบบ (ห้าม AI เดาเลขเอง)
@@ -204,6 +273,12 @@ class EveAssistantController extends Controller
         $systemPrompt = $intent === null
             ? $this->buildAdminSystemPrompt($actor, $routeName, $pages, $adminBrain, $data['message'])
             : $this->buildCustomerSystemPrompt($actor, $intent, $customerPrompt, $routeName, $pages, $personas, $members, $knowledge, $menus, $pageTours, $tourCatalog, $data['message']);
+        if (($lessonBlock = $classroom->describe($lesson)) !== '') {
+            $systemPrompt .= "\n\n".$lessonBlock;
+        }
+        if ($memoryOwnerId === null && ($photoNote = $this->recentPhotoNote($request)) !== '') {
+            $systemPrompt .= "\n\n".$photoNote;
+        }
         $userMessage = $this->buildUserMessage($history, $data['message'], $memorySummary, $intent);
 
         // แอดมินต้องการรายงาน/สรุปที่ยาวกว่าลูกค้า (ลูกค้า 320 / แอดมิน 1200)
@@ -287,12 +362,18 @@ class EveAssistantController extends Controller
                 $reply = 'ได้เลยค่ะ';
             }
 
-            // 🎫 Eve ไม่รู้คำตอบ / ลูกค้าอยากคุยกับทีมงาน → ชี้ไปตั๋วช่วยเหลือพร้อมปุ่มเสมอ (ไม่พึ่งว่าโมเดลจะจำกฎได้)
+            // 🎫 Eve ไม่รู้คำตอบ → พาไปห้องเรียน / ลูกค้าอยากคุยกับทีมงาน → ชี้ไปตั๋วช่วยเหลือ พร้อมปุ่มเสมอ (ไม่พึ่งว่าโมเดลจะจำกฎได้)
             $offerTicket = false;
+            $learn = null;
+            $unknown = false;
             if (! $actor->isAdmin()) {
-                [$reply, $offerTicket] = $handoff->finish($reply, $data['message'], $actor, $products !== []);
+                $unknown = $products === [] && $handoff->admitsUnknown($reply);
+                $lesson ??= $unknown ? $findLesson() : null;
+                [$reply, $offerTicket] = $handoff->finish($reply, $data['message'], $actor, $products !== [], $lesson);
                 // คนที่กำลังเจอปัญหาต้องมีทางไปหาทีมงานเสมอ แม้คำตอบจะไม่ได้พูดถึงตั๋ว
                 $offerTicket = $offerTicket || $intent->is(EveIntent::SUPPORT);
+                // ค้นสินค้าอยู่ไม่ต้องชวนเรียน · ไม่รู้คำตอบและไม่มีบทที่ตรง → พาไปหน้ารวมห้องเรียน
+                $learn = ($lesson !== null && $search === null) || $unknown ? $classroom->action($lesson) : null;
             }
 
             // 🎓 ถามวิธีใช้งาน → แนบบทสอนสปอตไลต์ของหน้านี้ให้กดเริ่มได้ทันที (ข้อมูลเขียนไว้แล้ว ไม่ใช่ AI แต่ง)
@@ -301,6 +382,12 @@ class EveAssistantController extends Controller
                 fn ($t) => ['id' => $t['id'], 'title' => $t['title'], 'summary' => $t['summary']],
                 $intent === null ? [] : $this->relevantTours($intent, $pageTours, $menus, $routeName)
             );
+
+            // 👑 คุยเรื่องนักธุรกิจและยังเป็นผู้บริโภค → มีปุ่มให้ Eve อัปเกรดให้เลย
+            $actions = $pages->actionsFor($actor, $menus, $routeName, $offerTicket, $learn, $unknown && $lesson !== null);
+            if ($offer = $businessUpgrade->offer($actor, $data['message'])) {
+                $actions = array_slice([$offer, ...$actions], 0, EvePageContext::MAX_ACTIONS);
+            }
 
             // 💾 บันทึกเทิร์นล่าสุดลงความจำของสมาชิก (เก็บเฉพาะข้อความที่ผ่านการล้างแล้ว)
             //    guest/แอดมิน = ไม่เขียนอะไรเลย (memoryOwnerId คืน null)
@@ -318,7 +405,7 @@ class EveAssistantController extends Controller
                     // 🧭 ปุ่มลัดพาไปหน้าที่ถูกต้อง — url ถูกสร้างจากชื่อ route ฝั่งเซิร์ฟเวอร์
                     //    ไม่เคย echo url ที่ไคลเอนต์ส่งมา และกรองตามสิทธิ์ของผู้ใช้แล้ว
                     //    เมนูที่ตรงคำถามมาก่อน ถ้าไม่มีจึงใช้ปุ่มลัดพื้นฐานของบทบาทนั้น
-                    'actions' => $pages->actionsFor($actor, $menus, $routeName, $offerTicket),
+                    'actions' => $actions,
                     // 💬 ตัวเลือกให้กดแทนการพิมพ์ (มีเฉพาะตอน Eve ถามกลับ)
                     'choices' => [],
                     'tours' => $tours,
@@ -338,6 +425,161 @@ class EveAssistantController extends Controller
                 'data' => ['mood' => 'concerned'],
             ], 200); // ตอบ 200 + ข้อความสุภาพ ให้ widget แสดงได้เลย
         }
+    }
+
+    /**
+     * POST /eve/photo — ส่งรูปให้น้อง Eve ดู (พร้อมข้อความหรือไม่ก็ได้)
+     *
+     * รูปไม่ถูกเก็บ · สมาชิกจำเฉพาะข้อความของเทิร์นนี้ · ผู้เยี่ยมชมจำคำตอบไว้ใน session สั้นๆ เพื่อถามต่อได้
+     */
+    public function photo(Request $request, EvePhotoReader $reader, EveCustomerPrompt $customerPrompt, EveKnowledge $knowledge, EvePageContext $pages, EveSlipCheck $slips): JsonResponse
+    {
+        if (! EveConfig::get('photo_chat_enabled')) {
+            return $this->politeFailure('ตอนนี้ปิดการส่งรูปไว้ค่ะ พิมพ์บอก Eve ได้เลยนะคะ');
+        }
+        $data = $request->validate([
+            'photo' => 'required|file|mimes:jpg,jpeg,png,webp|max:'.self::PHOTO_MAX_KB,
+            'message' => 'nullable|string|max:500',
+            'page' => 'nullable|string|max:80',
+        ]);
+
+        $actor = EveActor::fromRequest($request);
+        $user = $request->user();
+        $caption = trim((string) ($data['message'] ?? ''));
+        if ($caption !== '' && ($attack = FortuneAIService::detectAdversarialInput($caption)) !== null) {
+            return $this->politeFailure($this->scrubInternalArtifacts(FortuneAIService::buildAdversarialReply($attack)));
+        }
+
+        $photoLimit = $actor->isGuest() ? self::PHOTO_DAILY_GUEST : self::PHOTO_DAILY_MEMBER;
+        $photoKey = 'eve:photo:daily:'.sha1($actor->quotaKey($request)).':'.now()->format('Ymd');
+        if ((int) Cache::get($photoKey, 0) >= $photoLimit) {
+            return $this->politeFailure('วันนี้ส่งรูปครบจำนวนแล้วค่ะ พิมพ์คุยต่อได้ พรุ่งนี้ส่งรูปใหม่ได้อีกนะคะ');
+        }
+        if (! $this->consumeDailyQuota($request, $user?->id, $actor)) {
+            return $this->politeFailure('วันนี้น้อง Eve คุยครบโควตาแล้วค่ะ พรุ่งนี้มาคุยกันใหม่นะคะ หรือทักแอดมินได้เลยค่ะ');
+        }
+
+        $image = $reader->prepare($data['photo']);
+        if ($image === null) {
+            return $this->politeFailure('เปิดรูปนี้ไม่ได้ค่ะ ลองถ่ายใหม่ หรือเลือกรูป JPG หรือ PNG นะคะ');
+        }
+
+        $memoryOwnerId = $this->memoryOwnerId($actor);
+        [$history, $summary] = $this->loadMemberMemory($memoryOwnerId, []);
+        $routeName = is_string($data['page'] ?? null) && $pages->lookup($data['page']) ? $data['page'] : null;
+        $system = implode("\n\n", array_filter([
+            $customerPrompt->core($actor),
+            $reader->guidance(),
+            $caption !== '' ? $knowledge->buildBlockFor($caption) : '',
+            $pages->describe($routeName),
+        ]));
+
+        try {
+            $reply = $reader->read($image, $system, $this->buildUserMessage($history, $caption !== '' ? $caption : 'ช่วยดูรูปนี้ให้หน่อย', $summary));
+            // 🧾 เป็นสลิป (QR ท้ายสลิป หรือ AI บอก) → เซิร์ฟเวอร์ตรวจและเขียนคำตอบเอง ไม่ใช้คำของ AI เรื่องเงิน
+            $photoPath = $data['photo']->getRealPath();
+            $slipQr = $slips->slipQr((string) file_get_contents($photoPath));
+            [$reply, $slipSeen] = $reply === null ? [null, null] : EveSlipCheck::pullTag($reply);
+            if ($reply === null && $slipQr === null) {
+                return $this->politeFailure('ตอนนี้ Eve ดูรูปไม่ได้ชั่วคราวค่ะ ลองส่งใหม่อีกครั้ง หรือพิมพ์บอกได้เลยนะคะ');
+            }
+            Cache::add($photoKey, 0, now()->endOfDay());
+            Cache::increment($photoKey);
+
+            $products = $actions = [];
+            $search = null;
+            if ($slipQr === null && $slipSeen === null) {
+                [$reply, $products, $mood, $search] = $this->runProductSearch($reply, $caption, $user?->id, $history, false);
+                $reply = $this->scrubInternalArtifacts($reply) ?: 'ได้เลยค่ะ';
+            } elseif ($user === null) {
+                $reply = 'ได้รับสลิปแล้วค่ะ เข้าสู่ระบบก่อนนะคะ Eve จะได้ตรวจว่าเงินเข้าไหมและเทียบกับบิลของคุณให้ แล้วส่งสลิปมาใหม่อีกครั้งได้เลย';
+                $mood = 'calm';
+                $actions = [['label' => 'เข้าสู่ระบบ', 'url' => route('login')]];
+            } else {
+                ['reply' => $reply, 'mood' => $mood, 'actions' => $actions] = $slips->answer($user, $photoPath, $slipQr, $slipSeen ?? ['amount' => null, 'at' => null]);
+            }
+        } catch (Throwable $e) {
+            Log::warning('Eve photo: failed', ['error' => mb_substr($e->getMessage(), 0, 200)]);
+
+            return $this->politeFailure('ขออภัยค่ะ ระบบขัดข้องชั่วคราว ลองใหม่อีกครั้งนะคะ');
+        }
+
+        $this->saveMemberMemory($memoryOwnerId, $history, trim('(ส่งรูปให้ดู) '.$caption), $reply);
+        if ($memoryOwnerId === null) {
+            $request->session()->put(self::PHOTO_NOTE_KEY, ['at' => time(), 'note' => mb_substr($this->sanitizeTurnContent($reply), 0, 600)]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => ['reply' => $reply, 'mood' => $mood, 'products' => $products, 'search' => $search, 'actions' => $actions, 'choices' => [], 'tours' => [], 'intent' => null, 'tier' => $actor->tier],
+        ]);
+    }
+
+    /**
+     * POST /eve/voice — ถอดเสียงไมค์เป็นข้อความ (ทางสำรองเมื่อเบราว์เซอร์ถอดเองไม่ได้ เช่น เปิดในแอป LINE/Facebook)
+     *
+     * ใช้ Scribe ตัวเดียวกับเว็บจันทราซึ่งมีงบรายวันร่วมกัน → น้อง Eve มีเพดานของตัวเอง ไม่ให้กินส่วนของลูกค้าที่จ่ายเงิน
+     * ไฟล์เสียงไม่ถูกเก็บ
+     */
+    public function voice(Request $request): JsonResponse
+    {
+        if (! EveConfig::get('voice_chat_enabled')) {
+            return response()->json(['success' => false, 'code' => 'VOICE_OFF', 'message' => 'ตอนนี้ปิดไมค์ไว้ค่ะ พิมพ์แทนได้เลยนะคะ'], 503);
+        }
+        $file = $request->validate([
+            'audio' => 'required|file|max:'.self::VOICE_MAX_KB
+                .'|mimetypes:audio/webm,video/webm,audio/ogg,application/ogg,audio/mp4,video/mp4,audio/x-m4a,audio/aac,audio/mpeg,audio/wav,audio/x-wav,audio/wave',
+        ])['audio'];
+
+        $actor = EveActor::fromRequest($request);
+        $day = now()->format('Ymd');
+        $mineKey = 'eve:voice:daily:'.sha1($actor->quotaKey($request)).':'.$day;
+        $allKey = 'eve:voice:seconds:'.$day;
+        if ((int) Cache::get($mineKey, 0) >= ($actor->isGuest() ? self::VOICE_DAILY_GUEST : self::VOICE_DAILY_MEMBER)
+            || (int) Cache::get($allKey, 0) >= self::VOICE_DAILY_SECONDS) {
+            return response()->json(['success' => false, 'code' => 'VOICE_LIMIT', 'message' => 'วันนี้ใช้ไมค์ครบจำนวนแล้วค่ะ พิมพ์คุยต่อได้เลยนะคะ'], 429);
+        }
+        Cache::add($mineKey, 0, now()->endOfDay());
+        Cache::increment($mineKey);
+
+        $result = app(FortuneVoiceTranscribeService::class)->transcribe(
+            $file->getRealPath(),
+            $file->getMimeType(),
+            null,
+            $actor->user ? 'eve-'.$actor->user->id : 'eve-guest'
+        );
+        Cache::add($allKey, 0, now()->endOfDay());
+        Cache::increment($allKey, (int) ceil((float) ($result['data']['duration'] ?? 0)));
+
+        if (! $result['success']) {
+            // สาเหตุจริง (คีย์/โควตา) อยู่ใน log ของตัวถอดเสียงแล้ว ไม่ส่งให้ลูกค้า
+            $off = in_array($result['code'], [429, 503], true);
+
+            return response()->json([
+                'success' => false,
+                'code' => $off ? 'VOICE_OFF' : 'VOICE_FAILED',
+                'message' => $off ? 'ตอนนี้ไมค์บนเครื่องนี้ใช้ไม่ได้ค่ะ พิมพ์แทนได้เลยนะคะ' : 'ฟังไม่สำเร็จค่ะ ลองพูดใหม่ หรือพิมพ์แทนนะคะ',
+            ], $off ? 503 : 502);
+        }
+
+        return response()->json(['success' => true, 'data' => ['text' => mb_substr(trim((string) $result['data']['text']), 0, 500)]]);
+    }
+
+    /** ตอบ 200 พร้อมข้อความสุภาพ ให้วิดเจ็ตแสดงเป็นคำพูดของน้อง Eve ได้เลย */
+    private function politeFailure(string $message): JsonResponse
+    {
+        return response()->json(['success' => false, 'message' => $message, 'data' => ['mood' => 'concerned']]);
+    }
+
+    /** คนที่ไม่มีความจำฝั่งเซิร์ฟเวอร์: คำตอบเรื่องรูปล่าสุด เพื่อถามต่อได้ ("แล้วสีอื่นล่ะ") */
+    private function recentPhotoNote(Request $request): string
+    {
+        $saved = $request->hasSession() ? $request->session()->get(self::PHOTO_NOTE_KEY) : null;
+        if (! is_array($saved) || time() - (int) ($saved['at'] ?? 0) > self::PHOTO_NOTE_SECONDS) {
+            return '';
+        }
+
+        return '[รูปที่เขาเพิ่งส่งมา คุณดูแล้วและตอบไว้ว่า ใช้เป็นบริบทเมื่อเขาถามต่อเรื่องรูปเท่านั้น] '.($saved['note'] ?? '');
     }
 
     /**
@@ -429,7 +671,7 @@ class EveAssistantController extends Controller
         $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
 
         if ($text === '' || mb_strlen($text) > self::TTS_MAX_CHARS) {
-            // ตอบ 4xx เฉยๆ — widget จะถอยไปใช้เสียงในเครื่อง (Web Speech) เอง
+            // ตอบ 4xx เฉยๆ — widget จะเงียบ (ห้ามใช้เสียงอื่นแทนเสียงผู้หญิงของ Eve)
             return response()->json(['error' => 'bad_text'], 422);
         }
 

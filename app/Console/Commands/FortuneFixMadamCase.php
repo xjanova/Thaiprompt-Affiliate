@@ -113,7 +113,7 @@ class FortuneFixMadamCase extends Command
 
             if (! $dryRun) {
                 // หัก Admin
-                $adminWallet = Wallet::where('user_id', 1)->first();
+                $adminWallet = Wallet::personal()->where('user_id', 1)->first();
                 if ($adminWallet && $adminWallet->balance >= 10) {
                     $adminWallet->decrement('balance', 10);
                     $this->info("  ✅ หัก Admin wallet: balance = {$adminWallet->fresh()->balance}");
@@ -122,7 +122,7 @@ class FortuneFixMadamCase extends Command
                 }
 
                 // เพิ่ม MADAM
-                $madamWallet = Wallet::firstOrCreate(
+                $madamWallet = Wallet::personal()->firstOrCreate(
                     ['user_id' => 125],
                     ['balance' => 0, 'currency' => 'THB', 'status' => 'active']
                 );

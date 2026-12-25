@@ -1,240 +1,194 @@
 {{--
-    เครื่องคำนวณ TPIX Staking (ธีมโนวาเต็ม) — route closure user.mlm.dividend-simulator (คำนวณในเบราว์เซอร์ ไม่แตะเงินจริง)
-    ตัวแปร: $pools (pool ที่เปิดอยู่จริง: id/name/apy/days/min) — ว่างได้ ถ้าว่างใช้ค่าตัวอย่างและบอกผู้ใช้ตรงๆ
-    🐛 แก้จากหน้าเดิม:
-       - APY 30/60/90/120% ฮาร์ดโค้ดและโฆษณา "ผลตอบแทนสูงสุด 120% ต่อปี" ทั้งที่ระบบจริงอ่าน APY จาก tpix_staking_pools
-         → ใช้ pool จริง, ถ้าไม่มีบอกว่าเป็นตัวเลขตัวอย่าง
-       - ระบบจริงคิดผลตอบแทนแบบไม่ทบต้น (TPIXStakingPool::calculateRewards) แต่หน้านี้เปิดทบต้นเป็นค่าเริ่มต้น → ปิดเป็นค่าเริ่มต้นและอธิบาย
-       - select ระยะล็อกได้ค่าเป็นสตริง ทำให้ day === lockPeriod ไม่ตรง → x-model.number
-       - ปุ่ม "เริ่มต้น Stake" พาไปหน้า dashboard → ไปหน้า staking จริง
-       - รีเซ็ตระหว่างจำลองแล้ว loop ยังวิ่ง และต้องรอ 7 วินาทีทุกครั้ง → คำนวณทันที
-       - Chart.js ไม่ปักเวอร์ชัน → 4.4.1
+    จำลองปันผลสายงาน (ธีมโนวา) — IncomePlanController@dividend
+    ตัวแปร: $rates (อัตราจริงจาก IncomePlanRates) · $hasTeam (มีแถวสายงานแล้ว = ดึงจำนวนทีมจริงได้)
+    แสดงส่วนแบ่ง GP เป็น 3 ก้อนเท่านั้น (ค่าบริหารระบบ · ผู้จัดการเขต · สายงานนักธุรกิจ)
 --}}
 @extends('layouts.user-nova')
 
-@section('title', 'เครื่องคำนวณ TPIX Staking')
+@section('title', 'จำลองปันผลสายงาน')
 
-@push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/mlm.css') }}?v={{ filemtime(public_path('theme-nova/member/mlm.css')) }}">@endpush
+@include('user.mlm.partials.plan-assets')
 
 @php
-    $nvR = fn ($name) => \Illuminate\Support\Facades\Route::has($name);
-    $pools = collect($pools ?? []);
-    $isExample = $pools->isEmpty();
-    $options = $isExample
-        ? collect([[30, 30], [90, 60], [180, 90], [365, 120]])->map(fn ($o, $i) => ['id' => 'ex'.$i, 'name' => 'ตัวอย่าง '.$o[0].' วัน', 'apy' => $o[1], 'days' => $o[0], 'min' => 100])->values()
-        : $pools;
-    $stakeUrl = $nvR('user.staking.index') ? route('user.staking.index') : null;
+    $n = fn ($v) => rtrim(rtrim(number_format((float) $v, 2), '0'), '.');
+    $depthMax = max(1, count($rates['gp']['levels']));
+    $gpChoices = collect($rates['shop']['packages'])
+        ->map(fn ($p) => ['rate' => $p['rate'], 'name' => 'ร้านออนไลน์ '.$p['name']])
+        ->prepend(['rate' => $rates['shop']['fresh_rate'], 'name' => 'ตลาดสด']);
 @endphp
 
 @section('content')
+<div class="nvm-stack nvm-pl" x-data="nvmPlanDividend(@js(route('user.mlm.plan-team')))">
 
-<div class="nvm-stack nvm-ml-page" x-data="nvmMlStaking(@js($options))">
-
-<section class="nvm-ph" aria-labelledby="nvm-mld-h">
+<section class="nvm-ph" aria-labelledby="nvm-pld-h">
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
-            @if($nvR('user.mlm.dashboard'))
-                <a class="nvm-ph__back" href="{{ route('user.mlm.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>แดชบอร์ดสายงาน</a>
+            <div class="nvm-eyebrow nvm-latin">Team dividend</div>
+            <h1 id="nvm-pld-h">ปันผลสายงานมาจากไหน ได้เท่าไร</h1>
+            <p class="nvm-ph__lead">ทุกออเดอร์มี GP ก้อนเล็ก ๆ อยู่ในราคา ระบบแบ่ง {{ $n($rates['gp']['team']) }}% ของก้อนนั้นให้นักธุรกิจ {{ count($rates['gp']['levels']) }} ชั้นเหนือคนซื้อ</p>
+            <div class="nvm-pl-live">ใช้สัดส่วนเดียวกับที่ระบบแบ่งเงินจริงวันนี้</div>
+        </div>
+        <img class="nvm-ph__art" src="{{ asset('images/nova/mascot/present.webp') }}" alt="" width="200" height="200">
+    </div>
+</section>
+
+{{-- ═══ บิลเดียว ═══ --}}
+<section class="nvm-card nvm-box" data-tour="marketing.dividend-sim.order" aria-labelledby="nvm-pld-one-h">
+    <div class="nvm-sec-h"><div><h2 id="nvm-pld-one-h">หนึ่งออเดอร์ แบ่งเงินอย่างไร</h2></div></div>
+    <div class="nvm-pl-choice">
+        <span>ซื้อจาก</span>
+        <div class="nvm-seg" role="group" aria-label="ประเภทร้านที่ซื้อ">
+            @foreach($gpChoices->unique('rate') as $choice)
+                <button type="button" :class="{ 'is-on': gpRate === {{ (float) $choice['rate'] }} }" :aria-pressed="gpRate === {{ (float) $choice['rate'] }}" @click="gpRate = {{ (float) $choice['rate'] }}">{{ $gpChoices->where('rate', $choice['rate'])->pluck('name')->implode(' / ') }} {{ $n($choice['rate']) }}%</button>
+            @endforeach
+        </div>
+    </div>
+    <x-nova.plan-slider model="bill" label="ราคาร้านของออเดอร์นี้" :min="20" :max="5000" :step="10" unit="บาท"/>
+    <div class="nvm-pl-flow">
+        <div><small>ร้านได้ราคาร้านเต็ม</small><b><span x-text="baht(bill)"></span> บาท</b></div>
+        <div><small>GP ที่บวกบนราคาร้าน</small><b><span x-text="baht(one.gp)"></span> บาท</b></div>
+        <div><small>นักธุรกิจชั้น 1 ได้</small><b><span x-text="baht(one.levels.length ? one.levels[0].amount : 0)"></span> บาท</b></div>
+    </div>
+    <div class="nvm-pl-split" role="img" aria-label="GP แบ่งเป็นสายงานนักธุรกิจ {{ $n($rates['gp']['team']) }}% ผู้จัดการเขต {{ $n($rates['gp']['zone']) }}% ค่าบริหารระบบ {{ $n($rates['gp']['system']) }}%">
+        <template x-for="p in parts" :key="p.key"><span :class="'is-' + p.key" :style="{ '--w': p.pct + '%' }" x-text="baht(p.pct) + '%'"></span></template>
+    </div>
+    <ul class="nvm-pl-parts">
+        <li class="is-team"><small>สายงานนักธุรกิจ</small><b><span x-text="baht(one.team)"></span> บาท</b><p>แบ่งตามชั้นเหนือคนซื้อ ชั้นที่ไม่มีคน ส่วนนั้นเข้ากระเป๋ากลาง</p></li>
+        <li class="is-zone"><small>ผู้จัดการเขตของร้าน</small><b><span x-text="baht(one.zone)"></span> บาท</b><p>ให้ผู้จัดการอำเภอที่ร้านตั้งอยู่คนเดียวทั้งก้อน</p></li>
+        <li class="is-system"><small>ค่าบริหารระบบ</small><b><span x-text="baht(one.system)"></span> บาท</b><p>ดูแลระบบ เซิร์ฟเวอร์ และทีมงาน</p></li>
+    </ul>
+</section>
+
+<div class="nvm-pl-main">
+<div class="nvm-pl-cards">
+    {{-- ═══ รูปทีม ═══ --}}
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-pld-team-h">
+        <div class="nvm-sec-h">
+            <div><h2 id="nvm-pld-team-h">ทั้งทีมในหนึ่งเดือน</h2></div>
+            @if($hasTeam)
+                <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" :disabled="busy" @click="useMyTeam()"><span x-text="busy ? 'กำลังดึงข้อมูล' : 'ใช้ทีมจริงของฉัน'">ใช้ทีมจริงของฉัน</span></button>
             @endif
-            <div class="nvm-eyebrow nvm-latin">TPIX staking calculator</div>
-            <h1 id="nvm-mld-h">เครื่องคำนวณ TPIX Staking</h1>
-            <p class="nvm-ph__lead">ลองใส่จำนวน TPIX และระยะล็อก ดูผลตอบแทนโดยประมาณ</p>
         </div>
-        <img class="nvm-ph__art" src="{{ asset('images/nova/deco/coins.webp') }}" alt="" width="200" height="200">
-    </div>
-</section>
+        <p class="nvm-pl-note" role="status" x-show="message" x-text="message" x-cloak></p>
+        <div class="nvm-pl-fields" data-tour="marketing.dividend-sim.team">
+            <x-nova.plan-slider model="direct" label="คนที่คุณชวนตรง" :max="100" unit="คน"/>
+            <x-nova.plan-slider model="spread" label="แต่ละคนชวนต่อ" :max="10" :step="0.5" unit="คน"/>
+            <x-nova.plan-slider model="depth" label="ทีมลึกกี่ชั้น" :min="1" :max="$depthMax" unit="ชั้น"/>
+            <x-nova.plan-slider model="spend" label="แต่ละคนซื้อต่อเดือน" :max="10000" :step="100" unit="บาท" hint="ราคาร้าน เฉพาะร้านที่พ้นเดือนแรกแล้ว"/>
+        </div>
+        <p class="nvm-pl-note" x-show="capped" x-cloak>แบบจำลองจำกัดทั้งทีมไว้ที่ <span x-text="baht(people)"></span> คน เพื่อให้ตัวเลขอยู่ในขอบเขตที่เป็นไปได้</p>
 
-@if($isExample)
-    <div class="nvm-alert" data-tour="marketing.staking-calc.source">
-        <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
-        <div class="nvm-alert__txt"><b>ตอนนี้ยังไม่มี pool staking ที่เปิดอยู่</b><small>APY ในหน้านี้เป็นตัวเลขตัวอย่างเพื่อดูวิธีคิดเท่านั้น ไม่ใช่อัตราจริงและไม่ใช่การรับประกันผลตอบแทน</small></div>
-    </div>
-@else
-    <div class="nvm-alert nvm-alert--info" data-tour="marketing.staking-calc.source">
-        <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
-        <div class="nvm-alert__txt"><b>ใช้ APY จาก pool ที่เปิดอยู่จริง</b><small>ผลลัพธ์เป็นการประมาณ APY อาจเปลี่ยนตามที่ระบบประกาศ และมูลค่าเหรียญขึ้นลงได้</small></div>
-    </div>
-@endif
-
-<section class="nvm-card nvm-box" aria-labelledby="nvm-mld-in-h">
-    <div class="nvm-sec-h"><div><small class="nvm-latin">Inputs</small><h2 id="nvm-mld-in-h">ตั้งค่าการคำนวณ</h2></div></div>
-    <div class="nvm-form">
-        <div class="nvm-ml-inputs">
-            <div class="nvm-field" data-tour="marketing.staking-calc.amount">
-                <label class="nvm-label" for="mld-amt">จำนวน TPIX ที่ Stake</label>
-                <input id="mld-amt" type="number" inputmode="decimal" min="0" step="100" class="nvm-input nvm-num" x-model.number="amount" @input.debounce.250ms="calc()">
-                <span class="nvm-help">ขั้นต่ำ <span class="nvm-num" x-text="fmt(pool?.min || 0)"></span> TPIX</span>
+        <div class="nvm-pl-chart" data-tour="marketing.dividend-sim.chart" @mouseleave="hover = null">
+            <div class="nvm-pl-axis" aria-hidden="true"><span x-text="short(axisMax)"></span><span x-text="short(axisMax / 2)"></span><span>0</span></div>
+            <div class="nvm-pl-cols" :class="{ 'has-hover': hover !== null }">
+                <template x-for="(row, i) in dividend.rows" :key="row.level">
+                    <button type="button" :class="{ 'is-hot': hover === i }" :aria-label="'ชั้น ' + row.level + ' ' + baht(row.people) + ' คน รวม ' + baht(row.total) + ' บาท'" @mouseenter="hover = i" @focus="hover = i" @blur="hover = null" @click="hover = i">
+                        <i :style="{ '--h': (row.total / axisMax * 100) + '%' }"></i>
+                    </button>
+                </template>
             </div>
-            <div class="nvm-field" data-tour="marketing.staking-calc.pool">
-                <label class="nvm-label" for="mld-pool">{{ $isExample ? 'ระยะเวลาล็อก (ตัวอย่าง)' : 'Pool / ระยะเวลาล็อก' }}</label>
-                <select id="mld-pool" class="nvm-input" x-model="poolId" @change="calc()">
-                    <template x-for="p in pools" :key="p.id">
-                        <option :value="String(p.id)" :selected="String(p.id) === poolId" x-text="p.name + ' · ' + p.days + ' วัน · APY ' + Number(p.apy).toFixed(2) + '%'"></option>
-                    </template>
-                </select>
-            </div>
+            <div class="nvm-pl-ticks" aria-hidden="true"><template x-for="row in dividend.rows" :key="row.level"><span x-text="row.level === 1 || row.level % 5 === 0 ? row.level : ''"></span></template></div>
         </div>
-        <div class="nvm-minis nvm-ml-minis3">
-            <div class="nvm-mini"><small>APY</small><b class="nvm-num is-in"><span x-text="Number(pool?.apy || 0).toFixed(2)"></span>%</b></div>
-            <div class="nvm-mini"><small>ระยะล็อก</small><b class="nvm-num"><span x-text="pool?.days || 0"></span> วัน</b></div>
-            <div class="nvm-mini"><small>ผลตอบแทนต่อวัน</small><b class="nvm-num"><span x-text="(Number(pool?.apy || 0) / 365).toFixed(4)"></span>%</b></div>
+        <div class="nvm-pl-read" x-show="active" x-cloak>
+            <b x-text="(hover === null ? 'ชั้นที่ได้มากที่สุด ชั้น ' : 'ชั้น ') + (active ? active.level : '')"></b>
+            <span><span x-text="active ? baht(active.people) : 0"></span> คน</span>
+            <span>คนละ <span x-text="active ? baht(active.each) : 0"></span> บาท</span>
+            <span>รวม <b><span x-text="active ? baht(active.total) : 0"></span> บาท</b></span>
         </div>
-        <label class="nvm-ml-swrow" data-tour="marketing.staking-calc.compound">
-            <span><b>คิดแบบทบต้น (สมมติ)</b><small>ระบบจริงจ่ายผลตอบแทนแบบไม่ทบต้น เปิดเพื่อเปรียบเทียบเท่านั้น</small></span>
-            <span class="nvm-sw"><input type="checkbox" x-model="compound" @change="calc()" aria-label="คิดแบบทบต้น"><i></i></span>
-        </label>
-        <p class="nvm-err" x-show="error" x-cloak x-text="error"></p>
-    </div>
-</section>
 
-<template x-if="result">
-<div class="nvm-stack">
-    <section class="nvm-kpis" aria-label="ผลการคำนวณ">
-        <div class="nvm-card nvm-kpi">
-            <img class="nvm-kpi__img" src="{{ asset('images/nova/deco/coins.webp') }}" alt="" width="78" height="78" loading="lazy">
-            <div class="nvm-kpi__lbl">TPIX ที่ Stake</div><div class="nvm-kpi__en nvm-latin">Principal</div>
-            <div class="nvm-kpi__val nvm-num" x-text="fmt(amount)"></div>
+        <div class="nvm-pl-bar">
+            <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" :aria-expanded="table ? 'true' : 'false'" @click="table = ! table" x-text="table ? 'ซ่อนตาราง' : 'ดูตารางและแก้จำนวนคนแต่ละชั้น'">ดูตารางและแก้จำนวนคนแต่ละชั้น</button>
+            <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" x-show="manual" x-cloak @click="follow()">กลับไปใช้แถบเลื่อน</button>
         </div>
-        <div class="nvm-card nvm-kpi">
-            <img class="nvm-kpi__img" src="{{ asset('images/nova/deco/gift.webp') }}" alt="" width="78" height="78" loading="lazy">
-            <div class="nvm-kpi__lbl">ผลตอบแทนรวม</div><div class="nvm-kpi__en nvm-latin">Rewards</div>
-            <div class="nvm-kpi__val nvm-num" x-text="fmt(result.rewards)"></div>
-        </div>
-        <div class="nvm-card nvm-kpi">
-            <img class="nvm-kpi__img" src="{{ asset('images/nova/deco/lantern.webp') }}" alt="" width="78" height="78" loading="lazy">
-            <div class="nvm-kpi__lbl">ผลตอบแทนตลอดระยะล็อก</div><div class="nvm-kpi__en nvm-latin">Return</div>
-            <div class="nvm-kpi__val nvm-num"><span x-text="result.roi.toFixed(2)"></span>%</div>
-        </div>
-        <div class="nvm-card nvm-kpi">
-            <img class="nvm-kpi__img" src="{{ asset('images/nova/wallet/hero.webp') }}" alt="" width="78" height="78" loading="lazy">
-            <div class="nvm-kpi__lbl">TPIX เมื่อครบกำหนด</div><div class="nvm-kpi__en nvm-latin">At maturity</div>
-            <div class="nvm-kpi__val nvm-num" x-text="fmt(result.final)"></div>
-        </div>
-    </section>
-
-    <div class="nvm-split">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-mld-c1-h">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Growth</small><h2 id="nvm-mld-c1-h">TPIX ตามเวลา</h2></div></div>
-            <div class="nvm-ml-chart"><canvas x-ref="growth" role="img" aria-label="กราฟ TPIX รวมตามจำนวนวัน"></canvas></div>
-        </section>
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-mld-c2-h">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Split</small><h2 id="nvm-mld-c2-h">เงินต้นกับผลตอบแทน</h2></div></div>
-            <div class="nvm-ml-chart"><canvas x-ref="split" role="img" aria-label="กราฟสัดส่วนเงินต้นและผลตอบแทน"></canvas></div>
-        </section>
-    </div>
-
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-mld-t-h">
-        <div class="nvm-sec-h"><div><small class="nvm-latin">Checkpoints</small><h2 id="nvm-mld-t-h">ผลตอบแทนตามช่วงเวลา</h2></div></div>
-        <div class="nvm-table-wrap">
-            <table class="nvm-table">
-                <thead><tr><th>วันที่</th><th class="r">TPIX ที่ Stake</th><th class="r">ผลตอบแทนวันนั้น</th><th class="r">ผลตอบแทนสะสม</th><th class="r">TPIX รวม</th></tr></thead>
+        <div class="nvm-pl-scroll" x-show="table" x-cloak>
+            <table class="nvm-pl-table">
+                <thead><tr><th scope="col">ชั้น</th><th scope="col">ส่วนแบ่งของชั้น</th><th scope="col">จำนวนคน</th><th scope="col">คนละ (บาท)</th><th scope="col">รวม (บาท)</th></tr></thead>
                 <tbody>
-                    <template x-for="row in result.rows" :key="row.day">
+                    <template x-for="(row, i) in dividend.rows" :key="row.level">
                         <tr>
-                            <td class="nvm-ml-nowrap">วันที่ <span class="nvm-num" x-text="row.day"></span></td>
-                            <td class="r nvm-num" x-text="fmt(row.stake)"></td>
-                            <td class="r nvm-num" x-text="fmt(row.daily, 4)"></td>
-                            <td class="r nvm-num nvm-ml-in" x-text="fmt(row.rewards)"></td>
-                            <td class="r nvm-num"><b x-text="fmt(row.total)"></b></td>
+                            <td x-text="row.level"></td>
+                            <td x-text="baht(row.share) + '%'"></td>
+                            <td><input type="number" inputmode="numeric" min="0" :value="row.people" :aria-label="'จำนวนคนชั้น ' + row.level" @change="setCount(i, $event.target.value)"></td>
+                            <td x-text="baht(row.each)"></td>
+                            <td x-text="baht(row.total)"></td>
                         </tr>
                     </template>
                 </tbody>
+                <tfoot><tr><td colspan="2">รวม</td><td x-text="baht(people)"></td><td></td><td x-text="baht(dividend.total)"></td></tr></tfoot>
             </table>
         </div>
     </section>
 
-    @if($stakeUrl)
-        <section class="nvm-card nvm-box nvm-ml-cta">
-            <h2>{{ $isExample ? 'ดูหน้า TPIX Staking' : 'พร้อม Stake จริงแล้วหรือยัง' }}</h2>
-            <p class="nvm-desc">ตรวจเงื่อนไขของแต่ละ pool ให้ครบก่อนตัดสินใจ</p>
-            <div class="nvm-filter__btns"><a class="nvm-btn nvm-btn--gold" href="{{ $stakeUrl }}"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>ไปหน้า TPIX Staking</a></div>
-        </section>
-    @endif
-</div>
-</template>
+    {{-- ═══ ค่าแนะนำ 5 ชั้น ═══ --}}
+    <section class="nvm-card nvm-box" data-tour="marketing.dividend-sim.referral" aria-labelledby="nvm-pld-pv-h">
+        <div class="nvm-sec-h"><div><h2 id="nvm-pld-pv-h">ทีมเดียวกันให้ค่าแนะนำอีกก้อน</h2></div></div>
+        <p class="nvm-pl-note">สินค้าที่ร้านตั้ง PV ไว้ จ่ายค่าแนะนำ {{ count($rates['pv']['levels']) }} ชั้นแรก แยกจากส่วนแบ่ง GP ด้านบน</p>
+        <div class="nvm-pl-fields nvm-pl-gap">
+            <x-nova.plan-slider model="pv" label="แต่ละคนซื้อต่อเดือน" :max="3000" :step="50" unit="PV"/>
+            @if($rates['pv']['ranks'] !== [])
+                <div class="nvm-field">
+                    <label class="nvm-label" for="nvm-pld-rank">ยศของคุณ</label>
+                    <select id="nvm-pld-rank" class="nvm-input" x-model.number="rank">
+                        @foreach($rates['pv']['ranks'] as $i => $rank)
+                            <option value="{{ $i }}">{{ $rank['name'] }} ได้ {{ $n($rank['multiplier']) }} เท่า</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
+        </div>
+        <div class="nvm-pl-scroll">
+            <table class="nvm-pl-table">
+                <thead><tr><th scope="col">ชั้น</th><th scope="col">% ของ PV</th><th scope="col">จำนวนคน</th><th scope="col">คนละ (บาท)</th><th scope="col">รวม (บาท)</th></tr></thead>
+                <tbody>
+                    <template x-for="row in referral.rows" :key="row.level">
+                        <tr><td x-text="row.level"></td><td x-text="baht(row.percentage) + '%'"></td><td x-text="baht(row.people)"></td><td x-text="baht(row.each)"></td><td x-text="baht(row.total)"></td></tr>
+                    </template>
+                </tbody>
+                <tfoot><tr><td colspan="4">รวม</td><td x-text="baht(referral.total)"></td></tr></tfoot>
+            </table>
+        </div>
+        @if($rates['pv']['own_pv'] > 0)
+            <p class="nvm-pl-note">จ่ายเมื่อเดือนนั้นคุณมียอดของตัวเอง {{ $n($rates['pv']['own_pv']) }} PV หรือมีบิลดูดวงที่จ่ายแล้ว 1 บิล</p>
+        @endif
+    </section>
 
+    {{-- ═══ ผู้จัดการเขต ═══ --}}
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-pld-zn-h">
+        <div class="nvm-sec-h"><div><h2 id="nvm-pld-zn-h">ถ้าคุณเป็นผู้จัดการเขตด้วย</h2></div></div>
+        <label class="nvm-pl-check"><input type="checkbox" x-model="zoneOn">รวมส่วนแบ่งผู้จัดการเขต {{ $n($rates['gp']['zone']) }}%</label>
+        <div x-show="zoneOn" x-cloak>
+            <x-nova.plan-slider model="zoneGp" label="GP ของร้านทั้งหมดในเขตต่อเดือน" :max="200000" :step="500" unit="บาท" hint="หนึ่งอำเภอมีผู้จัดการคนเดียวและต้องได้รับอนุมัติ"/>
+        </div>
+    </section>
+</div>
+
+{{-- ═══ สรุป ═══ --}}
+<aside class="nvm-pl-side" data-tour="marketing.dividend-sim.result" id="nvm-pl-sum" aria-labelledby="nvm-pld-sum-h">
+    <div class="nvm-pl-sum">
+        <h2 class="nvm-pl-sum__k" id="nvm-pld-sum-h">ปันผลและค่าแนะนำต่อเดือน</h2>
+        <p class="nvm-pl-big" aria-live="polite"><span x-text="baht(total)">0</span><small>บาท</small></p>
+        <ul class="nvm-pl-rows">
+            <li><span>ส่วนแบ่งนักธุรกิจ {{ count($rates['gp']['levels']) }} ชั้น</span><b x-text="baht(dividend.total)"></b><i :style="{ '--w': (total > 0 ? dividend.total / total * 100 : 0) + '%' }"></i></li>
+            <li><span>ค่าแนะนำซื้อของ {{ count($rates['pv']['levels']) }} ชั้น</span><b x-text="baht(referral.total)"></b><i :style="{ '--w': (total > 0 ? referral.total / total * 100 : 0) + '%' }"></i></li>
+            <li x-show="zoneOn"><span>ผู้จัดการเขต</span><b x-text="baht(zoneIncome)"></b><i :style="{ '--w': (total > 0 ? zoneIncome / total * 100 : 0) + '%' }"></i></li>
+        </ul>
+        <dl class="nvm-pl-pay">
+            <dt>คนในทีมที่ซื้อ</dt><dd><span x-text="baht(people)"></span> คน</dd>
+            <dt>ค่าธรรมเนียมถอน</dt><dd x-text="(out.fee > 0 ? '-' : '') + baht(out.fee)"></dd>
+            <dt>ภาษีหัก ณ ที่จ่าย {{ $n($rates['withdraw']['tax']['general']) }}%</dt><dd x-text="(out.tax > 0 ? '-' : '') + baht(out.tax)"></dd>
+            <dt class="is-total">โอนเข้าบัญชี</dt><dd class="is-total" x-text="baht(out.net)"></dd>
+        </dl>
+        <p class="nvm-pl-fine" x-show="out.belowMin" x-cloak>ถอนได้ขั้นต่ำครั้งละ {{ $n($rates['withdraw']['min']) }} บาท เก็บยอดให้ถึงก่อนแล้วค่อยถอน</p>
+        <p class="nvm-pl-fine">ต้องเป็นนักธุรกิจก่อน อัปเกรดฟรี ไม่มีค่าหัวจากการชวนคน รายได้เกิดเมื่อคนในทีมซื้อของจริงเท่านั้น ตัวเลขนี้เป็นตัวอย่างวิธีคิด ไม่ใช่การรับประกันรายได้</p>
+    </div>
+</aside>
+</div>
+
+@include('user.mlm.partials.plan-status')
+
+<button type="button" class="nvm-pl-dock" @click="document.getElementById('nvm-pl-sum').scrollIntoView({ behavior: 'smooth' })">
+    <span><small>ปันผลและค่าแนะนำต่อเดือน</small><b><span x-text="baht(total)"></span> บาท</b></span>
+    <span>ดูยอดถอน<svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg></span>
+</button>
 </div>
 @endsection
-
-@push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>
-/**
- * เครื่องคำนวณ TPIX Staking — Alpine + Chart.js
- * แบบไม่ทบต้น: ผลตอบแทน = เงินต้น × APY × วัน / 36500 (ตรงกับ TPIXStakingPool::calculateRewards)
- */
-function nvmMlStaking(pools) {
-    const css = (name, fallback) => (getComputedStyle(document.documentElement).getPropertyValue(name) || '').trim() || fallback;
-    const charts = {};
-    const CHECKPOINTS = [1, 7, 14, 30, 60, 90, 180, 270, 365, 730];
-
-    return {
-        pools,
-        poolId: pools.length ? String(pools[pools.length - 1].id) : '',
-        amount: 10000,
-        compound: false,
-        error: '',
-        result: null,
-
-        get pool() { return this.pools.find(p => String(p.id) === String(this.poolId)) || null; },
-
-        init() { this.calc(); },
-
-        calc() {
-            const p = this.pool;
-            const amount = Number(this.amount);
-            if (! p) { this.result = null; return; }
-            if (! Number.isFinite(amount) || amount <= 0) { this.error = 'กรุณากรอกจำนวน TPIX มากกว่า 0'; this.result = null; return; }
-            const min = Number(p.min) || 0;
-            if (amount < min) { this.error = 'จำนวนขั้นต่ำของ pool นี้คือ ' + this.fmt(min) + ' TPIX'; this.result = null; return; }
-            this.error = '';
-
-            const days = Math.max(1, parseInt(p.days, 10) || 1);
-            const daily = (Number(p.apy) || 0) / 365 / 100;
-            let stake = amount;
-            let rewards = 0;
-            const rows = [];
-            const series = [];
-            const every = Math.max(1, Math.ceil(days / 60));
-            for (let day = 1; day <= days; day++) {
-                const r = stake * daily;
-                rewards += r;
-                if (this.compound) stake += r;
-                const total = this.compound ? stake : amount + rewards;
-                if (CHECKPOINTS.includes(day) || day === days) rows.push({ day, stake, daily: r, rewards, total });
-                if (day % every === 0 || day === days) series.push({ day, total });
-            }
-            const final = this.compound ? stake : amount + rewards;
-            this.result = { rewards, final, roi: rewards / amount * 100, rows, series };
-            this.$nextTick(() => this.draw());
-        },
-
-        draw() {
-            if (typeof Chart === 'undefined' || ! this.result || ! this.$refs.growth) return;
-            const gold = css('--nv-gold-500', '#c9a24a');
-            const good = css('--nvm-good', '#2f9e6a');
-            const info = css('--nvm-info', '#3b6fd8');
-            const ink = css('--nvm-ink-3', '#6b7280');
-            const line = css('--nvm-line', 'rgba(0,0,0,.08)');
-            const s = this.result.series;
-            charts.growth?.destroy();
-            charts.split?.destroy();
-            charts.growth = new Chart(this.$refs.growth, {
-                type: 'line',
-                data: { labels: s.map(x => 'วัน ' + x.day), datasets: [{ data: s.map(x => x.total), borderColor: gold, backgroundColor: gold + '22', tension: .3, fill: true, pointRadius: 0 }] },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => this.fmt(c.parsed.y) + ' TPIX' } } }, scales: { x: { ticks: { color: ink, maxTicksLimit: 8 }, grid: { display: false } }, y: { ticks: { color: ink, callback: v => this.fmt(v) }, grid: { color: line } } } },
-            });
-            charts.split = new Chart(this.$refs.split, {
-                type: 'doughnut',
-                data: { labels: ['เงินต้น', 'ผลตอบแทน'], datasets: [{ data: [Number(this.amount), this.result.rewards], backgroundColor: [info, good], borderWidth: 0 }] },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: ink } }, tooltip: { callbacks: { label: c => c.label + ': ' + this.fmt(c.parsed) + ' TPIX' } } } },
-            });
-        },
-
-        fmt(n, digits = 2) {
-            return (Number(n) || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: digits });
-        },
-    };
-}
-</script>
-@endpush
