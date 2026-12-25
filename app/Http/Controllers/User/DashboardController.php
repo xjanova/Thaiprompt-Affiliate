@@ -647,7 +647,9 @@ class DashboardController extends Controller
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('Profile picture upload failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
 
-                return back()->withInput()->with('error', 'อัปโหลดรูปโปรไฟล์ไม่สำเร็จ ลองใช้รูปอื่นหรือลดขนาดไฟล์ แล้วบันทึกอีกครั้ง');
+                return back()->withInput()->with('error', $e instanceof \Illuminate\Validation\ValidationException
+                    ? $e->getMessage()
+                    : 'อัปโหลดรูปโปรไฟล์ไม่สำเร็จ ลองใช้รูปอื่นหรือลดขนาดไฟล์ แล้วบันทึกอีกครั้ง');
             }
 
             // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ

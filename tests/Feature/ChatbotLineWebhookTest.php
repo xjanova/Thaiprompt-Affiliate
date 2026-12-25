@@ -423,7 +423,8 @@ class ChatbotLineWebhookTest extends TestCase
         $this->line->update(['line_channel_access_token' => null]);
         $this->get(route('chatbot.integrations', $this->bot))->assertOk()
             ->assertDontSee('/webhook/chatbot/')
-            ->assertSee(route('chatbot.edit', $this->bot).'#line');
+            ->assertSee(route('chatbot.edit', $this->bot).'#line')
+            ->assertSee('กรอกค่าเชื่อมต่อ LINE');
 
         $this->line->delete();
         $this->get(route('chatbot.integrations', $this->bot))->assertOk()->assertDontSee('/webhook/chatbot/');

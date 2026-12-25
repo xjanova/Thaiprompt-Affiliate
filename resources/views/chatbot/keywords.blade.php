@@ -3,176 +3,58 @@
 @section('title', 'จัดการ Keywords - ' . $bot->display_name)
 
 @section('content')
-<div class="container-fluid px-4 py-4" x-data="keywordsManager()">
-    <!-- Header -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h2 class="mb-1">
-                        <i class="fas fa-key text-primary me-2"></i>
-                        จัดการ Keywords
-                    </h2>
-                    <p class="text-muted mb-0">{{ $bot->display_name }}</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <button class="btn btn-primary" @click="showAddModal = true">
-                        <i class="fas fa-plus me-2"></i>เพิ่ม Keyword
-                    </button>
-                    <a href="{{ route('chatbot.show', $bot->id) }}" class="btn btn-outline-secondary">
-                        <i class="fas fa-arrow-left me-2"></i>กลับ
-                    </a>
-                </div>
-            </div>
-        </div>
+{{-- ยังไม่มีระบบเพิ่ม/แก้ไข/ลบ keyword ปุ่มทั้งหมดในหน้านี้จึงกดไม่ได้ --}}
+<x-chatbot.page title="จัดการ Keywords" icon="fas fa-key" :subtitle="$bot->display_name" :back="route('chatbot.show', $bot->id)">
+    <x-slot:actions>
+        <x-chatbot.soon-button><i class="fas fa-plus mr-2" aria-hidden="true"></i>เพิ่ม Keyword</x-chatbot.soon-button>
+    </x-slot:actions>
+
+    <div class="space-y-4 mb-6">
+        <x-chatbot.notice>
+            <strong>Keywords Response</strong> - กำหนดคำตอบอัตโนมัติเมื่อผู้ใช้พิมพ์คำ/ข้อความที่ตรงกับ keyword ที่กำหนดไว้ Bot จะตอบกลับทันทีโดยไม่ต้องใช้ AI ช่วยประหยัดค่าใช้จ่าย
+        </x-chatbot.notice>
+        <x-chatbot.notice tone="soon">ฟีเจอร์นี้กำลังพัฒนา</x-chatbot.notice>
     </div>
 
-    <!-- คำอธิบาย -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="alert alert-info mb-0">
-                <i class="fas fa-info-circle me-2"></i>
-                <strong>Keywords Response</strong> - กำหนดคำตอบอัตโนมัติเมื่อผู้ใช้พิมพ์คำ/ข้อความที่ตรงกับ keyword ที่กำหนดไว้ Bot จะตอบกลับทันทีโดยไม่ต้องใช้ AI ช่วยประหยัดค่าใช้จ่าย
-            </div>
-        </div>
-    </div>
-
-    <!-- รายการ Keywords -->
-    <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white border-bottom">
-            <h5 class="mb-0">
-                <i class="fas fa-list text-primary me-2"></i>
-                รายการ Keywords
-            </h5>
-        </div>
-        <div class="card-body">
-            @if($bot->keywordResponses && $bot->keywordResponses->count() > 0)
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
+    <x-chatbot.card title="รายการ Keywords" icon="fas fa-list">
+        @if($bot->keywordResponses->isNotEmpty())
+            <div class="overflow-x-auto -mx-6">
+                <table class="w-full min-w-[640px] text-sm text-left">
+                    <thead class="text-gray-600 dark:text-gray-400">
+                        <tr>
+                            @foreach(['Keyword', 'คำตอบ', 'ประเภท', 'สถานะ'] as $column)
+                                <th scope="col" class="px-6 py-3 font-medium">{{ $column }}</th>
+                            @endforeach
+                            <th scope="col" class="px-6 py-3 font-medium text-right">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 dark:divide-gray-700 text-gray-900 dark:text-white">
+                        @foreach($bot->keywordResponses as $keyword)
                             <tr>
-                                <th>Keyword</th>
-                                <th>คำตอบ</th>
-                                <th>ประเภท</th>
-                                <th>สถานะ</th>
-                                <th class="text-end">จัดการ</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($bot->keywordResponses as $keyword)
-                            <tr>
-                                <td>
-                                    <code class="bg-light px-2 py-1 rounded">{{ $keyword->keyword }}</code>
-                                </td>
-                                <td>{{ Str::limit($keyword->response, 50) }}</td>
-                                <td>
-                                    <span class="badge bg-{{ $keyword->match_type == 'exact' ? 'primary' : 'secondary' }}">
-                                        {{ $keyword->match_type == 'exact' ? 'ตรงทุกตัว' : 'มีคำนี้' }}
-                                    </span>
-                                </td>
-                                <td>
+                                <td class="px-6 py-4"><code class="px-2 py-1 rounded bg-gray-100 dark:bg-gray-700">{{ $keyword->keyword }}</code></td>
+                                <td class="px-6 py-4">{{ Str::limit($keyword->response, 50) }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">{{ $keyword->match_type == 'exact' ? 'ตรงทุกตัว' : 'มีคำนี้' }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
                                     @if($keyword->is_active)
-                                        <span class="badge bg-success">ใช้งาน</span>
+                                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">ใช้งาน</span>
                                     @else
-                                        <span class="badge bg-secondary">ปิด</span>
+                                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200">ปิด</span>
                                     @endif
                                 </td>
-                                <td class="text-end">
-                                    <button class="btn btn-sm btn-outline-primary" @click="editKeyword({{ $keyword->id }})">
-                                        <i class="fas fa-edit"></i>
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-danger" @click="deleteKeyword({{ $keyword->id }})">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
+                                <td class="px-6 py-4 text-right whitespace-nowrap">
+                                    <x-chatbot.soon-button aria-label="แก้ไข"><i class="fas fa-edit" aria-hidden="true"></i></x-chatbot.soon-button>
+                                    <x-chatbot.soon-button aria-label="ลบ"><i class="fas fa-trash" aria-hidden="true"></i></x-chatbot.soon-button>
                                 </td>
                             </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @else
-                <div class="text-center py-5">
-                    <i class="fas fa-key fa-4x text-muted mb-3"></i>
-                    <h4>ยังไม่มี Keywords</h4>
-                    <p class="text-muted">เพิ่ม Keywords เพื่อให้ Bot ตอบกลับอัตโนมัติ</p>
-                    <button class="btn btn-primary" @click="showAddModal = true">
-                        <i class="fas fa-plus me-2"></i>เพิ่ม Keyword แรก
-                    </button>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <!-- Modal เพิ่ม Keyword -->
-    <div class="modal fade" :class="{ 'show d-block': showAddModal }" tabindex="-1" x-show="showAddModal" @click.self="showAddModal = false">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">
-                        <i class="fas fa-plus-circle text-primary me-2"></i>
-                        เพิ่ม Keyword ใหม่
-                    </h5>
-                    <button type="button" class="btn-close" @click="showAddModal = false"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Keyword <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" x-model="newKeyword.keyword" placeholder="สวัสดี">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">คำตอบ <span class="text-danger">*</span></label>
-                        <textarea class="form-control" rows="3" x-model="newKeyword.response" placeholder="สวัสดีครับ ยินดีให้บริการ"></textarea>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">ประเภทการจับคู่</label>
-                        <select class="form-select" x-model="newKeyword.match_type">
-                            <option value="exact">ตรงทุกตัว (Exact Match)</option>
-                            <option value="contains">มีคำนี้ (Contains)</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" @click="showAddModal = false">ยกเลิก</button>
-                    <button type="button" class="btn btn-primary" @click="addKeyword()">
-                        <i class="fas fa-save me-2"></i>บันทึก
-                    </button>
-                </div>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
-        </div>
-    </div>
-    <div class="modal-backdrop fade show" x-show="showAddModal" @click="showAddModal = false"></div>
-</div>
+        @else
+            <x-chatbot.empty icon="fas fa-key" title="ยังไม่มี Keywords" text="เพิ่ม Keywords เพื่อให้ Bot ตอบกลับอัตโนมัติ">
+                <x-chatbot.soon-button class="mt-4"><i class="fas fa-plus mr-2" aria-hidden="true"></i>เพิ่ม Keyword แรก</x-chatbot.soon-button>
+            </x-chatbot.empty>
+        @endif
+    </x-chatbot.card>
+</x-chatbot.page>
 @endsection
-
-@push('scripts')
-<script>
-function keywordsManager() {
-    return {
-        showAddModal: false,
-        newKeyword: {
-            keyword: '',
-            response: '',
-            match_type: 'contains'
-        },
-
-        addKeyword() {
-            // TODO: Implement API call to add keyword
-            alert('ฟีเจอร์นี้กำลังพัฒนา');
-            this.showAddModal = false;
-        },
-
-        editKeyword(id) {
-            // TODO: Implement edit keyword
-            alert('ฟีเจอร์นี้กำลังพัฒนา');
-        },
-
-        deleteKeyword(id) {
-            if (confirm('ต้องการลบ Keyword นี้?')) {
-                // TODO: Implement delete keyword
-                alert('ฟีเจอร์นี้กำลังพัฒนา');
-            }
-        }
-    }
-}
-</script>
-@endpush

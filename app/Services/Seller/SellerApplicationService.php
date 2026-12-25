@@ -2,6 +2,8 @@
 
 namespace App\Services\Seller;
 
+use App\Models\ClassroomCourse;
+use App\Services\Classroom\TrainingGate;
 use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
@@ -315,6 +317,11 @@ class SellerApplicationService
             $isAdmin = $owner->is_super_admin || in_array($owner->role, ['admin', 'super_admin'], true);
             if (! $isAdmin && ! in_array($owner->role, self::CONVERTIBLE_ROLES, true)) {
                 return ['ok' => false, 'code' => 'ROLE_NOT_CONVERTIBLE', 'message' => 'ผู้ใช้มีบทบาท "'.$owner->role.'" อยู่ การเปลี่ยนเป็นผู้ขายต้องทำที่หน้าจัดการผู้ใช้'];
+            }
+
+            // 🎓 (2026-12-25) ร้านใหม่ต้องสอบผ่านคอร์สผู้ขายก่อน — ครอบทั้งอนุมัติอัตโนมัติและแอดมินกด
+            if (! $isAdmin && app(TrainingGate::class)->blocks($locked, ClassroomCourse::ROLE_SELLER)) {
+                return ['ok' => false, 'code' => TrainingGate::CODE, 'message' => 'เจ้าของร้านยังสอบไม่ผ่านคอร์สผู้ขายในห้องเรียน อนุมัติได้หลังสอบผ่าน'];
             }
 
             $freePackage = VendorPackage::where('package_slug', 'free')->where('is_active', true)->first();

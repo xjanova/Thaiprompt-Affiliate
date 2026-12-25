@@ -80,14 +80,14 @@ class RoomTypeManagementController extends Controller
 
             // Handle main image
             if ($request->hasFile('main_image')) {
-                $validated['main_image'] = $request->file('main_image')->store('rooms', 'public');
+                $validated['main_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('main_image'), 'rooms');
             }
 
             // Handle gallery images
             $galleryImages = [];
             if ($request->hasFile('gallery_images')) {
                 foreach ($request->file('gallery_images') as $image) {
-                    $galleryImages[] = $image->store('rooms/gallery', 'public');
+                    $galleryImages[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'rooms/gallery');
                 }
             }
             $validated['gallery_images'] = $galleryImages;
@@ -177,10 +177,10 @@ class RoomTypeManagementController extends Controller
         try {
             // Handle main image
             if ($request->hasFile('main_image')) {
+                $validated['main_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('main_image'), 'rooms');
                 if ($roomType->main_image) {
                     Storage::disk('public')->delete($roomType->main_image);
                 }
-                $validated['main_image'] = $request->file('main_image')->store('rooms', 'public');
             }
 
             // ไม่ติ๊ก/ไม่เลือกเลย = ล้างค่าเดิม
@@ -192,7 +192,7 @@ class RoomTypeManagementController extends Controller
             if ($request->hasFile('gallery_images')) {
                 $gallery = $roomType->gallery_images ?? [];
                 foreach ($request->file('gallery_images') as $image) {
-                    $gallery[] = $image->store('rooms/gallery', 'public');
+                    $gallery[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'rooms/gallery');
                 }
                 $validated['gallery_images'] = $gallery;
             }

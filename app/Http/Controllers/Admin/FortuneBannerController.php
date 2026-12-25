@@ -7,10 +7,12 @@ use App\Models\FortuneBanner;
 use App\Models\FortuneEntryCard;
 use App\Models\FortuneTellingSetting;
 use App\Services\Fortune\FortuneEntryCardBuilder;
+use App\Services\Media\SafeImage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Intervention\Image\Interfaces\ImageInterface;
 
 /**
  * จัดการ Fortune Banner (DM image banners)
@@ -424,52 +426,31 @@ class FortuneBannerController extends Controller
             return null;
         }
 
-        [$srcW, $srcH, $type] = $info;
-
-        // โหลดรูปต้นฉบับตาม type
-        $srcImg = match ($type) {
-            IMAGETYPE_JPEG => @imagecreatefromjpeg($sourcePath),
-            IMAGETYPE_PNG => @imagecreatefrompng($sourcePath),
-            default => null,
-        };
-
-        if (! $srcImg) {
+        if (! in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG], true)) {
             return null;
         }
 
-        // คำนวณขนาดใหม่ (รักษา aspect ratio, ไม่ขยายให้ใหญ่ขึ้น)
-        if ($srcW <= $maxWidth) {
-            $newW = $srcW;
-            $newH = $srcH;
-        } else {
-            $newW = $maxWidth;
-            $newH = (int) round($maxWidth * $srcH / $srcW);
+        // พื้นโปร่งใสของ PNG กลายเป็นขาวตอนเข้ารหัส JPEG
+        try {
+            $jpeg = (new SafeImage)->process(
+                (string) file_get_contents($sourcePath),
+                $maxWidth,
+                null,
+                fn (ImageInterface $image): string => (string) $image->toJpeg($quality)
+            );
+        } catch (\RuntimeException) {
+            return null;
         }
 
-        // สร้าง canvas ใหม่
-        $newImg = imagecreatetruecolor($newW, $newH);
-
-        // PNG transparency → fill ด้วยขาว (เพราะแปลงเป็น JPEG ไม่มี alpha)
-        $white = imagecolorallocate($newImg, 255, 255, 255);
-        imagefilledrectangle($newImg, 0, 0, $newW, $newH, $white);
-
-        // resize ด้วย bicubic (high quality)
-        imagecopyresampled($newImg, $srcImg, 0, 0, 0, 0, $newW, $newH, $srcW, $srcH);
-
-        // บันทึก JPEG
-        $saved = imagejpeg($newImg, $destPath, $quality);
-
-        imagedestroy($srcImg);
-        imagedestroy($newImg);
-
-        if (! $saved) {
+        $size = getimagesizefromstring($jpeg);
+        if ($size === false || @file_put_contents($destPath, $jpeg) === false) {
             return null;
         }
 
         return [
-            'width' => $newW,
-            'height' => $newH,
-            'size' => @filesize($destPath) ?: 0,
+            'width' => $size[0],
+            'height' => $size[1],
+            'size' => strlen($jpeg),
         ];
     }
 }

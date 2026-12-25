@@ -97,7 +97,7 @@ class HotelSpecialOfferController extends Controller
         try {
             // Handle banner image upload
             if ($request->hasFile('banner_image')) {
-                $validated['banner_image'] = $request->file('banner_image')->store('offers', 'public');
+                $validated['banner_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('banner_image'), 'offers');
             }
 
             // Convert arrays to JSON
@@ -185,11 +185,11 @@ class HotelSpecialOfferController extends Controller
         try {
             // Handle banner image upload
             if ($request->hasFile('banner_image')) {
+                $validated['banner_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('banner_image'), 'offers');
                 // Delete old image
                 if ($offer->banner_image) {
                     Storage::disk('public')->delete($offer->banner_image);
                 }
-                $validated['banner_image'] = $request->file('banner_image')->store('offers', 'public');
             }
 
             // Convert arrays to JSON

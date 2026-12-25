@@ -3,20 +3,20 @@
 namespace App\Services;
 
 use App\Models\WebPConversionStat;
+use App\Services\Media\ImageTooLargeException;
+use App\Services\Media\SafeImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
+use Intervention\Image\Interfaces\ImageInterface;
 
 class WebPService
 {
-    protected ImageManager $imageManager;
-
-    public function __construct()
-    {
-        // Use GD driver (can switch to Imagick if available)
-        $this->imageManager = new ImageManager(new Driver);
-    }
+    /**
+     * เพดานพิกเซลของไฟล์ที่เก็บ — รูปที่เล็กกว่านี้เก็บขนาดเดิม
+     *
+     * ใช้จำนวนพิกเซลรวมแทนด้านยาวสุด เพราะสลิปแคปหน้าจอยาวแต่แคบ ย่อตามด้านยาวแล้วตัวหนังสืออ่านไม่ออก
+     */
+    public const MAX_OUTPUT_PIXELS = 6_000_000;
 
     /**
      * Convert and save an uploaded image to WebP format
@@ -27,6 +27,8 @@ class WebPService
      * @param  bool  $randomName  true = ชื่อไฟล์สุ่มล้วน (เอกสารส่วนตัว เช่น KYC — ไม่เอาชื่อไฟล์เดิมของลูกค้า และเดา URL ไม่ได้)
      * @param  string  $disk  disk ที่เก็บ — เอกสารส่วนตัว (KYC) ใช้ 'local' ซึ่งเว็บเปิดตรงไม่ได้ (url จะเป็น null)
      * @return array ['path' => storage path, 'url' => public URL|null, 'original_extension' => original file extension]
+     *
+     * @throws \Illuminate\Validation\ValidationException รูปมีพิกเซลเกินที่เปิดได้ (ข้อความไทย)
      */
     public function convertAndStore(UploadedFile $file, string $directory, int $quality = 85, bool $randomName = false, string $disk = 'public'): array
     {
@@ -44,8 +46,12 @@ class WebPService
             ];
         }
 
-        // Read the image
-        $image = $this->imageManager->read($file->getPathname());
+        // เปิดแบบคุมหน่วยความจำ + แปลงเป็น WebP
+        try {
+            $encoded = $this->encodeWebP((string) file_get_contents($file->getPathname()), $quality);
+        } catch (ImageTooLargeException $e) {
+            throw $e->toValidation();
+        }
 
         // Generate unique filename with .webp extension
         // 🔒 (2026-10-29) slug(ชื่อเดิม)+uniqid() เดาได้จากเวลาที่ส่ง และมักมีชื่อจริงของลูกค้าติดมา
@@ -56,11 +62,8 @@ class WebPService
         // Define full path
         $fullPath = $directory.'/'.$filename;
 
-        // Encode to WebP format
-        $encoded = $image->toWebp($quality);
-
         // Store the WebP image
-        Storage::disk($disk)->put($fullPath, (string) $encoded);
+        Storage::disk($disk)->put($fullPath, $encoded);
 
         // Track automatic conversion
         try {
@@ -108,20 +111,13 @@ class WebPService
         }
 
         try {
-            // Get full file path
-            $fullPath = Storage::disk('public')->path($path);
-
-            // Read the image
-            $image = $this->imageManager->read($fullPath);
+            $encoded = $this->encodeWebP((string) Storage::disk('public')->get($path), $quality);
 
             // Generate new filename with .webp extension
             $newPath = preg_replace('/\.(jpg|jpeg|png|gif)$/i', '.webp', $path);
 
-            // Encode to WebP format
-            $encoded = $image->toWebp($quality);
-
             // Store the WebP image
-            Storage::disk('public')->put($newPath, (string) $encoded);
+            Storage::disk('public')->put($newPath, $encoded);
 
             // Delete original if requested
             if ($deleteOriginal && $newPath !== $path) {
@@ -137,6 +133,20 @@ class WebPService
 
             return null;
         }
+    }
+
+    /**
+     * @throws ImageTooLargeException
+     */
+    private function encodeWebP(string $bytes, int $quality): string
+    {
+        return (new SafeImage)->process(
+            $bytes,
+            null,
+            null,
+            fn (ImageInterface $image): string => (string) $image->toWebp($quality),
+            self::MAX_OUTPUT_PIXELS
+        );
     }
 
     /**

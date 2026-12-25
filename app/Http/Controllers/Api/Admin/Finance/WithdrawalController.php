@@ -184,6 +184,9 @@ class WithdrawalController extends Controller
                 'data' => ['withdrawal' => new WithdrawalResource($withdrawal->fresh(['user', 'paymentMethod']))],
                 'message' => 'บันทึกการโอนเงินสำเร็จ',
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // สลิปใหญ่เกินที่เปิดได้ — คำขอยังเป็น "อนุมัติแล้ว" แนบสลิปที่ย่อแล้วส่งใหม่ได้
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }
