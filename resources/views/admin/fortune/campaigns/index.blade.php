@@ -69,7 +69,7 @@
                             <div><dt>โพสแล้ว</dt><dd>{{ number_format($campaign->post_count) }} ครั้ง</dd></div>
                             @if($campaign->last_posted_at)<div><dt>ล่าสุด</dt><dd>{{ $campaign->last_posted_at->diffForHumans() }}</dd></div>@endif
                             <div><dt>แหล่งหัวข้อ</dt><dd>{{ $campaign->topic_source === 'mystic_topics' ? 'คลังสายมูเดิม' : 'กำหนดเอง' }}</dd></div>
-                            <div><dt>ภาพประกอบ</dt><dd>{{ ! ($campaign->generate_image ?? true) ? 'ไม่สร้างภาพ' : ($campaign->image_provider_choice ?: 'อัตโนมัติ') }}</dd></div>
+                            <div><dt>ภาพประกอบ</dt><dd>{{ ! ($campaign->generate_image ?? true) ? 'ไม่สร้างภาพ' : (\App\Services\ContentCampaignAutoPostService::currentImageChoice($campaign->image_provider_choice) ?: 'อัตโนมัติ') }}</dd></div>
                             <div><dt>โมเดลเขียน</dt><dd class="break-all">{{ $campaign->text_provider ? $campaign->text_provider.($campaign->text_model ? ' · '.$campaign->text_model : '') : 'อัตโนมัติ' }}</dd></div>
                         </dl>
                         <div class="space-y-2">

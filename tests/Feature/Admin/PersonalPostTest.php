@@ -179,7 +179,7 @@ XML;
         foreach ($drafts as $d) {
             $this->assertSame(PersonalPostDraft::STATUS_READY, $d->status);
             $this->assertNotEmpty($d->caption);
-            $this->assertStringStartsWith('openai:gpt-image-2', (string) $d->image_provider);
+            $this->assertSame('openai:gpt-image-2.6-sunburst', $d->image_provider);
             $this->assertFileExists(storage_path('app/public/'.$d->image_path));
             @unlink(storage_path('app/public/'.$d->image_path));
         }

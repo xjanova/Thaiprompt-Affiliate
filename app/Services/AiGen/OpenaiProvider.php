@@ -2,35 +2,24 @@
 
 namespace App\Services\AiGen;
 
+use App\Support\OpenAiImageModels;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * OpenAI Provider (DALL-E 3 / gpt-image-1)
+ * OpenAI Provider (gpt-image-2.6)
  *
- * เชื่อมต่อ OpenAI API สำหรับเจนภาพด้วย DALL-E 3 และ gpt-image-1
+ * เชื่อมต่อ OpenAI API สำหรับเจนภาพ — รายชื่อรุ่นและ body อยู่ที่ OpenAiImageModels
  *
- * @see https://platform.openai.com/docs/guides/images
+ * @see https://developers.openai.com/api/docs/guides/image-generation
  */
 class OpenaiProvider extends BaseAiGenProvider
 {
     /**
-     * โมเดลที่รองรับ
+     * โมเดลที่รองรับ (หน้าแคมเปญอ่านรายชื่อจาก const นี้)
      */
-    protected const MODELS = [
-        'dall-e-3' => 'dall-e-3',
-        'gpt-image-1' => 'gpt-image-1',
-    ];
-
-    /**
-     * ขนาดภาพที่รองรับ
-     */
-    protected const SIZES = [
-        '1024x1024' => '1024x1024',
-        '1792x1024' => '1792x1024',
-        '1024x1792' => '1024x1792',
-    ];
+    protected const MODELS = OpenAiImageModels::MODELS;
 
     /**
      * เจนภาพด้วย OpenAI API
@@ -44,23 +33,13 @@ class OpenaiProvider extends BaseAiGenProvider
             return ['success' => false, 'error' => 'OpenAI API key ยังไม่ได้ตั้งค่า'];
         }
 
-        $model = self::MODELS[$parameters['model'] ?? 'dall-e-3'] ?? 'dall-e-3';
-        $size = self::SIZES[$parameters['size'] ?? '1024x1024'] ?? '1024x1024';
-
-        $data = [
-            'model' => $model,
-            'prompt' => $prompt,
-            'n' => min($parameters['num_images'] ?? 1, 4),
-            'size' => $size,
-        ];
-
-        if ($model === 'dall-e-3') {
-            // ⚠️ response_format ใส่ได้เฉพาะ dall-e-3 — gpt-image-1 ไม่รับพารามิเตอร์นี้ (400)
-            //    และคืน b64_json เป็น default อยู่แล้ว จึงอ่านผลลัพธ์แบบเดียวกันได้
-            $data['response_format'] = 'b64_json';
-            $data['quality'] = $parameters['quality'] ?? 'standard';
-            $data['style'] = $parameters['style'] ?? 'vivid';
-        }
+        $data = OpenAiImageModels::body(
+            $parameters['model'] ?? null,
+            $prompt,
+            min((int) ($parameters['num_images'] ?? 1), 4),
+            $parameters['size'] ?? null,
+            $parameters['quality'] ?? null,
+        );
 
         try {
             $response = Http::withHeaders([
@@ -95,7 +74,7 @@ class OpenaiProvider extends BaseAiGenProvider
                 'generation_id' => $result['created'] ?? Str::uuid()->toString(),
                 'status' => 'completed',
                 'images' => $images,
-                'data' => ['model' => $model, 'provider' => 'openai', 'images' => $images],
+                'data' => ['model' => $data['model'], 'provider' => 'openai', 'images' => $images],
             ];
         } catch (\Exception $e) {
             return ['success' => false, 'error' => 'OpenAI request failed: '.$e->getMessage()];

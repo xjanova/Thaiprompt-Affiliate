@@ -213,17 +213,22 @@ class FoodPassportController extends Controller
         $product = FoodProduct::where('food_passport_id', $passportId)
             ->with([
                 'farmer:id,name',
-                'journeyStages' => fn ($q) => $q->latest('sequence_order')->take(5),
+                // journeyStages() เรียงต้นทาง→ปลายทางมาแล้ว ต้องใช้ reorder() ไม่งั้นได้ 5 ขั้นแรกแทน 5 ขั้นล่าสุด
+                'journeyStages' => fn ($q) => $q->reorder('sequence_order', 'desc')->take(5),
                 'qualityCheckpoints' => fn ($q) => $q->latest('checked_at')->take(3),
                 'certifications' => fn ($q) => $q->active(),
             ])
             ->firstOrFail();
 
+        // ได้ 5 ขั้นล่าสุดแล้วเรียงกลับเป็นต้นทาง→ปลายทาง ให้ตรงกับ endpoint อื่นที่ส่งขั้นการเดินทาง
+        $product->setRelation('journeyStages', $product->journeyStages->sortBy('sequence_order')->values());
+
         // Track scan
         ConsumerScan::create([
             'food_product_id' => $product->id,
             'user_id' => auth()->id(),
-            'session_id' => $request->session()->getId(),
+            // เส้นทาง API ไม่มี session — เรียก session() ตรงๆ จะโยน exception แล้วหน้าสแกนตอบ 500
+            'session_id' => $request->hasSession() ? $request->session()->getId() : null,
             'scanned_at' => now(),
             'scan_location' => [
                 'lat' => $request->input('lat'),
