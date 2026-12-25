@@ -114,8 +114,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'provider.line.required' => \App\Http\Middleware\EnsureProviderLineConnected::class,
             // User LINE connection middleware (general use)
             'require.line.uid' => \App\Http\Middleware\RequireLineUid::class,
-            // Food Passport API Rate Limiting (CRITICAL for TPIX blockchain protection)
-            'food-passport.ratelimit' => \App\Http\Middleware\FoodPassportRateLimiter::class,
             // Seller/Vendor KYC and Store verification middleware
             'kyc.verified' => \App\Http\Middleware\EnsureKycVerified::class,
             'has.vendor.store' => \App\Http\Middleware\EnsureHasVendorStore::class,

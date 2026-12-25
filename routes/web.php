@@ -88,7 +88,6 @@ Route::prefix('api/translate')->name('api.translate.')->middleware('throttle:60,
 });
 
 // 🗑️ (2026-10-13) ลบหน้า certificate.verify / certificate.share ของ Academy เดิมแล้ว
-//    (ใบรับรอง Food Passport ใช้ food-passport.certifications.verify แยกต่างหาก ไม่กระทบ)
 
 // Setup Routes
 // ⚠️ Setup: ระบบติดตั้งครั้งแรก - สร้าง Super Admin (Step-by-Step Wizard)
