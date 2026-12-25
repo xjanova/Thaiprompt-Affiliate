@@ -300,7 +300,7 @@ class FreshMarketChannelManager
         // 5. ส่ง welcome message พร้อมปุ่มเมนู (replyMessage = ฟรี!)
         $greeting = $displayName !== 'ผู้ใช้ใหม่' ? " คุณ{$displayName}" : '';
         $template = $this->settings->greeting_message_template
-            ?? "สวัสดีค่ะ{name}! ยินดีต้อนรับสู่ตลาดสดไทยพร๊อม 🏪\n\n✅ สมัครสมาชิกอัตโนมัติเรียบร้อยแล้วค่ะ\n\nเลือกสิ่งที่ต้องการได้เลยนะคะ:";
+            ?? "สวัสดีค่ะ{name}! ยินดีต้อนรับสู่ตลาดสดไทยพร้อม 🏪\n\n✅ สมัครสมาชิกอัตโนมัติเรียบร้อยแล้วค่ะ\n\nเลือกสิ่งที่ต้องการได้เลยนะคะ:";
         $welcomeMessage = str_replace('{name}', $greeting, $template);
 
         $welcomeResult = $this->buildGreetingWithButtons($conversation);
@@ -3935,7 +3935,7 @@ class FreshMarketChannelManager
             if (! empty($result['flex'])) {
                 $messages[] = [
                     'type' => 'flex',
-                    'altText' => $result['flex_alt_text'] ?? 'ตลาดสดไทยพร๊อม',
+                    'altText' => $result['flex_alt_text'] ?? 'ตลาดสดไทยพร้อม',
                     'contents' => $result['flex'],
                 ];
                 $lastIndex = count($messages) - 1;

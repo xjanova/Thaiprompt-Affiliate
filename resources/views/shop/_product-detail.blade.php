@@ -377,7 +377,7 @@
                         <span class="tp-tile" style="width:48px; height:48px; border-radius:14px; font-size:20px;"><i class="fas fa-crown"></i></span>
                         <span style="flex:1;">
                             <span class="tp-muted" style="display:block; font-size:11.5px;">ขายโดย</span>
-                            <span style="display:block; font-weight:800; color:var(--ink);">ร้านค้าทางการ ไทยพร๊อมท์</span>
+                            <span style="display:block; font-weight:800; color:var(--ink);">ร้านค้าทางการ ไทยพร้อม</span>
                         </span>
                         <span class="tp-btn tp-btn-sm">ดูร้าน</span>
                     </a>

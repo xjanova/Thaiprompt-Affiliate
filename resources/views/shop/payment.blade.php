@@ -15,7 +15,7 @@
     $pmShipping = \App\Services\Shop\ShopPresenter::shipping($order);
     $pmExplain = (array) config('smschecker.customer_explanation', []);
     $pmLabels = [
-        'wallet' => ['กระเป๋าเงินไทยพร๊อมท์', 'fa-wallet'],
+        'wallet' => ['กระเป๋าเงินไทยพร้อม', 'fa-wallet'],
         'promptpay' => ['พร้อมเพย์ (สแกน QR)', 'fa-qrcode'],
         'credit_card' => ['บัตรเครดิต / เดบิต', 'fa-credit-card'],
         'bank_transfer' => ['โอนผ่านธนาคาร', 'fa-building-columns'],

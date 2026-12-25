@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketAIService - บริการ AI สำหรับตลาดสดไทยพร๊อม
+ * FreshMarketAIService - บริการ AI สำหรับตลาดสดไทยพร้อม
  *
  * ใช้ API Key Pool เดียวกับระบบดูดวง (AiApiKeyPoolService)
  * AI ชื่อ "พี่ตลาด" - ผู้ช่วยตลาดสด
@@ -468,7 +468,7 @@ PROMPT;
 
         // === Bot Identity & Personality (สร้างบุคลิกที่ชัดเจน) ===
         $base = <<<PROMPT
-คุณคือ "{$botName}" — ผู้ช่วย AI ของ ตลาดสดไทยพร๊อม แพลตฟอร์มตลาดสดออนไลน์
+คุณคือ "{$botName}" — ผู้ช่วย AI ของ ตลาดสดไทยพร้อม แพลตฟอร์มตลาดสดออนไลน์
 
 ## บุคลิกภาพ
 - สไตล์: {$style}
@@ -901,7 +901,7 @@ FACTS;
 
         if ($this->provider === 'openrouter') {
             $headers['HTTP-Referer'] = config('app.url');
-            $headers['X-Title'] = 'ตลาดสดไทยพร๊อม';
+            $headers['X-Title'] = 'ตลาดสดไทยพร้อม';
         }
 
         return $headers;

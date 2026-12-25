@@ -19,7 +19,7 @@
 
 @php
     $scIsStore = $store instanceof \App\Models\VendorStore;
-    $scName = $scIsStore ? (string) $store->store_name : 'ร้านค้าทางการ ไทยพร๊อมท์';
+    $scName = $scIsStore ? (string) $store->store_name : 'ร้านค้าทางการ ไทยพร้อม';
     $scHref = $scIsStore
         ? route('store.show', $store->store_slug)
         : (\Illuminate\Support\Facades\Route::has('official-shop.index') ? route('official-shop.index') : url('/official-shop'));

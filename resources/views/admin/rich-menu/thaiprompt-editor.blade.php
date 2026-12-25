@@ -6,11 +6,11 @@
 
 @extends('layouts.admin-royal')
 
-@section('title', 'Rich Menu Editor - ไทยพร๊อม OA')
+@section('title', 'Rich Menu Editor - ไทยพร้อม OA')
 
 @section('content')
 <div class="space-y-4 md:space-y-5" x-data="thaipromptRichMenuEditor()" x-init="loadConfig()">
-    <x-royal.page-header title="Rich Menu ไทยพร๊อม OA" icon="fa-table-cells-large" sub="แก้ไขและเผยแพร่เมนูของ LINE OA หลัก">
+    <x-royal.page-header title="Rich Menu ไทยพร้อม OA" icon="fa-table-cells-large" sub="แก้ไขและเผยแพร่เมนูของ LINE OA หลัก">
         <a href="{{ route('admin.line-bot.rich-menu.index') }}" class="tr-btn"><i class="fas fa-list" aria-hidden="true"></i> Rich Menu ทั้งหมด</a>
     </x-royal.page-header>
 

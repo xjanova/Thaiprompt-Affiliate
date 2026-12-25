@@ -7,7 +7,7 @@
 @extends('layouts.frontend-v4')
 
 @section('title', 'ไลฟ์สดขายของ')
-@section('meta_description', 'ดูไลฟ์สดจากร้านค้าบนไทยพร๊อมท์ ซื้อสินค้าราคาพิเศษเฉพาะตอนไลฟ์ได้ทันที')
+@section('meta_description', 'ดูไลฟ์สดจากร้านค้าบนไทยพร้อม ซื้อสินค้าราคาพิเศษเฉพาะตอนไลฟ์ได้ทันที')
 
 @section('content')
 <x-theme-v4.shop-kit />

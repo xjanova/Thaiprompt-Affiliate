@@ -1,7 +1,7 @@
 @extends('layouts.frontend-v4')
 
-@section('title', "ข้อกำหนดการใช้งาน · ไทยพร๊อมท์")
-@section('meta_description', "ข้อกำหนดการใช้งาน — ไทยพร๊อมท์ ThaiPrompt")
+@section('title', "ข้อกำหนดการใช้งาน · ไทยพร้อม")
+@section('meta_description', "ข้อกำหนดการใช้งาน — ไทยพร้อม ThaiPrompt")
 
 @push('styles')
 <style>

@@ -11,7 +11,7 @@
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
-<x-royal.page-header title="ตลาดสดไทยพร๊อม" icon="fa-carrot" sub="ภาพรวมร้าน สินค้า ออเดอร์ และค่าธรรมเนียมของตลาดสด">
+<x-royal.page-header title="ตลาดสดไทยพร้อม" icon="fa-carrot" sub="ภาพรวมร้าน สินค้า ออเดอร์ และค่าธรรมเนียมของตลาดสด">
         <a href="{{ route('admin.fresh-market.orders', ['status' => 'pending']) }}" class="tr-btn"><i class="fas fa-hourglass-half" aria-hidden="true"></i> รอร้านยืนยัน <span class="tr-pill is-warning">{{ number_format($stats['pending_orders'] ?? 0) }}</span></a>
                 <a href="{{ route('admin.fresh-market.sellers', ['status' => 'unverified']) }}" class="tr-btn"><i class="fas fa-user-clock" aria-hidden="true"></i> ร้านรอยืนยัน <span class="tr-pill is-warning">{{ number_format($stats['unverified_sellers'] ?? 0) }}</span></a>
                 <a href="{{ route('admin.fresh-market.settings') }}" class="tr-btn tr-btn-primary"><i class="fas fa-gear" aria-hidden="true"></i> ตั้งค่า</a>
