@@ -117,6 +117,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Seller/Vendor KYC and Store verification middleware
             'kyc.verified' => \App\Http\Middleware\EnsureKycVerified::class,
             'has.vendor.store' => \App\Http\Middleware\EnsureHasVendorStore::class,
+            // 🤖 (2026-12-25) ระบบบอทแชท/ตลาดบอท เฉพาะคนที่มีแพ็กเกจที่รวมบอท (VendorStore::userHasBotPackage)
+            'bot.package' => \App\Http\Middleware\EnsureBotPackage::class,
             // TPIX Blockchain & Token middleware
             'tpix.token.ownership' => \App\Http\Middleware\CheckTokenOwnership::class,
             'tpix.rate.limit' => \App\Http\Middleware\RateLimitTokenOperations::class,
