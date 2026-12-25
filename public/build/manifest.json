@@ -7,10 +7,6 @@
     "file": "assets/pusher-BMDC-VYJ.js",
     "name": "pusher"
   },
-  "_threejs-CuOWkSyT.js": {
-    "file": "assets/threejs-CuOWkSyT.js",
-    "name": "threejs"
-  },
   "resources/css/admin-royal-skin.css": {
     "file": "assets/admin-royal-skin-C_5Huipe.css",
     "src": "resources/css/admin-royal-skin.css",
@@ -22,7 +18,7 @@
     "isEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-bbW-H1iU.css",
+    "file": "assets/app-g26-25wX.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
@@ -82,15 +78,6 @@
     "isEntry": true,
     "imports": [
       "_module.esm-iQWME055.js"
-    ]
-  },
-  "resources/js/wealth-guide-pro.js": {
-    "file": "assets/wealth-guide-pro-bCqc-X1K.js",
-    "name": "wealth-guide-pro",
-    "src": "resources/js/wealth-guide-pro.js",
-    "isEntry": true,
-    "imports": [
-      "_threejs-CuOWkSyT.js"
     ]
   },
   "resources/js/workflow-diagram.js": {
