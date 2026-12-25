@@ -117,6 +117,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Seller/Vendor KYC and Store verification middleware
             'kyc.verified' => \App\Http\Middleware\EnsureKycVerified::class,
             'has.vendor.store' => \App\Http\Middleware\EnsureHasVendorStore::class,
+            // 🤖 (2026-12-25) ระบบบอทแชท/ตลาดบอท เฉพาะคนที่มีแพ็กเกจที่รวมบอท (VendorStore::userHasBotPackage)
+            'bot.package' => \App\Http\Middleware\EnsureBotPackage::class,
             // TPIX Blockchain & Token middleware
             'tpix.token.ownership' => \App\Http\Middleware\CheckTokenOwnership::class,
             'tpix.rate.limit' => \App\Http\Middleware\RateLimitTokenOperations::class,
@@ -162,6 +164,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->dontFlash(['new_password', 'new_password_confirmation', 'pin', 'pin_confirmation', 'current_pin', 'email_code']);
         // 🔐 (2026-12-22) คีย์ช่องทางชำระเงินต้องไม่ค้างใน session
         $exceptions->dontFlash(['credentials', 'test_credentials']);
+        // 🔐 (2026-12-25) ค่าลับ LINE OA ในฟอร์มบอท
+        $exceptions->dontFlash(['line_oa_channel_secret', 'line_oa_access_token']);
 
         // 🚦 (2026-09-25) throttle แบบตัวเลข (throttle:N,M,prefix) ตอบ 429 เป็น JSON ภาษาไทยตามรูปแบบ API กลาง
         //    (ค่าเริ่มต้นของ Laravel คือข้อความอังกฤษ "Too Many Attempts.") — หน้าเว็บปกติใช้หน้า 429 เดิม

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\User;
 
 use App\Helpers\MlmRetentionHelper;
 use App\Http\Controllers\Controller;
+use App\Models\VendorStore;
 use App\Rules\NotReservedEmailDomain;
 use App\Services\AccountEmailChangeService;
 use App\Services\ImageUploadService;
@@ -428,7 +429,11 @@ class DashboardController extends Controller
         // ===============================================
         // 4. Hub Items (8 รายการ)
         // ===============================================
-        $hubs = $this->getHubItems();
+        // 🤖 การ์ด AI Bot เห็นเฉพาะคนที่ซื้อแพ็กเกจที่มีบอท (กติกาเดียวกับเมนู)
+        $hubs = array_values(array_filter(
+            $this->getHubItems(),
+            fn (array $hub) => $hub['id'] !== 'aibot' || VendorStore::userHasBotPackage($user)
+        ));
 
         // ===============================================
         // 5. กิจกรรมล่าสุด (5 รายการ)
@@ -460,7 +465,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * สร้างรายการ Hub Items ทั้ง 8 รายการ
+     * สร้างรายการ Hub Items ทั้งหมด (index() เป็นคนกรองการ์ดที่ต้องมีแพ็กเกจออก)
      */
     private function getHubItems(): array
     {

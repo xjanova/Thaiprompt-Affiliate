@@ -1,14 +1,14 @@
 @extends('layouts.app')
 
-@section('title', $bot->name . ' - ตลาดบอท')
+@section('title', $bot->display_name . ' - ตลาดบอท')
 
 @section('content')
 <div class="container py-4">
     <!-- Breadcrumb -->
     <nav aria-label="breadcrumb" class="mb-3">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ route('storefront.index') }}">ตลาดบอท</a></li>
-            <li class="breadcrumb-item active">{{ $bot->name }}</li>
+            <li class="breadcrumb-item"><a href="{{ route('chatbot.marketplace.index') }}">ตลาดบอท</a></li>
+            <li class="breadcrumb-item active">{{ $bot->display_name }}</li>
         </ol>
     </nav>
 
@@ -21,22 +21,15 @@
                     <div class="row">
                         <!-- Avatar -->
                         <div class="col-md-3 text-center mb-3">
-                            @if($bot->avatar_url)
-                                <img src="{{ $bot->avatar_url }}"
-                                     alt="{{ $bot->name }}"
-                                     class="rounded-circle img-fluid"
-                                     style="max-width: 150px;">
-                            @else
-                                <div class="d-flex align-items-center justify-content-center rounded-circle bg-primary text-white mx-auto"
-                                     style="width: 150px; height: 150px; font-size: 4rem;">
-                                    🤖
-                                </div>
-                            @endif
+                            <div class="d-flex align-items-center justify-content-center rounded-circle bg-primary text-white mx-auto"
+                                 style="width: 150px; height: 150px; font-size: 4rem;">
+                                🤖
+                            </div>
                         </div>
 
                         <!-- Details -->
                         <div class="col-md-9">
-                            <h2 class="mb-3">{{ $bot->name }}</h2>
+                            <h2 class="mb-3">{{ $bot->display_name }}</h2>
 
                             <p class="text-muted mb-3">{{ $bot->description }}</p>
 

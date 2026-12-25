@@ -106,7 +106,7 @@
                     @forelse($recentTransactions as $transaction)
                         <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
                             <div>
-                                <div class="fw-bold">{{ $transaction->rental->botProfile->name }}</div>
+                                <div class="fw-bold">{{ $transaction->rental->botProfile->display_name }}</div>
                                 <div class="small text-muted">
                                     {{ $transaction->user->name }} • {{ $transaction->created_at->format('d/m/Y H:i') }}
                                 </div>

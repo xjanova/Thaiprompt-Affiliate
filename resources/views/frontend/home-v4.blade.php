@@ -26,13 +26,12 @@
     $primaryCtaUrl = $authUser ? $dashUrl : $registerUrl;
     $primaryCtaLabel = $authUser ? 'ไปที่แดชบอร์ด' : 'เริ่มต้นใช้งานฟรี';
 
-    // บริการหลัก 6 เสา — 'img' คือชื่อไฟล์ภาพประกอบใน public/images/art (ไม่มีไฟล์ = ตกไปใช้อีโมจิเดิม)
+    // บริการหลัก 5 เสา — 'img' คือชื่อไฟล์ภาพประกอบใน public/images/art (ไม่มีไฟล์ = ตกไปใช้อีโมจิเดิม)
     $services = [
         ['emoji' => '🛒', 'img' => 'svc-ecommerce', 'tag' => 'E-COMMERCE', 'th' => 'อีคอมเมิร์ซ & ตลาดสด', 'desc' => 'ช้อปสินค้าหลากหลายหมวด ส่งไว ปลอดภัย พร้อมระบบรีวิวจริง', 'url' => $shopUrl],
         ['emoji' => '🏍️', 'img' => 'svc-delivery', 'tag' => 'DELIVERY', 'th' => 'ไรเดอร์ & เดลิเวอรี่', 'desc' => 'ส่งอาหารและพัสดุทั่วเมือง ค่าส่งเป็นธรรม ติดตามเรียลไทม์', 'url' => '#services'],
         ['emoji' => '💰', 'img' => 'svc-wallet', 'tag' => 'WALLET', 'th' => 'กระเป๋าเงินดิจิทัล', 'desc' => 'จัดการเงิน เหรียญ TPX และปันผล จากแอปเดียว โปร่งใสบนเชน', 'url' => '#wallet'],
         ['emoji' => '📈', 'img' => 'svc-affiliate', 'tag' => 'AFFILIATE', 'th' => 'ปันผล & พันธมิตร', 'desc' => 'สร้างรายได้จากเครือข่าย ระบบคอมมิชชั่นโปร่งใส ตรวจสอบได้', 'url' => '#services'],
-        ['emoji' => '🤖', 'img' => 'svc-aibot', 'tag' => 'AI BOT', 'th' => 'ตลาด AI Bot', 'desc' => 'เช่า/ขายบอท AI ช่วยงานขายและบริการลูกค้าอัตโนมัติ 24 ชม.', 'url' => route('chatbot.marketplace.index')],
         ['emoji' => '⛓️', 'img' => 'svc-blockchain', 'tag' => 'BLOCKCHAIN', 'th' => 'Blockchain ของเราเอง', 'desc' => 'ทุกธุรกรรมบันทึกบนเชน TPIX ตรวจสอบย้อนหลังได้ทุกขั้นตอน', 'url' => '#wallet'],
     ];
 
@@ -163,7 +162,7 @@
     {{-- ════════ SERVICES ════════ --}}
     <section id="services" style="max-width:1180px; margin:0 auto; padding:40px clamp(16px,3vw,40px) 20px;">
         <div style="text-align:center; margin-bottom:18px;">
-            <div style="font-size:12.5px; color:var(--deep2); font-weight:700; letter-spacing:.4px;">หกเสาหลักของเรา · SIX PILLARS</div>
+            <div style="font-size:12.5px; color:var(--deep2); font-weight:700; letter-spacing:.4px;">ห้าเสาหลักของเรา · FIVE PILLARS</div>
             <h2 style="margin:6px 0 8px; font-size:clamp(23px,4vw,30px); font-weight:700; letter-spacing:-.4px; color:var(--ink);">แพลตฟอร์มเดียว รวมทุกโซลูชัน</h2>
             <p style="font-size:14px; color:var(--ink2); max-width:540px; margin:0 auto; line-height:1.6;">เชื่อมร้านค้า ผู้บริโภค ไรเดอร์ และเครือข่ายปันผล เข้าด้วยกันบน Blockchain ของเราเอง</p>
         </div>
@@ -173,7 +172,7 @@
         <div style="position:relative; overflow:hidden; border-radius:20px; height:clamp(92px,13vw,164px); margin-bottom:26px;">
             <x-art.backdrop image="hero-about" tone="light" :opacity="1" mask="edges" focus="center bottom" />
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px;">
             @foreach($services as $x)
                 <a href="{{ $x['url'] }}" style="text-decoration:none; display:block; border-radius:22px; overflow:hidden; background:var(--card-bg); box-shadow:var(--card-shadow); border:var(--card-border);">
                     {{-- ภาพประกอบบริการ (เจนเอง) — ไม่มีไฟล์ = ข้ามไปใช้อีโมจิด้านล่างเหมือนเดิม
