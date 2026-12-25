@@ -3381,7 +3381,7 @@ class FreshMarketChannelManager
             return null;
         }
 
-        $balance = round((float) (Wallet::where('user_id', $buyer->id)->value('balance') ?? 0), 2);
+        $balance = round((float) (Wallet::personal()->where('user_id', $buyer->id)->value('balance') ?? 0), 2);
         if ($balance >= $grandTotal) {
             return null;
         }

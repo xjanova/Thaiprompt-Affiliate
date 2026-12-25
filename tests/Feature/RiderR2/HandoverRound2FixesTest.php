@@ -156,7 +156,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
         $this->assertSame('completed', $job->fresh()->status);
         $this->assertSame('delivered', $order->fresh()->status);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001, 'ส่งมอบสำเร็จ → ปล่อยเงินร้านทันที');
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001, 'ส่งมอบสำเร็จ → ปล่อยเงินร้านทันที');
         $this->assertNotNull($job->fresh()->delivered_latitude, 'ใช้พิกัดรูปรอบ 1 เป็นจุดส่ง');
 
         // รหัส 6 หลักของไรเดอร์ (กล้องใช้ไม่ได้)
@@ -195,7 +195,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
         $this->actingAs($admin)->postJson(route('admin.rider-jobs.handover.release', $old), ['reason' => 'ผู้ซื้อยืนยันรับของแล้ว'])->assertOk();
         $this->assertSame('completed', $old->fresh()->status);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($old), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001);
         $this->assertSame('cancelled', $newer->fresh()->status);
 
         // งานใหม่ที่รับของไปแล้ว = แทนงานเก่าจริง → ตัดสินที่งานเก่าไม่ได้
@@ -278,7 +278,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
         $this->assertSame('completed', $job->fresh()->status);
         $this->assertSame('delivered', $order->fresh()->status);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001, 'ส่งมอบสำเร็จ → ปล่อยเงินร้านทันที');
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001, 'ส่งมอบสำเร็จ → ปล่อยเงินร้านทันที');
         $this->assertSame('online', $rider->fresh()->availability, 'ไรเดอร์ถือของอยู่ → ว่างรับงานใหม่');
         $this->assertSame(1, Notification::where('user_id', $buyer->id)->where('type', 'handover_completed')->count());
 

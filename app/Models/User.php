@@ -488,7 +488,15 @@ class User extends Authenticatable
      */
     public function wallet()
     {
-        return $this->hasOne(Wallet::class);
+        return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_PERSONAL);
+    }
+
+    /**
+     * กระเป๋าร้านค้า (มีเมื่อร้านเริ่มมีเงินเข้า/ออก — สร้างผ่าน WalletService::getOrCreateShopWallet)
+     */
+    public function shopWallet()
+    {
+        return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_SHOP);
     }
 
     /**

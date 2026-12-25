@@ -83,7 +83,7 @@ class UserModerationController extends Controller
             return $this->forbidden('เฉพาะ Super Admin เท่านั้นที่สามารถรีเซ็ต PIN ได้');
         }
 
-        $wallet = Wallet::query()->where('user_id', $user->id)->orderBy('id')->first();
+        $wallet = Wallet::personal()->where('user_id', $user->id)->orderBy('id')->first();
         if (! $wallet) {
             return $this->fail('ผู้ใช้นี้ยังไม่มีกระเป๋าเงิน', 'WALLET_NOT_FOUND', 404);
         }

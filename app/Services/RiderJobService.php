@@ -1404,7 +1404,7 @@ class RiderJobService
 
         // ล็อกแถววอลเลตเฉพาะเมื่อต้องใช้ยอด (งาน COD ที่ต้องนำส่งเงินคืนระบบ)
         $available = ! $hasUnsettled && $job->codCreditRequired() > 0
-            ? round((float) (Wallet::where('user_id', $rider->user_id)->lockForUpdate()->value('balance') ?? 0), 2)
+            ? round((float) (Wallet::personal()->where('user_id', $rider->user_id)->lockForUpdate()->value('balance') ?? 0), 2)
             : 0.0;
 
         if ($problem = $job->codCreditProblem($available, $hasUnsettled)) {
