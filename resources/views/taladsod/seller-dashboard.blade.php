@@ -1,5 +1,5 @@
 {{--
- | หน้าร้านวันนี้ (แดชบอร์ดผู้ขายตลาดสด — taladsod.seller.dashboard) — ธีมโนวาเต็ม (layouts.user-nova)
+ | หน้าร้านวันนี้ (แดชบอร์ดผู้ขายตลาดไทยพร้อม — taladsod.seller.dashboard) — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@sellerDashboard (ยังไม่มีร้าน → หน้าสมัคร)
  | ตัวแปร: $seller (listings 10), $recentOrders, $stats (object), $pendingOrders, $gpDebt, $gp (สถานะค่า GP ของร้าน), $maxCashbackPercent,
  |         $referralLinks{token, web_url, line_url}|null, $canCreateListing (bool),
@@ -202,6 +202,9 @@
     @endforeach
 </section>
 
+{{-- ── ป้ายชวนเข้าห้องเรียน ── --}}
+<x-nova.learn-banner :user="auth()->user()" audience="market" />
+
 <div class="nvm-split">
     {{-- ════════ ออเดอร์ล่าสุด ════════ --}}
     <section data-tour="market-shop.dashboard.orders" class="nvm-card nvm-box" aria-labelledby="sd-orders-h">
@@ -249,7 +252,7 @@
             @else
                 <dl class="nvm-kv"><dt>อัตรา GP ตอนนี้</dt><dd>{{ \App\Services\Pricing\NewShopGpFree::rateText($gp['rate']) }}% บวกเพิ่มบนราคาร้าน (เฉพาะส่งไรเดอร์)</dd></dl>
             @endif
-            <p class="nvm-help">ร้านได้ราคาร้านเต็มทุกช่องทาง — ส่งไรเดอร์ระบบบวก GP บนราคาที่ลูกค้าเห็น · รับเองที่ร้านไม่มี GP · ตลาดสดไม่มี VAT</p>
+            <p class="nvm-help">ร้านได้ราคาร้านเต็มทุกช่องทาง — ส่งไรเดอร์ระบบบวก GP บนราคาที่ลูกค้าเห็น · รับเองที่ร้านไม่มี GP · ตลาดไทยพร้อมไม่มี VAT</p>
             @if($gpDebt > 0)
                 <p class="nvm-note is-bad"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>มียอด GP ค้างชำระ ฿{{ $ui::money($gpDebt) }} (จากออเดอร์เก็บเงินปลายทาง) — ระบบหักจากรายได้ออเดอร์ถัดไปอัตโนมัติ</p>
             @endif
@@ -272,6 +275,9 @@
         @endif
     </div>
 </div>
+
+{{-- ── ป้ายแนะนำเครื่องมือ ── --}}
+<x-nova.tools-banner area="market" />
 
 {{-- ════════ เมนูของร้าน ════════ --}}
 <section class="nvm-card nvm-box" aria-labelledby="sd-list-h">
@@ -311,6 +317,9 @@
         </div>
     @endif
 </section>
+
+{{-- ════════ รายงานเช้า (เปิด/ปิด) ════════ --}}
+<x-seller.morning-report data-tour="market-shop.dashboard.morning" />
 
 {{-- กล่องยืนยันปิดร้าน --}}
 <div class="nvm-modal" x-show="confirmClose" x-cloak x-transition.opacity x-on:click.self="confirmClose = false" x-on:keydown.escape.window="confirmClose = false">

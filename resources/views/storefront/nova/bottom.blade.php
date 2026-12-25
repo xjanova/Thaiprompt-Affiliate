@@ -13,7 +13,7 @@
     $rbEarn = [
         ['img' => 'earn/rider.webp', 'kicker' => 'RIDER', 'title' => 'เป็นไรเดอร์', 'text' => 'รับงานส่งใกล้บ้าน เลือกเวลาทำงานเอง รายได้เข้ากระเป๋าเงินทุกวัน', 'cta' => 'สมัครไรเดอร์',
             'href' => $rbUser ? $rbR('user.rider.dashboard') : $rbR('taladsod.landing.rider')],
-        ['img' => 'earn/store.webp', 'kicker' => 'SELLER', 'title' => 'เปิดร้านกับเรา', 'text' => 'ลงสินค้า รับออเดอร์ แชทกับลูกค้า ครบในแอปเดียว ทั้งร้านออนไลน์และตลาดสด', 'cta' => 'เปิดร้านเลย',
+        ['img' => 'earn/store.webp', 'kicker' => 'SELLER', 'title' => 'เปิดร้านกับเรา', 'text' => 'ลงสินค้า รับออเดอร์ แชทกับลูกค้า ครบในแอปเดียว ทั้งร้าน e-commerce และตลาดไทยพร้อม', 'cta' => 'เปิดร้านเลย',
             'href' => $rbR('taladsod.landing.seller')],
         ['img' => 'earn/earn.webp', 'kicker' => 'REFERRAL', 'title' => 'ชวนเพื่อน รับรายได้', 'text' => 'แชร์ลิงก์ของคุณ รับส่วนแบ่งเมื่อเพื่อนสั่งซื้อ ดูยอดได้แบบเรียลไทม์', 'cta' => 'เริ่มชวนเพื่อน',
             'href' => $rbUser ? $rbR('user.mlm.referral', [], $rbR('user.dashboard')) : $rbR('register', [], url('/register'))],

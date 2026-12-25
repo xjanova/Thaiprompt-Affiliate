@@ -74,11 +74,14 @@
                     <div style="font-weight:800;">🧾 VAT {{ rtrim(rtrim(number_format($platformVat['tax_percentage'], 2), '0'), '.') }}% รวมอยู่ในราคาขายหน้าร้านแล้ว — แพลตฟอร์มนำส่งแทนร้าน</div>
                     <div style="color:var(--ink2); margin-top:4px;">
                         ลูกค้าจ่ายตามราคาร้าน ไม่บวก VAT เพิ่มที่หน้าร้าน · แพลตฟอร์มหัก VAT ({{ rtrim(rtrim(number_format($platformVat['tax_percentage'], 2), '0'), '.') }}/{{ rtrim(rtrim(number_format(100 + $platformVat['tax_percentage'], 2), '0'), '.') }} ของยอดขาย)
-                        จากรายได้ที่ระบบโอนให้ร้านรอบถัดไป และนำส่งให้แม้ร้านยังไม่ได้จด VAT
+                        จากรายได้ที่ระบบโอนให้ร้านรอบถัดไป แล้วนำส่งให้
                     </div>
                     <div style="color:var(--ink2); margin-top:4px;">ร้านที่จดทะเบียน VAT ขอใบกำกับภาษีของยอดที่แพลตฟอร์มนำส่งแล้วได้ที่ระบบขอใบกำกับภาษี</div>
+                @elseif(! $platformVat['fresh_market'])
+                    <div style="font-weight:800;">ร้านไม่ได้จด VAT</div>
+                    <div style="color:var(--ink2); margin-top:4px;">ขายหน้าร้านไม่คิด VAT ใบเสร็จไม่แสดง VAT และไม่มีการหักจากยอดขายหน้าร้าน · จด VAT แล้วเปิดได้ที่ <a href="{{ route('seller.store.settings') }}#tax" style="font-weight:700; color:var(--deep1);">ตั้งค่าร้าน</a></div>
                 @else
-                    <div style="font-weight:800;">🥬 ร้านตลาดสด ไม่มี VAT</div>
+                    <div style="font-weight:800;">🥬 ร้านตลาดไทยพร้อม ไม่มี VAT</div>
                     <div style="color:var(--ink2); margin-top:4px;">ยอดขายหน้าร้านไม่ถูกหัก VAT</div>
                 @endif
             </div>
@@ -144,7 +147,7 @@
             </div>
             {{-- กติกาที่ระบบทำให้เสมอ ร้านปิดไม่ได้ → บอกไว้เฉย ๆ ไม่ทำเป็นสวิตช์ --}}
             <div style="font-size:12px; color:var(--ink2); line-height:1.6;">
-                ขายหน้าร้านแล้วสต็อกร้านออนไลน์ลดทันที และสินค้าที่นับสต็อกไว้จะขายเกินจำนวนที่เหลือไม่ได้
+                ขายหน้าร้านแล้วสต็อกร้าน e-commerce ลดทันที และสินค้าที่นับสต็อกไว้จะขายเกินจำนวนที่เหลือไม่ได้
             </div>
         </div>
 

@@ -4,8 +4,8 @@ namespace App\Services;
 
 use App\Models\Hotel;
 use App\Models\HotelSpecialOffer;
-use App\Services\Pricing\PricingEngine;
 use App\Models\RoomType;
+use App\Services\Pricing\PricingEngine;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 
@@ -287,7 +287,7 @@ class HotelPricingService
     {
         $engine = $this->engine();
         $info = $engine->gpRateInfoForHotel($hotel);
-        $row = $engine->channelPreview($hotelPrice, $info['rate'], false, ['mlm_enabled' => false], [PricingEngine::CHANNEL_ONLINE])[PricingEngine::CHANNEL_ONLINE];
+        $row = $engine->channelPreview($hotelPrice, $info['rate'], false, ['mlm_enabled' => false, 'vat_on_top' => true], [PricingEngine::CHANNEL_ONLINE])[PricingEngine::CHANNEL_ONLINE];
 
         return [
             'hotel_price' => round(max(0.0, $hotelPrice), 2),

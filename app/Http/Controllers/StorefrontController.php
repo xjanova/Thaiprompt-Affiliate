@@ -292,8 +292,7 @@ class StorefrontController extends Controller
                 ->inStock()
                 ->whereNotNull('deal_verified_at')
                 ->where('deal_verified_at', '>=', now()->subHours($freshHours))
-                ->whereNotNull('compare_at_price')
-                ->whereColumn('compare_at_price', '>', 'price')
+                ->discounted()
                 ->orderByDesc('deal_discount_percent')
                 ->orderByDesc('deal_verified_at')
                 ->take(12)
@@ -370,8 +369,7 @@ class StorefrontController extends Controller
             $freshHours = LazadaDealSettings::freshHours();
             $query->whereNotNull('deal_verified_at')
                 ->where('deal_verified_at', '>=', now()->subHours($freshHours))
-                ->whereNotNull('compare_at_price')
-                ->whereColumn('compare_at_price', '>', 'price');
+                ->discounted();
         }
 
         // กรองตามช่วงราคา
@@ -400,8 +398,9 @@ class StorefrontController extends Controller
             case 'discount':
                 // ⚠️ เดิมค่านี้ไม่มี case รองรับ → ตกไป default (ใหม่ล่าสุด)
                 //    ปุ่ม "ดู Flash Deals ทั้งหมด" ส่ง sort_by=discount มาตลอด แต่ได้ผลลัพธ์เรียงผิด
+                $base = Product::discountBaseSql();
                 $query->orderByDesc('deal_discount_percent')
-                    ->orderByRaw('CASE WHEN compare_at_price > price THEN (compare_at_price - price) / compare_at_price ELSE 0 END DESC');
+                    ->orderByRaw("CASE WHEN products.compare_at_price > {$base} THEN (products.compare_at_price - {$base}) / products.compare_at_price ELSE 0 END DESC");
                 break;
             case 'newest':
             default:
@@ -697,10 +696,7 @@ class StorefrontController extends Controller
 
         // เตรียมข้อมูลสินค้าสำหรับ JSON response
         $productData = $products->map(function ($product) {
-            $discount = 0;
-            if ($product->compare_at_price && $product->compare_at_price > $product->price) {
-                $discount = round((($product->compare_at_price - $product->price) / $product->compare_at_price) * 100);
-            }
+            $discount = $product->discount_percentage ?? 0;
 
             // คำนวณ PV
             $totalPv = 0;
@@ -726,9 +722,8 @@ class StorefrontController extends Controller
                 // ⚠️ price / compare_at_price / rating_average เป็น decimal:2
                 // ถ้าไม่ cast จะกลายเป็น string ใน JSON → .toFixed() ฝั่ง JS พัง
                 'price' => (float) $product->price,
-                'compare_at_price' => $product->compare_at_price !== null
-                    ? (float) $product->compare_at_price
-                    : null,
+                // ราคาก่อนลดบนฐานเดียวกับราคาขาย (null = ไม่มีส่วนลดจริง)
+                'compare_at_price' => $product->shown_compare_at_price,
                 'main_image_url' => $product->main_image_url ?: asset('images/no-image.png'),
                 'discount' => $discount,
                 'is_featured' => (bool) $product->is_featured,

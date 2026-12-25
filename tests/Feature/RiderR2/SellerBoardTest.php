@@ -12,7 +12,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Tests\Feature\RiderR2\Concerns\BuildsTimeoutFixtures;
 
 /**
- * 📋 (2026-12-25) กระดานออเดอร์รวม ร้านค้าออนไลน์ + ตลาดสด (GET /seller/board) — ต้องใช้ MySQL
+ * 📋 (2026-12-25) กระดานออเดอร์รวม ร้าน e-commerce + ตลาดไทยพร้อม (GET /seller/board) — ต้องใช้ MySQL
  */
 #[Group('rider-r2')]
 class SellerBoardTest extends HandoverTestCase
@@ -39,7 +39,7 @@ class SellerBoardTest extends HandoverTestCase
         return collect($cards)->pluck('column', 'id')->all();
     }
 
-    /** เปิดร้านตลาดสดให้ผู้ใช้ที่มีร้านค้าออนไลน์อยู่แล้ว */
+    /** เปิดร้านตลาดไทยพร้อมให้ผู้ใช้ที่มีร้าน e-commerce อยู่แล้ว */
     private function openFreshShopFor(User $user): FreshMarketListing
     {
         $seller = FreshMarketSeller::create([

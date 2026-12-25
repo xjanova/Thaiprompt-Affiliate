@@ -1,5 +1,5 @@
 /**
- * คอมโพเนนต์โหมดคนขาย (ร้านตลาดสด / สลับร้าน)
+ * คอมโพเนนต์โหมดคนขาย (ร้านตลาดไทยพร้อม / สลับร้าน)
  *
  * import { MerchantModeSwitch, PresenceCard, OpenShopSheet, FmOrderCard, OptionGroupsEditor } from '@/components/merchant';
  */

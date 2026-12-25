@@ -77,7 +77,7 @@ trait BuildsRiderSocialFixtures
     }
 
     /**
-     * ออเดอร์ตลาดสด (ตรงๆ ไม่ผ่าน checkout)
+     * ออเดอร์ตลาดไทยพร้อม (ตรงๆ ไม่ผ่าน checkout)
      */
     protected function makeFreshMarketOrder(User $buyer): FreshMarketOrder
     {

@@ -78,8 +78,8 @@ return [
 
         // Application Service Providers
         App\Providers\AppServiceProvider::class,
-        App\Providers\AuthServiceProvider::class, // Food Passport Authorization Policies
-        App\Providers\EventServiceProvider::class, // Food Passport Events & Listeners
+        App\Providers\AuthServiceProvider::class, // Policies & Gates
+        App\Providers\EventServiceProvider::class, // Events & Listeners
         App\Providers\StorageLinkServiceProvider::class, // Auto-fix storage symlink
         App\Providers\CryptoServiceProvider::class, // Crypto Payment Gateway Services
     ],

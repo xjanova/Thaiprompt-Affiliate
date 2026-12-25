@@ -15,18 +15,18 @@
 
     <x-royal.stats :items="[
         ['label' => 'ทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-ticket', 'href' => route('admin.tickets.index')],
-        ['label' => 'เปิดอยู่', 'value' => number_format($stats['open']), 'icon' => 'fa-folder-open', 'tone' => 'info', 'href' => route('admin.tickets.index', ['status' => 'open'])],
+        ['label' => 'รอทีมงานตอบ', 'value' => number_format($stats['awaiting_staff']), 'icon' => 'fa-reply', 'tone' => 'info', 'href' => route('admin.tickets.index', ['status' => 'awaiting_staff'])],
         ['label' => 'กำลังดำเนินการ', 'value' => number_format($stats['in_progress']), 'icon' => 'fa-spinner', 'tone' => 'warning', 'href' => route('admin.tickets.index', ['status' => 'in_progress'])],
         ['label' => 'วิกฤต', 'value' => number_format($stats['critical']), 'icon' => 'fa-triangle-exclamation', 'tone' => 'danger', 'href' => route('admin.tickets.index', ['priority' => 'critical'])],
         ['label' => 'ของฉัน', 'value' => number_format($stats['my_tickets']), 'icon' => 'fa-user', 'tone' => 'success'],
     ]" />
 
     <section class="tr-card">
-        @include('admin.tickets._tabs', ['current' => 'index', 'openCount' => $stats['open']])
+        @include('admin.tickets._tabs', ['current' => 'index', 'openCount' => $stats['awaiting_staff']])
         <x-royal.toolbar :action="route('admin.tickets.index')" search="search" placeholder="หมายเลข หัวข้อ">
             <select name="status" class="tr-select" aria-label="สถานะ">
                 <option value="">ทุกสถานะ</option>
-                @foreach(['open' => 'เปิด', 'in_progress' => 'กำลังดำเนินการ', 'waiting_customer' => 'รอลูกค้า', 'resolved' => 'แก้ไขแล้ว', 'closed' => 'ปิด'] as $key => $label)
+                @foreach(['awaiting_staff' => 'รอทีมงานตอบ', 'open' => 'เปิด', 'in_progress' => 'กำลังดำเนินการ', 'waiting_customer' => 'รอลูกค้า', 'resolved' => 'แก้ไขแล้ว', 'closed' => 'ปิด'] as $key => $label)
                     <option value="{{ $key }}" {{ $filters['status'] == $key ? 'selected' : '' }}>{{ $label }}</option>
                 @endforeach
             </select>

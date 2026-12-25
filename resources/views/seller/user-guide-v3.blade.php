@@ -13,12 +13,12 @@
     $link = fn (string $name) => \Illuminate\Support\Facades\Route::has($name) ? route($name) : null;
     $supportEmail = class_exists(\App\Support\ContactInfo::class) ? \App\Support\ContactInfo::supportEmail() : null;
 
-    // ภาษีตอนถอนตามค่าตั้งจริง: ยอดขายร้านออนไลน์ก่อน แล้วตามด้วยเงินอื่นในกระเป๋า (ว่าง = ปิดการหักภาษี)
+    // ภาษีตอนถอนตามค่าตั้งจริง: ยอดขายร้าน e-commerce ก่อน แล้วตามด้วยเงินอื่นในกระเป๋า (ว่าง = ปิดการหักภาษี)
     $withdrawTaxes = app(\App\Services\Wallet\WithdrawalTaxService::class);
     $withdrawTaxOther = $withdrawTaxes->reasonFor(\App\Services\Wallet\WalletIncomeSource::GENERAL);
     $withdrawTaxRules = array_filter([
         $withdrawTaxes->reasonFor(\App\Services\Wallet\WalletIncomeSource::SHOP),
-        $withdrawTaxOther ? 'ยอดขายตลาดสดและรายได้อื่น '.$withdrawTaxOther : null,
+        $withdrawTaxOther ? 'ยอดขายตลาดไทยพร้อมและรายได้อื่น '.$withdrawTaxOther : null,
     ]);
 
     // [id, ไอคอน, หัวข้อแท็บ, รายการ [หัวข้อ, คำอธิบาย, ชื่อ route (ถ้ามี)]]

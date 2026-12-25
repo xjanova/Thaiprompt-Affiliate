@@ -248,7 +248,7 @@ class SellerPosController extends Controller
             'receipt_header' => 'nullable|string|max:255',
             'receipt_footer' => 'nullable|string|max:255',
             // tax_enabled / tax_percentage / tax_inclusive ไม่รับจากฟอร์มแล้ว — VAT ขายหน้าร้านแพลตฟอร์มเป็นผู้กำหนด
-            // (รวมในราคา 7% หักจากเงินร้านแล้วนำส่งแทน · ตลาดสดไม่มี VAT) ดู PosPlatformVatService
+            // (รวมในราคา 7% หักจากเงินร้านแล้วนำส่งแทน · ตลาดไทยพร้อมไม่มี VAT) ดู PosPlatformVatService
             'tax_id_number' => 'nullable|string|max:50',
             'service_charge_enabled' => 'boolean',
             'service_charge_percentage' => 'nullable|numeric|min:0|max:100',

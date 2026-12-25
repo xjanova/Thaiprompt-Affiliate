@@ -1,5 +1,5 @@
 @php
-    // ราคาขายหน้าร้าน = ราคาร้าน (ไม่มี GP) · VAT รวมในราคา แพลตฟอร์มนำส่งแทนร้าน (ตลาดสดไม่มี) — เจ้าของสั่ง 2026-12-19
+    // ราคาขายหน้าร้าน = ราคาร้าน (ไม่มี GP) · VAT รวมในราคา แพลตฟอร์มนำส่งแทนร้าน (ตลาดไทยพร้อมไม่มี) — เจ้าของสั่ง 2026-12-19
     $posVat = app(\App\Services\Pos\PosPlatformVatService::class);
     $posVatCfg = $posVat->displayConfig($device->store_id);
 
@@ -884,7 +884,9 @@
                             <span x-text="'฿' + tax.toFixed(2)"></span>
                         </div>
                         @endif
+                        @if($posVatCfg['vat_note_th'] !== '')
                         <div class="text-xs text-gray-500">{{ $posVatCfg['vat_note_th'] }}</div>
+                        @endif
                         <div class="flex justify-between text-gray-400" x-show="serviceChargeEnabled && serviceChargePercentage > 0">
                             <span x-text="'ค่าบริการ (' + Number(serviceChargePercentage) + '%)'"></span>
                             <span x-text="'฿' + serviceCharge.toFixed(2)"></span>
@@ -1255,7 +1257,7 @@
                 availableCameras: [],
 
                 // Settings
-                // VAT ขายหน้าร้าน: รวมในราคาเสมอ (แพลตฟอร์มนำส่งแทนร้าน · ตลาดสดไม่มี VAT)
+                // VAT ขายหน้าร้าน: รวมในราคาเสมอ (แพลตฟอร์มนำส่งแทนร้าน · ตลาดไทยพร้อมไม่มี VAT)
                 taxEnabled: {{ $posVatCfg['tax_enabled'] ? 'true' : 'false' }},
                 taxPercentage: {{ (float) $posVatCfg['tax_percentage'] }},
                 taxInclusive: true,

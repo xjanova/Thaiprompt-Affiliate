@@ -214,6 +214,14 @@ class MlmMember extends Model
     }
 
     /**
+     * ยังเป็นผู้บริโภคและอัปเกรดเป็นนักธุรกิจเองได้ (ปุ่มบนแดชบอร์ด + น้อง Eve ใช้กติกาเดียวกัน)
+     */
+    public function canUpgradeToBusiness(): bool
+    {
+        return ! $this->isBusiness() && $this->status !== 'suspended';
+    }
+
+    /**
      * Scope สมาชิกนักธุรกิจ
      */
     public function scopeBusiness($query)

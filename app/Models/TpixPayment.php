@@ -41,7 +41,7 @@ class TpixPayment extends Model
     public const PURPOSE_WALLET_TOPUP = 'wallet_topup';
 
     /**
-     * จ่ายตะกร้าตลาดสดล่วงหน้า: ได้เหรียญ → เติมบาทเข้ากระเป๋า → สั่งซื้อผ่านเส้นกระเป๋าเงินเดิม (escrow ฯลฯ)
+     * จ่ายตะกร้าตลาดไทยพร้อมล่วงหน้า: ได้เหรียญ → เติมบาทเข้ากระเป๋า → สั่งซื้อผ่านเส้นกระเป๋าเงินเดิม (escrow ฯลฯ)
      * meta.checkout = ข้อมูลสั่งซื้อที่ตรวจแล้ว · meta.fulfilment = pending|placed|failed + ผลลัพธ์
      */
     public const PURPOSE_FRESH_MARKET = 'fresh_market';
@@ -140,7 +140,7 @@ class TpixPayment extends Model
         return in_array($this->status, self::SETTLED_STATUSES, true);
     }
 
-    /** ใบจ่ายตลาดสด/จองบริการ (เติมกระเป๋าแล้วสั่งต่อ) */
+    /** ใบจ่ายตลาดไทยพร้อม/จองบริการ (เติมกระเป๋าแล้วสั่งต่อ) */
     public function isCheckoutPurpose(): bool
     {
         return in_array($this->purpose, self::CHECKOUT_PURPOSES, true);

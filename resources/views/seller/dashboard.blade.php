@@ -182,6 +182,9 @@
     </div>
 </section>
 
+{{-- ── ป้ายชวนเข้าห้องเรียน ── --}}
+<x-nova.learn-banner :user="auth()->user()" audience="seller" />
+
 <div class="nvm-sd-grid">
 
     {{-- ════════════════ คอลัมน์หลัก ════════════════ --}}
@@ -258,6 +261,9 @@
                 เมื่อมีออเดอร์ที่ชำระแล้ว กราฟจะเริ่มเติบโตที่นี่
             </div>
         </section>
+
+        {{-- ── ป้ายแนะนำเครื่องมือ ── --}}
+        <x-nova.tools-banner area="seller" class="nvm-sd-o5" />
 
         {{-- ── คำสั่งซื้อล่าสุด ── --}}
         <section class="nvm-card nvm-box nvm-sd-o5" aria-labelledby="sd-orders-h" data-tour="shop.dashboard.recent-orders">
@@ -400,6 +406,9 @@
             </div>
             <span class="nvm-sd-gift__amt nvm-num">{{ $baht($giftTotals['amount'] ?? 0, ((float) ($giftTotals['amount'] ?? 0)) == floor((float) ($giftTotals['amount'] ?? 0)) ? 0 : 2) }}</span>
         </section>
+
+        {{-- ── รายงานเช้า (เปิด/ปิด) ── --}}
+        <x-seller.morning-report class="nvm-sd-o8" data-tour="shop.dashboard.morning" />
 
         {{-- ── คำขวัญ (สลับอัตโนมัติ) ── --}}
         @php $sloganList = collect($slogans ?? [])->values(); @endphp

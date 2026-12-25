@@ -10,6 +10,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-video.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-video.css')) }}">
+    <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-home.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-home.css')) }}">
 @endpush
 
 @php
@@ -18,7 +19,7 @@
 @endphp
 
 @section('content')
-<div class="nvm-stack nvm-cv">
+<div class="nvm-stack nvm-cv nvm-cr">
 
 <section class="nvm-ph" aria-labelledby="nvm-cv-h">
     <div class="nvm-ph__in">
@@ -38,7 +39,7 @@
 @include('user.classroom.partials.stats', ['summary' => $summary])
 
 <section aria-labelledby="nvm-cv-prog-h" class="nvm-stack">
-    <h2 id="nvm-cv-prog-h" class="nvm-cv-title" data-tour="learn.my-courses.progress">📚 กำลังเรียน</h2>
+    <h2 id="nvm-cv-prog-h" class="nvm-cv-title" data-tour="learn.my-courses.progress">กำลังเรียน</h2>
     @if(empty($inProgress))
         <section class="nvm-card nvm-box">
             <div class="nvm-empty">
@@ -59,7 +60,7 @@
 
 @if(! empty($finished))
     <section aria-labelledby="nvm-cv-done-h" class="nvm-stack">
-        <h2 id="nvm-cv-done-h" class="nvm-cv-title" data-tour="learn.my-courses.finished">🎓 เรียนจบแล้ว</h2>
+        <h2 id="nvm-cv-done-h" class="nvm-cv-title" data-tour="learn.my-courses.finished">เรียนจบแล้ว</h2>
         <div class="nvm-cv-grid">
             @foreach($finished as $c)
                 @include('user.classroom.partials.course-card', ['c' => $c])

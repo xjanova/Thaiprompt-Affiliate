@@ -16,7 +16,7 @@ use App\Services\FreshMarketService;
 use App\Services\WalletService;
 
 /**
- * ฉากทดสอบเรื่องร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว — ร้านค้าออนไลน์ + ร้านตลาดสด (ต้องใช้ MySQL)
+ * ฉากทดสอบเรื่องร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว — ร้าน e-commerce + ร้านตลาดไทยพร้อม (ต้องใช้ MySQL)
  */
 trait BuildsDeclineWorld
 {
@@ -27,7 +27,7 @@ trait BuildsDeclineWorld
         FreshMarketSetting::query()->delete();
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'x', 'platform_fee_percentage' => 0, 'fee_mode' => 'percentage',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'x', 'platform_fee_percentage' => 0, 'fee_mode' => 'percentage',
             'escrow_enabled' => true, 'cod_enabled' => true, 'rider_enabled' => true, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);
         FreshMarketSetting::clearCache();
@@ -38,7 +38,7 @@ trait BuildsDeclineWorld
         Setting::set('shop_cases.started_at', now()->subDay()->toIso8601String(), 'string', 'shop_cases');
     }
 
-    /** ผ่าน KYC แล้ว (เข้าแผงร้านค้าบนเว็บ/สั่งตลาดสดได้) */
+    /** ผ่าน KYC แล้ว (เข้าแผงร้านค้าบนเว็บ/สั่งตลาดไทยพร้อมได้) */
     protected function verified(User $user): User
     {
         $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save();
@@ -61,7 +61,7 @@ trait BuildsDeclineWorld
         return [$this->verified($seller), $store];
     }
 
-    /** ออเดอร์ร้านค้าออนไลน์ 200 บาท จ่ายด้วยกระเป๋าเงินแล้ว */
+    /** ออเดอร์ร้าน e-commerce 200 บาท จ่ายด้วยกระเป๋าเงินแล้ว */
     protected function paidOrder(User $seller, VendorStore $store, ?User $buyer = null, array $overrides = []): Order
     {
         return $this->makeOrder($buyer ?? $this->makeBuyer(), [['product' => $this->makeProduct($seller, $store), 'qty' => 2]], array_merge([
@@ -83,7 +83,7 @@ trait BuildsDeclineWorld
         ], $overrides))->fresh();
     }
 
-    /** ออเดอร์ตลาดสดนัดรับ 100 บาท จ่ายผ่านกระเป๋าเงินจริง (ผู้ซื้อเหลือ 400) */
+    /** ออเดอร์ตลาดไทยพร้อมนัดรับ 100 บาท จ่ายผ่านกระเป๋าเงินจริง (ผู้ซื้อเหลือ 400) */
     protected function freshOrder(FreshMarketSeller $shop, ?User $buyer = null): FreshMarketOrder
     {
         $buyer ??= $this->verified($this->makeBuyer(500));

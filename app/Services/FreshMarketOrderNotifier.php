@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * แจ้งเตือนออเดอร์ตลาดสด (ผู้ขาย / ผู้ซื้อ / แอดมิน)
+ * แจ้งเตือนออเดอร์ตลาดไทยพร้อม (ผู้ขาย / ผู้ซื้อ / แอดมิน)
  *
  * ช่องทาง: แจ้งเตือนในระบบ (notifications) → NotificationService ส่งต่อเป็น Expo push เข้าแอปมือถือให้เอง
  * 🚫 ห้าม LINE push (โควต้า 300/เดือน) — LINE ตอบได้เฉพาะ reply ภายใน event ที่ลูกค้าทักมาเท่านั้น
@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Log;
  */
 class FreshMarketOrderNotifier
 {
-    /** ประเภท notification ของตลาดสด */
+    /** ประเภท notification ของตลาดไทยพร้อม */
     public const TYPE = 'fresh_market_order';
 
     /**
@@ -196,7 +196,7 @@ class FreshMarketOrderNotifier
         }
 
         $num = $order->order_number;
-        $this->toAdmins($order, "ตลาดสด: จัดส่ง #{$num} ไม่สำเร็จ", 'ต้องตัดสินใจ: เรียกไรเดอร์ใหม่ หรือยกเลิกพร้อมคืนเงิน');
+        $this->toAdmins($order, "ตลาดไทยพร้อม: จัดส่ง #{$num} ไม่สำเร็จ", 'ต้องตัดสินใจ: เรียกไรเดอร์ใหม่ หรือยกเลิกพร้อมคืนเงิน');
     }
 
     /**
@@ -208,7 +208,7 @@ class FreshMarketOrderNotifier
         $num = $order->order_number;
 
         $this->toSeller($order, $order->seller?->user, "เรียกไรเดอร์ #{$num} ไม่สำเร็จ", $reason.' ทีมงานได้รับแจ้งแล้ว');
-        $this->toAdmins($order, "ตลาดสด: เรียกไรเดอร์ #{$num} ไม่สำเร็จ", $reason);
+        $this->toAdmins($order, "ตลาดไทยพร้อม: เรียกไรเดอร์ #{$num} ไม่สำเร็จ", $reason);
     }
 
     /**
@@ -223,7 +223,7 @@ class FreshMarketOrderNotifier
 
         $this->toAdmins(
             $order,
-            "ตลาดสด: ยกเลิกออเดอร์ #{$order->order_number} อัตโนมัติ (ร้านเตรียมช้า)",
+            "ตลาดไทยพร้อม: ยกเลิกออเดอร์ #{$order->order_number} อัตโนมัติ (ร้านเตรียมช้า)",
             "{$shop} รับออเดอร์แล้วไม่กดพร้อมภายใน {$minutes} นาที ระบบยกเลิกและคืนเงินผู้ซื้อ"
                 .($refund > 0 ? ' ฿'.number_format($refund, 2) : '').' แล้ว'
         );
@@ -241,7 +241,7 @@ class FreshMarketOrderNotifier
 
         $this->toAdmins(
             $order,
-            "ตลาดสด: ยกเลิกออเดอร์ #{$order->order_number} อัตโนมัติ (ไม่มีไรเดอร์)",
+            "ตลาดไทยพร้อม: ยกเลิกออเดอร์ #{$order->order_number} อัตโนมัติ (ไม่มีไรเดอร์)",
             "{$shop} ทำอาหารเสร็จแล้วแต่ไม่มีไรเดอร์มารับนาน {$minutes} นาที ระบบยกเลิกและคืนเงินผู้ซื้อ"
                 .($refund > 0 ? ' ฿'.number_format($refund, 2) : '').' แล้ว'
         );

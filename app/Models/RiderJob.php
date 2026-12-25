@@ -422,7 +422,7 @@ class RiderJob extends Model
     /**
      * งานนี้ต้องให้ไรเดอร์สแกน QR/กรอกรหัสของร้านเพื่อรับของหรือไม่ (2026-12-17)
      *
-     * ต้องสแกนเมื่อ: เปิด rider.pickup_scan_required + งานมีออเดอร์ต้นทาง (ร้านค้า/ตลาดสด) ที่มีร้านแสดง QR ให้ได้
+     * ต้องสแกนเมื่อ: เปิด rider.pickup_scan_required + งานมีออเดอร์ต้นทาง (ร้านค้า/ตลาดไทยพร้อม) ที่มีร้านแสดง QR ให้ได้
      * งานที่ไม่มีออเดอร์ต้นทาง = ปุ่ม "รับของแล้ว" แบบเดิม
      *
      * เช็ค source_type ก่อนแตะค่าตั้ง/ฐานข้อมูล (งานไม่มีออเดอร์ไม่ต้อง query อะไรเลย)
@@ -807,7 +807,7 @@ class RiderJob extends Model
     }
 
     /**
-     * คำสั่งซื้อตลาดสดที่เชื่อมกับงานนี้ (ลิงก์เก่าผ่าน fresh_market_orders.rider_job_id)
+     * คำสั่งซื้อตลาดไทยพร้อมที่เชื่อมกับงานนี้ (ลิงก์เก่าผ่าน fresh_market_orders.rider_job_id)
      */
     public function freshMarketOrder()
     {
@@ -931,7 +931,7 @@ class RiderJob extends Model
     }
 
     /**
-     * Scope สำหรับงานตลาดสด
+     * Scope สำหรับงานตลาดไทยพร้อม
      */
     public function scopeFreshMarket($query)
     {
@@ -978,7 +978,7 @@ class RiderJob extends Model
         return match ($this->job_type) {
             'delivery' => 'ส่งของ',
             'food' => 'ส่งอาหาร',
-            'fresh_market' => 'ส่งของตลาดสด',
+            'fresh_market' => 'ส่งของตลาดไทยพร้อม',
             'shop_delivery' => 'ส่งสินค้าร้านค้า',
             'document' => 'ส่งเอกสาร',
             'service' => 'ให้บริการ',
@@ -1474,7 +1474,7 @@ class RiderJob extends Model
     }
 
     /**
-     * ความพร้อมของของที่ร้านตลาดสด (เฉพาะช่วงที่ยังไม่รับของ)
+     * ความพร้อมของของที่ร้านตลาดไทยพร้อม (เฉพาะช่วงที่ยังไม่รับของ)
      *
      * @return array{ready: bool, ready_at: ?string, due_at: ?string}|null
      */
@@ -1502,7 +1502,7 @@ class RiderJob extends Model
     }
 
     /**
-     * ชนิด + เลขออเดอร์ต้นทางสำหรับแชทออเดอร์ (ไม่ใช่ออเดอร์ร้านค้า/ตลาดสด = null) — ไม่ query เพิ่ม
+     * ชนิด + เลขออเดอร์ต้นทางสำหรับแชทออเดอร์ (ไม่ใช่ออเดอร์ร้านค้า/ตลาดไทยพร้อม = null) — ไม่ query เพิ่ม
      *
      * @return array{type: string, order_id: int}|null
      */

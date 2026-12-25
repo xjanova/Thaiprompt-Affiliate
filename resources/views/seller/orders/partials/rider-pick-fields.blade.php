@@ -15,7 +15,7 @@
  --}}
 @php
     $compact = $compact ?? false;
-    // ตลาดสดส่ง URL ของตัวเองมา (taladsod.seller.*) · ร้านค้าใช้ค่าเดิม
+    // ตลาดไทยพร้อมส่ง URL ของตัวเองมา (taladsod.seller.*) · ร้านค้าใช้ค่าเดิม
     $pickUrl = $pickUrl ?? route('seller.orders.rider-candidates', $order->id);
     $favUrl = $favUrl ?? route('seller.riders.favorite', ['riderId' => '__ID__']);
     $banUrl = $banUrl ?? route('seller.riders.ban', ['riderId' => '__ID__']);

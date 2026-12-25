@@ -8,6 +8,7 @@ use App\Models\ZoneClaim;
 use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
 use App\Services\ZoneMapService;
+use App\Services\ZoneNearbyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
@@ -66,8 +67,9 @@ class ZoneMapApiTest extends TestCase
 
         $res->assertJsonPath('success', true)
             ->assertJsonPath('data.me.keyman', false)
-            ->assertJsonPath('data.claims.'.self::AMP, $this->manager->id)
-            ->assertJsonPath('data.managers.0.name', 'ผู้จัดการเขตทดสอบ')
+            // (2026-12-25) ผู้ใช้ทั่วไปรู้ว่ามีผู้ดูแลแล้ว แต่ไม่เห็นว่าใคร ถ้าไม่ใช่เขตใกล้ที่อยู่ของตัวเอง (ZoneNearbyTest)
+            ->assertJsonPath('data.claims.'.self::AMP, ZoneNearbyService::HIDDEN_ID)
+            ->assertJsonPath('data.managers.0.name', 'มีผู้ดูแลแล้ว')
             ->assertJsonPath('data.regions.North', 'ภาคเหนือ');
         $this->assertStringEndsWith('/data/thailand-zones.topo.json', $res->json('data.topo_url'));
         $this->assertNotEmpty($res->json('data.topo_version'));

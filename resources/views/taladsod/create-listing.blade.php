@@ -1,12 +1,12 @@
 {{--
- | ลงขายสินค้าใหม่ (taladsod.listing.create) — ร้านตลาดสด — ธีมโนวาเต็ม (layouts.user-nova)
+ | ลงขายสินค้าใหม่ (taladsod.listing.create) — ร้านตลาดไทยพร้อม — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@createListing
  | ตัวแปร: $seller, $categories, $maxCashbackPercent, $gp (สถานะค่า GP ของร้าน)
  | ส่งฟอร์ม POST taladsod.listing.store (multipart) — ฟิลด์ตาม partials/listing-form
  --}}
 @extends('layouts.user-nova')
 
-@section('title', 'ลงขายสินค้าใหม่ · ร้านตลาดสด')
+@section('title', 'ลงขายสินค้าใหม่ · ร้านตลาดไทยพร้อม')
 
 @push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/taladsod.css') }}?v={{ filemtime(public_path('theme-nova/member/taladsod.css')) }}">@endpush
 
@@ -28,6 +28,8 @@
 </section>
 
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'listings'])
+
+<x-eve.product-entry channel="fresh" surface="user" />
 
 <form method="POST" action="{{ route('taladsod.listing.store') }}" enctype="multipart/form-data" class="nvm-stack"
       x-data="{ sending: false }" x-on:submit="sending = true" @pageshow.window="sending = false">

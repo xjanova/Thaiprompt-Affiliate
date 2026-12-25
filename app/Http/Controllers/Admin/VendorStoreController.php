@@ -180,7 +180,7 @@ class VendorStoreController extends Controller
             'is_featured_home' => 'boolean',
             'primary_color' => $colorRule,
             'secondary_color' => $colorRule,
-            // 🏷️ แพ็กเกจกำหนดอัตรา GP ของร้าน · ร้านจด VAT → ระบบหัก VAT 7/107 ตอนแบ่งเงิน
+            // 🏷️ แพ็กเกจกำหนดอัตรา GP ของร้าน · ร้านจด VAT → ราคาที่ลูกค้าเห็นรวม VAT
             'package_id' => 'nullable|integer|exists:vendor_packages,id',
             'vat_registered' => 'boolean',
             'tax_id' => 'nullable|string|max:50',
@@ -223,7 +223,7 @@ class VendorStoreController extends Controller
             ]);
         }
 
-        // 🧾 VAT: เปลี่ยนการแบ่งเงินจริง (PricingEngine หัก VAT 7/107 จากเงินร้าน) → ต้องมีเลขผู้เสียภาษี 13 หลัก
+        // 🧾 VAT: เปลี่ยนราคาที่ลูกค้าเห็นและภาษีตอนถอนของร้าน (PricingEngine / WithdrawalTaxService) → ต้องมีเลขผู้เสียภาษี 13 หลัก
         //    แบบเดียวกับฝั่งผู้ขาย (Seller\StoreController) · ตรวจเมื่อเปิด VAT หรือแก้เลขผู้เสียภาษีของร้านที่จด VAT
         $oldVat = (bool) $store->vat_registered;
         $newVat = array_key_exists('vat_registered', $validated) ? (bool) $validated['vat_registered'] : $oldVat;

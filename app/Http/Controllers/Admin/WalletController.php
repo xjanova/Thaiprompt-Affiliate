@@ -553,7 +553,7 @@ class WalletController extends Controller
 
         $user = auth()->user();
         $fromWallet = $this->walletService->getOrCreateWallet($user);
-        $toWallet = Wallet::where('wallet_address', $request->wallet_address)->firstOrFail();
+        $toWallet = Wallet::personal()->where('wallet_address', $request->wallet_address)->firstOrFail();
 
         if ($fromWallet->id === $toWallet->id) {
             return redirect()->back()->with('error', 'ไม่สามารถโอนเงินให้ตัวเองได้');

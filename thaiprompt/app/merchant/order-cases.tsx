@@ -1,5 +1,5 @@
 /**
- * เรื่องที่แอดมินตรวจ — ออเดอร์ที่ลูกค้าจ่ายแล้วแต่ร้านยกเลิกหรือไม่กดรับ (ร้านออนไลน์และร้านตลาดสด)
+ * เรื่องที่แอดมินตรวจ — ออเดอร์ที่ลูกค้าจ่ายแล้วแต่ร้านยกเลิกหรือไม่กดรับ (ร้าน e-commerce และร้านตลาดไทยพร้อม)
  *
  * - GET /seller/order-cases + POST /seller/order-cases/{id}/reason
  * - ตัวกรอง: ทั้งหมด / รอเหตุผล / รอแอดมินพิจารณา / มีผลแล้ว · ดึงลงเพื่อรีเฟรช · เลื่อนโหลดเพิ่ม
@@ -49,7 +49,7 @@ const EMPTY_TEXT: Record<OrderCaseFilter, { title: string; message: string }> = 
   decided: { title: 'ยังไม่มีผลพิจารณา', message: 'เมื่อแอดมินพิจารณาแล้ว ผลจะแสดงที่นี่' },
 };
 
-const SOURCE_LABEL: Record<OrderCaseSource, string> = { shop: 'ร้านออนไลน์', 'fresh-market': 'ร้านตลาดสด' };
+const SOURCE_LABEL: Record<OrderCaseSource, string> = { shop: 'ร้าน e-commerce', 'fresh-market': 'ร้านตลาดไทยพร้อม' };
 
 const PER_PAGE = 20;
 

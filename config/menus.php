@@ -144,6 +144,18 @@ return [
             'counter' => 'shop_order_cases',
         ],
 
+        [
+            'id' => 'owner-payouts',
+            'section' => 'daily',
+            'label' => 'ถอนรายได้บอท',
+            'route' => 'admin.owner-payouts.index',
+            'icon' => 'fas fa-robot',
+            'description' => 'คำขอถอนรายได้ของเจ้าของบอทให้เช่า · บันทึกว่าโอนแล้ว หรือยกเลิกพร้อมเหตุผล',
+            'order' => 107,
+            'permissions' => ['approve_withdrawals'],
+            'counter' => 'owner_payouts',
+        ],
+
         // ───────────────────────────── การเงิน ─────────────────────────────
 
         [
@@ -233,7 +245,7 @@ return [
             'order' => 204,
             'permissions' => [],
             'submenu' => [
-                ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'description' => 'กติกาค่า GP ร้านค้า/ตลาดสด · แคมเปญฟรีค่า GP · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
+                ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'description' => 'กติกาค่า GP ร้านค้า/ตลาดไทยพร้อม · แคมเปญฟรีค่า GP · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
                 ['label' => 'แบ่ง GP · CEO · คีย์แมน', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'description' => 'ตั้งสัดส่วน GP ของแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร · ประวัติส่วนแบ่ง · กระเป๋ากลาง'],
                 ['label' => 'ประวัติแบ่ง GP', 'route' => 'admin.pricing.gp-split.payouts', 'icon' => 'fas fa-list-check'],
                 ['label' => 'คำขอใบกำกับภาษี', 'route' => 'admin.tax-invoices.index', 'icon' => 'fas fa-file-invoice', 'description' => 'ร้านที่จด VAT ขอเอกสาร VAT ที่แพลตฟอร์มชำระแทนแล้ว · ตรวจ/ออกเลขที่เอกสาร'],
@@ -336,6 +348,7 @@ return [
                 ['label' => 'คลังสื่อการตลาด', 'route' => 'admin.marketing-library.index', 'icon' => 'fas fa-folder-open', 'description' => 'เอกสารให้สมาชิกโหลดตามสิทธิ์ · คลิปช่องไทยพร้อม'],
                 ['label' => 'รับสมัครผ่าน LINE', 'route' => 'admin.line-recruitment.index', 'icon' => 'fab fa-line'],
                 ['label' => 'แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
+                ['label' => 'รายงานเขต', 'route' => 'user.zone-map.report.index', 'icon' => 'fas fa-table-list', 'description' => 'เขตที่จองแล้ว · เขตว่าง · พิมพ์รายจังหวัด', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
             ],
         ],
 
@@ -410,7 +423,7 @@ return [
             'order' => 401,
             'permissions' => [],
             'submenu' => [
-                ['label' => 'คำขอเปิดร้าน', 'route' => 'admin.seller-applications.index', 'icon' => 'fas fa-inbox'],
+                ['label' => 'คำขอเปิดร้าน e-commerce', 'route' => 'admin.seller-applications.index', 'icon' => 'fas fa-inbox'],
                 ['label' => 'ร้านค้าทั้งหมด', 'route' => 'admin.storefront.vendor-stores.index', 'icon' => 'fas fa-store'],
                 ['label' => 'ร้านแนะนำหน้าแรก', 'route' => 'admin.featured-stores.index', 'icon' => 'fas fa-award'],
                 ['label' => 'Official Shop', 'route' => 'admin.official-shop.dashboard', 'icon' => 'fas fa-crown'],
@@ -452,7 +465,7 @@ return [
         [
             'id' => 'fresh-market',
             'section' => 'shops',
-            'label' => 'ตลาดสดไทยพร้อม',
+            'label' => 'ตลาดไทยพร้อม',
             'icon' => 'fas fa-carrot',
             'route' => null,
             'order' => 403,
@@ -466,7 +479,7 @@ return [
                 ['label' => 'ค่าธรรมเนียม & GP', 'route' => 'admin.fresh-market.commissions', 'icon' => 'fas fa-percent'],
                 ['label' => 'ทดสอบบอท LINE', 'route' => 'admin.fresh-market.test-line', 'icon' => 'fas fa-robot'],
                 ['label' => '---', 'route' => null],
-                ['label' => 'ตั้งค่าตลาดสด', 'route' => 'admin.fresh-market.settings', 'icon' => 'fas fa-gear'],
+                ['label' => 'ตั้งค่าตลาดไทยพร้อม', 'route' => 'admin.fresh-market.settings', 'icon' => 'fas fa-gear'],
             ],
         ],
 
@@ -798,7 +811,7 @@ return [
             'submenu' => [
                 ['label' => 'ภาพรวมแอป', 'route' => 'admin.mobile-app.index', 'icon' => 'fas fa-mobile-alt', 'description' => 'จัดการแอพมือถือ'],
                 ['label' => 'ส่ง Push', 'route' => 'admin.mobile-app.push.index', 'icon' => 'fas fa-bell', 'description' => 'ส่งข้อความถึงผู้ใช้'],
-                ['label' => 'แบนเนอร์แคมเปญแอป', 'route' => 'admin.app-banners.index', 'icon' => 'fas fa-ad', 'description' => 'แบนเนอร์หน้าแรก/ตลาดสด/ไรเดอร์/ร้านค้าในแอป พร้อมพรีวิว'],
+                ['label' => 'แบนเนอร์แคมเปญแอป', 'route' => 'admin.app-banners.index', 'icon' => 'fas fa-ad', 'description' => 'แบนเนอร์หน้าแรก/ตลาดไทยพร้อม/ไรเดอร์/ร้านค้าในแอป พร้อมพรีวิว'],
                 ['label' => 'จับคู่แอปแอดมิน', 'route' => 'admin.mobile-pair.index', 'icon' => 'fas fa-qrcode', 'description' => 'สแกน QR เข้าแอปไทยพร้อม แอดมิน · ดู/ถอดเครื่องที่จับคู่แล้ว'],
                 ['label' => 'สถิติเครื่องที่ใช้แอป', 'route' => 'admin.mobile-app.analytics.index', 'icon' => 'fas fa-chart-bar', 'description' => 'สถิติเครื่องที่ลงทะเบียน'],
             ],
@@ -922,6 +935,7 @@ return [
                 ['label' => 'ภาพรวมการตลาด', 'route' => 'seller.marketing.index'],
                 ['label' => 'คูปองร้าน', 'route' => 'seller.coupons.index'],
                 ['label' => 'โปรโมทสินค้าใหม่', 'route' => 'seller.marketing.select-product'],
+                ['label' => 'QR และป้ายสินค้า', 'route' => 'qr-barcode.index', 'description' => 'ทำ QR ป้ายราคา และป้ายตั้งโต๊ะจากสินค้าในร้าน'],
                 ['label' => 'คะแนนและรีวิวร้าน', 'route' => 'seller.store-rating.index'],
                 ['label' => 'รางวัลร้าน / Premium', 'route' => 'seller.achievements.index'],
             ],
@@ -1303,6 +1317,18 @@ return [
             'strict_condition' => true,
         ],
 
+        // 📋 รายงานเขต (2026-12-25) — ตารางการจองทุกอำเภอ พิมพ์ได้ เห็นเฉพาะไอดี CEO และซูเปอร์แอดมิน
+        [
+            'id' => 'zone-report',
+            'label' => 'รายงานเขต',
+            'icon' => '📋',
+            'route' => 'user.zone-map.report.index',
+            'order' => 12,
+            'permissions' => [],
+            'condition' => 'canIssueZoneAppointments',
+            'strict_condition' => true,
+        ],
+
         [
             'id' => 'marketing-tools',
             'label' => 'เครื่องมือการตลาด',
@@ -1313,9 +1339,10 @@ return [
             'submenu' => [
                 ['label' => '📊 แดชบอร์ดการตลาด', 'route' => 'user.marketing.recruit.index', 'description' => 'ภาพรวมการตลาด'],
                 ['label' => '📁 คลังเอกสารและคลิป', 'route' => 'user.marketing.library.index', 'description' => 'โหลดแผ่นพับ รูป สไลด์ และคลิปช่องไทยพร้อม'],
-                ['label' => 'สร้าง QR Code & Barcode', 'route' => 'qr-barcode.index'],
-                ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator'],
-                ['label' => 'จำลองเงินปันผล', 'route' => 'user.mlm.dividend-simulator'],
+                ['label' => 'สตูดิโอ QR และบาร์โค้ด', 'route' => 'qr-barcode.index', 'description' => 'QR จากสินค้าในร้าน ป้ายตั้งโต๊ะ และป้ายราคา'],
+                ['label' => 'คลัง QR ของฉัน', 'route' => 'qr-barcode.library', 'description' => 'ดูยอดสแกนและเปลี่ยนปลายทาง'],
+                ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator', 'description' => 'ลองทุกบทบาทด้วยอัตราจริงของระบบ'],
+                ['label' => 'จำลองปันผลสายงาน', 'route' => 'user.mlm.dividend-simulator', 'description' => 'ส่วนแบ่ง GP แต่ละชั้นของทีม'],
             ],
         ],
 
@@ -1355,7 +1382,7 @@ return [
             ],
         ],
 
-        // 🛒 (2026-09-26) ช้อป/ตลาดสด/ไรเดอร์ อยู่กลุ่มเดียวกันถัดจากกระเป๋าเงิน (audit RIDER-07 / GAP-01: เดิมไม่มีทางเข้าเลย)
+        // 🛒 (2026-09-26) ช้อป/ตลาดไทยพร้อม/ไรเดอร์ อยู่กลุ่มเดียวกันถัดจากกระเป๋าเงิน (audit RIDER-07 / GAP-01: เดิมไม่มีทางเข้าเลย)
         [
             'id' => 'my-orders',
             'label' => 'คำสั่งซื้อของฉัน',
@@ -1364,8 +1391,8 @@ return [
             'order' => 7.2,
             'permissions' => [],
             'submenu' => [
-                ['label' => '🛍️ ออเดอร์ร้านค้า', 'route' => 'orders.index', 'description' => 'สินค้าที่สั่งจากร้านค้าออนไลน์'],
-                ['label' => '🥬 ออเดอร์ตลาดสด', 'route' => 'taladsod.orders', 'description' => 'ของสดและอาหารจากตลาดสดไทยพร้อม'],
+                ['label' => '🛍️ ออเดอร์ร้าน e-commerce', 'route' => 'orders.index', 'description' => 'สินค้าที่สั่งจากร้าน e-commerce'],
+                ['label' => '🥬 ออเดอร์ตลาดไทยพร้อม', 'route' => 'taladsod.orders', 'description' => 'ของสดและอาหารจากตลาดไทยพร้อม'],
             ],
         ],
 
@@ -1380,17 +1407,17 @@ return [
 
         [
             'id' => 'taladsod',
-            'label' => 'ตลาดสดไทยพร้อม',
+            'label' => 'ตลาดไทยพร้อม',
             'icon' => '🥬',
             'route' => 'taladsod.home',
             'order' => 7.4,
             'permissions' => [],
         ],
 
-        // 🛒 (2026-09-26) ร้านตลาดสด/รถเข็นของฉัน — ยังไม่มีร้านจะถูกพาไปหน้าสมัครเปิดร้านเอง
+        // 🛒 (2026-09-26) ร้านตลาดไทยพร้อม/รถเข็นของฉัน — ยังไม่มีร้านจะถูกพาไปหน้าสมัครเปิดร้านเอง
         [
             'id' => 'taladsod-shop',
-            'label' => 'ร้านตลาดสดของฉัน',
+            'label' => 'จัดการร้านตลาดไทยพร้อม',
             'icon' => '🛒',
             'route' => 'taladsod.seller.dashboard',
             'order' => 7.45,
@@ -1430,7 +1457,7 @@ return [
         // 🏪 (2026-09-25) SELLER-07: สมาชิกทั่วไปสมัครเปิดร้านเองได้ (เดิมไม่มีทางเข้า /seller/* เลย)
         [
             'id' => 'seller-apply',
-            'label' => 'สมัครเปิดร้าน',
+            'label' => 'เปิดร้าน e-commerce',
             'icon' => '🏪',
             'route' => 'user.seller-apply.index',
             'order' => 7.6,
@@ -1445,21 +1472,6 @@ return [
             'route' => 'user.classroom.index',
             'order' => 7.65,
             'permissions' => [],
-        ],
-
-        [
-            'id' => 'wealth-guide',
-            'label' => 'หนังสือเส้นทางเศรษฐี',
-            'icon' => '📖',
-            'route' => null,
-            'order' => 15,
-            'permissions' => [],
-            'badge' => 'HOT',
-            'badge_color' => 'bg-gradient-to-r from-yellow-500 to-orange-500',
-            'submenu' => [
-                ['label' => '📚 เส้นทางเศรษฐี (คู่มือเริ่มต้น)', 'route' => 'user.wealth-guide', 'description' => 'เรียนรู้พื้นฐานสู่ความสำเร็จ'],
-                ['label' => '💎 เส้นทางเศรษฐี PRO', 'route' => 'user.wealth-guide-pro', 'description' => 'เทคนิคขั้นสูงสำหรับมืออาชีพ', 'badge' => 'PRO', 'badge_color' => 'bg-gradient-to-r from-purple-500 to-pink-500'],
-            ],
         ],
     ],
 

@@ -355,9 +355,9 @@ export default function EkycResultScreen() {
       >
         <Card3D padding={spacing.lg} radius={22}>
           <Text style={[typography.h2, styles.cardTitle, { color: colors.textStrong }]}>ตอนนี้คุณทำสิ่งเหล่านี้ได้แล้ว</Text>
-          <CheckRow first state="done" title="สั่งซื้อสินค้าและอาหาร" subtitle="ทั้งร้านค้าและตลาดสด" />
+          <CheckRow first state="done" title="สั่งซื้อสินค้าและอาหาร" subtitle="ทั้งร้านค้าและตลาดไทยพร้อม" />
           <CheckRow state="done" title="สมัครเป็นไรเดอร์" subtitle="ยังต้องส่งใบขับขี่และทะเบียนรถเพิ่ม" />
-          <CheckRow state="done" title="สมัครเปิดร้าน" subtitle="ข้อมูลบัตรใช้ต่อได้เลย ไม่ต้องกรอกซ้ำ" />
+          <CheckRow state="done" title="สมัครเปิดร้าน e-commerce" subtitle="ข้อมูลบัตรใช้ต่อได้เลย ไม่ต้องกรอกซ้ำ" />
         </Card3D>
         <View style={[styles.goldBox, { backgroundColor: colors.goldSoft, borderColor: isDark ? colors.goldDeep : colors.gold }]}>
           <VerifiedBadge size={30} />

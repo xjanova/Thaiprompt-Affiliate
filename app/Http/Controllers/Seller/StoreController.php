@@ -99,7 +99,7 @@ class StoreController extends Controller
             'pickup_longitude' => 'nullable|numeric|between:-180,180|required_with:pickup_latitude|required_if:rider_delivery_enabled,1',
             // 🏪 รับที่ร้าน: ใช้หมุดจุดรับของเดียวกับไรเดอร์ (ตรวจหมุดด้านล่าง)
             'store_pickup_enabled' => 'nullable|boolean',
-            // 🧾 (2026-09-25) ร้านแจ้งเองว่าจดทะเบียน VAT (ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอน) — ต้องมีเลขผู้เสียภาษี
+            // 🧾 (2026-09-25) ร้านแจ้งเองว่าจดทะเบียน VAT (ราคาที่ลูกค้าเห็นจะรวม VAT) — ต้องมีเลขผู้เสียภาษี
             'vat_registered' => 'nullable|boolean',
         ], [
             'business_type.required' => 'กรุณาเลือกประเภทธุรกิจ',

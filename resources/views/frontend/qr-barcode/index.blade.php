@@ -1,598 +1,411 @@
-@extends('layouts.app')
+{{--
+ | สตูดิโอ QR — ผู้เยี่ยมชมใช้ได้เลย · สมาชิกได้สินค้าจากร้าน ลิงก์ติดตาม และคลังเพิ่ม
+ | ตรรกะทั้งหมด: public/theme-nova/member/qr-studio.js · ตัววาด: qr-art.js · ค่าที่เลือกได้: config/qr_studio.php
+ --}}
+@extends(auth()->check() ? 'layouts.user-nova' : 'layouts.app')
+
+@section('title', 'สตูดิโอ QR')
+
+@php
+    $qsImg = asset('images/qr');
+    $qsKinds = [
+        'product' => ['bag', 'สินค้าในร้าน', 'เลือกแล้วได้ลิงก์เลย'],
+        'mine' => ['shop', 'ลิงก์ของฉัน', 'หน้าร้าน ลิงก์ชวน'],
+        'url' => ['link', 'ลิงก์เว็บ', 'เว็บไหนก็ได้'],
+        'line' => ['line', 'LINE', 'เพิ่มเพื่อน'],
+        'wifi' => ['wifi', 'WiFi', 'สแกนแล้วต่อเลย'],
+        'phone' => ['phone', 'เบอร์โทร', 'สแกนแล้วโทร'],
+        'vcard' => ['vcard', 'นามบัตร', 'บันทึกรายชื่อ'],
+        'map' => ['map', 'แผนที่', 'พามาที่ร้าน'],
+        'text' => ['text', 'ข้อความ', 'อะไรก็ได้'],
+        'email' => ['email', 'อีเมล', 'พร้อมหัวข้อ'],
+        'sms' => ['sms', 'SMS', 'พร้อมข้อความ'],
+    ];
+    $qsBodies = ['square' => 'เหลี่ยม', 'soft' => 'มนนุ่ม', 'dots' => 'จุดกลม', 'liquid' => 'หยดน้ำ', 'bars' => 'แท่งตั้ง', 'lines' => 'เส้นนอน', 'leaf' => 'ใบไม้', 'diamond' => 'ข้าวหลามตัด'];
+    $qsFrames = ['square' => 'เหลี่ยม', 'rounded' => 'มน', 'circle' => 'วงกลม', 'leaf' => 'ใบไม้', 'thai' => 'ย่อมุมไทย'];
+    $qsBalls = ['square' => 'เหลี่ยม', 'rounded' => 'มน', 'circle' => 'กลม', 'leaf' => 'ใบไม้', 'diamond' => 'ข้าวหลามตัด'];
+    $qsLayouts = ['qr' => ['QR อย่างเดียว', 'ไปวางในงานของคุณ'], 'frame' => ['กรอบคำชวน', 'มีข้อความชวนสแกน'], 'poster' => ['โปสเตอร์', 'ตั้งโต๊ะหรือติดผนัง'], 'tag' => ['ป้ายราคา', 'ติดชั้นวางสินค้า']];
+    $qsCta = ['pill' => 'ป้ายมน', 'bubble' => 'กล่องคำพูด', 'ticket' => 'ตั๋ว', 'ribbon' => 'ริบบิ้น', 'phone' => 'มือถือ'];
+    $qsWords = ['สแกนเลย', 'สแกนสั่งซื้อ', 'สแกนดูเมนู', 'สแกนรับส่วนลด', 'เพิ่มเพื่อน LINE', 'สแกนต่อ WiFi'];
+@endphp
 
 @section('content')
-<div class="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 dark:from-gray-900 dark:via-purple-900 dark:to-blue-900 py-12 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-7xl mx-auto">
-        <!-- Header -->
-        <div class="relative overflow-hidden rounded-3xl mb-12 py-10 px-4 animate-fade-in">
-            {{-- ภาพประกอบ (เจนเอง เก็บที่ public/images/art) --}}
-            <x-art.backdrop image="cos-qr" tone="dark" :opacity="0.45" mask="vignette" />
-        <div class="relative text-center">
-            <h1 class="text-5xl md:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 mb-4">
-                <i class="fas fa-qrcode mr-3"></i>QR Code & Barcode Generator
-            </h1>
-            <p class="text-xl text-gray-300 max-w-3xl mx-auto">
-                สร้าง QR Code และ Barcode ฟรี! รองรับทุกรูปแบบ ใช้งานง่าย ดาวน์โหลดได้ทันที
-            </p>
+@include('frontend.qr-barcode.partials.base')
+<script type="application/json" id="qr-studio-config">{!! json_encode($studio, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
+
+<div @class(['qs', 'qs--guest' => ! auth()->check()]) x-data="qrStudio">
+    {{-- ── หัวหน้า ── --}}
+    <header class="qs-hero">
+        <div class="qs-hero__txt">
+            <span class="qs-eyebrow">สตูดิโอ QR</span>
+            <h1>QR สวยระดับป้ายหน้าร้าน สแกนติดจริง</h1>
+            <p>แต่งสี รูปทรง โลโก้ แล้วได้ป้ายพร้อมพิมพ์ ใช้ฟรี วาดบนเครื่องของคุณเอง</p>
+            <div class="qs-hero__acts">
+                @auth
+                    <a class="nvm-btn nvm-btn--gold" href="{{ route('qr-barcode.library') }}"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>คลัง QR ของฉัน</a>
+                @else
+                    <button type="button" class="nvm-btn nvm-btn--gold" @click="login()"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg>เข้าสู่ระบบ ทำ QR จากสินค้า</button>
+                @endauth
+                <a class="nvm-btn nvm-btn--ghost" href="{{ route('qr-barcode.scanner') }}"><svg class="nvm-ico"><use href="#nvm-i-camera"/></svg>สแกน QR</a>
+            </div>
         </div>
-        </div>{{-- /Header พร้อมภาพประกอบ --}}
+        <div class="qs-hero__art" aria-hidden="true">
+            <img class="qs-hero__eve" src="{{ asset('images/classroom/eve-marketer.webp') }}" alt="" decoding="async">
+            <img class="qs-hero__fly qs-hero__fly--a" src="{{ $qsImg }}/icons/bag.webp" alt="">
+            <img class="qs-hero__fly qs-hero__fly--b" src="{{ $qsImg }}/icons/wifi.webp" alt="">
+            <img class="qs-hero__fly qs-hero__fly--c" src="{{ $qsImg }}/icons/map.webp" alt="">
+        </div>
+    </header>
 
-        <!-- Main Generator Section -->
-        <div x-data="qrBarcodeGenerator()" class="space-y-8">
+    <div class="qs-modes" data-tour="marketing.qr.type" role="tablist" aria-label="ชนิดของโค้ด">
+        <button type="button" role="tab" :aria-selected="mode === 'qrcode'" :class="mode === 'qrcode' && 'is-on'" @click="mode = 'qrcode'"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg>QR Code</button>
+        <button type="button" role="tab" :aria-selected="mode === 'barcode'" :class="mode === 'barcode' && 'is-on'" @click="mode = 'barcode'; step = 1"><span class="qs-barico" aria-hidden="true"></span>บาร์โค้ด</button>
+    </div>
 
-            <!-- Type Selection -->
-            <div class="backdrop-blur-lg bg-white/10 dark:bg-gray-800/30 rounded-3xl shadow-2xl border border-white/20 p-8">
-                <div class="flex flex-col md:flex-row gap-4" data-tour="marketing.qr.type">
-                    <button @click="type = 'qrcode'"
-                            :class="type === 'qrcode' ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-white/10 text-gray-300 hover:bg-white/20'"
-                            class="flex-1 py-6 rounded-2xl font-bold text-xl transition-all duration-300 transform hover:scale-105">
-                        <i class="fas fa-qrcode text-3xl mb-2"></i>
-                        <div>QR Code</div>
-                        <div class="text-sm font-normal mt-1">สร้าง QR Code</div>
-                    </button>
+    <div class="qs-grid">
+        <div class="qs-work">
+            {{-- ── แถบขั้นตอน (QR เท่านั้น) ── --}}
+            <nav class="qs-steps" data-tour="marketing.qr.steps" x-show="mode === 'qrcode'" aria-label="ขั้นตอน">
+                @foreach([1 => 'เนื้อหา', 2 => 'แต่งสวย', 3 => 'ทำป้าย'] as $n => $name)
+                    <button type="button" :class="{ 'is-on': step === {{ $n }}, 'is-done': {{ $n }} < step }" :aria-current="step === {{ $n }} ? 'step' : null" @click="step = {{ $n }}"><i>{{ $n }}</i><span>{{ $name }}</span></button>
+                @endforeach
+            </nav>
 
-                    <button @click="type = 'barcode'"
-                            :class="type === 'barcode' ? 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white shadow-lg shadow-blue-500/50' : 'bg-white/10 text-gray-300 hover:bg-white/20'"
-                            class="flex-1 py-6 rounded-2xl font-bold text-xl transition-all duration-300 transform hover:scale-105">
-                        <i class="fas fa-barcode text-3xl mb-2"></i>
-                        <div>Barcode</div>
-                        <div class="text-sm font-normal mt-1">สร้าง Barcode</div>
-                    </button>
+            {{-- ══ ขั้น 1: เนื้อหา ══ --}}
+            <section class="nvm-card qs-panel" data-step="1" x-show="mode === 'qrcode' && step === 1">
+                <h2>อยากให้สแกนแล้วได้อะไร</h2>
+                <div class="qs-kinds" data-tour="marketing.qr.kinds" role="radiogroup" aria-label="ชนิดเนื้อหา">
+                    @foreach($qsKinds as $id => [$icon, $name, $hint])
+                        <button type="button" role="radio" :aria-checked="kind === '{{ $id }}'" :class="kind === '{{ $id }}' && 'is-on'" @click="setKind('{{ $id }}')">
+                            <img src="{{ $qsImg }}/icons/{{ $icon }}.webp" alt="" width="52" height="52" loading="lazy"><b>{{ $name }}</b><small>{{ $hint }}</small>
+                        </button>
+                    @endforeach
                 </div>
+
+                <div class="qs-form">
+                    {{-- สินค้าในร้าน --}}
+                    <div x-show="kind === 'product'">
+                        @auth
+                            @include('frontend.qr-barcode.partials.products')
+                        @else
+                            <div class="qs-gate"><img src="{{ $qsImg }}/icons/shop.webp" alt="" width="84" height="84"><div><b>ทำ QR จากสินค้าในร้านของคุณ</b><p>เข้าสู่ระบบแล้วเลือกสินค้าได้เลย ชื่อ ราคา รูป และลิงก์มาครบ พิมพ์ป้ายทั้งร้านพร้อมกันได้ สิ่งที่ทำค้างไว้ไม่หาย</p><button type="button" class="nvm-btn nvm-btn--gold" @click="login()">เข้าสู่ระบบ</button></div></div>
+                        @endauth
+                    </div>
+
+                    {{-- หน้าร้าน / ลิงก์ชวน --}}
+                    <div x-show="kind === 'mine'">
+                        @auth
+                            <div class="qs-links" role="radiogroup" aria-label="ลิงก์ของฉัน">
+                                <template x-for="l in cfg.links" :key="l.type">
+                                    <button type="button" role="radio" :aria-checked="!! link && link.type === l.type" :class="link && link.type === l.type && 'is-on'" @click="chooseLink(l)">
+                                        <img :src="l.image || '{{ $qsImg }}/icons/' + (l.type === 'referral' ? 'vcard' : 'shop') + '.webp'" alt="" width="56" height="56">
+                                        <span><b x-text="l.label"></b><small x-text="l.hint" :class="! l.live && 'is-warn'"></small></span>
+                                        <svg class="nvm-ico"><use href="#nvm-i-check"/></svg>
+                                    </button>
+                                </template>
+                            </div>
+                            <div class="nvm-empty" x-show="! cfg.links.length"><img src="{{ asset('images/nova/deco/lantern.webp') }}" alt=""><b>ยังไม่มีลิงก์ของคุณ</b>เปิดร้านหรือสมัครเป็นนักธุรกิจก่อน แล้วลิงก์จะขึ้นที่นี่เอง</div>
+                        @else
+                            <div class="qs-gate"><img src="{{ $qsImg }}/icons/vcard.webp" alt="" width="84" height="84"><div><b>ลิงก์หน้าร้านและลิงก์ชวนเพื่อน</b><p>เข้าสู่ระบบแล้วลิงก์ของคุณจะขึ้นมาให้เลือก ไม่ต้องคัดลอกมาวางเอง</p><button type="button" class="nvm-btn nvm-btn--gold" @click="login()">เข้าสู่ระบบ</button></div></div>
+                        @endauth
+                    </div>
+
+                    <div x-show="kind === 'url'" class="nvm-field">
+                        <label class="nvm-label" for="qs-url">ลิงก์เว็บ</label>
+                        <input class="nvm-input" id="qs-url" type="url" inputmode="url" autocomplete="off" placeholder="เช่น facebook.com/ชื่อเพจ" x-model="f.url" :class="error() && 'is-bad'">
+                    </div>
+
+                    <div x-show="kind === 'line'" class="nvm-field">
+                        <label class="nvm-label" for="qs-line">LINE ID หรือลิงก์เพิ่มเพื่อน</label>
+                        <input class="nvm-input" id="qs-line" autocomplete="off" placeholder="เช่น myshop หรือ @myshop" x-model="f.line" :class="error() && 'is-bad'">
+                        <span class="nvm-help">บัญชีร้าน (LINE OA) ใส่ @ นำหน้าด้วยนะคะ</span>
+                    </div>
+
+                    <div x-show="kind === 'phone'" class="nvm-field">
+                        <label class="nvm-label" for="qs-phone">เบอร์โทร</label>
+                        <input class="nvm-input" id="qs-phone" type="tel" inputmode="tel" placeholder="เช่น 081 234 5678" x-model="f.phone" :class="error() && 'is-bad'">
+                    </div>
+
+                    <div x-show="kind === 'wifi'" class="qs-two">
+                        <div class="nvm-field"><label class="nvm-label" for="qs-ssid">ชื่อ WiFi</label><input class="nvm-input" id="qs-ssid" autocomplete="off" x-model="f.ssid"></div>
+                        <div class="nvm-field"><label class="nvm-label" for="qs-pass">รหัสผ่าน WiFi</label><input class="nvm-input" id="qs-pass" type="text" autocomplete="off" spellcheck="false" x-model="f.pass" :disabled="f.sec === 'nopass'" :class="f.sec === 'nopass' && 'nvm-input--off'"></div>
+                        <div class="nvm-field"><label class="nvm-label" for="qs-sec">การป้องกัน</label><select class="nvm-input" id="qs-sec" x-model="f.sec"><option value="WPA">WPA / WPA2 / WPA3 (ทั่วไป)</option><option value="WEP">WEP (รุ่นเก่า)</option><option value="nopass">ไม่มีรหัสผ่าน</option></select></div>
+                        <label class="nvm-check qs-mid"><input type="checkbox" :checked="!! f.hide" @change="f.hide = $event.target.checked ? '1' : ''">WiFi นี้ซ่อนชื่อไว้</label>
+                        @auth<p class="nvm-note qs-wide"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>ถ้ากดเก็บเข้าคลัง รหัส WiFi จะถูกเก็บในบัญชีของคุณด้วย ถ้าไม่อยากให้เก็บ ให้กดดาวน์โหลดอย่างเดียว</p>@endauth
+                    </div>
+
+                    <div x-show="kind === 'vcard'" class="qs-two">
+                        <div class="nvm-field"><label class="nvm-label" for="qs-name">ชื่อ</label><input class="nvm-input" id="qs-name" x-model="f.name"></div>
+                        <div class="nvm-field"><label class="nvm-label" for="qs-tel">เบอร์โทร</label><input class="nvm-input" id="qs-tel" type="tel" inputmode="tel" x-model="f.tel"></div>
+                        <div class="nvm-field"><label class="nvm-label" for="qs-org">ร้านหรือบริษัท</label><input class="nvm-input" id="qs-org" x-model="f.org"></div>
+                        <div class="nvm-field"><label class="nvm-label" for="qs-role">ตำแหน่ง</label><input class="nvm-input" id="qs-role" x-model="f.role"></div>
+                        <div class="nvm-field"><label class="nvm-label" for="qs-mail">อีเมล</label><input class="nvm-input" id="qs-mail" type="email" x-model="f.mail"></div>
+                        <div class="nvm-field"><label class="nvm-label" for="qs-web">เว็บไซต์</label><input class="nvm-input" id="qs-web" type="url" x-model="f.web"></div>
+                        <div class="nvm-field qs-wide"><label class="nvm-label" for="qs-addr">ที่อยู่</label><input class="nvm-input" id="qs-addr" x-model="f.addr"></div>
+                    </div>
+
+                    <div x-show="kind === 'map'" class="nvm-field">
+                        <label class="nvm-label" for="qs-place">ชื่อสถานที่ หรือลิงก์จาก Google Maps</label>
+                        <input class="nvm-input" id="qs-place" autocomplete="off" placeholder="เช่น ตลาดไทยพร้อมบางใหญ่ นนทบุรี" x-model="f.place" :class="error() && 'is-bad'">
+                        <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm qs-self" @click="locate()"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>ใช้ตำแหน่งที่ฉันอยู่ตอนนี้</button>
+                    </div>
+
+                    <div x-show="kind === 'text'" class="nvm-field">
+                        <label class="nvm-label" for="qs-text">ข้อความ</label>
+                        <textarea class="nvm-input" id="qs-text" rows="4" maxlength="1200" placeholder="สแกนแล้วจะเห็นข้อความนี้ ไม่ต้องต่ออินเทอร์เน็ต" x-model="f.text"></textarea>
+                    </div>
+
+                    <div x-show="kind === 'email'" class="qs-two">
+                        <div class="nvm-field"><label class="nvm-label" for="qs-mailto">ส่งถึงอีเมล</label><input class="nvm-input" id="qs-mailto" type="email" x-model="f.mailto" :class="error() && 'is-bad'"></div>
+                        <div class="nvm-field"><label class="nvm-label" for="qs-subject">หัวข้อ</label><input class="nvm-input" id="qs-subject" x-model="f.subject"></div>
+                        <div class="nvm-field qs-wide"><label class="nvm-label" for="qs-body">ข้อความเริ่มต้น</label><textarea class="nvm-input" id="qs-body" rows="3" maxlength="600" x-model="f.body"></textarea></div>
+                    </div>
+
+                    <div x-show="kind === 'sms'" class="qs-two">
+                        <div class="nvm-field"><label class="nvm-label" for="qs-smsto">ส่งถึงเบอร์</label><input class="nvm-input" id="qs-smsto" type="tel" inputmode="tel" x-model="f.smsto"></div>
+                        <div class="nvm-field"><label class="nvm-label" for="qs-smsbody">ข้อความเริ่มต้น</label><input class="nvm-input" id="qs-smsbody" maxlength="300" x-model="f.smsbody"></div>
+                    </div>
+
+                    <p class="nvm-err qs-err" x-show="error()" x-text="error()" role="alert"></p>
+
+                    {{-- ลิงก์ติดตาม --}}
+                    <div class="qs-track" x-show="isLink() && ! pick.multi">
+                        @auth
+                            <label class="qs-switch"><input type="checkbox" x-model="tracked"><i aria-hidden="true"></i><span><b>ลิงก์ติดตาม</b><small>นับว่ามีคนสแกนกี่ครั้ง และเปลี่ยนปลายทางทีหลังได้โดยไม่ต้องพิมพ์ป้ายใหม่</small></span></label>
+                            <label class="qs-switch" x-show="tracked && cfg.canRefer && ! (kind === 'mine' && link && link.type === 'referral')"><input type="checkbox" x-model="refer"><i aria-hidden="true"></i><span><b>คนที่สแกนแล้วสมัครใหม่ ให้อยู่ในสายงานของฉัน</b><small>ใช้กับคนที่ยังไม่เป็นสมาชิกและสมัครหลังสแกนภายใน 30 นาที ถ้าเขามีคนชวนอยู่ก่อนแล้วจะไม่เปลี่ยน</small></span></label>
+                            <p class="nvm-note" x-show="tracked && kind === 'url'"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>เว็บนอกระบบบางเว็บจะมีหน้าบอกปลายทางให้ลูกค้ากดต่อหนึ่งครั้ง เพื่อความปลอดภัย</p>
+                        @else
+                            <button type="button" class="qs-switch qs-switch--off" @click="login()"><i aria-hidden="true"></i><span><b>ลิงก์ติดตาม <em>สำหรับสมาชิก</em></b><small>นับยอดสแกน และเปลี่ยนปลายทางทีหลังได้โดยไม่ต้องพิมพ์ป้ายใหม่</small></span></button>
+                        @endauth
+                    </div>
+                </div>
+                <div class="qs-next" x-show="! pick.multi || kind !== 'product'"><button type="button" class="nvm-btn nvm-btn--gold" @click="step = 2">ต่อไป แต่งให้สวย<svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg></button></div>
+            </section>
+
+            {{-- ══ ขั้น 2: แต่งสวย ══ --}}
+            <section class="nvm-card qs-panel" data-step="2" x-show="mode === 'qrcode' && step === 2" x-cloak>
+                <h2>แบบสำเร็จรูป</h2>
+                <div class="qs-looks">
+                    <template x-for="l in looks" :key="l.id">
+                        <button type="button" :class="look === l.id && 'is-on'" :aria-pressed="look === l.id" @click="applyLook(l)"><img :src="thumb(Object.assign({ body: 'liquid', frame: 'rounded', ball: 'circle' }, l.s))" alt="" width="96" height="96"><span x-text="l.name"></span></button>
+                    </template>
+                </div>
+
+                <h3>รูปทรงจุด</h3>
+                <div class="qs-shapes qs-shapes--body">
+                    @foreach($qsBodies as $id => $name)
+                        <button type="button" :class="style.body === '{{ $id }}' && 'is-on'" :aria-pressed="style.body === '{{ $id }}'" @click="set('body', '{{ $id }}')"><span><img :src="thumb({ body: '{{ $id }}' })" alt=""></span><small>{{ $name }}</small></button>
+                    @endforeach
+                </div>
+                <div class="qs-two qs-two--gap">
+                    <div>
+                        <h3>กรอบมุม</h3>
+                        <div class="qs-shapes qs-shapes--eye">
+                            @foreach($qsFrames as $id => $name)
+                                <button type="button" :class="style.frame === '{{ $id }}' && 'is-on'" :aria-pressed="style.frame === '{{ $id }}'" @click="set('frame', '{{ $id }}')"><span><img :src="thumb({ frame: '{{ $id }}' })" alt=""></span><small>{{ $name }}</small></button>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div>
+                        <h3>จุดในมุม</h3>
+                        <div class="qs-shapes qs-shapes--eye">
+                            @foreach($qsBalls as $id => $name)
+                                <button type="button" :class="style.ball === '{{ $id }}' && 'is-on'" :aria-pressed="style.ball === '{{ $id }}'" @click="set('ball', '{{ $id }}')"><span><img :src="thumb({ ball: '{{ $id }}' })" alt=""></span><small>{{ $name }}</small></button>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+
+                <h3>สี</h3>
+                <div class="qs-colors">
+                    <div class="nvm-seg" role="group" aria-label="แบบสี">
+                        <button type="button" :class="style.fill === 'solid' && 'is-on'" @click="setFill('solid')">สีเดียว</button>
+                        <button type="button" :class="style.fill === 'linear' && 'is-on'" @click="setFill('linear')">ไล่สี</button>
+                        <button type="button" :class="style.fill === 'radial' && 'is-on'" @click="setFill('radial')">ไล่จากกลาง</button>
+                    </div>
+                    <div class="qs-swatches">
+                        <label class="qs-color"><input type="color" :value="style.c1" @input="set('c1', $event.target.value)"><span>สี QR</span></label>
+                        <label class="qs-color" x-show="style.fill !== 'solid'"><input type="color" :value="style.c2" @input="set('c2', $event.target.value)"><span>สีที่สอง</span></label>
+                        <label class="qs-color"><input type="color" :value="style.eye || style.c1" @input="set('eye', $event.target.value)"><span>สีกรอบมุม</span></label>
+                        <label class="qs-color"><input type="color" :value="style.eyeball || style.eye || style.c1" @input="set('eyeball', $event.target.value)"><span>สีจุดในมุม</span></label>
+                        <label class="qs-color" x-show="! style.clear"><input type="color" :value="style.bg" @input="set('bg', $event.target.value)"><span>พื้นหลัง</span></label>
+                    </div>
+                    <div class="qs-row">
+                        <label class="nvm-check"><input type="checkbox" :checked="style.clear" @change="set('clear', $event.target.checked)">พื้นหลังโปร่งใส</label>
+                        <button type="button" class="nvm-link" x-show="style.eye || style.eyeball" @click="set('eye', null); set('eyeball', null)">ใช้สีมุมเดียวกับ QR</button>
+                        <label class="qs-range" x-show="style.fill === 'linear'"><span>ทิศไล่สี</span><input type="range" min="0" max="360" step="15" :value="style.angle" @input="set('angle', Number($event.target.value))"></label>
+                    </div>
+                </div>
+
+                <h3>โลโก้ตรงกลาง</h3>
+                <div class="qs-logos">
+                    <button type="button" :class="style.logo === 'none' && 'is-on'" @click="set('logo', 'none')" aria-label="ไม่ใส่โลโก้"><svg class="nvm-ico"><use href="#nvm-i-close"/></svg><small>ไม่ใส่</small></button>
+                    <button type="button" x-show="source() && source().image" :class="style.logo === 'source' && 'is-on'" @click="set('logo', 'source')"><img :src="source() ? source().image : ''" alt=""><small>รูปของฉัน</small></button>
+                    <button type="button" :class="style.logo === 'upload' && 'is-on'" @click="style.logoData && style.logo !== 'upload' ? set('logo', 'upload') : $refs.logo.click()"><template x-if="style.logoData"><img :src="style.logoData" alt=""></template><svg class="nvm-ico" x-show="! style.logoData"><use href="#nvm-i-plus"/></svg><small x-text="style.logoData ? (style.logo === 'upload' ? 'เปลี่ยนรูป' : 'โลโก้ฉัน') : 'อัปโหลด'"></small></button>
+                    <button type="button" :class="style.logo === 'brand' && 'is-on'" @click="set('logo', 'brand')"><img src="{{ asset('images/brand/thaiprompt-mark.png') }}" alt=""><small>ไทยพร้อม</small></button>
+                    @foreach(['shop' => 'ร้านค้า', 'food' => 'อาหาร', 'heart' => 'หัวใจ', 'star' => 'ดาว', 'phone' => 'โทร', 'line' => 'แชต', 'wifi' => 'WiFi', 'pin' => 'แผนที่'] as $id => $name)
+                        <button type="button" :class="style.logo === '{{ $id }}' && 'is-on'" @click="set('logo', '{{ $id }}')"><svg class="qs-logoico" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" :d="window.QrArt.ICONS['{{ $id }}']"/></svg><small>{{ $name }}</small></button>
+                    @endforeach
+                    <input type="file" class="nvm-sr" x-ref="logo" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-label="เลือกรูปโลโก้" @change="uploadLogo($event)">
+                </div>
+                <div class="qs-row" x-show="style.logo !== 'none'">
+                    <label class="qs-range"><span>ขนาดโลโก้</span><input type="range" min="12" max="28" step="1" :value="style.logoSize" @input="set('logoSize', Number($event.target.value))"></label>
+                    <div class="nvm-seg" role="group" aria-label="แผ่นรองโลโก้">
+                        <button type="button" :class="style.plate === 'circle' && 'is-on'" @click="set('plate', 'circle')">รองวงกลม</button>
+                        <button type="button" :class="style.plate === 'rounded' && 'is-on'" @click="set('plate', 'rounded')">รองเหลี่ยม</button>
+                        <button type="button" :class="style.plate === 'none' && 'is-on'" @click="set('plate', 'none')">ไม่รอง</button>
+                    </div>
+                </div>
+                <div class="qs-next"><button type="button" class="nvm-btn nvm-btn--line" @click="step = 1">ย้อนกลับ</button><button type="button" class="nvm-btn nvm-btn--gold" @click="step = 3">ต่อไป ทำป้าย<svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg></button></div>
+            </section>
+
+            {{-- ══ ขั้น 3: ทำป้าย ══ --}}
+            <section class="nvm-card qs-panel" data-step="3" x-show="mode === 'qrcode' && step === 3" x-cloak>
+                <h2>เอาไปใช้แบบไหน</h2>
+                <div class="qs-layouts" role="radiogroup" aria-label="แบบไฟล์">
+                    @foreach($qsLayouts as $id => [$name, $hint])
+                        <button type="button" role="radio" :aria-checked="card.layout === '{{ $id }}'" :class="card.layout === '{{ $id }}' && 'is-on'" @click="setLayout('{{ $id }}')"><span class="qs-lay qs-lay--{{ $id }}" aria-hidden="true"><i></i></span><b>{{ $name }}</b><small>{{ $hint }}</small></button>
+                    @endforeach
+                </div>
+
+                <div x-show="card.layout === 'frame'">
+                    <h3>แบบกรอบ</h3>
+                    <div class="nvm-picks">
+                        @foreach($qsCta as $id => $name)
+                            <button type="button" :class="card.frame === '{{ $id }}' && 'is-on'" :aria-pressed="card.frame === '{{ $id }}'" @click="card.frame = '{{ $id }}'">{{ $name }}</button>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div x-show="card.layout === 'poster'">
+                    <h3>พื้นหลัง</h3>
+                    <div class="qs-posters" role="radiogroup" aria-label="พื้นหลังโปสเตอร์">
+                        @foreach($studio['options']['posters'] as $id => $theme)
+                            <button type="button" role="radio" :aria-checked="card.poster === '{{ $id }}'" :class="card.poster === '{{ $id }}' && 'is-on'" @click="setPoster('{{ $id }}')"><img src="{{ $qsImg }}/posters/{{ $id }}-sm.webp" alt="" width="120" height="180" loading="lazy"><small>{{ $theme['name'] }}</small></button>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="qs-cardform" x-show="card.layout !== 'qr'">
+                    <div class="nvm-field" x-show="card.layout === 'poster' || (card.layout === 'frame' && card.frame === 'phone')">
+                        <label class="nvm-label" for="qs-c-head">หัวข้อใหญ่</label>
+                        <input class="nvm-input" id="qs-c-head" maxlength="80" x-model="card.headline" @input="touch('headline')">
+                    </div>
+                    <div class="nvm-field">
+                        <label class="nvm-label" for="qs-c-cta">ข้อความชวนสแกน</label>
+                        <input class="nvm-input" id="qs-c-cta" maxlength="40" x-model="card.cta" @input="touch('cta')">
+                        <div class="nvm-picks qs-words">
+                            @foreach($qsWords as $w)<button type="button" :class="card.cta === '{{ $w }}' && 'is-on'" @click="card.cta = '{{ $w }}'; touch('cta')">{{ $w }}</button>@endforeach
+                        </div>
+                    </div>
+                    <div class="qs-two" x-show="card.layout === 'poster' || card.layout === 'tag'">
+                        <div class="nvm-field"><label class="nvm-label" for="qs-c-name">ชื่อสินค้าหรือบริการ</label><input class="nvm-input" id="qs-c-name" maxlength="120" x-model="card.name" @input="touch('name')"></div>
+                        <div class="nvm-field"><label class="nvm-label" for="qs-c-price">ราคา</label><input class="nvm-input" id="qs-c-price" maxlength="40" placeholder="เช่น ฿120" x-model="card.price" @input="touch('price')"></div>
+                    </div>
+                    <div class="nvm-field" x-show="card.layout !== 'frame' || card.frame === 'phone'"><label class="nvm-label" for="qs-c-shop">ชื่อร้าน</label><input class="nvm-input" id="qs-c-shop" maxlength="80" x-model="card.shop" @input="touch('shop')"></div>
+                    <div class="qs-row">
+                        <label class="qs-color" x-show="card.layout === 'frame' || card.layout === 'tag'"><input type="color" x-model="card.color"><span>สีป้าย</span></label>
+                        <label class="nvm-check" x-show="card.layout === 'poster' && source() && source().image"><input type="checkbox" x-model="card.image">ใส่รูปสินค้าบนโปสเตอร์</label>
+                    </div>
+                </div>
+                <div class="qs-next"><button type="button" class="nvm-btn nvm-btn--line" @click="step = 2">ย้อนกลับ</button></div>
+            </section>
+
+            {{-- ══ บาร์โค้ด ══ --}}
+            <section class="nvm-card qs-panel" data-tour="marketing.qr.barcode" x-show="mode === 'barcode'" x-cloak>
+                <h2>บาร์โค้ดสินค้า</h2>
+                <div class="qs-bars" role="radiogroup" aria-label="รูปแบบบาร์โค้ด">
+                    <template x-for="(b, id) in bars" :key="id"><button type="button" role="radio" :aria-checked="barFormat === id" :class="barFormat === id && 'is-on'" @click="barFormat = id"><b x-text="b.name"></b><small x-text="b.use"></small></button></template>
+                </div>
+                <div class="qs-form">
+                    <div class="nvm-field">
+                        <label class="nvm-label" for="qs-bar">รหัส</label>
+                        <input class="nvm-input" id="qs-bar" autocomplete="off" x-model="barValue" :placeholder="'เช่น ' + bars[barFormat].sample" :class="(error() || (barBad && barValue)) && 'is-bad'">
+                        <span class="nvm-help" x-show="! error() && ! (barBad && barValue)" x-text="bars[barFormat].hint"></span>
+                        <span class="nvm-err" x-show="error()" x-text="error()" role="alert"></span>
+                        <span class="nvm-err" x-show="! error() && barBad && barValue" role="alert">หลักตรวจสอบตัวสุดท้ายไม่ถูกต้อง ลองตัดออกหนึ่งหลัก ระบบจะเติมให้เอง</span>
+                    </div>
+                    <div class="nvm-field"><label class="nvm-label" for="qs-barlabel">ข้อความเหนือบาร์โค้ด (ไม่ใส่ก็ได้)</label><input class="nvm-input" id="qs-barlabel" maxlength="60" placeholder="เช่น ชื่อสินค้า 120 บาท" x-model="bar.label"></div>
+                    <div class="qs-row">
+                        <label class="qs-color"><input type="color" x-model="bar.color"><span>สี</span></label>
+                        <label class="qs-range"><span>ความสูง</span><input type="range" min="30" max="160" step="5" x-model.number="bar.height"></label>
+                        <label class="qs-range"><span>ความหนา</span><input type="range" min="1" max="4" step="1" x-model.number="bar.width"></label>
+                        <label class="nvm-check"><input type="checkbox" x-model="bar.text">แสดงตัวเลขใต้บาร์</label>
+                    </div>
+                    <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>เลข EAN และ UPC สำหรับขายในห้างต้องขอจากสถาบันรหัสสากล ถ้าใช้ในร้านตัวเองเลือก CODE 128 ได้เลย</p>
+                </div>
+            </section>
+        </div>
+
+        {{-- ══ ตัวอย่างสด ══ --}}
+        <aside class="qs-side" x-ref="side">
+            <div class="nvm-card qs-view">
+                <div class="qs-stage" data-tour="marketing.qr.preview" :class="mode === 'barcode' ? 'is-bar' : 'is-' + card.layout">
+                    <div class="qs-frame" x-show="mode === 'qrcode'">
+                        <canvas x-ref="big" width="900" height="900" role="img" :aria-label="'ตัวอย่าง QR ' + titleText()"></canvas>
+                        <img class="qs-frame__img" src="{{ $qsImg }}/frame.webp" alt="" x-show="card.layout === 'qr'">
+                    </div>
+                    <canvas class="qs-barview" x-ref="bar" x-show="mode === 'barcode'" role="img" aria-label="ตัวอย่างบาร์โค้ด"></canvas>
+                    <span class="qs-stage__tag" x-show="sample()">ตัวอย่าง</span>
+                </div>
+
+                <div class="qs-health" x-show="mode === 'qrcode' && ! sample()" x-cloak :class="'is-' + health.level">
+                    <b><svg class="nvm-ico"><use :href="health.level === 'good' ? '#nvm-i-check' : '#nvm-i-info'"/></svg><span x-text="{ good: 'สแกนง่าย', warn: 'พอสแกนได้', bad: 'สแกนยาก' }[health.level]"></span></b>
+                    <span x-text="'พิมพ์กว้างอย่างน้อย ' + health.cm + ' ซม.'"></span>
+                    <template x-for="t in health.tips" :key="t"><small x-text="t"></small></template>
+                </div>
+                <p class="qs-hint" x-show="sample()" x-text="kind === 'product' && mode === 'qrcode' ? 'เลือกสินค้าแล้วของจริงจะขึ้นตรงนี้ทันที' : 'กรอกข้อมูลแล้วของจริงจะขึ้นตรงนี้ทันที'">กรอกข้อมูลแล้วของจริงจะขึ้นตรงนี้ทันที</p>
+                <p class="nvm-note is-bad" x-show="missing === 'image'" x-cloak><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>รูปนี้มาจากเว็บอื่นที่ไม่อนุญาตให้นำมาใช้ จึงยังไม่ขึ้นบนป้าย</p>
+                <p class="nvm-note is-bad" x-show="drawError" x-cloak><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>วาดตัวอย่างไม่สำเร็จ ลองรีเฟรชหน้านี้</p>
+                <p class="nvm-note" x-show="source() && ! source().live" x-cloak><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span x-text="source() ? source().hint : ''"></span></p>
+                <p class="nvm-note" x-show="pending()" x-cloak><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ลิงก์ติดตามจะสร้างให้ตอนกดดาวน์โหลดหรือเก็บเข้าคลัง</p>
+                <p class="qs-short" x-show="isTracked() && saved && saved.is_dynamic && text() === saved.encoded" x-cloak><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg><span x-text="saved ? saved.encoded.replace(/^https?:\/\//, '') : ''"></span><button type="button" class="nvm-link" @click="window.nvmCopy ? window.nvmCopy(saved.encoded) : navigator.clipboard.writeText(saved.encoded)">คัดลอก</button></p>
+
+                <div class="qs-acts" data-tour="marketing.qr.download">
+                    <button type="button" class="nvm-btn nvm-btn--gold qs-main" :disabled="!! busy || (mode === 'barcode' && barBad)" @click="png()"><svg class="nvm-ico"><use href="#nvm-i-load"/></svg><span x-text="busy === 'png' ? 'กำลังทำไฟล์' : 'ดาวน์โหลดรูป PNG'"></span></button>
+                    <button type="button" class="nvm-btn nvm-btn--line" :disabled="!! busy" x-show="mode === 'barcode' || card.layout === 'qr'" @click="svg()">SVG</button>
+                    <button type="button" class="nvm-btn nvm-btn--line" :disabled="!! busy" x-show="canCopy" @click="copyImage()"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอกรูป</button>
+                    <button type="button" class="nvm-btn nvm-btn--line" :disabled="!! busy || (mode === 'barcode' && barBad)" @click="openPrint()"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>พิมพ์</button>
+                </div>
+                <label class="qs-px"><span>ความละเอียด</span><select class="nvm-input" x-model.number="px"><option value="1024">1024 px สำหรับโพสต์</option><option value="2048">2048 px คมชัด</option><option value="4096">4096 px งานพิมพ์ใหญ่</option></select></label>
+
+                @auth
+                    <div class="qs-save" data-tour="marketing.qr.save">
+                        <label class="nvm-label" for="qs-title">ชื่อในคลัง</label>
+                        <div><input class="nvm-input" id="qs-title" maxlength="100" :value="titleTouched ? title : (sample() ? '' : titleText())" @input="title = $event.target.value; titleTouched = title.trim() !== ''" placeholder="ตั้งชื่อให้จำง่าย"><button type="button" class="nvm-btn nvm-btn--line" :disabled="saving || (mode === 'barcode' && barBad)" @click="save()"><span x-text="saving ? 'กำลังเก็บ' : (saved ? 'บันทึก' : 'เก็บเข้าคลัง')"></span></button></div>
+                    </div>
+                @endauth
             </div>
+        </aside>
+    </div>
 
-            <!-- QR Code Generator -->
-            <div x-show="type === 'qrcode'" x-transition class="grid md:grid-cols-2 gap-8">
-                <!-- Input Section -->
-                <div class="backdrop-blur-lg bg-white/10 dark:bg-gray-800/30 rounded-3xl shadow-2xl border border-white/20 p-8 space-y-6">
-                    <h2 class="text-2xl font-bold text-white flex items-center">
-                        <i class="fas fa-sliders-h mr-3 text-purple-400"></i>ตั้งค่า QR Code
-                    </h2>
+    {{-- แถบลอยบนมือถือ: เห็น QR ตลอดระหว่างแต่ง --}}
+    <div class="qs-dock" x-show="! print.open && ! ready">
+        <button type="button" class="qs-dock__see" @click="$refs.side.scrollIntoView({ behavior: 'smooth', block: 'start' })" aria-label="ดูตัวอย่างใหญ่"><canvas x-ref="mini" width="160" height="160"></canvas></button>
+        <span class="qs-dock__txt"><b x-text="sample() ? 'ตัวอย่าง' : (mode === 'barcode' ? 'พร้อมใช้' : { good: 'สแกนง่าย', warn: 'พอสแกนได้', bad: 'สแกนยาก' }[health.level])"></b><small x-text="sample() ? 'กรอกข้อมูลก่อนนะคะ' : titleText()"></small></span>
+        <button type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" :disabled="!! busy || (mode === 'barcode' && barBad)" @click="png()"><svg class="nvm-ico"><use href="#nvm-i-load"/></svg>โหลดรูป</button>
+    </div>
 
-                    <!-- Format Selection -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-300 mb-2">รูปแบบข้อมูล</label>
-                        <select data-tour="marketing.qr.format" x-model="qrFormat" @change="updatePlaceholder()" class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent">
-                            <option value="text">ข้อความทั่วไป (Text)</option>
-                            <option value="url">ลิงก์เว็บไซต์ (URL)</option>
-                            <option value="email">อีเมล (Email)</option>
-                            <option value="phone">เบอร์โทรศัพท์ (Phone)</option>
-                            <option value="sms">ส่ง SMS</option>
-                            <option value="wifi">WiFi</option>
-                            <option value="vcard">นามบัตร (vCard)</option>
-                        </select>
-                    </div>
-
-                    <!-- Dynamic Input Fields -->
-                    <div x-show="qrFormat === 'text' || qrFormat === 'url'">
-                        <label class="block text-sm font-medium text-gray-300 mb-2">เนื้อหา</label>
-                        <textarea data-tour="marketing.qr.content" x-model="qrContent" @input="generateQR()" :placeholder="placeholder"
-                                  class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent h-32 resize-none"></textarea>
-                    </div>
-
-                    <div x-show="qrFormat === 'email'">
-                        <label class="block text-sm font-medium text-gray-300 mb-2">อีเมล</label>
-                        <input type="email" x-model="emailData.email" @input="generateQR()" placeholder="example@email.com"
-                               class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent mb-3">
-                        <input type="text" x-model="emailData.subject" @input="generateQR()" placeholder="หัวข้อ (ถ้ามี)"
-                               class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent">
-                    </div>
-
-                    <div x-show="qrFormat === 'phone' || qrFormat === 'sms'">
-                        <label class="block text-sm font-medium text-gray-300 mb-2">เบอร์โทรศัพท์</label>
-                        <input type="tel" x-model="phoneData.number" @input="generateQR()" placeholder="+66812345678"
-                               class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent">
-                        <div x-show="qrFormat === 'sms'" class="mt-3">
-                            <textarea x-model="phoneData.message" @input="generateQR()" placeholder="ข้อความ SMS"
-                                      class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent h-24 resize-none"></textarea>
-                        </div>
-                    </div>
-
-                    <div x-show="qrFormat === 'wifi'">
-                        <label class="block text-sm font-medium text-gray-300 mb-2">ชื่อ WiFi (SSID)</label>
-                        <input type="text" x-model="wifiData.ssid" @input="generateQR()" placeholder="MyWiFiNetwork"
-                               class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent mb-3">
-                        <label class="block text-sm font-medium text-gray-300 mb-2">รหัสผ่าน</label>
-                        <input type="text" x-model="wifiData.password" @input="generateQR()" placeholder="password123"
-                               class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent mb-3">
-                        <label class="block text-sm font-medium text-gray-300 mb-2">ประเภทการเข้ารหัส</label>
-                        <select x-model="wifiData.encryption" @change="generateQR()" class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent">
-                            <option value="WPA">WPA/WPA2</option>
-                            <option value="WEP">WEP</option>
-                            <option value="nopass">ไม่มีรหัสผ่าน</option>
-                        </select>
-                    </div>
-
-                    <div x-show="qrFormat === 'vcard'">
-                        <label class="block text-sm font-medium text-gray-300 mb-2">ชื่อ</label>
-                        <input type="text" x-model="vcardData.name" @input="generateQR()" placeholder="ชื่อ นามสกุล"
-                               class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent mb-3">
-                        <label class="block text-sm font-medium text-gray-300 mb-2">เบอร์โทร</label>
-                        <input type="tel" x-model="vcardData.phone" @input="generateQR()" placeholder="+66812345678"
-                               class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent mb-3">
-                        <label class="block text-sm font-medium text-gray-300 mb-2">อีเมล</label>
-                        <input type="email" x-model="vcardData.email" @input="generateQR()" placeholder="example@email.com"
-                               class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent mb-3">
-                        <label class="block text-sm font-medium text-gray-300 mb-2">องค์กร/บริษัท</label>
-                        <input type="text" x-model="vcardData.organization" @input="generateQR()" placeholder="ชื่อบริษัท"
-                               class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent">
-                    </div>
-
-                    <!-- Color Customization -->
-                    <div class="grid grid-cols-2 gap-4" data-tour="marketing.qr.color">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">สีโค้ด</label>
-                            <input type="color" x-model="qrColor" @input="generateQR()"
-                                   class="w-full h-12 bg-white/10 border border-white/20 rounded-xl cursor-pointer">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">สีพื้นหลัง</label>
-                            <input type="color" x-model="qrBgColor" @input="generateQR()"
-                                   class="w-full h-12 bg-white/10 border border-white/20 rounded-xl cursor-pointer">
-                        </div>
-                    </div>
-
-                    <!-- Size -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-300 mb-2">ขนาด: <span x-text="qrSize"></span>px</label>
-                        <input type="range" x-model="qrSize" @input="generateQR()" min="128" max="512" step="32"
-                               class="w-full h-2 bg-white/20 rounded-lg appearance-none cursor-pointer">
-                    </div>
-                </div>
-
-                <!-- Preview Section -->
-                <div class="backdrop-blur-lg bg-white/10 dark:bg-gray-800/30 rounded-3xl shadow-2xl border border-white/20 p-8">
-                    <h2 class="text-2xl font-bold text-white flex items-center mb-6">
-                        <i class="fas fa-eye mr-3 text-cyan-400"></i>ตัวอย่าง
-                    </h2>
-
-                    <div class="flex flex-col items-center justify-center space-y-6">
-                        <!-- QR Code Display -->
-                        <div class="bg-white p-6 rounded-2xl shadow-2xl">
-                            <canvas id="qrCanvas" class="mx-auto"></canvas>
-                        </div>
-
-                        <!-- Action Buttons -->
-                        <div class="flex flex-wrap gap-3 justify-center" data-tour="marketing.qr.download">
-                            <button @click="downloadQR()" class="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-green-500/50 transition-all duration-300 transform hover:scale-105">
-                                <i class="fas fa-download mr-2"></i>ดาวน์โหลด PNG
-                            </button>
-                            <button @click="downloadQRSVG()" class="px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-blue-500/50 transition-all duration-300 transform hover:scale-105">
-                                <i class="fas fa-vector-square mr-2"></i>ดาวน์โหลด SVG
-                            </button>
-                            <button @click="copyQRToClipboard()" class="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-purple-500/50 transition-all duration-300 transform hover:scale-105">
-                                <i class="fas fa-copy mr-2"></i>คัดลอก
-                            </button>
-                        </div>
-
-                        <!-- Info Text -->
-                        <p class="text-gray-300 text-sm text-center max-w-md">
-                            QR Code ของคุณพร้อมใช้งาน! สามารถดาวน์โหลดหรือคัดลอกไปใช้ได้ทันที
-                        </p>
-                    </div>
-                </div>
+    {{-- กล่องพิมพ์ --}}
+    <div class="nvm-modal" :class="print.open && 'is-open'" x-show="print.open" x-cloak x-transition.opacity role="dialog" aria-modal="true" aria-labelledby="qs-print-h" @click.self="! busy && closePrint()" @keydown.escape.window="! busy && closePrint()">
+        <div class="nvm-card nvm-modal__box qs-print">
+            <h2 id="qs-print-h" x-text="print.batch ? 'พิมพ์ป้าย ' + print.batch.length + ' สินค้า' : 'พิมพ์บนกระดาษ A4'"></h2>
+            <p>ได้ไฟล์ PDF ขนาดจริงพร้อมเส้นตัด ตอนสั่งพิมพ์เลือก "ขนาดจริง 100%"</p>
+            <template x-if="print.batch"><canvas class="qs-print__pv" x-ref="batch" role="img" aria-label="ตัวอย่างป้าย"></canvas></template>
+            <div class="qs-sizes" role="radiogroup" aria-label="ขนาด">
+                <template x-for="s in sizes()" :key="s.id"><button type="button" role="radio" :aria-checked="print.size === s.id" :class="print.size === s.id && 'is-on'" @click="setSize(s.id)" x-text="s.name"></button></template>
             </div>
-
-            <!-- Barcode Generator -->
-            <div x-show="type === 'barcode'" x-transition class="grid md:grid-cols-2 gap-8">
-                <!-- Input Section -->
-                <div class="backdrop-blur-lg bg-white/10 dark:bg-gray-800/30 rounded-3xl shadow-2xl border border-white/20 p-8 space-y-6">
-                    <h2 class="text-2xl font-bold text-white flex items-center">
-                        <i class="fas fa-sliders-h mr-3 text-blue-400"></i>ตั้งค่า Barcode
-                    </h2>
-
-                    <!-- Format Selection -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-300 mb-2">รูปแบบ Barcode</label>
-                        <select x-model="barcodeFormat" @change="generateBarcode()" class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                            <option value="CODE128">CODE128 (ทั่วไป)</option>
-                            <option value="EAN13">EAN13 (สินค้า 13 หลัก)</option>
-                            <option value="EAN8">EAN8 (สินค้า 8 หลัก)</option>
-                            <option value="UPC">UPC (สินค้า 12 หลัก)</option>
-                            <option value="CODE39">CODE39</option>
-                            <option value="ITF14">ITF14 (14 หลัก)</option>
-                            <option value="MSI">MSI</option>
-                            <option value="pharmacode">Pharmacode (ยา)</option>
-                        </select>
-                    </div>
-
-                    <!-- Content Input -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-300 mb-2">เนื้อหา</label>
-                        <input type="text" x-model="barcodeContent" @input="generateBarcode()" :placeholder="getBarcodePlaceholder()"
-                               class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                        <p class="text-xs text-gray-400 mt-2" x-text="getBarcodeHelp()"></p>
-                    </div>
-
-                    <!-- Display Options -->
-                    <div>
-                        <label class="flex items-center space-x-3 text-gray-300 cursor-pointer">
-                            <input type="checkbox" x-model="barcodeShowText" @change="generateBarcode()" class="w-5 h-5 rounded bg-white/10 border-white/20 text-blue-500 focus:ring-2 focus:ring-blue-500">
-                            <span>แสดงข้อความใต้ Barcode</span>
-                        </label>
-                    </div>
-
-                    <!-- Size -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-300 mb-2">ความกว้าง: <span x-text="barcodeWidth"></span></label>
-                        <input type="range" x-model="barcodeWidth" @input="generateBarcode()" min="1" max="4" step="0.5"
-                               class="w-full h-2 bg-white/20 rounded-lg appearance-none cursor-pointer">
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-300 mb-2">ความสูง: <span x-text="barcodeHeight"></span>px</label>
-                        <input type="range" x-model="barcodeHeight" @input="generateBarcode()" min="30" max="150" step="10"
-                               class="w-full h-2 bg-white/20 rounded-lg appearance-none cursor-pointer">
-                    </div>
-                </div>
-
-                <!-- Preview Section -->
-                <div class="backdrop-blur-lg bg-white/10 dark:bg-gray-800/30 rounded-3xl shadow-2xl border border-white/20 p-8">
-                    <h2 class="text-2xl font-bold text-white flex items-center mb-6">
-                        <i class="fas fa-eye mr-3 text-cyan-400"></i>ตัวอย่าง
-                    </h2>
-
-                    <div class="flex flex-col items-center justify-center space-y-6">
-                        <!-- Barcode Display -->
-                        <div class="bg-white p-6 rounded-2xl shadow-2xl">
-                            <svg id="barcodeSVG"></svg>
-                        </div>
-
-                        <!-- Action Buttons -->
-                        <div class="flex flex-wrap gap-3 justify-center">
-                            <button @click="downloadBarcode()" class="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-green-500/50 transition-all duration-300 transform hover:scale-105">
-                                <i class="fas fa-download mr-2"></i>ดาวน์โหลด PNG
-                            </button>
-                            <button @click="downloadBarcodeSVG()" class="px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-blue-500/50 transition-all duration-300 transform hover:scale-105">
-                                <i class="fas fa-vector-square mr-2"></i>ดาวน์โหลด SVG
-                            </button>
-                        </div>
-
-                        <!-- Info Text -->
-                        <p class="text-gray-300 text-sm text-center max-w-md">
-                            Barcode ของคุณพร้อมใช้งาน! สามารถดาวน์โหลดไปใช้ได้ทันที
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Features Section -->
-            <div class="grid md:grid-cols-3 gap-6 mt-12">
-                <div class="backdrop-blur-lg bg-white/10 dark:bg-gray-800/30 rounded-2xl border border-white/20 p-6 text-center transform hover:scale-105 transition-all duration-300">
-                    <div class="text-4xl mb-4">🎨</div>
-                    <h3 class="text-xl font-bold text-white mb-2">ปรับแต่งได้เต็มที่</h3>
-                    <p class="text-gray-300">เปลี่ยนสี ขนาด และรูปแบบตามต้องการ</p>
-                </div>
-
-                <div class="backdrop-blur-lg bg-white/10 dark:bg-gray-800/30 rounded-2xl border border-white/20 p-6 text-center transform hover:scale-105 transition-all duration-300">
-                    <div class="text-4xl mb-4">⚡</div>
-                    <h3 class="text-xl font-bold text-white mb-2">สร้างทันที</h3>
-                    <p class="text-gray-300">ไม่ต้องรอ สร้างและดาวน์โหลดได้ทันที</p>
-                </div>
-
-                <div class="backdrop-blur-lg bg-white/10 dark:bg-gray-800/30 rounded-2xl border border-white/20 p-6 text-center transform hover:scale-105 transition-all duration-300">
-                    <div class="text-4xl mb-4">🔒</div>
-                    <h3 class="text-xl font-bold text-white mb-2">ปลอดภัย 100%</h3>
-                    <p class="text-gray-300">ประมวลผลบนเครื่องของคุณ ไม่ส่งข้อมูลไปเซิร์ฟเวอร์</p>
-                </div>
-            </div>
-
+            <div class="qs-copies"><label for="qs-copies" x-text="print.batch ? 'จำนวนต่อสินค้า' : 'จำนวนใบ'"></label><input class="nvm-input" id="qs-copies" type="number" inputmode="numeric" min="1" max="200" x-model="print.copies"><span x-text="print.open ? 'ใช้กระดาษ ' + pages() + ' แผ่น' : ''"></span></div>
+            <div class="nvm-filter__btns"><button type="button" class="nvm-btn nvm-btn--line" :disabled="!! busy" @click="closePrint()">ยกเลิก</button><button type="button" class="nvm-btn nvm-btn--gold" :disabled="!! busy" @click="pdf()"><span x-text="busy === 'pdf' ? 'กำลังทำไฟล์' : 'ดาวน์โหลด PDF'"></span></button></div>
         </div>
     </div>
+
+    @include('user.partials.card-ready-modal', ['readyAlt' => 'รูป QR ที่สร้างเสร็จแล้ว'])
 </div>
-
-@push('styles')
-<style>
-    @keyframes fade-in {
-        from {
-            opacity: 0;
-            transform: translateY(-20px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    .animate-fade-in {
-        animation: fade-in 0.8s ease-out;
-    }
-
-    /* Custom scrollbar */
-    ::-webkit-scrollbar {
-        width: 10px;
-    }
-
-    ::-webkit-scrollbar-track {
-        background: rgba(255, 255, 255, 0.1);
-    }
-
-    ::-webkit-scrollbar-thumb {
-        background: rgba(147, 51, 234, 0.5);
-        border-radius: 5px;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-        background: rgba(147, 51, 234, 0.8);
-    }
-</style>
-@endpush
+@endsection
 
 @push('scripts')
-<!-- QR Code & Barcode Libraries -->
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-
-<!-- Inline QR Barcode Generator Script -->
-<script>
-console.log('Loading QR Barcode Generator...');
-
-function qrBarcodeGenerator() {
-    return {
-        type: 'qrcode',
-        qrFormat: 'url',
-        qrContent: 'https://thaiprompt.com',
-        qrColor: '#000000',
-        qrBgColor: '#ffffff',
-        qrSize: 256,
-        placeholder: 'ใส่ข้อความที่ต้องการ...',
-        emailData: { email: '', subject: '' },
-        phoneData: { number: '', message: '' },
-        wifiData: { ssid: '', password: '', encryption: 'WPA' },
-        vcardData: { name: '', phone: '', email: '', organization: '' },
-        barcodeFormat: 'CODE128',
-        barcodeContent: '123456789',
-        barcodeWidth: 2,
-        barcodeHeight: 80,
-        barcodeShowText: true,
-
-        init() {
-            console.log('QR Barcode Generator initialized!');
-            setTimeout(() => {
-                this.generateQR();
-                this.generateBarcode();
-            }, 500);
-        },
-
-        updatePlaceholder() {
-            const placeholders = {
-                text: 'ใส่ข้อความที่ต้องการ...',
-                url: 'https://example.com',
-                email: 'example@email.com',
-                phone: '+66812345678',
-                sms: '+66812345678',
-                wifi: 'MyWiFiNetwork',
-                vcard: 'ชื่อ นามสกุล'
-            };
-            this.placeholder = placeholders[this.qrFormat] || 'ใส่ข้อมูล...';
-            this.generateQR();
-        },
-
-        getQRContent() {
-            switch (this.qrFormat) {
-                case 'text':
-                case 'url':
-                    return this.qrContent;
-                case 'email':
-                    const subject = this.emailData.subject ? `?subject=${encodeURIComponent(this.emailData.subject)}` : '';
-                    return `mailto:${this.emailData.email}${subject}`;
-                case 'phone':
-                    return `tel:${this.phoneData.number}`;
-                case 'sms':
-                    const message = this.phoneData.message ? `?body=${encodeURIComponent(this.phoneData.message)}` : '';
-                    return `sms:${this.phoneData.number}${message}`;
-                case 'wifi':
-                    return `WIFI:T:${this.wifiData.encryption};S:${this.wifiData.ssid};P:${this.wifiData.password};;`;
-                case 'vcard':
-                    return `BEGIN:VCARD\nVERSION:3.0\nFN:${this.vcardData.name}\nTEL:${this.vcardData.phone}\nEMAIL:${this.vcardData.email}\nORG:${this.vcardData.organization}\nEND:VCARD`;
-                default:
-                    return this.qrContent;
-            }
-        },
-
-        generateQR() {
-            const content = this.getQRContent();
-            if (!content) return;
-
-            const canvas = document.getElementById('qrCanvas');
-            if (!canvas) {
-                console.error('QR Canvas not found!');
-                return;
-            }
-
-            if (typeof QRCode === 'undefined') {
-                console.error('QRCode library not loaded!');
-                return;
-            }
-
-            try {
-                QRCode.toCanvas(canvas, content, {
-                    width: parseInt(this.qrSize),
-                    margin: 2,
-                    color: {
-                        dark: this.qrColor,
-                        light: this.qrBgColor
-                    },
-                    errorCorrectionLevel: 'M'
-                }, (error) => {
-                    if (error) console.error('QR error:', error);
-                    else console.log('QR generated!');
-                });
-            } catch (error) {
-                console.error('QR generation error:', error);
-            }
-        },
-
-        downloadQR() {
-            const canvas = document.getElementById('qrCanvas');
-            if (!canvas) return;
-
-            const link = document.createElement('a');
-            link.download = `qrcode-${Date.now()}.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-            this.showNotification('ดาวน์โหลด QR Code สำเร็จ!', 'success');
-        },
-
-        downloadQRSVG() {
-            const content = this.getQRContent();
-            if (!content) return;
-
-            QRCode.toString(content, {
-                type: 'svg',
-                width: parseInt(this.qrSize),
-                margin: 2,
-                color: {
-                    dark: this.qrColor,
-                    light: this.qrBgColor
-                }
-            }, (error, svg) => {
-                if (error) return;
-
-                const blob = new Blob([svg], { type: 'image/svg+xml' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.download = `qrcode-${Date.now()}.svg`;
-                link.href = url;
-                link.click();
-                URL.revokeObjectURL(url);
-                this.showNotification('ดาวน์โหลด SVG สำเร็จ!', 'success');
-            });
-        },
-
-        async copyQRToClipboard() {
-            const canvas = document.getElementById('qrCanvas');
-            if (!canvas) return;
-
-            canvas.toBlob(async (blob) => {
-                try {
-                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-                    this.showNotification('คัดลอก QR Code สำเร็จ!', 'success');
-                } catch (error) {
-                    this.showNotification('เบราว์เซอร์ของคุณไม่รองรับการคัดลอกรูปภาพ', 'error');
-                }
-            });
-        },
-
-        getBarcodePlaceholder() {
-            const placeholders = {
-                CODE128: 'ข้อความหรือตัวเลข',
-                EAN13: '13 หลัก (เช่น 1234567890128)',
-                EAN8: '8 หลัก (เช่น 12345670)',
-                UPC: '12 หลัก (เช่น 123456789012)',
-                CODE39: 'ตัวอักษรและตัวเลข',
-                ITF14: '14 หลัก',
-                MSI: 'ตัวเลข',
-                pharmacode: 'ตัวเลข 3-131070'
-            };
-            return placeholders[this.barcodeFormat] || 'ใส่ข้อมูล...';
-        },
-
-        getBarcodeHelp() {
-            const help = {
-                CODE128: 'รองรับตัวอักษร ตัวเลข และสัญลักษณ์พิเศษ',
-                EAN13: 'ใช้สำหรับรหัสสินค้า 13 หลัก',
-                EAN8: 'ใช้สำหรับรหัสสินค้า 8 หลัก',
-                UPC: 'ใช้สำหรับรหัสสินค้า 12 หลัก',
-                CODE39: 'รองรับตัวอักษร A-Z, ตัวเลข 0-9',
-                ITF14: 'ใช้สำหรับกล่องสินค้า 14 หลัก',
-                MSI: 'รองรับเฉพาะตัวเลข',
-                pharmacode: 'ใช้สำหรับยา รองรับตัวเลข 3-131070'
-            };
-            return help[this.barcodeFormat] || '';
-        },
-
-        generateBarcode() {
-            if (!this.barcodeContent) return;
-
-            const svg = document.getElementById('barcodeSVG');
-            if (!svg) {
-                console.error('Barcode SVG not found!');
-                return;
-            }
-
-            if (typeof JsBarcode === 'undefined') {
-                console.error('JsBarcode library not loaded!');
-                return;
-            }
-
-            try {
-                JsBarcode(svg, this.barcodeContent, {
-                    format: this.barcodeFormat,
-                    width: parseFloat(this.barcodeWidth),
-                    height: parseInt(this.barcodeHeight),
-                    displayValue: this.barcodeShowText,
-                    fontSize: 14,
-                    margin: 10,
-                    background: '#ffffff',
-                    lineColor: '#000000'
-                });
-                console.log('Barcode generated!');
-            } catch (error) {
-                console.error('Barcode error:', error);
-            }
-        },
-
-        downloadBarcode() {
-            const svg = document.getElementById('barcodeSVG');
-            if (!svg) return;
-
-            const svgData = new XMLSerializer().serializeToString(svg);
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            const img = new Image();
-
-            img.onload = () => {
-                canvas.width = img.width;
-                canvas.height = img.height;
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-                ctx.drawImage(img, 0, 0);
-
-                const link = document.createElement('a');
-                link.download = `barcode-${Date.now()}.png`;
-                link.href = canvas.toDataURL('image/png');
-                link.click();
-                this.showNotification('ดาวน์โหลด Barcode สำเร็จ!', 'success');
-            };
-
-            img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
-        },
-
-        downloadBarcodeSVG() {
-            const svg = document.getElementById('barcodeSVG');
-            if (!svg) return;
-
-            const svgData = new XMLSerializer().serializeToString(svg);
-            const blob = new Blob([svgData], { type: 'image/svg+xml' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.download = `barcode-${Date.now()}.svg`;
-            link.href = url;
-            link.click();
-            URL.revokeObjectURL(url);
-            this.showNotification('ดาวน์โหลด SVG สำเร็จ!', 'success');
-        },
-
-        showNotification(message, type = 'success') {
-            const notification = document.createElement('div');
-            notification.className = `fixed top-4 right-4 px-6 py-4 rounded-xl shadow-2xl z-50 ${
-                type === 'success' ? 'bg-gradient-to-r from-green-500 to-emerald-500' : 'bg-gradient-to-r from-red-500 to-pink-500'
-            } text-white font-semibold`;
-            notification.innerHTML = `<div class="flex items-center space-x-3"><i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} text-xl"></i><span>${message}</span></div>`;
-
-            document.body.appendChild(notification);
-            setTimeout(() => notification.style.opacity = '1', 10);
-            setTimeout(() => {
-                notification.style.opacity = '0';
-                setTimeout(() => document.body.removeChild(notification), 300);
-            }, 3000);
-        }
-    };
-}
-
-window.qrBarcodeGenerator = qrBarcodeGenerator;
-console.log('QR Barcode Generator loaded successfully!');
-</script>
+    @foreach(['vendor/qr-libs.js', 'member/qr-art.js', 'member/card-export.js', 'member/business-card-print.js', 'member/qr-studio.js'] as $qsFile)
+        <script src="{{ asset('theme-nova/'.$qsFile) }}?v={{ filemtime(public_path('theme-nova/'.$qsFile)) }}"></script>
+    @endforeach
 @endpush
-@endsection

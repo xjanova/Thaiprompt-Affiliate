@@ -87,6 +87,7 @@ class Order extends Model implements RiderDeliverable
         'shipping_provider_id',
         'tax_amount',
         'vat_percentage',
+        'vat_included',
         'total_amount',
         'platform_commission',
         'seller_earning',
@@ -133,6 +134,7 @@ class Order extends Model implements RiderDeliverable
         'shipping_discount' => 'decimal:2',
         'shipping_fee' => 'decimal:2',
         'tax_amount' => 'decimal:2',
+        'vat_included' => 'boolean',
         'total_amount' => 'decimal:2',
         'platform_commission' => 'decimal:2',
         'seller_earning' => 'decimal:2',
@@ -993,6 +995,57 @@ class Order extends Model implements RiderDeliverable
     }
 
     /**
+     * 🧾 VAT ที่บวกเพิ่มจากราคาสินค้า (ออเดอร์ก่อน 2026-12-25 เท่านั้น — ราคาในออเดอร์ยังไม่รวม VAT)
+     *
+     * ออเดอร์ใหม่ (vat_included) ราคาและค่าส่งรวม VAT แล้ว → 0 ห้ามแสดงเป็นบรรทัดบวกเพิ่ม
+     */
+    public function addedVatAmount(): float
+    {
+        return $this->vat_included ? 0.0 : round(max(0.0, (float) $this->tax_amount), 2);
+    }
+
+    /**
+     * 🧾 VAT ที่รวมอยู่ในยอดชำระแล้ว (ร้านจด VAT) — แสดงเป็นหมายเหตุ "รวม VAT แล้ว" ไม่ใช่ยอดบวกเพิ่ม · ร้านไม่จด VAT = 0
+     */
+    public function includedVatAmount(): float
+    {
+        return $this->vat_included ? round(max(0.0, (float) $this->tax_amount), 2) : 0.0;
+    }
+
+    /**
+     * อัตรา VAT (%) ที่รวมอยู่ในราคาสินค้าและค่าส่งของออเดอร์นี้ (ไม่รวม = 0)
+     */
+    public function vatRateInPrices(): float
+    {
+        return $this->vat_included ? max(0.0, (float) $this->vat_percentage) : 0.0;
+    }
+
+    /**
+     * ถอด VAT ออกจากยอดของออเดอร์นี้ (ออเดอร์ที่ราคาไม่รวม VAT = ยอดเดิม)
+     *
+     * @example ร้านจด VAT: withoutVat(42.80) → 40.00
+     */
+    public function withoutVat(float $amount): float
+    {
+        $rate = $this->vatRateInPrices();
+
+        return $rate > 0
+            ? round($amount - app(\App\Services\Pricing\PricingEngine::class)->vatInPrice($amount, $rate), 2)
+            : round($amount, 2);
+    }
+
+    /**
+     * ส่วนลดค่าส่งเป็นยอดก่อน VAT = รายได้ค่าส่งที่หายไปจริง (ออเดอร์ที่ราคาไม่รวม VAT = shipping_discount เดิม)
+     */
+    public function shippingDiscountWithoutVat(): float
+    {
+        $fee = (float) $this->shipping_fee;
+        $discount = min(max(0.0, (float) $this->shipping_discount), max(0.0, $fee));
+
+        return round($this->withoutVat($fee) - $this->withoutVat(round($fee - $discount, 2)), 2);
+    }
+
+    /**
      * ยอดขายที่ระบบ MLM ใช้เป็นฐาน (ค่าแนะนำตรงแบบ %, ยอดขายรอบ Pool Bonus, การย้อน Pool Bonus ตอนคืนเงิน)
      *
      * 🧭 กติกาช่องทางขาย (2026-12-19): = ยอดที่ผู้ซื้อจ่ายจริง ไม่รวม VAT ผู้ซื้อ (orders.tax_amount)
@@ -1449,7 +1502,8 @@ class Order extends Model implements RiderDeliverable
         }
 
         // ไรเดอร์รอบ 2: ร้านออกค่าส่งให้ (ส่งฟรี) → ค่างานไรเดอร์ = ที่ผู้ซื้อจ่าย + ที่ร้านออก (ไรเดอร์ได้ค่าส่งเต็ม ไม่ใช่ 0)
-        $fee = round((float) $this->shipping_fee + max(0.0, (float) $this->delivery_subsidy_amount), 2);
+        // ร้านจด VAT: ค่าส่งที่ลูกค้าเห็นรวม VAT แล้ว → ค่างานไรเดอร์คิดจากยอดก่อน VAT (VAT แพลตฟอร์มนำส่ง)
+        $fee = round($this->withoutVat((float) $this->shipping_fee) + max(0.0, (float) $this->delivery_subsidy_amount), 2);
 
         return $fee > 0 ? $fee : null;
     }

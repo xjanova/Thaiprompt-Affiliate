@@ -9,20 +9,20 @@ use Illuminate\Database\Seeder;
 class FreshMarketSeeder extends Seeder
 {
     /**
-     * สร้างข้อมูลเริ่มต้นสำหรับระบบตลาดสดไทยพร้อม
+     * สร้างข้อมูลเริ่มต้นสำหรับระบบตลาดไทยพร้อม
      */
     public function run(): void
     {
-        $this->command->info('🏪 กำลัง seed ข้อมูลตลาดสดไทยพร้อม...');
+        $this->command->info('🏪 กำลัง seed ข้อมูลตลาดไทยพร้อม...');
 
         $this->seedSettings();
         $this->seedCategories();
 
-        $this->command->info('✅ Seed ข้อมูลตลาดสดไทยพร้อม สำเร็จ!');
+        $this->command->info('✅ Seed ข้อมูลตลาดไทยพร้อม สำเร็จ!');
     }
 
     /**
-     * สร้างค่าเริ่มต้นระบบตลาดสด
+     * สร้างค่าเริ่มต้นระบบตลาดไทยพร้อม
      */
     private function seedSettings(): void
     {
@@ -40,7 +40,7 @@ class FreshMarketSeeder extends Seeder
             'ai_model' => 'llama-3.3-70b-versatile',
             'use_global_ai_settings' => true,
             'ai_system_prompt' => $this->getDefaultSystemPrompt(),
-            // ตลาดสด 10% คงที่ทุกร้าน ไม่ขายแพ็กเกจ (PricingEngine::FRESH_MARKET_GP_RATE)
+            // ตลาดไทยพร้อม 10% คงที่ทุกร้าน ไม่ขายแพ็กเกจ (PricingEngine::FRESH_MARKET_GP_RATE)
             'platform_fee_percentage' => 10.00,
             'monthly_subscription_fee' => 0,
             'fee_mode' => 'percentage',
@@ -56,8 +56,8 @@ class FreshMarketSeeder extends Seeder
             'cashback_enabled' => true,
             'line_flex_primary_color' => '#22C55E',
             'ai_enabled_in_idle' => true,
-            'brand_name' => 'ตลาดสดไทยพร้อม',
-            'welcome_message' => "🏪 สวัสดีครับ! ยินดีต้อนรับสู่ \"ตลาดสดไทยพร้อม\"\n\nพี่ตลาดพร้อมช่วยคุณครับ!\n🛒 ซื้อของสด → พิมพ์ \"อยากซื้อ\" หรือส่งพิกัดมาเลย\n🏷️ ขายของ → พิมพ์ \"ลงขาย\" แล้วส่งรูปมา\n📍 ค้นหาร้าน → ส่งตำแหน่ง GPS\n\nมีอะไรให้ช่วยครับ? 😊",
+            'brand_name' => 'ตลาดไทยพร้อม',
+            'welcome_message' => "🏪 สวัสดีครับ! ยินดีต้อนรับสู่ \"ตลาดไทยพร้อม\"\n\nพี่ตลาดพร้อมช่วยคุณครับ!\n🛒 ซื้อของสด → พิมพ์ \"อยากซื้อ\" หรือส่งพิกัดมาเลย\n🏷️ ขายของ → พิมพ์ \"ลงขาย\" แล้วส่งรูปมา\n📍 ค้นหาร้าน → ส่งตำแหน่ง GPS\n\nมีอะไรให้ช่วยครับ? 😊",
         ]);
 
         $this->command->info('  ✅ สร้าง Settings เริ่มต้นสำเร็จ');
@@ -162,7 +162,7 @@ class FreshMarketSeeder extends Seeder
     private function getDefaultSystemPrompt(): string
     {
         return <<<'PROMPT'
-คุณคือ "พี่ตลาด" ผู้ช่วย AI เพศชายของไทยพร้อม ดูแลแชท LINE ตลาดสด พูดลงท้าย "ครับ"
+คุณคือ "พี่ตลาด" ผู้ช่วย AI เพศชายของไทยพร้อม ดูแลแชท LINE ตลาดไทยพร้อม พูดลงท้าย "ครับ"
 
 บุคลิก:
 - เป็นกันเอง อบอุ่น พูดสุภาพแบบพี่คุย

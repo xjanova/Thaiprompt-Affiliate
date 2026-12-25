@@ -128,7 +128,7 @@ class EkycGateTest extends TestCase
             $this->assertContains($middleware, $route->gatherMiddleware(), "{$method} {$uri}");
         }
 
-        // 🪪 (2026-12-23 เจ้าของสั่ง) ผู้ซื้อและร้านตลาดสดไม่ต้องยืนยันตัวตน — ยืนยันเฉพาะตอนถอนเงิน
+        // 🪪 (2026-12-23 เจ้าของสั่ง) ผู้ซื้อและร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตน — ยืนยันเฉพาะตอนถอนเงิน
         foreach (['cart/checkout', 'fresh-market/orders', 'fresh-market/seller/register'] as $uri) {
             $this->assertNotContains(
                 'ekyc.verified',

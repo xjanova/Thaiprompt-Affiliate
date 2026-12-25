@@ -93,7 +93,7 @@ describe('ActionQueueHost', () => {
     expect(getQueuedActions()).toHaveLength(0);
   });
 
-  it('ร้านออนไลน์: ส่งยืนยันรับ · ตอบว่าทำไปแล้ว = เงียบ · ปฏิเสธเรื่องอื่น = บอก', async () => {
+  it('ร้าน e-commerce: ส่งยืนยันรับ · ตอบว่าทำไปแล้ว = เงียบ · ปฏิเสธเรื่องอื่น = บอก', async () => {
     mockShop.mockResolvedValue({ success: false, status: 422, code: 'ACTION_NOT_ALLOWED', message: 'x' });
     await act(async () => void (await enqueueAction({ userId: 1, kind: 'shop_order', targetId: 9, action: 'confirm', label: 'รับ' })));
     await tick();

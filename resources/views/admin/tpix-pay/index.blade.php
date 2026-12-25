@@ -154,7 +154,7 @@
                                         @if($p->purpose === 'order')
                                             คำสั่งซื้อ #{{ $p->meta['order_number'] ?? $p->payable_id }}
                                         @elseif($p->isCheckoutPurpose())
-                                            {{ $p->meta['title'] ?? ($p->purpose === 'fresh_market' ? 'ตลาดสด' : 'จองบริการ') }}
+                                            {{ $p->meta['title'] ?? ($p->purpose === 'fresh_market' ? 'ตลาดไทยพร้อม' : 'จองบริการ') }}
                                             @php($tpxF = $p->fulfilmentStatus())
                                             @if($tpxF === 'placed') · สั่งสำเร็จ {{ $p->meta['fulfilment']['result_number'] ?? '' }}
                                             @elseif($tpxF === 'failed') · สั่งไม่สำเร็จ (เงินอยู่ในกระเป๋า)

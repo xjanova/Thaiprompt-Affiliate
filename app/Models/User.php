@@ -135,6 +135,7 @@ class User extends Authenticatable
         'blocked_at',            // ข้อมูล moderation ภายใน
         'blocked_reason',        // ข้อมูล moderation ภายใน
         'blocked_by',            // ข้อมูล moderation ภายใน
+        'password_is_random',    // บอกใบ้ว่าบัญชีไหนยังไม่ตั้งรหัสผ่าน
         'profile_photo_private_path', // ไรเดอร์รอบ 2: path รูปถ่ายสดบน private disk (คนอื่นเห็นได้แค่ผ่าน ProfilePhotoService::urlFor)
     ];
 
@@ -231,6 +232,7 @@ class User extends Authenticatable
             'blocked_by' => 'integer',
             'pdpa_deleted_at' => 'datetime',
             'password' => 'hashed',
+            'password_is_random' => 'boolean',
             'is_super_admin' => 'boolean',
             'is_hotel_admin' => 'boolean',
             'permissions' => 'array',
@@ -486,7 +488,21 @@ class User extends Authenticatable
      */
     public function wallet()
     {
-        return $this->hasOne(Wallet::class);
+        return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_PERSONAL);
+    }
+
+    /**
+     * กระเป๋าร้านตลาดไทยพร้อม (มีเมื่อร้านเริ่มมีเงินเข้า/ออก — สร้างผ่าน WalletService::getOrCreateMarketWallet)
+     */
+    public function marketWallet()
+    {
+        return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_MARKET);
+    }
+
+    /** กระเป๋าร้าน e-commerce */
+    public function shopWallet()
+    {
+        return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_SHOP);
     }
 
     /**
@@ -1365,6 +1381,11 @@ class User extends Authenticatable
             // ⚠️ LOCK THEME TO ARROW-X ONLY
             // บังคับให้ theme เป็น arrow-x เสมอ
             $user->menu_theme_preference = 'arrow-x';
+
+            // 🔑 สมัครผ่าน LINE ด้วยอีเมลที่ระบบตั้งให้ = รหัสผ่านก็เป็นค่าสุ่มที่เจ้าของไม่รู้
+            if ($user->line_user_id && ! $user->isDirty('password_is_random') && ! \App\Support\AccountEmail::isDeliverable($user->email)) {
+                $user->password_is_random = true;
+            }
         });
 
         static::saving(function ($user) {
@@ -1373,10 +1394,15 @@ class User extends Authenticatable
             if ($user->isDirty('menu_theme_preference') && $user->menu_theme_preference !== 'arrow-x') {
                 $user->menu_theme_preference = 'arrow-x';
             }
+
+            // 🔑 รหัสผ่านถูกเปลี่ยนไม่ว่าทางไหน (ลืมรหัสผ่าน, แอดมินตั้งให้, เปลี่ยนเอง) = มีคนรู้รหัสแล้ว ครั้งต่อไปต้องกรอกรหัสเดิม
+            if ($user->exists && $user->password_is_random && $user->isDirty('password') && ! $user->isDirty('password_is_random')) {
+                $user->password_is_random = false;
+            }
         });
 
-        // 🎁 (2026-12-23) เจ้าของร้านออนไลน์ยืนยันตัวตนผ่าน (kyc_status → approved ทุกทางที่อนุมัติ) → ร้านที่อนุมัติไว้ก่อนแล้ว
-        //    เริ่มนับเดือนฟรีค่า GP ตอนนี้ · ทำหลัง commit ไม่ล็อกแถวซ้อนกับการอนุมัติ (ร้านตลาดสดไม่ต้องยืนยันตัวตน เริ่มนับตอนร้านขายได้)
+        // 🎁 (2026-12-23) เจ้าของร้าน e-commerce ยืนยันตัวตนผ่าน (kyc_status → approved ทุกทางที่อนุมัติ) → ร้านที่อนุมัติไว้ก่อนแล้ว
+        //    เริ่มนับเดือนฟรีค่า GP ตอนนี้ · ทำหลัง commit ไม่ล็อกแถวซ้อนกับการอนุมัติ (ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตน เริ่มนับตอนร้านขายได้)
         static::updated(function ($user) {
             if ($user->wasChanged('kyc_status') && $user->kyc_status === 'approved') {
                 \Illuminate\Support\Facades\DB::afterCommit(

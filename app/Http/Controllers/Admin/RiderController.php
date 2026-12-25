@@ -1177,7 +1177,7 @@ class RiderController extends Controller
     }
 
     /**
-     * พิกัดเงียบเกิน gps_lost_timeout_seconds ของตลาดสด (ค่าเริ่มต้น 120 วินาที)
+     * พิกัดเงียบเกิน gps_lost_timeout_seconds ของตลาดไทยพร้อม (ค่าเริ่มต้น 120 วินาที)
      */
     private function isStale(Rider $rider): bool
     {

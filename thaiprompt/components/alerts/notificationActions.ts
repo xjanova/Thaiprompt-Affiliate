@@ -19,7 +19,7 @@ export const NOTIFICATION_CATEGORY = {
 
 export const ACTION_ACCEPT = 'accept';
 export const ACTION_OPEN = 'open';
-/** ปุ่มบนแจ้งเตือนของร้านตลาดสด — ปรับเพิ่มเวลาได้ในการ์ดออเดอร์ */
+/** ปุ่มบนแจ้งเตือนของร้านตลาดไทยพร้อม — ปรับเพิ่มเวลาได้ในการ์ดออเดอร์ */
 export const QUICK_ACCEPT_MINUTES = 15;
 
 export interface NotificationCategorySpec {

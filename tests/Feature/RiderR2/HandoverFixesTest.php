@@ -136,7 +136,7 @@ class HandoverFixesTest extends HandoverTestCase
         $this->assertSame('delivered', $order->fresh()->status);
         $this->assertSame('online', $rider->fresh()->availability, 'ไรเดอร์ถือของอยู่ → ว่างรับงานใหม่');
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001, 'ปล่อยเงินร้านทันที (ส่งมอบสำเร็จ)');
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001, 'ปล่อยเงินร้านทันที (ส่งมอบสำเร็จ)');
 
         // กดซ้ำ → ได้ผลเดิม ไม่จ่ายซ้ำ
         Sanctum::actingAs($buyer);
@@ -288,7 +288,7 @@ class HandoverFixesTest extends HandoverTestCase
             $this->assertSame('completed', $job->fresh()->status, $state);
             $this->assertSame(DeliveryHandover::STATUS_RELEASED, $this->handoverOf($job)->status, $state);
             $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001, $state);
-            $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001, $state);
+            $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001, $state);
             $this->assertSame('online', $rider->fresh()->availability, $state);
         }
     }
@@ -318,7 +318,7 @@ class HandoverFixesTest extends HandoverTestCase
         $this->assertSame('delivered', $order->fresh()->status);
         $this->assertSame(DeliveryHandover::STATUS_RELEASED, $this->handoverOf($job)->status);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001);
         $this->assertSame('offline', $rider->fresh()->availability, 'งานที่ปิดไปแล้ว ห้ามเปิดรับงานให้ไรเดอร์');
 
         // ออเดอร์ถูกยกเลิก/คืนเงินไปแล้ว → ปล่อยเงินไม่ได้ · คืนเงิน = ปิดเรื่องอย่างเดียว (ไม่คืนซ้ำ)
@@ -635,7 +635,7 @@ class HandoverFixesTest extends HandoverTestCase
         // แบ่งเงินแล้ว แต่ไม่ปล่อยเข้ากระเป๋าร้านทันที (พักตามปกติ 3 วัน)
         $ledger = EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)->firstOrFail();
         $this->assertNotSame(EarningsLedger::STATUS_PAID, $ledger->status);
-        $this->assertEqualsWithDelta(0.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(0.0, $this->shopBalance($seller), 0.001);
         $this->assertFalse(app(\App\Services\SellerPayoutService::class)->deferredHandoverDone($order->fresh()));
 
         // ผู้ซื้อเห็นว่าไม่ต้องสแกน

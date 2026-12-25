@@ -218,7 +218,7 @@ class PosCurrentStaffService
      */
     private function ownerPinBlocked(User $owner): ?string
     {
-        $wallet = Wallet::where('user_id', $owner->id)->first();
+        $wallet = Wallet::personal()->where('user_id', $owner->id)->first();
         if (! $wallet?->hasPIN()) {
             return 'ตั้ง PIN กระเป๋าเงินที่หน้าถอนเงินในแอป แล้วใช้ PIN นั้นยืนยัน (ตั้งบนเว็บที่หน้าโอนเงินก็ได้ แต่ต้องรอ '.self::WEB_PIN_WAIT_HOURS.' ชั่วโมง)';
         }
@@ -326,7 +326,7 @@ class PosCurrentStaffService
      */
     private function assertOwnerPin(User $owner, #[\SensitiveParameter] string $pin, string $note): void
     {
-        $wallet = Wallet::where('user_id', $owner->id)->firstOrFail();
+        $wallet = Wallet::personal()->where('user_id', $owner->id)->firstOrFail();
 
         if ($locked = $wallet->lockMessage()) {
             throw new PosException(PosException::OWNER_PIN_REQUIRED, $locked);

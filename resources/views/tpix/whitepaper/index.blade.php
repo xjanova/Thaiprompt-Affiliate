@@ -624,9 +624,6 @@
                             <span class="text-gray-700 dark:text-gray-300">Carbon Credit Tracking</span>
                         </li>
                     </ul>
-                    <a href="/foodpassport" class="block w-full px-6 py-3 gradient-green text-white text-center rounded-xl font-medium shadow-lg hover:shadow-xl transition">
-                        <i class="fas fa-external-link-alt mr-2"></i>ดูรายละเอียด
-                    </a>
                 </div>
 
                 {{-- Delivery Platform --}}

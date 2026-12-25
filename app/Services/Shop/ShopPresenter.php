@@ -53,7 +53,7 @@ class ShopPresenter
     public static function product(Product $product, ?VendorStore $store = null): array
     {
         $price = round((float) $product->price, 2);
-        $compare = $product->compare_at_price !== null ? round((float) $product->compare_at_price, 2) : null;
+        $compare = $product->shown_compare_at_price;
         $onSale = $compare !== null && $compare > $price;
         $stock = $product->track_inventory ? max(0, (int) $product->stock_quantity) : null;
         $inStock = $product->isInStock();
@@ -519,8 +519,10 @@ class ShopPresenter
             'subtotal' => round((float) $order->subtotal, 2),
             'shipping_fee' => round((float) $order->shipping_fee, 2),
             'discount' => round((float) $order->discount_amount, 2),
-            // VAT ที่ผู้ซื้อจ่ายเพิ่ม (รวมใน total_amount แล้ว)
-            'vat' => round((float) $order->tax_amount, 2),
+            // vat = VAT ที่บวกเพิ่มตอนชำระ (เฉพาะออเดอร์ก่อน 2026-12-25 · แอปรุ่นเก่าแสดงเป็นแถวบวกเพิ่ม)
+            // vat_included = VAT ที่อยู่ในราคาสินค้าและค่าส่งแล้ว (ร้านจด VAT) · ร้านไม่จด VAT = 0 ทั้งคู่
+            'vat' => $order->addedVatAmount(),
+            'vat_included' => $order->includedVatAmount(),
             'vat_rate' => round((float) $order->vat_percentage, 2),
             'total_amount' => round((float) $order->total_amount, 2),
             // คืนเงินแล้ว: refunded_amount = ยอดที่เข้ากระเป๋าจริง · withheld_rider_fee = ค่าวิ่งไรเดอร์ที่หักไว้
@@ -536,7 +538,7 @@ class ShopPresenter
             // 🏪 รับที่ร้าน: ที่อยู่ร้าน + รหัส/QR ที่ผู้ซื้อยื่นให้ร้าน (null = ไม่ได้เลือกรับที่ร้าน)
             'pickup' => self::buyerPickup($order),
             'can_cancel' => $canCancel,
-            // กติกาตัดเวลา (2026-10-13): ชื่อเดียวกับออเดอร์ตลาดสด — แอปแสดงปุ่ม + เหตุผล (หาไรเดอร์ไม่ได้เกินเวลา)
+            // กติกาตัดเวลา (2026-10-13): ชื่อเดียวกับออเดอร์ตลาดไทยพร้อม — แอปแสดงปุ่ม + เหตุผล (หาไรเดอร์ไม่ได้เกินเวลา)
             'buyer_can_cancel' => $canCancel,
             'buyer_cancel_note' => $order->buyerCancelNote($canCancel),
             'can_pay' => $order->canRetryPayment() && ! $order->isCod(),

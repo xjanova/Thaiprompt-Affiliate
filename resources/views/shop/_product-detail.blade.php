@@ -23,7 +23,7 @@
 
     $pdImages = \App\Services\Shop\ShopPresenter::productImages($product);
     $pdPrice = (float) $product->price;
-    $pdCompare = $product->compare_at_price !== null ? (float) $product->compare_at_price : null;
+    $pdCompare = $product->shown_compare_at_price;
     $pdOnSale = $pdCompare !== null && $pdCompare > $pdPrice;
     $pdDiscount = $pdOnSale && $pdCompare > 0 ? (int) round(($pdCompare - $pdPrice) / $pdCompare * 100) : 0;
     $pdInStock = $product->isInStock() && ($product->stock_status ?? 'in_stock') === 'in_stock' && $product->purchaseBlockReason() === null;

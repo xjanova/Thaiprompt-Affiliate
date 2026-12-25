@@ -154,7 +154,7 @@ class NongPromptVoiceAlertsTest extends HandoverTestCase
         $this->assertSame(['stage' => 'urgent', 'minute' => 12], OrderVoiceAlertService::buyerStage(14, 15, true));
         $this->assertSame(['stage' => 'timeout', 'minute' => 15], OrderVoiceAlertService::buyerStage(40, 15, true));
         $this->assertNull(OrderVoiceAlertService::buyerStage(46, 15, true), 'เลยช่วงติดตามแล้ว');
-        // ตลาดสด 30 นาที: ไม่มีขั้นครบเวลา (ระบบยกเลิกเอง)
+        // ตลาดไทยพร้อม 30 นาที: ไม่มีขั้นครบเวลา (ระบบยกเลิกเอง)
         $this->assertSame(['stage' => 'urgent', 'minute' => 27], OrderVoiceAlertService::buyerStage(29, 30, false));
         $this->assertNull(OrderVoiceAlertService::buyerStage(30, 30, false));
     }

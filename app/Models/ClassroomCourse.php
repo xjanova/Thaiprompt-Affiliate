@@ -69,12 +69,16 @@ class ClassroomCourse extends Model
     /** ทุกกลุ่มผู้เรียน (หลักสูตรทั่วไปที่ไม่เจาะกลุ่ม) */
     public const AUDIENCE_ALL = 'all';
 
+    /** ร้านในตลาดไทยพร้อม — เรียนคนละเส้นทางกับร้าน e-commerce (audience = seller) แต่ป้ายอบรมใช้คอร์สบทบาทผู้ขายเดียวกัน */
+    public const AUDIENCE_MARKET = 'market';
+
     /**
      * กลุ่มผู้เรียน — หลักสูตรแยกกันตามกลุ่ม (เจ้าของสั่ง 2026-12-20: ร้านค้า / ไรเดอร์ / ผู้ซื้อ / พาร์ทเนอร์)
      * คอร์สอบรมตามบทบาท audience = role เสมอ · หลักสูตรทั่วไปเลือกกลุ่มได้ หรือ all
      */
     public const AUDIENCES = [
-        self::ROLE_SELLER => 'ร้านค้า',
+        self::AUDIENCE_MARKET => 'ร้านตลาดไทยพร้อม',
+        self::ROLE_SELLER => 'ร้าน e-commerce',
         self::ROLE_RIDER => 'ไรเดอร์',
         self::ROLE_BUYER => 'ผู้ซื้อ',
         self::ROLE_PARTNER => 'พาร์ทเนอร์',
@@ -229,7 +233,25 @@ class ClassroomCourse extends Model
 
     public function audienceLabel(): string
     {
-        return self::AUDIENCES[$this->audienceKey()];
+        // คอร์สอบรมผู้ขายใช้ร่วมกันทั้งสองแบบร้าน
+        return $this->isRoleTraining() && $this->role === self::ROLE_SELLER ? 'ร้านค้า' : self::AUDIENCES[$this->audienceKey()];
+    }
+
+    /**
+     * รูปปกที่ใช้แสดง: รูปที่แอดมินใส่มาก่อน ไม่มีจึงใช้ภาพประจำหลักสูตรตั้งต้น (public/images/classroom/covers/{seed_key}.webp)
+     */
+    public function coverImageUrl(): ?string
+    {
+        if (filled($this->cover_url)) {
+            return (string) $this->cover_url;
+        }
+
+        $key = (string) $this->seed_key;
+        if ($key === '' || ! preg_match('/^[a-z0-9-]+$/', $key) || ! is_file(public_path("images/classroom/covers/{$key}.webp"))) {
+            return null;
+        }
+
+        return asset("images/classroom/covers/{$key}.webp");
     }
 
     public function levelLabel(): string

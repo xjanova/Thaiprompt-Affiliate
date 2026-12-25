@@ -1,5 +1,5 @@
 /**
- * สมัครเปิดร้านค้า — GET/POST /seller/application (ตรรกะเดียวกับเว็บ /user/seller-apply)
+ * สมัครเปิดร้าน e-commerce — GET/POST /seller/application (ตรรกะเดียวกับเว็บ /user/seller-apply)
  *
  * - สถานะคำขอ: ยื่นได้ / รอตรวจสอบ / ไม่ผ่าน (แสดงเหตุผล + ยื่นใหม่) / เป็นผู้ขายแล้ว / บัญชีนี้สมัครเองไม่ได้
  * - ยื่นใหม่หลังไม่ผ่าน: เติมข้อมูลเดิมให้ แก้แล้วส่งได้เลย (แถวร้านเดิม ไม่สร้างร้านซ้อน)
@@ -77,7 +77,7 @@ const validate = (form: FormState, businessType: SellerBusinessType, accepted: b
     if (!form.company_name.trim()) e.company_name = 'กรุณากรอกชื่อบริษัท';
     if (!/^\d{13}$/.test(form.tax_id.trim())) e.tax_id = 'เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก';
   }
-  if (!accepted) e.accept_terms = 'กรุณายอมรับเงื่อนไขการเปิดร้านค้า';
+  if (!accepted) e.accept_terms = 'กรุณายอมรับเงื่อนไขการเปิดร้าน e-commerce';
   return e;
 };
 
@@ -112,7 +112,7 @@ export default function SellerApplyScreen() {
   }, []);
 
   // 🏪 เปิดร้านแล้ว (แอดมินเปิด "อนุมัติอัตโนมัติ" ได้ตั้งแต่ 2026-12-21 → ส่งคำขอแล้วเป็นร้านทันที)
-  // ล้างแคช "ไม่ใช่ร้าน" ไม่งั้นเมนู "ร้านของฉัน" ซ่อนอยู่อีกสูงสุด 5 นาที
+  // ล้างแคช "ไม่ใช่ร้าน" ไม่งั้นเมนู "ร้าน e-commerce ของฉัน" ซ่อนอยู่อีกสูงสุด 5 นาที
   const approvedState = status?.state === 'approved' || status?.state === 'seller';
   useEffect(() => {
     if (approvedState) resetSellerCache();
@@ -258,15 +258,15 @@ export default function SellerApplyScreen() {
 
   if (!isAuthenticated) {
     return (
-      <Screen title="เปิดร้านค้า" scroll={false}>
-        <EmptyState art="store" title="เข้าสู่ระบบก่อนนะ" message="เข้าสู่ระบบเพื่อสมัครเปิดร้านค้า" actionLabel="เข้าสู่ระบบ" onAction={() => router.push('/login')} />
+      <Screen title="เปิดร้าน e-commerce" scroll={false}>
+        <EmptyState art="store" title="เข้าสู่ระบบก่อนนะ" message="เข้าสู่ระบบเพื่อสมัครเปิดร้าน e-commerce" actionLabel="เข้าสู่ระบบ" onAction={() => router.push('/login')} />
       </Screen>
     );
   }
 
   if (loading && !status) {
     return (
-      <Screen title="เปิดร้านค้า" subtitle="ขายสินค้าให้สมาชิกทั่วประเทศ">
+      <Screen title="เปิดร้าน e-commerce" subtitle="ขายสินค้าให้สมาชิกทั่วประเทศ">
         <FormSkeleton sections={3} />
       </Screen>
     );
@@ -274,7 +274,7 @@ export default function SellerApplyScreen() {
 
   if (!status) {
     return (
-      <Screen title="เปิดร้านค้า" scroll={false}>
+      <Screen title="เปิดร้าน e-commerce" scroll={false}>
         <EmptyState variant="error" message={loadError || 'โหลดข้อมูลไม่สำเร็จ'} onAction={() => load('initial')} secondaryActionLabel="กลับ" onSecondaryAction={() => router.back()} />
       </Screen>
     );
@@ -305,7 +305,7 @@ export default function SellerApplyScreen() {
             <Text style={[typography.body, styles.centerText, styles.gapSm, { color: colors.textMuted }]}>
               {status.kyc_approved ? 'เริ่มลงสินค้าและรับออเดอร์ได้เลย' : 'ยืนยันตัวตน (KYC) แล้วเริ่มลงสินค้าได้เลย'}
             </Text>
-            <Button3D title="ไปที่ร้านของฉัน" icon="storefront" iconRight="arrow-right" size="lg" fullWidth style={styles.cta} onPress={() => router.replace('/merchant' as never)} />
+            <Button3D title="ไปที่ร้าน e-commerce ของฉัน" icon="storefront" iconRight="arrow-right" size="lg" fullWidth style={styles.cta} onPress={() => router.replace('/merchant' as never)} />
             {!status.kyc_approved && (
               <Button3D title="ยืนยันตัวตน (KYC)" icon="identification-card" variant="secondary" fullWidth style={styles.gapSm} onPress={() => router.push('/ekyc?from=seller' as never)} />
             )}
@@ -341,7 +341,7 @@ export default function SellerApplyScreen() {
             compact
             icon="info"
             title="บัญชีประเภทนี้สมัครเปิดร้านเองไม่ได้"
-            message="บัญชีของคุณมีบทบาทเฉพาะอยู่แล้ว หากต้องการเปิดร้านค้าด้วย กรุณาติดต่อทีมงาน"
+            message="บัญชีของคุณมีบทบาทเฉพาะอยู่แล้ว หากต้องการเปิดร้าน e-commerce ด้วย กรุณาติดต่อทีมงาน"
             actionLabel="ติดต่อทีมงาน"
             onAction={() => router.push('/support')}
           />
@@ -357,7 +357,7 @@ export default function SellerApplyScreen() {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen
-        title="เปิดร้านค้า"
+        title="เปิดร้าน e-commerce"
         subtitle="ขายสินค้าให้สมาชิกทั่วประเทศ"
         refreshing={refreshing}
         onRefresh={dirty ? undefined : () => load('refresh')}

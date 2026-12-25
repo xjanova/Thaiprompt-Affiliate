@@ -91,6 +91,7 @@ Route::prefix('prospects')->name('prospects.')->group(function () {
 Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\User\ZoneMapController::class)->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('/data', 'data')->name('data');
+    Route::get('/suggest', 'suggest')->middleware('throttle:30,1,zone-suggest')->name('suggest');
     Route::post('/profile', 'saveProfile')->middleware('throttle:20,1')->name('profile');
     Route::post('/claims', 'claim')->middleware('throttle:30,1')->name('claim');
     Route::delete('/claims', 'release')->middleware('throttle:30,1')->name('release');
@@ -99,6 +100,19 @@ Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\U
     Route::get('/chat', 'threads')->name('chat.threads');
     Route::get('/chat/{user}', 'messages')->whereNumber('user')->name('chat.messages');
     Route::post('/chat/{user}', 'send')->whereNumber('user')->middleware('throttle:30,1')->name('chat.send');
+});
+
+// 📍 ผู้จัดการเขตใกล้คุณ (2026-12-25) — ผู้ใช้ทั่วไปเห็นเฉพาะเขตรอบตัว ร้องเรียนได้
+Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\User\ZoneNearbyController::class)->group(function () {
+    Route::post('/nearby', 'find')->middleware('throttle:30,1,zone-nearby')->name('nearby');
+    Route::post('/complaints', 'complain')->middleware('throttle:5,1,zone-complaint')->name('complaints');
+});
+
+// 📋 รายงานเขต (2026-12-25) — เฉพาะ CEO และซูเปอร์แอดมิน (เช็คใน controller)
+Route::prefix('zone-map/report')->name('zone-map.report.')->controller(\App\Http\Controllers\User\ZoneReportController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/print', 'print')->middleware('throttle:60,1,zone-report-print')->name('print');
+    Route::get('/csv', 'csv')->middleware('throttle:20,1,zone-report-csv')->name('csv');
 });
 
 // 🛡️ ซูเปอร์แอดมินจอง/ยกเลิกเขตแทนสมาชิก (2026-12-23) — เช็คสิทธิ์ใน controller
@@ -158,6 +172,9 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
     Route::get('/deposit', [WalletController::class, 'deposit'])->name('deposit');
     Route::post('/deposit/promptpay', [WalletController::class, 'depositPromptPay'])->name('deposit.promptpay');
     Route::post('/deposit/bank-transfer', [WalletController::class, 'depositBankTransfer'])->name('deposit.bank-transfer');
+    // โอนธนาคารแบบยอดเฉพาะ (มีเศษสตางค์) → SMS จับคู่บิลเอง · สลิปเป็นทางสำรองบนบิลใบเดิม
+    Route::post('/deposit/bank-transfer/bill', [WalletController::class, 'depositBankBill'])->middleware('throttle:20,1,wallet-bank-bill')->name('deposit.bank-bill');
+    Route::post('/topup/{transactionId}/slip', [WalletController::class, 'attachTopupSlip'])->middleware('throttle:10,1,wallet-topup-slip')->name('topup.slip');
     // QR พร้อมเพย์ของบัญชีรับโอนบริษัท ตามยอดที่ลูกค้าพิมพ์ (หน้าฝากเงินแบบโอนธนาคาร)
     Route::get('/deposit/bank-qr', [WalletController::class, 'depositBankQr'])->middleware('throttle:30,1')->name('deposit.bank-qr');
     Route::post('/deposit/stripe', [WalletController::class, 'depositStripe'])->name('deposit.stripe');
@@ -173,6 +190,9 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
         ->name('withdraw.submit');
     Route::get('/withdrawals', [WalletController::class, 'withdrawals'])->name('withdrawals');
     Route::delete('/withdrawal/{id}/cancel', [WalletController::class, 'cancelWithdrawal'])->name('withdrawal.cancel');
+
+    // ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านค้าของตัวเอง
+    Route::post('/move', [WalletController::class, 'moveOwnMoney'])->middleware('throttle:10,1,user-wallet-move')->name('move');
 
     // Transfer Routes
     Route::get('/transfer', [WalletController::class, 'transfer'])->name('transfer');
@@ -513,51 +533,15 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     // ใช้ logic เดียวกับ Admin Calculator เพื่อความถูกต้อง
     Route::post('/preview-calculation', [\App\Http\Controllers\User\MlmDashboardController::class, 'previewCalculation'])->name('preview-calculation');
 
-    // Income Simulator - Marketing Tool
-    Route::get('/income-simulator', function () {
-        return view('user.mlm.income-simulator');
-    })->name('income-simulator');
+    // หน้าจำลองรายได้ทุกบทบาท และหน้าจำลองปันผลสายงาน — อัตราอ่านจากค่าตั้งจริง (IncomePlanRates)
+    Route::get('/income-simulator', [\App\Http\Controllers\User\IncomePlanController::class, 'income'])->name('income-simulator');
+    Route::get('/dividend-simulator', [\App\Http\Controllers\User\IncomePlanController::class, 'dividend'])->name('dividend-simulator');
+    Route::get('/plan-team', [\App\Http\Controllers\User\IncomePlanController::class, 'team'])
+        ->middleware('throttle:20,1')->name('plan-team');
 
-    // Scenario Simulator - Marketing Tool
-    Route::get('/scenario-simulator', function () {
-        return view('user.mlm.scenario-simulator');
-    })->name('scenario-simulator');
-
-    // Income Comparison - Marketing Tool
-    Route::get('/income-comparison', function () {
-        return view('user.mlm.income-comparison');
-    })->name('income-comparison');
-
-    // Dividend Simulator - Marketing Tool
-    // ใช้ pool staking ที่เปิดอยู่จริง (APY/ระยะล็อก/ขั้นต่ำ) ถ้าไม่มีหน้าแสดงตัวอย่างพร้อมบอกว่าเป็นค่าสมมติ
-    Route::get('/dividend-simulator', function () {
-        $pools = collect();
-        try {
-            if (\Illuminate\Support\Facades\Schema::hasTable('tpix_staking_pools')) {
-                // ⚠️ ห้ามใช้ TPIXStakingPool::active() — scope นั้นกรอง is_active ซึ่งตารางไม่มีคอลัมน์นี้
-                // (ตารางใช้ status enum) จะ throw ทุกครั้งแล้วหน้าโชว์แต่ค่าตัวอย่าง
-                // กรองแบบเดียวกับ StakingController: status = active + อยู่ในช่วง starts_at/ends_at
-                $pools = \App\Models\TPIXStakingPool::query()
-                    ->where('status', 'active')
-                    ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
-                    ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()))
-                    ->orderBy('lock_period_days')
-                    ->get(['id', 'name', 'apy', 'lock_period_days', 'min_stake_amount'])
-                    ->map(fn ($p) => [
-                        'id' => $p->id,
-                        'name' => (string) $p->name,
-                        'apy' => (float) $p->apy,
-                        'days' => max(1, (int) $p->lock_period_days),
-                        'min' => (float) ($p->min_stake_amount ?? 0),
-                    ])
-                    ->values();
-            }
-        } catch (\Throwable $e) {
-            \Log::warning('dividend-simulator: load staking pools failed', ['error' => $e->getMessage()]);
-        }
-
-        return view('user.mlm.dividend-simulator', ['pools' => $pools]);
-    })->name('dividend-simulator');
+    // หน้าจำลองแบบเดิม (คิดจากแผนที่เลิกใช้แล้ว) รวมเข้าหน้าจำลองรายได้หน้าเดียว — ลิงก์เก่าพาไปหน้าใหม่
+    Route::redirect('/scenario-simulator', '/user/mlm/income-simulator');
+    Route::redirect('/income-comparison', '/user/mlm/income-simulator');
 });
 
 // ===== Fortune Referral Commission (คอมมิชชั่นดูดวง) =====
@@ -572,15 +556,9 @@ Route::prefix('fortune-referral')->name('fortune-referral.')->group(function () 
         ->name('tree-data');
 });
 
-// Wealth Guide E-book - Complete guide from beginner to expert
-Route::get('/wealth-guide', function () {
-    return view('user.wealth-guide');
-})->name('wealth-guide');
-
-// Wealth Guide Pro - Enhanced version with 3D visualizations
-Route::get('/wealth-guide-pro', function () {
-    return view('user.wealth-guide-pro');
-})->name('wealth-guide-pro');
+// หนังสือ "เส้นทางเศรษฐี" เลิกใช้แล้ว (เจ้าของสั่ง 2026-12-25) — ลิงก์เก่าที่เคยแชร์ไว้พาไปห้องเรียนแทน
+Route::redirect('/wealth-guide', '/user/classroom');
+Route::redirect('/wealth-guide-pro', '/user/classroom');
 
 // Marketplace Affiliate System (User)
 Route::prefix('marketplace')->name('marketplace.')->group(function () {

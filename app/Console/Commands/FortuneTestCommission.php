@@ -744,7 +744,7 @@ class FortuneTestCommission extends Command
         // ลบ users
         if (! empty($this->createdIds['users'])) {
             // ลบ wallets ของ users เหล่านี้ด้วย
-            Wallet::whereIn('user_id', $this->createdIds['users'])->forceDelete();
+            Wallet::personal()->whereIn('user_id', $this->createdIds['users'])->forceDelete();
             User::whereIn('id', $this->createdIds['users'])->forceDelete();
         }
 

@@ -108,7 +108,7 @@ const LoadingScreen = () => {
       </View>
 
       <RNText style={loadingStyles.appName}>{APP_INFO.NAME}</RNText>
-      <RNText style={loadingStyles.tagline}>ตลาดสด · ช้อป · ส่งของใกล้บ้าน</RNText>
+      <RNText style={loadingStyles.tagline}>ตลาดไทยพร้อม · ช้อป · ส่งของใกล้บ้าน</RNText>
 
       <View style={loadingStyles.track}>
         <Animated.View style={[loadingStyles.bar, { transform: [{ translateX: barX }] }]} />
@@ -517,7 +517,7 @@ export default function RootLayout() {
         <Stack.Screen name="product/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="edit-profile" options={{ headerShown: false }} />
 
-        {/* ตลาดสด / ร้านของฉัน */}
+        {/* ตลาดไทยพร้อม / ร้านของฉัน */}
         <Stack.Screen name="taladsod/index" options={{ headerShown: false }} />
         <Stack.Screen name="merchant/index" options={{ headerShown: false }} />
 
@@ -548,7 +548,7 @@ export default function RootLayout() {
       <OrderAlarmHost />
       {/* 📶 ปุ่มสถานะที่กดไว้ตอนเน็ตหลุด → ส่งให้เองเมื่อเน็ตกลับมา (ไม่มีหน้าตา การ์ดของงานนั้นบอกเองว่ารอส่ง) */}
       <ActionQueueHost />
-      {/* API ตอบ KYC_REQUIRED (ถอนเงิน/ไรเดอร์ออนไลน์/เปิดร้านค้าออนไลน์) → bottom sheet "ยืนยันตัวตนก่อน…" */}
+      {/* API ตอบ KYC_REQUIRED (ถอนเงิน/ไรเดอร์ออนไลน์/เปิดร้าน e-commerce) → bottom sheet "ยืนยันตัวตนก่อน…" */}
       <KycGateHost />
       {/* ไรเดอร์ที่เปิดรับงานอยู่: ส่งตำแหน่งจากทุกหน้าตอนเปิดแอป (คนที่ไม่ใช่ไรเดอร์ไม่ทำอะไรเลย) */}
       <RiderPresenceKeeper />

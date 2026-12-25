@@ -58,13 +58,13 @@ class StorefrontNovaHomeTest extends TestCase
             $this->assertStringContainsString('theme-nova/nova.js', $html);
             $this->assertStringContainsString('id="nv-svc-grid"', $html, 'ไม่มีการ์ดบริการ');
             $this->assertStringContainsString('id="nv-guide"', $html, 'ไม่มีมาสคอต');
-            $this->assertStringContainsString(route('taladsod.home'), $html, 'การ์ดตลาดสดต้องลิงก์ไปหน้าจริง');
+            $this->assertStringContainsString(route('taladsod.home'), $html, 'การ์ดตลาดไทยพร้อมต้องลิงก์ไปหน้าจริง');
             $this->assertStringContainsString('id="nv-cats"', $html, 'ไม่มีแถบหมวดหมู่');
             $this->assertStringContainsString('images/nova/cat/pets.webp', $html, 'หมวดสัตว์เลี้ยงต้องได้ภาพชุดใหม่');
             $this->assertStringContainsString('id="products"', $html, 'รายการสินค้าทั้งหมดของเดิมหาย');
             $this->assertStringContainsString($product->name, $html);
             // เมนูหลักเดียวกับแถบหัวสาธารณะ
-            $this->assertStringContainsString('ตลาดสด', $html);
+            $this->assertStringContainsString('ตลาดไทยพร้อม', $html);
             $this->assertStringContainsString('เป็นไรเดอร์', $html);
             $this->assertStringContainsString('เปิดร้าน', $html);
             // ไม่ซ้อนแถบหัว V4 กับแถบหัวธีมใหม่

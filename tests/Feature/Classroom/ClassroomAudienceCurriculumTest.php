@@ -37,16 +37,16 @@ class ClassroomAudienceCurriculumTest extends TestCase
         $this->resetClassroom();
     }
 
-    public function test_curriculum_seeds_two_courses_per_audience_idempotently_and_fills_empty_role_courses(): void
+    public function test_curriculum_seeds_every_audience_idempotently_and_fills_empty_role_courses(): void
     {
         (new ClassroomSeeder)->run();
         (new ClassroomCurriculumSeeder)->run();
         (new ClassroomCurriculumSeeder)->run();
 
         $general = ClassroomCourse::query()->general()->get();
-        $this->assertSame(8, $general->count());
-        $this->assertSame(['buyer' => 2, 'partner' => 2, 'rider' => 2, 'seller' => 2], $general->countBy('audience')->sortKeys()->all());
-        $this->assertSame(8, $general->pluck('seed_key')->unique()->count());
+        $this->assertSame(15, $general->count());
+        $this->assertSame(['all' => 2, 'buyer' => 2, 'market' => 1, 'partner' => 4, 'rider' => 2, 'seller' => 4], $general->countBy('audience')->sortKeys()->all());
+        $this->assertSame(15, $general->pluck('seed_key')->unique()->count());
 
         foreach ($general as $course) {
             $this->assertGreaterThan(0, $course->modules()->count(), $course->seed_key);
@@ -96,7 +96,7 @@ class ClassroomAudienceCurriculumTest extends TestCase
 
         $catalog = $presenter->catalog($user);
         $this->assertCount(3, $catalog['courses']);
-        $this->assertSame(['seller', 'rider', 'buyer', 'partner'], array_column($catalog['audiences'], 'key'));
+        $this->assertSame(['market', 'seller', 'rider', 'buyer', 'partner'], array_column($catalog['audiences'], 'key'));
         $partner = collect($catalog['audiences'])->firstWhere('key', 'partner');
         $this->assertSame(2, $partner['course_count'], 'นับคอร์สของกลุ่ม + คอร์สทุกคน');
 
@@ -104,7 +104,7 @@ class ClassroomAudienceCurriculumTest extends TestCase
         $this->getJson('/api/v1/classroom/catalog?audience=rider')
             ->assertOk()
             ->assertJsonCount(2, 'data.courses')
-            ->assertJsonPath('data.audiences.1.label', 'ไรเดอร์');
+            ->assertJsonPath('data.audiences.2.label', 'ไรเดอร์');
     }
 
     public function test_partner_is_a_training_role_with_its_own_badge(): void

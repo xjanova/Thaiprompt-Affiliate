@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Validator;
  *
  * รวมค่าตั้งเรื่องเงินที่แบ่งกันระหว่าง แพลตฟอร์ม / ร้านค้า / ไรเดอร์ ไว้หน้าเดียว:
  *  - แคมเปญพิเศษฟรีค่า GP ทุกร้าน (ปกติปิด) + วันสิ้นสุด, อัตรา GP มาตรฐาน/ขั้นต่ำ (อีคอมเมิร์ซ)
- *    (ร้านใหม่ฟรีเดือนแรก = NewShopGpFree นับทีละร้าน · ตลาดสด 10% คงที่ — แสดงอย่างเดียว ตั้งที่นี่ไม่ได้)
+ *    (ร้านใหม่ฟรีเดือนแรก = NewShopGpFree นับทีละร้าน · ตลาดไทยพร้อม 10% คงที่ — แสดงอย่างเดียว ตั้งที่นี่ไม่ได้)
  *  - ค่าแนะนำ (เฉพาะเว็บ), อัตรา VAT, ร้านทางการจด VAT
  *  - ส่วนแบ่งไรเดอร์จากค่าส่ง (ค่าส่งอื่นๆ อยู่หน้า admin.riders.settings)
  *  - วันปล่อยเงินร้านอัตโนมัติหลังส่งพัสดุ
@@ -40,7 +40,7 @@ class PricingSettingsController extends Controller
         'gp_free' => [
             'key' => 'pricing.gp_free', 'type' => 'boolean', 'group' => 'pricing',
             'label' => 'แคมเปญพิเศษ: ฟรีค่า GP ทุกร้านทั้งระบบ',
-            'help' => 'ปกติปิดไว้ · เปิด = ทุกร้านทั้งร้านออนไลน์และตลาดสดไม่มีค่า GP (ยกเว้นสินค้าที่แอดมินตั้ง GP รายสินค้า) · ร้านเปิดใหม่ฟรีเดือนแรกอยู่แล้วโดยไม่ต้องเปิดสวิตช์นี้',
+            'help' => 'ปกติปิดไว้ · เปิด = ทุกร้านทั้งร้าน e-commerce และตลาดไทยพร้อมไม่มีค่า GP (ยกเว้นสินค้าที่แอดมินตั้ง GP รายสินค้า) · ร้านเปิดใหม่ฟรีเดือนแรกอยู่แล้วโดยไม่ต้องเปิดสวิตช์นี้',
         ],
         'gp_free_until' => [
             'key' => 'pricing.gp_free_until', 'type' => 'date', 'group' => 'pricing',
@@ -65,17 +65,17 @@ class PricingSettingsController extends Controller
         'vat_rate' => [
             'key' => 'pricing.vat_rate', 'type' => 'float', 'group' => 'pricing', 'min' => 0, 'max' => 20, 'unit' => '%',
             'label' => 'อัตรา VAT',
-            'help' => 'บวกเพิ่มบนยอดชำระของลูกค้า (ราคาสินค้า − ส่วนลด + ค่าส่ง) เมื่อเปิด "เก็บ VAT บนยอดของลูกค้า"',
+            'help' => 'รวมอยู่ในราคาที่ลูกค้าเห็นของร้านที่จด VAT · ร้านที่ไม่จด VAT ไม่มี VAT (หักภาษี ณ ที่จ่ายตอนถอนเงินแทน) · โรงแรมบวกบนยอดชำระ',
         ],
         'buyer_vat_enabled' => [
             'key' => PricingEngine::KEY_BUYER_VAT_ENABLED, 'type' => 'boolean', 'group' => 'pricing',
-            'label' => 'เก็บ VAT บนยอดของลูกค้า',
-            'help' => 'เปิด = ลูกค้าจ่าย VAT เพิ่มจากยอดสินค้าหลังส่วนลด + ค่าส่ง แพลตฟอร์มเป็นผู้นำส่ง และไม่หัก VAT จากเงินร้านอีก',
+            'label' => 'ลูกค้าเป็นผู้จ่าย VAT ของร้านที่จด VAT',
+            'help' => 'เปิด = ราคาและค่าส่งของร้านที่จด VAT รวม VAT แล้ว ไม่บวกเพิ่มตอนชำระ แพลตฟอร์มนำส่ง ร้านได้ราคาร้านเต็ม · ปิด = หัก VAT จากเงินร้านที่จด VAT แทน',
         ],
         'official_shop_vat_registered' => [
             'key' => 'pricing.official_shop_vat_registered', 'type' => 'boolean', 'group' => 'pricing',
             'label' => 'ร้านทางการของแพลตฟอร์มจดทะเบียน VAT',
-            'help' => 'ใช้เมื่อปิด "เก็บ VAT บนยอดของลูกค้า" — เปิด = สินค้าร้านทางการถอด VAT ออกจากราคา',
+            'help' => 'เปิด = ราคาสินค้าร้านทางการรวม VAT แล้ว ระบบแยก VAT ไว้นำส่ง · ปิด = ไม่มี VAT',
         ],
         'rider_share_percent' => [
             'key' => 'rider.rider_share_percent', 'type' => 'float', 'group' => 'rider', 'min' => 0, 'max' => 100, 'unit' => '%',
@@ -90,11 +90,12 @@ class PricingSettingsController extends Controller
     ];
 
     /**
-     * ฟิลด์ที่เปลี่ยนอัตรา GP → ราคาออนไลน์ (ราคาร้าน + GP) ของทุกสินค้าต้องซิงก์ใหม่ (เจ้าของสั่ง 2026-12-19)
+     * ฟิลด์ที่เปลี่ยนราคาออนไลน์ (ราคาร้าน + GP + VAT ของร้านที่จด VAT) → ราคาของทุกสินค้าต้องซิงก์ใหม่
+     * (เจ้าของสั่ง 2026-12-19 · VAT เข้ามาอยู่ในราคา 2026-12-25)
      *
      * @var array<int, string>
      */
-    public const GP_PRICE_FIELDS = ['gp_free', 'gp_free_until', 'default_gp_rate', 'min_gp_rate'];
+    public const GP_PRICE_FIELDS = ['gp_free', 'gp_free_until', 'default_gp_rate', 'min_gp_rate', 'vat_rate', 'buyer_vat_enabled'];
 
     public function __construct(
         private readonly SettingAuditService $audit,
@@ -474,7 +475,7 @@ class PricingSettingsController extends Controller
     }
 
     /**
-     * ผลจำลอง 1 ชุด: อีคอมเมิร์ซ / ตลาดสด / ค่าส่งไรเดอร์ + คำแนะนำ
+     * ผลจำลอง 1 ชุด: อีคอมเมิร์ซ / ตลาดไทยพร้อม / ค่าส่งไรเดอร์ + คำแนะนำ
      *
      * @param  array<string, mixed>  $s  ค่าตั้ง (ปัจจุบันหรือร่าง)
      * @param  array{price: float, quantity: int, pv: float, cost: ?float, vat_registered: bool, mlm_enabled: bool, distance_km: float}  $in
@@ -491,14 +492,16 @@ class PricingSettingsController extends Controller
         $qty = max(1, (int) $in['quantity']);
 
         // 🧭 (2026-12-19) ราคาที่กรอก = ราคาร้าน → ตัวอย่างออเดอร์ส่งไรเดอร์ = ราคาร้าน + GP (ร้านได้ราคาร้านเต็ม)
-        //    VAT ผู้ซื้อบวกบนยอดชำระ ไม่ถอดจากเงินร้าน · ตลาดสดไม่มี VAT
-        $shop = $engine->breakdown($engine->onlinePrice($price, $shopGp), $qty, [
+        //    ร้านจด VAT: ราคาที่ลูกค้าเห็นรวม VAT แล้ว ร้านได้ราคาร้านเต็ม · ร้านไม่จด VAT และตลาดไทยพร้อมไม่มี VAT
+        $vatInPrice = (bool) $in['vat_registered'] && (bool) $s['buyer_vat_enabled'];
+        $shop = $engine->breakdown($engine->onlinePrice($price, $shopGp, $vatInPrice ? (float) $s['vat_rate'] : 0.0), $qty, [
             'gp_rate' => $shopGp,
             'gp_mode' => PricingEngine::GP_MODE_MARKUP,
             'pv' => $in['pv'],
             'mlm_enabled' => $in['mlm_enabled'],
             'referral_pool_percent' => (float) $s['referral_pool_percent'],
-            'vat_registered' => $in['vat_registered'],
+            'vat_included' => $vatInPrice,
+            'vat_registered' => ! $vatInPrice && $in['vat_registered'],
             'vat_rate' => (float) $s['vat_rate'],
             'cost_per_unit' => $in['cost'],
         ]);
@@ -576,7 +579,7 @@ class PricingSettingsController extends Controller
     private function labelsByKey(): array
     {
         // ค่าที่ยกเลิกแล้วแต่ยังมีประวัติการแก้เดิม → ประวัติยังอ่านรู้เรื่อง
-        $labels = [PricingEngine::KEY_FRESH_MARKET_GP_RATE => 'อัตรา GP ตลาดสด (เดิม — ตอนนี้ 10% คงที่)'];
+        $labels = [PricingEngine::KEY_FRESH_MARKET_GP_RATE => 'อัตรา GP ตลาดไทยพร้อม (เดิม — ตอนนี้ 10% คงที่)'];
         foreach (self::FIELDS as $spec) {
             $labels[$spec['key']] = $spec['label'];
         }

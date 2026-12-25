@@ -88,12 +88,12 @@
             <x-royal.section title="ราคาและสต็อก" icon="fa-tag">
                 <div class="grid [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))] gap-[14px]">
                     <div>
-                        <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ราคาขาย (฿) <span class="[color:var(--tr-danger)]">*</span></label>
+                        <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ราคาที่ลูกค้าเห็น (฿) <span class="[color:var(--tr-danger)]">*</span></label>
                         <input type="number" name="price" step="0.01" min="0" required value="{{ old('price', $product->price) }}" class="tr-input tr-num">
                     </div>
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ราคาก่อนลด (฿)</label>
-                        <input type="number" name="compare_at_price" step="0.01" min="0" value="{{ old('compare_at_price', $product->compare_at_price) }}" class="tr-input tr-num">
+                        <input type="number" name="compare_at_price" step="0.01" min="0" value="{{ old('compare_at_price', $product->shown_compare_at_price ?? $product->compare_at_price) }}" class="tr-input tr-num">
                     </div>
                     <div>
                         <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ต้นทุน (฿)</label>

@@ -4,6 +4,7 @@ const mockPush = jest.fn();
 let mockAuth = { isInitialized: true, isAuthenticated: true };
 
 jest.mock('expo-router', () => ({ router: { push: (path: string) => mockPush(path) } }));
+jest.mock('@/components/ui/WebsiteButton', () => ({ openWebsite: async () => 'session' }));
 jest.mock('@/stores/authStore', () => ({
   useAuthStore: { getState: () => mockAuth, subscribe: () => () => undefined },
 }));

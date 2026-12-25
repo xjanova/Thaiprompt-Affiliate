@@ -6,7 +6,7 @@ use App\Services\FreshMarketService;
 use Illuminate\Console\Command;
 
 /**
- * กวาดออเดอร์ตลาดสดตาม SLA
+ * กวาดออเดอร์ตลาดไทยพร้อมตาม SLA
  *
  * 1) pending ที่ร้านไม่กดรับเกิน fresh_market.pending_expiry_minutes (30 นาที)
  *    → ยกเลิกโดยระบบ + คืนสต็อก + คืนเงิน (เฉพาะที่เก็บมาแล้ว)
@@ -29,7 +29,7 @@ class FreshMarketSweepOrders extends Command
                             {--limit=100 : จำนวนออเดอร์สูงสุดต่อประเภทต่อรอบ}
                             {--only= : ทำเฉพาะ riders, expire, prep, norider หรือ complete}';
 
-    protected $description = 'ตลาดสด: ยกเลิกออเดอร์ที่ร้านไม่รับเกินเวลา และปิดออเดอร์ที่ส่งถึงแล้วแต่ไม่ยืนยันเกินเวลา';
+    protected $description = 'ตลาดไทยพร้อม: ยกเลิกออเดอร์ที่ร้านไม่รับเกินเวลา และปิดออเดอร์ที่ส่งถึงแล้วแต่ไม่ยืนยันเกินเวลา';
 
     public function handle(): int
     {

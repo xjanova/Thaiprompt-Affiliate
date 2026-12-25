@@ -34,6 +34,16 @@ class EveDockTest extends TestCase
         $this->assertStringNotContainsString('eve-fab-x', $fab[0]);
     }
 
+    /** เจ้าของสั่ง 2026-12-25: ไม่มีเสียงผู้หญิงจากเซิร์ฟเวอร์ = เงียบ ห้ามใช้เสียงสังเคราะห์ในเครื่อง (ไทยบน Windows เป็นผู้ชาย) */
+    public function test_eve_never_uses_the_device_voice(): void
+    {
+        // สคริปต์ของวิดเจ็ตอยู่ใน stack ของ layout จึงตรวจจากไฟล์ต้นทาง
+        $source = file_get_contents(resource_path('views/components/eve/widget.blade.php'));
+
+        $this->assertStringContainsString("route('eve.tts')", $source);
+        $this->assertDoesNotMatchRegularExpression('/speechSynthesis|SpeechSynthesisUtterance/i', $source);
+    }
+
     /** หลังบ้านมีไอคอนบนแถบบนถาวรอยู่แล้ว จึงไม่มีปุ่มลอยและปุ่มกลับไปลอย */
     public function test_admin_has_no_floating_button(): void
     {

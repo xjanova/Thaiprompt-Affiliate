@@ -255,7 +255,7 @@ class PosTransaction extends Model
         // ยอดรวม — ไม่บวก VAT เพิ่ม
         $total = $afterDiscount + $serviceCharge;
 
-        // VAT ที่แพลตฟอร์มหักจากยอดขาย (ตลาดสด = 0)
+        // VAT ที่แพลตฟอร์มหักจากยอดขาย (ตลาดไทยพร้อม = 0)
         $vat = app(PosPlatformVatService::class);
         $taxPercentage = $vat->rateForStore($this->store_id);
         $taxAmount = $vat->vatFor((float) $total, $this->store_id);
@@ -312,7 +312,7 @@ class PosTransaction extends Model
         });
 
         // 🧾 VAT ขายหน้าร้าน (เจ้าของสั่ง 2026-12-19): คำนวณใหม่จากยอดขายจริงทุกครั้ง ไม่เชื่อค่าที่เครื่อง POS ส่งมา
-        //    ราคารวม VAT แล้ว → tax_amount = ยอดขาย × 7/107 (ตลาดสด = 0) · ไม่บวกเพิ่มที่หน้าร้าน
+        //    ราคารวม VAT แล้ว → tax_amount = ยอดขาย × 7/107 (ตลาดไทยพร้อม = 0) · ไม่บวกเพิ่มที่หน้าร้าน
         static::saving(function (PosTransaction $transaction) {
             $status = $transaction->status ?? 'completed';
             if ($status !== 'completed') {

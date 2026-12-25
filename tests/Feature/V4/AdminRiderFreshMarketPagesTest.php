@@ -21,7 +21,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /**
- * หน้าแอดมิน V4 ของไรเดอร์ / งานไรเดอร์ / ตลาดสด — เปิดได้จริง (200) และใช้ธีม V4 (มี tr-card)
+ * หน้าแอดมิน V4 ของไรเดอร์ / งานไรเดอร์ / ตลาดไทยพร้อม — เปิดได้จริง (200) และใช้ธีม V4 (มี tr-card)
  *
  * ครอบคลุม audit RIDER-25/26, FM-16/17, GAP-06/11/14/17: ทุกหน้าย้ายเป็น layouts.admin-v4
  * ทั้งแบบไม่มีข้อมูล (empty state) และมีข้อมูลจริงครบทุกความสัมพันธ์ + action สำคัญบางตัว
@@ -45,7 +45,7 @@ class AdminRiderFreshMarketPagesTest extends TestCase
         FreshMarketSetting::clearCache();
 
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -333,7 +333,7 @@ class AdminRiderFreshMarketPagesTest extends TestCase
         $base = [
             'customer_id' => $customer->id,
             'job_type' => 'fresh_market',
-            'title' => 'ส่งผักตลาดสด',
+            'title' => 'ส่งผักตลาดไทยพร้อม',
             'description' => 'ผักบุ้ง 2 กำ',
             'pickup_address' => 'ตลาดบางรัก กรุงเทพฯ',
             'pickup_contact_name' => 'ร้านป้าแดง',

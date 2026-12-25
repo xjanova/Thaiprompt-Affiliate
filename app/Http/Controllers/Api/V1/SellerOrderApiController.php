@@ -135,7 +135,7 @@ class SellerOrderApiController extends Controller
             'data' => [
                 'online' => $denied ? null : $this->onlineBoard((int) $user->id),
                 'fresh_market' => $freshSeller ? $this->freshMarketBoard($freshSeller) : null,
-                // ร้านตลาดสดปิดอยู่ = ลูกค้าสั่งไม่ได้ (เปิดกระดานค้างไว้ต้องรู้)
+                // ร้านตลาดไทยพร้อมปิดอยู่ = ลูกค้าสั่งไม่ได้ (เปิดกระดานค้างไว้ต้องรู้)
                 'fresh_market_open' => $freshSeller?->isOpenNow(),
                 'blocked' => [
                     'online' => $denied ? ($denied->getData(true)['code'] ?? null) : null,
@@ -956,7 +956,7 @@ class SellerOrderApiController extends Controller
         return response()->json([
             'success' => false,
             'code' => ShopException::NOT_A_SELLER,
-            'message' => 'บัญชีนี้ยังไม่ได้เปิดร้านค้า',
+            'message' => 'บัญชีนี้ยังไม่ได้เปิดร้าน e-commerce',
         ], 403);
     }
 

@@ -234,7 +234,7 @@ class SellerAppShopToolsTest extends TestCase
     }
 
     // =====================================================
-    // ร้านใหม่ที่แอดมินยังไม่ยืนยัน (ตลาดสดไม่ต้องยืนยันตัวตนก่อนขาย)
+    // ร้านใหม่ที่แอดมินยังไม่ยืนยัน (ตลาดไทยพร้อมไม่ต้องยืนยันตัวตนก่อนขาย)
     // =====================================================
 
     public function test_new_food_shop_waits_for_the_admin_and_is_never_told_to_verify_identity(): void

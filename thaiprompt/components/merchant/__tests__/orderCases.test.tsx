@@ -265,7 +265,7 @@ describe('หน้าเรื่องที่แอดมินตรวจ'
     mockApi.getOrderCases.mockResolvedValue(listOf([RAW], 1));
     const r = await render(<MerchantOrderCasesScreen />);
     const t = texts(r);
-    for (const s of ['ไม่กดรับออเดอร์', 'รอร้านชี้แจง', 'ORD-88', 'ร้านป้าแดง · ร้านออนไลน์', 'ลูกค้ารอ 1 ชม. 5 นาที', RAW.message]) {
+    for (const s of ['ไม่กดรับออเดอร์', 'รอร้านชี้แจง', 'ORD-88', 'ร้านป้าแดง · ร้าน e-commerce', 'ลูกค้ารอ 1 ชม. 5 นาที', RAW.message]) {
       expect(t).toContain(s);
     }
     expect(t).not.toMatch(/undefined|NaN|null/);

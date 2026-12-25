@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketConversation - ประวัติสนทนา AI ตลาดสด
+ * FreshMarketConversation - ประวัติสนทนา AI ตลาดไทยพร้อม
  *
  * State Machine ใหม่: 13 สถานะแยกละเอียดตาม flow
  * บอทรู้ชัดเจนว่ากำลังทำอะไร ยูสเซอร์กำลังทำอะไร

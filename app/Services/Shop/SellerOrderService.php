@@ -759,6 +759,20 @@ class SellerOrderService
     }
 
     /**
+     * ออเดอร์ที่รอร้านจัดส่ง: จ่ายแล้วหรือเก็บเงินปลายทาง และยังไม่มีเลขพัสดุ (ใช้ทั้งแดชบอร์ดร้านและรายงานเช้า)
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<Order>
+     */
+    public static function waitingToShip(int $sellerId): \Illuminate\Database\Eloquent\Builder
+    {
+        return Order::whereHas('items', fn ($q) => $q->where('seller_id', $sellerId))
+            ->where(fn ($q) => $q->where('payment_status', 'paid')
+                ->orWhere(fn ($cod) => $cod->where('payment_method', \App\Support\Shop\PaymentMethod::COD)->where('payment_status', 'pending')))
+            ->whereIn('status', ['pending', 'paid', 'processing'])
+            ->whereNull('tracking_number');
+    }
+
+    /**
      * กรองเฉพาะออเดอร์ที่มีข้อความ "จากลูกค้า" ที่ร้านยังไม่อ่าน
      *
      * orders.has_unread_messages เป็นธงรวมสองฝั่ง (ข้อความร้านที่ลูกค้ายังไม่เปิดก็เป็น true) → ใช้บอกงานค้างของร้านไม่ได้

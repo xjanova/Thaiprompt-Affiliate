@@ -27,7 +27,7 @@ class WalletPaymentProvider implements PaymentProviderInterface
     public function validate(PaymentTransaction $transaction, array $data): bool
     {
         // Get user's wallet
-        $wallet = Wallet::where('user_id', $transaction->user_id)->first();
+        $wallet = Wallet::personal()->where('user_id', $transaction->user_id)->first();
 
         if (! $wallet) {
             throw new Exception('Wallet not found');
@@ -56,7 +56,7 @@ class WalletPaymentProvider implements PaymentProviderInterface
             //    คำขอที่สองรอจนคำขอแรก commit แล้วเห็นรายการหักเงินของออเดอร์นี้ → ไม่หักซ้ำ
             $this->guardOrderNotPaid($transaction);
 
-            $wallet = Wallet::where('user_id', $transaction->user_id)->lockForUpdate()->first();
+            $wallet = Wallet::personal()->where('user_id', $transaction->user_id)->lockForUpdate()->first();
 
             // ตรวจซ้ำหลังล็อก — แอดมินอาจระงับกระเป๋าระหว่าง validate() กับตอนนี้
             if ($wallet && ! $wallet->isActive()) {
@@ -129,7 +129,7 @@ class WalletPaymentProvider implements PaymentProviderInterface
     public function refund(PaymentTransaction $transaction, float $amount): array
     {
         return DB::transaction(function () use ($transaction, $amount) {
-            $wallet = Wallet::where('user_id', $transaction->user_id)->lockForUpdate()->first();
+            $wallet = Wallet::personal()->where('user_id', $transaction->user_id)->lockForUpdate()->first();
 
             if (! $wallet) {
                 throw new Exception('Wallet not found');

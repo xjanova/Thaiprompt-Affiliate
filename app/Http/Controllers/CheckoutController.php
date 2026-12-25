@@ -81,14 +81,19 @@ class CheckoutController extends Controller
         if ($hasPhysicalProducts) {
             $shippingService = new ShippingService;
             $shippingResult = $shippingService->calculateForCart($cartItems);
-            $shippingFee = $shippingResult['total_shipping'];
+            // ค่าส่งของร้านที่จด VAT รวม VAT แล้ว เหมือนราคาสินค้า
+            $products = $cartItems->pluck('product')->filter()->keyBy('id');
+            foreach ($shippingResult['breakdown'] as $row) {
+                $shippingFee += $products->has($row['product_id'])
+                    ? $shippingService->buyerFee($products->get($row['product_id']), (float) $row['shipping_fee'])
+                    : (float) $row['shipping_fee'];
+            }
         }
-        // ยอดสำรองก่อนได้ใบเสนอราคา (หน้าเว็บโหลด quote จริงทับอีกที) — รวม VAT ผู้ซื้อแล้ว
-        $vatBase = round((float) $subtotal + (float) $shippingFee, 2);
-        $total = round($vatBase + app(PricingEngine::class)->buyerVat($vatBase), 2);
+        // ยอดสำรองก่อนได้ใบเสนอราคา (หน้าเว็บโหลด quote จริงทับอีกที) — ไม่มี VAT บวกเพิ่มตอนชำระ
+        $total = round((float) $subtotal + (float) $shippingFee, 2);
 
-        // Calculate cashback preview (ฐานก่อน VAT — VAT เป็นภาษีนำส่ง ไม่ใช่ยอดซื้อ)
-        $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, $vatBase);
+        // Calculate cashback preview (ตัวคิดเงินคืนถอด VAT ในราคาออกเอง)
+        $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, $total);
 
         // Calculate PV and earnings preview
         $pvPreview = $this->calculatePvPreview($cartItems);
@@ -104,7 +109,7 @@ class CheckoutController extends Controller
         $paymentMethods = $this->paymentService->getAvailablePaymentMethods();
 
         // Get user wallet balance for wallet payment
-        $wallet = Wallet::where('user_id', auth()->id())->first();
+        $wallet = Wallet::personal()->where('user_id', auth()->id())->first();
         $walletBalance = $wallet ? $wallet->balance : 0;
 
         // 🛵 (2026-09-26) ส่งด้วยไรเดอร์ / เก็บเงินปลายทาง / คูปอง — คิดด้วยกฎชุดเดียวกับแอป (ShopCartService)
@@ -539,7 +544,7 @@ class CheckoutController extends Controller
         // Get wallet balance if payment method is wallet
         $walletBalance = 0;
         if ($order->payment_method === 'wallet') {
-            $wallet = Wallet::where('user_id', auth()->id())->first();
+            $wallet = Wallet::personal()->where('user_id', auth()->id())->first();
             $walletBalance = $wallet ? $wallet->balance : 0;
         }
 

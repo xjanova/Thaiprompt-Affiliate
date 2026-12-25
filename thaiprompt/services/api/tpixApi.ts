@@ -23,7 +23,7 @@ import { apiGet, apiPost, num, type ApiResult } from './client';
 // =====================================================
 
 /**
- * ราคา TPIX ของสินค้า 1 ชิ้น (ก้อน `tpix` ที่ server แนบมากับสินค้า/รายการในตะกร้า/เมนูตลาดสด)
+ * ราคา TPIX ของสินค้า 1 ชิ้น (ก้อน `tpix` ที่ server แนบมากับสินค้า/รายการในตะกร้า/เมนูตลาดไทยพร้อม)
  * null = ไม่รู้ราคา หรือแอดมินปิดการแสดง → ซ่อน
  */
 export interface TpixPriceTag {
@@ -243,7 +243,7 @@ export type TpixPaymentStatus =
 /** สถานะที่ยังต้องเช็คต่อ (ยังไม่จบ) */
 export const TPIX_ACTIVE_STATUSES: readonly string[] = ['pending', 'confirming', 'late'];
 
-/** ใบตลาดสด/จองบริการที่ได้เหรียญแล้วแต่ระบบยังสั่งไม่เสร็จ → ต้องเช็คต่อ */
+/** ใบตลาดไทยพร้อม/จองบริการที่ได้เหรียญแล้วแต่ระบบยังสั่งไม่เสร็จ → ต้องเช็คต่อ */
 export const isTpixFulfilling = (p: { fulfilment_status?: string | null } | null | undefined): boolean =>
   p?.fulfilment_status === 'pending';
 
@@ -288,17 +288,17 @@ export interface TpixPayment {
   explorer_tx_url: string | null;
   failure_reason: string | null;
   paid_at: string | null;
-  /** 🪙 ตลาดสด: ออเดอร์ที่ระบบสั่งให้หลังได้เหรียญ (null = ยังไม่ได้สั่ง/สั่งไม่สำเร็จ) */
+  /** 🪙 ตลาดไทยพร้อม: ออเดอร์ที่ระบบสั่งให้หลังได้เหรียญ (null = ยังไม่ได้สั่ง/สั่งไม่สำเร็จ) */
   fresh_market_order_id: number | null;
   /** 🪙 การจองบริการของใบนี้ */
   service_booking_id: number | null;
-  /** ตลาดสด/จองบริการ: pending = ได้เหรียญแล้วกำลังสั่ง · placed = สั่ง/จ่ายสำเร็จ · failed = ไม่สำเร็จ เงินอยู่ในกระเป๋า */
+  /** ตลาดไทยพร้อม/จองบริการ: pending = ได้เหรียญแล้วกำลังสั่ง · placed = สั่ง/จ่ายสำเร็จ · failed = ไม่สำเร็จ เงินอยู่ในกระเป๋า */
   fulfilment_status: 'pending' | 'placed' | 'failed' | null;
   /** ข้อความไทยของผลการสั่ง (เช่น เลขออเดอร์ / เหตุผลที่สั่งไม่สำเร็จ) */
   fulfilment_message: string | null;
-  /** ชื่อรายการ เช่น "ตลาดสด · ร้านผัก" */
+  /** ชื่อรายการ เช่น "ตลาดไทยพร้อม · ร้านผัก" */
   checkout_title: string | null;
-  /** ร้านตลาดสดของใบนี้ (พากลับไปหน้าสั่งซื้อเมื่อใบหมดเวลา/สั่งไม่สำเร็จ) */
+  /** ร้านตลาดไทยพร้อมของใบนี้ (พากลับไปหน้าสั่งซื้อเมื่อใบหมดเวลา/สั่งไม่สำเร็จ) */
   fresh_market_seller_id: number | null;
 }
 

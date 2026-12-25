@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * 🔔 (2026-10-16) แจ้งผู้ขายเมื่อมีรีวิวใหม่ — ร้านช้อป (รีวิวสินค้า / ดาวร้าน) + ร้านตลาดสด
+ * 🔔 (2026-10-16) แจ้งผู้ขายเมื่อมีรีวิวใหม่ — ร้านช้อป (รีวิวสินค้า / ดาวร้าน) + ร้านตลาดไทยพร้อม
  *
  * ช่องทางเดียว: NotificationService::create → SendNotificationPush → Expo push เข้าแอป
  * 🚫 ไม่ยิง Expo เอง · 🚫 ไม่มี LINE push (โควต้า 300/เดือน)
@@ -95,7 +95,7 @@ class SellerReviewNotifier
     }
 
     /**
-     * ผู้ซื้อตลาดสดให้ดาวร้าน (buyer_rating) → แจ้งร้าน
+     * ผู้ซื้อตลาดไทยพร้อมให้ดาวร้าน (buyer_rating) → แจ้งร้าน
      */
     public function freshMarketOrder(FreshMarketOrder $order): void
     {

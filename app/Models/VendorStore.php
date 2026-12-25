@@ -194,9 +194,10 @@ class VendorStore extends Model
         });
 
         // 🏪 (2026-12-19) แพ็กเกจ/อัตรา GP ของร้านเปลี่ยน (แอดมินแก้, สมัคร/ต่อ/หมดอายุแพ็กเกจ, เดือนฟรีเริ่ม/เลื่อนวัน)
-        //    → ราคาออนไลน์ (ราคาร้าน + GP) ของสินค้าทุกชิ้นของร้านนี้ต้องคิดใหม่ — ทำหลัง commit
+        //    หรือสถานะจด VAT เปลี่ยน (2026-12-25: ร้านจด VAT ราคาที่ลูกค้าเห็นรวม VAT แล้ว)
+        //    → ราคาออนไลน์ของสินค้าทุกชิ้นของร้านนี้ต้องคิดใหม่ — ทำหลัง commit
         static::updated(function (self $store) {
-            if ($store->wasChanged(['package_id', 'commission_rate', 'gp_free_until']) && (int) $store->user_id > 0) {
+            if ($store->wasChanged(['package_id', 'commission_rate', 'gp_free_until', 'vat_registered']) && (int) $store->user_id > 0) {
                 \App\Jobs\SyncOnlinePricesJob::sellerAfterCommit((int) $store->user_id);
             }
         });
