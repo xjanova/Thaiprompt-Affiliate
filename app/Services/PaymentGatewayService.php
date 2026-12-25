@@ -284,6 +284,97 @@ class PaymentGatewayService
             'amount' => $amount,
         ]);
 
+        $this->announceSlipBill($transaction);
+
+        return [
+            'status' => 'pending',
+            'payment_method' => self::BANK_SLIP_METHOD,
+            'amount' => $amount,
+            'reference' => $transaction->transaction_id,
+            'transaction' => $transaction,
+        ];
+    }
+
+    /**
+     * แนบสลิปกับบิลโอนธนาคารที่มียอดเฉพาะอยู่แล้ว (เช่น ฿100.37) — ทางสำรองเมื่อ SMS ไม่มา/โอนยอดไม่ตรง
+     *
+     * ใช้บิลใบเดิม ไม่สร้างใหม่: ยอดจองยังผูกกับบิลนี้ → SMS ที่มาทีหลังจับคู่ได้ และเติมเงินครั้งเดียว
+     * (completePayment ล็อกบิล) · แนบแล้วบิลไม่หมดอายุ รอผล SlipOK หรือแอดมิน
+     *
+     * @param  PaymentTransaction  $bill  บิลของลูกค้าคนนี้ (ผู้เรียกต้องตรวจเจ้าของแล้ว)
+     * @param  \Illuminate\Http\UploadedFile  $slipFile  รูปสลิป
+     *
+     * @throws Exception ข้อความภาษาไทยที่แสดงให้ลูกค้าได้
+     */
+    public function attachSlipToBankBill(PaymentTransaction $bill, $slipFile): PaymentTransaction
+    {
+        $slipHash = hash_file('sha256', $slipFile->getRealPath());
+        $slipKey = 'slip:'.$slipHash;
+
+        $slipPath = $slipFile->store('bank-transfer-slips/'.now()->format('Y/m'), 'local');
+        if (! $slipPath) {
+            throw new Exception('บันทึกสลิปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        }
+
+        try {
+            $transaction = DB::transaction(function () use ($bill, $slipFile, $slipHash, $slipKey, $slipPath) {
+                $locked = PaymentTransaction::whereKey($bill->id)->lockForUpdate()->first();
+                if (! $locked || $locked->type !== 'wallet_topup' || $locked->payment_method !== 'bank_transfer') {
+                    throw new Exception('รายการนี้แนบสลิปไม่ได้ หรือแนบไปแล้ว');
+                }
+                if ($locked->isCompleted()) {
+                    throw new Exception('รายการนี้เงินเข้ากระเป๋าแล้ว ไม่ต้องแนบสลิป');
+                }
+                if (! in_array($locked->status, ['pending', 'processing'], true)) {
+                    throw new Exception('รายการนี้ปิดไปแล้ว กรุณาติดต่อฝ่ายสนับสนุนพร้อมรหัสรายการและสลิป');
+                }
+
+                $duplicate = PaymentTransaction::where('payment_method', self::BANK_SLIP_METHOD)
+                    ->where('gateway_transaction_id', $slipKey)
+                    ->whereIn('status', ['pending', 'processing', 'completed'])
+                    ->first();
+                if ($duplicate) {
+                    throw new Exception('สลิปนี้ถูกส่งไปแล้ว (รหัสอ้างอิง '.$duplicate->transaction_id.') กรุณารอแอดมินตรวจสอบ');
+                }
+
+                $locked->update([
+                    'payment_method' => self::BANK_SLIP_METHOD,
+                    'status' => 'pending',
+                    'gateway' => 'manual_slip',
+                    'gateway_transaction_id' => $slipKey,
+                    'expired_at' => null,
+                    'metadata' => array_merge($locked->metadata ?? [], [
+                        'slip_path' => $slipPath,
+                        'slip_disk' => 'local',
+                        'slip_sha256' => $slipHash,
+                        'slip_original_name' => mb_substr((string) $slipFile->getClientOriginalName(), 0, 120),
+                        'slip_attached_at' => now()->toIso8601String(),
+                        'requires_admin_review' => true,
+                    ]),
+                ]);
+
+                return $locked;
+            });
+        } catch (\Throwable $e) {
+            Storage::disk('local')->delete($slipPath);
+            // ข้อผิดพลาดฐานข้อมูลห้ามหลุดไปถึงลูกค้า
+            if ($e instanceof \PDOException) {
+                Log::error('Attach slip to bank bill failed', ['transaction_id' => $bill->transaction_id, 'error' => $e->getMessage()]);
+                throw new Exception('บันทึกสลิปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+            }
+            throw $e;
+        }
+
+        $this->announceSlipBill($transaction);
+
+        return $transaction;
+    }
+
+    /**
+     * บิลที่มีสลิปแล้ว: แจ้งแอป SMS Checker + นัดตรวจ SlipOK หลังตอบหน้าเว็บ
+     */
+    private function announceSlipBill(PaymentTransaction $transaction): void
+    {
         // แจ้งแอป SMS Checker ว่ามีบิลใหม่รอตรวจ · แจ้งไม่ได้ห้ามทำให้คำขอล้ม (บิลอยู่ใน DB แล้ว)
         try {
             NewTransactionCreated::dispatch($transaction);
@@ -303,14 +394,6 @@ class PaymentGatewayService
                 'error' => $e->getMessage(),
             ]);
         }
-
-        return [
-            'status' => 'pending',
-            'payment_method' => self::BANK_SLIP_METHOD,
-            'amount' => $amount,
-            'reference' => $transaction->transaction_id,
-            'transaction' => $transaction,
-        ];
     }
 
     /**

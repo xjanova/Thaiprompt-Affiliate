@@ -1021,6 +1021,119 @@ class WalletController extends Controller
     }
 
     /**
+     * โอนธนาคาร: ออกบิลพร้อมยอดเฉพาะ (เช่น 100 → 100.37) แล้วพาไปหน้าสถานะที่มีเลขบัญชี + ยอดที่ต้องโอน
+     *
+     * เศษสตางค์ทำให้รู้ทันทีว่าเงินก้อนนี้เป็นของบิลไหน โดยไม่ต้องรอตรวจสลิป
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function depositBankBill(Request $request)
+    {
+        $request->validate([
+            'amount' => 'required|numeric|min:100|max:1000000',
+        ], [
+            'amount.required' => 'กรุณาระบุจำนวนเงิน',
+            'amount.numeric' => 'จำนวนเงินต้องเป็นตัวเลขเท่านั้น',
+            'amount.min' => 'ยอดขั้นต่ำสำหรับโอนผ่านธนาคาร คือ 100 บาท',
+            'amount.max' => 'จำนวนเงินสูงสุด 1,000,000 บาท',
+        ]);
+
+        if (! app(CompanyBankAccount::class)->bankTransferAvailable()) {
+            return redirect()->back()->with('error', 'ช่องทางโอนผ่านธนาคารยังไม่เปิดให้บริการ')->withInput();
+        }
+
+        $user = auth()->user();
+        $amount = round((float) $request->amount, 2);
+        if ($errors = WalletSetting::validateDepositAmount($amount)) {
+            return redirect()->back()->with('error', implode(', ', $errors))->withInput();
+        }
+
+        try {
+            // กดซ้ำ/ย้อนกลับมากดใหม่ด้วยยอดเดิม → ใช้บิลเดิม (ยอดต้องไม่เปลี่ยนระหว่างที่ลูกค้ากำลังโอน)
+            $existing = PaymentTransaction::where('user_id', $user->id)
+                ->where('type', 'wallet_topup')
+                ->where('payment_method', 'bank_transfer')
+                ->where('status', 'processing')
+                ->where('expired_at', '>', now()->addMinutes(30))
+                ->latest('id')
+                ->limit(10)
+                ->get()
+                ->first(fn ($bill) => abs((float) data_get($bill->metadata, 'original_amount', $bill->amount) - $amount) < 0.005);
+            if ($existing) {
+                return redirect()->route('user.wallet.topup.status', $existing->transaction_id);
+            }
+
+            // payment_method = 'pending' ก่อน กันยอดเฉพาะถูกสร้างซ้ำจาก model boot (แบบเดียวกับ depositPromptPay)
+            $transaction = PaymentTransaction::create([
+                'user_id' => $user->id,
+                'store_id' => VendorStore::getPlatformStoreId(),
+                'type' => 'wallet_topup',
+                'payment_method' => 'pending',
+                'status' => 'pending',
+                'amount' => $amount,
+                'currency' => 'THB',
+                // เท่ากับอายุยอดจอง — ตลอดช่วงนี้ SMS ยังจับคู่บิลได้
+                'expired_at' => now()->addMinutes((int) config('smschecker.unique_amount_expiry', 1440)),
+                'metadata' => [
+                    'source' => 'deposit_bank_bill',
+                    'original_amount' => $amount,
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ],
+            ]);
+            $transaction->update(['payment_method' => 'bank_transfer']);
+            $transaction->refresh();
+
+            $result = app(PaymentService::class)->processPayment($transaction, [
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+            if (! $result['success']) {
+                return redirect()->back()
+                    ->with('error', $result['message'] ?? 'สร้างรายการโอนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+                    ->withInput();
+            }
+
+            return redirect()->route('user.wallet.topup.status', $transaction->transaction_id);
+        } catch (Exception $e) {
+            Log::error('Deposit bank bill error', ['user_id' => $user->id, 'amount' => $amount, 'error' => $e->getMessage()]);
+
+            return redirect()->back()->with('error', $this->userErrorText($e))->withInput();
+        }
+    }
+
+    /**
+     * แนบสลิปกับบิลโอนธนาคารใบเดิม (ทางสำรองเมื่อระบบยังไม่เห็นเงินเข้า)
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function attachTopupSlip(Request $request, string $transactionId)
+    {
+        $request->validate([
+            'slip' => 'required|image|mimes:jpeg,png,jpg|max:5120',
+        ], [
+            'slip.required' => 'กรุณาเลือกรูปสลิป',
+            'slip.image' => 'ไฟล์สลิปต้องเป็นรูปภาพ',
+            'slip.mimes' => 'รองรับเฉพาะรูป JPG หรือ PNG',
+            'slip.max' => 'รูปสลิปต้องไม่เกิน 5MB',
+        ]);
+
+        $transaction = PaymentTransaction::where('transaction_id', $transactionId)
+            ->where('user_id', auth()->id())
+            ->where('type', 'wallet_topup')
+            ->firstOrFail();
+
+        try {
+            $this->paymentGatewayService->attachSlipToBankBill($transaction, $request->file('slip'));
+        } catch (Exception $e) {
+            return redirect()->route('user.wallet.topup.status', $transactionId)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('user.wallet.topup.status', $transactionId)
+            ->with('success', 'ได้รับสลิปแล้ว ระบบกำลังตรวจสอบ');
+    }
+
+    /**
      * Process Bank Transfer deposit
      *
      * ⚠️ ขั้นต่ำ 100 บาท - เนื่องจาก SMS แจ้งเตือนไม่ทำงานถ้ายอดต่ำกว่า 100 บาท

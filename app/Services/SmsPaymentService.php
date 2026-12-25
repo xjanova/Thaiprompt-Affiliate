@@ -693,6 +693,11 @@ class SmsPaymentService
                 return;
             }
 
+            // 🧾 (2026-12-25) ลูกค้าแนบสลิปแล้ว = โอนแล้ว รอตรวจ — ยอดจองหมดเวลาได้ แต่ห้ามยกเลิกบิล
+            if ($transaction->payment_method === PaymentGatewayService::BANK_SLIP_METHOD) {
+                return;
+            }
+
             $transaction->update([
                 'status' => 'cancelled',
                 'notes' => 'หมดเวลาชำระเงิน (30 นาที) - ยกเลิกโดยระบบอัตโนมัติ',
