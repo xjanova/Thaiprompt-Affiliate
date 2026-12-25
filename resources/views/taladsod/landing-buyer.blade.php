@@ -4,7 +4,7 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'สั่งของสด อาหารใกล้บ้าน · ตลาดสดไทยพร้อม')
+@section('title', 'สั่งของสด อาหารใกล้บ้าน · ตลาดไทยพร้อม')
 @section('meta_description', 'สั่งของสดและอาหารร้อนๆ จากร้านและรถเข็นใกล้บ้าน เลือกเมนูได้ตามใจ ไรเดอร์ส่งถึงมือ ติดตามได้บนแผนที่ หรือไปรับเองที่ร้าน')
 
 @php
@@ -38,9 +38,9 @@
             <img class="ts-hero-img" src="{{ asset('images/taladsod/banner-market.webp') }}" alt="">
             <div class="ts-hero-in">
                 @if($lbReferred)
-                    <span class="ts-pill solid ts-tone-ok" style="align-self:flex-start;"><i class="fas fa-user-group" aria-hidden="true"></i> เพื่อนชวนคุณมาช้อปตลาดสด</span>
+                    <span class="ts-pill solid ts-tone-ok" style="align-self:flex-start;"><i class="fas fa-user-group" aria-hidden="true"></i> เพื่อนชวนคุณมาช้อปตลาดไทยพร้อม</span>
                 @else
-                    <span class="ts-pill solid ts-tone-gold" style="align-self:flex-start;"><i class="fas fa-carrot" aria-hidden="true"></i> ตลาดสดไทยพร้อม</span>
+                    <span class="ts-pill solid ts-tone-gold" style="align-self:flex-start;"><i class="fas fa-carrot" aria-hidden="true"></i> ตลาดไทยพร้อม</span>
                 @endif
                 <h1 class="ts-hero-title">ของสด อาหารร้อนๆ<br>จากร้านใกล้บ้าน ส่งถึงมือ</h1>
                 <p class="ts-hero-sub">ร้านในชุมชน รถเข็น ตลาดนัด รวมไว้ในที่เดียว เลือกได้ สั่งง่าย ติดตามได้ทุกขั้นตอน</p>
@@ -87,7 +87,7 @@
         </section>
 
         <section class="sf-section" aria-labelledby="lb-perks-h">
-            <div class="sf-section-h"><h2 id="lb-perks-h" class="sf-title">ทำไมต้องตลาดสดไทยพร้อม</h2></div>
+            <div class="sf-section-h"><h2 id="lb-perks-h" class="sf-title">ทำไมต้องตลาดไทยพร้อม</h2></div>
             <div class="ts-grid" style="--ts-min:240px;">
                 @foreach($lbPerks as $perk)
                     <div class="tp-card ts-stat ts-tone-{{ $perk['tone'] }}" style="gap:8px;">

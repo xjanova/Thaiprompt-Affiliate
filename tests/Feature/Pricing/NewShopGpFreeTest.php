@@ -27,9 +27,9 @@ use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
 /**
- * ร้านเปิดใหม่ฟรีค่า GP เดือนแรก จากนั้นตามแพ็กเกจ · ตลาดสด 10% คงที่ (เจ้าของสั่ง 2026-12-23)
+ * ร้านเปิดใหม่ฟรีค่า GP เดือนแรก จากนั้นตามแพ็กเกจ · ตลาดไทยพร้อม 10% คงที่ (เจ้าของสั่ง 2026-12-23)
  *
- * ครอบคลุม: เริ่มนับเมื่อร้านขายได้จริง (ร้านออนไลน์: อนุมัติ + ยืนยันตัวตน สลับลำดับได้ · ตลาดสด: ยืนยันร้านแล้ว), ได้ครั้งเดียวต่อเจ้าของต่อประเภทร้าน,
+ * ครอบคลุม: เริ่มนับเมื่อร้านขายได้จริง (ร้าน e-commerce: อนุมัติ + ยืนยันตัวตน สลับลำดับได้ · ตลาดไทยพร้อม: ยืนยันร้านแล้ว), ได้ครั้งเดียวต่อเจ้าของต่อประเภทร้าน,
  * ขอบเวลาสิ้นวัน, อัตราหลังหมดเดือน, ราคาออนไลน์ที่เก็บไว้ปรับเฉพาะร้านนั้น, ทดลองแพ็กเกจหมดอายุ,
  * แอดมินเปลี่ยนวัน (มีประวัติ), และข้อมูลที่แอปได้รับ
  *
@@ -60,12 +60,12 @@ class NewShopGpFreeTest extends TestCase
         $this->travelTo(Carbon::parse(self::START));
 
         $this->setGpRate(0);
-        // ค่าตั้งเก่าของตลาดสดจงใจให้ไม่ใช่ 10% — ต้องไม่มีผลกับอัตราแล้ว
+        // ค่าตั้งเก่าของตลาดไทยพร้อมจงใจให้ไม่ใช่ 10% — ต้องไม่มีผลกับอัตราแล้ว
         Setting::set('pricing.fresh_market_gp_rate', '3', 'float', 'pricing');
         Setting::set('fresh_market.auto_approve_sellers', '1', 'boolean', 'fresh_market');
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'x',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'x',
             'platform_fee_percentage' => 3, 'fee_mode' => 'subscription', 'monthly_subscription_fee' => 99, 'free_trial_days' => 30,
         ]);
         FreshMarketSetting::clearCache();
@@ -114,7 +114,7 @@ class NewShopGpFreeTest extends TestCase
     }
 
     /**
-     * ร้านออนไลน์ที่เพิ่งได้เดือนฟรีจากการอนุมัติจริง
+     * ร้าน e-commerce ที่เพิ่งได้เดือนฟรีจากการอนุมัติจริง
      */
     private function openedStore(): VendorStore
     {
@@ -222,7 +222,7 @@ class NewShopGpFreeTest extends TestCase
 
     public function test_fresh_shop_month_starts_when_the_shop_can_sell(): void
     {
-        // ตลาดสดไม่ต้องยืนยันตัวตน (eKYC) → สมัครวันไหน เริ่มนับวันนั้น แม้เปิดบังคับ eKYC กับงานอื่นอยู่
+        // ตลาดไทยพร้อมไม่ต้องยืนยันตัวตน (eKYC) → สมัครวันไหน เริ่มนับวันนั้น แม้เปิดบังคับ eKYC กับงานอื่นอยู่
         config(['ekyc.enforce' => true]);
         $owner = $this->member();
         $shop = $this->openedFreshShop($owner);
@@ -290,7 +290,7 @@ class NewShopGpFreeTest extends TestCase
         $this->assertSame(self::END, $this->until($again), 'ปิดร้านแล้วสมัครใหม่ไม่ได้เดือนฟรีรอบสอง');
         $this->assertSame(10.0, (new PricingEngine)->gpRateForFreshSeller($again));
 
-        // คนเดียวกันเปิดร้านออนไลน์ = อีกประเภทร้าน ได้เดือนฟรีของตัวเอง
+        // คนเดียวกันเปิดร้าน e-commerce = อีกประเภทร้าน ได้เดือนฟรีของตัวเอง
         $store = $this->pendingStore($owner->fresh());
         app(SellerApplicationService::class)->approve($store, $this->admin());
         $this->assertSame('2027-05-01 23:59:59', $this->until($store));
@@ -392,7 +392,7 @@ class NewShopGpFreeTest extends TestCase
     public function test_only_the_changed_shop_is_repriced(): void
     {
         $this->travelTo(Carbon::parse('2027-01-10 10:00:00'));
-        // ให้ id ของร้านตลาดสดไม่ตรงกับ user_id ของร้านไหน — เดิมซิงก์รายร้านเทียบผิดคอลัมน์
+        // ให้ id ของร้านตลาดไทยพร้อมไม่ตรงกับ user_id ของร้านไหน — เดิมซิงก์รายร้านเทียบผิดคอลัมน์
         $shopA = $this->openedFreshShop();
         $shopB = $this->openedFreshShop();
         $listingA = $this->freshListing($shopA);
@@ -412,7 +412,7 @@ class NewShopGpFreeTest extends TestCase
         $this->assertEquals(100, (float) $listingB->fresh()->price);
         $this->assertEquals(100, (float) $productB->fresh()->price);
 
-        // ซิงก์ตาม user_id ต้องถึงสินค้าตลาดสดของคนนั้นด้วย
+        // ซิงก์ตาม user_id ต้องถึงสินค้าตลาดไทยพร้อมของคนนั้นด้วย
         FreshMarketListing::whereKey($listingA->id)->update(['price' => 1]);
         FreshMarketListing::whereKey($listingB->id)->update(['price' => 1]);
         $changed = app(OnlinePriceSync::class)->syncAll((int) $shopA->user_id);
@@ -533,7 +533,7 @@ class NewShopGpFreeTest extends TestCase
         $this->useRealPackageNames();
         $store = $this->storeOpenedOnPremiumTrial();
         $product = $this->makeProduct($store->user, $store, ['price' => 100, 'store_price' => 100]);
-        app(\App\Services\WalletService::class)->getOrCreateWallet($store->user)->forceFill(['balance' => 1000, 'status' => 'active'])->save();
+        app(\App\Services\WalletService::class)->getOrCreateShopWallet($store->user)->forceFill(['balance' => 1000, 'status' => 'active'])->save();
         $subscriptions = app(VendorSubscriptionService::class);
         $pay = fn () => $subscriptions->payWithWallet(
             $subscriptions->createPendingSubscription($store->fresh(), $this->premium, 'monthly'), $store->user->fresh()
@@ -780,7 +780,7 @@ class NewShopGpFreeTest extends TestCase
             ->assertJsonPath('data.gp_free_days_left', 28)
             ->assertJsonPath('data.gp_free_pending', false)
             ->assertJsonPath('data.gp_rate_after', 10)
-            ->assertJsonPath('data.gp_note', 'ฟรีค่า GP ถึงวันที่ 28/02/2027 จากนั้น 10% (ตลาดสดอัตราเดียวทุกร้าน)')
+            ->assertJsonPath('data.gp_note', 'ฟรีค่า GP ถึงวันที่ 28/02/2027 จากนั้น 10% (ตลาดไทยพร้อมอัตราเดียวทุกร้าน)')
             // คีย์เดิมของแอปรุ่นเก่า: ไม่มีแพ็กเกจ
             ->assertJsonPath('data.subscription_type', 'free')
             ->assertJsonPath('data.subscription_expires_at', null)
@@ -860,7 +860,7 @@ class NewShopGpFreeTest extends TestCase
         auth()->logout();
         $wiki = (string) $this->getJson(route('wiki.content', ['category' => 'vendor']))->assertOk()->json('content');
         $this->assertStringContainsString(NewShopGpFree::storeRuleText(), $wiki);
-        $this->assertStringContainsString('ร้านออนไลน์ แพ็กเกจ premium', $wiki);
+        $this->assertStringContainsString('ร้าน e-commerce แพ็กเกจ premium', $wiki);
         $this->assertStringNotContainsString('Silver Tier - 12% commission', $wiki);
         $this->assertStringContainsString(NewShopGpFree::storeRuleText(), view('frontend.platform-wiki', ['stats' => [
             'version' => '1', 'last_updated' => '2027-01-31', 'total_users' => 1, 'total_affiliates' => 1, 'total_commissions' => 1, 'database_tables' => 1,

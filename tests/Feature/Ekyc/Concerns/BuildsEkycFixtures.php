@@ -4,6 +4,7 @@ namespace Tests\Feature\Ekyc\Concerns;
 
 use App\Models\Rider;
 use App\Models\User;
+use App\Services\Ekyc\EkycGate;
 use App\Services\WalletService;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
@@ -38,6 +39,8 @@ trait BuildsEkycFixtures
             // prod ปิดด่านรูปถ่ายสดแล้ว — เทสต์ eKYC ไม่ให้ด่านนั้นมาบังผล
             'profile_photo.required' => false,
         ]);
+        // ค่าเริ่มของระบบคือปิด AI eKYC (2026-12-25) — เทสต์ชุดนี้ทดสอบขั้นตอน AI จึงเปิดเอง
+        EkycGate::setAiEnabled(true);
     }
 
     /** ผลปลอมของ /v1/id-card (null = goodCard · Closure = ตัวตอบเอง) */

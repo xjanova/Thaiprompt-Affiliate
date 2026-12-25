@@ -185,7 +185,7 @@ class RiderDepositService
                 throw RiderJobException::notEligible('คืนเงินประกันไปแล้ว ติดต่อทีมงานเพื่อเปิดใช้ใหม่', 'DEPOSIT_REFUNDED');
             }
 
-            $wallet = Wallet::where('user_id', $locked->user_id)->lockForUpdate()->first();
+            $wallet = Wallet::personal()->where('user_id', $locked->user_id)->lockForUpdate()->first();
             $free = $wallet
                 ? round((float) $wallet->balance - RiderJob::codReserveForUser((int) $locked->user_id), 2)
                 : 0.0;
@@ -653,7 +653,7 @@ class RiderDepositService
             ]);
 
             if ($method === RiderDepositRecord::METHOD_WALLET) {
-                $wallet = Wallet::where('user_id', $locked->user_id)->lockForUpdate()->first()
+                $wallet = Wallet::personal()->where('user_id', $locked->user_id)->lockForUpdate()->first()
                     ?? $this->wallets->getOrCreateWallet($locked->user);
 
                 $txn = $this->wallets->deposit(

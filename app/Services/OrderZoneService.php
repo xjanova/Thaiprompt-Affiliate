@@ -31,7 +31,7 @@ class OrderZoneService
     /** ช่องที่บอกตำแหน่งร้านค้า */
     private const STORE_LOCATION = ['pickup_latitude', 'pickup_longitude', 'store_city', 'store_state'];
 
-    /** ช่องที่บอกที่ตั้งร้านอาหาร/ตลาดสดตามที่ลงทะเบียน */
+    /** ช่องที่บอกที่ตั้งร้านอาหาร/ตลาดไทยพร้อมตามที่ลงทะเบียน */
     private const SELLER_LOCATION = ['latitude', 'longitude', 'district', 'province'];
 
     public function __construct(
@@ -54,7 +54,7 @@ class OrderZoneService
     }
 
     /**
-     * เขตและผู้ดูแลของออเดอร์อาหาร/ตลาดสด
+     * เขตและผู้ดูแลของออเดอร์อาหาร/ตลาดไทยพร้อม
      *
      * @param  array<int, int>  $keymenIds
      * @return array{amp_code: ?string, label: ?string, user_id: ?int, problem: ?string}
@@ -96,7 +96,7 @@ class OrderZoneService
     }
 
     /**
-     * จำเขตไว้กับออเดอร์อาหาร/ตลาดสดตอนสั่ง — ร้านเคลื่อนที่ใช้ตำแหน่งตอนนั้น ไม่มีตำแหน่งจึงใช้ที่อยู่ที่ลงทะเบียน
+     * จำเขตไว้กับออเดอร์อาหาร/ตลาดไทยพร้อมตอนสั่ง — ร้านเคลื่อนที่ใช้ตำแหน่งตอนนั้น ไม่มีตำแหน่งจึงใช้ที่อยู่ที่ลงทะเบียน
      */
     public function stampFreshMarketOrder(FreshMarketOrder $order): void
     {
@@ -230,7 +230,7 @@ class OrderZoneService
     }
 
     /**
-     * อำเภอของร้านอาหาร/ตลาดสดตามที่ลงทะเบียน
+     * อำเภอของร้านอาหาร/ตลาดไทยพร้อมตามที่ลงทะเบียน
      */
     public function sellerAmphoe(FreshMarketSeller $seller): ?string
     {

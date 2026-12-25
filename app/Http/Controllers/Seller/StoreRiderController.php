@@ -50,7 +50,7 @@ class StoreRiderController extends Controller
     }
 
     /**
-     * 🥬 (2026-12-20) รายชื่อไรเดอร์ให้ร้านตลาดสดเลือกสำหรับออเดอร์นี้ (เว็บ + แอป — เฉพาะออเดอร์ของร้านตัวเอง)
+     * 🥬 (2026-12-20) รายชื่อไรเดอร์ให้ร้านตลาดไทยพร้อมเลือกสำหรับออเดอร์นี้ (เว็บ + แอป — เฉพาะออเดอร์ของร้านตัวเอง)
      */
     public function freshMarketCandidates(Request $request, int $orderId): JsonResponse
     {
@@ -69,7 +69,7 @@ class StoreRiderController extends Controller
     }
 
     /**
-     * 🥬 (2026-12-20) หน้าจัดการไรเดอร์คนโปรด/ที่แบนของร้านตลาดสด (เว็บ — ธีมตลาดสด)
+     * 🥬 (2026-12-20) หน้าจัดการไรเดอร์คนโปรด/ที่แบนของร้านตลาดไทยพร้อม (เว็บ — ธีมตลาดไทยพร้อม)
      */
     public function freshMarketIndex(Request $request): View
     {

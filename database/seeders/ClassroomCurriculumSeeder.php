@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\Schema;
 /**
  * 📚 หลักสูตรตั้งต้นแยกกลุ่ม ร้านค้า / ไรเดอร์ / ผู้ซื้อ / พาร์ทเนอร์ (เจ้าของสั่ง 2026-12-20)
  *
- * เนื้อหาอยู่ที่ database/seeders/data/ClassroomCurriculum.php (เขียนจากโค้ด/กติกาจริง ไม่ใส่อัตราเงินที่ตั้งค่าได้)
+ * เนื้อหาชุดพื้นฐานอยู่ที่ database/seeders/data/ClassroomCurriculum.php (เขียนจากโค้ด/กติกาจริง ไม่ใส่อัตราเงินที่ตั้งค่าได้)
+ * ชุดเส้นทางเศรษฐี + เครื่องมือครบทุกหน้า (เจ้าของสั่ง 2026-12-25) อยู่ที่ database/seeders/data/classroom/{seed_key}.php
+ * ตัวเลขของแผนเขียนเป็น [[...]] และลิงก์เป็น (page:ชื่อ route) เติมค่าจริงตอนเปิดอ่าน (ClassroomLiveText)
  *
  * - idempotent: คอร์สที่มี seed_key อยู่แล้ว = ข้ามทั้งคอร์ส (ไม่ทับที่แอดมินแก้)
  * - คอร์สอบรมตามบทบาทที่ยังไม่มีบทเรียนเลย → ใส่บทความจากหลักสูตรแรกของกลุ่มนั้นให้ เรียนจบแล้วสอบได้ทันที
@@ -22,6 +24,22 @@ use Illuminate\Support\Facades\Schema;
  */
 class ClassroomCurriculumSeeder extends Seeder
 {
+    /** ชุดเส้นทางเศรษฐี + เครื่องมือ เรียงตามลำดับที่อยากให้เรียน (ต่อท้ายชุดพื้นฐานเสมอ) */
+    public const PATH_COURSES = ['path-heart', 'business-pro', 'partner-tools', 'market-shop', 'seller-growth', 'seller-tools', 'member-tools'];
+
+    /**
+     * หลักสูตรตั้งต้นทั้งหมดตามลำดับ
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function curricula(): array
+    {
+        return array_merge(
+            require __DIR__.'/data/ClassroomCurriculum.php',
+            array_map(fn (string $key): array => require __DIR__.'/data/classroom/'.$key.'.php', self::PATH_COURSES)
+        );
+    }
+
     public function run(): void
     {
         if (! Schema::hasTable('classroom_modules') || ! Schema::hasColumn('classroom_courses', 'seed_key')) {
@@ -30,8 +48,7 @@ class ClassroomCurriculumSeeder extends Seeder
             return;
         }
 
-        /** @var array<int, array<string, mixed>> $curricula */
-        $curricula = require __DIR__.'/data/ClassroomCurriculum.php';
+        $curricula = self::curricula();
         $categories = ClassroomCategory::query()->pluck('id', 'slug');
         $sort = (int) ClassroomCourse::query()->general()->max('sort_order');
         $firstByAudience = [];
@@ -57,7 +74,7 @@ class ClassroomCurriculumSeeder extends Seeder
                     'level' => $data['level'] ?? 'beginner',
                     'xp_reward' => (int) ($data['xp_reward'] ?? 50),
                     'certificate_enabled' => true,
-                    'is_featured' => false,
+                    'is_featured' => (bool) ($data['featured'] ?? false),
                     'is_active' => true,
                     'rules_version' => '2026-12',
                     'question_count' => $hasExam ? (int) ($data['exam_question_count'] ?? 8) : 10,
@@ -114,30 +131,164 @@ class ClassroomCurriculumSeeder extends Seeder
             ]);
 
             foreach ($lessons as $lessonData) {
-                $type = $lessonData['type'] ?? ClassroomLesson::TYPE_ARTICLE;
-                $lesson = ClassroomLesson::create([
-                    'course_id' => $course->id,
-                    'module_id' => $module->id,
-                    'title' => mb_substr((string) $lessonData['title'], 0, 200),
-                    'type' => $type,
-                    'summary' => isset($lessonData['summary']) ? mb_substr((string) $lessonData['summary'], 0, 500) : null,
-                    'content' => $type === ClassroomLesson::TYPE_ARTICLE ? ($lessonData['content'] ?? '') : null,
-                    'youtube_id' => '',
-                    'duration_seconds' => 0,
-                    'min_read_seconds' => $type === ClassroomLesson::TYPE_ARTICLE ? (int) ($lessonData['min_read_seconds'] ?? 30) : 0,
-                    'pass_percent' => (int) ($lessonData['pass_percent'] ?? 60),
-                    'xp_reward' => $type === ClassroomLesson::TYPE_EXERCISE ? 15 : 10,
-                    'sort_order' => ++$lessonSort,
-                    'is_active' => true,
-                ]);
+                self::createLesson($course, $module, $lessonData, ++$lessonSort);
+            }
+        }
+    }
 
-                if ($type === ClassroomLesson::TYPE_EXERCISE) {
-                    foreach ($lessonData['questions'] ?? [] as $question) {
-                        self::addQuestion($course, $lesson, $question);
+    /**
+     * @param  array<string, mixed>  $lessonData
+     */
+    private static function createLesson(ClassroomCourse $course, ClassroomModule $module, array $lessonData, int $sort): void
+    {
+        $type = $lessonData['type'] ?? ClassroomLesson::TYPE_ARTICLE;
+        $lesson = ClassroomLesson::create([
+            'course_id' => $course->id,
+            'module_id' => $module->id,
+            'title' => mb_substr((string) $lessonData['title'], 0, 200),
+            'type' => $type,
+            'summary' => isset($lessonData['summary']) ? mb_substr((string) $lessonData['summary'], 0, 500) : null,
+            'content' => $type === ClassroomLesson::TYPE_ARTICLE ? ($lessonData['content'] ?? '') : null,
+            'youtube_id' => '',
+            'duration_seconds' => 0,
+            'min_read_seconds' => $type === ClassroomLesson::TYPE_ARTICLE ? (int) ($lessonData['min_read_seconds'] ?? 30) : 0,
+            'pass_percent' => (int) ($lessonData['pass_percent'] ?? 60),
+            'xp_reward' => $type === ClassroomLesson::TYPE_EXERCISE ? 15 : 10,
+            'sort_order' => $sort,
+            'is_active' => true,
+        ]);
+
+        if ($type === ClassroomLesson::TYPE_EXERCISE) {
+            foreach ($lessonData['questions'] ?? [] as $question) {
+                self::addQuestion($course, $lesson, $question);
+            }
+        }
+    }
+
+    /**
+     * เพิ่มบทเรียนใหม่เข้าหลักสูตรที่ลงเว็บไปแล้ว โดยไม่แตะบทเดิม (id และความคืบหน้าของผู้เรียนอยู่ครบ)
+     *
+     * วางต่อจากบทที่อยู่ก่อนหน้าในไฟล์เนื้อหา · มีชื่อบทนั้นแล้ว = ข้าม จึงรันซ้ำได้
+     *
+     * @param  array<int, string>  $titles
+     */
+    public static function addMissingLessons(string $seedKey, array $titles): int
+    {
+        $course = ClassroomCourse::query()->where('seed_key', $seedKey)->first();
+        $data = collect(self::curricula())->firstWhere('seed_key', $seedKey);
+        if ($course === null || $data === null) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($course, $data, $titles): int {
+            $added = 0;
+            $lessonSort = 0;
+            $moduleSort = 0;
+
+            foreach ($data['modules'] as $moduleData) {
+                $module = $course->modules()->where('title', $moduleData['title'])->first();
+                foreach ($moduleData['lessons'] as $lessonData) {
+                    $existing = $course->lessons()->where('title', $lessonData['title'])->first();
+                    if ($existing !== null) {
+                        $lessonSort = (int) $existing->sort_order;
+
+                        continue;
+                    }
+                    if (! in_array($lessonData['title'], $titles, true)) {
+                        continue;
+                    }
+
+                    if ($module === null) {
+                        $course->modules()->where('sort_order', '>', $moduleSort)->increment('sort_order');
+                        $module = ClassroomModule::create(['course_id' => $course->id, 'title' => $moduleData['title'], 'sort_order' => $moduleSort + 1]);
+                    }
+                    $course->lessons()->where('sort_order', '>', $lessonSort)->increment('sort_order');
+                    self::createLesson($course, $module, $lessonData, ++$lessonSort);
+                    $added++;
+                }
+                $moduleSort = $module !== null ? (int) $module->sort_order : $moduleSort;
+            }
+
+            return $added;
+        });
+    }
+
+    /**
+     * กระจายตำแหน่งคำตอบที่ถูก (ไฟล์เนื้อหาเขียนคำตอบไว้ข้อแรกให้อ่านตรวจง่าย)
+     *
+     * ข้อสอบท้ายคอร์สสลับตัวเลือกตอนเปิดชุดอยู่แล้ว แต่แบบฝึกหัดแสดงตามลำดับที่เก็บ ไม่กระจาย = กดข้อแรกก็ถูกเกือบทุกข้อ
+     * หมุนตามข้อความของข้อ ผลจึงเหมือนเดิมทุกเครื่องและทุกครั้งที่รัน
+     *
+     * @param  array<int, string>  $choices
+     * @param  array<int, int>  $indexes
+     * @return array{0: array<int, string>, 1: array<int, int>}
+     */
+    public static function spreadChoices(string $text, array $choices, array $indexes): array
+    {
+        $choices = array_values($choices);
+        $count = count($choices);
+        if ($count < 2) {
+            return [$choices, $indexes];
+        }
+
+        $shift = crc32($text) % $count;
+        $moved = [];
+        foreach ($choices as $i => $choice) {
+            $moved[($i + $shift) % $count] = $choice;
+        }
+        ksort($moved);
+        $indexes = array_map(fn (int $i): int => ($i + $shift) % $count, $indexes);
+        sort($indexes);
+
+        return [array_values($moved), $indexes];
+    }
+
+    /**
+     * กระจายคำตอบของแบบฝึกหัดที่ใส่ไว้ก่อนหน้านี้ — เฉพาะข้อที่ตัวเลือกยังตรงกับไฟล์เนื้อหาทุกตัว (แอดมินแก้แล้ว = ไม่แตะ)
+     *
+     * รันซ้ำได้: ข้อที่กระจายแล้วลำดับไม่ตรงกับไฟล์ จึงถูกข้าม
+     */
+    public static function spreadExistingExercises(): int
+    {
+        $changed = 0;
+
+        foreach (self::curricula() as $data) {
+            $course = ClassroomCourse::query()->where('seed_key', $data['seed_key'])->first();
+            if ($course === null) {
+                continue;
+            }
+
+            foreach ($data['modules'] ?? [] as $module) {
+                foreach ($module['lessons'] ?? [] as $lesson) {
+                    foreach ($lesson['questions'] ?? [] as $row) {
+                        [$text, $choices, $correct] = $row;
+                        if (($row[4] ?? null) === ClassroomQuestion::TYPE_TRUE_FALSE) {
+                            continue;
+                        }
+                        $indexes = array_values(array_map('intval', (array) $correct));
+                        [$newChoices, $newIndexes] = self::spreadChoices($text, $choices, $indexes);
+                        if ($newChoices === array_values($choices)) {
+                            continue;
+                        }
+
+                        $question = ClassroomQuestion::query()->where('course_id', $course->id)
+                            ->whereNotNull('lesson_id')->where('question', $text)->first();
+                        if ($question === null || $question->choices !== array_values($choices) || $question->correctIndexes() !== $indexes) {
+                            continue;
+                        }
+
+                        $question->update([
+                            'choices' => $newChoices,
+                            'correct_index' => $newIndexes[0] ?? 0,
+                            'correct_indexes' => $question->isMultiple() ? $newIndexes : null,
+                        ]);
+                        $changed++;
                     }
                 }
             }
         }
+
+        return $changed;
     }
 
     /**
@@ -151,6 +302,9 @@ class ClassroomCurriculumSeeder extends Seeder
             $choices = ClassroomQuestion::TRUE_FALSE_CHOICES;
         }
         $indexes = array_values(array_map('intval', (array) $correct));
+        if ($type !== ClassroomQuestion::TYPE_TRUE_FALSE) {
+            [$choices, $indexes] = self::spreadChoices($text, $choices, $indexes);
+        }
 
         ClassroomQuestion::create([
             'course_id' => $course->id,

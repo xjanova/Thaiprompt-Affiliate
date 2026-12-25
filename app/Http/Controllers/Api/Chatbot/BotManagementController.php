@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Chatbot;
 use App\Http\Controllers\Controller;
 use App\Models\AiBotProfile;
 use App\Services\Chatbot\HybridChatbotEngine;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -16,6 +17,9 @@ use Illuminate\Support\Facades\Validator;
  */
 class BotManagementController extends Controller
 {
+    /** รอ AI ได้นานสุดเท่ากับแชท LINE จริง */
+    private const TEST_TIMEOUT_SECONDS = 40;
+
     protected HybridChatbotEngine $chatbotEngine;
 
     public function __construct(HybridChatbotEngine $chatbotEngine)
@@ -217,7 +221,9 @@ class BotManagementController extends Controller
     }
 
     /**
-     * Test bot
+     * ทดสอบบอท — ได้คำตอบแบบเดียวกับที่ลูกค้าจะเห็นในแชท LINE
+     *
+     * แต่ละครั้งเป็นคำถามเดี่ยว ไม่จำบทสนทนาก่อนหน้า และคำตอบจาก AI นับรวมในโควต้ารายวันของเจ้าของบอท
      */
     public function test(Request $request, $id)
     {
@@ -225,8 +231,13 @@ class BotManagementController extends Controller
 
         $bot = AiBotProfile::where('owner_id', $user->id)->findOrFail($id);
 
+        // ความยาวสูงสุดเท่ากับข้อความ LINE หนึ่งข้อความ
         $validator = Validator::make($request->all(), [
-            'message' => 'required|string',
+            'message' => 'required|string|max:5000',
+        ], [
+            'message.required' => 'กรุณาพิมพ์ข้อความที่จะทดสอบ',
+            'message.string' => 'ข้อความที่จะทดสอบต้องเป็นตัวอักษร',
+            'message.max' => 'ข้อความทดสอบยาวได้ไม่เกิน 5,000 ตัวอักษร',
         ]);
 
         if ($validator->fails()) {
@@ -236,11 +247,62 @@ class BotManagementController extends Controller
             ], 422);
         }
 
-        $result = $this->chatbotEngine->processMessage($bot, $request->message);
+        $startTime = microtime(true);
+        $message = $request->input('message');
 
+        $keyword = $this->chatbotEngine->checkKeywordResponses($bot, $message);
+        if (trim((string) ($keyword['text'] ?? '')) !== '') {
+            return $this->testAnswer($startTime, [
+                'type' => 'keyword',
+                'response' => $keyword['text'],
+                'media' => $keyword['media'],
+                'quick_replies' => $keyword['quick_replies'],
+                'tokens_used' => 0,
+            ]);
+        }
+
+        if ($this->chatbotEngine->dailyLimitReached($bot)) {
+            return response()->json([
+                'success' => false,
+                'code' => 'BOT_DAILY_LIMIT',
+                'message' => 'วันนี้บอทของคุณใช้ AI ครบจำนวนที่กำหนดแล้ว ทดสอบใหม่ได้พรุ่งนี้',
+            ], 429);
+        }
+
+        // สถานะ archived กันไม่ให้แชทจริงของเจ้าของกับบอทตัวนี้มาต่อจากข้อความทดสอบ
+        // ห้ามลบบทสนทนานี้ทิ้ง เพราะ ai_usage_logs จะถูกลบตามและโควต้าของวันจะนับไม่ครบ
+        $conversation = $bot->conversations()->create([
+            'user_id' => $user->id,
+            'title' => 'ทดสอบบอท',
+            'status' => 'archived',
+            'started_at' => now(),
+            'archived_at' => now(),
+        ]);
+
+        $answer = $this->chatbotEngine->askAi($bot, $conversation, $message, self::TEST_TIMEOUT_SECONDS);
+
+        if ($answer === null) {
+            return response()->json([
+                'success' => false,
+                'code' => 'BOT_AI_UNAVAILABLE',
+                'message' => 'บอทยังตอบไม่ได้ในตอนนี้ กรุณาลองใหม่ในอีกสักครู่ ถ้ายังไม่ได้ ให้ลองเปลี่ยนโมเดล AI ของบอท',
+            ], 503);
+        }
+
+        return $this->testAnswer($startTime, [
+            'type' => 'ai',
+            'response' => $answer,
+            'provider' => $bot->provider->name,
+            'model' => $bot->model->model_identifier,
+            'tokens_used' => $conversation->total_tokens,
+        ]);
+    }
+
+    private function testAnswer(float $startTime, array $answer): JsonResponse
+    {
         return response()->json([
             'success' => true,
-            'data' => $result,
+            'data' => $answer + ['processing_time_ms' => (int) ((microtime(true) - $startTime) * 1000)],
         ]);
     }
 

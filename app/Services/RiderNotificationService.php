@@ -319,7 +319,7 @@ class RiderNotificationService
             default => [$title, $message],
         };
 
-        // 🥬 ตลาดสด (2026-12-23): ข้อความที่เดิมส่งแยกอีกชุดจาก FreshMarketOrderNotifier::riderEvent รวมไว้ที่นี่ — เหตุการณ์ละ 1 แจ้งเตือน
+        // 🥬 ตลาดไทยพร้อม (2026-12-23): ข้อความที่เดิมส่งแยกอีกชุดจาก FreshMarketOrderNotifier::riderEvent รวมไว้ที่นี่ — เหตุการณ์ละ 1 แจ้งเตือน
         if (self::sourceKey($job) === 'fresh-market') {
             // งานที่ส่งมอบด้วยรหัส/QR ระบบปิดออเดอร์ให้เอง → ไม่ต้องขอให้กดยืนยัน
             if ($event === 'completed' && ! $job->handover_required) {
@@ -362,7 +362,7 @@ class RiderNotificationService
             }
         }
 
-        // 🔊 เสียงน้องพร้อม (ที่เดียวสำหรับทั้งร้านค้าและตลาดสด — FreshMarketOrderNotifier::riderEvent ไม่ติดเสียงซ้ำ)
+        // 🔊 เสียงน้องพร้อม (ที่เดียวสำหรับทั้งร้านค้าและตลาดไทยพร้อม — FreshMarketOrderNotifier::riderEvent ไม่ติดเสียงซ้ำ)
         $buyerVoice = match ($event) {
             'accepted' => ['voice' => 'buyer_rider_assigned'],
             'picked_up' => ['voice' => 'buyer_rider_picked_up'],
@@ -401,7 +401,7 @@ class RiderNotificationService
     }
 
     /**
-     * ชนิดออเดอร์ต้นทางสำหรับแอป: shop (ร้านค้า) | fresh-market (ตลาดสด) | null
+     * ชนิดออเดอร์ต้นทางสำหรับแอป: shop (ร้านค้า) | fresh-market (ตลาดไทยพร้อม) | null
      */
     public static function sourceKey(RiderJob $job): ?string
     {

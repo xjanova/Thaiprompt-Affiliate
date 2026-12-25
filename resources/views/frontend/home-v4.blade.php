@@ -28,7 +28,7 @@
 
     // บริการหลัก 5 เสา — 'img' คือชื่อไฟล์ภาพประกอบใน public/images/art (ไม่มีไฟล์ = ตกไปใช้อีโมจิเดิม)
     $services = [
-        ['emoji' => '🛒', 'img' => 'svc-ecommerce', 'tag' => 'E-COMMERCE', 'th' => 'อีคอมเมิร์ซ & ตลาดสด', 'desc' => 'ช้อปสินค้าหลากหลายหมวด ส่งไว ปลอดภัย พร้อมระบบรีวิวจริง', 'url' => $shopUrl],
+        ['emoji' => '🛒', 'img' => 'svc-ecommerce', 'tag' => 'E-COMMERCE', 'th' => 'อีคอมเมิร์ซ & ตลาดไทยพร้อม', 'desc' => 'ช้อปสินค้าหลากหลายหมวด ส่งไว ปลอดภัย พร้อมระบบรีวิวจริง', 'url' => $shopUrl],
         ['emoji' => '🏍️', 'img' => 'svc-delivery', 'tag' => 'DELIVERY', 'th' => 'ไรเดอร์ & เดลิเวอรี่', 'desc' => 'ส่งอาหารและพัสดุทั่วเมือง ค่าส่งเป็นธรรม ติดตามเรียลไทม์', 'url' => '#services'],
         ['emoji' => '💰', 'img' => 'svc-wallet', 'tag' => 'WALLET', 'th' => 'กระเป๋าเงินดิจิทัล', 'desc' => 'จัดการเงิน เหรียญ TPX และปันผล จากแอปเดียว โปร่งใสบนเชน', 'url' => '#wallet'],
         ['emoji' => '📈', 'img' => 'svc-affiliate', 'tag' => 'AFFILIATE', 'th' => 'ปันผล & พันธมิตร', 'desc' => 'สร้างรายได้จากเครือข่าย ระบบคอมมิชชั่นโปร่งใส ตรวจสอบได้', 'url' => '#services'],
@@ -46,7 +46,7 @@
 @section('content')
 <div x-data="{ mobileMenu: false }">
 
-    {{-- ════════ NAV (คอมโพเนนต์กลาง ใช้ร่วมกับร้านค้า/ตลาดสด) ════════ --}}
+    {{-- ════════ NAV (คอมโพเนนต์กลาง ใช้ร่วมกับร้านค้า/ตลาดไทยพร้อม) ════════ --}}
     <x-theme-v4.public-header active="home"
         :links="[['href' => '#services', 'label' => 'บริการ'], ['href' => '#products', 'label' => 'สินค้า']]"
         :links-after="[['href' => '#wallet', 'label' => 'Wallet']]" />
@@ -66,7 +66,7 @@
             <div style="display:inline-flex; align-items:center; gap:9px; padding:7px 14px; border-radius:20px; background:var(--a1soft); color:var(--deep1); font-size:12px; font-weight:700; margin-bottom:18px;"><span style="width:8px; height:8px; border-radius:50%; background:var(--sf-ok,#4f9e7e); box-shadow:0 0 0 4px rgba(79,158,126,.18);"></span>แพลตฟอร์มคนไทย • เพื่อคนไทย • เพื่อเอเชีย</div>
             <h1 style="margin:0; font-size:clamp(32px,5.5vw,46px); line-height:1.12; font-weight:700; letter-spacing:-1px; color:var(--ink);"><span style="background:linear-gradient(135deg,var(--accent1),var(--deep1)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;">ไทยพร้อม</span> แพลตฟอร์ม<br/>เพื่อชีวิตที่ดีกว่า</h1>
             <div style="font-family:'Sora','Anuphan'; font-size:14px; font-weight:600; color:var(--deep2); margin-top:8px; letter-spacing:.3px;">ThaiPrompt · one platform for a better life</div>
-            <p style="font-size:15px; color:var(--ink2); line-height:1.7; margin:18px 0 22px; max-width:470px;">รวมทุกโซลูชันในที่เดียว — อีคอมเมิร์ซ &amp; ตลาดสด, ไรเดอร์, จัดการด้วย AI, กระเป๋าเงินดิจิทัล และระบบปันผลโปร่งใสด้วย Blockchain ของเราเอง</p>
+            <p style="font-size:15px; color:var(--ink2); line-height:1.7; margin:18px 0 22px; max-width:470px;">รวมทุกโซลูชันในที่เดียว — อีคอมเมิร์ซ &amp; ตลาดไทยพร้อม, ไรเดอร์, จัดการด้วย AI, กระเป๋าเงินดิจิทัล และระบบปันผลโปร่งใสด้วย Blockchain ของเราเอง</p>
             <div data-tour="site.about.start" style="display:flex; gap:12px; flex-wrap:wrap;">
                 <a href="{{ $shopUrl }}" style="text-decoration:none; display:inline-grid; place-items:center; padding:14px 26px; border-radius:14px; font-weight:700; font-size:14px; color:var(--on-accent,#fff); background:linear-gradient(135deg,var(--accent1),var(--accent2)); box-shadow:var(--raise); text-shadow:0 1px 2px rgba(0,0,0,.14);">🛒 ช้อปสินค้าเลย</a>
                 <a href="#products" style="text-decoration:none; display:inline-grid; place-items:center; padding:14px 24px; border-radius:14px; font-weight:600; font-size:14px; color:var(--ink); background:var(--card-bg); box-shadow:var(--raise);">ดูสินค้าแนะนำ</a>
@@ -145,8 +145,8 @@
                             <div style="font-size:13.5px; font-weight:600; color:var(--ink); line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:2.6em;">{{ $product->name }}</div>
                             <div style="margin-top:auto; display:flex; align-items:baseline; gap:7px;">
                                 <span style="font-family:'Sora','Anuphan'; font-size:18px; font-weight:800; color:var(--deep1);">฿{{ number_format($product->price, 0) }}</span>
-                                @if($product->compare_at_price && $product->compare_at_price > $product->price)
-                                    <span style="font-size:11.5px; color:var(--ink2); text-decoration:line-through;">฿{{ number_format($product->compare_at_price, 0) }}</span>
+                                @if($product->discount_percentage)
+                                    <span style="font-size:11.5px; color:var(--ink2); text-decoration:line-through;">฿{{ number_format($product->shown_compare_at_price, 0) }}</span>
                                 @endif
                             </div>
                             @unless($product->is_affiliate)

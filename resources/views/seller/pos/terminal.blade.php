@@ -32,7 +32,7 @@
     $posConfig = [
         'deviceId' => (int) $device->id,
         'sessionId' => (int) $session->id,
-        // VAT ขายหน้าร้าน: รวมในราคาแล้วเสมอ แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน (ตลาดสด = ไม่มี VAT)
+        // VAT ขายหน้าร้าน: รวมในราคาแล้วเสมอ แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน (ร้านไม่จด VAT และตลาดไทยพร้อม = ไม่มี VAT)
         'taxEnabled' => (bool) $vatConfig['tax_enabled'],
         'taxRate' => (float) $vatConfig['tax_percentage'],
         'taxInclusive' => true,
@@ -178,7 +178,7 @@
                         </div>
                     </div>
                 </template>
-                <div style="font-size:11px; color:var(--ink2);" x-text="cfg.vatNote"></div>
+                <div style="font-size:11px; color:var(--ink2);" x-show="cfg.vatNote" x-text="cfg.vatNote"></div>
                 <div style="display:flex; justify-content:space-between; align-items:baseline; padding-top:8px; border-top:1px solid color-mix(in srgb, var(--ink2) 20%, transparent);">
                     <span style="font-weight:800;">รวมทั้งสิ้น</span>
                     <span class="tp-num" style="font-size:24px; font-weight:800; color:var(--deep1);" x-text="money(total)"></span>

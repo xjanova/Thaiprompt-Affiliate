@@ -14,7 +14,11 @@ function tpIdCard(cfg) {
         frontSrc: '',
         drawError: false,
 
-        init() { this.draw(); },
+        async init() {
+            await this.draw();
+            // มาจากปุ่ม e-card (…#ecard) → เปิดบัตรเต็มจอให้เลย
+            if (location.hash === '#ecard' && ! this.drawError) this.show = true;
+        },
 
         async draw() {
             this.drawError = false;

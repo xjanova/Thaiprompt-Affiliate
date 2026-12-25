@@ -1,5 +1,5 @@
 {{--
-    คำสั่งซื้อของฉัน (ร้านค้าออนไลน์) — ธีมโนวาเต็ม
+    คำสั่งซื้อของฉัน (ร้าน e-commerce) — ธีมโนวาเต็ม
     ข้อมูลจาก OrderController::index: $orders (paginator + items.product), $statusCounts [all, pending, processing, shipped, completed]
     ตัวกรอง ?status= · ชำระใหม่ POST orders.retry-payment · ยืนยันรับของ POST orders.confirm-received · ยกเลิก (ต้องระบุเหตุผล) ที่หน้ารายละเอียด
 --}}
@@ -39,7 +39,7 @@
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">My orders</div>
             <h1 id="nvm-os-oi-h">คำสั่งซื้อของฉัน</h1>
-            <p class="nvm-ph__lead">ติดตามสถานะ ชำระเงิน และรีวิวสินค้าที่สั่งจากร้านค้าออนไลน์</p>
+            <p class="nvm-ph__lead">ติดตามสถานะ ชำระเงิน และรีวิวสินค้าที่สั่งจากร้าน e-commerce</p>
             <div class="nvm-bal">
                 <small>คำสั่งซื้อทั้งหมด</small>
                 <b class="nvm-foil nvm-num">{{ number_format((int) ($statusCounts['all'] ?? 0)) }}<span> รายการ</span></b>
@@ -49,7 +49,7 @@
                     <a class="nvm-btn nvm-btn--gold" href="{{ route('storefront.index') }}"><svg class="nvm-ico"><use href="#nvm-i-bag"/></svg>ช้อปต่อ</a>
                 @endif
                 @if(RouteFacade::has('taladsod.orders'))
-                    <a class="nvm-btn nvm-btn--ghost" href="{{ route('taladsod.orders') }}"><svg class="nvm-ico"><use href="#nvm-i-basket"/></svg>คำสั่งซื้อตลาดสด</a>
+                    <a class="nvm-btn nvm-btn--ghost" href="{{ route('taladsod.orders') }}"><svg class="nvm-ico"><use href="#nvm-i-basket"/></svg>คำสั่งซื้อตลาดไทยพร้อม</a>
                 @endif
             </div>
         </div>
@@ -156,7 +156,7 @@
         <div class="nvm-empty" data-tour="order.my-orders.empty">
             <img src="{{ asset('images/nova/icons/cart.webp') }}" alt="" width="86" height="86" loading="lazy">
             <b>{{ $oiStatus === '' ? 'ยังไม่มีคำสั่งซื้อ' : 'ไม่มีคำสั่งซื้อในสถานะนี้' }}</b>
-            {{ $oiStatus === '' ? 'เลือกซื้อสินค้าคุณภาพจากร้านค้าออนไลน์ได้เลย' : 'ลองเลือกสถานะอื่น' }}
+            {{ $oiStatus === '' ? 'เลือกซื้อสินค้าคุณภาพจากร้าน e-commerce ได้เลย' : 'ลองเลือกสถานะอื่น' }}
             @if($oiStatus === '' && RouteFacade::has('storefront.index'))
                 <div><a class="nvm-btn nvm-btn--gold" href="{{ route('storefront.index') }}"><svg class="nvm-ico"><use href="#nvm-i-bag"/></svg>เริ่มช้อปปิ้ง</a></div>
             @endif

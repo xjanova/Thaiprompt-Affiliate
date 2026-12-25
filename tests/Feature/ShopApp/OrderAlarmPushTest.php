@@ -458,7 +458,7 @@ class OrderAlarmPushTest extends HandoverTestCase
         $this->freshMarketWorld();
         [$shop, $sellerUser, $listing] = $this->makeFreshShop();
         $this->device($sellerUser, self::FCM, '3.403.0', false);
-        $order = $this->placeFreshRiderOrder($this->makeUser('ผู้ซื้อตลาดสด', 1000), $listing);
+        $order = $this->placeFreshRiderOrder($this->makeUser('ผู้ซื้อตลาดไทยพร้อม', 1000), $listing);
 
         $this->travel(1)->minutes();
         $this->artisan('voice-alerts:remind-unaccepted')->assertSuccessful();

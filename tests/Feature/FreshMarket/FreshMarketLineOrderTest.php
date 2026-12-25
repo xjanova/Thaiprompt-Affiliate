@@ -54,7 +54,7 @@ class FreshMarketLineOrderTest extends TestCase
         FreshMarketSetting::query()->delete();
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'x', 'platform_fee_percentage' => 0, 'fee_mode' => 'percentage',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'x', 'platform_fee_percentage' => 0, 'fee_mode' => 'percentage',
             'escrow_enabled' => true, 'cod_enabled' => false, 'rider_enabled' => true, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);
         FreshMarketSetting::clearCache();
@@ -370,7 +370,7 @@ class FreshMarketLineOrderTest extends TestCase
         $this->assertSame('rider', $order->delivery_type);
         $this->assertEqualsWithDelta(13.76, (float) $order->buyer_latitude, 0.00001);
         $this->assertGreaterThan(0, (float) $order->delivery_fee);
-        // สั่งส่ง = ราคาออนไลน์ (ราคาร้าน 50 + GP ตลาดสด 10%) × 2
+        // สั่งส่ง = ราคาออนไลน์ (ราคาร้าน 50 + GP ตลาดไทยพร้อม 10%) × 2
         $this->assertEqualsWithDelta(500 - 110 - (float) $order->delivery_fee, $this->balance(), 0.001);
     }
 

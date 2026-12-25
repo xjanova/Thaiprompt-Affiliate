@@ -1,5 +1,5 @@
 {{--
- | รายละเอียดออเดอร์ตลาดสด (ผู้ซื้อ — taladsod.orders.show) — ธีม V4 (frontend-v4)
+ | รายละเอียดออเดอร์ตลาดไทยพร้อม (ผู้ซื้อ — taladsod.orders.show) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@orderDetail
  | ตัวแปร: $order (seller, listing, riderJob.rider, items), $allowedActions (ของผู้ซื้อ: confirm|cancel), $canReview
  | ฟอร์ม: PUT taladsod.orders.confirm {buyer_rating?, buyer_review?, rider_rating?} · PUT taladsod.orders.cancel {reason?}
@@ -9,7 +9,7 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ออเดอร์ #'.$order->order_number.' · ตลาดสด')
+@section('title', 'ออเดอร์ #'.$order->order_number.' · ตลาดไทยพร้อม')
 
 @section('meta')
     <meta name="robots" content="noindex">
@@ -84,7 +84,7 @@
         <section data-tour="market.order.status" class="tp-card" style="padding:20px;">
             <div class="ts-row" style="justify-content:space-between; gap:12px;">
                 <div style="min-width:0;">
-                    <div class="sf-kicker">ออเดอร์ตลาดสด</div>
+                    <div class="sf-kicker">ออเดอร์ตลาดไทยพร้อม</div>
                     <h1 class="ts-h1" style="font-size:clamp(20px,4vw,27px);">#{{ $order->order_number }}</h1>
                     <div class="ts-muted ts-small" style="margin-top:4px;">สั่งเมื่อ {{ $ui::date($order->created_at) }} · {{ $ui::deliveryLabel($order->delivery_type) }}</div>
                 </div>

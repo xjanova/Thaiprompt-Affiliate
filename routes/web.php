@@ -88,7 +88,6 @@ Route::prefix('api/translate')->name('api.translate.')->middleware('throttle:60,
 });
 
 // 🗑️ (2026-10-13) ลบหน้า certificate.verify / certificate.share ของ Academy เดิมแล้ว
-//    (ใบรับรอง Food Passport ใช้ food-passport.certifications.verify แยกต่างหาก ไม่กระทบ)
 
 // Setup Routes
 // ⚠️ Setup: ระบบติดตั้งครั้งแรก - สร้าง Super Admin (Step-by-Step Wizard)
@@ -290,11 +289,17 @@ Route::get('/platform-wiki', function () {
 Route::post('/eve/chat', [\App\Http\Controllers\EveAssistantController::class, 'chat'])
     ->middleware('throttle:30,1')->name('eve.chat');
 
+// 🖼️ ส่งรูปให้น้อง Eve ดู · 🎙️ ถอดเสียงไมค์ (ใช้เมื่อเบราว์เซอร์ถอดเองไม่ได้) — นับ throttle แยกจากการพิมพ์คุย
+Route::post('/eve/photo', [\App\Http\Controllers\EveAssistantController::class, 'photo'])
+    ->middleware('throttle:8,1,eve-photo')->name('eve.photo');
+Route::post('/eve/voice', [\App\Http\Controllers\EveAssistantController::class, 'voice'])
+    ->middleware('throttle:15,1,eve-voice')->name('eve.voice');
+
 // 🔊 เสียงพูดน้อง Eve — พร็อกซี Google Translate TTS (ฟรี) ผ่านเซิร์ฟเวอร์เรา
 //    ยิงจากเบราว์เซอร์ตรงๆ ไม่ได้: <audio> ไม่รองรับ referrerpolicy → Google เห็น Referer เว็บเรา แล้วตอบ 404
 //    throttle สูงกว่า chat เพราะ 1 คำตอบถูกแบ่งเป็นหลายท่อน (ท่อนละ 1 คำขอ) และส่วนใหญ่เป็นแคชฮิต
 Route::get('/eve/tts', [\App\Http\Controllers\EveAssistantController::class, 'tts'])
-    ->middleware('throttle:120,1')->name('eve.tts');
+    ->middleware('throttle:120,1,eve-tts')->name('eve.tts'); // นับแยก: ท่อนเสียงของคำตอบต้องไม่กินโควต้าการพิมพ์คุย
 
 // 🧠 ความจำบทสนทนาของน้อง Eve — เฉพาะสมาชิกที่ล็อกอิน (เก็บ 7 วัน)
 //    ผู้ที่ไม่ได้ล็อกอินไม่มีความจำฝั่งเซิร์ฟเวอร์เลย จึงไม่ต้องมี endpoint ให้
@@ -306,6 +311,19 @@ Route::middleware('auth')->group(function () {
     // ปุ่ม "ล้างความจำ" — ทางลบข้อมูลด้วยตัวเองตาม PDPA สำหรับสมาชิกที่ใช้แต่เว็บ
     Route::delete('/eve/memory', [\App\Http\Controllers\EveAssistantController::class, 'forgetMemory'])
         ->middleware('throttle:10,1')->name('eve.memory.forget');
+
+    // 📸 น้อง Eve ลงสินค้าจากรูปถ่าย — หักเงินเฉพาะ /confirm (ปุ่ม OK ของร้าน) เท่านั้น
+    //    ⚠️ throttle ต้องมีชื่อแยก (ตัวที่ 3) — ไม่ใส่ = นับรวมกันทั้งบัญชี แล้วการถามสถานะระหว่างทำรูปจะกินโควต้าของปุ่ม OK
+    Route::prefix('eve/product')->name('eve.product.')->controller(\App\Http\Controllers\EveProductController::class)->group(function () {
+        Route::get('/', 'show')->middleware('throttle:90,1,eve-product-show')->name('show');
+        Route::post('/start', 'start')->middleware('throttle:20,1,eve-product-start')->name('start');
+        Route::post('/photo', 'photo')->middleware('throttle:15,1,eve-product-upload')->name('photo.store');
+        Route::patch('/', 'update')->middleware('throttle:60,1,eve-product-update')->name('update');
+        Route::post('/confirm', 'confirm')->middleware('throttle:10,1,eve-product-confirm')->name('confirm');
+        Route::post('/cancel', 'cancel')->middleware('throttle:20,1,eve-product-cancel')->name('cancel');
+        Route::post('/main-photo', 'mainPhoto')->middleware('throttle:20,1,eve-product-main')->name('main-photo');
+        Route::get('/{draft}/photo/{kind}', 'viewPhoto')->whereUuid('draft')->whereIn('kind', ['original', 'studio'])->middleware('throttle:120,1,eve-product-photo')->name('photo');
+    });
 });
 
 // หน้าเนื้อหา hardcode ใน Blade (ยกเลิกระบบจัดการเพจ) — ลิงก์ /page/* เดิมยังอยู่ในเว็บอื่นและผลค้นหา จึงต้อง redirect ถาวร
@@ -624,7 +642,7 @@ Route::middleware(['auth', 'role:'.implode(',', CheckRole::MEMBER_ROLES)])->pref
 });
 
 // Admin Routes (Protected by auth middleware and role check)
-Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:admin,super_admin', 'admin.counts'])->prefix('admin')->name('admin.')->group(function () {
     require __DIR__.'/admin.php';
 });
 
@@ -733,25 +751,30 @@ Route::prefix('horoscope')->name('horoscope.')->middleware(\App\Http\Middleware\
     });
 });
 
-// QR Code & Barcode Generator Routes (Public)
-// ⚠️ Public Tool: QR/Barcode generator เป็น SEO-friendly tool
-Route::prefix('qr-barcode')->name('qr-barcode.')->group(function () {
-    // Public routes
-    Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\QrBarcodeController::class, 'index'])->name('index');
-    Route::match(['GET', 'HEAD'], '/scanner', [\App\Http\Controllers\QrBarcodeController::class, 'scanner'])->name('scanner');
-    Route::post('/decode', [\App\Http\Controllers\QrBarcodeController::class, 'decode'])->name('decode');
-    Route::match(['GET', 'HEAD'], '/show/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'show'])->name('show');
-    Route::match(['GET', 'HEAD'], '/r/{shortUrl}', [\App\Http\Controllers\QrBarcodeController::class, 'redirect'])->name('redirect');
+// สตูดิโอ QR — หน้าสร้างและหน้าสแกนเปิดสาธารณะ (หน้า SEO) ส่วนคลังและสินค้าในร้านต้องล็อกอิน
+Route::prefix('qr-barcode')->name('qr-barcode.')->controller(\App\Http\Controllers\QrBarcodeController::class)->group(function () {
+    Route::match(['GET', 'HEAD'], '/', 'index')->name('index');
+    Route::match(['GET', 'HEAD'], '/scanner', 'scanner')->name('scanner');
+    // ลิงก์สั้นแบบเดิม — คงไว้ให้ป้ายที่พิมพ์ไปแล้วใช้ได้
+    Route::match(['GET', 'HEAD'], '/r/{shortUrl}', 'redirect')->where('shortUrl', '[A-Za-z0-9]{4,32}')->middleware('throttle:120,1,qr-go')->name('redirect');
 
-    // Authenticated routes
     Route::middleware('auth')->group(function () {
-        Route::post('/store', [\App\Http\Controllers\QrBarcodeController::class, 'store'])->name('store');
-        Route::put('/update/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'update'])->name('update');
-        Route::delete('/delete/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'destroy'])->name('destroy');
-        Route::post('/favorite/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'toggleFavorite'])->name('favorite');
-        Route::post('/batch-generate', [\App\Http\Controllers\QrBarcodeController::class, 'batchGenerate'])->name('batch-generate');
+        Route::get('/library', 'library')->name('library');
+        Route::get('/products', 'products')->middleware('throttle:90,1,qr-products')->name('products');
+        Route::get('/show/{id}', 'show')->whereNumber('id')->name('show');
+        Route::post('/store', 'store')->middleware('throttle:40,1,qr-write')->name('store');
+        Route::put('/update/{id}', 'update')->whereNumber('id')->middleware('throttle:60,1,qr-write')->name('update');
+        Route::delete('/delete/{id}', 'destroy')->whereNumber('id')->middleware('throttle:60,1,qr-write')->name('destroy');
+        Route::post('/favorite/{id}', 'toggleFavorite')->whereNumber('id')->middleware('throttle:60,1,qr-write')->name('favorite');
+        Route::post('/batch-generate', 'batchGenerate')->middleware('throttle:12,1,qr-batch')->name('batch-generate');
     });
 });
+
+// ลิงก์ติดตามใน QR — สั้นที่สุดเท่าที่ทำได้ ยิ่งสั้น QR ยิ่งโปร่งและสแกนง่าย
+Route::match(['GET', 'HEAD'], '/q/{shortUrl}', [\App\Http\Controllers\QrBarcodeController::class, 'redirect'])
+    ->where('shortUrl', '[A-Za-z0-9]{4,32}')
+    ->middleware('throttle:120,1,qr-go')
+    ->name('qr.go');
 
 // ========================================
 // LABEL DESIGNER SYSTEM ROUTES
@@ -1107,7 +1130,7 @@ Route::prefix('webhook')->name('webhook.')->group(function () {
             \App\Http\Middleware\TrackPageView::class,
         ]);
 
-    // LINE Fresh Market Webhook (ตลาดสดไทยพร้อม - LINE OA แยกจากดูดวง)
+    // LINE Fresh Market Webhook (ตลาดไทยพร้อม - LINE OA แยกจากดูดวง)
     // ⚡ withoutMiddleware: ลบ middleware ที่ไม่จำเป็นสำหรับ webhook
     Route::post('/line/taladsod', [\App\Http\Controllers\FreshMarketWebhookController::class, 'handle'])
         ->name('line.taladsod')

@@ -117,6 +117,12 @@
                         </span>
                     @endif
                 </div>
+                @if($rider->status === 'approved')
+                    <div class="nvm-hero__actions">
+                        <a class="nvm-btn nvm-btn--gold" href="{{ route('user.rider.card') }}#ecard"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg>แสดงบัตรไรเดอร์</a>
+                        <a class="nvm-btn nvm-btn--ghost" href="{{ route('user.rider.card') }}#print"><svg class="nvm-ico"><use href="#nvm-i-load"/></svg>โหลดไปพิมพ์</a>
+                    </div>
+                @endif
             </div>
             <img class="nvm-ph__art" src="{{ asset('images/nova/earn/rider.webp') }}" alt="" width="200" height="200">
         </div>
@@ -139,7 +145,7 @@
                 <b>ยังเปิดรับงานไม่ได้</b>
                 <p>{{ $onlineBlock['message'] }}</p>
                 @if(($onlineBlock['code'] ?? '') === 'KYC_REQUIRED')
-                    <p>ยืนยันด้วยบัตรประชาชนและใบหน้าในแอป หรือส่งรูปบนเว็บให้ทีมงานตรวจก็ได้</p>
+                    <p>{{ \App\Services\Ekyc\EkycGate::aiEnabled() ? 'ยืนยันด้วยบัตรประชาชนและใบหน้าในแอป หรือส่งรูปบนเว็บให้ทีมงานตรวจก็ได้' : 'ทำครั้งเดียว ทีมงานตรวจผ่านแล้วเปิดรับงานและถอนเงินได้' }}</p>
                 @endif
             </div>
             @if(($onlineBlock['code'] ?? '') === 'KYC_REQUIRED')
@@ -243,7 +249,10 @@
     {{-- ── งานที่กำลังทำ / งานรอรับใกล้คุณ ─────────────────────── --}}
     @if($activeJobData)
         @include('user.rider.partials.current-job', ['jobData' => $activeJobData])
+        {{-- กำลังส่งของอยู่ งานต้องมาก่อน ป้ายจึงอยู่ใต้การ์ดงาน --}}
+        <x-nova.learn-banner :user="auth()->user()" audience="rider" />
     @else
+        <x-nova.learn-banner :user="auth()->user()" audience="rider" />
         <section class="nvm-stack" aria-labelledby="nvm-rd-near-h" data-tour="rider.dashboard.near">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Near you</small><h2 id="nvm-rd-near-h">งานใกล้คุณ</h2></div>
@@ -252,6 +261,9 @@
             @include('user.rider.partials.available-jobs')
         </section>
     @endif
+
+    {{-- ── ป้ายแนะนำเครื่องมือ ── --}}
+    <x-nova.tools-banner area="rider" />
 
     <div class="nvm-split">
         {{-- ── งานล่าสุด ─────────────────────────────────────── --}}

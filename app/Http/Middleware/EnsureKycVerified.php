@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Middleware ตรวจสอบสถานะ KYC ของผู้ใช้
  *
  * ใช้สำหรับ routes ที่ต้องการให้ผู้ใช้ผ่านการยืนยันตัวตน (KYC) แล้ว
- * เช่น การเปิดร้านค้า, การถอนเงิน, การทำธุรกรรมสำคัญ
+ * เช่น การเปิดร้าน e-commerce, การถอนเงิน, การทำธุรกรรมสำคัญ
  */
 class EnsureKycVerified
 {
@@ -40,7 +40,7 @@ class EnsureKycVerified
         if (! $this->isKycApproved($user)) {
             // Redirect ไปหน้า onboarding ของ seller
             return redirect()->route('seller.onboarding.index')
-                ->with('warning', 'กรุณายืนยันตัวตน (KYC) ก่อนเปิดร้านค้า');
+                ->with('warning', 'กรุณายืนยันตัวตน (KYC) ก่อนเปิดร้าน e-commerce');
         }
 
         return $next($request);

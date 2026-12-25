@@ -37,7 +37,7 @@ class ShopCartService
     /** จำนวนรายการสูงสุดในตะกร้า (กันตะกร้าบวมจนคำนวณช้า) */
     public const MAX_LINES = 50;
 
-    /** เหตุผลที่ปิดเก็บเงินปลายทางกับไรเดอร์ (สัญญากลางไรเดอร์รอบ 2 — ข้อความเดียวกันทั้งร้านค้าและตลาดสด) */
+    /** เหตุผลที่ปิดเก็บเงินปลายทางกับไรเดอร์ (สัญญากลางไรเดอร์รอบ 2 — ข้อความเดียวกันทั้งร้านค้าและตลาดไทยพร้อม) */
     public const COD_PREPAID_REASON = 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ';
 
     public function __construct(
@@ -279,25 +279,16 @@ class ShopCartService
     /**
      * ราคาต่อหน่วยตามช่องทาง — คิดที่ server เสมอ ไม่เชื่อราคาจากแอป/ฟอร์ม/ราคาที่จำไว้ในตะกร้า
      *
-     * - รับที่ร้าน: ราคาร้าน (products.store_price · ข้อมูลเก่าที่ไม่มี store_price = price)
+     * - รับที่ร้าน: ราคาร้าน (products.store_price)
      * - ออนไลน์: ราคาร้าน × (1 + GP ปัจจุบัน) — ร้านได้ราคาร้านเต็มแม้ price ยังซิงก์ไม่ทัน
-     *   ข้อมูลเก่าที่ไม่มี store_price / สินค้า affiliate = price เดิม (ไม่บวก GP ซ้ำบนราคาที่รวม GP แล้ว)
+     * - ร้านจด VAT (2026-12-25): ทั้งสองช่องทางรวม VAT ในราคาแล้ว ไม่บวกเพิ่มตอนชำระ · ร้านไม่จด VAT ไม่มี VAT
+     *   ข้อมูลเก่าที่ไม่มี store_price / สินค้า affiliate = price เดิม (ไม่บวกซ้ำบนราคาที่ลูกค้าเห็นอยู่แล้ว)
      *
      * @param  PricingEngine|null  $engine  ส่ง instance เดิมมาเมื่อคิดหลายแถว (memo ค่าตั้ง)
      */
     public function unitPriceForChannel(Product $product, string $channel, ?PricingEngine $engine = null): float
     {
-        $engine ??= app(PricingEngine::class);
-
-        if ($channel !== PricingEngine::CHANNEL_ONLINE) {
-            return $engine->storePriceOf($product);
-        }
-
-        if ($product->is_affiliate || ! is_numeric($product->getAttribute('store_price'))) {
-            return round((float) $product->price, 2);
-        }
-
-        return $engine->onlinePriceForProduct($product);
+        return ($engine ?? app(PricingEngine::class))->productUnitPrice($product, $channel);
     }
 
     /**
@@ -332,6 +323,8 @@ class ShopCartService
                     'lines' => [],
                     'subtotal' => 0.0,
                     'has_physical' => false,
+                    // 🧾 VAT ที่รวมอยู่ในราคาของร้านนี้ (%) · ร้านไม่จด VAT = 0 → ไม่คิดและไม่แสดง VAT
+                    'vat_rate' => $engine->productVatRate($product),
                 ];
             }
 
@@ -495,13 +488,74 @@ class ShopCartService
         $usePickup = $deliveryMethod === Order::DELIVERY_PICKUP && $group['has_physical'];
 
         $group['delivery_method'] = $useRider ? Order::DELIVERY_RIDER : ($usePickup ? Order::DELIVERY_PICKUP : Order::DELIVERY_PARCEL);
-        $group['shipping_fee'] = $useRider ? (float) ($rider['fee'] ?? 0) : ($usePickup ? 0.0 : $parcelFee);
-        $group['parcel_fee'] = $parcelFee;
+        $group['shipping_fee'] = $this->feeWithVat($group, $useRider ? (float) ($rider['fee'] ?? 0) : ($usePickup ? 0.0 : $parcelFee));
+        $group['parcel_fee'] = $this->feeWithVat($group, $parcelFee);
+        // ยอดใน rider เป็นยอดก่อน VAT (ฐานแบ่งเงินไรเดอร์/ร้าน) — ที่ส่งให้ผู้ซื้อเห็นใช้ riderForBuyer()
         $group['rider'] = $rider;
         $group['pickup'] = $pickup;
         $group['cod'] = $this->codFor($group);
 
         return $group;
+    }
+
+    /**
+     * 🧾 ค่าส่งที่ผู้ซื้อเห็นและจ่าย — ร้านจด VAT รวม VAT แล้ว (ค่าส่ง 40 → 42.80) · ร้านไม่จด VAT เท่าเดิม
+     *
+     * @param  array<string, mixed>  $group
+     */
+    private function feeWithVat(array $group, float $fee): float
+    {
+        return app(PricingEngine::class)->priceWithVat($fee, (float) ($group['vat_rate'] ?? 0));
+    }
+
+    /**
+     * ข้อมูลไรเดอร์ของกลุ่มสำหรับแสดงให้ผู้ซื้อ — ค่าส่งและส่วนที่ร้านออกให้เป็นยอดรวม VAT เหมือนค่าส่งที่จ่ายจริง
+     *
+     * @param  array<string, mixed>  $group
+     * @return array<string, mixed>
+     */
+    private function riderForBuyer(array $group): array
+    {
+        $rider = $group['rider'];
+
+        if ((float) ($group['vat_rate'] ?? 0) > 0) {
+            foreach (['fee', 'fee_full', 'surcharge'] as $key) {
+                if ($rider[$key] !== null) {
+                    $rider[$key] = $this->feeWithVat($group, (float) $rider[$key]);
+                }
+            }
+            if ($rider['fee'] !== null && $rider['fee_full'] !== null) {
+                // ค่าส่งเต็ม = ที่ผู้ซื้อจ่าย + ที่ร้านออก ลงตัวทุกสตางค์
+                $rider['shop_subsidy'] = round(max(0.0, $rider['fee_full'] - $rider['fee']), 2);
+            }
+        }
+
+        return $rider;
+    }
+
+    /**
+     * 🧾 VAT ที่รวมอยู่ในยอดชำระของกลุ่มร้านนี้ (ร้านไม่จด VAT = 0) — ใช้ทั้งใบเสนอราคาและตอนสร้างออเดอร์
+     *
+     * คิดทีละบรรทัดหลังหักส่วนลด + ค่าส่งที่จ่ายจริง เพราะระบบแบ่งเงินถอด VAT ทีละบรรทัดเหมือนกัน
+     * → เงินร้าน + GP + ค่าส่ง + VAT รวมกันเท่ายอดที่ลูกค้าจ่ายทุกสตางค์
+     *
+     * @param  array<string, mixed>  $group  ผลจาก buildGroups()
+     * @param  array<int|string, float>  $lineDiscounts  line_key => ส่วนลดคูปองของร้าน
+     */
+    public function vatIncludedIn(array $group, array $lineDiscounts = [], float $shippingDiscount = 0.0): float
+    {
+        $rate = (float) ($group['vat_rate'] ?? 0);
+        if ($rate <= 0) {
+            return 0.0;
+        }
+
+        $engine = app(PricingEngine::class);
+        $vat = $engine->vatInPrice(round((float) $group['shipping_fee'] - $shippingDiscount, 2), $rate);
+        foreach ($group['lines'] as $line) {
+            $vat += $engine->vatInPrice(round((float) $line['line_total'] - (float) ($lineDiscounts[$line['line_key']] ?? 0), 2), $rate);
+        }
+
+        return round($vat, 2);
     }
 
     /**
@@ -521,7 +575,7 @@ class ShopCartService
     /**
      * รายได้สุทธิที่ร้านคาดว่าจะได้จากกลุ่มนี้ (ฐานของเพดานต้นทุนไรเดอร์ — C1)
      *
-     * สูตรเดียวกับตอนแบ่งเงิน (OrderDistributionService::computeItem): ต่อบรรทัด = ยอดหลังส่วนลดร้าน − GP − VAT − ค่าแนะนำ
+     * สูตรเดียวกับตอนแบ่งเงิน (OrderDistributionService::computeItem): ต่อบรรทัด = ยอดหลังส่วนลดร้าน − VAT ในราคา − GP − ค่าแนะนำ
      * ตามอัตราปัจจุบันของ PricingEngine และช่องทางของกลุ่ม (price_channel) · รวมแล้วไม่ติดลบ
      *
      * @param  array<string, mixed>  $group
@@ -601,7 +655,7 @@ class ShopCartService
             $rider['bonus_capped'] = (bool) $capped['bonus_capped'];
 
             $group['rider'] = $rider;
-            $group['shipping_fee'] = (float) $rider['fee'];
+            $group['shipping_fee'] = $this->feeWithVat($group, (float) $rider['fee']);
             $group['cod'] = $this->codFor($group);
             $groups[$i] = $group;
         }
@@ -675,13 +729,14 @@ class ShopCartService
             $priced = $groupLines[(int) $item->id] ?? null;
 
             $store = $product?->resolveStore();
-            $compare = $product && $product->compare_at_price !== null ? round((float) $product->compare_at_price, 2) : null;
+            $compare = null;
             $isLivePrice = false;
 
             if ($priced !== null) {
                 $channel = $priced['price_channel'];
                 $unitPrice = (float) $priced['unit_price'];
                 $pickupPrice = (float) $priced['pickup_unit_price'];
+                $compare = $engine->compareAtPriceForProduct($product, $channel);
                 if (! empty($priced['is_live_price'])) {
                     $isLivePrice = true;
                     $compare = max((float) $compare, (float) $priced['normal_price']);
@@ -691,6 +746,7 @@ class ShopCartService
                 $channel = self::priceChannelFor($deliveryMethod, ! $product->is_virtual);
                 $unitPrice = $this->unitPriceForChannel($product, $channel, $engine);
                 $pickupPrice = $this->unitPriceForChannel($product, PricingEngine::CHANNEL_PICKUP, $engine);
+                $compare = $engine->compareAtPriceForProduct($product, $channel);
             } else {
                 $channel = PricingEngine::CHANNEL_ONLINE;
                 $unitPrice = round((float) $item->price, 2);
@@ -736,9 +792,9 @@ class ShopCartService
             }
         }
 
-        // VAT ผู้ซื้อ: สูตรเดียวกับตอนสั่งซื้อ (ShopCheckoutService) — คิดต่อร้าน เพราะ 1 ร้าน = 1 ออเดอร์
-        $pricing = app(PricingEngine::class);
-        $vatRate = $pricing->buyerVatRate();
+        // 🧾 VAT (2026-12-25): ร้านจด VAT รวมในราคาและค่าส่งแล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT ไม่มี VAT
+        //    vat_included = ยอดที่รวมอยู่ (แสดงเป็นหมายเหตุ) · คีย์ vat เดิมแปลว่า "บวกเพิ่ม" แอปรุ่นเก่าวาดเป็นบรรทัด +VAT → 0 เสมอ
+        $vatRate = 0.0;
 
         $storesOut = [];
         $subtotal = 0.0;
@@ -747,14 +803,16 @@ class ShopCartService
         $vatTotal = 0.0;
         foreach ($groups as $group) {
             $discount = ($coupon && $coupon['group_key'] === $group['key']) ? (float) $coupon['total_discount'] : 0.0;
-            $taxable = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $discount), 2);
-            $vat = $pricing->buyerVat($taxable);
-            $total = round($taxable + $vat, 2);
+            $total = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $discount), 2);
+            $vatIncluded = $discount > 0
+                ? $this->vatIncludedIn($group, (array) ($coupon['line_discounts'] ?? []), (float) ($coupon['shipping_discount'] ?? 0))
+                : $this->vatIncludedIn($group);
+            $vatRate = max($vatRate, (float) $group['vat_rate']);
 
             $subtotal += $group['subtotal'];
             $shippingTotal += $group['shipping_fee'];
             $discountTotal += $discount;
-            $vatTotal += $vat;
+            $vatTotal += $vatIncluded;
 
             $storesOut[] = [
                 'key' => $group['key'],
@@ -766,9 +824,9 @@ class ShopCartService
                 'shipping_fee' => round($group['shipping_fee'], 2),
                 'parcel_fee' => round($group['parcel_fee'], 2),
                 'discount' => round($discount, 2),
-                'vat' => $vat,
+                'vat' => 0.0,
                 'total' => $total,
-                'rider' => $group['rider'],
+                'rider' => $this->riderForBuyer($group),
                 // 🏪 รับที่ร้าน {available, reason, point: {store_name, address, latitude, longitude, phone}} · คีย์ใหม่ แอปรุ่นเก่าไม่อ่าน
                 'pickup' => $group['pickup'],
                 // 🏪 (2026-12-19) ช่องทางราคาของร้านนี้ + ยอดสินค้าถ้ารับที่ร้าน (ราคาร้าน ก่อนส่วนลด/VAT) · คีย์ใหม่ต่อท้าย
@@ -780,13 +838,16 @@ class ShopCartService
                 'cod' => $group['cod'],
                 // มีสินค้าที่ต้องจัดส่ง (ไม่ใช่ดิจิทัลล้วน) → แอปบังคับให้มีที่อยู่ที่ผู้ซื้อเลือกบนจอก่อนสั่ง
                 'has_physical' => (bool) $group['has_physical'],
+                // 🧾 (2026-12-25) VAT ที่รวมอยู่ใน total แล้ว · ร้านไม่จด VAT = 0 ทั้งคู่ (จอไม่ต้องแสดงอะไรเรื่อง VAT)
+                'vat_rate' => (float) $group['vat_rate'],
+                'vat_included' => $vatIncluded,
             ];
         }
 
         $subtotal = round($subtotal, 2);
         $threshold = (float) ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD;
         $vatTotal = round($vatTotal, 2);
-        // รวมจากยอดต่อร้าน (VAT ปัดต่อร้าน) → ตรงกับผลรวม total_amount ของออเดอร์ที่จะสร้างทุกสตางค์
+        // รวมจากยอดต่อร้าน → ตรงกับผลรวม total_amount ของออเดอร์ที่จะสร้างทุกสตางค์
         $grandTotal = round(array_sum(array_column($storesOut, 'total')), 2);
         // 🪙 ยอดรวมเป็นเหรียญ TPIX โดยประมาณ (แปลงจากยอดบาท) — ยอดเหรียญจริงออกตอนเลือกจ่ายด้วย TPIX
         // ตะกร้าที่มีสินค้า Lazada จ่ายด้วย TPIX ไม่ได้ → ไม่แสดงยอดรวม TPIX
@@ -819,9 +880,10 @@ class ShopCartService
                 'subtotal' => $subtotal,
                 'shipping_fee' => round($shippingTotal, 2),
                 'discount' => round($discountTotal, 2),
-                // VAT บวกเพิ่ม (ลูกค้าจ่าย แพลตฟอร์มนำส่ง) — คีย์ใหม่ต่อท้าย แอปรุ่นเก่าที่ไม่อ่านยังได้ grand_total ที่ถูก
+                // vat = ยอดบวกเพิ่ม (0 เสมอตั้งแต่ 2026-12-25) · vat_included = VAT ที่รวมอยู่ใน grand_total แล้ว (เฉพาะร้านจด VAT)
                 'vat_rate' => $vatRate,
-                'vat' => $vatTotal,
+                'vat' => 0.0,
+                'vat_included' => $vatTotal,
                 'grand_total' => $grandTotal,
                 'grand_total_tpix' => $grandTotalTpix['price_tpix'],
                 'tpix' => $grandTotalTpix['tpix'],

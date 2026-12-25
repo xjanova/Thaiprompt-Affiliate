@@ -19,6 +19,16 @@ use Illuminate\Support\Facades\Auth;
 class MarketplaceController extends Controller
 {
     /**
+     * ข้อมูลบอทที่สมาชิกคนอื่นเห็นได้ (ชุดเดียวกับที่หน้าเว็บตลาดบอทแสดง)
+     *
+     * เพิ่มคอลัมน์ใหม่ในตารางแล้วจะไม่ออกไปเอง ต้องเพิ่มชื่อที่นี่ก่อน
+     */
+    private const PUBLIC_BOT_FIELDS = [
+        'id', 'name', 'display_name', 'description', 'enable_knowledge_base', 'enable_web_search', 'is_rentable',
+        'rental_price_per_month', 'rental_price_per_message', 'created_at', 'active_rentals_count', 'owner', 'provider', 'model',
+    ];
+
+    /**
      * Get all bots available in marketplace
      */
     public function index(Request $request)
@@ -52,7 +62,8 @@ class MarketplaceController extends Controller
         }
 
         // Sort
-        $sortBy = $request->get('sort_by', 'created_at');
+        // เรียงได้เฉพาะค่าที่อยู่ในรายการที่ส่งออก
+        $sortBy = in_array($request->get('sort_by'), ['popular', 'price', 'name'], true) ? $request->get('sort_by') : 'created_at';
         $sortOrder = $request->get('sort_order', 'desc');
 
         if ($sortBy === 'popular') {
@@ -66,7 +77,7 @@ class MarketplaceController extends Controller
         }
 
         // 🪙 เพิ่มราคาเป็นเหรียญ TPIX ต่อท้ายข้อมูลบอทเดิม (คีย์เดิมไม่เปลี่ยน)
-        $bots = $query->paginate(12)->through(fn (AiBotProfile $bot) => array_merge($bot->toArray(), $this->botTpix($bot)));
+        $bots = $query->paginate(12)->through(fn (AiBotProfile $bot) => array_merge($this->publicBot($bot)->toArray(), $this->botTpix($bot)));
 
         return response()->json([
             'success' => true,
@@ -90,7 +101,7 @@ class MarketplaceController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'bot' => array_merge($bot->toArray(), $this->botTpix($bot)),
+                'bot' => array_merge($this->publicBot($bot)->toArray(), $this->botTpix($bot)),
                 'stats' => [
                     'active_rentals' => $bot->active_rentals_count,
                     'total_conversations' => $bot->conversations()->count(),
@@ -121,6 +132,12 @@ class MarketplaceController extends Controller
             ->with(['botProfile.owner'])
             ->latest()
             ->paginate(20);
+        foreach ($rentals as $rental) {
+            // บอทที่ถูกลบแล้วไม่มีข้อมูลให้จำกัด
+            if ($rental->botProfile) {
+                $this->publicBot($rental->botProfile);
+            }
+        }
 
         return response()->json([
             'success' => true,
@@ -146,6 +163,9 @@ class MarketplaceController extends Controller
             ->with(['botProfile', 'renter'])
             ->latest()
             ->paginate(20);
+        foreach ($rentals as $rental) {
+            $rental->renter?->setVisible(['name']);
+        }
 
         // คำนวณสถิติรายได้จาก OwnerEarning model
         $stats = [
@@ -202,6 +222,20 @@ class MarketplaceController extends Controller
             'code' => 'BOT_RENTAL_CLOSED',
             'message' => RentalService::CLOSED_MESSAGE,
         ], 403);
+    }
+
+    /**
+     * จำกัดบอทและข้อมูลที่ผูกอยู่ให้เหลือเฉพาะที่สมาชิกคนอื่นเห็นได้
+     */
+    private function publicBot(AiBotProfile $bot): AiBotProfile
+    {
+        foreach (['owner' => ['name'], 'provider' => ['id', 'name', 'display_name'], 'model' => ['id', 'model_identifier', 'display_name']] as $relation => $fields) {
+            if ($bot->relationLoaded($relation)) {
+                $bot->getRelation($relation)?->setVisible($fields);
+            }
+        }
+
+        return $bot->setVisible(self::PUBLIC_BOT_FIELDS);
     }
 
     /**

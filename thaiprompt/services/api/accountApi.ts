@@ -112,11 +112,11 @@ export const sendTestPush = (): Promise<ApiResult<{ sent: number }>> => apiPost<
 // ห้ามฮาร์ดโค้ดค่าธรรมเนียม/ภาษี/ขั้นต่ำในแอป ใช้ค่าจาก info/preview เท่านั้น
 //
 // ภาษีหัก ณ ที่จ่าย (2026-12-23): หักทุกครั้งที่ถอน อัตราขึ้นกับ "ที่มาของเงิน" ในกระเป๋า
-//   ไรเดอร์จ่ายครึ่งเดียว (แพลตฟอร์มออกให้อีกครึ่ง) · ยอดขายร้านค้าออนไลน์ไม่หัก · ที่เหลืออัตราหลัก
+//   ไรเดอร์จ่ายครึ่งเดียว (แพลตฟอร์มออกให้อีกครึ่ง) · ยอดขายร้าน e-commerce ไม่หัก · ที่เหลืออัตราหลัก
 //   ตัวเลขและเหตุผลทุกบรรทัดมาจาก server · server รุ่นเก่าไม่ส่ง = ได้รายการว่าง หน้าจอทำงานแบบเดิม
 // =====================================================
 
-/** ที่มาของเงิน: รายได้อื่น / ตลาดสด / เติมเองหรือได้คืน / ไรเดอร์ / ร้านค้าออนไลน์ (server เพิ่มแบบใหม่ได้) */
+/** ที่มาของเงิน: รายได้อื่น / ตลาดไทยพร้อม / เติมเองหรือได้คืน / ไรเดอร์ / ร้าน e-commerce (server เพิ่มแบบใหม่ได้) */
 export type WithdrawTaxSource = 'general' | 'fresh' | 'own' | 'rider' | 'shop' | string;
 
 /** ภาษีของยอดถอน 1 ส่วน (แยกตามที่มาของเงิน) */
@@ -170,7 +170,42 @@ export interface PayoutAccount {
   has_proof?: boolean;
 }
 
+/** กระเป๋าของตัวเอง: personal = ส่วนตัว · market = ร้านตลาดไทยพร้อม · shop = ร้าน e-commerce */
+export type OwnWallet = 'personal' | 'market' | 'shop';
+
+export const OWN_WALLET_LABELS: Record<OwnWallet, string> = {
+  personal: 'กระเป๋าส่วนตัว',
+  market: 'กระเป๋าร้านตลาดไทยพร้อม',
+  shop: 'กระเป๋าร้าน e-commerce',
+};
+
+/** อ่านชนิดกระเป๋าจากพารามิเตอร์/API (ไม่รู้จัก = ส่วนตัว) */
+export const toOwnWallet = (value: unknown): OwnWallet => (value === 'market' || value === 'shop' ? value : 'personal');
+
+/** การ์ดกระเป๋า 1 ใบ */
+export interface OwnWalletCard {
+  type: OwnWallet;
+  label: string;
+  description: string;
+  balance: number;
+  pending: number;
+}
+
+/** server รุ่นเก่าไม่ส่ง wallets → [] (แสดงใบเดียวเหมือนเดิม) */
+export const normalizeOwnWallets = (raw: unknown): OwnWalletCard[] =>
+  (Array.isArray(raw) ? raw : [])
+    .filter((w: any) => w?.type === 'personal' || w?.type === 'market' || w?.type === 'shop')
+    .map((w: any) => ({
+      type: toOwnWallet(w.type),
+      label: String(w.label || OWN_WALLET_LABELS[toOwnWallet(w.type)]),
+      description: String(w.description || ''),
+      balance: toMoney(w.balance),
+      pending: toMoney(w.pending),
+    }));
+
 export interface WithdrawInfo {
+  /** กระเป๋าทุกใบที่มี · [] = server รุ่นเก่าที่ยังไม่แยกกระเป๋า */
+  wallets: OwnWalletCard[];
   balance: number;
   currency: string;
   has_pin: boolean;
@@ -246,6 +281,8 @@ export interface Withdrawal {
 }
 
 export interface WithdrawBody {
+  /** ไม่ส่ง = กระเป๋าส่วนตัว */
+  wallet?: OwnWallet;
   amount: number;
   /** 6 หลัก */
   pin: string;
@@ -283,10 +320,10 @@ const rowsOf = (value: unknown): Record<string, unknown>[] => {
 
 const TAX_SOURCE_LABEL: Record<string, string> = {
   general: 'รายได้อื่นและเงินรับโอน',
-  fresh: 'ยอดขายตลาดสด',
+  fresh: 'ยอดขายตลาดไทยพร้อม',
   own: 'เงินที่เติมเองหรือได้คืน',
   rider: 'รายได้ไรเดอร์',
-  shop: 'ยอดขายร้านค้าออนไลน์',
+  shop: 'ยอดขายร้าน e-commerce',
 };
 
 const taxSourceLabel = (label: unknown, source: string): string =>
@@ -332,6 +369,7 @@ export const normalizeTaxPolicy = (raw: unknown): WithdrawTaxRule[] => {
 export const normalizeWithdrawInfo = (raw: any): WithdrawInfo => ({
   ...(raw && typeof raw === 'object' ? raw : {}),
   balance: toMoney(raw?.balance),
+  wallets: normalizeOwnWallets(raw?.wallets),
   pending_withdrawal_amount: toMoney(raw?.pending_withdrawal_amount),
   blocking_debt_amount: toMoney(raw?.blocking_debt_amount),
   limits: {
@@ -396,12 +434,12 @@ const mapData = <A, B>(result: ApiResult<A>, map: (data: A) => B): ApiResult<B> 
   result.success ? { ...result, data: map(result.data) } : result;
 
 /** GET /wallet/withdraw/info */
-export const getWithdrawInfo = async (): Promise<ApiResult<WithdrawInfo>> =>
-  mapData(await apiGet<unknown>('/wallet/withdraw/info'), normalizeWithdrawInfo);
+export const getWithdrawInfo = async (wallet: OwnWallet = 'personal'): Promise<ApiResult<WithdrawInfo>> =>
+  mapData(await apiGet<unknown>('/wallet/withdraw/info', wallet !== 'personal' ? { wallet } : undefined), normalizeWithdrawInfo);
 
 /** GET /wallet/withdraw/preview?amount= (throttle 30/นาที — debounce ตอนพิมพ์) */
-export const previewWithdraw = async (amount: number): Promise<ApiResult<WithdrawPreview>> => {
-  const result = await apiGet<unknown>('/wallet/withdraw/preview', { amount });
+export const previewWithdraw = async (amount: number, wallet: OwnWallet = 'personal'): Promise<ApiResult<WithdrawPreview>> => {
+  const result = await apiGet<unknown>('/wallet/withdraw/preview', wallet !== 'personal' ? { amount, wallet } : { amount });
   if (!result.success) return result;
   const data = normalizeWithdrawPreview(result.data, amount);
   // ไม่มียอดสุทธิ = ยังไม่รู้ว่าจะได้รับเท่าไร → ให้ลองใหม่ ไม่เดาตัวเลขเอง
@@ -421,6 +459,16 @@ export const previewWithdraw = async (amount: number): Promise<ApiResult<Withdra
  */
 export const withdraw = async (body: WithdrawBody, idempotencyKey: string = newIdempotencyKey()): Promise<ApiResult<Withdrawal>> =>
   mapData(await apiPost<unknown>('/wallet/withdraw', body, { headers: { 'Idempotency-Key': idempotencyKey } }), normalizeWithdrawal);
+
+/** POST /wallet/move — ย้ายเงินระหว่างกระเป๋าของตัวเอง (ไม่มีค่าธรรมเนียม) */
+export const moveOwnMoney = async (
+  body: { from: OwnWallet; to: OwnWallet; amount: number; pin: string },
+  idempotencyKey: string
+): Promise<ApiResult<{ balance: number; wallets: OwnWalletCard[] }>> =>
+  mapData(await apiPost<any>('/wallet/move', body, { headers: { 'Idempotency-Key': idempotencyKey } }), (raw) => ({
+    balance: toMoney(raw?.balance),
+    wallets: normalizeOwnWallets(raw?.wallets),
+  }));
 
 /** GET /wallet/withdrawals?page= */
 export const getWithdrawals = async (page: number = 1): Promise<ApiResult<{ items: Withdrawal[]; pagination: Pagination }>> =>

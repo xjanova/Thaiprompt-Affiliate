@@ -3,13 +3,13 @@
 namespace Tests\Feature\RiderR2;
 
 use App\Exceptions\RiderJobException;
-use App\Http\Middleware\EnsureEkycVerified;
 use App\Models\DeliveryHandover;
 use App\Models\FreshMarketSetting;
 use App\Models\Order;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\User;
+use App\Services\Ekyc\EkycGate;
 use App\Services\FreshMarketChannelManager;
 use App\Services\RiderJobService;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -208,7 +208,7 @@ class RiderAppOnlyTest extends HandoverTestCase
             ->assertExactJson([
                 'success' => false,
                 'code' => 'KYC_REQUIRED',
-                'message' => EnsureEkycVerified::MESSAGE,
+                'message' => EkycGate::MANUAL_MESSAGE,
                 'data' => ['kyc_status' => 'pending'],
             ]);
         $this->assertSame('pending', $job->fresh()->status);

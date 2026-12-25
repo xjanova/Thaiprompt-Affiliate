@@ -1,5 +1,5 @@
 {{--
- | ตะกร้าตลาดสด (taladsod.cart) — แยกตามร้าน ชำระทีละร้าน — ธีม V4 (frontend-v4)
+ | ตะกร้าตลาดไทยพร้อม (taladsod.cart) — แยกตามร้าน ชำระทีละร้าน — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\CartController@index
  | ตัวแปร: $cart {shops[{seller{id,shop_name,shop_image,is_mobile,is_open,closed_message}, seller_id, items[], items_count, subtotal, issues_count, can_checkout}], items_count, subtotal},
  |         $settings, $paymentMethods, $riderEnabled
@@ -8,7 +8,7 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ตะกร้าตลาดสด')
+@section('title', 'ตะกร้าตลาดไทยพร้อม')
 
 @section('meta')
     <meta name="robots" content="noindex">
@@ -36,11 +36,13 @@
 
         <div class="ts-row" style="justify-content:space-between; margin:6px 0 16px;">
             <div>
-                <h1 class="sf-h1">ตะกร้าตลาดสด</h1>
+                <h1 class="sf-h1">ตะกร้าตลาดไทยพร้อม</h1>
                 <p class="ts-muted" style="margin:6px 0 0; font-size:13.5px;">สินค้าแยกตามร้าน — ชำระเงินทีละร้าน แต่ละร้านได้ 1 ออเดอร์</p>
             </div>
             <a href="{{ route('taladsod.home') }}" class="tp-btn"><i class="fas fa-plus" aria-hidden="true"></i> เลือกซื้อต่อ</a>
         </div>
+
+        <x-theme-v4.separate-order-note current="market" style="margin-bottom:16px;" />
 
         @if(count($shops) === 0)
             <div data-tour="market.cart.empty" class="tp-card ts-empty" style="padding:48px 18px;">

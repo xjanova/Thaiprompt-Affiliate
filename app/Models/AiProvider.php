@@ -27,6 +27,15 @@ class AiProvider extends Model
     ];
 
     /**
+     * ค่าที่ใช้ภายในเซิร์ฟเวอร์เท่านั้น ไม่ออกไปกับ JSON
+     *
+     * @var array<int, string>
+     */
+    protected $hidden = [
+        'config',
+    ];
+
+    /**
      * Get all models for this provider
      */
     public function models(): HasMany

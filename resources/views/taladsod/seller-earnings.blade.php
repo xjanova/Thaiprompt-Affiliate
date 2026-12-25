@@ -1,5 +1,5 @@
 {{--
- | รายได้ร้านตลาดสด (taladsod.seller.earnings) — ธีมโนวาเต็ม (layouts.user-nova)
+ | รายได้ร้านตลาดไทยพร้อม (taladsod.seller.earnings) — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@sellerEarnings
  | ตัวแปร: $seller, $periods [today|week|month|all => {label, data{orders, gross, gp, net}}], $daily [14 วัน: {date, label, orders, net}],
  |         $pending {orders, held_net, cod_to_collect}, $gpDebt, $gp (สถานะค่า GP ของร้าน),
@@ -15,7 +15,7 @@
     $maxNet = max(1, (float) collect($daily)->max('net'));
     $sum14 = round((float) collect($daily)->sum('net'), 2);
     $orders14 = (int) collect($daily)->sum('orders');
-    $walletUrl = \Illuminate\Support\Facades\Route::has('user.wallet.index') ? route('user.wallet.index') : null;
+    $walletUrl = \Illuminate\Support\Facades\Route::has('user.wallet.withdraw') ? route('user.wallet.withdraw', ['wallet' => 'market']) : null;
     $periodArt = [
         'today' => 'images/nova/deco/coins.webp',
         'week' => 'images/nova/wallet/deposit.webp',
@@ -39,7 +39,7 @@
             <p class="nvm-ph__lead">นับจากออเดอร์ที่ลูกค้ายืนยันรับของแล้ว (เสร็จสิ้น) · ยอดขาย = ที่ลูกค้าจ่าย รวม GP ที่บวกบนราคาร้าน · ยอดสุทธิ = เงินที่ร้านได้</p>
             @if($walletUrl)
                 <div data-tour="market-shop.earnings.wallet" class="nvm-hero__actions nvm-td-acts">
-                    <a class="nvm-btn nvm-btn--gold" href="{{ $walletUrl }}"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>กระเป๋าเงิน ฿{{ $ui::money($walletBalance) }}</a>
+                    <a class="nvm-btn nvm-btn--gold" href="{{ $walletUrl }}"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>กระเป๋าร้านตลาดไทยพร้อม ฿{{ $ui::money($walletBalance) }}</a>
                 </div>
             @endif
         </div>
@@ -131,7 +131,7 @@
 
     {{-- ════════ เงินเข้ากระเป๋า ════════ --}}
     <section data-tour="market-shop.earnings.payouts" class="nvm-card nvm-box" aria-labelledby="se-payout-h">
-        <div class="nvm-sec-h"><div><small class="nvm-latin">Payouts</small><h2 id="se-payout-h">เงินเข้ากระเป๋าจากตลาดสด</h2></div></div>
+        <div class="nvm-sec-h"><div><small class="nvm-latin">Payouts</small><h2 id="se-payout-h">เงินเข้ากระเป๋าจากตลาดไทยพร้อม</h2></div></div>
         @if($payouts->isNotEmpty())
             <ul class="nvm-txs">
                 @foreach($payouts as $tx)
@@ -150,7 +150,7 @@
             </div>
         @endif
         @if($walletUrl)
-            <a href="{{ $walletUrl }}" class="nvm-btn nvm-btn--line nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>ดูกระเป๋าเงิน / ถอนเงิน</a>
+            <a href="{{ $walletUrl }}" class="nvm-btn nvm-btn--line nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>ถอนเงินจากกระเป๋าร้านตลาดไทยพร้อม</a>
         @endif
     </section>
 </div>

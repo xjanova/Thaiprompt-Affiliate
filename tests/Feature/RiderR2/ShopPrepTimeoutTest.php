@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Tests\Feature\RiderR2\Concerns\BuildsTimeoutFixtures;
 
 /**
- * ⏱️ กติกาตัดเวลา ข้อ 1 (2026-10-13): ร้านตลาดสดรับออเดอร์แล้วไม่กด "พร้อม" (ต้องใช้ MySQL)
+ * ⏱️ กติกาตัดเวลา ข้อ 1 (2026-10-13): ร้านตลาดไทยพร้อมรับออเดอร์แล้วไม่กด "พร้อม" (ต้องใช้ MySQL)
  *
  * - 45 นาที (fresh_market.prep_buyer_cancel_minutes) → ผู้ซื้อยกเลิก + คืนเงินเต็มจำนวน (รวมค่าส่ง) ได้ — 44 นาทียังไม่ได้
  * - 90 นาที (fresh_market.prep_auto_cancel_minutes) → ระบบยกเลิก + คืนเงิน + แจ้งแอดมิน (ทำซ้ำไม่คืนซ้ำ/ไม่แจ้งซ้ำ)

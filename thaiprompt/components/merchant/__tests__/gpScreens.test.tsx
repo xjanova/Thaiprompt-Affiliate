@@ -1,5 +1,5 @@
 /**
- * สถานะค่า GP + ราคาที่ลูกค้าเห็น บนจอคนขายตลาดสดและร้านออนไลน์ (วาดจริงด้วยคำตอบของ server ใหม่/เก่า)
+ * สถานะค่า GP + ราคาที่ลูกค้าเห็น บนจอคนขายตลาดไทยพร้อมและร้าน e-commerce (วาดจริงด้วยคำตอบของ server ใหม่/เก่า)
  *
  * รัน: npx jest components/merchant/__tests__/gpScreens.test.tsx
  */
@@ -59,7 +59,7 @@ import SellerProductsScreen from '@/app/merchant/products/index';
 import { GpStateNote } from '../GpStateNote';
 import { PricePreviewBox } from '../PricePreviewBox';
 
-const NOTE = 'ฟรีค่า GP ถึงวันที่ 22/01/2027 จากนั้น 10% (ตลาดสดอัตราเดียวทุกร้าน)';
+const NOTE = 'ฟรีค่า GP ถึงวันที่ 22/01/2027 จากนั้น 10% (ตลาดไทยพร้อมอัตราเดียวทุกร้าน)';
 const FREE = { gp_rate: 0, gp_free: true, gp_free_until: '2027-01-22T23:59:59+07:00', gp_free_days_left: 5, gp_rate_after: 10, gp_note: NOTE };
 const preview = (store: number, online: number): Answer => ({
   success: true,
@@ -181,7 +181,7 @@ describe('GpStateNote', () => {
   });
 });
 
-describe('หน้ารายได้ร้านตลาดสด', () => {
+describe('หน้ารายได้ร้านตลาดไทยพร้อม', () => {
   it('server ใหม่: แสดงประโยคของ server + วันที่เหลือ และไม่บอกว่า GP หักจากร้าน', async () => {
     mockGet.mockResolvedValue({ success: true, data: { ...FREE, gp_debt: 12.5 } });
     await mount(<TaladsodSellerEarningsScreen />);
@@ -230,7 +230,7 @@ describe('หน้าลงขายสินค้าใหม่', () => {
   });
 });
 
-describe('แก้ราคาเร็วในหน้าสินค้าของร้านตลาดสด', () => {
+describe('แก้ราคาเร็วในหน้าสินค้าของร้านตลาดไทยพร้อม', () => {
   const LISTING = { id: 7, title: 'ผัดกะเพรา', price: 100, compare_at_price: 130, unit: 'จาน', status: 'active', is_available: true, images: [], option_groups: [] };
   const open = async () => {
     mockGet.mockImplementation((url) =>
@@ -269,7 +269,7 @@ describe('แก้ราคาเร็วในหน้าสินค้า�
   });
 });
 
-describe('หน้าสินค้าของร้านออนไลน์', () => {
+describe('หน้าสินค้าของร้าน e-commerce', () => {
   const answer = (meta: Answer) =>
     mockGet.mockImplementation((url) =>
       Promise.resolve(url.includes('/meta') ? meta : { success: true, data: { products: [], pagination: { current_page: 1, last_page: 1 }, counts: {} } })

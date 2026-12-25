@@ -2,16 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\ClassroomCourse;
-use App\Services\Classroom\TrainingGate;
 use App\Exceptions\FreshMarketException;
 use App\Jobs\NotifyFreshMarketShopFollowersJob;
+use App\Models\ClassroomCourse;
 use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketShopFollower;
 use App\Models\RiderJob;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Classroom\TrainingGate;
 use App\Support\Shop\StoreHours;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -679,7 +679,7 @@ class FreshMarketShopPresenceService
     }
 
     /**
-     * ร้านที่ "เปิดอยู่ใกล้คุณ" (หน้าแรกตลาดสดบนเว็บ + แอป) เรียงจากใกล้ไปไกล
+     * ร้านที่ "เปิดอยู่ใกล้คุณ" (หน้าแรกตลาดไทยพร้อมบนเว็บ + แอป) เรียงจากใกล้ไปไกล
      *
      * - ร้านเคลื่อนที่ (รถเข็น/ตลาดนัด) ใช้ตำแหน่งตอนนี้ · ร้านประจำใช้ที่อยู่ร้าน
      * - ส่งเฉพาะร้านที่เปิดอยู่และมีตำแหน่งสาธารณะ (ร้านปิด = ไม่เปิดเผยตำแหน่ง เหมือน publicLocation())

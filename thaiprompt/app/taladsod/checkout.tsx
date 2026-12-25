@@ -1,5 +1,5 @@
 /**
- * ชำระเงินตลาดสด (ร้านเดียว) — POST /fresh-market/orders {seller_id, ...} แบบ "จากตะกร้า"
+ * ชำระเงินตลาดไทยพร้อม (ร้านเดียว) — POST /fresh-market/orders {seller_id, ...} แบบ "จากตะกร้า"
  *
  * - รับของ: ไรเดอร์ส่ง (ปักหมุดด้วย GPS / ที่อยู่ที่บันทึกไว้ / แตะแผนที่) หรือ นัดรับที่ร้าน
  * - ค่าส่งไรเดอร์: GET /cart/quote ทุกครั้งที่หมุดเปลี่ยน (หน่วง 500ms) · นอกระยะ → เสนอนัดรับแทน
@@ -86,10 +86,10 @@ import { IS_PLAY_BUILD } from '@/config/distribution';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 type Pin = { latitude: number; longitude: number; source: 'gps' | 'saved' | 'map' };
-/** วิธีจ่ายบนหน้านี้ = วิธีของตลาดสด + เหรียญ TPIX (เส้นแยก: ได้ใบเสนอยอดก่อน) */
+/** วิธีจ่ายบนหน้านี้ = วิธีของตลาดไทยพร้อม + เหรียญ TPIX (เส้นแยก: ได้ใบเสนอยอดก่อน) */
 type PayChoice = FmPaymentMethod | 'tpix';
 
-/** แปลงค่าส่งตลาดสด → รูปแบบที่ชิ้นส่วนหน้าชำระเงินใช้ */
+/** แปลงค่าส่งตลาดไทยพร้อม → รูปแบบที่ชิ้นส่วนหน้าชำระเงินใช้ */
 const toRiderView = (q: FmQuote): RiderQuoteView => ({
   distance_km: q.distance_km,
   estimated_minutes: q.estimated_duration_minutes,
@@ -686,7 +686,7 @@ export default function TaladsodCheckoutScreen() {
     );
   }
 
-  const shopName = shopCart.seller?.shop_name || shop?.shop_name || 'ร้านตลาดสด';
+  const shopName = shopCart.seller?.shop_name || shop?.shop_name || 'ร้านตลาดไทยพร้อม';
   const shopLoc = shop?.presence.location || null;
   // ความสูงแถบล่าง (แถวสรุป + ปุ่มใหญ่) — ใช้เว้นที่ท้ายเนื้อหาไม่ให้ถูกบัง
   const barHeight = 124 + insets.bottom;

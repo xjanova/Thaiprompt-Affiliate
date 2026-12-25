@@ -9,7 +9,7 @@
  * illustration = ช่องใส่รูป/SVG เอง (ไม่ส่ง = ใช้ emoji จาก icon)
  *
  * @example
- * <EmptyState title="ยังไม่มีคำสั่งซื้อ" message="ลองเลือกของอร่อยในตลาดสดดูไหม" actionLabel="ไปช้อปเลย" onAction={goShop} />
+ * <EmptyState title="ยังไม่มีคำสั่งซื้อ" message="ลองเลือกของอร่อยในตลาดไทยพร้อมดูไหม" actionLabel="ไปช้อปเลย" onAction={goShop} />
  * <EmptyState variant="error" onAction={reload} />
  */
 

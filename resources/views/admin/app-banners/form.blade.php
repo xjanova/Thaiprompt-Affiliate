@@ -41,7 +41,7 @@
                         <span class="tr-hint float-right" x-text="title.length + '/100'"></span>
                     </label>
                     <input id="abf-title" type="text" name="title" maxlength="100" required x-model="title"
-                           value="{{ old('title', $banner->title) }}" class="tr-input" placeholder="เช่น เปิดตัวตลาดสดไทยพร้อม">
+                           value="{{ old('title', $banner->title) }}" class="tr-input" placeholder="เช่น เปิดตัวตลาดไทยพร้อม">
                     @error('title') <p class="tr-error">{{ $message }}</p> @enderror
                 </div>
 

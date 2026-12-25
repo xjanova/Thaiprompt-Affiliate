@@ -50,9 +50,14 @@ class WalletWithdrawalApiController extends Controller
     public function info(Request $request): JsonResponse
     {
         $user = $request->user();
-        $wallet = $this->wallets->getOrCreateWallet($user);
+        $wallet = $this->wallets->walletOfType($user, $this->walletType($request));
 
         return $this->ok('ดึงข้อมูลการถอนเงินสำเร็จ', [
+            // 🏪 (2026-12-25) ถอนจากกระเป๋าไหน (?wallet=personal|market|shop) + ยอดของกระเป๋าร้าน e-commerce (null = ยังไม่มี) · wallets = การ์ดทุกใบที่มี
+            'wallet' => $wallet->type,
+            'wallet_label' => $wallet->type_label,
+            'shop_balance' => ($shop = $user->shopWallet()->first()) ? $shop->availableAmount() : null,
+            'wallets' => $this->wallets->ownWalletCards($user),
             'balance' => round((float) $wallet->balance, 2),
             'currency' => $wallet->currency ?? 'THB',
             'has_pin' => $wallet->hasPIN(),
@@ -80,7 +85,7 @@ class WalletWithdrawalApiController extends Controller
                 'max' => (float) WalletSetting::get('withdrawal_fee_max', 999999),
             ],
             // 🧾 (2026-12-23) กติกาภาษีตามที่มาของเงิน — is_yours = มีเงินจากที่มานี้อยู่ในกระเป๋า (ขึ้นก่อน) · [] = ปิดการหักภาษี
-            'tax_policy' => $this->taxes->policy($user),
+            'tax_policy' => $this->taxes->policy($user, $wallet),
             'tax_mixed_note' => $this->taxes->mixedNote(),
             'pending_withdrawal_amount' => $wallet->pendingWithdrawalAmount(),
             'payment_methods' => $this->paymentMethodsFor($user),
@@ -106,12 +111,12 @@ class WalletWithdrawalApiController extends Controller
         }
 
         // 🧾 ภาษีแยกตามที่มาของเงิน — สูตรเดียวกับตอนสร้างคำขอจริง
-        $amounts = $this->withdrawals->amounts($request->user(), (float) $request->input('amount'));
+        $amounts = $this->withdrawals->amounts($request->user(), (float) $request->input('amount'), $this->walletType($request));
         $amount = $amounts['amount'];
 
         // บอกเหตุผลที่ถอนไม่ได้ให้ครบตั้งแต่ตอนกรอกยอด — ไม่ต้องใส่ PIN ก่อนแล้วค่อยรู้
         $errors = array_values(WalletSetting::validateWithdrawalAmount($amount));
-        $balance = $this->wallets->getOrCreateWallet($request->user())->availableAmount();
+        $balance = $this->wallets->walletOfType($request->user(), $this->walletType($request))->availableAmount();
         if ($amount > $balance) {
             $errors[] = 'ยอดเงินในกระเป๋าไม่เพียงพอ (มี '.number_format($balance, 2).' บาท)';
         }
@@ -167,7 +172,8 @@ class WalletWithdrawalApiController extends Controller
             return $this->debtError($debtMessage, (int) $user->id);
         }
 
-        $wallet = $this->wallets->getOrCreateWallet($user);
+        $walletType = $this->walletType($request);
+        $wallet = $this->wallets->walletOfType($user, $walletType);
 
         if ($blocked = $this->walletGuard($wallet)) {
             return $blocked;
@@ -194,7 +200,7 @@ class WalletWithdrawalApiController extends Controller
             return $this->error(implode(', ', $rangeErrors), 'AMOUNT_OUT_OF_RANGE', 422);
         }
 
-        if ($this->withdrawals->amounts($user, $amount)['net_amount'] <= 0) {
+        if ($this->withdrawals->amounts($user, $amount, $walletType)['net_amount'] <= 0) {
             return $this->error(WithdrawalService::AMOUNT_TOO_SMALL_MESSAGE, 'AMOUNT_OUT_OF_RANGE', 422);
         }
 
@@ -221,7 +227,8 @@ class WalletWithdrawalApiController extends Controller
                 (int) $method->id,
                 $request->input('note'),
                 (string) $request->input('pin'),
-                $request->filled('expected_net_amount') ? (float) $request->input('expected_net_amount') : null
+                $request->filled('expected_net_amount') ? (float) $request->input('expected_net_amount') : null,
+                $walletType
             );
 
             $withdrawal->update([
@@ -232,10 +239,51 @@ class WalletWithdrawalApiController extends Controller
 
             return $this->ok('ส่งคำขอถอนเงินสำเร็จ '.$this->withdrawals->policyTexts()['schedule'], $this->serializeWithdrawal($withdrawal->fresh(['paymentMethod'])), 201);
         } catch (\Throwable $e) {
-            return $this->mapWithdrawError($e, $user, $amount);
+            return $this->mapWithdrawError($e, $user, $amount, $walletType);
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * POST /api/v1/wallet/move — ย้ายเงินระหว่างกระเป๋าของตัวเอง
+     *
+     * body: from? · to (personal|market|shop), amount, pin? (ต้องใส่เมื่อกระเป๋ามี PIN)
+     */
+    public function move(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'from' => 'nullable|in:personal,market,shop',
+            'to' => 'required|in:personal,market,shop',
+            'amount' => 'required|numeric|min:0.01|max:99999999|decimal:0,2',
+            'pin' => 'nullable|string|max:20',
+        ], [
+            'from.*' => 'กรุณาเลือกกระเป๋าต้นทาง',
+            'to.*' => 'กรุณาเลือกกระเป๋าปลายทาง',
+            'amount.*' => 'จำนวนเงินไม่ถูกต้อง',
+        ]);
+        if ($validator->fails()) {
+            return $this->validationError($validator->errors()->toArray());
+        }
+
+        $user = $request->user();
+        try {
+            $this->wallets->moveBetweenOwnWallets($user, (string) $request->input('to'), (float) $request->input('amount'), (string) $request->input('pin'), $request->input('from'));
+        } catch (\DomainException $e) {
+            return $this->error($e->getMessage(), 'MOVE_FAILED', 422);
+        }
+
+        return $this->ok('ย้ายเงินเรียบร้อย', [
+            'balance' => $this->wallets->getOrCreateWallet($user)->fresh()->availableAmount(),
+            'shop_balance' => $this->wallets->shopBalance((int) $user->id),
+            'wallets' => $this->wallets->ownWalletCards($user),
+        ]);
+    }
+
+    /** กระเป๋าที่คำขอนี้ใช้ (ไม่ส่งมา = กระเป๋าส่วนตัว ตามแอปรุ่นเดิม) */
+    private function walletType(Request $request): string
+    {
+        return Wallet::normalizeType($request->input('wallet'));
     }
 
     /**
@@ -244,7 +292,7 @@ class WalletWithdrawalApiController extends Controller
     public function history(Request $request): JsonResponse
     {
         $page = WithdrawalRequest::where('user_id', $request->user()->id)
-            ->with('paymentMethod')
+            ->with(['paymentMethod', 'wallet'])
             ->latest('id')
             ->paginate(20);
 
@@ -676,6 +724,7 @@ class WalletWithdrawalApiController extends Controller
         return [
             'id' => (int) $w->id,
             'request_id' => $w->request_id,
+            'wallet_label' => $w->wallet_label,
             'amount' => round((float) $w->amount, 2),
             'fee' => round((float) $w->fee, 2),
             'tax' => round((float) $w->tax, 2),
@@ -712,7 +761,7 @@ class WalletWithdrawalApiController extends Controller
         ]);
     }
 
-    private function mapWithdrawError(\Throwable $e, User $user, float $amount): JsonResponse
+    private function mapWithdrawError(\Throwable $e, User $user, float $amount, string $walletType = Wallet::TYPE_PERSONAL): JsonResponse
     {
         $message = $e->getMessage();
         Log::warning('API withdraw failed', ['error' => $message]);
@@ -726,7 +775,7 @@ class WalletWithdrawalApiController extends Controller
             // หนี้เพิ่งเกิดระหว่างส่งคำขอ
             str_contains($message, 'ยอดค้างชำระ') => $this->debtError($message, (int) $user->id),
             // เงินเข้า/ออกหรือแอดมินเปลี่ยนอัตราระหว่างที่ลูกค้าดูยอด → ส่งยอดใหม่ไปให้แอปแสดงเลย
-            $message === WithdrawalService::AMOUNTS_CHANGED_MESSAGE => $this->error($message, 'AMOUNTS_CHANGED', 409, $this->withdrawals->amounts($user->fresh(), $amount)),
+            $message === WithdrawalService::AMOUNTS_CHANGED_MESSAGE => $this->error($message, 'AMOUNTS_CHANGED', 409, $this->withdrawals->amounts($user->fresh(), $amount, $walletType)),
             $message === WithdrawalService::AMOUNT_TOO_SMALL_MESSAGE => $this->error($message, 'AMOUNT_OUT_OF_RANGE', 422),
             str_contains($message, 'ไม่พบบัญชีรับเงินที่เลือก') => $this->error($message, 'PAYMENT_METHOD_REQUIRED', 422),
             str_contains($message, 'KYC') => $this->error('กรุณายืนยันตัวตน (KYC) ก่อนถอนเงิน', 'KYC_REQUIRED', 403),

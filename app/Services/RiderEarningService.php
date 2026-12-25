@@ -256,7 +256,7 @@ class RiderEarningService
         $codRemitted = 0.0;
         $user = User::find($rider->user_id);
         if ($user) {
-            $walletId = Wallet::where('user_id', $user->id)->value('id');
+            $walletId = Wallet::personal()->where('user_id', $user->id)->value('id');
             if ($walletId) {
                 $codRemitted = round((float) WalletTransaction::where('wallet_id', $walletId)
                     ->where('reference_type', self::REF_COD)
@@ -319,7 +319,7 @@ class RiderEarningService
      */
     private function failedHalfSummary(Rider $rider, ?\Illuminate\Support\Carbon $from): array
     {
-        $walletId = Wallet::where('user_id', $rider->user_id)->value('id');
+        $walletId = Wallet::personal()->where('user_id', $rider->user_id)->value('id');
         if (! $walletId) {
             return [0.0, 0];
         }
@@ -528,7 +528,7 @@ class RiderEarningService
      * ค่าวิ่งครึ่งหนึ่งที่ต้องหักจากเงินคืนลูกค้าของออเดอร์ (เฉพาะงานล้มฝั่งลูกค้า) — ไม่เกิน $refundable
      *
      * บันทึกเงินกลับเข้ากระเป๋า fee ครั้งเดียวต่องาน · เรียกซ้ำได้ผลเท่าเดิม (คืนยอดที่หักเสมอ ให้ยอดคืนลูกค้าคงที่)
-     * เรียกภายใต้ล็อกออเดอร์ของผู้เรียก (คืนเงินร้านค้า/ตลาดสด)
+     * เรียกภายใต้ล็อกออเดอร์ของผู้เรียก (คืนเงินร้านค้า/ตลาดไทยพร้อม)
      *
      * 🛡️ (2026-12-22) คุ้มครองลูกค้า 2 ข้อ (ส่วนที่ไม่หักจากลูกค้า = แพลตฟอร์มออกเอง ไรเดอร์ได้เงินเท่าเดิม):
      *   - ส่งไม่สำเร็จกี่รอบก็หักรวมกันไม่เกินค่าส่งหนึ่งเที่ยว (เดิม 3 รอบหัก 25.20 ทั้งที่ค่าส่ง 21)
@@ -712,7 +712,7 @@ class RiderEarningService
     /**
      * เรียก hook เสริม onRiderCodSettled(RiderJob) ของออเดอร์ต้นทาง (ถ้ามี)
      *
-     * ออเดอร์ร้านค้า/ตลาดสดใช้ตั้ง payment_status = paid หลังเงิน COD เข้าระบบจริงเท่านั้น
+     * ออเดอร์ร้านค้า/ตลาดไทยพร้อมใช้ตั้ง payment_status = paid หลังเงิน COD เข้าระบบจริงเท่านั้น
      */
     private function notifySourceCodSettled(RiderJob $job): void
     {

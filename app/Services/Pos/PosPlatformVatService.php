@@ -24,8 +24,8 @@ use Illuminate\Support\Facades\Log;
  *
  * 🧭 กติกา:
  *  - ราคาขายหน้าร้าน = ราคาร้าน (products.store_price · ข้อมูลเก่าไม่มี → price) ไม่มี GP
- *  - ไม่บวก VAT ที่หน้าร้าน แต่หัก VAT 7/107 ของยอดขายจากเงินที่ร้านได้รับผ่านระบบ
- *    (แพลตฟอร์มนำส่งแทนร้าน แม้ร้านไม่ได้จด VAT) — ร้านตลาดสดไม่มี VAT
+ *  - ร้านจด VAT: ไม่บวก VAT ที่หน้าร้าน แต่หัก VAT 7/107 ของยอดขายจากเงินที่ร้านได้รับผ่านระบบ (แพลตฟอร์มนำส่งแทนร้าน)
+ *  - ร้านไม่จด VAT และร้านตลาดไทยพร้อม: ไม่มี VAT ไม่หัก ไม่แสดง (เจ้าของสั่ง 2026-12-25)
  *  - เงินขาย POS เข้ากระเป๋าร้านโดยตรง (เงินสด/บัตร/QR/โอน) จึงบันทึก VAT ที่ต้องหักเป็น "หนี้" ของร้าน
  *    (wallet_debts source_type = pos_vat_withheld) ระบบหักจากรายได้ที่แพลตฟอร์มโอนให้ร้านรอบถัดไป
  *    (SellerPayoutService → DebtCollectionService::collectDebtFromEarning)
@@ -50,8 +50,11 @@ class PosPlatformVatService
      */
     public const REFUND_REFERENCE = 'pos_vat_refund';
 
-    /** @var array<int, bool> memo ร้านตลาดสดตาม store_id */
+    /** @var array<int, bool> memo ร้านตลาดไทยพร้อมตาม store_id */
     private array $freshByStore = [];
+
+    /** @var array<int, bool> memo ร้านจด VAT ตาม store_id (เฉพาะที่ถามด้วย id) */
+    private array $vatByStore = [];
 
     public function __construct(private readonly PricingEngine $pricing) {}
 
@@ -81,9 +84,9 @@ class PosPlatformVatService
     // =====================================================================
 
     /**
-     * ร้านนี้เป็นร้านตลาดสดหรือไม่ (ไม่มี VAT)
+     * ร้านนี้เป็นร้านตลาดไทยพร้อมหรือไม่ (ไม่มี VAT)
      *
-     * ตัดสินจากเจ้าของร้าน (vendor_stores.user_id) มีบัญชีร้านตลาดสด (fresh_market_sellers) ที่เปิดใช้งานอยู่
+     * ตัดสินจากเจ้าของร้าน (vendor_stores.user_id) มีบัญชีร้านตลาดไทยพร้อม (fresh_market_sellers) ที่เปิดใช้งานอยู่
      */
     public function isFreshMarketStore(VendorStore|int|null $store): bool
     {
@@ -105,21 +108,37 @@ class PosPlatformVatService
     }
 
     /**
-     * อัตรา VAT (%) ที่แพลตฟอร์มหักจากยอดขายหน้าร้านของร้านนี้ (ตลาดสด = 0)
+     * ร้านนี้คิด VAT ขายหน้าร้านหรือไม่ = ร้านที่จดทะเบียน VAT และไม่ใช่ร้านตลาดไทยพร้อม
+     */
+    public function chargesVat(VendorStore|int|null $store): bool
+    {
+        if ($store === null || $this->isFreshMarketStore($store)) {
+            return false;
+        }
+
+        if ($store instanceof VendorStore) {
+            return $this->pricing->shopVatRegistered($store);
+        }
+
+        return $this->vatByStore[$store] ??= $this->pricing->shopVatRegistered(VendorStore::find($store));
+    }
+
+    /**
+     * อัตรา VAT (%) ที่แพลตฟอร์มหักจากยอดขายหน้าร้านของร้านนี้ (ร้านไม่จด VAT / ตลาดไทยพร้อม = 0)
      */
     public function rateForStore(VendorStore|int|null $store): float
     {
-        return $this->isFreshMarketStore($store) ? 0.0 : $this->pricing->vatRate();
+        return $this->chargesVat($store) ? $this->pricing->vatRate() : 0.0;
     }
 
     /**
      * VAT ที่หักจากยอดขายหน้าร้าน (ถอด 7/107 จากยอดขาย ไม่บวกเพิ่ม)
      *
-     * @example vatFor(107, storeId) → 7.00 · ร้านตลาดสด → 0.00
+     * @example vatFor(107, ร้านจด VAT) → 7.00 · ร้านไม่จด VAT / ตลาดไทยพร้อม → 0.00
      */
     public function vatFor(float $saleAmount, VendorStore|int|null $store): float
     {
-        return $this->pricing->posVatWithheld($saleAmount, $this->isFreshMarketStore($store));
+        return $this->pricing->posVatWithheld($saleAmount, $this->chargesVat($store));
     }
 
     /**
@@ -130,7 +149,7 @@ class PosPlatformVatService
     public function displayConfig(VendorStore|int|null $store): array
     {
         $fresh = $this->isFreshMarketStore($store);
-        $rate = $fresh ? 0.0 : $this->pricing->vatRate();
+        $rate = $this->rateForStore($store);
 
         return [
             'tax_enabled' => $rate > 0,
@@ -140,7 +159,8 @@ class PosPlatformVatService
             'fresh_market' => $fresh,
             'vat_note_th' => $rate > 0
                 ? 'ราคารวม VAT '.$this->fmtRate($rate).'% แล้ว (แพลตฟอร์มนำส่งแทนร้าน)'
-                : 'สินค้าตลาดสด ไม่มี VAT',
+                // ร้านไม่จด VAT: ไม่ขึ้นข้อความเรื่อง VAT เลย (หน้าจอซ่อนบรรทัดนี้เมื่อว่าง)
+                : ($fresh ? 'สินค้าตลาดไทยพร้อม ไม่มี VAT' : ''),
         ];
     }
 
@@ -343,7 +363,7 @@ class PosPlatformVatService
 
                 $ledger = app(WalletService::class);
                 $entry = $ledger->deposit(
-                    $ledger->getOrCreateWallet($seller),
+                    $ledger->getOrCreateShopWallet($seller),
                     $due,
                     "คืน VAT ที่หักไว้ ใบเสร็จ #{$receipt} (บิลถูกยกเลิกหรือคืนเงินลูกค้าแล้ว)",
                     self::REFUND_REFERENCE,

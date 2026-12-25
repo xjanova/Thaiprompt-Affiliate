@@ -42,10 +42,9 @@ async function registerServiceWorker() {
             });
         });
 
-        // ฟัง controller change
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-            window.location.reload();
-        });
+        // ห้ามโหลดหน้าใหม่เองตอน controllerchange: service worker ใช้ clients.claim()
+        // คนที่เข้าเว็บครั้งแรกจึงโดนโหลดซ้ำทันที และฟอร์มที่กำลังกรอกหายหมด
+        // โหลดใหม่เฉพาะตอนผู้ใช้กดตกลงในกล่องแจ้งอัปเดตด้านบน
 
         return registration;
 

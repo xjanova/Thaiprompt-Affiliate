@@ -139,7 +139,7 @@ class SellerOnboardingAuditTest extends TestCase
         $this->assertEquals(700.0, $service->totalDue($sub));
 
         $wallets = app(WalletService::class);
-        $wallets->deposit($wallets->getOrCreateWallet($user), 1000, 'topup');
+        $wallets->deposit($wallets->getOrCreateShopWallet($user), 1000, 'topup');
 
         $paid = $service->payWithWallet($sub, $user);
         $this->assertSame('paid', $paid->payment_status);

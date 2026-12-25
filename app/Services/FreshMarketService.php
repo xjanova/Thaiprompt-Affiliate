@@ -38,7 +38,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketService - Core Business Logic ตลาดสดไทยพร้อม
+ * FreshMarketService - Core Business Logic ตลาดไทยพร้อม
  *
  * จัดการ: สินค้า, ค้นหา, ออเดอร์ (วงจรชีวิตครบ), เงิน (escrow/COD/GP/คืนเงิน), ไรเดอร์, คะแนน
  *
@@ -106,7 +106,7 @@ class FreshMarketService
     }
 
     /**
-     * ค่าตั้งระบบตลาดสด (โหลดตอนใช้จริง — cache ใน request อยู่แล้วที่ FreshMarketSetting::getSettings)
+     * ค่าตั้งระบบตลาดไทยพร้อม (โหลดตอนใช้จริง — cache ใน request อยู่แล้วที่ FreshMarketSetting::getSettings)
      */
     protected function settings(): FreshMarketSetting
     {
@@ -143,7 +143,7 @@ class FreshMarketService
             'line_display_name' => $data['line_display_name'] ?? $user->line_display_name ?? null,
             'is_active' => true,
             'is_suspended' => false,
-            // 🪪 (2026-12-23 เจ้าของสั่ง) ร้านตลาดสดไม่ต้องยืนยันตัวตน (eKYC) ก่อนขาย — เปิดอนุมัติอัตโนมัติ = ขายได้ทันทีที่สมัคร
+            // 🪪 (2026-12-23 เจ้าของสั่ง) ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตน (eKYC) ก่อนขาย — เปิดอนุมัติอัตโนมัติ = ขายได้ทันทีที่สมัคร
             //    ยืนยันตัวตนเฉพาะตอนถอนเงิน · ปิดอนุมัติอัตโนมัติ → รอแอดมินยืนยันร้าน
             'is_verified' => FreshMarketListing::autoApproveSellers(),
             // 🚪 (2026-12-23) ร้านใหม่เริ่มแบบปิดทุกช่องทาง จนกว่าเจ้าของกดเปิดร้านเอง (FreshMarketSeller::START_CLOSED_MESSAGE)
@@ -174,7 +174,7 @@ class FreshMarketService
     }
 
     /**
-     * แพ็กเกจเริ่มต้นของร้านใหม่ — ตลาดสดไม่ขายแพ็กเกจ (เจ้าของสั่ง 2026-12-23) ทุกร้านจึงเป็นแบบฟรีไม่มีวันหมดอายุ
+     * แพ็กเกจเริ่มต้นของร้านใหม่ — ตลาดไทยพร้อมไม่ขายแพ็กเกจ (เจ้าของสั่ง 2026-12-23) ทุกร้านจึงเป็นแบบฟรีไม่มีวันหมดอายุ
      */
     protected function initialSubscription(): array
     {
@@ -182,7 +182,7 @@ class FreshMarketService
     }
 
     /**
-     * ตลาดสดไม่ขายแพ็กเกจ/สมาชิกรายเดือนแล้ว (เจ้าของสั่ง 2026-12-23: ค่า GP 10% เท่ากันทุกร้าน)
+     * ตลาดไทยพร้อมไม่ขายแพ็กเกจ/สมาชิกรายเดือนแล้ว (เจ้าของสั่ง 2026-12-23: ค่า GP 10% เท่ากันทุกร้าน)
      *
      * คงเมธอดไว้ให้แอปรุ่นเก่าที่ยังมีปุ่มสมัครได้คำตอบที่อ่านรู้เรื่อง — ไม่หักเงินทุกกรณี
      *
@@ -192,7 +192,7 @@ class FreshMarketService
     {
         throw FreshMarketException::make(
             'SUBSCRIPTION_DISABLED',
-            'ตลาดสดไม่มีแพ็กเกจรายเดือน ร้านลงขายได้ไม่จำกัด '.\App\Services\Pricing\NewShopGpFree::freshRuleText(),
+            'ตลาดไทยพร้อมไม่มีแพ็กเกจรายเดือน ร้านลงขายได้ไม่จำกัด '.\App\Services\Pricing\NewShopGpFree::freshRuleText(),
             422
         );
     }
@@ -278,7 +278,7 @@ class FreshMarketService
     }
 
     /**
-     * 🛡️ ด่าน AI ก่อนบันทึกสินค้าตลาดสด (เว็บ / แอป / LINE): รูปตรงกับสินค้าไหม / ผิดกฎหมายไหม
+     * 🛡️ ด่าน AI ก่อนบันทึกสินค้าตลาดไทยพร้อม (เว็บ / แอป / LINE): รูปตรงกับสินค้าไหม / ผิดกฎหมายไหม
      *
      * แก้สินค้าเดิมโดยไม่เปลี่ยนข้อความหรือรูป (เช่น แก้ราคา สต็อก) = ไม่เรียก AI
      * เรียกก่อนเปิด transaction และก่อนเก็บไฟล์รูปเสมอ
@@ -333,7 +333,7 @@ class FreshMarketService
     }
 
     /**
-     * ข้อความเมื่อลงขายเพิ่มไม่ได้ (ตลาดสดไม่จำกัดจำนวนลงขาย เหลือแค่ร้านที่ถูกระงับ/ปิด)
+     * ข้อความเมื่อลงขายเพิ่มไม่ได้ (ตลาดไทยพร้อมไม่จำกัดจำนวนลงขาย เหลือแค่ร้านที่ถูกระงับ/ปิด)
      */
     public function listingLimitMessage(): string
     {
@@ -480,7 +480,7 @@ class FreshMarketService
     }
 
     /**
-     * ซิงก์ราคาออนไลน์ทั้งตลาด (หรือเฉพาะร้าน) — เรียกหลังแอดมินเปลี่ยน GP ตลาดสด / ร้านสมัครสมาชิก
+     * ซิงก์ราคาออนไลน์ทั้งตลาด (หรือเฉพาะร้าน) — เรียกหลังแอดมินเปลี่ยน GP ตลาดไทยพร้อม / ร้านสมัครสมาชิก
      *
      * @return int จำนวนสินค้าที่ราคาเปลี่ยน
      */
@@ -506,7 +506,7 @@ class FreshMarketService
 
     /**
      * ข้อมูลราคาที่ร้านเห็นตอนตั้งราคา: ราคาร้าน, ราคาออนไลน์ที่ลูกค้าเห็น, อัตรา GP และ "ร้านได้จริง" ทุกช่องทาง
-     * ตลาดสดไม่มี VAT ทุกกรณี (vat_rate = 0, ไม่บวกผู้ซื้อ ไม่หักร้าน)
+     * ตลาดไทยพร้อมไม่มี VAT ทุกกรณี (vat_rate = 0, ไม่บวกผู้ซื้อ ไม่หักร้าน)
      *
      * @param  FreshMarketListing|FreshMarketSeller  $subject  สินค้า (ใช้ราคาร้านของสินค้า) หรือร้าน (ฟอร์มลงขายใหม่)
      * @param  float|null  $storePrice  ราคาร้านที่จะคำนวณ (null = ราคาร้านของสินค้า)
@@ -539,7 +539,7 @@ class FreshMarketService
     }
 
     /**
-     * ช่องทางราคาจากวิธีรับสินค้าของออเดอร์ตลาดสด: rider = ออนไลน์ (บวก GP) · pickup = ราคาร้าน
+     * ช่องทางราคาจากวิธีรับสินค้าของออเดอร์ตลาดไทยพร้อม: rider = ออนไลน์ (บวก GP) · pickup = ราคาร้าน
      */
     public static function channelForDelivery(string $deliveryType): string
     {
@@ -783,7 +783,7 @@ class FreshMarketService
     }
 
     /**
-     * รายได้สุทธิที่ร้านตลาดสดคาดว่าจะได้ = ยอดสินค้า − GP (อัตราปัจจุบัน) — ฐานของเพดานต้นทุนไรเดอร์ (C1)
+     * รายได้สุทธิที่ร้านตลาดไทยพร้อมคาดว่าจะได้ = ยอดสินค้า − GP (อัตราปัจจุบัน) — ฐานของเพดานต้นทุนไรเดอร์ (C1)
      *
      * สูตรเดียวกับ seller_earning ตอนสร้างออเดอร์ (แคชแบ็ค/ค่าแนะนำจ่ายจาก GP ไม่หักร้าน)
      */
@@ -876,7 +876,7 @@ class FreshMarketService
         $available = $this->availablePaymentMethods();
 
         if (empty($available)) {
-            throw FreshMarketException::make('PAYMENT_METHOD_DISABLED', 'ขณะนี้ตลาดสดยังไม่เปิดรับชำระเงิน', 422);
+            throw FreshMarketException::make('PAYMENT_METHOD_DISABLED', 'ขณะนี้ตลาดไทยพร้อมยังไม่เปิดรับชำระเงิน', 422);
         }
 
         $requested = $requested === 'escrow' ? 'wallet' : $requested;
@@ -1131,7 +1131,7 @@ class FreshMarketService
             }
 
             // ราคาต่อบรรทัด = ราคาสินค้า + ตัวเลือก (ตรวจกติกาตัวเลือกทุกบรรทัด) → GP + แคชแบ็คต่อบรรทัด
-            // 🧭 (2026-12-19) ส่งไรเดอร์ = ราคาออนไลน์ (ราคาร้าน + GP) · รับเอง = ราคาร้าน GP 0 · ตลาดสดไม่มี VAT
+            // 🧭 (2026-12-19) ส่งไรเดอร์ = ราคาออนไลน์ (ราคาร้าน + GP) · รับเอง = ราคาร้าน GP 0 · ตลาดไทยพร้อมไม่มี VAT
             //    GP ของบรรทัด = ยอดออนไลน์ − ยอดราคาร้าน → ร้านได้ยอดราคาร้านเต็มทุกสตางค์
             //    ราคาอ่านจากแถวที่ lock แล้วตอนนี้ → ร้านแก้ราคาภายหลัง ออเดอร์นี้ไม่เปลี่ยน (snapshot บนรายการออเดอร์)
             $channel = self::channelForDelivery($deliveryType);
@@ -1422,7 +1422,7 @@ class FreshMarketService
         $this->wallets->deductForService(
             $wallet,
             $amount,
-            'ชำระค่าสินค้าตลาดสด #'.$order->order_number,
+            'ชำระค่าสินค้าตลาดไทยพร้อม #'.$order->order_number,
             self::REF_PAYMENT,
             $order->id,
             ['order_number' => $order->order_number, 'items' => $order->riderItemsSummary()]
@@ -1475,7 +1475,7 @@ class FreshMarketService
             throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ทำรายการนี้', 403);
         }
 
-        // 🛵 (2026-12-20) ร้านตลาดสดเลือกวิธีเรียกไรเดอร์เองได้เหมือนร้านค้า (rider_pick = nearby | rider + pick_rider_id)
+        // 🛵 (2026-12-20) ร้านตลาดไทยพร้อมเลือกวิธีเรียกไรเดอร์เองได้เหมือนร้านค้า (rider_pick = nearby | rider + pick_rider_id)
         //   ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกไรเดอร์คนอื่นไม่ได้ (CUSTOMER_RIDER_LOCKED) — ตรวจก่อนบันทึกโบนัส/น้ำหนัก และก่อนเปลี่ยนสถานะ (ถูกปฏิเสธ = ออเดอร์ไม่เปลี่ยน)
         $riderOptions = [];
         if ($role === 'seller' && in_array($action, ['ready', 'call_rider'], true) && $order->delivery_type === 'rider') {
@@ -1874,7 +1874,7 @@ class FreshMarketService
             $this->wallets->deposit(
                 $wallet,
                 $refund,
-                'คืนเงินตลาดสด #'.$locked->order_number,
+                'คืนเงินตลาดไทยพร้อม #'.$locked->order_number,
                 self::REF_REFUND,
                 $locked->id,
                 ['reason' => $reason, 'by' => $role, 'actor_id' => $actor?->id],
@@ -2029,9 +2029,9 @@ class FreshMarketService
 
             if ($payout > 0 && ! $this->walletTxExists(self::REF_PAYOUT, (int) $locked->id, (int) $sellerUser->id)) {
                 $this->wallets->deposit(
-                    $this->wallets->getOrCreateWallet($sellerUser),
+                    $this->wallets->getOrCreateMarketWallet($sellerUser),
                     $payout,
-                    'รายได้ขายสินค้าตลาดสด #'.$locked->order_number.' (ค่าสินค้าส่วนของร้าน)',
+                    'รายได้ขายสินค้าตลาดไทยพร้อม #'.$locked->order_number.' (ค่าสินค้าส่วนของร้าน)',
                     self::REF_PAYOUT,
                     $locked->id,
                     ['gross' => (float) $locked->total_amount, 'gp' => $gp, 'debt_collected' => $debtCollected]
@@ -2153,7 +2153,7 @@ class FreshMarketService
             'reason' => mb_substr($reason, 0, 255),
         ];
 
-        $wallet = $this->wallets->getOrCreateWallet($sellerUser);
+        $wallet = $this->wallets->getOrCreateMarketWallet($sellerUser);
         $lockedWallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
         $take = ($lockedWallet && $lockedWallet->isActive())
             ? round(min(max(0.0, (float) $lockedWallet->balance), $amount), 2)
@@ -2163,7 +2163,7 @@ class FreshMarketService
             $this->wallets->deductForService(
                 $lockedWallet,
                 $take,
-                'หักคืนค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) — ยกเลิกออเดอร์ตลาดสด #'.$locked->order_number,
+                'หักคืนค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) — ยกเลิกออเดอร์ตลาดไทยพร้อม #'.$locked->order_number,
                 self::REF_RIDER_COST_CLAWBACK,
                 $locked->id,
                 $meta
@@ -2178,7 +2178,7 @@ class FreshMarketService
                 $remaining,
                 self::DEBT_SOURCE_RIDER_COST,
                 (int) $locked->id,
-                'ค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) ของออเดอร์ตลาดสดที่ถูกยกเลิก #'.$locked->order_number,
+                'ค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) ของออเดอร์ตลาดไทยพร้อมที่ถูกยกเลิก #'.$locked->order_number,
                 $actor?->id,
                 1,
                 $meta + ['partial_deducted' => $take]
@@ -2210,14 +2210,14 @@ class FreshMarketService
             return false;
         }
 
-        $wallet = $this->wallets->getOrCreateWallet($sellerUser);
+        $wallet = $this->wallets->getOrCreateMarketWallet($sellerUser);
         $lockedWallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
 
         if ($lockedWallet && $lockedWallet->isActive() && (float) $lockedWallet->balance >= $gp) {
             $this->wallets->deductForService(
                 $lockedWallet,
                 $gp,
-                'ค่า GP ตลาดสด (เก็บเงินปลายทาง) #'.$locked->order_number,
+                'ค่า GP ตลาดไทยพร้อม (เก็บเงินปลายทาง) #'.$locked->order_number,
                 self::REF_COD_GP,
                 $locked->id,
                 ['gp_rate' => (float) $locked->gp_rate]
@@ -2233,7 +2233,7 @@ class FreshMarketService
             $gp,
             self::DEBT_SOURCE_GP,
             (int) $locked->id,
-            'ค่า GP ตลาดสด (เก็บเงินปลายทาง) #'.$locked->order_number,
+            'ค่า GP ตลาดไทยพร้อม (เก็บเงินปลายทาง) #'.$locked->order_number,
             null,
             1,
             ['order_number' => $locked->order_number, 'gp_rate' => (float) $locked->gp_rate]
@@ -2310,7 +2310,7 @@ class FreshMarketService
                 $this->wallets->deposit(
                     $this->wallets->getOrCreateWallet($buyer),
                     $amount,
-                    'แคชแบ็คตลาดสด #'.$locked->order_number,
+                    'แคชแบ็คตลาดไทยพร้อม #'.$locked->order_number,
                     self::REF_CASHBACK,
                     $locked->id
                 );
@@ -2365,7 +2365,7 @@ class FreshMarketService
                 $this->wallets->deposit(
                     $this->wallets->getOrCreateWallet($referrer),
                     $fee,
-                    'ค่าแนะนำเพื่อนตลาดสด (ออเดอร์ #'.$locked->order_number.')',
+                    'ค่าแนะนำเพื่อนตลาดไทยพร้อม (ออเดอร์ #'.$locked->order_number.')',
                     self::REF_REFERRAL,
                     $referral->id,
                     ['order_id' => $locked->id]

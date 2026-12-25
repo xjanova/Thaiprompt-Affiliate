@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * การตอบของ "พี่ตลาด" (AI ใน LINE OA ตลาดสด) — ต้องใช้ MySQL
+ * การตอบของ "พี่ตลาด" (AI ใน LINE OA ตลาดไทยพร้อม) — ต้องใช้ MySQL
  *
  * ครอบคลุมจุดที่ลูกค้าเคยถามแล้ว "ไม่ได้คำตอบ / ได้คำตอบผิดรูป":
  * - พิมพ์ "คุยกับ AI" ตามที่เมนูช่วยเหลือบอก แล้วไม่เข้าโหมดคุย
@@ -78,7 +78,7 @@ class FreshMarketAiChatReplyTest extends TestCase
         FreshMarketSetting::query()->delete();
         FreshMarketSetting::clearCache();
         $settings = FreshMarketSetting::create(array_merge([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,

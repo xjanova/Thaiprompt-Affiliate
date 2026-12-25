@@ -7,7 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * เดาน้ำหนักของตลาดสดจากหน่วยขาย (2026-12-20) — เดาไม่ได้ = null ให้ร้านกรอกเอง
+ * เดาน้ำหนักของตลาดไทยพร้อมจากหน่วยขาย (2026-12-20) — เดาไม่ได้ = null ให้ร้านกรอกเอง
  */
 class RiderCargoUnitTest extends TestCase
 {

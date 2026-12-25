@@ -367,8 +367,6 @@
                             <div class="sf-row"><span x-text="delivery === 'rider' ? 'ค่าส่งไรเดอร์' : 'ค่าจัดส่ง'">ค่าจัดส่ง</span><strong class="tp-num" x-text="sum('shipping_fee', {{ (float) $shippingFee }}) > 0 ? money(sum('shipping_fee', {{ (float) $shippingFee }})) : 'ฟรี'"></strong></div>
                         @endif
                         <div class="sf-row" x-show="sum('discount', 0) > 0" x-cloak><span>ส่วนลดคูปอง</span><strong class="tp-num" style="color:var(--sf-ok, #4f9e7e);" x-text="'-' + money(sum('discount', 0))"></strong></div>
-                        {{-- VAT บวกเพิ่มบนยอดหลังส่วนลด + ค่าส่ง (แพลตฟอร์มนำส่ง) — ตัวเลขจากใบเสนอราคาของเซิร์ฟเวอร์ --}}
-                        <div class="sf-row" x-show="sum('vat', 0) > 0" x-cloak><span x-text="'ภาษีมูลค่าเพิ่ม ' + Number(quote && quote.summary ? quote.summary.vat_rate || 0 : 0) + '%'">ภาษีมูลค่าเพิ่ม</span><strong class="tp-num" x-text="money(sum('vat', 0))"></strong></div>
 
                         @if(($cashbackPreview['total_cashback'] ?? 0) > 0)
                             <div class="sf-note sf-note-ok" style="font-size:12.5px;"><i class="fas fa-coins"></i> รับเงินคืนเข้ากระเป๋าประมาณ <strong class="tp-num">฿{{ number_format((float) $cashbackPreview['total_cashback'], 2) }}</strong> หลังชำระเงิน</div>
@@ -399,6 +397,8 @@
                             <span style="font-weight:800; color:var(--ink);">ยอดชำระ</span>
                             <span class="tp-num" x-text="money(grand())">฿{{ number_format((float) $total, 2) }}</span>
                         </div>
+                        {{-- ร้านจด VAT: ราคาและค่าส่งรวม VAT แล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT ไม่แสดง --}}
+                        <div class="tp-muted" style="font-size:12px; text-align:right;" x-show="sum('vat_included', 0) > 0" x-cloak x-text="'รวม VAT ' + Number(quote && quote.summary ? quote.summary.vat_rate || 0 : 0) + '% แล้ว ' + money(sum('vat_included', 0))"></div>
                         <p x-show="loading" x-cloak class="tp-muted" style="margin:0; font-size:12px;"><i class="fas fa-spinner fa-spin"></i> กำลังคำนวณยอด...</p>
 
                         <x-turnstile point="checkout" />

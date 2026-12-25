@@ -14,14 +14,14 @@
 
     $rfShop = [
         ['href' => $rfRoute('storefront.index', [], url('/storefront')), 'label' => 'ร้านค้าออนไลน์'],
-        ['href' => $rfRoute('taladsod.home', [], url('/taladsod')), 'label' => 'ตลาดสด ใกล้บ้าน'],
+        ['href' => $rfRoute('taladsod.home', [], url('/taladsod')), 'label' => 'ตลาดไทยพร้อม ใกล้บ้าน'],
         ['href' => $rfRoute('official-shop.index', [], url('/official-shop')), 'label' => 'ร้านค้าทางการ'],
         ['href' => (string) config('services.juntra.url', 'https://xn--82c4af5bzdj.online'), 'label' => 'ดูดวงกับแม่หมอจันทรา'],
     ];
     $rfJoin = [
         ['href' => $rfUser ? $rfRoute('user.rider.dashboard') : $rfRoute('taladsod.landing.rider'), 'label' => 'สมัครเป็นไรเดอร์'],
-        ['href' => $rfRoute('user.seller-apply.index', [], $rfLoginUrl), 'label' => 'เปิดร้านค้าออนไลน์'],
-        ['href' => $rfRoute('taladsod.landing.seller'), 'label' => 'เปิดร้านตลาดสด / รถเข็น'],
+        ['href' => $rfRoute('user.seller-apply.index', [], $rfLoginUrl), 'label' => 'เปิดร้าน e-commerce'],
+        ['href' => $rfRoute('taladsod.landing.seller'), 'label' => 'เปิดร้านตลาดไทยพร้อม / รถเข็น'],
     ];
 @endphp
 
@@ -37,7 +37,7 @@
         <div class="nv-foot__grid">
             <div>
                 <x-theme-v4.brand-logo :height="48" variant="dark" />
-                <p class="nv-foot__about">ซูเปอร์แอปของคนไทย ช้อปของดี ตลาดสดใกล้บ้าน ไรเดอร์ ร้านค้า และดูดวง รวมไว้ในที่เดียว</p>
+                <p class="nv-foot__about">ซูเปอร์แอปของคนไทย ช้อปของดี ตลาดไทยพร้อมใกล้บ้าน ไรเดอร์ ร้านค้า และดูดวง รวมไว้ในที่เดียว</p>
             </div>
             <div>
                 <h4>ร้านค้า &amp; บริการ</h4>

@@ -24,7 +24,7 @@ use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
- * แก้ปัญหาจากรีวิวก่อนเปิดตัว (ตลาดสด) — ต้องใช้ MySQL
+ * แก้ปัญหาจากรีวิวก่อนเปิดตัว (ตลาดไทยพร้อม) — ต้องใช้ MySQL
  *
  * - รูปตัวเลือก: ร้านหนึ่งชี้ image_url ไปไฟล์ของร้านอื่นแล้วลบทิ้งไม่ได้ · ลบตัวเลือกไม่ทำให้รูปในออเดอร์เก่าหาย
  *   · ส่งตัวเลือกทั้งชุดใหม่แล้วไฟล์ที่ไม่มีใครใช้ถูกลบ (ไม่ค้างบน disk)
@@ -43,7 +43,7 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
         Cache::flush();
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -375,7 +375,7 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
 
     public function test_line_review_total_matches_charged_total_with_default_options(): void
     {
-        // GP ตลาดสด 10% — "นัดรับ" ต้องเป็นราคาร้าน ไม่บวก GP (2026-12-19)
+        // GP ตลาดไทยพร้อม 10% — "นัดรับ" ต้องเป็นราคาร้าน ไม่บวก GP (2026-12-19)
         Setting::set('pricing.gp_free', '0', 'boolean', 'pricing');
         Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         [, , $listing] = $this->makeShop('ร้านข้าวมันไก่');

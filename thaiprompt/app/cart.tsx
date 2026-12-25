@@ -19,7 +19,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCartStore, type CartItem } from '@/stores/cartStore';
 import { Button3D, Card3D, EmptyState, Icon, Pill, PriceText, Screen, TpixPrice, TpixTotal, resultHaptic } from '@/components/ui';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
-import { IconTile, MetaItem, QuantityStepper, StickyBar, ThumbImage, vatLabel } from '@/components/shop';
+import { IconTile, MetaItem, NoticeBanner, QuantityStepper, StickyBar, ThumbImage, vatLabel } from '@/components/shop';
 import { useTheme, spacing, typography } from '@/theme';
 import { TourTarget } from '@/components/eve/tour/EveTour';
 
@@ -347,7 +347,7 @@ export default function CartScreen() {
             message="เลือกของถูกใจแล้วกดใส่ตะกร้าได้เลย"
             actionLabel="ไปช้อปเลย"
             onAction={() => router.replace('/(tabs)/shop' as never)}
-            secondaryActionLabel="ไปตลาดสด"
+            secondaryActionLabel="ไปตลาดไทยพร้อม"
             onSecondaryAction={() => router.push('/taladsod' as never)}
           />
         </TourTarget>
@@ -379,6 +379,7 @@ export default function CartScreen() {
         }
         contentStyle={{ paddingBottom: 130 + Math.max(insets.bottom, spacing.md) }}
       >
+        <NoticeBanner tone="info" text="สินค้าร้านค้า ตลาดไทยพร้อม และฝากหิ้ว สั่งรวมกันไม่ได้ ต้องทำแยกคนละออเดอร์" />
         <TourTarget id="order.cart.items">
         {groups.map((group, groupIndex) => (
           <Card3D key={group.key} padding={0} radius={22} style={styles.group}>
@@ -461,12 +462,18 @@ export default function CartScreen() {
               <PriceText amount={-summary.discount} size="sm" tone="success" />
             </View>
           )}
-          {/* VAT ผู้ซื้อ (บวกเพิ่มจากราคาสินค้า · รวมในยอดแล้ว) */}
+          {/* VAT ที่บวกเพิ่ม (server รุ่นเก่า) */}
           {summary.vat > 0 && (
             <View style={styles.summaryRow}>
               <Text style={[typography.body, { color: colors.text }]}>{vatLabel(summary.vat_rate)}</Text>
               <PriceText amount={summary.vat} decimals={2} size="sm" tone="strong" />
             </View>
+          )}
+          {/* ร้านที่จด VAT: ราคารวม VAT แล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT ไม่แสดง */}
+          {summary.vat_included > 0 && (
+            <Text style={[typography.caption, styles.vatNote, { color: colors.textMuted }]}>
+              {`รวม ${vatLabel(summary.vat_rate)} แล้ว ฿${summary.vat_included.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            </Text>
           )}
           <View style={[styles.summaryNote, { borderTopColor: colors.divider }]}>
             <Icon name="info" size={15} color={colors.textMuted} />
@@ -596,6 +603,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.sm,
   },
+  vatNote: { textAlign: 'right', marginTop: 4 },
   summaryNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',

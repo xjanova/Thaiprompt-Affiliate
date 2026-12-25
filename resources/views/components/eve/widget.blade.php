@@ -1,7 +1,7 @@
 {{--
   น้อง Eve — วิดเจ็ตผู้ช่วย AI หน้าเว็บ (ลอยมุมขวาล่าง)
   - คุยผ่าน AI Pool เดียวกับระบบทำนาย (POST /eve/chat)
-  - พูดด้วย Google Translate TTS ฟรี (ไทย)
+  - พูดด้วย Google Translate TTS ฟรี (ไทย เสียงผู้หญิง) เท่านั้น — ใช้ไม่ได้ = เงียบ ห้ามใช้เสียงอื่นแทน
   - หน้าเปลี่ยนอารมณ์ตามสถานะ (thinking ระหว่างคิด / talking ระหว่างพูด / happy)
   สไตล์ self-contained — ใช้ได้ทั้ง storefront (ลูกค้า) และ admin-v4
 
@@ -26,6 +26,15 @@
     $eveName = (string) \App\Services\Eve\EveConfig::get('assistant_name');
     $eveGreeting = trim((string) \App\Services\Eve\EveConfig::get('greeting'));
     $eveFloats = $surface !== 'admin';
+    // 📸 ลงสินค้าจากรูปถ่าย — ปุ่มกล้องและการ์ดมีเฉพาะคนที่มีร้าน (โค้ดอยู่ที่ x-eve.product-helper)
+    $eveProduct = $eveEnabled && \App\Services\Eve\Product\EveProductAccess::offersTo(auth()->user());
+    $eveMediaConfig = [
+        'photo' => (bool) \App\Services\Eve\EveConfig::get('photo_chat_enabled'),
+        'voice' => (bool) \App\Services\Eve\EveConfig::get('voice_chat_enabled'),
+        'voiceUrl' => route('eve.voice'),
+        'canList' => (bool) $eveProduct,
+        'blocked' => 'ยังไม่ได้อนุญาตให้ใช้ไมค์ค่ะ กดรูปแม่กุญแจหรือไอคอนข้างชื่อเว็บ เลือกอนุญาตไมโครโฟน แล้วกดไมค์อีกครั้ง',
+    ];
 @endphp
 
 @if ($eveEnabled)
@@ -76,7 +85,7 @@ html.eve-nobar .eve-edge{display:flex}
 .eve-evecol{width:116px;flex:0 0 116px;position:relative;background:linear-gradient(180deg,#f4eeff,#e7defa);display:flex;align-items:flex-end;justify-content:center;border-right:1px solid #efe6d6;overflow:hidden}
 .eve-evecol .eve-ava{margin-bottom:-4px}
 .eve-body-c{flex:1;min-width:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fffdf9}
-.eve-msg{max-width:82%;padding:9px 13px;border-radius:15px;font-size:13.5px;line-height:1.5;word-wrap:break-word;position:relative}
+.eve-msg{max-width:82%;padding:9px 13px;border-radius:15px;font-size:13.5px;line-height:1.5;word-wrap:break-word;white-space:pre-line;position:relative}
 /* หางชี้ทิศ — บอกชัดว่าใครพูด: ลูกค้า=ชี้ขวา / น้อง Eve=ชี้ซ้าย */
 .eve-msg.u{align-self:flex-end;background:linear-gradient(135deg,#7a5cff,#9b7bff);color:#fff;border-bottom-right-radius:3px}
 .eve-msg.u::after{content:'';position:absolute;bottom:0;right:-6px;width:12px;height:14px;background:#9b7bff;clip-path:polygon(0 0,0 100%,100% 100%)}
@@ -111,10 +120,25 @@ html.eve-nobar .eve-edge{display:flex}
 .eve-card-pr{font-size:13px;font-weight:800;color:#7a5cff;padding:0 8px 4px}
 .eve-card-btn{margin:0 8px 8px;text-align:center;background:linear-gradient(135deg,#7a5cff,#9b7bff);color:#fff;font-size:11px;font-weight:700;padding:5px 0;border-radius:8px}
 .eve-foot{display:flex;gap:8px;padding:10px;border-top:1px solid #efe6d6;background:#fff}
-.eve-foot input{flex:1;border:1px solid #e3d9f0;border-radius:12px;padding:9px 13px;font-size:13.5px;outline:none;font-family:inherit}
+.eve-foot input{flex:1;min-width:0;border:1px solid #e3d9f0;border-radius:12px;padding:9px 13px;font-size:13.5px;outline:none;font-family:inherit}
 .eve-foot input:focus{border-color:#9b7bff}
 .eve-foot button{background:linear-gradient(135deg,#7a5cff,#9b7bff);color:#fff;border:0;border-radius:12px;width:42px;cursor:pointer;font-size:15px}
 .eve-foot button:disabled{opacity:.5;cursor:default}
+.eve-foot .eve-file{position:absolute;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
+.eve-foot .eve-tool{flex:0 0 42px;min-height:42px;display:grid;place-items:center;background:#f1ecff;color:#5b3fe0}
+.eve-foot .eve-tool svg{width:21px;height:21px}
+.eve-foot .eve-tool:focus-visible{outline:3px solid #ffce4d;outline-offset:2px}
+.eve-foot .eve-tool.on{background:#c62840;color:#fff;animation:eve-mic 1.3s ease-out infinite}
+@keyframes eve-mic{0%{box-shadow:0 0 0 0 rgba(198,40,64,.5)}100%{box-shadow:0 0 0 11px rgba(198,40,64,0)}}
+.eve-attach,.eve-mic-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid #efe6d6;background:#f6f1ff;color:#3a2b5e;font-size:12.5px;line-height:1.45}
+.eve-attach img{width:52px;height:52px;flex:0 0 52px;object-fit:cover;border-radius:10px}
+.eve-attach span,.eve-mic-bar span{flex:1;min-width:0}
+.eve-attach button,.eve-mic-bar button{border:1px solid #cdbdf5;background:#fff;color:#5b3fe0;border-radius:9px;min-height:36px;padding:4px 11px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
+.eve-attach .eve-attach-sell{display:block;margin-top:5px}
+.eve-msg-img{display:block;max-width:min(190px,100%);max-height:190px;border-radius:13px;object-fit:cover}
+html.dark .eve-pm .eve-attach,html.dark .eve-pm .eve-mic-bar{background:#221b3a;border-top-color:#3b3161;color:#f1ecff}
+html.dark .eve-pm .eve-foot .eve-tool:not(.on){background:#2f2650;color:#d9ceff}
+@media (prefers-reduced-motion:reduce){.eve-foot .eve-tool.on{animation:none}}
 
 /* ── อีโมจิลอยตามอารมณ์ (เหนือหัว Eve) — ลอยขึ้น+จางหาย ใช้พื้นที่ว่างคอลัมน์ซ้าย ── */
 .eve-floats{position:absolute;left:2px;right:2px;top:4px;bottom:25%;pointer-events:none;z-index:3;overflow:visible}
@@ -175,11 +199,11 @@ html.eve-nobar .eve-edge{display:flex}
     @endif
 
     {{-- แผงแชท --}}
-    <div class="eve-panel" x-show="open" x-transition.scale.origin.bottom.right>
+    <div class="eve-panel" :class="productCard && 'eve-pm'" x-show="open" x-transition.scale.origin.bottom.right>
         <div class="eve-head">
             <div>
                 <div class="nm">{{ $eveName }}</div>
-                <div class="st" x-text="busy ? (searching ? 'กำลังค้นหาสินค้า...' : 'กำลังคิด...') : (speaking ? 'กำลังพูด...' : 'พร้อมช่วยค่ะ')"></div>
+                <div class="st" x-text="busy ? (searching ? 'กำลังค้นหาสินค้า...' : 'กำลังคิด...') : (mic ? 'กำลังฟัง...' : speaking ? 'กำลังพูด...' : 'พร้อมช่วยค่ะ')"></div>
             </div>
             <div class="eve-ic">
                 {{-- 🧹 ล้างความจำ — เห็นเฉพาะสมาชิก (ผู้ที่ไม่ได้ล็อกอินไม่มีความจำให้ลบ) --}}
@@ -194,6 +218,12 @@ html.eve-nobar .eve-edge{display:flex}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
                 สอนการใช้งานหน้านี้
             </button>
+            @if ($eveProduct)
+                <button type="button" @click="$dispatch('eve-product:start')" :disabled="busy" aria-label="ถ่ายรูปให้ {{ $eveName }} ลงสินค้า">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                    ถ่ายรูปลงสินค้า
+                </button>
+            @endif
             @if ($eveFloats)
                 <button type="button" class="eve-refloat" onclick="EveDock.set(false)">ให้ {{ $eveName }} ลอยที่มุมจอ</button>
             @endif
@@ -212,6 +242,7 @@ html.eve-nobar .eve-edge{display:flex}
             <div class="eve-body-c" x-ref="list">
             <template x-for="(m,i) in messages" :key="i">
                 <div style="display:flex;flex-direction:column;gap:6px;max-width:100%" :style="m.role==='user' ? 'align-items:flex-end' : 'align-items:flex-start'">
+                    <template x-if="m.image"><img class="eve-msg-img" :src="m.image" alt="รูปที่ส่ง"></template>
                     <div class="eve-msg" :class="m.role==='user' ? 'u' : 'a'" x-text="m.content"></div>
 
                     {{-- 🔎 บอกตรงๆ ว่าค้นด้วยคำว่าอะไร เจอกี่ชิ้น — ลูกค้าเห็นแล้วแก้คำค้นเองได้เลย --}}
@@ -262,12 +293,27 @@ html.eve-nobar .eve-edge{display:flex}
                         </div>
                     </template>
 
+                    {{-- 💬 Eve ถามกลับ → กดเลือกแทนการพิมพ์ (กดแล้วส่งเป็นข้อความเต็มที่อ่านเจตนาออกแน่นอน)
+                         แสดงเฉพาะข้อความล่าสุด ตัวเลือกของคำถามเก่ากดแล้วจะสับสน --}}
+                    <template x-if="m.choices && m.choices.length && i === messages.length - 1">
+                        <div class="flex flex-wrap gap-1.5 mt-0.5" role="group" aria-label="ตัวเลือกคำตอบ">
+                            <template x-for="(c,ci) in m.choices" :key="ci">
+                                <button type="button" @click="choose(c.text)" :disabled="busy"
+                                        class="min-h-[36px] px-3 py-1.5 text-xs rounded-full border whitespace-nowrap border-violet-300 bg-violet-50 text-violet-800 hover:bg-purple-100 disabled:opacity-50"
+                                        x-text="c.label"></button>
+                            </template>
+                        </div>
+                    </template>
+
                     {{-- 🧭 ปุ่มลัดพาไปหน้าที่ถูกต้อง — url มาจากเซิร์ฟเวอร์ (resolve จากชื่อ route)
                          ไม่ใช่ลิงก์ที่ AI แต่งเอง จึงไม่มีทางพาไปหน้าที่ไม่มีอยู่จริง --}}
                     <template x-if="m.actions && m.actions.length">
                         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px">
                             <template x-for="(a,ai) in m.actions" :key="ai">
-                                <a :href="a.url"
+                                {{-- a.say = ปุ่มที่พิมพ์แทนผู้ใช้ (เช่น ให้ Eve อัปเกรดเป็นนักธุรกิจ) ไม่ได้พาออกจากหน้า --}}
+                                <a :href="a.say ? '#' : a.url" :role="a.say ? 'button' : null" :aria-disabled="a.say && busy"
+                                   @click="if (a.say) { $event.preventDefault(); if (!busy) { input = a.say; send(); } } else if (goZone(a, true)) { $event.preventDefault(); }"
+                                   :style="a.say ? { background: '#6d4dff', color: '#fff', fontWeight: 600, opacity: busy ? .55 : 1 } : {}"
                                    style="font-size:12px;padding:5px 10px;border-radius:999px;text-decoration:none;
                                           border:1px solid rgba(122,92,255,.35);color:#6d4dff;background:rgba(122,92,255,.08);
                                           white-space:nowrap"
@@ -289,13 +335,45 @@ html.eve-nobar .eve-edge{display:flex}
                     <div class="eve-skel-c"></div><div class="eve-skel-c"></div><div class="eve-skel-c"></div>
                 </div>
             </div>
+            @if ($eveProduct)
+                <x-eve.product-helper />
+            @endif
             </div>
         </div>
 
-        <div class="eve-foot">
-            <input type="text" x-model="input" @keydown.enter="send()" :disabled="busy"
-                   placeholder="พิมพ์ว่าอยากได้อะไร เช่น หูฟังบลูทูธ งบ 500..." maxlength="500">
-            <button type="button" @click="send()" :disabled="busy || !input.trim()">➤</button>
+        {{-- แถบพิมพ์: แนบรูป / ไมค์ / พิมพ์ — ตัวทำงานอยู่ที่ public/eve/eve-media.js --}}
+        <div x-data="eveMedia({{ Js::from($eveMediaConfig) }})">
+            <div class="eve-attach" x-show="photo" x-cloak>
+                <img :src="photo ? photo.url : ''" alt="รูปที่จะส่ง">
+                <span>
+                    พิมพ์หรือพูดถามเรื่องรูปนี้ หรือกดส่งได้เลย
+                    @if ($eveProduct)
+                        <button type="button" class="eve-attach-sell" :disabled="busy || !!mic" @click="listPhoto()">ลงขายสินค้านี้</button>
+                    @endif
+                </span>
+                <button type="button" class="eve-attach-x" @click="dropPhoto()" aria-label="เอารูปออก">✕</button>
+            </div>
+            <div class="eve-mic-bar" x-show="mic || micSay" x-cloak role="status" aria-live="polite">
+                <span x-text="mic === 'start' ? 'กำลังเปิดไมค์ กดอนุญาตถ้ามีหน้าต่างถามนะคะ' : mic === 'listen' ? 'กำลังฟังอยู่ค่ะ พูดจบแล้วส่งให้เอง' : mic === 'text' ? 'กำลังแปลงเสียงเป็นข้อความ' : micSay"></span>
+                <button type="button" @click="mic ? cancelMic() : (micSay = '')" x-text="mic ? 'ยกเลิก' : 'ปิด'"></button>
+            </div>
+            <div class="eve-foot">
+                @if ($eveMediaConfig['photo'])
+                    <input type="file" class="eve-file" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-hidden="true" @change="attach($event.target.files[0])">
+                    <button type="button" class="eve-tool" :disabled="busy || !!mic" @click="pickPhoto()" title="ส่งรูป" aria-label="ส่งรูปให้ {{ $eveName }} ดู">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 17 5-5 4 4 3-3 4 4"/><circle cx="15.5" cy="9" r="1.3"/></svg>
+                    </button>
+                @endif
+                <button type="button" class="eve-tool" x-show="micReady" x-cloak :class="mic === 'listen' && 'on'" :disabled="busy || mic === 'text'" @click="toggleMic()"
+                        :aria-pressed="!!mic" title="พูดกับ {{ $eveName }}" aria-label="กดไมค์แล้วพูดกับ {{ $eveName }} กดอีกครั้งเมื่อพูดจบ">
+                    <svg x-show="!mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                    <svg x-show="mic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                </button>
+                <input type="text" x-model="input" @keydown.enter="$event.isComposing || submit()" @paste="paste($event)" :disabled="busy" :readonly="!!mic" maxlength="500"
+                       placeholder="พิมพ์ว่าอยากได้อะไร เช่น หูฟังบลูทูธ งบ 500..."
+                       :placeholder="mic ? 'พูดได้เลยค่ะ' : photo ? 'ถามอะไรเรื่องรูปนี้ดีคะ' : productCard === 'open' ? 'บอกข้อมูลสินค้า เช่น ต้นทุน 35 กำไร 20' : 'พิมพ์ว่าอยากได้อะไร เช่น หูฟังบลูทูธ งบ 500...'">
+                <button type="button" @click="submit()" :disabled="busy || !!mic || (!input.trim() && !photo)" aria-label="ส่ง">➤</button>
+            </div>
         </div>
     </div>
 </div>
@@ -365,6 +443,7 @@ window.EveDock = (function () {
 <x-eve.tour />
 
 @push('scripts')
+<script src="{{ asset('eve/eve-media.js') }}?v={{ @filemtime(public_path('eve/eve-media.js')) ?: 1 }}"></script>
 <script>
 function eveWidget() {
     // ── บัฟเฟอร์วิเคราะห์เสียงของระบบรูปปาก ──
@@ -380,6 +459,9 @@ function eveWidget() {
         open: false,
         input: '',
         messages: [],
+        photo: null,            // รูปที่แนบรอส่ง {blob,url} (แถบพิมพ์: public/eve/eve-media.js)
+        mic: '',                // สถานะไมค์ — กำลังฟังอยู่ น้อง Eve ต้องไม่พูดทับ
+        productCard: '',        // การ์ดลงสินค้า (x-eve.product-helper): open = ข้อความที่พิมพ์คือข้อมูลสินค้า · done = ลงเสร็จแล้ว
         busy: false,
         searching: false,       // กำลังค้นหาสินค้าอยู่ (โชว์แผงค้นหาแทน "กำลังพิมพ์")
         searchLabel: '',        // ข้อความสถานะที่ไล่เปลี่ยนระหว่างค้น
@@ -400,7 +482,6 @@ function eveWidget() {
         _visHold: 0,            // เวลาที่ยังต้องค้างรูปปากปัจจุบัน (กันสั่นถี่จนดูไม่เป็นคำ)
         _ttsQueue: [],          // ข้อความที่รอพูด (ท่อนละ ≤170 ตัว)
         _preload: null,         // {text, audio} ท่อนถัดไปที่โหลดรออยู่
-        _native: null,          // utterance ของเสียงสำรองในเครื่อง (Web Speech)
         _speakSeq: 0,
         // 🔊 พร็อกซีเสียงฝั่งเรา — ห้ามยิง translate.google.com ตรงๆ (Referer เว็บเรา = Google ตอบ 404)
         TTS_ENDPOINT: {{ Js::from(route('eve.tts')) }},
@@ -524,9 +605,6 @@ function eveWidget() {
         async toggle() {
             this.open = !this.open;
             if (this.open) {
-                // อุ่นรายชื่อเสียงในเครื่องไว้ก่อน (Chrome โหลดแบบ async — เรียกครั้งแรกมักได้ลิสต์ว่าง)
-                try { window.speechSynthesis && window.speechSynthesis.getVoices(); } catch (e) {}
-
                 // สมาชิก: เอาบทสนทนาเก่ากลับขึ้นจอก่อน แล้วค่อยตัดสินใจว่าต้องทักทายไหม
                 const restored = this.messages.length === 0 ? await this.restoreMemory() : false;
 
@@ -571,14 +649,17 @@ function eveWidget() {
         // (ฝั่งเซิร์ฟเวอร์ตัดสินจริงอีกที — ถ้าเดาพลาดก็แค่เห็นแอนิเมชั่นค้นหา ไม่มีผลกับคำตอบ)
         looksLikeProductRequest(text) {
             const t = (text || '').trim();
-            if (!t) return false;
+            if (!t || this.productCard === 'open' || /(ลง|เพิ่ม|ขึ้น|กรอก)\s*(ขาย)?\s*(สินค้า|เมนู)|ลงขาย/.test(t)) return false;
             // ทักทาย/ขอบคุณ/ถามเรื่องระบบ = ไม่ใช่การหาของ (ตรงกับ blocklist ฝั่งเซิร์ฟเวอร์)
             if (/(สวัสดี|หวัดดี|ฮัลโหล|ขอบคุณ|ขอบใจ|บาย|เก่งมาก|น่ารัก|สมัคร|สมาชิก|เข้าสู่ระบบ|รหัสผ่าน|ค่าส่ง|กี่วัน|ติดตามพัสดุ|คือใคร|ชื่ออะไร)/.test(t)) return false;
             // ถามเรื่องบัญชี/สายงาน/เมนู/แจ้งทีมงาน — เซิร์ฟเวอร์ตอบจากข้อมูลจริง ไม่ได้ค้นสินค้า
-            if (/(สายงาน|ผัง|ลูกทีม|แม่ทีม|ทีมของ|ทีมงาน|ดาวน์ไลน์|อัปไลน์|รักษายอด|นักธุรกิจ|mlm|คอมมิ|ค่าคอม|ค่าแนะนำ|รายได้|kyc|ยืนยันตัว|ถอน|กระเป๋าเงิน|ยอดเงิน|โอนเงิน|เติมเงิน|ไรเดอร์|วิ่งงาน|เปิดร้าน|ออเดอร์|คำสั่งซื้อ|เมนู(?!อาหาร|ข้าว|เด็ด|ร้าน)|หน้าไหน|แชทบอท|บอทแชท|ตลาดบอท|สร้างบอท|ตั้งค่าบอท|ตั๋ว|ทิกเก็ต|ticket|แจ้งปัญหา|แอดมิน|เจ้าหน้าที่|ใช้ไม่ได้|เข้าไม่ได้)/i.test(t)) return false;
+            if (/(สายงาน|ผัง|ลูกทีม|แม่ทีม|ทีมของ|ทีมงาน|ดาวน์ไลน์|อัปไลน์|รักษายอด|นักธุ|อั[ปพ]เกรด|upgrade|mlm|คอมมิ|ค่าคอม|ค่าแนะนำ|รายได้|kyc|ยืนยันตัว|ถอน|กระเป๋าเงิน|ยอดเงิน|โอนเงิน|เติมเงิน|ไรเดอร์|วิ่งงาน|เปิดร้าน|ออเดอร์|คำสั่งซื้อ|เมนู(?!อาหาร|ข้าว|เด็ด|ร้าน)|หน้าไหน|แชทบอท|บอทแชท|ตลาดบอท|สร้างบอท|ตั้งค่าบอท|ตั๋ว|ทิกเก็ต|ticket|แจ้งปัญหา|แอดมิน|เจ้าหน้าที่|ใช้ไม่ได้|เข้าไม่ได้)/i.test(t)) return false;
+            // เรื่องเขตผู้จัดการ — ดูจากแผนที่เขต ไม่ใช่คลังสินค้า
+            if (/((จอง|เลือก|ดูแล|แผนที่|ผู้จัดการ|หัวหน้า|หา|ขอ)(เขต|อำเภอ|โซน)|เขต(ที่)?(ว่าง|ของ|อื่น|ไหน|ใกล้)|(ดูแล|จอง).{0,12}เขต|เขต.{0,20}(ว่าง|ดูแล))/.test(t)) return false;
             if (/(หา|อยากได้|อยากซื้อ|อยากดู|ซื้อ|ขาย|สนใจ|ต้องการ|มองหา|ตามหา|แนะนำ|ขอดู|เอา|สั่ง|ยี่ห้อ|รุ่น|ราคา|งบ|บาท)/.test(t)) return true;
             // พิมพ์ชื่อของเปล่าๆ สั้นๆ ("หูฟัง") — ไม่ใช่คำถามเชิงวิธีใช้ = ถือว่ากำลังหาของ
-            return t.length <= 28 && !/[?？]/.test(t) && !/(ยังไง|อย่างไร|ทำไม|เมื่อไหร่|ที่ไหน)/.test(t);
+            // (หน้าแผนที่เขตพิมพ์สั้น ๆ มักเป็นชื่ออำเภอ)
+            return this.pageRoute !== 'user.zone-map.index' && t.length <= 28 && !/[?？]/.test(t) && !/(ยังไง|อย่างไร|ทำไม|เมื่อไหร่|ที่ไหน)/.test(t);
         },
 
         startSearchStatus() {
@@ -597,7 +678,9 @@ function eveWidget() {
         },
         stopSearchStatus() { clearInterval(this._searchTimer); this._searchTimer = null; this.searching = false; this.searchLabel = ''; },
 
-        scroll() { this.$nextTick(() => { const l = this.$refs.list; if (l) l.scrollTop = l.scrollHeight; }); },
+        // ⚠️ จำกล่องไว้ตั้งแต่ครั้งแรก: กดปุ่มตัวเลือกแล้วปุ่มนั้นหายจากหน้า $refs ที่ผูกกับปุ่มจะว่าง แล้วไม่เลื่อนไปที่คำตอบ
+        listEl: null,
+        scroll() { if (!this.listEl?.isConnected) this.listEl = this.$refs.list; this.$nextTick(() => { const l = this.listEl; if (l) l.scrollTop = l.scrollHeight; }); },
 
         // ── 🎓 โหมดสอนการใช้งาน (สปอตไลต์) — บทสอนเขียนไว้ล่วงหน้า ไม่เรียก AI ─────────
         //    ตัวขับอยู่ที่ public/eve/eve-tour.js (window.EveTour) ข้อมูลจาก x-eve.tour
@@ -678,44 +761,74 @@ function eveWidget() {
             }
         },
 
-        // พิมพ์ขอให้สอน ("สอนหน่อย" "หน้านี้ใช้ยังไง") → เปิดเมนูสอนเลย ไม่ต้องยิง AI
+        // ขอให้สอน "หน้านี้" ("สอนหน่อย" "หน้านี้ใช้ยังไง" "กดตรงไหน") → เปิดเมนูสอนเลย ไม่ต้องยิง AI
+        // ⚠️ ต้องเป็นคำขอลอยๆ เท่านั้น: "สอนถอนเงินหน่อย" บอกเรื่องมาแล้ว ให้เซิร์ฟเวอร์ตอบเรื่องถอนเงิน
+        //    ไม่งั้นจะได้เมนูสอนของหน้าที่บังเอิญยืนอยู่ ซึ่งเป็นคนละเรื่องกับที่ถาม
         looksLikeTourRequest(text) {
-            const t = (text || '').trim();
-            if (!t) return false;
-            return /(สอน|วิธีใช้|ใช้งานยังไง|ใช้งานอย่างไร|ใช้ยังไง|ใช้อย่างไร|ใช้ไม่เป็น|แนะนำการใช้งาน|หน้านี้ทำอะไร|หน้านี้คืออะไร|ต้องกดตรงไหน|กดตรงไหน)/.test(t);
+            const t = (text || '').toLowerCase()
+                .replace(/(ค่ะ|คะ|ครับ|คับ|จ้า|จ้ะ|นะ|หน่อย|ที|ด้วย|น้องอีฟ|น้อง ?eve|อีฟ|eve|ช่วย|รบกวน|ขอ|อยากให้|[\s!?.,~])/g, '');
+            return /^(หน้านี้|ตรงนี้|อันนี้|เว็บ(นี้)?|ระบบ(นี้)?|ต้อง)*(สอน|สอนใช้|สอนใช้งาน|สอนการใช้งาน|สอนวิธีใช้|วิธีใช้|วิธีใช้งาน|ใช้งานยังไง|ใช้งานอย่างไร|ใช้ยังไง|ใช้อย่างไร|ใช้ไม่เป็น|แนะนำการใช้งาน|ทำอะไร|ทำอะไรได้|ทำอะไรได้บ้าง|คืออะไร|กดตรงไหน)(หน้านี้|ตรงนี้|เว็บนี้|ระบบนี้)*$/.test(t);
+        },
+
+        // กดตัวเลือกที่ Eve ถามกลับ = พิมพ์ข้อความนั้นส่งเอง
+        choose(text) {
+            if (this.busy || !text) return;
+            this.input = text;
+            this.send();
+        },
+
+        /**
+         * พาแผนที่เขตที่เปิดอยู่บินไปที่เขต/จังหวัด · คืน false = ไม่ได้อยู่หน้าแผนที่ ให้เปิดลิงก์ตามปกติ
+         * จอเล็กแชทบังแผนที่ทั้งจอ → กดปุ่มแล้วพับแชทให้เห็นปุ่มจอง
+         */
+        goZone(a, pressed = false) {
+            if (!a.zone && !a.province) return false;
+            const detail = { zone: a.zone || '', province: a.province || '', eve: true, handled: false };
+            window.dispatchEvent(new CustomEvent('zone-map:go', { detail }));
+            if (detail.handled && pressed && window.innerWidth < 1024) this.open = false;
+            return detail.handled;
         },
 
         async send() {
-            const text = this.input.trim();
-            if (!text || this.busy) return;
-            this.input = '';
+            const text = this.input.trim(), photo = this.photo;
+            if ((!text && !photo) || this.busy || this.mic) return;
+            this.input = ''; this.photo = null;
             this.stopSpeak();
-            this.messages.push({ role: 'user', content: text });
+            this.messages.push({ role: 'user', content: text || 'ช่วยดูรูปนี้ให้หน่อย', image: photo ? photo.url : null });
+            // ส่งรูปไม่ถึง → คืนรูปกับข้อความให้กดส่งใหม่ได้เลย ไม่ต้องเลือกรูปซ้ำ
+            const giveBack = () => { if (photo && !this.photo && !this.input) { this.photo = { blob: photo.blob, url: URL.createObjectURL(photo.blob) }; this.input = text; } };
 
             // 🎓 ขอให้สอนการใช้งาน → เมนูบทสอน (ข้อมูลเขียนไว้แล้ว ไม่เปลือง AI)
-            if (this.looksLikeTourRequest(text) && window.__EVE_TOURS__) {
+            if (!photo && this.looksLikeTourRequest(text) && window.__EVE_TOURS__) {
                 this.openTourMenu();
                 return;
             }
             this.busy = true; this.emotion = 'thinking'; this.startDots(); this.scroll();
 
             // ขอหาของ → แผงค้นหา + แว่นขยาย 🔎 / คุยทั่วไป → บัลลูนความคิด 💭
-            this.searching = this.looksLikeProductRequest(text);
+            this.searching = !photo && this.looksLikeProductRequest(text);
             if (this.searching) { this.startSearchStatus(); this.pop('🔎', 'bub'); this.scroll(); }
             else { this.popMood('thinking'); }
 
             // ⏱️ กันค้างไม่มีที่สิ้นสุด: AI ฝั่งเซิร์ฟเวอร์ใช้เวลาสูงสุด ~30s (15s × 2 provider)
             //    ถ้าเน็ตลูกค้าหลุดกลางทาง fetch จะไม่ reject เอง → บอทค้างที่ "กำลังค้นหา" ตลอดกาล
             const ctrl = new AbortController();
-            const abortTimer = setTimeout(() => ctrl.abort(), 40000);
+            const abortTimer = setTimeout(() => ctrl.abort(), photo ? 75000 : 40000);
 
             const history = this.messages.slice(-13, -1).map(m => ({ role: m.role, content: m.content }));
+            let form = null;
+            if (photo) {
+                form = new FormData();
+                form.append('photo', photo.blob, 'photo.jpg');
+                form.append('message', text);
+                form.append('page', this.pageRoute || '');
+            }
             try {
-                const res = await fetch('{{ route('eve.chat') }}', {
+                const res = await fetch(photo ? '{{ route('eve.photo') }}' : '{{ route('eve.chat') }}', {
                     method: 'POST',
                     signal: ctrl.signal,
                     headers: {
-                        'Content-Type': 'application/json',
+                        ...(form ? {} : { 'Content-Type': 'application/json' }),   // รูป: ให้เบราว์เซอร์ใส่ boundary เอง
                         'Accept': 'application/json',
                         // อ่าน token ใหม่ทุกครั้ง — หน้าที่เปิดค้างนานแล้ว session ถูก regenerate
                         // จะทำให้ token ที่แคชไว้ตอน init หมดอายุ แล้ว 419 ทุกครั้ง
@@ -723,7 +836,7 @@ function eveWidget() {
                         'X-Requested-With': 'XMLHttpRequest'
                     },
                     // page = ชื่อ route ปัจจุบัน → Eve รู้ว่าลูกค้ายืนอยู่หน้าไหน (เซิร์ฟเวอร์ตรวจ whitelist อีกชั้น)
-                    body: JSON.stringify({ message: text, history, page: this.pageRoute })
+                    body: form || JSON.stringify({ message: text, history, page: this.pageRoute, product_card: this.productCard === 'open' })
                 });
 
                 // ⚠️ ต้องเช็ค res.ok ก่อน — ไม่งั้น 429 จะเอาข้อความ "Too Many Attempts."
@@ -731,10 +844,12 @@ function eveWidget() {
                 if (!res.ok) {
                     const msg = res.status === 429 ? 'ช่วงนี้มีคนคุยเยอะค่ะ รอสักครู่แล้วลองใหม่นะคะ'
                               : res.status === 419 ? 'เซสชันหมดอายุค่ะ รบกวนรีเฟรชหน้าแล้วคุยต่อนะคะ'
+                              : photo && (res.status === 413 || res.status === 422) ? 'รูปนี้ส่งไม่ได้ค่ะ ลองเลือกรูปอื่นที่เป็น JPG หรือ PNG นะคะ'
                               : res.status >= 500  ? 'ระบบขัดข้องชั่วคราวค่ะ ลองใหม่อีกครั้งนะคะ'
                               : 'ตอนนี้น้อง Eve ตอบไม่ได้ค่ะ ลองใหม่อีกครั้งนะคะ';
                     this.messages.push({ role: 'assistant', content: msg });
                     this.emotion = 'idle'; this.pop('🙏'); this.scroll();
+                    if (![413, 422].includes(res.status)) giveBack();
                     return;
                 }
 
@@ -746,8 +861,18 @@ function eveWidget() {
                 const srch  = data?.data?.search || null;
                 // tours = บทสอนของหน้านี้ที่เซิร์ฟเวอร์แนบมาเมื่อถามวิธีใช้ (กดแล้วเริ่มสปอตไลต์)
                 const tours = data?.data?.tours || [];
-                this.messages.push({ role: 'assistant', content: reply, products: prods, actions: acts, search: srch, tours });
+                // choices = ตัวเลือกให้กดเมื่อ Eve ต้องถามกลับก่อนว่าหมายถึงเรื่องไหน
+                const choices = data?.data?.choices || [];
+                this.messages.push({ role: 'assistant', content: reply, products: prods, actions: acts, search: srch, tours, choices });
                 this.emotion = this.moodToEmotion(data?.data?.mood);
+                if (data?.data?.product_draft) window.dispatchEvent(new CustomEvent('eve-product:draft', { detail: data.data.product_draft }));
+                // Eve อัปเกรดเป็นนักธุรกิจให้แล้ว → การ์ดอัปเกรดบนแดชบอร์ดหายทันที ไม่ต้องรีเฟรช
+                if (data?.data?.upgraded) {
+                    window.dispatchEvent(new CustomEvent('member-upgraded'));
+                    this.messages.forEach(m => { if (m.actions) m.actions = m.actions.filter(a => !a.say); });
+                }
+                // Eve เลือกเขตให้แล้ว และหน้าแผนที่เปิดอยู่ → แผนที่บินไปรอเลย
+                if (data?.data?.zone) this.goZone({ zone: data.data.zone });
                 this.scroll();
                 this.speak(reply);
                 // เจอสินค้า → ปิ๊งไอเดีย 💡 + ดีใจ / ไม่งั้นเด้งอีโมจิตามอารมณ์ที่ตอบ
@@ -756,9 +881,10 @@ function eveWidget() {
             } catch (e) {
                 // หมดเวลา (abort) ต้องบอกให้ชัดว่า "ค้นไม่สำเร็จ" ไม่ใช่ปล่อยให้รอต่อแบบไม่รู้อะไร
                 const timedOut = e && e.name === 'AbortError';
+                giveBack();
                 this.messages.push({
                     role: 'assistant',
-                    content: timedOut
+                    content: photo ? 'ส่งรูปไม่สำเร็จค่ะ รูปยังอยู่ที่ช่องพิมพ์ ตรวจอินเทอร์เน็ตแล้วกดส่งอีกครั้งนะคะ' : timedOut
                         ? 'ขออภัยค่ะ รอบนี้ค้นนานผิดปกติจนต้องหยุดก่อน รบกวนพิมพ์คำค้นอีกครั้งนะคะ เดี๋ยว Eve ลองใหม่ให้ค่ะ'
                         : 'ขออภัยค่ะ การเชื่อมต่อมีปัญหา ลองใหม่อีกครั้งนะคะ',
                 });
@@ -812,12 +938,12 @@ function eveWidget() {
         },
 
         speak(text) {
-            if (!this.ttsEnabled) return;
+            if (!this.ttsEnabled || this.mic) return;
             this.stopSpeak();
             const chunks = this.chunkForTts(text);
             if (!chunks.length) return;
             const seq = this._speakSeq; // stopSpeak() เพิ่ง ++ ให้แล้ว = เซสชันพูดปัจจุบัน
-            this._ttsQueue = chunks.slice();   // เก็บ "ข้อความ" ไว้ด้วย เผื่อต้องถอยไปใช้เสียงในเครื่อง
+            this._ttsQueue = chunks.slice();
             this.speaking = true;
             const prev = this.emotion;
             this.emotion = 'talking';
@@ -1004,68 +1130,20 @@ function eveWidget() {
 
             let settled = false;
             const advance = () => { if (settled) return; settled = true; this._playNext(seq, done); };
-            // เซิร์ฟเวอร์ล่ม / โดน throttle / Google ไม่ตอบ → ถอยไปใช้เสียงในเครื่องท่อนนี้ แล้วไปต่อ
-            const fallback = () => {
+            // 🔇 เจ้าของสั่ง 2026-12-25: ไม่มีเสียงผู้หญิงจาก /eve/tts = เงียบทั้งคำตอบ
+            //    ห้ามถอยไปใช้เสียงในเครื่อง (Web Speech) — เสียงไทยบน Windows คือ Pattara ซึ่งเป็นผู้ชาย
+            const silence = () => {
                 if (settled) return;
                 settled = true;
-                this._speakNative(text, seq, () => this._playNext(seq, done));
+                if (seq === this._speakSeq) this.stopSpeak();
             };
 
             a.onended = advance;
-            a.onerror = fallback;
+            a.onerror = silence;
             a.play().catch(err => {
-                // เบราว์เซอร์บล็อกเสียงอัตโนมัติ (ยังไม่มี user gesture) — Web Speech ก็จะโดนบล็อกเหมือนกัน
-                // จึงหยุดเงียบๆ ดีกว่าไล่ยิงทั้งคิวให้ error รัวๆ
-                if (err && err.name === 'NotAllowedError') { this.stopSpeak(); return; }
-                fallback();
+                // รวมกรณีเบราว์เซอร์บล็อกเสียงอัตโนมัติ (ยังไม่มี user gesture) → หยุดเงียบๆ ไม่ไล่ยิงทั้งคิว
+                silence();
             });
-        },
-
-        // สำรอง: เสียงสังเคราะห์ในเครื่อง (Web Speech) — เลือกเสียงไทยของ Google ก่อนถ้ามี
-        _speakNative(text, seq, done) {
-            const synth = window.speechSynthesis;
-            const fin = () => { if (seq === this._speakSeq) done && done(); };
-            if (!synth || seq !== this._speakSeq) { fin(); return; }
-            try {
-                const u = new SpeechSynthesisUtterance(text);
-                u.lang = 'th-TH';
-                const voices = synth.getVoices() || [];
-                const v = voices.find(x => /^th/i.test(x.lang) && /google/i.test(x.name))
-                       || voices.find(x => /^th/i.test(x.lang));
-                if (v) u.voice = v;
-
-                let settled = false;
-                let started = false;
-                let ticks = 0;
-                let poll = null;
-                const end = () => {
-                    if (poll) { clearInterval(poll); poll = null; }
-                    if (settled) return;
-                    settled = true;
-                    fin();
-                };
-                // 👄 เสียงในเครื่องอ่านคลื่นไม่ได้ (ไม่ใช่ <audio> ของเรา) → สุ่มรูปปากตามจังหวะแทน
-                //    ต้องเช็ก seq ก่อน: utterance ที่ถูกยกเลิกไปแล้วยังยิง onstart ตามมาทีหลังได้
-                //    ถ้าไม่กัน ปากจะเริ่มขยับให้เซสชันที่ตายแล้ว ทับคำตอบใหม่ที่กำลังพูดอยู่
-                u.onstart = () => { started = true; if (seq === this._speakSeq) this._startVisemes(false); };
-                u.onend = end;
-                u.onerror = end;
-                this._native = u;
-                synth.speak(u);
-
-                // เครื่องที่ไม่มีเสียงไทยเลย บางเบราว์เซอร์ไม่ยิง onend/onerror → เฝ้าดูสถานะเอง ไม่ให้คิวค้าง
-                if (!settled) {
-                    poll = setInterval(() => {
-                        if (settled) { clearInterval(poll); poll = null; return; }
-                        ticks++;
-                        if (seq !== this._speakSeq) { end(); return; }
-                        // ต้องรอให้ "เริ่มพูดแล้วจริง" ก่อน ถึงจะเชื่อค่า speaking/pending ได้
-                        // (ช่วงแรกบางเบราว์เซอร์รายงานว่าไม่ได้พูดและไม่ได้รอ ทั้งที่กำลังจะพูด)
-                        if (started && !synth.speaking && !synth.pending) { end(); return; }
-                        if (!started && ticks >= 6) end();   // ~4 วิยังไม่เริ่ม = เครื่องนี้พูดไทยไม่ได้ ไปท่อนต่อไป
-                    }, 700);
-                }
-            } catch (e) { fin(); }
         },
 
         stopSpeak() {
@@ -1079,10 +1157,6 @@ function eveWidget() {
             if (this._preload) {
                 try { this._preload.audio.src = ''; } catch (e) {}   // ยกเลิกท่อนที่พรีโหลดค้าง
                 this._preload = null;
-            }
-            if (this._native) {
-                try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
-                this._native = null;
             }
             this.speaking = false;
             if (this.emotion === 'talking') this.emotion = 'idle';

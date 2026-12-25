@@ -62,7 +62,7 @@ class OrderChatTest extends TestCase
     // =====================================================
 
     /**
-     * ออเดอร์ตลาดสดที่กำลังส่ง + ไรเดอร์ที่รับงานแล้ว
+     * ออเดอร์ตลาดไทยพร้อมที่กำลังส่ง + ไรเดอร์ที่รับงานแล้ว
      *
      * @return array{order: FreshMarketOrder, buyer: User, store: User, rider: User, riderModel: Rider}
      */

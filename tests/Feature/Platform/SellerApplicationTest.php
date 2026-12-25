@@ -36,7 +36,7 @@ class SellerApplicationTest extends TestCase
 
         $this->actingAs($member, 'web')->get(route('user.seller-apply.index'))
             ->assertOk()
-            ->assertSee('เปิดร้านค้าบนไทยพร้อม');
+            ->assertSee('เปิดร้าน e-commerce บนไทยพร้อม');
 
         $this->actingAs($member, 'web')
             ->post(route('user.seller-apply.store'), $this->form())

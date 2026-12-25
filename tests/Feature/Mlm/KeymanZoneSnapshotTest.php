@@ -372,7 +372,7 @@ class KeymanZoneSnapshotTest extends TestCase
         Exceptions::assertReported(\RuntimeException::class);
     }
 
-    // ===== ร้านอาหาร/ตลาดสด =====
+    // ===== ร้านอาหาร/ตลาดไทยพร้อม =====
 
     public function test_a_mobile_shop_uses_where_it_was_when_the_order_was_placed(): void
     {
@@ -439,7 +439,7 @@ class KeymanZoneSnapshotTest extends TestCase
     public function test_the_food_checkout_stores_the_shops_district_on_the_order(): void
     {
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile', 'platform_fee_percentage' => 10,
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile', 'platform_fee_percentage' => 10,
             'fee_mode' => 'percentage', 'escrow_enabled' => true, 'cod_enabled' => false, 'rider_enabled' => false, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);
         FreshMarketSetting::clearCache();

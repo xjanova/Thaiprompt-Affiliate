@@ -1,8 +1,8 @@
 {{--
  | ออเดอร์ที่ต้องชี้แจง — ออเดอร์ที่ลูกค้าจ่ายเงินแล้วแต่ร้านปฏิเสธ/ยกเลิก/ไม่กดรับ (2026-12-23)
- | หน้าเดียวใช้ทั้งแผงร้านค้าออนไลน์ (seller.order-cases.index) และร้านตลาดสด (taladsod.seller.order-cases)
+ | หน้าเดียวใช้ทั้งแผงร้าน e-commerce (seller.order-cases.index) และร้านตลาดไทยพร้อม (taladsod.seller.order-cases)
  | Controller: Seller\OrderCaseController — เห็นเฉพาะเรื่องของผู้ขายที่ล็อกอินอยู่
- | ตัวแปร: $layout, $seller (มีค่า = เปิดจากเมนูตลาดสด), $listRoute, $reasonRoute, $cases (paginator),
+ | ตัวแปร: $layout, $seller (มีค่า = เปิดจากเมนูตลาดไทยพร้อม), $listRoute, $reasonRoute, $cases (paginator),
  |         $filter, $filters [ค่า => ป้าย], $needsReason (จำนวนที่ยังไม่เขียนเหตุผล)
  --}}
 @extends($layout)

@@ -1,6 +1,6 @@
 @extends('layouts.seller-v4')
 
-@section('title', 'กระเป๋าเงิน')
+@section('title', 'กระเป๋าร้าน e-commerce')
 
 @push('styles')
     @include('seller.partials.v4-styles')
@@ -30,7 +30,7 @@
                 <span class="tp-tile" style="width:52px; height:52px; border-radius:16px; font-size:22px;"><i class="fas fa-wallet"></i></span>
                 <div>
                     <div style="font-size:11px; color:var(--ink2); font-weight:600;">ร้านค้าของฉัน</div>
-                    <h1 style="font-size:clamp(19px,3.5vw,24px); font-weight:800; margin:2px 0 0;">กระเป๋าเงินของร้าน</h1>
+                    <h1 style="font-size:clamp(19px,3.5vw,24px); font-weight:800; margin:2px 0 0;">กระเป๋าร้าน e-commerce</h1>
                 </div>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px;">
@@ -41,6 +41,34 @@
             <div style="font-size:12px; color:var(--ink2);">ยอดเงินคงเหลือ (ถอนได้)</div>
             <div class="tp-num" style="font-size:clamp(34px,7vw,50px); font-weight:800; line-height:1.1; color:var(--deep1);">฿{{ number_format((float) $balance, 2) }}</div>
         </div>
+    </div>
+
+    {{-- ── ย้ายเงินระหว่างกระเป๋าร้าน e-commerce กับกระเป๋าส่วนตัว ─────────── --}}
+    <div class="tp-card" style="padding:20px;" data-tour="shop.wallet.move">
+        <div class="sv4-h2">🔁 ย้ายเงินระหว่างกระเป๋า</div>
+        <div class="sv4-sub" style="margin-top:4px;">กระเป๋าส่วนตัวของคุณมี <b class="tp-num">฿{{ number_format((float) $personalWallet->balance, 2) }}</b> · เงินร้านกับเงินส่วนตัวแยกกัน ใช้ PIN เดียวกัน ไม่มีค่าธรรมเนียม ภาษีตอนถอนคิดตามที่มาเดิมของเงิน</div>
+        <form method="POST" action="{{ route('user.wallet.move') }}" x-data="{ busy: false }" @submit="busy = true" @pageshow.window="busy = false"
+              style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; align-items:end; margin-top:14px;">
+            @csrf
+            <div>
+                <label for="mv-to" class="sv4-label">ย้ายจาก → ไป</label>
+                <select id="mv-to" name="to" class="tp-input" required>
+                    <option value="personal" @selected(old('to') !== 'shop')>ร้าน e-commerce → ส่วนตัว</option>
+                    <option value="shop" @selected(old('to') === 'shop')>ส่วนตัว → ร้าน e-commerce</option>
+                </select>
+            </div>
+            <div>
+                <label for="mv-amount" class="sv4-label">จำนวนเงิน (บาท)</label>
+                <input id="mv-amount" type="number" name="move_amount" step="0.01" min="0.01" inputmode="decimal" value="{{ old('move_amount') }}" class="tp-input" required>
+            </div>
+            @if($wallet->hasPIN())
+                <div>
+                    <label for="mv-pin" class="sv4-label">PIN กระเป๋าเงิน</label>
+                    <input id="mv-pin" type="password" name="move_pin" maxlength="6" inputmode="numeric" autocomplete="off" class="tp-input" required>
+                </div>
+            @endif
+            <button type="submit" class="tp-btn" :disabled="busy">ย้ายเงิน</button>
+        </form>
     </div>
 
     @if(isset($pendingWithdrawals) && $pendingWithdrawals > 0)

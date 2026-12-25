@@ -1,5 +1,5 @@
 {{--
- | ฟอร์มสินค้าตลาดสด (ใช้ร่วมกันระหว่างลงขายใหม่และแก้ไข) — ธีมโนวา (layouts.user-nova)
+ | ฟอร์มสินค้าตลาดไทยพร้อม (ใช้ร่วมกันระหว่างลงขายใหม่และแก้ไข) — ธีมโนวา (layouts.user-nova)
  | ใช้: @include('taladsod.partials.listing-form', ['mode' => 'create'|'edit', 'listing' => ?FreshMarketListing, 'categories', 'maxCashbackPercent', 'gp' (PricingEngine::gpStateForFreshSeller), 'optionGroups' => array])
  |
  | ฟิลด์ (ตรงกับ HomeController@storeListing / @updateListing):
@@ -158,7 +158,7 @@
                 </div>
             </div>
 
-            {{-- ร้านได้จริงแต่ละช่องทาง (สูตรเดียวกับ PricingEngine::channelPreview — ตลาดสดไม่มี VAT) --}}
+            {{-- ร้านได้จริงแต่ละช่องทาง (สูตรเดียวกับ PricingEngine::channelPreview — ตลาดไทยพร้อมไม่มี VAT) --}}
             <div data-tour="market-shop.listing.calc" class="nvm-td-calc" x-show="price > 0" @if(! $formCfg['price']) x-cloak @endif aria-live="polite">
                 <div class="flex flex-wrap items-center gap-2 mb-2">
                     <b>ลูกค้าจ่ายเท่าไร · ร้านได้เท่าไร</b>
@@ -184,7 +184,7 @@
                         </dl>
                     </div>
                 </div>
-                <small>ราคาต่อ{{ $lf->unit ?? 'ชิ้น' }} · ตลาดสดไม่มี VAT ทุกช่องทาง (ไม่บวกลูกค้า ไม่หักร้าน) · ราคาตัวเลือก (เช่น +฿20 กุ้ง) เป็นราคาร้านเหมือนกัน สั่งออนไลน์บวก GP อัตราเดียวกัน · ค่าส่งลูกค้าจ่ายให้ไรเดอร์ ไม่หักจากร้าน</small>
+                <small>ราคาต่อ{{ $lf->unit ?? 'ชิ้น' }} · ตลาดไทยพร้อมไม่มี VAT ทุกช่องทาง (ไม่บวกลูกค้า ไม่หักร้าน) · ราคาตัวเลือก (เช่น +฿20 กุ้ง) เป็นราคาร้านเหมือนกัน สั่งออนไลน์บวก GP อัตราเดียวกัน · ค่าส่งลูกค้าจ่ายให้ไรเดอร์ ไม่หักจากร้าน</small>
                 @if($gp['free'] || $gp['pending'])
                     <small>{{ $gp['note'] }} หมดช่วงฟรีแล้วราคาร้านเท่าเดิม ระบบคิดราคาออนไลน์ที่ลูกค้าเห็นให้ใหม่เอง</small>
                 @endif

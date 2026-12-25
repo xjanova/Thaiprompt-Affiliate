@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
  * DeliveryTrackingService - ผู้ซื้อติดตามไรเดอร์ + แชร์ตำแหน่งตัวเองให้ไรเดอร์ (ยินยอมทั้งสองฝ่าย)
  *
  * ใช้ร่วมกันระหว่าง API แอป (/api/v1/orders/{source}/{id}/...) และหน้าเว็บ (session)
- * รองรับออเดอร์ 2 แบบ: source = shop (ร้านค้า App\Models\Order) | fresh-market (ตลาดสด FreshMarketOrder)
+ * รองรับออเดอร์ 2 แบบ: source = shop (ร้านค้า App\Models\Order) | fresh-market (ตลาดไทยพร้อม FreshMarketOrder)
  *
  * กติกาความเป็นส่วนตัว:
  *   - เห็นได้เฉพาะออเดอร์ของตัวเอง (คนอื่นได้ 404 เหมือนไม่มีออเดอร์นี้)
@@ -54,7 +54,7 @@ class DeliveryTrackingService
     }
 
     /**
-     * งานไรเดอร์ของออเดอร์: งานที่ยังไม่จบล่าสุด → (ตลาดสด) งานที่ผูกไว้ในออเดอร์ → งานล่าสุด
+     * งานไรเดอร์ของออเดอร์: งานที่ยังไม่จบล่าสุด → (ตลาดไทยพร้อม) งานที่ผูกไว้ในออเดอร์ → งานล่าสุด
      */
     public function jobFor(Model $order): ?RiderJob
     {

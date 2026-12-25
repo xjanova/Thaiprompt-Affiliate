@@ -1,0 +1,117 @@
+/* น้อง Eve ลงสินค้าจากรูปถ่าย — การ์ดในแชท + แบนเนอร์ในหน้าลงสินค้า (ใช้ได้ในหน้าที่ไม่มี Tailwind เหมือนวิดเจ็ต) */
+.evp,.evp-entry{--e-bg:#fff;--e-bg2:#f6f1ff;--e-ink:#33265a;--e-ink2:#6b5f8c;--e-line:#e2d7f7;--e-main:#6d4dff;--e-main2:#8b6bff;--e-red:#b42318;--e-redbg:#fff1ef;--e-gold:#8a5a00;--e-goldbg:#fff7e2;--e-green:#11734b}
+html.dark .evp,html.dark .evp-entry{--e-bg:#241d3d;--e-bg2:#2f2650;--e-ink:#f1ecff;--e-ink2:#b9aee0;--e-line:#463a72;--e-main:#7a5cff;--e-main2:#9b7bff;--e-red:#ffb4a9;--e-redbg:#4a1f24;--e-gold:#ffd98a;--e-goldbg:#43341a;--e-green:#7fe0b2}
+
+/* โหมดมืด: ระหว่างลงสินค้า แผงแชทเข้มตามการ์ด (แชทปกติยังเป็นสีเดิม) */
+html.dark .eve-pm{background:#1b1530;border-color:#3b3161}
+html.dark .eve-pm .eve-body-c{background:#1b1530}
+html.dark .eve-pm .eve-evecol{background:linear-gradient(180deg,#2a2148,#211a3a);border-right-color:#3b3161}
+html.dark .eve-pm .eve-teachbar{background:#221b3a;border-bottom-color:#3b3161}
+html.dark .eve-pm .eve-teachbar button{background:#2f2650;color:#d9ceff;border-color:#54468a}
+html.dark .eve-pm .eve-msg.a{background:#2f2650;color:#f1ecff}
+html.dark .eve-pm .eve-msg.a::after{background:#2f2650}
+html.dark .eve-pm .eve-foot{background:#221b3a;border-top-color:#3b3161}
+html.dark .eve-pm .eve-foot input{background:#1b1530;color:#f1ecff;border-color:#54468a}
+html.dark .eve-pm .eve-foot input::placeholder{color:#9c90c4}
+
+/* กำลังลงสินค้า: แผงใหญ่ขึ้น บนมือถือซ่อนตัว Eve ให้พื้นที่การ์ด */
+.eve-panel.eve-pm{width:min(500px,calc(100vw - 24px));height:min(720px,calc(100vh - 90px));height:min(720px,calc(100dvh - 90px))}
+@media (max-width:1023px){.eve-panel.eve-pm{height:min(720px,calc(100vh - 72px - var(--eve-b-mobile,18px)));height:min(720px,calc(100dvh - 72px - var(--eve-b-mobile,18px)))}}
+@media (max-width:639px){.eve-pm .eve-evecol{display:none}.eve-pm .eve-body-c{padding:12px}}
+
+.evp{align-self:stretch;position:relative}
+.evp-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.evp-card{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--e-line);border-radius:16px;background:var(--e-bg);color:var(--e-ink);font-size:14px;line-height:1.5}
+.evp-card *,.evp-entry *{box-sizing:border-box}
+.evp-card p,.evp-card h3,.evp-card dl,.evp-card dd,.evp-card ul{margin:0}
+.evp-hd{display:flex;align-items:center;gap:8px}
+.evp-hd b{flex:1;font-size:15.5px}
+.evp-link{min-height:44px;padding:0 6px;border:0;background:none;color:var(--e-ink2);font:inherit;font-size:13.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.evp-link--row{align-self:flex-start;color:var(--e-ink)}
+.evp-hd .evp-link{margin:-10px -4px -10px 0}
+
+.evp-btn,.evp-ok{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--e-line);border-radius:12px;background:var(--e-bg2);color:var(--e-ink);font:inherit;font-size:14px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
+.evp-btn svg{width:20px;height:20px;flex:0 0 20px}
+.evp-btn--main,.evp-ok{border-color:transparent;background:#6243f0;color:#fff!important}
+.evp-btn--main:hover,.evp-ok:hover{background:#5335dc}
+.evp-ok{width:100%;min-height:52px;font-size:16px;font-weight:800}
+.evp :is(button,a,select,input):disabled{opacity:.55;cursor:default}
+.evp :is(button,a,select,input,textarea):focus-visible,.evp-entry button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+.evp-row{display:flex;flex-wrap:wrap;gap:8px}
+.evp-row>*{flex:1 1 130px}
+
+.evp-shops{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.evp-shops button{min-height:52px;padding:7px 11px;display:flex;flex-direction:column;align-items:flex-start;border:1.5px solid var(--e-line);border-radius:12px;background:var(--e-bg);color:var(--e-ink);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.evp-shops small{font-weight:400;font-size:12px;color:var(--e-ink2)}
+.evp-shops .on{border-color:var(--e-main);background:var(--e-bg2)}
+
+.evp-photo{display:flex;gap:12px;align-items:stretch}
+.evp-photo img{width:112px;height:112px;flex:0 0 112px;object-fit:cover;border-radius:12px;border:1px solid var(--e-line);background:var(--e-bg2)}
+.evp-photo-btns{flex:1;display:flex;flex-direction:column;gap:8px;justify-content:center}
+
+.evp-alert{padding:10px 12px;border-radius:12px;background:var(--e-redbg);color:var(--e-red);font-size:13.5px}
+.evp-alert-a{display:inline-block;margin-top:4px;color:inherit;font-weight:700}
+.evp-warn{padding:9px 12px;border-radius:12px;background:var(--e-goldbg);color:var(--e-gold);font-size:13.5px;font-weight:600}
+
+.evp-noted,.evp-review dl{display:flex;flex-direction:column}
+.evp-noted>div,.evp-review dl>div{display:flex;gap:12px;padding:7px 0;border-bottom:1px solid var(--e-line)}
+.evp-noted>div:last-child,.evp-review dl>div:last-child{border-bottom:0}
+.evp-card dt{flex:0 0 36%;color:var(--e-ink2);font-size:13px}
+.evp-card dd{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.evp-card dd small{display:block;font-weight:400;font-size:12.5px;color:var(--e-ink2)}
+.evp-review{display:flex;flex-direction:column;gap:10px}
+.evp-review h3{font-size:15px;font-weight:800;color:inherit}
+.evp-review ul{padding-left:18px;list-style:disc;color:var(--e-ink2);font-size:13px;display:flex;flex-direction:column;gap:4px}
+
+.evp-pay{display:flex;flex-direction:column;gap:8px;padding:13px;border-radius:14px;background:var(--e-bg2)}
+.evp-pay>div:not(.evp-row){display:flex;justify-content:space-between;gap:10px}
+.evp-pay b{font-variant-numeric:tabular-nums}
+.evp-pay p{font-size:12.5px;color:var(--e-ink2)}
+.evp-short{color:var(--e-red);font-weight:700}
+
+.evp-form{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.evp-wide{grid-column:1/-1}
+.evp-f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--e-ink2);min-width:0}
+.evp-f small{font-size:12px}
+.evp :is(.evp-f,.evp-addon) :is(input,select,textarea){width:100%;min-width:0;min-height:44px;padding:9px 11px;border:1px solid var(--e-line);border-radius:10px;background:var(--e-bg);color:var(--e-ink);font:inherit;font-size:16px}
+.evp select{appearance:none;padding-right:30px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b7bc4' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 9px center!important;background-size:16px!important}
+.evp-pair{display:flex;gap:6px}
+.evp-pair select{flex:0 0 46%}
+.evp-check{display:flex;align-items:center;gap:9px;min-height:44px;color:var(--e-ink)}
+.evp-check input{width:20px;height:20px;accent-color:#6243f0}
+.evp-addons{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.evp-addons legend{padding:0 0 4px;font-size:13px;color:var(--e-ink2)}
+.evp-addon{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.9fr) minmax(0,1fr) 40px;gap:6px;align-items:center}
+.evp-plus{position:relative}
+.evp-plus i{position:absolute;left:9px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--e-ink2)}
+.evp .evp-addon .evp-plus input{padding-left:22px}
+.evp-x{width:40px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--e-ink2);cursor:pointer}
+.evp-x svg{width:18px;height:18px}
+
+.evp-work{display:flex;gap:12px;align-items:center}
+.evp-work img{width:84px;height:84px;flex:0 0 84px;border-radius:12px;object-fit:cover}
+.evp-work p{font-size:13px;color:var(--e-ink2)}
+.evp-bar{height:6px;margin:8px 0;border-radius:6px;background:var(--e-line);overflow:hidden}
+.evp-bar i{display:block;width:40%;height:100%;border-radius:6px;background:var(--e-main2);animation:evp-slide 1.6s ease-in-out infinite}
+@keyframes evp-slide{0%{transform:translateX(-110%)}100%{transform:translateX(270%)}}
+
+.evp-done{display:flex;flex-direction:column;gap:12px}
+.evp-done>p{color:var(--e-green);font-weight:700}
+.evp-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.evp-pick button{padding:0 0 8px;border:2px solid var(--e-line);border-radius:14px;overflow:hidden;background:var(--e-bg);color:var(--e-ink);font:inherit;font-weight:700;font-size:13px;display:flex;flex-direction:column;gap:2px;cursor:pointer}
+.evp-pick img{width:100%;aspect-ratio:1;object-fit:cover;margin-bottom:6px}
+.evp-pick small{font-weight:400;color:var(--e-ink2)}
+.evp-pick .on{border-color:var(--e-main)}
+.evp-pick .on small{color:var(--e-green);font-weight:700}
+.evp-busy{color:var(--e-ink2);font-size:13px}
+
+/* แบนเนอร์ในหน้าลงสินค้า */
+.evp-entry{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:14px 18px;border:1px solid var(--e-line);border-radius:18px;background:var(--e-bg);color:var(--e-ink)}
+.evp-entry-ava{flex:0 0 56px}
+.evp-entry-txt{flex:1 1 220px;min-width:0}
+.evp-entry-txt b{display:block;font-size:16px}
+.evp-entry-txt span{font-size:13.5px;color:var(--e-ink2)}
+.evp-entry button{min-height:46px;padding:0 18px;border:0;border-radius:12px;background:#6243f0;color:#fff;font:inherit;font-weight:700;cursor:pointer;flex:0 1 auto}
+.evp-entry button:hover{background:#5335dc}
+@media (max-width:639px){.evp-entry button{flex:1 1 100%}.evp-form{grid-template-columns:1fr}.evp-addon{grid-template-columns:minmax(0,1fr) 92px 40px}.evp-addon select{grid-column:1/3;order:4}}
+@media (prefers-reduced-motion:reduce){.evp-bar i{animation:none;width:100%;opacity:.6}}

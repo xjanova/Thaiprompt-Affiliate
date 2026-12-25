@@ -20,7 +20,7 @@
     </span>
     <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:6px;">
         <span style="display:flex; align-items:center; gap:6px; min-width:0;">
-            <b style="font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $shop['shop_name'] ?? 'ร้านตลาดสด' }}</b>
+            <b style="font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $shop['shop_name'] ?? 'ร้านตลาดไทยพร้อม' }}</b>
             @if(! empty($shop['is_verified']))
                 <i class="fas fa-circle-check" style="color:var(--ts-info); font-size:13px;" title="ร้านยืนยันแล้ว" aria-label="ร้านยืนยันแล้ว"></i>
             @endif

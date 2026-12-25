@@ -122,7 +122,7 @@ class ChannelPricingMlmTest extends MoneyTestCase
 
     /**
      * ออเดอร์ที่ชำระแล้วแบบที่ checkout ใหม่สร้าง: บรรทัดจาก PricingEngine::itemSnapshot (gp_mode = markup)
-     * + VAT ผู้ซื้อบวกบนยอดสินค้า (ตลาดสดไม่มี — ที่นี่เป็นสินค้าทั่วไป)
+     * + VAT ผู้ซื้อบวกบนยอดสินค้า (ตลาดไทยพร้อมไม่มี — ที่นี่เป็นสินค้าทั่วไป)
      */
     protected function channelOrder(Product $product, int $qty, string $channel): Order
     {

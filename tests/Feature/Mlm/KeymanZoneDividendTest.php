@@ -209,7 +209,7 @@ class KeymanZoneDividendTest extends TestCase
         $this->assertSame(0, GpSplitPayout::where('order_id', $order->id)->where('status', '!=', GpSplitPayout::STATUS_REVERSED)->count());
     }
 
-    // ===== ร้านอาหาร/ตลาดสด =====
+    // ===== ร้านอาหาร/ตลาดไทยพร้อม =====
 
     public function test_food_orders_use_the_shops_district_and_a_mobile_shops_real_pickup(): void
     {

@@ -175,13 +175,23 @@ POST /api/chatbot/bots/{botId}/test
 ```json
 {
   "success": true,
-  "response": "สวัสดีครับ ยินดีให้บริการ",
-  "type": "keyword",
-  "processing_time_ms": 2.5,
-  "tokens_used": 0,
-  "cost": 0
+  "data": {
+    "type": "keyword",
+    "response": "สวัสดีครับ ยินดีให้บริการ",
+    "media": null,
+    "quick_replies": null,
+    "tokens_used": 0,
+    "processing_time_ms": 2
+  }
 }
 ```
+
+`type` เป็น `keyword` หรือ `ai` (แบบ `ai` มี `provider` และ `model` แทน `media` และ `quick_replies`)
+
+ตอบไม่ได้จะได้ `success: false` พร้อม `code` และ `message` ภาษาไทย:
+- `BOT_AI_UNAVAILABLE` (503) - AI ตอบไม่ได้
+- `BOT_DAILY_LIMIT` (429) - ใช้ AI ครบโควต้าของวัน (นับรวมกับแชท LINE)
+- `TOO_MANY_REQUESTS` (429) - ทดสอบเกิน 10 ครั้งต่อนาที
 
 ## 🏪 Marketplace API
 
@@ -214,7 +224,9 @@ GET /api/chatbot/marketplace/my-earnings
 
 ### HybridChatbotEngine
 Core engine สำหรับประมวลผลข้อความ
-- `processMessage()` - ประมวลผลข้อความ (Keyword → AI Fallback)
+- `checkKeywordResponses()` - หาคำตอบสำเร็จรูปตาม keyword (ไม่เสียค่า AI)
+- `dailyLimitReached()` - เจ้าของบอทใช้ AI ครบโควต้าของวันแล้วหรือยัง (LINE และการทดสอบบอทนับรวมกัน)
+- `askAi()` - ถาม AI ด้วยค่าย โมเดล และคำสั่งของบอท
 - `validateBotConfiguration()` - ตรวจสอบการตั้งค่าบอท
 
 ### AutoContentService

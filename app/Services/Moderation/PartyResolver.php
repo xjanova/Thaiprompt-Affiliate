@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * หาว่า "ใครเป็นฝ่ายไหน" ในธุรกรรมหนึ่ง และผู้ใช้มีบทบาทนั้นจริงหรือไม่
  *
- * ธุรกรรมที่รองรับ: Order (ร้านค้า) · FreshMarketOrder (ตลาดสด) · RiderJob (งานไรเดอร์)
+ * ธุรกรรมที่รองรับ: Order (ร้านค้า) · FreshMarketOrder (ตลาดไทยพร้อม) · RiderJob (งานไรเดอร์)
  *   - Order          : ผู้ซื้อ = orders.user_id · ร้าน = order_items.seller_id · ไรเดอร์ = งานของออเดอร์นี้
  *   - FreshMarketOrder: ผู้ซื้อ = buyer_id · ร้าน = fresh_market_sellers.user_id · ไรเดอร์ = rider_job_id + งานของออเดอร์นี้
  *   - RiderJob       : ไรเดอร์ = riders.user_id · ผู้ซื้อ = customer_id · ฝ่ายของออเดอร์ต้นทาง (ผู้ซื้อ/ร้าน)

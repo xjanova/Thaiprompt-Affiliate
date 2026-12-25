@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
 /**
- * FreshMarketReferral - ระบบแนะนำ/MLM ตลาดสด
+ * FreshMarketReferral - ระบบแนะนำ/MLM ตลาดไทยพร้อม
  *
  * @property int $id
  * @property int $referrer_user_id

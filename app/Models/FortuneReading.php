@@ -3639,7 +3639,7 @@ class FortuneReading extends Model
         //   ที่ผู้รับซ้อนกัน (เช่นกระเป๋ากลาง) จะต่อคิวกันแทนที่จะ deadlock กลางทาง
         $walletUserIds = $commissions->pluck('user_id')->unique()->values()->all();
         if ($walletUserIds !== []) {
-            Wallet::whereIn('user_id', $walletUserIds)->orderBy('id')->lockForUpdate()->get();
+            Wallet::personal()->whereIn('user_id', $walletUserIds)->orderBy('id')->lockForUpdate()->get();
         }
 
         foreach ($commissions as $comm) {
@@ -3752,7 +3752,7 @@ class FortuneReading extends Model
         // ดึงเงินคืนจาก wallet (ถ้าเคยจ่ายเข้า wallet จริง)
         // 🔒 (2026-09-21) lockForUpdate แบบเดียวกับฝั่งจ่าย (depositToWallet) — เดิมอ่านยอดโดยไม่ล็อก
         //   คอมเข้ากระเป๋าเดียวกันพร้อมกับการดึงคืน = ยอดหนึ่งในสองหายไป
-        $wallet = Wallet::where('user_id', $comm->user_id)->lockForUpdate()->first();
+        $wallet = Wallet::personal()->where('user_id', $comm->user_id)->lockForUpdate()->first();
         $amount = round((float) $comm->amount, 2);
         $taken = 0.0;
         if ($wallet) {

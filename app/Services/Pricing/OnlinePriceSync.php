@@ -41,7 +41,7 @@ class OnlinePriceSync
     }
 
     /**
-     * ซิงก์สินค้าตลาดสด 1 รายการ — คืน true เมื่อราคาเปลี่ยน
+     * ซิงก์สินค้าตลาดไทยพร้อม 1 รายการ — คืน true เมื่อราคาเปลี่ยน
      */
     public function syncFreshListing(FreshMarketListing $listing): bool
     {
@@ -54,7 +54,7 @@ class OnlinePriceSync
     }
 
     /**
-     * ซิงก์ทั้งระบบ (หรือเฉพาะร้านของผู้ขายคนเดียว ทั้งร้านออนไลน์และร้านตลาดสด) — คืนจำนวนแถวที่ราคาเปลี่ยน
+     * ซิงก์ทั้งระบบ (หรือเฉพาะร้านของผู้ขายคนเดียว ทั้งร้าน e-commerce และร้านตลาดไทยพร้อม) — คืนจำนวนแถวที่ราคาเปลี่ยน
      *
      * @param  int|null  $sellerId  user_id ของเจ้าของร้าน (products.seller_id) — ไม่ใช่ fresh_market_sellers.id
      * @return array{products: int, fresh_listings: int}
@@ -63,7 +63,7 @@ class OnlinePriceSync
     {
         $changed = ['products' => 0, 'fresh_listings' => 0];
 
-        // listing ตลาดสดเก็บ fresh_market_sellers.id → แปลงจาก user_id ก่อน (รวมร้านที่ปิดไว้ เปิดใหม่แล้วราคายังถูก)
+        // listing ตลาดไทยพร้อมเก็บ fresh_market_sellers.id → แปลงจาก user_id ก่อน (รวมร้านที่ปิดไว้ เปิดใหม่แล้วราคายังถูก)
         $freshSellerIds = $sellerId !== null
             ? FreshMarketSeller::withTrashed()->where('user_id', $sellerId)->pluck('id')->all()
             : null;
@@ -88,7 +88,7 @@ class OnlinePriceSync
     }
 
     /**
-     * ซิงก์สินค้าตลาดสดของร้านเดียว — คืนจำนวนรายการที่ราคาเปลี่ยน
+     * ซิงก์สินค้าตลาดไทยพร้อมของร้านเดียว — คืนจำนวนรายการที่ราคาเปลี่ยน
      *
      * @param  int  $freshSellerId  fresh_market_sellers.id
      */

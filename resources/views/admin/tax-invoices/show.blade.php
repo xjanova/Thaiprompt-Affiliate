@@ -37,7 +37,7 @@
                             <tr>
                                 <td data-label="เดือน">{{ $periodLabel($rec->tax_period) }}</td>
                                 <td data-label="ที่มา">{{ $rec->source_type === 'pos' ? 'POS #'.$rec->source_id : 'ออเดอร์ #'.$rec->source_id }}</td>
-                                <td data-label="เก็บจาก">{{ $rec->collected_from === 'seller' ? 'หักจากเงินร้าน' : 'ลูกค้าจ่ายเพิ่ม' }}</td>
+                                <td data-label="เก็บจาก">{{ $rec->collected_from === 'seller' ? 'หักจากเงินร้าน' : 'ลูกค้าจ่าย' }}</td>
                                 <td data-label="ยอดขาย" class="num">{{ number_format($rec->sale_amount, 2) }}</td>
                                 <td data-label="VAT" class="num">{{ number_format($rec->vat_amount, 2) }}</td>
                             </tr>

@@ -2,7 +2,7 @@
  * จ่ายด้วยเหรียญ TPIX — ใบเสนอยอดเดียว (GET /tpix/payments/{reference})
  *
  * เข้ามาจาก: หน้าชำระเงิน (?from=checkout&group=<checkout_id>) · หน้าคำสั่งซื้อ (?from=order) · เติมเงิน (?from=topup)
- *            · ตลาดสด (?from=taladsod — purpose fresh_market: ได้เหรียญแล้วระบบเติมกระเป๋าแล้วสั่งให้ → fresh_market_order_id)
+ *            · ตลาดไทยพร้อม (?from=taladsod — purpose fresh_market: ได้เหรียญแล้วระบบเติมกระเป๋าแล้วสั่งให้ → fresh_market_order_id)
  *            · จองบริการ (purpose service_booking — ได้เหรียญแล้วระบบชำระการจองจากกระเป๋าให้)
  *
  * หน้าตา (ธีมรอยัล): การ์ดหัวขอบทอง (เลขคำสั่งซื้อ + ยอดบาท + สถานะ) → การ์ดจ่าย (ยอดเหรียญตัวใหญ่ + คัดลอก
@@ -239,7 +239,7 @@ function TpixPayScreen() {
   }, [poll]);
 
   const status = payment?.status ?? 'pending';
-  // ตลาดสด/จองบริการ: ได้เหรียญแล้วแต่ระบบยังสั่งไม่เสร็จ → เช็คต่อจนรู้ผล
+  // ตลาดไทยพร้อม/จองบริการ: ได้เหรียญแล้วแต่ระบบยังสั่งไม่เสร็จ → เช็คต่อจนรู้ผล
   const active = !!payment && (TPIX_ACTIVE_STATUSES.includes(status) || isTpixFulfilling(payment));
   const isFreshMarket = payment?.purpose === 'fresh_market';
   const isBooking = payment?.purpose === 'service_booking';
@@ -438,7 +438,7 @@ function TpixPayScreen() {
   /** ออกยอดใหม่หลังหมดเวลา (ออเดอร์) / กลับไปเริ่มเติมเงินใหม่ (เติมเงิน) */
   const renew = async () => {
     if (!payment || renewBusyRef.current) return;
-    // ตลาดสด: กลับไปหน้าสั่งซื้อของร้านนี้ (ตะกร้ายังอยู่) แล้วกดจ่ายใหม่ = ยอดตามราคาปัจจุบัน
+    // ตลาดไทยพร้อม: กลับไปหน้าสั่งซื้อของร้านนี้ (ตะกร้ายังอยู่) แล้วกดจ่ายใหม่ = ยอดตามราคาปัจจุบัน
     if (payment.purpose === 'fresh_market') {
       leavingRef.current = true;
       router.replace(
@@ -558,7 +558,7 @@ function TpixPayScreen() {
   }
 
   const isTopup = payment.purpose === 'wallet_topup';
-  const checkoutLabel = isFreshMarket || isBooking ? payment.checkout_title || (isFreshMarket ? 'ตลาดสด' : 'จองบริการ') : null;
+  const checkoutLabel = isFreshMarket || isBooking ? payment.checkout_title || (isFreshMarket ? 'ตลาดไทยพร้อม' : 'จองบริการ') : null;
   const shownStatus = timeUp ? 'expired' : status;
   const statusLabel = timeUp ? 'หมดเวลา' : payment.status_label || STATUS_LABEL[status] || status;
   const canPay = status === 'pending' && !timeUp;
@@ -591,7 +591,7 @@ function TpixPayScreen() {
     </Card3D>
   );
 
-  // ---------- ตลาดสด / จองบริการ: ได้เหรียญแล้ว → ผลการสั่งด้วยกระเป๋าเงิน ----------
+  // ---------- ตลาดไทยพร้อม / จองบริการ: ได้เหรียญแล้ว → ผลการสั่งด้วยกระเป๋าเงิน ----------
   if (settled && (isFreshMarket || isBooking)) {
     const fulfil = payment.fulfilment_status;
     const placed = fulfil === 'placed' || (status === 'paid' && fulfil !== 'failed');
@@ -665,7 +665,7 @@ function TpixPayScreen() {
         </Card3D>
 
         {placed && isFreshMarket && !!payment.fresh_market_order_id && (
-          <Button3D title="ดูออเดอร์ตลาดสด" icon="receipt" size="lg" fullWidth onPress={goFreshOrder} />
+          <Button3D title="ดูออเดอร์ตลาดไทยพร้อม" icon="receipt" size="lg" fullWidth onPress={goFreshOrder} />
         )}
         {!placed && !placing && (
           <>

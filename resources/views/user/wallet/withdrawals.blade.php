@@ -96,7 +96,7 @@
                         <span class="nvm-tx__ic"><svg class="nvm-ico"><use href="#nvm-i-{{ $pmType === 'promptpay' ? 'qr' : 'bank' }}"/></svg></span>
                         <div class="nvm-tx__t">
                             <b>{{ $pmTitle }}@if($pmNo) <span class="nvm-num">•••• {{ $last4($pmNo) }}</span>@endif</b>
-                            <small class="nvm-num">{{ $w->request_id }}</small>
+                            <small class="nvm-num">{{ $w->request_id }} · {{ $w->wallet_label }}</small>
                             @if($w->fee > 0 || $w->tax > 0)
                                 <small class="nvm-num">ขอถอน {{ $baht($w->amount) }}@if($w->fee > 0) · ค่าธรรมเนียม {{ $baht($w->fee) }}@endif @if($w->tax > 0) · ภาษี {{ $baht($w->tax) }}@endif</small>
                             @endif

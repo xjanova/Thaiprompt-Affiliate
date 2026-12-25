@@ -10,6 +10,7 @@ use App\Services\DeliveryFeeCalculator;
 use App\Services\ImageUploadService;
 use App\Services\ShippingService;
 use App\Services\Shop\ShopPresenter;
+use App\Support\Shop\ShopVatNote;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -30,7 +31,7 @@ class SellerStoreSettingsService
     /** ยอดเงินสูงสุดที่รับ (คอลัมน์ decimal(10,2)) */
     private const MAX_AMOUNT = 10000000;
 
-    /** โฟลเดอร์รูปร้านอาหาร/ตลาดสด (public disk) — ลบไฟล์เก่าได้เฉพาะในโฟลเดอร์นี้ */
+    /** โฟลเดอร์รูปร้านอาหาร/ตลาดไทยพร้อม (public disk) — ลบไฟล์เก่าได้เฉพาะในโฟลเดอร์นี้ */
     private const FOOD_SHOP_IMAGE_DIR = 'fresh-market/shops';
 
     /** ช่องที่แก้จากแอปได้ (อื่นๆ เช่น สีร้าน/เลย์เอาต์ อยู่บนเว็บ) */
@@ -361,7 +362,7 @@ class SellerStoreSettingsService
     }
 
     /**
-     * กติการูปร้านอาหาร/ตลาดสด — แอปและเว็บใช้ช่องเดียวกัน (shop_image)
+     * กติการูปร้านอาหาร/ตลาดไทยพร้อม — แอปและเว็บใช้ช่องเดียวกัน (shop_image)
      *
      * @return array<string, string>
      */
@@ -420,7 +421,7 @@ class SellerStoreSettingsService
     }
 
     /**
-     * ตั้งรูปร้านอาหาร/ตลาดสด 1 รูป (แปลง WebP) แล้วลบไฟล์เดิมหลังบันทึกสำเร็จเท่านั้น
+     * ตั้งรูปร้านอาหาร/ตลาดไทยพร้อม 1 รูป (แปลง WebP) แล้วลบไฟล์เดิมหลังบันทึกสำเร็จเท่านั้น
      *
      * เก็บเป็น /storage/... เหมือนรูปเมนู (เว็บใช้เป็น src ตรงๆ · แอปเติมโดเมนให้)
      * ล็อกแถวร้านก่อนอ่านรูปเดิม — อัปโหลดพร้อมกันสองเครื่อง ไฟล์ของรอบก่อนถูกลบ ไม่ค้างบนดิสก์
@@ -502,8 +503,11 @@ class SellerStoreSettingsService
             'pickup_longitude' => $store->pickup_longitude !== null ? (float) $store->pickup_longitude : null,
             'has_pickup_location' => $store->hasPickupLocation(),
             'vat_registered' => (bool) $store->vat_registered,
-            // VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ไม่ถอดจากเงินร้าน (แอปใช้เลือกข้อความอธิบายสวิตช์ VAT)
+            // true = VAT ของร้านที่จดรวมอยู่ในราคาที่ลูกค้าจ่าย ไม่ถอดจากเงินร้าน (แอปรุ่นเก่าใช้เลือกข้อความอธิบายสวิตช์ VAT)
             'buyer_vat_enabled' => $this->buyerVatEnabled(),
+            // ข้อความใต้สวิตช์ VAT เมื่อเปิด/ปิด
+            'vat_on_note' => implode(' — ', ShopVatNote::for(true)),
+            'vat_off_note' => ShopVatNote::for(false)['note'],
             'accepting_orders' => $store->accepting_orders !== false,
             'opening_hours' => \App\Support\Shop\StoreHours::normalize($store->opening_hours),
             'closed_message' => $store->closed_message,

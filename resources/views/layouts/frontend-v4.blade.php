@@ -14,7 +14,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>@yield('title', 'ไทยพร้อม · แพลตฟอร์มเพื่อชีวิตที่ดีกว่า') · {{ config('app.brand_name', 'Thai Prompt') }}</title>
-    <meta name="description" content="@yield('meta_description', 'ไทยพร้อม — แพลตฟอร์มคนไทย รวมอีคอมเมิร์ซ ไรเดอร์ ตลาดสด กระเป๋าเงินดิจิทัล และระบบปันผลโปร่งใสด้วย Blockchain')">
+    <meta name="description" content="@yield('meta_description', 'ไทยพร้อม — แพลตฟอร์มคนไทย รวมอีคอมเมิร์ซ ไรเดอร์ ตลาดไทยพร้อม กระเป๋าเงินดิจิทัล และระบบปันผลโปร่งใสด้วย Blockchain')">
     @yield('meta')
 
     <link rel="icon" type="image/x-icon" href="{{ asset('images/brand/favicon.ico') }}">
@@ -74,9 +74,9 @@
     @if(session('error'))<div x-data x-init="$dispatch('notify',{type:'error',message:@js(session('error'))})"></div>@endif
     @if(session('info'))<div x-data x-init="$dispatch('notify',{type:'info',message:@js(session('info'))})"></div>@endif
     @if(session('warning'))<div x-data x-init="$dispatch('notify',{type:'info',message:@js(session('warning'))})"></div>@endif
+    {{-- น้อง Eve: เฉพาะหน้าที่มีบทสอน · หน้าที่มีแถบสั่งซื้อติดล่างจอ (มือถือ) ยกปุ่มขึ้นไม่ให้บัง · ต้องอยู่ก่อนสแตก scripts เสมอ --}}
+    <x-eve.page-widget :mobile-offset="request()->routeIs('taladsod.listing', 'taladsod.checkout') ? 96 : 18" />
     @stack('scripts')
     <x-pwa.install />
-    {{-- น้อง Eve: เฉพาะหน้าที่มีบทสอน · หน้าที่มีแถบสั่งซื้อติดล่างจอ (มือถือ) ยกปุ่มขึ้นไม่ให้บัง --}}
-    <x-eve.page-widget :mobile-offset="request()->routeIs('taladsod.listing', 'taladsod.checkout') ? 96 : 18" />
 </body>
 </html>

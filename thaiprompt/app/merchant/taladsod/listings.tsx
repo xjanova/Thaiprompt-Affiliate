@@ -1,5 +1,5 @@
 /**
- * สินค้าของร้านตลาดสด — GET /fresh-market/seller/listings
+ * สินค้าของร้านตลาดไทยพร้อม — GET /fresh-market/seller/listings
  *
  * - เปิด/ปิดขายด้วยสวิตช์ (เปลี่ยนทันทีบนจอ ล้มเหลว = คืนค่าเดิม + แจ้งเหตุผล)
  * - แก้ราคาร้านเร็วๆ ในแผ่นล่าง (เห็นราคาที่ลูกค้าจ่ายจาก server ก่อนบันทึก) · แตะการ์ด = แก้ข้อมูลทั้งหมด รูป กลุ่มตัวเลือก และลบสินค้า
@@ -332,9 +332,9 @@ export default function TaladsodListingsScreen() {
   if (notSeller) {
     return (
       <Screen title="สินค้าของร้าน" scroll={false} contentStyle={styles.pad}>
-        <EmptyState art="cart" title="ยังไม่มีร้านในตลาดสด" message="สมัครเปิดร้านในแอปไม่กี่นาที แล้วลงขายสินค้าได้เลย" />
+        <EmptyState art="cart" title="ยังไม่มีร้านในตลาดไทยพร้อม" message="สมัครเปิดร้านในแอปไม่กี่นาที แล้วลงขายสินค้าได้เลย" />
         <Button3D
-          title="สมัครเปิดร้านในตลาดสด"
+          title="สมัครเปิดร้านในตลาดไทยพร้อม"
           icon="basket"
           variant="primary"
           fullWidth

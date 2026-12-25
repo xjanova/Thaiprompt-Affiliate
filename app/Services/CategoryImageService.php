@@ -281,10 +281,10 @@ class CategoryImageService
         'บัตรเติมเงิน' => 'cat-wallet',
         'top up' => 'cat-wallet',
 
-        // อาหาร / ตลาดสด
+        // อาหาร / ตลาดไทยพร้อม
         'อาหาร' => 'cat-food',
         'food' => 'cat-food',
-        'ตลาดสด' => 'cat-food',
+        'ตลาดไทยพร้อม' => 'cat-food',
         'grocery' => 'cat-food',
         'เครื่องดื่ม' => 'cat-food',
         'beverage' => 'cat-food',

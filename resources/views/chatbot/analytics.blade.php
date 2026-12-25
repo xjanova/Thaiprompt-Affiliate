@@ -3,172 +3,54 @@
 @section('title', 'Analytics - ' . $bot->display_name)
 
 @section('content')
-<div class="container-fluid px-4 py-4">
-    <!-- Header -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h2 class="mb-1">
-                        <i class="fas fa-chart-line text-primary me-2"></i>
-                        Analytics
-                    </h2>
-                    <p class="text-muted mb-0">{{ $bot->display_name }}</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <select class="form-select" style="width: auto;">
-                        <option value="7">7 วันที่ผ่านมา</option>
-                        <option value="30" selected>30 วันที่ผ่านมา</option>
-                        <option value="90">90 วันที่ผ่านมา</option>
-                    </select>
-                    <a href="{{ route('chatbot.show', $bot->id) }}" class="btn btn-outline-secondary">
-                        <i class="fas fa-arrow-left me-2"></i>กลับ
-                    </a>
-                </div>
-            </div>
-        </div>
+<x-chatbot.page title="Analytics" icon="fas fa-chart-line" :subtitle="$bot->display_name" :back="route('chatbot.show', $bot->id)">
+    <x-slot:actions>
+        {{-- pageshow: กดย้อนกลับแล้วตัวเลือกต้องตรงกับตัวเลขในหน้า --}}
+        <form method="GET" action="{{ route('chatbot.analytics', $bot->id) }}" x-data @pageshow.window="$el.reset()">
+            <select name="days" aria-label="ช่วงเวลา" @change="$el.form.submit()" class="pl-4 pr-10 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                @foreach($periods as $period)
+                    <option value="{{ $period }}" @selected($period === $days)>{{ $period }} วันที่ผ่านมา</option>
+                @endforeach
+            </select>
+        </form>
+    </x-slot:actions>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6">
+        <x-chatbot.stat label="บทสนทนา" :value="number_format($stats['total_conversations'] ?? 0)" icon="fas fa-comments" tone="from-blue-500 to-cyan-500" />
+        <x-chatbot.stat label="ข้อความ" :value="number_format($stats['total_messages'] ?? 0)" icon="fas fa-paper-plane" tone="from-green-500 to-emerald-500" />
+        <x-chatbot.stat label="Tokens ที่ใช้" :value="number_format($stats['total_tokens'] ?? 0)" icon="fas fa-microchip" tone="from-purple-500 to-pink-500" />
+        <x-chatbot.stat label="ค่าใช้จ่าย" :value="'$'.number_format($stats['total_cost'] ?? 0, 4)" icon="fas fa-dollar-sign" tone="from-amber-500 to-orange-500" />
     </div>
 
-    <!-- Stats Cards -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="text-muted mb-1 small">บทสนทนาทั้งหมด</p>
-                            <h3 class="mb-0">{{ number_format($stats['total_conversations'] ?? 0) }}</h3>
-                        </div>
-                        <div class="text-primary">
-                            <i class="fas fa-comments fa-2x"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div class="lg:col-span-2 space-y-6 min-w-0">
+            <x-chatbot.card title="บทสนทนารายวัน" icon="fas fa-chart-area">
+                <x-chatbot.empty icon="fas fa-chart-line" title="กราฟบทสนทนา" text="ข้อมูลกราฟจะแสดงที่นี่" />
+            </x-chatbot.card>
+            <x-chatbot.card title="การใช้ Token" icon="fas fa-chart-bar">
+                <x-chatbot.empty icon="fas fa-chart-bar" title="กราฟการใช้ Token" text="ข้อมูลกราฟจะแสดงที่นี่" />
+            </x-chatbot.card>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="text-muted mb-1 small">ข้อความทั้งหมด</p>
-                            <h3 class="mb-0">{{ number_format($stats['total_messages'] ?? 0) }}</h3>
+
+        <div class="space-y-6 min-w-0">
+            {{-- แสดงเฉพาะค่าที่วัดได้จริงจาก ai_usage_logs --}}
+            <x-chatbot.card title="ประสิทธิภาพ" icon="fas fa-tachometer-alt">
+                <dl class="space-y-3">
+                    @foreach([
+                        'เวลาตอบกลับเฉลี่ย' => $stats['avg_response_time'] === null ? 'ยังไม่มีข้อมูล' : number_format($stats['avg_response_time']).' ms',
+                        'อัตราความสำเร็จ' => $stats['success_rate'] === null ? 'ยังไม่มีข้อมูล' : number_format($stats['success_rate'], 1).'%',
+                    ] as $label => $value)
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-gray-600 dark:text-gray-400">{{ $label }}</dt>
+                            <dd class="font-semibold text-right text-gray-900 dark:text-white">{{ $value }}</dd>
                         </div>
-                        <div class="text-success">
-                            <i class="fas fa-paper-plane fa-2x"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="text-muted mb-1 small">Tokens ที่ใช้</p>
-                            <h3 class="mb-0">{{ number_format($stats['total_tokens'] ?? 0) }}</h3>
-                        </div>
-                        <div class="text-info">
-                            <i class="fas fa-microchip fa-2x"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="text-muted mb-1 small">ค่าใช้จ่าย</p>
-                            <h3 class="mb-0">${{ number_format($stats['total_cost'] ?? 0, 4) }}</h3>
-                        </div>
-                        <div class="text-warning">
-                            <i class="fas fa-dollar-sign fa-2x"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                    @endforeach
+                </dl>
+            </x-chatbot.card>
+            <x-chatbot.card title="Keywords ยอดนิยม" icon="fas fa-hashtag">
+                <x-chatbot.empty icon="fas fa-search" text="ยังไม่มีข้อมูล Keywords" />
+            </x-chatbot.card>
         </div>
     </div>
-
-    <!-- Charts -->
-    <div class="row">
-        <div class="col-lg-8">
-            <!-- กราฟบทสนทนา -->
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white border-bottom">
-                    <h5 class="mb-0">
-                        <i class="fas fa-chart-area text-primary me-2"></i>
-                        บทสนทนารายวัน
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <div class="text-center py-5">
-                        <i class="fas fa-chart-line fa-4x text-muted mb-3"></i>
-                        <h5>กราฟบทสนทนา</h5>
-                        <p class="text-muted">ข้อมูลกราฟจะแสดงที่นี่</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- กราฟ Token Usage -->
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white border-bottom">
-                    <h5 class="mb-0">
-                        <i class="fas fa-chart-bar text-primary me-2"></i>
-                        การใช้ Token
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <div class="text-center py-5">
-                        <i class="fas fa-chart-bar fa-4x text-muted mb-3"></i>
-                        <h5>กราฟการใช้ Token</h5>
-                        <p class="text-muted">ข้อมูลกราฟจะแสดงที่นี่</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-4">
-            <!-- ประสิทธิภาพ -->
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white border-bottom">
-                    <h5 class="mb-0">
-                        <i class="fas fa-tachometer-alt text-primary me-2"></i>
-                        ประสิทธิภาพ
-                    </h5>
-                </div>
-                <div class="card-body">
-                    {{-- แสดงเฉพาะค่าที่วัดได้จริงจาก ai_usage_logs --}}
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-muted">เวลาตอบกลับเฉลี่ย</span>
-                        <span class="fw-semibold">{{ $stats['avg_response_time'] === null ? 'ยังไม่มีข้อมูล' : number_format($stats['avg_response_time']).' ms' }}</span>
-                    </div>
-                    <div class="d-flex justify-content-between">
-                        <span class="text-muted">อัตราความสำเร็จ</span>
-                        <span class="fw-semibold">{{ $stats['success_rate'] === null ? 'ยังไม่มีข้อมูล' : number_format($stats['success_rate'], 1).'%' }}</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Top Keywords -->
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-bottom">
-                    <h5 class="mb-0">
-                        <i class="fas fa-hashtag text-primary me-2"></i>
-                        Keywords ยอดนิยม
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <div class="text-center py-4">
-                        <i class="fas fa-search fa-3x text-muted mb-3"></i>
-                        <p class="text-muted mb-0">ยังไม่มีข้อมูล Keywords</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+</x-chatbot.page>
 @endsection

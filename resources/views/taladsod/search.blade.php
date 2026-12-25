@@ -1,5 +1,5 @@
 {{--
- | ค้นหาสินค้าตลาดสด (taladsod.search) + สินค้าตามหมวด (taladsod.category) — ธีม V4 (frontend-v4)
+ | ค้นหาสินค้าตลาดไทยพร้อม (taladsod.search) + สินค้าตามหมวด (taladsod.category) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@search / @category
  | ตัวแปร: $listings (Collection หรือ Paginator), $categories, $settings, $currentCategory (FreshMarketCategory|null)
  | ตัวกรอง (GET): q, category (slug|id), lat, lng, radius, sort (distance|newest|price_asc|price_desc|popular), organic
@@ -22,8 +22,8 @@
     $radiusOptions = array_values(array_filter([2, 5, 10, 20, 50], fn ($r) => $r <= max(2, $maxRadius)));
 @endphp
 
-@section('title', $pageTitle.' · ตลาดสดไทยพร้อม')
-@section('meta_description', $currentCategory ? ('ซื้อ'.$currentCategory->name.'จากร้านและรถเข็นใกล้บ้าน ตลาดสดไทยพร้อม') : 'ค้นหาของสด อาหาร จากร้านและรถเข็นใกล้บ้าน ตลาดสดไทยพร้อม')
+@section('title', $pageTitle.' · ตลาดไทยพร้อม')
+@section('meta_description', $currentCategory ? ('ซื้อ'.$currentCategory->name.'จากร้านและรถเข็นใกล้บ้าน ตลาดไทยพร้อม') : 'ค้นหาของสด อาหาร จากร้านและรถเข็นใกล้บ้าน ตลาดไทยพร้อม')
 
 @section('content')
 <x-theme-v4.shop-kit />
@@ -126,7 +126,7 @@
         <section class="sf-section" aria-labelledby="ts-result-h">
             <div data-tour="market.search.results" class="sf-section-h">
                 <div>
-                    <div class="sf-kicker">{{ $hasLocation ? 'ใกล้ตำแหน่งของคุณ · รัศมี '.$radius.' กม.' : ($currentCategory ? 'หมวดหมู่' : 'ตลาดสดไทยพร้อม') }}</div>
+                    <div class="sf-kicker">{{ $hasLocation ? 'ใกล้ตำแหน่งของคุณ · รัศมี '.$radius.' กม.' : ($currentCategory ? 'หมวดหมู่' : 'ตลาดไทยพร้อม') }}</div>
                     <h1 id="ts-result-h" class="sf-title">{{ $pageTitle }}</h1>
                     @if($currentCategory && $currentCategory->description)
                         <p class="ts-muted" style="margin:6px 0 0; font-size:13.5px;">{{ $currentCategory->description }}</p>

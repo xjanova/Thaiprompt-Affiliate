@@ -269,7 +269,7 @@ class ShopCheckoutService
 
         foreach ($groups as $group) {
             $groupStore = $storesById->get($group['store_id'] ?? null);
-            // 🚫 (2026-12-23) ซื้อของร้านตัวเองไม่ได้ (กติกาเดียวกับตลาดสด) — ไม่งั้นย้ายเงินในกระเป๋าเป็น "ยอดขายร้าน"
+            // 🚫 (2026-12-23) ซื้อของร้านตัวเองไม่ได้ (กติกาเดียวกับตลาดไทยพร้อม) — ไม่งั้นย้ายเงินในกระเป๋าเป็น "ยอดขายร้าน"
             //    เพื่อเลี่ยงภาษีตอนถอน และปั้นยอดขายร้านได้
             if (in_array((int) $user->id, [(int) ($group['seller_id'] ?? 0), (int) ($groupStore?->user_id ?? 0)], true)) {
                 throw ShopException::make(ShopException::SELF_PURCHASE, "ร้าน {$group['store_name']} เป็นร้านของคุณเอง สั่งซื้อไม่ได้ กรุณานำสินค้าออกจากตะกร้า", 403, ['store_id' => $group['store_id']]);
@@ -342,10 +342,10 @@ class ShopCheckoutService
             $isCouponGroup = $coupon !== null && $coupon['group_key'] === $group['key'];
             $productDiscount = $isCouponGroup ? (float) $coupon['product_discount'] : 0.0;
             $shippingDiscount = $isCouponGroup ? min((float) $coupon['shipping_discount'], (float) $group['shipping_fee']) : 0.0;
-            // VAT ผู้ซื้อ (เจ้าของสั่ง 2026-12-16): บวกบนยอดหลังส่วนลด + ค่าส่ง — สูตรเดียวกับ ShopCartService::quoteLines
-            $taxable = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $productDiscount - $shippingDiscount), 2);
-            $vat = $this->pricing->buyerVat($taxable);
-            $total = round($taxable + $vat, 2);
+            // 🧾 VAT (เจ้าของสั่ง 2026-12-25): ร้านจด VAT รวมในราคาและค่าส่งแล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT = 0
+            //    สูตรเดียวกับ ShopCartService::quoteLines
+            $total = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $productDiscount - $shippingDiscount), 2);
+            $vat = $this->carts->vatIncludedIn($group, $isCouponGroup ? $coupon['line_discounts'] : [], $shippingDiscount);
 
             $plans[] = [
                 'group' => $group,
@@ -543,9 +543,10 @@ class ShopCheckoutService
             // ไรเดอร์รอบ 2: ล็อกโบนัสไรเดอร์ที่ร้านจ่าย + ค่าส่งที่ร้านออกแทน (ส่งฟรี) ณ ตอนสั่ง — ค่าที่จำกัดเพดานแล้ว (C1)
             'rider_bonus_amount' => $group['delivery_method'] === 'rider' ? round((float) ($group['rider']['shop_bonus'] ?? 0), 2) : 0,
             'delivery_subsidy_amount' => $group['delivery_method'] === 'rider' ? round((float) ($group['rider']['shop_subsidy'] ?? 0), 2) : 0,
-            // VAT ที่ผู้ซื้อจ่ายเพิ่ม (รวมอยู่ใน total_amount แล้ว) — ระบบแบ่งเงินส่งเข้ากระเป๋า vat
+            // 🧾 VAT ที่รวมอยู่ในราคาสินค้าและค่าส่งแล้ว (ร้านไม่จด VAT = 0) — ระบบแบ่งเงินส่งเข้ากระเป๋า vat
             'tax_amount' => round((float) ($plan['vat'] ?? 0), 2),
-            'vat_percentage' => $this->pricing->buyerVatRate(),
+            'vat_percentage' => (float) $group['vat_rate'],
+            'vat_included' => (float) $group['vat_rate'] > 0,
             'total_amount' => round((float) $plan['total'], 2),
             'customer_notes' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 500) : null,
             'cashback_amount' => 0,
@@ -822,7 +823,7 @@ class ShopCheckoutService
         ];
 
         if ($paymentMethod === PaymentMethod::WALLET) {
-            $result['wallet_balance'] = round((float) (Wallet::where('user_id', $user->id)->value('balance') ?? 0), 2);
+            $result['wallet_balance'] = round((float) (Wallet::personal()->where('user_id', $user->id)->value('balance') ?? 0), 2);
         }
 
         return $result;

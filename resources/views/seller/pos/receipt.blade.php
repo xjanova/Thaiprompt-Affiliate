@@ -90,7 +90,7 @@
         @if($transaction->discount_amount > 0)<div class="row"><span>ส่วนลด</span><span>-{{ number_format((float) $transaction->discount_amount, 2) }}</span></div>@endif
         @if($transaction->service_charge > 0)<div class="row"><span>ค่าบริการ</span><span>{{ number_format((float) $transaction->service_charge, 2) }}</span></div>@endif
         <div class="row big" style="margin-top:4px;"><span>รวมทั้งสิ้น</span><span>฿{{ number_format((float) $transaction->total_amount, 2) }}</span></div>
-        {{-- VAT รวมในราคาแล้ว ไม่บวกเพิ่ม — แพลตฟอร์มนำส่งแทนร้าน (ตลาดสดไม่มี VAT) --}}
+        {{-- VAT รวมในราคาแล้ว ไม่บวกเพิ่ม — แพลตฟอร์มนำส่งแทนร้าน (ตลาดไทยพร้อมไม่มี VAT) --}}
         @if($transaction->tax_amount > 0)
             <div class="row muted"><span>รวม VAT {{ rtrim(rtrim(number_format((float) $transaction->tax_percentage, 2), '0'), '.') }}% แล้ว (แพลตฟอร์มนำส่งแทนร้าน)</span><span>{{ number_format((float) $transaction->tax_amount, 2) }}</span></div>
         @endif

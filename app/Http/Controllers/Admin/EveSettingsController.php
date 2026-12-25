@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AiApiKey;
 use App\Services\Eve\EveConfig;
+use App\Services\Eve\Product\ProductPhotoStudio;
 use App\Services\FortuneAIService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -46,6 +47,8 @@ class EveSettingsController extends Controller
             'config' => EveConfig::all(),
             'personalities' => EveConfig::PERSONALITIES,
             'poolSummary' => $poolSummary,
+            'imageModels' => ProductPhotoStudio::MODELS,
+            'imageQualities' => ProductPhotoStudio::QUALITIES,
         ]);
     }
 
@@ -72,10 +75,16 @@ class EveSettingsController extends Controller
             'enabled_user' => 'nullable|boolean',
             'enabled_seller' => 'nullable|boolean',
             'enabled_admin' => 'nullable|boolean',
+            'product_helper_enabled' => 'nullable|boolean',
+            'photo_chat_enabled' => 'nullable|boolean',
+            'voice_chat_enabled' => 'nullable|boolean',
+            'product_helper_fee' => 'required|numeric|min:0|max:1000|decimal:0,2',
+            'product_helper_image_model' => 'required|in:'.implode(',', array_keys(ProductPhotoStudio::MODELS)),
+            'product_helper_image_quality' => 'required|in:'.implode(',', array_keys(ProductPhotoStudio::QUALITIES)),
         ]);
 
         // checkbox ที่ไม่ติ๊ก browser ไม่ส่งมา → ต้องตีเป็น false ชัดๆ
-        foreach (['enabled_storefront', 'enabled_user', 'enabled_seller', 'enabled_admin'] as $flag) {
+        foreach (['enabled_storefront', 'enabled_user', 'enabled_seller', 'enabled_admin', 'product_helper_enabled', 'photo_chat_enabled', 'voice_chat_enabled'] as $flag) {
             $validated[$flag] = $request->boolean($flag);
         }
 

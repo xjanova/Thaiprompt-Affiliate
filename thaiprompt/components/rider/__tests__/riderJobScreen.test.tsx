@@ -127,7 +127,7 @@ const job = (status: string, over: Record<string, unknown> = {}) => ({
   id: 7,
   job_number: 'RJ-7',
   job_type: 'fresh_market',
-  job_type_text: 'ตลาดสด',
+  job_type_text: 'ตลาดไทยพร้อม',
   title: 'ส่งผัก',
   items_summary: null,
   description: null,

@@ -14,10 +14,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * 🪙 จ่ายตลาดสด / การจองบริการด้วยเหรียญ TPIX — "เหรียญ → กระเป๋าเงิน → เส้นจ่ายด้วยกระเป๋าเดิม"
+ * 🪙 จ่ายตลาดไทยพร้อม / การจองบริการด้วยเหรียญ TPIX — "เหรียญ → กระเป๋าเงิน → เส้นจ่ายด้วยกระเป๋าเดิม"
  *
  * ทำไมไม่สร้างออเดอร์ค้างจ่ายก่อน (แบบร้านค้า):
- *  - ตลาดสดไม่มีสถานะ "รอจ่าย" — ออเดอร์ที่สร้างแล้วตัดสต็อก + แจ้งร้านทันที และร้านกดรับได้เลย (escrow ผูกกับ wallet/cod)
+ *  - ตลาดไทยพร้อมไม่มีสถานะ "รอจ่าย" — ออเดอร์ที่สร้างแล้วตัดสต็อก + แจ้งร้านทันที และร้านกดรับได้เลย (escrow ผูกกับ wallet/cod)
  *    ถ้าสร้างก่อนจ่าย ร้านจะเตรียมของให้ออเดอร์ที่ยังไม่มีเงิน → จึงเก็บ "ข้อมูลสั่งซื้อที่ตรวจแล้ว" ไว้ในใบเสนอยอดแทน
  *  - การจองบริการมีสถานะรอจ่ายอยู่แล้ว (สร้างการจองก่อน ชำระทีหลัง) → ผูกใบกับการจองโดยตรง
  *
@@ -38,7 +38,7 @@ class TpixCheckoutService
     /** ลองซ้ำเมื่อ DB สะดุดได้สูงสุดกี่ครั้ง */
     private const MAX_ATTEMPTS = 3;
 
-    /** ช่องข้อมูลสั่งซื้อตลาดสดที่เก็บในใบ (ส่งต่อให้ createOrderFromItems ตอนได้เงิน) */
+    /** ช่องข้อมูลสั่งซื้อตลาดไทยพร้อมที่เก็บในใบ (ส่งต่อให้ createOrderFromItems ตอนได้เงิน) */
     private const FRESH_MARKET_FIELDS = [
         'delivery_type', 'delivery_address', 'delivery_notes', 'buyer_latitude', 'buyer_longitude',
         'preferred_rider_id', 'channel', 'client_app_build', 'apply_default_options',
@@ -54,7 +54,7 @@ class TpixCheckoutService
     // =====================================================================
 
     /**
-     * ใบเสนอยอดของตะกร้าตลาดสด (ร้านเดียว) — กดซ้ำด้วยข้อมูลเดิม = ได้ใบเดิม (ยังไม่หมดเวลา)
+     * ใบเสนอยอดของตะกร้าตลาดไทยพร้อม (ร้านเดียว) — กดซ้ำด้วยข้อมูลเดิม = ได้ใบเดิม (ยังไม่หมดเวลา)
      *
      * @param  array<int, array{listing_id: int, quantity: int, option_ids?: array, note?: ?string}>  $items
      * @param  array<string, mixed>  $data  delivery_type, delivery_address, buyer_latitude, buyer_longitude, delivery_notes, preferred_rider_id, channel, client_app_build
@@ -98,7 +98,7 @@ class TpixCheckoutService
         }
 
         return $this->createQuote($buyer->id, TpixPayment::PURPOSE_FRESH_MARKET, 'fresh_market_checkout', $sellerId, $grandTotal, [
-            'title' => 'ตลาดสด · '.$preview['shop_name'],
+            'title' => 'ตลาดไทยพร้อม · '.$preview['shop_name'],
             'checkout' => $checkout,
             'fingerprint' => $fingerprint,
         ]);

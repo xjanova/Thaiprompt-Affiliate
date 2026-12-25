@@ -1,5 +1,5 @@
 {{--
- | สคริปต์กลางของหน้าตลาดสด (ไม่มีสไตล์ — ใช้ได้ทั้งหน้า V4 และหน้าผู้ขายธีมโนวา layouts.user-nova)
+ | สคริปต์กลางของหน้าตลาดไทยพร้อม (ไม่มีสไตล์ — ใช้ได้ทั้งหน้า V4 และหน้าผู้ขายธีมโนวา layouts.user-nova)
  | ใส่ในหน้า:  @include('taladsod.partials.kit-js')   (partials.kit เรียกไฟล์นี้ให้เองแล้ว)
  |
  | window.ts: req()/get()/post()/put()/del() (JSON + CSRF, ข้อความไทยเสมอ), geo(), money(), distance(), timeAgo(), hhmm(), notify()
