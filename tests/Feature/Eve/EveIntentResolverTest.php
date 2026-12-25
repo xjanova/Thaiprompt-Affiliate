@@ -148,6 +148,16 @@ class EveIntentResolverTest extends TestCase
         $this->assertFalse($second->answersItself());
     }
 
+    public function test_asking_for_help_mid_chat_opens_a_new_subject(): void
+    {
+        $told = [['role' => 'user', 'content' => 'สมัครไรเดอร์ยังไง'], ['role' => 'assistant', 'content' => 'กรอกใบสมัครที่หน้าสมัครเป็นไรเดอร์ค่ะ']];
+        $this->assertNotEmpty($this->read('customer', 'ช่วยหน่อย', $told)->choices);
+
+        // เพิ่งบอกปัญหามา → "ช่วยหน่อย" คือปัญหานั้น
+        $stuck = [['role' => 'user', 'content' => 'ถอนเงินไม่ได้'], ['role' => 'assistant', 'content' => 'ลองตรวจสถานะยืนยันตัวตนก่อนค่ะ']];
+        $this->assertContains('withdraw', $this->read('customer', 'ช่วยหน่อย', $stuck)->topics);
+    }
+
     public function test_vague_question_on_a_known_page_is_about_that_page(): void
     {
         $intent = $this->read('customer', 'ทำยังไง', [], 'user.wallet.withdraw');
