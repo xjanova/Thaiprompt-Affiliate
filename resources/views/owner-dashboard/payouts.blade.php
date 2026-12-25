@@ -6,12 +6,17 @@
 <x-chatbot.page title="💸 ประวัติการจ่ายเงิน" :back="route('owner-dashboard.index')">
     <div class="space-y-6">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-            <x-chatbot.stat label="จ่ายแล้ว" :value="'฿'.number_format($balance['paid'], 2)" icon="fas fa-check" tone="from-green-500 to-emerald-500" />
+            <x-chatbot.stat label="จ่ายแล้ว (ก่อนหักภาษี)" :value="'฿'.number_format($balance['paid'], 2)" icon="fas fa-check" tone="from-green-500 to-emerald-500" />
             <x-chatbot.stat label="กำลังดำเนินการ" :value="'฿'.number_format($balance['processing'], 2)" icon="fas fa-hourglass-half" tone="from-blue-500 to-purple-600" />
             <x-chatbot.stat label="ถอนได้" :value="'฿'.number_format($balance['available'], 2)" icon="fas fa-pause" tone="from-amber-500 to-orange-500" />
         </div>
 
-        @if($balance['available'] >= \App\Services\RentalService::MIN_PAYOUT)
+        @if(! $kycVerified)
+            <x-chatbot.notice tone="warning">
+                {{ \App\Services\RentalService::KYC_REQUIRED_MESSAGE }}
+                <a href="{{ route('user.kyc.index') }}" class="font-medium underline">ไปหน้ายืนยันตัวตน</a>
+            </x-chatbot.notice>
+        @elseif($balance['available'] >= \App\Services\RentalService::MIN_PAYOUT)
             <section class="flex flex-wrap items-center justify-between gap-4 p-6 rounded-2xl border bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-800 dark:text-green-200">
                 <div>
                     <p class="font-bold">🎉 คุณสามารถขอถอนเงินได้!</p>
@@ -30,7 +35,7 @@
 
         <x-chatbot.card title="รายการจ่ายเงิน">
             <x-slot:actions><x-chatbot.badge>{{ $payouts->total() }} รายการ</x-chatbot.badge></x-slot:actions>
-            <x-chatbot.table :rows="$payouts" empty="ยังไม่มีคำขอถอนเงิน" :columns="['เลขที่คำขอ' => false, 'วันที่ขอ' => false, 'วิธีการจ่าย' => false, 'บัญชีปลายทาง' => false, 'จำนวน' => true, 'สถานะ' => false]">
+            <x-chatbot.table :rows="$payouts" empty="ยังไม่มีคำขอถอนเงิน" :columns="['เลขที่คำขอ' => false, 'วันที่ขอ' => false, 'วิธีการจ่าย' => false, 'บัญชีปลายทาง' => false, 'ยอดที่ขอ' => true, 'ภาษี' => true, 'ยอดโอน' => true, 'สถานะ' => false]">
                 @foreach($payouts as $payout)
                     <tr>
                         <td>#{{ $payout->id }}</td>
@@ -46,8 +51,20 @@
                             {{ $payout->account_label }}
                             <div class="text-gray-600 dark:text-gray-400">{{ $payout->account_name }}</div>
                         </td>
-                        <td class="text-right whitespace-nowrap font-bold text-green-700 dark:text-green-400">฿{{ number_format($payout->amount, 2) }}</td>
-                        <td><x-chatbot.badge :tone="$payout->status_color">{{ \App\Models\OwnerPayout::STATUSES[$payout->status] ?? $payout->status }}</x-chatbot.badge></td>
+                        <td class="text-right whitespace-nowrap">฿{{ number_format($payout->amount, 2) }}</td>
+                        @if($payout->status === 'cancelled')
+                            {{-- ยกเลิกแล้วไม่มีการโอนและไม่ได้หักภาษี --}}
+                            <td class="text-right">-</td>
+                            <td class="text-right">-</td>
+                        @else
+                            <td class="text-right whitespace-nowrap text-red-600 dark:text-red-400">{{ $payout->tax > 0 ? '-' : '' }}฿{{ number_format($payout->tax, 2) }}</td>
+                            <td class="text-right whitespace-nowrap font-bold text-green-700 dark:text-green-400">฿{{ number_format($payout->net_amount, 2) }}</td>
+                        @endif
+                        <td>
+                            <x-chatbot.badge :tone="$payout->status_color">{{ \App\Models\OwnerPayout::STATUSES[$payout->status] ?? $payout->status }}</x-chatbot.badge>
+                            @if($payout->reviewed_at)<div class="text-gray-600 dark:text-gray-400 whitespace-nowrap">{{ $payout->reviewed_at->format('d/m/Y H:i') }}</div>@endif
+                            @if($payout->cancel_reason)<div class="text-gray-600 dark:text-gray-400">เหตุผล: {{ $payout->cancel_reason }}</div>@endif
+                        </td>
                     </tr>
                 @endforeach
             </x-chatbot.table>
@@ -61,6 +78,9 @@
                         <li>ยอดขั้นต่ำสำหรับการถอนเงิน: <strong>฿100</strong></li>
                         <li>ระยะเวลาดำเนินการ: <strong>3-5 วันทำการ</strong></li>
                         <li>สามารถขอถอนเงินได้ทุกวัน</li>
+                        <li>ต้องยืนยันตัวตน (KYC) ผ่านแล้ว</li>
+                        @if($taxNote)<li>{{ $taxNote }}</li>@endif
+                        <li>คำขอที่ถูกยกเลิก ยอดกลับมาถอนได้ทันที</li>
                     </ul>
                 </div>
                 <div>

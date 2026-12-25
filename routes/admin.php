@@ -406,6 +406,13 @@ Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
         ->name('bank-payout.resolve');
 });
 
+// 💸 (2026-12-25) คำขอถอนรายได้ของเจ้าของบอท — โอนแล้ว/ยกเลิก (สิทธิ์ approve_withdrawals ตรวจใน controller)
+Route::prefix('owner-payouts')->name('owner-payouts.')->controller(\App\Http\Controllers\Admin\OwnerPayoutController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/{payout}/paid', 'paid')->whereNumber('payout')->name('paid');
+    Route::post('/{payout}/cancel', 'cancel')->whereNumber('payout')->name('cancel');
+});
+
 // 🏦 (2026-12-21) ตั้งค่าโอนเงินถอนผ่าน SCB API (สิทธิ์ manage_payment_gateways)
 Route::prefix('bank-payout')->name('bank-payout.')->controller(\App\Http\Controllers\Admin\BankPayoutSettingsController::class)->group(function () {
     Route::get('/', 'index')->name('index');
