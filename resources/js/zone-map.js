@@ -12,6 +12,7 @@
  * ⚠️ app.js เรียก Alpine.start() ไปก่อนไฟล์นี้โหลด → กล่องหลักมี x-ignore แล้วไฟล์นี้ปลดและ initTree เอง
  */
 import { geoPath, geoTransform, select, zoom, zoomIdentity } from 'd3';
+import { ampTitle, api, decodeArcs, emptyChat, mountZonePage, notify, proTitle, toFeatures, zoneChatActions } from './zone-shared';
 
 const REGIONS = {
     North: 'ภาคเหนือ',
@@ -37,99 +38,11 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 // ชื่อที่คนพิมพ์กันจริงแต่ไม่ตรงกับไฟล์แผนที่ (ชุดเดียวกับ ThaiAmphoeLocator ฝั่งเซิร์ฟเวอร์)
 const PLACE_ALIASES = { 10: 'กทม', 14: 'อยุธยา', 30: 'โคราช', 1028: 'สาธร', 4906: 'หว้านใหญ่', 9310: 'ป่าพะยอม', 9508: 'กรงปินัง' };
 
-const BANGKOK = '10';
-const ampTitle = (p) => (p.pro_code === BANGKOK ? 'เขต' : 'อ.') + p.amp_th;
-const proTitle = (p) => (p.pro_code === BANGKOK ? '' : 'จ.') + p.pro_th;
-
 // ตัดช่องว่างและคำนำหน้าออก ให้ "อ. แม่ริม" กับ "แม่ริม" หาเจอเหมือนกัน
 const placeKey = (s) => s.replace(/[\s-]+/g, '').replace(/^(จังหวัด|จ\.|อำเภอ|อ\.|เขต)/, '').replace(/ฯ/g, '');
 
 // จอที่แผงขวาอยู่ข้างแผนที่ (lg ของ Tailwind) — เล็กกว่านี้ใช้การ์ดจองลอยบนแผนที่แทน
 const isWide = () => window.matchMedia('(min-width: 1024px)').matches;
-
-// ---------------------------------------------------------------------------
-// TopoJSON → GeoJSON (ถอดเองแบบย่อ ไม่ต้องเพิ่มแพ็กเกจ)
-// ---------------------------------------------------------------------------
-function decodeArcs(topo) {
-    const t = topo.transform || { scale: [1, 1], translate: [0, 0] };
-    return topo.arcs.map((arc) => {
-        let x = 0;
-        let y = 0;
-        return arc.map((p) => {
-            x += p[0];
-            y += p[1];
-            return [x * t.scale[0] + t.translate[0], y * t.scale[1] + t.translate[1]];
-        });
-    });
-}
-
-function ringFrom(arcs, idxs) {
-    const pts = [];
-    idxs.forEach((i, k) => {
-        let a = i < 0 ? arcs[~i].slice().reverse() : arcs[i];
-        if (k > 0) a = a.slice(1);
-        for (const p of a) pts.push(p);
-    });
-    return pts;
-}
-
-function toFeatures(topo, arcs, name) {
-    return topo.objects[name].geometries.map((g) => {
-        let coordinates;
-        if (g.type === 'Polygon') {
-            coordinates = g.arcs.map((r) => ringFrom(arcs, r));
-        } else {
-            coordinates = g.arcs.map((poly) => poly.map((r) => ringFrom(arcs, r)));
-        }
-        return { type: 'Feature', properties: g.properties || {}, geometry: { type: g.type, coordinates } };
-    });
-}
-
-// ---------------------------------------------------------------------------
-// ตัวช่วยเรียก API
-// ---------------------------------------------------------------------------
-function csrf() {
-    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-}
-
-async function api(url, { method = 'GET', body = null, form = null } = {}) {
-    const headers = { Accept: 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' };
-    let payload = null;
-    if (form) {
-        payload = form;
-    } else if (body) {
-        headers['Content-Type'] = 'application/json';
-        payload = JSON.stringify(body);
-    }
-    let res;
-    try {
-        res = await fetch(url, { method, headers, body: payload, credentials: 'same-origin' });
-    } catch (e) {
-        throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
-    }
-    let json = {};
-    try {
-        json = await res.json();
-    } catch (e) {
-        json = {};
-    }
-    if (!res.ok) {
-        const first = json.errors ? Object.values(json.errors)[0] : null;
-        const msg = (Array.isArray(first) ? first[0] : first)
-            || json.message
-            || (res.status === 419 ? 'หน้านี้เปิดนานเกินไป กรุณารีเฟรชหน้าแล้วลองใหม่'
-                : res.status === 429 ? 'ทำรายการถี่เกินไป กรุณารอสักครู่'
-                    : 'เกิดข้อผิดพลาด กรุณาลองใหม่');
-        const err = new Error(msg);
-        err.payload = json;
-        throw err;
-    }
-    return json;
-}
-
-function notify(message, type = 'info') {
-    if (window.showNotification) window.showNotification(message, type);
-}
 
 // ---------------------------------------------------------------------------
 // ตัวแผนที่ (เก็บนอก Alpine เพื่อไม่ให้ proxy หุ้มวัตถุ D3 ขนาดใหญ่)
@@ -180,7 +93,7 @@ function zoneMap(cfg) {
         profileForm: { display_name: '', color: '', photoFile: null, preview: '' },
         officeForm: { lat: null, lng: null, address: '', name: '', hours: '' },
         mapsState: 'idle', // idle | loading | ready | nokey | error
-        chat: { open: false, threads: [], peer: null, amp: null, messages: [], draft: '', sending: false, loading: false },
+        chat: emptyChat(),
         counter: 0,
         _timers: [],
         // ซูเปอร์แอดมิน: กล่องเลือกสมาชิกที่จะจองให้
@@ -216,7 +129,7 @@ function zoneMap(cfg) {
         },
         get filteredManagers() {
             const q = this.search.trim().toLowerCase();
-            const list = this.managers.filter((m) => m.count > 0 || m.office || m.id === this.me.id);
+            const list = this.managers.filter((m) => !m.hidden && (m.count > 0 || m.office || m.id === this.me.id));
             if (!q) return list;
             return list.filter((m) => m.name.toLowerCase().includes(q) || (m.provinces || []).some((p) => p.includes(q)));
         },
@@ -779,7 +692,7 @@ function zoneMap(cfg) {
                 for (const f of M.amp) {
                     if (f.properties.pro_code !== this.province) continue;
                     const o = this.claims[f.properties.amp_code];
-                    if (!o || !this.managerById[o]) continue;
+                    if (!o || !this.managerById[o] || this.managerById[o].hidden) continue;
                     const m = this.managerById[o];
                     const c = M.path.centroid(f);
                     items.push({ key: 'a' + f.properties.amp_code + ':' + o, x: c[0], y: c[1], m, code: f.properties.amp_code });
@@ -790,7 +703,7 @@ function zoneMap(cfg) {
                 for (const f of M.amp) {
                     if (this.level === 'region' && f.properties.reg_royin !== this.region) continue;
                     const o = this.claims[f.properties.amp_code];
-                    if (!o || !this.managerById[o]) continue;
+                    if (!o || !this.managerById[o] || this.managerById[o].hidden) continue;
                     const k = o + ':' + f.properties.pro_code;
                     const c = M.path.centroid(f);
                     const g = groups[k] || (groups[k] = { x: 0, y: 0, n: 0, o, code: f.properties.amp_code });
@@ -875,7 +788,7 @@ function zoneMap(cfg) {
                 y: ev.clientY - r.top,
                 title: this.level === 'country' ? REGIONS[d.properties.reg_royin]
                     : this.level === 'region' ? proTitle(d.properties) : ampTitle(d.properties),
-                sub: this.level === 'province' ? (m ? 'ดูแลโดย ' + m.name : (this.me.keyman ? 'ว่าง — คลิกเพื่อจอง' : 'ยังไม่มีผู้จัดการเขต')) : 'คลิกเพื่อซูมเข้า',
+                sub: this.level === 'province' ? (m ? this.careText(m) : (this.me.keyman ? 'ว่าง — คลิกเพื่อจอง' : 'ยังไม่มีผู้จัดการเขต')) : 'คลิกเพื่อซูมเข้า',
             };
         },
 
@@ -1436,6 +1349,11 @@ function zoneMap(cfg) {
             }
         },
 
+        // ผู้ใช้ทั่วไปที่มาจองเขตไม่เห็นชื่อผู้จัดการเขตไกล ๆ (เซิร์ฟเวอร์ปิดชื่อมาให้: hidden)
+        careText(m) {
+            return m.hidden ? m.name : 'ดูแลโดย ' + m.name;
+        },
+
         // ---------------- แชท ----------------
         async openChat(managerId = null, amp = null) {
             // ทุกคนแชทหาผู้จัดการเขตได้ ไม่ต้องลงทะเบียนก่อน (server ตรวจสิทธิ์ผู้รับเอง)
@@ -1473,123 +1391,8 @@ function zoneMap(cfg) {
             this.$nextTick(() => this.$refs.chatBox?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
         },
 
-        openThread(t) {
-            this.chat.peer = { id: t.user_id, name: t.name, photo: t.photo, color: t.color };
-            this.chat.amp = null;
-            this.chat.messages = [];
-            this.loadMessages();
-        },
-
-        backToThreads() {
-            this.chat.peer = null;
-            this.chat.amp = null;
-            this.pollThreads();
-        },
-
-        async loadMessages() {
-            if (!this.chat.peer) return;
-            this.chat.loading = true;
-            const peerId = this.chat.peer.id;
-            try {
-                const r = await api(this.cfg.urls.chat + '/' + peerId);
-                if (this.chat.peer?.id !== peerId) return; // ผู้ใช้เปลี่ยนห้องระหว่างรอ
-                this.chat.messages = r.messages;
-                this.scrollChat();
-                this.pollThreads();
-            } catch (e) {
-                notify(e.message, 'error');
-            } finally {
-                this.chat.loading = false;
-            }
-        },
-
-        async pollMessages() {
-            if (!this.chat.peer || this.chat.loading) return;
-            const peerId = this.chat.peer.id;
-            const last = this.chat.messages.length ? this.chat.messages[this.chat.messages.length - 1].id : 0;
-            try {
-                const r = await api(this.cfg.urls.chat + '/' + peerId + '?after=' + last);
-                if (this.chat.peer?.id !== peerId || !r.messages.length) return;
-                const have = new Set(this.chat.messages.map((m) => m.id));
-                const fresh = r.messages.filter((m) => !have.has(m.id));
-                if (fresh.length) {
-                    this.chat.messages.push(...fresh);
-                    this.scrollChat();
-                }
-            } catch (e) {
-                // เงียบไว้ — รอบถัดไปลองใหม่
-            }
-        },
-
-        async pollThreads() {
-            try {
-                const r = await api(this.cfg.urls.chat);
-                this.chat.threads = r.threads;
-                this.me.unread = r.unread;
-            } catch (e) {
-                // เงียบไว้ — รอบถัดไปลองใหม่
-            }
-        },
-
-        async sendChat() {
-            const body = this.chat.draft.trim();
-            if (!body || this.chat.sending || !this.chat.peer) return;
-            this.chat.sending = true;
-            const peerId = this.chat.peer.id;
-            try {
-                await api(this.cfg.urls.chat + '/' + peerId, { method: 'POST', body: { body, amp_code: this.chat.amp } });
-                this.chat.draft = '';
-                this.chat.amp = null;
-                await this.pollMessages();
-            } catch (e) {
-                notify(e.message, 'error');
-            } finally {
-                this.chat.sending = false;
-            }
-        },
-
-        scrollChat() {
-            this.$nextTick(() => {
-                const el = this.$refs.chatList;
-                if (el) el.scrollTop = el.scrollHeight;
-            });
-        },
-
-        timeText(iso) {
-            if (!iso) return '';
-            const d = new Date(iso);
-            const today = new Date();
-            const hm = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-            return d.toDateString() === today.toDateString() ? hm : d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' ' + hm;
-        },
+        ...zoneChatActions,
     };
 }
 
-// ---------------------------------------------------------------------------
-// ลงทะเบียน + เปิดใช้งานกล่องหลัก (รองรับทั้งกรณี Alpine เริ่มไปแล้วและยังไม่เริ่ม)
-// ---------------------------------------------------------------------------
-// เรียก initTree เร็วเกินไป (ก่อน Alpine.start ทำงานจบ) แล้วกล่องไม่ถูกสร้าง → ลองหลายจังหวะ และข้ามถ้าสร้างแล้ว
-function mount() {
-    const el = document.getElementById('zone-map-app');
-    if (!el || !window.Alpine || el._x_dataStack) return;
-    el.removeAttribute('x-ignore');
-    delete el._x_ignore;
-    window.Alpine.initTree(el);
-}
-
-let registered = false;
-function register() {
-    if (registered || !window.Alpine) return;
-    registered = true;
-    window.Alpine.data('zoneMap', zoneMap);
-}
-
-register();
-document.addEventListener('alpine:init', register);
-document.addEventListener('alpine:initialized', () => setTimeout(mount, 0));
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(mount, 0));
-} else {
-    setTimeout(mount, 0);
-}
-window.addEventListener('load', () => setTimeout(mount, 0));
+mountZonePage('zone-map-app', 'zoneMap', zoneMap);

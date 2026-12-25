@@ -336,6 +336,7 @@ return [
                 ['label' => 'คลังสื่อการตลาด', 'route' => 'admin.marketing-library.index', 'icon' => 'fas fa-folder-open', 'description' => 'เอกสารให้สมาชิกโหลดตามสิทธิ์ · คลิปช่องไทยพร้อม'],
                 ['label' => 'รับสมัครผ่าน LINE', 'route' => 'admin.line-recruitment.index', 'icon' => 'fab fa-line'],
                 ['label' => 'แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
+                ['label' => 'รายงานเขต', 'route' => 'user.zone-map.report.index', 'icon' => 'fas fa-table-list', 'description' => 'เขตที่จองแล้ว · เขตว่าง · พิมพ์รายจังหวัด', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
             ],
         ],
 
@@ -1298,6 +1299,18 @@ return [
             'label' => 'แต่งตั้งผู้จัดการเขต',
             'icon' => '📜',
             'route' => 'user.zone-appointments.index',
+            'order' => 12,
+            'permissions' => [],
+            'condition' => 'canIssueZoneAppointments',
+            'strict_condition' => true,
+        ],
+
+        // 📋 รายงานเขต (2026-12-25) — ตารางการจองทุกอำเภอ พิมพ์ได้ เห็นเฉพาะไอดี CEO และซูเปอร์แอดมิน
+        [
+            'id' => 'zone-report',
+            'label' => 'รายงานเขต',
+            'icon' => '📋',
+            'route' => 'user.zone-map.report.index',
             'order' => 12,
             'permissions' => [],
             'condition' => 'canIssueZoneAppointments',

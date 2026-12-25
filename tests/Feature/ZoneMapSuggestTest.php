@@ -118,11 +118,11 @@ class ZoneMapSuggestTest extends TestCase
         $this->assertSame('none_free', $this->suggest(['province' => '99'])['status']);
     }
 
-    public function test_everyone_gets_the_pickers_but_only_managers_get_eve_and_booking(): void
+    public function test_everyone_can_pick_a_district_but_only_managers_get_eve_and_booking(): void
     {
         $member = User::factory()->create(['role' => 'user']);
         $this->actingAs($member)->get(route('user.zone-map.index'))->assertOk()
-            ->assertSee('id="zm-province"', false)->assertSee('id="zm-amphoe"', false)
+            ->assertSee('เลือกอำเภอเอง')
             ->assertDontSee('ให้น้อง Eve เลือกเขตให้')->assertDontSee('จองพื้นที่นี้');
 
         $this->actingAs($this->manager)->get(route('user.zone-map.index'))->assertOk()

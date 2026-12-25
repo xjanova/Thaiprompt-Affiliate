@@ -97,6 +97,16 @@
             </div>
         </div>
         <div class="flex flex-wrap gap-2">
+            @if ($canReport)
+            <a href="{{ route('user.zone-map.report.index') }}" class="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-white/10 px-4 font-semibold ring-1 ring-amber-300/40 transition hover:bg-white/15">
+                <span>📋</span> รายงานเขต
+            </a>
+            @endif
+            @if ($isVisitor)
+            <a href="{{ route('user.zone-map.index') }}" class="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-white/10 px-4 font-semibold ring-1 ring-amber-300/40 transition hover:bg-white/15">
+                <span>📍</span> เขตใกล้ฉัน
+            </a>
+            @endif
             @if ($isKeyman)
             <button type="button" @click="openOfficeTab(); $refs.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })" class="inline-flex min-h-[48px] items-center gap-2 rounded-xl px-5 {{ $goldBtn }}">
                 <span class="text-lg">🏢</span> ปักหมุดออฟฟิศ
@@ -115,7 +125,7 @@
         {{-- ========== ซ้าย: ผู้จัดการเขตทั่วประเทศ ========== --}}
         <aside class="order-3 lg:col-span-2 xl:order-1 xl:col-span-1">
             <div class="{{ $glass }} flex h-full flex-col p-4">
-                <h2 class="flex items-center gap-2 text-lg font-bold"><span class="text-xl">👥</span> ผู้จัดการเขตทั่วประเทศ</h2>
+                <h2 class="flex items-center gap-2 text-lg font-bold"><span class="text-xl">👥</span> {{ $isVisitor ? 'ผู้จัดการเขตใกล้คุณ' : 'ผู้จัดการเขตทั่วประเทศ' }}</h2>
 
                 <div class="mt-3 rounded-xl bg-gradient-to-br from-violet-600/30 to-fuchsia-600/10 p-3 ring-1 ring-fuchsia-300/30">
                     <div class="flex items-center gap-2">
@@ -178,7 +188,7 @@
                     <div x-show="ready && !filteredManagers.length" x-cloak class="col-span-full px-2 py-8 text-center">
                         <div class="text-4xl">🌟</div>
                         @if ($isKeyman)
-                            <p class="mt-2 text-sm text-indigo-100/75">ยังไม่มีผู้จัดการเขต<br>เป็นคนแรกที่จองพื้นที่ได้เลย</p>
+                            <p class="mt-2 text-sm text-indigo-100/75">{{ $isVisitor ? 'ยังไม่มีผู้จัดการเขตใกล้ที่อยู่ของคุณ' : 'ยังไม่มีผู้จัดการเขต' }}<br>เป็นคนแรกที่จองพื้นที่ได้เลย</p>
                         @else
                             <p class="mt-2 text-sm text-indigo-100/75">ยังไม่มีผู้จัดการเขตที่ตรงกับคำค้น</p>
                         @endif
@@ -309,7 +319,7 @@
                         <div class="flex items-start gap-2">
                             <div class="min-w-0 flex-1">
                                 <div class="truncate text-lg font-extrabold leading-tight text-amber-300" x-text="selectedInfo.title"></div>
-                                <div class="text-xs text-indigo-100/80"><span x-text="selectedInfo.province"></span> · <span x-text="!selectedInfo.owner ? '{{ $isKeyman ? 'ว่าง พร้อมให้จอง' : 'ยังไม่มีผู้จัดการเขต' }}' : (selectedInfo.mine ? 'คุณดูแลพื้นที่นี้' : 'ดูแลโดย ' + selectedInfo.owner.name)"></span></div>
+                                <div class="text-xs text-indigo-100/80"><span x-text="selectedInfo.province"></span> · <span x-text="!selectedInfo.owner ? '{{ $isKeyman ? 'ว่าง พร้อมให้จอง' : 'ยังไม่มีผู้จัดการเขต' }}' : (selectedInfo.mine ? 'คุณดูแลพื้นที่นี้' : careText(selectedInfo.owner))"></span></div>
                             </div>
                             <button type="button" @click="$refs.panel.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="min-h-[40px] shrink-0 rounded-lg px-3 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/10">รายละเอียด</button>
                             <button type="button" @click="clearCombo('amphoe')" class="-mr-1 h-10 w-10 shrink-0 rounded-lg text-lg hover:bg-white/10" aria-label="ปิด">✕</button>
@@ -318,7 +328,7 @@
                             @include('user.zone-map.partials.eve-hint')
                             @include('user.zone-map.partials.book')
                         @endif
-                        <button type="button" x-show="selectedInfo.owner && !selectedInfo.mine" @click="openChat(selectedInfo.owner.id, selectedInfo.code); $refs.chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[48px] w-full rounded-xl {{ $violetBtn }}">💬 แชทหาผู้จัดการเขต</button>
+                        <button type="button" x-show="selectedInfo.owner && !selectedInfo.owner.hidden && !selectedInfo.mine" @click="openChat(selectedInfo.owner.id, selectedInfo.code); $refs.chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[48px] w-full rounded-xl {{ $violetBtn }}">💬 แชทหาผู้จัดการเขต</button>
                     </div>
                 </template>
                 </div>
@@ -385,7 +395,7 @@
                             </template>
                             <template x-if="selectedInfo.owner">
                                 <div class="flex items-center gap-3 rounded-xl bg-violet-500/15 px-3 py-2 ring-1 ring-violet-300/40">
-                                    <img :src="selectedInfo.owner.photo" alt="" class="h-10 w-10 rounded-full object-cover ring-2" :style="'--tw-ring-color:' + selectedInfo.owner.color">
+                                    <img x-show="!selectedInfo.owner.hidden" :src="selectedInfo.owner.photo || null" alt="" class="h-10 w-10 rounded-full object-cover ring-2" :style="'--tw-ring-color:' + selectedInfo.owner.color">
                                     <div class="text-sm">
                                         <div class="font-semibold" x-text="selectedInfo.mine ? 'คุณดูแลพื้นที่นี้' : '{{ $isKeyman ? 'จองแล้วโดย' : 'ผู้จัดการเขต' }}'"></div>
                                         <div x-show="!selectedInfo.mine" class="text-indigo-100/80" x-text="selectedInfo.owner.name"></div>
@@ -399,7 +409,7 @@
                                 @include('user.zone-map.partials.book')
                                 <button type="button" x-show="selectedInfo.mine" @click="releaseSelected()" :disabled="busy" class="min-h-[50px] rounded-xl bg-rose-500/10 font-bold text-rose-300 ring-1 ring-rose-400/50 transition hover:bg-rose-500/20 disabled:opacity-60">✖ ยกเลิกการจอง</button>
                                 @endif
-                                <button type="button" x-show="selectedInfo.owner && !selectedInfo.mine" @click="openChat(selectedInfo.owner.id, selectedInfo.code); $refs.chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[50px] rounded-xl {{ $violetBtn }}">💬 {{ $isKeyman ? 'แชทหาเจ้าของพื้นที่' : 'แชทหาผู้จัดการเขต' }}</button>
+                                <button type="button" x-show="selectedInfo.owner && !selectedInfo.owner.hidden && !selectedInfo.mine" @click="openChat(selectedInfo.owner.id, selectedInfo.code); $refs.chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[50px] rounded-xl {{ $violetBtn }}">💬 {{ $isKeyman ? 'แชทหาเจ้าของพื้นที่' : 'แชทหาผู้จัดการเขต' }}</button>
                                 @if ($isSuperAdmin)
                                 <button type="button" x-show="!selectedInfo.owner" @click="openAssignSelected()" :disabled="busy" class="min-h-[46px] rounded-xl bg-amber-400/10 font-semibold text-amber-200 ring-1 ring-amber-300/50 transition hover:bg-amber-400/20 disabled:opacity-60">🛡️ จองให้สมาชิกคนอื่น</button>
                                 <button type="button" x-show="selectedInfo.owner && !selectedInfo.mine" @click="adminReleaseSelected()" :disabled="busy" class="min-h-[46px] rounded-xl bg-rose-500/10 font-semibold text-rose-300 ring-1 ring-rose-400/50 transition hover:bg-rose-500/20 disabled:opacity-60">🛡️ ยกเลิกการจองของคนนี้</button>

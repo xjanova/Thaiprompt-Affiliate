@@ -11,6 +11,7 @@ use App\Models\ZoneMessage;
 use App\Services\GpSplitService;
 use App\Services\KeymanZoneReport;
 use App\Services\ZoneMapService;
+use App\Services\ZoneNearbyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -24,7 +25,7 @@ use Illuminate\Validation\Rule;
  *
  * สิทธิ์ (ตรงกับเว็บ):
  * - ผู้จัดการเขต (แอดมินกำหนด หรือเปิดให้ทุกคน) = ลงทะเบียน จอง/ยกเลิกอำเภอ ปักหมุดออฟฟิศ
- * - คนอื่น = ดูแผนที่/รายละเอียดเขต และแชทหาผู้จัดการเขต · คำสั่งจัดการ → 403 NOT_ZONE_MANAGER
+ * - คนอื่น = ดูว่าเขตไหนมีผู้ดูแล เห็นชื่อผู้จัดการเฉพาะเขตใกล้ที่อยู่ของตัวเอง (2026-12-25) และแชทได้ · คำสั่งจัดการ → 403 NOT_ZONE_MANAGER
  *
  * แผนที่ (TopoJSON) แอปโหลดจากไฟล์สาธารณะ /data/thailand-zones.topo.json ตัวเดียวกับเว็บ
  */
@@ -37,10 +38,10 @@ class ZoneMapApiController extends Controller
     /**
      * ข้อมูลทั้งหมดของแผนที่ (ผู้จัดการ + การจอง + สิทธิ์ของฉัน)
      */
-    public function data(Request $request, KeymanZoneReport $report, GpSplitService $gpSplit): JsonResponse
+    public function data(Request $request, KeymanZoneReport $report, GpSplitService $gpSplit, ZoneNearbyService $nearby): JsonResponse
     {
         $user = $request->user();
-        $payload = $this->zones->mapPayload($user);
+        $payload = $nearby->maskPayload($user, $this->zones->mapPayload($user));
         // ส่วนแบ่งจากออเดอร์ในเขตของฉันเดือนนี้ (เฉพาะคนที่จองเขตได้)
         if ($payload['me']['keyman']) {
             $payload['income'] = $report->forMonth(now(), (int) $user->id) + [

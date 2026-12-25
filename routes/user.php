@@ -102,6 +102,19 @@ Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\U
     Route::post('/chat/{user}', 'send')->whereNumber('user')->middleware('throttle:30,1')->name('chat.send');
 });
 
+// 📍 ผู้จัดการเขตใกล้คุณ (2026-12-25) — ผู้ใช้ทั่วไปเห็นเฉพาะเขตรอบตัว ร้องเรียนได้
+Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\User\ZoneNearbyController::class)->group(function () {
+    Route::post('/nearby', 'find')->middleware('throttle:30,1,zone-nearby')->name('nearby');
+    Route::post('/complaints', 'complain')->middleware('throttle:5,1,zone-complaint')->name('complaints');
+});
+
+// 📋 รายงานเขต (2026-12-25) — เฉพาะ CEO และซูเปอร์แอดมิน (เช็คใน controller)
+Route::prefix('zone-map/report')->name('zone-map.report.')->controller(\App\Http\Controllers\User\ZoneReportController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/print', 'print')->middleware('throttle:60,1,zone-report-print')->name('print');
+    Route::get('/csv', 'csv')->middleware('throttle:20,1,zone-report-csv')->name('csv');
+});
+
 // 🛡️ ซูเปอร์แอดมินจอง/ยกเลิกเขตแทนสมาชิก (2026-12-23) — เช็คสิทธิ์ใน controller
 Route::prefix('zone-map/admin')->name('zone-map.admin.')->controller(\App\Http\Controllers\User\ZoneMapAdminController::class)->group(function () {
     Route::get('/members', 'members')->middleware('throttle:60,1,zone-admin-members')->name('members');

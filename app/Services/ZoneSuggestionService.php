@@ -104,7 +104,7 @@ class ZoneSuggestionService
      *
      * @return array{code: string, from: string}|null
      */
-    private function home(User $user): ?array
+    public function home(User $user): ?array
     {
         $addresses = ShippingAddress::query()->where('user_id', $user->id)
             ->orderByDesc('is_default')->orderByDesc('id')->limit(3)->get();
@@ -128,16 +128,36 @@ class ZoneSuggestionService
     }
 
     /**
+     * อำเภอที่ใกล้ที่สุดรอบอำเภอหนึ่ง (ตัวเองก่อน แล้วไล่จากใกล้ไปไกล)
+     *
+     * @return array<string, float> รหัสอำเภอ → ระยะจากกลางอำเภอถึงกลางอำเภอ (กม.)
+     */
+    public function around(string $code, int $others): array
+    {
+        $km = [];
+        foreach (array_keys($this->zones->amphoeIndexOrFail()) as $c) {
+            $d = $this->distanceKm($code, (string) $c);
+            if ($d < INF) {
+                $km[(string) $c] = $d;
+            }
+        }
+        unset($km[$code]);
+        asort($km);
+
+        return [$code => 0.0] + array_slice($km, 0, $others, true);
+    }
+
+    /**
      * จำนวนร้านที่เปิดขายอยู่ในแต่ละเขต (ร้านตลาดสด + ร้านออนไลน์)
      *
-     * @param  array<int, string>  $codes
+     * @param  array<int, string>|null  $codes  null = ทุกเขต
      * @return array<string, int>
      */
-    private function shopCounts(array $codes): array
+    public function shopCounts(?array $codes = null): array
     {
         $counts = [];
         foreach ([FreshMarketSeller::query()->active(), VendorStore::query()->active()] as $query) {
-            $rows = $query->whereIn('zone_amp_code', $codes)->toBase()
+            $rows = $query->whereNotNull('zone_amp_code')->when($codes !== null, fn ($q) => $q->whereIn('zone_amp_code', $codes))->toBase()
                 ->groupBy('zone_amp_code')->selectRaw('zone_amp_code, COUNT(*) as shops')->pluck('shops', 'zone_amp_code');
             foreach ($rows as $code => $n) {
                 $counts[(string) $code] = ($counts[(string) $code] ?? 0) + (int) $n;

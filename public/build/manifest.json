@@ -7,6 +7,10 @@
     "file": "assets/pusher-BMDC-VYJ.js",
     "name": "pusher"
   },
+  "_zone-shared-P0qYfUbk.js": {
+    "file": "assets/zone-shared-P0qYfUbk.js",
+    "name": "zone-shared"
+  },
   "resources/css/admin-royal-skin.css": {
     "file": "assets/admin-royal-skin-C_5Huipe.css",
     "src": "resources/css/admin-royal-skin.css",
@@ -18,7 +22,7 @@
     "isEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-hL2RJvTw.css",
+    "file": "assets/app-BCGDnfqu.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
@@ -87,9 +91,21 @@
     "isEntry": true
   },
   "resources/js/zone-map.js": {
-    "file": "assets/zone-map-Cgf3qZHs.js",
+    "file": "assets/zone-map-C04eKcmu.js",
     "name": "zone-map",
     "src": "resources/js/zone-map.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_zone-shared-P0qYfUbk.js"
+    ]
+  },
+  "resources/js/zone-nearby.js": {
+    "file": "assets/zone-nearby-CtBPQZk0.js",
+    "name": "zone-nearby",
+    "src": "resources/js/zone-nearby.js",
+    "isEntry": true,
+    "imports": [
+      "_zone-shared-P0qYfUbk.js"
+    ]
   }
 }
