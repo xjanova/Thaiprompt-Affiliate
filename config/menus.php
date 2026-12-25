@@ -922,6 +922,7 @@ return [
                 ['label' => 'ภาพรวมการตลาด', 'route' => 'seller.marketing.index'],
                 ['label' => 'คูปองร้าน', 'route' => 'seller.coupons.index'],
                 ['label' => 'โปรโมทสินค้าใหม่', 'route' => 'seller.marketing.select-product'],
+                ['label' => 'QR และป้ายสินค้า', 'route' => 'qr-barcode.index', 'description' => 'ทำ QR ป้ายราคา และป้ายตั้งโต๊ะจากสินค้าในร้าน'],
                 ['label' => 'คะแนนและรีวิวร้าน', 'route' => 'seller.store-rating.index'],
                 ['label' => 'รางวัลร้าน / Premium', 'route' => 'seller.achievements.index'],
             ],
@@ -1313,7 +1314,8 @@ return [
             'submenu' => [
                 ['label' => '📊 แดชบอร์ดการตลาด', 'route' => 'user.marketing.recruit.index', 'description' => 'ภาพรวมการตลาด'],
                 ['label' => '📁 คลังเอกสารและคลิป', 'route' => 'user.marketing.library.index', 'description' => 'โหลดแผ่นพับ รูป สไลด์ และคลิปช่องไทยพร้อม'],
-                ['label' => 'สร้าง QR Code & Barcode', 'route' => 'qr-barcode.index'],
+                ['label' => 'สตูดิโอ QR และบาร์โค้ด', 'route' => 'qr-barcode.index', 'description' => 'QR จากสินค้าในร้าน ป้ายตั้งโต๊ะ และป้ายราคา'],
+                ['label' => 'คลัง QR ของฉัน', 'route' => 'qr-barcode.library', 'description' => 'ดูยอดสแกนและเปลี่ยนปลายทาง'],
                 ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator', 'description' => 'ลองทุกบทบาทด้วยอัตราจริงของระบบ'],
                 ['label' => 'จำลองปันผลสายงาน', 'route' => 'user.mlm.dividend-simulator', 'description' => 'ส่วนแบ่ง GP แต่ละชั้นของทีม'],
             ],

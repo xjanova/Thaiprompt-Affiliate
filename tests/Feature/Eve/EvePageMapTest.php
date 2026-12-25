@@ -34,7 +34,7 @@ class EvePageMapTest extends TestCase
         'user.fortune-referral.tree-data', 'user.video-coins.balance-ajax', 'user.rider.card.photo', 'user.favorite-riders.data',
         'seller.marketing.cooldown-status', 'seller.wallet.withdraw.preview', 'seller.store.layout.preview',
         'seller.notifications.unread', 'seller.notifications.immediate', 'seller.pos.labels.preview',
-        'taladsod.cart.data', 'taladsod.cart.quote', 'taladsod.seller.orders.poll',
+        'taladsod.cart.data', 'taladsod.cart.quote', 'taladsod.seller.orders.poll', 'qr-barcode.products',
         // หน้าย่อยของฟีเจอร์ที่ยังไม่เปิด — บอกไว้ที่หน้าหลักของฟีเจอร์แล้ว
         'user.tpix.deposit', 'user.tpix.withdrawal', 'user.tpix.transactions', 'user.tpix.send',
         'seller.ai-assistant.settings', 'seller.ai-assistant.conversations', 'seller.ai-assistant.analytics', 'seller.pos.labels.templates.create',

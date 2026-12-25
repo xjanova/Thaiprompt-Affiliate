@@ -737,25 +737,30 @@ Route::prefix('horoscope')->name('horoscope.')->middleware(\App\Http\Middleware\
     });
 });
 
-// QR Code & Barcode Generator Routes (Public)
-// ⚠️ Public Tool: QR/Barcode generator เป็น SEO-friendly tool
-Route::prefix('qr-barcode')->name('qr-barcode.')->group(function () {
-    // Public routes
-    Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\QrBarcodeController::class, 'index'])->name('index');
-    Route::match(['GET', 'HEAD'], '/scanner', [\App\Http\Controllers\QrBarcodeController::class, 'scanner'])->name('scanner');
-    Route::post('/decode', [\App\Http\Controllers\QrBarcodeController::class, 'decode'])->name('decode');
-    Route::match(['GET', 'HEAD'], '/show/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'show'])->name('show');
-    Route::match(['GET', 'HEAD'], '/r/{shortUrl}', [\App\Http\Controllers\QrBarcodeController::class, 'redirect'])->name('redirect');
+// สตูดิโอ QR — หน้าสร้างและหน้าสแกนเปิดสาธารณะ (หน้า SEO) ส่วนคลังและสินค้าในร้านต้องล็อกอิน
+Route::prefix('qr-barcode')->name('qr-barcode.')->controller(\App\Http\Controllers\QrBarcodeController::class)->group(function () {
+    Route::match(['GET', 'HEAD'], '/', 'index')->name('index');
+    Route::match(['GET', 'HEAD'], '/scanner', 'scanner')->name('scanner');
+    // ลิงก์สั้นแบบเดิม — คงไว้ให้ป้ายที่พิมพ์ไปแล้วใช้ได้
+    Route::match(['GET', 'HEAD'], '/r/{shortUrl}', 'redirect')->where('shortUrl', '[A-Za-z0-9]{4,32}')->middleware('throttle:120,1,qr-go')->name('redirect');
 
-    // Authenticated routes
     Route::middleware('auth')->group(function () {
-        Route::post('/store', [\App\Http\Controllers\QrBarcodeController::class, 'store'])->name('store');
-        Route::put('/update/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'update'])->name('update');
-        Route::delete('/delete/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'destroy'])->name('destroy');
-        Route::post('/favorite/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'toggleFavorite'])->name('favorite');
-        Route::post('/batch-generate', [\App\Http\Controllers\QrBarcodeController::class, 'batchGenerate'])->name('batch-generate');
+        Route::get('/library', 'library')->name('library');
+        Route::get('/products', 'products')->middleware('throttle:90,1,qr-products')->name('products');
+        Route::get('/show/{id}', 'show')->whereNumber('id')->name('show');
+        Route::post('/store', 'store')->middleware('throttle:40,1,qr-write')->name('store');
+        Route::put('/update/{id}', 'update')->whereNumber('id')->middleware('throttle:60,1,qr-write')->name('update');
+        Route::delete('/delete/{id}', 'destroy')->whereNumber('id')->middleware('throttle:60,1,qr-write')->name('destroy');
+        Route::post('/favorite/{id}', 'toggleFavorite')->whereNumber('id')->middleware('throttle:60,1,qr-write')->name('favorite');
+        Route::post('/batch-generate', 'batchGenerate')->middleware('throttle:12,1,qr-batch')->name('batch-generate');
     });
 });
+
+// ลิงก์ติดตามใน QR — สั้นที่สุดเท่าที่ทำได้ ยิ่งสั้น QR ยิ่งโปร่งและสแกนง่าย
+Route::match(['GET', 'HEAD'], '/q/{shortUrl}', [\App\Http\Controllers\QrBarcodeController::class, 'redirect'])
+    ->where('shortUrl', '[A-Za-z0-9]{4,32}')
+    ->middleware('throttle:120,1,qr-go')
+    ->name('qr.go');
 
 // ========================================
 // LABEL DESIGNER SYSTEM ROUTES
