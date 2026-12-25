@@ -125,14 +125,14 @@ class RentalManagementController extends Controller
             return back()->with('error', 'ไม่สามารถแก้ไขการเช่าที่ไม่ได้ active');
         }
 
-        $rental->auto_renew = ! $rental->auto_renew;
-        $rental->save();
+        // ปิดการเช่าและต่ออายุไว้ก่อน จึงปิดต่ออายุอัตโนมัติได้อย่างเดียว
+        if (! $rental->auto_renew) {
+            return back()->with('error', RentalService::CLOSED_MESSAGE);
+        }
 
-        $message = $rental->auto_renew
-            ? 'เปิดการต่ออายุอัตโนมัติแล้ว'
-            : 'ปิดการต่ออายุอัตโนมัติแล้ว';
+        $rental->update(['auto_renew' => false]);
 
-        return back()->with('success', $message);
+        return back()->with('success', 'ปิดการต่ออายุอัตโนมัติแล้ว');
     }
 
     /**
