@@ -18,6 +18,7 @@ use App\Services\Eve\EveMemberBrain;
 use App\Services\Eve\EvePageContext;
 use App\Services\Eve\EvePhotoReader;
 use App\Services\Eve\EveProductHelper;
+use App\Services\Eve\EveSlipCheck;
 use App\Services\Eve\EveTicketHandoff;
 use App\Services\Eve\EveTourCatalog;
 use App\Services\Eve\EveZoneGuide;
@@ -431,7 +432,7 @@ class EveAssistantController extends Controller
      *
      * รูปไม่ถูกเก็บ · สมาชิกจำเฉพาะข้อความของเทิร์นนี้ · ผู้เยี่ยมชมจำคำตอบไว้ใน session สั้นๆ เพื่อถามต่อได้
      */
-    public function photo(Request $request, EvePhotoReader $reader, EveCustomerPrompt $customerPrompt, EveKnowledge $knowledge, EvePageContext $pages): JsonResponse
+    public function photo(Request $request, EvePhotoReader $reader, EveCustomerPrompt $customerPrompt, EveKnowledge $knowledge, EvePageContext $pages, EveSlipCheck $slips): JsonResponse
     {
         if (! EveConfig::get('photo_chat_enabled')) {
             return $this->politeFailure('ตอนนี้ปิดการส่งรูปไว้ค่ะ พิมพ์บอก Eve ได้เลยนะคะ');
@@ -475,14 +476,28 @@ class EveAssistantController extends Controller
 
         try {
             $reply = $reader->read($image, $system, $this->buildUserMessage($history, $caption !== '' ? $caption : 'ช่วยดูรูปนี้ให้หน่อย', $summary));
-            if ($reply === null) {
+            // 🧾 เป็นสลิป (QR ท้ายสลิป หรือ AI บอก) → เซิร์ฟเวอร์ตรวจและเขียนคำตอบเอง ไม่ใช้คำของ AI เรื่องเงิน
+            $photoPath = $data['photo']->getRealPath();
+            $slipQr = $slips->slipQr((string) file_get_contents($photoPath));
+            [$reply, $slipSeen] = $reply === null ? [null, null] : EveSlipCheck::pullTag($reply);
+            if ($reply === null && $slipQr === null) {
                 return $this->politeFailure('ตอนนี้ Eve ดูรูปไม่ได้ชั่วคราวค่ะ ลองส่งใหม่อีกครั้ง หรือพิมพ์บอกได้เลยนะคะ');
             }
             Cache::add($photoKey, 0, now()->endOfDay());
             Cache::increment($photoKey);
 
-            [$reply, $products, $mood, $search] = $this->runProductSearch($reply, $caption, $user?->id, $history, false);
-            $reply = $this->scrubInternalArtifacts($reply) ?: 'ได้เลยค่ะ';
+            $products = $actions = [];
+            $search = null;
+            if ($slipQr === null && $slipSeen === null) {
+                [$reply, $products, $mood, $search] = $this->runProductSearch($reply, $caption, $user?->id, $history, false);
+                $reply = $this->scrubInternalArtifacts($reply) ?: 'ได้เลยค่ะ';
+            } elseif ($user === null) {
+                $reply = 'ได้รับสลิปแล้วค่ะ เข้าสู่ระบบก่อนนะคะ Eve จะได้ตรวจว่าเงินเข้าไหมและเทียบกับบิลของคุณให้ แล้วส่งสลิปมาใหม่อีกครั้งได้เลย';
+                $mood = 'calm';
+                $actions = [['label' => 'เข้าสู่ระบบ', 'url' => route('login')]];
+            } else {
+                ['reply' => $reply, 'mood' => $mood, 'actions' => $actions] = $slips->answer($user, $photoPath, $slipQr, $slipSeen ?? ['amount' => null, 'at' => null]);
+            }
         } catch (Throwable $e) {
             Log::warning('Eve photo: failed', ['error' => mb_substr($e->getMessage(), 0, 200)]);
 
@@ -496,7 +511,7 @@ class EveAssistantController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => ['reply' => $reply, 'mood' => $mood, 'products' => $products, 'search' => $search, 'actions' => [], 'choices' => [], 'tours' => [], 'intent' => null, 'tier' => $actor->tier],
+            'data' => ['reply' => $reply, 'mood' => $mood, 'products' => $products, 'search' => $search, 'actions' => $actions, 'choices' => [], 'tours' => [], 'intent' => null, 'tier' => $actor->tier],
         ]);
     }
 

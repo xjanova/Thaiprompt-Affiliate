@@ -40,7 +40,7 @@ class EveCustomerPrompt
     private function abilities(): string
     {
         $can = array_filter([
-            EveConfig::get('photo_chat_enabled') ? 'กดปุ่มรูปเพื่อส่งรูปให้คุณดู' : null,
+            EveConfig::get('photo_chat_enabled') ? 'กดปุ่มรูปเพื่อส่งรูปให้คุณดู (ส่งสลิปโอนเงินมาให้ตรวจว่าเงินเข้าและตรงกับบิลไหนได้ ต้องเข้าสู่ระบบ)' : null,
             EveConfig::get('voice_chat_enabled') ? 'กดปุ่มไมค์เพื่อพูดแทนการพิมพ์' : null,
         ]);
 

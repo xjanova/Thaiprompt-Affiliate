@@ -6,7 +6,7 @@
  * mic: '' | start (รออนุญาต) | listen (กำลังฟัง) | text (กำลังถอดเสียง)
  */
 function eveMedia(config) {
-    var MAX_SIDE = 1280, MAX_RECORD_MS = 30000, SILENCE_MS = 1800, START_WAIT_MS = 12000;
+    var MAX_SIDE = 1600, MAX_RECORD_MS = 30000, SILENCE_MS = 1800, START_WAIT_MS = 12000;
     var REC_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
     var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     var canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
