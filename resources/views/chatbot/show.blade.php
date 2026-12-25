@@ -4,6 +4,10 @@
 
 @section('content')
 <div class="container-fluid px-4 py-4" x-data="botDetail()">
+    @if(session('success'))
+        <p role="status" class="mb-4 p-4 rounded-xl bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-200 font-medium">{{ session('success') }}</p>
+    @endif
+
     <!-- Header -->
     <div class="row mb-4">
         <div class="col-12">
@@ -194,7 +198,7 @@
             </div>
 
             <!-- LINE OA -->
-            @if($bot->line_oa_channel_id)
+            @if($bot->lineIntegration)
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-header bg-white border-bottom">
                     <h5 class="mb-0">
@@ -205,10 +209,10 @@
                 <div class="card-body">
                     <div class="alert alert-success mb-0">
                         <i class="fas fa-check-circle me-2"></i>
-                        <strong>เชื่อมต่อกับ LINE OA แล้ว</strong>
+                        <strong>บันทึกค่าเชื่อมต่อ LINE OA แล้ว</strong>
                         <hr>
                         <small>
-                            <strong>Channel ID:</strong> {{ $bot->line_oa_channel_id }}
+                            <strong>Channel ID:</strong> {{ $bot->lineIntegration->line_channel_id }}
                         </small>
                     </div>
                 </div>
