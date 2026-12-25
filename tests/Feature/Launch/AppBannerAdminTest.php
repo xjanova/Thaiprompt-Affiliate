@@ -33,6 +33,8 @@ class AppBannerAdminTest extends TestCase
         Cache::flush();
         // แบนเนอร์เปิดตัวมาจาก data migration — CI โหลด schema dump ที่ข้ามมันไป ต้องใส่เอง
         $this->runDataMigration('2026_09_26_133100_seed_launch_app_campaign_banners.php');
+        // ชื่อตลาดเปลี่ยนทีหลัง (2026-12-25)
+        $this->runDataMigration('2026_12_25_220000_rename_fresh_market_and_split_shop_lessons.php');
         $this->admin = User::factory()->create(['role' => 'admin']);
     }
 

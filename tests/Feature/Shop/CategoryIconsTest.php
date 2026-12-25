@@ -66,7 +66,7 @@ class CategoryIconsTest extends TestCase
             'tyre is auto not health' => ['x3', 'ยางรถยนต์', 'auto'],
             'menswear is fashion' => ['x4', 'เสื้อผ้าผู้ชาย', 'fashion'],
             'amulet' => ['lucky-charms', 'สายมู เครื่องรางเสริมดวง', 'amulet'],
-            'fresh market' => ['fresh-market', 'ของสด ผัก ผลไม้', 'vegetable'],
+            'fresh market' => ['fresh-market', 'ตลาดสด ของสด', 'vegetable'],
             'unknown falls back' => ['zzz', 'อะไรก็ไม่รู้', 'all'],
         ];
     }

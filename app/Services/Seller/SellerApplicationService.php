@@ -261,7 +261,7 @@ class SellerApplicationService
     }
 
     /**
-     * KYC เพิ่งผ่าน → ถ้ามีคำขอเปิดร้าน e-commerce งอยู่ให้อนุมัติทันที (เรียกจาก SellerStoreKycObserver หลัง commit)
+     * KYC เพิ่งผ่าน → ถ้ามีคำขอเปิดร้านค้างอยู่ให้อนุมัติทันที (เรียกจาก SellerStoreKycObserver หลัง commit)
      *
      * ไม่โยน exception — การอนุมัติร้านล้มต้องไม่กระทบผล KYC
      */
