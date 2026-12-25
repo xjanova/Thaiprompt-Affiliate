@@ -10,10 +10,14 @@ use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
 use App\Services\GpSplitService;
 use App\Services\KeymanZoneReport;
+use App\Services\ZoneComplaintService;
 use App\Services\ZoneMapService;
 use App\Services\ZoneNearbyService;
+use App\Support\SafeLog;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -25,7 +29,8 @@ use Illuminate\Validation\Rule;
  *
  * สิทธิ์ (ตรงกับเว็บ):
  * - ผู้จัดการเขต (แอดมินกำหนด หรือเปิดให้ทุกคน) = ลงทะเบียน จอง/ยกเลิกอำเภอ ปักหมุดออฟฟิศ
- * - คนอื่น = ดูว่าเขตไหนมีผู้ดูแล เห็นชื่อผู้จัดการเฉพาะเขตใกล้ที่อยู่ของตัวเอง (2026-12-25) และแชทได้ · คำสั่งจัดการ → 403 NOT_ZONE_MANAGER
+ * - คนอื่น = เห็นเฉพาะเขตที่อยู่ตอนนี้และเขตรอบ ๆ (nearby) แชทและร้องเรียนได้ (2026-12-25) · คำสั่งจัดการ → 403 NOT_ZONE_MANAGER
+ *   แอปรุ่นก่อนหน้ายังเปิดแผนที่ทั้งประเทศ: รู้ว่าเขตไหนมีผู้ดูแล แต่เห็นชื่อเฉพาะเขตใกล้ที่อยู่ของตัวเอง (maskPayload)
  *
  * แผนที่ (TopoJSON) แอปโหลดจากไฟล์สาธารณะ /data/thailand-zones.topo.json ตัวเดียวกับเว็บ
  */
@@ -49,12 +54,94 @@ class ZoneMapApiController extends Controller
                 'approved' => $this->zones->isApproved($user),
             ];
         }
+        // คนที่จองเขตไม่ได้: แอปแสดงหน้า "ผู้จัดการเขตใกล้คุณ" แทนแผนที่ทั้งประเทศ (เกณฑ์เดียวกับเว็บ)
+        $payload['me']['nearby_only'] = ! $payload['me']['keyman'] && $nearby->isVisitor($user);
+        if ($payload['me']['nearby_only']) {
+            $payload['complaint_topics'] = array_map(
+                fn (string $key, string $label) => ['key' => $key, 'label' => $label],
+                array_keys(ZoneComplaintService::TOPICS),
+                ZoneComplaintService::TOPICS,
+            );
+        }
         // แอปโหลดแผนที่เอง — บอกที่อยู่ไฟล์ + เวอร์ชัน (เปลี่ยนไฟล์ = แอปโหลดใหม่ ไม่ใช้แคชเก่า)
         $payload['topo_url'] = asset('data/thailand-zones.topo.json');
         $payload['topo_version'] = (string) (@filemtime(public_path('data/thailand-zones.topo.json')) ?: 1);
         $payload['regions'] = ZoneMapService::REGIONS;
 
         return $this->ok($payload);
+    }
+
+    /**
+     * เขตที่อยู่ตอนนี้และเขตรอบ ๆ (POST เพื่อไม่ให้พิกัดไปอยู่ใน URL/บันทึกของเซิร์ฟเวอร์)
+     *
+     * ลำดับที่ใช้หา: lat+lng → amp_code ที่เลือกเอง → ที่อยู่ของบัญชี · data.status = ok | need_place | outside
+     */
+    public function nearby(Request $request, ZoneNearbyService $nearby): JsonResponse
+    {
+        $data = $this->validateOrFail($request, [
+            'lat' => ['nullable', 'required_with:lng', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
+            'amp_code' => ['nullable', 'digits:4'],
+        ], ['*' => 'ตำแหน่งที่ส่งมาไม่ถูกต้อง กรุณาเลือกอำเภอเอง']);
+        if ($data instanceof JsonResponse) {
+            return $data;
+        }
+
+        try {
+            return $this->ok($nearby->find(
+                $request->user(),
+                isset($data['lat']) ? (float) $data['lat'] : null,
+                isset($data['lng']) ? (float) $data['lng'] : null,
+                $data['amp_code'] ?? null,
+            ));
+        } catch (\Throwable $e) {
+            // 🔒 บันทึกแค่ชนิดและจุดที่ล้ม — stack trace มีค่าที่ส่งเข้า find() ซึ่งคือพิกัดของผู้ใช้
+            Log::error('ZoneNearby: find failed', ['user_id' => $request->user()->id, 'exception' => $e::class, 'at' => basename($e->getFile()).':'.$e->getLine()]);
+
+            return $this->fail('ZONE_NEARBY_FAILED', 'หาเขตของคุณไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 500);
+        }
+    }
+
+    /**
+     * ส่งเรื่องร้องเรียนของเขตหนึ่ง → เปิดเป็น Ticket ถึงทีมงาน
+     *
+     * ร้องเรียนตัวผู้จัดการเขต = ถึงทีมงานเท่านั้น (ZoneComplaintService ไม่ส่งต่อแม้แอปส่ง tell_manager มา)
+     */
+    public function complain(Request $request, ZoneComplaintService $complaints): JsonResponse
+    {
+        $data = $this->validateOrFail($request, [
+            'amp_code' => ['required', Rule::in(array_map('strval', array_keys($this->zones->amphoeIndexOrFail())))],
+            'topic' => ['required', Rule::in(array_keys(ZoneComplaintService::TOPICS))],
+            'details' => ['required', 'string', 'min:10', 'max:2000'],
+            'tell_manager' => ['nullable', 'boolean'],
+        ], [
+            'amp_code.*' => 'กรุณาเลือกเขตที่ต้องการร้องเรียน',
+            'topic.*' => 'กรุณาเลือกเรื่องที่ร้องเรียน',
+            'details.required' => 'กรุณาเล่ารายละเอียดเรื่องที่ร้องเรียน',
+            'details.min' => 'เล่ารายละเอียดเพิ่มอีกนิด (อย่างน้อย 10 ตัวอักษร)',
+            'details.max' => 'รายละเอียดยาวได้ไม่เกิน 2,000 ตัวอักษร',
+            '*' => 'ข้อมูลที่ส่งมาไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง',
+        ]);
+        if ($data instanceof JsonResponse) {
+            return $data;
+        }
+
+        try {
+            $result = $complaints->submit($request->user(), (string) $data['amp_code'], $data['topic'], $data['details'], (bool) ($data['tell_manager'] ?? false));
+        } catch (LockTimeoutException) {
+            return $this->fail('COMPLAINT_IN_PROGRESS', 'กำลังส่งเรื่องก่อนหน้าอยู่ กรุณารอสักครู่', 409);
+        } catch (\Throwable $e) {
+            Log::error('ZoneComplaint: submit failed', ['user_id' => $request->user()->id, 'error' => SafeLog::withoutUserData($e)]);
+
+            return $this->fail('COMPLAINT_FAILED', 'ส่งเรื่องไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 500);
+        }
+
+        return $this->ok([
+            'ticket_id' => $result['ticket']->id,
+            'ticket_number' => $result['ticket']->ticket_number,
+            // ชื่อผู้จัดการเขตที่ได้รับเรื่องในแชทด้วย · null = ถึงทีมงานเท่านั้น
+            'manager' => $result['manager'],
+        ], $result['duplicate'] ? 'เรื่องนี้ส่งถึงทีมงานแล้ว' : 'ส่งเรื่องถึงทีมงานแล้ว');
     }
 
     /**

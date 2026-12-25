@@ -2,7 +2,7 @@
  * 🗺️ API แผนที่เขตผู้จัดการ (/api/v1/zone-map) — ทำงานตรงกับหน้าเว็บ /user/zone-map
  *
  * - ผู้จัดการเขต (บริษัทกำหนด): ลงชื่อ จอง/ยกเลิกอำเภอ ปักหมุดออฟฟิศ
- * - ทุกคน: ดูแผนที่ แชทหาผู้จัดการเขต
+ * - คนที่จองเขตไม่ได้: เห็นเฉพาะเขตที่อยู่ตอนนี้และเขตรอบๆ (nearby) แชทและร้องเรียนได้ (2026-12-25)
  * ข้อมูลจาก server ผ่านตัวแปลง (normalize) ทุกช่อง — ช่องหาย/ผิดชนิดไม่ทำให้หน้าจอล้ม
  */
 
@@ -27,6 +27,8 @@ export interface ZoneManager {
   count: number;
   provinces: string[];
   office: ZoneOffice | null;
+  /** แถวรวมของเขตไกลที่ server ปิดชื่อไว้ (ช่วงเปิดจองทุกคน) ไม่ใช่คนจริง แชทไม่ได้ */
+  hidden: boolean;
 }
 
 /** ส่วนแบ่งจากออเดอร์ในเขตของฉันเดือนนี้ (กองคีย์แมน ได้ตามออเดอร์ในเขต ไม่หารจำนวนคน) */
@@ -46,6 +48,8 @@ export interface ZoneMapData {
     id: number;
     /** เป็นผู้จัดการเขต (จอง/ปักหมุดได้) */
     keyman: boolean;
+    /** จองเขตไม่ได้ → แสดงหน้า "ผู้จัดการเขตใกล้คุณ" แทนแผนที่ทั้งประเทศ (server รุ่นเก่าไม่ส่งมา = แผนที่เต็ม) */
+    nearbyOnly: boolean;
     /** ลงชื่อผู้จัดการเขตแล้ว */
     hasProfile: boolean;
     suggestedName: string;
@@ -60,8 +64,46 @@ export interface ZoneMapData {
   total: number;
   maxClaims: number;
   palette: string[];
+  /** เรื่องที่ร้องเรียนได้ (server กำหนด ชุดเดียวกับเว็บ) — ส่งมาเฉพาะคนที่เห็นหน้าใกล้คุณ */
+  complaintTopics: ZoneComplaintTopic[];
   topoUrl: string;
   topoVersion: string;
+}
+
+export interface ZoneComplaintTopic {
+  key: string;
+  label: string;
+}
+
+/** ร้องเรียนตัวผู้จัดการเขต = ถึงทีมงานเท่านั้น (ตรงกับ ZoneComplaintService::ABOUT_MANAGER) */
+export const ZONE_TOPIC_MANAGER = 'manager';
+
+/** เขตหนึ่งในหน้า "ผู้จัดการเขตใกล้คุณ" */
+export interface NearbyZone {
+  code: string;
+  label: string;
+  /** ห่างจากเขตที่อยู่ราวกี่กิโลเมตร */
+  km: number;
+  shops: number;
+  manager: ZoneManager | null;
+}
+
+/** ใช้อะไรหาเขต */
+export type NearbyFrom = 'gps' | 'picked' | 'address' | 'shop' | 'claim';
+
+export type ZoneNearby =
+  | { status: 'ok'; from: NearbyFrom; here: string; zones: NearbyZone[] }
+  /** ยังไม่รู้ว่าอยู่เขตไหน / ตำแหน่งอยู่นอกประเทศไทย */
+  | { status: 'need_place' | 'outside' };
+
+/** หาเขตจาก: พิกัดตอนนี้ · อำเภอที่เลือกเอง · ไม่ส่ง = ที่อยู่ของบัญชี */
+export type NearbyPlace = { lat: number; lng: number } | { ampCode: string } | null;
+
+export interface ZoneComplaintResult {
+  ticketId: number;
+  ticketNumber: string;
+  /** ชื่อผู้จัดการเขตที่ได้รับเรื่องในแชทด้วย · null = ถึงทีมงานเท่านั้น */
+  manager: string | null;
 }
 
 export interface ZoneThread {
@@ -140,6 +182,7 @@ export const normalizeManager = (raw: any): ZoneManager | null => {
     count: Math.max(0, int(raw.count)),
     provinces: Array.isArray(raw.provinces) ? raw.provinces.map(str).filter(Boolean).slice(0, 3) : [],
     office: normalizeOffice(raw.office),
+    hidden: raw.hidden === true,
   };
 };
 
@@ -178,6 +221,7 @@ export const normalizeZoneMapData = (raw: any): ZoneMapData => {
     me: {
       id: int(me.id),
       keyman: me.keyman === true,
+      nearbyOnly: me.nearby_only === true && me.keyman !== true,
       hasProfile: me.profile === true,
       suggestedName: str(me.suggested_name),
       suggestedPhoto: photo(me.suggested_photo),
@@ -189,8 +233,39 @@ export const normalizeZoneMapData = (raw: any): ZoneMapData => {
     total: Math.max(0, int(raw?.total)),
     maxClaims: Math.max(1, int(raw?.max_claims, 150)),
     palette,
+    complaintTopics: (Array.isArray(raw?.complaint_topics) ? raw.complaint_topics : [])
+      .map((t: any) => ({ key: str(t?.key), label: str(t?.label).trim() }))
+      .filter((t: ZoneComplaintTopic) => t.key && t.label),
     topoUrl: /^https:\/\//i.test(str(raw?.topo_url)) ? str(raw.topo_url) : `${APP_INFO.WEBSITE}/data/thailand-zones.topo.json`,
     topoVersion: str(raw?.topo_version).replace(/[^0-9a-z]/gi, '').slice(0, 20) || '1',
+  };
+};
+
+const NEARBY_FROM: NearbyFrom[] = ['gps', 'picked', 'address', 'shop', 'claim'];
+
+export const normalizeNearby = (raw: any): ZoneNearby => {
+  if (raw?.status === 'outside') return { status: 'outside' };
+  const managers: Record<number, ZoneManager> = {};
+  for (const row of Array.isArray(raw?.managers) ? raw.managers : []) {
+    const m = normalizeManager(row);
+    if (m) managers[m.id] = m;
+  }
+  const zones: NearbyZone[] = (Array.isArray(raw?.zones) ? raw.zones : [])
+    .filter((z: any) => /^\d{4}$/.test(str(z?.code)))
+    .map((z: any) => ({
+      code: str(z.code),
+      label: str(z.label).trim() || str(z.name).trim() || 'เขต ' + str(z.code),
+      km: Math.max(0, int(z.km)),
+      shops: Math.max(0, int(z.shops)),
+      manager: managers[int(z.manager)] ?? null,
+    }));
+  if (raw?.status !== 'ok' || !zones.length) return { status: 'need_place' };
+  const here = str(raw.here);
+  return {
+    status: 'ok',
+    from: NEARBY_FROM.includes(raw.from) ? raw.from : 'address',
+    here: zones.some((z) => z.code === here) ? here : zones[0].code,
+    zones,
   };
 };
 
@@ -224,6 +299,34 @@ const mapResult = <A, B>(res: ApiResult<A>, fn: (a: A) => B): ApiResult<B> =>
 
 export const getZoneMap = async (): Promise<ApiResult<ZoneMapData>> =>
   mapResult(await apiGet<any>('/zone-map'), normalizeZoneMapData);
+
+/**
+ * เขตที่อยู่ตอนนี้และเขตรอบๆ พร้อมผู้จัดการเขต
+ *
+ * พิกัดส่งใน body ของ POST เท่านั้น (ไม่อยู่ใน URL) และปัดเหลือราว 10 เมตร พอหาอำเภอได้ ไม่บอกจุดเป๊ะ
+ */
+export const getNearbyZones = async (place: NearbyPlace): Promise<ApiResult<ZoneNearby>> => {
+  const round = (n: number) => Math.round(n * 1e4) / 1e4;
+  const body = !place ? {} : 'ampCode' in place ? { amp_code: place.ampCode } : { lat: round(place.lat), lng: round(place.lng) };
+  return mapResult(await apiPost<any>('/zone-map/nearby', body), normalizeNearby);
+};
+
+/** ส่งเรื่องร้องเรียนของเขตหนึ่งถึงทีมงาน (ได้เลขที่เรื่องไว้ติดตาม) */
+export const sendZoneComplaint = async (input: {
+  ampCode: string;
+  topic: string;
+  details: string;
+  tellManager: boolean;
+}): Promise<ApiResult<ZoneComplaintResult>> =>
+  mapResult(
+    await apiPost<any>('/zone-map/complaints', {
+      amp_code: input.ampCode,
+      topic: input.topic,
+      details: input.details.trim(),
+      tell_manager: input.tellManager && input.topic !== ZONE_TOPIC_MANAGER,
+    }),
+    (d) => ({ ticketId: int(d?.ticket_id), ticketNumber: str(d?.ticket_number), manager: strOrNull(d?.manager) })
+  );
 
 export const saveZoneProfile = async (input: {
   displayName: string;
