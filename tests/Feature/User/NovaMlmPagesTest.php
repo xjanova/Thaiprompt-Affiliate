@@ -200,7 +200,7 @@ class NovaMlmPagesTest extends TestCase
     {
         $plan = $this->plan('hybrid');
         $me = $this->user();
-        $member = $this->member($me, $plan, ['total_team_members' => 987, 'total_team_pv' => 654321]);
+        $member = $this->member($me, $plan, ['total_team_members' => 98765, 'total_team_pv' => 654321]);
         $child = $this->member($this->user(), $plan, ['unilevel_sponsor_id' => $member->id]);
         $grand = $this->member($this->user(), $plan, ['unilevel_sponsor_id' => $child->id]);
         \App\Models\MlmPvTransaction::create([
@@ -211,7 +211,8 @@ class NovaMlmPagesTest extends TestCase
             ->assertOk()
             ->assertSee('ทีมทั้งหมด 2 คน')
             ->assertSee('PV ทีม 250')
-            ->assertDontSee('987')
+            // เทียบแบบมีลูกน้ำเสมอ: เลขล้วนไปชนเลขเวอร์ชันไฟล์ (?v=เวลา) ได้ (CI เคยล้มเพราะ v=1798198712 มี 987)
+            ->assertDontSee('98,765')
             ->assertDontSee('654,321');
     }
 

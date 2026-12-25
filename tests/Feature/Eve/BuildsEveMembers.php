@@ -6,6 +6,8 @@ use App\Models\MlmMember;
 use App\Models\MlmPlan;
 use App\Models\User;
 use App\Services\Eve\EveActor;
+use Database\Seeders\ClassroomCurriculumSeeder;
+use Database\Seeders\ClassroomSeeder;
 use Illuminate\Http\Request;
 
 /**
@@ -14,6 +16,18 @@ use Illuminate\Http\Request;
 trait BuildsEveMembers
 {
     private ?MlmPlan $evePlan = null;
+
+    /**
+     * ใส่บทเรียนตั้งต้นของห้องเรียนให้เหมือนเว็บจริง
+     *
+     * ⚠️ ฐานเทสต์บน CI มาจาก schema dump = มีแต่โครงตาราง ไม่มีบทเรียนที่ migration ใส่ไว้ (เครื่อง dev มี)
+     *    seeder ข้ามคอร์สที่มีอยู่แล้ว ผลจึงเหมือนกันทุกเครื่อง
+     */
+    private function seedClassroomLessons(): void
+    {
+        (new ClassroomSeeder)->run();
+        (new ClassroomCurriculumSeeder)->run();
+    }
 
     private function eveUser(array $attrs = []): User
     {

@@ -8,7 +8,10 @@ use App\Models\OwnerEarning;
 use App\Models\OwnerPayout;
 use App\Models\RentalTransaction;
 use App\Services\RentalService;
+use App\Services\Wallet\WalletIncomeSource;
+use App\Services\Wallet\WithdrawalTaxService;
 use App\Support\ThaiBankCodes;
+use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -144,7 +147,7 @@ class OwnerDashboardController extends Controller
             'balance',
             'bots',
             'availableMonths'
-        ));
+        ) + $this->payoutRules());
     }
 
     /**
@@ -228,17 +231,19 @@ class OwnerDashboardController extends Controller
             'account_name.*' => 'กรุณากรอกชื่อบัญชี',
         ]);
 
-        $payout = $this->rentalService->requestPayout(Auth::user(), $validated['request_key'], (float) $validated['amount'], $validated['payout_method'], [
-            'bank_name' => $validated['payout_method'] === 'bank_transfer' ? $validated['bank_name'] : null,
-            'account_number' => preg_replace('/[\s\-]/', '', $validated['account_number']),
-            'account_name' => trim($validated['account_name']),
-        ]);
-
-        if (! $payout) {
-            return back()->withInput()->with('error', 'จำนวนเงินที่ขอถอนมากกว่ายอดที่ถอนได้');
+        try {
+            $payout = $this->rentalService->requestPayout(Auth::user(), $validated['request_key'], (float) $validated['amount'], $validated['payout_method'], [
+                'bank_name' => $validated['payout_method'] === 'bank_transfer' ? $validated['bank_name'] : null,
+                'account_number' => preg_replace('/[\s\-]/', '', $validated['account_number']),
+                'account_name' => trim($validated['account_name']),
+            ]);
+        } catch (DomainException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', ($payout->wasRecentlyCreated ? 'ส่งคำขอถอนเงินสำเร็จ' : 'คำขอนี้ส่งไปแล้ว').' จำนวน '.number_format($payout->amount, 2).' บาท');
+        return back()->with('success', ($payout->wasRecentlyCreated ? 'ส่งคำขอถอนเงินสำเร็จ' : 'คำขอนี้ส่งไปแล้ว')
+            .' จำนวน '.number_format($payout->amount, 2).' บาท'
+            .($payout->tax > 0 ? ' หักภาษี '.number_format($payout->tax, 2).' บาท ยอดโอน '.number_format($payout->net_amount, 2).' บาท' : ''));
     }
 
     /**
@@ -256,6 +261,19 @@ class OwnerDashboardController extends Controller
 
         $balance = $this->rentalService->getOwnerBalance($owner);
 
-        return view('owner-dashboard.payouts', compact('payouts', 'balance'));
+        return view('owner-dashboard.payouts', compact('payouts', 'balance') + $this->payoutRules());
+    }
+
+    /**
+     * กติกาถอนที่หน้ารายได้และหน้าประวัติต้องบอกตรงกัน
+     *
+     * @return array{kycVerified: bool, taxNote: ?string} taxNote = null เมื่อปิดการหักภาษี
+     */
+    private function payoutRules(): array
+    {
+        return [
+            'kycVerified' => Auth::user()->isKycVerified(),
+            'taxNote' => app(WithdrawalTaxService::class)->reasonFor(WalletIncomeSource::GENERAL),
+        ];
     }
 }
