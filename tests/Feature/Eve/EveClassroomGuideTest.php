@@ -47,6 +47,9 @@ class EveClassroomGuideTest extends TestCase
             $this->assertSame($title, $this->find($actor, $question)['title'] ?? null, $question);
         }
 
+        // เรื่องอยู่แค่ในเนื้อบท ไม่ได้อยู่ในชื่อบทหรือหัวข้อ
+        $this->assertStringContainsString('รหัสกู้คืน', $this->find($actor, 'รหัสกู้คืนคืออะไร')['excerpt'] ?? '');
+
         // เรื่องที่ห้องเรียนไม่มีสอน ต้องไม่เดาบทมั่วๆ
         foreach (['อากาศวันนี้เป็นยังไง', 'สำนักงานเปิดวันหยุดไหม', 'หาหูฟังบลูทูธ งบ 500', 'แฟนงอนทำยังไงดี', '', '???'] as $question) {
             $this->assertNull($this->find($actor, $question), $question);
@@ -60,6 +63,9 @@ class EveClassroomGuideTest extends TestCase
 
         $this->assertStringContainsString('[🎓 บทเรียนในห้องเรียนที่ตรงกับคำถามนี้', $this->prompt);
         $block = substr($this->prompt, strpos($this->prompt, '[🎓'));
+        $this->assertStringContainsString('[ขั้นตอนจริงบนหน้าจอ', $this->prompt);
+        $teaching = substr($this->prompt, strpos($this->prompt, '[ขั้นตอนจริงบนหน้าจอ'));
+        $this->assertLessThan(1800, mb_strlen($teaching), 'เนื้อหาสอนทั้งสองแหล่งใช้เพดานรวมเดียวกัน (1,200 + ข้อความกำกับ)');
         $this->assertStringNotContainsString('[[', $block, 'ตัวเลขต้องเติมค่าจริงแล้ว');
         $this->assertStringNotContainsString('http', $block, 'ห้ามส่ง URL ให้โมเดลพิมพ์เอง');
         $this->assertSame('ตรวจอีเมลและ KYC ก่อนค่ะ', $data['reply'], 'ตอบได้แล้ว ไม่ต้องต่อท้ายประโยค');

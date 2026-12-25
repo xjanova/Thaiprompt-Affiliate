@@ -6,6 +6,7 @@ use App\Models\ClassroomCourse;
 use App\Models\ClassroomLesson;
 use App\Services\Classroom\ClassroomLiveText;
 use App\Services\Eve\Concerns\FormatsForPrompt;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 use Throwable;
@@ -26,19 +27,6 @@ class EveClassroomGuide
     /** ถามแบบอยากเข้าใจหรืออยากทำเป็น (ไม่ใช่ขอดูตัวเลขของตัวเอง) */
     private const LEARN_INTENT = '/(ยังไง|อย่างไร|ไงดี|วิธี|สอน|เรียน(?!เชิญ)|ใช้งาน|ไม่เป็น|ตรงไหน|ขั้นตอน|เริ่ม(ต้น)?|คืออะไร|คือ|หมายถึง|หมายความ|ทำไม|เพราะอะไร|ต่างกัน|แตกต่าง|ต้องทำ|ต้องใช้|ควร|อธิบาย|เข้าใจ|งง|รู้จัก|เทคนิค|เคล็ดลับ|คู่มือ|เครื่องมือ|การตลาด|เส้นทางเศรษฐี)/u';
 
-    /** คำทั่วไปที่ไม่ช่วยบอกเรื่อง ตัดทิ้งก่อนเทียบ (ยาวก่อนสั้น) */
-    private const FILLER = '/(อยากทราบว่า|อยากรู้ว่า|อยากให้|ช่วยบอก|ช่วยสอน|ช่วยอธิบาย|ช่วย|ขอถาม|สอบถาม|อยากเรียน|อยากรู้|อยากทราบ|อยาก|คืออะไร|ทำอะไรได้บ้าง|อะไรบ้าง|ทำยังไง|ทำอย่างไร|ยังไง|อย่างไร|วิธีการ|วิธี|ขั้นตอน|สอนให้|สอน|หน่อย|ได้ไหม|ได้มั้ย|ไหม|มั้ย|หรือเปล่า|หรือยัง|ตรงไหน|ที่ไหน|เมื่อไหร่|เมื่อไร|เท่าไหร่|เท่าไร|ทำไม|เพราะอะไร|ต้อง|ของฉัน|ของเรา|ฉัน|หนู|ผม|เรา|พี่|น้อง|eve|อีฟ|อีพ|นะคะ|นะครับ|ครับ|ค่ะ|คะ|จ้า|จ้ะ|ใช้งาน)/iu';
-
-    /** คำที่คนพูด → คำที่ใช้ในบทเรียน */
-    private const SYNONYMS = [
-        '/(ของ|สินค้า|พัสดุ)(ยัง)?ไม่(มา|ถึง)(ส่ง)?|ไม่(มา)?ส่งของ/u' => 'ไม่ได้รับของ',
-        '/(ปริ้น|ปริ๊น|พริ้น)/u' => 'พิมพ์',
-        '/จองช่าง|เรียกช่าง|หาช่าง/u' => 'จองบริการ',
-        '/แชร์ลูกโซ่|หลอกลวง/u' => 'ซื่อตรงไม่สัญญารายได้',
-        '/คิวอาร์(โค้ด)?/u' => ' qr ',
-        '/พิน(?=$|\s)|รหัสพิน/u' => ' pin ',
-    ];
-
     /** อยากเริ่มทำสิ่งนั้น → ไปหลักสูตรเริ่มต้นทั้งชุด ดีกว่าบทเดียวกลางเรื่อง */
     private const START_INTENT = '/(อยากเป็น|อยากเปิด|สมัคร|เริ่ม(ต้น)?|เพิ่ง|เส้นทางเศรษฐี|(แพลตฟอร์ม|เว็บ|ระบบ|ไทยพร้อม).{0,10}(ทำเงิน|หาเงิน|สร้างรายได้))/u';
 
@@ -57,9 +45,6 @@ class EveClassroomGuide
         'order' => 'buyer-first-order',
     ];
 
-    /** ชิ้นข้อความที่ใช้เทียบ (ตัวอักษร) — สั้นกว่านี้คำไทยทั่วไปจะตรงกันหมด */
-    private const GRAM = 4;
-
     /** คะแนนขั้นต่ำที่ถือว่า "ตรงเรื่อง" (ตั้งจากการลองคำถามจริงกับ 142 บท) */
     private const MIN_SCORE = 22.0;
 
@@ -70,6 +55,18 @@ class EveClassroomGuide
     private const MIN_COVERAGE = 0.45;
 
     private const INDEX_KEY = 'eve:classroom-index';
+
+    private const BODY_KEY = 'eve:classroom-body';
+
+    /** เกณฑ์ตอนค้นถึงเนื้อในบท — เข้มกว่าชื่อบท เพราะเนื้อหายาวมีโอกาสตรงโดยบังเอิญสูง */
+    private const BODY_MIN_SCORE = 24.0;
+
+    private const BODY_MIN_RUN = 7;
+
+    private const BODY_MIN_COVERAGE = 0.75;
+
+    /** เนื้อหาบทเรียนที่ส่งให้โมเดลต่อหนึ่งคำถาม */
+    public const MAX_CHARS = 1100;
 
     public function __construct(private readonly ClassroomLiveText $live) {}
 
@@ -126,16 +123,22 @@ class EveClassroomGuide
      * เนื้อหาบทเรียนใส่ prompt — Eve ตอบจากของจริงได้ แทนการเดาหรือบอกว่าไม่รู้
      *
      * @param  array{title: string, course: string, excerpt: string}|null  $lesson
+     * @param  int  $maxChars  เพดานเนื้อหา (ผู้เรียกลดลงเมื่อส่งขั้นตอนบนหน้าจอไปด้วยแล้ว)
      */
-    public function describe(?array $lesson): string
+    public function describe(?array $lesson, int $maxChars = self::MAX_CHARS): string
     {
         if ($lesson === null) {
             return '';
         }
+        $excerpt = $lesson['excerpt'];
+        if (mb_strlen($excerpt) > $maxChars) {
+            $excerpt = mb_substr($excerpt, 0, $maxChars);
+            $excerpt = mb_substr($excerpt, 0, mb_strrpos($excerpt, ' ') ?: $maxChars).'...';   // ตัดที่ช่องว่าง ไม่ขาดกลางคำ
+        }
 
         return '[🎓 บทเรียนในห้องเรียนที่ตรงกับคำถามนี้ — ระบบแสดงปุ่มเข้าเรียนใต้ข้อความของคุณแล้ว]'
             ."\nบท \"{$lesson['title']}\" ในหลักสูตร \"{$lesson['course']}\""
-            .($lesson['excerpt'] !== '' ? "\nเนื้อหาในบท: ".$lesson['excerpt'] : '')
+            .($excerpt !== '' ? "\nเนื้อหาในบท: ".$excerpt : '')
             ."\nถ้าเนื้อหานี้ตอบคำถามได้ ให้ตอบสั้นๆ จากเนื้อหานี้แล้วชวนกดปุ่มไปเรียนต่อ ถ้ายังตอบไม่ได้ ห้ามเดา ให้บอกว่าไม่ทราบรายละเอียดส่วนนั้นแล้วพาไปบทเรียนนี้.";
     }
 
@@ -150,11 +153,10 @@ class EveClassroomGuide
     private function bestLesson(EveActor $actor, string $message, array $routes): ?array
     {
         $index = $this->index();
-        $plain = (string) preg_replace(self::FILLER, '|', $message);
-        $plain = (string) preg_replace(array_keys(self::SYNONYMS), array_values(self::SYNONYMS), $plain);
-        $question = $this->squash($plain);
-        $words = $this->latinWords($plain);
-        $grams = $this->grams($question);
+        $plain = EveTextMatcher::plain($message);
+        $question = EveTextMatcher::squash($plain);
+        $words = EveTextMatcher::latinWords($plain);
+        $grams = EveTextMatcher::grams($question);
         if ($index['lessons'] === [] || ($grams === [] && $words === [] && $routes === [])) {
             return null;
         }
@@ -171,6 +173,8 @@ class EveClassroomGuide
                 $scores[$id] = $score + $this->audienceBonus($actor, $lesson['audience'], $message);
             }
         }
+        // ชื่อบทและหัวข้อไม่มีเรื่องนี้ → ค้นถึงเนื้อในของทุกบท
+        $scores = $scores !== [] ? $scores : $this->bodyScores($actor, $message, $plain, $question);
         arsort($scores);
 
         // ดัชนีมาจาก cache จึงเช็กสดอีกครั้งว่าบทนี้ยังเปิดอยู่ (ปุ่มต้องไม่พาไปหน้า 404)
@@ -190,6 +194,54 @@ class EveClassroomGuide
         }
 
         return null;
+    }
+
+    /**
+     * คะแนนจากเนื้อในบทเรียน (แยกเป็นหัวข้อย่อย) — ใช้เฉพาะตอนชื่อบทไม่ตรง จึงไม่โหลดเนื้อหาทุกคำถาม
+     *
+     * @return array<int, float>
+     */
+    private function bodyScores(EveActor $actor, string $message, string $plain, string $question): array
+    {
+        /** @var array{audience: array<int, string>, sections: array<string, string>} $body */
+        $body = Cache::remember(self::BODY_KEY, now()->addMinutes(10), function (): array {
+            $body = ['audience' => [], 'sections' => []];
+            $this->lessons()->select(['id', 'course_id', 'content'])->chunkById(100, function ($chunk) use (&$body): void {
+                foreach ($chunk as $lesson) {
+                    $body['audience'][$lesson->id] = $lesson->course->audienceKey();
+                    $content = (string) preg_replace('/\]\([^)]*\)/u', ']', (string) $lesson->content);   // ที่อยู่ลิงก์ไม่ใช่เนื้อหา
+                    foreach (preg_split('/^#{2,3}\s+/mu', $content, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $i => $part) {
+                        $body['sections'][$lesson->id.':'.$i] = EveTextMatcher::squash($part);
+                    }
+                }
+            });
+
+            return $body;
+        });
+
+        $scores = [];
+        foreach (EveTextMatcher::rank($plain, $body['sections']) as $key => $match) {
+            $grams = array_values(array_filter($match['hits'], fn (string $h) => $h[0] !== '#'));
+            if ($match['score'] < self::BODY_MIN_SCORE
+                || EveTextMatcher::coverage($question, $grams) < self::BODY_MIN_COVERAGE
+                || EveTextMatcher::longestRun($question, $body['sections'][$key]) < self::BODY_MIN_RUN) {
+                continue;
+            }
+            $id = (int) $key;   // "12:3" → บทที่ 12
+            $scores[$id] = max($scores[$id] ?? -INF, $match['score'] + $this->audienceBonus($actor, $body['audience'][$id], $message));
+        }
+
+        return $scores;
+    }
+
+    /** บทที่เปิดให้เรียนและมีเนื้อหาให้อ่าน (แบบฝึกหัดไม่นับ) */
+    private function lessons(): Builder
+    {
+        return ClassroomLesson::query()
+            ->where('is_active', true)
+            ->where('type', '!=', ClassroomLesson::TYPE_EXERCISE)
+            ->whereHas('course', fn ($q) => $q->active()->general())
+            ->with('course:id,audience,role');
     }
 
     /**
@@ -230,11 +282,7 @@ class EveClassroomGuide
             $lessons = [];
             $df = [];
             $pageCount = [];
-            ClassroomLesson::query()
-                ->where('is_active', true)
-                ->where('type', '!=', ClassroomLesson::TYPE_EXERCISE)
-                ->whereHas('course', fn ($q) => $q->active()->general())
-                ->with('course:id,audience,role')
+            $this->lessons()
                 ->select(['id', 'course_id', 'title', 'summary', 'content'])
                 ->chunkById(100, function ($chunk) use (&$lessons, &$df, &$pageCount): void {
                     foreach ($chunk as $lesson) {
@@ -242,10 +290,10 @@ class EveClassroomGuide
                         preg_match_all('/^#{2,3}\s+(.+)$/mu', $content, $heads);
                         preg_match_all('/\]\(page:([a-z0-9._-]+)/i', $content, $pages);
                         $heads = array_filter($heads[1], fn (string $h) => ! str_contains($h, 'ลงมือทำตอนนี้'));
-                        $title = $this->squash((string) $lesson->title);
-                        $text = $this->squash($lesson->summary.'|'.implode('|', $heads));
-                        $words = $this->latinWords($lesson->title.' '.$lesson->summary.' '.implode(' ', $heads));
-                        $inTitle = array_flip($this->latinWords((string) $lesson->title));
+                        $title = EveTextMatcher::squash((string) $lesson->title);
+                        $text = EveTextMatcher::squash($lesson->summary.'|'.implode('|', $heads));
+                        $words = EveTextMatcher::latinWords($lesson->title.' '.$lesson->summary.' '.implode(' ', $heads));
+                        $inTitle = array_flip(EveTextMatcher::latinWords((string) $lesson->title));
                         $lessons[$lesson->id] = [
                             'title' => $title,
                             'text' => $text,
@@ -254,7 +302,7 @@ class EveClassroomGuide
                             // คำย่ออย่าง QR / GP / PIN สั้นเกินกว่าจะเทียบแบบชิ้นข้อความ → true = อยู่ในชื่อบท
                             'words' => array_combine($words, array_map(fn (string $w) => isset($inTitle[$w]), $words)),
                         ];
-                        foreach ([...$this->grams($title.'|'.$text), ...array_map(fn (string $w) => '#'.$w, $words)] as $gram) {
+                        foreach ([...EveTextMatcher::grams($title.'|'.$text), ...array_map(fn (string $w) => '#'.$w, $words)] as $gram) {
                             $df[$gram] = ($df[$gram] ?? 0) + 1;
                         }
                         foreach (array_unique($pages[1]) as $page) {
@@ -299,63 +347,10 @@ class EveClassroomGuide
             }
         }
 
-        $relevant = $this->longestRun($question, $lesson['title'].'|'.$lesson['text']) >= self::MIN_RUN
-            && $this->coverage($question, $hits) >= self::MIN_COVERAGE;
+        $relevant = EveTextMatcher::longestRun($question, $lesson['title'].'|'.$lesson['text']) >= self::MIN_RUN
+            && EveTextMatcher::coverage($question, $hits) >= self::MIN_COVERAGE;
 
         return $relevant || $named > 0 ? $score : 0.0;
-    }
-
-    /**
-     * สัดส่วนตัวอักษรของคำถามที่ไปตรงกับบทเรียน (0-1)
-     *
-     * @param  array<int, string>  $hits
-     */
-    private function coverage(string $question, array $hits): float
-    {
-        $length = mb_strlen(str_replace('|', '', $question));
-        if ($length === 0 || $hits === []) {
-            return 0.0;
-        }
-
-        $covered = [];
-        foreach ($hits as $gram) {
-            for ($at = 0; ($at = mb_strpos($question, $gram, $at)) !== false; $at++) {
-                for ($i = 0; $i < self::GRAM; $i++) {
-                    $covered[$at + $i] = true;
-                }
-            }
-        }
-
-        return count($covered) / $length;
-    }
-
-    private function longestRun(string $question, string $text): int
-    {
-        $best = 0;
-        foreach (explode('|', $question) as $piece) {
-            for ($i = 0, $n = mb_strlen($piece); $i < $n - $best; $i++) {
-                while ($i + $best < $n && str_contains($text, mb_substr($piece, $i, $best + 1))) {
-                    $best++;
-                }
-            }
-        }
-
-        return $best;
-    }
-
-    /**
-     * คำอังกฤษและคำย่อ (QR, GP, PIN, 2FA) แยกเป็นคำเต็ม
-     *
-     * @return array<int, string>
-     */
-    private function latinWords(string $text): array
-    {
-        preg_match_all('/[a-z0-9]{2,}/i', $text, $m);
-
-        return array_values(array_unique(array_map(
-            fn (string $w) => strtolower($w),
-            array_filter($m[0], fn (string $w) => preg_match('/[a-z]/i', $w) === 1)
-        )));
     }
 
     /**
@@ -387,7 +382,7 @@ class EveClassroomGuide
             if (str_starts_with(trim($part), 'ลงมือทำตอนนี้')) {
                 continue;
             }
-            $flat = $this->squash($part);
+            $flat = EveTextMatcher::squash($part);
             $hits = count(array_filter($grams, fn (string $g) => str_contains($flat, $g)));
             if ($hits > $top) {
                 $top = $hits;
@@ -401,26 +396,6 @@ class EveClassroomGuide
         $text = str_replace(['**', '|', '`', '> '], ['', ' ', '', ''], $text);
 
         return trim($this->safeText($lesson->summary, 200).' — '.$this->safeText($text, 900), ' —');
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function grams(string $text): array
-    {
-        $grams = [];
-        foreach (explode('|', $text) as $piece) {
-            for ($i = 0, $n = mb_strlen($piece) - self::GRAM; $i <= $n; $i++) {
-                $grams[mb_substr($piece, $i, self::GRAM)] = true;
-            }
-        }
-
-        return array_map('strval', array_keys($grams));
-    }
-
-    private function squash(string $text): string
-    {
-        return mb_strtolower((string) preg_replace('/[\s"\'“”‘’.,!?:()\/\-*]+/u', '', $text));
     }
 
     private function shorten(string $title): string

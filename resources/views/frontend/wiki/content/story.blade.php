@@ -234,16 +234,6 @@
 
                     <div class="flex items-center gap-4 p-4 bg-white dark:bg-gray-800 rounded-xl">
                         <div class="w-12 h-12 bg-green-100 dark:bg-green-900/50 rounded-full flex items-center justify-center text-xl">
-                            🌾
-                        </div>
-                        <div class="flex-1">
-                            <div class="font-bold text-gray-900 dark:text-white">Food Passport</div>
-                            <div class="text-sm text-green-600 dark:text-green-400">→ เกษตรกรไทยได้ประโยชน์</div>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-4 p-4 bg-white dark:bg-gray-800 rounded-xl">
-                        <div class="w-12 h-12 bg-green-100 dark:bg-green-900/50 rounded-full flex items-center justify-center text-xl">
                             🇹🇭
                         </div>
                         <div class="flex-1">
@@ -303,11 +293,6 @@
                     <div class="text-4xl mb-3">🪙</div>
                     <div class="font-bold text-gray-900 dark:text-white">TPIX Token</div>
                     <div class="text-xs text-gray-500 dark:text-gray-400">เงินดิจิทัลไทย</div>
-                </div>
-                <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 text-center transform hover:scale-105 transition-all duration-300 hover:shadow-xl">
-                    <div class="text-4xl mb-3">🌾</div>
-                    <div class="font-bold text-gray-900 dark:text-white">Food Passport</div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400">พิสูจน์ที่มาอาหาร</div>
                 </div>
                 <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 text-center transform hover:scale-105 transition-all duration-300 hover:shadow-xl">
                     <div class="text-4xl mb-3">🤖</div>
@@ -397,7 +382,7 @@
                         <span class="text-green-500 text-xl">✅</span>
                         <div>
                             <div class="font-medium text-green-700 dark:text-green-300">หลัง ThaiPrompt:</div>
-                            <div class="text-sm text-gray-600 dark:text-gray-400">ขายตรงได้ราคาเต็ม + Food Passport พิสูจน์ที่มา + ได้คาร์บอนเครดิต</div>
+                            <div class="text-sm text-gray-600 dark:text-gray-400">ขายตรงได้ราคาเต็ม ไม่ผ่านพ่อค้าคนกลาง</div>
                         </div>
                     </div>
                 </div>

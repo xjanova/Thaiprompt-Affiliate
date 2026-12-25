@@ -152,7 +152,7 @@ class DatabaseSeeder extends Seeder
 
             // 17. Label & Barcode System
             LabelPaperSizeSeeder::class,        // 🆕 ขนาดกระดาษมาตรฐานสำหรับฉลาก (A4, สติ๊กเกอร์, ใบเสร็จ, Zebra, DYMO, Brother)
-            LabelTemplateSeeder::class,         // 🆕 เทมเพลตฉลากเริ่มต้น (ป้ายราคา, ฉลากจัดส่ง, Food Passport, ฉลากเปล่า)
+            LabelTemplateSeeder::class,         // 🆕 เทมเพลตฉลากเริ่มต้น (ป้ายราคา, ฉลากจัดส่ง, ฉลากเปล่า)
             PosLabelTemplateSeeder::class,      // 🆕 POS Label Templates (Product Label, Shipping Label for POS)
 
             // 20. Mobile App System

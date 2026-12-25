@@ -187,7 +187,6 @@ php artisan serve
 - E-commerce marketplaces
 - AI bot marketplaces
 - Blockchain/crypto integration (TPIX token system)
-- Supply chain management (Food Passport)
 - Hotel booking systems
 - And 20+ other integrated systems
 

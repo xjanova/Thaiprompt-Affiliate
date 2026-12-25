@@ -230,23 +230,8 @@
                     </p>
                 </div>
 
-                {{-- Synergy 5: Hotel + Food Passport --}}
-                <div class="bg-gradient-to-br from-teal-500/20 to-green-500/20 backdrop-blur-sm rounded-2xl p-6 border border-teal-500/30 hover:scale-105 transition">
-                    <div class="flex items-center gap-4 mb-4">
-                        <div class="w-12 h-12 bg-gradient-to-br from-teal-500 to-green-500 rounded-xl flex items-center justify-center">
-                            <i class="fas fa-hotel text-white text-xl"></i>
-                        </div>
-                        <h3 class="text-xl font-bold text-white">Hotel × Food Passport</h3>
-                    </div>
-                    <p class="text-white/70 leading-relaxed">
-                        จองโรงแรมพร้อมดูรีวิวอาหาร
-                        <span class="text-teal-400 font-semibold">ครบจบในที่เดียว</span>
-                        ใช้คะแนนสะสม แลกส่วนลดได้ทั้งสองบริการ
-                    </p>
-                </div>
-
-                {{-- Synergy 6: Academy + Career --}}
-                <div class="bg-gradient-to-br from-indigo-500/20 to-purple-500/20 backdrop-blur-sm rounded-2xl p-6 border border-indigo-500/30 hover:scale-105 transition">
+                {{-- Synergy 5: Academy + Career --}}
+                <div class="md:col-span-2 bg-gradient-to-br from-indigo-500/20 to-purple-500/20 backdrop-blur-sm rounded-2xl p-6 border border-indigo-500/30 hover:scale-105 transition">
                     <div class="flex items-center gap-4 mb-4">
                         <div class="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-xl flex items-center justify-center">
                             <i class="fas fa-graduation-cap text-white text-xl"></i>

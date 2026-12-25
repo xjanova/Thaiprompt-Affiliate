@@ -19,6 +19,7 @@ use App\Services\Eve\EvePageContext;
 use App\Services\Eve\EvePhotoReader;
 use App\Services\Eve\EveProductHelper;
 use App\Services\Eve\EveSlipCheck;
+use App\Services\Eve\EveStepGuide;
 use App\Services\Eve\EveTicketHandoff;
 use App\Services\Eve\EveTourCatalog;
 use App\Services\Eve\EveZoneGuide;
@@ -62,8 +63,11 @@ class EveAssistantController extends Controller
     /** ผู้เยี่ยมชม: คำถามก่อนหน้าที่ส่งเป็นบริบทของคำถามต่อเนื่อง */
     private const GUEST_CONTEXT_TURNS = 3;
 
-    /** เนื้อหาบทสอนที่ส่งให้โมเดลต่อหนึ่งคำถาม (หน้าเดียว ตัดที่ท้ายขั้นเสมอ) */
-    private const LESSON_MAX_CHARS = 700;
+    /** ขั้นตอนบนหน้าจอที่ส่งให้โมเดลต่อหนึ่งคำถาม (หน้าเดียว เฉพาะขั้นที่ตรง) */
+    private const STEPS_MAX_CHARS = 700;
+
+    /** เพดานรวมของเนื้อหาสอนทั้งหมด (ขั้นตอนบนหน้าจอ + บทในห้องเรียน) — คลังโตแค่ไหน prompt ก็ไม่บวม */
+    private const TEACHING_MAX_CHARS = 1200;
 
     /** ความยาวสูงสุดต่อ 1 เทิร์นที่เก็บ (กันข้อมูลบวม) */
     private const TRANSCRIPT_MAX_CHARS = 600;
@@ -158,7 +162,8 @@ class EveAssistantController extends Controller
         EveBusinessUpgrade $businessUpgrade,
         EveClassroomGuide $classroom,
         EveZoneGuide $zoneGuide,
-        EveProductHelper $productHelper
+        EveProductHelper $productHelper,
+        EveStepGuide $stepGuide
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -266,15 +271,27 @@ class EveAssistantController extends Controller
                 ? $findLesson()
                 : null;
 
+        // 🧩 ขั้นตอนบนหน้าจอจากบทสอนรายหน้า — ค้นทั้งคลัง ส่งแค่หน้าเดียวเฉพาะขั้นที่ตรงคำถาม
+        $steps = $intent !== null && ($intent->is(EveIntent::HOWTO, EveIntent::MENU, EveIntent::SUPPORT)
+            || ($intent->is(EveIntent::CHAT) && $classroom->wantsToLearn($data['message'])))
+                ? $stepGuide->find($actor, $intent->followUp ? $intent->lookup : $data['message'], array_column($menus, 'route'), $routeName, self::STEPS_MAX_CHARS)
+                : null;
+        // บทสอนอยู่หน้าที่เมนูยังไม่ได้จับคู่ → มีปุ่มพาไปหน้านั้นด้วย
+        if ($steps !== null && $menus === [] && $steps['route'] !== null && ($page = $pages->actionTo($actor, $steps['route']))) {
+            $menus[] = $page;
+        }
+
         // 🧠 ประกอบสมองตามระดับผู้ใช้:
         //    ลูกค้า → กฎหลัก + เฉพาะความรู้/ข้อมูลบัญชี/เครื่องมือที่เจตนานี้ต้องใช้
         //    แอดมิน → บุคลิกผู้ช่วยหลังบ้าน + ตัวเลขจริงจากระบบ (ห้าม AI เดาเลขเอง)
         $pageTours = $actor->isAdmin() ? [] : $tourCatalog->forRoute(is_string($data['page'] ?? null) ? $data['page'] : null);
         $systemPrompt = $intent === null
             ? $this->buildAdminSystemPrompt($actor, $routeName, $pages, $adminBrain, $data['message'])
-            : $this->buildCustomerSystemPrompt($actor, $intent, $customerPrompt, $routeName, $pages, $personas, $members, $knowledge, $menus, $pageTours, $tourCatalog, $data['message']);
-        if (($lessonBlock = $classroom->describe($lesson)) !== '') {
-            $systemPrompt .= "\n\n".$lessonBlock;
+            : $this->buildCustomerSystemPrompt($actor, $intent, $customerPrompt, $routeName, $pages, $personas, $members, $knowledge, $menus, $pageTours, $data['message']);
+        $stepsBlock = $stepGuide->describe($steps);
+        $lessonBlock = $classroom->describe($lesson, self::TEACHING_MAX_CHARS - mb_strlen($steps['text'] ?? ''));
+        foreach (array_filter([$stepsBlock, $lessonBlock]) as $block) {
+            $systemPrompt .= "\n\n".$block;
         }
         if ($memoryOwnerId === null && ($photoNote = $this->recentPhotoNote($request)) !== '') {
             $systemPrompt .= "\n\n".$photoNote;
@@ -283,7 +300,7 @@ class EveAssistantController extends Controller
 
         // แอดมินต้องการรายงาน/สรุปที่ยาวกว่าลูกค้า (ลูกค้า 320 / แอดมิน 1200)
         // คำถามเรื่องสายงาน/บัญชี/วิธีใช้ ต้องอธิบายหลายบรรทัด → เผื่อความยาวให้ ไม่งั้นคำตอบขาดกลางประโยค
-        $needsRoom = $intent !== null && ! $intent->is(EveIntent::PRODUCT, EveIntent::CHAT);
+        $needsRoom = $intent !== null && ($steps !== null || $lesson !== null || ! $intent->is(EveIntent::PRODUCT, EveIntent::CHAT));
         $config = ['temperature' => 0.6, 'max_tokens' => max($actor->maxTokens(), $needsRoom ? self::DETAILED_MAX_TOKENS : 0)];
 
         // ⚙️ provider/model/คีย์ จากหน้าตั้งค่าแอดมิน (admin/eve/settings) — default = gemini + พูลอัตโนมัติ
@@ -793,7 +810,6 @@ class EveAssistantController extends Controller
         EveKnowledge $knowledge,
         array $menus,
         array $pageTours,
-        EveTourCatalog $tourCatalog,
         string $message
     ): string {
         $blocks = [$customerPrompt->core($actor), $customerPrompt->guidance($intent, $actor)];
@@ -824,7 +840,6 @@ class EveAssistantController extends Controller
         // 🎓 หน้านี้มีบทสอนที่ตรงเรื่อง → ชวนกดปุ่มสอนแทนการอธิบายยาว
         $tours = $this->relevantTours($intent, $pageTours, $menus, $routeName);
         $blocks[] = $this->buildTourHintBlock($tours);
-        $blocks[] = $this->buildLessonBlock($intent, $tourCatalog, $tours !== [] ? $routeName : ($menus[0]['route'] ?? null));
 
         return implode("\n\n", array_filter($blocks, fn (string $b) => $b !== ''));
     }
@@ -1256,22 +1271,6 @@ class EveAssistantController extends Controller
 
         return '[บทสอนบนหน้านี้] '.implode(' / ', array_map(fn ($t) => $t['title'], $tours))
             .'. สรุปวิธีทำ 1-2 ประโยค แล้วบอกว่ากดบทสอนด้านล่างให้ Eve พาทำทีละขั้นบนหน้าจอได้ (ระบบแสดงปุ่มให้เอง).';
-    }
-
-    /**
-     * 📖 เนื้อหาบทสอนของ "หน้าเดียว" ที่ตรงคำถาม — ถามวิธีใช้แล้วตอบได้ตรงกับหน้าจอจริง โดยไม่ต้องส่งทั้งคลัง
-     *
-     * lessonText() มากับ PR บทสอนครบทุกหน้า (#2897) ยังไม่มีในระบบ = ข้ามไป รวม PR ไหนก่อนก็ได้
-     */
-    private function buildLessonBlock(EveIntent $intent, EveTourCatalog $tourCatalog, ?string $routeName): string
-    {
-        if ($routeName === null || ! $intent->is(EveIntent::HOWTO) || ! method_exists($tourCatalog, 'lessonText')) {
-            return '';
-        }
-
-        $lesson = $tourCatalog->lessonText($routeName, self::LESSON_MAX_CHARS);
-
-        return $lesson === '' ? '' : "[ขั้นตอนจริงบนหน้าจอ ใช้ตอบเฉพาะส่วนที่ถาม]\n".$lesson;
     }
 
     /**
