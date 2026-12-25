@@ -7,7 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Models\VendorStore;
 use App\Rules\NotReservedEmailDomain;
 use App\Services\AccountEmailChangeService;
+use App\Services\IdCardService;
 use App\Services\ImageUploadService;
+use App\Services\RiderAccountService;
 use App\Services\Security\AccountPassword;
 use App\Support\AccountEmail;
 use Illuminate\Http\Request;
@@ -319,6 +321,17 @@ class DashboardController extends Controller
             : null;
 
         // ===============================================
+        // 14. บัตรสมาชิก + บัตรไรเดอร์ (เฉพาะที่อนุมัติแล้ว)
+        // ===============================================
+
+        // บัตรมีปัญหาต้องไม่ทำให้แดชบอร์ดล่ม — null = หน้าแสดงชื่อกับรหัสแทนรูปบัตร
+        $idCards = app(IdCardService::class);
+        $rider = app(RiderAccountService::class)->findForUser($user);
+        $memberCard = rescue(fn () => $idCards->memberBundle($user));
+        $riderCard = $rider?->status === 'approved' ? rescue(fn () => $idCards->riderBundle($rider)) : null;
+        $cardFontsUrl = $idCards->fontsUrl();
+
+        // ===============================================
         // Return View พร้อมข้อมูลทั้งหมด
         // ===============================================
 
@@ -359,6 +372,11 @@ class DashboardController extends Controller
             // Charts & Stats
             'stats',
             'chartData',
+
+            // บัตร
+            'memberCard',
+            'riderCard',
+            'cardFontsUrl',
 
             // KYC
             'kycStatus',
