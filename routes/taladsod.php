@@ -126,6 +126,10 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
         Route::get('/seller/order-alerts', [\App\Http\Controllers\Seller\OrderAlertController::class, 'index'])
             ->middleware('throttle:60,1,web-seller-order-alerts')
             ->name('seller.order-alerts');
+        // ☀️ (2026-12-25) เปิด/ปิดรายงานเช้า — อยู่กลุ่มนี้เพราะใช้ร่วมกันทั้งร้านค้าออนไลน์และร้านตลาดสด
+        Route::put('/seller/morning-report', [\App\Http\Controllers\Seller\MorningReportController::class, 'update'])
+            ->middleware('throttle:20,1,web-shop-morning-report')
+            ->name('seller.morning-report');
         Route::get('/seller/listings', [HomeController::class, 'sellerListings'])->name('seller.listings');
         Route::get('/seller/earnings', [HomeController::class, 'sellerEarnings'])->name('seller.earnings');
         Route::get('/seller/orders/{order}', [HomeController::class, 'sellerOrderShow'])->name('seller.orders.show');
