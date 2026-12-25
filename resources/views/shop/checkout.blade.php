@@ -397,6 +397,8 @@
                             <span style="font-weight:800; color:var(--ink);">ยอดชำระ</span>
                             <span class="tp-num" x-text="money(grand())">฿{{ number_format((float) $total, 2) }}</span>
                         </div>
+                        {{-- ร้านจด VAT: ราคาและค่าส่งรวม VAT แล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT ไม่แสดง --}}
+                        <div class="tp-muted" style="font-size:12px; text-align:right;" x-show="sum('vat_included', 0) > 0" x-cloak x-text="'รวม VAT ' + Number(quote && quote.summary ? quote.summary.vat_rate || 0 : 0) + '% แล้ว ' + money(sum('vat_included', 0))"></div>
                         <p x-show="loading" x-cloak class="tp-muted" style="margin:0; font-size:12px;"><i class="fas fa-spinner fa-spin"></i> กำลังคำนวณยอด...</p>
 
                         <x-turnstile point="checkout" />

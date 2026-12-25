@@ -77,7 +77,8 @@
         if ($pcShipMethod === 'free' || ($pcShipMethod === 'store_default' && $pcPrice >= $pcFreeThreshold)) {
             $pcRibbon = 'ส่งฟรี';
         } elseif ($pcShipMethod === 'flat_rate' && (float) ($product->shipping_fee ?? 0) > 0) {
-            $pcRibbon = 'ค่าส่ง ฿'.number_format((float) $product->shipping_fee, 0);
+            // ค่าส่งที่ลูกค้าจ่ายจริง — ร้านจด VAT รวม VAT แล้ว ตรงกับหน้าสินค้าและตอนชำระเงิน
+            $pcRibbon = 'ค่าส่ง '.\App\Services\ShippingService::baht(once(fn () => app(\App\Services\ShippingService::class))->buyerFee($product, (float) $product->shipping_fee));
             $pcRibbonWarm = true;
         }
     }

@@ -539,7 +539,7 @@
                 </template>
                 <template x-if="sf">
                     <div style="margin-top:14px;">
-                        <div class="sv4-kv"><span x-text="Number(sf.vat_in_price_rate) > 0 ? 'ราคาสินค้าที่ลูกค้าเห็น (รวม GP และ VAT ' + Number(sf.vat_in_price_rate) + '% แล้ว)' : 'ราคาสินค้าที่ลูกค้าเห็น (รวม GP แล้ว)'">ราคาสินค้าที่ลูกค้าเห็น</span><span class="tp-num" x-text="money(sf.price)"></span></div>
+                        <div class="sv4-kv"><span x-text="Number(sf.vat_in_price_rate) > 0 ? 'ราคาสินค้าที่ลูกค้าเห็น (รวม GP และ VAT ' + Number(sf.vat_in_price_rate) + '% แล้ว)' : 'ราคาสินค้าที่ลูกค้าเห็น (รวม GP แล้ว)'">ราคาสินค้าที่ลูกค้าเห็น</span><span class="tp-num" style="white-space:nowrap; overflow-wrap:normal;" x-text="money(sf.price)"></span></div>
                         <div class="sv4-kv">
                             <span>ค่าส่ง (ซื้อ 1 ชิ้น)</span>
                             <span class="tp-num" :style="sf.fee_one > 0 ? '' : 'color:{{ $ui::OK }}; font-weight:800;'" x-text="sf.fee_one > 0 ? '+' + money(sf.fee_one) : 'ส่งฟรี'"></span>

@@ -56,6 +56,8 @@ class ShippingService
      */
     const FEE_PRESETS = [10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
 
+    private ?\App\Services\Pricing\PricingEngine $pricing = null;
+
     /**
      * ปุ่มลัด "กิโลถัดไปกิโลละ" (บาท)
      *
@@ -460,11 +462,22 @@ class ShippingService
     }
 
     /**
+     * ข้อความจำนวนเงิน — จำนวนเต็มไม่แสดงทศนิยม มีสตางค์แสดงครบสองหลัก
+     *
+     * @example baht(40) → ฿40 · baht(42.8) → ฿42.80
+     */
+    public static function baht(float $amount): string
+    {
+        return '฿'.number_format($amount, abs($amount - round($amount)) < 0.005 ? 0 : 2);
+    }
+
+    /**
      * ค่าส่งที่ลูกค้าจ่ายจริงของสินค้านี้ (ร้านจด VAT = ค่าส่งที่ร้านตั้ง + VAT · ร้านไม่จด VAT = เท่าเดิม)
      */
     public function buyerFee(Product $product, float $fee): float
     {
-        $engine = app(\App\Services\Pricing\PricingEngine::class);
+        // จำตัวเดิมไว้ตลอดอายุของ service — หน้ารวมสินค้าเรียกทุกการ์ด ไม่ต้องหา Official Shop ใหม่ทุกครั้ง
+        $engine = $this->pricing ??= app(\App\Services\Pricing\PricingEngine::class);
 
         return $fee > 0 ? $engine->priceWithVat($fee, $engine->productVatRate($product)) : 0.0;
     }
@@ -491,7 +504,7 @@ class ShippingService
 
         $method = $product->shipping_method ?? 'store_default';
         $withVat = fn (float $fee): float => $this->buyerFee($product, $fee);
-        $baht = fn (float $amount): string => '฿'.number_format($amount, abs($amount - round($amount)) < 0.005 ? 0 : 2);
+        $baht = fn (float $amount): string => self::baht($amount);
         $freeBadge = 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700';
         $paidBadge = 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-300 dark:border-sky-700';
         $freeMinText = (float) ($product->free_shipping_min_amount ?? 0) > 0

@@ -330,6 +330,29 @@ class ShopVatRuleTest extends TestCase
         }
     }
 
+    public function test_listing_cards_show_the_shipping_fee_the_buyer_really_pays(): void
+    {
+        foreach (['฿42.80' => true, '฿40' => false] as $shown => $registered) {
+            [, , $product] = $this->shop($registered);
+            foreach (['theme-v4.product-card :product="$items[0]"', 'shop.product-card :product="$items[0]"', 'storefront.product-grid-aliexpress :products="$items"'] as $card) {
+                $html = $this->blade('<x-'.$card.' />', ['items' => collect([$product])]);
+                $html->assertSee('ค่าส่ง '.$shown);
+                $registered ? $html->assertDontSee('ค่าส่ง ฿40') : $html->assertDontSee('฿42.80');
+            }
+        }
+    }
+
+    public function test_admin_order_page_counts_the_vat_of_the_whole_bill(): void
+    {
+        [, , $product] = $this->shop(true);
+        $order = $this->buy($product);
+        app(OrderDistributionService::class)->processOrderDistribution($order);
+
+        $html = $this->actingAs(User::factory()->create(['role' => 'super_admin']))
+            ->get(route('admin.ecommerce.orders.show', $order))->assertOk()->assertSee('รวม VAT 7% แล้ว')->getContent();
+        $this->assertMatchesRegularExpression('/VAT ที่เก็บ<.{0,300}?฿10\.89/su', $html, 'ต้องรวม VAT ของค่าส่งด้วย');
+    }
+
     // ── วันอัปเดต ─────────────────────────────────────────────────
 
     public function test_rollout_moves_vat_into_prices_once_and_leaves_other_shops_alone(): void

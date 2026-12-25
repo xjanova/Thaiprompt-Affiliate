@@ -51,7 +51,8 @@
     // ไรเดอร์รอบ 2 รอบแก้ 2: เงินพักรอตัดสินการส่งมอบ → ยกเลิก/คืนเงินทางนี้ไม่ได้ (ตัดสินที่หน้างานไรเดอร์)
     $handoverHold = $order->riderHandoverHoldMessage();
     $totalGp = (float) $ledgers->sum('platform_fee');
-    $totalVat = (float) $ledgers->sum('vat_amount');
+    // บัญชีผู้ขายมีเฉพาะ VAT ของสินค้า — ร้านจด VAT เก็บ VAT ของค่าส่งด้วย จึงใช้ยอดของทั้งบิล
+    $totalVat = $order->vat_included ? $order->includedVatAmount() : (float) $ledgers->sum('vat_amount');
     $totalPool = (float) $ledgers->sum('mlm_commission');
     $totalNet = (float) $ledgers->sum('net_amount');
 @endphp
@@ -215,7 +216,7 @@
                 <div class="h-px bg-tr-line [margin:6px_0]"></div>
                 <div class="flex justify-between gap-[12px] text-[13px] [padding:6px_0] text-[16px]"><span class="font-bold">ยอดรวมทั้งสิ้น</span><span class="tr-num font-extrabold [color:var(--deep1)]">{{ $money($order->total_amount) }}</span></div>
                 @if($order->includedVatAmount() > 0)
-                    <div class="flex justify-between gap-[12px] text-[12px] [padding:2px_0] text-tr-muted"><span>รวม VAT {{ rtrim(rtrim(number_format((float) $order->vat_percentage, 2), '0'), '.') }}% แล้ว</span><span class="tr-num">{{ $money($order->includedVatAmount()) }}</span></div>
+                    <div class="flex justify-between gap-[12px] text-[12px] [padding:6px_0] text-tr-muted"><span>รวม VAT {{ rtrim(rtrim(number_format((float) $order->vat_percentage, 2), '0'), '.') }}% แล้ว</span><span class="tr-num">{{ $money($order->includedVatAmount()) }}</span></div>
                 @endif
             </div>
         </div>

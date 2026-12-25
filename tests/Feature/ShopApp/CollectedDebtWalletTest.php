@@ -295,6 +295,9 @@ class CollectedDebtWalletTest extends MoneyTestCase
     /** บิลขายหน้าร้านที่โอนเงินเข้าร้านแล้ว (hook ของโมเดลตั้งหนี้ VAT ให้เอง) */
     private function posSale(User $seller, float $total): PosTransaction
     {
+        // เฉพาะร้านจด VAT ที่ขายหน้าร้านแล้วเกิดหนี้ VAT (เจ้าของสั่ง 2026-12-25)
+        \App\Models\VendorStore::where('user_id', $seller->id)->update(['vat_registered' => true]);
+
         $store = VendorStore::where('user_id', $seller->id)->firstOrFail();
         $device = PosDevice::create(['store_id' => $store->id, 'device_name' => 'เครื่องหน้าร้าน', 'device_type' => 'tablet', 'subscription_status' => 'active', 'is_active' => true]);
         $session = PosSession::create(['pos_device_id' => $device->id, 'user_id' => $seller->id, 'status' => 'open', 'opened_at' => now(), 'opening_cash' => 0]);
