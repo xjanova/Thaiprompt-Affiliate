@@ -1270,3 +1270,13 @@ Schedule::command('pricing:notify-gp-free-ending')
     ->name('pricing-notify-gp-free-ending')
     ->evenInMaintenanceMode()
     ->runInBackground();
+
+// 📸 (2026-12-25) น้อง Eve ลงสินค้า: คืนเงินงานที่ตายกลางทาง (ค้างเกิน 10 นาที) + ลบรูปชั่วคราวเก่า
+//    จำเป็น เพราะงานทำต่อหลังส่งคำตอบโดยไม่มี queue worker — เซิร์ฟเวอร์รีสตาร์ตกลางคัน = ไม่มีใครคืนเงินให้ร้าน
+Schedule::command('eve:product-sweep')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('eve-product-sweep')
+    ->evenInMaintenanceMode()
+    ->runInBackground();

@@ -51,6 +51,12 @@ class EveConfig
         'quota_customer' => 120,
         'quota_seller' => 200,
         'quota_admin' => 500,
+
+        // ช่วยลงสินค้าจากรูปถ่าย (คิดค่าบริการต่อครั้งจาก wallet ของร้าน)
+        'product_helper_enabled' => true,
+        'product_helper_fee' => '5',                  // บาทต่อครั้ง (เก็บเป็นข้อความ รองรับทศนิยม)
+        'product_helper_image_model' => 'gpt-image-2.6-sunburst',
+        'product_helper_image_quality' => 'medium',
     ];
 
     /**

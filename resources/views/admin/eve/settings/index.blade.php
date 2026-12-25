@@ -146,6 +146,39 @@
                 @endforeach
             </div>
             </x-royal.section>
+
+            <x-royal.section title="ช่วยลงสินค้าจากรูปถ่าย" icon="fa-camera" hint="ร้านถ่ายรูป บอกข้อมูล แล้ว Eve แต่งรูปและลงสินค้าให้ — หักเงินจากกระเป๋าร้านเมื่อร้านกด OK เท่านั้น ทำไม่สำเร็จระบบคืนเงินเอง">
+            <label class="flex items-center gap-2 cursor-pointer min-h-[44px]">
+                <input type="checkbox" class="tr-check" name="product_helper_enabled" value="1" @checked($config['product_helper_enabled'])>
+                <span class="text-sm">เปิดให้ร้านใช้งาน</span>
+            </label>
+            <div class="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3.5 mt-2">
+                <label class="block">
+                    <span class="text-tr-muted text-sm">ค่าบริการต่อครั้ง (บาท) · ใส่ 0 = ใช้ฟรี</span>
+                    <input type="number" name="product_helper_fee" value="{{ old('product_helper_fee', $config['product_helper_fee']) }}" min="0" max="1000" step="0.01"
+                           inputmode="decimal" class="tr-input w-full mt-1" required>
+                </label>
+                <label class="block">
+                    <span class="text-tr-muted text-sm">รุ่น AI ทำรูป (OpenAI)</span>
+                    <select name="product_helper_image_model" class="tr-input w-full mt-1">
+                        @foreach ($imageModels as $value => $label)
+                            <option value="{{ $value }}" @selected($config['product_helper_image_model'] === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="block">
+                    <span class="text-tr-muted text-sm">คุณภาพรูป (ต้นทุนที่เราจ่าย OpenAI)</span>
+                    <select name="product_helper_image_quality" class="tr-input w-full mt-1">
+                        @foreach ($imageQualities as $value => $label)
+                            <option value="{{ $value }}" @selected($config['product_helper_image_quality'] === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            </div>
+            <p class="text-tr-muted text-xs mt-2">
+                <i class="fas fa-circle-info"></i> ใช้คีย์ OpenAI จากพูลคีย์ AI ของระบบ ถ้าไม่มีคีย์ที่พร้อมใช้ ร้านจะกด OK ไม่ได้และไม่ถูกหักเงิน
+            </p>
+            </x-royal.section>
         </section>
 
         <x-royal.savebar hint="การตั้งค่ามีผลภายใน ~1 นาที" />

@@ -29,6 +29,8 @@
 
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'listings'])
 
+<x-eve.product-entry channel="fresh" surface="user" />
+
 <form method="POST" action="{{ route('taladsod.listing.store') }}" enctype="multipart/form-data" class="nvm-stack"
       x-data="{ sending: false }" x-on:submit="sending = true" @pageshow.window="sending = false">
     @csrf

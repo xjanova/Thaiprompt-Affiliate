@@ -294,7 +294,7 @@ Route::post('/eve/chat', [\App\Http\Controllers\EveAssistantController::class, '
 //    ยิงจากเบราว์เซอร์ตรงๆ ไม่ได้: <audio> ไม่รองรับ referrerpolicy → Google เห็น Referer เว็บเรา แล้วตอบ 404
 //    throttle สูงกว่า chat เพราะ 1 คำตอบถูกแบ่งเป็นหลายท่อน (ท่อนละ 1 คำขอ) และส่วนใหญ่เป็นแคชฮิต
 Route::get('/eve/tts', [\App\Http\Controllers\EveAssistantController::class, 'tts'])
-    ->middleware('throttle:120,1')->name('eve.tts');
+    ->middleware('throttle:120,1,eve-tts')->name('eve.tts'); // นับแยก: ท่อนเสียงของคำตอบต้องไม่กินโควต้าการพิมพ์คุย
 
 // 🧠 ความจำบทสนทนาของน้อง Eve — เฉพาะสมาชิกที่ล็อกอิน (เก็บ 7 วัน)
 //    ผู้ที่ไม่ได้ล็อกอินไม่มีความจำฝั่งเซิร์ฟเวอร์เลย จึงไม่ต้องมี endpoint ให้
@@ -306,6 +306,19 @@ Route::middleware('auth')->group(function () {
     // ปุ่ม "ล้างความจำ" — ทางลบข้อมูลด้วยตัวเองตาม PDPA สำหรับสมาชิกที่ใช้แต่เว็บ
     Route::delete('/eve/memory', [\App\Http\Controllers\EveAssistantController::class, 'forgetMemory'])
         ->middleware('throttle:10,1')->name('eve.memory.forget');
+
+    // 📸 น้อง Eve ลงสินค้าจากรูปถ่าย — หักเงินเฉพาะ /confirm (ปุ่ม OK ของร้าน) เท่านั้น
+    //    ⚠️ throttle ต้องมีชื่อแยก (ตัวที่ 3) — ไม่ใส่ = นับรวมกันทั้งบัญชี แล้วการถามสถานะระหว่างทำรูปจะกินโควต้าของปุ่ม OK
+    Route::prefix('eve/product')->name('eve.product.')->controller(\App\Http\Controllers\EveProductController::class)->group(function () {
+        Route::get('/', 'show')->middleware('throttle:90,1,eve-product-show')->name('show');
+        Route::post('/start', 'start')->middleware('throttle:20,1,eve-product-start')->name('start');
+        Route::post('/photo', 'photo')->middleware('throttle:15,1,eve-product-upload')->name('photo.store');
+        Route::patch('/', 'update')->middleware('throttle:60,1,eve-product-update')->name('update');
+        Route::post('/confirm', 'confirm')->middleware('throttle:10,1,eve-product-confirm')->name('confirm');
+        Route::post('/cancel', 'cancel')->middleware('throttle:20,1,eve-product-cancel')->name('cancel');
+        Route::post('/main-photo', 'mainPhoto')->middleware('throttle:20,1,eve-product-main')->name('main-photo');
+        Route::get('/{draft}/photo/{kind}', 'viewPhoto')->whereUuid('draft')->whereIn('kind', ['original', 'studio'])->middleware('throttle:120,1,eve-product-photo')->name('photo');
+    });
 });
 
 // หน้าเนื้อหา hardcode ใน Blade (ยกเลิกระบบจัดการเพจ) — ลิงก์ /page/* เดิมยังอยู่ในเว็บอื่นและผลค้นหา จึงต้อง redirect ถาวร

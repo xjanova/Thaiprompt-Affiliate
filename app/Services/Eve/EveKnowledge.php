@@ -225,6 +225,7 @@ class EveKnowledge
                 .' และเจ้าของร้านต้องผ่าน KYC · ค่า GP: '.$this->safeText($this->pricing->newStoreOfferText(), 200),
             'ร้านตลาดสด: ไม่ต้องทำ KYC เพื่อเปิดร้าน (ต้องทำก่อนถอนเงิน) · ค่า GP: '.$this->safeText($this->pricing->newFreshShopOfferText(), 200),
             NewShopGpFree::MARKUP_NOTE,
+            ...Product\EveProductAccess::knowledgeLines(),
         ];
     }
 

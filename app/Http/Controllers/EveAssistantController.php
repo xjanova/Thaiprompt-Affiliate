@@ -13,6 +13,7 @@ use App\Services\Eve\EveConfig;
 use App\Services\Eve\EveKnowledge;
 use App\Services\Eve\EveMemberBrain;
 use App\Services\Eve\EvePageContext;
+use App\Services\Eve\EveProductHelper;
 use App\Services\Eve\EveTicketHandoff;
 use App\Services\Eve\EveTourCatalog;
 use App\Services\Eve\PersonaIdentityResolver;
@@ -114,7 +115,8 @@ class EveAssistantController extends Controller
         EveKnowledge $knowledge,
         EveTicketHandoff $handoff,
         EveBusinessUpgrade $businessUpgrade,
-        EveClassroomGuide $classroom
+        EveClassroomGuide $classroom,
+        EveProductHelper $productHelper
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -123,6 +125,8 @@ class EveAssistantController extends Controller
             'history.*.content' => 'required_with:history|string|max:1000',
             // ชื่อ route ของหน้าที่ลูกค้ายืนอยู่ (widget ส่งมา) — ผ่าน whitelist อีกชั้นเสมอ
             'page' => 'nullable|string|max:80',
+            // การ์ดลงสินค้าเปิดอยู่ในแชท → ข้อความนี้อาจเป็นข้อมูลสินค้า (เจ้าของร่างดูจาก Auth เท่านั้น)
+            'product_card' => 'nullable|boolean',
         ]);
 
         $user = $request->user();
@@ -142,6 +146,14 @@ class EveAssistantController extends Controller
             return response()->json([
                 'success' => true,
                 'data' => $upgrade + ['products' => [], 'search' => null, 'tours' => [], 'tier' => $actor->tier],
+            ]);
+        }
+
+        // 📸 ลงสินค้าจากรูปถ่าย → เซิร์ฟเวอร์จดและทวนให้ (พิมพ์ในแชทไม่ทำให้หักเงิน ต้องกดปุ่ม OK ในการ์ด)
+        if ($listing = $productHelper->handle($actor, $data['message'], (bool) ($data['product_card'] ?? false))) {
+            return response()->json([
+                'success' => true,
+                'data' => $listing + ['products' => [], 'search' => null, 'tours' => [], 'tier' => $actor->tier],
             ]);
         }
 
