@@ -3,186 +3,93 @@
 @section('title', 'ทดสอบ Bot - ' . $bot->display_name)
 
 @section('content')
-<div class="container-fluid px-4 py-4" x-data="botPlayground()">
-    <!-- Header -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h2 class="mb-1">
-                        <i class="fas fa-vial text-primary me-2"></i>
-                        ทดสอบ Bot
-                    </h2>
-                    <p class="text-muted mb-0">{{ $bot->display_name }}</p>
+<x-chatbot.page title="ทดสอบ Bot" icon="fas fa-vial" :subtitle="$bot->display_name" :back="route('chatbot.show', $bot->id)" x-data="botPlayground()">
+    <x-slot:actions>
+        <button type="button" @click="clearChat()" class="inline-flex items-center justify-center px-5 py-3 rounded-xl border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 font-medium hover:bg-red-50 dark:hover:bg-red-900/30 transition">
+            <i class="fas fa-trash mr-2" aria-hidden="true"></i>ล้างประวัติ
+        </button>
+    </x-slot:actions>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        {{-- ห้องแชท --}}
+        <section class="lg:col-span-2 min-w-0 flex flex-col h-[600px] max-h-[80vh] bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-100 dark:border-gray-700 overflow-hidden">
+            <div class="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white">
+                <div class="w-10 h-10 flex-shrink-0 rounded-full bg-white/20 flex items-center justify-center">
+                    <i class="fas fa-robot" aria-hidden="true"></i>
                 </div>
-                <div class="d-flex gap-2">
-                    <button class="btn btn-outline-danger" @click="clearChat()">
-                        <i class="fas fa-trash me-2"></i>ล้างประวัติ
+                <div class="min-w-0">
+                    <h2 class="font-bold truncate">{{ $bot->display_name }}</h2>
+                    <p class="text-sm text-white/80 truncate">{{ $bot->provider->display_name ?? '-' }} / {{ $bot->model->display_name ?? '-' }}</p>
+                </div>
+            </div>
+
+            <div id="chatMessages" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+                <template x-for="(message, index) in messages" :key="index">
+                    <div class="flex flex-col" :class="message.role === 'user' ? 'items-end' : 'items-start'">
+                        <div class="max-w-[80%] px-4 py-3 rounded-2xl whitespace-pre-wrap break-words" x-text="message.content"
+                             :class="message.role === 'user' ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white'"></div>
+                        <div class="mt-1 text-xs text-gray-600 dark:text-gray-400" x-text="message.time"></div>
+                    </div>
+                </template>
+
+                {{-- บอทกำลังพิมพ์ --}}
+                <template x-if="isTyping">
+                    <div class="inline-flex gap-1 px-4 py-4 rounded-2xl bg-gray-100 dark:bg-gray-700">
+                        <span class="w-2 h-2 rounded-full bg-gray-500 animate-bounce"></span>
+                        <span class="w-2 h-2 rounded-full bg-gray-500 animate-bounce [animation-delay:150ms]"></span>
+                        <span class="w-2 h-2 rounded-full bg-gray-500 animate-bounce [animation-delay:300ms]"></span>
+                    </div>
+                </template>
+
+                <x-chatbot.empty icon="fas fa-comments" title="เริ่มทดสอบ Bot" text="พิมพ์ข้อความเพื่อทดสอบการทำงานของ Bot" x-show="messages.length === 0 && !isTyping" />
+            </div>
+
+            <div class="p-4 border-t border-gray-100 dark:border-gray-700">
+                <div class="flex gap-3">
+                    <textarea rows="2" placeholder="พิมพ์ข้อความ..." aria-label="พิมพ์ข้อความ" x-model="inputMessage" @keydown.ctrl.enter="sendMessage()" :disabled="isTyping"
+                              class="flex-1 min-w-0 px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"></textarea>
+                    <button type="button" @click="sendMessage()" :disabled="!inputMessage || isTyping" aria-label="ส่งข้อความ"
+                            class="inline-flex items-center justify-center w-14 flex-shrink-0 rounded-xl bg-gradient-to-r from-blue-500 to-purple-600 text-white hover:shadow-lg transition disabled:opacity-60 disabled:cursor-not-allowed">
+                        <i class="fas fa-paper-plane" aria-hidden="true"></i>
                     </button>
-                    <a href="{{ route('chatbot.show', $bot->id) }}" class="btn btn-outline-secondary">
-                        <i class="fas fa-arrow-left me-2"></i>กลับ
-                    </a>
                 </div>
+                <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">กด Ctrl + Enter เพื่อส่ง</p>
             </div>
-        </div>
-    </div>
+        </section>
 
-    <div class="row">
-        <!-- Chat Area -->
-        <div class="col-lg-8">
-            <div class="card border-0 shadow-sm" style="height: 600px;">
-                <div class="card-header bg-primary text-white">
-                    <div class="d-flex align-items-center">
-                        <div class="bg-white text-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
-                            <i class="fas fa-robot"></i>
+        <div class="space-y-6 min-w-0">
+            <x-chatbot.card title="การตั้งค่า Bot" icon="fas fa-sliders-h">
+                <dl class="space-y-3">
+                    @foreach([
+                        'Temperature' => $bot->temperature ?? '0.7',
+                        'Max Tokens' => number_format($bot->max_tokens ?? 2000),
+                        'Top P' => $bot->top_p ?? '1.0',
+                        'Model' => $bot->model->display_name ?? '-',
+                    ] as $label => $value)
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-gray-600 dark:text-gray-400">{{ $label }}</dt>
+                            <dd class="min-w-0 font-semibold text-right break-words text-gray-900 dark:text-white">{{ $value }}</dd>
                         </div>
-                        <div>
-                            <h6 class="mb-0">{{ $bot->display_name }}</h6>
-                            <small class="opacity-75">{{ $bot->provider->display_name ?? '-' }} / {{ $bot->model->display_name ?? '-' }}</small>
-                        </div>
-                    </div>
-                </div>
+                    @endforeach
+                </dl>
+            </x-chatbot.card>
 
-                <!-- Chat Messages -->
-                <div class="card-body" style="overflow-y: auto; height: calc(100% - 140px);" id="chatMessages">
-                    <template x-for="(message, index) in messages" :key="index">
-                        <div class="mb-3" :class="message.role === 'user' ? 'text-end' : ''">
-                            <div class="d-inline-block p-3 rounded-3" style="max-width: 80%;"
-                                 :class="message.role === 'user' ? 'bg-primary text-white' : 'bg-light'">
-                                <div x-text="message.content" style="white-space: pre-wrap;"></div>
-                            </div>
-                            <div class="small text-muted mt-1" x-text="message.time"></div>
-                        </div>
-                    </template>
-
-                    <!-- Typing Indicator -->
-                    <div class="mb-3" x-show="isTyping">
-                        <div class="d-inline-block p-3 rounded-3 bg-light">
-                            <div class="typing-indicator">
-                                <span></span>
-                                <span></span>
-                                <span></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Empty State -->
-                    <div class="text-center py-5" x-show="messages.length === 0 && !isTyping">
-                        <i class="fas fa-comments fa-4x text-muted mb-3"></i>
-                        <h5>เริ่มทดสอบ Bot</h5>
-                        <p class="text-muted">พิมพ์ข้อความเพื่อทดสอบการทำงานของ Bot</p>
-                    </div>
-                </div>
-
-                <!-- Input Area -->
-                <div class="card-footer bg-white border-top">
-                    <div class="d-flex gap-2">
-                        <textarea class="form-control" rows="2" placeholder="พิมพ์ข้อความ..."
-                                  x-model="inputMessage" @keydown.ctrl.enter="sendMessage()"
-                                  :disabled="isTyping"></textarea>
-                        <button class="btn btn-primary" @click="sendMessage()" :disabled="!inputMessage || isTyping">
-                            <i class="fas fa-paper-plane"></i>
-                        </button>
-                    </div>
-                    <small class="text-muted">กด Ctrl + Enter เพื่อส่ง</small>
-                </div>
-            </div>
-        </div>
-
-        <!-- Bot Info Sidebar -->
-        <div class="col-lg-4">
-            <!-- Bot Settings -->
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white border-bottom">
-                    <h5 class="mb-0">
-                        <i class="fas fa-sliders-h text-primary me-2"></i>
-                        การตั้งค่า Bot
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <div class="row mb-3">
-                        <div class="col-6 text-muted">Temperature</div>
-                        <div class="col-6 text-end fw-semibold">{{ $bot->temperature ?? '0.7' }}</div>
-                    </div>
-                    <div class="row mb-3">
-                        <div class="col-6 text-muted">Max Tokens</div>
-                        <div class="col-6 text-end fw-semibold">{{ number_format($bot->max_tokens ?? 2000) }}</div>
-                    </div>
-                    <div class="row mb-3">
-                        <div class="col-6 text-muted">Top P</div>
-                        <div class="col-6 text-end fw-semibold">{{ $bot->top_p ?? '1.0' }}</div>
-                    </div>
-                    <div class="row">
-                        <div class="col-6 text-muted">Model</div>
-                        <div class="col-6 text-end fw-semibold">{{ $bot->model->display_name ?? '-' }}</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- System Prompt -->
             @if($bot->system_prompt)
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white border-bottom">
-                    <h5 class="mb-0">
-                        <i class="fas fa-terminal text-primary me-2"></i>
-                        System Prompt
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <pre class="bg-dark text-light p-3 rounded mb-0 small" style="max-height: 200px; overflow-y: auto; white-space: pre-wrap;">{{ $bot->system_prompt }}</pre>
-                </div>
-            </div>
+                <x-chatbot.card title="System Prompt" icon="fas fa-terminal">
+                    <pre class="max-h-[200px] overflow-y-auto p-4 rounded-xl bg-gray-900 text-gray-100 text-sm whitespace-pre-wrap break-words">{{ $bot->system_prompt }}</pre>
+                </x-chatbot.card>
             @endif
 
-            <!-- Quick Actions -->
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-bottom">
-                    <h5 class="mb-0">
-                        <i class="fas fa-bolt text-primary me-2"></i>
-                        ทดสอบด่วน
-                    </h5>
+            <x-chatbot.card title="ทดสอบด่วน" icon="fas fa-bolt">
+                <div class="space-y-3">
+                    @foreach(['สวัสดี', 'คุณทำอะไรได้บ้าง?', 'ช่วยอธิบายเพิ่มเติม'] as $message)
+                        <button type="button" @click="sendQuickMessage(@js($message))" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 font-medium hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow transition">{{ $message }}</button>
+                    @endforeach
                 </div>
-                <div class="card-body">
-                    <div class="d-grid gap-2">
-                        <button class="btn btn-outline-primary btn-sm" @click="sendQuickMessage('สวัสดี')">
-                            สวัสดี
-                        </button>
-                        <button class="btn btn-outline-primary btn-sm" @click="sendQuickMessage('คุณทำอะไรได้บ้าง?')">
-                            คุณทำอะไรได้บ้าง?
-                        </button>
-                        <button class="btn btn-outline-primary btn-sm" @click="sendQuickMessage('ช่วยอธิบายเพิ่มเติม')">
-                            ช่วยอธิบายเพิ่มเติม
-                        </button>
-                    </div>
-                </div>
-            </div>
+            </x-chatbot.card>
         </div>
     </div>
-</div>
-
-<style>
-.typing-indicator {
-    display: flex;
-    gap: 4px;
-}
-.typing-indicator span {
-    width: 8px;
-    height: 8px;
-    background-color: #6c757d;
-    border-radius: 50%;
-    animation: typing 1s infinite;
-}
-.typing-indicator span:nth-child(2) {
-    animation-delay: 0.2s;
-}
-.typing-indicator span:nth-child(3) {
-    animation-delay: 0.4s;
-}
-@keyframes typing {
-    0%, 100% { opacity: 0.3; transform: scale(0.8); }
-    50% { opacity: 1; transform: scale(1); }
-}
-</style>
+</x-chatbot.page>
 @endsection
 
 @push('scripts')
