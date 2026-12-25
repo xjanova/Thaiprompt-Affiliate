@@ -16,11 +16,13 @@ use App\Services\Eve\EveIntentResolver;
 use App\Services\Eve\EveKnowledge;
 use App\Services\Eve\EveMemberBrain;
 use App\Services\Eve\EvePageContext;
+use App\Services\Eve\EvePhotoReader;
 use App\Services\Eve\EveProductHelper;
 use App\Services\Eve\EveTicketHandoff;
 use App\Services\Eve\EveTourCatalog;
 use App\Services\Eve\EveZoneGuide;
 use App\Services\Eve\PersonaIdentityResolver;
+use App\Services\Fortune\FortuneVoiceTranscribeService;
 use App\Services\FortuneAIService;
 use App\Services\Tts\GttsProvider;
 use Illuminate\Http\JsonResponse;
@@ -99,6 +101,26 @@ class EveAssistantController extends Controller
 
     /** เพดานจำนวนไฟล์เสียงในแคช — เกินแล้วตัดตัวที่ไม่ได้ใช้นานสุดทิ้ง */
     private const TTS_CACHE_MAX_FILES = 4000;
+
+    /** ส่งรูป: ขนาดไฟล์ (หน้าเว็บย่อเหลือไม่กี่ร้อย KB) และจำนวนรูปต่อวัน */
+    private const PHOTO_MAX_KB = 5120;
+
+    private const PHOTO_DAILY_GUEST = 10;
+
+    private const PHOTO_DAILY_MEMBER = 40;
+
+    private const PHOTO_NOTE_KEY = 'eve_photo_note';
+
+    private const PHOTO_NOTE_SECONDS = 900;
+
+    /** ไมค์ (เฉพาะที่เซิร์ฟเวอร์ถอดให้ซึ่งมีค่าใช้จ่าย): ขนาดคลิป คลิปต่อคนต่อวัน และวินาทีรวมทั้งเว็บต่อวัน */
+    private const VOICE_MAX_KB = 768;
+
+    private const VOICE_DAILY_GUEST = 20;
+
+    private const VOICE_DAILY_MEMBER = 80;
+
+    private const VOICE_DAILY_SECONDS = 3600;
 
     /**
      * 🚫 บัญชีดำ "ป้ายความเสี่ยงภายใน" ที่ห้ามหลุดถึงลูกค้าเด็ดขาด
@@ -253,6 +275,9 @@ class EveAssistantController extends Controller
         if (($lessonBlock = $classroom->describe($lesson)) !== '') {
             $systemPrompt .= "\n\n".$lessonBlock;
         }
+        if ($memoryOwnerId === null && ($photoNote = $this->recentPhotoNote($request)) !== '') {
+            $systemPrompt .= "\n\n".$photoNote;
+        }
         $userMessage = $this->buildUserMessage($history, $data['message'], $memorySummary, $intent);
 
         // แอดมินต้องการรายงาน/สรุปที่ยาวกว่าลูกค้า (ลูกค้า 320 / แอดมิน 1200)
@@ -399,6 +424,147 @@ class EveAssistantController extends Controller
                 'data' => ['mood' => 'concerned'],
             ], 200); // ตอบ 200 + ข้อความสุภาพ ให้ widget แสดงได้เลย
         }
+    }
+
+    /**
+     * POST /eve/photo — ส่งรูปให้น้อง Eve ดู (พร้อมข้อความหรือไม่ก็ได้)
+     *
+     * รูปไม่ถูกเก็บ · สมาชิกจำเฉพาะข้อความของเทิร์นนี้ · ผู้เยี่ยมชมจำคำตอบไว้ใน session สั้นๆ เพื่อถามต่อได้
+     */
+    public function photo(Request $request, EvePhotoReader $reader, EveCustomerPrompt $customerPrompt, EveKnowledge $knowledge, EvePageContext $pages): JsonResponse
+    {
+        if (! EveConfig::get('photo_chat_enabled')) {
+            return $this->politeFailure('ตอนนี้ปิดการส่งรูปไว้ค่ะ พิมพ์บอก Eve ได้เลยนะคะ');
+        }
+        $data = $request->validate([
+            'photo' => 'required|file|mimes:jpg,jpeg,png,webp|max:'.self::PHOTO_MAX_KB,
+            'message' => 'nullable|string|max:500',
+            'page' => 'nullable|string|max:80',
+        ]);
+
+        $actor = EveActor::fromRequest($request);
+        $user = $request->user();
+        $caption = trim((string) ($data['message'] ?? ''));
+        if ($caption !== '' && ($attack = FortuneAIService::detectAdversarialInput($caption)) !== null) {
+            return $this->politeFailure($this->scrubInternalArtifacts(FortuneAIService::buildAdversarialReply($attack)));
+        }
+
+        $photoLimit = $actor->isGuest() ? self::PHOTO_DAILY_GUEST : self::PHOTO_DAILY_MEMBER;
+        $photoKey = 'eve:photo:daily:'.sha1($actor->quotaKey($request)).':'.now()->format('Ymd');
+        if ((int) Cache::get($photoKey, 0) >= $photoLimit) {
+            return $this->politeFailure('วันนี้ส่งรูปครบจำนวนแล้วค่ะ พิมพ์คุยต่อได้ พรุ่งนี้ส่งรูปใหม่ได้อีกนะคะ');
+        }
+        if (! $this->consumeDailyQuota($request, $user?->id, $actor)) {
+            return $this->politeFailure('วันนี้น้อง Eve คุยครบโควตาแล้วค่ะ พรุ่งนี้มาคุยกันใหม่นะคะ หรือทักแอดมินได้เลยค่ะ');
+        }
+
+        $image = $reader->prepare($data['photo']);
+        if ($image === null) {
+            return $this->politeFailure('เปิดรูปนี้ไม่ได้ค่ะ ลองถ่ายใหม่ หรือเลือกรูป JPG หรือ PNG นะคะ');
+        }
+
+        $memoryOwnerId = $this->memoryOwnerId($actor);
+        [$history, $summary] = $this->loadMemberMemory($memoryOwnerId, []);
+        $routeName = is_string($data['page'] ?? null) && $pages->lookup($data['page']) ? $data['page'] : null;
+        $system = implode("\n\n", array_filter([
+            $customerPrompt->core($actor),
+            $reader->guidance(),
+            $caption !== '' ? $knowledge->buildBlockFor($caption) : '',
+            $pages->describe($routeName),
+        ]));
+
+        try {
+            $reply = $reader->read($image, $system, $this->buildUserMessage($history, $caption !== '' ? $caption : 'ช่วยดูรูปนี้ให้หน่อย', $summary));
+            if ($reply === null) {
+                return $this->politeFailure('ตอนนี้ Eve ดูรูปไม่ได้ชั่วคราวค่ะ ลองส่งใหม่อีกครั้ง หรือพิมพ์บอกได้เลยนะคะ');
+            }
+            Cache::add($photoKey, 0, now()->endOfDay());
+            Cache::increment($photoKey);
+
+            [$reply, $products, $mood, $search] = $this->runProductSearch($reply, $caption, $user?->id, $history, false);
+            $reply = $this->scrubInternalArtifacts($reply) ?: 'ได้เลยค่ะ';
+        } catch (Throwable $e) {
+            Log::warning('Eve photo: failed', ['error' => mb_substr($e->getMessage(), 0, 200)]);
+
+            return $this->politeFailure('ขออภัยค่ะ ระบบขัดข้องชั่วคราว ลองใหม่อีกครั้งนะคะ');
+        }
+
+        $this->saveMemberMemory($memoryOwnerId, $history, trim('(ส่งรูปให้ดู) '.$caption), $reply);
+        if ($memoryOwnerId === null) {
+            $request->session()->put(self::PHOTO_NOTE_KEY, ['at' => time(), 'note' => mb_substr($this->sanitizeTurnContent($reply), 0, 600)]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => ['reply' => $reply, 'mood' => $mood, 'products' => $products, 'search' => $search, 'actions' => [], 'choices' => [], 'tours' => [], 'intent' => null, 'tier' => $actor->tier],
+        ]);
+    }
+
+    /**
+     * POST /eve/voice — ถอดเสียงไมค์เป็นข้อความ (ทางสำรองเมื่อเบราว์เซอร์ถอดเองไม่ได้ เช่น เปิดในแอป LINE/Facebook)
+     *
+     * ใช้ Scribe ตัวเดียวกับเว็บจันทราซึ่งมีงบรายวันร่วมกัน → น้อง Eve มีเพดานของตัวเอง ไม่ให้กินส่วนของลูกค้าที่จ่ายเงิน
+     * ไฟล์เสียงไม่ถูกเก็บ
+     */
+    public function voice(Request $request): JsonResponse
+    {
+        if (! EveConfig::get('voice_chat_enabled')) {
+            return response()->json(['success' => false, 'code' => 'VOICE_OFF', 'message' => 'ตอนนี้ปิดไมค์ไว้ค่ะ พิมพ์แทนได้เลยนะคะ'], 503);
+        }
+        $file = $request->validate([
+            'audio' => 'required|file|max:'.self::VOICE_MAX_KB
+                .'|mimetypes:audio/webm,video/webm,audio/ogg,application/ogg,audio/mp4,video/mp4,audio/x-m4a,audio/aac,audio/mpeg,audio/wav,audio/x-wav,audio/wave',
+        ])['audio'];
+
+        $actor = EveActor::fromRequest($request);
+        $day = now()->format('Ymd');
+        $mineKey = 'eve:voice:daily:'.sha1($actor->quotaKey($request)).':'.$day;
+        $allKey = 'eve:voice:seconds:'.$day;
+        if ((int) Cache::get($mineKey, 0) >= ($actor->isGuest() ? self::VOICE_DAILY_GUEST : self::VOICE_DAILY_MEMBER)
+            || (int) Cache::get($allKey, 0) >= self::VOICE_DAILY_SECONDS) {
+            return response()->json(['success' => false, 'code' => 'VOICE_LIMIT', 'message' => 'วันนี้ใช้ไมค์ครบจำนวนแล้วค่ะ พิมพ์คุยต่อได้เลยนะคะ'], 429);
+        }
+        Cache::add($mineKey, 0, now()->endOfDay());
+        Cache::increment($mineKey);
+
+        $result = app(FortuneVoiceTranscribeService::class)->transcribe(
+            $file->getRealPath(),
+            $file->getMimeType(),
+            null,
+            $actor->user ? 'eve-'.$actor->user->id : 'eve-guest'
+        );
+        Cache::add($allKey, 0, now()->endOfDay());
+        Cache::increment($allKey, (int) ceil((float) ($result['data']['duration'] ?? 0)));
+
+        if (! $result['success']) {
+            // สาเหตุจริง (คีย์/โควตา) อยู่ใน log ของตัวถอดเสียงแล้ว ไม่ส่งให้ลูกค้า
+            $off = in_array($result['code'], [429, 503], true);
+
+            return response()->json([
+                'success' => false,
+                'code' => $off ? 'VOICE_OFF' : 'VOICE_FAILED',
+                'message' => $off ? 'ตอนนี้ไมค์บนเครื่องนี้ใช้ไม่ได้ค่ะ พิมพ์แทนได้เลยนะคะ' : 'ฟังไม่สำเร็จค่ะ ลองพูดใหม่ หรือพิมพ์แทนนะคะ',
+            ], $off ? 503 : 502);
+        }
+
+        return response()->json(['success' => true, 'data' => ['text' => mb_substr(trim((string) $result['data']['text']), 0, 500)]]);
+    }
+
+    /** ตอบ 200 พร้อมข้อความสุภาพ ให้วิดเจ็ตแสดงเป็นคำพูดของน้อง Eve ได้เลย */
+    private function politeFailure(string $message): JsonResponse
+    {
+        return response()->json(['success' => false, 'message' => $message, 'data' => ['mood' => 'concerned']]);
+    }
+
+    /** คนที่ไม่มีความจำฝั่งเซิร์ฟเวอร์: คำตอบเรื่องรูปล่าสุด เพื่อถามต่อได้ ("แล้วสีอื่นล่ะ") */
+    private function recentPhotoNote(Request $request): string
+    {
+        $saved = $request->hasSession() ? $request->session()->get(self::PHOTO_NOTE_KEY) : null;
+        if (! is_array($saved) || time() - (int) ($saved['at'] ?? 0) > self::PHOTO_NOTE_SECONDS) {
+            return '';
+        }
+
+        return '[รูปที่เขาเพิ่งส่งมา คุณดูแล้วและตอบไว้ว่า ใช้เป็นบริบทเมื่อเขาถามต่อเรื่องรูปเท่านั้น] '.($saved['note'] ?? '');
     }
 
     /**

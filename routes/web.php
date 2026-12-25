@@ -290,6 +290,12 @@ Route::get('/platform-wiki', function () {
 Route::post('/eve/chat', [\App\Http\Controllers\EveAssistantController::class, 'chat'])
     ->middleware('throttle:30,1')->name('eve.chat');
 
+// 🖼️ ส่งรูปให้น้อง Eve ดู · 🎙️ ถอดเสียงไมค์ (ใช้เมื่อเบราว์เซอร์ถอดเองไม่ได้) — นับ throttle แยกจากการพิมพ์คุย
+Route::post('/eve/photo', [\App\Http\Controllers\EveAssistantController::class, 'photo'])
+    ->middleware('throttle:8,1,eve-photo')->name('eve.photo');
+Route::post('/eve/voice', [\App\Http\Controllers\EveAssistantController::class, 'voice'])
+    ->middleware('throttle:15,1,eve-voice')->name('eve.voice');
+
 // 🔊 เสียงพูดน้อง Eve — พร็อกซี Google Translate TTS (ฟรี) ผ่านเซิร์ฟเวอร์เรา
 //    ยิงจากเบราว์เซอร์ตรงๆ ไม่ได้: <audio> ไม่รองรับ referrerpolicy → Google เห็น Referer เว็บเรา แล้วตอบ 404
 //    throttle สูงกว่า chat เพราะ 1 คำตอบถูกแบ่งเป็นหลายท่อน (ท่อนละ 1 คำขอ) และส่วนใหญ่เป็นแคชฮิต
