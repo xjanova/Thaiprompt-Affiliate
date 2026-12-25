@@ -20,6 +20,7 @@ import { WorkModeBar } from '@/components/work/WorkModeBar';
 import { useFmOrderActions } from '@/components/merchant/useFmOrderActions';
 import { useShopOrderActions } from '@/components/merchant/useShopOrderActions';
 import { useFocusedInterval, useMountedRef } from '@/components/taladsod/hooks';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { getSellerBoard, type BoardCard, type BoardColumn, type SellerBoard } from '@/services/api/sellerBoardApi';
@@ -232,35 +233,37 @@ export default function MerchantBoardScreen() {
         />
       }
     >
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {COLUMNS.map((c) => {
-          const selected = c.key === current;
-          const urgent = c.key === 'new' && counts.new > 0 && !selected;
-          return (
-            <Pressable
-              key={c.key}
-              onPress={() => {
-                selectionHaptic();
-                setColumn(c.key);
-              }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              accessibilityLabel={`${c.label} ${counts[c.key]} ออเดอร์`}
-              style={({ pressed }) => [
-                styles.tab,
-                {
-                  backgroundColor: selected ? colors.goldSoft : urgent ? colors.warningSoft : colors.card,
-                  borderColor: selected ? colors.gold : urgent ? colors.warning : colors.border,
-                  opacity: pressed ? 0.8 : 1,
-                },
-              ]}
-            >
-              <Text style={[typography.h1, { color: urgent ? colors.warning : colors.textStrong }]}>{counts[c.key]}</Text>
-              <Text style={[typography.bodyStrong, { color: urgent ? colors.warning : colors.text }]}>{c.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <TourTarget id="shop.board-app.tabs">
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {COLUMNS.map((c) => {
+            const selected = c.key === current;
+            const urgent = c.key === 'new' && counts.new > 0 && !selected;
+            return (
+              <Pressable
+                key={c.key}
+                onPress={() => {
+                  selectionHaptic();
+                  setColumn(c.key);
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`${c.label} ${counts[c.key]} ออเดอร์`}
+                style={({ pressed }) => [
+                  styles.tab,
+                  {
+                    backgroundColor: selected ? colors.goldSoft : urgent ? colors.warningSoft : colors.card,
+                    borderColor: selected ? colors.gold : urgent ? colors.warning : colors.border,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Text style={[typography.h1, { color: urgent ? colors.warning : colors.textStrong }]}>{counts[c.key]}</Text>
+                <Text style={[typography.bodyStrong, { color: urgent ? colors.warning : colors.text }]}>{c.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </TourTarget>
 
       <FlatList
         data={visible}
@@ -288,16 +291,19 @@ export default function MerchantBoardScreen() {
             {!!notice && <NoticeBanner tone={notice.tone} text={notice.text} style={styles.banner} />}
           </View>
         }
-        renderItem={({ item }) => (
-          <BoardOrderCard
-            card={item}
-            now={now}
-            highlighted={keyOf(item) === focus}
-            onFmAction={handleAction}
-            onShopAction={handleShopAction}
-            onRiderPickedUp={() => load('silent')}
-          />
-        )}
+        renderItem={({ item, index }) => {
+          const card = (
+            <BoardOrderCard
+              card={item}
+              now={now}
+              highlighted={keyOf(item) === focus}
+              onFmAction={handleAction}
+              onShopAction={handleShopAction}
+              onRiderPickedUp={() => load('silent')}
+            />
+          );
+          return index === 0 ? <TourTarget id="shop.board-app.first">{card}</TourTarget> : card;
+        }}
         ListEmptyComponent={
           <EmptyState
             compact
