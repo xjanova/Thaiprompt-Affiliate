@@ -268,5 +268,12 @@
   {"set": "blind-2", "id": "k087", "role": "rider", "history": [], "message": "ฝนตกหนักอีกละ เปียกหมดเลยวันนี้", "intent": "chat", "topics": []},
   {"set": "blind-2", "id": "k088", "role": "rider", "history": [], "message": "แมวตัวเมียทำหมันได้ตอนกี่เดือน", "intent": "chat", "topics": []},
   {"set": "blind-2", "id": "k089", "role": "rider", "history": [], "message": "ขอเปลี่ยนหน่อยครับ", "intent": "unclear", "topics": []},
-  {"set": "blind-2", "id": "k090", "role": "rider", "history": [{"role": "user", "content": "มีรายการถอนค้างมั้ย"}, {"role": "assistant", "content": "มี 2 รายการที่รอดำเนินการค่ะ คือ 300 บาท และ 500 บาท"}], "message": "ยกเลิกอันนึงดิ", "intent": "unclear", "topics": []}
+  {"set": "blind-2", "id": "k090", "role": "rider", "history": [{"role": "user", "content": "มีรายการถอนค้างมั้ย"}, {"role": "assistant", "content": "มี 2 รายการที่รอดำเนินการค่ะ คือ 300 บาท และ 500 บาท"}], "message": "ยกเลิกอันนึงดิ", "intent": "unclear", "topics": []},
+  {"set": "dev", "id": "s001", "role": "seller", "history": [], "message": "ทำไมช่วงนี้ขายไม่ดีเลย", "intent": "howto", "topics": ["sales"]},
+  {"set": "dev", "id": "s002", "role": "seller", "history": [], "message": "เสื้อยืดขายไม่ออก ทำไงดี", "intent": "howto", "topics": ["sales"]},
+  {"set": "dev", "id": "s003", "role": "seller", "history": [], "message": "วิเคราะห์ร้านของฉันแล้วแนะนำหน่อย", "intent": "howto", "topics": ["sales"]},
+  {"set": "dev", "id": "s004", "role": "seller", "history": [], "message": "ควรเติมสต็อกตัวไหนก่อน", "intent": "howto", "topics": ["sales"]},
+  {"set": "dev", "id": "s005", "role": "seller", "history": [], "message": "ยอดขายไม่เข้ากระเป๋า", "intent": "support", "topics": ["wallet"]},
+  {"set": "dev", "id": "s006", "role": "customer", "history": [], "message": "ควรขายอะไรดี", "intent": "howto", "topics": ["sales"]},
+  {"set": "dev", "id": "s007", "role": "customer", "history": [], "message": "แนะนำสินค้าขายดีหน่อย", "intent": "chat", "topics": []}
 ]
