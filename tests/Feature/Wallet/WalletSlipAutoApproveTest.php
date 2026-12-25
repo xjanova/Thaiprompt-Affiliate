@@ -473,9 +473,55 @@ class WalletSlipAutoApproveTest extends TestCase
 
         $this->actingAs($user)->get(route('user.wallet.deposit'))
             ->assertOk()
+            ->assertSee(route('user.wallet.deposit.bank-bill'), false);
+
+        // เลขบัญชีโชว์พร้อมยอดเฉพาะในหน้าบิล (กันลูกค้าโอนยอดกลมก่อนได้ยอดจริง)
+        $this->actingAs($user)->post(route('user.wallet.deposit.bank-bill'), ['amount' => 500])->assertRedirect();
+        $bill = PaymentTransaction::where('user_id', $user->id)->firstOrFail();
+        $this->assertSame('bank_transfer', $bill->payment_method);
+        $this->assertGreaterThan(500.0, (float) $bill->amount);
+        $this->assertLessThan(501.0, (float) $bill->amount);
+        $this->actingAs($user)->get(route('user.wallet.topup.status', $bill->transaction_id))
+            ->assertOk()
             ->assertSee('123-4-55514-6')
             ->assertSee('บริษัท เอ็กแมน เอนเตอร์ไพรส์ จำกัด')
-            ->assertSee(route('user.wallet.deposit.bank-transfer'), false);
+            ->assertSee(number_format((float) $bill->amount, 2))
+            ->assertSee(route('user.wallet.topup.slip', $bill->transaction_id), false);
+    }
+
+    public function test_slip_on_a_unique_amount_bill_credits_once_and_survives_the_cleanup(): void
+    {
+        $this->ready();
+        $this->slipOk();
+        [$user, $wallet] = $this->member();
+
+        // กดซ้ำยอดเดิม = บิลเดิม ยอดไม่เปลี่ยน
+        $this->actingAs($user)->post(route('user.wallet.deposit.bank-bill'), ['amount' => 500]);
+        $this->actingAs($user)->post(route('user.wallet.deposit.bank-bill'), ['amount' => 500]);
+        $this->assertSame(1, PaymentTransaction::count());
+        $bill = PaymentTransaction::firstOrFail();
+
+        // คนอื่นแนบสลิปใส่บิลนี้ไม่ได้
+        [$other] = $this->member();
+        $this->actingAs($other)->post(route('user.wallet.topup.slip', $bill->transaction_id), ['slip' => $this->slipFile()])->assertNotFound();
+
+        \Illuminate\Support\Facades\Queue::fake();
+        \Illuminate\Support\Facades\Bus::fake();
+        $this->actingAs($user)->post(route('user.wallet.topup.slip', $bill->transaction_id), ['slip' => $this->slipFile()])
+            ->assertSessionHas('success');
+        $bill->refresh();
+        $this->assertSame('bank_transfer_slip', $bill->payment_method);
+        $this->assertNull($bill->expired_at);
+
+        // ยอดจองหมดเวลา → บิลที่แนบสลิปแล้วต้องไม่ถูกยกเลิก
+        \App\Models\UniquePaymentAmount::where('transaction_id', $bill->id)->update(['expires_at' => now()->subMinute()]);
+        app(\App\Services\SmsPaymentService::class)->cleanup();
+        $this->assertSame('pending', $bill->fresh()->status);
+
+        $this->assertSame(WalletSlipAutoApprover::APPROVED, $this->check($bill->fresh())['decision']);
+        $this->assertEquals(500.0, (float) $wallet->fresh()->balance);
+        app(\App\Services\Payment\PaymentService::class)->completePayment($bill->fresh());
+        $this->assertEquals(500.0, (float) $wallet->fresh()->balance);
     }
 
     public function test_bank_transfer_is_hidden_and_refused_without_a_company_account(): void
