@@ -131,17 +131,6 @@
                         </button>
                     </div>
                 @endif
-
-                {{-- บัญชีเจ้าของที่ถูกลบ (soft delete) ไม่มีข้อมูลติดต่อให้แสดง --}}
-                @if($bot->owner)
-                    <x-chatbot.card title="👤 ติดต่อเจ้าของ">
-                        <p class="font-bold text-gray-900 dark:text-white break-words">{{ $bot->owner->name }}</p>
-                        <p class="mb-4 text-sm text-gray-600 dark:text-gray-400 break-all">{{ $bot->owner->email }}</p>
-                        <a href="mailto:{{ $bot->owner->email }}" class="w-full inline-flex items-center justify-center px-6 py-3 rounded-xl border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                            <i class="fas fa-envelope mr-2" aria-hidden="true"></i>ส่งข้อความ
-                        </a>
-                    </x-chatbot.card>
-                @endif
             </div>
         </div>
     </div>

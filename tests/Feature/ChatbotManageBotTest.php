@@ -361,7 +361,7 @@ class ChatbotManageBotTest extends TestCase
 
         $this->actingAs($visitor)->get(route('marketplace.show', $bot))->assertOk()
             ->assertSeeInOrder(['<strong>Model:</strong> GPT-4o mini', 'ผู้เช่าปัจจุบัน', 'เช่าทั้งหมด'], false)
-            ->assertSee('ไม่มีคำอธิบาย')
+            ->assertSee('ไม่มีคำอธิบาย')->assertSee($this->seller->name)->assertDontSee($this->seller->email)
             ->assertDontSee('⭐')->assertDontSee('ฟีเจอร์:')->assertDontSee('คำสั่งลับของเจ้าของบอท');
 
         $other = $this->model($this->provider, 'long', '<i>'.str_repeat('โมเดลชื่อยาว', 10).'</i>');
@@ -378,7 +378,7 @@ class ChatbotManageBotTest extends TestCase
         $this->seller->delete();
 
         $this->actingAs($visitor)->get(route('marketplace.show', $bot))->assertOk()
-            ->assertSee('ไม่ระบุเจ้าของ')->assertDontSee('ติดต่อเจ้าของ');
+            ->assertSee('ไม่ระบุเจ้าของ');
     }
 
     public function test_seller_cannot_touch_someone_elses_bot(): void
@@ -406,6 +406,39 @@ class ChatbotManageBotTest extends TestCase
         }
 
         $this->get(route('chatbot.analytics', $bot))->assertOk()->assertSee('8,642')->assertSee('200 ms')->assertSee('50.0%');
+    }
+
+    public function test_analytics_counts_only_the_chosen_period(): void
+    {
+        $bot = $this->oldBot();
+        $busy = $this->oldBot(['name' => 'บอทอื่น']);
+        // บทสนทนาแรกเริ่มนานแล้วแต่ยังคุยอยู่ อันที่สองเงียบไปแล้ว อันสุดท้ายเป็นของบอทอื่น
+        foreach ([[$bot, [100 => 1, 60 => 20, 20 => 300, 2 => 4000]], [$bot, [60 => 50000]], [$busy, [1 => 900000]]] as [$owner, $history]) {
+            $conversation = DB::table('ai_conversations')->insertGetId([
+                'bot_profile_id' => $owner->id, 'user_id' => $this->seller->id, 'started_at' => now()->subDays(100), 'total_messages' => 999,
+            ]);
+            foreach ($history as $daysAgo => $tokens) {
+                $at = now()->subDays($daysAgo);
+                DB::table('ai_messages')->insert(['conversation_id' => $conversation, 'role' => 'user', 'content' => 'x', 'created_at' => $at]);
+                DB::table('ai_usage_logs')->insert([
+                    'user_id' => $this->seller->id, 'bot_profile_id' => $owner->id, 'conversation_id' => $conversation, 'total_tokens' => $tokens,
+                    'cost' => $daysAgo / 1000, 'response_time_ms' => $daysAgo * 10, 'status' => $daysAgo === 20 ? 'error' : 'success', 'created_at' => $at,
+                ]);
+            }
+        }
+
+        $expected = [
+            7 => [1, 1, 4000, 0.002, 20, 100],
+            30 => [1, 2, 4300, 0.022, 110, 50],
+            90 => [2, 4, 54320, 0.142, 355, 75],
+        ];
+        $this->actingAs($this->seller);
+        foreach (['?days=7' => 7, '?days=30' => 30, '?days=90' => 90, '' => 30, '?days=365' => 30, '?days=abc' => 30, '?days[]=7' => 30] as $query => $days) {
+            $page = $this->get(route('chatbot.analytics', $bot).$query)->assertOk()
+                ->assertSee('<option value="'.$days.'" selected>', false)->assertSee(number_format($expected[$days][2]));
+            $this->assertEqualsWithDelta($expected[$days], array_values(array_map('floatval', $page->viewData('stats'))), 0.0001, "$query");
+            $this->assertSame(1, substr_count($page->getContent(), ' selected>'));
+        }
     }
 
     public function test_bot_api_accepts_the_display_name_and_rejects_values_the_table_cannot_hold(): void
