@@ -628,7 +628,7 @@ Route::middleware(['auth', 'role:'.implode(',', CheckRole::MEMBER_ROLES)])->pref
 });
 
 // Admin Routes (Protected by auth middleware and role check)
-Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:admin,super_admin', 'admin.counts'])->prefix('admin')->name('admin.')->group(function () {
     require __DIR__.'/admin.php';
 });
 

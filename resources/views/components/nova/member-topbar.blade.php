@@ -19,6 +19,7 @@
 
     // จำนวนแจ้งเตือนที่ยังไม่อ่าน — ถ้านับไม่ได้ (ตาราง/scope มีปัญหา) ก็ไม่แสดงตัวเลข ดีกว่าทำหน้าพัง
     try {
+        app(\App\Services\AdminNotificationSettler::class)->settle($nvmUser); // แอดมินที่เปิดหน้าสมาชิก: ไม่นับงานที่เคลียร์แล้ว
         $nvmUnread = (int) ($nvmUser?->unread_notifications_count ?? 0);
     } catch (\Throwable $e) {
         $nvmUnread = 0;

@@ -1602,6 +1602,7 @@ class MobileApiController extends Controller
     public function getNotifications(Request $request): JsonResponse
     {
         $user = Auth::user();
+        app(\App\Services\AdminNotificationSettler::class)->settleAppInbox($user);
 
         $notifications = \App\Models\UserNotification::where('user_id', $user->id)
             ->orderBy('created_at', 'desc')
@@ -1794,6 +1795,7 @@ class MobileApiController extends Controller
     public function getUnreadNotificationCount(): JsonResponse
     {
         $user = Auth::user();
+        app(\App\Services\AdminNotificationSettler::class)->settleAppInbox($user);
 
         $count = \App\Models\UserNotification::where('user_id', $user->id)
             ->where('is_read', false)

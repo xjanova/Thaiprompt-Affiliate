@@ -232,6 +232,51 @@ class Ticket extends Model
     }
 
     /**
+     * ตั๋วที่ยังไม่ปิดและ "ลูกค้ารอทีมงานตอบ" = งานค้างจริงของแอดมิน
+     *
+     * ดูจากคนพูดล่าสุด ไม่ใช่สถานะ: แอดมินตอบแล้วแต่ยังไม่ปิดตั๋วไม่นับ พอลูกค้าตอบกลับมาจะนับใหม่เอง
+     * (ตอบตั๋วไม่เปลี่ยนสถานะ เดิมจึงค้างในตัวเลขจนกว่าจะกดปิด) · บันทึกภายในไม่ใช่คำตอบถึงลูกค้า
+     */
+    public function scopeAwaitingStaff($query)
+    {
+        $public = fn ($r) => $r->where('is_internal_note', false);
+
+        return $query->open()->where(fn ($q) => $q
+            ->where(fn ($w) => $w->where('tickets.status', '!=', 'waiting_customer')->whereDoesntHave('replies', $public))
+            ->orWhere('tickets.user_id', '=', TicketReply::query()->select('user_id')
+                ->whereColumn('ticket_replies.ticket_id', 'tickets.id')
+                ->where('is_internal_note', false)
+                ->orderByDesc('id')
+                ->limit(1)));
+    }
+
+    /**
+     * ตั๋วที่ยังไม่ปิดแต่ตอบแล้ว — รอลูกค้า (ส่วนที่เหลือของ scopeAwaitingStaff)
+     */
+    public function scopeAwaitingCustomer($query)
+    {
+        return $query->open()->whereNotIn('tickets.id', static::query()->awaitingStaff()->select('tickets.id'));
+    }
+
+    /**
+     * ข้อความล่าสุดที่ลูกค้าเห็น (ไม่รวมบันทึกภายใน)
+     */
+    public function lastPublicReply()
+    {
+        return $this->hasOne(TicketReply::class)->ofMany(['id' => 'max'], fn ($q) => $q->where('is_internal_note', false));
+    }
+
+    /**
+     * ตั๋วใบนี้ลูกค้ารอทีมงานตอบอยู่ไหม — กติกาเดียวกับ scopeAwaitingStaff
+     */
+    public function isAwaitingStaff(): bool
+    {
+        return $this->isOpen() && ($this->lastPublicReply
+            ? (int) $this->lastPublicReply->user_id === (int) $this->user_id
+            : $this->status !== 'waiting_customer');
+    }
+
+    /**
      * Scope to get closed tickets
      */
     public function scopeClosed($query)

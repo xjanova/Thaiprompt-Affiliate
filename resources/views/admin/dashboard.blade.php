@@ -19,7 +19,7 @@
         'topup_slips'     => ['label' => 'สลิปเติมเงิน', 'icon' => 'fa-receipt', 'url' => route('admin.wallet-topup-slips.index'), 'empty' => 'ไม่มีสลิปรอตรวจ'],
         'payout_accounts' => ['label' => 'บัญชีรับเงิน', 'icon' => 'fa-building-columns', 'url' => route('admin.payout-accounts.index'), 'empty' => 'ไม่มีบัญชีรอยืนยัน'],
         'kyc'             => ['label' => 'KYC', 'icon' => 'fa-id-card', 'url' => route('admin.kyc.index'), 'empty' => 'ไม่มี KYC รอตรวจ'],
-        'tickets'         => ['label' => 'Ticket', 'icon' => 'fa-headset', 'url' => route('admin.tickets.index'), 'empty' => 'ไม่มี Ticket ที่เปิดอยู่'],
+        'tickets'         => ['label' => 'Ticket', 'icon' => 'fa-headset', 'url' => route('admin.tickets.index', ['status' => 'awaiting_staff']), 'empty' => 'ไม่มี Ticket ที่รอตอบ'],
         'shop_order_cases' => ['label' => 'ร้านปฏิเสธออเดอร์', 'icon' => 'fa-store-slash', 'url' => route('admin.shop-order-cases.index'), 'empty' => 'ไม่มีเรื่องร้านปฏิเสธออเดอร์รอพิจารณา'],
     ];
     $firstQueue = collect($queues)->keys()->first(fn ($k) => $workQueue[$k] > 0) ?? 'withdrawals';
@@ -80,9 +80,11 @@
     <a href="{{ route('admin.mlm.commissions.index', ['status' => 'pending']) }}" class="tr-btn">
         <i class="fas fa-coins" aria-hidden="true"></i> ออกรอบจ่ายคอมมิชชัน
     </a>
-    @if($waiting)
-        <a href="{{ $queues[$firstQueue]['url'] }}" class="tr-btn tr-btn-gold"><i class="fas fa-play" aria-hidden="true"></i> เริ่มตรวจงาน ({{ number_format($waiting) }})</a>
-    @endif
+    <span id="work-start" class="contents">
+        @if($waiting)
+            <a href="{{ $queues[$firstQueue]['url'] }}" class="tr-btn tr-btn-gold"><i class="fas fa-play" aria-hidden="true"></i> <span>เริ่มตรวจงาน (<span data-work-count="*">{{ number_format($waiting) }}</span>)</span></a>
+        @endif
+    </span>
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
@@ -94,13 +96,30 @@
         ['label' => 'คอมมิชชันรอจ่าย', 'value' => number_format($stats['pending_commissions']), 'unit' => 'รายการ', 'icon' => 'fa-clock', 'note' => 'อนุมัติแล้ว '.number_format($stats['approved_commissions']).' รายการ', 'href' => route('admin.mlm.commissions.index', ['status' => 'pending'])],
     ]" />
 
-    {{-- คิวงาน: แท็บละเรื่อง เก่าสุดก่อน --}}
-    <section class="tr-card" x-data="{ tab: @js($firstQueue) }">
+    {{-- คิวงาน: แท็บละเรื่อง เก่าสุดก่อน
+     | กระดิ่งแจ้งจำนวนงานค้างใหม่ (tp-work-counts) แล้วไม่ตรงกับที่แสดงอยู่ → ดึงตารางชุดใหม่มาแทนที่เดิม ไม่ต้องโหลดทั้งหน้า
+     --}}
+    <section class="tr-card" id="work-queue" @tp-work-counts.window="sync($event.detail)" x-data="{
+        tab: @js($firstQueue), seen: @js($workQueue), busy: false,
+        async sync(counts) {
+            if (this.busy || !Object.keys(this.seen).some(k => counts[k] !== undefined && Number(counts[k]) !== Number(this.seen[k]))) return;
+            this.busy = true;
+            try {
+                const r = await fetch(location.href, { headers: { Accept: 'text/html' }, credentials: 'same-origin' });
+                if (!r.ok || r.redirected) return;
+                const page = new DOMParser().parseFromString(await r.text(), 'text/html'), keep = this.tab;
+                const fresh = page.getElementById('work-queue'), start = page.getElementById('work-start');
+                if (!fresh || !start) return;
+                document.getElementById('work-start').replaceWith(document.adoptNode(start));
+                document.getElementById('work-queue').replaceWith(document.adoptNode(fresh));
+                setTimeout(() => document.getElementById('tab-' + keep)?.click());
+            } catch (e) { /* เน็ตหลุด: ตัวเลขยังถูก ตารางรอรอบหน้า */ } finally { this.busy = false; }
+        } }">
         <div class="tr-tabs" role="tablist" aria-label="คิวงานที่รอตรวจ">
             @foreach($queues as $key => $q)
                 <button type="button" role="tab" class="tr-tab" id="tab-{{ $key }}" aria-controls="queue-{{ $key }}" :aria-selected="tab === '{{ $key }}'" aria-selected="{{ $key === $firstQueue ? 'true' : 'false' }}" @click="tab = '{{ $key }}'">
                     <i class="fas {{ $q['icon'] }}" aria-hidden="true"></i> {{ $q['label'] }}
-                    <span class="tr-count{{ $workQueue[$key] > 0 ? ' is-hot' : '' }}">{{ number_format($workQueue[$key]) }}</span>
+                    <span class="tr-count{{ $workQueue[$key] > 0 ? ' is-hot' : '' }}" data-work-count="{{ $key }}">{{ number_format($workQueue[$key]) }}</span>
                 </button>
             @endforeach
         </div>
