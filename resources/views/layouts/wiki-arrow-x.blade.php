@@ -376,6 +376,8 @@
         <div x-data x-init="$dispatch('notify', { type: 'warning', message: '{{ session('warning') }}' })"></div>
     @endif
 
+    {{-- น้อง Eve: ต้องอยู่ก่อนสแตก scripts เสมอ ไม่งั้นสคริปต์ของเธอไม่ถูกพิมพ์ กล่องแชทจะค้างเปิด --}}
+    <x-eve.page-widget />
     @stack('scripts')
 
     <script>
@@ -388,6 +390,5 @@
         }));
     };
     </script>
-    <x-eve.page-widget />
 </body>
 </html>
