@@ -126,13 +126,7 @@
                     <div class="text-white/60 text-xs">ท่องเที่ยว</div>
                 </div>
 
-                {{-- Food & Supply Chain --}}
-                <div class="bg-gradient-to-br from-lime-500/20 to-green-500/20 backdrop-blur-sm rounded-xl p-4 border border-lime-500/30 hover:scale-105 transition-transform">
-                    <i class="fas fa-utensils text-lime-400 text-2xl mb-2"></i>
-                    <div class="text-white font-bold text-sm">Food Passport</div>
-                    <div class="text-white/60 text-xs">Traceability</div>
-                </div>
-
+                {{-- Supply Chain --}}
                 <div class="bg-gradient-to-br from-emerald-500/20 to-teal-500/20 backdrop-blur-sm rounded-xl p-4 border border-emerald-500/30 hover:scale-105 transition-transform">
                     <i class="fas fa-truck text-emerald-400 text-2xl mb-2"></i>
                     <div class="text-white font-bold text-sm">Supply Chain</div>

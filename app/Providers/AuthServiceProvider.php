@@ -2,20 +2,12 @@
 
 namespace App\Providers;
 
-use App\Models\CarbonCredit;
-use App\Models\FoodCertification;
-use App\Models\FoodProduct;
-use App\Models\QualityCheckpoint;
-use App\Policies\CarbonCreditPolicy;
-use App\Policies\FoodCertificationPolicy;
-use App\Policies\FoodProductPolicy;
-use App\Policies\QualityCheckpointPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 
 /**
  * Authorization Service Provider
  *
- * Registers all Food Passport authorization policies
+ * ลงทะเบียน policy และ gate ของระบบ
  */
 class AuthServiceProvider extends ServiceProvider
 {
@@ -27,12 +19,6 @@ class AuthServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     protected $policies = [
-        // Food Passport Authorization Policies
-        FoodProduct::class => FoodProductPolicy::class,
-        QualityCheckpoint::class => QualityCheckpointPolicy::class,
-        CarbonCredit::class => CarbonCreditPolicy::class,
-        FoodCertification::class => FoodCertificationPolicy::class,
-
         // ✅ เพิ่ม Admin Resource Policies
         \App\Models\User::class => \App\Policies\UserPolicy::class,
         \App\Models\Role::class => \App\Policies\RolePolicy::class,

@@ -1509,7 +1509,7 @@
                         <i class="fas fa-shopping-bag"></i>
                     </div>
                     <h3>E-Commerce Empire</h3>
-                    <p>ระบบ E-Commerce ครบวงจร จาก Marketplace ถึง Food Passport</p>
+                    <p>ระบบ E-Commerce ครบวงจร จาก Marketplace ถึง Digital Products</p>
                     <span class="arrow">ดูสไลด์ <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
                 </div>
 

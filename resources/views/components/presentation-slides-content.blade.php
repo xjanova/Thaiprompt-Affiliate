@@ -2911,7 +2911,7 @@
 
                 <div class="bg-gradient-to-br from-blue-500/20 to-teal-500/20 backdrop-blur-md border border-blue-400/30 rounded-2xl p-6">
                     <h3 class="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                        <span class="text-2xl">💼</span> 6 โมเดลธุรกิจ
+                        <span class="text-2xl">💼</span> 5 โมเดลธุรกิจ
                     </h3>
                     <div class="grid grid-cols-2 gap-3">
                         <div class="bg-white/10 rounded-lg p-3 text-center">
@@ -2929,10 +2929,6 @@
                         <div class="bg-white/10 rounded-lg p-3 text-center">
                             <div class="text-2xl">🏨</div>
                             <div class="text-white text-sm font-bold">Hotel Booking</div>
-                        </div>
-                        <div class="bg-white/10 rounded-lg p-3 text-center">
-                            <div class="text-2xl">🥗</div>
-                            <div class="text-white text-sm font-bold">Food Passport</div>
                         </div>
                         <div class="bg-white/10 rounded-lg p-3 text-center">
                             <div class="text-2xl">🎫</div>
@@ -3189,7 +3185,7 @@
     </div>
 </div>
 
-<!-- Slide 10.3: E-Commerce - Digital Products & Food Passport -->
+<!-- Slide 10.3: E-Commerce - Digital Products -->
 <div class="slide">
     <div class="h-full flex items-center justify-center bg-gradient-to-br from-blue-900/95 via-cyan-900/90 to-teal-900/95 p-8 md:p-12 backdrop-blur-xl relative overflow-hidden">
         <!-- Background Effects -->
@@ -3206,12 +3202,11 @@
                     <span class="text-white font-bold text-lg">Special Products</span>
                 </div>
                 <h2 class="text-3xl md:text-4xl font-black text-white mb-2">
-                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-300 to-green-300">Digital Products & Food Passport</span>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-300 to-green-300">Digital Products</span>
                 </h2>
             </div>
 
-            <!-- Two Systems -->
-            <div class="grid md:grid-cols-2 gap-6">
+            <div class="max-w-2xl mx-auto">
                 <!-- Digital Products -->
                 <div class="bg-gradient-to-br from-rose-500/20 to-red-600/10 backdrop-blur-md border border-rose-400/30 rounded-2xl p-6">
                     <div class="flex items-center gap-4 mb-4">
@@ -3247,42 +3242,6 @@
                         <div class="text-white font-bold">ขายได้ไม่จำกัด ไม่ต้องส่งของ!</div>
                     </div>
                 </div>
-
-                <!-- Food Passport -->
-                <div class="bg-gradient-to-br from-green-500/20 to-emerald-600/10 backdrop-blur-md border border-green-400/30 rounded-2xl p-6">
-                    <div class="flex items-center gap-4 mb-4">
-                        <div class="w-16 h-16 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl flex items-center justify-center text-3xl">🥗</div>
-                        <div>
-                            <h3 class="text-2xl font-bold text-white">Food Passport</h3>
-                            <p class="text-green-300 text-sm">Supply Chain Traceability</p>
-                        </div>
-                    </div>
-                    <div class="space-y-3 text-white/80 mb-4">
-                        <div class="flex items-start gap-3">
-                            <span class="text-green-400 mt-1">•</span>
-                            <span>ติดตามแหล่งที่มาอาหาร</span>
-                        </div>
-                        <div class="flex items-start gap-3">
-                            <span class="text-green-400 mt-1">•</span>
-                            <span>QR Code สแกนดูข้อมูลทั้งหมด</span>
-                        </div>
-                        <div class="flex items-start gap-3">
-                            <span class="text-green-400 mt-1">•</span>
-                            <span>จากฟาร์ม → โรงงาน → ร้านค้า → โต๊ะ</span>
-                        </div>
-                        <div class="flex items-start gap-3">
-                            <span class="text-green-400 mt-1">•</span>
-                            <span>Blockchain-based สำหรับความโปร่งใส</span>
-                        </div>
-                        <div class="flex items-start gap-3">
-                            <span class="text-green-400 mt-1">•</span>
-                            <span>Premium Price เพราะความน่าเชื่อถือ</span>
-                        </div>
-                    </div>
-                    <div class="bg-green-500/20 rounded-xl p-3 text-center">
-                        <div class="text-white font-bold">สร้างความเชื่อมั่นให้ผู้บริโภค!</div>
-                    </div>
-                </div>
             </div>
 
             <!-- CTA -->
@@ -3291,7 +3250,7 @@
                     <span class="text-3xl">🛒</span>
                     <div class="text-left">
                         <div class="text-white font-black text-xl">พร้อมสร้างอาณาจักร?</div>
-                        <div class="text-white/80 text-sm">6 โมเดลธุรกิจ ในแพลตฟอร์มเดียว!</div>
+                        <div class="text-white/80 text-sm">5 โมเดลธุรกิจ ในแพลตฟอร์มเดียว!</div>
                     </div>
                 </div>
             </div>
