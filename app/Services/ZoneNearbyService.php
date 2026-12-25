@@ -57,7 +57,7 @@ class ZoneNearbyService
      *
      * @return array<string, mixed>
      */
-    public function find(User $user, ?float $lat = null, ?float $lng = null, ?string $picked = null): array
+    public function find(User $user, #[\SensitiveParameter] ?float $lat = null, #[\SensitiveParameter] ?float $lng = null, ?string $picked = null): array
     {
         $index = $this->zones->amphoeIndexOrFail();
 

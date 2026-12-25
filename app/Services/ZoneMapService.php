@@ -9,6 +9,7 @@ use App\Models\ZoneClaim;
 use App\Models\ZoneClaimPeriod;
 use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
+use App\Support\SafeLog;
 use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -885,7 +886,7 @@ class ZoneMapService
             );
         } catch (\Throwable $e) {
             // แจ้งเตือนล้มต้องไม่ทำให้ข้อความหาย — ข้อความบันทึกแล้ว ผู้รับยังเห็นตัวเลขยังไม่อ่านในหน้าแชท
-            Log::warning('ZoneMap: notify new chat message failed', ['message_id' => $message->id, 'error' => $e->getMessage()]);
+            Log::warning('ZoneMap: notify new chat message failed', ['message_id' => $message->id, 'error' => SafeLog::withoutUserData($e)]);
         }
     }
 

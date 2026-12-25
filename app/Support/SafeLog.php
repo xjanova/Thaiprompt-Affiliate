@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Database\QueryException;
 use Throwable;
 
 /**
@@ -95,6 +96,28 @@ final class SafeLog
     public static function exceptionMessage(Throwable $e): string
     {
         return self::redactSecrets($e->getMessage());
+    }
+
+    /**
+     * สาเหตุที่ล้ม โดยไม่มีข้อมูลที่ผู้ใช้กรอก — ใช้กับงานที่บันทึกข้อความส่วนตัว (เรื่องร้องเรียน แชท ตั๋ว แจ้งเตือน)
+     *
+     * ทำไมต้องมี (2026-12-25): ข้อความของ QueryException แทนค่าจริงลงใน SQL ทั้งคำสั่ง
+     *   ⇒ ฐานข้อมูลล้มตอนบันทึก เนื้อหาที่ลูกค้าพิมพ์จะไปอยู่ใน laravel.log ทั้งก้อน
+     *   จึงเก็บแค่รหัส SQLSTATE กับ SQL ที่ยังเป็น ? พอให้ไล่ปัญหาต่อได้
+     *   (ไม่เก็บข้อความของ PDO เพราะบางแบบทวนค่า เช่น Duplicate entry '…' / Incorrect string value: '…')
+     */
+    public static function withoutUserData(Throwable $e): string
+    {
+        for ($cause = $e; $cause !== null; $cause = $cause->getPrevious()) {
+            if ($cause instanceof QueryException) {
+                return 'SQLSTATE '.$cause->getCode().': '.mb_substr(self::redactSecrets($cause->getSql()), 0, 500);
+            }
+            if ($cause instanceof \PDOException) {
+                return 'SQLSTATE '.$cause->getCode();
+            }
+        }
+
+        return self::exceptionMessage($e);
     }
 
     /**

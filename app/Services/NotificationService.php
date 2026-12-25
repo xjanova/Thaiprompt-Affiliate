@@ -6,6 +6,7 @@ use App\Jobs\SendNotificationPush;
 use App\Models\CryptoTransaction;
 use App\Models\Notification;
 use App\Models\User;
+use App\Support\SafeLog;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -115,7 +116,7 @@ class NotificationService
                 'color' => $color ?? $this->getDefaultColor($type),
             ]);
         } catch (Exception $e) {
-            Log::error('Failed to create notification: '.$e->getMessage());
+            Log::error('Failed to create notification: '.SafeLog::withoutUserData($e));
             throw $e;
         }
 

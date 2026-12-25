@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Notification;
 use App\Models\Setting;
 use App\Models\ShippingAddress;
 use App\Models\Ticket;
@@ -11,7 +12,10 @@ use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
 use App\Services\ZoneMapService;
 use App\Services\ZoneNearbyService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -217,5 +221,56 @@ class ZoneNearbyTest extends TestCase
         $this->complain(['topic' => 'hack'])->assertUnprocessable()->assertJsonValidationErrors('topic');
         $this->complain(['amp_code' => '9999'])->assertUnprocessable()->assertJsonValidationErrors('amp_code');
         $this->assertSame(1, Ticket::count());
+    }
+
+    /**
+     * ฐานข้อมูลล้มตอนบันทึก: ข้อความของ QueryException มีค่าจริงทั้งคำสั่ง เรื่องที่ร้องเรียนต้องไม่ไปอยู่ใน log
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('failingSteps')]
+    public function test_a_database_failure_never_writes_the_complaint_to_the_log(string $model, int $status, string $marker): void
+    {
+        $secret = 'ร้านปิดก่อนเวลา เบอร์ผม 0891234567';
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $m) use (&$logged) {
+            $logged[] = $m->message.' '.json_encode($m->context, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        });
+        $model::creating(function ($row) {
+            $values = array_map(fn ($v) => is_scalar($v) ? $v : null, array_values($row->getAttributes()));
+            throw new QueryException('mysql', 'insert into '.$row->getTable().' values ('.implode(', ', array_fill(0, count($values), '?')).')', $values, new \PDOException('gone away'));
+        });
+
+        $this->complain(['details' => $secret, 'tell_manager' => true])->assertStatus($status);
+
+        $all = implode("\n", $logged);
+        $this->assertStringContainsString($marker, $all, 'ยังต้องรู้ว่าล้มตรงไหน');
+        $this->assertStringContainsString('insert into '.(new $model)->getTable(), $all);
+        $this->assertStringNotContainsString('0891234567', $all);
+        $this->assertStringNotContainsString('ร้านปิดก่อนเวลา', $all);
+    }
+
+    public static function failingSteps(): array
+    {
+        return [
+            'บันทึกตั๋วไม่ได้' => [Ticket::class, 500, 'ZoneComplaint: submit failed'],
+            'ส่งเข้าแชทไม่ได้ เรื่องยังถึงทีมงาน' => [ZoneMessage::class, 200, 'ZoneComplaint: tell manager failed'],
+            'แจ้งเตือนไม่ได้ เรื่องยังถึงทีมงาน' => [Notification::class, 200, 'ZoneMap: notify new chat message failed'],
+        ];
+    }
+
+    public function test_the_position_is_hidden_from_error_traces(): void
+    {
+        ini_set('zend.exception_ignore_args', '0');
+        $this->mock(ZoneMapService::class)->shouldReceive('amphoeIndexOrFail', 'visibleClaims', 'isApproved', 'canManage')->andReturnUsing(fn () => throw new \RuntimeException('ล้ม'));
+
+        try {
+            app(ZoneNearbyService::class)->find($this->member, 18.912345, 98.945678);
+            $this->fail('ต้องล้ม');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('ZoneNearbyService->find(', $e->getTraceAsString());
+            $this->assertStringNotContainsString('18.912345', $e->getTraceAsString());
+            $this->assertStringNotContainsString('98.945678', $e->getTraceAsString());
+        } finally {
+            ini_restore('zend.exception_ignore_args');
+        }
     }
 }

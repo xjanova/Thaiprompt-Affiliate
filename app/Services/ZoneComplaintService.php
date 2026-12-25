@@ -6,6 +6,7 @@ use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\User;
 use App\Models\ZoneMessage;
+use App\Support\SafeLog;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -46,7 +47,7 @@ class ZoneComplaintService
      *
      * @return array{ticket: Ticket, manager: string|null, duplicate: bool} manager = ชื่อผู้จัดการเขตที่ได้รับเรื่องด้วย
      */
-    public function submit(User $user, string $ampCode, string $topic, string $details, bool $tellManager): array
+    public function submit(User $user, string $ampCode, string $topic, #[\SensitiveParameter] string $details, bool $tellManager): array
     {
         $details = trim($details);
         $place = $this->locator->label($ampCode);
@@ -102,7 +103,7 @@ class ZoneComplaintService
 
             return true;
         } catch (\Throwable $e) {
-            Log::warning('ZoneComplaint: tell manager failed', ['ticket_id' => $ticket->id, 'manager_id' => $manager->id, 'error' => $e->getMessage()]);
+            Log::warning('ZoneComplaint: tell manager failed', ['ticket_id' => $ticket->id, 'manager_id' => $manager->id, 'error' => SafeLog::withoutUserData($e)]);
 
             return false;
         }

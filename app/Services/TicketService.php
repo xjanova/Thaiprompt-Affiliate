@@ -12,6 +12,7 @@ use App\Models\TicketRating;
 use App\Models\TicketRelationship;
 use App\Models\TicketReply;
 use App\Models\User;
+use App\Support\SafeLog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -62,7 +63,7 @@ class TicketService
             return $ticket->fresh();
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Failed to create ticket: '.$e->getMessage());
+            Log::error('Failed to create ticket: '.SafeLog::withoutUserData($e));
             throw $e;
         }
     }
@@ -111,7 +112,7 @@ class TicketService
             return $reply->fresh();
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Failed to add reply: '.$e->getMessage());
+            Log::error('Failed to add reply: '.SafeLog::withoutUserData($e));
             throw $e;
         }
     }
