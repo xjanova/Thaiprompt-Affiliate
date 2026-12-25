@@ -14,14 +14,15 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-video.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-video.css')) }}">
+    <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-home.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-home.css')) }}">
     @if(! empty($guides))
         <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-guide.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-guide.css')) }}">
     @endif
 @endpush
 
 @php
-    $crDuration = fn (int $s) => \App\Models\ClassroomLesson::formatDuration($s);
     $isGeneral = ($course['kind'] ?? 'role_training') === 'general';
+    $courseSeconds = (int) ($isGeneral ? $course['estimated_seconds'] : $course['total_seconds']);
     $lessonCount = (int) $course['lesson_count'];
     $retryAt = $course['retry_available_at'] ? \Illuminate\Support\Carbon::parse($course['retry_available_at']) : null;
     $retryLeft = $retryAt ? max(0, $retryAt->getTimestamp() - now()->getTimestamp()) : 0;
@@ -36,27 +37,28 @@
         $modules = [['id' => null, 'title' => 'บทเรียนทั้งหมด', 'description' => null, 'lessons' => $course['lessons']]];
     }
     $lessonNo = 0;
+    $courseFor = ($course['audience'] ?? 'all') !== 'all'
+        ? (\App\Services\Classroom\ClassroomPaths::label((string) $course['audience']) ?? ($course['audience_label'] ?? null))
+        : null;
 @endphp
 
 @section('content')
-<div class="nvm-stack nvm-cv">
+<div class="nvm-stack nvm-cv nvm-cr">
 
-<section class="nvm-ph" aria-labelledby="nvm-cv-h">
-    <div class="nvm-ph__in">
-        <div class="nvm-ph__txt">
+<section class="nvm-cr-course" aria-labelledby="nvm-cv-h">
+    <div class="nvm-cr-course__in">
+        <div>
             <a class="nvm-ph__back" href="{{ route('user.classroom.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ห้องเรียน</a>
-            <div class="nvm-eyebrow nvm-latin">Course</div>
             <h1 id="nvm-cv-h">{{ $course['title'] }}</h1>
             @if($course['description'])
-                <p class="nvm-ph__lead">{{ $course['description'] }}</p>
+                <p class="nvm-cr-course__lead">{{ $course['description'] }}</p>
             @endif
             <div class="nvm-pills">
                 @if($isGeneral)
-                    @if(! empty($course['category']))
-                        <span class="nvm-pill nvm-pill--gold">@if($course['category']['icon']){{ $course['category']['icon'] }} @endif{{ $course['category']['name'] }}</span>
-                    @else
-                        <span class="nvm-pill nvm-pill--gold">หลักสูตรทั่วไป</span>
+                    @if($courseFor)
+                        <span class="nvm-pill nvm-pill--gold">สำหรับ{{ $courseFor }}</span>
                     @endif
+                    <span class="nvm-pill nvm-pill--glass">{{ $course['category']['name'] ?? 'หลักสูตรทั่วไป' }}</span>
                     <span class="nvm-pill nvm-pill--glass">ระดับ{{ $course['level_label'] }}</span>
                     @if(! empty($course['course_completed']))
                         <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>เรียนจบแล้ว</span>
@@ -69,12 +71,55 @@
                     @endif
                 @endif
             </div>
+            <ul class="nvm-cr-course__facts" aria-label="สรุปคอร์ส">
+                <li><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>{{ $lessonCount }} บท</li>
+                @if($courseSeconds > 0)
+                    <li><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>อย่างน้อย {{ \App\Models\ClassroomLesson::minutesText($courseSeconds) }}</li>
+                @endif
+                @if($showQuiz)
+                    <li><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>สอบท้ายคอร์ส {{ $course['question_count'] }} ข้อ ต้องถูก {{ $course['pass_score'] }} ข้อ</li>
+                @else
+                    <li><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ไม่มีสอบท้ายคอร์ส เรียนครบทุกบทก็จบหลักสูตร</li>
+                @endif
+                @if($isGeneral && $course['certificate_enabled'])
+                    <li><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>จบแล้วรับใบประกาศ</li>
+                @endif
+                @if($isGeneral && $course['xp_reward'] > 0)
+                    <li><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>+{{ $course['xp_reward'] }} XP</li>
+                @elseif(! $isGeneral)
+                    <li><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>ผ่านครั้งแรกได้ +{{ $course['points_reward'] }} คะแนนความประพฤติ</li>
+                @endif
+            </ul>
+            @if(! $isGeneral || ! empty($course['enrolled']))
+                <div class="nvm-meter nvm-cv-bar nvm-cr-course__bar">
+                    <div class="nvm-meter__row"><span>เรียนแล้ว {{ $course['completed_lessons'] }}/{{ $lessonCount }} บท</span><b class="nvm-num">{{ $course['progress_pct'] }}%</b></div>
+                    <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $course['progress_pct'] }}" aria-label="ความคืบหน้าคอร์ส"><i style="--w: {{ (int) $course['progress_pct'] }}%"></i></div>
+                </div>
+            @endif
+            <div class="nvm-cr-course__go">
+                @if($isGeneral && empty($course['enrolled']))
+                    @if($lessonCount > 0)
+                        <form method="POST" action="{{ route('user.classroom.enroll', $course['id']) }}" x-data="{ busy: false }" x-on:submit="busy = true" x-on:pageshow.window="busy = false">
+                            @csrf
+                            <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy">
+                                <svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="busy ? 'กำลังเปิดบทเรียน...' : 'เริ่มเรียน'">เริ่มเรียน</span>
+                            </button>
+                        </form>
+                        <small>เรียนฟรี ไม่มีค่าใช้จ่าย</small>
+                    @endif
+                @elseif($isGeneral && $resumeId)
+                    <a href="{{ route('user.classroom.lesson', $resumeId) }}" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>{{ ! empty($course['course_completed']) ? 'ทบทวนบทเรียน' : 'เรียนต่อ' }}</a>
+                @elseif(! $isGeneral && $nextLesson)
+                    <a href="{{ route('user.classroom.lesson', $nextLesson['id']) }}" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>{{ $course['completed_lessons'] > 0 ? 'เรียนต่อ' : 'เริ่มเรียน' }}</a>
+                @endif
+                @if($cert)
+                    <a href="{{ route('user.classroom.certificate', $cert['code']) }}" class="nvm-btn nvm-cr-ghost"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ดูใบประกาศ</a>
+                @endif
+            </div>
         </div>
-        @if($isGeneral && ! empty($course['cover_url']))
-            <img class="nvm-ph__art" src="{{ $course['cover_url'] }}" alt="" width="200" height="200">
-        @else
-            <img class="nvm-ph__art" src="{{ asset('images/nova/cat/books.webp') }}" alt="" width="200" height="200">
-        @endif
+        <figure class="nvm-cr-course__art">
+            <img src="{{ $course['cover_url'] ?: asset('images/classroom/hero.webp') }}" alt="" width="800" height="450" fetchpriority="high">
+        </figure>
     </div>
 </section>
 
@@ -85,54 +130,6 @@
     </section>
 @endif
 
-<section class="nvm-card nvm-box" aria-label="สรุปคอร์ส">
-    <ul class="nvm-cv-meta">
-        @if($isGeneral)
-            <li><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>{{ $lessonCount }} บท · {{ $crDuration((int) $course['estimated_seconds']) }}</li>
-            @if(! empty($course['has_exam']))
-                <li><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>สอบท้ายคอร์ส {{ $course['question_count'] }} ข้อ ต้องถูก {{ $course['pass_score'] }} ข้อ</li>
-            @else
-                <li><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ไม่มีสอบท้ายคอร์ส เรียนครบทุกบทก็จบหลักสูตร</li>
-            @endif
-            @if($course['xp_reward'] > 0)
-                <li><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>จบหลักสูตรได้ +{{ $course['xp_reward'] }} XP</li>
-            @endif
-            @if($course['certificate_enabled'])
-                <li><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>เรียนจบรับใบประกาศพร้อมรหัสตรวจสอบ</li>
-            @endif
-        @else
-            <li><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>{{ $lessonCount }} บท · {{ $crDuration($course['total_seconds']) }}</li>
-            <li><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>สอบ {{ $course['question_count'] }} ข้อ ต้องถูก {{ $course['pass_score'] }} ข้อ</li>
-            <li><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>ผ่านครั้งแรกได้ +{{ $course['points_reward'] }} คะแนนความประพฤติ</li>
-        @endif
-    </ul>
-    <div class="nvm-meter nvm-cv-bar {{ $course['quiz_unlocked'] ? 'is-ok' : '' }}">
-        <div class="nvm-meter__row"><span>เรียนแล้ว {{ $course['completed_lessons'] }}/{{ $lessonCount }} บท</span><b class="nvm-num">{{ $course['progress_pct'] }}%</b></div>
-        <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $course['progress_pct'] }}" aria-label="ความคืบหน้าคอร์ส"><i style="--w: {{ (int) $course['progress_pct'] }}%"></i></div>
-    </div>
-
-    @if($isGeneral)
-        <div class="nvm-cv-row nvm-gap-t">
-            @if(empty($course['enrolled']))
-                @if($lessonCount > 0)
-                    <form method="POST" action="{{ route('user.classroom.enroll', $course['id']) }}" class="nvm-cv-form" x-data="{ busy: false }" x-on:submit="busy = true">
-                        @csrf
-                        <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy">
-                            <svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="busy ? 'กำลังลงทะเบียน...' : 'เริ่มเรียน'">เริ่มเรียน</span>
-                        </button>
-                    </form>
-                    <span class="nvm-help">ลงทะเบียนฟรี ไม่มีค่าใช้จ่าย</span>
-                @endif
-            @elseif($resumeId)
-                <a href="{{ route('user.classroom.lesson', $resumeId) }}" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>{{ ! empty($course['course_completed']) ? 'ทบทวนบทเรียน' : 'เรียนต่อ' }}</a>
-            @endif
-            @if($cert)
-                <a href="{{ route('user.classroom.certificate', $cert['code']) }}" class="nvm-btn nvm-btn--line"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ดูใบประกาศ</a>
-            @endif
-        </div>
-    @endif
-</section>
-
 {{-- คู่มือใช้งานจากหน้าจอจริงของบทบาทนี้ (อ่านประกอบ ไม่นับเป็นบทเรียน/ไม่ผูกการสอบ) --}}
 @foreach($guides ?? [] as $g)
     @include('user.classroom.partials.guide-card', ['g' => $g])
@@ -142,10 +139,7 @@
     {{-- บทเรียน --}}
     <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-ls-h">
         <div class="nvm-sec-h">
-            <div><small class="nvm-latin">Lessons</small><h2 id="nvm-cv-ls-h">บทเรียน</h2></div>
-            @if($nextLesson && (! $isGeneral || ! empty($course['enrolled'])))
-                <a href="{{ route('user.classroom.lesson', $nextLesson['id']) }}">เรียนต่อบทถัดไป<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
-            @endif
+            <div><h2 id="nvm-cv-ls-h">บทเรียน</h2></div>
         </div>
         @if($hasVideo)
             <p class="nvm-help">ต้องดูแต่ละบทอย่างน้อย 90% ของความยาว (กดข้ามไปข้างหน้าระบบไม่นับเวลาให้)</p>
@@ -163,14 +157,14 @@
                     <ol class="nvm-cv-lessons">
                         @foreach($module['lessons'] as $lesson)
                             @php $lessonNo++; @endphp
-                            <li>@include('user.classroom.partials.lesson-row', ['lesson' => $lesson, 'number' => $lessonNo])</li>
+                            <li>@include('user.classroom.partials.lesson-row', ['lesson' => $lesson, 'number' => $lessonNo, 'isNext' => ($nextLesson['id'] ?? null) === $lesson['id'] && $course['completed_lessons'] > 0])</li>
                         @endforeach
                     </ol>
                 </div>
             @endforeach
         @else
             <div class="nvm-empty">
-                <img src="{{ asset('images/nova/cat/books.webp') }}" alt="" width="86" height="86" loading="lazy">
+                <img src="{{ asset('images/classroom/icons/book.webp') }}" alt="" width="86" height="86" loading="lazy">
                 <b>คอร์สนี้ยังไม่มีบทเรียน</b>
                 แอดมินกำลังเตรียมบทเรียน กลับมาดูใหม่เร็วๆ นี้
             </div>
@@ -182,7 +176,7 @@
     <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-qz-h"
              x-data="{ left: {{ $retryLeft }}, tick() { if (this.left > 0) { this.left--; if (this.left === 0) window.location.reload(); } } }"
              x-init="setInterval(() => tick(), 1000)">
-        <div class="nvm-sec-h"><div><small class="nvm-latin">Final quiz</small><h2 id="nvm-cv-qz-h">แบบทดสอบท้ายคอร์ส</h2></div></div>
+        <div class="nvm-sec-h"><div><h2 id="nvm-cv-qz-h">แบบทดสอบท้ายคอร์ส</h2></div></div>
 
         @if($course['last_attempt'])
             <dl class="nvm-kv">
@@ -234,7 +228,7 @@
     @elseif($cert)
     {{-- ใบประกาศ (หลักสูตรทั่วไปที่ไม่มีสอบ) --}}
     <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-cert-h">
-        <div class="nvm-sec-h"><div><small class="nvm-latin">Certificate</small><h2 id="nvm-cv-cert-h">ใบประกาศของคุณ</h2></div></div>
+        <div class="nvm-sec-h"><div><h2 id="nvm-cv-cert-h">ใบประกาศของคุณ</h2></div></div>
         <dl class="nvm-kv">
             <dt>รหัสใบประกาศ</dt><dd class="nvm-num">{{ $cert['code'] }}</dd>
         </dl>

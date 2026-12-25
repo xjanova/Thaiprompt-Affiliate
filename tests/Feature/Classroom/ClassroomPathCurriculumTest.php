@@ -7,6 +7,7 @@ use App\Models\ClassroomLesson;
 use App\Models\ClassroomQuestion;
 use App\Models\User;
 use App\Services\Classroom\ClassroomLiveText;
+use App\Services\Classroom\ClassroomPaths;
 use App\Services\Classroom\ClassroomPresenter;
 use App\Services\IncomePlanRates;
 use Database\Seeders\ClassroomCurriculumSeeder;
@@ -164,6 +165,73 @@ class ClassroomPathCurriculumTest extends TestCase
         // แอดมินแก้ตัวเลือกแล้ว = ไม่แตะ
         $row->update(['choices' => ['แอดมินแก้', ...array_slice($choices, 1)], 'correct_index' => 0]);
         $this->assertSame(0, ClassroomCurriculumSeeder::spreadExistingExercises());
+    }
+
+    public function test_learning_map_orders_courses_by_goal_and_follows_progress(): void
+    {
+        $seeds = array_column(ClassroomCurriculumSeeder::curricula(), 'seed_key');
+        foreach (ClassroomPaths::PATHS as $key => $path) {
+            $this->assertSame([], array_diff($path['courses'], $seeds), $key.' มีหลักสูตรที่ไม่ได้อยู่ในชุดตั้งต้น');
+            $this->assertFileExists(public_path('images/classroom/icons/'.$path['icon'].'.webp'));
+        }
+
+        (new ClassroomSeeder)->run();
+        (new ClassroomCurriculumSeeder)->run();
+        $user = User::factory()->create(['role' => 'user']);
+        $service = app(ClassroomPaths::class);
+        $courses = fn () => app(ClassroomPresenter::class)->catalog($user)['courses'];
+
+        $paths = $service->build($courses());
+        $this->assertSame(['partner', 'seller', 'rider', 'buyer'], array_keys($paths));
+        $this->assertSame('เส้นทางเศรษฐี: หัวใจธุรกิจไทยพร้อม', $paths['seller']['steps'][0]['title']);
+        $this->assertSame(0, $paths['seller']['progress_pct']);
+        $this->assertSame($paths['seller']['steps'][0]['id'], $paths['seller']['next']['id']);
+
+        // ปิดหลักสูตรแรก → หายจากเส้นทาง ขั้นถัดไปขึ้นมาแทน · หลักสูตรที่แอดมินเพิ่มให้ร้านค้าต่อท้าย
+        ClassroomCourse::query()->where('seed_key', 'path-heart')->update(['is_active' => false]);
+        $extra = $this->makeCourse('general', ['title' => 'หลักสูตรเสริมร้านค้า', 'audience' => 'seller']);
+        $this->makeLesson($extra);
+        $paths = $service->build($courses());
+        $this->assertSame('เริ่มต้นเปิดร้านบน Thai Prompt', $paths['seller']['steps'][0]['title']);
+        $this->assertSame('หลักสูตรเสริมร้านค้า', end($paths['seller']['steps'])['title']);
+        $this->assertNotContains('หลักสูตรเสริมร้านค้า', array_column($paths['rider']['steps'], 'title'));
+
+        // เปิดเส้นทางตามสิ่งที่ผู้ใช้ทำอยู่
+        $this->assertSame('partner', $service->suggest($user));
+        $this->assertSame('seller', $service->suggest(User::factory()->create(['role' => 'seller'])));
+        $this->assertSame('rider', $service->suggest(User::factory()->create(['role' => 'rider'])));
+        $this->assertSame([], $service->build([]));
+    }
+
+    public function test_classroom_home_shows_the_map_and_keeps_it_when_filtering(): void
+    {
+        (new ClassroomSeeder)->run();
+        (new ClassroomCurriculumSeeder)->run();
+        $user = User::factory()->create(['role' => 'user']);
+        $first = ClassroomCourse::query()->where('seed_key', 'path-heart')->firstOrFail();
+
+        $this->actingAs($user)->get(route('user.classroom.index'))->assertOk()
+            ->assertSee('คุณอยากไปทางไหน')
+            ->assertSee('เส้นทางนักธุรกิจ')
+            ->assertSee('เริ่มเรียนบทแรก')
+            ->assertSee('images/classroom/eve-teacher.webp', false)
+            ->assertDontSee('สำหรับพาร์ทเนอร์');
+
+        // กรองจนไม่เจอหลักสูตร แผนที่ยังครบ · กลุ่มในลิงก์กำหนดแท็บที่เปิด · ค่ามั่วไม่พัง
+        $this->actingAs($user)->get(route('user.classroom.index', ['q' => 'ไม่มีหลักสูตรนี้แน่นอน', 'audience' => 'seller']))->assertOk()
+            ->assertSee('ไม่พบหลักสูตรที่ตรงกับการค้นหา')
+            ->assertSee('เส้นทางไรเดอร์')
+            ->assertSee("path: 'seller'", false);
+        $this->actingAs($user)->get(route('user.classroom.index').'?audience[]=x&q[]=y&category[]=z')->assertOk();
+
+        // เปิดบทแรกแล้วปุ่มหลักเปลี่ยนเป็นเรียนต่อ
+        $lesson = $first->activeLessons()->firstOrFail();
+        $this->actingAs($user)->get(route('user.classroom.lesson', $lesson->id))->assertOk()
+            ->assertSee('หัวข้อในบทนี้')
+            ->assertDontSee('page:user', false);
+        $this->actingAs($user)->get(route('user.classroom.index'))->assertOk()
+            ->assertSee('ค้างไว้ที่')
+            ->assertSee(route('user.classroom.lesson', $lesson->id), false);
     }
 
     public function test_seeded_courses_have_covers_and_the_path_course_leads_the_catalog(): void

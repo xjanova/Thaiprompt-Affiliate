@@ -162,6 +162,7 @@ class ClassroomPresenter
                 'title' => (string) $course->title,
                 'kind' => $course->isRoleTraining() ? 'role_training' : 'general',
                 'has_exam' => $course->hasExam(),
+                'cover_url' => $course->coverImageUrl(),
             ],
             'lesson_number' => $position === false ? null : $position + 1,
             'lesson_total' => $lessons->count(),

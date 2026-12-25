@@ -10,6 +10,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-video.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-video.css')) }}">
+    <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-home.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-home.css')) }}">
 @endpush
 
 @php
@@ -20,7 +21,7 @@
 @endphp
 
 @section('content')
-<div class="nvm-stack nvm-cv">
+<div class="nvm-stack nvm-cv nvm-cr">
 
 <section class="nvm-ph" aria-labelledby="nvm-cv-h">
     <div class="nvm-ph__in">

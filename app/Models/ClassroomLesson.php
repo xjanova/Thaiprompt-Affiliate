@@ -165,6 +165,20 @@ class ClassroomLesson extends Model
         return self::formatDuration($this->duration_seconds);
     }
 
+    /**
+     * เวลาแบบอ่านง่าย "13 นาที" / "1 ชม. 5 นาที" (ปัดขึ้นเป็นนาที)
+     */
+    public static function minutesText(int $seconds): string
+    {
+        $minutes = max(1, (int) ceil($seconds / 60));
+        $hours = intdiv($minutes, 60);
+
+        return $hours > 0 ? trim($hours.' ชม. '.($minutes % 60 > 0 ? ($minutes % 60).' นาที' : '')) : $minutes.' นาที';
+    }
+
+    /**
+     * ความยาวแบบ นาที:วินาที (วิดีโอ / เวลานับถอยหลัง)
+     */
     public static function formatDuration(int $seconds): string
     {
         $seconds = max(0, $seconds);
