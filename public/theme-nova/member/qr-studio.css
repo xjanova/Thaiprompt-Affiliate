@@ -4,7 +4,7 @@
    ภาพกรอบ ไอคอน และพื้นหลังป้าย: public/images/qr
    ===================================================================== */
 .qs { display: flex; flex-direction: column; gap: 20px; min-width: 0; font-family: var(--nvm-font-ui); color: var(--nvm-ink); }
-.qs--guest { max-width: 1280px; margin: 0 auto; padding: 92px 20px 60px; }
+.qs--guest { max-width: 1280px; margin: 0 auto; padding: 56px 20px 60px; }
 .qs button { font-family: inherit; }
 .qs input[type=checkbox] { accent-color: var(--nv-gold-500); }
 body:has(.qs) .nvm-toasts { z-index: 99995; }
@@ -360,7 +360,7 @@ html.dark .qs-meters i::before { background: #d4a64a; }
 }
 @media (max-width: 640px) {
     .qs { gap: 14px; }
-    .qs--guest { padding: 84px 14px 40px; }
+    .qs--guest { padding: 48px 14px 40px; }
     .qs-hero { grid-template-columns: minmax(0, 1fr) 118px; min-height: 0; margin-top: 12px; border-radius: 22px; }
     .qs-hero__txt { padding: 20px 0 20px 20px; }
     .qs .qs-hero h1 { font-size: 22px; }
