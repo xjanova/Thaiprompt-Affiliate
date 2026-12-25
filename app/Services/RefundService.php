@@ -10,6 +10,7 @@ use App\Models\PlatformWallet;
 use App\Models\Product;
 use App\Models\RiderJob;
 use App\Models\User;
+use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletTransaction;
 use App\Services\Wallet\WalletIncomeSource;
@@ -432,7 +433,8 @@ class RefundService
                         $adminId,
                         1,
                         // หักคืนจากเงินก้อนเดียวกับที่เคยได้ (ภาษีตอนถอนคิดจากที่มาของเงินที่เหลือ)
-                        ['order_number' => $order->order_number, 'ledger_id' => $ledger->id, 'income_source' => WalletIncomeSource::forLedger($ledger)]
+                        ['order_number' => $order->order_number, 'ledger_id' => $ledger->id, 'income_source' => WalletIncomeSource::forLedger($ledger)],
+                        Wallet::TYPE_SHOP
                     );
                     $row['deducted_from_wallet'] = $clawed['deducted'];
                     $row['debt_id'] = $clawed['debt_id'];
@@ -520,7 +522,8 @@ class RefundService
                         ->where('earning_type', EarningsLedger::TYPE_SELLER_SALE)
                         ->latest('id')
                         ->first(['id', 'breakdown'])),
-                ]
+                ],
+                Wallet::TYPE_SHOP
             );
 
             $rows[] = [
@@ -734,14 +737,15 @@ class RefundService
         string $debtReason,
         ?int $adminId,
         int $priority,
-        array $metadata
+        array $metadata,
+        string $walletType = Wallet::TYPE_PERSONAL
     ): array {
         $amount = round($amount, 2);
         $deducted = 0.0;
         $debtId = null;
 
         $user = User::withTrashed()->find($userId);
-        $wallet = $user ? $this->wallets->getOrCreateWallet($user) : null;
+        $wallet = $user ? $this->wallets->walletOfType($user, $walletType) : null;
 
         // 🔐 (2026-12-22) ล็อก PIN ชั่วคราวก็หักคืนได้ (กติกาเดียวกับตอนรับเงินคืน) — เดิมได้เงินคืนเต็มแต่ Cash Back กลายเป็นหนี้
         //    ทั้งที่เงินอยู่ในกระเป๋าใบเดียวกัน = ใส่ PIN ผิดก่อนยกเลิกออเดอร์แล้วเก็บ Cash Back ไว้ได้ทุกครั้ง

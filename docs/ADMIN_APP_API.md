@@ -1162,7 +1162,7 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 
 ### 9.7 ตั๋วซัพพอร์ต — `approvals/tickets`
 
-กองของแอป → สถานะจริง: `open` = `open` + `in_progress` (รอทีมงาน) · `pending` = `waiting_customer` (รอลูกค้า) · `closed` = `resolved` + `closed` · `all`
+กองของแอป: `open` = ยังไม่ปิดและลูกค้ารอทีมงานตอบ (ยังไม่มีใครตอบ หรือข้อความล่าสุดมาจากลูกค้า) · `pending` = ยังไม่ปิดแต่ทีมงานตอบแล้ว รอลูกค้า — ย้ายกองเองตามคนพูดล่าสุด ไม่ต้องเปลี่ยนสถานะ · `closed` = `resolved` + `closed` · `all`
 
 **`GET approvals/tickets?status=open|pending|closed|all&priority=low|medium|high|critical&search=`** (ค่าเริ่มต้น `open` · ด่วนก่อน แล้วรอนานสุดก่อน · `closed` = ล่าสุดก่อน)
 

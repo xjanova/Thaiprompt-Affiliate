@@ -1376,7 +1376,7 @@ class TpixPaymentService
                 return false;
             }
 
-            $balance = (float) (\App\Models\Wallet::where('user_id', $order->user_id)->value('balance') ?? 0);
+            $balance = (float) (\App\Models\Wallet::personal()->where('user_id', $order->user_id)->value('balance') ?? 0);
             if ($balance < (float) $order->total_amount) {
                 return false;
             }

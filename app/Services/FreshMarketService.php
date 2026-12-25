@@ -2029,7 +2029,7 @@ class FreshMarketService
 
             if ($payout > 0 && ! $this->walletTxExists(self::REF_PAYOUT, (int) $locked->id, (int) $sellerUser->id)) {
                 $this->wallets->deposit(
-                    $this->wallets->getOrCreateWallet($sellerUser),
+                    $this->wallets->getOrCreateShopWallet($sellerUser),
                     $payout,
                     'รายได้ขายสินค้าตลาดสด #'.$locked->order_number.' (ค่าสินค้าส่วนของร้าน)',
                     self::REF_PAYOUT,
@@ -2153,7 +2153,7 @@ class FreshMarketService
             'reason' => mb_substr($reason, 0, 255),
         ];
 
-        $wallet = $this->wallets->getOrCreateWallet($sellerUser);
+        $wallet = $this->wallets->getOrCreateShopWallet($sellerUser);
         $lockedWallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
         $take = ($lockedWallet && $lockedWallet->isActive())
             ? round(min(max(0.0, (float) $lockedWallet->balance), $amount), 2)
@@ -2210,7 +2210,7 @@ class FreshMarketService
             return false;
         }
 
-        $wallet = $this->wallets->getOrCreateWallet($sellerUser);
+        $wallet = $this->wallets->getOrCreateShopWallet($sellerUser);
         $lockedWallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
 
         if ($lockedWallet && $lockedWallet->isActive() && (float) $lockedWallet->balance >= $gp) {

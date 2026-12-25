@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\RunsDataMigrations;
+use Tests\Concerns\UsesShopWallet;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
@@ -41,6 +42,7 @@ class NewShopGpFreeRolloutTest extends TestCase
     use BuildsShopFixtures;
     use RefreshDatabase;
     use RunsDataMigrations;
+    use UsesShopWallet;
 
     private const MIGRATION = '2026_12_23_191200_start_new_shop_gp_free_rule.php';
 
@@ -305,7 +307,7 @@ class NewShopGpFreeRolloutTest extends TestCase
         $done = app(FreshMarketService::class)->completeOrder($order->fresh(), 'buyer', $buyer);
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $done->order_status);
         $this->assertEquals(0, (float) $done->platform_fee);
-        $this->assertSame(100.0, $this->walletBalance($shop->user));
+        $this->assertSame(100.0, $this->shopBalance($shop->user));
 
         // ออเดอร์ใหม่หลังหมดเดือน = 10% บวกบนราคาร้าน
         $this->travelTo(Carbon::parse('2027-01-25 10:00:00'));

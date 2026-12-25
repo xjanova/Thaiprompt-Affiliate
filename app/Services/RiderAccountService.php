@@ -239,7 +239,7 @@ class RiderAccountService
             ($missing === []
                 ? 'ทีมงานกำลังตรวจสอบใบสมัครของคุณ จะแจ้งผลให้ทราบโดยเร็ว'
                 : 'กรุณาอัปโหลดเอกสารให้ครบ ('.$this->documentLabels($missing).') เพื่อให้ทีมงานตรวจสอบได้')
-                .(isset($this->approvalBlockers($rider)['KYC_REQUIRED']) ? ' และยืนยันตัวตน (eKYC) ให้เรียบร้อยก่อนอนุมัติ' : ''),
+                .(isset($this->approvalBlockers($rider)['KYC_REQUIRED']) ? ' และยืนยันตัวตน (KYC) ให้เรียบร้อยก่อนอนุมัติ' : ''),
             ['type' => 'rider_account', 'event' => 'application_'.$outcome, 'screen' => 'rider'],
         );
 
@@ -322,7 +322,7 @@ class RiderAccountService
 
         $user = User::withTrashed()->find($rider->user_id);
         if (! $user || ! $user->isKycVerified()) {
-            $blockers['KYC_REQUIRED'] = 'ผู้สมัครยังไม่ผ่านการยืนยันตัวตน (eKYC)';
+            $blockers['KYC_REQUIRED'] = 'ผู้สมัครยังไม่ผ่านการยืนยันตัวตน (KYC)';
         }
 
         if (Schema::hasColumn('riders', 'pdpa_consent_at')

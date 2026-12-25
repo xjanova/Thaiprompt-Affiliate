@@ -399,7 +399,7 @@ class SellerPayoutService
                     return $this->outcome('skipped', 'store_suspended');
                 }
 
-                $wallet = $this->wallets->getOrCreateWallet($seller);
+                $wallet = $this->wallets->getOrCreateShopWallet($seller);
                 if (! $wallet->isActive()) {
                     Log::warning('SellerPayout: seller wallet inactive, payout postponed', [
                         'ledger_id' => $ledger->id,

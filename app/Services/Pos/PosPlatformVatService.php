@@ -363,7 +363,7 @@ class PosPlatformVatService
 
                 $ledger = app(WalletService::class);
                 $entry = $ledger->deposit(
-                    $ledger->getOrCreateWallet($seller),
+                    $ledger->getOrCreateShopWallet($seller),
                     $due,
                     "คืน VAT ที่หักไว้ ใบเสร็จ #{$receipt} (บิลถูกยกเลิกหรือคืนเงินลูกค้าแล้ว)",
                     self::REFUND_REFERENCE,

@@ -12,6 +12,7 @@ use App\Models\TicketRating;
 use App\Models\TicketRelationship;
 use App\Models\TicketReply;
 use App\Models\User;
+use App\Support\SafeLog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -62,7 +63,7 @@ class TicketService
             return $ticket->fresh();
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Failed to create ticket: '.$e->getMessage());
+            Log::error('Failed to create ticket: '.SafeLog::withoutUserData($e));
             throw $e;
         }
     }
@@ -111,7 +112,7 @@ class TicketService
             return $reply->fresh();
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Failed to add reply: '.$e->getMessage());
+            Log::error('Failed to add reply: '.SafeLog::withoutUserData($e));
             throw $e;
         }
     }
@@ -144,6 +145,7 @@ class TicketService
     public function changeStatus(Ticket $ticket, string $status, ?string $notes = null)
     {
         try {
+            $previousStatus = $ticket->status;
             $updateData = ['status' => $status];
 
             if ($status === 'resolved') {
@@ -168,8 +170,10 @@ class TicketService
 
             $ticket->update($updateData);
 
-            // Notify ticket creator
-            $this->notifyUser($ticket, $ticket->user_id, 'status_changed');
+            // แจ้งเจ้าของตั๋ว เฉพาะเมื่อสถานะเปลี่ยนจริง
+            if ($previousStatus !== $status) {
+                $this->notifyOwnerStatusChanged($ticket);
+            }
 
             return $ticket;
         } catch (\Exception $e) {
@@ -200,6 +204,7 @@ class TicketService
     {
         return [
             'total' => Ticket::count(),
+            'awaiting_staff' => Ticket::awaitingStaff()->count(),
             'open' => Ticket::status('open')->count(),
             'in_progress' => Ticket::status('in_progress')->count(),
             'waiting_customer' => Ticket::status('waiting_customer')->count(),
@@ -261,7 +266,9 @@ class TicketService
     {
         $query = Ticket::with(['user', 'assignedTo', 'category', 'rating']);
 
-        if (! empty($filters['status'])) {
+        if (($filters['status'] ?? null) === 'awaiting_staff') {
+            $query->awaitingStaff();
+        } elseif (! empty($filters['status'])) {
             $query->status($filters['status']);
         }
 
@@ -498,6 +505,8 @@ class TicketService
 
     /**
      * Request rating from user
+     *
+     * บันทึก log อย่างเดียว — ปิดตั๋วแจ้งลูกค้าไปแล้วครั้งเดียวใน notifyOwnerStatusChanged() อย่าสร้างแจ้งเตือนซ้ำที่นี่
      */
     private function requestRating(Ticket $ticket)
     {
@@ -637,6 +646,33 @@ class TicketService
         }
 
         return $overdueTickets->count();
+    }
+
+    /**
+     * แจ้งเจ้าของตั๋ว (กระดิ่ง + แอป) ว่าทีมงานเปลี่ยนสถานะตั๋ว
+     *
+     * เจ้าของตั๋วเปลี่ยนเอง (เช่นกดปิดตั๋ว) → ไม่แจ้ง · แจ้งไม่สำเร็จ → สถานะที่บันทึกแล้วต้องไม่ล้มตาม
+     */
+    private function notifyOwnerStatusChanged(Ticket $ticket): void
+    {
+        if ((int) auth()->id() === (int) $ticket->user_id) {
+            return;
+        }
+
+        try {
+            // ⚠️ ชื่อช่องตั้งค่าคือ notify_on_status_change — ส่ง 'status_changed' จะได้ false เสมอ
+            $wantsInApp = TicketNotificationSetting::getOrCreateForUser($ticket->user_id)->shouldNotifyInApp('status_change');
+
+            if ($wantsInApp && $ticket->user) {
+                app(NotificationService::class)->notifyTicketStatusChanged($ticket->user, $ticket);
+            }
+        } catch (\Throwable $e) {
+            // ไม่ใส่ข้อความ error — ของฐานข้อมูลมีหัวข้อตั๋วของลูกค้าติดมาด้วย
+            Log::error('Failed to notify ticket owner about status change', [
+                'ticket_id' => $ticket->id,
+                'error' => $e::class,
+            ]);
+        }
     }
 
     /**

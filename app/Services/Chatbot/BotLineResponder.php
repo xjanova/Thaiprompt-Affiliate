@@ -4,12 +4,8 @@ namespace App\Services\Chatbot;
 
 use App\Models\AiBotProfile;
 use App\Models\AiConversation;
-use App\Models\AiUsageLog;
 use App\Models\ChatbotPlatformIntegration;
-use App\Models\User;
 use App\Models\VendorStore;
-use App\Services\AI\ConversationManager;
-use App\Services\LineHybridBotService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
@@ -46,7 +42,7 @@ class BotLineResponder
 
     private const SORRY = 'ขออภัย ตอนนี้ยังตอบไม่ได้ กรุณาส่งข้อความใหม่อีกครั้งในอีกสักครู่';
 
-    public function __construct(private HybridChatbotEngine $keywords) {}
+    public function __construct(private HybridChatbotEngine $engine) {}
 
     /**
      * บอทของการเชื่อมต่อนี้ตอบได้ไหม — ปิดบอท ลบบอท หรือแพ็กเกจหมดอายุ = เงียบ
@@ -62,7 +58,7 @@ class BotLineResponder
             && $bot?->is_active
             && $owner
             && ! $owner->isSuspended()
-            && ($this->isAdmin($owner) || VendorStore::userHasBotPackage($owner));
+            && ($this->engine->ownerIsAdmin($bot) || VendorStore::userHasBotPackage($owner));
     }
 
     /**
@@ -117,7 +113,7 @@ class BotLineResponder
         $line->incrementMessageReceived();
 
         // คำตอบสำเร็จรูปไม่เสียค่า AI จึงตอบได้แม้ถึงเพดานของวันแล้ว
-        $keyword = $line->keyword_matching_enabled ? $this->keywords->checkKeywordResponses($bot, $text) : null;
+        $keyword = $line->keyword_matching_enabled ? $this->engine->checkKeywordResponses($bot, $text) : null;
         $keywordText = trim((string) ($keyword['text'] ?? ''));
         if ($keywordText !== '') {
             $conversation = $this->conversation($bot, $customerId);
@@ -132,7 +128,7 @@ class BotLineResponder
             return;
         }
 
-        if ($this->answersToday($bot) >= $limits['per_owner_per_day']) {
+        if ($this->engine->dailyLimitReached($bot)) {
             $this->notifyOnce($line, $customerId, $replyToken, self::DAILY_LIMIT, 'daily', (int) now()->diffInSeconds(now()->endOfDay()) + 1);
 
             return;
@@ -154,7 +150,7 @@ class BotLineResponder
 
         $this->showLoading($line, $customerId);
 
-        $answer = $this->askAi($bot, $customerId, $text, min(self::AI_TIMEOUT_SECONDS, $secondsForAi));
+        $answer = $this->engine->askAi($bot, $this->conversation($bot, $customerId), $text, min(self::AI_TIMEOUT_SECONDS, $secondsForAi));
 
         if ($answer === null) {
             $this->reply($line, $replyToken, self::SORRY);
@@ -163,35 +159,6 @@ class BotLineResponder
         }
 
         $this->sendAnswer($line, $replyToken, $answer);
-    }
-
-    /**
-     * ถาม AI ด้วยค่าย โมเดล และคำสั่งของบอท — บันทึกบทสนทนาและการใช้งานให้ใน ConversationManager
-     *
-     * @return string|null null = AI ตอบไม่ได้
-     */
-    private function askAi(AiBotProfile $bot, string $customerId, string $text, int $timeout): ?string
-    {
-        $maxTokens = config('chatbot.line.max_reply_tokens');
-
-        try {
-            $result = (new ConversationManager($bot))->sendMessage($this->conversation($bot, $customerId), $text, [
-                'extra_system_prompt' => LineHybridBotService::plainChatRules(),
-                'max_tokens' => min($bot->max_tokens ?: $maxTokens, $maxTokens),
-                'context_size' => 10,
-                'timeout' => $timeout,
-            ]);
-        } catch (\Throwable $e) {
-            $result = ['success' => false, 'error' => $e->getMessage()];
-        }
-
-        if (! $result['success']) {
-            Log::warning('BotLineResponder: AI ตอบไม่ได้', ['bot_id' => $bot->id, 'error' => $result['error']]);
-
-            return null;
-        }
-
-        return LineHybridBotService::cleanForLine($result['message']) ?: null;
     }
 
     /**
@@ -205,30 +172,6 @@ class BotLineResponder
             ['bot_profile_id' => $bot->id, 'line_user_id' => $customerId, 'status' => 'active'],
             ['started_at' => now()],
         );
-    }
-
-    /**
-     * จำนวนคำตอบ AI ของวันนี้ รวมบอททุกตัวของเจ้าของ (รวมตัวที่ลบแล้ว สร้างบอทใหม่จึงไม่ได้โควต้าเพิ่ม)
-     *
-     * นับจากฐานข้อมูล ไม่ใช่ cache เพราะ cache ถูกล้างทุกครั้งที่ deploy
-     */
-    private function answersToday(AiBotProfile $bot): int
-    {
-        // บอทของแอดมินรวมถึงบอทของ LINE OA หลัก ซึ่งต้องไม่กินโควต้าของบอทตัวนี้
-        $bots = $this->isAdmin($bot->owner)
-            ? [$bot->id]
-            : AiBotProfile::withTrashed()->where('owner_id', $bot->owner_id)->select('id');
-
-        return AiUsageLog::whereIn('bot_profile_id', $bots)
-            ->where('created_at', '>=', today())
-            ->where(fn ($query) => $query->where('status', 'success')->orWhere('total_tokens', '>', 0))
-            ->count();
-    }
-
-    private function isAdmin(User $user): bool
-    {
-        // เงื่อนไขเดียวกับ EnsureBotPackage
-        return $user->is_super_admin || in_array($user->role, ['admin', 'super_admin'], true);
     }
 
     private function allow(string $key, int $perMinute): bool

@@ -8,7 +8,7 @@ use App\Models\WalletTransaction;
 /**
  * เงินในกระเป๋ามาจากไหน — ใช้ตัดสินอัตราภาษีหัก ณ ที่จ่ายตอนถอน
  *
- * สมาชิกหนึ่งคนมีกระเป๋าใบเดียวแต่มีรายได้หลายแบบ อัตราจึงต้องดูจาก "รายการที่เงินเข้ามา"
+ * กระเป๋าหนึ่งใบมีรายได้ได้หลายแบบ อัตราจึงต้องดูจาก "รายการที่เงินเข้ามา"
  * ห้ามดูจากหน้าที่กดถอนหรือให้ผู้ใช้เลือกเอง (ไม่งั้นเลือกแบบที่ภาษีต่ำสุดได้เสมอ)
  *
  * ⚠️ เทียบ reference_type ตรงตัวพิมพ์เสมอ: 'App\Models\Order' = ค่าแนะนำ, 'Order' = เงินคืนออเดอร์,
@@ -105,6 +105,9 @@ final class WalletIncomeSource
     /** แอดมินคืนเงิน/ย้อนรายการ — reference_id = id ของรายการเดิมในกระเป๋าใบเดียวกัน */
     public const BY_TRANSACTION_ID = ['admin_refund', 'rollback'];
 
+    /** ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านของคนเดียวกัน — ที่มาเดิมอยู่ใน metadata.sources (สตางค์) */
+    public const OWN_TRANSFER = 'own_wallet_transfer';
+
     /** เงินประกันไรเดอร์: คืนรวมทุกงวด ไม่มี id คู่กันเป็นรายงวด */
     public const RIDER_DEPOSIT_REFUND = 'rider_deposit_refund';
 
@@ -171,6 +174,7 @@ final class WalletIncomeSource
     public const METADATA_REFERENCES = [
         self::DEBT_COLLECTION,
         self::RIDER_DEPOSIT_REFUND,
+        self::OWN_TRANSFER,
         'EarningsLedger',
         'EarningsLedgerClawback',
         'OrderRiderCostClawback',
@@ -228,6 +232,22 @@ final class WalletIncomeSource
         }
 
         return array_values(array_unique($keys));
+    }
+
+    /**
+     * ที่มาของเงินที่ย้ายระหว่างกระเป๋าของตัวเอง (null = ไม่ใช่รายการย้าย หรือไม่ได้จดที่มาไว้)
+     *
+     * @return array<string, int>|null
+     */
+    public static function transferSources(?string $referenceType, ?array $metadata): ?array
+    {
+        if ($referenceType !== self::OWN_TRANSFER || ! is_array($metadata['sources'] ?? null)) {
+            return null;
+        }
+
+        $sources = array_filter(array_map('intval', array_intersect_key($metadata['sources'], array_flip(self::ALL))), fn (int $s) => $s > 0);
+
+        return $sources ?: null;
     }
 
     /**

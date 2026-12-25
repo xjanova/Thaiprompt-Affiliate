@@ -232,6 +232,23 @@ class ClassroomCourse extends Model
         return self::AUDIENCES[$this->audienceKey()];
     }
 
+    /**
+     * รูปปกที่ใช้แสดง: รูปที่แอดมินใส่มาก่อน ไม่มีจึงใช้ภาพประจำหลักสูตรตั้งต้น (public/images/classroom/covers/{seed_key}.webp)
+     */
+    public function coverImageUrl(): ?string
+    {
+        if (filled($this->cover_url)) {
+            return (string) $this->cover_url;
+        }
+
+        $key = (string) $this->seed_key;
+        if ($key === '' || ! preg_match('/^[a-z0-9-]+$/', $key) || ! is_file(public_path("images/classroom/covers/{$key}.webp"))) {
+            return null;
+        }
+
+        return asset("images/classroom/covers/{$key}.webp");
+    }
+
     public function levelLabel(): string
     {
         return self::LEVELS[$this->level ?? 'beginner'] ?? 'เริ่มต้น';

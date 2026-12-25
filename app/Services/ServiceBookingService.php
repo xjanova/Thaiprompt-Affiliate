@@ -21,6 +21,12 @@ use Illuminate\Support\Facades\Log;
  */
 class ServiceBookingService
 {
+    /** ค่าธรรมเนียมแพลตฟอร์มของบริการที่ไม่ได้ตั้งอัตราเอง (%) */
+    public const DEFAULT_PLATFORM_FEE_PERCENT = 10.0;
+
+    /** ส่วน PV ที่หักจากผู้ให้บริการเมื่อบริการไม่ได้ตั้งอัตราเอง (%) */
+    public const DEFAULT_PROVIDER_PV_PERCENT = 5.0;
+
     public function __construct(
         protected ServicePricingService $pricingService,
         protected ServiceBookingNotificationService $notificationService,
@@ -74,8 +80,8 @@ class ServiceBookingService
 
             // คำนวณค่าธรรมเนียม (Platform Fee + Provider PV)
             $totalAmount = $pricing['total_amount'];
-            $platformFeePercentage = $service->platform_fee_percentage ?? 10.00;
-            $providerPvPercentage = $service->provider_pv_percentage ?? 5.00;
+            $platformFeePercentage = $service->platform_fee_percentage ?? self::DEFAULT_PLATFORM_FEE_PERCENT;
+            $providerPvPercentage = $service->provider_pv_percentage ?? self::DEFAULT_PROVIDER_PV_PERCENT;
 
             $platformFeeAmount = $totalAmount * ($platformFeePercentage / 100);
             $providerPvAmount = $totalAmount * ($providerPvPercentage / 100);

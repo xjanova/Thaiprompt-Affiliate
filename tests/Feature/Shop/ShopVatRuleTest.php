@@ -26,6 +26,7 @@ use App\Services\SellerPayoutService;
 use App\Services\Shop\ShopPresenter;
 use App\Services\Wallet\WalletIncomeSource;
 use App\Services\Wallet\WithdrawalTaxService;
+use App\Services\WalletService;
 use App\Support\Shop\ShopVatNote;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -162,7 +163,7 @@ class ShopVatRuleTest extends TestCase
 
         // VAT จ่ายไปแล้วในราคา → ถอนไม่ถูกหักซ้ำ
         $this->payOut($order);
-        $wallet = Wallet::where('user_id', $seller->id)->sole();
+        $wallet = Wallet::shop()->where('user_id', $seller->id)->sole();
         $this->assertEquals([WalletIncomeSource::SHOP => 145.0], array_filter(app(WithdrawalTaxService::class)->sourceBalances($wallet)));
         $this->assertSame(0.0, app(WithdrawalTaxService::class)->quote($wallet, 100)->tax);
     }
@@ -183,9 +184,15 @@ class ShopVatRuleTest extends TestCase
         $this->assertEquals([145.0, 10.50, 0.0], [(float) $ledger->net_amount, (float) $ledger->platform_fee, $this->vatWallet()]);
 
         $this->payOut($order);
-        $wallet = Wallet::where('user_id', $seller->id)->sole();
+        $wallet = Wallet::shop()->where('user_id', $seller->id)->sole();
         $this->assertEquals([WalletIncomeSource::SHOP_NO_VAT => 145.0], array_filter(app(WithdrawalTaxService::class)->sourceBalances($wallet)));
         $this->assertSame(3.0, app(WithdrawalTaxService::class)->quote($wallet, 100)->tax);
+
+        // ย้ายไปกระเป๋าส่วนตัวแล้วยังรู้ว่าเป็นยอดขายร้านที่ไม่จด VAT (อัตราไม่เปลี่ยน)
+        app(WalletService::class)->moveBetweenOwnWallets($seller, Wallet::TYPE_PERSONAL, 145);
+        $personal = Wallet::personal()->where('user_id', $seller->id)->sole();
+        $this->assertEquals([WalletIncomeSource::SHOP_NO_VAT => 145.0], array_filter(app(WithdrawalTaxService::class)->sourceBalances($personal)));
+        $this->assertSame(3.0, app(WithdrawalTaxService::class)->quote($personal, 100)->tax);
     }
 
     public function test_order_placed_before_the_change_keeps_vat_on_top_and_is_not_withheld(): void
@@ -206,7 +213,7 @@ class ShopVatRuleTest extends TestCase
 
         // ลูกค้าจ่าย VAT ไปแล้ว → เงินก้อนนี้ไม่ถูกหัก 3% ตอนถอน
         $this->payOut($order->fresh());
-        $wallet = Wallet::where('user_id', $seller->id)->sole();
+        $wallet = Wallet::shop()->where('user_id', $seller->id)->sole();
         $this->assertSame(0.0, app(WithdrawalTaxService::class)->quote($wallet, 100)->tax);
 
         $this->actingAs($buyer)->get(route('orders.show', $order))->assertOk()->assertSee('฿8.09')->assertDontSee('รวม VAT');
@@ -222,7 +229,7 @@ class ShopVatRuleTest extends TestCase
 
         $this->assertSame(1000.0, $this->walletBalance(User::findOrFail($order->user_id)));
         $this->assertSame(0.0, $this->vatWallet());
-        $this->assertEquals(0.0, (float) Wallet::where('user_id', $seller->id)->value('balance'));
+        $this->assertEquals(0.0, (float) Wallet::shop()->where('user_id', $seller->id)->value('balance'));
         $this->assertEqualsWithDelta(0.0, (float) PlatformWallet::whereIn('slug', ['escrow', 'platform_fee', 'vat'])->sum('balance'), 0.001);
     }
 

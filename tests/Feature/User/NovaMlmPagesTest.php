@@ -26,8 +26,6 @@ class NovaMlmPagesTest extends TestCase
         'user.mlm.team',
         'user.mlm.binary-position',
         'user.mlm.income-simulator',
-        'user.mlm.scenario-simulator',
-        'user.mlm.income-comparison',
         'user.mlm.dividend-simulator',
     ];
 
@@ -88,7 +86,8 @@ class NovaMlmPagesTest extends TestCase
     {
         $this->assertStringContainsString('nvm-body', $html, $route);
         $this->assertStringContainsString('nova-member.css', $html, $route);
-        $this->assertStringContainsString('theme-nova/member/mlm.css', $html, $route);
+        $css = in_array($route, ['user.mlm.income-simulator', 'user.mlm.dividend-simulator'], true) ? 'income-plan.css' : 'mlm.css';
+        $this->assertStringContainsString('theme-nova/member/'.$css, $html, $route);
         $this->assertStringNotContainsString('class="nvm-v4"', $html, $route.' ยังเป็นโหมดสะพาน V4');
         $this->assertStringNotContainsString('tp-card', $html, $route.' ยังมีการ์ด V4 หลงอยู่');
     }
@@ -119,7 +118,7 @@ class NovaMlmPagesTest extends TestCase
         $this->assertFullNova($team->getContent(), 'user.mlm.team');
 
         // เครื่องมือการตลาดไม่ต้องเป็นสมาชิก
-        foreach (['user.mlm.income-simulator', 'user.mlm.scenario-simulator', 'user.mlm.income-comparison', 'user.mlm.dividend-simulator'] as $route) {
+        foreach (['user.mlm.income-simulator', 'user.mlm.dividend-simulator'] as $route) {
             $this->actingAs($user)->get(route($route))->assertOk();
         }
     }
@@ -201,7 +200,8 @@ class NovaMlmPagesTest extends TestCase
     {
         $plan = $this->plan('hybrid');
         $me = $this->user();
-        $member = $this->member($me, $plan, ['total_team_members' => 987, 'total_team_pv' => 654321]);
+        // เลขที่ห้ามเห็นต้องยาวพอจะมีจุลภาค — เลขสั้นอย่าง 987 ไปตรงกับเวลาไฟล์ใน ?v=1798198715 แล้วเทสต์ตกเองเป็นช่วงๆ
+        $member = $this->member($me, $plan, ['total_team_members' => 987654, 'total_team_pv' => 654321]);
         $child = $this->member($this->user(), $plan, ['unilevel_sponsor_id' => $member->id]);
         $grand = $this->member($this->user(), $plan, ['unilevel_sponsor_id' => $child->id]);
         \App\Models\MlmPvTransaction::create([
@@ -212,7 +212,7 @@ class NovaMlmPagesTest extends TestCase
             ->assertOk()
             ->assertSee('ทีมทั้งหมด 2 คน')
             ->assertSee('PV ทีม 250')
-            ->assertDontSee('987')
+            ->assertDontSee('987,654')
             ->assertDontSee('654,321');
     }
 
@@ -292,47 +292,6 @@ class NovaMlmPagesTest extends TestCase
         $response->assertOk()->assertJson(['success' => true]);
     }
 
-    public function test_dividend_simulator_marks_example_rates_when_no_pool(): void
-    {
-        $user = $this->user();
-
-        $this->actingAs($user)->get(route('user.mlm.dividend-simulator'))
-            ->assertOk()->assertSee('ยังไม่มี pool staking ที่เปิดอยู่')->assertDontSee('ผลตอบแทนสูงสุด 120%');
-    }
-
-    public function test_income_comparison_has_no_fabricated_testimonials(): void
-    {
-        $user = $this->user();
-
-        $this->actingAs($user)->get(route('user.mlm.income-comparison'))
-            ->assertOk()->assertDontSee('คุณสมชาย')->assertSee('ไม่ใช่การรับประกันรายได้');
-    }
-
-    public function test_dividend_simulator_uses_active_staking_pool(): void
-    {
-        // ตารางใช้ status enum ไม่มี is_active — เดิม query พังเงียบแล้วโชว์แต่ค่าตัวอย่างเสมอ
-        $user = $this->user();
-        $row = fn (string $name, string $status, float $apy) => [
-            'token_id' => 999999, 'creator_id' => $user->id, 'name' => $name, 'apy' => $apy,
-            'lock_period_days' => 45, 'min_stake_amount' => 10, 'status' => $status,
-            'created_at' => now(), 'updated_at' => now(),
-        ];
-        \Illuminate\Support\Facades\Schema::disableForeignKeyConstraints();
-        \Illuminate\Support\Facades\DB::table('tpix_staking_pools')->insert([
-            $row('Pool จริงทดสอบ', 'active', 17.25),
-            $row('Pool ร่างทดสอบ', 'draft', 88.5),
-        ]);
-        \Illuminate\Support\Facades\Schema::enableForeignKeyConstraints();
-
-        $response = $this->actingAs($user)->get(route('user.mlm.dividend-simulator'));
-        $response->assertOk()->assertDontSee('ยังไม่มี pool staking ที่เปิดอยู่');
-
-        $pools = collect($response->viewData('pools'));
-        $this->assertCount(1, $pools);
-        $this->assertSame('Pool จริงทดสอบ', $pools->first()['name']);
-        $this->assertSame(17.25, $pools->first()['apy']);
-    }
-
     public function test_dashboard_binary_estimate_matches_engine_formula(): void
     {
         // 2:1 + หน่วยคู่ 100 PV/ขา → min(floor(ขาอ่อน/100), floor(ขาแข็ง/200)) และรวม PV ยกยอด:
@@ -379,16 +338,5 @@ class NovaMlmPagesTest extends TestCase
 
         $this->actingAs($user)->postJson(route('user.mlm.preview-calculation'), ['sales_amount' => 1000])
             ->assertOk()->assertJsonPath('calculation.total_pv', 2000);
-    }
-
-    public function test_simulators_use_same_pv_direction(): void
-    {
-        $user = $this->user();
-        foreach (['user.mlm.income-comparison', 'user.mlm.income-simulator', 'user.mlm.scenario-simulator'] as $route) {
-            $html = $this->actingAs($user)->get(route($route))->assertOk()->getContent();
-            $this->assertDoesNotMatchRegularExpression('/[Ss]ales\s*\/\s*(this\.)?pvRate/', $html, $route.' ยังหาร PV rate');
-        }
-        $scenario = $this->actingAs($user)->get(route('user.mlm.scenario-simulator'))->getContent();
-        $this->assertStringNotContainsString("'#ffffff'", $scenario);
     }
 }

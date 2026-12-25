@@ -12,6 +12,7 @@ use App\Models\WithdrawalRequest;
 use App\Services\Payment\PaymentService;
 use App\Services\PlatformRevenueService;
 use App\Services\Wallet\WalletFeeLedger;
+use App\Services\WalletService;
 use App\Services\WithdrawalService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,10 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         // ถอน 500 = ร้าน 300 (0%) + ไรเดอร์ 200 (1.5% = 3) · ค่าธรรมเนียม 10
         $keys = ['amount', 'fee', 'tax', 'tax_platform_share', 'tax_breakdown', 'tax_effective_rate', 'tax_note', 'net_amount'];
         $member = $this->actingAs($seller)->getJson(route('user.wallet.withdraw.preview', ['amount' => '500']))->assertOk()->json('data');
+        // เงินชุดเดียวกันในกระเป๋าร้าน → หน้าร้านต้องคิดได้เท่ากัน
+        $shopWallet = $this->setShopBalance($seller, 0);
+        app(WalletService::class)->deposit($shopWallet, 600, 'เงินเข้า', 'EarningsLedger', 1);
+        app(WalletService::class)->deposit($shopWallet->fresh(), 400, 'เงินเข้า', 'rider_job', 1);
         $shop = $this->getJson(route('seller.wallet.withdraw.preview', ['amount' => '500']))->assertOk()->json('data');
         Sanctum::actingAs($seller);
         $app = $this->getJson('/api/v1/wallet/withdraw/preview?amount=500')->assertOk()->json('data');
@@ -252,6 +257,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
     {
         $seller = $this->fillMixed($this->seller());
         $request = $this->withdrawPin($seller, 500);
+        $this->setShopBalance($seller, 500);
         $general = 'หักภาษี ณ ที่จ่าย 3% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ';
         $shop = 'ยอดขายจากร้านค้าออนไลน์ไม่ถูกหักภาษีตอนถอน';
 
@@ -462,6 +468,31 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
                     $this->assertStringContainsString($line, $curriculum);
                 }
             }
+        }
+    }
+
+    /** บทเรียนชุดเส้นทางเศรษฐีที่ลงเว็บจริงไปแล้ว ต้องได้ข้อความเดียวกับหลักสูตรตั้งต้นที่แยกร้านจด VAT / ไม่จด VAT */
+    public function test_path_lessons_already_on_the_site_get_the_vat_shop_wording(): void
+    {
+        $migration = file_get_contents(database_path('migrations/2026_12_25_170200_update_shop_withdraw_tax_texts.php'));
+        preg_match_all("/^        '(.+)' => '(.+)',$/mu", $migration, $pairs, PREG_SET_ORDER);
+        $this->assertCount(4, $pairs);
+        $seeders = file_get_contents(database_path('seeders/data/classroom/seller-growth.php')).file_get_contents(database_path('seeders/data/classroom/seller-tools.php'));
+
+        $course = DB::table('classroom_courses')->insertGetId($this->courseRow());
+        $id = DB::table('classroom_lessons')->insertGetId([
+            'course_id' => $course, 'title' => 'บทเดิม', 'type' => 'article', 'youtube_id' => '', 'summary' => $pairs[3][1],
+            'content' => implode("\n", array_column(array_slice($pairs, 0, 3), 1)), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        foreach (range(1, 2) as $run) {
+            $this->runDataMigration('2026_12_25_170200_update_shop_withdraw_tax_texts.php');
+            $lesson = DB::table('classroom_lessons')->find($id);
+            $this->assertSame([implode("\n", array_column(array_slice($pairs, 0, 3), 2)), $pairs[3][2]], [$lesson->content, $lesson->summary], "รอบที่ {$run}");
+        }
+        foreach ($pairs as [, $old, $new]) {
+            $this->assertStringContainsString($new, $seeders);
+            $this->assertStringNotContainsString($old, $seeders);
         }
     }
 

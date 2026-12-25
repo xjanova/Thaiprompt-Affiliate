@@ -71,7 +71,19 @@
             </div>
         </div>
 
-        {{-- เปลี่ยนรหัสผ่าน --}}
+        {{-- เปลี่ยนรหัสผ่าน — สมัครผ่าน LINE และยังไม่เคยตั้ง = ไปตั้งที่หน้าโปรไฟล์สมาชิก (ไม่ต้องใช้รหัสเดิม) --}}
+        @if(app(\App\Services\Security\AccountPassword::class)->neverSet($user))
+        <div class="tp-card" style="padding:20px;" data-tour="shop.profile.password">
+            <div class="sv4-row" style="flex-wrap:wrap;">
+                <div>
+                    <div class="sv4-h2">🔐 ตั้งรหัสผ่าน</div>
+                    <div class="sv4-sub">คุณสมัครผ่าน LINE และยังไม่เคยตั้งรหัสผ่าน ตั้งใหม่ได้เลยโดยไม่ต้องใช้รหัสเดิม</div>
+                    @error('new_password')<div class="sv4-err">{{ $message }}</div>@enderror
+                </div>
+                <a href="{{ route('user.profile') }}#nvm-pf-pw" class="tp-btn tp-btn-sm">ตั้งรหัสผ่านที่หน้าโปรไฟล์สมาชิก</a>
+            </div>
+        </div>
+        @else
         <div class="tp-card" style="padding:20px;" x-data="{ show: false }" data-tour="shop.profile.password">
             <div class="sv4-row" style="flex-wrap:wrap;">
                 <div>
@@ -97,6 +109,7 @@
                 </div>
             </div>
         </div>
+        @endif
 
         <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end;">
             <a href="{{ route('seller.dashboard') }}" class="tp-btn">ยกเลิก</a>

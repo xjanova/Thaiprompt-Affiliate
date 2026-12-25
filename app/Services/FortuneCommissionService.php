@@ -574,7 +574,7 @@ class FortuneCommissionService
             $l2Count = $pending->where('level', 2)->count();
 
             // ดึงยอดรวมในกระเป๋า (เพื่อบอก current balance)
-            $wallet = Wallet::where('user_id', $userId)->first();
+            $wallet = Wallet::personal()->where('user_id', $userId)->first();
             $balance = $wallet ? (float) $wallet->balance : 0;
 
             // build ข้อความ
@@ -929,7 +929,7 @@ class FortuneCommissionService
             return 0.0;
         }
 
-        $wallet = Wallet::where('user_id', $commission->user_id)->lockForUpdate()->first();
+        $wallet = Wallet::personal()->where('user_id', $commission->user_id)->lockForUpdate()->first();
         if (! $wallet) {
             return 0.0;
         }
@@ -997,7 +997,7 @@ class FortuneCommissionService
             // หา wallet ที่มีอยู่ หรือสร้างใหม่โดยตรง
             // 🐛 Fix 2026-06-12: lockForUpdate กัน race — สองคอมมิชชั่นเข้ากระเป๋าเดียว
             // พร้อมกันเคยอ่าน balance เดิมซ้ำ → ยอดเงินหาย (lost update)
-            $wallet = Wallet::where('user_id', $recipientMember->user_id)
+            $wallet = Wallet::personal()->where('user_id', $recipientMember->user_id)
                 ->lockForUpdate()
                 ->first();
 

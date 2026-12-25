@@ -391,23 +391,26 @@ class WalletHardeningTest extends MoneyTestCase
     {
         $service = app(DebtCollectionService::class);
 
-        $rich = $this->makeUser('มีเงินพอ', 100);
+        $rich = $this->makeUser('มีเงินพอ');
+        $this->setShopBalance($rich, 100);
         $this->assertNull($service->createDebtFromRefund($rich->id, 30, 'Order', 1, 'หักคืน'));
-        $this->assertEquals(70.0, $this->walletBalance($rich));
+        $this->assertEquals(70.0, $this->shopBalance($rich));
         $tx = WalletTransaction::where('user_id', $rich->id)->sole();
         $this->assertSame('fee', $tx->type);
         $this->assertEquals(30.0, (float) $tx->amount);
         $this->assertEquals(100.0, (float) $tx->balance_before);
 
-        $poor = $this->makeUser('เงินไม่พอ', 20);
+        $poor = $this->makeUser('เงินไม่พอ');
+        $this->setShopBalance($poor, 20);
         $debt = $service->createDebtFromRefund($poor->id, 50, 'Order', 2, 'หักคืน');
-        $this->assertEquals(0.0, $this->walletBalance($poor));
+        $this->assertEquals(0.0, $this->shopBalance($poor));
         $this->assertEquals(30.0, (float) $debt->remaining_amount);
 
         // กระเป๋าถูกระงับ → ทั้งยอดเป็นหนี้ ไม่ล้ม
-        $frozen = $this->makeUser('ถูกระงับ', 100);
+        $frozen = $this->makeUser('ถูกระงับ');
+        $this->setShopBalance($frozen, 100);
         $frozen->wallet->forceFill(['status' => 'suspended'])->save();
         $this->assertInstanceOf(WalletDebt::class, $service->createDebtFromRefund($frozen->id, 40, 'Order', 3, 'หักคืน'));
-        $this->assertEquals(100.0, $this->walletBalance($frozen));
+        $this->assertEquals(100.0, $this->shopBalance($frozen));
     }
 }
