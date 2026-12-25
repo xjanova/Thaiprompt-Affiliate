@@ -3,238 +3,145 @@
 @section('title', 'แดชบอร์ดเจ้าของบอท')
 
 @section('content')
-<div class="container py-4">
-    <h2 class="mb-4">📊 แดชบอร์ดเจ้าของบอท</h2>
-
-    <!-- Current Month Summary -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="text-success mb-2" style="font-size: 2rem;">💰</div>
-                    <h4 class="mb-1">฿{{ number_format($earningsSummary['total_net'], 2) }}</h4>
-                    <p class="text-muted small mb-0">รายได้เดือนนี้</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="text-primary mb-2" style="font-size: 2rem;">🤖</div>
-                    <h4 class="mb-1">{{ $bots->sum('rentals_count') }}</h4>
-                    <p class="text-muted small mb-0">ผู้เช่าปัจจุบัน</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="text-warning mb-2" style="font-size: 2rem;">⏳</div>
-                    <h4 class="mb-1">฿{{ number_format($earningsSummary['pending_payout'], 2) }}</h4>
-                    <p class="text-muted small mb-0">รอจ่าย</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="text-info mb-2" style="font-size: 2rem;">✓</div>
-                    <h4 class="mb-1">฿{{ number_format($earningsSummary['paid_out'], 2) }}</h4>
-                    <p class="text-muted small mb-0">จ่ายแล้ว</p>
-                </div>
-            </div>
-        </div>
+<x-chatbot.page title="📊 แดชบอร์ดเจ้าของบอท">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6">
+        <x-chatbot.stat label="รายได้เดือนนี้" :value="'฿'.number_format($earningsSummary['total_net'], 2)" icon="fas fa-coins" tone="from-green-500 to-emerald-500" />
+        <x-chatbot.stat label="ผู้เช่าปัจจุบัน" :value="$bots->sum('rentals_count')" icon="fas fa-robot" tone="from-blue-500 to-purple-600" />
+        <x-chatbot.stat label="ถอนได้" :value="'฿'.number_format($balance['available'], 2)" icon="fas fa-hourglass-half" tone="from-amber-500 to-orange-500" />
+        <x-chatbot.stat label="จ่ายแล้ว" :value="'฿'.number_format($balance['paid'], 2)" icon="fas fa-check" tone="from-blue-500 to-cyan-500" />
     </div>
 
-    <!-- All-Time Summary -->
-    <div class="card mb-4">
-        <div class="card-header">
-            <h5 class="mb-0">💎 สรุปรวมทั้งหมด</h5>
-        </div>
-        <div class="card-body">
-            <div class="row">
-                <div class="col-md-3">
-                    <div class="text-center">
-                        <div class="text-muted small">รายได้รวม (Gross)</div>
-                        <div class="h5 text-primary mb-0">฿{{ number_format($allTimeSummary['total_gross'], 2) }}</div>
-                    </div>
+    <x-chatbot.card title="💎 สรุปรวมทั้งหมด" class="mb-6">
+        <dl class="grid grid-cols-2 lg:grid-cols-4 gap-4 text-center">
+            @foreach([
+                ['รายได้รวม (Gross)', '฿'.number_format($allTimeSummary['total_gross'], 2), 'text-purple-600 dark:text-purple-400'],
+                ['ค่าคอมมิชชั่น', '฿'.number_format($allTimeSummary['total_commission'], 2), 'text-red-600 dark:text-red-400'],
+                ['รายได้สุทธิ (Net)', '฿'.number_format($allTimeSummary['total_net'], 2), 'text-green-700 dark:text-green-400'],
+                ['อัตราค่าคอมฯ เฉลี่ย', number_format($allTimeSummary['commission_rate'], 2).'%', 'text-amber-700 dark:text-amber-400'],
+            ] as [$label, $value, $color])
+                <div class="min-w-0">
+                    <dt class="text-sm text-gray-600 dark:text-gray-400">{{ $label }}</dt>
+                    <dd class="text-lg sm:text-xl font-bold break-words {{ $color }}">{{ $value }}</dd>
                 </div>
-                <div class="col-md-3">
-                    <div class="text-center">
-                        <div class="text-muted small">ค่าคอมมิชชั่น</div>
-                        <div class="h5 text-danger mb-0">฿{{ number_format($allTimeSummary['total_commission'], 2) }}</div>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="text-center">
-                        <div class="text-muted small">รายได้สุทธิ (Net)</div>
-                        <div class="h5 text-success mb-0">฿{{ number_format($allTimeSummary['total_net'], 2) }}</div>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="text-center">
-                        <div class="text-muted small">อัตราค่าคอมฯ เฉลี่ย</div>
-                        <div class="h5 text-warning mb-0">{{ number_format($allTimeSummary['commission_rate'], 2) }}%</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+            @endforeach
+        </dl>
+    </x-chatbot.card>
 
-    <div class="row">
-        <!-- Left Column -->
-        <div class="col-lg-8">
-            <!-- Monthly Earnings Chart -->
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h5 class="mb-0">📈 รายได้รายเดือน (12 เดือนล่าสุด)</h5>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div class="lg:col-span-2 space-y-6 min-w-0">
+            <x-chatbot.card title="📈 รายได้รายเดือน (12 เดือนล่าสุด)">
+                <div class="relative h-64">
+                    <canvas x-data="earningsChart({{ Js::from($monthlyEarnings) }})" role="img" aria-label="กราฟรายได้รายเดือน 12 เดือนล่าสุด"></canvas>
                 </div>
-                <div class="card-body">
-                    <canvas id="earningsChart" height="80"></canvas>
-                </div>
-            </div>
+            </x-chatbot.card>
 
-            <!-- Recent Transactions -->
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">💳 ธุรกรรมล่าสุด</h5>
-                    <a href="{{ route('owner-dashboard.earnings') }}" class="btn btn-sm btn-outline-primary">
-                        ดูทั้งหมด
-                    </a>
-                </div>
-                <div class="card-body">
-                    @forelse($recentTransactions as $transaction)
-                        <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
-                            <div>
-                                <div class="fw-bold">{{ $transaction->rental->botProfile->display_name }}</div>
-                                <div class="small text-muted">
-                                    {{ $transaction->user->name }} • {{ $transaction->created_at->format('d/m/Y H:i') }}
+            <x-chatbot.card title="💳 ธุรกรรมล่าสุด">
+                <x-slot:actions><a href="{{ route('owner-dashboard.earnings') }}" class="py-2 font-medium text-purple-600 dark:text-purple-400 hover:underline">ดูทั้งหมด</a></x-slot:actions>
+                @if($recentTransactions->isNotEmpty())
+                    <ul class="divide-y divide-gray-100 dark:divide-gray-700">
+                        @foreach($recentTransactions as $transaction)
+                            <li class="flex items-start justify-between gap-4 py-4 text-sm text-gray-600 dark:text-gray-400">
+                                <div class="min-w-0 break-words">
+                                    <p class="text-base font-bold text-gray-900 dark:text-white">{{ $transaction->rental->botProfile->display_name }}</p>
+                                    <p>{{ $transaction->user->name }} • {{ $transaction->created_at->format('d/m/Y H:i') }}</p>
+                                    <p>{{ $transaction->description }}</p>
                                 </div>
-                                <div class="small text-muted">{{ $transaction->description }}</div>
-                            </div>
-                            <div class="text-end">
-                                <div class="fw-bold text-success">
-                                    +฿{{ number_format($transaction->owner_earning, 2) }}
+                                <div class="flex-shrink-0 text-right">
+                                    <p class="text-base font-bold text-green-700 dark:text-green-400">+฿{{ number_format($transaction->owner_earning, 2) }}</p>
+                                    <p>จาก ฿{{ number_format($transaction->amount, 2) }}</p>
                                 </div>
-                                <div class="small text-muted">
-                                    จาก ฿{{ number_format($transaction->amount, 2) }}
-                                </div>
-                            </div>
-                        </div>
-                    @empty
-                        <p class="text-muted text-center mb-0">ยังไม่มีธุรกรรม</p>
-                    @endforelse
-                </div>
-            </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <x-chatbot.empty icon="fas fa-inbox" text="ยังไม่มีธุรกรรม" />
+                @endif
+            </x-chatbot.card>
         </div>
 
-        <!-- Right Column -->
-        <div class="col-lg-4">
-            <!-- My Bots -->
-            <div class="card mb-4">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h6 class="mb-0">🤖 บอทของฉัน</h6>
-                    <a href="{{ route('admin.ai-bots.index') }}" class="btn btn-sm btn-outline-primary">
-                        จัดการ
-                    </a>
-                </div>
-                <div class="card-body">
-                    @forelse($botStats as $stat)
-                        <div class="mb-3 pb-3 border-bottom">
-                            <div class="fw-bold">{{ $stat['bot']->name }}</div>
-                            <div class="row mt-2">
-                                <div class="col-6">
-                                    <div class="small text-muted">ผู้เช่า</div>
-                                    <div class="fw-bold">{{ $stat['active_rentals'] }}</div>
-                                </div>
-                                <div class="col-6">
-                                    <div class="small text-muted">รายได้เดือนนี้</div>
-                                    <div class="fw-bold text-success">
-                                        ฿{{ number_format($stat['monthly_earnings'], 2) }}
+        <div class="space-y-6 min-w-0">
+            <x-chatbot.card title="🤖 บอทของฉัน">
+                <x-slot:actions><a href="{{ route('chatbot.index') }}" class="py-2 font-medium text-purple-600 dark:text-purple-400 hover:underline">จัดการ</a></x-slot:actions>
+                @if($botStats->isNotEmpty())
+                    <ul class="divide-y divide-gray-100 dark:divide-gray-700">
+                        @foreach($botStats as $stat)
+                            <li class="py-4">
+                                <p class="font-bold break-words text-gray-900 dark:text-white">{{ $stat['bot']->name }}</p>
+                                <dl class="grid grid-cols-2 gap-4 mt-2">
+                                    <div>
+                                        <dt class="text-sm text-gray-600 dark:text-gray-400">ผู้เช่า</dt>
+                                        <dd class="font-bold text-gray-900 dark:text-white">{{ $stat['active_rentals'] }}</dd>
                                     </div>
-                                </div>
-                            </div>
-                        </div>
-                    @empty
-                        <p class="text-muted text-center mb-0">ยังไม่มีบอทที่เปิดให้เช่า</p>
-                    @endforelse
-                </div>
-            </div>
+                                    <div>
+                                        <dt class="text-sm text-gray-600 dark:text-gray-400">รายได้เดือนนี้</dt>
+                                        <dd class="font-bold text-green-700 dark:text-green-400">฿{{ number_format($stat['monthly_earnings'], 2) }}</dd>
+                                    </div>
+                                </dl>
+                            </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <x-chatbot.empty icon="fas fa-robot" text="ยังไม่มีบอทที่เปิดให้เช่า" />
+                @endif
+            </x-chatbot.card>
 
-            <!-- Quick Actions -->
-            <div class="card">
-                <div class="card-header">
-                    <h6 class="mb-0">⚡ เมนูด่วน</h6>
+            <x-chatbot.card title="⚡ เมนูด่วน">
+                <div class="space-y-3">
+                    <x-chatbot.button :href="route('owner-dashboard.earnings')" tone="outline" icon="fas fa-chart-line" class="w-full">รายงานรายได้</x-chatbot.button>
+                    <x-chatbot.button :href="route('owner-dashboard.rentals')" tone="outline" icon="fas fa-users" class="w-full">จัดการผู้เช่า</x-chatbot.button>
+                    <x-chatbot.button :href="route('owner-dashboard.payouts')" tone="outline" icon="fas fa-money-bill-wave" class="w-full">ประวัติการจ่ายเงิน</x-chatbot.button>
+                    <x-chatbot.button :href="route('chatbot.create')" tone="outline" icon="fas fa-plus" class="w-full">สร้างบอทใหม่</x-chatbot.button>
                 </div>
-                <div class="card-body">
-                    <a href="{{ route('owner-dashboard.earnings') }}" class="btn btn-outline-primary w-100 mb-2">
-                        <i class="fas fa-chart-line"></i> รายงานรายได้
-                    </a>
-                    <a href="{{ route('owner-dashboard.rentals') }}" class="btn btn-outline-info w-100 mb-2">
-                        <i class="fas fa-users"></i> จัดการผู้เช่า
-                    </a>
-                    <a href="{{ route('owner-dashboard.payouts') }}" class="btn btn-outline-success w-100 mb-2">
-                        <i class="fas fa-money-bill-wave"></i> ประวัติการจ่ายเงิน
-                    </a>
-                    <a href="{{ route('admin.ai-bots.create') }}" class="btn btn-outline-secondary w-100">
-                        <i class="fas fa-plus"></i> สร้างบอทใหม่
-                    </a>
-                </div>
-            </div>
+            </x-chatbot.card>
         </div>
     </div>
-</div>
+</x-chatbot.page>
+@endsection
 
+@push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
 <script>
-// Monthly Earnings Chart
-const ctx = document.getElementById('earningsChart').getContext('2d');
-const monthlyData = @json($monthlyEarnings);
-
-// Generate labels and data
-const labels = [];
-const data = [];
-const currentDate = new Date();
-
-for (let i = 11; i >= 0; i--) {
-    const date = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
-    const monthKey = date.toISOString().slice(0, 7);
-    labels.push(date.toLocaleDateString('th-TH', { month: 'short', year: '2-digit' }));
-    data.push(monthlyData[monthKey] || 0);
-}
-
-new Chart(ctx, {
-    type: 'line',
-    data: {
-        labels: labels,
-        datasets: [{
-            label: 'รายได้ (บาท)',
-            data: data,
-            borderColor: 'rgb(75, 192, 192)',
-            backgroundColor: 'rgba(75, 192, 192, 0.2)',
-            tension: 0.4,
-            fill: true
-        }]
-    },
-    options: {
-        responsive: true,
-        maintainAspectRatio: true,
-        plugins: {
-            legend: {
-                display: false
+/** กราฟเส้นรายได้ 12 เดือนล่าสุด · monthly = { 'YYYY-MM': ยอดรวม } */
+function earningsChart(monthly) {
+    return {
+        init() {
+            const labels = [], data = [], today = new Date();
+            for (let i = 11; i >= 0; i--) {
+                const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
+                labels.push(date.toLocaleDateString('th-TH', { month: 'short', year: '2-digit' }));
+                // ใช้ปีและเดือนตามเวลาเครื่อง (toISOString เป็นเวลา UTC เที่ยงคืนของไทยจะกลายเป็นเดือนก่อน)
+                data.push(monthly[date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0')] || 0);
             }
+
+            const chart = new Chart(this.$el, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'รายได้ (บาท)', data, tension: 0.4, fill: true,
+                        borderColor: 'rgb(75, 192, 192)', backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                    }],
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { x: {}, y: { beginAtZero: true, ticks: { callback: (value) => '฿' + value.toLocaleString() } } },
+                },
+            });
+
+            // สีตัวหนังสือและเส้นตารางตามโหมดมืด/สว่าง แม้สลับโหมดตอนเปิดหน้าอยู่
+            const paint = () => {
+                const dark = document.documentElement.classList.contains('dark');
+                Object.values(chart.options.scales).forEach((scale) => {
+                    scale.ticks.color = dark ? '#d1d5db' : '#4b5563';
+                    scale.grid.color = dark ? '#374151' : '#e5e7eb';
+                });
+                chart.update('none');
+            };
+            paint();
+            new MutationObserver(paint).observe(document.documentElement, { attributeFilter: ['class'] });
         },
-        scales: {
-            y: {
-                beginAtZero: true,
-                ticks: {
-                    callback: function(value) {
-                        return '฿' + value.toLocaleString();
-                    }
-                }
-            }
-        }
-    }
-});
+    };
+}
 </script>
-@endsection
+@endpush

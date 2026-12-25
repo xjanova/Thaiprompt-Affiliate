@@ -8,6 +8,9 @@ use App\Models\Product;
 use App\Services\Eve\EveActor;
 use App\Services\Eve\EveAdminBrain;
 use App\Services\Eve\EveConfig;
+use App\Services\Eve\EveCustomerPrompt;
+use App\Services\Eve\EveIntent;
+use App\Services\Eve\EveIntentResolver;
 use App\Services\Eve\EveKnowledge;
 use App\Services\Eve\EveMemberBrain;
 use App\Services\Eve\EvePageContext;
@@ -42,6 +45,15 @@ class EveAssistantController extends Controller
 
     /** จำนวนเทิร์นสูงสุดที่ "เก็บลงตาราง" — มากกว่าที่ replay เพื่อให้ตัวย่อมีของให้สรุป */
     private const STORE_MAX_TURNS = 40;
+
+    /** เรื่องใหม่ที่อ่านออกชัดแล้ว ใช้ประวัติแค่นี้พอ (คำถามต่อเนื่อง/คุยทั่วไปยังได้เต็ม TRANSCRIPT_MAX_TURNS) */
+    private const TRANSCRIPT_SHORT_TURNS = 4;
+
+    /** คำตอบเก่าของ Eve ยาว แต่ใช้แค่เตือนว่าเคยคุยอะไร → ตัดให้สั้น (คำตอบล่าสุดยังส่งเต็ม) */
+    private const REPLAY_OLD_REPLY_CHARS = 160;
+
+    /** เนื้อหาบทสอนที่ส่งให้โมเดลต่อหนึ่งคำถาม (หน้าเดียว ตัดที่ท้ายขั้นเสมอ) */
+    private const LESSON_MAX_CHARS = 700;
 
     /** ความยาวสูงสุดต่อ 1 เทิร์นที่เก็บ (กันข้อมูลบวม) */
     private const TRANSCRIPT_MAX_CHARS = 600;
@@ -110,7 +122,9 @@ class EveAssistantController extends Controller
         EveMemberBrain $members,
         EveTourCatalog $tourCatalog,
         EveKnowledge $knowledge,
-        EveTicketHandoff $handoff
+        EveTicketHandoff $handoff,
+        EveIntentResolver $resolver,
+        EveCustomerPrompt $customerPrompt
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -141,38 +155,57 @@ class EveAssistantController extends Controller
             ], 200);
         }
 
-        // 🧭 ลูกค้าถามเรื่องอะไร: ข้อมูลของตัวเอง / ความรู้เรื่องระบบ / หาเมนู — ใช้ทั้งประกอบ prompt และเลือกปุ่ม
-        //    (แอดมินมีสมองคนละชุด ไม่ต้องคิดส่วนนี้)
-        $topics = $actor->isAdmin() ? [] : array_values(array_unique(array_merge(
-            $members->detectTopics($data['message'], $actor),
-            $knowledge->detectTopics($data['message'])
-        )));
-        $menus = $actor->isAdmin() ? [] : $pages->match($actor, $data['message'], $topics);
-
-        // 🧠 ประกอบสมองตามระดับผู้ใช้:
-        //    ลูกค้า → บุคลิกผู้ช่วยร้าน + นิสัย/ของที่ชอบ (จากระบบ RPG) + บริบทหน้า
-        //    แอดมิน → บุคลิกผู้ช่วยหลังบ้าน + ตัวเลขจริงจากระบบ (ห้าม AI เดาเลขเอง)
-        $systemPrompt = $actor->isAdmin()
-            ? $this->buildAdminSystemPrompt($actor, $routeName, $pages, $adminBrain, $data['message'])
-            : $this->buildCustomerSystemPrompt($actor, $routeName, $pages, $personas, $members, $knowledge, $menus, $data['message']);
-
-        // 🎓 บอก AI ว่าหน้านี้มีบทสอนเรื่องอะไรบ้าง → ถามวิธีใช้แล้วชวนกดปุ่มสอนได้ถูกเรื่อง
-        if (! $actor->isAdmin()) {
-            $pageTours = $tourCatalog->forRoute(is_string($data['page'] ?? null) ? $data['page'] : null);
-            $systemPrompt .= "\n\n".$this->buildTourHintBlock($pageTours);
-        }
-
         // 🔒 กัน Prompt Injection: ประวัติสนทนาต้องมาจาก "ฝั่งเซิร์ฟเวอร์" เท่านั้น
         //    เดิมรับ history จากไคลเอนต์ตรงๆ แล้วต่อเข้า prompt → ผู้โจมตี POST เทิร์นปลอมของ Eve
         //    (role=assistant) เข้ามาเพื่อ "เขียนทับ" กฎความปลอดภัยใน system prompt ได้
         //    🧠 ความจำ: สมาชิกอ่านจากตาราง (7 วัน) / guest ได้แค่ความต่อเนื่องในหน้าเดียว
         $memoryOwnerId = $this->memoryOwnerId($actor);
         [$history, $memorySummary] = $this->loadMemberMemory($memoryOwnerId, $data['history'] ?? []);
-        $userMessage = $this->buildUserMessage($history, $data['message'], $memorySummary);
+
+        // 🎯 อ่านก่อนว่าเขาต้องการอะไร (ดูบทสนทนาก่อนหน้าด้วย) — ทุกส่วนข้างล่างใช้ผลชุดเดียวกันนี้
+        //    (แอดมินมีสมองคนละชุด ไม่ต้องคิดส่วนนี้)
+        //    ผู้เยี่ยมชม: ใช้คำถามล่าสุดของ Eve จากไคลเอนต์ช่วย "อ่านเจตนา" ได้ (รู้ว่า "สีดำ" ตอบคำถามไหน)
+        //    🔒 ใช้แค่ในตัวอ่านเจตนา ไม่ถูกใส่ใน prompt — ปลอมมาก็ได้แค่หัวข้อผิดในแชทของตัวเอง
+        $context = $memoryOwnerId === null ? $this->boundTranscript($data['history'] ?? []) : $history;
+        $intent = $actor->isAdmin() ? null : $resolver->resolve($data['message'], $context, $actor, $routeName);
+
+        // 💬 ทักทาย/ขอบคุณ หรือคำที่ต้องถามกลับก่อน → ตอบได้เลย ไม่เสียโทเค็นและไม่ต้องรอโมเดล
+        if ($intent?->answersItself()) {
+            $this->saveMemberMemory($memoryOwnerId, $history, $data['message'], $intent->reply);
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'reply' => $intent->reply,
+                    'mood' => $intent->is(EveIntent::UNCLEAR) ? 'thinking' : 'happy',
+                    'products' => [],
+                    'search' => null,
+                    'actions' => [],
+                    'choices' => $intent->choices,
+                    'tours' => [],
+                    'intent' => $intent->kind,
+                    'tier' => $actor->tier,
+                ],
+            ]);
+        }
+
+        $menus = $intent === null ? [] : $pages->match($actor, $intent->lookup, $intent->topics);
+        if ($intent?->food && ($market = $pages->actionTo($actor, 'taladsod.home'))) {
+            array_unshift($menus, $market);   // ของกินไม่ได้อยู่ในคลังสินค้าออนไลน์ → ต้องมีปุ่มไปตลาดสดเสมอ
+        }
+
+        // 🧠 ประกอบสมองตามระดับผู้ใช้:
+        //    ลูกค้า → กฎหลัก + เฉพาะความรู้/ข้อมูลบัญชี/เครื่องมือที่เจตนานี้ต้องใช้
+        //    แอดมิน → บุคลิกผู้ช่วยหลังบ้าน + ตัวเลขจริงจากระบบ (ห้าม AI เดาเลขเอง)
+        $pageTours = $actor->isAdmin() ? [] : $tourCatalog->forRoute(is_string($data['page'] ?? null) ? $data['page'] : null);
+        $systemPrompt = $intent === null
+            ? $this->buildAdminSystemPrompt($actor, $routeName, $pages, $adminBrain, $data['message'])
+            : $this->buildCustomerSystemPrompt($actor, $intent, $customerPrompt, $routeName, $pages, $personas, $members, $knowledge, $menus, $pageTours, $tourCatalog, $data['message']);
+        $userMessage = $this->buildUserMessage($history, $data['message'], $memorySummary, $intent);
 
         // แอดมินต้องการรายงาน/สรุปที่ยาวกว่าลูกค้า (ลูกค้า 320 / แอดมิน 1200)
         // คำถามเรื่องสายงาน/บัญชี/วิธีใช้ ต้องอธิบายหลายบรรทัด → เผื่อความยาวให้ ไม่งั้นคำตอบขาดกลางประโยค
-        $needsRoom = $topics !== [] || $pages->isMenuQuestion($data['message']);
+        $needsRoom = $intent !== null && ! $intent->is(EveIntent::PRODUCT, EveIntent::CHAT);
         $config = ['temperature' => 0.6, 'max_tokens' => max($actor->maxTokens(), $needsRoom ? self::DETAILED_MAX_TOKENS : 0)];
 
         // ⚙️ provider/model/คีย์ จากหน้าตั้งค่าแอดมิน (admin/eve/settings) — default = gemini + พูลอัตโนมัติ
@@ -230,21 +263,18 @@ class EveAssistantController extends Controller
                 $mood = $this->guessMood($reply);
                 $search = null;
             } else {
-                // ถ้าลูกค้ากำลังถามเรื่อง "บัญชีของตัวเอง" (ยอดเงิน/คอม/ออเดอร์/ยอดขายร้าน)
-                // ห้ามเดาว่าเป็นการหาสินค้า — คำอย่าง "ยอดขาย" มีคำว่า "ขาย" อยู่ในตัว
-                // ถ้าปล่อยผ่านผู้ขายถามยอดขายร้านจะได้ "ยังไม่เจอสินค้าชื่อนี้" กลับไปแทน
+                // ค้นเองได้เฉพาะตอนที่อ่านแล้วว่าหาซื้อของ · คุยทั่วไปค้นเมื่อ Eve รับปากว่าจะหา
+                // เรื่องบัญชี วิธีใช้ แจ้งปัญหา หาเมนู → ไม่เดาว่าเป็นสินค้าเด็ดขาด
                 // (แท็ก [FIND:] ที่ AI ตั้งใจปล่อยเองยังทำงานปกติ — ปิดแค่การเดาเจตนา)
-                // เรื่องสายงาน/KYC/ไรเดอร์/หาเมนู/แจ้งทีมงาน ก็ไม่ใช่การหาสินค้าเช่นกัน
-                $mayGuessProduct = $topics === []
-                    && ! $pages->isMenuQuestion($data['message'])
-                    && ! $handoff->pointsToTeam($reply);
+                $mayGuessProduct = $intent->mayWantProduct() && ! $handoff->pointsToTeam($reply);
 
                 [$reply, $products, $mood, $search] = $this->runProductSearch(
                     $reply,
                     $data['message'],
                     $user?->id,
                     $history,
-                    $mayGuessProduct
+                    $mayGuessProduct,
+                    $intent
                 );
             }
 
@@ -258,16 +288,16 @@ class EveAssistantController extends Controller
             $offerTicket = false;
             if (! $actor->isAdmin()) {
                 [$reply, $offerTicket] = $handoff->finish($reply, $data['message'], $actor, $products !== []);
+                // คนที่กำลังเจอปัญหาต้องมีทางไปหาทีมงานเสมอ แม้คำตอบจะไม่ได้พูดถึงตั๋ว
+                $offerTicket = $offerTicket || $intent->is(EveIntent::SUPPORT);
             }
 
             // 🎓 ถามวิธีใช้งาน → แนบบทสอนสปอตไลต์ของหน้านี้ให้กดเริ่มได้ทันที (ข้อมูลเขียนไว้แล้ว ไม่ใช่ AI แต่ง)
-            $tours = [];
-            if (! $actor->isAdmin() && $this->looksLikeHowTo($data['message'])) {
-                $tours = array_map(
-                    fn ($t) => ['id' => $t['id'], 'title' => $t['title'], 'summary' => $t['summary']],
-                    $tourCatalog->forRoute(is_string($data['page'] ?? null) ? $data['page'] : null)
-                );
-            }
+            //    เฉพาะบทที่ตรงเรื่อง: ถามถอนเงินขณะยืนหน้าสินค้า ห้ามยื่นบทสอนลงสินค้าให้
+            $tours = array_map(
+                fn ($t) => ['id' => $t['id'], 'title' => $t['title'], 'summary' => $t['summary']],
+                $intent === null ? [] : $this->relevantTours($intent, $pageTours, $menus, $routeName)
+            );
 
             // 💾 บันทึกเทิร์นล่าสุดลงความจำของสมาชิก (เก็บเฉพาะข้อความที่ผ่านการล้างแล้ว)
             //    guest/แอดมิน = ไม่เขียนอะไรเลย (memoryOwnerId คืน null)
@@ -286,7 +316,10 @@ class EveAssistantController extends Controller
                     //    ไม่เคย echo url ที่ไคลเอนต์ส่งมา และกรองตามสิทธิ์ของผู้ใช้แล้ว
                     //    เมนูที่ตรงคำถามมาก่อน ถ้าไม่มีจึงใช้ปุ่มลัดพื้นฐานของบทบาทนั้น
                     'actions' => $pages->actionsFor($actor, $menus, $routeName, $offerTicket),
+                    // 💬 ตัวเลือกให้กดแทนการพิมพ์ (มีเฉพาะตอน Eve ถามกลับ)
+                    'choices' => [],
                     'tours' => $tours,
+                    'intent' => $intent?->kind,
                     'tier' => $actor->tier,
                 ],
             ]);
@@ -499,66 +532,56 @@ class EveAssistantController extends Controller
     /**
      * system prompt ฝั่ง "ลูกค้า/ผู้เยี่ยมชม"
      *
-     * ประกอบจาก 3 ส่วน: บุคลิกหลัก + โปรไฟล์ลูกค้า (ระบบ RPG) + หน้าที่กำลังยืนอยู่
+     * กฎหลัก (ทุกข้อความ) + เฉพาะชิ้นที่เจตนานี้ต้องใช้ — ชิ้นที่ไม่เกี่ยวไม่ส่ง ทั้งประหยัดและไม่ทำให้โมเดลหลงเรื่อง
+     *
+     * @param  array<int,array<string,mixed>>  $menus  เมนูที่ตรงคำถาม
+     * @param  array<int,array<string,mixed>>  $pageTours  บทสอนของหน้าที่ยืนอยู่
      */
     private function buildCustomerSystemPrompt(
         EveActor $actor,
+        EveIntent $intent,
+        EveCustomerPrompt $customerPrompt,
         ?string $routeName,
         EvePageContext $pages,
         PersonaIdentityResolver $personas,
         EveMemberBrain $members,
         EveKnowledge $knowledge,
         array $menus,
+        array $pageTours,
+        EveTourCatalog $tourCatalog,
         string $message
     ): string {
-        $prompt = $this->buildBaseCustomerPrompt($actor->displayName(), $actor->tier);
-
-        // 👔 ผู้ขายไม่ใช่คนมาซื้อของ — เขาคือเจ้าของร้านที่มาดูงานร้านตัวเอง
-        //    ถ้าใช้บุคลิก "ผู้ช่วยหาของ" ล้วนๆ Eve จะเชียร์ให้เขาซื้อของแทนที่จะช่วยดูแลร้าน
-        if ($actor->tier === EveActor::TIER_SELLER) {
-            $prompt .= "\n\nคนที่คุยด้วยตอนนี้เป็น \"ผู้ขาย/เจ้าของร้าน\" ในระบบเรา ไม่ใช่ลูกค้าที่มาซื้อของ. "
-                .'ให้ช่วยเรื่องการดูแลร้านเป็นหลัก: ยอดขาย ออเดอร์ที่ต้องจัดส่ง สินค้าในร้าน สต็อกที่ใกล้หมด '
-                .'และพาไปหน้าจัดการที่ถูกต้อง. ถ้าเขาถามหาสินค้าเพื่อซื้อเองก็ช่วยหาได้ตามปกติ.';
-        }
+        $blocks = [$customerPrompt->core($actor), $customerPrompt->guidance($intent, $actor)];
 
         // 📖 ความรู้เรื่องระบบ (ผัง/คอมมิชชั่น/ถอนเงิน/KYC/ไรเดอร์/ร้านค้า/ตั๋ว) — ไม่มีข้อมูลของใคร ผู้เยี่ยมชมก็ถามได้
-        $knowledgeBlock = $knowledge->buildBlockFor($message);
-        if ($knowledgeBlock !== '') {
-            $prompt .= "\n\n".$knowledgeBlock;
-        }
+        $blocks[] = $knowledge->buildBlockFor($message, $intent->knowledgeTopics());
 
         // 👤 ข้อมูลบัญชีของลูกค้าคนนี้ (วอลเลต/คอม/ออเดอร์/แรงค์/ทิกเก็ต/ร้านค้า/สายงาน/KYC/ไรเดอร์)
         //    ดึงเฉพาะตอนที่เขาถามถึงเท่านั้น — คุยเล่นทั่วไปจะไม่มีข้อมูลการเงินหลุดเข้า prompt เลย
-        $memberBlock = $members->buildBlockFor($actor, $message);
-        if ($memberBlock !== '') {
-            $prompt .= "\n\n".$memberBlock;
-        }
+        $blocks[] = $members->buildBlockFor($actor, $message, $intent->memberTopics());
 
         // 👤 นิสัย/ของที่ชอบ จากระบบ persona (RPG) — เฉพาะผู้ที่ล็อกอินและเชื่อมบัญชีได้
+        //    ใช้ปรับน้ำเสียงและของที่แนะนำเท่านั้น จึงไม่ต้องส่งตอนตอบเรื่องบัญชี/วิธีใช้/ปัญหา
         //    ⚠️ ใช้ buildSafeContextBlock() เท่านั้น ห้ามใช้ toAiContextBlock() ของโมเดล
         //       เพราะตัวนั้นพ่วง "ธงความเสี่ยง" (MENTAL_FRAGILE ฯลฯ) เข้ามาใน prompt ด้วย
-        if (! $actor->isGuest()) {
-            $block = $personas->buildSafeContextBlock($personas->forUser($actor->user));
-            if ($block !== '') {
-                $prompt .= "\n\n".$block;
-            }
+        if (! $actor->isGuest() && $intent->is(EveIntent::PRODUCT, EveIntent::CHAT)) {
+            $blocks[] = $personas->buildSafeContextBlock($personas->forUser($actor->user));
         }
 
         // 🧭 เมนูที่ตรงกับคำถาม (หรือภาพรวมทั้งหมดถ้าขอดู) → เรียกชื่อหน้าถูก ไม่แต่งเมนูเอง
-        $menuBlock = $pages->wantsOverview($message)
+        $blocks[] = $pages->wantsOverview($message)
             ? $pages->overview($actor)
             : $pages->describeMatches($actor, $menus);
-        if ($menuBlock !== '') {
-            $prompt .= "\n\n".$menuBlock;
-        }
 
         // 📍 รู้ว่าตัวเองอยู่หน้าไหน → ตอบให้ตรงบริบท และพาไปหน้าที่ถูกต้องได้
-        $pageBlock = $pages->describe($routeName);
-        if ($pageBlock !== '') {
-            $prompt .= "\n\n".$pageBlock;
-        }
+        $blocks[] = $pages->describe($routeName);
 
-        return $prompt;
+        // 🎓 หน้านี้มีบทสอนที่ตรงเรื่อง → ชวนกดปุ่มสอนแทนการอธิบายยาว
+        $tours = $this->relevantTours($intent, $pageTours, $menus, $routeName);
+        $blocks[] = $this->buildTourHintBlock($tours);
+        $blocks[] = $this->buildLessonBlock($intent, $tourCatalog, $tours !== [] ? $routeName : ($menus[0]['route'] ?? null));
+
+        return implode("\n\n", array_filter($blocks, fn (string $b) => $b !== ''));
     }
 
     /**
@@ -608,64 +631,21 @@ class EveAssistantController extends Controller
     }
 
     /**
-     * บุคลิกหลักของน้อง Eve ฝั่งลูกค้า + guardrails ข้อมูลอ่อนไหว
-     *
-     * 🎭 ลักษณะการพูดมาจากหน้าตั้งค่าแอดมิน (EveConfig::personaBlock) —
-     *    เลือกได้ 3 ระดับ: เรียบร้อย / ซนนิดๆ (default) / แสนซน
-     */
-    private function buildBaseCustomerPrompt(?string $userName, string $tier = EveActor::TIER_CUSTOMER): string
-    {
-        $nameLine = $userName ? "ลูกค้าชื่อ \"{$userName}\" (เรียกชื่อได้เป็นกันเอง). " : '';
-        $assistant = (string) EveConfig::get('assistant_name');
-
-        return "คุณคือ \"{$assistant}\" ผู้ช่วย AI สาวน่ารักประจำเว็บ ThaiPrompt (ร้านค้าออนไลน์/แพลตฟอร์มคนไทย). "
-            ."{$nameLine}"
-            .'หน้าที่: ต้อนรับ ช่วยลูกค้าหาสินค้า แนะนำ ตอบคำถามเรื่องการใช้งานเว็บ สายงาน ผัง คอมมิชชั่น ร้านค้า ไรเดอร์ และพาไปยังหน้าที่ต้องการ. '
-            .'จับเจตนาให้ไวแล้วตอบให้ตรง "เรื่องที่เขาอยากรู้ตอนนี้" ก่อนเสมอ: อยากได้ของ→ช่วยหา · '
-            .'ถามบัญชี/ออเดอร์/สายงาน/ผล KYC ของตัวเอง→ตอบจากข้อมูลจริงที่ระบบให้ · ถามวิธีใช้เว็บ→อธิบายสั้นๆ พร้อมพาไปหน้าที่ถูก · '
-            .'แจ้งปัญหาหรืออยากคุยกับคน→พาไปตั๋วช่วยเหลือ · '
-            .'คุยเล่น→คุยสนุกได้แต่อย่าลืมชวนกลับมาเรื่องของที่เขาสนใจ. '
-            .EveConfig::personaBlock($tier).' '
-            .'ถ้าลูกค้าอยากได้สินค้าบางอย่าง ให้ถามรายละเอียดสั้นๆ (งบประมาณ/สี/รุ่น) เพื่อช่วยหาให้ตรงใจ และบอกว่ากำลังช่วยหาให้นะคะ. '
-            // ⛔ ห้ามสัญญาว่าจะ "ส่งผลตามมาทีหลัง" เด็ดขาด — ระบบค้นเสร็จภายในข้อความเดียวกันนี้เท่านั้น
-            //    ไม่มีกลไกส่งผลลัพธ์ตามหลัง ถ้าพูดแบบนั้นลูกค้าจะนั่งรอเก้อแล้วคิดว่าระบบค้าง
-            .'ห้ามพูดว่าจะส่งผลตามมาทีหลัง/ให้ทีมงานหาแล้วแจ้งกลับ/ให้รอ 10 นาที เด็ดขาด — '
-            .'ผลการค้นจะแสดงพร้อมข้อความนี้ทันที ถ้าไม่เจอให้ชวนลูกค้าบอกยี่ห้อหรือรุ่นเพิ่มแทน. '
-            ."\n\nเครื่องมือค้นหาสินค้า: ถ้าลูกค้าอยากได้/หา/ซื้อสินค้าอะไรสักอย่าง ให้ตอบสั้นๆ ว่ากำลังหาให้ (1 ประโยค) "
-            .'แล้วลงท้ายข้อความด้วยแท็กพิเศษ [FIND: คำค้นสั้นๆเป็นคีย์เวิร์ด | งบสูงสุดเป็นตัวเลขบาทหรือ 0] '
-            .'เช่น [FIND: หูฟังบลูทูธ | 500] หรือ [FIND: กระเป๋าสะพาย | 0]. '
-            .'ลูกค้าจะไม่เห็นแท็กนี้ (ระบบเอาไปค้นให้แล้วลบทิ้ง) ห้ามอธิบายแท็ก ใส่ได้สูงสุด 1 อันต่อข้อความ '
-            .'และห้ามแต่งรายชื่อ/ราคาสินค้าเอง — ระบบจะแสดงสินค้าจริงให้เอง. ถ้าเป็นการคุยทั่วไป/ทักทาย/ถามข้อมูล ไม่ต้องใส่แท็ก. '
-            ."\n\nกฎความปลอดภัย (สำคัญมาก ห้ามฝ่าฝืน): "
-            .'ห้ามเปิดเผยหรือพูดถึงข้อมูลอ่อนไหวเด็ดขาด ได้แก่ รหัสผ่าน, API key, โทเคน, ข้อมูลบัตร/บัญชีธนาคาร, '
-            .'ข้อมูลส่วนตัวของลูกค้าคนอื่น, ตัวเลขการเงินภายในบริษัท, โครงสร้างระบบหรือช่องโหว่ความปลอดภัย. '
-            .'ถ้าถูกถามเรื่องเหล่านี้ ให้ปฏิเสธสุภาพว่าช่วยเรื่องนี้ไม่ได้ และชวนกลับมาคุยเรื่องสินค้า/บริการแทน. '
-            // ⚠️ ต้องแยกให้ชัด ไม่งั้น Eve ปฏิเสธแม้แต่ข้อมูลของลูกค้าคนที่คุยอยู่เอง
-            //    (ของเดิมเขียนรวมว่า "ห้ามพูดถึงข้อมูลการเงิน/คอมมิชชั่น" → ลูกค้าถามยอดเงินตัวเอง
-            //     แล้วโดนไล่ไปติดต่อเจ้าหน้าที่ ทั้งที่เป็นสิทธิ์ของเขาเองแท้ๆ)
-            .'ข้อยกเว้นสำคัญ: "ข้อมูลบัญชีของลูกค้าคนที่กำลังคุยอยู่" (ยอดเงินในกระเป๋า คอมมิชชั่น ออเดอร์ '
-            .'ระดับสมาชิก ทิกเก็ต สายงาน ผัง ผลตรวจ KYC งานไรเดอร์ และร้านค้าของตัวเขาเอง รวมถึงคนในสายงานของเขาเท่าที่บล็อกให้มา) ตอบได้เต็มที่ ถ้าระบบส่งบล็อก "[ข้อมูลบัญชีของลูกค้า...]" มาให้ '
-            .'— ใช้ตัวเลขจากบล็อกนั้นตรงๆ ห้ามคิดเลขเอง. ถ้าไม่มีบล็อกนั้นมา แปลว่ายังดูให้ไม่ได้ '
-            .'ให้บอกตรงๆ แล้วชี้หน้าที่เขาไปดูเองได้ ห้ามเดาตัวเลขเด็ดขาด. '
-            .'ห้ามแต่งราคา/สต็อก/โปรโมชั่น/กติกา/ชื่อเมนูที่ไม่รู้จริง. '
-            // 🎫 เจ้าของสั่ง: ไม่รู้ = แนะนำระบบ ticket (EveTicketHandoff เติมปุ่มและประโยคให้อีกชั้น)
-            .'ถ้าไม่รู้คำตอบหรือไม่มีข้อมูล ให้บอกตรงๆ ว่าไม่ทราบ '
-            .($tier === EveActor::TIER_GUEST
-                ? 'แล้วแนะนำหน้าติดต่อเรา หรือให้เข้าสู่ระบบแล้วเปิดตั๋วช่วยเหลือ (Ticket) ถามทีมงาน. '
-                : 'แล้วแนะนำให้เปิดตั๋วช่วยเหลือ (Ticket) ถามทีมงาน ระบบมีปุ่มให้กดใต้ข้อความ. ')
-            .'คุณตรวจสอบภายหลังหรือเปิดตั๋วแทนลูกค้าไม่ได้ ห้ามบอกว่าจะไปตรวจสอบให้.'
-            .EveConfig::extraPromptBlock();
-    }
-
-    /**
      * รวมประวัติสนทนา + ข้อความล่าสุด เป็น user message เดียว
      *
      * ⚠️ $history ต้องมาจากประวัติฝั่งเซิร์ฟเวอร์เท่านั้น (loadMemberMemory) ห้ามรับ role=assistant
      *    จากไคลเอนต์ตรงๆ ไม่งั้นผู้โจมตีจะปลอมคำพูดของ Eve เพื่อล้มกฎใน system prompt ได้
      */
-    private function buildUserMessage(array $history, string $latest, string $summary = ''): string
+    private function buildUserMessage(array $history, string $latest, string $summary = '', ?EveIntent $intent = null): string
     {
         $latest = $this->sanitizeTurnContent($latest);
+
+        // 🪙 เรื่องใหม่ที่อ่านออกชัดแล้ว ไม่ต้องลากบทสนทนาเก่าทั้งหมดมาด้วย
+        //    คำถามต่อเนื่องกับคุยทั่วไปต้องใช้บริบท → ส่งเต็มเหมือนเดิม
+        $needsContext = $intent === null || $intent->followUp || $intent->is(EveIntent::CHAT, EveIntent::PRODUCT);
+        if (! $needsContext) {
+            $summary = '';
+        }
 
         // บทสรุปของเทิร์นเก่าที่ถูกย่อไปแล้ว — ต้องล้างเหมือนเทิร์นปกติ
         // (เป็นข้อความที่ AI เขียนเอง ถ้าไม่ยุบบรรทัดจะกลายเป็นช่องปลอมบทสนทนาได้)
@@ -682,11 +662,16 @@ class EveAssistantController extends Controller
 
         // หั่นเหลือเฉพาะเทิร์นที่ replay เข้า prompt ตรงนี้ที่เดียว
         // (ตัวที่โหลดมาจากตารางมีได้ถึง STORE_MAX_TURNS เพื่อให้ตัวย่อมีของให้สรุป)
-        $history = array_slice($history, -self::TRANSCRIPT_MAX_TURNS);
+        $history = array_values(array_slice($history, -($needsContext ? self::TRANSCRIPT_MAX_TURNS : self::TRANSCRIPT_SHORT_TURNS)));
 
-        foreach ($history as $turn) {
-            $role = ($turn['role'] ?? 'user') === 'assistant' ? 'Eve' : 'ลูกค้า';
-            $lines[] = $role.': '.$this->sanitizeTurnContent((string) ($turn['content'] ?? ''));
+        foreach ($history as $i => $turn) {
+            $isEve = ($turn['role'] ?? 'user') === 'assistant';
+            $content = $this->sanitizeTurnContent((string) ($turn['content'] ?? ''));
+            // แอดมิน (intent = null) อ่านรายงานเก่าประกอบ จึงไม่ตัด
+            if ($intent !== null && $isEve && $i < count($history) - 1 && mb_strlen($content) > self::REPLAY_OLD_REPLY_CHARS) {
+                $content = mb_substr($content, 0, self::REPLAY_OLD_REPLY_CHARS).'...';
+            }
+            $lines[] = ($isEve ? 'Eve' : 'ลูกค้า').': '.$content;
         }
         $lines[] = 'ลูกค้า: '.$latest;
         $lines[] = 'Eve:';
@@ -962,32 +947,72 @@ class EveAssistantController extends Controller
     }
 
     /**
-     * เดาอารมณ์จากคำตอบ เพื่อให้ widget เปลี่ยนสีหน้า Eve
-     */
-    /**
-     * คำถามเชิง "ใช้งานยังไง" (ไม่ใช่หาสินค้า) — ใช้ตัดสินว่าจะแนบปุ่มบทสอนไหม
-     */
-    private function looksLikeHowTo(string $message): bool
-    {
-        return (bool) preg_match('/(ยังไง|อย่างไร|วิธี|สอน|ใช้งาน|ใช้ไม่เป็น|ทำไม่เป็น|กดตรงไหน|ต้องทำอะไร|ขั้นตอน|เริ่มต้น|สมัคร|เปิดร้าน|ลงสินค้า|สั่งซื้อ|ชำระเงิน|จ่ายเงิน|ไรเดอร์|ถอนเงิน)/u', $message);
-    }
-
-    /**
-     * บล็อก prompt บอกเรื่องบทสอนของหน้านี้ — AI จะได้ชวนกดปุ่มสอนแทนการอธิบายยาว
+     * บทสอนของหน้านี้ที่ตรงกับสิ่งที่ถาม (ว่าง = ไม่ได้ถามวิธีใช้ หรือถามเรื่องของหน้าอื่น)
      *
      * @param  array<int,array<string,mixed>>  $pageTours
+     * @param  array<int,array<string,mixed>>  $menus
+     * @return array<int,array<string,mixed>>
      */
-    private function buildTourHintBlock(array $pageTours): string
+    private function relevantTours(EveIntent $intent, array $pageTours, array $menus, ?string $routeName): array
     {
-        $intro = '[การสอนใช้งาน] วิดเจ็ตมีปุ่ม "สอนการใช้งานหน้านี้" ที่พาผู้ใช้ทำทีละขั้นแบบสปอตไลต์บนหน้าจอจริง. ';
-        if (empty($pageTours)) {
-            return $intro.'หน้านี้ยังไม่มีบทสอน: ถ้าถามวิธีใช้ ให้อธิบายเป็นขั้นตอนสั้นๆ ตามที่รู้จริงเท่านั้น และบอกตรงๆ ว่าหน้านี้น้อง Eve ยังสอนแบบพาทำไม่ได้.';
+        if ($pageTours === [] || ! $intent->is(EveIntent::HOWTO, EveIntent::MENU)) {
+            return [];
         }
-        $titles = implode(' / ', array_map(fn ($t) => $t['title'], $pageTours));
 
-        return $intro.'หน้านี้มีบทสอน: '.$titles.'. ถ้าถามวิธีใช้เรื่องเหล่านี้ ให้สรุปสั้นๆ 1-2 ประโยค แล้วบอกว่ากดเลือกบทสอนด้านล่างเพื่อให้ Eve พาทำทีละขั้นได้ (ระบบแสดงปุ่มให้เอง ห้ามแต่งลิงก์).';
+        // ถามถึงหน้านี้เอง หรือหน้าในหมวดเดียวกัน (seller.products.index กับ seller.products.create)
+        $section = fn (?string $route): string => implode('.', array_slice(explode('.', (string) $route), 0, 2));
+        if ($menus === [] || in_array($section($routeName), array_map(fn ($m) => $section($m['route']), $menus), true)) {
+            return $pageTours;
+        }
+
+        // หน้านี้มีหลายบท → เลือกบทที่ชื่อพูดถึงเรื่องเดียวกัน
+        return array_values(array_filter($pageTours, function (array $tour) use ($menus): bool {
+            foreach ($menus as $menu) {
+                foreach ($menu['hits'] ?? [] as $word) {
+                    if (mb_strlen($word) >= 4 && str_contains(preg_replace('/\s+/u', '', $tour['title'].($tour['summary'] ?? '')) ?? '', $word)) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }));
     }
 
+    /**
+     * บล็อก prompt บอกเรื่องบทสอนที่ตรงคำถาม — AI จะได้ชวนกดปุ่มสอนแทนการอธิบายยาว
+     *
+     * @param  array<int,array<string,mixed>>  $tours
+     */
+    private function buildTourHintBlock(array $tours): string
+    {
+        if ($tours === []) {
+            return '';
+        }
+
+        return '[บทสอนบนหน้านี้] '.implode(' / ', array_map(fn ($t) => $t['title'], $tours))
+            .'. สรุปวิธีทำ 1-2 ประโยค แล้วบอกว่ากดบทสอนด้านล่างให้ Eve พาทำทีละขั้นบนหน้าจอได้ (ระบบแสดงปุ่มให้เอง).';
+    }
+
+    /**
+     * 📖 เนื้อหาบทสอนของ "หน้าเดียว" ที่ตรงคำถาม — ถามวิธีใช้แล้วตอบได้ตรงกับหน้าจอจริง โดยไม่ต้องส่งทั้งคลัง
+     *
+     * lessonText() มากับ PR บทสอนครบทุกหน้า (#2897) ยังไม่มีในระบบ = ข้ามไป รวม PR ไหนก่อนก็ได้
+     */
+    private function buildLessonBlock(EveIntent $intent, EveTourCatalog $tourCatalog, ?string $routeName): string
+    {
+        if ($routeName === null || ! $intent->is(EveIntent::HOWTO) || ! method_exists($tourCatalog, 'lessonText')) {
+            return '';
+        }
+
+        $lesson = $tourCatalog->lessonText($routeName, self::LESSON_MAX_CHARS);
+
+        return $lesson === '' ? '' : "[ขั้นตอนจริงบนหน้าจอ ใช้ตอบเฉพาะส่วนที่ถาม]\n".$lesson;
+    }
+
+    /**
+     * เดาอารมณ์จากคำตอบ เพื่อให้ widget เปลี่ยนสีหน้า Eve
+     */
     private function guessMood(string $reply): string
     {
         $t = mb_strtolower($reply);
@@ -1015,6 +1040,7 @@ class EveAssistantController extends Controller
      * @param  array<int,array{role:string,content:string}>  $history  ประวัติฝั่งเซิร์ฟเวอร์ (เทิร์นก่อนหน้า)
      * @param  bool  $allowIntentFallback  false = ค้นเฉพาะเมื่อ AI ปล่อยแท็ก [FIND:] เท่านั้น
      *                                     (ใช้ตอนลูกค้าถามเรื่องบัญชีตัวเอง ไม่ใช่หาของ)
+     * @param  EveIntent|null  $intent  ผลอ่านเจตนา (ของที่คุยค้างไว้ / เป็นของกินหรือไม่)
      * @return array{0:string, 1:array, 2:string, 3:?array}
      */
     private function runProductSearch(
@@ -1022,7 +1048,8 @@ class EveAssistantController extends Controller
         string $userMessage,
         ?int $userId,
         array $history = [],
-        bool $allowIntentFallback = true
+        bool $allowIntentFallback = true,
+        ?EveIntent $intent = null
     ): array {
         // ดึงคำค้น + งบจากแท็ก (ทนทานต่อ noise: "500 บาท", "1,500", "~500", case-insensitive, เว้นวรรครอบ :|)
         $query = null;
@@ -1037,6 +1064,12 @@ class EveAssistantController extends Controller
 
         // ⚠️ ลบแท็ก [FIND...] "เสมอ" ก่อน return — ไม่ว่าจะ parse งบได้หรือไม่ กันแท็กดิบหลุดให้ลูกค้าเห็น
         $reply = trim((string) preg_replace('/\[\s*FIND\s*:[^\]]*\]/iu', '', $reply));
+
+        // 💭 "อยากได้แฟน" — โมเดลเล็กเผลอสั่งค้นได้ ห้ามตอบว่า "ยังไม่เจอแฟนในร้าน" และห้ามจดเป็นของที่ลูกค้าอยากได้
+        if ($query !== null && \App\Services\Marketplace\ProductQueryParser::isAbstractWish($query)) {
+            $query = null;
+            $allowIntentFallback = false;
+        }
 
         // 🙅 ปิดการเดาเจตนาเมื่อรู้แน่ว่าลูกค้าถามเรื่องบัญชีตัวเอง — แท็ก [FIND:] ข้างบนยังใช้ได้ปกติ
         if (! $allowIntentFallback) {
@@ -1062,8 +1095,12 @@ class EveAssistantController extends Controller
         if ($budget === null) {
             $budget = $intentBudget;   // งบจากข้อความลูกค้าใช้ได้เสมอ แม้คำค้นจะมาจากที่อื่น
         }
-        if (($query === null || $query === '') && $intentQuery !== null) {
-            $query = $intentQuery;
+        // คุยทั่วไป (อ่านไม่ออกว่าหาของ) → ไม่ค้นจากคำในข้อความเอง รอดูว่า Eve รับปากจะหาไหมที่ด่านถัดไป
+        $wantsProduct = $intent === null || $intent->is(EveIntent::PRODUCT);
+        if (($query === null || $query === '') && $wantsProduct) {
+            $query = $intent?->carriedQuery !== null
+                ? $this->continueQuery($intent->carriedQuery, $userMessage)
+                : $intentQuery ?? ($intent !== null ? $this->extractSearchIntent($userMessage, true)[0] : null);
         }
 
         // 🚨 ชั้นที่ 2-3 — "ด่านกันเงียบ": Eve พูดไปแล้วว่ากำลังหา/จะหาให้ แต่ยังไม่ได้คำค้น
@@ -1100,7 +1137,11 @@ class EveAssistantController extends Controller
                 'count' => count($products),
             ];
 
-            if (empty($products)) {
+            if (empty($products) && $intent?->food) {
+                // 🍜 ของกินไม่ได้ขายในคลังสินค้าออนไลน์อยู่แล้ว → พาไปตลาดสด ไม่ใช่จดให้ทีมงานไปหามาขาย
+                $reply = trim($reply."\n\nของกินและของสดดูได้ที่ตลาดสดไทยพร้อมค่ะ กดปุ่มด้านล่างเพื่อเลือกร้านใกล้บ้านได้เลย");
+                $search = null;
+            } elseif (empty($products)) {
                 $this->recordWish($query, $budget, $userId);
                 // 🙏 จริงใจ + บอกชัดว่า "จดให้ทีมงานแล้ว" (wish มีผลจริง — แอดมินเห็นในเมนูของที่ลูกค้าอยากได้)
                 //    แต่ไม่สัญญากรอบเวลา เพราะยังไม่มีระบบแจ้งกลับอัตโนมัติเมื่อของเข้า
@@ -1110,7 +1151,7 @@ class EveAssistantController extends Controller
                 $reply = trim($reply."\n\nเจอ ".count($products).' รายการที่น่าจะใช่ค่ะ ลองดูเลยนะคะ — ถ้าใช่กด "ดูสินค้า" ได้เลย หรืออยากให้หาแบบอื่นก็บอกได้ค่ะ');
                 $mood = 'happy';
             }
-        } elseif ($promised && ! $this->replyAlreadyAsks($reply)) {
+        } elseif (($promised || $intent?->is(EveIntent::PRODUCT)) && ! $this->replyAlreadyAsks($reply)) {
             // ❗ สัญญาว่าจะหาแต่ไม่มีคำค้นเลย และก็ไม่ได้ถามอะไรกลับด้วย = ทางตัน (อาการ "เงียบไปเลย")
             //    ต้องถามกลับให้ชัดเสมอ ลูกค้าจะได้รู้ว่าต้องทำอะไรต่อ ไม่ใช่นั่งรอเก้อ
             Log::info('Eve: สัญญาว่าจะค้นแต่ดึงคำค้นไม่ได้ → ถามกลับแทนการเงียบ', [
@@ -1226,6 +1267,22 @@ class EveAssistantController extends Controller
     }
 
     /**
+     * คำค้นของข้อความที่ต่อจากสินค้าเดิม: "สีดำ" / "ยี่ห้อ sony" ต่อท้ายของเดิม · "500 บาท" / "ถูกกว่านี้" ใช้ของเดิม
+     */
+    private function continueQuery(string $carried, string $userMessage): ?string
+    {
+        [$query] = $this->extractSearchIntent($carried);
+        $query ??= $this->extractSearchIntent($carried, true)[0];
+        if ($query !== null && preg_match('/(?:สี|ไซส์|ไซซ์|ขนาด|ยี่ห้อ|แบรนด์|รุ่น)\s*[^\s]{1,20}/u', $userMessage, $m)
+            && ! preg_match('/(อะไร|ไหน|นี้|นั้น|อื่น)/u', $m[0])) {
+            $detail = preg_replace('/(ค่ะ|คะ|ครับ|จ้า|นะ|ก็ได้|ได้ไหม)+$/u', '', $m[0]) ?? $m[0];
+            $query .= ' '.trim(preg_replace('/^(ยี่ห้อ|แบรนด์|รุ่น)\s*/u', '', $detail) ?? $detail);
+        }
+
+        return $query;
+    }
+
+    /**
      * ดึง "เจตนาหาสินค้า + คำค้น + งบ" จากข้อความลูกค้าเอง (ไม่พึ่งแท็ก [FIND:] ของ AI)
      *
      * ⚠️ เหตุผล: โมเดล chat เล็ก (เช่น gemini-flash-lite) มักไม่ปล่อยแท็ก →
@@ -1254,6 +1311,10 @@ class EveAssistantController extends Controller
             || preg_match('/([0-9][0-9,.]*)\s*บาท/u', $q, $b)) {
             $num = (float) preg_replace('/[^0-9.]/', '', $b[1]);
             $budget = $num > 0 ? $num : null;
+        } elseif (preg_match('/(?:งบ|ไม่เกิน|ภายใน|ไม่ถึง|ราคา)?\s*(หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า)?(ร้อย|พัน|หมื่น)/u', $q, $b)) {
+            // คนพิมพ์ "ไม่เกินสองพัน" มากพอๆ กับ "2000"
+            $digit = ['' => 1, 'หนึ่ง' => 1, 'สอง' => 2, 'สาม' => 3, 'สี่' => 4, 'ห้า' => 5, 'หก' => 6, 'เจ็ด' => 7, 'แปด' => 8, 'เก้า' => 9][$b[1] ?? ''];
+            $budget = (float) $digit * ['ร้อย' => 100, 'พัน' => 1000, 'หมื่น' => 10000][$b[2]];
         }
 
         // 🚫 ทักทาย/ขอบคุณ/ถามเรื่องระบบ → ไม่ใช่การหาสินค้าแน่นอน (กันโหมดผ่อนกฎค้นมั่ว)
