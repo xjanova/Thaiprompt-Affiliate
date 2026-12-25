@@ -1128,6 +1128,8 @@ return [
             'route' => null,
             'order' => 8.5,
             'permissions' => [],
+            // 🤖 (2026-12-25) เจ้าของสั่ง: เห็นเฉพาะร้านที่ซื้อแพ็กเกจที่มีแชทบอท AI (VendorStore::hasBotPackage)
+            'condition' => 'hasBotPackage',
             'submenu' => [
                 ['label' => 'บอทของฉัน', 'route' => 'chatbot.index'],
                 ['label' => 'สร้างบอทใหม่', 'route' => 'chatbot.create'],
