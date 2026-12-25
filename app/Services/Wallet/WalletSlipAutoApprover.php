@@ -431,7 +431,7 @@ class WalletSlipAutoApprover
                 continue;
             }
             foreach ($mine as $number) {
-                if ($this->maskedNumberMatches($raw, $number)) {
+                if (self::maskedNumberMatches($raw, $number)) {
                     return true;
                 }
             }
@@ -442,7 +442,8 @@ class WalletSlipAutoApprover
         return $slipokChecksReceiver;
     }
 
-    private function maskedNumberMatches(string $masked, string $number): bool
+    /** เลขบัญชีที่ปิดบางหลักตรงกับเลขเต็มไหม (น้อง Eve ใช้ร่วม) */
+    public static function maskedNumberMatches(string $masked, string $number): bool
     {
         $pattern = strtolower(preg_replace('/[^0-9xX*]/', '', $masked));
         $pattern = str_replace('*', 'x', $pattern);
