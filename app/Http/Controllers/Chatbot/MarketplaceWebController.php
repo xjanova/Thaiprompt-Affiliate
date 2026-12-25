@@ -4,15 +4,14 @@ namespace App\Http\Controllers\Chatbot;
 
 use App\Http\Controllers\Controller;
 use App\Models\AiBotProfile;
-use App\Models\AiBotRental;
-use App\Models\OwnerEarning;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 /**
- * Marketplace Web Controller
+ * ตลาดบอทบนเว็บ — ทุก route อยู่หลัง middleware bot.package (เฉพาะคนที่มีแพ็กเกจที่รวมบอท)
  *
- * Frontend controller สำหรับ Marketplace
+ * หน้ารายละเอียด หน้าการเช่า และหน้ารายได้ ใช้หน้าที่มีอยู่แล้วของระบบเช่า
+ * (marketplace.show, my-rentals.index, owner-dashboard.earnings) ไม่ทำหน้าซ้ำอีกชุด
  */
 class MarketplaceWebController extends Controller
 {
@@ -21,112 +20,57 @@ class MarketplaceWebController extends Controller
      */
     public function index(Request $request)
     {
+        // ค่าจาก URL อาจเป็น array (?search[]=x) — ถือว่าไม่ได้ค้นหา
+        $search = is_string($request->input('search')) ? trim($request->input('search')) : '';
+        $sortBy = $request->input('sort_by');
+
         $query = AiBotProfile::public()
             ->rentable()
             ->with(['owner', 'provider', 'model'])
             ->withCount('activeRentals');
 
-        // Search
-        if ($request->filled('search')) {
-            $search = $request->search;
+        if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%");
             });
         }
 
-        // Sort
-        $sortBy = $request->get('sort_by', 'created_at');
-        if ($sortBy === 'popular') {
-            $query->orderBy('active_rentals_count', 'desc');
-        } elseif ($sortBy === 'price') {
-            $query->orderBy('rental_price_per_month', $request->get('sort_order', 'asc'));
-        } else {
-            $query->orderBy($sortBy, 'desc');
-        }
+        // รับเฉพาะแบบเรียงที่รู้จัก ค่าอื่นจาก URL = เรียงตามใหม่ล่าสุด (เดิมส่งชื่อคอลัมน์มั่วแล้วหน้า 500)
+        match ($sortBy) {
+            'popular' => $query->orderByDesc('active_rentals_count'),
+            'price' => $query->orderBy('rental_price_per_month'),
+            default => $query->latest(),
+        };
 
-        $bots = $query->paginate(12);
+        $bots = $query->orderByDesc('id')->paginate(12)->withQueryString();
 
-        return view('chatbot.marketplace.index', compact('bots'));
+        return view('chatbot.marketplace.index', compact('bots', 'search', 'sortBy'));
     }
 
     /**
      * รายละเอียดบอทใน Marketplace
      */
-    public function show($id)
+    public function show($id): RedirectResponse
     {
-        $bot = AiBotProfile::public()
-            ->rentable()
-            ->with(['owner', 'provider', 'model'])
-            ->withCount('activeRentals')
-            ->findOrFail($id);
+        $bot = AiBotProfile::public()->rentable()->findOrFail($id);
 
-        // Check if current user already rented
-        $hasRented = false;
-        if (Auth::check()) {
-            $hasRented = AiBotRental::where('bot_profile_id', $bot->id)
-                ->where('renter_id', Auth::id())
-                ->active()
-                ->exists();
-        }
-
-        return view('chatbot.marketplace.show', compact('bot', 'hasRented'));
+        return redirect()->route('marketplace.show', $bot->id);
     }
 
     /**
-     * หน้าแสดงบอทที่เช่าอยู่
-     *
-     * ดึงข้อมูลการเช่าบอทของผู้ใช้พร้อมสถิติ
+     * บอทที่ฉันเช่า
      */
-    public function myRentals()
+    public function myRentals(): RedirectResponse
     {
-        $user = Auth::user();
-
-        // ดึงการเช่าพร้อม botProfile และ owner ผ่าน botProfile
-        $rentals = AiBotRental::where('renter_id', $user->id)
-            ->with(['botProfile.owner'])
-            ->latest()
-            ->paginate(12);
-
-        // คำนวณสถิติการเช่า
-        $stats = [
-            'total_rentals' => AiBotRental::where('renter_id', $user->id)->count(),
-            'active_rentals' => AiBotRental::where('renter_id', $user->id)->active()->count(),
-            'total_spent' => AiBotRental::where('renter_id', $user->id)->sum('total_amount'),
-        ];
-
-        return view('chatbot.marketplace.my-rentals', compact('rentals', 'stats'));
+        return redirect()->route('my-rentals.index');
     }
 
     /**
-     * หน้าแสดงรายได้จากการให้เช่าบอท
-     *
-     * ดึงข้อมูลรายได้จากการให้เช่าบอทของเจ้าของ
-     * โดยค้นหาผ่าน botProfile ที่ผู้ใช้เป็นเจ้าของ
+     * รายได้จากการให้เช่าบอท
      */
-    public function myEarnings()
+    public function myEarnings(): RedirectResponse
     {
-        $user = Auth::user();
-
-        // ดึง bot_profile_ids ที่ผู้ใช้เป็นเจ้าของ
-        $ownedBotIds = AiBotProfile::where('owner_id', $user->id)->pluck('id');
-
-        // ดึงการเช่าที่เป็นบอทของผู้ใช้
-        $rentals = AiBotRental::whereIn('bot_profile_id', $ownedBotIds)
-            ->with(['botProfile', 'renter'])
-            ->latest()
-            ->paginate(12);
-
-        // คำนวณสถิติรายได้จาก OwnerEarning model
-        $stats = [
-            'total_rentals' => AiBotRental::whereIn('bot_profile_id', $ownedBotIds)->count(),
-            'active_rentals' => AiBotRental::whereIn('bot_profile_id', $ownedBotIds)->active()->count(),
-            'total_earnings' => OwnerEarning::where('owner_id', $user->id)->sum('net_amount'),
-            'this_month_earnings' => OwnerEarning::where('owner_id', $user->id)
-                ->where('earning_month', now()->format('Y-m'))
-                ->sum('net_amount'),
-        ];
-
-        return view('chatbot.marketplace.my-earnings', compact('rentals', 'stats'));
+        return redirect()->route('owner-dashboard.earnings');
     }
 }

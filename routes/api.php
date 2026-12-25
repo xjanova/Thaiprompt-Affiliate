@@ -994,7 +994,8 @@ Route::post('/crypto/generate-nonce', [CryptoWalletApiController::class, 'genera
 */
 
 // Chatbot Rental System (Protected Routes)
-Route::prefix('v1/chatbot')->middleware('auth:sanctum')->name('api.chatbot.')->group(function () {
+// 🤖 (2026-12-25) เจ้าของสั่ง: เฉพาะคนที่มีแพ็กเกจที่รวมบอท — กติกาเดียวกับหน้าเว็บ /chatbot
+Route::prefix('v1/chatbot')->middleware(['auth:sanctum', 'bot.package'])->name('api.chatbot.')->group(function () {
 
     // Bot Management
     Route::prefix('bots')->name('bots.')->group(function () {
