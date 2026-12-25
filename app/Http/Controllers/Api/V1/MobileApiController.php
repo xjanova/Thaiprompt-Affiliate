@@ -300,12 +300,6 @@ class MobileApiController extends Controller
         }
 
         try {
-            // ลบรูปเดิมถ้ามี (ใช้ ImageUploadService)
-            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
-            if ($user->profile_picture) {
-                $imageUploadService->deleteAvatar($user->profile_picture);
-            }
-
             // อัพโหลดรูปใหม่ด้วย ImageUploadService
             // จะแปลงเป็น WebP และ resize อัตโนมัติ
             $path = $imageUploadService->uploadImage(
@@ -316,6 +310,12 @@ class MobileApiController extends Controller
                 90          // quality
             );
             // Return: 'avatars/xxx.webp' (RELATIVE PATH)
+
+            // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น (รูปใหม่ใช้ไม่ได้ รูปเดิมต้องยังอยู่)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
+            if ($user->profile_picture) {
+                $imageUploadService->deleteAvatar($user->profile_picture);
+            }
 
             // อัพเดทข้อมูลผู้ใช้ - บันทึก PATH (ไม่ใช่ URL!)
             $user->profile_picture = $path;
@@ -345,6 +345,13 @@ class MobileApiController extends Controller
                     ],
                 ],
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // พิกเซลเกินที่เปิดได้ = ผู้ใช้แก้เองได้ ไม่ใช่ระบบล้ม
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'errors' => ['avatar' => [$e->getMessage()]],
+            ], 422);
         } catch (\Exception $e) {
             \Log::error('Avatar Upload Error', [
                 'user_id' => $user->id,

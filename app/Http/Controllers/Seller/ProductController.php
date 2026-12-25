@@ -388,10 +388,8 @@ class ProductController extends Controller
 
             // Handle main image upload
             if ($request->hasFile('main_image')) {
-                // Delete old image if exists
-                if ($product->main_image_url) {
-                    $this->imageUploadService->deleteImage($product->main_image_url);
-                }
+                // อัปโหลดรูปใหม่ให้ผ่านก่อน แล้วค่อยลบรูปเดิม
+                $oldMainImage = $product->main_image_url;
                 $product->main_image_url = $this->imageUploadService->uploadImage(
                     $request->file('main_image'),
                     'products',
@@ -399,6 +397,9 @@ class ProductController extends Controller
                     1200,
                     90
                 );
+                if ($oldMainImage) {
+                    $this->imageUploadService->deleteImage($oldMainImage);
+                }
             }
 
             // Update product

@@ -1469,6 +1469,8 @@ class FreshMarketApiController extends Controller
             return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus(), $e->data());
         } catch (HttpResponseException $e) {
             throw $e;
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->error('VALIDATION_ERROR', $e->getMessage(), 422);
         } catch (\Throwable $e) {
             Log::error('FreshMarketAPI: ทำรายการล้มเหลว', [
                 'user_id' => auth()->id(),

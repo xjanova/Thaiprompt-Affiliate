@@ -493,10 +493,6 @@ class ECommerceController extends Controller
 
             // Handle main image upload
             if ($request->hasFile('main_image')) {
-                // Delete old image if exists
-                if ($product->main_image_url) {
-                    $this->imageUploadService->deleteImage($product->main_image_url);
-                }
                 $validated['main_image_url'] = $this->imageUploadService->uploadImage(
                     $request->file('main_image'),
                     'products',
@@ -504,6 +500,10 @@ class ECommerceController extends Controller
                     1200,
                     90
                 );
+                // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น
+                if ($product->main_image_url) {
+                    $this->imageUploadService->deleteImage($product->main_image_url);
+                }
             }
 
             // Handle checkboxes
@@ -714,6 +714,11 @@ class ECommerceController extends Controller
      */
     private function failMessage(\Throwable $e): string
     {
+        // ข้อความไทยที่ผู้ใช้แก้เองได้ (เช่น รูปใหญ่เกินที่เปิดได้)
+        if ($e instanceof \Illuminate\Validation\ValidationException) {
+            return $e->getMessage();
+        }
+
         \Illuminate\Support\Facades\Log::error('Admin e-commerce action failed', [
             'route' => request()->route()?->getName(),
             'error' => $e->getMessage(),
@@ -1190,10 +1195,6 @@ class ECommerceController extends Controller
         try {
             // Handle image upload
             if ($request->hasFile('category_image')) {
-                // Delete old image if exists
-                if ($category->image_url) {
-                    $this->imageUploadService->deleteImage($category->image_url);
-                }
                 $validated['image_url'] = $this->imageUploadService->uploadImage(
                     $request->file('category_image'),
                     'categories',
@@ -1201,6 +1202,10 @@ class ECommerceController extends Controller
                     800,
                     90
                 );
+                // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น
+                if ($category->image_url) {
+                    $this->imageUploadService->deleteImage($category->image_url);
+                }
             }
 
             // Handle checkbox properly

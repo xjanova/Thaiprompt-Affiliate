@@ -375,6 +375,8 @@ class SellerProductApiController extends Controller
 
         try {
             $result = $this->products->addImages($product, $files);
+        } catch (ValidationException $e) {
+            return $this->fail('VALIDATION_ERROR', $e->getMessage(), 422, [], $e->errors());
         } catch (\Throwable $e) {
             Log::error('Seller product add images failed (app)', ['product_id' => $product->id, 'error' => $e->getMessage()]);
 
