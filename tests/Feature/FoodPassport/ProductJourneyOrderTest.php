@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\FoodPassport;
 
-use App\Jobs\FoodPassport\UpdateProductLocationJob;
 use App\Models\FoodProduct;
 use App\Models\ProductJourney;
 use App\Models\User;
@@ -56,18 +55,26 @@ class ProductJourneyOrderTest extends TestCase
         $this->assertSame([1, 2, 3], $product->journeyStages->pluck('sequence_order')->all());
     }
 
-    public function test_location_job_picks_the_last_stage(): void
+    /**
+     * บันทึกขั้นใหม่แบบมี observer ทำงานจริง — เดิมจุดนี้ส่งงานเขียนคอลัมน์ current_location
+     * ที่ไม่มีในตาราง food_products งานจึงล้มทุกครั้งที่เพิ่มขั้น
+     */
+    public function test_adding_a_stage_succeeds_and_moves_the_current_stage(): void
     {
+        config(['food-passport.blockchain.auto_record' => false]);
         $product = $this->productWithThreeStages();
 
-        try {
-            (new UpdateProductLocationJob($product))->handle();
-        } catch (\Throwable) {
-            // ตาราง food_products ยังไม่มีคอลัมน์ current_location งานจึงบันทึกไม่ลง — คนละเรื่องกับลำดับ
-            // เทสต์นี้ดูแค่ว่างานหยิบขั้นไหนมาใส่
-        }
+        ProductJourney::create([
+            'food_product_id' => $product->id,
+            'stage' => 'retail',
+            'stage_name' => 'ร้านสาขาสอง',
+            'sequence_order' => 4,
+            'location_name' => 'ร้านสาขาสอง',
+            'arrived_at' => now(),
+            'handler_name' => 'ผู้ดูแลทดสอบ',
+            'handler_type' => 'retailer',
+        ]);
 
-        $this->assertSame('ร้านปลายทาง', $product->current_location['location_name']);
-        $this->assertSame('retail', $product->current_location['stage']);
+        $this->assertSame('ร้านสาขาสอง', $product->currentStage()->location_name);
     }
 }
