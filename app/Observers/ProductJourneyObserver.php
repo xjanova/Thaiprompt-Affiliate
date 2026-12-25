@@ -4,7 +4,6 @@ namespace App\Observers;
 
 use App\Jobs\FoodPassport\CalculateJourneyCarbonJob;
 use App\Jobs\FoodPassport\SendFoodPassportNotificationJob;
-use App\Jobs\FoodPassport\UpdateProductLocationJob;
 use App\Models\ProductJourney;
 use App\Services\BlockchainRecordService;
 use App\Services\CarbonCreditService;
@@ -34,8 +33,7 @@ class ProductJourneyObserver
             'stage' => $journey->stage,
         ]);
 
-        // Update product's current location
-        UpdateProductLocationJob::dispatch($journey->foodProduct);
+        // ตำแหน่งปัจจุบันของสินค้าอ่านสดจาก FoodProduct::currentStage() ไม่ต้องคัดลอกไปเก็บที่ตัวสินค้า
 
         // Record on blockchain if enabled
         if (config('food-passport.blockchain.auto_record', true)) {

@@ -22,7 +22,12 @@
             </form>
         </x-chatbot.card>
 
-        @if($balance['available'] >= \App\Services\RentalService::MIN_PAYOUT)
+        @if(! $kycVerified)
+            <x-chatbot.notice tone="warning">
+                {{ \App\Services\RentalService::KYC_REQUIRED_MESSAGE }}
+                <a href="{{ route('user.kyc.index') }}" class="font-medium underline">ไปหน้ายืนยันตัวตน</a>
+            </x-chatbot.notice>
+        @elseif($balance['available'] >= \App\Services\RentalService::MIN_PAYOUT)
             <section class="flex flex-wrap items-center justify-between gap-4 p-6 rounded-2xl border bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200">
                 <div>
                     <p class="font-bold">คุณมีรายได้ที่ถอนได้ ฿{{ number_format($balance['available'], 2) }}</p>
@@ -71,17 +76,20 @@
         </x-chatbot.card>
     </div>
 
-    @if($balance['available'] >= \App\Services\RentalService::MIN_PAYOUT)
+    @if($kycVerified && $balance['available'] >= \App\Services\RentalService::MIN_PAYOUT)
         <x-chatbot.dialog x-ref="payout" title="ขอถอนเงิน" :action="route('owner-dashboard.request-payout')" submit="ส่งคำขอ" tone="success">
             <input type="hidden" name="request_key" value="{{ Str::uuid() }}">
-            <x-chatbot.notice><strong>ยอดที่ถอนได้:</strong> ฿{{ number_format($balance['available'], 2) }}</x-chatbot.notice>
+            <x-chatbot.notice>
+                <strong>ยอดที่ถอนได้:</strong> ฿{{ number_format($balance['available'], 2) }}
+                @if($taxNote)<br>{{ $taxNote }}@endif
+            </x-chatbot.notice>
             <x-chatbot.field label="จำนวนเงินที่ต้องการถอน" name="amount" type="number" :min="\App\Services\RentalService::MIN_PAYOUT" :max="$balance['available']" step="0.01" required :value="old('amount')" help="ยอดขั้นต่ำ: ฿100" />
             <x-chatbot.field label="วิธีการจ่าย" name="payout_method" required x-model="method" :value="old('payout_method')" :options="['' => 'เลือกวิธีการ', 'bank_transfer' => 'โอนเข้าบัญชีธนาคาร', 'promptpay' => 'พร้อมเพย์']" />
             <div x-show="method === 'bank_transfer'">
                 <x-chatbot.field label="ธนาคาร" name="bank_name" required ::required="method === 'bank_transfer'" :value="old('bank_name')" :options="['' => 'เลือกธนาคาร'] + array_combine(\App\Support\ThaiBankCodes::PAYOUT_BANKS, \App\Support\ThaiBankCodes::PAYOUT_BANKS)" />
             </div>
             <x-chatbot.field label="เลขที่บัญชี/พร้อมเพย์" name="account_number" required inputmode="numeric" maxlength="50" :value="old('account_number')" />
-            <x-chatbot.field label="ชื่อบัญชี" name="account_name" required maxlength="255" :value="old('account_name')" />
+            <x-chatbot.field label="ชื่อบัญชี" name="account_name" required maxlength="255" :value="old('account_name')" help="ใช้บัญชีชื่อเดียวกับที่ยืนยันตัวตน" />
         </x-chatbot.dialog>
     @endif
 </x-chatbot.page>

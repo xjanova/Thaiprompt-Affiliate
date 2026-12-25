@@ -144,6 +144,18 @@ return [
             'counter' => 'shop_order_cases',
         ],
 
+        [
+            'id' => 'owner-payouts',
+            'section' => 'daily',
+            'label' => 'ถอนรายได้บอท',
+            'route' => 'admin.owner-payouts.index',
+            'icon' => 'fas fa-robot',
+            'description' => 'คำขอถอนรายได้ของเจ้าของบอทให้เช่า · บันทึกว่าโอนแล้ว หรือยกเลิกพร้อมเหตุผล',
+            'order' => 107,
+            'permissions' => ['approve_withdrawals'],
+            'counter' => 'owner_payouts',
+        ],
+
         // ───────────────────────────── การเงิน ─────────────────────────────
 
         [
