@@ -76,6 +76,7 @@ import { PartyModerationPanel } from '@/components/moderation/PartyModerationPan
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
 import { normalizeCustomerLock } from '@/services/api/riderSocialApi';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
@@ -238,6 +239,8 @@ export default function MerchantOrderDetailScreen() {
   const rider = detail?.rider ?? null;
   const riderActive = !!rider && ACTIVE_RIDER_STATUSES.includes(rider.status);
   const isOpen = !!order && !['completed', 'cancelled', 'refunded'].includes(order.status);
+  // เตรียมของตามออเดอร์/ยื่น QR ให้ไรเดอร์สแกน → จอไม่ดับ · ออเดอร์จบแล้วปล่อยตามปกติ
+  useKeepScreenOn('merchant-order-detail', isOpen);
 
   // เรื่องที่แอดมินตรวจของออเดอร์นี้ (จ่ายแล้วเท่านั้น) — โหลดใหม่เมื่อสถานะเปลี่ยน
   const orderStatus = order?.status;

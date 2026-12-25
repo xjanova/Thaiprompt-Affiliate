@@ -770,6 +770,19 @@ export const addNotificationResponseListener = (
 };
 
 /**
+ * แอปถูกเปิดจากการแตะแจ้งเตือนที่ยังไม่ได้พาไปหน้าไหนหรือเปล่า (อ่านอย่างเดียว ไม่ล้างของค้าง)
+ * ใช้ตอนเปิดแอป: มีงานรออยู่ → ไม่หน่วงหน้าโหลดให้ครบเวลาขั้นต่ำ
+ */
+export const hasPendingNotificationTap = (): boolean => {
+  try {
+    return !!Notifications.getLastNotificationResponse();
+  } catch {
+    // แพลตฟอร์มที่ไม่รองรับ (เว็บ)
+    return false;
+  }
+};
+
+/**
  * ดึงข้อมูลจาก notification response
  *
  * @param response - Notification response

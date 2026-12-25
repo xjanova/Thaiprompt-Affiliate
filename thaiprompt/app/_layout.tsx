@@ -21,6 +21,7 @@ import {
   addNotificationResponseListener,
   ensureNotificationChannels,
   getNotificationData,
+  hasPendingNotificationTap,
   setupNotificationHandler,
 } from '@/services/notifications';
 import { OrderAlarmHost } from '@/components/alerts/OrderAlarmHost';
@@ -252,9 +253,9 @@ export default function RootLayout() {
       } catch (error) {
         console.error('App prepare error:', error);
       } finally {
-        // ⭐ รอให้ครบเวลาขั้นต่ำก่อนแสดงหน้าแอพ
+        // ⭐ รอให้ครบเวลาขั้นต่ำก่อนแสดงหน้าแอพ — แตะแจ้งเตือนเข้ามา (งานใหม่/ออเดอร์) ไม่หน่วง พาไปหน้านั้นทันทีที่พร้อม
         const elapsed = Date.now() - startTime;
-        const remainingTime = Math.max(0, MIN_LOADING_TIME - elapsed);
+        const remainingTime = hasPendingNotificationTap() ? 0 : Math.max(0, MIN_LOADING_TIME - elapsed);
 
         if (remainingTime > 0) {
           await new Promise((resolve) => setTimeout(resolve, remainingTime));
@@ -343,7 +344,7 @@ export default function RootLayout() {
                   {
                     text: 'ดูเลย',
                     onPress: () => {
-                      // เปิดหน้าที่เกี่ยวข้อง (เช่น งานไรเดอร์ใหม่ → /rider-jobs) ผ่าน allowlist เดียวกับตอนกดแจ้งเตือน
+                      // เปิดหน้าที่เกี่ยวข้อง (เช่น งานไรเดอร์ใหม่ → หน้างานใบนั้น) ผ่าน allowlist เดียวกับตอนกดแจ้งเตือน
                       const data = notification?.request?.content?.data as Record<string, unknown> | undefined;
                       openNotificationTarget(data).catch((e) => console.warn('Notification navigation error:', e));
                     },

@@ -32,6 +32,9 @@ use Illuminate\Support\Str;
  */
 class RiderJobService
 {
+    /** กดออกเดินทางภายในกี่วินาทีหลังรับงาน = ถือว่าต่อเนื่องกัน ไม่แจ้ง "กำลังไปรับของ" ซ้ำ */
+    private const PICKING_UP_NOTICE_GAP_SECONDS = 60;
+
     public function __construct(
         private readonly DeliveryFeeCalculator $config,
         private readonly RiderEarningService $earnings,
@@ -344,7 +347,11 @@ class RiderJobService
     {
         [$fresh, $changed] = $this->transition($job, 'picking_up', $rider);
 
-        if ($changed) {
+        // แอปรุ่นใหม่รับงานแล้วเปิดแผนที่ไปร้านทันที (picking_up ตามหลัง accepted ไม่กี่วินาที)
+        // ข้อความ "รับงานแล้ว กำลังไปรับของ" เพิ่งส่งไป → ไม่แจ้งซ้ำ (เสียงแจ้งเตือนอันที่สองจะทับเสียงน้องพร้อมของร้าน)
+        $justAccepted = $fresh->accepted_at?->gt(now()->subSeconds(self::PICKING_UP_NOTICE_GAP_SECONDS)) ?? false;
+
+        if ($changed && ! $justAccepted) {
             $this->notifier->notifyParties($fresh->partyUserIds(), $fresh, 'picking_up');
         }
 

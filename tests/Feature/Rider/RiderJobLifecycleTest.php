@@ -359,6 +359,36 @@ class RiderJobLifecycleTest extends TestCase
         $this->assertNotSame($job->id, $new->id);
     }
 
+    public function test_picking_up_right_after_accept_does_not_repeat_the_rider_coming_notice(): void
+    {
+        // แอปรับงานแล้วเปิดแผนที่ไปร้านทันที → ผู้ซื้อ/ร้านได้แจ้งเตือน "กำลังไปรับของ" อันเดียวจากตอนรับงาน
+        $rider = $this->makeRider();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+        $this->jobs->accept($job, $rider);
+        $notices = fn (): int => Notification::whereIn('user_id', $job->fresh()->partyUserIds())->where('type', 'delivery_update')->count();
+        $afterAccept = $notices();
+        $this->assertGreaterThan(0, $afterAccept);
+
+        $moved = $this->jobs->markPickingUp($job->fresh(), $rider);
+
+        $this->assertSame('picking_up', $moved->status);
+        $this->assertSame($afterAccept, $notices());
+    }
+
+    public function test_picking_up_long_after_accept_still_notifies_buyer_and_shop(): void
+    {
+        $rider = $this->makeRider();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+        $this->jobs->accept($job, $rider);
+        $notices = fn (): int => Notification::whereIn('user_id', $job->fresh()->partyUserIds())->where('type', 'delivery_update')->count();
+        $afterAccept = $notices();
+
+        $this->travel(5)->minutes();
+        $this->jobs->markPickingUp($job->fresh(), $rider);
+
+        $this->assertGreaterThan($afterAccept, $notices());
+    }
+
     public function test_admin_reassign_keeps_status_and_moves_rider(): void
     {
         $first = $this->makeRider();

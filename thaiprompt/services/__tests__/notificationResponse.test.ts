@@ -25,7 +25,7 @@ jest.mock('expo-notifications', () => ({
   AndroidAudioContentType: {},
 }));
 
-import { addNotificationResponseListener } from '../notifications';
+import { addNotificationResponseListener, hasPendingNotificationTap } from '../notifications';
 
 const tap = (id: string) => ({ notification: { request: { identifier: id, content: { data: { type: 'shop_order' } } } } });
 
@@ -55,5 +55,14 @@ describe('addNotificationResponseListener', () => {
     mockLive?.(tap('b'));
     expect(callback).toHaveBeenCalledTimes(1);
     expect(mockLast).toBeNull();
+  });
+
+  it('เช็กของค้างตอนเปิดแอป: อ่านอย่างเดียว ไม่ล้าง · จัดการแล้ว = ไม่มีของค้าง', () => {
+    expect(hasPendingNotificationTap()).toBe(false);
+    mockLast = tap('c');
+    expect(hasPendingNotificationTap()).toBe(true);
+    expect(mockClear).not.toHaveBeenCalled();
+    addNotificationResponseListener(jest.fn() as never);
+    expect(hasPendingNotificationTap()).toBe(false);
   });
 });

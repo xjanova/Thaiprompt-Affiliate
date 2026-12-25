@@ -87,7 +87,7 @@ const MODAL_SETTLE_MS = 450;
 const DEFAULT_WAIT_SECONDS = 180;
 const DEFAULT_GEOFENCE_M = 150;
 
-type BusyKind = 'scan' | 'code' | PhotoKind | null;
+export type HandoverBusyKind = 'scan' | 'code' | PhotoKind | null;
 /** ใครสั่งส่งรูป: ไรเดอร์กดเอง (แจ้งผลด้วย Alert) / ตัวจับเวลาส่งให้ (แสดงสถานะในการ์ด ไม่เด้ง Alert) */
 type UploadMode = 'manual' | 'auto';
 
@@ -199,6 +199,12 @@ export interface RiderHandoverPanelProps {
   onAwaitingRelease: () => void;
   /** สถานะงานเปลี่ยนจากที่อื่น → ให้หน้าแม่โหลดงานใหม่ */
   onJobChanged: () => void;
+  /** ปุ่ม "สแกน QR ของลูกค้า" อยู่แถบท้ายจอของหน้าแม่แล้ว → แผงนี้เหลือแค่ปุ่มกรอกรหัส */
+  scanInBar?: boolean;
+  /** หน้าแม่เรียก .current?.() เพื่อเปิดกล้องสแกน (กดไม่ได้ตอนกำลังส่งข้อมูล/สแกนไปแล้ว) */
+  openScanRef?: React.MutableRefObject<(() => void) | null>;
+  /** บอกหน้าแม่ว่ากำลังส่งอะไรอยู่ (ปุ่มท้ายจอหมุน/ล็อกตาม) */
+  onBusyChange?: (busy: HandoverBusyKind) => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -208,6 +214,9 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
   onCompleted,
   onAwaitingRelease,
   onJobChanged,
+  scanInBar = false,
+  openScanRef,
+  onBusyChange,
   style,
 }) => {
   const { colors, isDark } = useTheme();
@@ -215,7 +224,7 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
 
   const [data, setData] = useState<RiderHandoverResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<BusyKind>(null);
+  const [busy, setBusy] = useState<HandoverBusyKind>(null);
   const [scanOpen, setScanOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
   const [code, setCode] = useState('');
@@ -396,6 +405,26 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
   const fallbackAllowed = !job.is_cod;
   /** แจ้ง "ส่งไม่สำเร็จ" ได้ไหม — ตาม allowed_actions ของ server เท่านั้น (ลูกค้ายืนยันรับแล้ว/ร้องเรียน = ไม่มี) */
   const canFail = (job.allowed_actions || []).includes('fail');
+
+  // ปุ่มสแกนที่แถบท้ายจอของหน้าแม่
+  const canScan = !riderConfirmed && !waitedDone && !disputed;
+  useEffect(() => {
+    if (!openScanRef) return undefined;
+    openScanRef.current = () => {
+      if (canScan && !busyRef.current) setScanOpen(true);
+    };
+    return () => {
+      openScanRef.current = null;
+    };
+  }, [openScanRef, canScan]);
+
+  const onBusyChangeRef = useRef(onBusyChange);
+  onBusyChangeRef.current = onBusyChange;
+  useEffect(() => {
+    onBusyChangeRef.current?.(busy);
+  }, [busy]);
+  // แผงหายไประหว่างส่ง (งานจบ/เปลี่ยนงาน) → ปุ่มท้ายจอห้ามค้างหมุน
+  useEffect(() => () => onBusyChangeRef.current?.(null), []);
 
   // นับถอยหลังทีละวินาทีเฉพาะช่วงรอลูกค้า
   const counting = arrived && !waitedDone && remaining > 0;
@@ -937,25 +966,27 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
         />
       ) : (
         <View style={styles.block}>
+          {!scanInBar && (
+            <Button3D
+              title="สแกน QR ของลูกค้า"
+              icon="scan"
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={busy === 'scan'}
+              loadingText="กำลังยืนยัน..."
+              disabled={busy !== null && busy !== 'scan'}
+              onPress={() => setScanOpen(true)}
+              accessibilityHint="เปิดกล้องสแกน QR ที่ลูกค้าเปิดในแอป"
+            />
+          )}
           <Button3D
-            title="สแกน QR ของลูกค้า"
-            icon="scan"
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={busy === 'scan'}
-            loadingText="กำลังยืนยัน..."
-            disabled={busy !== null && busy !== 'scan'}
-            onPress={() => setScanOpen(true)}
-            accessibilityHint="เปิดกล้องสแกน QR ที่ลูกค้าเปิดในแอป"
-          />
-          <Button3D
-            title="กรอกรหัส 6 หลักแทน"
+            title={scanInBar ? 'กล้องใช้ไม่ได้? กรอกรหัส 6 หลัก' : 'กรอกรหัส 6 หลักแทน'}
             variant="secondary"
             fullWidth
             disabled={busy !== null}
             onPress={openCodeSheet}
-            style={styles.gapTop}
+            style={scanInBar ? undefined : styles.gapTop}
           />
         </View>
       )}
@@ -1151,7 +1182,7 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
           )}
           {!arrived && !!h && !h.can_arrival_photo && (
             <Text style={[typography.caption, styles.hint, { color: colors.textMuted }]}>
-              กด "เริ่มไปส่ง" แล้วไปให้ถึงจุดส่งก่อน จึงถ่ายรูปรอบ 1 ได้
+              กด "นำทางไปหาลูกค้า" แล้วไปให้ถึงจุดส่งก่อน จึงถ่ายรูปรอบ 1 ได้
             </Text>
           )}
         </View>

@@ -14,13 +14,16 @@
  *   (components/rider/RiderPickupScanSheet — กล้อง + รหัส 6 หลักของร้าน + พิกัดสด) แทนปุ่ม "รับของแล้ว"
  *
  * หน้าตา: การ์ดฮีโร่น้ำเงินลายกนก (ค่าส่งทอง + ตัวเลขระยะทาง + แถบขั้นตอน 5 ขั้น)
- *         → การ์ดเส้นทางจุดรับ/จุดส่ง (จุดหมายตอนนี้เด่นพร้อมปุ่มนำทาง) → รายละเอียด → แถบปุ่มทองท้ายจอ
+ *         → การ์ดเส้นทางจุดรับ/จุดส่ง (จุดหมายตอนนี้เด่น) → รายละเอียด → แถบปุ่มทองท้ายจอ
+ * - ทำงานมือเดียว (2026-12-25): ปุ่มหลักอยู่ล่างจอทุกขั้น (components/rider/jobBar) · ปุ่มสถานะ + นำทางเป็นปุ่มเดียว
+ *   รับงานแล้วแผนที่ไปร้านเปิดเอง · รับของแล้วกดครั้งเดียว = เริ่มไปส่ง + แผนที่ไปหาลูกค้า · จอไม่ดับระหว่างมีงาน
+ *   งานที่เปิดมาไม่ว่างแล้ว → เสนองานที่ใกล้ที่สุดให้กดรับแทน (NearestJobOffer)
  *
- * params: id (ไม่ส่ง = งานปัจจุบัน), accepted=1 (เพิ่งรับงาน)
+ * params: id (ไม่ส่ง = งานปัจจุบัน), accepted=1 (เพิ่งรับงานจากหน้ารายการ → เปิดแผนที่ไปร้านให้ครั้งเดียว)
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -69,13 +72,16 @@ import { showPreciseLocationHelp, useRiderPermissionFlow } from '@/components/ri
 import { useAcceptJob } from '@/components/rider/useAcceptJob';
 import { RiderSheet } from '@/components/rider/RiderSheet';
 import { JobCompleteCelebration } from '@/components/rider/JobCompleteCelebration';
-import { RiderHandoverPanel } from '@/components/rider/RiderHandoverPanel';
+import { RiderHandoverPanel, type HandoverBusyKind } from '@/components/rider/RiderHandoverPanel';
 import { RiderErrandCard } from '@/components/rider/RiderErrandCard';
 import { RiderPickupScanSheet } from '@/components/rider/RiderPickupScanSheet';
+import { NearestJobOffer } from '@/components/rider/NearestJobOffer';
+import { jobBarActions, jobDestination, type JobBarAction } from '@/components/rider/jobBar';
 import { CargoWeightPills, JobCargoList, hasCargo, hasCargoItems } from '@/components/rider/JobCargoList';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { clearHandoverCache } from '@/components/rider/handoverCache';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
 import { takePhoto } from '@/components/rider/photo';
 import {
   FAIL_REASONS,
@@ -116,32 +122,48 @@ const POLL_MS = 20_000;
 /** รอ sheet ปิดสนิทก่อนแสดง Alert/หน้าฉลอง */
 const SHEET_SETTLE_MS = 450;
 
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 type SheetKind = 'pickup' | 'deliver' | 'fail' | 'release';
 
-const FLOW_ORDER: RiderJobAction[] = ['accept', 'picking_up', 'picked_up', 'pickup_scan', 'delivering', 'deliver'];
+/** ช่วงเดินทาง = ขั้นที่บันทึกสถานะแล้วเปิดแผนที่ในปุ่มเดียว */
+type Leg = 'picking_up' | 'delivering';
+
+/**
+ * รอผลบันทึกสถานะก่อนเปิดแผนที่ไม่เกินเท่านี้
+ * รอสั้นๆ เพื่อไม่พาไปงานที่เพิ่งถูกยกเลิก · เน็ตช้ากว่านี้ = เปิดแผนที่ก่อน ไม่ให้ไรเดอร์ยืนรอ
+ */
+const LEG_STATUS_WAIT_MS = 2500;
+
+/** งานไม่ใช่ของเรา/เปลี่ยนสถานะไปแล้ว → ห้ามพาไปต่อ */
+const JOB_CHANGED_CODES = ['INVALID_TRANSITION', 'JOB_NOT_FOUND', 'NOT_YOUR_JOB', 'HANDOVER_REQUIRED', 'PICKUP_SCAN_REQUIRED'];
+const isJobChanged = (code: string): boolean => JOB_CHANGED_CODES.includes(code) || code.startsWith('HANDOVER_');
 
 /** หน้าตาปุ่มของแต่ละขั้น — การกระทำหลักทุกขั้นเป็นปุ่มทอง (primary) ตามระบบดีไซน์ */
-const ACTION_LOOK: Record<RiderJobAction, { title: string; icon: IconName; variant: 'primary' | 'success' | 'danger' | 'ghost' }> = {
+const ACTION_LOOK: Record<JobBarAction, { title: string; icon: IconName; variant: 'primary' | 'success' | 'danger' | 'ghost' }> = {
   accept: { title: 'รับงานนี้', icon: 'hand-tap', variant: 'primary' },
-  picking_up: { title: 'กำลังไปรับของ', icon: 'moped', variant: 'primary' },
+  picking_up: { title: 'นำทางไปร้าน', icon: 'navigation-arrow', variant: 'primary' },
   picked_up: { title: 'รับของแล้ว', icon: 'package', variant: 'primary' },
-  delivering: { title: 'เริ่มไปส่ง', icon: 'navigation-arrow', variant: 'primary' },
+  delivering: { title: 'นำทางไปหาลูกค้า', icon: 'navigation-arrow', variant: 'primary' },
   deliver: { title: 'ส่งสำเร็จ', icon: 'check-circle', variant: 'primary' },
   fail: { title: 'ส่งไม่สำเร็จ', icon: 'warning', variant: 'ghost' },
   release: { title: 'คืนงาน', icon: 'arrow-counter-clockwise', variant: 'ghost' },
-  // ขั้นส่งมอบ (ไรเดอร์รอบ 2) — แสดงในแผงส่งมอบ ไม่ใช่แถบปุ่มท้ายจอ (อยู่ในตารางนี้ให้ชนิดข้อมูลครบ)
+  // ขั้นส่งมอบ (ไรเดอร์รอบ 2) — สแกนอยู่แถบท้ายจอ · ถ่ายรูป 2 รอบอยู่ในแผงส่งมอบ (อยู่ในตารางนี้ให้ชนิดข้อมูลครบ)
   handover_scan: { title: 'สแกน QR ของลูกค้า', icon: 'scan', variant: 'primary' },
   arrival_photo: { title: 'ถ่ายรูปรอบ 1', icon: 'camera', variant: 'primary' },
   waited_photo: { title: 'ถ่ายรูปรอบ 2', icon: 'camera', variant: 'primary' },
   // สแกนรับของที่ร้าน (แทน "รับของแล้ว" เมื่อ server บังคับสแกน)
   pickup_scan: { title: 'สแกน QR ที่ร้าน', icon: 'scan', variant: 'primary' },
+  // เปิดแผนที่อีกครั้งระหว่างทาง (ไม่เปลี่ยนสถานะงาน)
+  navigate_pickup: { title: 'นำทางไปร้าน', icon: 'navigation-arrow', variant: 'ghost' },
+  navigate_dropoff: { title: 'นำทางไปหาลูกค้า', icon: 'navigation-arrow', variant: 'ghost' },
 };
 
 const STEP_HINT: Record<string, string> = {
-  pending: 'รับงานนี้เพื่อดูที่อยู่เต็มและเบอร์ติดต่อ',
-  accepted: 'ออกเดินทางไปร้าน แล้วกด "กำลังไปรับของ"',
+  pending: 'กดรับแล้วแผนที่ไปร้านเปิดให้ทันที เห็นที่อยู่เต็มและเบอร์ติดต่อหลังรับงาน',
+  accepted: 'กด "นำทางไปร้าน" ระบบแจ้งร้านและลูกค้าให้ด้วยว่าคุณกำลังไป',
   picking_up: 'ถึงร้านแล้วตรวจของให้ครบ จากนั้นกด "รับของแล้ว"',
-  picked_up: 'ได้ของแล้ว กด "เริ่มไปส่ง" แล้วนำทางไปหาลูกค้า',
+  picked_up: 'ได้ของแล้ว กด "นำทางไปหาลูกค้า" ลูกค้าจะรู้ทันทีว่าคุณกำลังไป',
   delivering: 'ถึงลูกค้าแล้ว ส่งของ ถ่ายรูป แล้วกด "ส่งสำเร็จ"',
 };
 
@@ -154,9 +176,12 @@ const STEP_HINT_ERRAND: Record<string, string> = {
 
 /** คำแนะนำเมื่อต้องสแกนรับของที่ร้าน (แทนข้อความ "กดรับของแล้ว") */
 const STEP_HINT_SCAN: Record<string, string> = {
-  accepted: 'ออกเดินทางไปร้าน ถึงร้านแล้วกด "สแกน QR ที่ร้าน" ที่มือถือของร้าน',
+  accepted: 'กด "นำทางไปร้าน" ถึงร้านแล้วกด "สแกน QR ที่ร้าน" ที่มือถือของร้าน',
   picking_up: 'ถึงร้านแล้วตรวจของให้ครบ จากนั้นกด "สแกน QR ที่ร้าน" (หรือขอรหัส 6 หลักจากร้าน)',
 };
+
+/** คำแนะนำตอนถึงลูกค้าของงานที่ส่งมอบด้วย QR (แทนข้อความ "กดส่งสำเร็จ") */
+const STEP_HINT_HANDOVER = 'ถึงลูกค้าแล้ว กด "สแกน QR ของลูกค้า" (กล้องใช้ไม่ได้ กรอกรหัส 6 หลักด้านบนแทน)';
 
 // =====================================================
 // ชิ้นส่วนย่อย
@@ -275,7 +300,7 @@ const StepProgress: React.FC<{ job: RiderJobDetail }> = ({ job }) => {
 
 /**
  * จุดรับ/จุดส่งในการ์ดเส้นทาง
- * current = จุดหมายตอนนี้ → จุดมีวงแสง + ป้าย + ปุ่มนำทางเต็มความกว้าง (จุดอื่นเป็นปุ่มไอคอน)
+ * current = จุดหมายตอนนี้ → จุดมีวงแสง + ป้าย (ปุ่มนำทางใหญ่อยู่แถบท้ายจอ ในการ์ดเป็นปุ่มไอคอนทั้งสองจุด)
  */
 const StopBlock: React.FC<{
   kind: 'pickup' | 'dropoff';
@@ -318,9 +343,7 @@ const StopBlock: React.FC<{
                 onPress={() => callPhone(point.phone)}
               />
             )}
-            {!current && (
-              <ActionIcon icon="navigation-arrow" label={`นำทางไป${title}`} onPress={() => onNavigate(point)} />
-            )}
+            <ActionIcon icon="navigation-arrow" label={`นำทางไป${title}`} onPress={() => onNavigate(point)} />
           </View>
         </View>
 
@@ -341,17 +364,6 @@ const StopBlock: React.FC<{
             <Icon name="note-pencil" size={16} color={colors.warning} />
             <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>{point.notes}</Text>
           </View>
-        )}
-        {current && (
-          <Button3D
-            title="นำทาง"
-            icon="navigation-arrow"
-            variant="navy"
-            fullWidth
-            onPress={() => onNavigate(point)}
-            style={styles.navButton}
-            accessibilityLabel={`นำทางไป${title}`}
-          />
         )}
       </View>
     </View>
@@ -451,6 +463,12 @@ export default function RiderJobDetailScreen() {
   const [releaseReason, setReleaseReason] = useState<string | null>(null);
   /** แผ่นสแกน QR ที่ร้าน (รับของ) */
   const [pickupScanOpen, setPickupScanOpen] = useState(false);
+  /** กำลังบันทึกสถานะก่อนเปิดแผนที่ (ปุ่มหมุนโหลด) */
+  const [legBusy, setLegBusy] = useState<Leg | null>(null);
+  /** แผงส่งมอบกำลังส่งอะไรอยู่ (สแกน/กรอกรหัส/ส่งรูป) — ปุ่มสแกนท้ายจอต้องหมุน/ล็อกตาม */
+  const [handoverBusy, setHandoverBusy] = useState<HandoverBusyKind>(null);
+  /** งานที่รู้แล้วว่ามีคนรับไป/ถูกยกเลิก — ไม่เสนอซ้ำในการ์ดงานใกล้ที่สุด */
+  const [goneIds, setGoneIds] = useState<readonly number[]>([]);
   const [celebration, setCelebration] = useState<{
     amount: number;
     walletBalance: number | null;
@@ -465,6 +483,10 @@ export default function RiderJobDetailScreen() {
   const jobIdRef = useRef<number | null>(paramId);
   jobIdRef.current = jobId;
   const bgOfferedRef = useRef(false);
+  /** สั่งเปิดกล้องสแกนลูกค้าในแผงส่งมอบจากปุ่มท้ายจอ */
+  const openHandoverScanRef = useRef<(() => void) | null>(null);
+  /** เปิดแผนที่ไปร้านให้เองหลังรับงานจากหน้ารายการแล้ว (ครั้งเดียวต่อการเปิดหน้านี้) */
+  const autoLegRef = useRef(false);
   /** iOS: เตือนเรื่องตำแหน่งหยุดส่งก่อนสลับไป Google Maps แล้ว (ครั้งเดียวต่อการเปิดหน้านี้) */
   const navWarnedRef = useRef(false);
 
@@ -501,8 +523,10 @@ export default function RiderJobDetailScreen() {
       if (mode === 'initial') setInitialLoading(true);
       if (mode === 'refresh') setRefreshing(true);
 
-      if (jobId) {
-        const result = await getRiderJob(jobId);
+      // อ่านจาก ref: ฟังก์ชันที่เริ่มก่อนเปลี่ยนงาน (รับงานใกล้ที่สุดแทนใบเดิม) ต้องโหลดงานใบใหม่ ไม่ใช่ใบเก่า
+      const targetId = jobIdRef.current;
+      if (targetId) {
+        const result = await getRiderJob(targetId);
         if (!mountedRef.current || requestId !== requestIdRef.current) return;
         if (result.success && result.data?.job) {
           setJob(result.data.job);
@@ -537,6 +561,8 @@ export default function RiderJobDetailScreen() {
         setRefreshing(false);
       }
     },
+    // jobId อยู่ใน deps เพื่อให้เปลี่ยนงานแล้วโหลดใหม่ (useFocusEffect ผูกกับ load)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [jobId, syncTracking]
   );
 
@@ -544,12 +570,25 @@ export default function RiderJobDetailScreen() {
 
   const { accept, acceptingId } = useAcceptJob({
     flow,
-    onGone: () => load('refresh'),
+    onGone: (goneId) => {
+      setGoneIds((prev) => (prev.includes(goneId) ? prev : [...prev, goneId]));
+      if (goneId === jobIdRef.current) load('refresh');
+    },
     onAccepted: (accepted, tracking) => {
       if (!mountedRef.current) return;
+      if (!accepted?.id) {
+        load('refresh');
+        return;
+      }
+      // อาจเป็นงานใกล้ที่สุดที่เสนอแทนใบเดิม → ล้าง "งานนี้ไม่ว่างแล้ว" ของใบเดิมด้วย
+      setError(null);
+      setNoJob(false);
       setJob(accepted);
       setTrackingMode(tracking);
-      if (accepted?.id) setJobId(accepted.id);
+      setJobId(accepted.id);
+      // รับแล้วไปร้านเลย — ไม่ต้องกดนำทางอีกครั้ง
+      autoLegRef.current = true;
+      startLeg(accepted, 'picking_up', tracking);
     },
   });
 
@@ -605,9 +644,12 @@ export default function RiderJobDetailScreen() {
   // เพิ่งรับงานแต่ติดตามได้แค่ตอนเปิดแอป → เสนอ "ติดตามต่อแม้ปิดหน้าจอ" (ครั้งเดียว ข้ามได้)
   const offerBackground = flow.offerBackground;
   const activeJobId = job && job.is_mine && isActiveJobStatus(job.status) ? job.id : null;
+  // ระหว่างมีงาน: วางมือถือบนแฮนด์/ยื่นให้สแกนได้โดยจอไม่ดับ · งานจบแล้วปล่อยตามปกติ
+  useKeepScreenOn('rider-job', activeJobId !== null);
   useEffect(() => {
     if (!activeJobId || trackingMode !== 'foreground' || bgOfferedRef.current) return undefined;
     const timer = setTimeout(async () => {
+      if (bgOfferedRef.current) return; // startLeg ถามไปแล้วก่อนเปิดแผนที่
       bgOfferedRef.current = true;
       const granted = await offerBackground();
       if (granted && mountedRef.current) {
@@ -617,6 +659,15 @@ export default function RiderJobDetailScreen() {
     }, 800);
     return () => clearTimeout(timer);
   }, [activeJobId, trackingMode, offerBackground]);
+
+  // รับงานจากหน้ารายการ (accepted=1) → โหลดงานเสร็จและรู้โหมดติดตามแล้ว เปิดแผนที่ไปร้านให้เลยครั้งเดียว
+  useEffect(() => {
+    if (params.accepted !== '1' || autoLegRef.current) return;
+    if (!job || !job.is_mine || job.id !== paramId || job.status !== 'accepted' || trackingMode === null) return;
+    autoLegRef.current = true;
+    startLeg(job, 'picking_up', trackingMode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.accepted, paramId, job, trackingMode]);
 
   // =====================================================
   // การกระทำ
@@ -652,10 +703,7 @@ export default function RiderJobDetailScreen() {
     resultHaptic('error');
     // HANDOVER_REQUIRED = งานนี้ต้องส่งมอบด้วย QR (server เปลี่ยนเงื่อนไขระหว่างเปิดหน้า) → โหลดใหม่ให้เห็นแผงส่งมอบ
     // HANDOVER_* อื่น (เช่น ลูกค้ายืนยันรับของแล้ว/ร้องเรียน → แจ้งส่งไม่สำเร็จไม่ได้) = สถานะเปลี่ยน ใช้ข้อความไทยของ server
-    if (
-      ['INVALID_TRANSITION', 'JOB_NOT_FOUND', 'NOT_YOUR_JOB', 'HANDOVER_REQUIRED', 'PICKUP_SCAN_REQUIRED'].includes(result.code) ||
-      result.code.startsWith('HANDOVER_')
-    ) {
+    if (isJobChanged(result.code)) {
       const hadSheet = sheet !== null;
       setSheet(null);
       const show = () => Alert.alert('สถานะงานเปลี่ยนไปแล้ว', result.message);
@@ -667,7 +715,76 @@ export default function RiderJobDetailScreen() {
     Alert.alert(title, result.message);
   };
 
-  const runStatus = async (status: 'picking_up' | 'picked_up' | 'delivering', photo?: string) => {
+  /**
+   * ออกเดินทาง: บันทึกสถานะ + เปิดแผนที่ในการกดครั้งเดียว (ไปร้าน / ไปหาลูกค้า)
+   *
+   * - งานถูกยกเลิก/ย้ายไรเดอร์ไปแล้ว → ไม่เปิดแผนที่ แจ้งแล้วโหลดงานใหม่
+   * - เน็ตช้า/หลุด → เปิดแผนที่ก่อน ไม่ให้งานค้างเพราะบันทึกไม่ได้ แล้วบอกให้กดซ้ำเมื่อมีสัญญาณ
+   * - รับ target มาตรงๆ เพราะเรียกได้ก่อน state `job` จะอัปเดต (เพิ่งรับงาน / เพิ่งสแกนรับของ)
+   */
+  const startLeg = async (target: RiderJobDetail, leg: Leg, tracking: TrackingMode | 'none' | null = trackingMode) => {
+    if (actionBusyRef.current) return;
+    actionBusyRef.current = true;
+    setLegBusy(leg);
+    try {
+      let mode = tracking;
+      // ติดตามได้แค่ตอนเปิดแอป → ถาม "ตลอดเวลา" ก่อนสลับไปแผนที่ (ถามทีหลังจะไปซ้อนกับแอปแผนที่)
+      if (mode === 'foreground' && !bgOfferedRef.current) {
+        bgOfferedRef.current = true;
+        if (await flow.offerBackground()) {
+          mode = await startJobTracking(target.id);
+          if (mountedRef.current) setTrackingMode(mode);
+        }
+        await wait(SHEET_SETTLE_MS);
+        if (!mountedRef.current) return;
+      }
+
+      const request = updateRiderJobStatus(target.id, leg);
+      const early = await Promise.race([request, wait(LEG_STATUS_WAIT_MS).then(() => null)]);
+      if (!mountedRef.current) return;
+      if (early && !early.success && isJobChanged(early.code)) {
+        handleActionError(early, 'อัปเดตสถานะไม่สำเร็จ');
+        return;
+      }
+
+      // สลับแอปไปเองระหว่างรอ → ไม่ดึงกลับมาเปิดแผนที่
+      if (AppState.currentState !== 'background') {
+        navigateTo(leg === 'picking_up' ? target.pickup : target.dropoff, {
+          vehicleType: target.rider?.vehicle_type,
+          tracking: mode,
+        });
+      }
+
+      const result = early ?? (await request);
+      if (!mountedRef.current) return;
+      if (result.success) {
+        resultHaptic('success');
+        if (result.data?.job) {
+          // ผลของรอบโหลดที่เริ่มก่อนกดปุ่ม ห้ามทับสถานะใหม่นี้
+          requestIdRef.current += 1;
+          setInitialLoading(false);
+          setRefreshing(false);
+          setJob(result.data.job);
+          syncTracking(result.data.job).catch(() => {});
+        } else {
+          load('refresh');
+        }
+      } else if (isJobChanged(result.code)) {
+        handleActionError(result, 'อัปเดตสถานะไม่สำเร็จ');
+      } else {
+        resultHaptic('error');
+        Alert.alert(
+          'ยังแจ้งร้านและลูกค้าไม่ได้',
+          `${result.message}\n\nเดินทางต่อได้เลย แล้วกด "${ACTION_LOOK[leg].title}" อีกครั้งเมื่อมีสัญญาณ`
+        );
+      }
+    } finally {
+      actionBusyRef.current = false;
+      if (mountedRef.current) setLegBusy(null);
+    }
+  };
+
+  const runStatus = async (status: 'picked_up', photo?: string) => {
     if (!job || actionBusyRef.current) return;
     actionBusyRef.current = true;
     try {
@@ -822,14 +939,19 @@ export default function RiderJobDetailScreen() {
     }
   };
 
-  const onAction = (action: RiderJobAction): (() => unknown) => {
+  const onAction = (action: JobBarAction): (() => unknown) => {
     switch (action) {
       case 'accept':
         return () => (job ? accept(job.id) : undefined);
       case 'picking_up':
-        return () => runStatus('picking_up');
       case 'delivering':
-        return () => runStatus('delivering');
+        return () => (job ? startLeg(job, action) : undefined);
+      case 'navigate_pickup':
+        return () => (job ? navigateTo(job.pickup) : undefined);
+      case 'navigate_dropoff':
+        return () => (job ? navigateTo(job.dropoff) : undefined);
+      case 'handover_scan':
+        return () => openHandoverScanRef.current?.();
       case 'picked_up':
         return () => openSheet('pickup');
       case 'pickup_scan':
@@ -865,9 +987,15 @@ export default function RiderJobDetailScreen() {
    * เปิด Google Maps ตามพาหนะของไรเดอร์ (มอเตอร์ไซค์ = เส้นทางสองล้อ)
    * iPhone ที่ให้ตำแหน่งแค่ "ขณะใช้แอป": สลับไป Google Maps แล้วตำแหน่งหยุดส่ง → บอกก่อนหนึ่งครั้ง (ไปต่อได้ ไม่บล็อก)
    */
-  const navigateTo = (point: NavigationPoint) => {
-    const go = () => openNavigation(point, job?.rider?.vehicle_type);
-    if (Platform.OS === 'ios' && trackingMode === 'foreground' && !navWarnedRef.current) {
+  const navigateTo = (
+    point: NavigationPoint,
+    /** เพิ่งรับงาน: state ของหน้ายังไม่อัปเดต ต้องส่งค่าล่าสุดมาเอง */
+    latest?: { vehicleType?: string | null; tracking: TrackingMode | 'none' | null }
+  ) => {
+    const vehicleType = latest?.vehicleType ?? job?.rider?.vehicle_type;
+    const tracking = latest ? latest.tracking : trackingMode;
+    const go = () => openNavigation(point, vehicleType);
+    if (Platform.OS === 'ios' && tracking === 'foreground' && !navWarnedRef.current) {
       navWarnedRef.current = true;
       Alert.alert(
         'ออกจากแอปแล้วตำแหน่งจะหยุดส่ง',
@@ -884,11 +1012,17 @@ export default function RiderJobDetailScreen() {
 
   // ---------- สแกนรับของที่ร้าน (2026-12-17) ----------
 
-  /** สแกน QR/กรอกรหัสร้านสำเร็จ → ปิดแผ่น + โหลดงานใหม่ (สถานะ "รับของแล้ว") */
+  /** สแกน QR/กรอกรหัสร้านสำเร็จ → ปิดแผ่น + โหลดงานใหม่ + กดครั้งเดียวไปหาลูกค้าได้เลย */
   const handlePickedUpByScan = (message: string) => {
     setPickupScanOpen(false);
     load('refresh');
-    afterSheetClosed(() => Alert.alert('รับของเรียบร้อย', message));
+    const target = job;
+    afterSheetClosed(() =>
+      Alert.alert('รับของเรียบร้อย', message, [
+        { text: 'ไว้ก่อน', style: 'cancel' },
+        { text: ACTION_LOOK.delivering.title, onPress: () => (target ? startLeg(target, 'delivering') : undefined) },
+      ])
+    );
   };
 
   /** สถานะงานเปลี่ยนระหว่างสแกน (ถูกยกเลิก/ย้ายไรเดอร์/รับของไปแล้ว) → ปิดแผ่น + แจ้ง + โหลดใหม่ */
@@ -945,7 +1079,10 @@ export default function RiderJobDetailScreen() {
     );
   }
 
-  if (!job) {
+  const gone = error?.code === 'NOT_YOUR_JOB' || error?.code === 'JOB_NOT_FOUND';
+
+  // งานที่เปิดดูอยู่ (ยังไม่ใช่งานเรา) มีคนรับไปแล้ว → ไม่ค้างรายละเอียดที่กดอะไรไม่ได้ เสนองานใกล้ที่สุดแทน
+  if (!job || (gone && !job.is_mine)) {
     if (noJob) {
       return (
         <Screen title="งานของฉัน" onRefresh={() => load('refresh')} refreshing={refreshing}>
@@ -959,20 +1096,28 @@ export default function RiderJobDetailScreen() {
         </Screen>
       );
     }
-    const gone = error?.code === 'NOT_YOUR_JOB' || error?.code === 'JOB_NOT_FOUND';
     return (
       <Screen title={screenTitle} onRefresh={() => load('refresh')} refreshing={refreshing}>
         {gone ? (
-          <EmptyState
-            icon="prohibit"
-            title="งานนี้ไม่ว่างแล้ว"
-            message="มีไรเดอร์คนอื่นรับไปแล้ว หรืองานถูกยกเลิก ลองงานอื่นนะ"
-            actionLabel="ดูงานอื่น"
-            onAction={() => router.replace('/rider-jobs' as never)}
-          />
+          <>
+            {/* แถบสั้น ไม่ใช่หน้าว่างเต็มจอ — ปุ่มรับงานใบใหม่ต้องเห็นได้โดยไม่ต้องเลื่อนบนจอเล็ก */}
+            <NoticeCard
+              icon="prohibit"
+              tone="warning"
+              title="งานนี้ไม่ว่างแล้ว"
+              message="มีไรเดอร์คนอื่นรับไปแล้ว หรืองานถูกยกเลิก"
+              style={styles.block}
+            />
+            <NearestJobOffer
+              excludeIds={jobId ? [jobId, ...goneIds] : goneIds}
+              acceptingId={acceptingId}
+              onAccept={accept}
+            />
+          </>
         ) : (
           <EmptyState variant="error" message={error?.message} onAction={() => load('initial')} />
         )}
+        {flow.element}
       </Screen>
     );
   }
@@ -984,7 +1129,7 @@ export default function RiderJobDetailScreen() {
   const isMine = job.is_mine;
   const active = isMine && isActiveJobStatus(job.status);
   const finished = isFinishedJobStatus(job.status);
-  const goneWhileViewing = error?.code === 'NOT_YOUR_JOB' || error?.code === 'JOB_NOT_FOUND';
+  const goneWhileViewing = gone;
   const allowed = new Set<RiderJobAction>(job.allowed_actions || []);
   /** งานส่งมอบด้วย QR — ไม่มีปุ่ม "ส่งสำเร็จ" (กันไว้แม้ server จะยังส่ง deliver มา) */
   const handoverRequired = !!job.handover?.required;
@@ -996,19 +1141,27 @@ export default function RiderJobDetailScreen() {
       allowed.has('waited_photo') ||
       job.status === 'delivering' ||
       job.status === 'awaiting_release');
-  // งานฝากซื้อ: กดรับของได้หลังลูกค้ายืนยันราคาแล้วเท่านั้น
-  const errandWaiting = !!job.errand && !job.errand.can_pick_up;
-  const flowActions = FLOW_ORDER.filter(
-    (a) => allowed.has(a) && !(handoverRequired && a === 'deliver') && !(errandWaiting && a === 'picked_up')
-  );
-  const primary = flowActions[0];
-  const secondary = flowActions[1];
+  const { primary, secondary } = jobBarActions(job);
+  const hasFlowButton = !!primary || !!secondary;
+  /** ปุ่มสแกนลูกค้าอยู่แถบท้ายจอแล้ว → แผงส่งมอบไม่ต้องมีปุ่มซ้ำ */
+  const scanInBar = primary === 'handover_scan' || secondary === 'handover_scan';
+  /** ปุ่มท้ายจอหมุนโหลดระหว่างรอผล */
+  const barLoading = (action: JobBarAction): { loading: boolean; loadingText?: string } => {
+    if (action === 'accept') return { loading: acceptingId === job.id, loadingText: 'กำลังรับงาน...' };
+    if (action === 'picking_up' || action === 'delivering') return { loading: legBusy === action, loadingText: 'กำลังเปิดแผนที่...' };
+    if (action === 'handover_scan') return { loading: handoverBusy === 'scan', loadingText: 'กำลังยืนยัน...' };
+    return { loading: false };
+  };
+  const barDisabled = (action: JobBarAction): boolean =>
+    action === 'handover_scan' && handoverBusy !== null && handoverBusy !== 'scan';
   const hasSideActions = allowed.has('fail') || allowed.has('release');
   /** คำแนะนำขั้นนี้ — ต้องสแกนรับของที่ร้าน = บอกให้สแกน (ไม่ใช่กดรับของแล้ว) */
   const stepHint =
     (isMine && job.errand ? STEP_HINT_ERRAND[job.errand.status] : undefined) ??
-    (allowed.has('pickup_scan') ? STEP_HINT_SCAN[job.status] : undefined) ?? STEP_HINT[job.status];
-  const showActionBar = !goneWhileViewing && (flowActions.length > 0 || hasSideActions || (isMine && finished));
+    (allowed.has('pickup_scan') ? STEP_HINT_SCAN[job.status] : undefined) ??
+    (primary === 'handover_scan' ? STEP_HINT_HANDOVER : undefined) ??
+    STEP_HINT[job.status];
+  const showActionBar = !goneWhileViewing && (hasFlowButton || hasSideActions || (isMine && finished));
   const tripKm = formatKm(job.distance_km);
   const toPickup = formatKm(job.distance_to_pickup_km);
   const eta = formatMinutes(job.estimated_duration_minutes);
@@ -1025,11 +1178,7 @@ export default function RiderJobDetailScreen() {
 
   // ---------- หน้าตาเท่านั้น (ไม่กระทบขั้นตอนงาน) ----------
   /** จุดหมายตอนนี้: ยังไม่ได้ของ = จุดรับ · ได้ของแล้ว = จุดส่ง */
-  const destination: 'pickup' | 'dropoff' | null = active
-    ? job.status === 'accepted' || job.status === 'picking_up'
-      ? 'pickup'
-      : 'dropoff'
-    : null;
+  const destination = jobDestination(job);
   /** ตัวเลขใต้ค่าส่งบนการ์ดฮีโร่ */
   const heroStats = [
     tripKm ? { key: 'trip', value: tripKm, label: 'ระยะส่ง' } : null,
@@ -1077,7 +1226,7 @@ export default function RiderJobDetailScreen() {
             icon="check-circle"
             tone="success"
             title="รับงานสำเร็จ!"
-            message="กดนำทางไปจุดรับของได้เลย ลูกค้ากำลังรออยู่"
+            message={'กำลังเปิดแผนที่ไปร้านให้ ถ้าไม่เปิด กดปุ่ม "นำทางไปร้าน" ด้านล่างได้เลย'}
             gradientBorder
             style={styles.block}
           />
@@ -1167,6 +1316,9 @@ export default function RiderJobDetailScreen() {
               onCompleted={handleHandoverCompleted}
               onAwaitingRelease={handleAwaitingRelease}
               onJobChanged={() => load('poll')}
+              scanInBar={scanInBar}
+              openScanRef={openHandoverScanRef}
+              onBusyChange={setHandoverBusy}
             />
           </TourTarget>
         )}
@@ -1467,7 +1619,7 @@ export default function RiderJobDetailScreen() {
             shadowStyle('lg', colors.shadowDark),
           ]}
         >
-          {!!stepHint && (flowActions.length > 0 || (isMine && !!job.errand && !finished)) && (
+          {!!stepHint && (hasFlowButton || (isMine && !!job.errand && !finished)) && (
             <View style={styles.hintRow}>
               <Icon name="info" size={15} color={colors.goldDeep} weight="fill" />
               <Text style={[typography.caption, styles.hintText, { color: colors.textMuted }]}>{stepHint}</Text>
@@ -1481,8 +1633,8 @@ export default function RiderJobDetailScreen() {
                 variant={ACTION_LOOK[primary].variant === 'ghost' ? 'primary' : ACTION_LOOK[primary].variant}
                 size="lg"
                 fullWidth
-                loading={primary === 'accept' && acceptingId === job.id}
-                loadingText={primary === 'accept' ? 'กำลังรับงาน...' : undefined}
+                {...barLoading(primary)}
+                disabled={barDisabled(primary)}
                 onPress={onAction(primary)}
               />
             </TourTarget>
@@ -1494,6 +1646,8 @@ export default function RiderJobDetailScreen() {
                 icon={ACTION_LOOK[secondary].icon}
                 variant="secondary"
                 fullWidth
+                {...barLoading(secondary)}
+                disabled={barDisabled(secondary)}
                 onPress={onAction(secondary)}
                 style={styles.gapTop}
               />
@@ -1512,7 +1666,7 @@ export default function RiderJobDetailScreen() {
               )}
             </TourTarget>
           )}
-          {isMine && finished && flowActions.length === 0 && (
+          {isMine && finished && !hasFlowButton && (
             <TourTarget id="rider.app.job.next-job">
               <Button3D
                 title="หางานต่อ"
@@ -1523,7 +1677,7 @@ export default function RiderJobDetailScreen() {
               />
             </TourTarget>
           )}
-          {!isMine && job.status === 'pending' && flowActions.length === 0 && (
+          {!isMine && job.status === 'pending' && !hasFlowButton && (
             <Text style={[typography.caption, styles.hint, { color: colors.textMuted }]}>
               ตอนนี้ยังรับงานนี้ไม่ได้ — กดเริ่มรับงานที่หน้าไรเดอร์ก่อนนะ
             </Text>
@@ -1914,9 +2068,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     padding: spacing.md,
     marginTop: spacing.sm,
-  },
-  navButton: {
-    marginTop: spacing.md,
   },
   // ---------- การ์ดรายละเอียด ----------
   cardHead: {

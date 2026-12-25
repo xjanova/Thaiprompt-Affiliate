@@ -133,7 +133,11 @@ export const useAcceptJob = ({ flow, onGone, onAccepted }: UseAcceptJobOptions) 
           return;
         }
         case 'OFFLINE':
-          Alert.alert('ยังไม่ได้เริ่มรับงาน', 'กด "เริ่มรับงาน" ก่อน แล้วค่อยรับงานนะ');
+          // เปิดงานจากแจ้งเตือนมาตรงๆ ได้แล้ว หน้านั้นไม่มีปุ่มเริ่มรับงาน → พาไปหน้าที่มี (อยู่หน้านั้นอยู่แล้ว = ไม่เปิดซ้อน)
+          Alert.alert('ยังไม่ได้เริ่มรับงาน', 'กด "เริ่มรับงาน" ก่อน แล้วค่อยรับงานนะ', [
+            { text: 'ไว้ก่อน', style: 'cancel' },
+            { text: 'ไปหน้าเริ่มรับงาน', onPress: () => router.navigate('/rider-jobs' as never) },
+          ]);
           return;
         case 'TOO_FAR':
           Alert.alert('งานนี้ไกลเกินไป', 'งานนี้อยู่ไกลจากตำแหน่งของคุณเกินระยะรับงาน ลองงานที่ใกล้กว่านะ');

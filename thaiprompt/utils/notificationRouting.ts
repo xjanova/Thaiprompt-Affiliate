@@ -2,7 +2,7 @@
  * แปลง data ของ push notification → path ในแอปที่จะเปิด
  *
  * รองรับ payload จาก wave 1:
- *   - rider_job_offer {job_id}                → /rider-jobs
+ *   - rider_job_offer {job_id}                → /rider-job-detail?id= (เปิดงานใบนั้นตรงๆ · payload ไม่มี job_id → /rider-jobs)
  *   - rider_job_update {job_id, event}        → /rider-job-detail?id= (event pickup_moved → &moved=1)
  *   - rider_account {event}                   → /rider
  *   - delivery_update {source_type, source_id} → ออเดอร์ร้านค้า / ตลาดสด
@@ -34,7 +34,7 @@
  *        admin / บทบาทอื่น → ไม่พาไปหน้าของผู้ซื้อ (ใช้ data.url ถ้าปลอดภัย)
  *     2) data.screen — rider-job-detail · merchant-order · order · order-handover
  *     3) เดาจากข้อมูลแบบเดิม (payload รุ่นเก่าไม่มี role / screen)
- *   - rider_job_offer {job_id, locked:true}   → /rider-job-detail?id= (ไรเดอร์ที่ผู้ซื้อล็อกเรียก ได้สิทธิ์รับก่อน)
+ *   - rider_job_offer {job_id, locked:true}   → /rider-job-detail?id= (ไรเดอร์ที่ผู้ซื้อล็อกเรียก ได้สิทธิ์รับก่อน — ปลายทางเดียวกับงานทั่วไป)
  *   - delivery_update + role=seller           → หน้าออเดอร์ของร้าน (/merchant/order/{id} · ตลาดสด /merchant/taladsod/orders?focus=)
  *       แก้บั๊ก: เดิมพาร้านไปหน้าผู้ซื้อ → "ไม่พบคำสั่งซื้อนี้" · payload ไม่มี role → หน้าผู้ซื้อ ซึ่งพาร้านต่อไปหน้าร้านเอง
  *         (ร้านค้า: GET /orders/{id} 404 แล้วเปิดฝั่งร้านได้ · ตลาดสด: viewer_role = seller)
@@ -85,9 +85,6 @@ const orderPathFor = (source: OrderSource | null, orderId: number | null, recipi
   if (source === 'shop') return orderId ? `/order/${orderId}` : '/orders';
   return orderId ? `/order/${orderId}` : '/orders';
 };
-
-/** เปิด/ปิดแบบ boolean ที่มากับ push (Expo ส่งเป็น string ได้) */
-const truthy = (value: unknown): boolean => value === true || value === 1 || value === '1' || value === 'true';
 
 /** หน้างานของไรเดอร์ */
 const riderJobPath = (jobId: number | null): string => (jobId ? `/rider-job-detail?id=${jobId}` : '/rider-jobs');
@@ -288,8 +285,8 @@ export const routeForNotification = (data: PushData | null | undefined): string 
 
   switch (type) {
     case 'rider_job_offer':
-      // ผู้ซื้อล็อกเรียกไรเดอร์คนนี้ → เปิดหน้างานนั้นเลย (มีสิทธิ์รับก่อนช่วงสั้นๆ)
-      path = truthy(data.locked) && jobId ? `/rider-job-detail?id=${jobId}` : '/rider-jobs';
+      // เปิดงานใบนั้นตรงๆ ให้กดรับได้ทันที — มีคนรับไปแล้ว หน้างานเสนองานที่ใกล้ที่สุดแทนเอง (NearestJobOffer)
+      path = jobId ? `/rider-job-detail?id=${jobId}` : '/rider-jobs';
       break;
     case 'rider_job_update':
       // pickup_moved = ร้านเคลื่อนที่ย้ายจุดรับของ → หน้างานแสดงป้ายเตือนให้เห็นชัด

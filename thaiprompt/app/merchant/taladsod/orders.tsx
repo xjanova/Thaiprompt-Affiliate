@@ -44,6 +44,7 @@ import { useOrderCases } from '@/components/merchant/useOrderCases';
 import type { DeclinePayload } from '@/services/api/orderCasesApi';
 import { useTheme, spacing, typography, type Tone } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
 
 const POLL_MS = 15_000;
 const NOTICE_MS = 4_000;
@@ -74,6 +75,8 @@ export default function TaladsodSellerOrdersScreen() {
   const params = useLocalSearchParams<{ status?: string; focus?: string }>();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const focusId = toId(params.focus);
+  // ร้านวางมือถือไว้ดูออเดอร์ระหว่างเตรียมของ → จอไม่ดับตอนหน้านี้อยู่ด้านหน้า
+  useKeepScreenOn('merchant-fm-orders', isAuthenticated);
 
   const [filter, setFilter] = useState<FmOrderFilter>(isFmOrderFilter(params.status) ? params.status : 'all');
   const [orders, setOrders] = useState<FmSellerOrder[]>([]);
