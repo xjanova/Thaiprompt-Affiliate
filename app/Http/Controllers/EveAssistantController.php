@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Services\Eve\EveActor;
 use App\Services\Eve\EveAdminBrain;
 use App\Services\Eve\EveBusinessUpgrade;
+use App\Services\Eve\EveClassroomGuide;
 use App\Services\Eve\EveConfig;
 use App\Services\Eve\EveKnowledge;
 use App\Services\Eve\EveMemberBrain;
@@ -112,7 +113,8 @@ class EveAssistantController extends Controller
         EveTourCatalog $tourCatalog,
         EveKnowledge $knowledge,
         EveTicketHandoff $handoff,
-        EveBusinessUpgrade $businessUpgrade
+        EveBusinessUpgrade $businessUpgrade,
+        EveClassroomGuide $classroom
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -162,6 +164,12 @@ class EveAssistantController extends Controller
         )));
         $menus = $actor->isAdmin() ? [] : $pages->match($actor, $data['message'], $topics);
 
+        // 🎓 ถามแบบอยากทำเป็นหรืออยากเข้าใจ → หาบทเรียนที่ตรงเรื่องมาช่วยตอบ และมีปุ่มพาไปเรียนต่อ
+        $findLesson = fn () => $classroom->find($actor, $data['message'], $topics, array_column($menus, 'route'));
+        $lesson = ! $actor->isAdmin() && ($classroom->wantsToLearn($data['message']) || $pages->isMenuQuestion($data['message']))
+            ? $findLesson()
+            : null;
+
         // 🧠 ประกอบสมองตามระดับผู้ใช้:
         //    ลูกค้า → บุคลิกผู้ช่วยร้าน + นิสัย/ของที่ชอบ (จากระบบ RPG) + บริบทหน้า
         //    แอดมิน → บุคลิกผู้ช่วยหลังบ้าน + ตัวเลขจริงจากระบบ (ห้าม AI เดาเลขเอง)
@@ -173,6 +181,9 @@ class EveAssistantController extends Controller
         if (! $actor->isAdmin()) {
             $pageTours = $tourCatalog->forRoute(is_string($data['page'] ?? null) ? $data['page'] : null);
             $systemPrompt .= "\n\n".$this->buildTourHintBlock($pageTours);
+            if (($lessonBlock = $classroom->describe($lesson)) !== '') {
+                $systemPrompt .= "\n\n".$lessonBlock;
+            }
         }
 
         // 🔒 กัน Prompt Injection: ประวัติสนทนาต้องมาจาก "ฝั่งเซิร์ฟเวอร์" เท่านั้น
@@ -267,10 +278,16 @@ class EveAssistantController extends Controller
                 $reply = 'ได้เลยค่ะ';
             }
 
-            // 🎫 Eve ไม่รู้คำตอบ / ลูกค้าอยากคุยกับทีมงาน → ชี้ไปตั๋วช่วยเหลือพร้อมปุ่มเสมอ (ไม่พึ่งว่าโมเดลจะจำกฎได้)
+            // 🎫 Eve ไม่รู้คำตอบ → พาไปห้องเรียน / ลูกค้าอยากคุยกับทีมงาน → ชี้ไปตั๋วช่วยเหลือ พร้อมปุ่มเสมอ (ไม่พึ่งว่าโมเดลจะจำกฎได้)
             $offerTicket = false;
+            $learn = null;
+            $unknown = false;
             if (! $actor->isAdmin()) {
-                [$reply, $offerTicket] = $handoff->finish($reply, $data['message'], $actor, $products !== []);
+                $unknown = $products === [] && $handoff->admitsUnknown($reply);
+                $lesson ??= $unknown ? $findLesson() : null;
+                [$reply, $offerTicket] = $handoff->finish($reply, $data['message'], $actor, $products !== [], $lesson);
+                // ค้นสินค้าอยู่ไม่ต้องชวนเรียน · ไม่รู้คำตอบและไม่มีบทที่ตรง → พาไปหน้ารวมห้องเรียน
+                $learn = ($lesson !== null && $search === null) || $unknown ? $classroom->action($lesson) : null;
             }
 
             // 🎓 ถามวิธีใช้งาน → แนบบทสอนสปอตไลต์ของหน้านี้ให้กดเริ่มได้ทันที (ข้อมูลเขียนไว้แล้ว ไม่ใช่ AI แต่ง)
@@ -283,7 +300,7 @@ class EveAssistantController extends Controller
             }
 
             // 👑 คุยเรื่องนักธุรกิจและยังเป็นผู้บริโภค → มีปุ่มให้ Eve อัปเกรดให้เลย
-            $actions = $pages->actionsFor($actor, $menus, $routeName, $offerTicket);
+            $actions = $pages->actionsFor($actor, $menus, $routeName, $offerTicket, $learn, $unknown && $lesson !== null);
             if ($offer = $businessUpgrade->offer($actor, $data['message'])) {
                 $actions = array_slice([$offer, ...$actions], 0, EvePageContext::MAX_ACTIONS);
             }
@@ -667,11 +684,12 @@ class EveAssistantController extends Controller
             .'— ใช้ตัวเลขจากบล็อกนั้นตรงๆ ห้ามคิดเลขเอง. ถ้าไม่มีบล็อกนั้นมา แปลว่ายังดูให้ไม่ได้ '
             .'ให้บอกตรงๆ แล้วชี้หน้าที่เขาไปดูเองได้ ห้ามเดาตัวเลขเด็ดขาด. '
             .'ห้ามแต่งราคา/สต็อก/โปรโมชั่น/กติกา/ชื่อเมนูที่ไม่รู้จริง. '
-            // 🎫 เจ้าของสั่ง: ไม่รู้ = แนะนำระบบ ticket (EveTicketHandoff เติมปุ่มและประโยคให้อีกชั้น)
+            // 🎫 เจ้าของสั่ง: ไม่มีข้อมูล = พามาห้องเรียน แล้วค่อยระบบ ticket (EveTicketHandoff เติมปุ่มและประโยคให้อีกชั้น)
             .'ถ้าไม่รู้คำตอบหรือไม่มีข้อมูล ให้บอกตรงๆ ว่าไม่ทราบ '
+            .'ถ้าเป็นเรื่องวิธีใช้งานหรือแผนธุรกิจ ชวนไปเรียนที่ห้องเรียน (เรียนฟรี มีบทเรียนวิธีใช้ทุกส่วน'.($tier === EveActor::TIER_GUEST ? ' ต้องเข้าสู่ระบบก่อน' : '').') '
             .($tier === EveActor::TIER_GUEST
-                ? 'แล้วแนะนำหน้าติดต่อเรา หรือให้เข้าสู่ระบบแล้วเปิดตั๋วช่วยเหลือ (Ticket) ถามทีมงาน. '
-                : 'แล้วแนะนำให้เปิดตั๋วช่วยเหลือ (Ticket) ถามทีมงาน ระบบมีปุ่มให้กดใต้ข้อความ. ')
+                ? 'ถ้าเป็นเรื่องอื่นแนะนำหน้าติดต่อเรา หรือให้เข้าสู่ระบบแล้วเปิดตั๋วช่วยเหลือ (Ticket) ถามทีมงาน. '
+                : 'ถ้าเป็นเรื่องอื่นหรือปัญหาเฉพาะตัว แนะนำให้เปิดตั๋วช่วยเหลือ (Ticket) ถามทีมงาน ระบบมีปุ่มให้กดใต้ข้อความ. ')
             .'คุณตรวจสอบภายหลังหรือเปิดตั๋วแทนลูกค้าไม่ได้ ห้ามบอกว่าจะไปตรวจสอบให้.'
             .EveConfig::extraPromptBlock();
     }

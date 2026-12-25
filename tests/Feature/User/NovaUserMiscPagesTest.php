@@ -252,6 +252,7 @@ class NovaUserMiscPagesTest extends TestCase
             'price' => 800,
             'compare_at_price' => 1000,
             'commission_rate' => 10,
+            'pv_value' => 12.5,
             'stock_quantity' => 10,
             'stock_status' => 'in_stock',
             'is_active' => true,
@@ -265,7 +266,9 @@ class NovaUserMiscPagesTest extends TestCase
             ->assertSee('หมวดทดสอบ')
             ->assertSee('-20%')
             ->assertSee('ดูสินค้าและแชร์')
-            ->assertSee('nvm-um-mp__rate', false);
+            ->assertSee('nvm-um-mp__rate', false)
+            ->assertSee('12.5 PV')
+            ->assertDontSee('คอมมิชชั่นที่คุณจะได้รับ');
     }
 
     public function test_home_lists_recent_pending_and_paid_commissions(): void
