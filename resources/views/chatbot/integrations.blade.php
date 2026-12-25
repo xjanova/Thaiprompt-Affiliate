@@ -3,7 +3,7 @@
 @section('title', 'Platform Integrations - ' . $bot->display_name)
 
 @section('content')
-<div class="container-fluid px-4 py-4">
+<div class="container-fluid px-4 py-4 pb-28">
     <!-- Header -->
     <div class="row mb-4">
         <div class="col-12">
@@ -76,38 +76,6 @@
         @endforeach
     </div>
 
-    <!-- Webhook URL -->
-    <div class="row mt-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-bottom">
-                    <h5 class="mb-0">
-                        <i class="fas fa-link text-primary me-2"></i>
-                        Webhook URL
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted mb-3">ใช้ URL นี้สำหรับตั้งค่า Webhook ในแต่ละแพลตฟอร์ม:</p>
-                    <div class="input-group">
-                        <input type="text" class="form-control" value="{{ url('/webhook/chatbot/' . $bot->id) }}" readonly id="webhookUrl">
-                        <button class="btn btn-outline-primary" onclick="copyWebhookUrl()">
-                            <i class="fas fa-copy"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    @include('chatbot._line-webhook', ['line' => $bot->lineIntegration])
 </div>
 @endsection
-
-@push('scripts')
-<script>
-function copyWebhookUrl() {
-    const input = document.getElementById('webhookUrl');
-    input.select();
-    document.execCommand('copy');
-    alert('คัดลอก URL แล้ว');
-}
-</script>
-@endpush
