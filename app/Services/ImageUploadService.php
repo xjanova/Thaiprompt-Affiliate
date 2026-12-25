@@ -39,7 +39,7 @@ class ImageUploadService
             $path = "{$directory}/{$filename}";
 
             // เปิดแบบคุมหน่วยความจำ ย่อให้พอดีกรอบ (ไม่ขยาย) แล้วเก็บเป็น WebP
-            Storage::disk($disk)->put($path, $this->toWebP($file, $maxWidth, $maxHeight, $quality));
+            SafeImage::write($disk, $path, $this->toWebP($file, $maxWidth, $maxHeight, $quality));
 
             return $path;
         } catch (ImageTooLargeException $e) {
@@ -208,7 +208,7 @@ class ImageUploadService
             $thumbnailPath = $pathInfo['dirname'].'/thumb_'.$pathInfo['basename'];
 
             // Save thumbnail
-            Storage::disk('public')->put($thumbnailPath, $encoded);
+            SafeImage::write('public', $thumbnailPath, $encoded);
 
             return $thumbnailPath;
         } catch (Exception $e) {
@@ -277,7 +277,7 @@ class ImageUploadService
             $pathInfo = pathinfo($sourcePath);
             $webpPath = $pathInfo['dirname'].'/'.$pathInfo['filename'].'.webp';
 
-            Storage::disk('public')->put($webpPath, $encoded);
+            SafeImage::write('public', $webpPath, $encoded);
 
             return $webpPath;
         } catch (Exception $e) {
@@ -312,7 +312,7 @@ class ImageUploadService
             // 🃏 (2026-06-08) ย่อให้พอดีกรอบ 9:16 โดยคงสัดส่วนต้นฉบับ — "ไม่ครอป ไม่ยืด"
             //   เดิม cover(400×600 = 2:3) บังคับเต็มกรอบ → ครอปหัว/ตีนไพ่ที่ออกแบบมาเป็น 9:16 ทิ้งถาวร
             //   ใหม่ scaleDown(540×960 = 9:16) → เก็บภาพไพ่เต็มใบไม่ขาด (display ใช้ object-contain คู่กัน)
-            Storage::disk('public')->put($path, $this->toWebP($file, $width, $height, $quality));
+            SafeImage::write('public', $path, $this->toWebP($file, $width, $height, $quality));
 
             return $path;
         } catch (ImageTooLargeException $e) {
