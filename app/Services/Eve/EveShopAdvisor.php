@@ -118,7 +118,7 @@ class EveShopAdvisor
     // =====================================================================
 
     /**
-     * ยอดขายและสินค้าของร้านค้าออนไลน์
+     * ยอดขายและสินค้าของร้าน e-commerce
      *
      * @return array{0: callable(): Builder, 1: Collection<int, object>, 2: Collection<int, object>} [รายการขาย, ยอดรายสินค้า, สินค้าที่เปิดขาย]
      */
@@ -178,7 +178,7 @@ class EveShopAdvisor
     }
 
     /**
-     * ยอดขายและสินค้าของร้านตลาดสด
+     * ยอดขายและสินค้าของร้านตลาดไทยพร้อม
      *
      * @return array{0: callable(): Builder, 1: Collection<int, object>, 2: Collection<int, object>} [รายการขาย, ยอดรายสินค้า, สินค้าที่เปิดขาย]
      */

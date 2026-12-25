@@ -1,4 +1,4 @@
-{{-- เปิด/ปิดรายงานเช้าของเจ้าของร้านที่ล็อกอินอยู่ — ใช้ในแดชบอร์ดร้านค้าออนไลน์และร้านตลาดสด (ธีมโนวา) --}}
+{{-- เปิด/ปิดรายงานเช้าของเจ้าของร้านที่ล็อกอินอยู่ — ใช้ในแดชบอร์ดร้าน e-commerce และร้านตลาดไทยพร้อม (ธีมโนวา) --}}
 @php $enabled = app(\App\Services\Shop\ShopMorningReport::class)->isEnabled((int) auth()->id()); @endphp
 <section {{ $attributes->class('nvm-card nvm-box') }} aria-labelledby="morning-report-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Morning report</small><h2 id="morning-report-h">รายงานเช้า</h2></div>

@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 use Throwable;
 
 /**
- * ☀️ ส่งรายงานเช้าให้เจ้าของร้านค้าออนไลน์และร้านตลาดสด (วันละครั้งต่อคน รันซ้ำได้)
+ * ☀️ ส่งรายงานเช้าให้เจ้าของร้าน e-commerce และร้านตลาดไทยพร้อม (วันละครั้งต่อคน รันซ้ำได้)
  *
  * @example php artisan shop:morning-report
  */
@@ -18,7 +18,7 @@ class ShopMorningReportCommand extends Command
 {
     protected $signature = 'shop:morning-report';
 
-    protected $description = 'ร้านค้า/ตลาดสด: ส่งรายงานเช้า (ยอดเมื่อวาน ออเดอร์รอจัดการ ของหมด) เข้าเว็บและแอป';
+    protected $description = 'ร้าน e-commerce / ตลาดไทยพร้อม: ส่งรายงานเช้า (ยอดเมื่อวาน ออเดอร์รอจัดการ ของหมด) เข้าเว็บและแอป';
 
     public function handle(ShopMorningReport $reports): int
     {

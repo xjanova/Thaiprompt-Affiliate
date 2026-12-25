@@ -10,7 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * เจ้าของร้านเปิด/ปิดรายงานเช้าของตัวเอง (ใช้ร่วมกันทั้งร้านค้าออนไลน์และร้านตลาดสด)
+ * เจ้าของร้านเปิด/ปิดรายงานเช้าของตัวเอง (ใช้ร่วมกันทั้งร้าน e-commerce และร้านตลาดไทยพร้อม)
  */
 class MorningReportController extends Controller
 {

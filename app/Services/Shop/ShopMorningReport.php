@@ -136,7 +136,7 @@ class ShopMorningReport
                 $day['out'] !== [] ? 'ของหมดแล้ว ควรเติม: '.$this->names($day['out']) : null,
                 $day['low'] !== [] ? 'ใกล้หมด: '.$this->names($day['low']) : null,
             ]));
-            $parts[] = count($shops) > 1 ? ($type === 'store' ? 'ร้านค้าออนไลน์: ' : 'ร้านตลาดสด: ').$text : $text;
+            $parts[] = count($shops) > 1 ? ($type === 'store' ? 'ร้าน e-commerce: ' : 'ร้านตลาดไทยพร้อม: ').$text : $text;
         }
 
         return ! $worth ? null : [
