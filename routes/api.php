@@ -1004,7 +1004,9 @@ Route::prefix('v1/chatbot')->middleware(['auth:sanctum', 'bot.package'])->name('
         Route::get('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'show'])->name('show');
         Route::put('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'update'])->name('update');
         Route::delete('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'destroy'])->name('destroy');
-        Route::post('/{id}/test', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'test'])->name('test');
+        // ทุกครั้งที่ทดสอบอาจเสียค่า AI ของเว็บ จึงจำกัดต่อผู้ใช้ และรวมในโควต้ารายวัน (config/chatbot.php)
+        Route::post('/{id}/test', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'test'])
+            ->middleware('throttle:10,1,api-chatbot-test')->name('test');
         Route::post('/{id}/clone', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'clone'])->name('clone');
         Route::get('/{id}/stats', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'stats'])->name('stats');
 
