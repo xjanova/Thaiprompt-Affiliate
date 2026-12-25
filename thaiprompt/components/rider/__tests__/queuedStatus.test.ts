@@ -60,6 +60,8 @@ describe('เวลาทำของร้าน', () => {
 
   it('ร้านเห็นเวลาถอยหลังตามนาฬิกา server', () => {
     expect(prepCountdown(due(4), now)).toMatchObject({ text: 'เหลือ 4 นาที', tone: 'gold' });
+    // เครื่องช้ากว่า server ไม่กี่วินาที ต้องไม่ขึ้น 16 ตอนเพิ่งกด 15
+    expect(prepCountdown(due(15), now - 5_000)?.text).toBe('เหลือ 15 นาที');
     expect(prepCountdown(due(2), now)?.tone).toBe('warning');
     expect(prepCountdown(due(-3), now)).toMatchObject({ text: 'เลยเวลามา 3 นาที', tone: 'danger' });
     expect(prepCountdown(null, now)).toBeNull();

@@ -23,6 +23,7 @@ import { isFeatureEnabled } from '@/config/appConfig';
 import { getAvatarUrl } from '@/utils/user';
 import { introVideoToShow } from '@/services/introVideo';
 import { startScreenSettled, takeStartRoutes } from '@/services/startScreen';
+import { markHomeReady } from '@/utils/homeReady';
 import { useTheme, radii, spacing } from '@/theme';
 
 /** ป้ายออฟไลน์ (แสดงเฉพาะตอนไม่มีเน็ต) */
@@ -61,6 +62,7 @@ export default function TabLayout() {
   const userId = user?.id;
   useFocusEffect(
     useCallback(() => {
+      markHomeReady();
       if (!isAuthenticated || !userId) return;
       let cancelled = false;
       takeStartRoutes(userId).then((routes) => {

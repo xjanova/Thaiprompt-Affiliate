@@ -4,6 +4,7 @@
 
 import { router } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
+import { waitForHome } from './homeReady';
 import { routeForNotification } from './notificationRouting';
 
 /** รอตรวจ token ไม่เกินเท่านี้ (ms) แล้วไปต่อ */
@@ -36,6 +37,8 @@ export const openNotificationTarget = async (
   { fallbackToInbox = true }: { fallbackToInbox?: boolean } = {}
 ): Promise<void> => {
   await waitForAuth();
+  // ล็อกอินอยู่ = หน้าต้อนรับกำลังจะพาไปแท็บหลัก → รอให้จบก่อน ไม่งั้นหน้าที่เปิดโดนทับหาย
+  if (useAuthStore.getState().isAuthenticated) await waitForHome();
 
   const path = routeForNotification(data);
   if (path !== '/notifications' || fallbackToInbox) router.push(path as never);

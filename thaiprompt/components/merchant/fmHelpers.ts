@@ -227,6 +227,7 @@ export interface PrepCountdown {
 
 /**
  * นับถอยหลังเวลาทำ — "เหลือ 4 นาที" / "ถึงเวลาแล้ว" / "เลยเวลามา 3 นาที" (นับตามเวลา server)
+ * ปัดเป็นนาทีที่ใกล้ที่สุด: นาฬิกาเครื่องช้ากว่า server แค่วินาทีเดียว ปัดขึ้นจะกลายเป็น "เหลือ 16 นาที" ทั้งที่เพิ่งกด 15
  * ไม่มีเวลา/เวลาใช้ไม่ได้ = null
  */
 export const prepCountdown = (
@@ -236,7 +237,7 @@ export const prepCountdown = (
 ): PrepCountdown | null => {
   const left = msUntil(dueAt, clockOffset, now);
   if (left === null) return null;
-  const minutes = left >= 0 ? Math.ceil(left / 60_000) : -Math.floor(-left / 60_000);
+  const minutes = left >= 0 ? Math.round(left / 60_000) : -Math.floor(-left / 60_000);
   if (minutes > 0) return { text: `เหลือ ${minutes} นาที`, tone: minutes <= 3 ? 'warning' : 'gold', minutes };
   if (minutes === 0) return { text: 'ถึงเวลาแล้ว', tone: 'warning', minutes: 0 };
   return { text: `เลยเวลามา ${-minutes} นาที`, tone: 'danger', minutes };
