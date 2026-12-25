@@ -2,9 +2,11 @@
  * เปิดปลายทางของแจ้งเตือน — ใช้ร่วมกันทั้งตอนแตะ push และแตะรายการในกล่องแจ้งเตือน
  */
 
+import { Alert } from 'react-native';
 import { router } from 'expo-router';
+import { openWebsite } from '@/components/ui/WebsiteButton';
 import { useAuthStore } from '@/stores/authStore';
-import { routeForNotification } from './notificationRouting';
+import { routeForNotification, websitePathForNotification } from './notificationRouting';
 
 /** รอตรวจ token ไม่เกินเท่านี้ (ms) แล้วไปต่อ */
 const AUTH_WAIT_MS = 8000;
@@ -36,6 +38,13 @@ export const openNotificationTarget = async (
   { fallbackToInbox = true }: { fallbackToInbox?: boolean } = {}
 ): Promise<void> => {
   await waitForAuth();
+
+  // เรื่องที่มีเฉพาะบนเว็บ (ตั๋วช่วยเหลือ) → เปิดเว็บแบบล็อกอินให้ · เปิดไม่ได้ → บอกผู้ใช้ แล้วไปกล่องแจ้งเตือนให้แตะใหม่ได้
+  const webPath = websitePathForNotification(data);
+  if (webPath) {
+    if ((await openWebsite(webPath)) !== 'failed') return;
+    Alert.alert('เปิดเว็บไซต์ไม่สำเร็จ', 'ลองใหม่อีกครั้งนะ');
+  }
 
   const path = routeForNotification(data);
   if (path !== '/notifications' || fallbackToInbox) router.push(path as never);
