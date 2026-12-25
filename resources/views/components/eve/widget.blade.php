@@ -268,7 +268,7 @@ html.eve-nobar .eve-edge{display:flex}
                         <div class="flex flex-wrap gap-1.5 mt-0.5" role="group" aria-label="ตัวเลือกคำตอบ">
                             <template x-for="(c,ci) in m.choices" :key="ci">
                                 <button type="button" @click="choose(c.text)" :disabled="busy"
-                                        class="min-h-[36px] px-3 py-1.5 text-xs rounded-full border whitespace-nowrap border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100 disabled:opacity-50"
+                                        class="min-h-[36px] px-3 py-1.5 text-xs rounded-full border whitespace-nowrap border-violet-300 bg-violet-50 text-violet-800 hover:bg-purple-100 disabled:opacity-50"
                                         x-text="c.label"></button>
                             </template>
                         </div>
