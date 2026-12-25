@@ -186,7 +186,7 @@ describe('กระดานออเดอร์รวม', () => {
     expect(selectedTab()).toBe('ใหม่ 2 ออเดอร์');
     const shown = text();
     expect(shown.indexOf('#0034')).toBeLessThan(shown.indexOf('#4821'));
-    ['กะเพราไก่', 'ไม่ใส่ถั่ว', 'เสื้อยืด', 'ร้านออนไลน์', 'ตลาดสด'].forEach((word) => expect(shown).toContain(word));
+    ['กะเพราไก่', 'ไม่ใส่ถั่ว', 'เสื้อยืด', 'ร้าน e-commerce', 'ตลาดไทยพร้อม'].forEach((word) => expect(shown).toContain(word));
   });
 
   it('กด 15 ครั้งเดียว = รับพร้อมบอกเวลา แล้วพาไปช่อง "ทำอยู่" เมื่อช่องใหม่ว่าง', async () => {
@@ -231,7 +231,7 @@ describe('กระดานออเดอร์รวม', () => {
     expect(getQueuedActions()).toHaveLength(0);
   });
 
-  it('ร้านออนไลน์: ยืนยันรับในกระดาน · เรียกไรเดอร์เปิดหน้าออเดอร์ที่ขั้นนั้น', async () => {
+  it('ร้าน e-commerce: ยืนยันรับในกระดาน · เรียกไรเดอร์เปิดหน้าออเดอร์ที่ขั้นนั้น', async () => {
     boardReply = board(null, [online()]);
     await show(<MerchantBoardScreen />);
     mockPost.mockImplementation(() => {
@@ -265,10 +265,10 @@ describe('กระดานออเดอร์รวม', () => {
     expect(text()).toContain('กะเพราไก่');
   });
 
-  it('ร้านตลาดสดปิดอยู่ = บอก · ไม่มีร้าน / server รุ่นเก่า = มีทางไปต่อ', async () => {
+  it('ร้านตลาดไทยพร้อมปิดอยู่ = บอก · ไม่มีร้าน / server รุ่นเก่า = มีทางไปต่อ', async () => {
     boardReply = board([], null, false);
     await show(<MerchantBoardScreen />);
-    expect(text()).toContain('ร้านตลาดสดปิดอยู่');
+    expect(text()).toContain('ร้านตลาดไทยพร้อมปิดอยู่');
     await act(async () => tree?.unmount());
 
     boardReply = fail(403, 'NOT_A_SELLER');
@@ -278,7 +278,7 @@ describe('กระดานออเดอร์รวม', () => {
 
     boardReply = fail(404, 'NOT_FOUND');
     await show(<MerchantBoardScreen />);
-    await press('ออเดอร์ร้านออนไลน์');
+    await press('ออเดอร์ร้าน e-commerce');
     expect(mockRouter.replace).toHaveBeenCalledWith('/merchant/orders');
   });
 
@@ -294,7 +294,7 @@ describe('กระดานออเดอร์รวม', () => {
 describe('ปุ่มรับบนแจ้งเตือนของร้าน', () => {
   const freshData = { type: 'fresh_market_order', role: 'seller', order_id: 12, voice: 'seller_new_order' };
 
-  it('ตลาดสด: เปิดหน้าออเดอร์แล้วรับ 15 นาทีให้ครั้งเดียว', async () => {
+  it('ตลาดไทยพร้อม: เปิดหน้าออเดอร์แล้วรับ 15 นาทีให้ครั้งเดียว', async () => {
     mockParams.value = { focus: '12' };
     rememberNotificationAction('accept', freshData);
     mockPost.mockResolvedValue(ok(fresh({ order_status: 'preparing', allowed_actions: ['ready'], prep_due_at: iso(15) })));
@@ -329,7 +329,7 @@ describe('ปุ่มรับบนแจ้งเตือนของร้�
     expect(mockStopAlarm).toHaveBeenCalledWith('fresh-market', 12);
   });
 
-  it('ร้านออนไลน์: ยืนยันรับให้ครั้งเดียว', async () => {
+  it('ร้าน e-commerce: ยืนยันรับให้ครั้งเดียว', async () => {
     mockParams.value = { id: '34' };
     const detail = (allowed: string[]) =>
       ok({ order: { ...online(), status_label: 'รอยืนยัน', note: null }, customer: { name: 'ก' }, shipping: null, items: [], totals: {}, rider: null, tracking: {}, tracking_history: [], allowed_actions: allowed });

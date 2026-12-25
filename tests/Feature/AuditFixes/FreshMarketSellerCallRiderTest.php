@@ -17,7 +17,7 @@ use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
- * ร้านตลาดสดกดเรียกไรเดอร์ใหม่เองได้ (กติกา 2026-12-18) — ต้องใช้ MySQL
+ * ร้านตลาดไทยพร้อมกดเรียกไรเดอร์ใหม่เองได้ (กติกา 2026-12-18) — ต้องใช้ MySQL
  *
  * เดิม: ออเดอร์พร้อมส่งที่เรียกไรเดอร์ไม่สำเร็จ หรืองานไรเดอร์ถูกยกเลิกก่อนรับของ ค้างอยู่จนกว่าแอดมินจะกดเรียกใหม่ให้
  * ใหม่: ร้านกด "เรียกไรเดอร์ใหม่" (action = call_rider) ได้เองทั้งในแอปและหน้าเว็บ
@@ -37,7 +37,7 @@ class FreshMarketSellerCallRiderTest extends TestCase
         Cache::flush();
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,

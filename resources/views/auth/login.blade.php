@@ -658,6 +658,8 @@
         })();
     </script>
     <x-pwa.install />
+    {{-- น้อง Eve: ต้องอยู่ก่อนสแตก scripts เสมอ ไม่งั้นสคริปต์ของเธอไม่ถูกพิมพ์ กล่องแชทจะค้างเปิด --}}
     <x-eve.page-widget />
+    @stack('scripts')
 </body>
 </html>

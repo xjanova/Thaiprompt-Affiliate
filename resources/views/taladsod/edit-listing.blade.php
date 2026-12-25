@@ -1,5 +1,5 @@
 {{--
- | แก้ไขสินค้า (taladsod.listing.edit) — ร้านตลาดสด — ธีมโนวาเต็ม (layouts.user-nova)
+ | แก้ไขสินค้า (taladsod.listing.edit) — ร้านตลาดไทยพร้อม — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@editListing (สินค้าของร้านอื่น = 403)
  | ตัวแปร: $listing, $seller, $categories, $maxCashbackPercent, $optionGroups (API รวมตัวเลือกที่ปิดขาย), $gp (สถานะค่า GP ของร้าน)
  | ส่งฟอร์ม PUT taladsod.listing.update (multipart) — ฟิลด์ตาม partials/listing-form + is_available, remove_images[], main_image, option_groups_present=1
@@ -7,7 +7,7 @@
  --}}
 @extends('layouts.user-nova')
 
-@section('title', 'แก้ไข '.$listing->title.' · ร้านตลาดสด')
+@section('title', 'แก้ไข '.$listing->title.' · ร้านตลาดไทยพร้อม')
 
 @php
     $ui = \App\Support\TaladsodWebUi::class;

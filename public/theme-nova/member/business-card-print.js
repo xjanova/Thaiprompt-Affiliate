@@ -39,7 +39,7 @@
         pages.forEach((p, i) => {
             obj(pageId(i), () => push('<</Type/Page/Parent 2 0 R/MediaBox' + box(0, 0, p.w, p.h)
                 + (p.trim ? '/BleedBox' + box(0, 0, p.w, p.h) + '/TrimBox' + box(...p.trim) : '')
-                + '/Resources<</XObject<</Im ' + imgId(p.image) + ' 0 R' + (p.back ? '/Bk ' + imgId(p.back) + ' 0 R' : '') + '>>>>/Contents ' + (pageId(i) + 1) + ' 0 R>>'));
+                + '/Resources<</XObject<</Im ' + imgId(p.image) + ' 0 R' + (p.back ? '/Bk ' + imgId(p.back) + ' 0 R' : '') + (p.list || []).map((k) => '/I' + k + ' ' + imgId(k) + ' 0 R').join('') + '>>>>/Contents ' + (pageId(i) + 1) + ' 0 R>>'));
             obj(pageId(i) + 1, () => stream('', enc.encode(p.content)));
         });
         const xref = size;
@@ -119,5 +119,36 @@
         return buildPdf(images, pages);
     }
 
-    global.TpBusinessCardPrint = { pdf: pdf };
+    /**
+     * ป้ายหลายแบบเรียงบน A4 พร้อมเส้นตัด (ป้าย QR ของสตูดิโอ QR)
+     *
+     * @param {Array<() => Promise<HTMLCanvasElement>>} draws ตัววาดของแต่ละป้าย เรียกทีละอันแล้วคืนแรมทันที · ลำดับที่จะพิมพ์อยู่ใน order (เลขซ้ำได้ = หลายใบ)
+     * @param {{w: number, h: number, gap: number, order: number[]}} o ขนาดจริงของป้ายเป็นมิลลิเมตร
+     */
+    async function tile(draws, o) {
+        const images = [];
+        for (const draw of draws) {
+            const c = await draw();
+            images.push({ w: c.width, h: c.height, bytes: await jpegBytes(c) });
+            c.width = c.height = 0;
+        }
+        const cols = Math.max(1, Math.floor((210 - 12 + o.gap) / (o.w + o.gap)));
+        const rows = Math.max(1, Math.floor((297 - 12 + o.gap) / (o.h + o.gap)));
+        const x0 = (210 - cols * o.w - (cols - 1) * o.gap) / 2;
+        const y0 = (297 - rows * o.h - (rows - 1) * o.gap) / 2;
+        const pages = [];
+        for (let at = 0; at < o.order.length; at += cols * rows) {
+            const part = o.order.slice(at, at + cols * rows);
+            let out = '0.25 w 0.6 G\n';
+            part.forEach((k, i) => {
+                const x = x0 + (i % cols) * (o.w + o.gap), y = 297 - y0 - o.h - Math.floor(i / cols) * (o.h + o.gap);
+                out += 'q ' + nums([o.w, 0, 0, o.h, x, y]) + ' cm /I' + k + ' Do Q\n' + nums([x, y, o.w, o.h]) + ' re S\n';
+            });
+            pages.push({ w: 210, h: 297, image: 0, list: [...new Set(part)], content: out });
+        }
+
+        return buildPdf(images, pages);
+    }
+
+    global.TpBusinessCardPrint = { pdf: pdf, tile: tile };
 })(window);

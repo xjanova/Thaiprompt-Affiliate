@@ -29,6 +29,11 @@ class QrBarcode extends Model
         'last_scanned_at',
         'scan_analytics',
         'short_url',
+        'is_dynamic',
+        'is_active',
+        'with_referral',
+        'source_type',
+        'source_id',
     ];
 
     protected $casts = [
@@ -37,6 +42,9 @@ class QrBarcode extends Model
         'scan_analytics' => 'array',
         'is_favorite' => 'boolean',
         'is_public' => 'boolean',
+        'is_dynamic' => 'boolean',
+        'is_active' => 'boolean',
+        'with_referral' => 'boolean',
         'last_scanned_at' => 'datetime',
     ];
 
@@ -60,8 +68,9 @@ class QrBarcode extends Model
     protected static function generateUniqueShortUrl(): string
     {
         do {
-            $shortUrl = Str::random(8);
-        } while (static::where('short_url', $shortUrl)->exists());
+            // ตัวเล็กล้วน อ่านและพิมพ์ตามได้ง่าย และฐานข้อมูลเทียบแบบไม่สนตัวใหญ่เล็กอยู่แล้ว
+            $shortUrl = strtolower(Str::random(8));
+        } while (static::withTrashed()->where('short_url', $shortUrl)->exists());
 
         return $shortUrl;
     }
@@ -152,7 +161,15 @@ class QrBarcode extends Model
      */
     public function getShortUrlFullAttribute()
     {
-        return route('qr-barcode.redirect', $this->short_url);
+        return route('qr.go', $this->short_url);
+    }
+
+    /**
+     * ข้อความที่ฝังใน QR จริง ๆ: ลิงก์ติดตาม = ลิงก์สั้นของระบบ · แบบตรง = เนื้อหาเดิม
+     */
+    public function getEncodedAttribute(): string
+    {
+        return $this->is_dynamic ? $this->short_url_full : (string) $this->content;
     }
 
     /**

@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Cache;
  * ใช้ทั้งตอนเตือนซ้ำ (OrderVoiceAlertService) และตอนเลือกช่องเสียงก่อนส่ง push (OrderPushPolicy)
  *
  * - ร้านค้า: VendorStore::orderBlockReason() (พักร้าน / นอกเวลาเปิด) — เงื่อนไขเดียวกับตอนชำระเงิน
- * - ตลาดสด: FreshMarketSeller::isOpenNow() (กดปิด / เลยเวลา / นอกเวลาเปิด)
+ * - ตลาดไทยพร้อม: FreshMarketSeller::isOpenNow() (กดปิด / เลยเวลา / นอกเวลาเปิด)
  * - ร้านถูกระงับหรือปิดใช้งาน = นับว่าปิด (กดรับออเดอร์ไม่ได้อยู่แล้ว)
  */
 class ShopOpenState

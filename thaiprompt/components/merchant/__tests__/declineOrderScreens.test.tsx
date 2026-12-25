@@ -1,5 +1,5 @@
 /**
- * ยกเลิกออเดอร์จากหน้าออเดอร์ของร้าน (ร้านออนไลน์ + ตลาดสด) — ต้องส่งรหัสกับข้อความ และไม่ทำของที่กรอกหาย
+ * ยกเลิกออเดอร์จากหน้าออเดอร์ของร้าน (ร้าน e-commerce + ตลาดไทยพร้อม) — ต้องส่งรหัสกับข้อความ และไม่ทำของที่กรอกหาย
  *
  * รัน: npx jest components/merchant/__tests__/declineOrderScreens.test.tsx
  */
@@ -177,7 +177,7 @@ const detail = (over: Record<string, unknown> = {}, allowed = ['confirm', 'cance
   },
 });
 
-describe('ร้านออนไลน์', () => {
+describe('ร้าน e-commerce', () => {
   beforeEach(() => {
     mockParams.value = { id: '88' };
     mockApi.getSellerOrder.mockResolvedValue(detail());
@@ -259,7 +259,7 @@ describe('ร้านออนไลน์', () => {
   });
 });
 
-describe('ตลาดสด', () => {
+describe('ตลาดไทยพร้อม', () => {
   const order = (over: Record<string, unknown> = {}) => ({
     id: 5,
     order_number: 'FM-5',

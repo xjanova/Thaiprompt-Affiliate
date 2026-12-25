@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * HomeController - Frontend ตลาดสดไทยพร้อม
+ * HomeController - Frontend ตลาดไทยพร้อม
  *
  * หน้าเว็บสาธารณะ: หน้าแรก, ค้นหา, สินค้า, ผู้ขาย
  * หน้าผู้ซื้อ: ออเดอร์ของฉัน, ยกเลิก, ยืนยันรับ, รีวิว
@@ -49,7 +49,7 @@ class HomeController extends Controller
      */
     public function landingBuyer(Request $request)
     {
-        // บันทึกที่มาเพื่อ redirect ไป LINE ตลาดสดหลังสมัคร
+        // บันทึกที่มาเพื่อ redirect ไป LINE ตลาดไทยพร้อมหลังสมัคร
         session(['register_origin' => 'taladsod']);
 
         if ($request->filled('ref') && preg_match('/^[A-Za-z0-9]{32}$/', (string) $request->get('ref'))) {
@@ -82,7 +82,7 @@ class HomeController extends Controller
     // ===== หน้าสาธารณะ =====
 
     /**
-     * หน้าแรกตลาดสด
+     * หน้าแรกตลาดไทยพร้อม
      */
     public function index()
     {
@@ -122,7 +122,7 @@ class HomeController extends Controller
             ->limit(6)
             ->get();
 
-        // ช่างบริการไม่แสดงในหน้าตลาดสดแล้ว — ข้อมูลในตาราง service_providers ตอนนี้เป็นข้อมูลตัวอย่างจาก seeder
+        // ช่างบริการไม่แสดงในหน้าตลาดไทยพร้อมแล้ว — ข้อมูลในตาราง service_providers ตอนนี้เป็นข้อมูลตัวอย่างจาก seeder
         // (ยอดงาน/ดาวที่ตั้งขึ้นเอง) โชว์ให้ลูกค้าเห็นบนหน้าจริงไม่ได้
 
         return view('taladsod.home', compact(
@@ -1174,7 +1174,7 @@ class HomeController extends Controller
     }
 
     /**
-     * ตลาดสดไม่มีแพ็กเกจแล้ว — บอกเหตุผลเสมอ (คงเส้นทางไว้ให้หน้าเก่าที่ยังเปิดค้างอยู่)
+     * ตลาดไทยพร้อมไม่มีแพ็กเกจแล้ว — บอกเหตุผลเสมอ (คงเส้นทางไว้ให้หน้าเก่าที่ยังเปิดค้างอยู่)
      */
     public function subscribe(): RedirectResponse
     {

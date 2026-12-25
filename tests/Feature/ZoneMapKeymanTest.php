@@ -65,7 +65,8 @@ class ZoneMapKeymanTest extends TestCase
             ->assertDontSee('จองอำเภอที่ว่างทั้งจังหวัด')
             ->assertDontSee('ปักหมุดออฟฟิศ')
             ->assertDontSee('บันทึกข้อมูลผู้จัดการเขต')
-            ->assertSee('แชทหาผู้จัดการเขต');
+            ->assertSee('ผู้จัดการเขตใกล้คุณ')
+            ->assertSee('ร้องเรียน');
     }
 
     public function test_keyman_page_keeps_all_controls(): void
@@ -130,16 +131,15 @@ class ZoneMapKeymanTest extends TestCase
         $this->keymanProfile($this->member);
         ZoneClaim::create(['user_id' => $this->member->id, 'amp_code' => '1002', 'pro_code' => '10']);
 
-        $data = $this->actingAs($this->member)->getJson(route('user.zone-map.data'))->assertOk()->json('data');
+        // (2026-12-25) ผู้ใช้ทั่วไปไม่ได้ข้อมูลทั้งประเทศแล้ว
+        $this->actingAs($this->member)->getJson(route('user.zone-map.data'))->assertForbidden();
 
-        $this->assertFalse($data['me']['keyman']);
-        $this->assertFalse($data['me']['profile']);
+        $data = $this->actingAs($this->keyman)->getJson(route('user.zone-map.data'))->assertOk()->json('data');
         $this->assertSame([$this->keyman->id], array_column($data['managers'], 'id'));
         $this->assertSame([self::AMP => $this->keyman->id], $data['claims']);
 
-        $mine = $this->actingAs($this->keyman)->getJson(route('user.zone-map.data'))->json('data.me');
-        $this->assertTrue($mine['keyman']);
-        $this->assertTrue($mine['profile']);
+        $this->assertTrue($data['me']['keyman']);
+        $this->assertTrue($data['me']['profile']);
     }
 
     public function test_member_can_chat_a_zone_manager_and_the_manager_is_notified(): void
@@ -204,7 +204,7 @@ class ZoneMapKeymanTest extends TestCase
     {
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1', 'boolean', 'zone_map');
 
-        $this->actingAs($this->member)->get(route('user.zone-map.index'))
+        $this->actingAs($this->member)->get(route('user.zone-map.index', ['view' => 'book']))
             ->assertOk()
             ->assertSee('สมัครเป็นผู้จัดการเขต')
             ->assertSee('จองพื้นที่นี้');

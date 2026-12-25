@@ -21,7 +21,7 @@ use Illuminate\Validation\Rule;
  *
  * GET /api/v1/seller/rider-pay                 ร้านค้า (ด่าน SellerPanelGate เหมือน /seller/store)
  * PUT /api/v1/seller/rider-pay
- * GET /api/v1/fresh-market/seller/rider-pay    ร้านตลาดสดของผู้เรียก (fresh_market_sellers.user_id)
+ * GET /api/v1/fresh-market/seller/rider-pay    ร้านตลาดไทยพร้อมของผู้เรียก (fresh_market_sellers.user_id)
  * PUT /api/v1/fresh-market/seller/rider-pay
  *
  * GET รับ query ทดลอง bonus, bonus_peak, free_delivery → คำนวณใหม่โดยไม่บันทึก (และไม่เรียก AI สด)
@@ -53,7 +53,7 @@ class RiderPayApiController extends Controller
         return $denied ?? $this->update($request, $store);
     }
 
-    // ===== ร้านตลาดสด =====
+    // ===== ร้านตลาดไทยพร้อม =====
 
     public function showFreshMarket(Request $request): JsonResponse
     {

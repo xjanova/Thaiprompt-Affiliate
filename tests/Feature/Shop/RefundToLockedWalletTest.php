@@ -66,7 +66,7 @@ class RefundToLockedWalletTest extends TestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสด', 'ai_provider' => 'groq', 'ai_model' => 'x', 'platform_fee_percentage' => 0, 'fee_mode' => 'percentage',
+            'brand_name' => 'ตลาดไทยพร้อม', 'ai_provider' => 'groq', 'ai_model' => 'x', 'platform_fee_percentage' => 0, 'fee_mode' => 'percentage',
             'escrow_enabled' => true, 'cod_enabled' => false, 'rider_enabled' => false, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);
         FreshMarketSetting::clearCache();

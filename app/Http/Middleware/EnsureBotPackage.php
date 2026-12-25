@@ -57,7 +57,7 @@ class EnsureBotPackage
     private function wayIn(User $user): array
     {
         if ($user->role !== 'seller') {
-            return ['user.seller-apply.index', 'บอทแชทใช้ได้เฉพาะร้านที่มีแพ็กเกจแชทบอท AI เริ่มจากสมัครเปิดร้านก่อน'];
+            return ['user.seller-apply.index', 'บอทแชทใช้ได้เฉพาะร้านที่มีแพ็กเกจแชทบอท AI เริ่มจากสมัครเปิดร้าน e-commerce ก่อน'];
         }
 
         $store = VendorStore::currentFor($user);

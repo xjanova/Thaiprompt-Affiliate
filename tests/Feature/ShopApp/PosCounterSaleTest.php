@@ -337,6 +337,8 @@ class PosCounterSaleTest extends TestCase
 
     public function test_refund_reverses_one_sale_once_with_stock_vat_and_the_open_drawer(): void
     {
+        // เฉพาะร้านจด VAT ที่ขายหน้าร้านแล้วถูกหัก VAT (เจ้าของสั่ง 2026-12-25)
+        $this->store->forceFill(['vat_registered' => true])->save();
         $this->product->update(['stock_quantity' => 2]);
         $sale = $this->saleOf($this->cashierSale(['quantity' => 2]));
         $this->assertSame('out_of_stock', $this->product->fresh()->stock_status);

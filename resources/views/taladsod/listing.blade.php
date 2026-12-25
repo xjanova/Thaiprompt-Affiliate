@@ -1,5 +1,5 @@
 {{--
- | หน้ารายละเอียดสินค้าตลาดสด (taladsod.listing) — ธีม V4 (frontend-v4)
+ | หน้ารายละเอียดสินค้าตลาดไทยพร้อม (taladsod.listing) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@listing
  | ตัวแปร: $listing (seller, category, optionGroups.options), $optionGroups (API: id,name,selection_type,is_required,min_select,max_select,rule_label,options[]),
  |         $relatedListings, $reviews, $reviewStats, $deliveryBaseRate, $deliveryPerKm, $paymentMethods, $riderEnabled, $isOwner,
@@ -9,12 +9,12 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', $listing->title.' · ตลาดสดไทยพร้อม')
-@section('meta_description', \Illuminate\Support\Str::limit(strip_tags((string) ($listing->description ?: $listing->title.' จาก '.($listing->seller?->shop_name ?? 'ตลาดสดไทยพร้อม'))), 155))
+@section('title', $listing->title.' · ตลาดไทยพร้อม')
+@section('meta_description', \Illuminate\Support\Str::limit(strip_tags((string) ($listing->description ?: $listing->title.' จาก '.($listing->seller?->shop_name ?? 'ตลาดไทยพร้อม'))), 155))
 
 @section('meta')
     <meta property="og:type" content="product">
-    <meta property="og:title" content="{{ $listing->title }} · ตลาดสดไทยพร้อม">
+    <meta property="og:title" content="{{ $listing->title }} · ตลาดไทยพร้อม">
     <meta property="og:description" content="{{ \Illuminate\Support\Str::limit(strip_tags((string) $listing->description), 150) }}">
     @if($listing->primary_image)
         <meta property="og:image" content="{{ \Illuminate\Support\Str::startsWith($listing->primary_image, ['http://', 'https://']) ? $listing->primary_image : url($listing->primary_image) }}">
@@ -75,7 +75,7 @@
         @include('taladsod.partials.nav', ['active' => null])
 
         <nav class="sf-breadcrumb" aria-label="เส้นทางหน้า" style="margin:4px 0 16px;">
-            <a href="{{ route('taladsod.home') }}">ตลาดสด</a>
+            <a href="{{ route('taladsod.home') }}">ตลาดไทยพร้อม</a>
             <i class="fas fa-chevron-right" style="font-size:9px;" aria-hidden="true"></i>
             @if($listing->category)
                 <a href="{{ route('taladsod.category', $listing->category->slug) }}">{{ $listing->category->name }}</a>

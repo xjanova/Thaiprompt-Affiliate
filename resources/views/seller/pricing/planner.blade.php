@@ -55,11 +55,9 @@
             @endif
         </div>
         <div class="tp-card" style="padding:16px 17px;">
-            <span style="font-size:12px; color:var(--ink2); font-weight:700;">🧾 VAT ของร้าน</span>
-            {{-- เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น) = ลูกค้าจ่าย VAT เพิ่มตอนชำระ ไม่หักจากเงินร้าน ไม่ว่าร้านจะจด VAT หรือไม่ --}}
-            @php($buyerVatPct = rtrim(rtrim(number_format((float) ($buyerVatRate ?? 0), 2), '0'), '.'))
-            <div style="font-size:17px; font-weight:800; margin-top:8px;">{{ ($buyerVatRate ?? 0) > 0 ? 'ลูกค้าจ่าย VAT เพิ่ม' : ($vatRegistered ? 'จดทะเบียน VAT' : 'ไม่ได้จด VAT') }}</div>
-            <div class="sv4-hint">{{ ($buyerVatRate ?? 0) > 0 ? 'VAT '.$buyerVatPct.'% บวกบนยอดชำระของลูกค้า แพลตฟอร์มนำส่ง ไม่หักจากเงินร้าน' : ($vatRegistered ? 'ถอด VAT 7/107 ออกจากยอดขาย' : 'ไม่หัก VAT') }} · <a href="{{ route('seller.store.settings') }}#tax" class="sv4-link">ตั้งค่า</a></div>
+            <span style="font-size:12px; color:var(--ink2); font-weight:700;">🧾 ภาษีของร้าน</span>
+            <div style="font-size:15px; font-weight:800; margin-top:8px;">{{ $vatNote['title'] }}</div>
+            <div class="sv4-hint">{{ $vatNote['note'] }} · <a href="{{ route('seller.store.settings') }}#tax" class="sv4-link">ตั้งค่า</a></div>
         </div>
         <div class="tp-card" style="padding:16px 17px;">
             <span style="font-size:12px; color:var(--ink2); font-weight:700;">⚖️ ราคาคุ้มทุน</span>
@@ -448,7 +446,7 @@ function pricingPlanner(cfg) {
             return [
                 { key: 'price', label: 'ราคาขาย', strong: true, value: (s) => s.price !== null ? fmtMoney(s.price) : '—' },
                 { key: 'gp', label: 'ค่า GP แพลตฟอร์ม', value: (s) => neg(b(s, 'gp_amount')), style: bad },
-                { key: 'vat', label: 'VAT (7/107)', value: (s) => neg(b(s, 'vat_amount')), style: bad },
+                { key: 'vat', label: 'VAT ที่หักจากร้าน', value: (s) => neg(b(s, 'vat_amount')), style: bad },
                 { key: 'pool', label: 'ค่าแนะนำสินค้า', value: (s) => neg(b(s, 'referral_pool_amount')), style: bad },
                 { key: 'fee', label: 'ค่าธรรมเนียมรับชำระ', value: (s) => neg(b(s, 'payment_fee')), style: bad },
                 { key: 'net', label: 'ร้านได้รับสุทธิ', strong: true, value: (s) => s.seller_net_per_unit !== null ? fmtMoney(s.seller_net_per_unit) : '—' },

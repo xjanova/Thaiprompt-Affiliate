@@ -40,7 +40,7 @@
                 <span class="nv-ccard__ic"><i class="fas fa-book-open" aria-hidden="true"></i></span>
                 <span class="nv-ccard__en">HELP CENTER</span>
                 <b class="nv-ccard__title">คู่มือการใช้งาน</b>
-                <span class="nv-ccard__text">วิธีใช้ร้านค้า ตลาดสด ไรเดอร์ และกระเป๋าเงิน</span>
+                <span class="nv-ccard__text">วิธีใช้ร้านค้า ตลาดไทยพร้อม ไรเดอร์ และกระเป๋าเงิน</span>
             </a>
             <a class="nv-ccard" href="{{ $ctR('faq') }}">
                 <span class="nv-ccard__ic"><i class="fas fa-circle-question" aria-hidden="true"></i></span>

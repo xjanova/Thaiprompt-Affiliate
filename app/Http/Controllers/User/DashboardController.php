@@ -7,7 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Models\VendorStore;
 use App\Rules\NotReservedEmailDomain;
 use App\Services\AccountEmailChangeService;
+use App\Services\IdCardService;
 use App\Services\ImageUploadService;
+use App\Services\RiderAccountService;
+use App\Services\Security\AccountPassword;
 use App\Support\AccountEmail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -300,9 +303,6 @@ class DashboardController extends Controller
             $kycStatus = $user->kyc_status ?? 'not_submitted';
         }
 
-        // แสดง KYC Alert เฉพาะเมื่อยังไม่ได้ส่งเอกสาร หรือถูกปฏิเสธ
-        $showKycAlert = in_array($kycStatus, ['not_submitted', 'rejected']);
-
         // ===============================================
         // 12. สถานะรักษายอด (Volume Retention)
         // ===============================================
@@ -319,6 +319,17 @@ class DashboardController extends Controller
         $referralUrl = ($mlmMember && $mlmMember->member_code && \Illuminate\Support\Facades\Route::has('line.registration.register'))
             ? route('line.registration.register', ['ref' => $mlmMember->member_code])
             : null;
+
+        // ===============================================
+        // 14. บัตรสมาชิก + บัตรไรเดอร์ (เฉพาะที่อนุมัติแล้ว)
+        // ===============================================
+
+        // บัตรมีปัญหาต้องไม่ทำให้แดชบอร์ดล่ม — null = หน้าแสดงชื่อกับรหัสแทนรูปบัตร
+        $idCards = app(IdCardService::class);
+        $rider = app(RiderAccountService::class)->findForUser($user);
+        $memberCard = rescue(fn () => $idCards->memberBundle($user));
+        $riderCard = $rider?->status === 'approved' ? rescue(fn () => $idCards->riderBundle($rider)) : null;
+        $cardFontsUrl = $idCards->fontsUrl();
 
         // ===============================================
         // Return View พร้อมข้อมูลทั้งหมด
@@ -362,9 +373,13 @@ class DashboardController extends Controller
             'stats',
             'chartData',
 
+            // บัตร
+            'memberCard',
+            'riderCard',
+            'cardFontsUrl',
+
             // KYC
             'kycStatus',
-            'showKycAlert',
 
             // Retention
             'retentionStatus'
@@ -454,6 +469,7 @@ class DashboardController extends Controller
 
         return view('user.home', compact(
             'user',
+            'mlmMember',
             'walletBalance',
             'walletGrowth',
             'pendingCommission',
@@ -829,12 +845,21 @@ class DashboardController extends Controller
     /**
      * อัปเดตรหัสผ่านของ User
      *
+     * สมัครผ่าน LINE และยังไม่เคยตั้งรหัสผ่าน = ไม่ต้องกรอกรหัสเดิม (AccountPassword)
+     *
      * @return \Illuminate\Http\RedirectResponse
      */
-    public function updatePassword(Request $request)
+    public function updatePassword(Request $request, AccountPassword $passwords)
     {
+        $user = Auth::user();
+        $neverSet = $passwords->neverSet($user);
+
+        if ($neverSet && $passwords->needsOwnerConfirm($user)) {
+            return redirect($passwords->confirmUrl());
+        }
+
         $request->validate([
-            'current_password' => ['required', 'string'],
+            'current_password' => $neverSet ? ['nullable'] : ['required', 'string'],
             'new_password' => ['required', 'string', Password::min(8)->mixedCase()->numbers(), 'confirmed'],
         ], [
             'current_password.required' => 'กรุณากรอกรหัสผ่านปัจจุบัน',
@@ -843,16 +868,21 @@ class DashboardController extends Controller
             'new_password.confirmed' => 'รหัสผ่านไม่ตรงกัน',
         ]);
 
-        $user = Auth::user();
+        if ($neverSet) {
+            $passwords->setFirst($user, $request->new_password);
 
-        // Check if current password is correct
-        if (! Hash::check($request->current_password, $user->password)) {
-            return back()->with('error', 'รหัสผ่านปัจจุบันไม่ถูกต้อง');
+            return back()->with('success', AccountEmail::isDeliverable($user->email)
+                ? 'ตั้งรหัสผ่านสำเร็จ ครั้งต่อไปเข้าสู่ระบบด้วยอีเมลกับรหัสผ่านนี้ หรือ LINE ก็ได้'
+                : 'ตั้งรหัสผ่านสำเร็จ เพิ่มอีเมลจริงในโปรไฟล์ด้วย จึงจะใช้รหัสผ่านนี้เข้าสู่ระบบได้');
         }
 
-        // Check if new password is same as current password
+        // แสดงข้อผิดพลาดที่ฟอร์มรหัสผ่าน (หน้าเลื่อนไปหาให้เอง)
+        if (! Hash::check($request->current_password, $user->password)) {
+            return back()->withErrors(['current_password' => 'รหัสผ่านปัจจุบันไม่ถูกต้อง']);
+        }
+
         if (Hash::check($request->new_password, $user->password)) {
-            return back()->with('error', 'รหัสผ่านใหม่ต้องไม่เหมือนกับรหัสผ่านเดิม');
+            return back()->withErrors(['new_password' => 'รหัสผ่านใหม่ต้องไม่เหมือนกับรหัสผ่านเดิม']);
         }
 
         // Update password

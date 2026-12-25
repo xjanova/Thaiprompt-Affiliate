@@ -1,5 +1,5 @@
 {{--
- | รายละเอียดออเดอร์ตลาดสด (admin.fresh-market.orders.show) — ธีม V4
+ | รายละเอียดออเดอร์ตลาดไทยพร้อม (admin.fresh-market.orders.show) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@showOrder:
  |   $order (with buyer, seller.user, listing, riderJob.rider), $allowedActions (role admin จาก FreshMarketOrder::ACTIONS), $canRedispatch,
  |   $walletTransactions, $platformTransactions, $gpDebt (WalletDebt|null), $history (status_history)
@@ -9,7 +9,7 @@
 --}}
 @extends('layouts.admin-royal')
 
-@section('title', 'ออเดอร์ #'.$order->order_number.' · ตลาดสด')
+@section('title', 'ออเดอร์ #'.$order->order_number.' · ตลาดไทยพร้อม')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')

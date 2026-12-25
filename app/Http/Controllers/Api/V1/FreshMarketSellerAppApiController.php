@@ -13,7 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * หน้าร้านตลาดสดในแอป (อ่านอย่างเดียว) — ของที่เดิมต้องเปิดเว็บ
+ * หน้าร้านตลาดไทยพร้อมในแอป (อ่านอย่างเดียว) — ของที่เดิมต้องเปิดเว็บ
  *
  * - GET /fresh-market/seller/earnings      รายได้ร้าน (ตัวเลขชุดเดียวกับหน้าเว็บ /taladsod/seller/earnings)
  * - GET /fresh-market/seller/listing-form  ค่าที่ฟอร์มลงขาย/แก้สินค้าต้องใช้ (หมวดหมู่ หน่วย ความสด เพดานแคชแบ็ค อัตรา GP โควต้า)
@@ -119,11 +119,11 @@ class FreshMarketSellerAppApiController extends FreshMarketApiController
             // ค่า GP ของร้านนี้: gp_rate, gp_free, gp_free_until, gp_rate_after, gp_note ...
             ...PricingEngine::gpStatePayload($earnings->gpState($seller)),
             // 🏪 (2026-12-19) ช่อง price/store_price = ราคาร้าน · ส่งไรเดอร์ระบบบวก GP บนราคาที่ลูกค้าเห็น (ร้านได้ราคาร้านเต็ม)
-            //    รับเองที่ร้านไม่มี GP · ตลาดสดไม่มี VAT ทุกกรณี — คำนวณตัวอย่างต่อช่องทางได้จาก GET /seller/price-preview?store_price=
+            //    รับเองที่ร้านไม่มี GP · ตลาดไทยพร้อมไม่มี VAT ทุกกรณี — คำนวณตัวอย่างต่อช่องทางได้จาก GET /seller/price-preview?store_price=
             'price_label' => 'ราคาร้าน (บาท)',
             'gp_mode' => 'markup',
             'vat_rate' => 0.0,
-            'pricing_note' => 'ราคาที่กรอก = ราคาร้าน (ลูกค้ารับเองที่ร้านจ่ายราคานี้) · สั่งส่งไรเดอร์ระบบบวก GP ให้อัตโนมัติ ร้านได้ราคาร้านเต็ม · ตลาดสดไม่มี VAT · '.NewShopGpFree::freshRuleText(),
+            'pricing_note' => 'ราคาที่กรอก = ราคาร้าน (ลูกค้ารับเองที่ร้านจ่ายราคานี้) · สั่งส่งไรเดอร์ระบบบวก GP ให้อัตโนมัติ ร้านได้ราคาร้านเต็ม · ตลาดไทยพร้อมไม่มี VAT · '.NewShopGpFree::freshRuleText(),
             'can_create_listing' => $canCreate,
             'limit_message' => $canCreate ? null : ((! $seller->is_active || $seller->is_suspended)
                 ? 'ร้านของคุณถูกระงับหรือปิดอยู่ ไม่สามารถลงขายได้'
@@ -135,7 +135,7 @@ class FreshMarketSellerAppApiController extends FreshMarketApiController
      * GET /api/v1/fresh-market/seller/price-preview?store_price=
      *
      * ตัวช่วยตั้งราคา (เจ้าของสั่ง 2026-12-19): กรอกราคาร้าน → เห็นทุกช่องทางว่าลูกค้าจ่ายเท่าไรและร้านได้จริงเท่าไร
-     * ตลาดสดไม่มี VAT ทุกกรณี · ตัวเลขชุดเดียวกับตอนสั่งซื้อจริง (PricingEngine::channelPreview)
+     * ตลาดไทยพร้อมไม่มี VAT ทุกกรณี · ตัวเลขชุดเดียวกับตอนสั่งซื้อจริง (PricingEngine::channelPreview)
      */
     public function pricePreview(Request $request): JsonResponse
     {

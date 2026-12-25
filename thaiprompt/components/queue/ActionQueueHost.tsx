@@ -55,7 +55,7 @@ const notifyDropped = (
 ): void => {
   // ไรเดอร์: สถานะบน server ไปไกลกว่าปุ่มที่ค้างแล้ว (เช่น สแกนรับของไปแล้ว) = ไม่ต้องรบกวน หน้างานแสดงสถานะล่าสุดเอง
   if (item.kind === 'rider_status' && reason.kind === 'rejected' && reason.code === 'INVALID_TRANSITION') return;
-  // ร้านออนไลน์: ครั้งแรกส่งถึงแล้วแต่คำตอบหาย → ส่งซ้ำ = ACTION_NOT_ALLOWED (ออเดอร์ถูกยกเลิก ร้านได้แจ้งเตือนแยกอยู่แล้ว)
+  // ร้าน e-commerce: ครั้งแรกส่งถึงแล้วแต่คำตอบหาย → ส่งซ้ำ = ACTION_NOT_ALLOWED (ออเดอร์ถูกยกเลิก ร้านได้แจ้งเตือนแยกอยู่แล้ว)
   if (item.kind === 'shop_order' && reason.kind === 'rejected' && reason.code === 'ACTION_NOT_ALLOWED') return;
   Alert.alert(
     'ส่งปุ่มที่กดไว้ไม่ได้',

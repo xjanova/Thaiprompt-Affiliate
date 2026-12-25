@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketController - Admin Panel ตลาดสดไทยพร้อม
+ * FreshMarketController - Admin Panel ตลาดไทยพร้อม
  *
  * จัดการ: Dashboard, Settings, Categories, Sellers, Listings, Orders (ยกเลิก/คืนเงิน/ปิด/เรียกไรเดอร์ใหม่), Commissions
  * ทุก action ที่กระทบเงิน/สถานะ บันทึก audit (status_history ในออเดอร์ + activity log)
@@ -33,7 +33,7 @@ use Illuminate\Support\Facades\Log;
 class FreshMarketController extends Controller
 {
     /**
-     * ค่าตั้งระบบตลาดสดที่เก็บใน settings (key => [type, ค่าเริ่มต้น, rule])
+     * ค่าตั้งระบบตลาดไทยพร้อมที่เก็บใน settings (key => [type, ค่าเริ่มต้น, rule])
      * ฟอร์มส่งมาเป็น market[<ชื่อหลังจุด>] เช่น market[pending_expiry_minutes]
      */
     public const MARKET_SETTINGS = [
@@ -55,7 +55,7 @@ class FreshMarketController extends Controller
     // ===== Dashboard =====
 
     /**
-     * แดชบอร์ดภาพรวมตลาดสด
+     * แดชบอร์ดภาพรวมตลาดไทยพร้อม
      */
     public function dashboard()
     {
@@ -153,7 +153,7 @@ class FreshMarketController extends Controller
             'ai_can_access_pricing' => 'boolean',
             'ai_max_context_messages' => 'nullable|integer|min:1|max:50',
             // 🔒 (2026-12-23) ไม่รับค่า GP / รูปแบบค่าธรรมเนียม / ค่าสมาชิก / จำนวนลงขาย จากฟอร์มนี้อีกแล้ว
-            //    ตลาดสด 10% คงที่ทุกร้าน ไม่ขายแพ็กเกจ (PricingEngine::FRESH_MARKET_GP_RATE) — ส่งมาก็ไม่ถูกบันทึก
+            //    ตลาดไทยพร้อม 10% คงที่ทุกร้าน ไม่ขายแพ็กเกจ (PricingEngine::FRESH_MARKET_GP_RATE) — ส่งมาก็ไม่ถูกบันทึก
             'default_search_radius_km' => 'required|numeric|min:1|max:100',
             'max_search_radius_km' => 'required|numeric|min:1|max:200',
             'escrow_enabled' => 'boolean',

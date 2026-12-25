@@ -10,8 +10,10 @@ use App\Models\PlatformWallet;
 use App\Models\Product;
 use App\Models\RiderJob;
 use App\Models\User;
+use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletTransaction;
+use App\Services\Wallet\WalletIncomeSource;
 use App\Services\Wallet\WalletTopupPackageService;
 use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
@@ -251,7 +253,8 @@ class RefundService
         // ไรเดอร์รอบ 2: ร้านออกค่าส่งให้ (ส่งฟรี) → หักจากยอดคืนได้ไม่เกินค่าส่งที่ผู้ซื้อจ่ายเอง
         // (งานส่งไม่สำเร็จ/ยังไม่ส่งมอบ = ไม่มีงาน completed → คืนเต็มจำนวน)
         if ((bool) $order->settlement_deferred) {
-            $completedFee = min($completedFee, max(0.0, (float) $order->shipping_fee - (float) ($order->shipping_discount ?? 0)));
+            // ค่าวิ่งไรเดอร์เป็นยอดก่อน VAT → เทียบกับค่าส่งที่ผู้ซื้อจ่ายส่วนที่ไม่ใช่ VAT
+            $completedFee = min($completedFee, max(0.0, $order->withoutVat((float) $order->shipping_fee) - $order->shippingDiscountWithoutVat()));
         }
 
         $withheld = round(min(max(0.0, $completedFee), max(0.0, (float) $order->total_amount)), 2);
@@ -429,7 +432,9 @@ class RefundService
                         "หักคืนรายได้จากออเดอร์ #{$order->order_number} (ลูกค้าได้รับเงินคืน): {$reason}",
                         $adminId,
                         1,
-                        ['order_number' => $order->order_number, 'ledger_id' => $ledger->id]
+                        // หักคืนจากเงินก้อนเดียวกับที่เคยได้ (ภาษีตอนถอนคิดจากที่มาของเงินที่เหลือ)
+                        ['order_number' => $order->order_number, 'ledger_id' => $ledger->id, 'income_source' => WalletIncomeSource::forLedger($ledger)],
+                        Wallet::TYPE_SHOP
                     );
                     $row['deducted_from_wallet'] = $clawed['deducted'];
                     $row['debt_id'] = $clawed['debt_id'];
@@ -480,7 +485,7 @@ class RefundService
         $bonus = round(max(0.0, (float) $order->rider_bonus_amount), 2);
         $subsidy = round(max(0.0, (float) $order->delivery_subsidy_amount), 2);
         $storeShippingDiscount = $order->getAttribute('discount_funded_by') === 'store'
-            ? round(max(0.0, (float) ($order->shipping_discount ?? 0)), 2)
+            ? round(max(0.0, $order->shippingDiscountWithoutVat()), 2)
             : 0.0;
         $total = round($bonus + $subsidy + $storeShippingDiscount, 2);
 
@@ -511,7 +516,14 @@ class RefundService
                     'rider_bonus_amount' => $bonus,
                     'delivery_subsidy_amount' => $subsidy,
                     'store_shipping_discount' => $storeShippingDiscount,
-                ]
+                    'income_source' => WalletIncomeSource::forLedger(EarningsLedger::where('source_type', 'Order')
+                        ->where('source_id', $order->id)
+                        ->where('user_id', (int) $sellerId)
+                        ->where('earning_type', EarningsLedger::TYPE_SELLER_SALE)
+                        ->latest('id')
+                        ->first(['id', 'breakdown'])),
+                ],
+                Wallet::TYPE_SHOP
             );
 
             $rows[] = [
@@ -725,14 +737,15 @@ class RefundService
         string $debtReason,
         ?int $adminId,
         int $priority,
-        array $metadata
+        array $metadata,
+        string $walletType = Wallet::TYPE_PERSONAL
     ): array {
         $amount = round($amount, 2);
         $deducted = 0.0;
         $debtId = null;
 
         $user = User::withTrashed()->find($userId);
-        $wallet = $user ? $this->wallets->getOrCreateWallet($user) : null;
+        $wallet = $user ? $this->wallets->walletOfType($user, $walletType) : null;
 
         // 🔐 (2026-12-22) ล็อก PIN ชั่วคราวก็หักคืนได้ (กติกาเดียวกับตอนรับเงินคืน) — เดิมได้เงินคืนเต็มแต่ Cash Back กลายเป็นหนี้
         //    ทั้งที่เงินอยู่ในกระเป๋าใบเดียวกัน = ใส่ PIN ผิดก่อนยกเลิกออเดอร์แล้วเก็บ Cash Back ไว้ได้ทุกครั้ง

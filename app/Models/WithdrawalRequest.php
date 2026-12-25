@@ -88,6 +88,14 @@ class WithdrawalRequest extends Model
     }
 
     /**
+     * ชื่อกระเป๋าที่ถอน (ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce)
+     */
+    public function getWalletLabelAttribute(): string
+    {
+        return $this->wallet?->type_label ?? 'กระเป๋าส่วนตัว';
+    }
+
+    /**
      * Get the payment method
      *
      * withTrashed: ผู้ใช้ลบบัญชีรับเงินได้หลังรายการจบ — ประวัติ/หน้าแอดมินยังต้องเห็นว่าโอนไปบัญชีไหน

@@ -17,10 +17,11 @@ use App\Services\GpSplitService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\Concerns\PlacesOrdersInZones;
+use Tests\Concerns\UsesShopWallet;
 use Tests\TestCase;
 
 /**
- * 🥬 (เจ้าของตัดสิน 2026-12-19 ข้อ 3) แบ่ง GP ตลาดสด — ใช้สัดส่วนเดียวกับร้านค้า (20/10/20/50)
+ * 🥬 (เจ้าของตัดสิน 2026-12-19 ข้อ 3) แบ่ง GP ตลาดไทยพร้อม — ใช้สัดส่วนเดียวกับร้านค้า (20/10/20/50)
  *
  * - แบ่งจาก GP ที่เหลือหลังจ่ายแคชแบ็คผู้ซื้อและค่าแนะนำเพื่อน (เจ้าของเลือก 1ก)
  * - ปิดออเดอร์ = แบ่งทันที ครั้งเดียว (ปิดซ้ำไม่แบ่งซ้ำ)
@@ -29,6 +30,7 @@ use Tests\TestCase;
 class FreshMarketGpSplitTest extends TestCase
 {
     use PlacesOrdersInZones, RefreshDatabase;
+    use UsesShopWallet;
 
     private FreshMarketService $service;
 
@@ -50,7 +52,7 @@ class FreshMarketGpSplitTest extends TestCase
         FreshMarketSetting::clearCache();
 
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -283,7 +285,7 @@ class FreshMarketGpSplitTest extends TestCase
         $this->assertSame(0, FreshMarketGpSplitPayout::where('fresh_market_order_id', $order->id)->count());
         $this->assertSame(0.0, $this->balanceOf($this->ceo));
         $this->assertSame(0.0, $this->balanceOf($this->keyman));
-        $this->assertSame(100.0, $this->balanceOf($this->sellerUser));
+        $this->assertSame(100.0, $this->marketBalance($this->sellerUser));
     }
 
     public function test_orders_completed_before_start_are_not_split(): void

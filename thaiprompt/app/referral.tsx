@@ -108,7 +108,7 @@ export default function ReferralScreen() {
     if (!shareLink || !code) return;
     try {
       await Share.share({
-        message: `มาใช้ ThaiPrompt สั่งของจากตลาดสดและร้านใกล้บ้านกัน ใช้รหัสแนะนำ ${code} ตอนสมัครนะ\n${shareLink}`,
+        message: `มาใช้ ThaiPrompt สั่งของจากตลาดไทยพร้อมและร้านใกล้บ้านกัน ใช้รหัสแนะนำ ${code} ตอนสมัครนะ\n${shareLink}`,
       });
     } catch {
       // ผู้ใช้ยกเลิกการแชร์

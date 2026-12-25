@@ -13,6 +13,7 @@ use App\Services\Classroom\ClassroomEnrollmentService;
 use App\Services\Classroom\ClassroomException;
 use App\Services\Classroom\ClassroomExerciseService;
 use App\Services\Classroom\ClassroomGuideCatalog;
+use App\Services\Classroom\ClassroomPaths;
 use App\Services\Classroom\ClassroomPresenter;
 use App\Services\Classroom\ClassroomProgressService;
 use App\Services\Classroom\ClassroomQuizService;
@@ -47,6 +48,7 @@ class ClassroomController extends Controller
         private readonly ClassroomEnrollmentService $enrollments,
         private readonly ClassroomExerciseService $exercises,
         private readonly ClassroomRewardService $rewards,
+        private readonly ClassroomPaths $paths,
     ) {}
 
     public function index(Request $request): View
@@ -56,8 +58,8 @@ class ClassroomController extends Controller
 
         $filters = [
             'category' => is_string($request->query('category')) ? mb_substr(trim($request->query('category')), 0, 120) : '',
-            // (2026-12-20) แยกหลักสูตรตามกลุ่ม: seller|rider|buyer|partner
-            'audience' => is_string($request->query('audience')) && in_array($request->query('audience'), ClassroomCourse::ROLES, true) ? $request->query('audience') : '',
+            // (2026-12-20) แยกหลักสูตรตามกลุ่ม: market|seller|rider|buyer|partner
+            'audience' => is_string($request->query('audience')) && isset(ClassroomPaths::PATHS[$request->query('audience')]) ? $request->query('audience') : '',
             'q' => is_string($request->query('q')) ? mb_substr(trim($request->query('q')), 0, 100) : '',
         ];
 
@@ -66,13 +68,21 @@ class ClassroomController extends Controller
             ->sortBy(fn (array $c) => $c['course_completed'] ? 1 : 0)
             ->values();
 
+        $catalog = $this->presenter->catalog($user, $filters);
+        $filtered = array_filter($filters) !== [];
+        // แผนที่การเรียนใช้หลักสูตรทั้งหมดเสมอ ไม่ขึ้นกับตัวกรองของแคตตาล็อก
+        $paths = $this->paths->build($filtered ? $this->presenter->catalog($user)['courses'] : $catalog['courses']);
+        $suggested = $filters['audience'] !== '' ? $filters['audience'] : $this->paths->suggest($user);
+
         return view('user.classroom.index', [
             'courses' => $this->presenter->courseList($user),
+            'paths' => $paths,
+            'activePath' => isset($paths[$suggested]) ? $suggested : (string) array_key_first($paths),
             'guides' => $this->guides->all(),
             'summary' => $this->rewards->summary($user),
             'myCourses' => $myCourses->take(4)->all(),
             'myCourseTotal' => $myCourses->count(),
-            'catalog' => $this->presenter->catalog($user, $filters),
+            'catalog' => $catalog,
             'filters' => $filters,
             'hasGeneral' => ClassroomCourse::query()->active()->general()->exists(),
             'pageTitle' => 'ห้องเรียน',

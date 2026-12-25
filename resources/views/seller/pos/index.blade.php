@@ -38,7 +38,8 @@
         <x-seller-kit.stat label="ยอดขายเดือนนี้" :value="'฿'.number_format($stats['month_sales'], 2)" icon="📊" tone="violet" :hint="number_format($stats['month_transactions']).' รายการ'" />
     </div>
 
-    {{-- 🧾 VAT ที่แพลตฟอร์มหัก + เงินที่ร้านได้จริง (เฉพาะบิลที่สำเร็จ) --}}
+    {{-- 🧾 VAT ที่แพลตฟอร์มหัก + เงินที่ร้านได้จริง (เฉพาะบิลที่สำเร็จ) — ร้านไม่จด VAT ไม่มีการหัก จึงไม่แสดง --}}
+    @if($stats['vat_config']['tax_enabled'] || $stats['month_vat'] > 0)
     <div class="tp-card" style="padding:16px 18px; display:flex; flex-direction:column; gap:12px;" data-tour="shop.pos.vat">
         <div class="tp-section-h">🧾 VAT และเงินที่ร้านได้จริง</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;">
@@ -50,13 +51,14 @@
         <div style="font-size:12px; color:var(--ink2); line-height:1.6;">
             @if($stats['vat_config']['tax_enabled'])
                 ราคาขายหน้าร้านรวม VAT {{ rtrim(rtrim(number_format($stats['vat_config']['tax_percentage'], 2), '0'), '.') }}% แล้ว (ไม่บวกเพิ่มที่หน้าร้าน) —
-                แพลตฟอร์มนำส่ง VAT แทนร้านแม้ร้านยังไม่ได้จด VAT และหักยอดนี้จากรายได้ที่ระบบโอนให้ร้านรอบถัดไป ·
+                แพลตฟอร์มนำส่ง VAT แทนร้าน และหักยอดนี้จากรายได้ที่ระบบโอนให้ร้านรอบถัดไป ·
                 ร้านที่จด VAT ขอใบกำกับภาษีของยอดที่นำส่งแล้วได้
             @else
-                ร้านตลาดสด ไม่มี VAT — ยอดขายหน้าร้านไม่ถูกหัก
+                เป็น VAT ของบิลก่อนหน้านี้ — ตอนนี้ร้านไม่ได้จด VAT บิลใหม่ไม่มีการหัก
             @endif
         </div>
     </div>
+    @endif
 
     {{-- เมนูด่วน --}}
     <div class="tp-card" style="padding:18px 20px;" data-tour="shop.pos.quick">

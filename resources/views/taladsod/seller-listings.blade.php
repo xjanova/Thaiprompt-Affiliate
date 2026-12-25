@@ -7,7 +7,7 @@
  --}}
 @extends('layouts.user-nova')
 
-@section('title', 'สินค้าของร้าน · ตลาดสด')
+@section('title', 'สินค้าของร้าน · ตลาดไทยพร้อม')
 
 @php
     $ui = \App\Support\TaladsodWebUi::class;
@@ -95,6 +95,7 @@
                 <div data-tour="market-shop.listings.actions" class="nvm-td-acts">
                     <a href="{{ route('taladsod.listing.edit', $listing->id) }}" class="nvm-btn nvm-btn--gold nvm-btn--sm nvm-td-grow">แก้ไข</a>
                     <a href="{{ route('taladsod.listing', $listing->slug) }}" class="nvm-td-ib" target="_blank" rel="noopener" aria-label="ดูหน้าสินค้า {{ $listing->title }}"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg></a>
+                    <a href="{{ route('qr-barcode.index', ['source' => 'listing', 'id' => $listing->id]) }}" class="nvm-td-ib" aria-label="ทำ QR และป้ายขายของ {{ $listing->title }}" title="ทำ QR และป้ายขาย"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg></a>
                     <button type="button" class="nvm-td-ib is-bad" aria-label="ลบ {{ $listing->title }}"
                             x-on:click="del = @js($listing->title); delUrl = @js(route('taladsod.listing.destroy', $listing->id))">
                         <svg class="nvm-ico"><use href="#nvm-i-x"/></svg>

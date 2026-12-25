@@ -60,6 +60,11 @@ class PromptPayProvider implements PaymentProviderInterface
             throw new Exception('Invalid payment amount');
         }
 
+        // 🏦 (2026-12-25) เติมกระเป๋าต้องเข้าบัญชีหลักเท่านั้น — บัญชีหลักไม่มีพร้อมเพย์ = ไม่ออก QR ของบัญชีอื่น
+        if ($transaction->type === 'wallet_topup' && app(CompanyBankAccount::class)->promptPayMissing()) {
+            throw new Exception('ช่องทางพร้อมเพย์ยังไม่พร้อมให้บริการ — กรุณาเลือกช่องทางอื่น');
+        }
+
         // ตรวจสอบ limits ถ้ามี gateway config
         [$minDeposit, $maxDeposit] = $this->amountLimits();
         $amount = $transaction->billAmount();
@@ -106,6 +111,13 @@ class PromptPayProvider implements PaymentProviderInterface
         $promptPayType = $this->bankAccount?->promptpay_type
             ?? $this->gateway?->getCredential('promptpay_type')
             ?? 'phone'; // phone, citizen_id, ewallet
+
+        // 🏦 (2026-12-25) เติมกระเป๋า: ใช้พร้อมเพย์ของบัญชีหลัก (แหล่งเดียวกับช่องทางโอนธนาคาร)
+        if ($transaction->type === 'wallet_topup' && ($receiver = app(CompanyBankAccount::class)->promptPayReceiver())) {
+            $promptPayId = $receiver['id'];
+            $promptPayName = $receiver['name'];
+            $promptPayType = $receiver['type'];
+        }
 
         // สร้าง reference number
         $refNo = 'PP-'.strtoupper(substr($transaction->transaction_id, -8));

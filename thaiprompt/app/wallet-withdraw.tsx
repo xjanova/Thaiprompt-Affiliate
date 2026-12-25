@@ -33,7 +33,7 @@ import {
   View,
 } from 'react-native';
 import { Text, TextInput } from '@/components/ui/Text';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
 import { useAuthStore } from '@/stores/authStore';
@@ -42,9 +42,13 @@ import {
   cancelWithdrawal,
   deletePayoutAccount,
   getWithdrawInfo,
+  moveOwnMoney,
   getWithdrawals,
   normalizeWithdrawPreview,
   previewWithdraw,
+  OWN_WALLET_LABELS,
+  toOwnWallet,
+  type OwnWallet,
   setDefaultPayoutAccount,
   setWalletPin,
   uploadPayoutAccountProof,
@@ -264,6 +268,72 @@ const accountVerifyState = (
   return { label: 'ยังไม่ยืนยัน', tone: 'warning' };
 };
 
+/** ย้ายเงินออกจากกระเป๋าที่เปิดอยู่ ไปอีกกระเป๋าของตัวเอง */
+const MoveMoneyCard = ({ from, targets, balance, onDone }: { from: OwnWallet; targets: OwnWallet[]; balance: number; onDone: () => void }) => {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  /** ยอดเดิมที่ยังไม่รู้ผล (เน็ตหลุด) ใช้คีย์เดิม = ไม่ย้ายซ้ำ */
+  const keyRef = useRef<{ amount: number; to: OwnWallet; key: string } | null>(null);
+  const [to, setTo] = useState<OwnWallet>(targets[0]);
+  const toLabel = OWN_WALLET_LABELS[to];
+
+  const submit = async () => {
+    if (busyRef.current) return;
+    const value = Number(amount) || 0;
+    if (value <= 0) return setError('กรอกจำนวนเงินที่จะย้าย');
+    if (exceedsBalance(value, balance)) return setError('ยอดเงินในกระเป๋าไม่พอ');
+    if (pin.length !== 6) return setError('กรอก PIN 6 หลัก');
+    busyRef.current = true;
+    setError(null);
+    try {
+      if (keyRef.current?.amount !== value || keyRef.current.to !== to) keyRef.current = { amount: value, to, key: newIdempotencyKey() };
+      const result = await moveOwnMoney({ from, to, amount: value, pin }, keyRef.current.key);
+      setPin('');
+      if (result.success) {
+        keyRef.current = null;
+        resultHaptic('success');
+        setAmount('');
+        setOpen(false);
+        Alert.alert('ย้ายเงินแล้ว', `ย้าย ${formatBaht(value, { decimals: 2 })} ไป${toLabel}แล้ว`);
+        onDone();
+        return;
+      }
+      // ตอบชัดเจนว่าไม่สำเร็จ → ครั้งหน้าคีย์ใหม่ · ไม่รู้ผล → คงคีย์เดิม
+      if (result.code === 'MOVE_FAILED' || result.code === 'VALIDATION_ERROR') keyRef.current = null;
+      resultHaptic('error');
+      setError(result.message);
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
+  if (!open) {
+    return <Button3D title={targets.length > 1 ? 'ย้ายเงินไปกระเป๋าอื่น' : `ย้ายเงินไป${toLabel}`} icon="arrows-clockwise" size="sm" variant="secondary" onPress={() => setOpen(true)} style={styles.secondary} />;
+  }
+  return (
+    <Card3D padding={spacing.lg} style={styles.secondary}>
+      <Text style={[typography.h3, { color: colors.textStrong }]}>ย้ายเงินไป{toLabel}</Text>
+      <Text style={[typography.bodySm, { color: colors.textMuted }]}>ไม่มีค่าธรรมเนียม ภาษีตอนถอนคิดตามที่มาเดิมของเงิน</Text>
+      {targets.length > 1 && (
+        <View style={styles.chipRow}>
+          {targets.map((t) => (
+            <Chip key={t} label={OWN_WALLET_LABELS[t]} selected={to === t} onPress={() => setTo(t)} />
+          ))}
+        </View>
+      )}
+      <MoneyInput value={amount} onChangeText={(t) => setAmount(sanitizeAmount(t))} keyboardType="decimal-pad" placeholder="0" accessibilityLabel="จำนวนเงินที่จะย้าย" />
+      <Field label="PIN 6 หลัก" value={pin} onChangeText={(t) => setPin(onlyDigits(t, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="••••••" style={styles.pinInput} />
+      {!!error && <ErrorNote text={error} />}
+      <Button3D title="ย้ายเงิน" icon="check-circle" fullWidth onPress={submit} style={styles.cta} />
+      <Button3D title="ยกเลิก" variant="ghost" size="sm" onPress={() => setOpen(false)} style={styles.secondary} />
+    </Card3D>
+  );
+};
+
 const PinSetupCard = ({ onDone }: { onDone: () => void }) => {
   const [pin, setPin] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -438,6 +508,11 @@ export default function WalletWithdrawScreen() {
   const { colors } = useTheme();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
+  // กระเป๋าที่จะถอน — ร้านตลาดไทยพร้อมเปิดมาพร้อม ?wallet=market · ร้าน e-commerce = shop
+  const params = useLocalSearchParams<{ wallet?: string }>();
+  const [wallet, setWallet] = useState<OwnWallet>(toOwnWallet(params.wallet));
+  const walletRef = useRef(wallet);
+
   const [info, setInfo] = useState<WithdrawInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -528,8 +603,9 @@ export default function WalletWithdrawScreen() {
       return;
     }
     if (mode === 'refresh') setRefreshing(true);
-    const result = await getWithdrawInfo();
-    if (!mountedRef.current) return;
+    const result = await getWithdrawInfo(wallet);
+    // สลับกระเป๋าไปแล้ว → ทิ้งคำตอบของกระเป๋าเดิม
+    if (!mountedRef.current || walletRef.current !== wallet) return;
     if (result.success) {
       setInfo(result.data);
       setLoadError(null);
@@ -544,7 +620,20 @@ export default function WalletWithdrawScreen() {
     setLoading(false);
     setRefreshing(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated]);
+  }, [isAuthenticated, wallet]);
+
+  /** สลับกระเป๋า — ยอด/ผลคำนวณของกระเป๋าเดิมใช้ต่อไม่ได้ */
+  const switchWallet = (next: OwnWallet) => {
+    if (next === walletRef.current || submittingRef.current) return;
+    walletRef.current = next;
+    selectionHaptic();
+    setInfo(null);
+    setPreview(null);
+    setAmount('');
+    setLoadError(null);
+    setLoading(true);
+    setWallet(next);
+  };
 
   useEffect(() => {
     loadInfo('initial');
@@ -564,7 +653,7 @@ export default function WalletWithdrawScreen() {
     }
     setPreviewLoading(true);
     const timer = setTimeout(async () => {
-      const result = await previewWithdraw(amountNum);
+      const result = await previewWithdraw(amountNum, wallet);
       if (!mountedRef.current || req !== previewReq.current) return;
       if (result.success) {
         setPreview(result.data);
@@ -578,7 +667,7 @@ export default function WalletWithdrawScreen() {
       setPreviewLoading(false);
     }, 500);
     return () => clearTimeout(timer);
-  }, [amountNum, info, previewRetry]);
+  }, [amountNum, info, previewRetry, wallet]);
 
   const selectedAccount: PayoutAccount | null = useMemo(
     () => info?.payment_methods.find((m) => m.id === accountId) || null,
@@ -645,7 +734,7 @@ export default function WalletWithdrawScreen() {
   };
 
   const sendWithdraw = async (request: WithdrawDraft, pinCode: string) => {
-    const signature = `${request.amount.toFixed(2)}|${request.account.id}|${request.note}`;
+    const signature = `${wallet}|${request.amount.toFixed(2)}|${request.account.id}|${request.note}`;
     if (!idempotencyRef.current || idempotencyRef.current.signature !== signature) {
       idempotencyRef.current = { signature, key: newIdempotencyKey() };
     }
@@ -655,6 +744,7 @@ export default function WalletWithdrawScreen() {
 
     const result = await withdraw(
       {
+        ...(wallet !== 'personal' ? { wallet } : {}),
         amount: request.amount,
         pin: pinCode,
         payment_method_id: request.account.id,
@@ -1015,6 +1105,8 @@ export default function WalletWithdrawScreen() {
       );
     }
 
+    // กระเป๋าที่เปิดอยู่ต้องอยู่ในรายการเสมอ (เข้ามาจากหน้าร้านที่ยังไม่มียอด) · ส่วนตัวอยู่หน้าสุด
+    const ownWallets = Array.from(new Set<OwnWallet>(['personal', ...info.wallets.map((w) => w.type), wallet]));
     const quickAmounts = [info.limits.min_amount, 500, 1000, info.balance]
       .map((v) => Math.floor(Number(v) || 0))
       .filter((v, i, arr) => v > 0 && v <= info.balance && arr.indexOf(v) === i);
@@ -1022,11 +1114,18 @@ export default function WalletWithdrawScreen() {
     return (
       <>
         {debtNotice}
+        {ownWallets.length > 1 && (
+          <View style={styles.chipRow}>
+            {ownWallets.map((t) => (
+              <Chip key={t} label={OWN_WALLET_LABELS[t]} selected={wallet === t} onPress={() => switchWallet(t)} />
+            ))}
+          </View>
+        )}
         {/* ยอดที่ถอนได้ — การ์ดน้ำเงินแบบบัตรโลหะ */}
         <NavyCard>
           <View style={styles.cardHeadRow}>
             <Icon name="wallet" size={18} color={colors.goldLight} weight="fill" />
-            <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>ยอดในกระเป๋าเงิน</Text>
+            <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>{ownWallets.length > 1 ? `ยอดใน${OWN_WALLET_LABELS[wallet]}` : 'ยอดในกระเป๋าเงิน'}</Text>
           </View>
           <MoneyText text={formatBaht(info.balance, { decimals: 2 })} color={colors.goldLight} size={36} style={styles.balance} />
           {info.pending_withdrawal_amount > 0 && (
@@ -1046,6 +1145,10 @@ export default function WalletWithdrawScreen() {
             </View>
           )}
         </NavyCard>
+
+        {ownWallets.length > 1 && info.balance > 0 && (
+          <MoveMoneyCard key={wallet} from={wallet} targets={ownWallets.filter((t) => t !== wallet)} balance={info.balance} onDone={() => loadInfo('refresh')} />
+        )}
 
         {/* บัญชีรับเงิน */}
         <SectionHeader

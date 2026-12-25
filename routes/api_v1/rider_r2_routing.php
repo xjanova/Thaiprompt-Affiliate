@@ -18,7 +18,7 @@ Route::put('/seller/rider-pay', [RiderPayApiController::class, 'updateShop'])
     ->middleware('throttle:30,1,api-rider-pay-update')
     ->name('api.v1.seller.rider-pay.update');
 
-// ค่าตอบแทนไรเดอร์ของร้านตลาดสด — ร้านของผู้เรียก (fresh_market_sellers.user_id)
+// ค่าตอบแทนไรเดอร์ของร้านตลาดไทยพร้อม — ร้านของผู้เรียก (fresh_market_sellers.user_id)
 Route::get('/fresh-market/seller/rider-pay', [RiderPayApiController::class, 'showFreshMarket'])
     ->middleware('throttle:60,1,api-fm-rider-pay-show')
     ->name('api.v1.fresh-market.seller.rider-pay.show');

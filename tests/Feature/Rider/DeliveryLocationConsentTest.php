@@ -74,7 +74,7 @@ class DeliveryLocationConsentTest extends TestCase
         FreshMarketSetting::clearCache();
 
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 0,
@@ -419,7 +419,7 @@ class DeliveryLocationConsentTest extends TestCase
     // ===== Helpers =====
 
     /**
-     * ออเดอร์ตลาดสดส่งด้วยไรเดอร์ (จ่าย wallet) ที่ร้านรับแล้ว + งานไรเดอร์ที่รอคนรับ
+     * ออเดอร์ตลาดไทยพร้อมส่งด้วยไรเดอร์ (จ่าย wallet) ที่ร้านรับแล้ว + งานไรเดอร์ที่รอคนรับ
      *
      * @return array{0: FreshMarketOrder, 1: RiderJob}
      */

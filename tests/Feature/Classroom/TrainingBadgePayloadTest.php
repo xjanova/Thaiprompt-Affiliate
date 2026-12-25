@@ -25,9 +25,9 @@ use Tests\Feature\RiderR2\HandoverTestCase;
  * 🎓 ป้าย "ผ่านการอบรม" ใน payload ที่แอปอ่าน (ข้างป้าย eKYC) — ต้องใช้ MySQL
  *
  * - โปรไฟล์ตัวเอง: GET /me · GET/PUT /profile → training_badges {seller, rider, buyer}
- * - ไรเดอร์ที่ผู้ซื้อเห็น: handover (rider card) · ShopPresenter::riderSummary · RiderJob::toApiDetail · personCard · ตลาดสด rider_job
- * - ร้าน: GET /mobile/stores/{id} · ตลาดสด shopProfile · seller ในออเดอร์ตลาดสด
- * - ผู้ซื้อที่ร้าน/ไรเดอร์เห็น: handover (buyer card) · GET /seller/orders/{id} customer · ออเดอร์ตลาดสดฝั่งร้าน
+ * - ไรเดอร์ที่ผู้ซื้อเห็น: handover (rider card) · ShopPresenter::riderSummary · RiderJob::toApiDetail · personCard · ตลาดไทยพร้อม rider_job
+ * - ร้าน: GET /mobile/stores/{id} · ตลาดไทยพร้อม shopProfile · seller ในออเดอร์ตลาดไทยพร้อม
+ * - ผู้ซื้อที่ร้าน/ไรเดอร์เห็น: handover (buyer card) · GET /seller/orders/{id} customer · ออเดอร์ตลาดไทยพร้อมฝั่งร้าน
  * - ยังไม่ผ่าน = null (คีย์มีเสมอ) · รายการไม่ยิง query ต่อแถว (prime)
  */
 #[Group('classroom')]
@@ -169,7 +169,7 @@ class TrainingBadgePayloadTest extends HandoverTestCase
     public function test_fresh_market_shop_and_order_payloads(): void
     {
         FreshMarketSetting::clearCache();
-        $owner = $this->makeUser('เจ้าของร้านตลาดสด');
+        $owner = $this->makeUser('เจ้าของร้านตลาดไทยพร้อม');
         $shop = FreshMarketSeller::create([
             'user_id' => $owner->id,
             'shop_name' => 'ร้านป้าทดสอบ',
@@ -182,7 +182,7 @@ class TrainingBadgePayloadTest extends HandoverTestCase
             'is_verified' => true,
             'subscription_type' => 'free',
         ]);
-        $buyer = $this->makeUser('ผู้ซื้อตลาดสด');
+        $buyer = $this->makeUser('ผู้ซื้อตลาดไทยพร้อม');
         $rider = $this->makeRider();
 
         $order = FreshMarketOrder::create([
@@ -206,7 +206,7 @@ class TrainingBadgePayloadTest extends HandoverTestCase
             'job_type' => 'fresh_market',
             'source_type' => $order->getMorphClass(),
             'source_id' => $order->id,
-            'title' => 'ส่งออเดอร์ตลาดสด',
+            'title' => 'ส่งออเดอร์ตลาดไทยพร้อม',
             'pickup_address' => 'ตลาดทดสอบ',
             'pickup_latitude' => 13.75,
             'pickup_longitude' => 100.5,

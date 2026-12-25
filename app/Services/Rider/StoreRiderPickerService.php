@@ -46,7 +46,7 @@ class StoreRiderPickerService
     /**
      * รายชื่อไรเดอร์ให้ร้านเลือกสำหรับออเดอร์นี้
      *
-     * ใช้ได้ทั้งออเดอร์ร้านค้า (Order) และออเดอร์ตลาดสด (FreshMarketOrder — 2026-12-20)
+     * ใช้ได้ทั้งออเดอร์ร้านค้า (Order) และออเดอร์ตลาดไทยพร้อม (FreshMarketOrder — 2026-12-20)
      * customer_lock = ลูกค้าล็อกไรเดอร์คนโปรดไว้ (null = ไม่ได้ล็อก) · pick_disabled = ร้านเลือกคนอื่นไม่ได้
      *
      * แต่ละแถว (2026-12-23):
@@ -260,7 +260,7 @@ class StoreRiderPickerService
             throw RiderJobException::notEligible('ระบบแบนยังไม่พร้อมใช้งาน', 'BLOCK_UNAVAILABLE');
         }
 
-        // แบนในนาม "ร้าน" ได้เฉพาะผู้ที่มีร้านจริง (ร้านค้าออนไลน์หรือร้านตลาดสด)
+        // แบนในนาม "ร้าน" ได้เฉพาะผู้ที่มีร้านจริง (ร้าน e-commerce หรือร้านตลาดไทยพร้อม)
         $hasStore = \App\Models\VendorStore::where('user_id', $store->id)->exists()
             || \App\Models\FreshMarketSeller::where('user_id', $store->id)->exists();
         if (! $hasStore) {

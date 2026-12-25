@@ -27,9 +27,9 @@ class DebtCollectionService
     /**
      * หนี้ที่ระบบต้นทางเก็บเอง (ไม่บล็อกการถอน/โอน และไม่ถูกหักจากรายได้อื่นเข้ากองทุนคืนเงิน)
      *
-     * ค่า GP / ต้นทุนไรเดอร์ตลาดสด: ออกแบบให้ร้านค้าขายต่อได้ระหว่างมีหนี้ (เพดาน fresh_market.max_seller_gp_debt)
+     * ค่า GP / ต้นทุนไรเดอร์ตลาดไทยพร้อม: ออกแบบให้ร้านค้าขายต่อได้ระหว่างมีหนี้ (เพดาน fresh_market.max_seller_gp_debt)
      * และหักจากยอดโอนรอบถัดไปของร้านเอง (เงินต้องเข้ากระเป๋า GP ไม่ใช่ refund_pool)
-     * ⚠️ ขอให้เจ้าของยืนยัน: M7 เขียนว่า "ทุกระบบ" — ถ้าต้องการให้หนี้ตลาดสดบล็อกการถอนด้วย ให้ลบออกจากรายการนี้
+     * ⚠️ ขอให้เจ้าของยืนยัน: M7 เขียนว่า "ทุกระบบ" — ถ้าต้องการให้หนี้ตลาดไทยพร้อมบล็อกการถอนด้วย ให้ลบออกจากรายการนี้
      */
     public const SELF_COLLECTED_DEBT_SOURCES = [
         FreshMarketService::DEBT_SOURCE_GP,
@@ -100,7 +100,7 @@ class DebtCollectionService
             $debts = self::blockingDebtQuery($userId)->byPriority()->lockForUpdate()->get();
             $totalDebt = round((float) $debts->sum('remaining_amount'), 2);
 
-            $wallet = \App\Models\Wallet::where('user_id', $userId)->lockForUpdate()->first();
+            $wallet = \App\Models\Wallet::personal()->where('user_id', $userId)->lockForUpdate()->first();
             if (! $wallet || $totalDebt <= 0 || ! $wallet->isActive()) {
                 return 0.0;
             }
@@ -238,7 +238,8 @@ class DebtCollectionService
     protected function getAvailableBalance(int $userId): float
     {
         // อ่านภายใต้ล็อก (เรียกใน transaction ของ createDebtFromRefund) — ยอดต้องไม่ขยับก่อนถึงตอนหัก
-        $wallet = \App\Models\Wallet::where('user_id', $userId)->lockForUpdate()->first();
+        // หนี้จากการคืนเงินออเดอร์เป็นของร้าน → หักจากกระเป๋าร้าน
+        $wallet = \App\Models\Wallet::shop()->where('user_id', $userId)->lockForUpdate()->first();
         // กระเป๋าถูกระงับ/ล็อกหักเงินไม่ได้ → ถือว่าไม่มีเงินให้หัก ทั้งยอดกลายเป็นหนี้
         if (! $wallet || ! $wallet->isActive()) {
             return 0;
@@ -253,13 +254,14 @@ class DebtCollectionService
     protected function deductFromWallet(User $user, float $amount, string $sourceType, int $sourceId, string $reason): void
     {
         $amount = round($amount, 2);
-        if (! $user->wallet || $amount <= 0) {
+        $wallet = $user->shopWallet()->first();
+        if (! $wallet || $amount <= 0) {
             return;
         }
 
         // 🐛 แก้ 2026-12-22: เดิมใช้ประเภท 'refund_deduction' (ไม่มีใน enum) ยอดติดลบ และไม่ใส่ balance_before
         //    → ล้มทุกครั้ง · ตอนนี้หักภายใต้ล็อกแถวผ่าน WalletService (ยอดไม่พอ = โยน error ให้ย้อนทั้งรายการ)
-        app(WalletService::class)->deductForService($user->wallet, $amount, $reason, $sourceType, $sourceId, ['purpose' => 'refund_deduction']);
+        app(WalletService::class)->deductForService($wallet, $amount, $reason, $sourceType, $sourceId, ['purpose' => 'refund_deduction']);
     }
 
     /**

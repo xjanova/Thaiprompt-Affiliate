@@ -372,7 +372,7 @@ class ShopReviewFixesTest extends TestCase
         // หน้า show: ร้าน closed ไม่มีปุ่มเปิดร้าน แต่บอกที่มา
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.show', $rejected))
             ->assertOk()->assertSee('tr-card', false)
-            ->assertSee('ใบสมัครเปิดร้านถูกปฏิเสธ')
+            ->assertSee('ใบสมัครเปิดร้าน e-commerce ถูกปฏิเสธ')
             ->assertDontSee(route('admin.storefront.vendor-stores.unsuspend', $rejected), false);
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.show', $deleted))
             ->assertOk()->assertSee('เจ้าของร้านลบบัญชีแล้ว');

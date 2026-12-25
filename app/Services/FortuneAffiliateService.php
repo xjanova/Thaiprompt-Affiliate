@@ -588,7 +588,7 @@ class FortuneAffiliateService
      */
     protected function ensureWalletExists(User $user): Wallet
     {
-        return Wallet::firstOrCreate(
+        return Wallet::personal()->firstOrCreate(
             ['user_id' => $user->id],
             [
                 'balance' => 0,

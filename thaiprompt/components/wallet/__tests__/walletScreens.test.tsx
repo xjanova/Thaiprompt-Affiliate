@@ -22,6 +22,7 @@ jest.mock('expo-router', () => {
   return {
     router,
     useRouter: () => router,
+    useLocalSearchParams: () => ({}),
     useIsFocused: () => true,
     useSegments: () => [],
     usePathname: () => '/wallet',
@@ -229,13 +230,13 @@ describe('หน้าถอนเงิน', () => {
 });
 
 const RIDER_REASON = 'ไรเดอร์จ่ายภาษีเพียง 1.5% อีก 1.5% แพลตฟอร์มออกให้ เพราะแพลตฟอร์มหักส่วนแบ่งค่าส่ง 20% ไปแล้ว';
-const SHOP_REASON = 'ร้านค้าออนไลน์ไม่ถูกหักภาษีตอนถอน เพราะร้านยื่นภาษีเอง';
+const SHOP_REASON = 'ร้าน e-commerce ไม่ถูกหักภาษีตอนถอน เพราะร้านยื่นภาษีเอง';
 const MIXED_NOTE = 'เงินในกระเป๋ามาจากหลายทาง ระบบจึงแยกยอดถอนตามที่มาของเงิน';
 const TAX_INFO = {
   ...INFO,
   tax_policy: [
     { source: 'rider', label: 'รายได้ไรเดอร์', rate: 1.5, platform_rate: 1.5, reason: RIDER_REASON, is_yours: true },
-    { source: 'shop', label: 'ยอดขายร้านค้าออนไลน์', rate: '0.00', platform_rate: 0, reason: SHOP_REASON, is_yours: true },
+    { source: 'shop', label: 'ยอดขายร้าน e-commerce', rate: '0.00', platform_rate: 0, reason: SHOP_REASON, is_yours: true },
     { source: 'general', label: 'รายได้อื่นและเงินรับโอน', rate: 3, platform_rate: 0, reason: 'หักภาษี 3%', is_yours: false },
   ],
   tax_mixed_note: MIXED_NOTE,
@@ -250,7 +251,7 @@ const TAX_PREVIEW = {
   net_amount: 485.5,
   tax_breakdown: [
     { source: 'rider', label: 'รายได้ไรเดอร์', amount: 300, rate: 1.5, tax: 4.5, platform_share: 4.5, reason: RIDER_REASON },
-    { source: 'shop', label: 'ยอดขายร้านค้าออนไลน์', amount: 200, rate: 0, tax: 0, platform_share: 0, reason: SHOP_REASON },
+    { source: 'shop', label: 'ยอดขายร้าน e-commerce', amount: 200, rate: 0, tax: 0, platform_share: 0, reason: SHOP_REASON },
   ],
   errors: [],
 };
@@ -313,7 +314,7 @@ describe('ถอนเงิน: ภาษีตามที่มาของ�
     expect(text).not.toMatch(/undefined|NaN/);
   });
 
-  it('ร้านค้าออนไลน์อย่างเดียว → ภาษี ฿0.00 พร้อมเหตุผล และไม่แสดงเหตุผลซ้ำ', async () => {
+  it('ร้าน e-commerce อย่างเดียว → ภาษี ฿0.00 พร้อมเหตุผล และไม่แสดงเหตุผลซ้ำ', async () => {
     mockAccount.previewWithdraw.mockResolvedValue({
       success: true,
       data: { ...TAX_PREVIEW, tax: 0, tax_platform_share: 0, net_amount: 490, tax_note: SHOP_REASON, tax_breakdown: [{ ...TAX_PREVIEW.tax_breakdown[1], amount: 500 }] },
@@ -566,7 +567,7 @@ describe('ถอนเงิน: ภาษีตามที่มาของ�
     mockAccount.getWithdrawals.mockResolvedValue({ success: true, data: { items: [{ ...base, id: 3, status: 'completed', status_label: 'โอนแล้ว' }] } });
     await mount(<WalletWithdrawScreen />);
     expect(screen()).toContain('รายได้ไรเดอร์ ฿300.00 · หัก 1.5% = ฿4.50 · แพลตฟอร์มออกให้ ฿4.50');
-    expect(screen()).toContain('ยอดขายร้านค้าออนไลน์ ฿200.00 · ไม่หักภาษี');
+    expect(screen()).toContain('ยอดขายร้าน e-commerce ฿200.00 · ไม่หักภาษี');
     expect(screen()).not.toContain('Invalid Date');
     await act(async () => {
       r.unmount();

@@ -1,5 +1,5 @@
 {{--
- | รายละเอียดผู้ขายตลาดสด (admin.fresh-market.sellers.show) — ธีม V4
+ | รายละเอียดผู้ขายตลาดไทยพร้อม (admin.fresh-market.sellers.show) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@showSeller:
  |   $seller (with user, listings 20 ล่าสุด, orders 20 ล่าสุด + buyer), $orderStats [order_status => count], $gpDebt (float),
  |   $gpDebts (WalletDebt ค่า GP 20 ล่าสุด), $payoutTotal (float — โอนให้ร้านแล้วทั้งหมด),
@@ -9,7 +9,7 @@
 --}}
 @extends('layouts.admin-royal')
 
-@section('title', $seller->shop_name.' · ผู้ขายตลาดสด')
+@section('title', $seller->shop_name.' · ผู้ขายตลาดไทยพร้อม')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
@@ -114,7 +114,7 @@
         <div class="tr-card !p-[20px]">
             <div class="text-base font-semibold mb-[6px]"><i class="fas fa-gift"></i> ฟรีค่า GP เดือนแรก</div>
             <div class="text-[13px] font-semibold">{{ $gpFreeUntil ? 'ฟรีค่า GP ถึง '.$gpFreeUntil->format('d/m/Y').($gpFreeUntil->isPast() ? ' (จบแล้ว)' : '') : 'ร้านนี้ยังไม่ได้เริ่มเดือนฟรี' }}</div>
-            <div class="text-[12px] text-tr-muted mt-[4px] mb-[12px]">จากนั้น {{ $rateText(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}% เท่ากันทุกร้าน ตลาดสดไม่มีแพ็กเกจ</div>
+            <div class="text-[12px] text-tr-muted mt-[4px] mb-[12px]">จากนั้น {{ $rateText(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}% เท่ากันทุกร้าน ตลาดไทยพร้อมไม่มีแพ็กเกจ</div>
             <form method="POST" action="{{ route('admin.fresh-market.sellers.gp-free', $seller) }}" class="flex flex-col gap-[10px]" x-data="{ busy: false }" @submit="busy = true">
                 @csrf
                 <label>

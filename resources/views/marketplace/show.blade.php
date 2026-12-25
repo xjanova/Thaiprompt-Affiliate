@@ -3,207 +3,134 @@
 @section('title', $bot->display_name . ' - ตลาดบอท')
 
 @section('content')
-<div class="container py-4">
-    <!-- Breadcrumb -->
-    <nav aria-label="breadcrumb" class="mb-3">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ route('chatbot.marketplace.index') }}">ตลาดบอท</a></li>
-            <li class="breadcrumb-item active">{{ $bot->display_name }}</li>
-        </ol>
-    </nav>
+<div class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-purple-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-28">
+        <nav aria-label="breadcrumb" class="mb-4 text-sm text-gray-600 dark:text-gray-400">
+            <ol class="flex flex-wrap items-center gap-2">
+                <li><a href="{{ route('chatbot.marketplace.index') }}" class="text-purple-600 dark:text-purple-400 hover:underline">ตลาดบอท</a></li>
+                <li aria-hidden="true">/</li>
+                <li aria-current="page" class="min-w-0 break-words">{{ $bot->display_name }}</li>
+            </ol>
+        </nav>
 
-    @if(session('error'))
-        <p role="alert" class="mb-4 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300">{{ session('error') }}</p>
-    @endif
+        @if(session('error'))
+            <p role="alert" class="mb-4 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300">{{ session('error') }}</p>
+        @endif
 
-    <div class="row">
-        <!-- Left Column: Bot Details -->
-        <div class="col-lg-8">
-            <!-- Main Info Card -->
-            <div class="card mb-4">
-                <div class="card-body">
-                    <div class="row">
-                        <!-- Avatar -->
-                        <div class="col-md-3 text-center mb-3">
-                            <div class="d-flex align-items-center justify-content-center rounded-circle bg-primary text-white mx-auto"
-                                 style="width: 150px; height: 150px; font-size: 4rem;">
-                                🤖
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+            <div class="lg:col-span-2 space-y-6 min-w-0">
+                {{-- ข้อมูลบอท --}}
+                <x-chatbot.card>
+                    <div class="flex flex-col sm:flex-row gap-6">
+                        <div class="w-24 h-24 sm:w-32 sm:h-32 flex-shrink-0 mx-auto sm:mx-0 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-5xl sm:text-6xl shadow-lg" aria-hidden="true">🤖</div>
+                        <div class="flex-1 min-w-0">
+                            <h1 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2 break-words">{{ $bot->display_name }}</h1>
+                            <p class="text-gray-600 dark:text-gray-400 mb-4 break-words">{{ $bot->description ?: 'ไม่มีคำอธิบาย' }}</p>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4 text-gray-700 dark:text-gray-300">
+                                <p><strong>เจ้าของ:</strong> {{ $bot->owner->name ?? 'ไม่ระบุเจ้าของ' }}</p>
+                                <p><strong>AI Provider:</strong> {{ $bot->provider->name }}</p>
+                                <p class="min-w-0 break-words"><strong>Model:</strong> {{ $bot->model->display_name ?? '-' }}</p>
                             </div>
-                        </div>
 
-                        <!-- Details -->
-                        <div class="col-md-9">
-                            <h2 class="mb-3">{{ $bot->display_name }}</h2>
-
-                            <p class="text-muted mb-3">{{ $bot->description }}</p>
-
-                            <!-- Meta Info -->
-                            <div class="row mb-3">
-                                <div class="col-sm-6">
-                                    <strong>เจ้าของ:</strong> {{ $bot->owner->name }}
-                                </div>
-                                <div class="col-sm-6">
-                                    <strong>AI Provider:</strong> {{ $bot->provider->name }}
-                                </div>
-                                @if($bot->category)
-                                    <div class="col-sm-6 mt-2">
-                                        <strong>หมวดหมู่:</strong>
-                                        <span class="badge bg-secondary">{{ $bot->category }}</span>
+                            @if($bot->enable_knowledge_base || $bot->enable_web_search)
+                                <div class="text-gray-700 dark:text-gray-300">
+                                    <strong>ฟีเจอร์:</strong>
+                                    <div class="flex flex-wrap gap-2 mt-2">
+                                        @foreach(array_filter([
+                                            $bot->enable_knowledge_base ? '📚 RAG Knowledge Base' : null,
+                                            $bot->enable_web_search ? '🔍 Web Search' : null,
+                                        ]) as $feature)
+                                            <span class="px-3 py-1 rounded-full text-sm bg-gray-100 dark:bg-gray-700">{{ $feature }}</span>
+                                        @endforeach
                                     </div>
-                                @endif
-                                <div class="col-sm-6 mt-2">
-                                    <strong>Model:</strong> {{ $bot->model_name }}
                                 </div>
-                            </div>
-
-                            <!-- Features -->
-                            <div class="mb-3">
-                                <strong>ฟีเจอร์:</strong><br>
-                                @if($bot->enable_knowledge_base)
-                                    <span class="badge bg-info me-1">📚 RAG Knowledge Base</span>
-                                @endif
-                                @if($bot->max_context_messages > 0)
-                                    <span class="badge bg-success me-1">💬 Context: {{ $bot->max_context_messages }} messages</span>
-                                @endif
-                                @if($bot->enable_web_search)
-                                    <span class="badge bg-warning me-1">🔍 Web Search</span>
-                                @endif
-                            </div>
-
-                            <!-- Stats -->
-                            <div class="row text-center bg-light rounded p-3">
-                                <div class="col-3">
-                                    <div class="fw-bold text-primary">{{ $rentalStats['active_rentals'] }}</div>
-                                    <div class="small text-muted">ผู้เช่าปัจจุบัน</div>
-                                </div>
-                                <div class="col-3">
-                                    <div class="fw-bold text-success">{{ $rentalStats['total_rentals'] }}</div>
-                                    <div class="small text-muted">เช่าทั้งหมด</div>
-                                </div>
-                                <div class="col-3">
-                                    <div class="fw-bold text-info">{{ number_format($rentalStats['total_messages']) }}</div>
-                                    <div class="small text-muted">ข้อความ</div>
-                                </div>
-                                <div class="col-3">
-                                    <div class="fw-bold text-warning">⭐ 0.0</div>
-                                    <div class="small text-muted">คะแนน</div>
-                                </div>
-                            </div>
+                            @endif
                         </div>
                     </div>
-                </div>
-            </div>
 
-            <!-- Personality & Instructions -->
-            @if($bot->personality || $bot->instructions)
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h5 class="mb-0">📝 บุคลิกและคำสั่ง</h5>
-                    </div>
-                    <div class="card-body">
-                        @if($bot->personality)
-                            <div class="mb-3">
-                                <strong>บุคลิก:</strong>
-                                <p class="mb-0">{{ $bot->personality }}</p>
+                    <dl class="grid grid-cols-3 gap-4 mt-6 pt-6 border-t border-gray-100 dark:border-gray-700 text-center">
+                        @foreach([
+                            'ผู้เช่าปัจจุบัน' => $rentalStats['active_rentals'],
+                            'เช่าทั้งหมด' => $rentalStats['total_rentals'],
+                            'ข้อความ' => number_format($rentalStats['total_messages']),
+                        ] as $label => $value)
+                            <div class="flex flex-col-reverse">
+                                <dt class="text-sm text-gray-600 dark:text-gray-400">{{ $label }}</dt>
+                                <dd class="text-xl font-bold text-gray-900 dark:text-white">{{ $value }}</dd>
                             </div>
-                        @endif
-                        @if($bot->instructions)
-                            <div>
-                                <strong>คำสั่งพิเศษ:</strong>
-                                <pre class="bg-light p-3 rounded">{{ $bot->instructions }}</pre>
-                            </div>
-                        @endif
-                    </div>
-                </div>
-            @endif
+                        @endforeach
+                    </dl>
+                </x-chatbot.card>
 
-            <!-- Knowledge Bases -->
-            @if($bot->enable_knowledge_base && $bot->knowledgeBases->isNotEmpty())
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h5 class="mb-0">📚 ฐานความรู้</h5>
-                    </div>
-                    <div class="card-body">
-                        <ul class="list-unstyled">
+                @if($bot->enable_knowledge_base && $bot->knowledgeBases->isNotEmpty())
+                    <x-chatbot.card title="📚 ฐานความรู้">
+                        <ul class="divide-y divide-gray-100 dark:divide-gray-700">
                             @foreach($bot->knowledgeBases as $kb)
-                                <li class="mb-2">
-                                    <i class="fas fa-book text-info"></i>
-                                    <strong>{{ $kb->name }}</strong>
-                                    @if($kb->status === 'completed')
-                                        <span class="badge bg-success">✓ พร้อมใช้</span>
-                                    @endif
-                                    <div class="small text-muted ms-3">
-                                        {{ $kb->total_chunks }} chunks • {{ number_format($kb->total_tokens) }} tokens
+                                <li class="flex items-start gap-3 py-3">
+                                    <i class="fas fa-book mt-1 text-purple-600 dark:text-purple-400" aria-hidden="true"></i>
+                                    <div class="min-w-0">
+                                        <strong class="mr-2 break-words text-gray-900 dark:text-white">{{ $kb->name }}</strong>
+                                        @if($kb->status === 'completed')
+                                            <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">✓ พร้อมใช้</span>
+                                        @endif
+                                        <p class="text-sm text-gray-600 dark:text-gray-400">{{ $kb->total_chunks }} chunks • {{ number_format($kb->total_tokens) }} tokens</p>
                                     </div>
                                 </li>
                             @endforeach
                         </ul>
-                    </div>
-                </div>
-            @endif
-        </div>
+                    </x-chatbot.card>
+                @endif
+            </div>
 
-        <!-- Right Column: Rental Options -->
-        <div class="col-lg-4">
-            @if($existingRental)
-                <!-- Already Rented -->
-                <div class="card mb-3 border-success">
-                    <div class="card-header bg-success text-white">
-                        <h5 class="mb-0">✓ คุณกำลังเช่าบอทนี้อยู่</h5>
-                    </div>
-                    <div class="card-body">
-                        <p><strong>ประเภท:</strong> {{ $existingRental->rental_type === 'monthly' ? 'รายเดือน' : 'ต่อข้อความ' }}</p>
-                        <p><strong>ราคา:</strong> ฿{{ number_format($existingRental->price, 2) }}</p>
-                        @if($existingRental->rental_type === 'monthly')
-                            <p><strong>วันหมดอายุ:</strong> {{ $existingRental->end_date->format('d/m/Y') }}</p>
-                            <p><strong>คงเหลือ:</strong> {{ $existingRental->days_remaining }} วัน</p>
-                        @else
-                            <p><strong>ข้อความทั้งหมด:</strong> {{ number_format($existingRental->total_messages) }}</p>
-                            <p><strong>ยอดรวม:</strong> ฿{{ number_format($existingRental->total_amount, 2) }}</p>
+            <div class="space-y-6 min-w-0">
+                @if($existingRental)
+                    <x-chatbot.card>
+                        <x-chatbot.notice tone="success" class="mb-4 font-bold">คุณกำลังเช่าบอทนี้อยู่</x-chatbot.notice>
+                        <dl class="space-y-3 mb-6">
+                            @foreach($existingRental->rental_type === 'monthly' ? [
+                                'ประเภท:' => 'รายเดือน',
+                                'ราคา:' => '฿'.number_format($existingRental->price, 2),
+                                'วันหมดอายุ:' => $existingRental->end_date->format('d/m/Y'),
+                                'คงเหลือ:' => $existingRental->days_remaining.' วัน',
+                            ] : [
+                                'ประเภท:' => 'ต่อข้อความ',
+                                'ราคา:' => '฿'.number_format($existingRental->price, 2),
+                                'ข้อความทั้งหมด:' => number_format($existingRental->total_messages),
+                                'ยอดรวม:' => '฿'.number_format($existingRental->total_amount, 2),
+                            ] as $label => $value)
+                                <div class="flex justify-between gap-4">
+                                    <dt class="text-gray-600 dark:text-gray-400">{{ $label }}</dt>
+                                    <dd class="font-semibold text-right text-gray-900 dark:text-white">{{ $value }}</dd>
+                                </div>
+                            @endforeach
+                        </dl>
+                        <a href="{{ route('my-rentals.show', $existingRental->id) }}" class="w-full inline-flex items-center justify-center px-6 py-3 rounded-xl bg-gradient-to-r from-blue-500 to-purple-600 text-white font-bold hover:shadow-lg transition">จัดการการเช่า</a>
+                    </x-chatbot.card>
+                @else
+                    {{-- 🔒 (2026-12-25) เจ้าของสั่งปิดการเช่าไว้ก่อน จึงแสดงราคาอย่างเดียว ไม่มีปุ่มเช่า --}}
+                    <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-100 dark:border-gray-700">
+                        <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">ค่าเช่าบอท</h2>
+                        @if($bot->rental_price_per_month)
+                            <div class="mb-4">
+                                <span class="text-2xl font-bold text-purple-600 dark:text-purple-400">฿{{ number_format($bot->rental_price_per_month, 2) }}</span>
+                                <span class="text-gray-600 dark:text-gray-400">ต่อเดือน</span>
+                                <x-tpix-price :thb="$bot->rental_price_per_month" class="mt-1" />
+                            </div>
                         @endif
-
-                        <a href="{{ route('my-rentals.show', $existingRental->id) }}" class="btn btn-primary w-100">
-                            จัดการการเช่า
-                        </a>
+                        @if($bot->rental_price_per_message)
+                            <div class="mb-4">
+                                <span class="text-lg font-bold text-gray-900 dark:text-white">฿{{ number_format($bot->rental_price_per_message, 2) }}</span>
+                                <span class="text-gray-600 dark:text-gray-400">ต่อข้อความ</span>
+                                <x-tpix-price :thb="$bot->rental_price_per_message" class="mt-1" />
+                            </div>
+                        @endif
+                        <button type="button" disabled
+                                class="w-full px-6 py-3 rounded-xl font-medium cursor-not-allowed bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
+                            ยังไม่เปิดให้เช่า
+                        </button>
                     </div>
-                </div>
-            @else
-                {{-- 🔒 (2026-12-25) เจ้าของสั่งปิดการเช่าไว้ก่อน จึงแสดงราคาอย่างเดียว ไม่มีปุ่มเช่า --}}
-                <div class="mb-4 p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-100 dark:border-gray-700">
-                    <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">ค่าเช่าบอท</h2>
-                    @if($bot->rental_price_per_month)
-                        <div class="mb-4">
-                            <span class="text-2xl font-bold text-purple-600 dark:text-purple-400">฿{{ number_format($bot->rental_price_per_month, 2) }}</span>
-                            <span class="text-gray-500 dark:text-gray-400">ต่อเดือน</span>
-                            <x-tpix-price :thb="$bot->rental_price_per_month" class="mt-1" />
-                        </div>
-                    @endif
-                    @if($bot->rental_price_per_message)
-                        <div class="mb-4">
-                            <span class="text-lg font-bold text-gray-900 dark:text-white">฿{{ number_format($bot->rental_price_per_message, 2) }}</span>
-                            <span class="text-gray-500 dark:text-gray-400">ต่อข้อความ</span>
-                            <x-tpix-price :thb="$bot->rental_price_per_message" class="mt-1" />
-                        </div>
-                    @endif
-                    <button type="button" disabled
-                            class="w-full px-6 py-3 rounded-xl font-medium cursor-not-allowed bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
-                        ยังไม่เปิดให้เช่า
-                    </button>
-                </div>
-            @endif
-
-            <!-- Contact Owner -->
-            <div class="card">
-                <div class="card-header">
-                    <h6 class="mb-0">👤 ติดต่อเจ้าของ</h6>
-                </div>
-                <div class="card-body">
-                    <p class="mb-2"><strong>{{ $bot->owner->name }}</strong></p>
-                    <p class="text-muted small mb-3">{{ $bot->owner->email }}</p>
-                    <a href="mailto:{{ $bot->owner->email }}" class="btn btn-outline-primary btn-sm w-100">
-                        <i class="fas fa-envelope"></i> ส่งข้อความ
-                    </a>
-                </div>
+                @endif
             </div>
         </div>
     </div>

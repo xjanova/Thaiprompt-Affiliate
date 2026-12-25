@@ -211,7 +211,7 @@ describe('orderAlarmRefFrom', () => {
 });
 
 describe('openedOrderFrom', () => {
-  it('หน้าออเดอร์ร้าน / ตลาดสดที่ระบุออเดอร์', () => {
+  it('หน้าออเดอร์ร้าน / ตลาดไทยพร้อมที่ระบุออเดอร์', () => {
     expect(openedOrderFrom('/merchant/order/12')).toEqual({ source: 'shop', orderId: 12 });
     expect(openedOrderFrom('/taladsod/order/5')).toEqual({ source: 'fresh-market', orderId: 5 });
     expect(openedOrderFrom('/merchant/taladsod/orders', '8')).toEqual({ source: 'fresh-market', orderId: 8 });

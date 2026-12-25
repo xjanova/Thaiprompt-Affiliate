@@ -47,6 +47,7 @@
         @if($cartItems->count() > 0)
             <p class="tp-muted" style="margin:6px 0 0;">{{ number_format($cartItems->sum('quantity')) }} ชิ้น จาก {{ $cartItems->count() }} รายการ</p>
         @endif
+        <x-theme-v4.separate-order-note current="shop" style="margin-top:12px;" />
     </section>
 
     <section class="sf-wrap" style="padding-top:16px;">
@@ -153,7 +154,7 @@
                 <p class="tp-muted" style="margin:0 0 18px;">ยังไม่มีสินค้าในตะกร้า เริ่มช้อปกันเลย</p>
                 <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center;">
                     <a href="{{ route('storefront.index') }}" class="sf-btn3d"><i class="fas fa-bag-shopping"></i> เริ่มช้อปปิ้ง</a>
-                    <a href="{{ route('taladsod.home') }}" class="sf-btn3d is-soft"><i class="fas fa-carrot"></i> ไปตลาดสด</a>
+                    <a href="{{ route('taladsod.home') }}" class="sf-btn3d is-soft"><i class="fas fa-carrot"></i> ไปตลาดไทยพร้อม</a>
                 </div>
             </div>
         @endif

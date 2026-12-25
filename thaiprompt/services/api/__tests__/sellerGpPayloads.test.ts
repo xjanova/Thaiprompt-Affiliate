@@ -20,11 +20,11 @@ const FREE = {
   gp_free_days_left: 12,
   gp_free_pending: false,
   gp_rate_after: 10,
-  gp_rate_after_label: 'ตลาดสดอัตราเดียวทุกร้าน',
-  gp_note: 'ฟรีค่า GP ถึงวันที่ 22/01/2027 จากนั้น 10% (ตลาดสดอัตราเดียวทุกร้าน)',
+  gp_rate_after_label: 'ตลาดไทยพร้อมอัตราเดียวทุกร้าน',
+  gp_note: 'ฟรีค่า GP ถึงวันที่ 22/01/2027 จากนั้น 10% (ตลาดไทยพร้อมอัตราเดียวทุกร้าน)',
 };
 
-describe('ตลาดสด', () => {
+describe('ตลาดไทยพร้อม', () => {
   it('ฟอร์มสินค้า / รายได้ / ภาพรวมร้าน อ่านสถานะ GP ชุดเดียวกัน', () => {
     for (const gp of [normalizeListingForm(FREE).gp, normalizeEarnings(FREE).gp, normalizeDashboard(FREE).gp]) {
       expect(gp && gpHeadline(gp)).toBe(FREE.gp_note);
@@ -77,7 +77,7 @@ describe('แจ้งเตือนใกล้หมดช่วงฟรี�
   });
 });
 
-describe('ร้านออนไลน์ — ฟอร์มสินค้า', () => {
+describe('ร้าน e-commerce — ฟอร์มสินค้า', () => {
   const storeNote = 'ฟรีค่า GP ถึงวันที่ 22/01/2027 จากนั้น 8% (แพ็กเกจ Silver)';
 
   it('เดือนฟรี: อ่านสถานะจาก data.gp', () => {

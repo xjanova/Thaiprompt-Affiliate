@@ -1,11 +1,11 @@
 {{--
- | คิวอนุมัติคำขอเปิดร้านค้า (SELLER-07) — โต๊ะอนุมัติ
+ | คิวอนุมัติคำขอเปิดร้าน e-commerce (SELLER-07) — โต๊ะอนุมัติ
  | ตัวแปร: $applications (paginator ของ VendorStore status=pending พร้อม user), $recent (Collection ร้านที่เพิ่งอนุมัติ/ปฏิเสธ 30 วัน), $stats ['pending','active']
  | action: POST admin.seller-applications.approve / admin.seller-applications.reject (reason)
  --}}
 @extends('layouts.admin-royal')
 
-@section('title', 'คำขอเปิดร้านค้า')
+@section('title', 'คำขอเปิดร้าน e-commerce')
 
 @php
     $tab = request('tab') === 'recent' ? 'recent' : 'pending';
@@ -17,7 +17,7 @@
 @endphp
 
 @section('content')
-<x-royal.page-header title="คำขอเปิดร้านค้า" icon="fa-store" sub="อนุมัติแล้วผู้ใช้จะกลายเป็นผู้ขาย และเข้าหลังร้านเพื่อทำ KYC/ลงสินค้าต่อได้ทันที">
+<x-royal.page-header title="คำขอเปิดร้าน e-commerce" icon="fa-store" sub="อนุมัติแล้วผู้ใช้จะกลายเป็นผู้ขาย และเข้าหลังร้านเพื่อทำ KYC/ลงสินค้าต่อได้ทันที">
     <a href="{{ route('admin.storefront.vendor-stores.index') }}" class="tr-btn"><i class="fas fa-shop" aria-hidden="true"></i> ร้านค้าทั้งหมด</a>
 </x-royal.page-header>
 

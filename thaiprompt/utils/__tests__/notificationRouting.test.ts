@@ -1,12 +1,17 @@
 /**
- * ทดสอบการแปลง data ของ push → หน้าในแอป (เฉพาะ payload ของร้านตลาดสด / ไรเดอร์ที่เพิ่มใน wave 2)
+ * ทดสอบการแปลง data ของ push → หน้าในแอป (เฉพาะ payload ของร้านตลาดไทยพร้อม / ไรเดอร์ที่เพิ่มใน wave 2)
  *
  * รัน: npx jest utils/__tests__/notificationRouting.test.ts
  */
 
 import { describe, expect, it } from '@jest/globals';
 import { carryFeeNet } from '../../components/rider/riderHelpers';
-import { inboxNotificationData, riderFlowPath, routeForNotification } from '../notificationRouting';
+import {
+  inboxNotificationData,
+  riderFlowPath,
+  routeForNotification,
+  websitePathForNotification,
+} from '../notificationRouting';
 
 describe('routeForNotification — เรียกช่าง/บริการ + คำขอเปิดร้าน', () => {
   it('ช่าง (service_booking_provider_*) → หน้างานช่าง', () => {
@@ -59,7 +64,7 @@ describe('ค่าหิ้วหลังหักส่วนของระ�
 });
 
 describe('routeForNotification — ใกล้หมดเดือนฟรีค่า GP', () => {
-  it('ร้านตลาดสด → หน้ารายได้ร้าน · ร้านออนไลน์ → หน้าสินค้าของร้าน (ไม่ตามลิงก์หน้าเว็บที่ server ส่ง)', () => {
+  it('ร้านตลาดไทยพร้อม → หน้ารายได้ร้าน · ร้าน e-commerce → หน้าสินค้าของร้าน (ไม่ตามลิงก์หน้าเว็บที่ server ส่ง)', () => {
     expect(
       routeForNotification({
         type: 'seller_gp_free_ending',
@@ -87,7 +92,7 @@ describe('routeForNotification — ใกล้หมดเดือนฟรี
 });
 
 describe('routeForNotification — เรื่องที่แอดมินตรวจ', () => {
-  it('ร้าน → เปิดตรงเรื่องของออเดอร์นั้น (ร้านออนไลน์และตลาดสด)', () => {
+  it('ร้าน → เปิดตรงเรื่องของออเดอร์นั้น (ร้าน e-commerce และตลาดไทยพร้อม)', () => {
     const base = { type: 'shop_order_case', role: 'seller', event: 'reason_needed', status: 'waiting_reason' };
     expect(routeForNotification({ ...base, case_id: 12, source: 'shop', order_id: 88 })).toBe(
       '/merchant/order-cases?source=shop&order_id=88&case=12'
@@ -113,7 +118,7 @@ describe('routeForNotification — เรื่องที่แอดมิน
   });
 });
 
-describe('routeForNotification — ร้านตลาดสด', () => {
+describe('routeForNotification — ร้านตลาดไทยพร้อม', () => {
   it('ออเดอร์ใหม่ของร้าน → หน้าออเดอร์ร้านพร้อมไฮไลต์', () => {
     expect(routeForNotification({ type: 'fresh_market_order', role: 'seller', order_id: 42, event: 'new_order' })).toBe(
       '/merchant/taladsod/orders?focus=42'
@@ -121,7 +126,7 @@ describe('routeForNotification — ร้านตลาดสด', () => {
     expect(routeForNotification({ type: 'fresh_market_order', role: 'seller' })).toBe('/merchant/taladsod/orders');
   });
 
-  it('แอดมินอนุมัติ/ระงับร้าน (seller_account ไม่มี role) → หน้าร้านตลาดสดของฉัน ไม่ใช่ออเดอร์ผู้ซื้อ', () => {
+  it('แอดมินอนุมัติ/ระงับร้าน (seller_account ไม่มี role) → หน้าจัดการร้านตลาดไทยพร้อม ไม่ใช่ออเดอร์ผู้ซื้อ', () => {
     expect(routeForNotification({ type: 'fresh_market_order', event: 'seller_account', seller_id: 3, channel: 'orders' })).toBe(
       '/merchant/taladsod'
     );
@@ -136,13 +141,13 @@ describe('routeForNotification — ร้านตลาดสด', () => {
     expect(routeForNotification({ type: 'fresh_market_order', role: 'buyer' })).toBe('/taladsod/orders');
   });
 
-  it('delivery_update ตลาดสด (ไม่มี role) → หน้าออเดอร์ ซึ่งพาร้านไปหน้าออเดอร์ร้านเองตาม viewer_role', () => {
+  it('delivery_update ตลาดไทยพร้อม (ไม่มี role) → หน้าออเดอร์ ซึ่งพาร้านไปหน้าออเดอร์ร้านเองตาม viewer_role', () => {
     expect(routeForNotification({ type: 'delivery_update', event: 'accepted', source_type: 'FreshMarketOrder', source_id: 9 })).toBe(
       '/taladsod/order/9'
     );
   });
 
-  it('ร้านถูกปิดอัตโนมัติ → หน้าร้านตลาดสดของฉัน', () => {
+  it('ร้านถูกปิดอัตโนมัติ → หน้าจัดการร้านตลาดไทยพร้อม', () => {
     expect(
       routeForNotification({ type: 'fresh_market_shop', event: 'auto_closed', reason: 'time_up', seller_id: 3, screen: 'merchant-taladsod' })
     ).toBe('/merchant/taladsod');
@@ -402,6 +407,63 @@ describe('แจ้งเตือนเรื่องเงิน / ร้า�
 
   it('คืนเงินบิลที่ปิดแล้ว → ออเดอร์ใบนั้น', () => {
     expect(routeForNotification({ type: 'order_payment_refunded', order_id: 8 })).toBe('/order/8');
+  });
+});
+
+describe('ตั๋วช่วยเหลือ — ตั๋วบนเว็บ (Ticket) กับตั๋วของแอป (SupportTicket) คนละตาราง', () => {
+  const web = 'https://main.thaiprompt.online';
+  /** data ที่ NotificationService::notifyTicketReply แนบมาจริง — ไม่มีเลขตั๋ว มีแต่ในลิงก์ */
+  const reply = { ticket_number: 'TK-1', subject: 'ร้องเรียน', reply_preview: 'รับเรื่องแล้ว' };
+
+  it('push: ทีมงานตอบตั๋วบนเว็บ → เปิดตั๋วใบนั้นบนเว็บ ไม่ไป /support', () => {
+    const data = { ...reply, type: 'ticket', notification_id: 9, url: `${web}/user/tickets/42` };
+    expect(websitePathForNotification(data)).toBe('/user/tickets/42');
+    expect(routeForNotification(data)).toBe('/notifications');
+  });
+
+  it('กล่องแจ้งเตือน: ลิงก์อยู่ใน actionUrl ของแถว → ตั๋วใบเดียวกัน', () => {
+    const data = inboxNotificationData({
+      type: 'ticket',
+      data: { ...reply, source_notification_id: 9, source_type: 'ticket' },
+      actionUrl: `${web}/user/tickets/42`,
+    });
+    expect(websitePathForNotification(data)).toBe('/user/tickets/42');
+    expect(routeForNotification(data)).toBe('/notifications');
+  });
+
+  it.each([
+    ['/user/tickets/7', '/user/tickets/7'],
+    [`${web}/user/tickets/7/`, '/user/tickets/7'],
+    [`${web}/user/tickets/7?from=bell#reply`, '/user/tickets/7'],
+    [`${web}/user/tickets`, '/user/tickets'],
+    ['/user/tickets/0', '/user/tickets'],
+  ])('%s → %s', (url, expected) => {
+    expect(websitePathForNotification({ type: 'ticket', url })).toBe(expected);
+  });
+
+  it('หยิบแค่เลขตั๋วจากลิงก์ ไม่ส่งโดเมนหรือ path แปลกไปต่อ', () => {
+    expect(websitePathForNotification({ type: 'ticket', url: 'https://evil.example/user/tickets/7' })).toBe('/user/tickets/7');
+    expect(websitePathForNotification({ type: 'ticket', url: 'https://evil.example/x?u=/user/tickets/7' })).toBeNull();
+    expect(websitePathForNotification({ type: 'ticket', url: '/user/tickets/7/../../wallet' })).toBeNull();
+    expect(websitePathForNotification({ type: 'ticket', url: 'javascript:/user/tickets/7' })).toBeNull();
+  });
+
+  it('ตั๋วของแอป (ไม่มีลิงก์ตั๋วบนเว็บ) → /support ตามเดิม', () => {
+    for (const data of [{ type: 'ticket' }, { type: 'ticket', ticket_id: 5 }, { type: 'ticket', url: '/support' }]) {
+      expect(websitePathForNotification(data)).toBeNull();
+      expect(routeForNotification(data)).toBe('/support');
+    }
+  });
+
+  it('ตั๋วที่แจ้งทีมงาน (ลิงก์ /admin) → ไม่เปิดเว็บ ไม่ไป /support', () => {
+    const data = { type: 'ticket', url: `${web}/admin/tickets/42` };
+    expect(websitePathForNotification(data)).toBeNull();
+    expect(routeForNotification(data)).toBe('/notifications');
+  });
+
+  it('ชนิดอื่นไม่เปิดเว็บ', () => {
+    expect(websitePathForNotification({ type: 'deposit', url: `${web}/user/wallet` })).toBeNull();
+    expect(websitePathForNotification(null)).toBeNull();
   });
 });
 

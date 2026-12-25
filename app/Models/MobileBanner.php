@@ -104,7 +104,7 @@ class MobileBanner extends Model
     /** ตำแหน่งแสดงทั้งหมด (placement) => ชื่อไทย — shop = ตำแหน่งเดิมของแอปรุ่นเก่า */
     public const PLACEMENTS = [
         self::POSITION_HOME => 'หน้าแรกแอป',
-        self::PLACEMENT_TALADSOD => 'ตลาดสด',
+        self::PLACEMENT_TALADSOD => 'ตลาดไทยพร้อม',
         self::PLACEMENT_RIDER => 'ไรเดอร์',
         self::PLACEMENT_MERCHANT => 'ร้านค้า (ผู้ขาย)',
         self::POSITION_SHOP => 'หน้าช้อป (แอปรุ่นเก่า)',
@@ -129,7 +129,7 @@ class MobileBanner extends Model
      * พิมพ์ชื่อหน้าจออื่นเองได้ (เช่น product/123) ตราบที่ตรงรูปแบบ SCREEN_PATTERN
      */
     public const APP_SCREENS = [
-        'taladsod' => 'ตลาดสด',
+        'taladsod' => 'ตลาดไทยพร้อม',
         'rider' => 'ไรเดอร์',
         'rider-jobs' => 'งานไรเดอร์',
         'shopping' => 'ช้อปปิ้ง',

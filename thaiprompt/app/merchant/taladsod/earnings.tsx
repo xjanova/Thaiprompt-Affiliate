@@ -1,5 +1,5 @@
 /**
- * รายได้ร้านตลาดสด — แทนหน้าเว็บ /taladsod/seller/earnings (อ่านอย่างเดียว)
+ * รายได้ร้านตลาดไทยพร้อม — แทนหน้าเว็บ /taladsod/seller/earnings (อ่านอย่างเดียว)
  *
  * GET /fresh-market/seller/earnings → ตัวเลขชุดเดียวกับหน้าเว็บ (server คำนวณจาก service เดียวกัน)
  *   - รายรับสุทธิ = seller_earning ของออเดอร์ที่ "สำเร็จ" · ยอดขาย = total_amount (ไม่รวมค่าส่ง) · GP = platform_fee
@@ -129,7 +129,7 @@ export default function TaladsodSellerEarningsScreen() {
         return (
           <EmptyState
             art="cart"
-            title="ยังไม่มีร้านในตลาดสด"
+            title="ยังไม่มีร้านในตลาดไทยพร้อม"
             message="สมัครเปิดร้านก่อน แล้วรายได้จากออเดอร์จะมาแสดงที่นี่"
             actionLabel="สมัครเปิดร้าน"
             onAction={() => router.replace('/merchant/taladsod/register' as never)}
@@ -328,7 +328,7 @@ export default function TaladsodSellerEarningsScreen() {
         )}
 
         {/* ---------- เงินเข้ากระเป๋า ---------- */}
-        <SectionHeader title="เงินเข้ากระเป๋าจากตลาดสด" style={styles.section} />
+        <SectionHeader title="เงินเข้ากระเป๋าจากตลาดไทยพร้อม" style={styles.section} />
         <Card3D padding={0} contentStyle={styles.listCard}>
           {data.payouts.length === 0 ? (
             <View style={styles.emptyRow}>
@@ -343,7 +343,7 @@ export default function TaladsodSellerEarningsScreen() {
                 <IconTile icon="arrow-down" tone="success" />
                 <View style={styles.flex}>
                   <Text numberOfLines={1} style={[typography.body, { color: colors.text }]}>
-                    {tx.description || 'รายได้ออเดอร์ตลาดสด'}
+                    {tx.description || 'รายได้ออเดอร์ตลาดไทยพร้อม'}
                   </Text>
                   <Text style={[typography.caption, { color: colors.textMuted }]}>{thaiDate(tx.created_at)}</Text>
                 </View>
@@ -353,10 +353,10 @@ export default function TaladsodSellerEarningsScreen() {
           )}
           <View style={[styles.walletRow, { borderTopColor: colors.divider }]}>
             <View style={styles.flex}>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>ยอดในกระเป๋าเงินตอนนี้</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>ยอดในกระเป๋าร้านตลาดไทยพร้อมตอนนี้</Text>
               <PriceText amount={data.wallet_balance} size="lg" tone="gold" decimals={2} />
             </View>
-            <Button3D title="ถอนเงิน" icon="bank" size="sm" variant="navy" onPress={() => router.push('/wallet-withdraw' as never)} />
+            <Button3D title="ถอนเงิน" icon="bank" size="sm" variant="navy" onPress={() => router.push('/wallet-withdraw?wallet=market' as never)} />
           </View>
         </Card3D>
       </>

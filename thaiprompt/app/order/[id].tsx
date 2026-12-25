@@ -1017,7 +1017,7 @@ export default function OrderDetailScreen() {
             <PriceText amount={-order.discount} size="sm" tone="success" />
           </View>
         )}
-        {/* VAT ผู้ซื้อ (รวมใน total_amount แล้ว) — server รุ่นเก่าไม่ส่ง = ไม่แสดง */}
+        {/* VAT ที่บวกเพิ่มตอนชำระ (ออเดอร์เก่า · รวมใน total_amount แล้ว) */}
         {Number(order.vat) > 0 && (
           <View style={[styles.rowBetween, styles.gapTopSm]}>
             <Text style={[typography.body, { color: colors.text }]}>{vatLabel(order.vat_rate)}</Text>
@@ -1028,6 +1028,12 @@ export default function OrderDetailScreen() {
           <Text style={[typography.h3, { color: colors.textStrong }]}>ยอดรวม</Text>
           <PriceText amount={order.total_amount} decimals={2} size="lg" tone="gold" />
         </View>
+        {/* ร้านที่จด VAT: ราคารวม VAT แล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT ไม่แสดง */}
+        {Number(order.vat_included) > 0 && (
+          <Text style={[typography.caption, styles.vatNote, { color: colors.textMuted }]}>
+            {`รวม ${vatLabel(order.vat_rate)} แล้ว ฿${Number(order.vat_included).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+          </Text>
+        )}
       </Card3D>
       </TourTarget>
 
@@ -1191,6 +1197,7 @@ const styles = StyleSheet.create({
   gapTop: {
     marginTop: spacing.md,
   },
+  vatNote: { textAlign: 'right', marginTop: 4 },
   gapTopSm: {
     marginTop: spacing.xs,
   },

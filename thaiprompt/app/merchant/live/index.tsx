@@ -1,7 +1,7 @@
 /**
- * ไลฟ์สดขายของ (ร้านของฉัน) — GET /seller/live
+ * ไลฟ์สดขายของ (ร้าน e-commerce ของฉัน) — GET /seller/live
  *
- * ผู้ขายเริ่มไลฟ์จากแอปเท่านั้น (หน้าเว็บ /seller/live บอกให้มาที่ "ร้านของฉัน › ไลฟ์สด")
+ * ผู้ขายเริ่มไลฟ์จากแอปเท่านั้น (หน้าเว็บ /seller/live บอกให้มาที่ "ร้าน e-commerce ของฉัน › ไลฟ์สด")
  * - รายการไลฟ์ของร้าน: กำลังไลฟ์ → ยังไม่เริ่ม → จบแล้ว (server เรียงให้ 50 รายการล่าสุด) · แตะ = หน้าควบคุม
  * - ปุ่มทอง "สร้างไลฟ์ใหม่" (เฉพาะตอนระบบเปิด + ร้านได้รับสิทธิ์)
  * - ระบบไลฟ์ยังไม่เปิด (enabled=false) / ร้านยังไม่ได้รับสิทธิ์ (allowed=false) → การ์ดอธิบายภาษาไทย
@@ -95,7 +95,7 @@ export default function SellerLiveListScreen() {
 
   if (state.kind === 'loading') {
     return (
-      <Screen title="ไลฟ์สดขายของ" subtitle="ร้านของฉัน">
+      <Screen title="ไลฟ์สดขายของ" subtitle="ร้าน e-commerce ของฉัน">
         <ProductListSkeleton count={4} />
       </Screen>
     );
@@ -103,7 +103,7 @@ export default function SellerLiveListScreen() {
 
   if (state.kind === 'gate') {
     return (
-      <Screen title="ไลฟ์สดขายของ" subtitle="ร้านของฉัน" refreshing={refreshing} onRefresh={onRefresh}>
+      <Screen title="ไลฟ์สดขายของ" subtitle="ร้าน e-commerce ของฉัน" refreshing={refreshing} onRefresh={onRefresh}>
         <SellerGateNotice failure={state.failure} />
       </Screen>
     );
@@ -111,7 +111,7 @@ export default function SellerLiveListScreen() {
 
   if (state.kind === 'error') {
     return (
-      <Screen title="ไลฟ์สดขายของ" subtitle="ร้านของฉัน" refreshing={refreshing} onRefresh={onRefresh}>
+      <Screen title="ไลฟ์สดขายของ" subtitle="ร้าน e-commerce ของฉัน" refreshing={refreshing} onRefresh={onRefresh}>
         <EmptyState variant="error" message={state.message} actionLabel="ลองใหม่" onAction={() => load('refresh')} />
       </Screen>
     );
@@ -124,7 +124,7 @@ export default function SellerLiveListScreen() {
   const past = data.sessions.filter((s) => isLiveFinished(s.status));
 
   return (
-    <Screen title="ไลฟ์สดขายของ" subtitle="ร้านของฉัน" refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen title="ไลฟ์สดขายของ" subtitle="ร้าน e-commerce ของฉัน" refreshing={refreshing} onRefresh={onRefresh}>
       {!data.enabled ? (
         <TourTarget id="shop.live-app.notice">
         <NoticeBanner

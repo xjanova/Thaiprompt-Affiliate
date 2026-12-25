@@ -126,14 +126,13 @@
                     // % ส่วนลด: ใช้ค่าที่ยืนยันจากปลายทางก่อนเสมอ (deal_discount_percent)
                     // ถ้าไม่มีค่อยคำนวณจากราคาที่เก็บไว้
                     $discount = (int) ($product->deal_discount_percent ?? 0);
-                    if ($discount <= 0 && $product->compare_at_price && $product->compare_at_price > $product->price) {
-                        $discount = (int) round((($product->compare_at_price - $product->price) / $product->compare_at_price) * 100);
+                    if ($discount <= 0) {
+                        $discount = (int) ($product->discount_percentage ?? 0);
                     }
+                    $fdCompare = (float) ($product->shown_compare_at_price ?? 0);
 
                     // 💰 ประหยัดไปเท่าไหร่ (บาท) — คำนวณจากราคาจริงสองตัว ไม่ใช่ตัวเลขปั้น
-                    $saved = ($product->compare_at_price && $product->compare_at_price > $product->price)
-                        ? (float) $product->compare_at_price - (float) $product->price
-                        : 0;
+                    $saved = max(0.0, $fdCompare - (float) $product->price);
 
                     // รูปสำรองเมื่อสินค้าไม่มีรูป หรือรูปปลายทาง (Lazada CDN) โหลดไม่ขึ้น
                     $fallbackImage = asset('images/no-image.png');
@@ -196,9 +195,9 @@
                                     <span class="text-xl font-black text-red-600 dark:text-red-500">
                                         ฿{{ number_format($product->price, 0) }}
                                     </span>
-                                    @if($product->compare_at_price && $product->compare_at_price > $product->price)
+                                    @if($fdCompare > (float) $product->price)
                                     <span class="text-xs text-gray-400 line-through">
-                                        ฿{{ number_format($product->compare_at_price, 0) }}
+                                        ฿{{ number_format($fdCompare, 0) }}
                                     </span>
                                     @endif
                                 </div>

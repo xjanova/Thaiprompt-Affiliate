@@ -62,15 +62,65 @@ class CompanyBankAccount
      * ช่องทางเติมเงินนี้เปิดตามสวิตช์ใน Wallet Settings ไหม
      *
      * - promptpay      → promptpay_enabled (ไม่มีแถว = เปิด ตามค่าเริ่มต้นของ migration)
+     *                    + บัญชีหลักต้องมีเลขพร้อมเพย์ (ไม่มี = ซ่อน ห้ามสลับไปใช้พร้อมเพย์ของบัญชีอื่น)
      * - bank_transfer* → bank_transfer_enabled (ไม่มีแถว = ปิด) + ต้องตั้งบัญชีรับโอนแล้ว
      * - ช่องทางอื่น    → ให้ตาราง payment_gateways ตัดสินอย่างเดียว (ไม่มีสวิตช์ในกระเป๋า)
      */
     public function topupMethodEnabled(string $code): bool
     {
         return match ($code) {
-            'promptpay' => (bool) WalletSetting::get('promptpay_enabled', true),
+            'promptpay' => (bool) WalletSetting::get('promptpay_enabled', true) && ! $this->promptPayMissing(),
             'bank_transfer', \App\Services\PaymentGatewayService::BANK_SLIP_METHOD => $this->bankTransferAvailable(),
             default => true,
+        };
+    }
+
+    /**
+     * บัญชีหลักจากหน้า Admin → บัญชีธนาคาร ยังไม่ได้ใส่เลขพร้อมเพย์
+     *
+     * 🐛 (2026-12-25) เดิม PromptPayProvider เลือก "บัญชีไหนก็ได้ที่มีพร้อมเพย์" → ตั้งบัญชีบริษัทเป็นบัญชีหลักแล้ว
+     *    QR เติมเงินยังพาเงินไปเข้าบัญชีอื่น · ระบบเดิมที่ตั้งพร้อมเพย์ไว้ในเกตเวย์อย่างเดียวไม่กระทบ
+     */
+    public function promptPayMissing(): bool
+    {
+        $account = $this->resolve();
+
+        return $account !== null
+            && $account['source'] === 'payment_bank_accounts'
+            && empty($account['promptpay_id']);
+    }
+
+    /**
+     * พร้อมเพย์ของบัญชีหลัก (null = ไม่มี)
+     *
+     * @return array{id:string, type:string, name:string}|null
+     */
+    public function promptPayReceiver(): ?array
+    {
+        $account = $this->resolve();
+        if (! $account || empty($account['promptpay_id'])) {
+            return null;
+        }
+
+        return [
+            'id' => (string) $account['promptpay_id'],
+            'type' => $this->promptPayType((string) $account['promptpay_id'], $account['promptpay_type'] ?? null),
+            'name' => (string) $account['account_name'],
+        ];
+    }
+
+    /**
+     * ประเภทพร้อมเพย์จากจำนวนหลัก — นิติบุคคลใช้เลขผู้เสียภาษี 13 หลัก ถ้าไม่ได้เลือกประเภทไว้
+     * แล้วถือเป็นเบอร์โทร QR จะสแกนจ่ายไม่ได้
+     */
+    private function promptPayType(string $id, ?string $type): string
+    {
+        $digits = preg_replace('/\D/', '', $id);
+
+        return match (true) {
+            strlen($digits) === 13 && ! str_starts_with($digits, '0066') => 'citizen_id',
+            strlen($digits) === 15 => 'ewallet',
+            default => $type ?: 'phone',
         };
     }
 
@@ -90,15 +140,15 @@ class CompanyBankAccount
      */
     public function promptPayQr(float $amount): string
     {
-        $account = $this->resolve();
-        if (! $account || empty($account['promptpay_id']) || $amount <= 0) {
+        $receiver = $this->promptPayReceiver();
+        if (! $receiver || $amount <= 0) {
             return '';
         }
 
         try {
             return app(PromptPayProvider::class)->generateQrDataUriFor(
-                (string) $account['promptpay_id'],
-                (string) ($account['promptpay_type'] ?: 'phone'),
+                $receiver['id'],
+                $receiver['type'],
                 round($amount, 2)
             );
         } catch (\Throwable $e) {

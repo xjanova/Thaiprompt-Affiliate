@@ -12,7 +12,7 @@ use App\Support\TaladsodWebUi;
 use Illuminate\Support\Facades\Log;
 
 /**
- * รายได้ร้านตลาดสด (ฝั่งผู้ขาย) — ที่เดียวที่คำนวณตัวเลขรายได้
+ * รายได้ร้านตลาดไทยพร้อม (ฝั่งผู้ขาย) — ที่เดียวที่คำนวณตัวเลขรายได้
  *
  * ใช้ร่วมกันระหว่างหน้าเว็บ /taladsod/seller/earnings และ API แอป GET /fresh-market/seller/earnings
  * → ตัวเลขสองฝั่งตรงกันเสมอ (อ่านอย่างเดียว ไม่แตะเงิน)
@@ -141,7 +141,7 @@ class FreshMarketSellerEarningsService
             'gp_free' => $gp['free'],
             'gp_free_until' => $gp['free_until'],
             'gp' => $gp,
-            'wallet_balance' => round((float) (Wallet::where('user_id', $ownerId)->value('balance') ?? 0), 2),
+            'wallet_balance' => round((float) (Wallet::market()->where('user_id', $ownerId)->value('balance') ?? 0), 2),
             'payouts' => WalletTransaction::where('user_id', $ownerId)
                 ->where('reference_type', FreshMarketService::REF_PAYOUT)
                 ->latest('id')
@@ -166,7 +166,7 @@ class FreshMarketSellerEarningsService
     }
 
     /**
-     * อัตรา GP ตลาดสดของร้านนี้ตอนนี้ (%) — อ่านไม่ได้ = 0
+     * อัตรา GP ตลาดไทยพร้อมของร้านนี้ตอนนี้ (%) — อ่านไม่ได้ = 0
      */
     public function currentGpRate(FreshMarketSeller $seller): float
     {

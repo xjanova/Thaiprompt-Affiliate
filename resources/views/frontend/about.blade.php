@@ -1123,17 +1123,6 @@ function initMindmap() {
             title: 'Native Blockchain & Token Ecosystem\nคลิกเพื่ออ่านเอกสาร'
         },
 
-        // 🌱 Food Passport - Level 1 (NEW!)
-        {
-            id: 3,
-            label: '🌱 Food\nPassport',
-            level: 1,
-            color: { background: '#059669', border: '#047857' },
-            font: { color: '#FFFFFF', size: 16 },
-            wikiUrl: 'https://github.com/xjanova/Thaiprompt-Affiliate/blob/main/docs/FOOD_PASSPORT_README.md',
-            title: 'Food Traceability & Carbon Credit\nคลิกเพื่ออ่านเอกสาร'
-        },
-
         // 🎮 Games - Level 1 (NEW!)
         {
             id: 4,
@@ -1269,44 +1258,6 @@ function initMindmap() {
             font: { size: 12 },
             wikiUrl: 'https://github.com/xjanova/Thaiprompt-Affiliate/blob/main/tpix-blockchain/README.md#access-services',
             title: 'Blockscout Explorer'
-        },
-
-        // ===== FOOD PASSPORT SUB-FEATURES (Level 2) =====
-        {
-            id: 30,
-            label: 'Farm to Fork\nTraceability',
-            level: 2,
-            color: { background: '#34D399', border: '#059669' },
-            font: { size: 12 },
-            wikiUrl: 'https://github.com/xjanova/Thaiprompt-Affiliate/blob/main/docs/FOOD_PASSPORT_README.md#1--traceability-system',
-            title: 'Track Food Journey'
-        },
-        {
-            id: 31,
-            label: 'Quality\nControl',
-            level: 2,
-            color: { background: '#34D399', border: '#059669' },
-            font: { size: 12 },
-            wikiUrl: 'https://github.com/xjanova/Thaiprompt-Affiliate/blob/main/docs/FOOD_PASSPORT_README.md#2--quality-control',
-            title: 'Quality Checkpoints & Certifications'
-        },
-        {
-            id: 32,
-            label: 'Carbon\nFootprint',
-            level: 2,
-            color: { background: '#34D399', border: '#059669' },
-            font: { size: 12 },
-            wikiUrl: 'https://github.com/xjanova/Thaiprompt-Affiliate/blob/main/docs/FOOD_PASSPORT_README.md#3--carbon-footprint-tracking',
-            title: 'Calculate & Track Carbon Emissions'
-        },
-        {
-            id: 33,
-            label: 'Carbon\nCredit',
-            level: 2,
-            color: { background: '#34D399', border: '#059669' },
-            font: { size: 12 },
-            wikiUrl: 'https://github.com/xjanova/Thaiprompt-Affiliate/blob/main/docs/FOOD_PASSPORT_README.md#4--carbon-credit-system',
-            title: 'Earn & Trade Carbon Credits'
         },
 
         // ===== GAMES SUB-FEATURES (Level 2) =====
@@ -1468,7 +1419,6 @@ function initMindmap() {
     edges = new vis.DataSet([
         // Main Level 1 connections from center
         { from: 1, to: 2, width: 3, color: { color: '#7C3AED' } },  // Blockchain
-        { from: 1, to: 3, width: 3, color: { color: '#059669' } },  // Food Passport
         { from: 1, to: 4, width: 3, color: { color: '#DC2626' } },  // Games
         { from: 1, to: 5, width: 3, color: { color: '#8B5CF6' } },  // MLM
         { from: 1, to: 6, width: 3, color: { color: '#EC4899' } },  // E-Commerce
@@ -1484,12 +1434,6 @@ function initMindmap() {
         { from: 2, to: 21, width: 2, color: { color: '#A78BFA' } }, // Smart Contracts
         { from: 2, to: 22, width: 2, color: { color: '#A78BFA' } }, // Token Factory
         { from: 2, to: 23, width: 2, color: { color: '#A78BFA' } }, // Block Explorer
-
-        // Food Passport sub-features
-        { from: 3, to: 30, width: 2, color: { color: '#34D399' } }, // Traceability
-        { from: 3, to: 31, width: 2, color: { color: '#34D399' } }, // Quality Control
-        { from: 3, to: 32, width: 2, color: { color: '#34D399' } }, // Carbon Footprint
-        { from: 3, to: 33, width: 2, color: { color: '#34D399' } }, // Carbon Credit
 
         // Games sub-features
         { from: 4, to: 40, width: 2, color: { color: '#F87171' } }, // Tetris
@@ -1646,7 +1590,7 @@ function getShareUrl() {
 
 // Get share text
 function getShareText() {
-    return 'ดูผังความคิดระบบแพลตฟอร์ม Thaiprompt Affiliate - ครอบคลุม Blockchain, TPIX, Food Passport, Games และอีกมากมาย!';
+    return 'ดูผังความคิดระบบแพลตฟอร์ม Thaiprompt Affiliate - ครอบคลุม Blockchain, TPIX, Games และอีกมากมาย!';
 }
 
 // Open Share Modal

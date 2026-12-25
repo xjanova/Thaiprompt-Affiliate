@@ -51,15 +51,15 @@ class SellerWebMoneyTest extends HandoverTestCase
             ->assertJsonPath('data.net_amount', 470)
             ->assertJsonPath('data.can_submit', true);
 
-        // เงินจากยอดขายร้านออนไลน์เข้ามาอีก 1,000 → ครึ่งหนึ่งของยอดถอนไม่ถูกหักภาษี
-        app(\App\Services\WalletService::class)->deposit($seller->wallet->fresh(), 1000, 'รายได้จากการขาย', 'EarningsLedger', 1);
+        // เงินจากยอดขายร้าน e-commerce เข้ามาอีก 1,000 → ครึ่งหนึ่งของยอดถอนไม่ถูกหักภาษี
+        app(\App\Services\WalletService::class)->deposit($seller->shopWallet->fresh(), 1000, 'รายได้จากการขาย', 'EarningsLedger', 1);
         $this->actingAs($seller->fresh())->getJson(route('seller.wallet.withdraw.preview', ['amount' => '500']))
             ->assertOk()
             ->assertJsonPath('data.tax', 7.5)
             ->assertJsonPath('data.net_amount', 477.5)
             ->assertJsonPath('data.tax_breakdown.1.source', 'shop')
             ->assertJsonPath('data.tax_breakdown.1.tax', 0);
-        $this->assertSame(2000.0, (float) $seller->wallet->fresh()->balance);
+        $this->assertSame(2000.0, (float) $seller->shopWallet->fresh()->balance);
 
         // เกินยอดในกระเป๋า / ต่ำกว่าขั้นต่ำ / กรอกผิด
         $this->getJson(route('seller.wallet.withdraw.preview', ['amount' => '2000.01']))
@@ -135,7 +135,7 @@ class SellerWebMoneyTest extends HandoverTestCase
     public function test_withdraw_history_shows_fee_tax_net_and_approved_counts_as_pending(): void
     {
         $seller = $this->webSeller(0);
-        $wallet = $seller->wallet()->first();
+        $wallet = $this->setShopBalance($seller, 0);
         foreach (['pending' => 200, 'approved' => 500] as $status => $amount) {
             WithdrawalRequest::forceCreate([
                 'user_id' => $seller->id, 'wallet_id' => $wallet->id, 'amount' => $amount, 'fee' => 15, 'tax' => 6, 'net_amount' => $amount - 21,
@@ -180,7 +180,7 @@ class SellerWebMoneyTest extends HandoverTestCase
         $final = app(OrderDistributionService::class)->sellerPayoutFor($order->fresh(), $seller->id);
         $this->assertTrue($final['final']);
         $this->assertSame(round((float) $ledger->net_amount, 2), $final['net_payout']);
-        $this->assertSame($final['net_payout'], $this->walletBalance($seller), 'ตัวเลขบนหน้าเว็บ = เงินที่เข้ากระเป๋าจริง');
+        $this->assertSame($final['net_payout'], $this->shopBalance($seller), 'ตัวเลขบนหน้าเว็บ = เงินที่เข้ากระเป๋าจริง');
         $this->get(route('seller.orders.show', $order))->assertOk()->assertSee('ร้านได้รับจริง')->assertSee('฿'.number_format($final['net_payout'], 2));
 
         // หน้ารายได้: ทุกยอดหักรวมกันแล้วลงตัวกับที่ได้สุทธิ
@@ -415,7 +415,7 @@ class SellerWebMoneyTest extends HandoverTestCase
     private function webSeller(float $balance): User
     {
         $seller = $this->makeSeller(10.0);
-        $seller->wallet()->update(['balance' => $balance]);
+        $this->setShopBalance($seller, $balance);
 
         return $this->approve($seller);
     }
@@ -436,7 +436,7 @@ class SellerWebMoneyTest extends HandoverTestCase
         ])->forceFill(['is_verified' => true, 'verified_at' => now(), 'verification_status' => 'verified'])->save();
     }
 
-    /** ค่าธรรมเนียม 3% ขั้นต่ำ 10 · ภาษี 3% (ยอดขายร้านออนไลน์ 0%) · ถอนขั้นต่ำ 100 */
+    /** ค่าธรรมเนียม 3% ขั้นต่ำ 10 · ภาษี 3% (ยอดขายร้าน e-commerce 0%) · ถอนขั้นต่ำ 100 */
     private function withdrawRules(): void
     {
         $rules = [

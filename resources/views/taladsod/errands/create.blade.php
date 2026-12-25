@@ -44,6 +44,8 @@
                 <p class="ts-help" style="margin-top:6px;">ไรเดอร์ไปซื้อที่ร้านแทนคุณ แล้วนำมาส่ง</p>
             </div>
 
+            <x-theme-v4.separate-order-note current="errand" />
+
             <div class="sf-2col">
                 <div class="sf-stack">
                     <section class="tp-card ts-stack" aria-labelledby="er-items">

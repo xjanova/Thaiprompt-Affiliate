@@ -2,7 +2,7 @@
  * BoardOrderCard — การ์ดออเดอร์แบบย่อบนกระดานรวม (2026-12-25)
  *
  * อ่านจากระยะแขน: เลขท้ายออเดอร์ + รายการตัวใหญ่ · หมายเหตุตัวแดง · เวลาที่เหลือ · ปุ่มขั้นถัดไปปุ่มเดียว
- * ร้านตลาดสดกับร้านออนไลน์หน้าตาเดียวกัน ต่างกันที่ป้ายบอกร้าน
+ * ร้านตลาดไทยพร้อมกับร้าน e-commerce หน้าตาเดียวกัน ต่างกันที่ป้ายบอกร้าน
  */
 
 import React, { useState } from 'react';
@@ -168,7 +168,7 @@ export const BoardOrderCard: React.FC<BoardOrderCardProps> = ({
       </View>
 
       <View style={styles.pills}>
-        <Pill label={card.source === 'shop' ? 'ร้านออนไลน์' : 'ตลาดสด'} tone={card.source === 'shop' ? 'info' : 'gold'} />
+        <Pill label={card.source === 'shop' ? 'ร้าน e-commerce' : 'ตลาดไทยพร้อม'} tone={card.source === 'shop' ? 'info' : 'gold'} />
         <Pill label={delivery.label} icon={delivery.icon} tone="neutral" />
         {view.codAmount !== null && <Pill label={`เก็บเงินสด ${formatBaht(view.codAmount)}`} icon="money" tone="warning" />}
       </View>
@@ -224,7 +224,7 @@ export const BoardOrderCard: React.FC<BoardOrderCardProps> = ({
 
       {renderAction()}
 
-      {/* รับไม่ได้ (ของหมด) ต้องบอกเหตุผล — ร้านออนไลน์ทำในหน้ารายละเอียด */}
+      {/* รับไม่ได้ (ของหมด) ต้องบอกเหตุผล — ร้าน e-commerce ทำในหน้ารายละเอียด */}
       {!!fm && !queued && card.column === 'new' && fmActions.includes('cancel') && (
         <Button3D title="ของหมด / ปฏิเสธ" variant="ghost" size="sm" onPress={() => onFmAction(fm, 'cancel')} style={styles.self} textStyle={{ color: colors.danger }} />
       )}

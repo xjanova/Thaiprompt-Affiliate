@@ -5,15 +5,15 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'เปิดร้านฟรีในตลาดสด · รถเข็น ตลาดนัด ร้านเล็ก ขายออนไลน์ได้ทันที')
-@section('meta_description', 'เปิดร้านในตลาดสดไทยพร้อมฟรี รถเข็นและตลาดนัดบอกลูกค้าได้ว่าวันนี้ขายที่ไหนด้วยปุ่มเดียว ลูกค้าติดตามร้านแล้วได้แจ้งเตือนเมื่อร้านเปิด มีไรเดอร์รับของไปส่ง')
+@section('title', 'เปิดร้านฟรีในตลาดไทยพร้อม · รถเข็น ตลาดนัด ร้านเล็ก ขายออนไลน์ได้ทันที')
+@section('meta_description', 'เปิดร้านในตลาดไทยพร้อมฟรี รถเข็นและตลาดนัดบอกลูกค้าได้ว่าวันนี้ขายที่ไหนด้วยปุ่มเดียว ลูกค้าติดตามร้านแล้วได้แจ้งเตือนเมื่อร้านเปิด มีไรเดอร์รับของไปส่ง')
 
 @php
     $lsGpOffer = app(\App\Services\Pricing\PricingEngine::class)->newFreshShopOfferText();
 
     $lsIsSeller = auth()->check() && \App\Models\FreshMarketSeller::where('user_id', auth()->id())->exists();
     $lsCtaUrl = $lsIsSeller ? route('taladsod.seller.dashboard') : route('taladsod.register-seller');
-    $lsCtaLabel = $lsIsSeller ? 'ไปหน้าร้านของฉัน' : 'สมัครเปิดร้านฟรี';
+    $lsCtaLabel = $lsIsSeller ? 'จัดการร้านตลาดไทยพร้อม' : 'สมัครเปิดร้านฟรี';
     $lsLineUrl = config('services.line.fresh_market_add_friend_url');
 
     $lsWho = [

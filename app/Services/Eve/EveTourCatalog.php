@@ -38,7 +38,7 @@ class EveTourCatalog
     public const GROUPS = [
         'signup' => 'การสมัคร',
         'order' => 'การสั่งซื้อสินค้า',
-        'market' => 'ตลาดสด',
+        'market' => 'ตลาดไทยพร้อม',
         'member' => 'บัญชีและความปลอดภัย',
         'wallet' => 'กระเป๋าเงิน',
         'service' => 'บริการและการจอง',
@@ -47,7 +47,7 @@ class EveTourCatalog
         'marketing' => 'เครื่องมือการตลาด',
         'crypto' => 'คริปโตและเหรียญ',
         'shop' => 'ร้านค้า',
-        'market-shop' => 'ร้านตลาดสด',
+        'market-shop' => 'ร้านตลาดไทยพร้อม',
         'rider' => 'ไรเดอร์',
         'site' => 'หน้าเว็บทั่วไป',
     ];
@@ -155,32 +155,6 @@ class EveTourCatalog
             $this->forPlatform($platform),
             fn ($t) => in_array($routeName, $t['pages'], true)
         ));
-    }
-
-    /**
-     * 📖 บทสอนของหน้าเดียวเป็นข้อความล้วน — ความรู้ให้แชทของน้อง Eve ตอบวิธีใช้หน้านั้นได้ตรงกับของจริง
-     *
-     * ส่งเฉพาะหน้าที่เกี่ยวกับคำถามเข้าโมเดล (ไม่ใช่ทั้งคลัง) และตัดที่ท้ายขั้นเสมอ ไม่ขาดกลางประโยค
-     * ไม่มีบทสอนของหน้านี้ = คืนข้อความว่าง
-     */
-    public function lessonText(?string $routeName, int $maxChars = 1200, string $platform = 'web'): string
-    {
-        $out = '';
-        foreach ($this->forRoute($routeName, $platform) as $tour) {
-            $lines = ['บทสอน: '.$tour['title']];
-            foreach ($tour['steps'] as $i => $step) {
-                $lines[] = ($i + 1).'. '.$step['title'].': '.preg_replace('/\s*\n\s*/u', ' / ', trim($step['body']));
-            }
-            foreach ($lines as $line) {
-                $next = $out === '' ? $line : $out."\n".$line;
-                if (mb_strlen($next) > $maxChars) {
-                    return $out;
-                }
-                $out = $next;
-            }
-        }
-
-        return $out;
     }
 
     /**

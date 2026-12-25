@@ -67,7 +67,7 @@ class ShopOrderCaseService
     // =====================================================
 
     /**
-     * ร้านค้าออนไลน์ยกเลิกออเดอร์ที่จ่ายเงินแล้ว
+     * ร้าน e-commerce ยกเลิกออเดอร์ที่จ่ายเงินแล้ว
      *
      * @param  bool  $accepted  ร้านกดรับไปแล้วหรือยัง ณ ตอนยกเลิก
      * @param  array{code: ?string, text: ?string}  $reason  ผลของ ShopDeclineReasons::resolve()
@@ -78,7 +78,7 @@ class ShopOrderCaseService
     }
 
     /**
-     * ร้านตลาดสดยกเลิกออเดอร์ที่จ่ายเงินแล้ว
+     * ร้านตลาดไทยพร้อมยกเลิกออเดอร์ที่จ่ายเงินแล้ว
      *
      * @param  bool  $accepted  ร้านกดรับไปแล้วหรือยัง ณ ตอนยกเลิก
      * @param  array{code: ?string, text: ?string}  $reason  ผลของ ShopDeclineReasons::resolve()
@@ -89,7 +89,7 @@ class ShopOrderCaseService
     }
 
     /**
-     * ออเดอร์ตลาดสดถูกระบบยกเลิกเพราะร้านไม่กดรับ (เรียกในธุรกรรมที่ยกเลิก) → ให้ร้านชี้แจง
+     * ออเดอร์ตลาดไทยพร้อมถูกระบบยกเลิกเพราะร้านไม่กดรับ (เรียกในธุรกรรมที่ยกเลิก) → ให้ร้านชี้แจง
      */
     public function openFreshNotAccepted(FreshMarketOrder $order): ?ShopOrderCase
     {
@@ -109,7 +109,7 @@ class ShopOrderCaseService
     }
 
     // =====================================================
-    // 2) ร้านค้าออนไลน์ไม่กดรับออเดอร์ (คำสั่ง shop-cases:sweep ทุก 5 นาที)
+    // 2) ร้าน e-commerce ไม่กดรับออเดอร์ (คำสั่ง shop-cases:sweep ทุก 5 นาที)
     // =====================================================
 
     /**

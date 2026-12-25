@@ -12,6 +12,7 @@ use App\Models\WithdrawalRequest;
 use App\Services\Payment\PaymentService;
 use App\Services\PlatformRevenueService;
 use App\Services\Wallet\WalletFeeLedger;
+use App\Services\WalletService;
 use App\Services\WithdrawalService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
 {
     use RunsDataMigrations;
 
-    /** ร้านออนไลน์ 600 + ไรเดอร์ 400 */
+    /** ร้าน e-commerce 600 + ไรเดอร์ 400 */
     private function fillMixed(User $user): User
     {
         $this->credit($user, 600, 'EarningsLedger');
@@ -55,6 +56,10 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         // ถอน 500 = ร้าน 300 (0%) + ไรเดอร์ 200 (1.5% = 3) · ค่าธรรมเนียม 10
         $keys = ['amount', 'fee', 'tax', 'tax_platform_share', 'tax_breakdown', 'tax_effective_rate', 'tax_note', 'net_amount'];
         $member = $this->actingAs($seller)->getJson(route('user.wallet.withdraw.preview', ['amount' => '500']))->assertOk()->json('data');
+        // เงินชุดเดียวกันในกระเป๋าร้าน → หน้าร้านต้องคิดได้เท่ากัน
+        $shopWallet = $this->setShopBalance($seller, 0);
+        app(WalletService::class)->deposit($shopWallet, 600, 'เงินเข้า', 'EarningsLedger', 1);
+        app(WalletService::class)->deposit($shopWallet->fresh(), 400, 'เงินเข้า', 'rider_job', 1);
         $shop = $this->getJson(route('seller.wallet.withdraw.preview', ['amount' => '500']))->assertOk()->json('data');
         Sanctum::actingAs($seller);
         $app = $this->getJson('/api/v1/wallet/withdraw/preview?amount=500')->assertOk()->json('data');
@@ -91,7 +96,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         Sanctum::actingAs($user);
 
         $data = $this->getJson('/api/v1/wallet/withdraw/info')->assertOk()->json('data');
-        $this->assertCount(5, $data['tax_policy']);
+        $this->assertCount(6, $data['tax_policy']);
         $this->assertSame(['source', 'label', 'rate', 'platform_rate', 'reason', 'is_yours'], array_keys($data['tax_policy'][0]));
         $this->assertSame(['shop', true], [$data['tax_policy'][0]['source'], $data['tax_policy'][0]['is_yours']]);
         $this->assertNotSame('', $data['tax_mixed_note']);
@@ -252,17 +257,18 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
     {
         $seller = $this->fillMixed($this->seller());
         $request = $this->withdrawPin($seller, 500);
+        $this->setShopBalance($seller, 500);
         $general = 'หักภาษี ณ ที่จ่าย 3% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ';
-        $shop = 'ยอดขายจากร้านค้าออนไลน์ไม่ถูกหักภาษีตอนถอน';
+        $shop = 'ยอดขายจากร้าน e-commerce ไม่ถูกหักภาษีตอนถอน';
 
         $this->withoutVite()->actingAs($seller);
         foreach (['user.wallet.withdraw', 'seller.wallet.withdraw'] as $page) {
             $this->get(route($page))->assertOk()->assertSee($general)->assertSee($shop)->assertSee('ไรเดอร์จ่ายภาษีเพียง 1.5%');
         }
         foreach (['user.wallet.withdrawals', 'seller.wallet.withdrawals'] as $page) {
-            $this->get(route($page))->assertOk()->assertSee('ยอดขายร้านค้าออนไลน์')->assertSee('รายได้ไรเดอร์');
+            $this->get(route($page))->assertOk()->assertSee('ยอดขายร้าน e-commerce')->assertSee('รายได้ไรเดอร์');
         }
-        $this->get(route('seller.user-guide.index'))->assertOk()->assertSee($shop)->assertSee('ยอดขายตลาดสดและรายได้อื่น '.$general);
+        $this->get(route('seller.user-guide.index'))->assertOk()->assertSee($shop)->assertSee('ยอดขายตลาดไทยพร้อมและรายได้อื่น '.$general);
 
         $this->actingAs($this->admin());
         $this->get(route('admin.withdrawals.show', $request))->assertOk()->assertSee('ภาษีที่แพลตฟอร์มออกให้')->assertSee('รายได้ไรเดอร์');
@@ -368,7 +374,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         $this->actingAs($this->admin())->post(route('admin.wallet-settings.reset-defaults'))->assertSessionHas('success');
         Cache::flush();
 
-        $this->assertEquals(['general' => 3.0, 'fresh' => 3.0, 'own' => 3.0, 'rider' => 1.5, 'shop' => 0.0], app(\App\Services\Wallet\WithdrawalTaxService::class)->rates());
+        $this->assertEquals(['general' => 3.0, 'fresh' => 3.0, 'own' => 3.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0], app(\App\Services\Wallet\WithdrawalTaxService::class)->rates());
         $floor = WalletSetting::where('key', 'tax_threshold')->first();
         $this->assertSame(['0', false], [$floor->value, $floor->is_active]);
     }
@@ -424,6 +430,14 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         }
     }
 
+    /** ชื่อร้านชุดใหม่ที่ migration 2026_12_25_220000 เปลี่ยนให้ในฐานข้อมูล */
+    private function newShopNames(string $text): string
+    {
+        $renamed = strtr($text, ['ตลาดสด' => 'ตลาดไทยพร้อม', 'ร้านค้าออนไลน์' => 'ร้าน e-commerce', 'ร้านออนไลน์' => 'ร้าน e-commerce']);
+
+        return preg_replace('/ร้าน e-commerce(?=\p{Thai})/u', 'ร้าน e-commerce ', $renamed);
+    }
+
     public function test_text_migration_updates_only_lessons_that_still_have_the_old_sentence(): void
     {
         $course = DB::table('classroom_courses')->insertGetId($this->courseRow());
@@ -442,6 +456,8 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
 
         foreach (range(1, 2) as $run) {
             $this->runDataMigration('2026_12_23_190200_update_withdrawal_tax_texts.php');
+            // 2026-12-25 แยกข้อความร้านจด VAT / ไม่จด VAT ต่อจากข้อความชุดแรก
+            $this->runDataMigration('2026_12_25_170200_update_shop_withdraw_tax_texts.php');
             $this->assertSame(0.0, (float) $rank->fresh()->withdrawal_fee_discount);
             $content = DB::table('classroom_lessons')->pluck('content', 'id');
             $this->assertSame(1, substr_count($content[$rider], 'คุณจ่ายเพียงส่วนหนึ่ง'), "รอบที่ {$run}");
@@ -457,9 +473,34 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         foreach ([$rider, $partner, $seller] as $id) {
             foreach (array_filter(explode("\n", $content[$id])) as $line) {
                 if (! in_array($line, ['ก่อนหน้า', 'ท้ายบท'], true) && ! str_starts_with($line, '3. ')) {
-                    $this->assertStringContainsString($line, $curriculum);
+                    $this->assertStringContainsString($this->newShopNames($line), $curriculum);
                 }
             }
+        }
+    }
+
+    /** บทเรียนชุดเส้นทางเศรษฐีที่ลงเว็บจริงไปแล้ว ต้องได้ข้อความเดียวกับหลักสูตรตั้งต้นที่แยกร้านจด VAT / ไม่จด VAT */
+    public function test_path_lessons_already_on_the_site_get_the_vat_shop_wording(): void
+    {
+        $migration = file_get_contents(database_path('migrations/2026_12_25_170200_update_shop_withdraw_tax_texts.php'));
+        preg_match_all("/^        '(.+)' => '(.+)',$/mu", $migration, $pairs, PREG_SET_ORDER);
+        $this->assertCount(4, $pairs);
+        $seeders = file_get_contents(database_path('seeders/data/classroom/seller-growth.php')).file_get_contents(database_path('seeders/data/classroom/seller-tools.php'));
+
+        $course = DB::table('classroom_courses')->insertGetId($this->courseRow());
+        $id = DB::table('classroom_lessons')->insertGetId([
+            'course_id' => $course, 'title' => 'บทเดิม', 'type' => 'article', 'youtube_id' => '', 'summary' => $pairs[3][1],
+            'content' => implode("\n", array_column(array_slice($pairs, 0, 3), 1)), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        foreach (range(1, 2) as $run) {
+            $this->runDataMigration('2026_12_25_170200_update_shop_withdraw_tax_texts.php');
+            $lesson = DB::table('classroom_lessons')->find($id);
+            $this->assertSame([implode("\n", array_column(array_slice($pairs, 0, 3), 2)), $pairs[3][2]], [$lesson->content, $lesson->summary], "รอบที่ {$run}");
+        }
+        foreach ($pairs as [, $old, $new]) {
+            $this->assertStringContainsString($this->newShopNames($new), $seeders);
+            $this->assertStringNotContainsString($old, $seeders);
         }
     }
 

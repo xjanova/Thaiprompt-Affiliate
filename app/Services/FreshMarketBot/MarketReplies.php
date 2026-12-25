@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 /**
- * 💬 ประกอบคำตอบของพี่ตลาดที่ไม่ต้องใช้ AI: ผลค้นหาตลาดสด · ส่งต่อน้องอีฟ · คำตอบตามหัวข้อ
+ * 💬 ประกอบคำตอบของพี่ตลาดที่ไม่ต้องใช้ AI: ผลค้นหาตลาดไทยพร้อม · ส่งต่อน้องอีฟ · คำตอบตามหัวข้อ
  *
  * รูปแบบที่คืนตรงกับ FreshMarketChannelManager::sendReply():
  *   text       ข้อความที่ส่ง
@@ -29,7 +29,7 @@ class MarketReplies
     ) {}
 
     /**
-     * ผลค้นหาของในตลาดสด
+     * ผลค้นหาของในตลาดไทยพร้อม
      *
      * @param  array{query: ?string, budget: ?float, tokens: array<int, string>}  $intent
      * @param  array{lat: float, lng: float}|null  $near
@@ -45,7 +45,7 @@ class MarketReplies
             return ['reply' => $this->notFound($query, $near, (bool) ($intent['known'] ?? false)), 'listing_ids' => []];
         }
 
-        $name = $query !== null ? '"'.$query.'"' : 'ของในตลาดสด';
+        $name = $query !== null ? '"'.$query.'"' : 'ของในตลาดไทยพร้อม';
         $notes = [];
         if ($found['match'] === MarketProductFinder::CLOSE) {
             $notes[] = "ยังไม่มี {$name} ตรง ๆ ครับ แต่มีที่ใกล้เคียง";
@@ -79,7 +79,7 @@ class MarketReplies
                 'plain_text' => $intro."\n\n".$list.$more,
                 'log_text' => $intro."\n".$this->plainList($shown, $isOpen, false),
                 'flex' => $this->line->buildListingsCarousel($shown->map(fn (FreshMarketListing $l): array => $this->card($l, $isOpen))->all()),
-                'flex_alt_text' => Str::limit("ตลาดสด: {$name} {$rows->count()} รายการ", 380),
+                'flex_alt_text' => Str::limit("ตลาดไทยพร้อม: {$name} {$rows->count()} รายการ", 380),
                 'quick_replies' => $this->searchButtons($near),
             ],
             'listing_ids' => $isOpen ? $shown->pluck('id')->map(fn ($id): int => (int) $id)->all() : [],
@@ -95,8 +95,8 @@ class MarketReplies
         $web = route('storefront.index', $query !== null ? ['q' => $query] : []);
         $lines = [
             $query !== null
-                ? "🛍️ {$about}เป็นสินค้าในเว็บ ผมดูแลเฉพาะของในตลาดสดครับ เรื่องนี้ให้น้องอีฟช่วยหาจะตรงกว่า"
-                : '🛍️ สินค้าในเว็บน้องอีฟเป็นคนดูแลครับ ส่วนผมดูแลของในตลาดสด',
+                ? "🛍️ {$about}เป็นสินค้าในเว็บ ผมดูแลเฉพาะของในตลาดไทยพร้อมครับ เรื่องนี้ให้น้องอีฟช่วยหาจะตรงกว่า"
+                : '🛍️ สินค้าในเว็บน้องอีฟเป็นคนดูแลครับ ส่วนผมดูแลของในตลาดไทยพร้อม',
             "🌐 หาในเว็บ แล้วกดปุ่มน้องอีฟมุมขวาล่างให้ช่วยเลือก\n{$web}",
         ];
         if (Route::has('app.download')) {
@@ -107,7 +107,7 @@ class MarketReplies
             'text' => implode("\n\n", $lines),
             'log_text' => ($query !== null ? $about.'เป็นสินค้าในเว็บ' : 'สินค้าในเว็บน้องอีฟดูแล').' แนะนำให้ถามน้องอีฟในหน้าเว็บหรือในแอปครับ',
             'quick_replies' => [
-                ['label' => '🥬 หาของในตลาดสด', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+                ['label' => '🥬 หาของในตลาดไทยพร้อม', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
                 self::backToMenu(),
             ],
         ];
@@ -147,7 +147,7 @@ class MarketReplies
     private function notFound(?string $query, ?array $near, bool $isFresh = false): array
     {
         if ($query === null) {
-            $text = 'ตอนนี้ยังไม่มีสินค้าเปิดขายในตลาดสดครับ 😅 ลองเข้ามาดูใหม่ภายหลัง หรือดูร้านทั้งหมดได้ที่นี่';
+            $text = 'ตอนนี้ยังไม่มีสินค้าเปิดขายในตลาดไทยพร้อมครับ 😅 ลองเข้ามาดูใหม่ภายหลัง หรือดูร้านทั้งหมดได้ที่นี่';
 
             return [
                 'text' => $text."\n".route('taladsod.home'),
@@ -156,10 +156,10 @@ class MarketReplies
             ];
         }
 
-        $text = "🔎 ตอนนี้ในตลาดสดยังไม่มี \"{$query}\" ครับ";
+        $text = "🔎 ตอนนี้ในตลาดไทยพร้อมยังไม่มี \"{$query}\" ครับ";
 
         return [
-            'text' => $text."\n\nลองแบบนี้ได้ครับ\n• พิมพ์ชื่อสั้นลงหรือชื่ออื่น เช่น \"ผลไม้\" \"ส้มตำ\"\n• ดูร้านและของทั้งหมดในตลาดสด\n".route('taladsod.home')
+            'text' => $text."\n\nลองแบบนี้ได้ครับ\n• พิมพ์ชื่อสั้นลงหรือชื่ออื่น เช่น \"ผลไม้\" \"ส้มตำ\"\n• ดูร้านและของทั้งหมดในตลาดไทยพร้อม\n".route('taladsod.home')
                 .($isFresh ? '' : "\n• ถ้าเป็นสินค้าทั่วไปในเว็บ ให้น้องอีฟช่วยหาได้ที่นี่\n".route('storefront.index', ['q' => $query])),
             'log_text' => $text,
             'quick_replies' => $this->searchButtons($near),

@@ -11,7 +11,7 @@
 @endphp
 
 @section('content')
-<x-royal.page-header :title="$wallet->user->name" icon="fa-wallet" sub="รายละเอียดกระเป๋าเงิน" :back="route('admin.wallet.all')">
+<x-royal.page-header :title="$wallet->user->name" icon="fa-wallet" :sub="$wallet->type_label" :back="route('admin.wallet.all')">
     @if($wallet->isActive())
         <x-royal.status tone="success" icon="fa-circle-check" label="ใช้งานได้" />
     @elseif($wallet->isLocked())

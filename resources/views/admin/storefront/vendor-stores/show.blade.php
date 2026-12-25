@@ -146,7 +146,7 @@
             @endif
             <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ประเภทธุรกิจ</span><span>{{ $store->business_type === 'company' ? 'นิติบุคคล' : 'บุคคลธรรมดา' }}{{ $store->company_name ? ' · '.$store->company_name : '' }}</span></div>
             @if($store->tax_id)<div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">เลขผู้เสียภาษี</span><span class="tr-num">{{ $store->tax_id }}</span></div>@endif
-            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">จด VAT</span><span>{{ $store->vat_registered ? (app(\App\Services\Pricing\PricingEngine::class)->buyerVatEnabled() ? 'จดแล้ว (VAT เก็บจากลูกค้า ไม่หักจากร้าน)' : 'จดแล้ว (หัก VAT 7/107)') : 'ไม่ได้จด' }}</span></div>
+            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">จด VAT</span><span class="text-right">{{ $store->vat_registered ? 'จดแล้ว' : 'ไม่ได้จด' }}<span class="block text-xs text-tr-muted">{{ \App\Support\Shop\ShopVatNote::for((bool) $store->vat_registered)['note'] }}</span></span></div>
             <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">แพ็กเกจ</span><span>{{ $store->package?->display_name ?? $store->package?->package_name ?? 'ไม่มี' }}{{ $store->subscription_status ? ' · '.$store->subscription_status : '' }}</span></div>
             @if($store->subscription_expires_at)<div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">หมดอายุแพ็กเกจ</span><span class="tr-num">{{ $store->subscription_expires_at->format('d/m/Y') }}</span></div>@endif
             <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ติดต่อ</span><span class="text-right">{{ $store->store_phone ?: '-' }}<div class="text-xs text-tr-muted">{{ $store->store_email }}</div></span></div>
@@ -177,7 +177,7 @@
                 @if($ownerDeleted)
                     <div class="text-[13px] mt-[6px] [line-height:1.6]">เจ้าของร้านลบบัญชีแล้ว (PDPA) — ร้านนี้เปิดขายหรือกลับมาแสดงต่อสาธารณะไม่ได้</div>
                 @else
-                    <div class="text-[13px] mt-[6px] [line-height:1.6]">ใบสมัครเปิดร้านถูกปฏิเสธ · เหตุผล: {{ $store->suspension_reason ?: '-' }}</div>
+                    <div class="text-[13px] mt-[6px] [line-height:1.6]">ใบสมัครเปิดร้าน e-commerce ถูกปฏิเสธ · เหตุผล: {{ $store->suspension_reason ?: '-' }}</div>
                     <div class="text-[12px] text-tr-muted mt-[6px] [line-height:1.6]">
                         ถ้าจะให้เปิดร้าน ผู้สมัครต้องแก้ไขและยื่นคำขอใหม่ แล้วอนุมัติผ่านหน้าคำขอเปิดร้าน (ได้บทบาทผู้ขายและแพ็กเกจครบ)
                     </div>

@@ -25,7 +25,7 @@
 
     // ค่าตั้งต้น — validation พลาดใช้ old ก่อน แล้วค่อยค่าของแคมเปญ
     $genImageInit = old('generate_image', ($campaign->generate_image ?? true) ? '1' : '0') == '1';
-    $currentImageChoice = old('image_provider_choice', $campaign->image_provider_choice ?? 'auto') ?: 'auto';
+    $currentImageChoice = \App\Services\ContentCampaignAutoPostService::currentImageChoice(old('image_provider_choice', $campaign->image_provider_choice ?? 'auto')) ?: 'auto';
     $selectedImageOptions = old('image_options_submitted') !== null
         ? (array) old('image_options', [])
         : ($campaign ? $campaign->resolvedImageOptions() : \App\Models\FortuneContentCampaign::DEFAULT_IMAGE_OPTIONS);

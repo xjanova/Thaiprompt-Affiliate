@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
  *    ทำให้เว็บ/แอปเก่า/curl ที่ไม่ส่ง header หลุดด่าน
  *    แอปรุ่นเก่ากว่า ekyc.min_build (ยังไม่มีหน้า eKYC) → ข้อความให้อัปเดตแอปก่อน (รูปแบบ JSON เดิม)
  *
- * 🛒 (2026-12-23 เจ้าของสั่ง) เส้นสั่งซื้อและร้านตลาดสดไม่ใช้ด่านนี้แล้ว — เหลือสมัคร/เปิดรับงานไรเดอร์ สมัครร้านออนไลน์
+ * 🛒 (2026-12-23 เจ้าของสั่ง) เส้นสั่งซื้อและร้านตลาดไทยพร้อมไม่ใช้ด่านนี้แล้ว — เหลือสมัคร/เปิดรับงานไรเดอร์ สมัครร้าน e-commerce
  *    และสมัครผู้ให้บริการ · การถอนเงินตรวจ User::isKycVerified() ที่เส้นถอนเงินเอง
  *
  * ⚠️ alias `kyc.verified` เป็นของหน้าเว็บผู้ขาย (EnsureKycVerified — redirect ไป onboarding) ห้ามสลับกัน
@@ -78,6 +78,11 @@ class EnsureEkycVerified
      */
     public static function messageFor(Request $request): string
     {
+        // ปิด AI eKYC อยู่ = ส่งรูปให้ทีมงานตรวจ ซึ่งแอปทุกรุ่นมีหน้านี้ ไม่ต้องให้อัปเดตแอป
+        if (! EkycGate::aiEnabled()) {
+            return EkycGate::MANUAL_MESSAGE;
+        }
+
         $build = EnsureProfilePhoto::appBuild($request);
 
         if ($build > 0 && $build < (int) config('ekyc.min_build', 44)) {

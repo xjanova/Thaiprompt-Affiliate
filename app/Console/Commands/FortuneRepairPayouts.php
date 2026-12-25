@@ -221,7 +221,7 @@ class FortuneRepairPayouts extends Command
     private function moneySnapshot(): array
     {
         return [
-            Wallet::query()->pluck('balance', 'user_id'),
+            Wallet::personal()->pluck('balance', 'user_id'),
             FortuneCommission::earned()->groupBy('user_id')->selectRaw('user_id, SUM(amount) as total')->pluck('total', 'user_id'),
         ];
     }

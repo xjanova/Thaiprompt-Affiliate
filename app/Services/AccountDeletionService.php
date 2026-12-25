@@ -61,7 +61,7 @@ class AccountDeletionService
     /** สถานะงานไรเดอร์ที่ยังไม่จบ */
     private const ACTIVE_RIDER_JOB_STATUSES = ['pending', 'accepted', 'picking_up', 'picked_up', 'delivering', 'awaiting_release', 'delivered'];
 
-    /** สถานะออเดอร์ตลาดสดที่ยังไม่จบ */
+    /** สถานะออเดอร์ตลาดไทยพร้อมที่ยังไม่จบ */
     private const ACTIVE_FRESH_MARKET_STATUSES = ['pending', 'accepted', 'preparing', 'ready', 'picked_up', 'delivering', 'delivered'];
 
     /** @var array<string, array<int, string>> cache รายชื่อคอลัมน์ต่อตาราง */
@@ -238,7 +238,7 @@ class AccountDeletionService
             }
         }
 
-        // 7) ออเดอร์ตลาดสดที่ยังไม่จบ (ผู้ซื้อ + ร้านค้า)
+        // 7) ออเดอร์ตลาดไทยพร้อมที่ยังไม่จบ (ผู้ซื้อ + ร้านค้า)
         if ($this->hasTable('fresh_market_orders')) {
             $sellerIds = $this->hasTable('fresh_market_sellers')
                 ? DB::table('fresh_market_sellers')->where('user_id', $userId)->pluck('id')->all()
@@ -258,7 +258,7 @@ class AccountDeletionService
             if ($freshActive) {
                 $blockers[] = [
                     'code' => 'ACTIVE_FRESH_MARKET_ORDERS',
-                    'message' => 'ยังมีคำสั่งซื้อตลาดสดที่ยังไม่เสร็จสิ้น กรุณารอให้ปิดคำสั่งซื้อก่อนลบบัญชี',
+                    'message' => 'ยังมีคำสั่งซื้อตลาดไทยพร้อมที่ยังไม่เสร็จสิ้น กรุณารอให้ปิดคำสั่งซื้อก่อนลบบัญชี',
                 ];
             }
         }
@@ -659,7 +659,7 @@ class AccountDeletionService
     }
 
     /**
-     * ปิดร้านค้า/ร้านตลาดสด/โปรไฟล์ไรเดอร์ของบัญชีนี้ และล้างเบอร์/ตัวตนที่ผูกอยู่
+     * ปิดร้านค้า/ร้านตลาดไทยพร้อม/โปรไฟล์ไรเดอร์ของบัญชีนี้ และล้างเบอร์/ตัวตนที่ผูกอยู่
      */
     private function closeBusinessProfiles(int $userId): void
     {

@@ -393,7 +393,7 @@ class JuntraMlmReadService
      */
     private function walletSummary(int $userId): array
     {
-        $wallet = Wallet::where('user_id', $userId)->first(['balance', 'currency']);
+        $wallet = Wallet::personal()->where('user_id', $userId)->first(['balance', 'currency']);
 
         return [
             'balance' => (float) ($wallet?->balance ?? 0),

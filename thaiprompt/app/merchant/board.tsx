@@ -1,5 +1,5 @@
 /**
- * กระดานออเดอร์ (2026-12-25) — ร้านค้าออนไลน์ + ร้านตลาดสดไว้จอเดียว แบ่งเป็น ใหม่ / ทำอยู่ / พร้อม
+ * กระดานออเดอร์ (2026-12-25) — ร้าน e-commerce + ร้านตลาดไทยพร้อมไว้จอเดียว แบ่งเป็น ใหม่ / ทำอยู่ / พร้อม
  *
  * - GET /seller/board ทุก 15 วินาทีเฉพาะตอนเปิดหน้านี้ + โหลดทันทีเมื่อมีแจ้งเตือนออเดอร์
  * - กดปุ่มแล้วช่องที่เปิดอยู่ว่าง → พาไปช่องที่ออเดอร์ใบนั้นย้ายไปให้เอง (มีออเดอร์เดียวทำต่อได้เลยไม่ต้องหา)
@@ -206,8 +206,8 @@ export default function MerchantBoardScreen() {
         ) : oldServer ? (
           <View style={styles.fallback}>
             <EmptyState compact art="store" title="กระดานรวมยังไม่พร้อม" message="ดูออเดอร์แยกตามร้านไปก่อนได้เลย" />
-            <Button3D title="ออเดอร์ร้านตลาดสด" icon="basket" fullWidth onPress={() => router.replace('/merchant/taladsod/orders' as never)} />
-            <Button3D title="ออเดอร์ร้านออนไลน์" icon="storefront" variant="secondary" fullWidth onPress={() => router.replace('/merchant/orders' as never)} />
+            <Button3D title="ออเดอร์ร้านตลาดไทยพร้อม" icon="basket" fullWidth onPress={() => router.replace('/merchant/taladsod/orders' as never)} />
+            <Button3D title="ออเดอร์ร้าน e-commerce" icon="storefront" variant="secondary" fullWidth onPress={() => router.replace('/merchant/orders' as never)} />
           </View>
         ) : (
           <EmptyState variant="error" message={error?.message ?? 'โหลดออเดอร์ไม่สำเร็จ'} onAction={() => load('initial')} />
@@ -277,7 +277,7 @@ export default function MerchantBoardScreen() {
             )}
             {board.freshShopOpen === false && (
               <View style={styles.banner}>
-                <NoticeBanner tone="warning" text="ร้านตลาดสดปิดอยู่ ลูกค้ายังสั่งไม่ได้" />
+                <NoticeBanner tone="warning" text="ร้านตลาดไทยพร้อมปิดอยู่ ลูกค้ายังสั่งไม่ได้" />
                 <Button3D
                   title="ไปเปิดร้าน"
                   icon="storefront"

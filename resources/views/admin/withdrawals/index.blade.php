@@ -42,7 +42,7 @@
                 <tbody>
                     @forelse($withdrawals as $withdrawal)
                         <tr>
-                            <td data-label="คำขอ"><a class="tr-link" href="{{ route('admin.withdrawals.show', $withdrawal->id) }}" title="{{ $withdrawal->request_id }}">{{ Str::limit($withdrawal->request_id, 14) }}</a></td>
+                            <td data-label="คำขอ"><a class="tr-link" href="{{ route('admin.withdrawals.show', $withdrawal->id) }}" title="{{ $withdrawal->request_id }}">{{ Str::limit($withdrawal->request_id, 14) }}</a><span class="sub">{{ $withdrawal->wallet_label }}</span></td>
                             <td data-label="ผู้ขอถอน"><span>{{ $withdrawal->user->name ?? '—' }}<span class="sub">{{ $withdrawal->user->email ?? '' }}</span></span></td>
                             <td data-label="ช่องทาง">{{ $withdrawal->paymentMethod?->type_label ?? '—' }}</td>
                             <td data-label="ยอดถอน" class="num">฿{{ number_format($withdrawal->amount, 2) }}</td>

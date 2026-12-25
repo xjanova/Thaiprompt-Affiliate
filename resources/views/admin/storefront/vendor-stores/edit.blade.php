@@ -17,15 +17,11 @@
         'closed' => 'ร้านนี้ปิดถาวร (ใบสมัครถูกปฏิเสธหรือบัญชีเจ้าของถูกลบ) — เปิดขายจากหน้านี้ไม่ได้',
         default => 'ร้านนี้ยังรออนุมัติ — อนุมัติที่หน้ารายละเอียดร้านหรือหน้าคำขอเปิดร้าน',
     };
-    // เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น) = ลูกค้าจ่าย VAT เพิ่มตอนชำระ แพลตฟอร์มนำส่ง ไม่หักจากเงินร้าน
-    $buyerVatOn = app(\App\Services\Pricing\PricingEngine::class)->buyerVatEnabled();
     $switches = array_values(array_filter([
         $activeLocked ? null : ['is_active', 'เปิดขาย', 'ร้านรับออเดอร์ได้ (ปิดชั่วคราวได้ที่นี่ ถ้าต้องการระงับพร้อมเหตุผลใช้หน้ารายละเอียดร้าน)', (bool) $store->is_active],
         ['is_verified', 'ร้านยืนยันแล้ว', 'แสดงป้าย "ยืนยันแล้ว" บนหน้าร้าน', (bool) $store->is_verified],
         ['is_featured_home', 'ร้านแนะนำหน้าแรก', 'เรียงลำดับได้ที่หน้า "ร้านแนะนำ"', (bool) $store->is_featured_home],
-        ['vat_registered', 'จดทะเบียน VAT', $buyerVatOn
-            ? 'บันทึกสถานะภาษีของร้าน — ตอนนี้ VAT เก็บจากลูกค้าบนยอดชำระ ไม่หักจากยอดขายของร้าน — ต้องมีเลขผู้เสียภาษี 13 หลัก'
-            : 'ระบบหัก VAT 7/107 จากยอดขายตอนแบ่งเงิน แล้วนำส่งแทนร้าน — ต้องมีเลขผู้เสียภาษี 13 หลัก', (bool) $store->vat_registered],
+        ['vat_registered', 'จดทะเบียน VAT', 'เปิด: '.\App\Support\Shop\ShopVatNote::for(true)['title'].' (ต้องมีเลขผู้เสียภาษี 13 หลัก) · ปิด: '.\App\Support\Shop\ShopVatNote::for(false)['note'], (bool) $store->vat_registered],
         ['rider_delivery_enabled', 'ส่งด้วยไรเดอร์', $store->hasPickupLocation() ? 'ร้านตั้งจุดรับของแล้ว' : 'ร้านยังไม่ตั้งจุดรับของ — เปิดไม่ได้จนกว่าร้านจะตั้งค่า', (bool) $store->rider_delivery_enabled],
     ]));
 @endphp

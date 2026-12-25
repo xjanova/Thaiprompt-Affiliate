@@ -17,7 +17,7 @@
             </a>
             <div>
                 <h1 style="font-size:clamp(19px,3.5vw,24px); font-weight:800; margin:0; color:var(--ink);">💸 ถอนเงิน</h1>
-                <div style="font-size:13px; color:var(--ink2); margin-top:2px;">ถอนเงินจากกระเป๋าของร้านค้า</div>
+                <div style="font-size:13px; color:var(--ink2); margin-top:2px;">ถอนเงินจากกระเป๋าร้าน e-commerce (แยกจากกระเป๋าส่วนตัว)</div>
             </div>
         </div>
         <div class="tp-card" style="padding:18px 20px; box-shadow:var(--inset-sm);" data-tour="shop.withdraw.balance">
@@ -102,7 +102,7 @@
             <div class="tp-card" style="padding:32px 24px; text-align:center; box-shadow:var(--inset-sm);" data-tour="shop.withdraw.no-balance">
                 <span style="font-size:48px; display:block; margin-bottom:12px;">💰</span>
                 <h3 style="font-size:16px; font-weight:800; color:var(--ink); margin:0 0 6px;">ไม่มียอดเงินที่สามารถถอนได้</h3>
-                <p style="color:var(--ink2); font-size:13.5px; margin:0 0 18px;">ยอดเงินในกระเป๋าของคุณเป็น 0 บาท</p>
+                <p style="color:var(--ink2); font-size:13.5px; margin:0 0 18px;">ยอดเงินในกระเป๋าร้าน e-commerce เป็น 0 บาท</p>
                 <a href="{{ route('seller.dashboard') }}" class="tp-btn" style="display:inline-block; padding:11px 22px; border-radius:13px; background:linear-gradient(135deg, var(--accent1), var(--accent2)); color:#fff; font-weight:700; font-size:14px; box-shadow:var(--raise);">กลับไปหน้าแดชบอร์ด</a>
             </div>
         @else

@@ -1,7 +1,7 @@
 {{--
  | 🪙 หน้าจ่ายด้วยเหรียญ TPIX (เชน 4289) — ธีม V4 (frontend-v4)
  | ข้อมูลจาก TpixPayController@show: $payment, $data (TpixPaymentPresenter::present), $order|null, $siblings, $canRequote, $retryUrl|null
- | ตลาดสด / จองบริการ ($data['checkout'] ไม่ว่าง): ได้เหรียญ → เติมกระเป๋า → ระบบสั่ง/ชำระให้ (d.checkout.status = pending|placed|failed)
+ | ตลาดไทยพร้อม / จองบริการ ($data['checkout'] ไม่ว่าง): ได้เหรียญ → เติมกระเป๋า → ระบบสั่ง/ชำระให้ (d.checkout.status = pending|placed|failed)
  |
  | ช่องทางจ่าย 3 แบบ (ทุกแบบต้องโอน "ยอดตรงทุกหลัก" — เลขท้ายเฉพาะใบใช้ยืนยันอัตโนมัติ):
  |   1) ปุ่มจ่ายด้วยกระเป๋าในเบราว์เซอร์ (MetaMask ฯลฯ — EIP-1193 ส่งยอด wei ตรงตัวให้เอง) → ส่งเลขธุรกรรมให้อัตโนมัติ
@@ -34,7 +34,7 @@
             @if($order)
                 คำสั่งซื้อ #{{ $order->order_number }}
             @elseif(! empty($data['checkout']))
-                {{ $data['checkout']['title'] ?: ($payment->purpose === 'fresh_market' ? 'ตลาดสด' : 'จองบริการ') }}
+                {{ $data['checkout']['title'] ?: ($payment->purpose === 'fresh_market' ? 'ตลาดไทยพร้อม' : 'จองบริการ') }}
             @else
                 เติมเงินเข้ากระเป๋า
             @endif
@@ -55,7 +55,7 @@
                 <div style="margin-top:12px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
                     <a x-show="cfg.successUrl" :href="cfg.successUrl" class="sf-btn3d">ดูคำสั่งซื้อที่สำเร็จ</a>
                     <a x-show="!cfg.successUrl && d.checkout && d.checkout.result_url" :href="d.checkout ? d.checkout.result_url : '#'" class="sf-btn3d"
-                       x-text="d.checkout && d.checkout.kind === 'service_booking' ? 'ดูการจอง' : 'ดูออเดอร์ตลาดสด'"></a>
+                       x-text="d.checkout && d.checkout.kind === 'service_booking' ? 'ดูการจอง' : 'ดูออเดอร์ตลาดไทยพร้อม'"></a>
                     <a x-show="!cfg.successUrl && !(d.checkout && d.checkout.result_url) && cfg.walletUrl" :href="cfg.walletUrl" class="sf-btn3d">ไปที่กระเป๋าเงิน</a>
                 </div>
             </div>
@@ -285,7 +285,7 @@
             },
             schedule() {
                 clearTimeout(this.timer);
-                // ตลาดสด/จองบริการ: ได้เหรียญแล้วแต่ยังสั่งไม่เสร็จ → โพลต่อจนรู้ผล
+                // ตลาดไทยพร้อม/จองบริการ: ได้เหรียญแล้วแต่ยังสั่งไม่เสร็จ → โพลต่อจนรู้ผล
                 const placing = this.d.checkout && this.d.checkout.status === 'pending';
                 if ((this.d.is_settled && !placing) || this.d.status === 'cancelled') { return; }
                 // หมดเวลาแล้วยังตรวจต่อ (เงินที่โอนก่อนหมดเวลา) แต่ช้าลง

@@ -204,19 +204,18 @@ class LiveSellingTest extends TestCase
     }
 
     /**
-     * ยอดของตะกร้าเว็บตามสูตรเดิมของเส้นทางบัตร/โอน: ค่าส่งคิดรวมทั้งตะกร้าครั้งเดียว แล้วบวก VAT ครั้งเดียว (ราคาปกติ)
+     * ยอดของตะกร้าเว็บตามสูตรเดิมของเส้นทางบัตร/โอน: ค่าส่งคิดรวมทั้งตะกร้าครั้งเดียว (ราคาปกติ · ไม่มี VAT บวกเพิ่มตอนชำระ)
      * ใช้เทียบกับใบเสนอราคาที่คิดแยกร้าน — ตะกร้าร้านเดียวต้องเท่ากัน ตะกร้าหลายร้านอาจต่าง
      *
-     * @return array{subtotal: float, shipping: float, vat: float, total: float}
+     * @return array{subtotal: float, shipping: float, total: float}
      */
     private function wholeCartTotal(User $buyer): array
     {
         $rows = ShoppingCart::with('product')->where('user_id', $buyer->id)->get();
         $subtotal = round((float) $rows->sum(fn ($row) => (float) $row->product->price * (int) $row->quantity), 2);
         $shipping = round((float) (new \App\Services\ShippingService)->calculateForCart($rows)['total_shipping'], 2);
-        $vat = app(\App\Services\Pricing\PricingEngine::class)->buyerVat(round($subtotal + $shipping, 2));
 
-        return ['subtotal' => $subtotal, 'shipping' => $shipping, 'vat' => $vat, 'total' => round($subtotal + $shipping + $vat, 2)];
+        return ['subtotal' => $subtotal, 'shipping' => $shipping, 'total' => round($subtotal + $shipping, 2)];
     }
 
     /**
@@ -314,20 +313,20 @@ class LiveSellingTest extends TestCase
     // ราคาไลฟ์ตอนชำระเงิน
     // ------------------------------------------------------------------
 
-    public function test_app_checkout_uses_live_price_with_vat_and_links_order_then_cancel_returns_quota(): void
+    public function test_app_checkout_uses_live_price_and_links_order_then_cancel_returns_quota(): void
     {
         [$live, $product, $listing] = $this->liveWithProduct(['quota' => 5]);
         $buyer = $this->makeBuyer(5000);
         $address = $this->makeAddress($buyer);
         Sanctum::actingAs($buyer);
 
-        // (300 × 2) + VAT 7% = 642
+        // 300 × 2 (ร้านไม่จด VAT ไม่มี VAT)
         $this->postJson('/api/v1/cart/items', ['product_id' => $product->id, 'quantity' => 2])
             ->assertOk()
             ->assertJsonPath('data.items.0.is_live_price', true)
             ->assertJsonPath('data.items.0.unit_price', 300)
             ->assertJsonPath('data.summary.subtotal', 600)
-            ->assertJsonPath('data.summary.grand_total', 642);
+            ->assertJsonPath('data.summary.grand_total', 600);
 
         $this->appCheckout($buyer, $address->id)->assertCreated();
 
@@ -335,7 +334,7 @@ class LiveSellingTest extends TestCase
         $item = OrderItem::where('order_id', $order->id)->firstOrFail();
         $this->assertSame((int) $live->id, (int) $order->live_session_id);
         $this->assertEquals(600.0, (float) $order->subtotal);
-        $this->assertEquals(642.0, (float) $order->total_amount);
+        $this->assertEquals(600.0, (float) $order->total_amount);
         $this->assertEquals(300.0, (float) $item->unit_price);
         $this->assertSame((int) $listing->id, (int) $item->live_session_product_id);
         $this->assertSame(2, (int) $listing->fresh()->sold_qty);
@@ -424,10 +423,10 @@ class LiveSellingTest extends TestCase
         $this->postJson('/api/v1/cart/items', ['product_id' => $product->id, 'quantity' => 2])
             ->assertOk()->assertJsonPath('data.summary.subtotal', 600);
 
-        // ไลฟ์จบระหว่างที่ผู้ซื้อยังเปิดหน้าชำระเงิน → ยอดที่เห็น (642) ใช้ไม่ได้แล้ว
+        // ไลฟ์จบระหว่างที่ผู้ซื้อยังเปิดหน้าชำระเงิน → ยอดที่เห็น (600) ใช้ไม่ได้แล้ว
         $live->forceFill(['status' => LiveSession::STATUS_ENDED, 'ended_at' => now()])->save();
 
-        $this->postJson('/api/v1/cart/checkout', ['address_id' => $address->id, 'payment_method' => 'wallet', 'expected_total' => 642])
+        $this->postJson('/api/v1/cart/checkout', ['address_id' => $address->id, 'payment_method' => 'wallet', 'expected_total' => 600])
             ->assertStatus(409);
         $this->assertSame(0, Order::count());
 
@@ -476,7 +475,7 @@ class LiveSellingTest extends TestCase
 
     public function test_legacy_web_checkout_bank_transfer_charges_live_price_and_links_the_live(): void
     {
-        // ข้อ A: เส้นทางเดิม (โอนธนาคาร) ต้องได้ยอดเดียวกับที่หน้า checkout โชว์: 300 + VAT 7% = 321
+        // ข้อ A: เส้นทางเดิม (โอนธนาคาร) ต้องได้ยอดเดียวกับที่หน้า checkout โชว์: 300
         [$live, $product, $listing] = $this->liveWithProduct(['quota' => 5]);
         $buyer = $this->makeBuyer(0);
         $address = $this->makeAddress($buyer);
@@ -485,7 +484,7 @@ class LiveSellingTest extends TestCase
         $this->actingAs($buyer)
             ->getJson(route('checkout.quote', ['address_id' => $address->id]))
             ->assertOk()
-            ->assertJsonPath('data.summary.grand_total', 321);
+            ->assertJsonPath('data.summary.grand_total', 300);
 
         $this->actingAs($buyer)->get(route('cart.index'))->assertOk()->assertSee('ราคาไลฟ์');
 
@@ -498,8 +497,8 @@ class LiveSellingTest extends TestCase
         $item = OrderItem::where('order_id', $order->id)->firstOrFail();
         $this->assertSame('bank_transfer', $order->payment_method);
         $this->assertEquals(300.0, (float) $order->subtotal);
-        $this->assertEquals(21.0, (float) $order->tax_amount);
-        $this->assertEquals(321.0, (float) $order->total_amount);
+        $this->assertEquals(0.0, (float) $order->tax_amount);
+        $this->assertEquals(300.0, (float) $order->total_amount);
         $this->assertEquals(300.0, (float) $item->unit_price);
         $this->assertSame((int) $live->id, (int) $order->live_session_id);
         $this->assertSame((int) $listing->id, (int) $item->live_session_product_id);
@@ -515,14 +514,14 @@ class LiveSellingTest extends TestCase
         [$live, $product, $listing] = $this->liveWithProduct(['quota' => 5]);
         [$buyer, $address] = $this->webBuyerWithCart($product, 5000);
 
-        // หน้าชำระเงินมีช่องซ่อน expected_total · ยอดที่ผู้ซื้อเห็น = ราคาไลฟ์ 300 + VAT 7% = 321
+        // หน้าชำระเงินมีช่องซ่อน expected_total · ยอดที่ผู้ซื้อเห็น = ราคาไลฟ์ 300
         $this->actingAs($buyer)->get(route('checkout.index'))->assertOk()->assertSee('name="expected_total"', false);
-        $this->assertEquals(321.0, $this->shownTotal($buyer, $address->id));
+        $this->assertEquals(300.0, $this->shownTotal($buyer, $address->id));
 
         // ไลฟ์จบระหว่างที่ผู้ซื้อเปิดหน้าชำระเงินค้างไว้ แล้วกดยืนยันด้วยยอดเดิม → ไม่สั่ง ไม่ตัดเงิน กลับหน้าชำระเงิน
         $live->forceFill(['status' => LiveSession::STATUS_ENDED, 'ended_at' => now()])->save();
 
-        $this->submitWebCheckout($buyer, $address->id, 'wallet', 321)
+        $this->submitWebCheckout($buyer, $address->id, 'wallet', 300)
             ->assertRedirect(route('checkout.index'))
             ->assertSessionHas('checkout_error_code', ShopException::PRICE_CHANGED)
             ->assertSessionHasInput('payment_method', 'wallet');
@@ -534,16 +533,16 @@ class LiveSellingTest extends TestCase
         $this->assertSame(1, ShoppingCart::where('user_id', $buyer->id)->count());
         $this->assertSame(0, (int) $listing->fresh()->sold_qty);
 
-        // หน้าโหลดใหม่โชว์ราคาปกติ 500 + VAT = 535 → ยืนยันด้วยยอดที่เห็นล่าสุด = สั่งได้
-        $this->assertEquals(535.0, $this->shownTotal($buyer, $address->id));
-        $this->submitWebCheckout($buyer, $address->id, 'wallet', 535)
+        // หน้าโหลดใหม่โชว์ราคาปกติ 500 → ยืนยันด้วยยอดที่เห็นล่าสุด = สั่งได้
+        $this->assertEquals(500.0, $this->shownTotal($buyer, $address->id));
+        $this->submitWebCheckout($buyer, $address->id, 'wallet', 500)
             ->assertRedirect()
             ->assertSessionMissing('checkout_error_code');
 
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
-        $this->assertEquals(535.0, (float) $order->total_amount);
+        $this->assertEquals(500.0, (float) $order->total_amount);
         $this->assertNull($order->live_session_id);
-        $this->assertEquals(4465.0, $this->walletBalance($buyer));
+        $this->assertEquals(4500.0, $this->walletBalance($buyer));
     }
 
     public function test_web_checkout_form_refuses_bank_transfer_when_the_live_price_the_buyer_saw_is_gone(): void
@@ -552,10 +551,10 @@ class LiveSellingTest extends TestCase
         [$live, $product, $listing] = $this->liveWithProduct(['quota' => 5]);
         [$buyer, $address] = $this->webBuyerWithCart($product);
 
-        $this->assertEquals(321.0, $this->shownTotal($buyer, $address->id));
+        $this->assertEquals(300.0, $this->shownTotal($buyer, $address->id));
         $live->forceFill(['status' => LiveSession::STATUS_ENDED, 'ended_at' => now()])->save();
 
-        $this->submitWebCheckout($buyer, $address->id, 'bank_transfer', 321)
+        $this->submitWebCheckout($buyer, $address->id, 'bank_transfer', 300)
             ->assertRedirect(route('checkout.index'))
             ->assertSessionHas('checkout_error_code', ShopException::PRICE_CHANGED)
             ->assertSessionHasInput('payment_method', 'bank_transfer');
@@ -565,13 +564,13 @@ class LiveSellingTest extends TestCase
         $this->assertSame(1, ShoppingCart::where('user_id', $buyer->id)->count());
         $this->assertSame(0, (int) $listing->fresh()->sold_qty);
 
-        $this->assertEquals(535.0, $this->shownTotal($buyer, $address->id));
-        $response = $this->submitWebCheckout($buyer, $address->id, 'bank_transfer', 535);
+        $this->assertEquals(500.0, $this->shownTotal($buyer, $address->id));
+        $response = $this->submitWebCheckout($buyer, $address->id, 'bank_transfer', 500);
 
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
         $response->assertRedirect(route('checkout.payment', $order->id));
         $this->assertSame('bank_transfer', $order->payment_method);
-        $this->assertEquals(535.0, (float) $order->total_amount);
+        $this->assertEquals(500.0, (float) $order->total_amount);
         $this->assertNull($order->live_session_id);
     }
 
@@ -583,7 +582,7 @@ class LiveSellingTest extends TestCase
         foreach (['wallet', 'bank_transfer'] as $method) {
             [$buyer, $address] = $this->webBuyerWithCart($product, 5000);
             $shown = $this->shownTotal($buyer, $address->id);
-            $this->assertEquals(321.0, $shown, $method);
+            $this->assertEquals(300.0, $shown, $method);
 
             $this->submitWebCheckout($buyer, $address->id, $method, $shown)
                 ->assertRedirect()
@@ -592,7 +591,7 @@ class LiveSellingTest extends TestCase
             $order = Order::where('user_id', $buyer->id)->firstOrFail();
             $item = OrderItem::where('order_id', $order->id)->firstOrFail();
             $this->assertSame($method, $order->payment_method);
-            $this->assertEquals(321.0, (float) $order->total_amount, $method);
+            $this->assertEquals(300.0, (float) $order->total_amount, $method);
             $this->assertEquals(300.0, (float) $item->unit_price, $method);
             $this->assertSame((int) $live->id, (int) $order->live_session_id, $method);
             $this->assertSame((int) $listing->id, (int) $item->live_session_product_id, $method);
@@ -604,11 +603,12 @@ class LiveSellingTest extends TestCase
     public function test_web_bank_transfer_checkout_of_a_two_store_cart_charges_exactly_what_the_checkout_page_shows(): void
     {
         // ตะกร้า 2 ร้าน จ่ายโอนธนาคาร (แยกออเดอร์ละร้าน 2026-12-22) — ยอดรวมต้องเท่ากับใบเสนอราคาที่หน้า /checkout แสดง
-        //   ร้าน A: 600.05 ค่าส่งตามค่าเริ่มต้น → ถึงเกณฑ์ส่งฟรีของร้านตัวเอง = ค่าส่ง 0 · VAT 42.00
-        //   ร้าน B: 100.05 ค่าส่งเหมา 40 · VAT ของ 140.05 = 9.80
-        // สูตรเดิม (รวมทั้งตะกร้า): มีสินค้าที่ไม่ใช่ค่าส่งเริ่มต้น → ไม่ฟรีทั้งตะกร้า ค่าส่ง 90 · VAT ปัดครั้งเดียว ⇒ ยอดไม่ตรงกับที่เห็น
-        [$sellerA, $storeA] = $this->makeSellerWithStore();
-        [$sellerB, $storeB] = $this->makeSellerWithStore();
+        // ทั้งสองร้านจด VAT → ราคาและค่าส่งรวม VAT แล้ว ไม่บวกเพิ่มตอนชำระ
+        //   ร้าน A: 600.05 ค่าส่งตามค่าเริ่มต้น → ถึงเกณฑ์ส่งฟรีของร้านตัวเอง = ค่าส่ง 0 · VAT ในราคา 39.26
+        //   ร้าน B: 100.05 ค่าส่งเหมา 40 → ลูกค้าเห็น 42.80 · VAT ใน 142.85 = 9.35
+        // สูตรเดิม (รวมทั้งตะกร้า): มีสินค้าที่ไม่ใช่ค่าส่งเริ่มต้น → ไม่ฟรีทั้งตะกร้า ⇒ ยอดไม่ตรงกับที่เห็น
+        [$sellerA, $storeA] = $this->makeSellerWithStore(['vat_registered' => true]);
+        [$sellerB, $storeB] = $this->makeSellerWithStore(['vat_registered' => true]);
         $productA = $this->makeProduct($sellerA, $storeA, ['price' => 600.05, 'shipping_method' => 'store_default']);
         $productB = $this->makeProduct($sellerB, $storeB, ['price' => 100.05, 'shipping_method' => 'flat_rate']);
         $productB->forceFill(['shipping_fee' => 40])->save();
@@ -621,9 +621,10 @@ class LiveSellingTest extends TestCase
             ->assertOk()
             ->json('data.summary');
         $this->assertEquals(700.10, $summary['subtotal']);
-        $this->assertEquals(40.0, $summary['shipping_fee']);
-        $this->assertEquals(51.80, $summary['vat']);
-        $this->assertEquals(791.90, $summary['grand_total']);
+        $this->assertEquals(42.80, $summary['shipping_fee']);
+        $this->assertEquals(0.0, $summary['vat']);
+        $this->assertEquals(48.61, $summary['vat_included']);
+        $this->assertEquals(742.90, $summary['grand_total']);
 
         // ข้อมูลชุดนี้ต้องทำให้สูตรรวมทั้งตะกร้าให้ผลต่างจากใบเสนอราคาจริง (ไม่งั้นเทสต์นี้ไม่ได้พิสูจน์อะไร)
         $this->assertNotEquals($summary['grand_total'], $this->wholeCartTotal($buyer)['total']);
@@ -637,7 +638,7 @@ class LiveSellingTest extends TestCase
         $sum = fn (string $column): float => round((float) $orders->sum($column), 2);
         $this->assertEquals($summary['subtotal'], $sum('subtotal'));
         $this->assertEquals($summary['shipping_fee'], $sum('shipping_fee'));
-        $this->assertEquals($summary['vat'], $sum('tax_amount'));
+        $this->assertEquals($summary['vat_included'], $sum('tax_amount'));
         $this->assertEquals($summary['grand_total'], $sum('total_amount'));
         // ออเดอร์ละร้าน ผูกเป็นการสั่งครั้งเดียวกัน
         $this->assertEqualsCanonicalizing([$storeA->id, $storeB->id], $orders->pluck('store_id')->all());
@@ -649,7 +650,7 @@ class LiveSellingTest extends TestCase
 
     public function test_legacy_web_checkout_of_a_single_store_cart_keeps_the_whole_cart_formula_total(): void
     {
-        // ตะกร้าร้านเดียว: ยอดต้องเท่ากับสูตรเดิมทุกสตางค์ (ยอดสินค้า + ค่าส่งทั้งตะกร้า แล้วบวก VAT ครั้งเดียว)
+        // ตะกร้าร้านเดียว: ยอดต้องเท่ากับสูตรเดิมทุกสตางค์ (ยอดสินค้า + ค่าส่งทั้งตะกร้า)
         [$seller, $store] = $this->makeSellerWithStore();
         $default = $this->makeProduct($seller, $store, ['price' => 120.55, 'shipping_method' => 'store_default']);
         $flat = $this->makeProduct($seller, $store, ['price' => 89.90, 'shipping_method' => 'flat_rate']);
@@ -658,9 +659,9 @@ class LiveSellingTest extends TestCase
         [$buyer, $address] = $this->webBuyerWithCart($default, 0, 2);
         ShoppingCart::create(['user_id' => $buyer->id, 'product_id' => $flat->id, 'quantity' => 1]);
 
-        // สูตรเดิม: 120.55×2 + 89.90 = 331.00 · ค่าส่ง 50 + 35 = 85 · VAT 7% ของ 416.00 = 29.12 · รวม 445.12
+        // สูตรเดิม: 120.55×2 + 89.90 = 331.00 · ค่าส่ง 50 + 35 = 85 · รวม 416.00
         $legacy = $this->wholeCartTotal($buyer);
-        $this->assertEquals(['subtotal' => 331.0, 'shipping' => 85.0, 'vat' => 29.12, 'total' => 445.12], $legacy);
+        $this->assertEquals(['subtotal' => 331.0, 'shipping' => 85.0, 'total' => 416.0], $legacy);
         $this->assertEquals($legacy['total'], $this->shownTotal($buyer, $address->id));
 
         $this->submitWebCheckout($buyer, $address->id, 'bank_transfer', $legacy['total'])
@@ -670,7 +671,7 @@ class LiveSellingTest extends TestCase
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
         $this->assertEquals($legacy['subtotal'], (float) $order->subtotal);
         $this->assertEquals($legacy['shipping'], (float) $order->shipping_fee);
-        $this->assertEquals($legacy['vat'], (float) $order->tax_amount);
+        $this->assertEquals(0.0, (float) $order->tax_amount);
         $this->assertEquals($legacy['total'], (float) $order->total_amount);
         $this->assertSame((int) $store->id, (int) $order->store_id);
     }
@@ -687,7 +688,7 @@ class LiveSellingTest extends TestCase
         $this->assertTrue($inFlight->get());
 
         foreach (['bank_transfer', 'wallet'] as $method) {
-            $this->submitWebCheckout($buyer, $address->id, $method, 321)
+            $this->submitWebCheckout($buyer, $address->id, $method, 300)
                 ->assertRedirect(route('checkout.index'))
                 ->assertSessionHas('checkout_error_code', ShopException::CHECKOUT_IN_PROGRESS);
         }
@@ -697,16 +698,16 @@ class LiveSellingTest extends TestCase
 
         // คำขอแรกจบ → สั่งได้ และเส้นทางเดิมปล่อยล็อกเมื่อสั่งเสร็จ (คำขอถัดไปไม่ค้าง)
         $inFlight->release();
-        $this->submitWebCheckout($buyer, $address->id, 'bank_transfer', 321)
+        $this->submitWebCheckout($buyer, $address->id, 'bank_transfer', 300)
             ->assertRedirect()
             ->assertSessionMissing('checkout_error_code');
         $this->assertSame(1, Order::count());
         $this->assertSame(1, (int) $listing->fresh()->sold_qty);
 
-        // สิทธิ์ 1 ชิ้น/คนถูกใช้แล้ว → ครั้งถัดไปทางเส้นทางเดิมได้ราคาปกติ 500 + VAT = 535 (ยังสั่งได้ ไม่กินโควตา)
+        // สิทธิ์ 1 ชิ้น/คนถูกใช้แล้ว → ครั้งถัดไปทางเส้นทางเดิมได้ราคาปกติ 500 (ยังสั่งได้ ไม่กินโควตา)
         ShoppingCart::create(['user_id' => $buyer->id, 'product_id' => $product->id, 'quantity' => 1]);
-        $this->assertEquals(535.0, $this->shownTotal($buyer, $address->id));
-        $this->submitWebCheckout($buyer, $address->id, 'bank_transfer', 535)
+        $this->assertEquals(500.0, $this->shownTotal($buyer, $address->id));
+        $this->submitWebCheckout($buyer, $address->id, 'bank_transfer', 500)
             ->assertRedirect()
             ->assertSessionMissing('checkout_error_code');
 
