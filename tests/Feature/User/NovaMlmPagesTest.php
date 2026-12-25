@@ -200,7 +200,8 @@ class NovaMlmPagesTest extends TestCase
     {
         $plan = $this->plan('hybrid');
         $me = $this->user();
-        $member = $this->member($me, $plan, ['total_team_members' => 98765, 'total_team_pv' => 654321]);
+        // เลขที่ห้ามเห็นต้องยาวพอจะมีจุลภาค — เลขสั้นอย่าง 987 ไปตรงกับเวลาไฟล์ใน ?v=1798198715 แล้วเทสต์ตกเองเป็นช่วงๆ
+        $member = $this->member($me, $plan, ['total_team_members' => 987654, 'total_team_pv' => 654321]);
         $child = $this->member($this->user(), $plan, ['unilevel_sponsor_id' => $member->id]);
         $grand = $this->member($this->user(), $plan, ['unilevel_sponsor_id' => $child->id]);
         \App\Models\MlmPvTransaction::create([
@@ -211,8 +212,7 @@ class NovaMlmPagesTest extends TestCase
             ->assertOk()
             ->assertSee('ทีมทั้งหมด 2 คน')
             ->assertSee('PV ทีม 250')
-            // เทียบแบบมีลูกน้ำเสมอ: เลขล้วนไปชนเลขเวอร์ชันไฟล์ (?v=เวลา) ได้ (CI เคยล้มเพราะ v=1798198712 มี 987)
-            ->assertDontSee('98,765')
+            ->assertDontSee('987,654')
             ->assertDontSee('654,321');
     }
 
