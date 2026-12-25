@@ -11,7 +11,8 @@ namespace App\Support;
  * ที่มา (อ่าน 2026-12-25):
  *   - วันปิดรุ่น: https://developers.openai.com/api/docs/deprecations
  *   - พารามิเตอร์และราคา: https://developers.openai.com/api/docs/guides/image-generation
- *   - คีย์ prod เห็นรุ่น 2.6 ทั้งสองรุ่นใน GET /v1/models แล้ว (ยังไม่ได้ลองสร้างภาพจริง)
+ *   - ลองสร้างภาพจริงด้วยคีย์ prod แล้ว (sunburst, 1024x1024, medium): 28 วินาที ใช้ 1,449 token ภาพ = $0.0435
+ *     ส่วน flare เห็นแค่ใน GET /v1/models ยังไม่ได้ลองสร้างภาพจริง
  */
 final class OpenAiImageModels
 {
