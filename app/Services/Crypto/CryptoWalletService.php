@@ -198,6 +198,62 @@ class CryptoWalletService
     }
 
     /**
+     * แถวเก็บยอดของเหรียญนี้ในกระเป๋า (ล็อกไว้แล้ว) — ยังไม่มีให้สร้างใหม่
+     *
+     * กระเป๋าหลัก (master) ไม่มีแถวยอดมาตั้งแต่สร้าง เดิมซื้อเหรียญแล้วจึงไม่มีที่ลงยอด
+     * ต้องเรียกใน transaction ที่ล็อกแถวกระเป๋าแล้ว ไม่งั้นสองคำขอสร้างแถวซ้อนกันได้
+     */
+    public function lockBalanceAddress(CryptoWallet $wallet, CryptoCurrency $currency): CryptoAddress
+    {
+        return $wallet->cryptoAddresses()
+            ->where('crypto_currency_id', $currency->id)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->first()
+            // ไม่มี private key → canReceive() เป็นเท็จ หน้าเว็บจะไม่แสดงเป็นที่อยู่ฝากเหรียญ
+            ?? $wallet->cryptoAddresses()->create([
+                'crypto_currency_id' => $currency->id,
+                'address' => $this->generatePlaceholderAddress($currency->network),
+                'network' => $currency->network,
+                'is_imported' => false,
+                'is_active' => true,
+                'is_watched' => false,
+            ]);
+    }
+
+    /**
+     * หักเหรียญจากทุกแถวยอดของกระเป๋าตามลำดับ (false = ยอดรวมไม่พอ ไม่ได้หักอะไร)
+     *
+     * ต้องเรียกใน transaction · ส่งจำนวนเป็นสตริงทศนิยม ห้ามส่ง float
+     */
+    public function deductBalance(CryptoWallet $wallet, CryptoCurrency $currency, string $amount): bool
+    {
+        $addresses = $wallet->cryptoAddresses()
+            ->where('crypto_currency_id', $currency->id)
+            ->where('balance', '>', 0)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $total = $addresses->reduce(fn (string $sum, CryptoAddress $a) => bcadd($sum, (string) $a->balance, 18), '0');
+        if (bccomp($total, $amount, 18) < 0) {
+            return false;
+        }
+
+        $left = $amount;
+        foreach ($addresses as $address) {
+            $take = bccomp((string) $address->balance, $left, 18) >= 0 ? $left : (string) $address->balance;
+            $address->decrement('balance', $take, ['balance_updated_at' => now()]);
+            $left = bcsub($left, $take, 18);
+            if (bccomp($left, '0', 18) <= 0) {
+                break;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Get all balances for wallet
      */
     public function getAllBalances(CryptoWallet $wallet): array
