@@ -76,10 +76,10 @@ class EveTourCoverageTest extends TestCase
     public function test_every_app_screen_has_a_lesson_or_a_reason(): void
     {
         $taught = $this->taught('app');
-        $root = base_path('thaiprompt/app').'/';
+        $root = str_replace('\\', '/', base_path('thaiprompt/app')).'/';
         $missing = [];
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
-            $path = str_replace([$root, '\\'], ['', '/'], $file->getPathname());
+            $path = str_replace($root, '', str_replace('\\', '/', $file->getPathname()));   // Windows ใช้ \ ปนกับ /
             if (! str_ends_with($path, '.tsx') || preg_match('~(^|/)(_layout|\+not-found)\.tsx$|__tests__~', $path)) {
                 continue;
             }

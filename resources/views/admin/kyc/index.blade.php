@@ -38,6 +38,8 @@
         ['label' => 'อนุมัติแล้วทั้งหมด', 'value' => number_format($stats['approved']), 'unit' => 'ราย', 'icon' => 'fa-circle-check', 'tone' => 'success'],
     ]" />
 
+    @include('admin.kyc._ekyc-switch')
+
     @if($kycVerifications->isEmpty())
         <section class="tr-card">
             <x-royal.tabs label="สถานะคำขอยืนยันตัวตน" :items="$tabs" />

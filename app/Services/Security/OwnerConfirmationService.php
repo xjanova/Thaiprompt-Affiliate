@@ -26,10 +26,11 @@ use Illuminate\Support\Str;
  *   - ให้แอปเข้าบัญชีจากเบราว์เซอร์ที่ล็อกอินอยู่แล้ว (APP_LOGIN)
  *   - ออก QR จับคู่แอปแอดมิน (ADMIN_PAIR — แอดมินที่ใช้ 2FA อยู่ ยืนยันด้วยรหัส 2FA ในแอปแทน)
  *   - เพิ่มอีเมลแรกให้บัญชีที่ระบบตั้งอีเมลให้ (EMAIL_ADD)
+ *   - ตั้งรหัสผ่านแรกให้บัญชีที่สมัครผ่าน LINE (PASSWORD_SET)
  *
  * หลักฐานที่ใช้ได้ (แสดงเฉพาะที่บัญชีนั้นมี):
  *   pin      PIN กระเป๋าเงินที่พ้นช่วงรอแล้ว
- *   password รหัสผ่านของบัญชี
+ *   password รหัสผ่านของบัญชี (ยกเว้นรหัสที่ระบบสุ่มให้ตอนสมัครผ่าน LINE)
  *   email    รหัส 6 หลักที่ส่งไปอีเมลเดิมของบัญชี
  *   line     ล็อกอิน LINE ที่ผูกไว้ใหม่อีกครั้ง (ไม่ใช่การล็อกอินอัตโนมัติ)
  *
@@ -49,7 +50,9 @@ class OwnerConfirmationService
 
     public const ADMIN_PAIR = 'admin-pair';
 
-    public const PURPOSES = [self::LINE_LINK, self::LINE_UNLINK, self::WALLET_PIN, self::APP_LOGIN, self::EMAIL_ADD, self::ADMIN_PAIR];
+    public const PASSWORD_SET = 'password-set';
+
+    public const PURPOSES = [self::LINE_LINK, self::LINE_UNLINK, self::WALLET_PIN, self::APP_LOGIN, self::EMAIL_ADD, self::ADMIN_PAIR, self::PASSWORD_SET];
 
     public const PIN = 'pin';
 
@@ -79,7 +82,7 @@ class OwnerConfirmationService
     /** ยืนยันแล้วต้องทำต่อให้เสร็จภายในกี่นาที */
     public const GRANT_MINUTES = 10;
 
-    /** เพิ่มอีเมลต้องรอรหัสจากกล่องใหม่ด้วย จึงให้เวลานานกว่า */
+    /** เพิ่มอีเมลต้องรอรหัสจากกล่องใหม่ด้วย จึงให้เวลานานกว่า (ตั้งรหัสผ่านทำต่อกันในหน้าเดียว ใช้เวลาเท่ากัน) */
     public const EMAIL_GRANT_MINUTES = 30;
 
     /** ล็อกอิน LINE ใหม่ต้องกลับมาภายในกี่นาที */
@@ -115,6 +118,7 @@ class OwnerConfirmationService
             self::APP_LOGIN => ! $this->isRecent($user->created_at),
             self::EMAIL_ADD => $this->emailAddNeedsConfirm($user),
             self::ADMIN_PAIR => ! $this->twoFactorInUse($user),
+            self::PASSWORD_SET => $this->passwordSetNeedsConfirm($user),
         };
     }
 
@@ -197,6 +201,17 @@ class OwnerConfirmationService
     }
 
     /**
+     * รหัสผ่านแรกเปิดทางเข้าบัญชีเพิ่มอีกทาง จึงใช้กติกาเดียวกับการเพิ่มอีเมลแรก
+     * (บัญชีที่ตั้งรหัสเองแล้วไม่ผ่านที่นี่ — กรอกรหัสผ่านเดิมแทน)
+     */
+    private function passwordSetNeedsConfirm(User $user): bool
+    {
+        return $user->password_is_random
+            && ! $this->isRecent($user->created_at)
+            && $this->methods($user, self::PASSWORD_SET) !== [];
+    }
+
+    /**
      * ใช้ 2FA อยู่ก่อนแล้ว (ที่เพิ่งเปิดยังไม่นับ เหมือนอีเมลและ LINE ที่เพิ่งเพิ่ม)
      * รหัสกู้คืนถูกสร้างทุกครั้งที่เปิด 2FA จึงใช้เป็นเวลาที่เปิด
      */
@@ -224,7 +239,11 @@ class OwnerConfirmationService
         // อีเมลที่เพิ่งเพิ่มให้บัญชีซึ่งไม่เคยมีอีเมล ยังไม่พิสูจน์ว่าเป็นของเจ้าของ
         // (และรหัสผ่านรีเซ็ตผ่านอีเมลนั้นได้ จึงนับไม่ได้เหมือนกัน)
         if (AccountEmail::isDeliverable($user->email) && ! $this->isRecent($user->email_added_at)) {
-            array_push($methods, self::PASSWORD, self::EMAIL);
+            // รหัสผ่านที่ระบบสุ่มให้ตอนสมัครผ่าน LINE ไม่มีใครรู้ ขอไปก็กรอกไม่ได้
+            if (! $user->password_is_random) {
+                $methods[] = self::PASSWORD;
+            }
+            $methods[] = self::EMAIL;
         }
 
         if ($user->line_user_id && $this->line->isConfigured() && ! $this->lineJustLinked($user)) {
@@ -312,6 +331,7 @@ class OwnerConfirmationService
             self::APP_LOGIN => 'ให้แอปเข้าสู่ระบบบัญชีนี้',
             self::ADMIN_PAIR => 'จับคู่แอปแอดมินกับบัญชีนี้',
             self::EMAIL_ADD => 'เพิ่มอีเมลของบัญชี',
+            self::PASSWORD_SET => 'ตั้งรหัสผ่านของบัญชี',
             self::LINE_UNLINK => 'ยกเลิกการเชื่อมต่อ LINE',
             self::LINE_LINK => 'เชื่อมต่อหรือเปลี่ยนบัญชี LINE',
         };
@@ -412,8 +432,20 @@ class OwnerConfirmationService
     {
         Session::put('owner_confirm.grant.'.$purpose, [
             'user_id' => $user->id,
-            'until' => now()->addMinutes($purpose === self::EMAIL_ADD ? self::EMAIL_GRANT_MINUTES : self::GRANT_MINUTES)->getTimestamp(),
+            'until' => now()->addMinutes(in_array($purpose, [self::EMAIL_ADD, self::PASSWORD_SET], true) ? self::EMAIL_GRANT_MINUTES : self::GRANT_MINUTES)->getTimestamp(),
         ]);
+    }
+
+    /**
+     * ยืนยันครั้งเดียวใช้ได้ทั้งเพิ่มอีเมลและตั้งรหัสผ่าน (อยู่หน้าเดียวกัน และต้องใช้คู่กันตอนเข้าสู่ระบบ)
+     */
+    public function grantLoginSetup(User $user): void
+    {
+        foreach ([self::EMAIL_ADD, self::PASSWORD_SET] as $purpose) {
+            if ($this->needed($user, $purpose)) {
+                $this->grant($user, $purpose);
+            }
+        }
     }
 
     public function takeGrant(User $user, string $purpose): bool

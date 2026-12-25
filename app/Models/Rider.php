@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use App\Exceptions\RiderJobException;
-use App\Http\Middleware\EnsureEkycVerified;
 use App\Services\Classroom\TrainingGate;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\Ekyc\EkycGate;
 use App\Services\RiderNotificationService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -538,7 +538,7 @@ class Rider extends Model
         // (2026-10-13) ด่าน eKYC ฝั่งเซิร์ฟเวอร์ — ไม่ขึ้นกับ header แอป ครอบทุกช่องทาง (API/เว็บ/LINE/แอดมินมอบหมาย)
         // middleware ekyc.verified บังคับเฉพาะแอป build ≥ 44 → แอปเก่า/ไม่ส่ง header เคยเปิดรับงานได้โดยไม่ยืนยันตัวตน
         if ($this->kycRequiredToWork()) {
-            return ['code' => RiderJobException::KYC_REQUIRED, 'message' => EnsureEkycVerified::MESSAGE];
+            return ['code' => RiderJobException::KYC_REQUIRED, 'message' => EkycGate::requiredMessage()];
         }
 
         // 🎓 (2026-12-25) ไรเดอร์ใหม่ต้องสอบผ่านคอร์สไรเดอร์ในห้องเรียนก่อน

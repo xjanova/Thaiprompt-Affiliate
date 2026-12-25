@@ -38,6 +38,14 @@ class EkycException extends RuntimeException
         return new self('EKYC_ALREADY_VERIFIED', 'บัญชีนี้ยืนยันตัวตนเรียบร้อยแล้ว', 409);
     }
 
+    /**
+     * แอดมินปิด AI eKYC อยู่ — ให้ส่งรูปบัตร + เซลฟี่แบบเดิม
+     */
+    public static function disabled(): self
+    {
+        return new self('EKYC_DISABLED', 'ตอนนี้ยืนยันตัวตนด้วยการส่งรูปบัตรประชาชนกับเซลฟี่ให้ทีมงานตรวจ กลับไปหน้ายืนยันตัวตนแล้วกดส่งเอกสารได้เลย', 409);
+    }
+
     public static function pendingReview(): self
     {
         return new self('EKYC_PENDING_REVIEW', 'ข้อมูลของคุณอยู่ระหว่างให้เจ้าหน้าที่ตรวจ จะแจ้งผลให้ทราบโดยเร็ว', 409);

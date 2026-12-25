@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Concerns\SellerAppResponses;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Ekyc\EkycException;
+use App\Services\Ekyc\EkycGate;
 use App\Services\Ekyc\EkycService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,13 +32,27 @@ class EkycApiController extends Controller
 
     /**
      * GET /ekyc/status
+     *
+     * แอดมินปิด AI eKYC และผู้ใช้ยังต้องยืนยันตัวตน → 404 EKYC_DISABLED = แอปทุกรุ่นพาไปหน้าส่งรูปบัตรแบบเดิมเอง
+     * ยืนยันแล้ว / รอตรวจ / กำลังตรวจ → ตอบตามปกติ (หน้าผลและโปรไฟล์ยังอ่านสถานะได้) แต่ไม่ชวนถ่ายใหม่
      */
     public function status(Request $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
 
-        return $this->ok($this->ekyc->status($user));
+        $status = $this->ekyc->status($user);
+
+        if (! EkycGate::aiEnabled()) {
+            if (! $status['verified'] && ! $status['processing'] && $status['kyc_status'] !== 'pending') {
+                $disabled = EkycException::disabled();
+
+                return $this->fail($disabled->errorCode, $disabled->getMessage(), 404);
+            }
+            $status = array_merge($status, ['can_start' => false, 'can_retake' => false, 'can_request_review' => false]);
+        }
+
+        return $this->ok($status);
     }
 
     /**

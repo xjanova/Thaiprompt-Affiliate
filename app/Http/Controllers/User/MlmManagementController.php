@@ -4,8 +4,10 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Models\MlmMember;
+use App\Services\BusinessUpgrade;
 use App\Services\GpSplitService;
 use App\Services\ManagementTreeService;
+use App\Support\LocalRedirect;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,7 +98,7 @@ class MlmManagementController extends Controller
         ]);
 
         // ValidationException (รหัสใช้ไม่ได้) → Laravel ส่งกลับฟอร์มพร้อมข้อความ / 422 ถ้าขอ JSON
-        $result = $this->tree->upgradeToBusiness($request->user(), $validated['referral_code'] ?? null);
+        $result = app(BusinessUpgrade::class)->run($request->user(), $validated['referral_code'] ?? null);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -106,7 +108,8 @@ class MlmManagementController extends Controller
             ]);
         }
 
-        return redirect()->route('user.mlm.management')
+        // กดจากการ์ดบนแดชบอร์ด → กลับไปหน้าเดิม (การ์ดหายไปแล้ว)
+        return redirect(LocalRedirect::sanitize($request->input('back')) ?? route('user.mlm.management'))
             ->with($result['status'] === 'upgraded' ? 'success' : 'info', $result['message']);
     }
 }

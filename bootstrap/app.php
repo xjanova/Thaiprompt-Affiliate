@@ -89,6 +89,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'signed' => \Illuminate\Routing\Middleware\ValidateSignature::class,
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
             'admin.api' => \App\Http\Middleware\AdminApiMiddleware::class,
+            // แอดมินทำรายการแล้ว → นับงานค้างใหม่ (ป้ายเมนู / หน้าสรุปแอป)
+            'admin.counts' => \App\Http\Middleware\RefreshAdminWorkCounts::class,
             'super_admin' => \App\Http\Middleware\SuperAdminMiddleware::class,
             'hotel-admin' => \App\Http\Middleware\HotelAdminMiddleware::class,
             'role' => \App\Http\Middleware\CheckRole::class,

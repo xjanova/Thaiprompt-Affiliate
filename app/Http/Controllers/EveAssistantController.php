@@ -7,6 +7,8 @@ use App\Models\EveProductWish;
 use App\Models\Product;
 use App\Services\Eve\EveActor;
 use App\Services\Eve\EveAdminBrain;
+use App\Services\Eve\EveBusinessUpgrade;
+use App\Services\Eve\EveClassroomGuide;
 use App\Services\Eve\EveConfig;
 use App\Services\Eve\EveCustomerPrompt;
 use App\Services\Eve\EveIntent;
@@ -16,6 +18,7 @@ use App\Services\Eve\EveMemberBrain;
 use App\Services\Eve\EvePageContext;
 use App\Services\Eve\EveTicketHandoff;
 use App\Services\Eve\EveTourCatalog;
+use App\Services\Eve\EveZoneGuide;
 use App\Services\Eve\PersonaIdentityResolver;
 use App\Services\FortuneAIService;
 use App\Services\Tts\GttsProvider;
@@ -127,7 +130,10 @@ class EveAssistantController extends Controller
         EveKnowledge $knowledge,
         EveTicketHandoff $handoff,
         EveIntentResolver $resolver,
-        EveCustomerPrompt $customerPrompt
+        EveCustomerPrompt $customerPrompt,
+        EveBusinessUpgrade $businessUpgrade,
+        EveClassroomGuide $classroom,
+        EveZoneGuide $zoneGuide
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -146,6 +152,21 @@ class EveAssistantController extends Controller
 
         // 📍 หน้าปัจจุบัน — ถ้าไม่รู้จักชื่อ route นี้ จะได้ null แล้วเงียบไป (ไม่พูดถึงหน้า)
         $routeName = is_string($data['page'] ?? null) && $pages->lookup($data['page']) ? $data['page'] : null;
+
+        // 👑 ขออัปเกรดเป็นนักธุรกิจ → เซิร์ฟเวอร์ทำให้เลย · 🗺️ ให้เลือกเขตผู้จัดการ → เซิร์ฟเวอร์เลือกเขตว่างจริงให้
+        //    ทั้งสองเรื่องไม่ผ่าน AI จึงไม่กินโควตาและไม่ตอบมั่ว
+        $recent = fn () => $this->loadMemberMemory($this->memoryOwnerId($actor), [])[0];
+        $done = $businessUpgrade->handle($actor, $data['message'], $recent)
+            ?? $zoneGuide->handle($actor, $data['message'], $routeName, $recent);
+        if ($done) {
+            $memoryOwnerId = $this->memoryOwnerId($actor);
+            $this->saveMemberMemory($memoryOwnerId, $this->loadMemberMemory($memoryOwnerId, [])[0], $data['message'], $done['reply']);
+
+            return response()->json([
+                'success' => true,
+                'data' => $done + ['products' => [], 'search' => null, 'choices' => [], 'tours' => [], 'intent' => null, 'tier' => $actor->tier],
+            ]);
+        }
 
         // 💸 เพดานการใช้งานต่อวัน (ซ้อนบน throttle รายนาทีของ route)
         //    endpoint นี้ใช้ AI key pool "ก้อนเดียวกับการดูดวงที่ลูกค้าจ่ายเงิน"
@@ -197,6 +218,19 @@ class EveAssistantController extends Controller
             array_unshift($menus, $market);   // ของกินไม่ได้อยู่ในคลังสินค้าออนไลน์ → ต้องมีปุ่มไปตลาดสดเสมอ
         }
 
+        // 🎓 ถามแบบอยากทำเป็นหรืออยากเข้าใจ → หาบทเรียนที่ตรงเรื่องมาช่วยตอบ และมีปุ่มพาไปเรียนต่อ
+        //    ข้อความที่ต่อจากเรื่องเดิม ("แล้วขั้นต่ำเท่าไหร่") ใช้ข้อความที่มีเรื่องเดิมนำหน้า ไม่งั้นจับบทไม่ได้
+        $findLesson = fn () => $classroom->find(
+            $actor,
+            $intent->followUp ? $intent->lookup : $data['message'],
+            $intent->teach ? $intent->knowledgeTopics() : $intent->topics,
+            array_column($menus, 'route')
+        );
+        $lesson = $intent !== null && ! $intent->is(EveIntent::PRODUCT)
+            && ($classroom->wantsToLearn($data['message']) || $intent->is(EveIntent::MENU))
+                ? $findLesson()
+                : null;
+
         // 🧠 ประกอบสมองตามระดับผู้ใช้:
         //    ลูกค้า → กฎหลัก + เฉพาะความรู้/ข้อมูลบัญชี/เครื่องมือที่เจตนานี้ต้องใช้
         //    แอดมิน → บุคลิกผู้ช่วยหลังบ้าน + ตัวเลขจริงจากระบบ (ห้าม AI เดาเลขเอง)
@@ -204,6 +238,9 @@ class EveAssistantController extends Controller
         $systemPrompt = $intent === null
             ? $this->buildAdminSystemPrompt($actor, $routeName, $pages, $adminBrain, $data['message'])
             : $this->buildCustomerSystemPrompt($actor, $intent, $customerPrompt, $routeName, $pages, $personas, $members, $knowledge, $menus, $pageTours, $tourCatalog, $data['message']);
+        if (($lessonBlock = $classroom->describe($lesson)) !== '') {
+            $systemPrompt .= "\n\n".$lessonBlock;
+        }
         $userMessage = $this->buildUserMessage($history, $data['message'], $memorySummary, $intent);
 
         // แอดมินต้องการรายงาน/สรุปที่ยาวกว่าลูกค้า (ลูกค้า 320 / แอดมิน 1200)
@@ -287,12 +324,18 @@ class EveAssistantController extends Controller
                 $reply = 'ได้เลยค่ะ';
             }
 
-            // 🎫 Eve ไม่รู้คำตอบ / ลูกค้าอยากคุยกับทีมงาน → ชี้ไปตั๋วช่วยเหลือพร้อมปุ่มเสมอ (ไม่พึ่งว่าโมเดลจะจำกฎได้)
+            // 🎫 Eve ไม่รู้คำตอบ → พาไปห้องเรียน / ลูกค้าอยากคุยกับทีมงาน → ชี้ไปตั๋วช่วยเหลือ พร้อมปุ่มเสมอ (ไม่พึ่งว่าโมเดลจะจำกฎได้)
             $offerTicket = false;
+            $learn = null;
+            $unknown = false;
             if (! $actor->isAdmin()) {
-                [$reply, $offerTicket] = $handoff->finish($reply, $data['message'], $actor, $products !== []);
+                $unknown = $products === [] && $handoff->admitsUnknown($reply);
+                $lesson ??= $unknown ? $findLesson() : null;
+                [$reply, $offerTicket] = $handoff->finish($reply, $data['message'], $actor, $products !== [], $lesson);
                 // คนที่กำลังเจอปัญหาต้องมีทางไปหาทีมงานเสมอ แม้คำตอบจะไม่ได้พูดถึงตั๋ว
                 $offerTicket = $offerTicket || $intent->is(EveIntent::SUPPORT);
+                // ค้นสินค้าอยู่ไม่ต้องชวนเรียน · ไม่รู้คำตอบและไม่มีบทที่ตรง → พาไปหน้ารวมห้องเรียน
+                $learn = ($lesson !== null && $search === null) || $unknown ? $classroom->action($lesson) : null;
             }
 
             // 🎓 ถามวิธีใช้งาน → แนบบทสอนสปอตไลต์ของหน้านี้ให้กดเริ่มได้ทันที (ข้อมูลเขียนไว้แล้ว ไม่ใช่ AI แต่ง)
@@ -301,6 +344,12 @@ class EveAssistantController extends Controller
                 fn ($t) => ['id' => $t['id'], 'title' => $t['title'], 'summary' => $t['summary']],
                 $intent === null ? [] : $this->relevantTours($intent, $pageTours, $menus, $routeName)
             );
+
+            // 👑 คุยเรื่องนักธุรกิจและยังเป็นผู้บริโภค → มีปุ่มให้ Eve อัปเกรดให้เลย
+            $actions = $pages->actionsFor($actor, $menus, $routeName, $offerTicket, $learn, $unknown && $lesson !== null);
+            if ($offer = $businessUpgrade->offer($actor, $data['message'])) {
+                $actions = array_slice([$offer, ...$actions], 0, EvePageContext::MAX_ACTIONS);
+            }
 
             // 💾 บันทึกเทิร์นล่าสุดลงความจำของสมาชิก (เก็บเฉพาะข้อความที่ผ่านการล้างแล้ว)
             //    guest/แอดมิน = ไม่เขียนอะไรเลย (memoryOwnerId คืน null)
@@ -318,7 +367,7 @@ class EveAssistantController extends Controller
                     // 🧭 ปุ่มลัดพาไปหน้าที่ถูกต้อง — url ถูกสร้างจากชื่อ route ฝั่งเซิร์ฟเวอร์
                     //    ไม่เคย echo url ที่ไคลเอนต์ส่งมา และกรองตามสิทธิ์ของผู้ใช้แล้ว
                     //    เมนูที่ตรงคำถามมาก่อน ถ้าไม่มีจึงใช้ปุ่มลัดพื้นฐานของบทบาทนั้น
-                    'actions' => $pages->actionsFor($actor, $menus, $routeName, $offerTicket),
+                    'actions' => $actions,
                     // 💬 ตัวเลือกให้กดแทนการพิมพ์ (มีเฉพาะตอน Eve ถามกลับ)
                     'choices' => [],
                     'tours' => $tours,
@@ -429,7 +478,7 @@ class EveAssistantController extends Controller
         $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
 
         if ($text === '' || mb_strlen($text) > self::TTS_MAX_CHARS) {
-            // ตอบ 4xx เฉยๆ — widget จะถอยไปใช้เสียงในเครื่อง (Web Speech) เอง
+            // ตอบ 4xx เฉยๆ — widget จะเงียบ (ห้ามใช้เสียงอื่นแทนเสียงผู้หญิงของ Eve)
             return response()->json(['error' => 'bad_text'], 422);
         }
 

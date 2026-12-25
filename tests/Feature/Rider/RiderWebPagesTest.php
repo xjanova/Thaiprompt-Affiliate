@@ -138,9 +138,17 @@ class RiderWebPagesTest extends TestCase
             ->assertOk()
             ->assertSee('ยืนยันตัวตนก่อน ทีมงานจึงจะอนุมัติได้')
             ->assertSee(route('user.kyc.index'), false)
-            ->assertSee(url('/app/download'), false)
+            ->assertSee('ยืนยันบนเว็บ')
+            ->assertDontSee('ยืนยันในแอป (Android)')
             ->assertDontSee('ทีมงานกำลังตรวจสอบใบสมัครและเอกสารของคุณ')
             ->assertDontSee('ใบสมัครนี้ยังไม่มีความยินยอม PDPA');
+
+        // แอดมินเปิด AI eKYC → มีปุ่มทำในแอปเพิ่มมา
+        \App\Services\Ekyc\EkycGate::setAiEnabled(true);
+        $this->actingAs($rider->user->fresh())->get(route('user.rider.status'))
+            ->assertOk()
+            ->assertSee(url('/app/download'), false)
+            ->assertSee('ยืนยันในแอป (Android)');
 
         // iPhone: แอปมีเฉพาะ Android → เหลือปุ่มยืนยันบนเว็บในกล่องนี้
         $this->actingAs($rider->user->fresh())

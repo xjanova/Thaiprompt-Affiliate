@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AdminNotificationSettler;
+use App\Services\AdminWorkQueueService;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
 
@@ -9,9 +11,12 @@ class NotificationController extends Controller
 {
     protected $notificationService;
 
-    public function __construct(NotificationService $notificationService)
+    protected $settler;
+
+    public function __construct(NotificationService $notificationService, AdminNotificationSettler $settler)
     {
         $this->notificationService = $notificationService;
+        $this->settler = $settler;
     }
 
     /**
@@ -20,6 +25,7 @@ class NotificationController extends Controller
     public function index(Request $request)
     {
         $user = auth()->user();
+        $this->settler->settle($user);
 
         // ฝั่งผู้ขายใช้หน้าเดิม (เปลือกผู้ขาย) · ฝั่งสมาชิกใช้หน้าโนวาที่กรอง ยังไม่อ่าน/สำคัญ ได้
         if ($request->routeIs('seller.*')) {
@@ -38,17 +44,19 @@ class NotificationController extends Controller
     }
 
     /**
-     * Get unread notifications (for bell icon)
+     * แจ้งเตือนที่ยังไม่อ่าน (กระดิ่ง)
+     *
+     * ปิดแจ้งเตือนของงานที่เคลียร์แล้วก่อนนับ · หลังบ้านได้จำนวนงานค้าง (work_counts) ไปอัปเดตป้ายเมนูในรอบเดียวกัน
      */
-    public function unread()
+    public function unread(Request $request)
     {
-        $notifications = $this->notificationService->getUnreadNotifications(auth()->user(), 10);
-        $unreadCount = auth()->user()->unread_notifications_count;
+        $user = $request->user();
+        $this->settler->settle($user);
 
         return response()->json([
-            'notifications' => $notifications,
-            'unread_count' => $unreadCount,
-        ]);
+            'notifications' => $this->notificationService->getUnreadNotifications($user, 10),
+            'unread_count' => $user->unread_notifications_count,
+        ] + ($request->routeIs('admin.*') ? ['work_counts' => (object) app(AdminWorkQueueService::class)->badgeCounts()] : []));
     }
 
     /**
@@ -115,6 +123,8 @@ class NotificationController extends Controller
      */
     public function immediate()
     {
+        // งานที่เคลียร์แล้วไม่ต้องเด้งขึ้นมา
+        $this->settler->settle(auth()->user());
         $notifications = $this->notificationService->getImmediateNotifications(auth()->user());
 
         // Mark notifications as shown
