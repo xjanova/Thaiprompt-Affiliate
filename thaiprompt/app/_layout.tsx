@@ -509,6 +509,7 @@ export default function RootLayout() {
         {/* ผังสมาชิก — โครงสร้างผังเท่านั้น ไม่มีตัวเลขเงิน (2026-12-18) */}
         <Stack.Screen name="member-tree" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
+        <Stack.Screen name="eve" options={{ headerShown: false }} />
         <Stack.Screen name="support" options={{ headerShown: false }} />
         <Stack.Screen name="kyc" options={{ headerShown: false }} />
         <Stack.Screen name="rider" options={{ headerShown: false }} />
