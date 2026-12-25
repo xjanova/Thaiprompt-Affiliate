@@ -2,7 +2,7 @@
  | ฟอร์มสินค้า (ใช้ร่วมกันทั้งหน้าเพิ่มและแก้ไข) — ธีม V4
  | ตัวแปร: $product (null = สร้างใหม่), $categories, $gpInfo, $gpPromoActive, $gpState (สถานะค่า GP ของร้าน), $vatRegistered, $mlmEnabled, $pvValue
  |
- | ช่องที่ส่งไปคอนโทรลเลอร์ (ชื่อเดิมทั้งหมด): name, short_description, description, price, compare_at_price,
+ | ช่องที่ส่งไปคอนโทรลเลอร์: name, short_description, description, store_price (ราคาร้าน ยังไม่รวม GP), compare_at_price,
  | cost_price, pv_value (เฉพาะเมื่อเปิดระบบค่าแนะนำ), customer_cashback, cashback_percentage (ซ่อน — คงค่าเดิม),
  | sku, stock_quantity, track_inventory, shipping_method, shipping_fee, shipping_fee_additional, free_shipping_min_amount,
  | shipping_weight_kg, free_shipping_min_amount_weight, main_image, images[], deleted_images (แก้ไข),
@@ -12,7 +12,7 @@
  | ตัวคำนวณรายได้ด้านขวาเรียก POST seller.pricing.quote (PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง)
  |   + shipping{...} → ราคาหน้าร้าน = ราคาออนไลน์ + ค่าส่ง (ShippingService ชุดเดียวกับตะกร้า) + VAT ผู้ซื้อถ้าเปิด
  | category_id มาจากตัวเลือก 2 ขั้น (หมวดหลัก → ประเภทย่อย) ผ่าน hidden input
- | ตัวแปรเพิ่ม: $storeShipping (ค่าส่งของร้านจาก ProductController::pricingContext)
+ | ตัวแปรเพิ่มจาก ProductController::pricingContext: $storeShipping (ค่าส่งของร้าน), $storePrice (ราคาร้านของสินค้า, null = สร้างใหม่)
  --}}
 @php
     $isEdit = $product !== null;
@@ -57,10 +57,15 @@
         $catSub = $catSelected !== $catMain || $catTree->firstWhere('id', (int) $catMain)['children']->isNotEmpty() ? $catSelected : '';
     }
 
+    // 🐛 แก้ 2026-12-25: ช่องราคาขาย = ราคาร้าน (PricingEngine::storePriceOf) ห้ามใช้ $product->price (ราคาออนไลน์ที่บวก GP แล้ว)
+    //   เดิมร้านตั้ง 105 แต่ช่องแสดง 115.50 และพรีวิวบวก GP ซ้ำเป็น 127.05
+    //   ส่งชื่อ store_price: ถ้าส่งเป็น price แล้วร้านตั้งราคาใหม่เท่าราคาออนไลน์เดิมพอดี resolveStorePrice จะถือว่าไม่ได้แก้ราคา
+    $priceValue = old('store_price', $storePrice ?? '');
+
     $formConfig = [
         'quoteUrl' => route('seller.pricing.quote'),
         'productId' => $isEdit ? (int) $product->id : null,
-        'price' => (float) old('price', $isEdit ? $product->price : ''),
+        'price' => (float) $priceValue,
         'cost' => old('cost_price', $isEdit ? $product->cost_price : '') !== null ? (string) old('cost_price', $isEdit ? $product->cost_price : '') : '',
         'pv' => (float) old('pv_value', $pvValue ?? 0),
         'mlmEnabled' => (bool) ($mlmEnabled ?? false),
@@ -140,9 +145,10 @@
                 <div class="sv4-grid" style="margin-top:14px;">
                     <div data-tour="shop.product.price">
                         <label for="price" class="sv4-label">ราคาขาย (บาท) <span class="req">*</span></label>
-                        <input type="number" name="price" id="price" required min="0" step="0.01" inputmode="decimal" class="tp-input tp-num"
-                               x-model="price" value="{{ old('price', $isEdit ? $product->price : '') }}" placeholder="0.00">
-                        @error('price')<div class="sv4-err">{{ $message }}</div>@enderror
+                        <input type="number" name="store_price" id="price" required min="0" step="0.01" inputmode="decimal" class="tp-input tp-num"
+                               x-model="price" value="{{ $priceValue }}" placeholder="0.00">
+                        <div class="sv4-hint">ราคาของร้าน ยังไม่รวม GP ระบบบวกให้เองตอนแสดงให้ลูกค้าเห็น</div>
+                        @error('store_price')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                     <div data-tour="shop.product.compare-price">
                         <label for="compare_at_price" class="sv4-label">ราคาก่อนลด (บาท)</label>
