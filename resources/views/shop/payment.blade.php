@@ -146,10 +146,13 @@
                 @if((float) $order->discount_amount > 0)
                     <div class="sf-row"><span>ส่วนลด</span><strong class="tp-num" style="color:var(--sf-ok, #4f9e7e);">-฿{{ number_format((float) $order->discount_amount, 2) }}</strong></div>
                 @endif
-                @if((float) ($order->tax_amount ?? 0) > 0)
+                @if($order->addedVatAmount() > 0)
                     <div class="sf-row"><span>ภาษีมูลค่าเพิ่ม {{ rtrim(rtrim(number_format((float) $order->vat_percentage, 2), '0'), '.') }}%</span><strong class="tp-num">฿{{ number_format((float) $order->tax_amount, 2) }}</strong></div>
                 @endif
                 <div class="sf-total"><span style="font-weight:800; color:var(--ink);">รวมทั้งหมด</span><span class="tp-num">฿{{ number_format($pmTotal, 2) }}</span></div>
+                @if($order->includedVatAmount() > 0)
+                    <div class="tp-muted" style="font-size:12px; text-align:right;">รวม VAT {{ rtrim(rtrim(number_format((float) $order->vat_percentage, 2), '0'), '.') }}% แล้ว ฿{{ number_format($order->includedVatAmount(), 2) }}</div>
+                @endif
 
                 <div style="padding-top:10px; border-top:1px solid color-mix(in srgb, var(--ink2) 20%, transparent);">
                     <div style="font-weight:700; color:var(--ink); margin-bottom:6px;"><i class="fas fa-location-dot" style="color:var(--deep1);"></i> ที่อยู่จัดส่ง</div>

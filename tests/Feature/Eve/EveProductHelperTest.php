@@ -315,6 +315,27 @@ class EveProductHelperTest extends TestCase
         $this->assertSame('ทำตามสั่ง ไม่นับสต็อก', $this->recap($draft)['จำนวน']);
     }
 
+    /** ร้านออนไลน์: ราคาที่ Eve ทวนต้องเท่ากับราคาที่ลงขายจริง และพูดถึง VAT เฉพาะร้านที่จด VAT */
+    public function test_online_price_in_the_recap_includes_vat_only_for_vat_shops(): void
+    {
+        $user = $this->onlineShop();
+        $draft = $this->readyDraft($user, category: 'อาหารพร้อมทาน');
+        $row = EveProductDraft::where('uuid', $draft['id'])->firstOrFail();
+        $store = \App\Models\VendorStore::where('user_id', $user->id)->firstOrFail();
+        $engine = app(\App\Services\Pricing\PricingEngine::class);
+
+        foreach ([false, true] as $registered) {
+            $store->update(['vat_registered' => $registered]);
+            $quote = app(\App\Services\Eve\Product\ProductPricing::class)->quote($row->fresh());
+            $gp = $engine->gpRateForProduct((new \App\Models\Product)->forceFill(['seller_id' => $user->id, 'store_id' => $store->id]));
+            $this->assertSame($engine->onlinePrice($quote['store_price'], $gp, $registered ? $engine->buyerVatRate() : 0.0), $quote['customer_pays']);
+
+            $recap = app(\App\Services\Eve\Product\EveProductDesk::class)->present($row->fresh())['recap']['rows'];
+            $note = array_column($recap, 'note', 'label')['ลูกค้าสั่งออนไลน์จ่าย'];
+            $this->assertSame($registered, str_contains($note, 'VAT'), $note);
+        }
+    }
+
     // ───────────────────────── เงิน ─────────────────────────
 
     public function test_pressing_ok_many_times_charges_once(): void

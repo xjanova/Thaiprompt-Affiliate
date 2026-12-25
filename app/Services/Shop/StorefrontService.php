@@ -269,7 +269,7 @@ class StorefrontService
     {
         if ($product instanceof Product) {
             $price = (float) $product->price;
-            $compare = $product->compare_at_price !== null ? (float) $product->compare_at_price : null;
+            $compare = $product->shown_compare_at_price;
             $image = ShopPresenter::productImages($product)[0] ?? null;
             $canCart = ! $product->is_affiliate && $product->isInStock();
             $url = route('store.product', ['storeSlug' => $store->store_slug, 'productSlug' => $product->slug ?: $product->id]);

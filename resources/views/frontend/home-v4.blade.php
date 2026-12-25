@@ -145,8 +145,8 @@
                             <div style="font-size:13.5px; font-weight:600; color:var(--ink); line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:2.6em;">{{ $product->name }}</div>
                             <div style="margin-top:auto; display:flex; align-items:baseline; gap:7px;">
                                 <span style="font-family:'Sora','Anuphan'; font-size:18px; font-weight:800; color:var(--deep1);">฿{{ number_format($product->price, 0) }}</span>
-                                @if($product->compare_at_price && $product->compare_at_price > $product->price)
-                                    <span style="font-size:11.5px; color:var(--ink2); text-decoration:line-through;">฿{{ number_format($product->compare_at_price, 0) }}</span>
+                                @if($product->discount_percentage)
+                                    <span style="font-size:11.5px; color:var(--ink2); text-decoration:line-through;">฿{{ number_format($product->shown_compare_at_price, 0) }}</span>
                                 @endif
                             </div>
                             @unless($product->is_affiliate)

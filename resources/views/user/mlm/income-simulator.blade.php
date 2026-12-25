@@ -90,6 +90,7 @@
                 <button type="button" :class="{ 'is-on': shop.kind === 'online' }" :aria-pressed="shop.kind === 'online'" @click="shop.kind = 'online'">ร้านออนไลน์</button>
             </div>
             <label class="nvm-pl-check"><input type="checkbox" x-model="shop.firstMonth">ร้านเปิดใหม่ {{ $rates['shop']['free_months'] }} เดือนแรก GP 0%</label>
+            <label class="nvm-pl-check" x-show="shop.kind === 'online'" x-cloak><input type="checkbox" x-model="shop.vat">ร้านจดทะเบียน VAT</label>
         </div>
         <div class="nvm-pl-choice" x-show="shop.kind === 'online'" x-cloak>
             <span>แพ็กเกจร้าน</span>
@@ -108,7 +109,7 @@
         </div>
         <p class="nvm-pl-how">
             ลูกค้าเห็นราคา <b><span x-text="baht(price.online)"></span> บาท</b>
-            <span x-show="price.vat > 0">และจ่าย VAT อีก <span x-text="baht(price.vat)"></span> บาท</span>
+            <span x-show="price.vat > 0">รวม VAT <span x-text="baht(price.vat)"></span> บาทแล้ว</span>
             · ร้านได้ <b><span x-text="baht(shopNet)"></span> บาท</b> ต่อออเดอร์
             · กำไรหลังต้นทุนเดือนละ <b><span x-text="baht(result.shop.in - result.shop.cost)"></span> บาท</b>
         </p>
@@ -267,7 +268,7 @@
             </span>
         </div>
         <p class="nvm-pl-fine">
-            ภาษีคิดตามที่มาของเงิน: ร้านออนไลน์ {{ $n($wd['tax']['shop']) }}% ตลาดสดและค่าแนะนำ {{ $n($wd['tax']['general']) }}% ไรเดอร์ {{ $n($wd['tax']['rider']) }}%
+            ภาษีคิดตามที่มาของเงิน: ร้านออนไลน์ที่จด VAT {{ $n($wd['tax']['shop']) }}% ร้านออนไลน์ที่ไม่ได้จด {{ $n($wd['tax']['shop_no_vat']) }}% ตลาดสดและค่าแนะนำ {{ $n($wd['tax']['general']) }}% ไรเดอร์ {{ $n($wd['tax']['rider']) }}%
             ตัวเลขทั้งหมดเป็นตัวอย่างวิธีคิดจากค่าที่คุณกรอก ไม่ใช่การรับประกันรายได้
         </p>
     </div>

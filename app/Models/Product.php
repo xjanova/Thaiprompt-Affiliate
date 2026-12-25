@@ -799,11 +799,39 @@ class Product extends Model
      */
     public function getDiscountPercentageAttribute(): ?float
     {
-        if (! $this->compare_at_price || $this->compare_at_price <= $this->price) {
-            return null;
-        }
+        $compare = $this->shown_compare_at_price;
 
-        return round((($this->compare_at_price - $this->price) / $this->compare_at_price) * 100);
+        return $compare === null || $compare <= (float) $this->price
+            ? null
+            : round((($compare - (float) $this->price) / $compare) * 100);
+    }
+
+    /**
+     * ราคาก่อนลดที่ลูกค้าเห็น (ขีดฆ่า) — null = ไม่มีส่วนลดจริง ไม่ต้องแสดง
+     *
+     * ⚠️ หน้าที่ลูกค้าเห็นห้ามอ่าน compare_at_price ตรง ๆ: ร้านกรอกคู่กับ "ราคาร้าน" แต่ลูกค้าเห็นราคาที่บวก GP/VAT แล้ว
+     *    เทียบกันตรง ๆ ส่วนลดหายหรือน้อยกว่าจริง (เจ้าของสั่งแก้ 2026-12-25)
+     */
+    public function getShownCompareAtPriceAttribute(): ?float
+    {
+        return app(\App\Services\Pricing\PricingEngine::class)->compareAtPriceForProduct($this);
+    }
+
+    /**
+     * SQL: ราคาที่ใช้เทียบกับ compare_at_price (ราคาร้านถ้ามี · affiliate/ไม่มีราคาร้าน = ราคาที่ลูกค้าเห็น)
+     */
+    public static function discountBaseSql(): string
+    {
+        return '(CASE WHEN products.store_price IS NOT NULL AND COALESCE(products.is_affiliate, 0) = 0 THEN products.store_price ELSE products.price END)';
+    }
+
+    /**
+     * เฉพาะสินค้าที่มีส่วนลดจริง (เกณฑ์เดียวกับ shown_compare_at_price)
+     */
+    public function scopeDiscounted($query)
+    {
+        return $query->whereNotNull('products.compare_at_price')
+            ->whereRaw('products.compare_at_price > '.self::discountBaseSql());
     }
 
     /**

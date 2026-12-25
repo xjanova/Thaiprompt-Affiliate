@@ -248,7 +248,8 @@ class ClassroomLiveText
             'general' => 'ค่าแนะนำ ค่าบริหาร และรายได้ทั่วไป',
             'fresh' => 'ร้านตลาดสด',
             'rider' => 'งานไรเดอร์',
-            'shop' => 'ร้านค้าออนไลน์',
+            'shop' => 'ร้านค้าออนไลน์ที่จด VAT',
+            'shop_no_vat' => 'ร้านค้าออนไลน์ที่ไม่ได้จด VAT',
         ];
         $rows = [];
         foreach ($sources as $key => $label) {

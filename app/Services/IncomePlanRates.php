@@ -53,7 +53,7 @@ class IncomePlanRates
     }
 
     /**
-     * ร้านค้า — GP บวกบนราคาร้าน ร้านได้ราคาร้านเต็ม
+     * ร้านค้า — GP บวกบนราคาร้าน ร้านได้ราคาร้านเต็ม · buyer_vat = VAT ที่รวมในราคาออนไลน์ของร้านที่จด VAT เท่านั้น
      *
      * @return array{free_months: int, fresh_rate: float, packages: array<int, array{slug: string, name: string, price: float, rate: float}>, buyer_vat: float}
      */
@@ -223,6 +223,7 @@ class IncomePlanRates
                 'fresh' => (float) ($rates[WalletIncomeSource::FRESH] ?? 0),
                 'rider' => (float) ($rates[WalletIncomeSource::RIDER] ?? 0),
                 'shop' => (float) ($rates[WalletIncomeSource::SHOP] ?? 0),
+                'shop_no_vat' => (float) ($rates[WalletIncomeSource::SHOP_NO_VAT] ?? 0),
             ],
         ];
     }

@@ -78,9 +78,7 @@ class PricingPlannerController extends Controller
             'gpState' => $engine->gpStateForStore($store),
             'packages' => $this->safePackages($advisor),
             'formulaSteps' => PricingEngine::formulaStepsTh(),
-            'vatRegistered' => $engine->storeVatRegistered($store),
-            // VAT ผู้ซื้อ (> 0 = ลูกค้าจ่าย VAT เพิ่มตอนชำระ ไม่หักจากเงินร้าน)
-            'buyerVatRate' => $engine->buyerVatRate(),
+            'vatNote' => \App\Support\Shop\ShopVatNote::for($engine->shopVatRegistered($store)),
             'mlmEnabled' => $engine->mlmEnabled(),
             'maxPrice' => self::MAX_PRICE,
         ]);
@@ -160,7 +158,8 @@ class PricingPlannerController extends Controller
                     'store_price' => $priced['store_price'],
                     'online_price' => $priced['online_price'],
                     'channels' => array_values($priced['channels']),
-                    'buyer_vat_rate' => $engine->buyerVatRate(),
+                    // อัตรา VAT ที่รวมอยู่ในราคาออนไลน์แล้ว (ร้านไม่จด VAT = 0 ไม่ต้องแสดงอะไร)
+                    'vat_in_price_rate' => $engine->productVatRate($subject),
                     'gp_label_th' => $gpInfo['label_th'],
                     'gp_source' => $gpInfo['source'],
                     'gp_promo_active' => PricingEngine::isFreeGpSource($gpInfo['source']),
@@ -227,6 +226,8 @@ class PricingPlannerController extends Controller
                 'mlm_enabled' => $referralPool,
                 // หัก VAT จากเงินร้านเฉพาะโหมดเดิม (ปิด VAT ผู้ซื้อ) — ตรงกับเงินที่แบ่งจริง (OrderDistributionService)
                 'vat_registered' => $engine->sellerVatDeducted($store),
+                // ร้านจด VAT → ราคาที่ลูกค้าเห็นรวม VAT แล้ว (เจ้าของสั่ง 2026-12-25)
+                'shop_vat_registered' => $engine->storeVatRegistered($store),
                 'compare_gp_rates' => $this->safePackages($advisor),
             ];
             if (! empty($pvInfo['commission_per_pv'])) {
@@ -369,7 +370,7 @@ class PricingPlannerController extends Controller
 
         $online = round((float) $result['product']->price, 2);
         $onlineNote = abs($online - $newPrice) >= 0.005
-            ? ' · ราคาออนไลน์ที่ลูกค้าเห็น ฿'.number_format($online, 2).' (รวม GP ที่ระบบบวกให้)'
+            ? ' · ราคาออนไลน์ที่ลูกค้าเห็น ฿'.number_format($online, 2).' (รวม GP'.(app(PricingEngine::class)->productVatRate($result['product']) > 0 ? ' และ VAT' : '').' ที่ระบบบวกให้)'
             : '';
         $message = ($result['code'] === 'UPDATED'
             ? 'เปลี่ยนราคาร้าน "'.$result['product']->name.'" เป็น ฿'.number_format($newPrice, 2).' แล้ว'
@@ -409,7 +410,7 @@ class PricingPlannerController extends Controller
     }
 
     /**
-     * ราคาหน้าร้านที่ลูกค้าเห็น/จ่าย (ราคาออนไลน์ + ค่าส่งพัสดุ + VAT ผู้ซื้อถ้าเปิด) จากค่าส่งที่กำลังกรอกในฟอร์ม — สูตรเดียวกับตะกร้าจริง (ShippingService)
+     * ราคาหน้าร้านที่ลูกค้าเห็น/จ่าย (ราคาออนไลน์ + ค่าส่งพัสดุ · ร้านจด VAT รวม VAT แล้วทั้งคู่) จากค่าส่งที่กำลังกรอกในฟอร์ม — สูตรเดียวกับตะกร้าจริง (ShippingService)
      *
      * ค่าส่งพัสดุที่ลูกค้าจ่ายโอนเข้าร้านเต็มจำนวน (ไม่หัก GP — OrderDistributionService shipping_share)
      *
@@ -435,16 +436,15 @@ class PricingPlannerController extends Controller
         $preview = $shippingService->sellerPreview($draft);
         $store = $shippingService->storeFor($draft);
 
-        // VAT ที่ผู้ซื้อจ่ายเพิ่ม (เมื่อแพลตฟอร์มเปิด) คิดจากราคาสินค้า + ค่าส่ง — สูตรเดียวกับตอนสั่งซื้อ
-        $vatOne = $engine->buyerVat($price + $preview['fee_one']);
-        $vatTwo = $engine->buyerVat($price * 2 + $preview['fee_two']);
+        // ร้านจด VAT: ราคาสินค้าและค่าส่งที่ลูกค้าเห็นรวม VAT แล้ว ไม่บวกเพิ่มตอนชำระ — สูตรเดียวกับตอนสั่งซื้อ
+        $feeOne = $shippingService->buyerFee($draft, (float) $preview['fee_one']);
+        $feeTwo = $shippingService->buyerFee($draft, (float) $preview['fee_two']);
 
-        return $preview + [
+        return ['fee_one' => $feeOne, 'fee_two' => $feeTwo] + $preview + [
             'price' => round($price, 2),
-            'buyer_vat_rate' => $engine->buyerVatRate(),
-            'vat_one' => round($vatOne, 2),
-            'buyer_total_one' => round($price + $preview['fee_one'] + $vatOne, 2),
-            'buyer_total_two' => round($price * 2 + $preview['fee_two'] + $vatTwo, 2),
+            'vat_in_price_rate' => $engine->productVatRate($draft),
+            'buyer_total_one' => round($price + $feeOne, 2),
+            'buyer_total_two' => round($price * 2 + $feeTwo, 2),
             'seller_receive_one' => round($sellerNet + $preview['fee_one'], 2),
             'rider_enabled' => (bool) ($store?->rider_delivery_enabled ?? false),
         ];

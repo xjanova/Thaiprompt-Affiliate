@@ -105,20 +105,21 @@ class StrategyAdvisorTest extends TestCase
 
     public function test_each_strategy_shows_every_sales_channel(): void
     {
-        $plan = $this->advisor()->plan($this->baseInput());
+        $plan = $this->advisor()->plan($this->baseInput(['shop_vat_registered' => true]));
         $channels = array_column($this->byKey($plan)['balanced']['channels'], null, 'channel');
 
         $this->assertSame(['online', 'pickup', 'pos'], array_keys($channels));
 
-        // ออนไลน์: ลูกค้าจ่าย 148.35 + VAT 7% = 158.73 · ร้านได้ 129
-        $this->assertSame(148.35, $channels['online']['unit_price']);
-        $this->assertSame(10.38, $channels['online']['buyer_vat']);
+        // ออนไลน์ (ร้านจด VAT): ป้ายราคา 148.35 + VAT 7% = 158.73 ไม่บวกเพิ่มตอนชำระ · ร้านได้ 129
+        $this->assertSame(158.73, $channels['online']['unit_price']);
+        $this->assertSame(0.0, $channels['online']['buyer_vat']);
+        $this->assertSame(10.38, $channels['online']['vat_included']);
         $this->assertSame(158.73, $channels['online']['customer_pays']);
         $this->assertSame(19.35, $channels['online']['gp_amount']);
         $this->assertSame(129.0, $channels['online']['seller_net']);
 
         // รับที่ร้าน: ราคาร้าน + VAT · ไม่มี GP
-        $this->assertSame(129.0, $channels['pickup']['unit_price']);
+        $this->assertSame(138.03, $channels['pickup']['unit_price']);
         $this->assertSame(138.03, $channels['pickup']['customer_pays']);
         $this->assertSame(0.0, $channels['pickup']['gp_amount']);
         $this->assertSame(129.0, $channels['pickup']['seller_net']);
@@ -323,7 +324,10 @@ class StrategyAdvisorTest extends TestCase
         $this->assertStringContainsString('ราคาที่เคยขายจริง', $joined, 'ต้องเตือนเรื่องราคาก่อนลดต้องเป็นราคาจริง');
         $this->assertStringContainsString('จด VAT', $joined);
         $this->assertStringContainsString('ลูกค้าเห็นออนไลน์ 240.35', $joined, 'ต้องบอกราคาออนไลน์ที่ระบบบวก GP ให้');
-        $this->assertStringContainsString('หัก 7/107', $joined, 'ต้องบอกว่าขายหน้าร้านถูกหัก VAT');
+        $this->assertStringContainsString('หักภาษี ณ ที่จ่ายตอนถอนเงิน', $joined, 'ร้านไม่จด VAT ต้องรู้ว่าถูกหักตอนถอน');
+        $this->assertStringNotContainsString('หัก 7/107', $joined, 'ร้านไม่จด VAT ไม่ถูกหัก VAT ที่หน้าร้าน');
+        $vatShop = implode("\n", $this->advisor()->plan($this->baseInput(['shop_vat_registered' => true]))['recommendations']);
+        $this->assertStringContainsString('หัก 7/107', $vatShop, 'ร้านจด VAT ต้องรู้ว่าขายหน้าร้านถูกหัก VAT');
         $this->assertStringNotContainsString('GP '.'15% กิน', $joined, 'GP ไม่กินกำไรร้านแล้ว');
         $this->assertNotEmpty($plan['formula_steps']);
     }

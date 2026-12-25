@@ -17,10 +17,11 @@ use InvalidArgumentException;
  * ทุกตัวเลขมาจาก PricingEngine::breakdown() ชุดเดียวกับตอนตัดเงินจริง จึงไม่มีทางไม่ตรงกัน
  *
  * 🧭 กติกาเจ้าของ 2026-12-19: ราคาทุกตัวที่คลาสนี้เสนอ/รับ = "ราคาร้าน" (ราคาที่ผู้ขายตั้ง = รับที่ร้าน/ขายหน้าร้าน)
- *   - ราคาออนไลน์ที่ลูกค้าเห็น = ราคาร้าน × (1 + GP%) → ส่งเข้า breakdown() แบบ markup (ช่องทางออนไลน์)
- *     ร้านจึงได้ราคาร้านเต็ม GP ไม่กินกำไรร้าน แต่ทำให้ราคาที่ลูกค้าเห็นสูงขึ้น
+ *   - ราคาออนไลน์ที่ลูกค้าเห็น = ราคาร้าน × (1 + GP%) และรวม VAT แล้วถ้าร้านจด VAT (เจ้าของสั่ง 2026-12-25)
+ *     → ส่งเข้า breakdown() แบบ markup (ช่องทางออนไลน์) ร้านจึงได้ราคาร้านเต็ม GP/VAT ไม่กินกำไรร้าน
+ *     แต่ทำให้ราคาที่ลูกค้าเห็นสูงขึ้น
  *   - ราคาคู่แข่ง (competitor_price) = ราคาที่ลูกค้าเห็นออนไลน์ (เหมือนราคาในหมวดสินค้าของร้านอื่น)
- *     เทียบกับราคาออนไลน์ของเรา — ถอด GP ออกก่อนเทียบในรูปราคาร้าน
+ *     เทียบกับราคาออนไลน์ของเรา — ถอด GP และ VAT ออกก่อนเทียบในรูปราคาร้าน
  *   - ราคาปัจจุบัน (current_price) = ราคาร้าน
  * "กำไร %" ในคลาสนี้ = กำไรสุทธิ ÷ ราคาร้าน × 100 (margin บนราคาที่ร้านตั้ง ไม่ใช่ markup บนต้นทุน)
  */
@@ -74,7 +75,8 @@ class StrategyAdvisor
      *  - pv (float)                      PV ต่อชิ้น
      *  - mlm_enabled (bool)              ระบบแนะนำเปิดอยู่หรือไม่ (ค่าเริ่มต้นตามระบบ)
      *  - commission_per_pv (float)       บาทต่อ PV
-     *  - vat_registered (bool)           ร้านจด VAT หรือไม่ (ค่าเริ่มต้น false)
+     *  - shop_vat_registered (bool)      ร้านจด VAT หรือไม่ (ค่าเริ่มต้น false) — ราคาที่ลูกค้าเห็นรวม VAT แล้ว
+     *  - vat_registered (bool)           หัก VAT จากเงินร้านหรือไม่ (โหมดเดิมที่ปิด VAT ผู้ซื้อ · ค่าเริ่มต้น false)
      *  - payment_fee_rate (float %)      ค่าธรรมเนียมรับชำระเงิน
      *  - delivery ('none'|'rider'|'parcel') วิธีส่ง
      *  - delivery_fee (float)            ค่าส่งต่อเที่ยว (ไม่ระบุ = ประมาณจากค่าตั้งระบบ)
@@ -98,6 +100,8 @@ class StrategyAdvisor
             'commission_per_pv' => $in['commission_per_pv'],
             'referral_pool_percent' => $this->engine->referralPoolPercent(),
             'referral_pool_cap_percent' => $this->engine->referralPoolCapPercent(),
+            'shop_vat_registered' => $in['shop_vat_registered'],
+            'vat_included' => $in['shop_vat_registered'] && $this->engine->buyerVatEnabled(),
             'vat_registered' => $in['vat_registered'],
             'vat_rate' => $this->engine->vatRate(),
             'payment_fee_rate' => $in['payment_fee_rate'],
@@ -106,9 +110,9 @@ class StrategyAdvisor
 
         $warnings = [];
         $recommendations = [];
-        // ราคาคู่แข่ง = ราคาที่ลูกค้าเห็นออนไลน์ → แปลงเป็น "ราคาร้านเทียบเท่า" (ถอด GP) เพื่อตั้งราคาร้านของเรา
+        // ราคาคู่แข่ง = ราคาที่ลูกค้าเห็นออนไลน์ → แปลงเป็น "ราคาร้านเทียบเท่า" (ถอด GP และ VAT) เพื่อตั้งราคาร้านของเรา
         $competitor = $in['competitor_price'];
-        $competitorStore = $competitor !== null ? $this->engine->storePriceFromOnline($competitor, $in['gp_rate']) : null;
+        $competitorStore = $competitor !== null ? $this->engine->storePriceFromOnline($competitor, $in['gp_rate'], $this->vatInOnlinePrice()) : null;
         $hasCost = $in['cost'] > 0;
 
         // เพดานกำไรที่เป็นไปได้ (ราคาสูงมากๆ ต้นทุนแทบไม่มีผล) = 100% − ค่าแนะนำ% − ค่าธรรมเนียม − VAT (ถ้าหัก)
@@ -278,7 +282,7 @@ class StrategyAdvisor
 
             $opts = $this->opts;
             $opts['gp_rate'] = max(0.0, min(100.0, (float) $rate['gp_rate']));
-            $online = $this->engine->onlinePrice($storePrice, $opts['gp_rate']);
+            $online = $this->engine->onlinePrice($storePrice, $opts['gp_rate'], $this->vatInOnlinePrice());
             $b = $this->engine->breakdown($online, 1, $opts);
             $profit = (float) ($b->profit ?? $b->seller_net);
 
@@ -458,6 +462,7 @@ class StrategyAdvisor
             'mlm_enabled' => array_key_exists('mlm_enabled', $input) ? (bool) $input['mlm_enabled'] : $this->engine->mlmEnabled(),
             'commission_per_pv' => $num('commission_per_pv', $this->engine->commissionPerPv()),
             'vat_registered' => (bool) ($input['vat_registered'] ?? false),
+            'shop_vat_registered' => (bool) ($input['shop_vat_registered'] ?? false),
             'payment_fee_rate' => $num('payment_fee_rate', 0.0, 0.0, 100.0),
             'delivery' => $delivery,
             'delivery_fee' => isset($input['delivery_fee']) && is_numeric($input['delivery_fee']) && (float) $input['delivery_fee'] >= 0
@@ -474,11 +479,19 @@ class StrategyAdvisor
     }
 
     /**
-     * ราคาออนไลน์ของราคาร้านนี้ (ราคาร้านปัดสตางค์ก่อน × (1 + GP%))
+     * ราคาออนไลน์ของราคาร้านนี้ (ราคาร้านปัดสตางค์ก่อน × (1 + GP%) · ร้านจด VAT รวม VAT แล้ว)
      */
     private function onlineOf(float $storePrice): float
     {
-        return $this->engine->onlinePrice(round(max(0.0, $storePrice), 2), (float) ($this->opts['gp_rate'] ?? 0));
+        return $this->engine->onlinePrice(round(max(0.0, $storePrice), 2), (float) ($this->opts['gp_rate'] ?? 0), $this->vatInOnlinePrice());
+    }
+
+    /**
+     * อัตรา VAT (%) ที่รวมอยู่ในราคาออนไลน์ของร้านนี้ (ร้านไม่จด VAT = 0)
+     */
+    private function vatInOnlinePrice(): float
+    {
+        return ! empty($this->opts['vat_included']) ? (float) $this->opts['vat_rate'] : 0.0;
     }
 
     /**
@@ -665,7 +678,7 @@ class StrategyAdvisor
     private function previewOpts(): array
     {
         $opts = $this->opts;
-        unset($opts['gp_rate'], $opts['gp_mode'], $opts['vat_registered']);
+        unset($opts['gp_rate'], $opts['gp_mode'], $opts['vat_registered'], $opts['vat_included']);
 
         return $opts;
     }
@@ -776,9 +789,9 @@ class StrategyAdvisor
     private function buildRecommendations(array $in, float $target, ?float $breakevenPrice, array $pen, array $bal, array $prem, ?array $bundle, array $delivery, array &$warnings): array
     {
         $rec = [];
-        // ราคาคู่แข่ง = ราคาออนไลน์ · ราคาในแผน = ราคาร้าน → เทียบในรูปราคาร้าน (ถอด GP จากราคาคู่แข่ง)
+        // ราคาคู่แข่ง = ราคาออนไลน์ · ราคาในแผน = ราคาร้าน → เทียบในรูปราคาร้าน (ถอด GP และ VAT จากราคาคู่แข่ง)
         $competitor = $in['competitor_price'];
-        $competitorStore = $competitor !== null ? $this->engine->storePriceFromOnline($competitor, $in['gp_rate']) : null;
+        $competitorStore = $competitor !== null ? $this->engine->storePriceFromOnline($competitor, $in['gp_rate'], $this->vatInOnlinePrice()) : null;
         $balPrice = (float) $bal['price'];
         $balOnline = (float) $bal['online_price'];
 
@@ -865,11 +878,14 @@ class StrategyAdvisor
             }
         }
 
-        // 11) VAT — เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น): สั่งในแอปลูกค้าจ่ายเพิ่มตอนชำระ ไม่หักจากเงินร้าน
+        // 11) VAT (เจ้าของสั่ง 2026-12-25) — ร้านจด VAT: ราคาในแอป/เว็บรวม VAT แล้ว ไม่หักจากเงินร้าน
         //     ขายหน้าร้าน (POS) ไม่บวก VAT ที่หน้าร้าน แต่หัก 7/107 จากเงินร้าน (แพลตฟอร์มนำส่งแทน)
-        if ($this->engine->buyerVatEnabled()) {
-            $posVat = $this->engine->posVatWithheld($balPrice);
-            $rec[] = 'VAT '.$this->fmt($this->engine->buyerVatRate()).'%: สั่งในแอป (ออนไลน์/รับที่ร้าน) ลูกค้าจ่าย VAT เพิ่มตอนชำระ แพลตฟอร์มนำส่ง ไม่หักจากเงินร้าน ไม่ว่าร้านจะจด VAT หรือไม่ — ตั้งราคาร้านโดยไม่ต้องบวก VAT เอง'
+        //     ร้านไม่จด VAT: ไม่มี VAT ทุกช่องทาง แต่หักภาษี ณ ที่จ่ายตอนถอนเงินค่าขายออนไลน์
+        if ($this->engine->buyerVatEnabled() && ! $in['shop_vat_registered']) {
+            $rec[] = 'ร้านไม่ได้จด VAT ลูกค้าจึงไม่เสีย VAT และไม่เห็น VAT ในราคา แต่ระบบหักภาษี ณ ที่จ่ายตอนถอนเงินค่าขายออนไลน์ ควรเผื่อไว้ในราคา — ถ้ารายได้ทั้งปีเกิน '.number_format(self::VAT_REGISTRATION_THRESHOLD).' บาท ต้องจด VAT แล้วเปิดสถานะในหน้าตั้งค่าร้าน';
+        } elseif ($this->engine->buyerVatEnabled()) {
+            $posVat = $this->engine->posVatWithheld($balPrice, true);
+            $rec[] = 'VAT '.$this->fmt($this->engine->buyerVatRate()).'%: ราคาที่ลูกค้าเห็นในแอปและเว็บรวม VAT ให้แล้ว ไม่บวกเพิ่มตอนชำระ แพลตฟอร์มนำส่ง ไม่หักจากเงินร้าน — ตั้งราคาร้านโดยไม่ต้องบวก VAT เอง'
                 .($posVat > 0 ? ' · ขายหน้าร้าน (POS) ไม่บวก VAT ที่หน้าร้าน แต่หัก 7/107 จากยอดขาย (ราคาร้าน '.$this->money($balPrice).' บาท ถูกหัก '.$this->money($posVat).' บาท) ถ้าขายหน้าร้านเยอะควรเผื่อไว้ในราคา' : '');
         } elseif (! $in['vat_registered']) {
             $rec[] = 'ร้านยังไม่ได้จดทะเบียน VAT จึงไม่ถูกหัก VAT — ถ้ารายได้ทั้งปีเกิน '.number_format(self::VAT_REGISTRATION_THRESHOLD).' บาท ต้องจด VAT และระบบจะถอด VAT 7/107 ออกจากราคา ควรเผื่อราคาไว้ล่วงหน้า';

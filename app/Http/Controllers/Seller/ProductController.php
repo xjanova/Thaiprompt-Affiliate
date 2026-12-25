@@ -658,7 +658,7 @@ class ProductController extends Controller
      *
      * gpInfo = อัตรา GP ที่ใช้จริงพร้อมเหตุผล, gpPromoActive = สินค้านี้ GP 0% เพราะช่วงฟรี,
      * gpState = สถานะค่า GP ของร้าน (ฟรีถึงเมื่อไร หลังจากนั้นเท่าไร),
-     * vatRegistered = ร้านจด VAT (ถอด VAT 7/107), mlmEnabled = ระบบค่าแนะนำเปิดอยู่ (ฟีเจอร์เฉพาะเว็บ)
+     * vatInPriceRate / vatNote = VAT ในราคาที่ลูกค้าเห็นและข้อความอธิบายผลกับร้าน, mlmEnabled = ระบบค่าแนะนำเปิดอยู่ (ฟีเจอร์เฉพาะเว็บ)
      * pvValue = PV ต่อชิ้นที่ใช้จริง (แถว mlm_product_pv ถ้ามี)
      *
      * @return array<string, mixed>
@@ -683,9 +683,9 @@ class ProductController extends Controller
             'gpInfo' => $gpInfo,
             'gpPromoActive' => PricingEngine::isFreeGpSource($gpInfo['source'] ?? null),
             'gpState' => $engine->gpStateForStore($store),
-            'vatRegistered' => $engine->storeVatRegistered($store),
-            // VAT ผู้ซื้อ (> 0 = ลูกค้าจ่าย VAT เพิ่มตอนชำระ ไม่หักจากเงินร้าน)
-            'buyerVatRate' => $engine->buyerVatRate(),
+            // อัตรา VAT ที่รวมอยู่ในราคาที่ลูกค้าเห็น (ร้านไม่จด VAT = 0 → ไม่ขึ้นเรื่อง VAT ในราคา)
+            'vatInPriceRate' => $engine->shopVatRate($store),
+            'vatNote' => \App\Support\Shop\ShopVatNote::for($engine->shopVatRegistered($store)),
             'mlmEnabled' => $engine->mlmEnabled(),
             'pvValue' => $product !== null ? $engine->pvInfoForProduct($product)['pv'] : 0.0,
             // ราคาร้านที่ผู้ขายตั้งไว้ (ข้อมูลเก่าที่ยังไม่มี store_price → ใช้ price)

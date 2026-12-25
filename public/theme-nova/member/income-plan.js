@@ -32,11 +32,12 @@
         return { fee: fee, rider: round2(fee * rates.share / 100) };
     }
 
-    /** ราคาที่ลูกค้าเห็นและจ่าย จากราคาร้านหนึ่งออเดอร์ */
-    function shopPrice(rates, price, gpRate, fresh) {
-        var online = round2(num(price) * (1 + gpRate / 100));
-        var vat = fresh ? 0 : round2(online * rates.buyer_vat / 100);
-        return { online: online, gp: round2(online - num(price)), vat: vat, total: round2(online + vat) };
+    /** ราคาที่ลูกค้าเห็นและจ่าย จากราคาร้านหนึ่งออเดอร์ · ร้านที่จด VAT ราคานี้รวม VAT แล้ว ไม่บวกเพิ่มตอนจ่าย */
+    function shopPrice(rates, price, gpRate, vatShop) {
+        var beforeVat = round2(num(price) * (1 + gpRate / 100));
+        // ปัดทีละขั้นเหมือน PricingEngine::onlinePrice (GP ก่อน แล้วจึง VAT) และตัดเศษทศนิยมลอยก่อนปัด
+        var online = vatShop ? round2(Math.round(beforeVat * (100 + rates.buyer_vat) * 1e4) / 1e6) : beforeVat;
+        return { online: online, gp: round2(beforeVat - num(price)), vat: round2(online - beforeVat) };
     }
 
     /** จำนวนคนต่อชั้น: ชวนตรง → แต่ละคนชวนต่อ → ลึกกี่ชั้น (ตัดเมื่อครบเพดานทั้งทีม) */
@@ -179,7 +180,7 @@
         var INCOME_KEY = 'nvm-plan-income-v1';
         var DEFAULTS = {
             on: { shop: false, rider: false, friends: true, fortune: false, team: false, zone: false, live: false },
-            shop: { kind: 'fresh', pkg: rates.shop.packages[0].slug, firstMonth: false, price: 120, orders: 150, cost: 60, pv: 0, bonus: 0 },
+            shop: { kind: 'fresh', pkg: rates.shop.packages[0].slug, vat: false, firstMonth: false, price: 120, orders: 150, cost: 60, pv: 0, bonus: 0 },
             rider: { jobs: 8, days: 20, km: 3, tip: 0, fuel: 80 },
             friends: { direct: 5, spread: 2, depth: 2, pv: 200, rank: 0 },
             fortune: { direct: 10, second: 10 },
@@ -237,7 +238,8 @@
                     var slug = this.shop.pkg;
                     return rates.shop.packages.find(function (p) { return p.slug === slug; }) || rates.shop.packages[0];
                 },
-                get price() { return shopPrice(rates.shop, this.shop.price, this.gpRate, this.shop.kind === 'fresh'); },
+                get vatShop() { return this.shop.kind === 'online' && !!this.shop.vat; },
+                get price() { return shopPrice(rates.shop, this.shop.price, this.gpRate, this.vatShop); },
                 get shopNet() { return Math.max(0, round2(num(this.shop.price) - num(this.shop.pv) - num(this.shop.bonus))); },
                 get job() { return riderJob(rates.rider, this.rider.km); },
                 get friendTeam() { return teamSizes(this.friends.direct, this.friends.spread, this.friends.depth, rates.pv.levels.length); },
@@ -252,7 +254,7 @@
                     var orders = Math.round(num(s.orders)), jobs = Math.round(num(r.jobs)) * Math.round(num(r.days));
                     var pkgFee = s.kind === 'online' && this.pkg ? this.pkg.price : 0;
                     return {
-                        shop: { in: round2(this.shopNet * orders), cost: round2(num(s.cost) * orders + pkgFee), source: s.kind === 'fresh' ? 'fresh' : 'shop' },
+                        shop: { in: round2(this.shopNet * orders), cost: round2(num(s.cost) * orders + pkgFee), source: s.kind === 'fresh' ? 'fresh' : (this.vatShop ? 'shop' : 'shop_no_vat') },
                         rider: { in: round2((this.job.rider + num(r.tip)) * jobs), cost: round2(num(r.fuel) * Math.round(num(r.days))), source: 'rider' },
                         friends: { in: this.friendPv.total, cost: 0, source: 'general' },
                         fortune: { in: round2(Math.round(num(f.direct)) * rates.fortune.level1 + Math.round(num(f.second)) * rates.fortune.level2), cost: 0, source: 'general' },
@@ -316,7 +318,7 @@
                         if (this.shop.kind === 'online' && !this.shop.firstMonth && rates.shop.packages.length > 1) {
                             var now = this.pkg, price = num(this.shop.price);
                             var better = rates.shop.packages.filter(function (p) { return p.price > 0 && p.rate < now.rate; })[0];
-                            if (better) tips.push({ tone: 'info', text: 'แพ็กเกจ ' + better.name + ' ทำให้ลูกค้าเห็นราคาถูกลงออเดอร์ละ ' + baht(price * (now.rate - better.rate) / 100) + ' บาท ร้านได้เท่าเดิม ค่าแพ็กเกจเดือนละ ' + baht(better.price) + ' บาท' });
+                            if (better) tips.push({ tone: 'info', text: 'แพ็กเกจ ' + better.name + ' ทำให้ลูกค้าเห็นราคาถูกลงออเดอร์ละ ' + baht(shopPrice(rates.shop, price, now.rate, this.vatShop).online - shopPrice(rates.shop, price, better.rate, this.vatShop).online) + ' บาท ร้านได้เท่าเดิม ค่าแพ็กเกจเดือนละ ' + baht(better.price) + ' บาท' });
                         }
                         if (this.shop.firstMonth) tips.push({ tone: 'info', text: 'เดือนแรกลูกค้าเห็นราคาเท่าราคาร้าน ใช้ช่วงนี้เก็บรีวิวและลูกค้าประจำให้มากที่สุด' });
                     }

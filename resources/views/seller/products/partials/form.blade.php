@@ -1,6 +1,6 @@
 {{--
  | ฟอร์มสินค้า (ใช้ร่วมกันทั้งหน้าเพิ่มและแก้ไข) — ธีม V4
- | ตัวแปร: $product (null = สร้างใหม่), $categories, $gpInfo, $gpPromoActive, $gpState (สถานะค่า GP ของร้าน), $vatRegistered, $mlmEnabled, $pvValue
+ | ตัวแปร: $product (null = สร้างใหม่), $categories, $gpInfo, $gpPromoActive, $gpState (สถานะค่า GP ของร้าน), $vatInPriceRate, $vatNote, $mlmEnabled, $pvValue
  |
  | ช่องที่ส่งไปคอนโทรลเลอร์: name, short_description, description, store_price (ราคาร้าน ยังไม่รวม GP), compare_at_price,
  | cost_price, pv_value (เฉพาะเมื่อเปิดระบบค่าแนะนำ), customer_cashback, cashback_percentage (ซ่อน — คงค่าเดิม),
@@ -10,7 +10,7 @@
  | category_id, brand, weight, dimensions
  |
  | ตัวคำนวณรายได้ด้านขวาเรียก POST seller.pricing.quote (PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง)
- |   + shipping{...} → ราคาหน้าร้าน = ราคาออนไลน์ + ค่าส่ง (ShippingService ชุดเดียวกับตะกร้า) + VAT ผู้ซื้อถ้าเปิด
+ |   + shipping{...} → ราคาหน้าร้าน = ราคาออนไลน์ + ค่าส่ง (ShippingService ชุดเดียวกับตะกร้า) · ร้านจด VAT รวม VAT ในทั้งสองส่วนแล้ว
  | category_id มาจากตัวเลือก 2 ขั้น (หมวดหลัก → ประเภทย่อย) ผ่าน hidden input
  | ตัวแปรเพิ่มจาก ProductController::pricingContext: $storeShipping (ค่าส่งของร้าน), $storePrice (ราคาร้านของสินค้า, null = สร้างใหม่)
  --}}
@@ -62,10 +62,14 @@
     //   ส่งชื่อ store_price: ถ้าส่งเป็น price แล้วร้านตั้งราคาใหม่เท่าราคาออนไลน์เดิมพอดี resolveStorePrice จะถือว่าไม่ได้แก้ราคา
     $priceValue = old('store_price', $storePrice ?? '');
 
+    // ร้านจด VAT: ราคาที่ลูกค้าเห็นรวม VAT แล้ว · ร้านไม่จด VAT ไม่พูดถึง VAT ในราคา
+    $vatInPrice = (float) ($vatInPriceRate ?? 0) > 0;
+
     $formConfig = [
         'quoteUrl' => route('seller.pricing.quote'),
         'productId' => $isEdit ? (int) $product->id : null,
         'price' => (float) $priceValue,
+        'compare' => (string) old('compare_at_price', $isEdit ? $product->compare_at_price : ''),
         'cost' => old('cost_price', $isEdit ? $product->cost_price : '') !== null ? (string) old('cost_price', $isEdit ? $product->cost_price : '') : '',
         'pv' => (float) old('pv_value', $pvValue ?? 0),
         'mlmEnabled' => (bool) ($mlmEnabled ?? false),
@@ -138,7 +142,7 @@
                 <div class="sv4-row" style="flex-wrap:wrap;">
                     <div>
                         <div class="sv4-h2">💰 ราคาและต้นทุน</div>
-                        <div class="sv4-sub">ราคาที่ลูกค้าเห็นรวม VAT แล้ว — ดูรายได้สุทธิแบบสดที่แผงด้านขวา</div>
+                        <div class="sv4-sub">{{ $vatInPrice ? 'ราคาที่ลูกค้าเห็นรวม GP และ VAT แล้ว' : 'ราคาที่ลูกค้าเห็นรวม GP แล้ว' }} — ดูรายได้สุทธิแบบสดที่แผงด้านขวา</div>
                     </div>
                     <a href="{{ route('seller.pricing.planner', $isEdit ? ['product_id' => $product->id] : []) }}" class="tp-btn tp-btn-sm" data-tour="shop.product.planner">💡 วางแผนราคา & กลยุทธ์</a>
                 </div>
@@ -147,14 +151,18 @@
                         <label for="price" class="sv4-label">ราคาขาย (บาท) <span class="req">*</span></label>
                         <input type="number" name="store_price" id="price" required min="0" step="0.01" inputmode="decimal" class="tp-input tp-num"
                                x-model="price" value="{{ $priceValue }}" placeholder="0.00">
-                        <div class="sv4-hint">ราคาของร้าน ยังไม่รวม GP ระบบบวกให้เองตอนแสดงให้ลูกค้าเห็น</div>
+                        <div class="sv4-hint">ราคาของร้าน ยังไม่รวม {{ $vatInPrice ? 'GP และ VAT' : 'GP' }} ระบบบวกให้เองตอนแสดงให้ลูกค้าเห็น</div>
                         @error('store_price')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                     <div data-tour="shop.product.compare-price">
                         <label for="compare_at_price" class="sv4-label">ราคาก่อนลด (บาท)</label>
                         <input type="number" name="compare_at_price" id="compare_at_price" min="0" step="0.01" inputmode="decimal" class="tp-input tp-num"
-                               value="{{ old('compare_at_price', $isEdit ? $product->compare_at_price : '') }}" placeholder="ไม่บังคับ">
-                        <div class="sv4-hint">ต้องเป็นราคาที่เคยขายจริง (ห้ามตั้งสูงเกินจริงให้ดูลดเยอะ)</div>
+                               x-model="compare" value="{{ $formConfig['compare'] }}" placeholder="ไม่บังคับ">
+                        <div class="sv4-hint">ราคาร้านก่อนลด ต้องเป็นราคาที่เคยขายจริง (ห้ามตั้งสูงเกินจริงให้ดูลดเยอะ)</div>
+                        {{-- ร้านกรอกบนฐานราคาร้าน ลูกค้าเห็นราคาที่บวกแล้ว → บอกตัวเลขที่ลูกค้าเห็นจริง และเตือนเมื่อจะไม่เห็นส่วนลด --}}
+                        <div class="sv4-hint" style="color:{{ $ui::OK }}; font-weight:700;" x-show="compareView" x-cloak
+                             x-text="compareView ? 'ลูกค้าเห็น ' + money(compareView.before) + ' → ' + money(compareView.now) + ' (ลด ' + compareView.percent + '%)' : ''"></div>
+                        <div class="sv4-err" x-show="compareTooLow" x-cloak>ต้องสูงกว่าราคาขายของร้าน ไม่อย่างนั้นลูกค้าจะไม่เห็นป้ายลดราคา</div>
                         @error('compare_at_price')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                     <div data-tour="shop.product.cost">
@@ -184,12 +192,10 @@
                         @endif
                     </div>
                     <div class="sv4-well">
-                        <span style="font-size:12px; font-weight:700; color:var(--ink2);">🧾 ภาษีมูลค่าเพิ่ม (VAT)</span>
-                        {{-- เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น) = ลูกค้าจ่าย VAT เพิ่มตอนชำระ ไม่หักจากเงินร้าน --}}
-                        @php($buyerVatPct = rtrim(rtrim(number_format((float) ($buyerVatRate ?? 0), 2), '0'), '.'))
-                        <div style="font-size:15px; font-weight:800; margin-top:6px;">{{ ($buyerVatRate ?? 0) > 0 ? 'ลูกค้าจ่าย VAT เพิ่มตอนชำระ' : (($vatRegistered ?? false) ? 'ร้านจดทะเบียน VAT' : 'ร้านไม่ได้จด VAT') }}</div>
+                        <span style="font-size:12px; font-weight:700; color:var(--ink2);">🧾 ภาษีของร้าน</span>
+                        <div style="font-size:15px; font-weight:800; margin-top:6px;">{{ $vatNote['title'] ?? '' }}</div>
                         <div class="sv4-hint" style="margin-top:2px;">
-                            {{ ($buyerVatRate ?? 0) > 0 ? 'VAT '.$buyerVatPct.'% บวกบนยอดชำระของลูกค้า แพลตฟอร์มนำส่ง ไม่หักจากเงินที่โอนให้ร้าน' : (($vatRegistered ?? false) ? 'ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอนให้ร้าน' : 'ไม่หัก VAT จากยอดขาย') }}
+                            {{ $vatNote['note'] ?? '' }}
                             · <a href="{{ route('seller.store.settings') }}#tax" class="sv4-link">ตั้งค่า</a>
                         </div>
                     </div>
@@ -533,14 +539,11 @@
                 </template>
                 <template x-if="sf">
                     <div style="margin-top:14px;">
-                        <div class="sv4-kv"><span>ราคาสินค้าที่ลูกค้าเห็น (รวม GP แล้ว)</span><span class="tp-num" x-text="money(sf.price)"></span></div>
+                        <div class="sv4-kv"><span x-text="Number(sf.vat_in_price_rate) > 0 ? 'ราคาสินค้าที่ลูกค้าเห็น (รวม GP และ VAT ' + Number(sf.vat_in_price_rate) + '% แล้ว)' : 'ราคาสินค้าที่ลูกค้าเห็น (รวม GP แล้ว)'">ราคาสินค้าที่ลูกค้าเห็น</span><span class="tp-num" style="white-space:nowrap; overflow-wrap:normal;" x-text="money(sf.price)"></span></div>
                         <div class="sv4-kv">
                             <span>ค่าส่ง (ซื้อ 1 ชิ้น)</span>
                             <span class="tp-num" :style="sf.fee_one > 0 ? '' : 'color:{{ $ui::OK }}; font-weight:800;'" x-text="sf.fee_one > 0 ? '+' + money(sf.fee_one) : 'ส่งฟรี'"></span>
                         </div>
-                        <template x-if="sf.vat_one > 0">
-                            <div class="sv4-kv"><span x-text="'VAT ' + Number(sf.buyer_vat_rate) + '% (ลูกค้าจ่ายเพิ่ม)'"></span><span class="tp-num" x-text="'+' + money(sf.vat_one)"></span></div>
-                        </template>
                         <div class="sv4-well" style="margin-top:10px; text-align:center;">
                             <div style="font-size:11.5px; color:var(--ink2);">ลูกค้าจ่ายรวม (1 ชิ้น)</div>
                             <div class="tp-num" style="font-size:28px; font-weight:800;" x-text="money(sf.buyer_total_one)"></div>
@@ -732,6 +735,7 @@ function productVariantsV4(cfg) {
 function productFormV4(cfg) {
     return {
         price: cfg.price || '',
+        compare: cfg.compare || '',
         cost: cfg.cost || '',
         pv: cfg.pv || 0,
         sku: cfg.sku || '',
@@ -759,6 +763,23 @@ function productFormV4(cfg) {
         /** ราคาหน้าร้าน (มาจากเซิร์ฟเวอร์พร้อม quote) */
         get sf() {
             return this.quote && this.quote.storefront ? this.quote.storefront : null;
+        },
+
+        /** ราคาก่อนลดไม่สูงกว่าราคาร้าน = ลูกค้าไม่เห็นป้ายลดราคา */
+        get compareTooLow() {
+            const before = parseFloat(this.compare);
+            const now = parseFloat(this.price);
+            return isFinite(before) && before > 0 && isFinite(now) && now > 0 && before <= now;
+        },
+
+        /** ราคาก่อนลด/หลังลดที่ลูกค้าเห็น — สัดส่วนเดียวกับราคาออนไลน์ (Product::shown_compare_at_price) */
+        get compareView() {
+            const before = parseFloat(this.compare);
+            const store = this.quote ? Number(this.quote.store_price) : 0;
+            const now = this.quote ? Number(this.quote.online_price) : 0;
+            if (!isFinite(before) || !(store > 0) || !(now > 0) || before <= store) return null;
+            const shown = Math.round(before * now / store * 100) / 100;
+            return { before: shown, now: now, percent: Math.round((shown - now) / shown * 100) };
         },
 
         /** ประเภทย่อยของหมวดหลักที่เลือก */

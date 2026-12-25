@@ -2,6 +2,7 @@
 
 namespace App\Services\Wallet;
 
+use App\Models\EarningsLedger;
 use App\Models\WalletTransaction;
 
 /**
@@ -28,18 +29,25 @@ final class WalletIncomeSource
     /** รายได้ไรเดอร์ */
     public const RIDER = 'rider';
 
-    /** ยอดขายร้านค้าออนไลน์ */
+    /** ยอดขายร้านค้าออนไลน์ที่คิด VAT แล้ว (ร้านจด VAT · ออเดอร์ก่อน 2026-12-25 ที่ลูกค้าจ่าย VAT ทุกร้าน) */
     public const SHOP = 'shop';
 
+    /**
+     * ยอดขายร้านค้าออนไลน์ที่ไม่มี VAT (ร้านไม่จด VAT) — หัก ณ ที่จ่ายอัตราหลักตอนถอนแทน (เจ้าของสั่ง 2026-12-25)
+     * รู้จาก metadata.income_source ของรายการเงินเข้า (SellerPayoutService คัดลอกจาก ledger ของออเดอร์)
+     */
+    public const SHOP_NO_VAT = 'shop_no_vat';
+
     /** ลำดับคงที่ — ใช้ตัดสินเศษสตางค์ด้วย (เศษเท่ากันให้ตัวหน้าก่อน) ห้ามสลับ */
-    public const ALL = [self::GENERAL, self::FRESH, self::OWN, self::RIDER, self::SHOP];
+    public const ALL = [self::GENERAL, self::FRESH, self::OWN, self::RIDER, self::SHOP, self::SHOP_NO_VAT];
 
     private const LABELS = [
         self::GENERAL => 'รายได้อื่นและเงินรับโอน',
         self::FRESH => 'ยอดขายตลาดสด',
         self::OWN => 'เงินที่เติมเองหรือได้คืน',
         self::RIDER => 'รายได้ไรเดอร์',
-        self::SHOP => 'ยอดขายร้านค้าออนไลน์',
+        self::SHOP => 'ยอดขายร้านค้าออนไลน์ (คิด VAT แล้ว)',
+        self::SHOP_NO_VAT => 'ยอดขายร้านค้าออนไลน์ (ร้านไม่จด VAT)',
     ];
 
     /** ประเภท deposit → ที่มา ตาม reference_type */
@@ -117,7 +125,7 @@ final class WalletIncomeSource
 
         if ($type === 'deposit') {
             if ($referenceType !== null && $referenceType !== '') {
-                return self::DEPOSIT_SOURCES[$referenceType] ?? self::GENERAL;
+                return self::shopSource(self::DEPOSIT_SOURCES[$referenceType] ?? self::GENERAL, $metadata);
             }
 
             // เติมเงินผ่านช่องทางชำระเงิน (PaymentService) ไม่ใส่ reference_type แต่มีเลขรายการชำระเงิน
@@ -143,7 +151,43 @@ final class WalletIncomeSource
             return is_string($income) && $income !== '' ? self::forCredit('deposit', $income) : null;
         }
 
-        return self::DEBIT_SOURCES[$referenceType] ?? null;
+        $source = self::DEBIT_SOURCES[$referenceType] ?? null;
+
+        return $source === null ? null : self::shopSource($source, $metadata);
+    }
+
+    /**
+     * ยอดขายร้านค้า: แยกก้อนที่ไม่มี VAT ออกมา (metadata.income_source) — ที่มาอื่นคืนค่าเดิม
+     *
+     * @param  array<string, mixed>|null  $metadata
+     */
+    private static function shopSource(string $source, ?array $metadata): string
+    {
+        return $source === self::SHOP && ($metadata['income_source'] ?? null) === self::SHOP_NO_VAT
+            ? self::SHOP_NO_VAT
+            : $source;
+    }
+
+    /**
+     * reference_type ที่ต้องอ่าน metadata จึงจะรู้ที่มา (WithdrawalTaxService ดึง metadata เฉพาะแถวเหล่านี้)
+     */
+    public const METADATA_REFERENCES = [
+        self::DEBT_COLLECTION,
+        self::RIDER_DEPOSIT_REFUND,
+        self::OWN_TRANSFER,
+        'EarningsLedger',
+        'EarningsLedgerClawback',
+        'OrderRiderCostClawback',
+    ];
+
+    /**
+     * ที่มาของรายได้ร้านจาก ledger ของออเดอร์ (ledger ก่อน 2026-12-25 ไม่มีข้อมูล = คิด VAT ไปแล้ว)
+     */
+    public static function forLedger(?EarningsLedger $ledger): string
+    {
+        return data_get($ledger?->breakdown, 'calculations.income_source') === self::SHOP_NO_VAT
+            ? self::SHOP_NO_VAT
+            : self::SHOP;
     }
 
     /**

@@ -342,10 +342,10 @@ class ShopCheckoutService
             $isCouponGroup = $coupon !== null && $coupon['group_key'] === $group['key'];
             $productDiscount = $isCouponGroup ? (float) $coupon['product_discount'] : 0.0;
             $shippingDiscount = $isCouponGroup ? min((float) $coupon['shipping_discount'], (float) $group['shipping_fee']) : 0.0;
-            // VAT ผู้ซื้อ (เจ้าของสั่ง 2026-12-16): บวกบนยอดหลังส่วนลด + ค่าส่ง — สูตรเดียวกับ ShopCartService::quoteLines
-            $taxable = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $productDiscount - $shippingDiscount), 2);
-            $vat = $this->pricing->buyerVat($taxable);
-            $total = round($taxable + $vat, 2);
+            // 🧾 VAT (เจ้าของสั่ง 2026-12-25): ร้านจด VAT รวมในราคาและค่าส่งแล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT = 0
+            //    สูตรเดียวกับ ShopCartService::quoteLines
+            $total = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $productDiscount - $shippingDiscount), 2);
+            $vat = $this->carts->vatIncludedIn($group, $isCouponGroup ? $coupon['line_discounts'] : [], $shippingDiscount);
 
             $plans[] = [
                 'group' => $group,
@@ -543,9 +543,10 @@ class ShopCheckoutService
             // ไรเดอร์รอบ 2: ล็อกโบนัสไรเดอร์ที่ร้านจ่าย + ค่าส่งที่ร้านออกแทน (ส่งฟรี) ณ ตอนสั่ง — ค่าที่จำกัดเพดานแล้ว (C1)
             'rider_bonus_amount' => $group['delivery_method'] === 'rider' ? round((float) ($group['rider']['shop_bonus'] ?? 0), 2) : 0,
             'delivery_subsidy_amount' => $group['delivery_method'] === 'rider' ? round((float) ($group['rider']['shop_subsidy'] ?? 0), 2) : 0,
-            // VAT ที่ผู้ซื้อจ่ายเพิ่ม (รวมอยู่ใน total_amount แล้ว) — ระบบแบ่งเงินส่งเข้ากระเป๋า vat
+            // 🧾 VAT ที่รวมอยู่ในราคาสินค้าและค่าส่งแล้ว (ร้านไม่จด VAT = 0) — ระบบแบ่งเงินส่งเข้ากระเป๋า vat
             'tax_amount' => round((float) ($plan['vat'] ?? 0), 2),
-            'vat_percentage' => $this->pricing->buyerVatRate(),
+            'vat_percentage' => (float) $group['vat_rate'],
+            'vat_included' => (float) $group['vat_rate'] > 0,
             'total_amount' => round((float) $plan['total'], 2),
             'customer_notes' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 500) : null,
             'cashback_amount' => 0,

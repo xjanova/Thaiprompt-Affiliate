@@ -157,8 +157,11 @@ export interface SellerStoreSettings {
   /** server รู้จักการรับที่ร้าน (ส่งคีย์ store_pickup_enabled มา) — false = server รุ่นเก่า ซ่อนสวิตช์ */
   store_pickup_supported: boolean;
   vat_registered: boolean;
-  /** VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ไม่ถอด 7/107 จากเงินร้าน · server รุ่นเก่าไม่ส่ง = false */
+  /** true = VAT ของร้านที่จดรวมอยู่ในราคาที่ลูกค้าจ่าย ไม่ถอดจากเงินร้าน · server รุ่นเก่าไม่ส่ง = false */
   buyer_vat_enabled: boolean;
+  /** ข้อความใต้สวิตช์ VAT เมื่อเปิด/ปิด จาก server · server รุ่นเก่า = '' */
+  vat_on_note: string;
+  vat_off_note: string;
   logo_url: string | null;
   banner_url: string | null;
   status: string;
@@ -310,6 +313,8 @@ export const normalizeStoreSettings = (raw: any): SellerStoreSettings => ({
   store_pickup_supported: raw != null && typeof raw === 'object' && 'store_pickup_enabled' in raw,
   vat_registered: raw?.vat_registered === true,
   buyer_vat_enabled: raw?.buyer_vat_enabled === true,
+  vat_on_note: typeof raw?.vat_on_note === 'string' ? raw.vat_on_note : '',
+  vat_off_note: typeof raw?.vat_off_note === 'string' ? raw.vat_off_note : '',
   logo_url: httpUrl(raw?.logo_url),
   banner_url: httpUrl(raw?.banner_url),
   status: typeof raw?.status === 'string' ? raw.status : '',

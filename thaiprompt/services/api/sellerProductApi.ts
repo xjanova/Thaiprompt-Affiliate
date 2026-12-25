@@ -110,8 +110,10 @@ export interface SellerProductMeta {
     state: GpState | null;
   };
   vat_registered: boolean;
-  /** VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ไม่ถอด 7/107 จากเงินร้าน · server รุ่นเก่าไม่ส่ง = false */
+  /** true = ราคาที่ลูกค้าเห็นรวม VAT แล้ว ไม่หักจากเงินร้าน · server รุ่นเก่าไม่ส่ง = false */
   buyer_vat_enabled: boolean;
+  /** ข้อความอธิบาย VAT / หัก ณ ที่จ่าย ของร้านนี้จาก server · server รุ่นเก่า = '' */
+  vat_note: string;
   shipping_methods: { value: SellerShippingMethod; label: string }[];
   limits: {
     max_price: number;
@@ -309,6 +311,7 @@ export const normalizeSellerProductMeta = (raw: any): SellerProductMeta => ({
   },
   vat_registered: raw?.vat_registered === true,
   buyer_vat_enabled: raw?.buyer_vat_enabled === true,
+  vat_note: typeof raw?.vat_note === 'string' ? raw.vat_note : '',
   shipping_methods: (Array.isArray(raw?.shipping_methods) ? raw.shipping_methods : [])
     .filter((m: any) => SHIPPING_METHODS.includes(m?.value))
     .map((m: any) => ({ value: m.value as SellerShippingMethod, label: typeof m.label === 'string' ? m.label : m.value })),

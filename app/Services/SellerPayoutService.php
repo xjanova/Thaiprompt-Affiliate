@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\VendorStore;
 use App\Models\WalletTransaction;
 use App\Services\Pos\PosPlatformVatService;
+use App\Services\Wallet\WalletIncomeSource;
 use App\Support\TransactionGuard;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -462,6 +463,8 @@ class SellerPayoutService
                             'order_id' => $order->id,
                             'order_number' => $order->order_number,
                             'ledger_id' => $ledger->id,
+                            // 🧾 ร้านไม่จด VAT → หัก ณ ที่จ่ายตอนถอนเงินก้อนนี้ (WithdrawalTaxService)
+                            'income_source' => WalletIncomeSource::forLedger($ledger),
                         ]
                     );
                 }

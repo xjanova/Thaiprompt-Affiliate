@@ -510,27 +510,29 @@ class PricingEngineTest extends TestCase
     {
         $engine = $this->engine(['mlm:mlm_enabled' => '0']);
 
+        // ร้านไม่จด VAT: ไม่มี VAT ทุกช่องทาง ร้านได้ราคาร้านเต็ม
         $p = $engine->channelPreview(100, 15);
+        $this->assertSame([115.0, 0.0, 0.0, 115.0, 15.0, 100.0], $this->channelNumbers($p['online']));
+        $this->assertSame([100.0, 0.0, 0.0, 100.0, 0.0, 100.0], $this->channelNumbers($p['pickup']));
+        $this->assertSame([100.0, 0.0, 0.0, 100.0, 0.0, 100.0], $this->channelNumbers($p['pos']));
+        $this->assertSame(0.0, $p['pos']['vat_withheld']);
 
-        // ออนไลน์: ลูกค้าจ่าย 115 + VAT 8.05 · ร้านได้ 100 เต็ม
-        $this->assertSame(115.0, $p['online']['unit_price']);
-        $this->assertSame(8.05, $p['online']['buyer_vat']);
-        $this->assertSame(123.05, $p['online']['customer_pays']);
-        $this->assertSame(15.0, $p['online']['gp_amount']);
-        $this->assertSame(100.0, $p['online']['seller_net']);
+        // ร้านจด VAT: VAT อยู่ในราคาที่ลูกค้าเห็นแล้ว ไม่บวกตอนชำระ ร้านได้เท่าร้านไม่จด VAT
+        $p = $engine->channelPreview(100, 15, false, ['shop_vat_registered' => true]);
+        $this->assertSame([123.05, 0.0, 8.05, 123.05, 15.0, 100.0], $this->channelNumbers($p['online']));
+        $this->assertSame([107.0, 0.0, 7.0, 107.0, 0.0, 100.0], $this->channelNumbers($p['pickup']));
 
-        // รับที่ร้านผ่านแอป: ราคาร้าน + VAT ผู้ซื้อ · ไม่มี GP
-        $this->assertSame(100.0, $p['pickup']['unit_price']);
-        $this->assertSame(7.0, $p['pickup']['buyer_vat']);
-        $this->assertSame(0.0, $p['pickup']['gp_amount']);
-        $this->assertSame(100.0, $p['pickup']['seller_net']);
-
-        // POS: ไม่บวก VAT หน้าร้าน แต่หัก 7/107 จากเงินร้าน
-        $this->assertSame(100.0, $p['pos']['customer_pays']);
-        $this->assertSame(0.0, $p['pos']['buyer_vat']);
-        $this->assertSame(0.0, $p['pos']['gp_amount']);
+        // POS ของร้านจด VAT: ไม่บวก VAT หน้าร้าน แต่หัก 7/107 จากเงินร้าน
+        $this->assertSame([100.0, 0.0, 0.0, 100.0, 0.0, 93.46], $this->channelNumbers($p['pos']));
         $this->assertSame(6.54, $p['pos']['vat_withheld']);
-        $this->assertSame(93.46, $p['pos']['seller_net']);
+    }
+
+    /**
+     * @return array<int, float> [ราคาต่อชิ้น, VAT บวกเพิ่ม, VAT ในราคา, ลูกค้าจ่าย, GP, ร้านได้]
+     */
+    private function channelNumbers(array $row): array
+    {
+        return [$row['unit_price'], $row['buyer_vat'], $row['vat_included'], $row['customer_pays'], $row['gp_amount'], $row['seller_net']];
     }
 
     public function test_fresh_market_has_no_vat_on_any_channel(): void
@@ -545,8 +547,8 @@ class PricingEngineTest extends TestCase
         $this->assertSame(0.0, $p['pos']['vat_withheld']);
         $this->assertSame(100.0, $p['pos']['seller_net']);
         $this->assertSame(0.0, $engine->buyerVatFor(500, true));
-        $this->assertSame(0.0, $engine->posVatWithheld(107, true));
-        $this->assertSame(7.0, $engine->posVatWithheld(107));
+        $this->assertSame(0.0, $engine->posVatWithheld(107, false));
+        $this->assertSame(7.0, $engine->posVatWithheld(107, true));
     }
 
     public function test_formula_steps_are_thai(): void

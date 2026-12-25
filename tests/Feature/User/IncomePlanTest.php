@@ -102,7 +102,7 @@ class IncomePlanTest extends TestCase
     {
         $before = $this->rates();
         $this->assertSame([5.0, 3.0, 2.0, 1.0, 1.0], array_column($before['pv']['levels'], 'percentage'));
-        $this->assertSame(['general' => 3.0, 'fresh' => 3.0, 'rider' => 1.5, 'shop' => 0.0], $before['withdraw']['tax']);
+        $this->assertSame(['general' => 3.0, 'fresh' => 3.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0], $before['withdraw']['tax']);
         $this->assertSame(PricingEngine::FRESH_MARKET_GP_RATE, $before['shop']['fresh_rate']);
         $this->assertSame(85.0, $before['service']['percent']);
 
@@ -138,7 +138,7 @@ class IncomePlanTest extends TestCase
         }
 
         $tax = app(WithdrawalTaxService::class);
-        foreach (['general', 'fresh', 'rider', 'shop'] as $source) {
+        foreach (['general', 'fresh', 'rider', 'shop', 'shop_no_vat'] as $source) {
             foreach ([100, 399.5, 1000, 30000] as $amount) {
                 $out = $this->js("p.withdraw(r.withdraw, { {$source}: {$amount} }, 1)");
                 $this->assertEquals(WalletSetting::calculateWithdrawalFee($amount), $out['fee'], "ค่าธรรมเนียม {$source} {$amount}");
@@ -177,12 +177,32 @@ class IncomePlanTest extends TestCase
         $this->assertEquals(30, $this->js('p.teamPv(r.pv, [3], 200, 1)')['total']);
         $this->assertEquals(45, $this->js('p.teamPv(r.pv, [3], 200, 1.5)')['total']);
         // ร้านตลาดสด 200 บาท GP 10% → ลูกค้าเห็น 220 · ชั้น 1 ได้ 1.60 ชั้น 2 ได้ 1.10
-        $this->assertEquals(220, $this->js('p.shopPrice(r.shop, 200, 10, true)')['total']);
+        $this->assertEquals(220, $this->js('p.shopPrice(r.shop, 200, 10, false)')['online']);
         $this->assertEquals([1.6, 1.1], array_column(array_slice($this->js('p.splitGp(r.gp, 20)')['levels'], 0, 2), 'amount'));
         // ช่องว่าง ค่าติดลบ และตัวเลขมหาศาล ต้องไม่ทำให้หน้าพัง
         $this->assertEquals(0, $this->js("p.teamSizes('', -5, null, 20)")['total']);
         $huge = $this->js('p.teamSizes(100, 10, 20, 20)');
         $this->assertSame([10000, true], [$huge['total'], $huge['capped']]);
+    }
+
+    /** ราคาที่ลูกค้าเห็นในหน้าจำลองต้องเท่ากับราคาที่ระบบตั้งจริง ทั้งร้านที่จด VAT และไม่ได้จด */
+    public function test_shop_price_matches_the_pricing_engine_for_vat_and_non_vat_shops(): void
+    {
+        $engine = app(PricingEngine::class);
+        $prices = [1, 9.99, 33.33, 99, 105, 120, 350, 1234.55, 2999];
+
+        foreach ([0, 5, 10, 15] as $gp) {
+            foreach (['true' => $engine->buyerVatRate(), 'false' => 0.0] as $vatShop => $vat) {
+                $out = $this->js(json_encode($prices).".map(v => p.shopPrice(r.shop, v, {$gp}, {$vatShop}))");
+                foreach ($prices as $i => $price) {
+                    $online = $engine->onlinePrice($price, $gp, $vat);
+                    $this->assertEqualsWithDelta($online, $out[$i]['online'], 0.0001, "ราคา {$price} GP {$gp}% VAT {$vat}%");
+                    $this->assertEqualsWithDelta($online - $engine->onlinePrice($price, $gp), $out[$i]['vat'], 0.0001);
+                }
+            }
+        }
+        // ร้านจด VAT ราคาร้าน 105 GP 10% → 123.59 · ร้านไม่ได้จด 115.50
+        $this->assertEquals([123.59, 115.5], [$this->js('p.shopPrice(r.shop, 105, 10, true)')['online'], $this->js('p.shopPrice(r.shop, 105, 10, false)')['online']]);
     }
 
     public function test_team_counts_are_only_my_own_and_contain_no_personal_data(): void

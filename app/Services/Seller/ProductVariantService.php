@@ -486,7 +486,7 @@ class ProductVariantService
                     'values' => array_values((array) $c->variant_values),
                     'label' => (string) $c->variant_label,
                     'price' => round((float) $c->price, 2),
-                    'compare_at_price' => $c->compare_at_price !== null ? round((float) $c->compare_at_price, 2) : null,
+                    'compare_at_price' => $c->shown_compare_at_price,
                     'sku' => $c->sku,
                     'track_inventory' => $track,
                     'stock' => $track ? max(0, (int) $c->stock_quantity) : null,

@@ -33,7 +33,7 @@ class ProductPricing
     /**
      * ราคาทั้งหมดของร่างนี้ — null = ข้อมูลยังไม่พอคิดราคา
      *
-     * @return array{store_price: float, suggested: bool, online_price: float, customer_pays: float, seller_net: float, profit: ?float, gp_amount: float, max_pv: float}|null
+     * @return array{store_price: float, suggested: bool, online_price: float, customer_pays: float, seller_net: float, profit: ?float, gp_amount: float, vat_included: float, max_pv: float}|null
      */
     public function quote(EveProductDraft $draft): ?array
     {
@@ -112,7 +112,7 @@ class ProductPricing
     }
 
     /**
-     * @return array{store_price: float, online_price: float, customer_pays: float, seller_net: float, profit: ?float, gp_amount: float, max_pv: float}
+     * @return array{store_price: float, online_price: float, customer_pays: float, seller_net: float, profit: ?float, gp_amount: float, vat_included: float, max_pv: float}
      */
     private function at(EveProductDraft $draft, float $price): array
     {
@@ -138,6 +138,7 @@ class ProductPricing
             'seller_net' => (float) $online['seller_net'],
             'profit' => $online['profit'] !== null ? (float) $online['profit'] : null,
             'gp_amount' => (float) $online['gp_amount'],
+            'vat_included' => (float) $online['vat_included'],
             'max_pv' => $this->usesPv($draft) ? SellerProductService::maxSellerPv($price) : 0.0,
         ];
     }

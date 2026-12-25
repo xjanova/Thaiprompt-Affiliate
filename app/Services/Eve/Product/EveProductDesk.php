@@ -581,7 +581,7 @@ class EveProductDesk
 
         if ($quote !== null) {
             $rows[] = $row('ราคาร้าน', $baht($quote['store_price']).' ต่อ'.$unit, $quote['suggested'] ? 'Eve คิดจากต้นทุนและกำไรที่บอก' : 'ราคาที่คุณตั้งเอง');
-            $rows[] = $row('ลูกค้าสั่งออนไลน์จ่าย', $baht($quote['customer_pays']), 'รวม GP แล้ว ร้านได้รับ '.$baht($quote['seller_net']));
+            $rows[] = $row('ลูกค้าสั่งออนไลน์จ่าย', $baht($quote['customer_pays']), 'รวม GP'.($quote['vat_included'] > 0 ? ' และ VAT' : '').' แล้ว ร้านได้รับ '.$baht($quote['seller_net']));
             $rows[] = $row('ต้นทุน', $draft->field('cost') !== null ? $baht((float) $draft->field('cost')) : 'ไม่ได้บอก');
             if ($draft->field('cost') !== null) {
                 $profit = $quote['profit'] ?? round($quote['seller_net'] - (float) $draft->field('cost'), 2);
