@@ -37,6 +37,7 @@
     <x-royal.stats :items="[
         ['label' => 'รออนุมัติ', 'value' => number_format($summary['count']), 'unit' => 'รายการ', 'icon' => 'fa-clock', 'tone' => 'info'],
         ['label' => 'ยอดสุทธิที่ต้องโอน', 'value' => '฿'.number_format($summary['net'], 2), 'icon' => 'fa-coins'],
+        ['label' => 'ถึงรอบโอนแล้ว ยังไม่โอน', 'value' => number_format($summary['due']), 'unit' => 'รายการ', 'icon' => 'fa-calendar-check', 'tone' => $summary['due'] ? 'warning' : 'success', 'href' => route('admin.withdrawals.index', ['due' => 1])],
         ['label' => 'บัญชียังไม่ยืนยัน', 'value' => number_format($summary['unverified']), 'unit' => 'รายการ', 'icon' => 'fa-triangle-exclamation', 'tone' => $summary['unverified'] ? 'danger' : 'success'],
     ]" />
 
@@ -59,7 +60,7 @@
                     <thead>
                         <tr>
                             <th><input type="checkbox" class="tr-check" aria-label="เลือกทั้งหมดในหน้านี้" :checked="all" @change="toggleAll($event.target.checked)"></th>
-                            <th>คำขอ</th><th>ผู้ขอ</th><th>บัญชีรับเงิน</th><th>การยืนยัน</th><th class="num">ยอดสุทธิ</th><th>เวลาที่ขอ</th>
+                            <th>คำขอ</th><th>ผู้ขอ</th><th>บัญชีรับเงิน</th><th>การยืนยัน</th><th class="num">ยอดสุทธิ</th><th>รอบโอน</th><th>เวลาที่ขอ</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -80,6 +81,7 @@
                                     @if($pm?->is_verified)<x-royal.status value="verified" />@else<x-royal.status tone="danger" icon="fa-circle-xmark" label="ยังไม่ยืนยัน" />@endif
                                 </td>
                                 <td data-label="ยอดสุทธิ" class="num"><b>฿{{ number_format($withdrawal->net_amount, 2) }}</b></td>
+                                <td data-label="รอบโอน" class="whitespace-nowrap">{{ $withdrawal->payout_date?->format('d/m/Y') ?? '—' }}</td>
                                 <td data-label="เวลาที่ขอ" class="whitespace-nowrap"><span>{{ $withdrawal->created_at->format('d/m/Y') }}<span class="sub">{{ $withdrawal->created_at->format('H:i') }} น.</span></span></td>
                             </tr>
                         @endforeach
@@ -137,6 +139,8 @@
                                     @else<x-royal.status tone="danger" icon="fa-circle-xmark" label="ไม่ตรงกัน" />@endif
                                 </dd>
                             </div>
+                            <div><dt>ถอนจาก</dt><dd>{{ $withdrawal->wallet_label }}</dd></div>
+                            @if($withdrawal->payout_date)<div><dt>รอบโอน</dt><dd>{{ $withdrawal->payout_date_text }}</dd></div>@endif
                             <div><dt>เวลาที่ขอ</dt><dd>{{ $withdrawal->created_at->format('d/m/Y H:i') }}</dd></div>
                             @if($withdrawal->user_note)<div><dt>หมายเหตุ</dt><dd>{{ $withdrawal->user_note }}</dd></div>@endif
                         </dl>

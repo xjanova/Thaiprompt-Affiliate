@@ -35,6 +35,9 @@ class WithdrawalController extends Controller
             'date_from' => $request->input('date_from'),
             'date_to' => $request->input('date_to'),
             'payment_type' => $request->input('payment_type'),
+            'wallet_type' => $request->input('wallet_type'),
+            // ถึงวันโอนแล้วและยังไม่ได้โอน
+            'due' => $request->boolean('due') ? 1 : null,
         ];
 
         $withdrawals = $this->withdrawalService->getAllWithdrawals($filters, 20);
@@ -62,6 +65,7 @@ class WithdrawalController extends Controller
         $summary = [
             'count' => $withdrawals->total(),
             'net' => (float) WithdrawalRequest::pending()->sum('net_amount'),
+            'due' => WithdrawalRequest::open()->due()->count(),
             'unverified' => WithdrawalRequest::pending()->whereDoesntHave('paymentMethod', fn ($q) => $q->where('is_verified', true)->whereNull('deleted_at'))->count(),
         ];
         $statusCounts = $this->statusCounts();

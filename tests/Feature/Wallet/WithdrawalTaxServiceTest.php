@@ -287,6 +287,9 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
             'user_id' => $user->id, 'full_name' => 'ไรเดอร์ทดสอบ', 'phone' => '0812345678', 'status' => 'approved', 'availability' => 'offline',
             'rider_type' => 'delivery', 'vehicle_type' => 'motorcycle', 'approved_at' => now(), 'deposit_status' => 'pending',
         ])->save();
+        // เงินประกันของไรเดอร์เดินในกระเป๋าไรเดอร์ (แยกจากส่วนตัว 2026-12-25)
+        app(WalletService::class)->getOrCreateRiderWallet($user);
+        $this->walletType = \App\Models\Wallet::TYPE_RIDER;
 
         return [$rider, $user];
     }
@@ -423,7 +426,7 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
         Cache::flush();
 
         $this->assertSame(
-            ['general' => 3.0, 'fresh' => 3.0, 'own' => 3.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0],
+            ['general' => 3.0, 'fresh' => 3.0, 'own' => 0.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0],
             app(WithdrawalTaxService::class)->rates()
         );
         $this->assertFalse(WalletSetting::where('key', 'tax_threshold')->exists());

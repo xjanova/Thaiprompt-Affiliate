@@ -228,8 +228,9 @@ class WalletSettingsController extends Controller
         $type = $request->type;
 
         if ($type === 'withdrawal') {
-            $fee = WalletSetting::calculateWithdrawalFee($amount);
-            $quote = app(WithdrawalTaxService::class)->quoteForSource($request->input('source') ?: WalletIncomeSource::GENERAL, (float) $amount);
+            $source = $request->input('source') ?: WalletIncomeSource::GENERAL;
+            $fee = WalletSetting::calculateWithdrawalFee((float) $amount, WalletIncomeSource::walletType($source));
+            $quote = app(WithdrawalTaxService::class)->quoteForSource($source, (float) $amount);
             $tax = $quote->tax;
             $netAmount = round($amount - $fee - $tax, 2);
 
@@ -276,15 +277,16 @@ class WalletSettingsController extends Controller
             // Reset to default values
             WalletSetting::set('withdrawal_min_amount', 100);
             WalletSetting::set('withdrawal_max_amount', 100000);
-            WalletSetting::set('withdrawal_fee_type', 'percentage');
-            WalletSetting::set('withdrawal_fee_amount', 2.5);
-            WalletSetting::set('withdrawal_fee_min', 10);
-            WalletSetting::set('withdrawal_fee_max', 500);
+            WalletSetting::set('withdrawal_fee_free_below', 1000);
+            WalletSetting::set('withdrawal_fee_type', 'fixed');
+            WalletSetting::set('withdrawal_fee_amount', 10);
+            WalletSetting::set('withdrawal_fee_min', 0);
+            WalletSetting::set('withdrawal_fee_max', 10);
             WalletSetting::set('tax_enabled', 1);
             WalletSetting::set('tax_percentage', 3);
             WalletSetting::set('tax_rate_rider', 1.5);
             WalletSetting::set('tax_rate_shop', 0);
-            WalletSetting::set('tax_rate_own', 3);
+            WalletSetting::set('tax_rate_own', 0);
             WalletSetting::set('transfer_fee_amount', 5);
             WalletSetting::set('transfer_min_amount', 10);
             WalletSetting::set('transfer_daily_limit', 50000);

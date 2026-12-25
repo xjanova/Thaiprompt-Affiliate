@@ -70,7 +70,7 @@ class RiderAccuracyTest extends TestCase
         );
 
         // เงินเข้ากระเป๋า = ส่วนแบ่งค่าส่งทั้งสองงาน + โบนัสร้าน
-        $balance = round((float) Wallet::where('user_id', $rider->user_id)->value('balance'), 2);
+        $balance = round((float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 2);
         $this->assertSame($expected, $balance);
 
         Sanctum::actingAs($rider->user);
@@ -116,7 +116,7 @@ class RiderAccuracyTest extends TestCase
         $this->assertSame(60.68, $data['delivery_earnings']);
         $this->assertSame(0.25, $data['shop_bonus_earnings']);
         $this->assertSame(60.93, $data['gross_earnings']);
-        $this->assertSame(60.93, round((float) Wallet::where('user_id', $rider->user_id)->value('balance'), 2));
+        $this->assertSame(60.93, round((float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 2));
     }
 
     // =====================================================

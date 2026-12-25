@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\SellerApp;
 
-use App\Models\AccountingActivityLog;
 use App\Models\User;
 use App\Models\VendorStore;
+use App\Services\Shop\StoreVatRequestService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -118,23 +118,25 @@ class SellerStoreApiTest extends TestCase
         $this->assertTrue((bool) $store->fresh()->rider_delivery_enabled);
     }
 
-    public function test_vat_registration_needs_13_digit_tax_id_and_is_audited(): void
+    public function test_vat_status_is_read_only_in_app_and_tax_id_locks_after_approval(): void
     {
         [$seller, $store] = $this->readySeller();
         Sanctum::actingAs($seller);
 
-        $this->putJson('/api/v1/seller/store', ['vat_registered' => true, 'tax_id' => '123'])
+        $this->getJson('/api/v1/seller/store')->assertOk()->assertJsonPath('data.vat_status', 'none');
+        $this->putJson('/api/v1/seller/store', ['vat_registered' => true, 'tax_id' => '0105561234560'])
             ->assertStatus(422)
-            ->assertJsonPath('errors.tax_id.0', 'ร้านที่จดทะเบียน VAT ต้องกรอกเลขประจำตัวผู้เสียภาษี 13 หลัก');
+            ->assertJsonPath('errors.vat_registered.0', StoreVatRequestService::REQUEST_FIRST_MESSAGE);
         $this->assertFalse((bool) $store->fresh()->vat_registered);
 
-        $this->putJson('/api/v1/seller/store', ['vat_registered' => true, 'tax_id' => '0105555555555'])
-            ->assertOk()
-            ->assertJsonPath('data.vat_registered', true);
+        // แอปรุ่นเก่าส่งค่าเดิมพ่วงมากับเลขภาษี → บันทึกได้
+        $this->putJson('/api/v1/seller/store', ['vat_registered' => false, 'tax_id' => '0105561234560'])->assertOk();
 
-        $this->assertTrue(AccountingActivityLog::where('loggable_id', $store->id)
-            ->where('action', 'store.vat_registered_changed')
-            ->exists());
+        $store->forceFill(['vat_registered' => true, 'tax_id' => '0105561234560'])->save();
+        $this->putJson('/api/v1/seller/store', ['tax_id' => '0105555555554'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.tax_id.0', StoreVatRequestService::LOCKED_MESSAGE);
+        $this->assertSame('0105561234560', $store->fresh()->tax_id);
     }
 
     public function test_logo_and_banner_upload_validate_files(): void

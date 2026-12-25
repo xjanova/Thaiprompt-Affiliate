@@ -259,7 +259,12 @@ class ClassroomLiveText
      */
     private function withdraw(array $w): array
     {
-        $fee = function (float $amount) use ($w): float {
+        // เฉพาะกระเป๋าส่วนตัว (ค่าแนะนำและรายได้ทั่วไป) มีค่าธรรมเนียม — ร้านค้า/ไรเดอร์ไม่มี
+        $freeBelow = (float) ($w['fee_free_below'] ?? 0);
+        $fee = function (float $amount, string $source) use ($w, $freeBelow): float {
+            if ($source !== 'general' || $amount < $freeBelow) {
+                return 0.0;
+            }
             $raw = $w['fee_type'] === 'percentage' ? $amount * $w['fee'] / 100 : $w['fee'];
 
             return min($w['fee_max'], max($w['fee_min'], $raw));
@@ -273,16 +278,22 @@ class ClassroomLiveText
         ];
         $rows = [];
         foreach ($sources as $key => $label) {
-            $net = 1000 - $fee(1000.0) - 1000 * $w['tax'][$key] / 100;
+            $net = 1000 - $fee(1000.0, $key) - 1000 * $w['tax'][$key] / 100;
             $rows[] = '| '.$label.' | '.$this->pct($w['tax'][$key]).' | '.$this->num($net).' บาท |';
         }
 
         return [
             'withdraw.min' => $this->num($w['min']).' บาท',
             'withdraw.max' => $this->num($w['max']).' บาท',
-            'withdraw.fee' => $w['fee_type'] === 'percentage'
+            'withdraw.fee' => ($w['fee_type'] === 'percentage'
                 ? $this->pct($w['fee']).' (ขั้นต่ำ '.$this->num($w['fee_min']).' บาท สูงสุด '.$this->num($w['fee_max']).' บาท)'
-                : $this->num($w['fee']).' บาทต่อครั้ง',
+                : $this->num($w['fee']).' บาทต่อรอบ')
+                .($freeBelow > 0 ? ' เมื่อถอนตั้งแต่ '.$this->num($freeBelow).' บาทขึ้นไป ต่ำกว่านั้นฟรี' : '')
+                .' (คิดเฉพาะกระเป๋าส่วนตัว กระเป๋าร้านค้าและไรเดอร์ไม่มีค่าธรรมเนียม)',
+            'withdraw.rounds' => "| กระเป๋า | วันโอนเข้าบัญชี |\n| --- | --- |\n".implode("\n", array_map(
+                fn (string $type) => '| '.\App\Models\Wallet::typeLabel($type).' | '.\App\Support\Wallet\PayoutRound::text($type).' |',
+                \App\Models\Wallet::TYPES
+            )),
             'withdraw.table' => "| เงินมาจาก | ภาษีหัก ณ ที่จ่าย | ถอน 1,000 บาท เข้าบัญชี |\n| --- | --- | --- |\n".implode("\n", $rows),
         ];
     }

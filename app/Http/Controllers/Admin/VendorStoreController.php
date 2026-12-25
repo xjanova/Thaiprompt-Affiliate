@@ -233,9 +233,9 @@ class VendorStoreController extends Controller
         }
         $taxIdChanged = array_key_exists('tax_id', $validated) && (string) $validated['tax_id'] !== (string) $store->tax_id;
         $effectiveTaxId = array_key_exists('tax_id', $validated) ? $validated['tax_id'] : $store->tax_id;
-        if ($newVat && (! $oldVat || $taxIdChanged) && strlen((string) preg_replace('/\D/', '', (string) $effectiveTaxId)) !== 13) {
+        if ($newVat && (! $oldVat || $taxIdChanged) && ! \App\Support\Tax\ThaiTaxId::isValid((string) $effectiveTaxId)) {
             return back()->withInput()->withErrors([
-                'tax_id' => 'ร้านที่จดทะเบียน VAT ต้องมีเลขประจำตัวผู้เสียภาษี 13 หลัก',
+                'tax_id' => 'ร้านที่จดทะเบียน VAT ต้องมีเลขประจำตัวผู้เสียภาษี 13 หลักที่ถูกต้อง',
             ]);
         }
 

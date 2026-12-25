@@ -191,9 +191,6 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
     Route::get('/withdrawals', [WalletController::class, 'withdrawals'])->name('withdrawals');
     Route::delete('/withdrawal/{id}/cancel', [WalletController::class, 'cancelWithdrawal'])->name('withdrawal.cancel');
 
-    // ย้ายเงินระหว่างกระเป๋าส่วนตัวกับกระเป๋าร้านค้าของตัวเอง
-    Route::post('/move', [WalletController::class, 'moveOwnMoney'])->middleware('throttle:10,1,user-wallet-move')->name('move');
-
     // Transfer Routes
     Route::get('/transfer', [WalletController::class, 'transfer'])->name('transfer');
     Route::post('/transfer', [WalletController::class, 'submitTransfer'])
@@ -230,6 +227,11 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
     Route::post('/payment-method/{id}/set-default', [WalletController::class, 'setDefaultPaymentMethod'])
         ->middleware('two-factor:payment_method_change')
         ->name('payment-method.set-default');
+    // บัญชีนี้รับเงินจากกระเป๋าไหน (ส่วนตัว/ร้านค้า/ไรเดอร์)
+    Route::post('/payment-method/{id}/wallets', [WalletController::class, 'updatePaymentMethodWallets'])
+        ->whereNumber('id')
+        ->middleware(['two-factor:payment_method_change', 'throttle:20,1'])
+        ->name('payment-method.wallets');
     Route::delete('/payment-method/{id}', [WalletController::class, 'deletePaymentMethod'])
         ->middleware('two-factor:payment_method_change')
         ->name('payment-method.delete');

@@ -102,9 +102,48 @@ class WithdrawalPayoutService
             return;
         }
 
+        // ยังไม่ถึงวันโอนของรอบ → payouts:reconcile สั่งโอนให้เมื่อถึงวัน (queueDue)
+        if (! $withdrawal->isDue()) {
+            return;
+        }
+
         DB::afterCommit(function () use ($id) {
             ProcessWithdrawalPayoutJob::dispatchAfterResponse($id, 'auto', null);
         });
+    }
+
+    /**
+     * สั่งโอนคำขอที่อนุมัติไว้ก่อนวันโอนและถึงรอบวันนี้แล้ว — เรียกจาก payouts:reconcile ทุก 5 นาที
+     *
+     * คำขอที่เคยสั่งโอนแล้ว (สำเร็จ/ล้ม) ไม่สั่งซ้ำ แอดมินเป็นคนตัดสินต่อ · โอนไม่ได้เพราะเพดาน แอดมินเห็นในคิวถึงวันโอน
+     *
+     * @return int จำนวนที่สั่งโอน
+     */
+    public function queueDue(int $limit = 50): int
+    {
+        $settings = BankPayoutSetting::current();
+        if (! $settings->wantsAutoPayout()) {
+            return 0;
+        }
+
+        $started = 0;
+        $due = WithdrawalRequest::approved()
+            ->whereNotNull('payout_date')
+            ->due()
+            ->whereNotIn('id', WithdrawalPayout::query()->select('withdrawal_request_id'))
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+
+        foreach ($due as $withdrawal) {
+            if ($settings->autoPayoutBlockReason((float) $withdrawal->net_amount) !== null) {
+                continue;
+            }
+            ProcessWithdrawalPayoutJob::dispatchSync((int) $withdrawal->id, 'auto', null);
+            $started++;
+        }
+
+        return $started;
     }
 
     /**

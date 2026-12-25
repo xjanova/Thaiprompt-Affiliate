@@ -680,7 +680,9 @@ class BrandErrandService
         }
 
         // กระเป๋าถูกระงับก็ยังรับเงินคืนได้ (ถอนไม่ได้จนกว่าจะปลด) — ไม่ให้เงินค้างกลางทาง
-        $this->wallets->deposit($this->wallets->getOrCreateWallet($user), $amount, $description, $ref, $errand->id, ['order_number' => $errand->order_number], 'deposit', true);
+        // เงินของไรเดอร์เข้ากระเป๋าไรเดอร์ · เงินคืนผู้ซื้อเข้ากระเป๋าส่วนตัว
+        $wallet = $ref === self::REF_REFUND ? $this->wallets->getOrCreateWallet($user) : $this->wallets->getOrCreateRiderWallet($user);
+        $this->wallets->deposit($wallet, $amount, $description, $ref, $errand->id, ['order_number' => $errand->order_number], 'deposit', true);
     }
 
     private function tellBuyer(BrandErrand $errand, string $title, string $message): void

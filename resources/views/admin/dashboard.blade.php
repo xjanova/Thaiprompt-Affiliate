@@ -18,6 +18,7 @@
         'withdrawals'     => ['label' => 'ถอนเงิน', 'icon' => 'fa-money-bill-transfer', 'url' => route('admin.withdrawals.pending'), 'empty' => 'ไม่มีคำขอถอนเงินรออนุมัติ'],
         'topup_slips'     => ['label' => 'สลิปเติมเงิน', 'icon' => 'fa-receipt', 'url' => route('admin.wallet-topup-slips.index'), 'empty' => 'ไม่มีสลิปรอตรวจ'],
         'payout_accounts' => ['label' => 'บัญชีรับเงิน', 'icon' => 'fa-building-columns', 'url' => route('admin.payout-accounts.index'), 'empty' => 'ไม่มีบัญชีรอยืนยัน'],
+        'store_vat_requests' => ['label' => 'คำขอ VAT ร้าน', 'icon' => 'fa-file-invoice', 'url' => route('admin.store-vat-requests.index'), 'empty' => 'ไม่มีคำขอ VAT รอตรวจ'],
         'kyc'             => ['label' => 'KYC', 'icon' => 'fa-id-card', 'url' => route('admin.kyc.index'), 'empty' => 'ไม่มี KYC รอตรวจ'],
         'tickets'         => ['label' => 'Ticket', 'icon' => 'fa-headset', 'url' => route('admin.tickets.index', ['status' => 'awaiting_staff']), 'empty' => 'ไม่มี Ticket ที่รอตอบ'],
         'shop_order_cases' => ['label' => 'ร้านปฏิเสธออเดอร์', 'icon' => 'fa-store-slash', 'url' => route('admin.shop-order-cases.index'), 'empty' => 'ไม่มีเรื่องร้านปฏิเสธออเดอร์รอพิจารณา'],
@@ -140,6 +141,7 @@
                                         @case('withdrawals')<th>เลขคำขอ</th><th>ผู้ขอ</th><th>บัญชีปลายทาง</th><th>การยืนยัน</th><th class="num">ยอดสุทธิ</th><th>เวลาที่ขอ</th>@break
                                         @case('topup_slips')<th>เลขรายการ</th><th>ผู้เติม</th><th>สถานะ</th><th class="num">ยอดเติม</th><th>เวลาที่ส่ง</th>@break
                                         @case('payout_accounts')<th>เจ้าของบัญชี</th><th>บัญชี</th><th>ชื่อบัญชี</th><th>เวลาที่ส่ง</th>@break
+                                        @case('store_vat_requests')<th>ร้าน</th><th>ชื่อตามทะเบียน</th><th>เลขผู้เสียภาษี</th><th>เวลาที่ส่ง</th>@break
                                         @case('kyc')<th>ผู้ยื่น</th><th>วิธียืนยัน</th><th>เวลาที่ยื่น</th>@break
                                         @case('tickets')<th>หัวข้อ</th><th>ผู้แจ้ง</th><th>ความสำคัญ</th><th>เวลาที่แจ้ง</th>@break
                                         @case('shop_order_cases')<th>ออเดอร์</th><th>ร้าน</th><th>เหตุผล</th><th class="num">ยอดที่จ่าย</th><th>เข้าคิวเมื่อ</th>@break
@@ -176,6 +178,13 @@
                                                 <td data-label="บัญชี">{{ $r->bank_name ?: $r->type_label }} <span class="tr-num text-tr-muted">{{ $r->account_number ? $r->masked_account_number : '' }}</span></td>
                                                 <td data-label="ชื่อบัญชี">{{ $r->account_name ?: '—' }}</td>
                                                 <td data-label="เวลาที่ส่ง" class="whitespace-nowrap">{{ ($r->verification_submitted_at ?? $r->created_at)?->format('d/m/Y H:i') }}</td>
+                                                @break
+                                            @case('store_vat_requests')
+                                                @php($href = route('admin.store-vat-requests.index', ['open' => $r->id]))
+                                                <td data-label="ร้าน"><b>{{ $r->store->store_name ?? '—' }}</b></td>
+                                                <td data-label="ชื่อตามทะเบียน">{{ $r->registered_name }}</td>
+                                                <td data-label="เลขผู้เสียภาษี" class="tr-num">{{ $r->tax_id }}</td>
+                                                <td data-label="เวลาที่ส่ง" class="whitespace-nowrap">{{ $r->created_at?->format('d/m/Y H:i') }}</td>
                                                 @break
                                             @case('kyc')
                                                 @php($href = route('admin.kyc.show', $r->id))

@@ -214,6 +214,7 @@ class IncomePlanRates
         return [
             'min' => (float) WalletSetting::get('withdrawal_min_amount', 100),
             'max' => (float) WalletSetting::get('withdrawal_max_amount', 100000),
+            'fee_free_below' => (float) WalletSetting::get('withdrawal_fee_free_below', 0),
             'fee_type' => (string) WalletSetting::get('withdrawal_fee_type', 'percentage'),
             'fee' => (float) WalletSetting::get('withdrawal_fee_amount', 0),
             'fee_min' => (float) WalletSetting::get('withdrawal_fee_min', 0),

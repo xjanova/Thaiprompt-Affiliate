@@ -157,6 +157,9 @@ export interface SellerStoreSettings {
   /** server รู้จักการรับที่ร้าน (ส่งคีย์ store_pickup_enabled มา) — false = server รุ่นเก่า ซ่อนสวิตช์ */
   store_pickup_supported: boolean;
   vat_registered: boolean;
+  /** คำขอยืนยัน VAT: approved | pending | rejected | none · server รุ่นเก่า = none */
+  vat_status: string;
+  vat_reject_reason: string | null;
   /** true = VAT ของร้านที่จดรวมอยู่ในราคาที่ลูกค้าจ่าย ไม่ถอดจากเงินร้าน · server รุ่นเก่าไม่ส่ง = false */
   buyer_vat_enabled: boolean;
   /** ข้อความใต้สวิตช์ VAT เมื่อเปิด/ปิด จาก server · server รุ่นเก่า = '' */
@@ -257,7 +260,6 @@ export type SellerStorePatch = Partial<
     | 'pickup_address'
     | 'pickup_latitude'
     | 'pickup_longitude'
-    | 'vat_registered'
     | 'accepting_orders'
     | 'closed_message'
   >
@@ -312,6 +314,8 @@ export const normalizeStoreSettings = (raw: any): SellerStoreSettings => ({
   store_pickup_enabled: raw?.store_pickup_enabled === true || raw?.store_pickup_enabled === 1,
   store_pickup_supported: raw != null && typeof raw === 'object' && 'store_pickup_enabled' in raw,
   vat_registered: raw?.vat_registered === true,
+  vat_status: text(raw?.vat_status) ?? 'none',
+  vat_reject_reason: text(raw?.vat_reject_reason),
   buyer_vat_enabled: raw?.buyer_vat_enabled === true,
   vat_on_note: typeof raw?.vat_on_note === 'string' ? raw.vat_on_note : '',
   vat_off_note: typeof raw?.vat_off_note === 'string' ? raw.vat_off_note : '',

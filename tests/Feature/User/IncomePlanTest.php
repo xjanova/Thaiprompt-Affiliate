@@ -141,7 +141,7 @@ class IncomePlanTest extends TestCase
         foreach (['general', 'fresh', 'rider', 'shop', 'shop_no_vat'] as $source) {
             foreach ([100, 399.5, 1000, 30000] as $amount) {
                 $out = $this->js("p.withdraw(r.withdraw, { {$source}: {$amount} }, 1)");
-                $this->assertEquals(WalletSetting::calculateWithdrawalFee($amount), $out['fee'], "ค่าธรรมเนียม {$source} {$amount}");
+                $this->assertEquals(WalletSetting::calculateWithdrawalFee($amount, \App\Services\Wallet\WalletIncomeSource::walletType($source)), $out['fee'], "ค่าธรรมเนียม {$source} {$amount}");
                 $this->assertEqualsWithDelta($tax->quoteForSource($source, $amount)->tax, $out['tax'], 0.001, "ภาษี {$source} {$amount}");
             }
         }

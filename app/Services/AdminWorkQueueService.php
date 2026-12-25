@@ -9,6 +9,7 @@ use App\Models\OwnerPayout;
 use App\Models\PaymentMethod;
 use App\Models\PaymentTransaction;
 use App\Models\ShopOrderCase;
+use App\Models\StoreVatRequest;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
@@ -24,7 +25,7 @@ use Illuminate\Support\Facades\Cache;
 class AdminWorkQueueService
 {
     /** คิวที่หน้าจริงบังคับสิทธิ์ approve_withdrawals — คนไม่มีสิทธิ์เห็นแค่จำนวน */
-    public const RESTRICTED = ['topup_slips', 'payout_accounts', 'owner_payouts'];
+    public const RESTRICTED = ['topup_slips', 'payout_accounts', 'store_vat_requests', 'owner_payouts'];
 
     public const BADGE_KEY = 'admin:work-queue:badges';
 
@@ -44,6 +45,7 @@ class AdminWorkQueueService
                 ->where('payment_method', PaymentGatewayService::BANK_SLIP_METHOD)
                 ->whereIn('status', ['pending', 'processing']),
             'payout_accounts' => PaymentMethod::pendingVerification(),
+            'store_vat_requests' => StoreVatRequest::pending(),
             'kyc' => KycVerification::pending(),
             'tickets' => Ticket::awaitingStaff(),
             'shop_order_cases' => ShopOrderCase::query()->awaitingDecision(),
@@ -110,6 +112,7 @@ class AdminWorkQueueService
             'withdrawals' => ['user:id,name,email', 'paymentMethod'],
             'topup_slips' => ['user:id,name,email'],
             'payout_accounts' => ['user:id,name,email'],
+            'store_vat_requests' => ['store:id,store_name'],
             'kyc' => ['user:id,name,email'],
             'tickets' => ['user:id,name,email', 'category'],
             'shop_order_cases' => ['vendorStore:id,store_name', 'freshMarketSeller:id,shop_name'],

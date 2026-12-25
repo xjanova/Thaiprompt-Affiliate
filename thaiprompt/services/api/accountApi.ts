@@ -170,17 +170,18 @@ export interface PayoutAccount {
   has_proof?: boolean;
 }
 
-/** กระเป๋าของตัวเอง: personal = ส่วนตัว · market = ร้านตลาดไทยพร้อม · shop = ร้าน e-commerce */
-export type OwnWallet = 'personal' | 'market' | 'shop';
+/** กระเป๋าของตัวเอง: personal = ส่วนตัว · market = ร้านตลาดไทยพร้อม · shop = ร้าน e-commerce · rider = ไรเดอร์ — ย้ายเงินข้ามใบไม่ได้ */
+export type OwnWallet = 'personal' | 'market' | 'shop' | 'rider';
 
 export const OWN_WALLET_LABELS: Record<OwnWallet, string> = {
   personal: 'กระเป๋าส่วนตัว',
   market: 'กระเป๋าร้านตลาดไทยพร้อม',
   shop: 'กระเป๋าร้าน e-commerce',
+  rider: 'กระเป๋าไรเดอร์',
 };
 
 /** อ่านชนิดกระเป๋าจากพารามิเตอร์/API (ไม่รู้จัก = ส่วนตัว) */
-export const toOwnWallet = (value: unknown): OwnWallet => (value === 'market' || value === 'shop' ? value : 'personal');
+export const toOwnWallet = (value: unknown): OwnWallet => (value === 'market' || value === 'shop' || value === 'rider' ? value : 'personal');
 
 /** การ์ดกระเป๋า 1 ใบ */
 export interface OwnWalletCard {
@@ -194,7 +195,7 @@ export interface OwnWalletCard {
 /** server รุ่นเก่าไม่ส่ง wallets → [] (แสดงใบเดียวเหมือนเดิม) */
 export const normalizeOwnWallets = (raw: unknown): OwnWalletCard[] =>
   (Array.isArray(raw) ? raw : [])
-    .filter((w: any) => w?.type === 'personal' || w?.type === 'market' || w?.type === 'shop')
+    .filter((w: any) => typeof w?.type === 'string' && w.type in OWN_WALLET_LABELS)
     .map((w: any) => ({
       type: toOwnWallet(w.type),
       label: String(w.label || OWN_WALLET_LABELS[toOwnWallet(w.type)]),
@@ -206,6 +207,9 @@ export const normalizeOwnWallets = (raw: unknown): OwnWalletCard[] =>
 export interface WithdrawInfo {
   /** กระเป๋าทุกใบที่มี · [] = server รุ่นเก่าที่ยังไม่แยกกระเป๋า */
   wallets: OwnWalletCard[];
+  /** (2026-12-25) รอบโอนของกระเป๋าที่เปิดอยู่ ('' = server รุ่นเก่า) */
+  payout_schedule: string;
+  next_payout_date_text: string;
   balance: number;
   currency: string;
   has_pin: boolean;
@@ -370,6 +374,8 @@ export const normalizeWithdrawInfo = (raw: any): WithdrawInfo => ({
   ...(raw && typeof raw === 'object' ? raw : {}),
   balance: toMoney(raw?.balance),
   wallets: normalizeOwnWallets(raw?.wallets),
+  payout_schedule: cleanText(raw?.payout_schedule),
+  next_payout_date_text: cleanText(raw?.next_payout_date_text),
   pending_withdrawal_amount: toMoney(raw?.pending_withdrawal_amount),
   blocking_debt_amount: toMoney(raw?.blocking_debt_amount),
   limits: {
@@ -459,16 +465,6 @@ export const previewWithdraw = async (amount: number, wallet: OwnWallet = 'perso
  */
 export const withdraw = async (body: WithdrawBody, idempotencyKey: string = newIdempotencyKey()): Promise<ApiResult<Withdrawal>> =>
   mapData(await apiPost<unknown>('/wallet/withdraw', body, { headers: { 'Idempotency-Key': idempotencyKey } }), normalizeWithdrawal);
-
-/** POST /wallet/move — ย้ายเงินระหว่างกระเป๋าของตัวเอง (ไม่มีค่าธรรมเนียม) */
-export const moveOwnMoney = async (
-  body: { from: OwnWallet; to: OwnWallet; amount: number; pin: string },
-  idempotencyKey: string
-): Promise<ApiResult<{ balance: number; wallets: OwnWalletCard[] }>> =>
-  mapData(await apiPost<any>('/wallet/move', body, { headers: { 'Idempotency-Key': idempotencyKey } }), (raw) => ({
-    balance: toMoney(raw?.balance),
-    wallets: normalizeOwnWallets(raw?.wallets),
-  }));
 
 /** GET /wallet/withdrawals?page= */
 export const getWithdrawals = async (page: number = 1): Promise<ApiResult<{ items: Withdrawal[]; pagination: Pagination }>> =>
