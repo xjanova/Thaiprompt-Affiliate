@@ -1,0 +1,50 @@
+{
+  "id": "learn.achievements-app",
+  "group": "learn",
+  "title": "ตราและอันดับ",
+  "summary": "ดูเลเวล ตราที่ได้ และอันดับ XP",
+  "pages": {
+    "web": [],
+    "app": [
+      "classroom/achievements"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตราและอันดับ",
+      "body": "หน้านี้แสดงเลเวล ตราที่ได้จากการเรียน และอันดับ XP ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "level",
+      "title": "เลเวล",
+      "body": "การ์ดด้านบนบอกเลเวลและ XP ที่ต้องมีเพื่อขึ้นเลเวลถัดไป XP ใช้จัดอันดับเท่านั้น ไม่ใช่เงิน แตะช่อง ใบประกาศ เพื่อดูใบประกาศของคุณ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "badges",
+      "title": "ตราของฉัน",
+      "body": "ตราที่ได้แล้วอยู่ก่อน ตราที่ยังไม่ได้จะมีตัวเลขบอกว่าทำไปแล้วเท่าไร ทำครบแล้วระบบให้ตราเอง ไม่ต้องกดรับ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "board",
+      "title": "อันดับ XP",
+      "body": "ตารางด้านล่างนับ XP 30 วันล่าสุด แถวที่มีป้าย คุณ คืออันดับของคุณ ดึงหน้าจอลงเพื่อโหลดใหม่",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

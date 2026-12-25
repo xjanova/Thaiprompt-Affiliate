@@ -1,0 +1,71 @@
+{
+  "id": "learn.quiz-result",
+  "group": "learn",
+  "title": "ผลสอบ",
+  "summary": "อ่านคะแนน ดูคำอธิบาย และสอบใหม่เมื่อยังไม่ผ่าน",
+  "pages": {
+    "web": [
+      "user.classroom.result"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าผลสอบ",
+      "body": "หน้านี้บอกว่าสอบผ่านหรือไม่ ได้กี่คะแนน และมีคำอธิบายรายข้อให้ทบทวนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "คะแนนของคุณ",
+      "body": "ตัวเลขใหญ่คือจำนวนข้อที่ตอบถูกจากทั้งหมด ถ้าผ่าน จะเห็นป้ายหรือ XP ที่ได้ในกรอบนี้ ถ้ายังไม่ผ่าน จะบอกว่าต้องถูกอย่างน้อยกี่ข้อ",
+      "target": {
+        "web": "learn.result.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "certificate",
+      "title": "ใบประกาศ",
+      "body": "กด เปิดใบประกาศ เพื่อดูหรือพิมพ์ กลับมาเปิดภายหลังได้ที่ ห้องเรียน แล้วเลือก ใบประกาศของฉัน",
+      "target": {
+        "web": "learn.result.certificate"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "retry",
+      "title": "สอบใหม่",
+      "body": "ทบทวนคำอธิบายด้านล่างก่อน แล้วกด สอบใหม่ ถ้าปุ่มยังกดไม่ได้ ให้รอเวลานับถอยหลังให้หมด กดแล้วจะได้ข้อสอบชุดใหม่และเริ่มจับเวลาทันที",
+      "target": {
+        "web": "learn.result.retry"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "answers",
+      "title": "คำอธิบายรายข้อ",
+      "body": "เลื่อนลงดูทีละข้อ ป้าย ถูก หรือ ผิด อยู่ด้านขวา ตัวเลือกที่มีคำว่า คำตอบของคุณ คือข้อที่คุณเลือก ใต้ตัวเลือกมีคำอธิบายเหตุผลถ้ามี",
+      "target": {
+        "web": "learn.result.answers"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "shop.staff-detail",
+  "group": "shop",
+  "title": "ข้อมูลพนักงาน",
+  "summary": "ดูข้อมูลงาน สิทธิ์ POS เวลาเข้าออก และแก้เวลาที่ลงผิด",
+  "pages": {
+    "web": [
+      "seller.staff.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ข้อมูลพนักงาน",
+      "body": "หน้านี้แสดงข้อมูลพนักงานหนึ่งคน การแก้ชื่อ ตำแหน่ง PIN และสิทธิ์ ให้กด แก้ไข ด้านบนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "job",
+      "title": "การจ้างงาน",
+      "body": "แผนก ตำแหน่ง ประเภทการจ้าง อายุงาน และเงินเดือน ข้อมูลนี้เป็นส่วนตัว อย่าเปิดหน้านี้ค้างไว้ให้คนอื่นเห็น",
+      "target": {
+        "web": "shop.staff-show.job"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pos",
+      "title": "สิทธิ์บนเครื่อง POS",
+      "body": "พนักงานต้องมี PIN จึงลงเวลาที่เครื่องขายได้ สิทธิ์ เช่น คืนเงิน ให้ส่วนลด หรือเปิดลิ้นชัก มีผลตอนพนักงานคนนั้นลงเวลาอยู่ ถ้ายังไม่ได้ตั้ง กด ตั้งค่า PIN",
+      "target": {
+        "web": "shop.staff-show.pos"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "attendance",
+      "title": "การลงเวลา",
+      "body": "ดูเวลาเข้า ออก ชั่วโมงทำงาน และป้ายมาสายหรือออกก่อน ข้อมูลมาจากการใส่ PIN ที่เครื่อง POS\nลงเวลาผิดหรือลืมลงเวลาออก กด แก้เวลา ใส่เวลาที่ถูกและเหตุผล แล้วกด บันทึกเวลา ระบบเก็บประวัติการแก้ไว้",
+      "target": {
+        "web": "shop.staff-show.attendance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "delete",
+      "title": "ลบพนักงาน",
+      "body": "ใช้เมื่อพนักงานออกจากร้าน ระบบถามยืนยันก่อน ประวัติการลงเวลายังเก็บไว้ บางร้านต้องใส่ PIN กระเป๋าเงินของเจ้าของด้วย",
+      "target": {
+        "web": "shop.staff-show.delete"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "id": "crypto.swap",
+  "group": "crypto",
+  "title": "สลับเหรียญ",
+  "summary": "แลกเหรียญหนึ่งเป็นอีกเหรียญหนึ่งบน TPIX DEX และอ่านค่าที่ต้องระวัง",
+  "pages": {
+    "web": [
+      "user.dex.swap"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สลับเหรียญ",
+      "body": "หน้านี้ใช้เปลี่ยนเหรียญหนึ่งเป็นอีกเหรียญหนึ่งบน TPIX DEX ไม่ใช่การแลกเงินบาท เมื่อกดปุ่มแลกเหรียญ ระบบทำทันที ไม่ถาม PIN ไม่ถามซ้ำ และย้อนกลับไม่ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "form",
+      "title": "เริ่มที่กรอบนี้",
+      "body": "ถ้าขึ้นว่า ยังไม่มีพูลสภาพคล่องที่เปิดให้แลก แปลว่ายังแลกไม่ได้ ต้องรอให้มีพูลก่อน",
+      "target": {
+        "web": "crypto.swap.form"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pay",
+      "title": "เหรียญที่จ่าย",
+      "body": "เลือกเหรียญที่จะจ่ายและใส่จำนวน มุมบนขวาคือยอดที่ใช้ได้ ปุ่ม ใช้ทั้งหมด ใส่ยอดเต็มให้ ระวังกดพลาด",
+      "target": {
+        "web": "crypto.swap.pay"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "receive",
+      "title": "เหรียญที่จะได้",
+      "body": "เลือกเหรียญที่ต้องการ จะมีให้เลือกเฉพาะคู่ที่มีพูล จำนวนที่ขึ้นเป็นค่าประมาณและเปลี่ยนได้จนกว่าจะทำรายการเสร็จ",
+      "target": {
+        "web": "crypto.swap.receive"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "อ่านก่อนแลก",
+      "body": "ผลกระทบต่อราคา ยิ่งสูงยิ่งได้ราคาแย่ ถ้าเกิน 5% จะมีคำเตือน ให้ลดจำนวนลง\nค่าธรรมเนียม หักจากเหรียญที่ได้\nได้รับอย่างน้อย คือค่าต่ำสุดโดยประมาณตาม Slippage ที่ตั้งไว้",
+      "target": {
+        "web": "crypto.swap.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "settings",
+      "title": "ตั้งค่า Slippage",
+      "body": "Slippage คือราคาที่ยอมให้เปลี่ยนไปได้ระหว่างทำรายการ ค่าต่ำช่วยไม่ให้ได้น้อยเกินไป แต่รายการอาจถูกยกเลิกบ่อย ค่าสูงทำให้อาจได้เหรียญน้อยลงมาก ถ้าไม่เข้าใจให้ใช้ค่าเดิม",
+      "target": {
+        "web": "crypto.swap.settings"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "ปุ่มแลกเหรียญ",
+      "body": "ปุ่มจะบอกสิ่งที่ยังขาด เช่น ใส่จำนวน หรือ ยอดคงเหลือไม่พอ\nเมื่อขึ้นว่า แลกเหรียญ คือพร้อมทำรายการ ตรวจเหรียญทั้งสองฝั่งให้ถูกก่อนกด",
+      "target": {
+        "web": "crypto.swap.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "recent",
+      "title": "ตรวจผล",
+      "body": "รายการล่าสุดของคุณอยู่ใต้หัวข้อนี้ ถ้าขึ้นว่า สำเร็จ แปลว่าเหรียญเปลี่ยนแล้ว ดูย้อนหลังทั้งหมดได้ที่ ประวัติการแลก ด้านบนของหน้า",
+      "target": {
+        "web": "crypto.swap.recent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

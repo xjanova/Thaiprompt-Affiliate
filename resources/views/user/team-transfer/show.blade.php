@@ -38,7 +38,7 @@
             <div class="nvm-eyebrow nvm-latin">Request #{{ $request->id }}</div>
             <h1 id="nvm-trs-h">รายละเอียดคำขอย้ายทีม</h1>
             <p class="nvm-ph__lead">สร้างเมื่อ <span class="nvm-num">{{ $thDate($request->created_at) }}</span></p>
-            <div class="nvm-pills"><span class="nvm-pill nvm-pill--{{ $pill }}">{{ $request->status_label }}</span></div>
+            <div class="nvm-pills" data-tour="network.transfer-show.status"><span class="nvm-pill nvm-pill--{{ $pill }}">{{ $request->status_label }}</span></div>
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/wallet/transfer.webp') }}" alt="" width="200" height="200">
     </div>
@@ -53,7 +53,7 @@
 
 <div class="nvm-split">
     <div class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-trs-flow-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-trs-flow-h" data-tour="network.transfer-show.flow">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Transfer</small><h2 id="nvm-trs-flow-h">รายละเอียดการย้าย</h2></div></div>
             <div class="nvm-tr-flow">
                 <div class="nvm-tr-person is-old">
@@ -95,7 +95,7 @@
             @endif
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-trs-tl-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-trs-tl-h" data-tour="network.transfer-show.timeline">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Timeline</small><h2 id="nvm-trs-tl-h">ความคืบหน้า</h2></div></div>
             <ol class="nvm-tr-timeline">
                 @foreach($timeline as [$label, $at])
@@ -109,7 +109,7 @@
     </div>
 
     <aside class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-trs-pay-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-trs-pay-h" data-tour="network.transfer-show.fee">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Payment</small><h2 id="nvm-trs-pay-h">ค่าธรรมเนียม</h2></div></div>
             <dl class="nvm-kv">
                 <dt>ยอดที่ต้องชำระ</dt><dd class="nvm-num">{{ $baht($request->transfer_fee) }}</dd>
@@ -127,7 +127,7 @@
             </dl>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-trs-act-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-trs-act-h" data-tour="network.transfer-show.actions">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Actions</small><h2 id="nvm-trs-act-h">การจัดการ</h2></div></div>
 
             @if($request->status === 'completed')

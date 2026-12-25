@@ -1,0 +1,80 @@
+{
+  "id": "marketing.recruit-leads",
+  "group": "marketing",
+  "title": "ผู้มุ่งหวังจากหน้า Recruit",
+  "summary": "ดูว่ามีใครเปิดหน้า Recruit ของคุณ มาจากไหน และสมัครแล้วหรือยัง",
+  "pages": {
+    "web": [
+      "user.marketing.recruit.leads"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ผู้มุ่งหวังจากหน้า Recruit",
+      "body": "หน้านี้แสดงคนที่เปิดหน้า Recruit ของคุณ ระบบจับคู่คนนั้นกับคุณไว้ 48 ชั่วโมงนับจากที่เปิดครั้งแรกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "สรุปจำนวน",
+      "body": "กำลังติดตาม ยังอยู่ใน 48 ชั่วโมง\nสมัครแล้ว เป็นสมาชิกแล้ว\nหมดอายุ เกินเวลาแล้วยังไม่สมัคร ยังสมัครผ่านลิงก์ของคุณได้",
+      "target": {
+        "web": "marketing.recruit-leads.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "กรองตามสถานะ",
+      "body": "แตะชื่อสถานะเพื่อดูเฉพาะกลุ่มนั้น ตัวเลขในวงเล็บคือจำนวนคน",
+      "target": {
+        "web": "marketing.recruit-leads.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "รายชื่อ",
+      "body": "คนที่ยังไม่สมัครจะขึ้นเป็น ผู้เข้าชม ตามด้วยหมายเลข ไม่มีชื่อหรือเบอร์โทร เพราะเขายังไม่ได้ให้ข้อมูล คนที่สมัครแล้วจะขึ้นชื่อ ช่อง แหล่งที่มา บอกว่ากดมาจากเว็บไหน เข้าตรง คือเปิดลิงก์โดยตรง",
+      "target": {
+        "web": "marketing.recruit-leads.row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีรายชื่อ",
+      "body": "ยังไม่มีคนเปิดหน้าของคุณในสถานะนี้ กด ดูลิงก์และ QR Code เพื่อไปหยิบลิงก์มาแชร์",
+      "target": {
+        "web": "marketing.recruit-leads.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "follow",
+      "title": "ติดตามอย่างไร",
+      "body": "หน้านี้ติดต่อผู้เข้าชมไม่ได้ ให้ทักคนที่คุณส่งลิงก์ไปด้วยตัวเอง และใส่เบอร์โทรในหน้า Recruit ถ้าอยากให้คนสนใจโทรหา",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

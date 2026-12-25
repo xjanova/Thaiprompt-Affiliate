@@ -42,14 +42,14 @@
             <h1 id="nvm-mlcp-h">เปรียบเทียบแผนรายได้</h1>
             <p class="nvm-ph__lead">ดูตัวอย่าง 3 ระดับว่าการขายและขนาดทีมให้รายได้ต่างกันแค่ไหน</p>
             @if($nvR('user.mlm.income-simulator'))
-                <div class="nvm-hero__actions"><a class="nvm-btn nvm-btn--gold" href="{{ route('user.mlm.income-simulator') }}"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>จำลองด้วยตัวเลขของคุณ</a></div>
+                <div class="nvm-hero__actions" data-tour="marketing.compare.own"><a class="nvm-btn nvm-btn--gold" href="{{ route('user.mlm.income-simulator') }}"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>จำลองด้วยตัวเลขของคุณ</a></div>
             @endif
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/deco/scroll.webp') }}" alt="" width="200" height="200">
     </div>
 </section>
 
-<div class="nvm-alert">
+<div class="nvm-alert" data-tour="marketing.compare.warning">
     <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
     <div class="nvm-alert__txt"><b>ตัวเลขเป็นการประมาณคร่าวๆ ไม่ใช่การรับประกันรายได้</b><small>คิดจากค่าตั้งของระบบกับยอดสมมติ กำไรขายปลีกสมมติที่ 20% ของยอดขายตัวเอง รายได้จริงขึ้นกับยอดขายจริง</small></div>
 </div>
@@ -57,7 +57,7 @@
 
 <section class="nvm-ml-plans" aria-label="แผนตัวอย่าง">
     @foreach($plans as $p)
-        <article class="nvm-card nvm-box nvm-ml-plan {{ $p['pick'] ? 'is-pick' : '' }}">
+        <article class="nvm-card nvm-box nvm-ml-plan {{ $p['pick'] ? 'is-pick' : '' }}" data-tour="marketing.compare.plan">
             @if($p['pick'])<span class="nvm-chip nvm-chip--gold nvm-ml-plan__tag">แนะนำ</span>@endif
             <img src="{{ asset($p['img']) }}" alt="" width="72" height="72" loading="lazy">
             <h2>{{ $p['name'] }}</h2>
@@ -77,7 +77,7 @@
     @endforeach
 </section>
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-mlcp-c-h">
+<section class="nvm-card nvm-box" aria-labelledby="nvm-mlcp-c-h" data-tour="marketing.compare.chart">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Compare</small><h2 id="nvm-mlcp-c-h">รายได้ต่อเดือนของแต่ละแผน</h2></div></div>
     <div class="nvm-ml-chart"><canvas x-ref="compare" role="img" aria-label="กราฟแท่งเปรียบเทียบรายได้ต่อเดือนของ 3 แผน"></canvas></div>
 </section>

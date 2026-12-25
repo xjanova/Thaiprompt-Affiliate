@@ -48,7 +48,7 @@
         <form method="POST" action="{{ route('user.tickets.store') }}" class="nvm-form" @submit="busy = true">
             @csrf
 
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="learn.ticket-create.category">
                 <span class="nvm-label" id="nvm-tkcat-lbl">เรื่องที่ต้องการติดต่อ <em>*</em></span>
                 @if($categories->isEmpty())
                     <p class="nvm-err">ยังไม่มีหมวดหมู่ให้เลือก กรุณาติดต่อทีมงานผ่านช่องทางอื่นชั่วคราว</p>
@@ -66,20 +66,20 @@
                 @error('category_id')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
 
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="learn.ticket-create.subject">
                 <label class="nvm-label" for="tk-subject">หัวข้อ <em>*</em></label>
                 <input id="tk-subject" type="text" name="subject" required maxlength="255" class="nvm-input @error('subject') is-bad @enderror" value="{{ old('subject') }}" placeholder="เช่น ถอนเงินแล้วยังไม่เข้าบัญชี">
                 @error('subject')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
 
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="learn.ticket-create.detail">
                 <label class="nvm-label" for="tk-desc">รายละเอียด <em>*</em></label>
                 <textarea id="tk-desc" name="description" required maxlength="5000" rows="7" class="nvm-input nvm-textarea @error('description') is-bad @enderror" placeholder="เกิดอะไรขึ้น เมื่อไร ทำขั้นตอนไหนอยู่ และเห็นข้อความอะไรบนจอ" @input="len = $event.target.value.length">{{ old('description') }}</textarea>
                 <span class="nvm-help nvm-num"><span x-text="len.toLocaleString()">0</span> / 5,000 ตัวอักษร</span>
                 @error('description')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
 
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="learn.ticket-create.priority">
                 <span class="nvm-label" id="nvm-tkpri-lbl">ความเร่งด่วน</span>
                 <div class="nvm-opts nvm-opts--3" role="radiogroup" aria-labelledby="nvm-tkpri-lbl">
                     @foreach($priorities as $val => [$label, $hint])
@@ -92,14 +92,14 @@
                 @error('priority')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
 
-            <div class="nvm-filter__btns">
+            <div class="nvm-filter__btns" data-tour="learn.ticket-create.submit">
                 <a class="nvm-btn nvm-btn--line" href="{{ route('user.tickets.index') }}">ยกเลิก</a>
                 <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy || @js($categories->isEmpty())"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="busy ? 'กำลังส่ง…' : 'ส่งตั๋ว'">ส่งตั๋ว</span></button>
             </div>
         </form>
     </section>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-tkt-h">
+    <aside class="nvm-card nvm-box" data-tour="learn.ticket-create.tips" aria-labelledby="nvm-tkt-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Tips</small><h2 id="nvm-tkt-h">ให้ทีมงานช่วยได้เร็วขึ้น</h2></div></div>
         <ol class="nvm-steps">
             <li>เลือกเรื่องให้ตรง ตั๋วจะถึงทีมที่ดูแลเรื่องนั้นโดยตรง</li>

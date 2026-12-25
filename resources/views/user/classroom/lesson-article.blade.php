@@ -37,7 +37,7 @@
     </div>
 
     <article class="nvm-card nvm-box" aria-labelledby="nvm-cv-ar-h">
-        <h1 id="nvm-cv-ar-h" class="nvm-cv-title">{{ $lesson['title'] }}</h1>
+        <h1 id="nvm-cv-ar-h" class="nvm-cv-title" data-tour="learn.lesson.content">{{ $lesson['title'] }}</h1>
         @if($lesson['summary'])
             <p class="nvm-cv-lead nvm-gap-t">{{ $lesson['summary'] }}</p>
         @endif
@@ -50,7 +50,7 @@
         </div>
     </article>
 
-    <section class="nvm-card nvm-box nvm-cv-sticky" aria-label="สถานะการอ่าน">
+    <section class="nvm-card nvm-box nvm-cv-sticky" data-tour="learn.lesson.read" aria-label="สถานะการอ่าน">
         <div class="nvm-stack">
             <div x-show="completed" x-cloak class="nvm-status">
                 <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span>อ่านบทนี้จบแล้ว</span>

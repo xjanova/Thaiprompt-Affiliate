@@ -46,7 +46,7 @@
 </section>
 
 {{-- สรุปผล --}}
-<section class="nvm-card nvm-box nvm-cv-result" aria-labelledby="nvm-cv-sum-h">
+<section class="nvm-card nvm-box nvm-cv-result" data-tour="learn.result.summary" aria-labelledby="nvm-cv-sum-h">
     @if($result['passed'])
         @if($certBadge)
             <x-training-badge :badge="$certBadge" :size="96" />
@@ -86,14 +86,14 @@
         <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span>ยินดีด้วย! คุณเรียนจบหลักสูตรนี้แล้ว</span></div>
     @endif
     @if($courseCert)
-        <div class="nvm-cv-row">
+        <div class="nvm-cv-row" data-tour="learn.result.certificate">
             <a href="{{ route('user.classroom.certificate', $courseCert['code']) }}" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>เปิดใบประกาศ</a>
             <span class="nvm-help">รหัสตรวจสอบ <span class="nvm-num">{{ $courseCert['code'] }}</span></span>
         </div>
     @endif
 
     @if(! $result['passed'])
-        <div x-data="{ left: {{ $retryLeft }} }" x-init="setInterval(() => { if (left > 0) left-- }, 1000)" class="nvm-cv-result">
+        <div x-data="{ left: {{ $retryLeft }} }" x-init="setInterval(() => { if (left > 0) left-- }, 1000)" class="nvm-cv-result" data-tour="learn.result.retry">
             <span x-show="left > 0" class="nvm-chip nvm-chip--warn"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>สอบใหม่ได้ในอีก <span class="nvm-num" x-text="left">{{ $retryLeft }}</span> วินาที</span>
             <form method="POST" action="{{ route('user.classroom.quiz.start', $result['course_id']) }}" class="nvm-cv-form" x-data="{ busy: false }" x-on:submit="busy = true">
                 @csrf
@@ -107,7 +107,7 @@
 
 {{-- เฉลยรายข้อ --}}
 <section class="nvm-stack" aria-labelledby="nvm-cv-ans-h">
-    <div class="nvm-sec-h"><div><small class="nvm-latin">Answers</small><h2 id="nvm-cv-ans-h">เฉลยและคำอธิบาย</h2></div></div>
+    <div class="nvm-sec-h" data-tour="learn.result.answers"><div><small class="nvm-latin">Answers</small><h2 id="nvm-cv-ans-h">เฉลยและคำอธิบาย</h2></div></div>
     @foreach($result['results'] as $n => $row)
         <article class="nvm-card nvm-box">
             @php

@@ -85,7 +85,7 @@
     </section>
 @endif
 
-<section class="nvm-card nvm-box" aria-label="สรุปคอร์ส">
+<section class="nvm-card nvm-box" data-tour="learn.course.summary" aria-label="สรุปคอร์ส">
     <ul class="nvm-cv-meta">
         @if($isGeneral)
             <li><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>{{ $lessonCount }} บท · {{ $crDuration((int) $course['estimated_seconds']) }}</li>
@@ -112,7 +112,7 @@
     </div>
 
     @if($isGeneral)
-        <div class="nvm-cv-row nvm-gap-t">
+        <div class="nvm-cv-row nvm-gap-t" data-tour="learn.course.start">
             @if(empty($course['enrolled']))
                 @if($lessonCount > 0)
                     <form method="POST" action="{{ route('user.classroom.enroll', $course['id']) }}" class="nvm-cv-form" x-data="{ busy: false }" x-on:submit="busy = true">
@@ -141,7 +141,7 @@
 <div class="{{ $showQuiz || $cert ? 'nvm-split' : 'nvm-stack' }}">
     {{-- บทเรียน --}}
     <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-ls-h">
-        <div class="nvm-sec-h">
+        <div class="nvm-sec-h" data-tour="learn.course.lessons">
             <div><small class="nvm-latin">Lessons</small><h2 id="nvm-cv-ls-h">บทเรียน</h2></div>
             @if($nextLesson && (! $isGeneral || ! empty($course['enrolled'])))
                 <a href="{{ route('user.classroom.lesson', $nextLesson['id']) }}">เรียนต่อบทถัดไป<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -179,7 +179,7 @@
 
     @if($showQuiz)
     {{-- แบบทดสอบ --}}
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-qz-h"
+    <section class="nvm-card nvm-box" data-tour="learn.course.quiz" aria-labelledby="nvm-cv-qz-h"
              x-data="{ left: {{ $retryLeft }}, tick() { if (this.left > 0) { this.left--; if (this.left === 0) window.location.reload(); } } }"
              x-init="setInterval(() => tick(), 1000)">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Final quiz</small><h2 id="nvm-cv-qz-h">แบบทดสอบท้ายคอร์ส</h2></div></div>

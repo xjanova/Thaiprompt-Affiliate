@@ -40,7 +40,7 @@
             <div class="nvm-eyebrow nvm-latin">Exchange</div>
             <h1 id="nvm-cv-h">แลก Coins เป็นเงิน</h1>
             <p class="nvm-ph__lead">แลก Video Coins เป็นเงินบาทเข้ากระเป๋าเงิน หลังแอดมินอนุมัติ</p>
-            <div class="nvm-bal">
+            <div data-tour="wallet.coins-exchange.balance" class="nvm-bal">
                 <small>ยอด Coins ของคุณ</small>
                 <b class="nvm-foil nvm-num">{{ $balInt }}<span>.{{ $balDec }}</span></b><em>VC</em>
             </div>
@@ -65,7 +65,7 @@
     </section>
 @endif
 
-<section class="nvm-card nvm-box" aria-labelledby="nvm-cv-pk-h">
+<section data-tour="wallet.coins-exchange.packages" class="nvm-card nvm-box" aria-labelledby="nvm-cv-pk-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Packages</small><h2 id="nvm-cv-pk-h">เลือกจำนวนที่ต้องการแลก</h2></div></div>
     @if($exchangeRates->isNotEmpty())
         <p class="nvm-help">กดเลือกแพคเกจแล้วยืนยัน ระบบจะหัก Coins ทันทีและส่งคำขอให้แอดมินอนุมัติ (ถ้าถูกปฏิเสธจะคืน Coins ให้)</p>
@@ -120,7 +120,7 @@
 </section>
 
 @if($exchangeHistory->isNotEmpty())
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-hs-h">
+    <section data-tour="wallet.coins-exchange.history" class="nvm-card nvm-box" aria-labelledby="nvm-cv-hs-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">History</small><h2 id="nvm-cv-hs-h">ประวัติการแลก</h2></div><span class="nvm-chip">10 รายการล่าสุด</span></div>
         <ul class="nvm-txs">
             @foreach($exchangeHistory as $exchange)

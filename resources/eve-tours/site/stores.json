@@ -1,0 +1,83 @@
+{
+  "id": "site.stores",
+  "group": "site",
+  "title": "หาร้านค้า",
+  "summary": "ค้นหาร้านด้วยชื่อ ดูเฉพาะร้านแนะนำ เรียงลำดับร้าน แล้วเข้าไปดูสินค้า",
+  "pages": {
+    "web": [
+      "storefront.stores"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้ารวมร้านค้า",
+      "body": "หน้านี้รวมร้านค้าออนไลน์ที่เปิดขายอยู่ในไทยพร้อม ใช้หาร้านที่รู้จัก หรือเลือกดูร้านใหม่ๆ ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ค้นหาชื่อร้าน",
+      "body": "พิมพ์ชื่อร้าน หรือคำในคำอธิบายร้าน แล้วกด ค้นหา ช่องนี้หาร้าน ไม่ได้หาสินค้า ถ้าจะหาสินค้า ให้ใช้หน้าร้านค้า",
+      "target": {
+        "web": "site.stores.search"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "กรองและเรียงร้าน",
+      "body": "ทั้งหมด แสดงทุกร้าน\nร้านแนะนำ แสดงเฉพาะร้านที่ระบบแนะนำ\nเรียง เลือกได้ว่าจะดูร้านคะแนนสูงสุด ร้านใหม่ล่าสุด ร้านที่มีสินค้ามากสุด หรือเรียงตามชื่อ เลือกแล้วหน้าจะโหลดใหม่ทันที",
+      "target": {
+        "web": "site.stores.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "grid",
+      "title": "การ์ดร้าน",
+      "body": "แต่ละการ์ดคือ 1 ร้าน แตะเพื่อเข้าไปดูสินค้าและคูปองของร้าน การ์ดแรกคือร้านค้าทางการของไทยพร้อม",
+      "target": {
+        "web": "site.stores.grid"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pager",
+      "title": "ดูร้านเพิ่ม",
+      "body": "ถ้ามีร้านมากกว่า 1 หน้า กดเลขหน้าตรงนี้เพื่อดูร้านถัดไป",
+      "target": {
+        "web": "site.stores.pager"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ไม่พบร้านค้า",
+      "body": "ไม่มีร้านตรงกับคำที่ค้นหา ลองใช้คำสั้นลง หรือกด ดูร้านทั้งหมด",
+      "target": {
+        "web": "site.stores.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

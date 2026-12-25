@@ -1,0 +1,83 @@
+{
+  "id": "wallet.nfc",
+  "group": "wallet",
+  "title": "การ์ด NFC ของฉัน",
+  "summary": "ดูการ์ดแตะจ่าย เติมเงินเข้าการ์ด และเปิดหรือปิดการ์ด",
+  "pages": {
+    "web": [
+      "user.nfc.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "การ์ด NFC ของฉัน",
+      "body": "หน้านี้รวมการ์ดแตะจ่ายของคุณ เงินในการ์ดแยกจากเงินในกระเป๋า ต้องเติมเข้าการ์ดก่อนใช้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "ตัวเลขสรุป",
+      "body": "ยอดเงินในการ์ดรวม จำนวนการ์ดที่ใช้งานได้ และยอดกระเป๋าเงินที่เติมเข้าการ์ดได้",
+      "target": {
+        "web": "wallet.nfc.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีการ์ด",
+      "body": "หน้านี้สร้างการ์ดเองไม่ได้ กด ติดต่อฝ่ายสนับสนุน เพื่อขอรับการ์ด",
+      "target": {
+        "web": "wallet.nfc.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "status",
+      "title": "สถานะการ์ด",
+      "body": "ป้ายบอกว่าการ์ดใช้งานได้ไหม เปิดอยู่หรือปิดอยู่ และผูกกับกระเป๋าเงินแล้วหรือยัง การ์ดต้องใช้งานได้และเปิดอยู่จึงแตะจ่ายได้",
+      "target": {
+        "web": "wallet.nfc.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "limit",
+      "title": "วงเงินวันนี้",
+      "body": "แถบนี้บอกว่าวันนี้ใช้ไปเท่าไรและเหลือเท่าไร เต็มวงเงินแล้วจะแตะจ่ายไม่ได้",
+      "target": {
+        "web": "wallet.nfc.limit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "ปุ่มของการ์ด",
+      "body": "จัดการการ์ด: ดูรายละเอียดและตั้งวงเงิน\nผูกกระเป๋าเงิน: ต้องทำก่อนเติมเงิน\nเติมเงิน: กรอกยอดและ PIN กระเป๋าเงิน 6 หลัก เงินย้ายจากกระเป๋าเข้าการ์ด\nประวัติ: รายการของการ์ด\nปิดการใช้งาน: กดทันทีเมื่อการ์ดหาย เปิดกลับได้",
+      "target": {
+        "web": "wallet.nfc.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

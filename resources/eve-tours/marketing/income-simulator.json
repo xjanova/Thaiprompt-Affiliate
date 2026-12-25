@@ -1,0 +1,89 @@
+{
+  "id": "marketing.income-simulator",
+  "group": "marketing",
+  "title": "จำลองรายได้สายงาน",
+  "summary": "ใส่ยอดขายและขนาดทีมสมมติเพื่อดูวิธีคิดคอมมิชชั่นทีละเดือน",
+  "pages": {
+    "web": [
+      "user.mlm.income-simulator"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "จำลองรายได้สายงาน",
+      "body": "หน้านี้เป็นเครื่องคิดเลข ลองใส่ตัวเลขสมมติเพื่อเข้าใจวิธีคิดคอมมิชชั่น ไม่มีผลกับเงินจริง และไม่ใช่การรับประกันรายได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "settings",
+      "title": "ค่าตั้งของระบบ",
+      "body": "ค่าที่ใช้คำนวณ เช่น อัตรา PV และจำนวนชั้น ทีมงานเป็นผู้ตั้ง คุณแก้ไม่ได้ กด ดูคำอธิบาย เพื่ออ่านความหมายแต่ละช่อง",
+      "target": {
+        "web": "marketing.income-sim.settings"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rank",
+      "title": "ยศของคุณ",
+      "body": "ไม่บังคับ ถ้าไม่เลือก ผลจะไม่มีคอมมิชชั่นส่วนตัว เลือกยศที่คุณมีจริง ผลจะใกล้ความจริงกว่า",
+      "target": {
+        "web": "marketing.income-sim.rank"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "inputs",
+      "title": "ตัวเลขสมมติ",
+      "body": "ยอดขายของคุณ และ ยอดขายเฉลี่ยต่อคน ใส่เป็นบาทต่อเดือน\nจำนวนสมาชิกในทีม ใส่เป็นคน\nระยะเวลา 1 ถึง 60 เดือน\nใส่ตัวเลขที่ทำได้จริงตอนนี้ แตะเครื่องหมาย i เพื่ออ่านคำอธิบาย",
+      "target": {
+        "web": "marketing.income-sim.inputs"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "run",
+      "title": "เริ่มจำลอง",
+      "body": "กด เริ่มจำลอง แล้วรอระบบคิดทีละเดือน กด รีเซ็ต เพื่อหยุดหรือล้างผล",
+      "target": {
+        "web": "marketing.income-sim.run"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "result",
+      "title": "อ่านผล",
+      "body": "ผลจะขึ้นด้านล่างหลังคิดเสร็จ มีค่าเฉลี่ยต่อเดือน กราฟ และตารางรายเดือนแยกว่ามาจากส่วนไหน ระบบสมมติว่าทีมโตขึ้นทุกเดือน ตัวเลขเดือนท้ายจึงสูงกว่าเดือนแรก",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "caution",
+      "title": "ใช้อย่างระวัง",
+      "body": "ของจริงมีเงื่อนไขเพิ่ม เช่น การรักษายอดและจำนวนชั้นที่จ่าย อย่านำผลนี้ไปบอกคนอื่นว่าเป็นรายได้ที่จะได้ ยอดจริงดูที่หน้า คอมมิชชั่นสายงาน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -254,7 +254,7 @@
 
     {{-- Mobile Menu Toggle Button --}}
     <button
-        @click="mobileMenuOpen = !mobileMenuOpen"
+        @click="mobileMenuOpen = !mobileMenuOpen" data-tour="learn.wiki.menu"
         class="lg:hidden fixed bottom-6 right-6 z-40 w-14 h-14 bg-gradient-to-br from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white rounded-full shadow-2xl flex items-center justify-center transition-all duration-300 transform hover:scale-110 active:scale-95"
         aria-label="เปิด/ปิดเมนู"
     >
@@ -285,7 +285,7 @@
                    lg:rounded-2xl lg:shadow-xl lg:border lg:border-gray-200 lg:dark:border-gray-700"
         >
             {{-- Sidebar Header --}}
-            <div class="sticky top-0 bg-gradient-to-br from-blue-600 via-purple-600 to-pink-600 text-white p-6 rounded-t-2xl lg:rounded-2xl shadow-lg">
+            <div class="sticky top-0 bg-gradient-to-br from-blue-600 via-purple-600 to-pink-600 text-white p-6 rounded-t-2xl lg:rounded-2xl shadow-lg" data-tour="learn.wiki.menu">
                 <div class="flex items-center gap-3 mb-4">
                     <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl backdrop-blur-sm">
                         📚
@@ -395,7 +395,7 @@
 
             {{-- Search Bar --}}
             <div class="mb-6">
-                <div class="relative">
+                <div class="relative" data-tour="learn.wiki.search">
                     <input
                         type="text"
                         x-model="searchQuery"
@@ -468,7 +468,7 @@
                         <p class="text-gray-600 dark:text-gray-400 mb-6">
                             ทีมงานของเรายินดีให้บริการตลอด 24/7
                         </p>
-                        <div class="flex flex-wrap justify-center gap-4">
+                        <div class="flex flex-wrap justify-center gap-4" data-tour="learn.wiki.help">
                             <a href="{{ route('user.tickets.create') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg">
                                 🎫 สร้าง Support Ticket
                             </a>

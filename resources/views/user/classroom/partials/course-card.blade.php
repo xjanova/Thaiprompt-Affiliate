@@ -14,7 +14,7 @@
         ? route('user.classroom.lesson', $ccResume)
         : route('user.classroom.course', $c['id']);
 @endphp
-<a href="{{ $ccHref }}" class="nvm-card nvm-cv-course">
+<a href="{{ $ccHref }}" class="nvm-card nvm-cv-course" data-tour="learn.classroom.card">
     @if(! empty($c['cover_url']))
         <img class="nvm-cv-cover" src="{{ $c['cover_url'] }}" alt="" width="320" height="180" loading="lazy">
     @endif

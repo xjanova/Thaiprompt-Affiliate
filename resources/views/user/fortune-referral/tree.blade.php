@@ -44,7 +44,7 @@
     </div>
 </section>
 
-<section class="nvm-kpis" aria-label="สรุปสายงานดูดวง">
+<section class="nvm-kpis" aria-label="สรุปสายงานดูดวง" data-tour="network.fortune-tree.kpis">
     @foreach($kpis as [$label, $en, $value, $img, $foot])
         <div class="nvm-card nvm-kpi nvm-rv">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
@@ -58,7 +58,7 @@
 
 @if($currentMember)
     <section class="nvm-card nvm-box" aria-label="ตัวควบคุมผัง">
-        <div class="nvm-fr-ctl">
+        <div class="nvm-fr-ctl" data-tour="network.fortune-tree.depth">
             <div class="nvm-fr-ctl__who">
                 <span class="nvm-tx__ic"><svg class="nvm-ico"><use href="#nvm-i-users"/></svg></span>
                 <div>
@@ -83,7 +83,7 @@
         </div>
     </section>
 
-    <section class="nvm-card nvm-fr-tree" aria-labelledby="nvm-fr-tree-h">
+    <section class="nvm-card nvm-fr-tree" data-tour="network.fortune-tree.chart" aria-labelledby="nvm-fr-tree-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Structure</small><h2 id="nvm-fr-tree-h">โครงสร้างสายงาน</h2></div></div>
         <div class="nvm-fr-tree__box" id="fortune-tree-container"></div>
         {{-- กล่องข้อความว่าง/ผิดพลาด แยกจากกล่องผัง — ไม่แทนที่ DOM ของผัง จึงใช้ viewer ตัวเดิมได้ตลอด --}}
@@ -126,7 +126,7 @@
         </ul>
     </section>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-fr-use-h">
+    <aside class="nvm-card nvm-box" aria-labelledby="nvm-fr-use-h" data-tour="network.fortune-tree.how">
         <div class="nvm-sec-h"><div><small class="nvm-latin">How to use</small><h2 id="nvm-fr-use-h">วิธีใช้งาน</h2></div></div>
         <ol class="nvm-steps">
             <li>มือถือ: ลากนิ้วเพื่อเลื่อน บีบนิ้วเพื่อซูม</li>

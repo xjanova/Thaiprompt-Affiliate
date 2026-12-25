@@ -45,7 +45,7 @@
               @submit="sending = true" @pageshow.window="if ($event.persisted) sending = false">
             @csrf
 
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="network.transfer-create.code">
                 <label class="nvm-label" for="new_sponsor_code">รหัสแม่ทีมใหม่ <em>*</em></label>
                 <input type="text" id="new_sponsor_code" name="new_sponsor_code" class="nvm-input @error('new_sponsor_code') is-bad @enderror"
                        x-model="code" required maxlength="50" autocomplete="off" placeholder="เช่น M12345678">
@@ -53,7 +53,7 @@
                 @error('new_sponsor_code')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
 
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="network.transfer-create.reason">
                 <label class="nvm-label" for="reason">เหตุผลในการย้าย</label>
                 <textarea id="reason" name="reason" rows="4" maxlength="500" class="nvm-input @error('reason') is-bad @enderror"
                           x-model="reason" placeholder="อธิบายเหตุผลสั้นๆ (ไม่บังคับ) ช่วยให้แม่ทีมเดิมพิจารณาได้ง่ายขึ้น"></textarea>
@@ -61,13 +61,13 @@
                 @error('reason')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
 
-            <div class="nvm-field">
+            <div class="nvm-field" data-tour="network.transfer-create.notes">
                 <label class="nvm-label" for="notes">หมายเหตุเพิ่มเติม</label>
                 <textarea id="notes" name="notes" rows="3" maxlength="500" class="nvm-input @error('notes') is-bad @enderror" placeholder="ข้อมูลเพิ่มเติม (ไม่บังคับ)">{{ old('notes') }}</textarea>
                 @error('notes')<span class="nvm-err">{{ $message }}</span>@enderror
             </div>
 
-            <div class="nvm-filter__btns">
+            <div class="nvm-filter__btns" data-tour="network.transfer-create.submit">
                 <a class="nvm-btn nvm-btn--line" href="{{ route('user.team-transfer.index') }}">ยกเลิก</a>
                 <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="code.trim() === '' || sending">
                     <svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="sending ? 'กำลังส่ง…' : 'ส่งคำขอย้ายทีม'">ส่งคำขอย้ายทีม</span>
@@ -77,7 +77,7 @@
     </section>
 
     <aside class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-trc-cur-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-trc-cur-h" data-tour="network.transfer-create.current">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Current leader</small><h2 id="nvm-trc-cur-h">แม่ทีมปัจจุบัน</h2></div></div>
             <dl class="nvm-kv">
                 <dt>ชื่อแม่ทีม</dt><dd>{{ $currentSponsor?->user?->name ?? 'ยังไม่มีแม่ทีม' }}</dd>
@@ -85,7 +85,7 @@
             </dl>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-trc-fee-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-trc-fee-h" data-tour="network.transfer-create.fee">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Fee</small><h2 id="nvm-trc-fee-h">ค่าธรรมเนียม</h2></div>
                 <span class="nvm-chip nvm-chip--gold nvm-num">{{ $fee }} บาท</span>
@@ -97,7 +97,7 @@
             </ul>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-trc-step-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-trc-step-h" data-tour="network.transfer-create.steps">
             <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-trc-step-h">ขั้นตอนการย้ายทีม</h2></div></div>
             <ol class="nvm-steps">
                 <li>ส่งคำขอย้ายทีม</li>

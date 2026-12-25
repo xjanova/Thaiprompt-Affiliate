@@ -48,7 +48,7 @@
             <div class="nvm-eyebrow nvm-latin">Stake {{ $symbol }}</div>
             <h1 id="nvm-dx-sf-h">Stake {{ $pool->token->name }}</h1>
             <p class="nvm-ph__lead">ใส่จำนวนที่ต้องการ Stake · รางวัลคิดตาม APY ของพูลและเริ่มนับทันที</p>
-            <div class="nvm-pills">
+            <div data-tour="crypto.stake.balance" class="nvm-pills">
                 <span class="nvm-pill nvm-pill--glass">คงเหลือ <span class="nvm-num">{{ $num($available) }} {{ $symbol }}</span></span>
                 <span class="nvm-pill nvm-pill--gold">APY <span class="nvm-num">{{ $num($apy, 2) }}%</span></span>
                 <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>ล็อก {{ $lockLabel }}</span>
@@ -59,7 +59,7 @@
 </section>
 
 @if($pool->status !== 'active')
-    <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
+    <section data-tour="crypto.stake.closed" class="nvm-card nvm-alert nvm-alert--bad" role="alert">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
         <div class="nvm-alert__txt"><b>พูลนี้ไม่ได้เปิดรับ Stake ในตอนนี้</b><p>กลับไปเลือกพูลอื่นที่เปิดอยู่</p></div>
         <div class="nvm-alert__side"><a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.staking.index') }}">ดูพูลทั้งหมด</a></div>
@@ -72,7 +72,7 @@
 
         <form class="nvm-form" @submit.prevent="submit()" novalidate>
             @csrf
-            <div class="nvm-field">
+            <div data-tour="crypto.stake.amount" class="nvm-field">
                 <label class="nvm-label" for="nvm-dx-amt">จำนวนที่ต้องการ Stake <em>*</em></label>
                 <div class="nvm-dx-leg">
                     <div class="nvm-dx-leg__row">
@@ -86,10 +86,10 @@
             </div>
 
             @if($myStake)
-                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>คุณมี Stake ในพูลนี้อยู่แล้ว <span class="nvm-num">{{ $num($existingAmount) }} {{ $symbol }}</span> — ยอดใหม่จะรวมเข้ารายการเดิม@if($lockDays > 0) และเริ่มนับระยะล็อก {{ $lockLabel }} ใหม่ตั้งแต่วันนี้@endif</p>
+                <p data-tour="crypto.stake.existing" class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>คุณมี Stake ในพูลนี้อยู่แล้ว <span class="nvm-num">{{ $num($existingAmount) }} {{ $symbol }}</span> — ยอดใหม่จะรวมเข้ารายการเดิม@if($lockDays > 0) และเริ่มนับระยะล็อก {{ $lockLabel }} ใหม่ตั้งแต่วันนี้@endif</p>
             @endif
 
-            <dl class="nvm-kv">
+            <dl data-tour="crypto.stake.summary" class="nvm-kv">
                 <dt>จำนวน</dt><dd class="nvm-num" x-text="fmt(amount || 0) + ' ' + cfg.symbol"></dd>
                 <dt>ระยะล็อก</dt><dd>{{ $lockLabel }}</dd>
                 <dt>APY</dt><dd class="nvm-num">{{ $num($apy, 2) }}%</dd>
@@ -98,9 +98,9 @@
             </dl>
             <p class="nvm-help">{{ $lockDays > 0 ? 'รางวัลประมาณการคิดตลอดระยะล็อก' : 'พูลไม่ล็อก รางวัลประมาณการคิด 30 วัน' }}</p>
 
-            <label class="nvm-check"><input type="checkbox" x-model="agreed">ฉันเข้าใจว่าถอน Stake ได้หลังครบระยะล็อกเท่านั้น และมูลค่าเหรียญขึ้นลงได้</label>
+            <label data-tour="crypto.stake.agree" class="nvm-check"><input type="checkbox" x-model="agreed">ฉันเข้าใจว่าถอน Stake ได้หลังครบระยะล็อกเท่านั้น และมูลค่าเหรียญขึ้นลงได้</label>
 
-            <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="! canSubmit() || busy || ! cfg.active">
+            <button data-tour="crypto.stake.submit" type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="! canSubmit() || busy || ! cfg.active">
                 <svg class="nvm-ico"><use href="#nvm-i-lock"/></svg><span x-text="busy ? 'กำลัง Stake...' : 'ยืนยัน Stake'">ยืนยัน Stake</span>
             </button>
         </form>

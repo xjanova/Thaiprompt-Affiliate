@@ -12,7 +12,7 @@
         <div class="rounded-lg bg-red-50 dark:bg-red-900/30 text-red-800 dark:text-red-300 px-4 py-3 text-sm print:hidden">{{ session('error') }}</div>
     @endif
 
-    <div class="flex flex-wrap gap-3 print:hidden">
+    <div data-tour="shop.tax-invoice.actions" class="flex flex-wrap gap-3 print:hidden">
         <a href="{{ route('seller.tax-invoices.index') }}" class="px-4 py-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200">← กลับ</a>
         @if($req->status === 'issued')
             <button type="button" onclick="window.print()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white">พิมพ์ / บันทึก PDF</button>
@@ -26,7 +26,7 @@
     </div>
 
     <div class="rounded-2xl bg-white dark:bg-gray-800 shadow p-6 space-y-4 text-gray-900 dark:text-gray-100">
-        <div class="flex flex-col md:flex-row justify-between gap-2">
+        <div data-tour="shop.tax-invoice.head" class="flex flex-col md:flex-row justify-between gap-2">
             <div>
                 <h1 class="text-xl font-bold">
                     {{ $req->status === 'issued' ? 'หนังสือรับรองการชำระภาษีมูลค่าเพิ่มแทนผู้ขาย' : 'คำขอใบกำกับภาษี' }}
@@ -43,7 +43,7 @@
             </div>
         </div>
 
-        <div class="text-sm grid grid-cols-1 md:grid-cols-2 gap-2">
+        <div data-tour="shop.tax-invoice.taxpayer" class="text-sm grid grid-cols-1 md:grid-cols-2 gap-2">
             <div>ผู้เสียภาษี: <b>{{ $req->taxpayer_name }}</b> ({{ $req->branch ?: 'สำนักงานใหญ่' }})</div>
             <div>เลขประจำตัวผู้เสียภาษี: <b>{{ $req->tax_id }}</b></div>
             <div class="md:col-span-2">ที่อยู่: {{ $req->taxpayer_address }}</div>
@@ -54,7 +54,7 @@
             <div class="rounded-lg bg-red-50 dark:bg-red-900/30 text-red-800 dark:text-red-300 px-4 py-3 text-sm">เหตุผลที่ไม่อนุมัติ: {{ $req->reject_reason }}</div>
         @endif
 
-        <div class="overflow-x-auto">
+        <div data-tour="shop.tax-invoice.table" class="overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="text-left text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">

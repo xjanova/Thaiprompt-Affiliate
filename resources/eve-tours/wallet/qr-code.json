@@ -1,0 +1,83 @@
+{
+  "id": "wallet.qr-code",
+  "group": "wallet",
+  "title": "QR รับเงิน",
+  "summary": "ใช้ QR ของคุณรับเงินจากสมาชิกคนอื่นเข้ากระเป๋า",
+  "pages": {
+    "web": [
+      "user.wallet.qr-code"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "QR รับเงิน",
+      "body": "หน้านี้คือ QR ของกระเป๋าคุณ ให้สมาชิกคนอื่นสแกนเพื่อโอนเงินมาหาคุณค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "qr",
+      "title": "QR ของคุณ",
+      "body": "ให้ผู้โอนเปิดเมนู สแกนจ่าย ในกระเป๋าเงินของเว็บนี้แล้วสแกน QR นี้ใช้กับแอปธนาคารไม่ได้",
+      "target": {
+        "web": "wallet.qr-code.qr"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "amount",
+      "title": "ตั้งยอดที่ต้องการรับ",
+      "body": "ใส่ยอดไว้ใน QR ได้ ผู้โอนจะไม่ต้องพิมพ์เอง ถ้าเว้นว่าง ผู้โอนกรอกยอดเอง ช่องนี้ไม่บังคับ",
+      "target": {
+        "web": "wallet.qr-code.amount"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "share",
+      "title": "บันทึกหรือส่ง QR",
+      "body": "บันทึกรูป QR: เก็บเป็นรูปในเครื่อง\nแชร์: ส่งรูปให้คนอื่น เครื่องที่แชร์รูปไม่ได้จะคัดลอก Wallet Address ให้แทน\nคัดลอก Address: คัดลอกรหัสกระเป๋าไปวางในแชท",
+      "target": {
+        "web": "wallet.qr-code.share"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "fees",
+      "title": "ค่าธรรมเนียม",
+      "body": "ผู้รับได้เต็มจำนวน ค่าธรรมเนียมหักจากผู้โอน ดูอัตราและยอดโอนขั้นต่ำได้ที่กล่องนี้",
+      "target": {
+        "web": "wallet.qr-code.fees"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "howto",
+      "title": "ตรวจว่าเงินเข้า",
+      "body": "ผู้โอนยืนยันแล้วเงินเข้าทันที กด ประวัติ เพื่อดูรายการ อย่าดูจากรูปที่ผู้โอนส่งมาอย่างเดียว",
+      "target": {
+        "web": "wallet.qr-code.howto"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

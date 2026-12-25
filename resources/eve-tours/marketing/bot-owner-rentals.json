@@ -1,0 +1,50 @@
+{
+  "id": "marketing.bot-owner-rentals",
+  "group": "marketing",
+  "title": "ผู้เช่าบอทของฉัน",
+  "summary": "ดูว่าใครเช่าบอทของคุณ แบบไหน และเหลือกี่วัน",
+  "pages": {
+    "web": [
+      "owner-dashboard.rentals"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ผู้เช่าบอทของฉัน",
+      "body": "หน้านี้แสดงคนที่เช่าบอทของคุณ ใช้ดูอย่างเดียว ตอนนี้ยังไม่เปิดให้เช่าใหม่ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "จำนวนผู้เช่า",
+      "body": "แถวบนบอกการเช่าทั้งหมด ที่ใช้งานอยู่ แบบรายเดือน และแบบต่อข้อความ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "กรองรายการ",
+      "body": "เลือกสถานะ บอท หรือประเภท แล้วกด กรอง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "table",
+      "title": "อ่านตาราง",
+      "body": "แต่ละแถวบอกผู้เช่า บอท ราคา วันที่เริ่ม และวันที่เหลือ แบบต่อข้อความดูจำนวนข้อความที่ช่องขวาสุด อีเมลผู้เช่าเป็นข้อมูลส่วนตัว อย่าส่งต่อให้คนอื่น",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}
