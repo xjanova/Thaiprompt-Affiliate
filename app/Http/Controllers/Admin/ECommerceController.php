@@ -1750,7 +1750,9 @@ class ECommerceController extends Controller
     {
         $messages = $order->messages()
             ->with('sender')
-            ->orderBy('created_at', 'desc')
+            // messages() เรียงเก่า→ใหม่มาแล้ว ต้องใช้ reorder() ไม่งั้นหน้าแรกเป็น 50 ข้อความเก่าสุด
+            ->reorder('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->paginate(50);
 
         return response()->json([

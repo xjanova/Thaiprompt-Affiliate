@@ -114,7 +114,8 @@ class FoodProduct extends Model
      */
     public function currentStage()
     {
-        return $this->journeyStages()->latest('sequence_order')->first();
+        // journeyStages() เรียงต้นทาง→ปลายทางมาแล้ว ต้องใช้ reorder() ไม่งั้นได้ขั้นแรกแทนขั้นล่าสุด
+        return $this->journeyStages()->reorder('sequence_order', 'desc')->first();
     }
 
     /**
